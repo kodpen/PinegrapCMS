@@ -593,15 +593,17 @@ function pg_order_page_list_amount_term($term, array $separators, $symbol)
  *                           total 0 they gave anything of was paid by them
  * @param string $cancelled_received pg_counter_sale_cancel_received_sql(), ''
  *                           while the payment of counter sales is not recorded
+ * @param string $exchange   the condition of an exchange order, whose unpaid
+ *                           part is its difference; '' where none is known
  * @return string a CASE; '' for no pill
  */
-function pg_order_page_list_payment_word_sql($paid_known, $on_account, $refund, $short, $awaiting, $cod = '', $part = '', $received = '', $cards = '0', $cancelled_received = '')
+function pg_order_page_list_payment_word_sql($paid_known, $on_account, $refund, $short, $awaiting, $cod = '', $part = '', $received = '', $cards = '0', $cancelled_received = '', $exchange = '')
 {
     $unknown = $paid_known ? pg_transfer_payment_unknown_sql() : '';
 
     return 'CASE'
         . (($received !== '') ? " WHEN orders.type = 'local' AND orders.status NOT IN ('incomplete', 'cancelled') AND orders.total > 0 AND " . $received . " < orders.total THEN CASE" . ($paid_known ? " WHEN orders.paid_at > 0 THEN 'to_record'" : '') . " WHEN " . $received . " > 0 THEN 'part' ELSE 'unpaid' END" : '')
-        . ' WHEN ' . $short . " THEN 'short'"
+        . ' WHEN ' . $short . (($exchange !== '') ? " THEN CASE WHEN " . $exchange . " THEN 'difference' ELSE 'short' END" : " THEN 'short'")
         . (($part !== '') ? ' WHEN ' . $on_account . ' = 0 AND ' . $part . " THEN CASE WHEN orders.status = 'cancelled' THEN '' ELSE 'part' END" : '')
         . " WHEN orders.status = 'incomplete' OR (orders.total <= 0 AND " . $cards . " <= 0) THEN ''"
         . " WHEN orders.total <= 0 THEN CASE " . $refund . " WHEN 'refunded' THEN 'refunded' WHEN 'partly' THEN 'partly' ELSE 'paid' END"
@@ -647,7 +649,8 @@ function pg_order_page_list_pill_search(array $filter)
         pg_cod_event_on() ? pg_order_is_cod_sql(true, pg_schema_has('orders', 'erp_on_account')) : '',
         ($filter['paid_known'] && pg_order_erp_received_ready()) ? pg_order_part_payment_unmarked_sql(pg_schema_has('erp_invoices', 'parent_invoice_id'), pg_order_cancel_received_ready()) : '',
         pg_counter_sale_payment_recorded() ? pg_counter_sale_received_sql(pg_order_cancel_received_ready()) : '', pg_order_gift_card_redeemed_sql(),
-        pg_counter_sale_payment_recorded() ? pg_counter_sale_cancel_received_sql(pg_order_cancel_received_ready()) : '');
+        pg_counter_sale_payment_recorded() ? pg_counter_sale_cancel_received_sql(pg_order_cancel_received_ready()) : '',
+        pg_schema_has('orders', 'follows_kind') ? "orders.follows_kind = 'exchange'" : '');
 
     // An address counts as begun with a parcel that left the shop or a counted
     // line partly sent.
@@ -663,6 +666,7 @@ function pg_order_page_list_pill_search(array $filter)
     $labels = array(
         array('expr' => $payment, 'labels' => array(
             'short' => lang(array('string' => 'Awaiting {var:1} (gift cards)', 'vars' => array(''))),
+            'difference' => lang(array('string' => 'Awaiting {var:1} (exchange difference)', 'vars' => array(''))),
             'part' => lang('Partially paid'),
             'account_waits' => lang('On account'),
             'card' => pg_order_card_uncharged_label(),
@@ -966,7 +970,8 @@ function pg_order_page_list_source($user, $params)
         'where' => str_replace('?', "' ? '", $where),
         'params' => $marks ? array_fill(0, $marks, '?') : array(),
         'id' => 'orders.id',
-        'select' => pg_order_page_list_select($filter['paid_known']),
+        // The kind says whose rest an unpaid part is (pg_order_short_reason()).
+        'select' => pg_order_page_list_select($filter['paid_known']) . (pg_schema_has('orders', 'follows_kind') ? ', orders.follows_kind' : ''),
         // Only these two joins repeat an order.
         'group' => ($filter['joins']['order_items'] !== '') || ($filter['joins']['ship_tos'] !== ''),
         'search' => pg_order_page_list_search($filter),

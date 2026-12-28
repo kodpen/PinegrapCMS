@@ -24,6 +24,9 @@ module: order_return_paid, ecommerce, cash_on_delivery
 - `pg_order_revenue()` and its SQL take the rest off an exchange order's total once it is asked for no more. A gift card's rest stands beside the total, so nothing is taken off there.
 - The Order Report's and the sales API's other columns do not hold it: for such an order they add up to the rest more than its Total.
 
+- The orders list names an exchange's rest "exchange difference", in the pill and in the search; it said "gift cards" while its rows lacked `follows_kind`.
+- The ERP's account balance never reads the rest (tried with the ERP on: it holds the documents alone).
+
 ## What is left?
 - A part of the lines back: the whole rest is still asked for. A share would need its own amount on the order.
 - Such an exchange order reads "Partially refunded": `pg_order_refund_state()` compares with the total, which holds the rest.

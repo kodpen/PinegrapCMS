@@ -174,3 +174,14 @@ function test_order_short_asked_the_api_records_none()
 		array('record', '', 'payment'),
 	), 'the rest, its own payment that is there, and the same while the payment is waited for');
 }
+
+// The orders list names the rest as View Order does, and is searched by it.
+function test_order_short_asked_the_orders_list_names_an_exchanges_difference()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_page_list.php');
+
+	$word = pg_order_page_list_payment_word_sql(true, '0', "''", '(1 = 1)', '(1 = 0)', '', '', '', '0', '', "orders.follows_kind = 'exchange'");
+
+	pg_assert_contains("WHEN (1 = 1) THEN CASE WHEN orders.follows_kind = 'exchange' THEN 'difference' ELSE 'short' END", $word);
+	pg_assert_contains('orders.follows_kind', pg_test_function_source('pg_order_page_list_source'), 'the row says which it is');
+}
