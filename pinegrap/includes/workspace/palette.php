@@ -360,6 +360,7 @@ function ws_palette_message_items($viewer, $rows, $type, $query)
             'icon'       => ($type === 'decision') ? 'bi-patch-check' : (($type === 'file') ? 'bi-file-earmark' : (($voice !== '') ? 'bi-mic' : 'bi-chat-left-text')),
             'url'        => ($type === 'file') ? $file_url : $link,
             'message_url' => $link,
+            'unwatched'  => ws_unwatched_channel($channel),
             'channel_id' => (int) $channel['id'],
             'message_id' => (int) $row['id'],
         );
