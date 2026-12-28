@@ -18,6 +18,9 @@ module: backup_restore
 - A table that does not fit answers "The table … is full", the RENAME "Failed to set SDI …" or "Error on rename of … (errno: 168 …)": none names the disk. `pg_restore_disk_error()` knows these words.
 - With the binary log on (the default) a commit waits until there is room: signing in and the version steps give no answer until then, restore or not. It goes on by itself about a minute after room is made.
 
+## What does the upgrade screen say on a full disk?
+- First that the disk, or the space the hosting gives the database, is most likely full, that nothing is lost and that the upgrade goes on from this version once there is room; then the server's own words (`install_describe_error()`). MariaDB names it "No more room in record file" (135) for a table it cannot make, which told an administrator nothing. (#22842)
+
 ## What was wrong beside the files' placement?
 - "Try again" never tried: the form still held the messages that had stopped it. Each post now starts without them (`unmark_errors()` in `install/index.php`).
 - A full database disk was shown as an error for the software provider, and "the part that was loaded has been removed" was said while 327 tables stayed.

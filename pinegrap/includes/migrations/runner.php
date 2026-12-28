@@ -1635,6 +1635,13 @@ function install_describe_error($e) {
 
 		$description['statement'] = $e->statement;
 
+		// The server names a table or a record file; what the operator has to do is make room.
+		if (function_exists('pg_restore_disk_error') && pg_restore_disk_error($description['message'])) {
+
+			$description['message'] = lang('The database server could not write: its disk, or the space your hosting gives the database, is most likely full. Nothing is lost. Make room, then start the upgrade again; it goes on from this version.') . ' ' . $description['message'];
+
+		}
+
 	} elseif (!($e instanceof InstallUpgradeException)) {
 
 		// a PHP error inside a step: say where
