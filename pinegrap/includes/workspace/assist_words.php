@@ -128,6 +128,12 @@ function ws_assist_words_kept($row, $text)
         return;
     }
 
+    // Every later reader finds the tags in their right form, and none beside
+    // its record's name (kind_tags.php).
+    $text = ws_loose_tags_read((string) $text, function ($tokens) use ($job) {
+        return ws_loose_tag_names((int) ($job['actor_id'] ?? 0), $tokens);
+    }, true);
+
     // Each record of a list has an answer and changes of its own.
     $request = ((string) $job['mode'] === 'list') ? (int) $row['id'] : 0;
     $counts = ws_assist_words_counts($job, $request);
@@ -205,7 +211,9 @@ function ws_assist_words_short($job)
 function ws_assist_words_values($job, $data)
 {
     foreach (array('summary', 'answer', 'questions') as $key) {
-        $tokens = ws_tokens((string) ($data[$key] ?? ''));
+        // Words kept before, and a question, which is kept as it came.
+        $data[$key] = ws_loose_tags_read((string) ($data[$key] ?? ''));
+        $tokens = ws_tokens($data[$key]);
 
         if (!$tokens) {
             continue;
@@ -219,7 +227,7 @@ function ws_assist_words_values($job, $data)
         // The tags alone: the lines and marks of the text stay as written.
         $data[$key] = preg_replace_callback('/<[@#](' . ws_token_types_pattern() . '):([0-9]{1,10})>/', function ($match) use ($refs) {
             return (string) ($refs[$match[1] . ':' . (int) $match[2]]['label'] ?? '');
-        }, (string) $data[$key]);
+        }, $data[$key]);
     }
 
     return $data;
@@ -236,14 +244,15 @@ function ws_assist_words_values($job, $data)
 function ws_assist_words_named($viewer, $cards)
 {
     $each = function ($card, $do) {
-        $card['line'] = $do((string) ($card['line'] ?? ''));
+        // The assistant's own words; a row's line also holds a record's values.
+        $card['line'] = $do(ws_loose_tags_read((string) ($card['line'] ?? '')));
 
         foreach ($card['rows'] ?? array() as $at => $row) {
             $card['rows'][$at]['line'] = $do((string) ($row['line'] ?? ''));
         }
 
         foreach ($card['questions'] ?? array() as $at => $question) {
-            $card['questions'][$at]['text'] = $do((string) ($question['text'] ?? ''));
+            $card['questions'][$at]['text'] = $do(ws_loose_tags_read((string) ($question['text'] ?? '')));
         }
 
         return $card;
