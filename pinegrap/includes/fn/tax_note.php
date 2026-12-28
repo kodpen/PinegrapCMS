@@ -158,15 +158,17 @@ function pg_tax_note_range_html($range)
 
 /**
  * A classic list's price box (<div class="price">…</div>) with the group's
- * note at its end. An empty box stays empty.
+ * price per kilo, litre, metre or piece and its note at its end. An empty box
+ * stays empty.
  *
- * @param string $box   HTML
- * @param array  $range get_price_range()
+ * @param string $box          HTML
+ * @param array  $range        get_price_range()
+ * @param string $display_type product_groups.display_type
  * @return string HTML
  */
-function pg_tax_note_range_box($box, $range)
+function pg_tax_note_range_box($box, $range, $display_type = '')
 {
-    $note = pg_tax_note_range_html($range);
+    $note = pg_unit_price_range_html($range, $display_type) . pg_tax_note_range_html($range);
     $end = strrpos($box, '</div>');
 
     return (($note === '') || ($end === false)) ? $box : substr($box, 0, $end) . $note . substr($box, $end);

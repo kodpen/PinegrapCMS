@@ -1737,6 +1737,20 @@ function ws_erp_money_out($minor, $currency)
 }
 
 /**
+ * A current account's balance as the ERP screens print it: the amount
+ * without a sign and who owes whom. Plain text the caller escapes.
+ *
+ * @param int $balance base-currency minor units, positive when the account owes
+ * @return string
+ */
+function ws_erp_balance_out($balance)
+{
+    $balance = (int) $balance;
+
+    return trim(ws_money_out(abs($balance)) . ' ' . (($balance > 0) ? lang('owes you') : (($balance < 0) ? lang('you owe') : '')));
+}
+
+/**
  * Load the ERP's file that reads the name a receipt was written to; the rest
  * of the ERP is not needed for it.
  */
@@ -2092,6 +2106,25 @@ function ws_refs_page_status($viewer, $row, $waiting)
 }
 
 /**
+ * The day the due day of a tagged task is worded by: the reader's own, as My
+ * Tasks says it, when the tag is drawn for the person signed in to the panel.
+ * ws_task_reader_today() knows the person signed in, not whom a tag is drawn
+ * for, so everybody else keeps the site's day: an assistant answering them,
+ * an application, cron, and a colleague whose line is written in this
+ * person's request.
+ *
+ * @param array $viewer
+ * @return string Y-m-d, '' for the site's day (ws_task_due_label())
+ */
+function ws_refs_task_day($viewer)
+{
+    $own = !defined('PG_API_ENTRY') && defined('USER_LOGGED_IN') && USER_LOGGED_IN && ((int) ($viewer['id'] ?? 0) === (int) USER_ID)
+        && empty($viewer['of_request']) && !isset($viewer['answers_in']) && !isset($viewer['record_scopes']);
+
+    return $own ? ws_task_reader_today() : '';
+}
+
+/**
  * What each tag in a set looks like to this reader.
  *
  * One query per type, however many messages the tags came from.
@@ -2101,7 +2134,9 @@ function ws_refs_page_status($viewer, $row, $waiting)
  * @return array "type:id" => label, url, meta, status, known (the reader may see it), icon;
  *               a kind with a total, a time or a status also end and tone
  *               (ws_ref_status_tone()); a channel also badge (ws_channel_icon_badge()); a message
- *               also plain and, when known, message (ws_message_ref()); a tag whose
+ *               also plain and, when known, message (ws_message_ref()); an event, a
+ *               booking and a plan item also about, the meta with the day of the week
+ *               for the assistant (ws_ai_ref_about()); a tag whose
  *               record is gone (or whose module is off) also gone (true)
  */
 function ws_refs_resolve($viewer, $tokens)
@@ -2143,6 +2178,12 @@ function ws_refs_resolve($viewer, $tokens)
         if ($changed !== null) {
             $out[$type . ':' . (int) $id]['__changed_at'] = (int) $changed;
         }
+    };
+
+    // The meta as the assistant reads it, the date with its day of the week
+    // (ws_ai_ref_about()).
+    $about = function ($type, $id, $text) use (&$out) {
+        $out[$type . ':' . (int) $id]['about'] = trim((string) $text, ' ·');
     };
 
     $base = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/';
@@ -2454,11 +2495,12 @@ function ws_refs_resolve($viewer, $tokens)
 
         foreach ($rows as $row) {
             if ($viewer['erp']) {
-                $meta = trim(($kinds[$row['kind']] ?? '') . ' · ' . ws_money_out($row['balance']), ' ·');
+                $balance = ws_erp_balance_out($row['balance']);
+                $meta = trim(($kinds[$row['kind']] ?? '') . ' · ' . $balance, ' ·');
 
                 $put('erp_account', $row['id'], $row['title'], $base . 'edit_erp_account.php?id=' . (int) $row['id'], $meta,
                     ($row['status'] === 'passive') ? lang('Passive') : '', true, 'bi-building');
-                $finish('erp_account', $row['id'], ws_money_out($row['balance']), ($row['status'] === 'passive') ? 'passive' : '');
+                $finish('erp_account', $row['id'], $balance, ($row['status'] === 'passive') ? 'passive' : '');
             } else {
                 $put('erp_account', $row['id'], lang('Current account'), '', '', '', false, 'bi-building');
             }
@@ -2656,6 +2698,7 @@ function ws_refs_resolve($viewer, $tokens)
 
                 $put('calendar_event', $row['id'], $row['name'], $base . 'edit_calendar_event.php?id=' . (int) $row['id'],
                     trim($when . ' · ' . (string) $row['location'], ' ·'), ((int) $row['published'] === 1) ? '' : lang('Unpublished'), true, 'bi-calendar-event');
+                $about('calendar_event', $row['id'], (($time > 0) ? ws_day_label(date('Y-m-d', $time), true) . (((int) $row['all_day'] === 1) ? '' : ' ' . pg_short_time_text($time, 'time')) : '') . ' · ' . (string) $row['location']);
             } else {
                 $put('calendar_event', $row['id'], lang('Calendar Event'), '', '', '', false, 'bi-calendar-event');
             }
@@ -2686,6 +2729,7 @@ function ws_refs_resolve($viewer, $tokens)
                 $put('booking', $row['id'], implode(' · ', array_filter(array((string) $row['service_name'], (string) $row['name']), 'strlen')), ws_record_address('booking', $row['id'], $base),
                     pg_booking_agenda_time((int) $row['start_at'], true) . (isset($row['resources']) ? ' · ' . $row['resources'] : ''), (string) ($statuses[$row['status']][0] ?? $row['status']), true, 'bi-calendar-check');
                 $finish('booking', $row['id'], pg_booking_agenda_time((int) $row['start_at'], true), $row['status']);
+                $about('booking', $row['id'], ws_day_label(date('Y-m-d', (int) $row['start_at']), true) . ' ' . pg_booking_agenda_time((int) $row['start_at']) . (isset($row['resources']) ? ' · ' . $row['resources'] : ''));
             } else {
                 $put('booking', $row['id'], lang('Booking'), '', '', '', false, 'bi-calendar-check');
             }
@@ -2719,6 +2763,8 @@ function ws_refs_resolve($viewer, $tokens)
 
                 $put('plan', $row['id'], $row['title'], $base . 'workspace_board.php?from=' . date('Y-m-d', (int) $row['starts_at']),
                     trim(($kinds[$row['kind']] ?? '') . ' · ' . $from . (($to !== $from) ? ' – ' . $to : ''), ' ·'), '', true, 'bi-calendar-week');
+                $about('plan', $row['id'], ($kinds[$row['kind']] ?? '') . ' · ' . ws_day_label(date('Y-m-d', (int) $row['starts_at']), true)
+                    . (($to !== $from) ? ' – ' . ws_day_label(date('Y-m-d', (int) $row['ends_at']), true) : ''));
             } else {
                 $put('plan', $row['id'], lang('Plan item'), '', '', '', false, 'bi-calendar-week');
             }
@@ -2734,13 +2780,17 @@ function ws_refs_resolve($viewer, $tokens)
             $assignees = ws_task_assignees_map(array_keys($ids['task']));
         }
 
+        $task_day = ws_refs_task_day($viewer);
+
         foreach ($rows as $row) {
             $id = (int) $row['id'];
 
             if (ws_can_see_task($viewer, $row, $assignees[$id] ?? array())) {
+                $due_label = ws_task_due_label($row, $task_day);
+
                 $put('task', $id, ws_task_number($id) . ' · ' . $row['title'], $base . 'workspace_tasks.php?task=' . $id,
-                    ws_task_due_label($row), ws_task_status_label($row['status']), true, 'bi-check2-square');
-                $finish('task', $id, ws_task_due_label($row), $row['status']);
+                    $due_label, ws_task_status_label($row['status']), true, 'bi-check2-square');
+                $finish('task', $id, $due_label, $row['status']);
             } else {
                 $put('task', $id, ws_task_number($id), '', '', '', false, 'bi-check2-square');
             }
@@ -3138,6 +3188,11 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null, &$cut =
 
             foreach (ws_ref_search($viewer, $key, $query, 2) as $item) {
                 $item['meta'] = trim($info['label'] . ' · ' . $item['meta'], ' ·');
+
+                if (isset($item['about'])) {
+                    $item['about'] = trim($info['label'] . ' · ' . $item['about'], ' ·');
+                }
+
                 $out[] = $item;
             }
 
@@ -3340,7 +3395,7 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null, &$cut =
             'meta'  => trim($ref['meta'] . (($ref['status'] !== '') ? ' · ' . $ref['status'] : ''), ' ·'),
             'icon'  => $ref['icon'],
             'badge' => (string) ($ref['badge'] ?? ''),
-        ) + ws_ref_search_row($ref);
+        ) + (isset($ref['about']) ? array('about' => trim($ref['about'] . (($ref['status'] !== '') ? ' · ' . $ref['status'] : ''), ' ·')) : array()) + ws_ref_search_row($ref);
 
         if (count($out) >= $limit) {
             $cut = $cut || (count($tokens) > $limit);
@@ -3504,7 +3559,7 @@ function ws_record_refs($viewer, $type, $id, $limit = 20)
                 continue;
             }
 
-            $brief = ws_task_brief($task, $assignees[$task_id] ?? array());
+            $brief = ws_task_brief(array('_ws_today' => ws_task_reader_today()) + $task, $assignees[$task_id] ?? array());
             $brief['can_edit'] = ws_can_edit_task($viewer, $task, $assignees[$task_id] ?? array());
             $out['tasks'][] = $brief;
             $out['count']++;

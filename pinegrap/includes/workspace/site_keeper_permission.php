@@ -127,6 +127,18 @@ function ws_keeper_plan_over($allowed, $plan)
             $duty['notes'][] = array('code' => 'person', 'about' => 'outside_texts');
         }
 
+        // Who gives the right to publish hears of it at once; the summary is
+        // theirs to choose afterwards.
+        foreach (array('publish', 'after_web') as $key) {
+            $duty['report'] = ($duty[$key] && (!$was || !$was[$key])) ? 'at_once' : $duty['report'];
+        }
+
+        // A person's figure too, never the plan's.
+        $duty['publish_day'] = $was ? $was['publish_day'] : 1;
+
+        // Nor are the "Do not touch" lines a person took off.
+        $duty['touch'] = ($was && ($was['text'] === $duty['text'])) ? $was['touch'] : array();
+
         // A key of digits alone is a number here and stays one key.
         $duties['k' . $duty['key']] = $duty;
     }
@@ -142,7 +154,8 @@ function ws_keeper_plan_over($allowed, $plan)
  * @param mixed $off  duty key => true for the whole duty, or areas (key =>
  *                    the level it goes down to), and lists of what goes:
  *                    tier3, reads, web, alone (names), mcp (server ids), wakes (positions);
- *                    publish, outside_texts and web_search as true; report_to a list of
+ *                    touch (lines put back);
+ *                    publish, after_web, at_night, outside_texts and web_search as true; report_to a list of
  *                    addresses and report_channel true for the keeper's own
  * @return array ws_keeper_plan()
  */
@@ -173,7 +186,7 @@ function ws_keeper_plan_narrow($plan, $off)
             }
         }
 
-        foreach (array('tier3', 'reads', 'web') as $key) {
+        foreach (array('tier3', 'reads', 'web', 'touch') as $key) {
             $duty[$key] = array_values(array_diff($duty[$key], ws_keeper_texts($less[$key] ?? null)));
         }
 
@@ -182,7 +195,7 @@ function ws_keeper_plan_narrow($plan, $off)
             $duty['pictures'] = array_diff($duty['pictures'], ws_keeper_texts($less['pictures'] ?? null));
         }
 
-        foreach (array('publish', 'outside_texts', 'web_search') as $key) {
+        foreach (array('publish', 'after_web', 'at_night', 'outside_texts', 'web_search') as $key) {
             $duty[$key] = $duty[$key] && empty($less[$key]);
         }
 
@@ -214,15 +227,17 @@ function ws_keeper_plan_narrow($plan, $off)
 }
 
 /**
- * A plan with the switch only a person turns on turned on in these duties;
- * no other value of the plan is touched. Pure.
+ * A plan with the switch only a person turns on turned on in these duties,
+ * and the "Do not touch" lines taken off that the person named; no other
+ * value of the plan is touched. Pure.
  *
  * @param array $plan ws_keeper_plan()
- * @param mixed $on   the duties' keys
+ * @param mixed $on   the duties' keys, and touch (duty key => lines)
  * @return array ws_keeper_plan()
  */
 function ws_keeper_plan_switched($plan, $on)
 {
+    $touch = (is_array($on) && is_array($on['touch'] ?? null)) ? $on['touch'] : array();
     $on = ws_keeper_texts($on);
 
     foreach ($plan['duties'] as $at => $duty) {
@@ -231,6 +246,10 @@ function ws_keeper_plan_switched($plan, $on)
             $plan['duties'][$at]['notes'] = array_values(array_filter($duty['notes'], function ($note) {
                 return ($note['code'] !== 'person') || ($note['about'] !== 'outside_texts');
             }));
+        }
+
+        if ($duty['can'] && isset($touch[$duty['key']])) {
+            $plan['duties'][$at]['touch'] = ws_keeper_duty(array('touch' => array_merge($duty['touch'], ws_keeper_texts($touch[$duty['key']]))))['touch'];
         }
     }
 
@@ -263,7 +282,8 @@ function ws_keeper_texts($list)
 function ws_keeper_permission_propose($keeper, $plan, $by, $now)
 {
     $permission = ws_keeper_permission($keeper);
-    $plan = ws_keeper_plan_over($permission['allowed'], $plan);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_page.php');
+    $plan = ws_keeper_plan_over($permission['allowed'], ws_keeper_page_carried($permission['allowed'], $plan));
     $base = ws_keeper_permission_base($keeper);
     $permission['proposed'] = array('plan' => $plan, 'mark' => ws_keeper_mark($plan, $base, $now), 'base' => $base, 'by' => (int) $by, 'at' => (int) $now);
 

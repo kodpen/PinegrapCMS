@@ -17,7 +17,7 @@ module: order_currency
 - Never a record's tag or number, a code (PG-400), a date, a time, a percentage, or a figure that counts something ("400 adet", "the price of 400 mugs").
 
 ## What passes although a hundredfold stands in the line?
-- The line holds the small figure too, in any form: "4 TL", "0,31", "31 sent", "400 dolarlık ürünü 4 yap", in words ("dört lira").
+- The line holds the small figure too, in any form: "4 TL", "0,31", "31 sent", "400 dolarlık ürünü 4 yap", in words ("dört lira", [[assistant-hundredth-words]]).
 - 1 or 99 per cent, or a total over 100 pieces: the hundredth is what was asked.
 - The person's sum is set by another amount of the same change, or of the same box of a flow: the small one came along from the record.
 - An amount the call says is in another currency than the figure's.
@@ -35,4 +35,4 @@ module: order_currency
 
 Tests: `test_change_currency_hundredth*` in `tests/workspace_change_currency_test.php`, `test_draft_currency_hundredth`. No real model was asked.
 
-Related: docs/memory/workspace/assistant-hundredfold-refused.md, docs/memory/workspace/assistant-card-currency.md, docs/memory/workspace/assistant-money-told.md
+Related: docs/memory/workspace/assistant-hundredth-words.md, docs/memory/workspace/assistant-hundredfold-refused.md, docs/memory/workspace/assistant-card-currency.md, docs/memory/workspace/assistant-money-told.md

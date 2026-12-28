@@ -6,6 +6,7 @@ module: calendar_event_days
 
 ## How does the assistant learn that a calendar event has more than one date?
 - From one ready English sentence, `repeats`, beside the fields: "Repeats daily: 3 dates in all, 2026-12-28, 2026-12-29, 2026-12-30. The start and the end given are those of the first date; a change of them applies to every date." An event of one date has no `repeats`.
+- For the site's own assistant each date has its day, `2026-12-28 (Monday)` (`assistant-weekdays-told.md`); an application reads the bare dates.
 - It stands in `search_records` (first results with details, and the filtered search), `read_record` and `read_module`, and in the Site API's record answer. It is no field of the change: `fields` holds what a proposal may set, and a repeat rule is not one.
 - `recurrence.summary` of the calendar events resource (Site API, MCP) is the same sentence. `times` there counts the repeats after the first date, so "3 dates" is `times` 2.
 
@@ -23,6 +24,9 @@ module: calendar_event_days
 - Yes (#22728): "After the change it has 6 dates: …", each date up to 12, else the count, the first and the last; a new clock time or end: "Its dates stay the same." Last, the new days of the dates that are no longer cancelled (`ws_event_repeats_move_result()`). The assistant otherwise worked them out from the dates it had read, which lack the removed one, and named the old last date.
 - They come from `pg_calendar_event_days_facts()` with the new start, and the cancelled ones are dropped by the write's own rule (`ws_change_calendar_event_clears_dates()`). A count too large to walk has no such sentence.
 - The repeat rule and a single date of a series cannot be proposed on a card, so nothing is said of them.
+
+## What does the card of a deletion say?
+- "This event repeats: all its 3 dates are deleted, the last now on 12/30/2026.", before the line about the record deleted for good (`ws_event_repeats_delete_said()`, #22704).
 
 ## What is left as it was?
 - A change applied at once, without a card, keeps its decision message: it names cleared dates only.

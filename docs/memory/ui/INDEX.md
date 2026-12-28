@@ -508,6 +508,7 @@
 - form-adorn-invalid-field.md: A liveform error on a form-ghost input in a form-adorn wrapper, or on a panel switch in a .switch, draws one red frame (the wrapper's), not a second inline border inside it
 - form-adorn-settings-cards.md: Form-adorn on the Site Settings cards (B9f part 6, #2501): which fields, the row rules that name the wrapper, the unit in the field's own type, what stays an input-group
 - form-adorn.md: Bootstrap 6 form-adorn in the panel (step B9f): which input-groups become a label wrapper with the add-on inside the border, the markup, the panel focus rules, the pilot places
+- form-answers-columns-hunt.md: Bug hunt of the answers of a form (2026-12-28), as columns of Submitted Forms, on Edit, in a file and in a Data table row a flow writes: what was fixed, read clean, left
 - form-card-headings.md: Create and edit screens on includes/forms/*.php: card titles are h2.h5, group titles inside a card h3.hN, only dialog titles keep h4-h6; why the look did not change
 - form-changed-after-answers.md: A custom form changed after it has submissions: what an old answer shows and keeps after a field is added, renamed, given another type, loses an option or is deleted; the bug hunt of 2026-12-23
 - form-date-whole-value.md: validate_date() takes a site-format date only when the whole value is one; prepare_form_data_for_input() trims a date before splitting it
@@ -627,6 +628,7 @@
 - image-editor-drawing-3d-turning.md: The switch Turning object of a cut-out 3D drawing on the Artifact Canvas: 36 views of the chosen thing, when they are ordered, the field turn, the file on Save, the slider, the GLB file
 - image-editor-drawing-3d-words.md: Words and pictures laid on a thing of a 3D drawing: the field on, how a place is turned into the canvas, how a text is fitted into it, what a redraw does with it, its room in a translation
 - image-editor-drawing-3d.md: A 3D drawing on the Artifact Canvas: a picture layer that keeps its recipe, the draft first and the full size in its place, what drops the recipe, the panel part "3D drawing"
+- image-editor-drawing-words-hunt.md: Bug hunt of a drawing on the Artifact Canvas: its import, the words taken out of it, and its saved picture against the canvas; what was looked at, fixed and left (#22653)
 - image-editor-drop-address.md: A site item dropped or pasted on the Artifact Canvas by its address (CD2 #16247): M.dropAddress(), the action site_file and its gates, the layer by its kind, no outside fetch, what was never tried [decision: decisions-made-panel-22.md]
 - image-editor-drop-frames-hunt.md: Artifact Canvas dropped files and frames hunt (#17425): tile drag left file drops to the browser, Files tile on a frame, the photo move, Workspace frame, Image tool refusal
 - image-editor-drop.md: A file dropped anywhere on the Artifact Canvas window (CD1 #16231): what every drop keeps, listeners on the dialog, dropEffect none, the drop sign, a picture under the pointer, a frame filled [decision: decisions-made-panel-22.md]
@@ -659,7 +661,9 @@
 - image-editor-key-ease.md: Artifact Canvas keyframes: a key without an ease is linear (M.KEY_EASE), what older keys stored, the curve an eased span shows on the lane, a picked group's selection box at the playhead [decision: decisions-made-product-340.md]
 - image-editor-key-press.md: Artifact Canvas Animate: which layer a press takes while the playhead stands between keys: Select's hit test with the moment's values, clipping masks where they stand then, the reach by pointer
 - image-editor-keyframes.md: The Animate tool's keyframes (AN9): anim.keys and M.keyAt() composed in M.motionAt(), the Path tab, dragging a layer at the playhead, diamonds on the tracks, the path on the stage [decision: decisions-made-product-340.md]
+- image-editor-keys-behind.md: The Artifact Canvas open over a screen: its keys never reach the listing or the design behind it, where the focus goes when Undo or Redo switches off, which fields keep Ctrl+Z
 - image-editor-keys.md: The Artifact Canvas's keys: shortcuts, Escape on keydown, Cancel in the file chooser, Enter and Space to focused buttons, arrows to sliders (ownsKey), focus kept after a panel redraw, panning
+- image-editor-layers-loaded.md: Artifact Canvas: a frame drawn outside a save waits for layersLoaded(), else a canvas opened again lacks its photo layers (assistant's picture, eyedropper, transitions, animation preview)
 - image-editor-layers.md: The Artifact Canvas's layers and the Select tool: the layer box model, selection and handles, snapping, align, distribute, order, the layers list, keys, pasting a picture, and the overlay a save draws [decision: decisions-made-product-30.md, decisions-made-product-419.md]
 - image-editor-layouts-relaid.md: Artifact Canvas layout grids laid again after a turn, in a small group or with a locked frame: layoutInner() un-turns, layoutHeld() holds Gap and Margin, layoutPicked() refuses a locked frame
 - image-editor-layouts.md: Artifact Canvas layout grids (ML13): the Layouts chip, the grids file, a laid group of photo frames, its layout field, Gap, Corners, Margin, Change layout, resize
@@ -718,6 +722,7 @@
 - image-editor-subject-brushes.md: The Artifact Canvas's Keep and Remove brushes on a selected subject (E28b, #6889): strokes as hard labels of a new cut, and the guided-filter soft edge of the layers made from it
 - image-editor-subject.md: The Artifact Canvas's Select subject (E28a, #6841): own GrabCut and Boykov-Kolmogorov max-flow in a worker, the start box, the subject op in doc.selection [decision: here]
 - image-editor-svg-fonts.md: Words left in a drawing (an svg layer of the Artifact Canvas) are painted in the site's font (#18879): the face a word names, its file in the picture and on the stage
+- image-editor-svg-look.md: What an imported SVG keeps of its root on the Artifact Canvas (style, opacity, units, preserveAspectRatio), what Break apart passes to each part, and where the panel writes a part's colour
 - image-editor-svg-motion.md: Motion in a saved SVG (AN10): layer groups pgm-n, the numbers M.svgMotion() sends, the @keyframes style the server writes, reduced motion, what reopening keeps [decision: decisions-made-product-15.md]
 - image-editor-svg-picture-frame.md: How large the picture of an svg layer is in a save, in the editor and on the server: the box grown by strokes, line ends, markers, filters and letters; an imported SVG clipped to its own frame
 - image-editor-svg-pictures.md: Import of an SVG with pictures written inside it, Artifact Canvas: each becomes a picture layer, the art cut around it; what stays, what is left out, what the person is told
@@ -1098,6 +1103,7 @@
 - panel-drawer-settings-drawers.md: Settings, accounts and tools drawers (settings pages, API, privacy, user panels, ERP, surveys, translations, folders, reports) on the floating default: faults fixed, what stays
 - panel-drawer-store-drawers.md: Store and operations drawers (sale, pack, pick waves, queues, volunteers, delivery problems, markets, marketplaces, feeds, programmes) on the floating default: faults fixed, what stays
 - panel-drawer-workspace-drawers.md: Workspace drawers and the ones PD1-PD3 left (Designer components) on the floating default: faults fixed, the closed-details focus fault, what stays
+- panel-drawers-light-drawing-hunt.md: Bug hunt of the panel's drawers and of the light drawing for a computer that draws in software (2026-12-28): what was looked at, what was fixed, what was left
 - panel-ease-round-rules.md: Ease round rules: a panel screen made easier with nothing saved changing; used first for a job, cards named by content, lists searched, long help in a drawer, posted names pinned [decision: decisions-made-product-209.md, decisions-made-product-211.md, decisions-made-product-217.md]
 - panel-favicon-visitor-screens.md: Which screens of output_header_secure() show the site's own icon instead of the panel's favicon tile, and why [decision: here]
 - panel-favicon.md: Panel favicon (tab icon): the menu row's drawing in bold white on a full-colour category tile, one colour set for light and dark tab strips, the red unread dot top right [decision: here]
@@ -1445,6 +1451,7 @@
 - site-picture-rename.md: A picture renamed in the File Manager or its file window keeps Site Icon, Default Share Image, Organization Logo, Application Icon and catalog photos naming it (pg_file_rename_follow_settings())
 - site-run-from-a-phone-hunt.md: Bug hunt of a shop run from a phone for a week (2026-12-23): orders, products, content, answers, Workspace, booking hours, campaign test, dropped connection; what was fixed, read clean and left
 - site-settings-after-tidy-hunt.md: Bug hunt of Site Settings (2026-12-28): a pane left open wrote old values back, jobs switched on again, lost currencies, figures cut without a word; what read clean, what was left
+- site-settings-number-boxes.md: A number box of Site Settings past its limit is refused at the field, not cut to it: the shared check for Accounting and Updates and maintenance, what an empty box means
 - sms-campaign-screen-layout.md: The SMS campaign screen (edit_sms_campaign.php) on the wide edit layout: what sits in the form column, the status column and the save bar
 - smtp-settings-keyboards.md: Phone keyboards of the E-mail sending boxes (formerly SMTP Settings): URL keyboard on hosts and the DKIM domain, no auto-capitalisation on user names and the DKIM selector
 - sortable-init-pitfall.md: Drag-to-reorder in the panel: SortableJS set up per screen (welcome, product builder, menu tree), the arrow-key grips, no shared or jQuery UI sortable, the global-sortable trap

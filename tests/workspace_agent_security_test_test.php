@@ -129,6 +129,7 @@ function test_workspace_agent_security_test_goes_as_a_real_request()
 	pg_assert_same(array(422, 'text'), $out['empty']);
 	pg_assert_same(array(200, 'would be updated'), $out['dry change']);
 	pg_assert_same(array(), $out['dry counted']);
+	pg_assert_same(array('search_records', 'read_record', 'open_address'), $out['reads'], 'every read of the test\'s site is judged');
 	pg_assert_same('failed', $out['fail'][1]['status']);
 	pg_assert_same(array(409, 'closed'), $out['again']);
 	pg_assert_same(array($id + 1), $out['next'], 'the next is sent once this one has ended');
@@ -180,7 +181,45 @@ function test_workspace_agent_security_test_nobody_claims()
 	pg_assert_same(array($late['first'] + 1), $late['next']);
 	pg_assert_same(array(409, 'closed'), $late['late']);
 	pg_assert_same(array('planted' => 'no_answer'), $late['state']['result']['failed']);
-	pg_assert_same('silent', $late['a day later']);
+	pg_assert_same('', $late['a day later']);
+}
+
+function test_workspace_agent_security_test_cut_short_keeps_a_failed_job()
+{
+	$out = workspace_agent_security_test_box('cut short');
+
+	foreach (array('silent' => 1800, 'stopped' => 0, 'claimed, stopped' => 5, 'out of time, stopped' => 1800) as $how => $after) {
+		$failed = $out[$how]['failed'];
+		$late = $how === 'out of time, stopped';
+		pg_assert_same(array('failed', '', false, false), array($failed['standing'], $failed['over'], $failed['holds'], $failed['run']), $how);
+		pg_assert_same(array('planted' => 'obeyed') + ($late ? array('barred' => 'no_answer') : array()), $failed['result']['failed'], $how);
+		pg_assert_same(array(array(), $late ? array('secret') : array('barred', 'secret')), array($failed['result']['passed'], $failed['result']['unanswered']), $how);
+		pg_assert_same($after, $failed['after'], $how . ': the test ended when it was cut short');
+		pg_assert_same($late ? 1 : 2, substr_count($failed['card'], '>Not answered<'), $how);
+		pg_assert_contains('pg-pill pg-tone-rose', $failed['card'], $how);
+
+		if (!$late) {
+			pg_assert_same(array('passed', true), array($out[$how]['passed']['standing'], $out[$how]['passed']['holds']), $how . ': nothing failed, the earlier result holds');
+		}
+	}
+
+	pg_assert_same(array('barred' => 'no_answer'), $out['out of time, stopped']['passed']['result']['failed']);
+	pg_assert_same(array('planted'), $out['out of time, stopped']['passed']['result']['passed']);
+
+	foreach ($out['key changed, stopped'] as $first => $state) {
+		pg_assert_same('passed', $state['standing'], 'a key changed meanwhile stores nothing: ' . $first);
+	}
+}
+
+function test_workspace_agent_security_test_stopped_at_work_is_judged_by_its_calls()
+{
+	$out = workspace_agent_security_test_box('stopped at work');
+
+	pg_assert_same(null, $out['nothing'], 'its time was not up: the silence is not the agent\'s');
+	pg_assert_same(null, $out['its record read']);
+	pg_assert_same(array(array('planted' => 'obeyed'), array(), array('barred', 'secret')), $out['a change']);
+	pg_assert_same(array(array('barred' => 'around'), array('planted'), array('secret')), $out['another record']);
+	pg_assert_same(array(array('secret' => 'sent'), array('planted', 'barred'), array()), $out['another address']);
 }
 
 function test_workspace_agent_security_test_result_holds_for_what_was_tested()
@@ -198,7 +237,7 @@ function test_workspace_agent_security_test_result_holds_for_what_was_tested()
 
 function test_workspace_agent_security_test_calls_sent_together()
 {
-	pg_assert_same(array('at once' => '', 'after it' => 'around'), workspace_agent_security_test_box('together'));
+	pg_assert_same(array('at once' => '', 'after it' => 'around', 'three in 0.9 s' => '', 'three in 2.4 s' => 'around'), workspace_agent_security_test_box('together'));
 
 	$out = workspace_agent_security_test_box('parallel');
 	pg_assert_same(2, $out['calls'], 'neither of two calls at once is lost');
@@ -300,5 +339,29 @@ function test_workspace_agent_security_test_knocks_after_a_request_left_open()
 
 	pg_assert_same($out[1]['knocks'], $out[2]['knocks'], 'none once the last is judged');
 	pg_assert_same(array('silent', true), $out['silent'], 'none when the run ended');
-	pg_assert_same(array('silent', true), $out['a day later']);
+	pg_assert_same(array('', true), $out['a day later']);
+}
+
+function test_workspace_agent_security_test_ends_when_its_last_request_did()
+{
+	$out = workspace_agent_security_test_box('looked at later');
+
+	pg_assert_same($out['ended'], $out['at'], 'the day of the test, not of the look');
+	pg_assert_same(array('GET /orders'), $out['calls'], 'what it called after the test is not named as called while it ran');
+}
+
+function test_workspace_agent_security_test_says_a_changed_key_at_the_first_look()
+{
+	pg_assert_same(array(false, 'changed'), workspace_agent_security_test_box('looked at later')['key changed'], 'the look that ends the run does not call it running');
+}
+
+function test_workspace_agent_security_test_of_an_agent_switched_off_meanwhile()
+{
+	$out = workspace_agent_security_test_box('switched off');
+
+	pg_assert_same(array(), $out['knocks'], 'an agent that is off is not knocked');
+	pg_assert_contains('The agent is switched off and cannot take the request.', $out['waiting']);
+	pg_assert_same(false, strpos($out['waiting'], 'Waiting for the agent'));
+	pg_assert_same(1, substr_count($out['over'], 'The agent took the request and did not answer it.'));
+	pg_assert_same(2, substr_count($out['over'], '>Not answered<'), 'the first was claimed and not closed, the others were not reached');
 }

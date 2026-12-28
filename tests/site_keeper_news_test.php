@@ -170,9 +170,49 @@ function test_site_keeper_news_what_is_kept_is_bounded()
 	}
 
 	$found = site_keeper_news_test_look(site_keeper_news_test_look(array(), $pages, 1000)['kept'], $more, 2000)['kept'];
+
+	foreach (array_keys($found['sources']) as $url) {
+		for ($n = 0; $n < WS_KEEPER_FEED_ENTRIES; $n++) {
+			$found['sources'][$url]['named'][] = ws_keeper_news_address_mark($url . $n);
+		}
+	}
+
 	pg_assert_true(strlen(ws_keeper_news_pack($found)) <= 65535, 'ten full sources fit the row: ' . strlen(ws_keeper_news_pack($found)));
 	pg_assert_same($found, ws_keeper_news_kept(ws_keeper_news_pack($found)), 'and are read back as they were');
 	pg_assert_same(array(), site_keeper_news_test_look($found, $more, 3000, 'well')['new']);
+}
+
+// The addresses a feed names: on its own host they open, elsewhere the duty's row says where they lie.
+function test_site_keeper_news_the_articles_a_feed_names()
+{
+	$ran = site_keeper_news_test_run(<<<'PHP'
+$items = function ($links) { return array('body' => '<rss><channel>' . implode('', array_map(function ($link) { return '<item><title>T</title><link>' . $link . '</link></item>'; }, $links)) . '</channel></rss>', 'headers' => array('content-type' => 'application/rss+xml')); };
+$old = 'http://c.example/feed.xml'; $duty['web'] = array($a, $b, $old);
+$web[$b] = $items(array('https://b.example/2026/storm?id=1&amp;x=2', 'https://b.example/x/../admin', 'https://cdn.example/9', 'http://b.example/plain', 'https://b.example:8443/port'));
+$web[$old] = $items(array('http://c.example/1'));
+$out['before a look'] = ws_keeper_news_named_by($duty, 'https://b.example/2026/storm?id=1&x=2');
+$start(1000);
+foreach (array('named' => 'https://b.example/2026/storm?id=1&x=2', 'not named' => 'https://b.example/2026/other', 'another query' => 'https://b.example/2026/storm?id=2', 'under it' => 'https://b.example/2026/storm/more', 'climbs' => 'https://b.example/x/../admin',
+	'another host' => 'https://cdn.example/9', 'http of a listed https' => 'http://b.example/plain', 'another port' => 'https://b.example:8443/port', 'http as listed' => 'http://c.example/1', 'its https' => 'https://c.example/1') as $what => $url) { $out[$what] = ws_keeper_news_named_by($duty, $url); }
+$out['another duty'] = ws_keeper_news_named_by(array('ready' => 'blog') + $duty, 'https://c.example/1');
+$out['taken off the list'] = ws_keeper_news_named_by(array('web' => array($a)) + $duty, 'https://c.example/1');
+$web[$b] = $items(array('https://b.example/2026/next')); $start(3000);
+$out['no longer in the feed'] = ws_keeper_news_named_by($duty, 'https://b.example/2026/storm?id=1&x=2');
+$web[$b] = $items(array('https://cdn.example/9', 'https://cdn.example/10')); $pdo->exec("DELETE FROM ws_flow_runs"); $start(5000);
+$away = function () use ($b) { return ws_keeper_news_kept($GLOBALS['rows']['ws_site_keeper_news_a'])['sources'][$b]['away']; };
+$out['away'] = $away();
+$duty['web'][] = 'https://cdn.example/'; $start(7000); $out['listed since'] = $away();
+PHP
+	);
+
+	if ($ran === null) {
+		return;
+	}
+
+	$b = 'https://b.example/feed';
+	pg_assert_same(array('before a look' => '', 'named' => $b, 'not named' => '', 'another query' => '', 'under it' => '', 'climbs' => '', 'another host' => '', 'http of a listed https' => '', 'another port' => '',
+		'http as listed' => 'http://c.example/feed.xml', 'its https' => 'http://c.example/feed.xml', 'another duty' => '', 'taken off the list' => '', 'no longer in the feed' => '', 'away' => 'cdn.example', 'listed since' => ''), $ran);
+	pg_assert_contains('cdn.example', ws_keeper_news_said(array('looked' => 10, 'found' => 5, 'sources' => array($b => array('bad' => '', 'away' => 'cdn.example'))) + ws_keeper_news_kept(''), array($b), 20)[1]);
 }
 
 function test_site_keeper_news_a_source_taken_away_is_forgotten()
@@ -193,10 +233,11 @@ function site_keeper_news_test_run($script)
 	$ran = pg_test_php_run('define("PG_FUNCTIONS_DIR", $pg_dir); require $pg_dir . "/../tests/helpers/sqlite.php";' . "\n" . <<<'PHP'
 $pdo = pg_test_sqlite();
 $pdo->exec("CREATE TABLE ws_flow_runs (id INTEGER PRIMARY KEY AUTOINCREMENT, flow_id INTEGER, status TEXT, started_at INTEGER)");
-$pdo->exec("CREATE TABLE ws_assist_jobs (id INTEGER PRIMARY KEY AUTOINCREMENT, flow_id INTEGER, run_id INTEGER, actor_id INTEGER, status TEXT, outcome TEXT DEFAULT '', log TEXT DEFAULT '', created_at INTEGER)");
+$pdo->exec("CREATE TABLE ws_assist_jobs (id INTEGER PRIMARY KEY AUTOINCREMENT, flow_id INTEGER, run_id INTEGER, actor_id INTEGER, status TEXT, outcome TEXT DEFAULT '', log TEXT DEFAULT '', config TEXT DEFAULT '', created_at INTEGER)");
 $pdo->exec("CREATE TABLE config_text (name TEXT, value TEXT)");
 function pg_schema_has() { return true; }
 function db_q($sql, $values) { $made = $GLOBALS['pdo']->prepare($sql); return $made->execute($values); }
+$pdo->exec("CREATE TABLE ws_ai_changes (id INTEGER PRIMARY KEY AUTOINCREMENT, assist_job_id INTEGER, requested_by INTEGER, action TEXT, status TEXT, fields TEXT)");
 $rows = array(); $asked = array(); $web = array();
 function e($text) { return str_replace("'", "''", (string) $text); }
 function lang($text) { return is_array($text) ? $text['string'] : $text; }
@@ -251,6 +292,10 @@ $job(8260, 'done', 'changed', '[{"kind":"stopped"}]');
 $out['it was cut'] = $start(10000);
 $job(10060, 'waiting', '');
 $out['its draft waits for a person'] = $start(11800);
+$web[$b] = $feed(array(3 => 'A new pier opens', 2 => 'Snow closes the pass', 1 => 'Tea week begins')); $web[$a] = $page(array('A storm closes the harbour tonight', 'The ferry sails again from Monday'));
+$out['both new'] = $start(12000); $job(12060, 'done', 'nothing'); $pdo->exec("UPDATE ws_assist_jobs SET config = '" . json_encode(array('news_unread' => array($b))) . "' WHERE created_at = 12060");
+$out['one could not be read'] = array($start(13000), array_map('count', array_column(ws_keeper_news_kept($rows['ws_site_keeper_news_a'])['sources'], 'wait')));
+$job(13060, 'done', 'nothing'); $start(13500);
 $asked = array();
 $out['others'] = array($start(13600, array('by_hand' => true)), $start(13600, array('event' => 'order.created')), $start(13600, array('start_key' => 'wake:3')), $asked);
 $duty['ready'] = '';
@@ -276,12 +321,38 @@ PHP
 		'it failed'                    => '',
 		'it was cut'                   => '',
 		'its draft waits for a person' => $nothing,
+		'both new'                     => '',
+		'one could not be read'        => array('', array(0, 1)),
 		'others'                       => array('', '', '', array()),
 		'another duty'                 => array('', array()),
 		'no address'                   => 'It has no address to follow.',
 		'a duty is removed'            => array('ws_site_keeper_news_a', 'ws_site_keeper_stops'),
 		'the keeper is removed'        => array('ws_site_keeper_stops'),
 	), $out);
+}
+
+// It wrote of the first matter, then failed: the second comes again alone.
+function test_site_keeper_news_a_run_that_wrote_and_then_failed()
+{
+	$out = site_keeper_news_test_run(<<<'PHP'
+$entry = function ($n) { return '<item><title>Matter ' . $n . '</title><link>https://b.example/feed/' . $n . '?a=1&amp;b=2</link></item>'; };
+$items = function ($list) use ($entry) { return array('body' => '<rss><channel>' . implode('', array_map($entry, $list)) . '</channel></rss>', 'headers' => array('content-type' => 'application/rss+xml')); };
+$waits = function () use ($b) { return count(ws_keeper_news_kept($GLOBALS['rows']['ws_site_keeper_news_a'])['sources'][$b]['wait']); };
+$wrote = function ($status, $n) use ($pdo) { $pdo->prepare("INSERT INTO ws_ai_changes (assist_job_id, requested_by, action, status, fields) SELECT MAX(id), ?, 'create', ?, ? FROM ws_assist_jobs")->execute(array(PG_SITE_KEEPER_ID, $status, json_encode(array(array('name' => 'form', 'from' => null, 'to' => 4), array('name' => 'answers', 'from' => null, 'to' => array('headline' => 'Matter ' . $n, 'body' => '<p>Sources: <a href="https://b.example/feed/' . $n . '?a=1&amp;b=2">b</a></p>')))))); };
+$web[$b] = $items(array(1)); $start(1000);
+$web[$b] = $items(array(3, 2, 1)); $start(2800); $out['two new'] = $waits();
+$job(2860, 'failed', 'failed'); $wrote('applied', 3); $wrote('dismissed', 2);
+$out['texts'] = array_map(function ($one) { return array_keys($one); }, ws_keeper_news_texts('1 = 1'));
+$out['the other alone'] = array($start(4600), $waits());
+$job(4660, 'done', 'changed'); $wrote('pending', 2);
+$out['both told'] = $start(6400) !== '';
+$web[$b] = $items(array(3, 2)); $out['and later'] = $start(8200) !== '';
+PHP
+	);
+
+	if ($out !== null) {
+		pg_assert_same(array('two new' => 2, 'texts' => array(array('headline', 'body')), 'the other alone' => array('', 1), 'both told' => true, 'and later' => true), $out);
+	}
 }
 
 function test_site_keeper_news_sources_that_misbehave()
@@ -351,11 +422,17 @@ function test_site_keeper_news_the_person_lists_the_addresses()
 	pg_assert_same(array('https://notes.example/feed'), $with['duties'][0]['pictures'], 'the person\'s tick alone, on a listed address');
 	pg_assert_same(array(), $plan['duties'][0]['pictures'], 'off at first');
 	pg_assert_same(array(true, false, false), array(ws_keeper_news_pictures_may($with['duties'][0], 'https://notes.example/feed/a.jpg'), ws_keeper_news_pictures_may($with['duties'][0], 'https://paper.example/news/a.jpg'), ws_keeper_news_pictures_may(null, 'https://notes.example/feed')));
+	pg_assert_same(true, ws_keeper_news_pictures_may($with['duties'][0], 'https://notes.example/images/a.jpg'), 'whatever its path');
 	pg_assert_same(array('pictures'), array_column(ws_keeper_plan_difference($plan, $with), 'code'), 'a new tick is allowed anew');
 	pg_assert_same(array(), ws_keeper_plan_difference($with, $plan));
 	pg_assert_same(array(), ws_keeper_plan_narrow($with, array('duties' => array('a' => array('pictures' => array('https://notes.example/feed')))))['duties'][0]['pictures'], 'a tick is taken away alone');
 	pg_assert_same(array(array('https://paper.example/news'), array()), array_values(array_intersect_key(ws_keeper_plan_narrow($with, array('duties' => array('a' => array('web' => array('https://notes.example/feed')))))['duties'][0], array('web' => 1, 'pictures' => 1))));
 	pg_assert_same(array(), ws_keeper_duty(array('ready' => 'news', 'web' => array(), 'pictures' => array('https://notes.example/feed')))['pictures'], 'a source taken away takes its tick with it');
+
+	$tokens = function ($ready, $web) use ($entry, $lists) {
+		return ws_keeper_plan_check(array('duties' => array(array('duty' => 1, 'tokens' => 20000, 'web' => $web) + $entry)), array(array('key' => 'a', 'ready' => $ready, 'text' => 'Write from https://paper.example/ a post.', 'sources' => $web)), $lists, 'ai')['duties'][0]['tokens_run'];
+	};
+	pg_assert_same(array(26000, 26000, 20000, 20000), array($tokens('news', array('https://paper.example/')), $tokens('blog', array('https://paper.example/')), $tokens('blog', array()), $tokens('', array('https://paper.example/'))), 'a reading call for each address is in the estimate');
 
 	$none = ws_keeper_plan_check(array('duties' => array(array('duty' => 1) + $entry)), array(array('sources' => array()) + $input[0]), $lists, 'ai')['duties'][0];
 	pg_assert_same(array(array(), false, array(lang('It has no address to follow.'))), array($none['web'], $none['can'], $none['cannot']));
@@ -374,4 +451,25 @@ function test_site_keeper_news_the_duty_says_when_it_looked()
 	pg_assert_contains('a.example', $said[2]);
 	pg_assert_contains(lang('moved to another address'), $said[2]);
 	pg_assert_contains(ws_seen_ago_words(3000, 5000), ws_keeper_news_said(array('found' => 3000) + $kept, array(), 5000)[0]);
+}
+
+// A picture lies where the site keeps its pictures, seldom under the address
+// that is followed: its host and port decide, not its path.
+function test_site_keeper_news_picture_host()
+{
+	foreach (array('https://paper.example/feed.xml', 'https://paper.example/feed?type=rss', 'https://paper.example/news/', 'https://paper.example/') as $tick) {
+		$duty = array('pictures' => array($tick));
+		pg_assert_same(true, ws_keeper_news_pictures_may($duty, 'https://paper.example/images/a.jpg?w=1600'), $tick);
+		pg_assert_same(true, ws_keeper_news_pictures_may($duty, 'https://paper.example/news/a.jpg'), $tick);
+
+		foreach (array('https://cdn.paper.example/a.jpg', 'https://paper.example.net/a.jpg', 'https://paper.example:8443/a.jpg', 'http://paper.example/a.jpg', 'https://paper.example/images/../a.jpg', 'https://paper.example/images/%2e%2e/a.jpg', '') as $url) {
+			pg_assert_same(false, ws_keeper_news_pictures_may($duty, $url), $tick . ' ' . $url);
+		}
+	}
+
+	pg_assert_same(true, ws_keeper_news_pictures_may(array('pictures' => array('http://paper.example/feed')), 'https://paper.example/a.jpg'), 'listed as http, read over https');
+	pg_assert_same(true, ws_keeper_news_pictures_may(array('pictures' => array('https://paper.example:8443/feed')), 'https://paper.example:8443/a.jpg'));
+	pg_assert_same(false, ws_keeper_news_pictures_may(array('pictures' => array('https://paper.example:8443/feed')), 'https://paper.example/a.jpg'));
+	pg_assert_same(false, ws_keeper_news_pictures_may(array('pictures' => array('')), 'https://paper.example/a.jpg'));
+	pg_assert_same(false, ws_keeper_news_pictures_may(array('pictures' => array()), 'https://paper.example/a.jpg'));
 }

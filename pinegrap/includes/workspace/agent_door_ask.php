@@ -86,6 +86,39 @@ function ws_agent_door_ask_write($agent, $before, $row)
 }
 
 /**
+ * The door was set another way while a request waited, so its card must not
+ * write over it any more: a person's save decides the request, the agent's
+ * own setting takes it back. The card stays while the asked door still lacks
+ * its token.
+ *
+ * @param array  $agent id, app_id
+ * @param string $kind  the door set now: poll | push
+ * @param string $url
+ * @param bool   $token was a token written with it
+ * @param int    $by    who saved it, 0 for the agent itself
+ * @param int    $now
+ */
+function ws_agent_door_ask_overtaken($agent, $kind, $url, $token, $by, $now)
+{
+    $ask = ws_agent_door_ask_of($agent, $now);
+
+    if ($ask['state'] !== 'waiting') {
+        return;
+    }
+
+    if ((int) $by <= 0) {
+        ws_agent_door_ask_write($agent, $ask, array('state' => ''));
+        return;
+    }
+
+    $same = ((string) $kind === 'push') && (trim((string) $url) === (string) $ask['address']);
+
+    if (!$same || $token) {
+        ws_agent_door_ask_write($agent, $ask, array('state' => $same ? 'saved' : 'dismissed', 'by' => (int) $by, 'decided' => (int) $now));
+    }
+}
+
+/**
  * What the agent's call asks for, or its refusal. Pure but for lang().
  *
  * @param array $params   address, token, reason, channel_id

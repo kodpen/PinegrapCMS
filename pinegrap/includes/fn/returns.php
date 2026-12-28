@@ -6292,6 +6292,29 @@ function pg_return_refund_waiting_text($plan = array())
 }
 
 /**
+ * The units of a return whose money has not gone back yet. The order screen's
+ * refund by lines names units too; only those that cannot be other pieces of
+ * the same line are left out, so a line refunded in part keeps its suggestion
+ * as long as enough of it is left. Pure.
+ *
+ * @param array $quantities pg_return_refund_quantities()
+ * @param array $sold       order item id => quantity of the line
+ * @param array $counts     pg_credit_points_lines_counted(), the return left out
+ * @return array order item id => quantity, as $quantities or less
+ */
+function pg_return_units_open(array $quantities, array $sold, array $counts)
+{
+    foreach ($quantities as $item_id => $count) {
+        if (((int) ($counts[$item_id]['screen'] ?? 0) > 0) && isset($sold[$item_id])) {
+            $quantities[$item_id] = min((int) $count,
+                max(0, (int) $sold[$item_id] - pg_credit_points_units_taken($sold[$item_id], $counts[$item_id])));
+        }
+    }
+
+    return $quantities;
+}
+
+/**
  * What a refund of a return would be: what is left to give back on the order,
  * whether the payment's driver can give it back, and the amount the goods
  * come to. With the ERP on, the amount is the ERP's own figure for the same
@@ -6315,7 +6338,9 @@ function pg_return_refund_waiting_text($plan = array())
  *                    kept (pg_return_kept_of_return()), exchanged (what of it
  *                    paid the order the return was exchanged into), given
  *                    (what a refund of this return gave back already), rest
- *                    (the estimate less the two), suggested, part (null, or
+ *                    (the estimate less the three), went (what of the
+ *                    estimate the order screen's refunds by lines gave back
+ *                    already), suggested, part (null, or
  *                    for an order paid in part
  *                    received, kept and open of pg_return_refund_most(),
  *                    with invoice_id), erp (invoice_id, invoice_number,
@@ -6345,7 +6370,8 @@ function pg_return_refund_plan($return)
     // What a return paid of this order goes back by hand with a return of its
     // lines; what its buyer still owes has not come in.
     $return_paid = pg_order_return_paid($order);
-    $total = pg_order_money_asked($order) + $return_paid;
+    // Goods credited on a return invoice before the payment were never paid for.
+    $total = pg_order_money_asked($order) + $return_paid - pg_order_credited_unpaid($order);
     $remaining = pg_return_refund_payment_left(($counter_received === null) ? $total : min($total, $counter_received), $refunded, $waiting && ($return_paid <= 0));
     // orders.total has the gift card part taken off already: what the cards
     // and store credit gave, less what a return gave back of it, can still
@@ -6377,6 +6403,17 @@ function pg_return_refund_plan($return)
     // return invoice; the others give what they come to, less their kept parts.
     $figures = pg_return_refund_figures((int) $return['id'], $order, array_diff_key($quantities, $kept['whole']));
     $estimate = max(0, $figures['estimate'] - $kept['amount'] + array_sum($kept['whole']));
+    // Pieces the order screen's refund by lines gave the money of already: a
+    // refund of this return would give it a second time.
+    $went = 0;
+    $open = pg_return_units_open($quantities, array_column($figures['lines'], 'quantity', 'id'),
+        pg_credit_points_lines_counted((int) $order['id'], (int) $return['id']));
+
+    if ($open !== $quantities) {
+        $still = pg_return_refund_figures((int) $return['id'], $order, array_filter(array_diff_key($open, $kept['whole'])));
+        $went = $estimate - min($estimate, max(0, $still['estimate'] - $kept['amount'] + array_sum($kept['whole'])));
+    }
+
     $lines = $figures['lines'];
     $step = $figures['step'];
     $source = $figures['source'];
@@ -6433,7 +6470,7 @@ function pg_return_refund_plan($return)
     // what an earlier refund of it gave already.
     $exchanged = pg_order_return_paid_now((int) ($return['exchange_order_id'] ?? 0));
     $given = ((int) ($return['refunded_at'] ?? 0) > 0) ? max(0, (int) ($return['refund_amount'] ?? 0)) : 0;
-    $rest = max(0, (int) $estimate - $exchanged - $given);
+    $rest = max(0, (int) $estimate - $went - $exchanged - $given);
 
     return array(
         'order'        => array(
@@ -6460,6 +6497,7 @@ function pg_return_refund_plan($return)
         'kept'             => $kept,
         'exchanged'        => $exchanged,
         'given'            => $given,
+        'went'             => $went,
         // What the return is still worth, whatever is left on the order.
         'rest'             => $rest,
         // The form opens on the driver when there is one, which can give
@@ -7801,19 +7839,7 @@ function pg_return_remind_refunds($today = '')
  */
 function pg_return_reminder_job_switch_on()
 {
-    if (!function_exists('pg_cron_dispatch_list') || !defined('JOB_DISPATCH_ENABLED') || !JOB_DISPATCH_ENABLED) {
-        return false;
-    }
-
-    $list = pg_cron_dispatch_list();
-
-    if (in_array('return_reminder_job', $list, true)) {
-        return true;
-    }
-
-    $list[] = 'return_reminder_job';
-
-    db("UPDATE config SET job_dispatch = '" . e(implode(',', $list)) . "'");
-
-    return true;
+    // Once the job has run it was in the list: gone from it, a person switched
+    // it off, and the next return does not bring it back.
+    return pg_cron_job_join('return_reminder_job', pg_cron_job_ran('return_reminder_job'));
 }

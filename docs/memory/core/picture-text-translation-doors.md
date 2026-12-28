@@ -5,12 +5,12 @@ module: picture_translation
 ---
 
 ## Where does a language's picture sit?
-- Always in its source's folder: the page pass joins it only there (`p.folder = f.folder`), so `get_file.php` serves it with the source's rights. Found only through `file_translation.picture_file_id`, hidden from file lists (`picture-text-translation-draw-server.md`) and, since #14717, from the dashboard's largest files, images to optimize and the Files card's newest files; its size ring still counts it.
-- An animation's or a video's copy is kept by the same `pg_picture_tr_keep()` with its own extension, so every door below takes it as a still's.
+- Always in its source's folder: the page pass joins it only there (`p.folder = f.folder`), so `get_file.php` serves it with the source's rights. Found only through `file_translation.picture_file_id`, hidden from file lists (`picture-text-translation-draw-server.md`) and, since #14717, from the dashboard's largest files, images to optimize and the Files card's newest files; its size ring counts it.
+- An animation's or a video's copy is kept by the same `pg_picture_tr_keep()`, so every door takes it as a still's.
 - Left: the External API's files list still lists a language's picture.
 
 ## What does a move do?
-- `pg_picture_tr_follow($file_ids)` after the write moves each picture out of place to its source's folder (pure rule `pg_picture_tr_follow_moves()`) and marks the page cache. Called by File Manager's move (`pg_explorer_handle_move()`), the file window's save, a restore or drag out of the Recycle Bin (`handle_recycle.php`), Edit File and Edit Selected Files (`edit_files.php`), All Design Files' Folder cell.
+- `pg_picture_tr_follow($file_ids)` after the write moves each picture out of place to its source's folder (pure rule `pg_picture_tr_follow_moves()`) and marks the page cache. Called by File Manager's move (`pg_explorer_handle_move()`), the file window's save, a restore or drag out of the Recycle Bin (`handle_recycle.php`), Edit File, Edit Selected Files (`edit_files.php`), All Design Files' Folder cell, an assistant's card (`ws_change_write_file()`, #22705).
 - While the source is in the Recycle Bin (`pg_folder_binned()`) its picture stays where it was, out of the bin's list; a restore anywhere brings it along.
 - The External API cannot move a file; a Workspace channel's folder takes only files with folder 0.
 

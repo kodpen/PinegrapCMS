@@ -200,6 +200,12 @@ function ws_assist_picture_missing()
     return 'There is no such picture in this job. Give the id of one it made (m1), or a photo as {"source", "id"} from find_photos. Nothing was proposed.';
 }
 
+/** The one answer to a source's picture given to anything but a new record. */
+function ws_assist_picture_source_only()
+{
+    return 'A picture taken from a source goes only on a new record of a collection (propose_record), where its source is written under it. Nothing was proposed.';
+}
+
 /**
  * The values a job gives a kind's fields, its pictures as their ids: a made
  * one given by id, by name or by address, a photo by its source and id.
@@ -260,7 +266,12 @@ function ws_assist_picture_fields($row, &$state, $job, $type, $fields)
 
         foreach ($value as $at => $part) {
             if (is_array($part) && isset($part['source'])) {
-                $chosen = ws_assist_picture_choose($row, $state, $job, $part);
+                if ($part['source'] === 'page') {
+                    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_source_picture.php');
+                    $chosen = ($type === 'record_new') ? ws_source_picture_take($row, $state, $job, $part) : array('error' => ws_assist_picture_source_only());
+                } else {
+                    $chosen = ws_assist_picture_choose($row, $state, $job, $part);
+                }
 
                 if (isset($chosen['error'])) {
                     return $chosen;
@@ -285,6 +296,10 @@ function ws_assist_picture_fields($row, &$state, $job, $type, $fields)
             }
 
             $value[$at] = ($own !== false) ? (string) $own : $part;
+
+            if (($type !== 'record_new') && !empty($list[$value[$at]]['from'])) {
+                return array('error' => ws_assist_picture_source_only());
+            }
         }
 
         $fields[$name] = ($shape === 'many') ? array_values(array_unique($value)) : (in_array($shape, array('one', 'page'), true) ? reset($value) : $value);
@@ -407,7 +422,7 @@ function ws_assist_picture_args($row, &$state, $job, $args)
                 return array('error' => 'chain[' . $at . ']: ' . $read['error']);
             }
 
-            $args['chain'][$at]['fields'] = $read['fields'];
+            $args['chain'][$at]['fields'] = ws_assist_picture_sources_stay((string) $step['type'], (int) ($step['id'] ?? 0), $read['fields']);
         }
 
         return $args;
@@ -421,6 +436,8 @@ function ws_assist_picture_args($row, &$state, $job, $args)
         return $read;
     }
 
+    $read['fields'] = ws_assist_picture_sources_stay(strtolower(trim((string) ($args['type'] ?? ''))), (int) ($args['id'] ?? 0), $read['fields']);
+
     // Written back only where a picture was read, in the shape it came.
     if ($read['fields'] !== (array) $sent) {
         $single = (count($read['fields']) === 1) && empty($args['fields']);
@@ -428,6 +445,26 @@ function ws_assist_picture_args($row, &$state, $job, $args)
     }
 
     return $args;
+}
+
+/**
+ * The fields of a change with the source lines its record's texts hold
+ * (assist_source_picture.php).
+ *
+ * @param string $type
+ * @param int    $record_id
+ * @param array  $fields
+ * @return array
+ */
+function ws_assist_picture_sources_stay($type, $record_id, $fields)
+{
+    if (($type !== 'form') && ($type !== 'record_translation')) {
+        return $fields;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_source_picture.php');
+
+    return ($type === 'form') ? ws_source_pictures_stay($record_id, $fields) : array_map('ws_source_pictures_translated', $fields);
 }
 
 /**
@@ -486,6 +523,7 @@ function ws_assist_pictures_lay($viewer, $change, $laid)
     $said = array();
     $again = false;
     $left = array();
+    $from = array();
 
     foreach ($fields as $at => $item) {
         $name = (string) ($item['name'] ?? '');
@@ -522,6 +560,7 @@ function ws_assist_pictures_lay($viewer, $change, $laid)
             }
 
             $put[$id] = $one;
+            $from[] = (string) ($one['from'] ?? '');
             $said[] = $one['name'] . (($one['credit'] !== '') ? ' (' . $one['credit'] . ')' : '');
         }
 
@@ -547,6 +586,19 @@ function ws_assist_pictures_lay($viewer, $change, $laid)
 
             list($fields, $values) = $credited;
         }
+    }
+
+    // The source of a picture taken from one is written by code.
+    if (array_filter($from)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_source_picture.php');
+        $named = ((string) $change['record_type'] === 'record_new') ? ws_source_pictures_named($fields, $values, array_values(array_unique(array_filter($from)))) : array('error' => lang('A picture taken from a source goes only on a new record.'));
+
+        if (isset($named['error'])) {
+            return $named;
+        }
+
+        $fields = $named['fields'] ?? $fields;
+        $values = $named['values'] ?? $values;
     }
 
     // A file put on a record or a page is asked of as any file is.
@@ -634,6 +686,16 @@ function ws_assist_picture_put($job_id, $id, $user, $until, $shape = 'many')
 {
     $one = ws_assist_picture_list($job_id)[$id] ?? null;
     $photo = ($id[0] === 'p');
+
+    // The tick at its source is asked again as it is put.
+    if (!empty($one['from'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_source_picture.php');
+
+        if (!ws_source_picture_may((array) ws_assist_job((int) $job_id), (string) $one['source_url'], (string) $one['from'], (string) ($one['feed'] ?? ''))) {
+            return array('error' => lang('The pictures of this source may no longer be used.'));
+        }
+    }
+
     $source = !$one ? array('error' => lang('A picture of this change is no longer there.')) : ($photo ? array('sum' => '') : ws_assist_picture_made($one, $user));
 
     if (isset($source['error'])) {
@@ -680,18 +742,25 @@ function ws_assist_picture_put($job_id, $id, $user, $until, $shape = 'many')
     $file_id = (int) db_value("SELECT id FROM files WHERE name = '" . e($name) . "'");
     $size = ($shape === 'places') ? @getimagesize(pg_file_local_copy($file_id)) : false;
 
-    return array('id' => $id, 'name' => $name, 'alt' => (string) ($one['alt'] ?? ''), 'credit' => ws_assist_picture_credit($one),
+    return array('id' => $id, 'name' => $name, 'alt' => (string) ($one['alt'] ?? ''), 'credit' => ws_assist_picture_credit($one), 'from' => (string) ($one['from'] ?? ''),
         'file_id' => $file_id, 'url' => PATH . encode_url_path($name), 'width' => (int) ($size[0] ?? 0), 'height' => (int) ($size[1] ?? 0));
 }
 
 /**
- * The line a photo is credited with, '' for a made picture.
+ * The line a photo is credited with, a source's picture by its site; '' for a
+ * picture the job drew.
  *
  * @param array $one
  * @return string
  */
 function ws_assist_picture_credit($one)
 {
+    if (!empty($one['from'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_source_picture.php');
+
+        return lang('Picture:') . ' ' . ws_source_picture_host($one['from']);
+    }
+
     if (empty($one['credit'])) {
         return '';
     }

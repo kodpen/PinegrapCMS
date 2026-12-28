@@ -735,6 +735,7 @@ function _render_system_widget_order_form($tree_json, $widget_id, $cfg = array()
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_only.php');
     $products = pg_preorder_label_rows(pg_event_ticket_only_rows(_pg_of_products($setting('product_group_id')), $layout === 'list'));
     $discounted = $products ? get_discounted_product_prices() : array();
+    pg_market_prices_read($products);
     $shippable = false;
     foreach ($products as $i => $p) {
         $products[$i]['available'] = pg_of_product_available($p);

@@ -27,7 +27,7 @@ description: Site keeper, what is made firm before a step starts: the guards tri
 
 ## Which plans must land first?
 - The security test (`agent-security-test.md`, XM steps): before SK5, since no assistant runs alone untested.
-- A job's tools (`flow-job-same-abilities.md`, FJ steps): before the article and page duties (SK11, SK18).
+- Built: a job's tools (`workspace-flows-assist-abilities.md`); before SK11 and SK18.
 - Web search and the look back (`assistant-looks-back.md`, ALB steps): before SK11.
 - The memory kinds (`workspace/assistant-memory-overview.md`): before the notebook (SK10).
 - Proof: the steps are on `development`; the keeper's step names the PR it rests on.

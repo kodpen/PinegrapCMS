@@ -442,3 +442,17 @@ function test_user_form_keeps_rights_on_binned_folders()
 	pg_assert_contains('AND aclfolder_folder NOT IN (', $save, 'the delete leaves them');
 	pg_assert_contains('pg_user_form_written_folders(', $save, 'the insert passes them');
 }
+
+// A folder restored from the Recycle Bin while the form was open is in none
+// of its trees: the save must not read the missing boxes as "no rights".
+function test_user_form_keeps_the_rights_on_a_folder_it_did_not_show()
+{
+	pg_assert_same(array(299), pg_user_form_unshown_folders(array('folders_shown' => '1,286,290'), array('1', '286', '290', '299')), 'the folder that came back since');
+	pg_assert_same(array(), pg_user_form_unshown_folders(array('folders_shown' => '1,286'), array(1, 286)), 'nothing changed meanwhile');
+	pg_assert_same(array(), pg_user_form_unshown_folders(array(), array(1, 286)), 'a caller without the field writes every folder');
+
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/user_form.php');
+	$save = substr($source, strpos($source, 'function pg_user_form_save_access('));
+	pg_assert_contains('$replace ? pg_user_form_unshown_folders($post, $folder_ids) : array()', substr($save, 0, 1500));
+	pg_assert_contains('pg_user_form_folders_shown_field($user)', pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_user.php'), 'the form tells what it shows');
+}

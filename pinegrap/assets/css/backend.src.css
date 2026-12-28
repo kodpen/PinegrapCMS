@@ -49015,6 +49015,27 @@ body.workspace.workspace_site_keeper .ws-shell-main {
   min-height: 5rem;
   max-height: 20rem;
 }
+/* The addresses a duty follows: an address with its remove button, and under
+   it whether its pictures may be used. */
+.ws-keeper-sources {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin-top: 12px;
+}
+.ws-keeper-source {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 8px;
+}
+.ws-keeper-source-tick {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.875rem;
+}
 .ws-keeper-times {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 10rem));
@@ -49753,6 +49774,9 @@ button.pg-var-chip:focus-visible {
 .connections-drawer > .drawer-body {
   gap: 0;
   padding: 0;
+}
+.connections-drawer-said {
+  margin: 16px 20px;
 }
 .connections-drawer > .drawer-footer {
   display: flex;

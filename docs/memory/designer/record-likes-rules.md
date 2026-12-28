@@ -15,10 +15,10 @@ module: record_likes
 - `pg_record_like_facts($page_id, $record_id)`: the page's view access (`pg_page_view_access()`), then the page's Form Item View (`pg_sw_record_comment_context()`): its access setting and filters. A record staff see only as a preview of one not live answers `not_found`. A classic form item view page takes no like.
 
 ## Which switch turns likes on?
-- Key `likes` in the Form Item View's `system_region_config` (true, '1' or 1), read by `pg_record_likes_switch()`; a widget without it takes none. The designer draws no control for it yet: that is RL2.
+- Key `likes` in the Form Item View's `system_region_config` (true, '1' or 1), read by `pg_record_likes_switch()`; a widget without it takes none. The switch, the button and the count: `record-likes-page.md`.
 
 ## How does a like reach the site?
-- `record_like.php`, POST only: `page_id`, `record_id`, `action` like|unlike, `token`, `send_to`. With `X-Requested-With: XMLHttpRequest`: JSON `{record_id, liked, count}` (count as text) or `{error, message}` with a status (codes in the file's header); a plain form goes back to `send_to`.
+- `record_like.php`, POST only: `page_id`, `record_id`, `action` like|unlike, `token`, `send_to`. With `X-Requested-With: XMLHttpRequest`: JSON `{record_id, liked, count, shown}` (count as text, shown as the page writes it, '' at none) or `{error, message}` with a status (codes in the file's header); a plain form goes back to `send_to`.
 - Order: method, token, request, table, rule, limit, write. The action is named, never a toggle; a like already there changes nothing (`INSERT IGNORE`), and the row is written from the record's own, so a deleted record gets none.
 - Limit: that of comment likes, 30 in 60 s an account, in a bucket of its own (`pg_like_throttled()`, rule `rate-record-like`).
 - Not in `pg_page_cache_request_dirties()`: a stored page shows the new count after the TTL. A signed-in member's page is never stored.
@@ -28,4 +28,4 @@ module: record_likes
 - `pg_record_likes_forget_user()`: `pg_user_delete()`; a personal data erasure deletes by `user_id` (its entry `record_likes`). The export has a section `record_likes` (record, form, time).
 - Merging contacts moves no account, so likes stay.
 
-Related: docs/memory/designer/comment-likes.md, docs/memory/designer/record-list-order-by-stars.md
+Related: docs/memory/designer/record-likes-page.md, docs/memory/designer/record-likes-lists.md, docs/memory/designer/comment-likes.md, docs/memory/designer/record-list-order-by-stars.md

@@ -309,8 +309,12 @@ function ws_assist_claude_brief($row, $as = null, $rules = false)
             return $fail(lang('Site Settings do not let this record be sent to an outside assistant.'));
         }
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_customers.php');
+        $fields = ws_keeper_answer($row, 'read_record', array('type' => (string) $item['record_type'], 'id' => (int) $item['record_id']), $fields);
+        $told = pg_user_id_is_keeper($job['actor_id'] ?? 0) ? array('title' => (string) ($fields['name'] ?? '')) : array();
+
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_record_note.php');
-        $record = ws_assist_record_brief($item, ws_ai_record_text((string) $item['record_type'], $fields))
+        $record = ws_assist_record_brief($told + $item, ws_ai_record_text((string) $item['record_type'], $fields))
             . "\n" . ws_ai_record_note((string) $item['record_type'], (int) $item['record_id'], false, array());
     }
 
@@ -326,6 +330,7 @@ function ws_assist_claude_brief($row, $as = null, $rules = false)
     // from earlier runs, and that nobody is there to ask.
     if (ws_keeper_outside_is($job)) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_waiting.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_twins.php');
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_context.php');
         $kinds = ws_keeper_outside_kinds($kinds, ws_keeper_job_duty($job));
         $woke = '';
@@ -335,7 +340,7 @@ function ws_assist_claude_brief($row, $as = null, $rules = false)
             return $told;
         });
         $brief .= ws_keeper_outside_words($woke);
-        $brief .= ws_keeper_waiting_brief(ws_keeper_waiting(), (string) $job['node_id'], ws_keeper_waiting_max(pg_config_text(WS_KEEPER_WAITING_ROW)));
+        $brief .= ws_keeper_waiting_brief(ws_keeper_waiting_titled(ws_keeper_waiting()), (string) $job['node_id'], ws_keeper_waiting_max(pg_config_text(WS_KEEPER_WAITING_ROW)));
         $handover = $as['handover'] ?? 'ws_assist_claude_handover_text';
         $as['handover'] = function ($parts) use ($handover) {
             return ws_keeper_outside_handover(call_user_func($handover, $parts));

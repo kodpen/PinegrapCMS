@@ -833,10 +833,26 @@ function ws_agent_undo_open($row, $now, $types = null)
 define('WS_AGENT_UNDO_WRITE_SECONDS', 10);
 
 /**
+ * The kinds an agent may make at once and whose deletion is final (no
+ * recycle bin), by the column that keeps their last change. A new kind of
+ * that sort is added here. Pure.
+ *
+ * @return array kind => column
+ */
+function ws_agent_undo_stamps()
+{
+    return array_fill_keys(array('contact', 'offer', 'product_new', 'shipping_method', 'shipping_zone', 'country', 'state', 'arrival_date', 'referral_source'), 'timestamp')
+        + array_fill_keys(array('calendar_event', 'record_new', 'product_attribute', 'ship_date_adjustment', 'verified_address', 'menu_item', 'calendar',
+            'contact_group', 'event_location', 'ad', 'auto_dialog'), 'last_modified_timestamp')
+        + array_fill_keys(array('own_plan', 'note_group', 'board_column'), 'updated_at')
+        + array('folder' => 'folder_timestamp');
+}
+
+/**
  * Whether somebody changed a record an agent made since it was made, read
  * from the record's last-change time. Only for the kinds whose deletion is
- * final (no recycle bin): undoing their creation would delete a person's
- * later edits with it, also of fields the agent did not write. Pure.
+ * final (ws_agent_undo_stamps()): undoing their creation would delete a
+ * person's later edits with it, also of fields the agent did not write. Pure.
  *
  * @param string $type
  * @param array  $record the record as ws_change_record() reads it
@@ -845,14 +861,27 @@ define('WS_AGENT_UNDO_WRITE_SECONDS', 10);
  */
 function ws_agent_undo_touched($type, $record, $decided_at)
 {
-    $columns = array('contact' => 'timestamp', 'calendar_event' => 'last_modified_timestamp', 'own_plan' => 'updated_at');
-    $column = $columns[(string) $type] ?? '';
+    $column = ws_agent_undo_stamps()[(string) $type] ?? '';
 
     if (($column === '') || !isset($record[$column])) {
         return false;
     }
 
     return (int) $record[$column] > ((int) $decided_at + WS_AGENT_UNDO_WRITE_SECONDS);
+}
+
+/**
+ * Whether a record an agent made has since been given records that its
+ * deletion takes with it and its own last-change time does not tell: a
+ * country's states.
+ *
+ * @param string $type
+ * @param int    $id
+ * @return bool
+ */
+function ws_agent_undo_filled($type, $id)
+{
+    return ((string) $type === 'country') && ((int) db_value("SELECT COUNT(*) FROM states WHERE country_id = '" . (int) $id . "'") > 0);
 }
 
 /**
@@ -947,16 +976,32 @@ function ws_agent_apply_within_tier($viewer, $request_id, $agent_key, $channel)
 }
 
 /**
+ * Whether the site itself may take a change back with a way back of its own:
+ * a page or a post that a run of the Site keeper put on the site, in the Site
+ * keeper's name. No right is asked, as the page only leaves the site. Pure.
+ *
+ * @param array $viewer
+ * @param array $change ws_ai_changes row
+ * @return bool
+ */
+function ws_agent_undo_by_site($viewer, $change)
+{
+    return pg_user_id_is_keeper($viewer['id'] ?? 0) && pg_user_id_is_keeper($change['requested_by'] ?? 0) && ((string) ($change['applied_by_kind'] ?? '') === 'assist')
+        && ((int) ($change['assist_job_id'] ?? 0) > 0) && in_array((string) $change['record_type'], array('page_publish', 'form'), true);
+}
+
+/**
  * Whether the person may put back a change an agent or an assistant's job
  * applied at once: a member who may post in the channel and change that
  * kind of record, within 7 days, with a way back. Whether the record still
  * holds what was written is laid against it as the undo runs.
  *
- * @param array $viewer
- * @param int   $change_id
+ * @param array      $viewer
+ * @param int        $change_id
+ * @param array|null $reverse   the way back, where the caller knows it (ws_agent_change_undo())
  * @return array ok, error, status, change, channel, reverse
  */
-function ws_agent_change_undo_check($viewer, $change_id)
+function ws_agent_change_undo_check($viewer, $change_id, $reverse = null)
 {
     $refuse = function ($error, $status) {
         return array('ok' => false, 'error' => $error, 'status' => $status, 'change' => null, 'channel' => null, 'reverse' => null);
@@ -975,12 +1020,18 @@ function ws_agent_change_undo_check($viewer, $change_id)
     $channel = ((int) $change['channel_id'] > 0) ? ws_channel($change['channel_id']) : null;
 
     // On a task, as its changes are applied: by whoever may see it, with no
-    // decision in a channel.
-    if (!ws_change_place_open($viewer, $change)) {
+    // decision in a channel. The site itself takes a publication of its
+    // keeper's run back wherever the card stands, a channel closed since too.
+    if (($reverse !== null) && !ws_agent_undo_by_site($viewer, $change)) {
+        return $refuse(lang('Invalid request.'), 403);
+    }
+
+    if (($reverse === null) && !ws_change_place_open($viewer, $change)) {
         return $refuse(($channel || ((int) ($change['task_id'] ?? 0) === 0)) ? lang('You cannot post in that channel.') : lang('That task could not be found.'), 403);
     }
 
-    $reverse = ws_agent_undo_reverse($change);
+    $by_site = ($reverse !== null);
+    $reverse = $by_site ? $reverse : ws_agent_undo_reverse($change);
 
     if (!ws_agent_undo_open($change, time()) || ($reverse === null)) {
         return $refuse(lang('This change can no longer be undone.'), 422);
@@ -997,8 +1048,8 @@ function ws_agent_change_undo_check($viewer, $change_id)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
-    $may = ((string) $change['record_type'] === 'mail_state') ? ws_ai_mk_undo_allowed($viewer, $change)
-        : (ws_bulk_work_row_is($change) ? ws_bulk_work_undo_allowed($viewer, $change) : ws_change_allowed($viewer, (string) $change['record_type'], (int) $change['record_id']));
+    $may = $by_site || (((string) $change['record_type'] === 'mail_state') ? ws_ai_mk_undo_allowed($viewer, $change)
+        : (ws_bulk_work_row_is($change) ? ws_bulk_work_undo_allowed($viewer, $change) : ws_change_allowed($viewer, (string) $change['record_type'], (int) $change['record_id'])));
 
     if (!$may) {
         return $refuse(lang('You may not change a record of this kind.'), 403);
@@ -1012,17 +1063,20 @@ function ws_agent_change_undo_check($viewer, $change_id)
  * job applied at once (ws_agent_change_undo_check()). A locked decision
  * under the change says who undid it; a job's log says so too.
  *
- * @param array $viewer
- * @param int   $change_id
+ * @param array      $viewer
+ * @param int        $change_id
+ * @param array|null $reverse   action and fields of the way back, given by the site alone
+ *                              where it takes back what a run of the Site keeper published
+ *                              (site_keeper_look_after.php); never by a person's request
  * @return array ok, error, decision_id
  */
-function ws_agent_change_undo($viewer, $change_id)
+function ws_agent_change_undo($viewer, $change_id, $reverse = null)
 {
     $fail = function ($error) {
         return array('ok' => false, 'error' => $error, 'decision_id' => 0);
     };
 
-    $checked = ws_agent_change_undo_check($viewer, $change_id);
+    $checked = ws_agent_change_undo_check($viewer, $change_id, $reverse);
 
     if (!$checked['ok']) {
         return $fail($checked['error']);
@@ -1035,6 +1089,16 @@ function ws_agent_change_undo($viewer, $change_id)
 
     // A new page its own job put on the site comes off it first.
     if (($type === 'page_new') && ($reverse['action'] === 'delete')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
+
+        if (pg_user_id_is_keeper($change['requested_by'] ?? 0)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_page.php');
+
+            if (ws_keeper_page_touched((int) $change['record_id'])) {
+                return $fail(lang('The record changed after this change, so it cannot be undone.'));
+            }
+        }
+
         $held = ws_assist_pn_undo_publishing($viewer, $change);
 
         if ($held !== '') {
@@ -1130,7 +1194,7 @@ function ws_agent_change_undo($viewer, $change_id)
     }
 
     // A new record somebody edited since is not deleted with their edits.
-    if (($reverse['action'] === 'delete') && ws_agent_undo_touched($type, (array) $laid['record'], (int) $change['decided_at'])) {
+    if (($reverse['action'] === 'delete') && (ws_agent_undo_touched($type, (array) $laid['record'], (int) $change['decided_at']) || ws_agent_undo_filled($type, $change['record_id']))) {
         $release();
 
         return $fail(lang('The record changed after this change, so it cannot be undone.'));
@@ -1249,6 +1313,8 @@ function ws_agent_undo_said($viewer, $change, $channel, $body)
     if (((int) ($change['assist_job_id'] ?? 0) > 0) && function_exists('ws_assist_job')) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_lesson.php');
         ws_keeper_lesson($viewer, $change, time());
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_publish.php');
+        ws_keeper_publication_undone($change, time());
     }
 
     // Proposed on a task: its card says it.

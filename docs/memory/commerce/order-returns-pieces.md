@@ -27,6 +27,7 @@ module: return_pieces, customer_order_switches
 
 ## What reads the pieces?
 - The refund of an event ticket line voids the tickets named (`event-tickets-returns.md`); the `order.return.*` events carry `pieces` beside `quantity`, null while not said (`order-returns-events.md`).
+- An exchange order carries the texts of the pieces that came back (`pg_return_exchange_press_lines()`, PR #22702); before, always those of the line's first pieces, so the third name was exchanged for a shirt with the first. While none is said it is still the first ones: name them under "Pieces that come back" before the press.
 - Staff may name the tickets of a line that has no product form (`order-returns-without-delivery.md`); a customer is still asked only about pieces with a form.
 
 ## What does the external API do with it?

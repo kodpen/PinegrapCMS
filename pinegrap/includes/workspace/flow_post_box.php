@@ -42,6 +42,12 @@ define('WS_STEP_POST_BOX_TOKENS', 8000);
 /** Seconds after which a post the site refused is asked for again. */
 define('WS_STEP_POST_BOX_AGAIN', 60);
 
+/** The forms "Where" offers at most; a model's own list is shorter. */
+define('WS_STEP_POST_BOX_HOMES', 60);
+
+/** The records, products or pages the model may choose from in one field. */
+define('WS_STEP_POST_BOX_CHOICES', 60);
+
 /**
  * The settings, as the box keeps them. The switch is on only as true, 1 or
  * "1": any other word leaves it off. Pure.
@@ -134,7 +140,90 @@ function ws_step_post_box_fills($field)
 {
     return !in_array((string) $field['type'], array('file upload', 'signature', 'information'), true)
         && ((string) ($field['kind'] ?? '') !== 'rows')
-        && ((string) ($field['role'] ?? '') !== 'status');
+        && ((string) ($field['role'] ?? '') !== 'status')
+        && (!isset($field['choices']) || !empty($field['choices']));
+}
+
+/**
+ * The home with what each reference, product or page field of it may name:
+ * the form takes a record's code there, which no model can know. Pure but
+ * for $find.
+ *
+ * @param array    $home ws_ai_posts_all_homes() home
+ * @param callable $find field => (code => name), null for a field whose drawn
+ *                       options stand (ws_step_post_box_choices_of())
+ * @return array the home, those fields with choices (code => name)
+ */
+function ws_step_post_box_choices($home, $find)
+{
+    foreach ((array) $home['__fields'] as $at => $field) {
+        if (in_array((string) ($field['kind'] ?? ''), array('reference', 'product', 'page'), true)) {
+            $choices = $find($field);
+
+            if (is_array($choices)) {
+                $home['__fields'][$at]['choices'] = array_slice($choices, 0, WS_STEP_POST_BOX_CHOICES, true);
+            }
+        }
+    }
+
+    return $home;
+}
+
+/**
+ * How ws_step_post_box_choices() reads one field for a person: nothing of a
+ * form they cannot open.
+ *
+ * @param array $owner ws_viewer()
+ * @return callable
+ */
+function ws_step_post_box_choices_of($owner)
+{
+    return function ($field) use ($owner) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/forms.php');
+
+        $form = (int) ($field['kind_target']['form_id'] ?? 0);
+
+        // Its form is gone: the options drawn for it are what it takes.
+        if (((string) $field['kind'] === 'reference') && ($form <= 0)) {
+            return null;
+        }
+
+        if (((string) $field['kind'] === 'reference') && !api_form_child_in_reach($form, api_form_owner_filter($owner, 'page.page_id'))) {
+            return array();
+        }
+
+        return pg_coll_kind_options(array('kind' => (string) $field['kind'], 'reference_page_id' => $form));
+    };
+}
+
+/**
+ * The codes of a field's choices an answer names, by code or by name, in the
+ * answer's order; what names none is left out. Pure.
+ *
+ * @param array $choices code => name
+ * @param array $given   scalars
+ * @return string[]
+ */
+function ws_step_post_box_chosen($choices, $given)
+{
+    $codes = array();
+
+    foreach ($choices as $code => $name) {
+        $codes[mb_strtolower(trim((string) $name), 'UTF-8')] = (string) $code;
+    }
+
+    $chosen = array();
+
+    foreach ($given as $one) {
+        $one = trim((string) $one);
+        $code = isset($choices[$one]) ? $one : ($codes[mb_strtolower($one, 'UTF-8')] ?? '');
+
+        if ($code !== '') {
+            $chosen[$code] = (string) $code;
+        }
+    }
+
+    return array_values($chosen);
 }
 
 /**
@@ -226,7 +315,7 @@ function ws_step_post_box_form($viewer)
             'name' => (string) $home['name'],
             'note' => ((string) $home['page'] === 'none') ? ws_step_post_box_live_problem($home) : '',
         );
-    }, ws_ai_posts_with_body(ws_ai_posts_writable($viewer)['homes']))));
+    }, ws_ai_posts_with_body(ws_ai_posts_writable($viewer, WS_STEP_POST_BOX_HOMES)['homes']))));
 }
 
 /**
@@ -241,7 +330,7 @@ function ws_step_post_box_why($viewer)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_posts.php');
 
-    return ws_step_post_box_empty($ready, $ready ? ws_ai_posts_writable($viewer) : array());
+    return ws_step_post_box_empty($ready, $ready ? ws_ai_posts_writable($viewer, WS_STEP_POST_BOX_HOMES) : array());
 }
 
 /**
@@ -333,6 +422,24 @@ function ws_step_post_box_may_publish($viewer, $home)
 }
 
 /**
+ * The homes the box is checked against: the chosen one read by itself,
+ * wherever it stands on the site's list; the list when none was chosen, and
+ * when the chosen one is not found, so the reason can be told.
+ *
+ * @param array $viewer
+ * @param int   $home   the box's setting, 0 for none
+ * @return array ws_ai_posts_all_homes()
+ */
+function ws_step_post_box_homes($viewer, $home)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_posts.php');
+
+    $all = ws_ai_posts_all_homes($viewer, true, WS_STEP_POST_BOX_HOMES, (int) $home);
+
+    return (((int) $home !== 0) && empty($all['homes'])) ? ws_ai_posts_all_homes($viewer, true, WS_STEP_POST_BOX_HOMES, 0) : $all;
+}
+
+/**
  * Checks the box with somebody's rights, as it is published, as it runs and
  * again right before the post is written.
  *
@@ -356,8 +463,7 @@ function ws_step_post_box_check($viewer, $config)
         return $refuse(lang('Pinegrap AI is not set up on this site.'));
     }
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_posts.php');
-    $all = ws_ai_posts_all_homes($viewer, true);
+    $all = ws_step_post_box_homes($viewer, $config['home']);
     $found = ws_step_post_box_home($all, $config, function ($home) use ($viewer) {
         return ws_step_post_box_may_publish($viewer, $home);
     });
@@ -683,16 +789,17 @@ function ws_step_post_box_parts($prompt, $values, $name = null)
  * @param string  $today    YYYY-MM-DD
  * @param string  $refused
  * @param string  $rules    ws_content_rules_writer()
+ * @param string  $by       the date field the site's list stands by, '' for none
  * @return array chat messages
  */
-function ws_step_post_box_messages($home, $posts, $prompt, $text, $language, $today, $refused = '', $rules = '')
+function ws_step_post_box_messages($home, $posts, $prompt, $text, $language, $today, $refused = '', $rules = '', $by = '')
 {
     $names = array('name' => 1, 'label' => 1, 'type' => 1, 'role' => 1, 'rich_text' => 1, 'required' => 1, 'options' => 1);
     $fills = array();
 
     foreach ((array) $home['__fields'] as $field) {
         if (ws_step_post_box_fills($field)) {
-            $fills[(string) $field['name']] = true;
+            $fills[(string) $field['name']] = $field;
         }
     }
 
@@ -700,7 +807,19 @@ function ws_step_post_box_messages($home, $posts, $prompt, $text, $language, $to
 
     foreach ((array) $home['fields'] as $field) {
         if (isset($fills[(string) $field['name']])) {
-            $fields[] = array_intersect_key($field, $names);
+            $one = array_intersect_key($field, $names);
+            $format = (string) ($fills[(string) $field['name']]['format'] ?? '');
+
+            if ($format !== '') {
+                $one['format'] = $format;
+            }
+
+            foreach ((array) ($fills[(string) $field['name']]['choices'] ?? array()) as $code => $label) {
+                $one['choices'][] = array('value' => (string) $code, 'label' => mb_substr((string) $label, 0, 80, 'UTF-8'));
+            }
+
+            // Options drawn for such a field are not what the form takes.
+            $fields[] = isset($one['choices']) ? array_diff_key($one, array('options' => 1)) : $one;
         }
     }
 
@@ -712,7 +831,10 @@ function ws_step_post_box_messages($home, $posts, $prompt, $text, $language, $to
         . (empty($posts)
             ? 'The place has no post yet: write by its fields, in ' . $language . ' unless the instruction asks for another language. '
             : 'The block posts holds the newest posts of the place, a body as its shape: write the new one in the same shape, length, tone and language, on its own subject. ')
-        . 'A rich text field takes clean HTML (p, h2, h3, ul, ol, li, strong, em, a, blockquote; no h1, no class, no picture); any other field takes plain text. A choice field takes one of its options exactly, several as a list. A date is YYYY-MM-DD; today is ' . $today . '. Fill every required field, and leave out a field you have nothing for. '
+        . 'A rich text field takes clean HTML (p, h2, h3, ul, ol, li, strong, em, a, blockquote; no h1, no class, no picture); any other field takes plain text. A choice field takes one of its options exactly, several as a list. A field with choices takes the value of the choice whose label fits. A field with a format takes exactly that (decimal is a plain number with a point, no unit). Today is ' . $today . '. Fill every required field, and leave out a field you have nothing for. '
+        . (isset($fills[$by])
+            ? 'The site lists the posts newest first by its field ' . json_encode($by, $flags) . ': when that is the day of the post itself, give today there; when it is the day of an event, only the day the instruction or the values give. '
+            : '')
         . 'Invent no facts, prices, names or dates the instruction and the values do not give. '
         . 'Answer with one JSON object and nothing else: {"values": {"field name": "its value"}}, the field names as the block fields gives them.'
         . "\nRules:\n" . implode("\n", pg_ai_prompt_rules('writer')) . $rules;
@@ -727,6 +849,23 @@ function ws_step_post_box_messages($home, $posts, $prompt, $text, $language, $to
         array('role' => 'system', 'content' => $system),
         array('role' => 'user', 'content' => $user),
     );
+}
+
+/**
+ * The words of a one-line field, which the site shows as they are written:
+ * without the tags that stand around words, its entities as signs. Pure.
+ *
+ * @param string $text
+ * @return string
+ */
+function ws_step_post_box_line($text)
+{
+    do {
+        $was = $text;
+        $text = (string) preg_replace('~<(h[1-6]|p|strong|b|em|i|u|span)(?:\s[^<>]*)?>(.*?)</\1>~isu', '$2', $was);
+    } while (($text !== $was) && ($text !== ''));
+
+    return trim(html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
 }
 
 /**
@@ -758,6 +897,21 @@ function ws_step_post_box_parse($fields, $content)
 
         if (empty($list)) {
             continue;
+        }
+
+        if (isset($field['choices'])) {
+            $list = ws_step_post_box_chosen($field['choices'], $list);
+
+            if (empty($list)) {
+                continue;
+            }
+
+            // A text box holds several codes joined by commas.
+            $list = ((string) $field['type'] === 'text box') ? array(implode(',', $list)) : $list;
+        }
+
+        if (((string) $field['type'] === 'text box') && !isset($field['choices'])) {
+            $list = array(ws_step_post_box_line((string) $list[0]));
         }
 
         $values[$name] = (is_array($given[$name]) && !empty($field['multiple'])) ? array_map('strval', $list) : (string) $list[0];
@@ -911,22 +1065,25 @@ function ws_step_post_box_call($step, $run, $node)
     }
 
     $kept = ws_step_ai_stored($step['result'] ?? '');
+    // Why the site refused the post before stays known until one is written.
+    $still = ((string) ($kept['refused'] ?? '') !== '') ? array('refused' => (string) $kept['refused']) : array();
     $asked = time();
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_posts.php');
     $reader = ws_ai_posts_caller($ready['owner'], ($ready['home']['kind'] === 'page') ? 'pages:read' : 'forms:read');
     $read = empty($reader['error']) ? ws_ai_posts_read($reader, $ready['home'], WS_STEP_POST_BOX_POSTS) : array('posts' => array());
 
     if (!empty($read['error'])) {
-        return ws_step_ai_ask_later($step, $asked, lang('The newest posts could not be read.'));
+        return ws_step_ai_ask_later($step, $asked, lang('The newest posts could not be read.'), 0, $still);
     }
 
+    $home = ws_step_post_box_choices($ready['home'], ws_step_post_box_choices_of($ready['owner']));
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
-    $reply = pg_ai_chat(ws_step_post_box_messages($ready['home'], $read['posts'], (string) ($kept['prompt'] ?? ''), (string) ($kept['text'] ?? ''),
-        function_exists('ws_ai_site_language_name') ? ws_ai_site_language_name() : 'English', date('Y-m-d'), (string) ($kept['refused'] ?? ''), ws_content_rules_writer()), array(
+    $reply = pg_ai_chat(ws_step_post_box_messages($home, $read['posts'], (string) ($kept['prompt'] ?? ''), (string) ($kept['text'] ?? ''),
+        function_exists('ws_ai_site_language_name') ? ws_ai_site_language_name() : 'English', date('Y-m-d'), (string) ($kept['refused'] ?? ''), ws_content_rules_writer(), (string) ($read['by'] ?? '')), array(
         'temperature' => 0.5,
         'max_tokens'  => WS_STEP_POST_BOX_TOKENS,
     ));
-    $values = !empty($reply['ok']) ? ws_step_post_box_parse($ready['home']['__fields'], (string) $reply['text']) : null;
+    $values = !empty($reply['ok']) ? ws_step_post_box_parse($home['__fields'], (string) $reply['text']) : null;
 
     // The same request can only be refused again: the box fails at once.
     if (!empty($reply['refused'])) {
@@ -934,7 +1091,7 @@ function ws_step_post_box_call($step, $run, $node)
     }
 
     if ($values === null) {
-        return ws_step_ai_ask_later($step, $asked, ws_step_ai_unread($reply));
+        return ws_step_ai_ask_later($step, $asked, ws_step_ai_unread($reply), 0, $still);
     }
 
     // The answer took minutes: the run may have ended and the rights may

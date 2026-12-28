@@ -488,8 +488,12 @@ function erp_waybill_form_source($options, $kind = 'alert')
         if (is_array($units) && $units['numbers']) {
             $text .= ' ' . h(lang(array('string' => 'On delivery note {var:1}: {var:2} of {var:3}. This one takes from the rest.',
                 'vars' => array(implode(', ', $units['numbers']), erp_quantity_text($units['noted']), erp_quantity_text($units['total'])))));
-        } elseif (is_array($units) && ($units['offered'] < $units['left'])) {
+        } elseif (is_array($units) && !$units['waits'] && ($units['offered'] < $units['left'])) {
             $text .= ' ' . h(lang(array('string' => 'Recorded as sent: {var:1} of {var:2}. The note lists those.', 'vars' => array(erp_quantity_text($units['offered']), erp_quantity_text($units['left'])))));
+        }
+
+        if (is_array($units) && $units['waits']) {
+            $text .= ' ' . h(erp_waybill_units_waits_text($units));
         }
     } elseif ($invoice !== null) {
         $icon = 'bi-receipt';

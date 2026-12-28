@@ -8,6 +8,8 @@ description: Which memory a flow's assistant job and a scheduled job read: the b
 - No memory: none.
 - General (a new box's choice where the person may read the general memory): the general memory and the report channel's, from the one builder `ws_memory_brief()`: every text that fits 8,000 characters (`WS_ASSIST_MEMORY_MAX`) whole, the general ones first, the rest as an index. Before, the general memory alone, and what did not fit was not named.
 - Chosen, One, Tag: those records, whole, cut at 8,000 characters.
+- Tag: at most 200 records (`WS_ASSIST_MEMORY_RECORDS_MAX`), the general memory's first, then pinned, then the newest. They are counted among the records that hold exactly this tag and that the flow's person may read (`ws_assist_memory_entries()`, #22490). Before, records of channels closed to that person, or of a tag that differs only by an accent (`urun` for `ürün`), took the 200 places and an older readable record was missing without a word.
+- More than 200 readable ones count as cut, as past 8,000 characters: the job is told "Some entries did not fit and were left out."
 - Of every choice only what everybody may open who reads what the job writes: `workspace-flows-assist-readers.md` (#22006). The working notes too.
 - The box's own working notes come last with every choice while "Keep working notes" is on (`workspace-flows-assist-notes.md`).
 - Never a person's own memory: others read what a job writes.

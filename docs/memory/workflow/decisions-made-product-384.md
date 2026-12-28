@@ -9,7 +9,7 @@ description: Decisions made, product part 384 (2026-12-25, owner, polls 541 and 
 ## What may the assistant of a flow's job do? (owner, 2026-12-25, to the architect)
 - Owner (2026-12-25): "akışta çalışan asistan da artifact canvas ve diğer tüm özelliklere erişebilmeli. sayfa tasarımları vs. dahil ayrıca 3d ve görsel seçme dahil". Why: a daily job that writes a blog post or adds and edits a product needs a picture, a design or a page change.
 - Before: a job had six tools (answer, fail, search and read a record, propose a change, ask a question).
-- Rule: a job is one more kind of assistant window and gets a window's abilities, each behind the box's permissions; nobody sits at a job, so what it makes is counted and kept in a folder the box names. Built by `plans/flow-job-same-abilities.md`, no schema.
+- Rule: a job is one more kind of assistant window and gets a window's abilities, each behind the box's permissions; nobody sits at a job, so what it makes is counted and kept in a folder the box names. Built, no schema: `workspace/workspace-flows-assist-abilities.md`.
 - Architect, told to the owner: a box saved before gets what its preset now means.
 
 ## Who changes the rows of Site Settings › Accounts and sign-in? (owner, 2026-12-25, agent channel poll 541, message 8639)
@@ -27,4 +27,4 @@ description: Decisions made, product part 384 (2026-12-25, owner, polls 541 and 
 - What a shopper reads ("only N left") follows the shop's threshold alone: a minimum is a reorder point, never a scarcity line.
 - Architect: the threshold gets a box in Ecommerce › Store, kept in `config_text`; `data/config.php` wins where it is set.
 
-Related: docs/memory/plans/flow-job-same-abilities.md, docs/memory/ui/settings-accounts.md, docs/memory/ui/product-list-stock-views.md
+Related: docs/memory/workspace/workspace-flows-assist-abilities.md, docs/memory/ui/settings-accounts.md, docs/memory/ui/product-list-stock-views.md

@@ -59,7 +59,7 @@ function db_items($sql) { return array_map(function ($row) { return array_map('s
 function db_item($sql) { $rows = db_items($sql); return $rows ? $rows[0] : null; }
 function db_value($sql) { $rows = db_items($sql); return $rows ? reset($rows[0]) : ''; }
 function db($sql) { $GLOBALS['pdo']->exec(sqlite_sql($sql)); }
-function pg_schema_has($table, $column = '') { return $GLOBALS['ready'] || !in_array($column, array('return_paid', 'exchange_order_id'), true); }
+function pg_schema_has($table, $column = '') { return ($table !== 'erp_invoices') && ($GLOBALS['ready'] || !in_array($column, array('return_paid', 'exchange_order_id'), true)); }
 function escape($text) { return addslashes($text); }
 function pg_order_line_given_back_sql($line) { return ''; }
 function pg_site_time_sql($sql) { return $sql; }

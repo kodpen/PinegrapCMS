@@ -92,8 +92,8 @@ function test_bundle_part_forms_asked_a_line_without_them_is_as_ever()
 	pg_assert_same(array(), pg_bundle_part_form_products(array()));
 }
 
-// The page prints a file field of a product's own form as before: not at all.
-function test_bundle_part_forms_asked_the_template_draws_no_new_box_elsewhere()
+// A page that gives no box for a file field prints nothing in its place.
+function test_bundle_part_forms_asked_the_template_draws_no_box_of_its_own()
 {
 	$item = bundle_part_forms_asked_test_line() + array('number_of_forms' => 1);
 	$text = bundle_part_forms_asked_test_field(1, 'text box', 1);
@@ -252,6 +252,42 @@ function test_bundle_part_forms_asked_a_custom_layout_gets_them_as_one()
 	pg_assert_false(strpos($boxes[1], ' required'));
 	pg_assert_contains(' required', $boxes[2]);
 	pg_assert_contains('accept=".png"', $boxes[2]);
+}
+
+// A product's own form with a file field: the generated layout and one that
+// draws the field get the form with its box; a layout file without a place
+// for it (the starter site's) gets the whole form drawn.
+function test_bundle_part_forms_asked_a_file_field_is_drawn_by_every_layout()
+{
+	$line = bundle_part_forms_asked_test_line(1, 2);
+	$form = array('number_of_forms' => 2, 'fields' => array(
+		bundle_part_forms_asked_test_field(30, 'text box', 2), bundle_part_forms_asked_test_field(40, 'file upload', 2))) + $line;
+
+	$drawn = pg_bundle_line_forms_joined($line, array($form));
+	pg_assert_same(2, $drawn['number_of_forms']);
+	pg_assert_same(array(1, 2), array_keys($drawn['fields'][1]['file_html']));
+	pg_assert_same(2, substr_count(render(array('template' => 'product_form.php', 'item' => $drawn)), 'type="file"'));
+
+	$joined = pg_bundle_line_forms_joined($line, array($form), false);
+	pg_assert_same(array('information'), array_column($joined['fields'], 'type'), 'every layout prints this field as it is');
+	pg_assert_same(1, $joined['number_of_forms']);
+	pg_assert_contains('name="order_item_7_quantity_number_2_form_field_40"', $joined['fields'][0]['information']);
+	pg_assert_contains('name="order_item_7_quantity_number_2_form_field_30"', $joined['fields'][0]['information']);
+
+	// A form without a file field stays the layout's own on such a page too.
+	$plain = array('number_of_forms' => 2, 'fields' => array(bundle_part_forms_asked_test_field(30, 'text box', 2))) + $line;
+	pg_assert_same($plain, pg_bundle_line_forms_joined($line, array($plain), false));
+
+	foreach (array('248', '256', '476', '497') as $page) {
+		pg_assert_false(pg_pfu_layout_text_draws_boxes(bundle_part_forms_asked_test_source('data/backups/english_default/layouts/' . $page . '.php')), $page);
+	}
+
+	pg_assert_true(pg_pfu_layout_text_draws_boxes("<?php case 'file upload': ?>"));
+	pg_assert_true(pg_pfu_layout_text_draws_boxes("render(array('template' => 'product_form.php'))"));
+
+	foreach (array('get_express_order.php', 'get_shopping_cart.php') as $page) {
+		pg_assert_contains('pg_bundle_line_forms_joined($pg_line, $pg_line_forms, $pg_layout_file_boxes ?? true)', bundle_part_forms_asked_test_source($page));
+	}
 }
 
 // The contents of the sets are read once a page, never in the loop of lines.

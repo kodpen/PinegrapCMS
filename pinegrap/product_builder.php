@@ -1343,7 +1343,7 @@ function pg_pb_common_from_post($metric = null)
     // "Right of withdrawal" (includes/fn/withdrawals.php).
     if (pg_schema_has('products', 'withdrawal_exempt')) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawals.php');
-        $common['withdrawal_exempt'] = (string) pg_withdrawal_exempt_code($post('withdrawal_exempt'));
+        $common['withdrawal_exempt'] = (string) pg_withdrawal_exempt_code($post('withdrawal_exempt'), $post('selection_type'));
     }
 
     /* ---------------------------------------------------- checkout */
@@ -4372,9 +4372,12 @@ function pg_pb_render_customer_quantity($v)
  *
  * @param string $exempt     products.withdrawal_exempt, or what was typed
  * @param int    $product_id 0 for a new product
+ * @param string $selection_type its kind, or the one chosen: for a product
+ *                           whose amount the buyer types the choices differ,
+ *                           and they follow the select "Selection Type"
  * @return string HTML, '' before the update that adds the column
  */
-function pg_pb_render_withdrawal_part($exempt, $product_id)
+function pg_pb_render_withdrawal_part($exempt, $product_id, $selection_type = '')
 {
     if (!pg_schema_has('products', 'withdrawal_exempt')) {
         return '';
@@ -4382,11 +4385,17 @@ function pg_pb_render_withdrawal_part($exempt, $product_id)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawals.php');
 
-    $exempt = (string) pg_withdrawal_exempt_code($exempt);
+    $exempt = (string) pg_withdrawal_exempt_code($exempt, $selection_type);
     $ordered = pg_withdrawal_product_ordered($product_id);
     // A form that comes back with an error shows what was typed: whether the
     // mark changed is asked of what is stored.
-    $stored = $ordered ? (string) db_value("SELECT withdrawal_exempt FROM products WHERE id = '" . (int) $product_id . "'") : $exempt;
+    $stored = $exempt;
+
+    if ($ordered) {
+        $product = (array) db_item("SELECT withdrawal_exempt, selection_type FROM products WHERE id = '" . (int) $product_id . "'");
+        $stored = pg_withdrawal_exempt_mark($product['withdrawal_exempt'] ?? '', $product['selection_type'] ?? '');
+    }
+
     $hints = '';
 
     foreach (pg_withdrawal_exempt_conditions() as $code => $sentence) {
@@ -4403,7 +4412,7 @@ function pg_pb_render_withdrawal_part($exempt, $product_id)
                                                 <div class="row">
                                                     <div class="col-12 my-3">
                                                         <label class="form-label" for="withdrawal_exempt">' . lang('Right of withdrawal') . '</label>
-                                                        <select id="withdrawal_exempt" name="withdrawal_exempt" class="form-control" aria-describedby="withdrawal_exempt_help">' . pg_withdrawal_exempt_options($exempt) . '</select>
+                                                        <select id="withdrawal_exempt" name="withdrawal_exempt" class="form-control" aria-describedby="withdrawal_exempt_help">' . pg_withdrawal_exempt_options($exempt, $selection_type) . '</select>
                                                         <div class="form-text" id="withdrawal_exempt_help">' . lang('A buyer may withdraw from what was bought at a distance within the legal period, without giving a reason. Choose a reason here only where the law of the countries you sell to leaves this product out.') . '</div>
                                                         <div id="withdrawal_exempt_hints" class="small" role="status">' . $hints . '</div>
                                                         <script>
@@ -4415,6 +4424,26 @@ function pg_pb_render_withdrawal_part($exempt, $product_id)
                                                                         : (hint.getAttribute("data-pg-withdrawal-reason") !== value);
                                                                 });
                                                             });
+                                                            // The choices follow the kind of the product: only one whose amount
+                                                            // the buyer types can be said to be a purchase.
+                                                            (function () {
+                                                                var kind = document.getElementById("selection_type");
+                                                                var mark = document.getElementById("withdrawal_exempt");
+                                                                if (!kind) {
+                                                                    return;
+                                                                }
+                                                                kind.addEventListener("change", function () {
+                                                                    var typed = (kind.value === "donation");
+                                                                    var none = mark.querySelector("option[value=\'\']");
+                                                                    var purchase = mark.querySelector("option[value=purchase]");
+                                                                    if (!typed && (mark.value === "purchase")) {
+                                                                        mark.value = "";
+                                                                        mark.dispatchEvent(new Event("change", { bubbles: true }));
+                                                                    }
+                                                                    none.textContent = none.getAttribute(typed ? "data-pg-words-donation" : "data-pg-words");
+                                                                    purchase.hidden = purchase.disabled = !typed;
+                                                                });
+                                                            })();
                                                         </script>
                                                     </div>
                                                 </div>
@@ -7558,7 +7587,7 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                                             </div>
                                     </details>
     ' : '') . '
-    ' . pg_pb_render_withdrawal_part($v('withdrawal_exempt'), ($pg_mode === 'edit') ? (int) (isset($context['product_id']) ? $context['product_id'] : $v('id', 0)) : 0) . '
+    ' . pg_pb_render_withdrawal_part($v('withdrawal_exempt'), ($pg_mode === 'edit') ? (int) (isset($context['product_id']) ? $context['product_id'] : $v('id', 0)) : 0, (string) $v('selection_type', 'quantity')) . '
                                     <details class="accordion-item">
                                         <summary class="accordion-header"><i class="bi bi-bag-check me-3"></i>' . lang('Order Complete Options') . ' <svg class="accordion-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="m2 5 6 6 6-6"/></svg></summary>
                                             <div class="accordion-body">

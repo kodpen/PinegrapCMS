@@ -21946,16 +21946,9 @@
 
     // Cancel the run is asked as any question is (K.ask()), but its way out
     // reads Keep running: a second Cancel beside Cancel the run read as the
-    // same answer. ask() fills its dialog before it returns.
+    // same answer.
     function askCancel() {
-        var asked = K.ask(t('fl_run_cancel_ask'), t('fl_run_cancel'), true);
-        var back = document.querySelector('#ws-ask [data-ws-ask-cancel]');
-
-        if (back) {
-            back.textContent = t('fl_run_keep');
-        }
-
-        return asked;
+        return K.ask(t('fl_run_cancel_ask'), t('fl_run_cancel'), true, null, { cancel: t('fl_run_keep') });
     }
 
     function cancelRun(control) {

@@ -1987,6 +1987,7 @@ function ws_ai_step($row)
     // rest: every tool's schema is read again at every step.
     $tools = ws_ai_tools_offered($row, $state);
     $tools = ws_ai_answer_rest_told($tools);
+    $tools = ws_talk_added_answer_tool($tools, $state);
 
     $response = ws_ai_http('POST', '/chat/completions', array(
         'model'       => $model,
@@ -2206,6 +2207,10 @@ function ws_ai_step($row)
             return 'done';
         }
 
+        // Refused until it has run (ai_writes_at_once.php).
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_writes_at_once.php');
+        ws_ai_write_seen($state, $name, null);
+
         // Never run half: what the call would have changed stays as it was.
         if ($call['cut']) {
             $state['messages'][] = ws_ai_tool_message($call['id'], null, 'Your turn was cut off at its length while this call was written, so it was not run and nothing was changed. Make it again, smaller: split the work over several calls.');
@@ -2265,6 +2270,11 @@ function ws_ai_step($row)
             $inside = array_values(array_filter(ws_ai_text_calls($said), function ($written) {
                 return !in_array($written['name'], array('answer', 'fail'), true);
             }));
+
+            // Run below: what became of them is not counted as refused.
+            foreach ($inside as $written) {
+                ws_ai_write_seen($state, $written['name'], array());
+            }
 
             if (!empty($inside) && ($steps < $most - 2)) {
                 $ran = array();
@@ -2443,6 +2453,8 @@ function ws_ai_step($row)
             }
         }
 
+        ws_ai_write_seen($state, $name, $result);
+
         // A request asked in a person's talk shows each call on its work
         // list (assistant_talk_cards.php).
         ws_talk_work_tool($row, $name, $call['args'], $result);
@@ -2502,14 +2514,15 @@ function ws_ai_turn_order($calls)
 }
 
 /**
- * Does a tool's result hold back the answer of the same turn? Yes for a
- * tool that proposes or drafts, and for a page, live page, canvas or 3D
- * drawing tool, that answered with an error or whose arguments were not valid
- * JSON (it never ran): the answer was written before the model saw the result
- * and would describe what is not there. A proposing tool is known by its
- * name's beginning, one of the Studio by its ability, so a new one is held too.
- * A page tool's warning holds it back too, and a canvas or a page that is
- * to be looked at or mended first (canvas_look.php, design_look.php).
+ * Does a tool's result hold back the answer of the same turn? Yes for every
+ * tool that leaves something behind, a proposal or what it writes at once
+ * (ws_ai_tool_writes()), and for a page, live page or canvas tool that reads,
+ * where it answered with an error or its arguments were not valid JSON (it
+ * never ran): the answer was written before the model saw the result and
+ * would describe what is not there.
+ * A page tool's warning holds it back too, fields the open screen did not
+ * take, and a canvas or a page that is to be looked at or mended first
+ * (canvas_look.php, design_look.php).
  *
  * @param string     $name
  * @param array|null $result null when the arguments were not valid JSON
@@ -2522,13 +2535,9 @@ function ws_ai_holds_answer($name, $result)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/page_ai.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_writes_at_once.php');
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_windows.php');
-
-    $makes = preg_match('/^(?:propose|draft)_/', $name)
-        || (in_array($name, ws_assistant_abilities()['design'], true) && !preg_match('/^(?:read|find)_/', $name));
-
-    if (!$page && !$makes && !in_array($name, array_merge(array('ask_page_design', 'write_translation', 'mark_checks', 'draw_3d', 'change_canvas', 'check_design'), ws_canvas_ai_tool_names(), ws_page_ai_tool_names()), true)) {
+    if (!$page && !in_array($name, array_merge(array('check_design'), ws_canvas_ai_tool_names(), ws_page_ai_tool_names()), true) && !ws_ai_tool_writes($name)) {
         return false;
     }
 
@@ -2537,7 +2546,7 @@ function ws_ai_holds_answer($name, $result)
     }
 
     // The rules of a kind, given in place of a card (ai_change_kinds.php).
-    return isset($result['error']) || isset($result['rules']) || ($page && isset($result['warning'])) || !empty($result['mend']) || !empty($result['shown']);
+    return isset($result['error']) || isset($result['rules']) || ($page && isset($result['warning'])) || !empty($result['not_written']) || !empty($result['mend']) || !empty($result['shown']);
 }
 
 /**
@@ -2844,6 +2853,10 @@ function ws_ai_quota_close($row, $reason)
     $text = ws_ai_written_answer($state);
     // Or the one sent back for one chain (ws_ai_finish_answer()).
     $text = ($text !== '') ? $text : (string) ($state['chain_apart']['answer'] ?? '');
+    // With what was held back as it proposed nothing.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_added.php');
+    $text = ws_talk_added_answer_whole($text, $state);
+    $text = ($text !== '') ? $text : (string) ($state['answer_held'] ?? '');
 
     if ($text !== '') {
         $agreed = ws_ai_new_agreed($row, $state, $text);
@@ -2922,6 +2935,8 @@ function ws_ai_final($row, $state, $model)
     }
 
     $text = ws_ai_strip_text_calls(ws_ai_text_answer(ws_ai_clean((string) ($response['json']['choices'][0]['message']['content'] ?? ''))));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_added.php');
+    $text = ws_talk_added_answer_whole($text, $state);
 
     if (($text === '') && !empty($state['proposals']) && (!empty($state['proposals']['pages']) || !empty($state['proposals']['changes']) || !empty($state['proposals']['tasks']) || !empty($state['proposals']['scheduled']) || !empty($state['proposals']['flows']))) {
         $text = ((int) ($row['assist_job_id'] ?? 0) > 0) ? lang('The changes are on the work card.') : ws_ai_proposed_line($state);
@@ -2950,6 +2965,7 @@ function ws_ai_final($row, $state, $model)
     // Proposals that no longer hold (a record changed meanwhile) do not keep
     // the words from the channel, which then say that none stands there.
     if (!$result['ok']) {
+        $text = ws_ai_writes_worded($row, $state, $text);
         $result = ws_ai_deliver($row, ws_ai_new_settles($row) ? ws_ai_new_worded($text, lang('No proposal stands under this answer.')) : $text, array());
     }
 
@@ -2977,6 +2993,8 @@ function ws_ai_final($row, $state, $model)
 function ws_ai_finish_answer($row, $state, $text, $steps, $content = '', $call_id = '', $said = null, $echo = array())
 {
     $text = ws_ai_strip_text_calls($text);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_added.php');
+    $text = ws_talk_added_answer_whole($text, $state);
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_request_asks.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_chain_apart.php');
 
@@ -3051,11 +3069,13 @@ function ws_ai_finish_answer($row, $state, $text, $steps, $content = '', $call_i
         // back once from fail are an answer or a question.
         $result = array('ok' => false, 'error' => 'Nothing was proposed, so the page stays as it is. If the request asks for a change, make it with the page tools first (page_set, page_css, page_replace, page_insert, page_remove, page_rewrite), then call answer again. If it asks for none (a question, a look, a check), or you must ask the person something first, call answer again with your words. Call fail only when a change that is asked for cannot be done.');
         $state['page_nudged'] = 1;
+        ws_talk_added_answer_hold($state, $text);
     } elseif (!empty($state['design_page']) && empty($state['proposals']['pages']) && empty($state['page_nudged']) && $room) {
         // A channel request that names a page, answered without a proposal:
         // words and code alone change nothing on the page.
         $result = array('ok' => false, 'error' => 'Nothing was proposed for page ' . (int) $state['design_page'] . ', which is shown above. If the request asks to change it, change it with the page tools (page_set, page_css, page_replace, page_insert, page_remove, page_rewrite) using the data-pg ids and the classes shown, then call answer again. Otherwise call answer again with your words.');
         $state['page_nudged'] = 1;
+        ws_talk_added_answer_hold($state, $text);
     } elseif ($looked !== '') {
         $result = array('ok' => false, 'error' => $looked);
     } elseif (empty($state['proposals']['tasks']) && empty($state['proposals']['scheduled']) && empty($state['proposals']['flows']) && empty($state['task_nudged']) && ((int) ($row['note_id'] ?? 0) === 0) && ((int) ($row['task_id'] ?? 0) === 0) && ((int) ($row['assist_job_id'] ?? 0) === 0) && empty($state['design'])
@@ -3094,6 +3114,12 @@ function ws_ai_finish_answer($row, $state, $text, $steps, $content = '', $call_i
             ws_design_browser_stored($row, $state);
         }
 
+        // What a run of the Site keeper says is to be told at once.
+        if (((int) ($row['assist_job_id'] ?? 0) > 0) && !empty($state['answer_args']['tell'])) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_tell.php');
+            ws_keeper_answer_told($row, $state, time());
+        }
+
         return 'done';
     }
 
@@ -3130,7 +3156,8 @@ function ws_ai_proposed_words($text, $state)
         return $text;
     }
 
-    if (mb_strlen(trim((string) $text)) <= 240) {
+    // After a line written meanwhile the words answer more than the change.
+    if ((mb_strlen(trim((string) $text)) <= 240) && empty($state['taken'])) {
         return ws_ai_proposed_line($state);
     }
 
@@ -7832,7 +7859,9 @@ function ws_ai_tool_run($row, &$state, $name, $args)
             $present = ws_ai_task_present($asker, $task);
             ws_ai_seen_add($state, json_encode($present, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
 
-            return $present;
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_times.php');
+
+            return ws_ai_days_asked() ? ws_ai_days_beside($present, false) : $present;
 
         case 'search_records':
             $type = strtolower(trim((string) ($args['type'] ?? 'all')));
@@ -7883,6 +7912,7 @@ function ws_ai_tool_run($row, &$state, $name, $args)
                 return ws_search_ai_records($asker, $state, $type, $query, (array) $args);
             }
 
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_times.php');
             $found = array();
             $matched = $query;
             $cut = false;
@@ -7897,7 +7927,7 @@ function ws_ai_tool_run($row, &$state, $name, $args)
                         continue;
                     }
 
-                    $found[] = array('tag' => $item['token'], 'name' => $item['label'], 'about' => (string) ($item['meta'] ?? ''));
+                    $found[] = array('tag' => $item['token'], 'name' => $item['label'], 'about' => ws_ai_ref_about($item));
                     ws_ai_seen_add($state, $item['token']);
                 }
 
@@ -8244,10 +8274,15 @@ function ws_ai_record_present($asker, $type, $id, $scopes = null, $most = 2000)
         return ws_ai_record_refusal($asker, $type, (int) $id, 'There is no such record, or the person who asked may not see it.');
     }
 
+    // An application's own read of a record (its scopes) keeps the line people
+    // see and the bare dates.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_times.php');
+    $dayed = ($scopes === null) && ws_ai_days_asked();
+
     $out = array(
         'tag'    => '<#' . $type . ':' . (int) $id . '>',
         'name'   => (string) $ref['label'],
-        'about'  => (string) $ref['meta'],
+        'about'  => $dayed ? ws_ai_ref_about($ref) : (string) $ref['meta'],
         'status' => (string) $ref['status'],
     );
 
@@ -8311,7 +8346,7 @@ function ws_ai_record_present($asker, $type, $id, $scopes = null, $most = 2000)
             if ($change_type === 'calendar_event') {
                 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/event_repeats.php');
                 $repeats = ws_event_repeats_told(array($record));
-                $out += $repeats ? array('repeats' => reset($repeats)) : array();
+                $out += $repeats ? array('repeats' => $dayed ? ws_ai_days_named(reset($repeats)) : reset($repeats)) : array();
             }
 
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_plain_fields.php');

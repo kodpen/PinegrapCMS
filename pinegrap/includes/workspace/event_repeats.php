@@ -5,7 +5,8 @@
  * Workspace - what is said of a calendar event that repeats: beside the
  * fields an assistant reads, which hold the start and the end of its first
  * date alone, and on the card of a change that gives it another start or
- * end, which moves every date (includes/fn/calendar_event_days.php).
+ * end or deletes it, which reaches every date
+ * (includes/fn/calendar_event_days.php).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -184,4 +185,40 @@ function ws_event_repeats_move_said($record, $removed)
     }
 
     return lang(array('string' => 'This event repeats monthly: {var:1} dates in all, the last now on {var:2}. The change applies to all of them.', 'vars' => $vars));
+}
+
+/**
+ * What the card of a deletion says of the event's other dates: that they go
+ * with it, how many there are now and the last of them. Pure.
+ *
+ * @param array $record  calendar_events row as stored
+ * @param array $removed the numbers removed from the calendar
+ * @return string '' when it has no other date
+ */
+function ws_event_repeats_delete_said($record, $removed)
+{
+    $facts = pg_calendar_event_days_facts((array) $record, (array) $removed);
+
+    if (($facts === null) || ($facts['count'] < 2)) {
+        return '';
+    }
+
+    if ($facts['dates'] === null) {
+        return lang('This event repeats, and all its dates are deleted.');
+    }
+
+    return lang(array('string' => 'This event repeats: all its {var:1} dates are deleted, the last now on {var:2}.', 'vars' => array($facts['count'], ws_customer_date_text(end($facts['dates'])))));
+}
+
+/**
+ * ws_event_repeats_delete_said() of a stored event.
+ *
+ * @param int $event_id
+ * @return string '' for an event of one date, or one that is gone
+ */
+function ws_event_repeats_delete_warning($event_id)
+{
+    $record = db_item("SELECT * FROM calendar_events WHERE id = '" . (int) $event_id . "' AND recurrence = 1");
+
+    return is_array($record) ? ws_event_repeats_delete_said($record, ws_event_repeats_removed(array($event_id))[(int) $event_id] ?? array()) : '';
 }
