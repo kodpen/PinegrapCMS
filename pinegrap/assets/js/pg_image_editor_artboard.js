@@ -539,11 +539,12 @@
     // Import says it; a frame or a slot taking the picture answers no
     // promise.
     Editor.prototype.pickPictures = function () {
-        var self = this, input = el('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true });
+        var self = this, n = 0, input = el('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true });
 
         input.addEventListener('change', function () {
             Array.prototype.forEach.call(input.files || [], function (f) {
                 if (/^image\//.test(f.type)) {
+                    self.dropSpot = { at: null, n: n++ };
                     Promise.resolve(self.addPicture(f)).then(null, function () {
                         self.importSays(f, 'importBroken');
                     });
@@ -551,6 +552,7 @@
                     self.importSays(f, 'importBroken');
                 }
             });
+            self.dropSpot = null;
             input.parentNode.removeChild(input);
         });
         this.root.appendChild(input);
@@ -872,8 +874,9 @@
         }
     };
 
-    // Each dropped file through importFile(), in order; a picture lands at
-    // the point it is dropped at (dropSpot, read by addPicture()), each next
+    // Each dropped, chosen or pasted file through importFile(), in order; a
+    // picture lands at the point it is dropped at (dropSpot, read by
+    // addPicture()), in the middle where there is none (at null), each next
     // one 24 px further right and down.
     Editor.prototype.dropFiles = function (files, at) {
         var self = this, n = 0;
@@ -1083,9 +1086,7 @@
         var self = this, input = el('input', { type: 'file', accept: 'image/*,.svg' + (this.videoImport ? ',video/mp4,video/webm,.mp4,.m4v,.webm' : ''), multiple: true, hidden: true });
 
         input.addEventListener('change', function () {
-            Array.prototype.forEach.call(input.files || [], function (f) {
-                self.importFile(f);
-            });
+            self.dropFiles(Array.prototype.slice.call(input.files || []), null);
             input.parentNode.removeChild(input);
         });
         this.root.appendChild(input);

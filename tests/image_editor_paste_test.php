@@ -114,7 +114,7 @@ function test_image_editor_paste_handler()
 	$body = substr($layers, $start, strpos($layers, 'Editor.prototype.toSelect') - $start);
 
 	pg_assert_contains('M.pasteChoice(', $body, 'the pure choice decides');
-	pg_assert_contains('.importFile(f)', $body, 'each file goes through Import');
+	pg_assert_contains('this.dropFiles(files, null)', $body, 'each file goes through Import as a dropped one');
 	pg_assert_contains('isContentEditable', $body, 'an edited text keeps its paste');
 	pg_assert_false(strpos($body, 'addPicture(') !== false, 'no pictures-only path left');
 

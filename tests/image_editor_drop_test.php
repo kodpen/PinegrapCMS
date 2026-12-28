@@ -303,3 +303,44 @@ function test_image_editor_import_says_heic()
 	pg_assert_contains('{name}', $board['importHeic'], 'the sentence names the file');
 	pg_assert_contains('JPEG', $board['importHeic'], 'and what to do');
 }
+
+// Several pictures chosen at once (Import, the Image tool) or pasted land one
+// step apart as dropped ones do: laid exactly on each other only the last was
+// seen, and the others looked as if they had not come.
+function test_image_editor_chosen_pictures_step_apart()
+{
+	$js = PG_FUNCTIONS_DIR . '/assets/js/';
+	$head = 'global.window = global; global.navigator = { platform: "Linux" };' . "\n"
+		. 'global.document = { activeElement: null, addEventListener: function () {}, createTextNode: function () { return {}; }, createElement: function () {'
+		. ' return { on: {}, attrs: {}, style: {}, setAttribute: function (k, v) { this.attrs[k] = v; }, appendChild: function () {},'
+		. ' addEventListener: function (type, fn) { this.on[type] = fn; }, click: function () { this.files = global.picked; this.on.change(); } }; } };' . "\n"
+		. 'global.location = { origin: "https://example.test" }; window.PgImageEditorModel = M;' . "\n";
+
+	foreach (array('', '_layers', '_artboard') as $part) {
+		$head .= 'require(' . json_encode($js . 'pg_image_editor' . $part . '.js') . ');' . "\n";
+	}
+
+	$r = image_editor_drop_node($head
+		. 'var Editor = window.PgImageEditor.parts.Editor, e = Object.create(Editor.prototype), spots = [];' . "\n"
+		. 'e.root = { appendChild: function (n) { n.parentNode = this; }, removeChild: function () {} };' . "\n"
+		. 'e.ready = true; e.importApi = function () { return false; };' . "\n"
+		. 'e.addPicture = function () { spots.push(this.dropSpot ? [this.dropSpot.at, this.dropSpot.n] : null); return Promise.resolve(); };' . "\n"
+		. 'global.picked = [{ name: "a.jpg", type: "image/jpeg" }, { name: "b.jpg", type: "image/jpeg" }];' . "\n"
+		. 'var out = {}, take = function (name, fn) { spots = []; fn(); out[name] = spots; out[name + "After"] = !!e.dropSpot; };' . "\n"
+		. 'take("import", function () { e.pickImports(); });' . "\n"
+		. 'take("image", function () { e.pickPictures(); });' . "\n"
+		. 'take("paste", function () { e.onPaste({ target: { tagName: "BODY" }, clipboardData: { files: global.picked }, preventDefault: function () {} }); });' . "\n"
+		. 'console.log(JSON.stringify(out));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+
+	foreach (array('import', 'image', 'paste') as $way) {
+		pg_assert_same(array(array(null, 0), array(null, 1)), $r[$way], $way . ': the middle, each next one a step on');
+		pg_assert_false($r[$way . 'After'], $way . ': the spot is forgotten');
+	}
+}

@@ -1174,7 +1174,7 @@
     // clipboard holding an address of the site takes the item it names
     // (dropAddress()), any other text (a file's path too) fetches nothing.
     Editor.prototype.onPaste = function (e) {
-        var self = this, data = e.clipboardData, files = [], items, choice, i;
+        var data = e.clipboardData, files = [], items, choice, i;
 
         if (!this.ready || this.saving || this.confirmBox || (e.target.tagName === 'SELECT')
             || M.typesIn({ tag: e.target.tagName, type: e.target.type, editable: e.target.isContentEditable })) {
@@ -1207,7 +1207,7 @@
 
         if (choice.action === 'files') {
             e.preventDefault();
-            files.forEach(function (f) { self.importFile(f); });
+            this.dropFiles(files, null);
         } else if (choice.action === 'layers') {
             e.preventDefault();
             this.toSelect();
