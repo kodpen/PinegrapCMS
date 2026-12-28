@@ -231,6 +231,26 @@ function pg_record_likes_forget_records($record_ids)
 }
 
 /**
+ * Removes the like a record's own member gave it before it was theirs: a
+ * record is given to an account later than it was sent, and nobody likes
+ * their own. Without this the like would count for good, as its member is
+ * refused both ways. Every place that gives a record an account calls it.
+ *
+ * @param mixed $record_id forms.id, its user_id already written
+ * @return bool false when the statement failed
+ */
+function pg_record_likes_forget_own($record_id)
+{
+    $record_id = (is_scalar($record_id) && !is_bool($record_id)) ? (int) $record_id : 0;
+
+    if (($record_id <= 0) || !pg_record_likes_ready()) {
+        return true;
+    }
+
+    return db_q("DELETE FROM record_likes WHERE (form_id = ?) AND (user_id = (SELECT user_id FROM forms WHERE id = ?))", array((string) $record_id, (string) $record_id)) !== false;
+}
+
+/**
  * Removes a deleted account's likes of records (pg_user_delete()).
  *
  * @param mixed $user_id
