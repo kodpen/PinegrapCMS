@@ -189,6 +189,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/settings_fields.php');
             $liveform->add_notice(h(lang(array('string' => 'The links of {var:1} e-mail(s) and text message(s) waiting in the queues were changed to the new address.', 'vars' => array(number_format($moved_queued))))));
         }
 
+        pg_address_move_feeds_due();
+
         $moved_notes = pg_address_move_notes(HOSTNAME_SETTING, PATH, URL_SCHEME . $hostname, PATH);
 
         if ($moved_notes > 0) {
@@ -201,6 +203,12 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/settings_fields.php');
 
         if ($outside_owner !== '') {
             $liveform->add_warning(h(pg_outside_line($outside_owner)));
+        }
+
+        $unknown_line = pg_address_move_unknown_line($hostname, MAIN_HOST_REDIRECT);
+
+        if ($unknown_line !== '') {
+            $liveform->add_warning(h($unknown_line));
         }
 
         $answers_line = pg_address_move_answers_line(HOSTNAME_SETTING, $hostname, MAIN_HOST_REDIRECT);

@@ -200,6 +200,30 @@ function test_site_address_move_old_address_still_answers()
 	pg_assert_same('', pg_address_move_answers_line('localhost:8000', 'shop.example.test', false), 'nor a local copy');
 }
 
+// A name typed wrong, or not yet pointed here, was saved without a word while
+// the redirect sent every visitor to it.
+function test_site_address_move_new_address_leads_nowhere()
+{
+	$none = function () { return false; };
+	$some = function () { return true; };
+
+	pg_assert_contains('visitors are already', pg_address_move_unknown_line('shop.example.test', true, $none), 'the redirect is named');
+	pg_assert_contains('links in e-mails', pg_address_move_unknown_line('shop.example.test:8080', false, $none), 'and without it what uses the name');
+	pg_assert_same('', pg_address_move_unknown_line('shop.example.test', true, $some), 'a known name is not');
+	pg_assert_same('', pg_address_move_unknown_line('localhost:8000', true, $none), 'nor a local copy');
+	pg_assert_same('', pg_address_move_unknown_line('192.0.2.7', true, $none), 'nor an address by number');
+}
+
+// The feed files kept the old address of every product until the daily job.
+function test_site_address_move_feeds_and_queues_follow_at_once()
+{
+	$save = file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/general.save.php');
+
+	foreach (array('pg_address_move_feeds_due()', 'pg_address_move_queued(', 'pg_address_move_unknown_line(', 'pg_address_move_answers_line(') as $call) {
+		pg_assert_true(strpos($save, $call) > strpos($save, 'pg_address_move_moved('), $call);
+	}
+}
+
 function test_site_address_move_captcha_keys_have_their_own_line()
 {
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/site_address_move.php');

@@ -354,6 +354,7 @@ function pg_address_move_places()
         array('config', '1', array('plain_text_email_campaign_footer', 'ecommerce_no_shipping_methods_message', 'ecommerce_product_restriction_message', 'chat_welcome_message'), lang('Site Settings'), 'open'),
         array('config_text', "name = 'ecommerce_kvkk_consent_text'", array('value'), lang('Site Settings'), 'open'),
         array('config', '1', array('cookie_consent_policy_url'), lang('Cookie Policy Address'), 'open'),
+        array('config', '1', array('product_feeds'), lang('Product feeds'), 'open'),
         // Printed on sales documents; written with or without its scheme.
         array('config', '1', array("CONCAT('//', erp_web_address)"), lang('Address the sale was made at'), 'open'),
     );
@@ -637,4 +638,56 @@ function pg_address_move_answers_line($old_host, $new_host, $redirects)
     }
 
     return lang(array('string' => 'As long as {var:1} points to this server, the pages open there too and visitors stay on it. To send them to the new address, switch on "{var:2}" in Site Settings › SEO.', 'vars' => array($old_host, lang('Redirect other host names to the site address'))));
+}
+
+/**
+ * Makes the job that writes the product feeds due: their files hold the full
+ * address of every product and picture, and were otherwise served with the
+ * old one until the next daily run.
+ */
+function pg_address_move_feeds_due()
+{
+    if (pg_address_move_product_feeds() < 1) {
+        return;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/cron.php');
+    $jobs = pg_cron_jobs();
+    db_q("UPDATE cron_runs SET last_run_at = LEAST(last_run_at, UNIX_TIMESTAMP() - ?) WHERE job_name = 'product_feed_job'",
+        array((int) ($jobs['product_feed_job']['interval'] ?? 86400)));
+}
+
+/**
+ * Said when the new address leads nowhere yet: mails, feeds and the canonical
+ * name it from this save on, and with the redirect every visitor is sent to
+ * it. Empty for an address by number or a name of a local copy.
+ *
+ * @param string        $new_host  as saved, a port included
+ * @param bool          $redirects the "Redirect other host names" setting
+ * @param callable|null $known     says whether a name has an address; DNS when null
+ * @return string
+ */
+function pg_address_move_unknown_line($new_host, $redirects, $known = null)
+{
+    $name = strtolower(preg_replace('/:\d+$/', '', trim((string) $new_host)));
+
+    if ((strpos($name, '.') === false) || filter_var(trim($name, '[]'), FILTER_VALIDATE_IP)) {
+        return '';
+    }
+
+    if ($known === null) {
+        $known = function ($name) {
+            // The dot at the end keeps the server's own search domain out of it.
+            return (gethostbyname($name) !== $name)
+                || (function_exists('dns_get_record') && (@dns_get_record($name . '.', DNS_AAAA) !== array()));
+        };
+    }
+
+    if ($known($name)) {
+        return '';
+    }
+
+    return $redirects
+        ? lang(array('string' => '{var:1} does not lead to any server yet, and visitors are already being sent to it. Point it to this server at your domain provider, or correct the Hostname.', 'vars' => array($name)))
+        : lang(array('string' => '{var:1} does not lead to any server yet, and links in e-mails and feeds already use it. Point it to this server at your domain provider, or correct the Hostname.', 'vars' => array($name)));
 }
