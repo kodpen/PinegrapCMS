@@ -1339,8 +1339,8 @@ function ws_flow_anchor_start($viewer, $row, $fill)
     // A duty does not begin past what the Site keeper may spend: it waits
     // for its next time, which is no failure.
     if (pg_user_id_is_keeper($flow['owner_id'])) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allowance.php');
-        $waits = ws_keeper_start_waits($graph, time());
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_week.php');
+        $waits = ws_keeper_wake_skipped($graph, $row, $fill, time()) ? lang('A person skipped this wake.') : ws_keeper_start_waits($graph, time());
 
         // The duty that follows sources begins only when one has news.
         if ($waits === '') {

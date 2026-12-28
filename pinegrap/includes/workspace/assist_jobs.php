@@ -234,6 +234,15 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
         return ws_keeper_gate_level($allowed, ws_assist_gate_answer($facts), WS_SITE_KEEPER_ALONE);
     }
 
+    // A rehearsal of a duty: what its plan holds, and what the person who
+    // started it may do.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_rehearsal.php');
+    $rehearsed = ws_keeper_rehearsed($job);
+
+    if ($rehearsed) {
+        return ws_assist_level_min(ws_keeper_gate_allows($rehearsed, $type, $action, array_map('strval', (array) $fields), $area, $types), ws_assist_gate_answer($facts));
+    }
+
     // An app agent's job: no more than the lower of its tier and this.
     return function_exists('ws_assist_agents_cap') ? ws_assist_agents_cap($job, ws_assist_gate_answer($facts), (int) $facts['tier']) : ws_assist_gate_answer($facts);
 }
@@ -310,8 +319,10 @@ function ws_assist_job_tools($row, $types)
     $areas = ws_assist_site_outside_areas($config['areas'], $site, (string) $job['assistant']);
     $readable = ws_assist_site_outside_readable(ws_assist_readable_in(array_fill_keys(array_values((array) $types), true), $areas), $site, (string) $job['assistant']);
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
-    $keeper = ws_keeper_job_is($job);
-    $readable = $keeper ? ws_keeper_readable($readable, ws_keeper_job_duty($job)) : $readable;
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_rehearsal.php');
+    $duty = ws_keeper_job_is($job) ? ws_keeper_job_duty($job) : ws_keeper_rehearsed($job);
+    $keeper = ws_keeper_job_is($job) || $duty;
+    $readable = $keeper ? ws_keeper_readable($readable, $duty) : $readable;
     $tools = ws_assist_tools(array_keys($readable), ws_assist_proposable($areas, (string) $site['ceiling'], !empty($config['tier3'])));
     $tools = $keeper ? ws_keeper_tools_given($tools) : $tools;
 
@@ -355,7 +366,10 @@ function ws_assist_job_tools($row, $types)
     $wake = ws_site_keeper_wakes_ready() ? array(ws_site_keeper_wake_tool(ws_site_keeper_wake_limits(pg_config_text(WS_SITE_KEEPER_WAKES_ROW)))) : array();
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_tell.php');
 
-    return array_merge(ws_keeper_tell_tools($tools, ws_keeper_job_duty($job)), ws_keeper_tools_given($more), array(ws_keeper_note_tool()), ws_mend_cause_tools(ws_mend_job_duty($job)), $wake);
+    // A rehearsal leaves no note for the next run and sets no wake.
+    $own = ws_keeper_job_is($job) ? array_merge(array(ws_keeper_note_tool()), ws_mend_cause_tools(ws_mend_job_duty($job)), $wake) : array();
+
+    return array_merge(ws_keeper_tell_tools($tools, ws_keeper_job_duty($job)), ws_keeper_tools_given($more), $own);
 }
 
 /**
@@ -377,7 +391,10 @@ function ws_assist_job_readable($row, $readable)
     $readable = ws_assist_site_outside_readable(ws_assist_readable_in($readable, ws_assist_job_settings($job)['areas']), ws_assist_site_settings(), (string) $job['assistant']);
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
 
-    return ws_keeper_job_is($job) ? ws_keeper_readable($readable, ws_keeper_job_duty($job)) : $readable;
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_rehearsal.php');
+    $duty = ws_keeper_job_is($job) ? ws_keeper_job_duty($job) : ws_keeper_rehearsed($job);
+
+    return (ws_keeper_job_is($job) || $duty) ? ws_keeper_readable($readable, $duty) : $readable;
 }
 
 /**
@@ -2185,6 +2202,7 @@ function ws_assist_tool_run($row, &$state, $name, $args)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_rehearsal.php');
 
     $keeper_refusal = ws_keeper_job_is($job) ? ws_keeper_call_refused($job, $state, $name, $args) : '';
 
@@ -2211,7 +2229,7 @@ function ws_assist_tool_run($row, &$state, $name, $args)
     }
 
     $refused = function ($action, $fields = array()) use ($job, $type, $id, $name) {
-        if (ws_keeper_job_is($job)) {
+        if (ws_keeper_job_is($job) || ws_keeper_rehearsed($job)) {
             ws_keeper_tell_not_done($job, $type, $action, $id, $fields);
         } else {
             ws_assist_log((int) $job['id'], 'refused', array('tool' => $name, 'record_type' => $type, 'action' => $action, 'record_id' => $id) + ws_assist_held($job, $type, $action, $id, $fields));

@@ -47,13 +47,14 @@ function ws_keeper_summary_slot($report, $zone, $now)
 }
 
 /**
- * What the keeper's runs did, counted from the site's rows: the jobs that
- * ended in a period, by duty, and what still waits for a person now.
+ * What the keeper's runs did, counted from the site's rows, by duty: the runs
+ * that began in a period, what those that ended in it did, and what still
+ * waits for a person now. A run whose changes wait has begun and not ended.
  *
  * @param int $actor the keeper's number
  * @param int $from  first second counted
  * @param int $to    first second not counted
- * @return array duty key => runs, changes, waits, refused, tokens, reasons
+ * @return array duty key => runs, ended, changes, waits, refused, tokens, reasons
  *               (code => count), flow_id
  */
 function ws_keeper_figures($actor, $from, $to)
@@ -68,23 +69,30 @@ function ws_keeper_figures($actor, $from, $to)
     $out = array();
     $duty = function ($row) use (&$out) {
         $key = (strpos((string) $row['node_id'], 'd_') === 0) ? substr((string) $row['node_id'], 2) : (string) $row['node_id'];
-        $out += array($key => array('runs' => 0, 'changes' => 0, 'waits' => 0, 'refused' => 0, 'tokens' => 0, 'reasons' => array(), 'flow_id' => 0));
+        $out += array($key => array('runs' => 0, 'ended' => 0, 'changes' => 0, 'waits' => 0, 'refused' => 0, 'tokens' => 0, 'reasons' => array(), 'flow_id' => 0));
 
         return $key;
     };
 
-    foreach ((array) db_items("SELECT j.node_id, COUNT(*) AS runs, SUM(j.applied) AS changes, SUM(j.tokens_in + j.tokens_out) AS tokens, MAX(j.flow_id) AS flow_id,
+    foreach ((array) db_items("SELECT j.node_id, COUNT(*) AS ended, SUM(j.applied) AS changes, SUM(j.tokens_in + j.tokens_out) AS tokens, MAX(j.flow_id) AS flow_id,
             SUM(" . $times('"kind":"refused"') . " + " . $times('"refused":"not_listed"') . ") AS refused, SUM(" . $times('"why":"keeper_replaced"') . ") AS replaced, SUM(" . $times('"why":"unread"') . ") AS unread, SUM(" . $times('"why":"unsaid"') . ") AS unsaid, SUM(" . $times('"cause":"not_verified"') . ") AS not_verified,
             SUM(CASE WHEN j.outcome = 'failed' THEN 1 ELSE 0 END) AS failed, SUM(CASE WHEN j.outcome = 'rejected' AND EXISTS (SELECT 1 FROM ws_ai_changes c WHERE c.assist_job_id = j.id AND c.status = 'dismissed' AND c.decided_by > 0) THEN 1 ELSE 0 END) AS rejected
         FROM ws_assist_jobs j WHERE " . $ended . " GROUP BY j.node_id") as $row) {
         $key = $duty($row);
 
-        foreach (array('runs', 'changes', 'tokens', 'flow_id', 'refused') as $name) {
+        foreach (array('ended', 'changes', 'tokens', 'flow_id', 'refused') as $name) {
             $out[$key][$name] = (int) round((float) $row[$name]);
         }
 
         $out[$key]['reasons'] = array_filter(array('outside' => $out[$key]['refused'] - (int) round((float) $row['unread']) - (int) round((float) $row['unsaid']),
             'unread' => (int) round((float) $row['unread']), 'unsaid' => (int) round((float) $row['unsaid']), 'replaced' => (int) round((float) $row['replaced']), 'failed' => (int) $row['failed'], 'rejected' => (int) $row['rejected'], 'not_verified' => (int) round((float) $row['not_verified'])));
+    }
+
+    foreach ((array) db_items("SELECT j.node_id, COUNT(*) AS runs, MAX(j.flow_id) AS flow_id FROM ws_assist_jobs j
+        WHERE " . $mine . " AND j.started_at >= '" . max(1, (int) $from) . "' AND j.started_at < '" . (int) $to . "' GROUP BY j.node_id") as $row) {
+        $key = $duty($row);
+        $out[$key]['runs'] = (int) $row['runs'];
+        $out[$key]['flow_id'] = (int) $row['flow_id'];
     }
 
     // Why a run ended before its work did stands in one of its last lines.
@@ -178,13 +186,13 @@ function ws_keeper_summary_parts($figures, $names, $month, $guesses = array(), $
         $did = $figures[$key] ?? null;
         $lines = array();
 
-        if (($did === null) || ($did['runs'] < 1)) {
+        if (($did === null) || (($did['runs'] < 1) && ($did['ended'] < 1))) {
             $lines[] = lang('Did not run');
         } else {
             $lines[] = $figure(lang('Runs'), $did['runs']) . ' · ' . $figure(lang('Changes'), $did['changes']) . ' · ' . $figure(lang('Tokens'), $did['tokens']);
         }
 
-        $average = (($did !== null) && ($did['runs'] > 0)) ? (int) round($did['tokens'] / $did['runs']) : 0;
+        $average = (($did !== null) && ($did['ended'] > 0)) ? (int) round($did['tokens'] / $did['ended']) : 0;
 
         if (isset($cuts[$key])) {
             $lines[] = lang(array('string' => 'Cut at its ceiling in {var:1} of its {var:2} runs of the last seven days: planned with {var:3} tokens a run, it spent {var:4} on average. It wants a larger figure or a narrower job.',
