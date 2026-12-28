@@ -6500,6 +6500,7 @@
     "Addresses that open their papers without signing in": "Belgelerini oturum açmadan açan adresler",
     "Addresses that see the site": "Siteyi görecek adresler",
     "Addresses that visitors ask for and the site does not have are now listed, and you can send each one on to a page.": "Ziyaretçilerin istediği ama sitede bulunmayan adresler artık listelenir; her birini bir sayfaya yönlendirebilirsiniz.",
+    "Addresses that were not found": "Bulunamayan adresler",
     "Addresses this application asked to be told at": "Bu uygulamanın haber verilmesini istediği adresler",
     "Addresses visitors asked for that no page, file or short link answers, kept for 90 days after they were last asked for. Bots are not counted; search engine crawlers the firewall verified are counted on their own.": "Ziyaretçilerin istediği ama hiçbir sayfanın, dosyanın veya kısa bağlantının karşılamadığı adresler; son istendikleri günden itibaren 90 gün tutulur. Botlar sayılmaz; güvenlik duvarının doğruladığı arama motoru tarayıcıları ayrıca sayılır.",
     "Addresses whose mail bounced": "E-postası geri dönen adresler",

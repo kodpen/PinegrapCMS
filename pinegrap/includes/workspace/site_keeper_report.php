@@ -408,8 +408,10 @@ function ws_keeper_report_test($viewer, $keeper, $now)
  */
 function ws_keeper_report_codes()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_watched.php');
+
     return array(
-        'saw' => array(
+        'saw' => ws_keeper_watched_codes() + array(
             'payment_failed'  => lang('The payment of an order failed'),
             'order_unpaid'    => lang('An order is still not paid'),
             'order_late'      => lang('An order was not shipped in time'),
@@ -492,7 +494,7 @@ function ws_keeper_report_lines($matter)
                 'type'  => (($id > 0) && is_string($line['type'] ?? null)) ? $line['type'] : '',
                 'id'    => $id,
                 'count' => max(1, ws_scheduled_draft_int($line['count'] ?? 1)),
-                'about' => (($code === 'site_alert') || in_array($code, ws_keeper_report_own(), true)) ? $about : '',
+                'about' => (($code === 'site_alert') || in_array($code, ws_keeper_report_own(), true) || isset(ws_keeper_watched_codes()[$code])) ? $about : '',
             );
         }
     }
@@ -517,8 +519,15 @@ function ws_keeper_report_sentences($lines, $codes, $numbers)
     );
     $alerts = pg_ops_alert_codes();
     $groups = array();
+    $out = array();
 
     foreach ($lines as $line) {
+        // A watcher's figure has a period: it is a sentence of its own.
+        if (ws_keeper_watched_said($line) !== '') {
+            $out = array_values(array_unique(array_merge($out, array(ws_keeper_watched_said($line)))));
+            continue;
+        }
+
         $name = isset($kinds[$line['type']]) ? $kinds[$line['type']] . ' ' . $line['id'] : '';
 
         // An order is known by its number; one without a number is counted only.
@@ -534,8 +543,6 @@ function ws_keeper_report_sentences($lines, $codes, $numbers)
         $groups[$line['code']]['count'] = ($groups[$line['code']]['count'] ?? 0) + $line['count'];
         $groups[$line['code']]['names'][] = $name;
     }
-
-    $out = array();
 
     foreach ($groups as $code => $group) {
         $names = array_slice(array_values(array_unique(array_filter($group['names'], 'strlen'))), 0, WS_KEEPER_REPORT_NAMES_MAX);

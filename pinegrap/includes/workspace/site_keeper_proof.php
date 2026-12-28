@@ -341,6 +341,11 @@ function ws_keeper_told_by($told, $name, $args, $result, $opened)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_reading.php');
     $told = ws_keeper_told_add($told, '', false);
 
+    if (($name === 'read_watch') && empty($result['error'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_watched.php');
+        $told['watched'] = ws_keeper_watched_by((array) ($told['watched'] ?? array()), $result);
+    }
+
     if ($name === 'read_outside_source') {
         $data = (string) ($result['data'] ?? '');
 
@@ -1094,8 +1099,10 @@ function ws_keeper_words_said($row, $text)
 /**
  * The lines of a mail at once as they may go: a record that was not opened
  * in the run takes its line with it, and a count that no tool gave becomes
- * the number of lines, one. Names and amounts are the template's own
- * (ws_keeper_report_sentences()): the lines hold codes and numbers alone.
+ * the number of lines, one. A line that names no record it is about, or a
+ * watcher the run did not read, goes too (site_keeper_watched.php). Names and
+ * amounts are the template's own (ws_keeper_report_sentences()): the lines
+ * hold codes and numbers alone.
  *
  * @param array $job
  * @param array $state  the conversation
@@ -1104,6 +1111,7 @@ function ws_keeper_words_said($row, $text)
  */
 function ws_keeper_matter_read($job, $state, $matter)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_watched.php');
     $opened = ws_keeper_run_kept($job['id'])['opened'];
     $told = ws_keeper_told_add((array) ($state['keeper_told'] ?? array()), '', false);
 
@@ -1111,6 +1119,22 @@ function ws_keeper_matter_read($job, $state, $matter)
         foreach (is_array($matter[$part] ?? null) ? $matter[$part] : array() as $at => $line) {
             $id = is_array($line) && is_scalar($line['id'] ?? null) ? (int) $line['id'] : 0;
             $type = is_array($line) && is_scalar($line['type'] ?? null) ? (string) $line['type'] : '';
+
+            if (($part === 'saw') && is_array($line)) {
+                $stands = ws_keeper_line_bare($line, $told['figures']) ? null : ws_keeper_watched_line($line, (array) ($told['watched'] ?? array()));
+
+                if ($stands === null) {
+                    ws_keeper_unread_log($job, array('about' => 'amount', 'what' => ''), $type, true);
+                    unset($matter[$part][$at]);
+                    continue;
+                }
+
+                // The site's own figure needs no asking.
+                if ($stands !== $line) {
+                    $matter[$part][$at] = $stands;
+                    continue;
+                }
+            }
 
             if (($id > 0) && !in_array($type . ':' . $id, $opened, true)) {
                 ws_keeper_unread_log($job, array('about' => 'record', 'what' => $type . ':' . $id), '', true);
