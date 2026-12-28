@@ -72,6 +72,31 @@ function test_site_keeper_allow_every_act_of_its_own_is_a_switch()
 	pg_assert_contains(h(lang('On: what a visitor, a mail or a web page says can lead to a change, an answer or a published comment on your site that nobody has read before. Off: these wait for you. A new page waits for you either way.')), $html);
 }
 
+// What it does after words from outside too stands under that switch, each
+// entry with its values and a switch that takes it away.
+function test_site_keeper_allow_shows_each_single_change_with_a_switch()
+{
+	$duty = site_keeper_allow_test_duty(array('areas' => array('products' => 'apply'), 'tier3' => array('product.update.enabled'), 'alone' => array(
+		array('name' => 'product.update.enabled', 'values' => array(false), 'words' => 'take "it" off sale'),
+		array('name' => 'stock.update.quantity', 'from' => 0, 'to' => 500, 'words' => 'between 0 and 500'))));
+	$card = ws_keeper_allow_duty_html(array('id' => 1, 'role' => 0), $duty, 'Writer');
+	$html = ws_keeper_allow_alone_html($duty);
+
+	pg_assert_contains($html, $card);
+	pg_assert_contains(h(ws_keeper_alone_head($duty)), $html);
+	pg_assert_true(strpos($card, 'data-on="outside_texts"') < strpos($card, 'data-off="alone"'), 'under the switch it goes with');
+	preg_match_all('/ checked data-off="alone" data-name="([^"]+)">/', $html, $found);
+	pg_assert_same(array('product.update.enabled', 'stock.update.quantity'), $found[1], 'on, as the duty asks for it');
+
+	foreach ($duty['alone'] as $entry) {
+		pg_assert_contains(h(ws_keeper_alone_text($entry)), $html);
+		pg_assert_contains(h($entry['words']), $html);
+	}
+
+	pg_assert_same('', ws_keeper_allow_alone_html(site_keeper_allow_test_full()), 'nothing where there is no list');
+	pg_assert_contains("kind === 'alone'", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/site_keeper.js'), 'and the script sends its name');
+}
+
 function test_site_keeper_allow_a_duty_that_only_looks_says_so()
 {
 	$looks = site_keeper_allow_test_duty(array('areas' => array('products' => 'read')));

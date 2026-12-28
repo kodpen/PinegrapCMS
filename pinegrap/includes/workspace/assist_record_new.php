@@ -700,10 +700,15 @@ function ws_change_write_record_new($viewer, $action, $record, $values)
             return $fail(lang('This record is published, so it is not deleted from here.'));
         }
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture.php');
+        $pictures = ws_assist_pictures_of_record((int) $record['id']);
+
         // The names of the files deleted with it: an empty list is no failure.
         if (pg_submitted_form_delete((int) $record['id']) === false) {
             return $fail(lang('The operation failed.'));
         }
+
+        ws_assist_pictures_take_back($viewer, $pictures);
 
         return array('ok' => true, 'error' => '', 'id' => (int) $record['id']);
     }
@@ -794,11 +799,12 @@ function ws_assist_rn_tool($changes, $which = 'record')
 
     return array('type' => 'function', 'function' => array(
         'name'        => 'propose_record',
-        'description' => 'Propose one new ' . implode(' or ', $kinds) . '. A new record is saved for later: a person publishes it. A new product is not on sale; one that asks for enabled always waits for a person to approve it. A product\'s price, prices by market, stock tracking and back orders need the box\'s "Changes that cannot be undone". read_record of a collection gives its field names. One new record of each kind in a turn. After an error nothing of it is proposed: correct what the error names and call it again with every value.',
+        'description' => 'Propose one new ' . implode(' or ', $kinds) . '. A new record is saved for later: a person publishes it. A new product is not on sale; one that asks for enabled always waits for a person to approve it. A product\'s price, prices by market, stock tracking and back orders need the box\'s "Changes that cannot be undone". read_record of a collection gives its field names. After an error nothing of it is proposed: correct what the error names and call it again with every value. A record_new\'s cover may come after its text, so propose the text first: then call it with files alone. A picture that fails never holds the text back.',
         'parameters'  => array('type' => 'object', 'properties' => (object) array(
             'type'    => array('type' => 'string', 'enum' => array_keys($kinds)),
             'form'    => array('type' => 'integer', 'description' => 'For record_new: the collection\'s form page id.'),
             'answers' => array('type' => 'object', 'additionalProperties' => array('type' => 'string'), 'description' => 'For record_new: field name => answer.'),
+            'another' => array('type' => 'boolean', 'description' => 'record_new: true for one more record beside the one proposed, which stays; false puts this one in its place.'),
             'files'   => array('type' => 'object', 'description' => 'For record_new: upload field name => the id of a file already on the site, not an address or a name, or a picture made in this job (m1) or a photo {source, id}.'),
             'fields'  => array('type' => 'object', 'additionalProperties' => array('type' => 'string'), 'description' => 'For product_new: field => value; name (its Product ID / SKU, a code) is required, product_name is its Product Name, which customers see; images is a JSON list of file names already on the site, the main picture first; zone_ids is a JSON list of shipping zone ids, every zone when left out; options is a JSON list of {"attribute_id": n, "option_id": n}, one per attribute, or a row for each option of an attribute a product can have several of; market_prices is a JSON object of market id: minor units; compare_at_price is the "was" price in minor units; address is the last part of the page address. enabled: true only when the instruction asks for the product on sale: such a proposal always waits for a person.'),
             'reason'  => array('type' => 'string', 'description' => ws_ai_reason_told()),
@@ -819,7 +825,7 @@ function ws_assist_rn_tool_args($args)
 {
     $type = (string) ($args['type'] ?? '');
     $values = array();
-    $takes = array('record_new' => array('form', 'answers', 'files'), 'product_new' => array('fields'));
+    $takes = array('record_new' => array('form', 'answers', 'files', 'another'), 'product_new' => array('fields'));
 
     // A value given in a place the kind does not read.
     foreach (isset($takes[$type]) ? $args : array() as $key => $given) {
@@ -982,7 +988,214 @@ function ws_assist_rn_tool_run($row, &$state, $name, $args)
         return array('ok' => true, 'note' => ($marks['met'] < $marks['of']) ? 'Marked; a change to this record waits for a person.' : 'Marked.');
     }
 
-    $calls = ws_assist_rn_tool_args((array) $args);
+    $new = ((string) ($args['type'] ?? '') === 'record_new');
+    // A trial keeps its proposals in a list of its own (assist_trial.php).
+    $begun = $new ? ((empty($job['trial']) ? ($state['proposals']['changes'] ?? array()) : ($state['trial_changes'] ?? array()))['record_new:create:new']['fields'] ?? null) : null;
+    $args = $new ? ws_assist_rn_args_on((array) $args, $begun) : (array) $args;
+
+    if (isset($args['error'])) {
+        ws_assist_rn_refused_keep((int) $job['id'], 'record_new');
+
+        return $args;
+    }
+
+    // One more record beside the one before, which comes back when this one
+    // cannot be proposed.
+    $lists = ($begun && !empty($args['another'])) ? array($state['proposals']['changes'] ?? null, $state['trial_changes'] ?? null) : null;
+
+    if ($lists && ($lists[0] !== null)) {
+        $state['proposals']['changes'] = ws_assist_rn_aside($lists[0]);
+    }
+
+    if ($lists && ($lists[1] !== null)) {
+        $state['trial_changes'] = ws_assist_rn_aside($lists[1]);
+    }
+
+    $ready = ws_assist_rn_ready($row, $state, $job, $config, $args);
+    $out = isset($ready['error']) ? $ready : null;
+
+    // A turn of a list works on its record in hand; the new record is the
+    // turn's own while it is proposed.
+    $record = $state['record'] ?? null;
+
+    foreach ($ready['calls'] ?? array() as $call) {
+        if ($record !== null) {
+            $state['record'] = $call['type'] . ':0';
+        }
+
+        $out = ws_assist_tool_run($row, $state, 'propose_change', $call);
+
+        if ($record !== null) {
+            $state['record'] = $record;
+        }
+
+        if (!empty($out['error'])) {
+            // The first field stands for the kind: refused, nothing may be made.
+            $out = (($ready['outside'] === '') || ($ready['outside'] === $ready['first'])) ? $out : array('error' => 'Outside the job\'s permission: ' . $ready['outside']
+                . ' cannot be set in this job. Nothing of it was proposed: call propose_record again without ' . $ready['outside'] . ', and say so in the answer.');
+            break;
+        }
+    }
+
+    if (!empty($out['error'])) {
+        if ($lists && ($lists[0] !== null)) {
+            $state['proposals']['changes'] = $lists[0];
+        }
+
+        if ($lists && ($lists[1] !== null)) {
+            $state['trial_changes'] = $lists[1];
+        }
+
+        ws_assist_rn_refused_keep((int) $job['id'], (string) ($args['type'] ?? ''));
+
+        return $out;
+    }
+
+    ws_assist_rn_refused_keep((int) $job['id'], '');
+
+    if ($new) {
+        ws_assist_rn_left_keep((int) $job['id'], ws_assist_rn_left_key($ready['calls'][1]['value'] ?? array()), array_keys($ready['left']));
+    }
+
+    if ($ready['left']) {
+        $out['note'] = trim('Proposed WITHOUT ' . implode('; ', array_map(function ($name, $why) {
+            return '"' . $name . '": ' . $why;
+        }, array_keys($ready['left']), $ready['left'])) . ' The text is kept whatever a picture says above. Give another picture with files alone, or say in the answer that it has none. ' . (string) ($out['note'] ?? ''));
+    }
+
+    return $out;
+}
+
+/**
+ * The changes of a turn with its new record under a number of its own, so
+ * that one more can be begun. Pure.
+ *
+ * @param array $list key => change
+ * @return array
+ */
+function ws_assist_rn_aside($list)
+{
+    $moved = array();
+    $number = 1;
+
+    while (isset($list['record_new:create:' . $number])) {
+        $number++;
+    }
+
+    foreach ((array) $list as $at => $change) {
+        $moved[($at === 'record_new:create:new') ? 'record_new:create:' . $number : $at] = $change;
+    }
+
+    return $moved;
+}
+
+/**
+ * The arguments of propose_record for a new record beside the one proposed
+ * before in the turn: files alone take its form, its answers and its other
+ * files. Answers that share none with it are of another record, so without
+ * "another" they would lay that one over: an error. Pure.
+ *
+ * @param array      $args
+ * @param array|null $begun the fields proposed before: form, answers, files
+ * @return array the arguments, or error
+ */
+function ws_assist_rn_args_on($args, $begun)
+{
+    if (!$begun) {
+        return $args;
+    }
+
+    $answers = is_array($args['answers'] ?? null) ? $args['answers'] : array();
+    $had = array_map('strval', array_filter((array) ($begun['answers'] ?? array()), 'is_scalar'));
+
+    if (!$answers) {
+        if (!empty($args['files']) && empty($args['another'])) {
+            $args['form'] = (int) ($begun['form'] ?? 0);
+            $args['answers'] = $had;
+            $args['files'] = ws_assist_rn_files_read($args['files']) + ws_assist_rn_files_read($begun['files'] ?? array());
+        }
+
+        return $args;
+    }
+
+    if (isset($args['another'])) {
+        return $args;
+    }
+
+    foreach ($answers as $name => $answer) {
+        if (is_scalar($answer) && (trim((string) $answer) !== '') && (trim(str_replace("\r\n", "\n", (string) $answer)) === ($had[(string) $name] ?? ''))) {
+            return $args;
+        }
+    }
+
+    return array('error' => 'A new record is proposed already: "' . mb_substr((string) (array_values(array_filter($had, 'strlen'))[0] ?? ''), 0, 80)
+        . '". Call it again with another: true for one more record beside it, or another: false to put this one in its place. Nothing was changed.');
+}
+
+/**
+ * The files of a new record as upload field => file; a value of another
+ * shape stands under no name. Pure.
+ *
+ * @param mixed $files
+ * @return array
+ */
+function ws_assist_rn_files_read($files)
+{
+    $read = is_string($files) ? json_decode($files, true) : $files;
+
+    return is_array($read) ? $read : (empty($files) ? array() : array('' => $files));
+}
+
+/**
+ * The files a new record can be proposed with: all of them, or those left
+ * when each that cannot be given is taken out. Pure over $refusal.
+ *
+ * @param array    $files   upload field => file
+ * @param callable $refusal files => why the record cannot be proposed with
+ *                          them, '' when it can
+ * @return array files, left (upload field => why), error (why it cannot be
+ *               proposed without them either)
+ */
+function ws_assist_rn_files_kept($files, $refusal)
+{
+    $why = $refusal($files);
+
+    if ($why === '') {
+        return array('files' => $files, 'left' => array(), 'error' => '');
+    }
+
+    $kept = array();
+    $left = array();
+
+    foreach ($files as $name => $file) {
+        $one = $refusal($kept + array($name => $file));
+
+        if ($one === '') {
+            $kept[$name] = $file;
+        } else {
+            $left[$name] = $one;
+        }
+    }
+
+    // What the record itself is refused for is said, not the picture.
+    return array('files' => $kept, 'left' => $left, 'error' => $kept ? '' : $refusal(array()));
+}
+
+/**
+ * The propose_change calls of a propose_record, checked as a whole before a
+ * field is proposed (ws_assist_rn_tool_run()).
+ *
+ * @param array $row
+ * @param array $state  by reference
+ * @param array $job
+ * @param array $config
+ * @param array $args
+ * @return array error, or calls, left (upload field => why it is left out),
+ *               outside (the field the permission does not reach), first
+ */
+function ws_assist_rn_ready($row, &$state, $job, $config, $args)
+{
+    $calls = ws_assist_rn_tool_args($args);
 
     if (isset($calls['error'])) {
         return array('error' => $calls['error']);
@@ -1008,6 +1221,7 @@ function ws_assist_rn_tool_run($row, &$state, $name, $args)
     $list = empty($job['trial']) ? (array) ($state['proposals']['changes'] ?? array()) : (array) ($state['trial_changes'] ?? array());
     $outside = ws_assist_rn_outside_field($job, $calls);
     $first = (string) $calls[0]['field'];
+    $left = array();
 
     if ($outside !== '') {
         // Run alone, the field is refused and logged as any other.
@@ -1026,6 +1240,46 @@ function ws_assist_rn_tool_run($row, &$state, $name, $args)
         // Its pictures by the job's own ids (assist_picture.php).
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture.php');
 
+        $files = array_search('files', array_column($calls, 'field'), true);
+
+        if ($calls[0]['type'] !== 'record_new') {
+            $files = false;
+        }
+
+        // A new record's text does not wait for its pictures.
+        if ($files !== false) {
+            $sent = $calls[$files];
+            unset($calls[$files], $list[$key]['fields']['files']);
+            $kept = ws_assist_rn_files_kept(ws_assist_rn_files_read($sent['value']), function ($given) use ($row, &$state, $job, $list, $calls, $sent) {
+                if ($given) {
+                    $read = ws_assist_picture_args($row, $state, $job, array('value' => $given) + $sent);
+
+                    if (isset($read['error'])) {
+                        return (string) $read['error'];
+                    }
+
+                    $calls[] = $read;
+                }
+
+                $probe = $state;
+                $probe['proposals']['changes'] = $list;
+
+                return ws_assist_rn_refusal($row, $probe, $calls);
+            });
+
+            if ($kept['error'] !== '') {
+                return array('error' => $kept['error'] . ' Nothing of it was proposed: correct this and call propose_record again with every value.');
+            }
+
+            $left = $kept['left'];
+            // What was proposed before goes too, or it would stand for them.
+            unset($state['proposals']['changes'][$key]['fields']['files'], $state['trial_changes'][$key]['fields']['files']);
+
+            if ($kept['files']) {
+                $calls[] = array('value' => $kept['files']) + $sent;
+            }
+        }
+
         foreach ($calls as $at => $call) {
             $calls[$at] = ws_assist_picture_args($row, $state, $job, $call);
 
@@ -1043,30 +1297,110 @@ function ws_assist_rn_tool_run($row, &$state, $name, $args)
         }
     }
 
-    // A turn of a list works on its record in hand; the new record is the
-    // turn's own while it is proposed.
-    $record = $state['record'] ?? null;
-    $out = null;
+    return array('calls' => array_values($calls), 'left' => $left, 'outside' => $outside, 'first' => $first);
+}
 
-    foreach ($calls as $call) {
-        if ($record !== null) {
-            $state['record'] = $call['type'] . ':0';
-        }
+/**
+ * Which new record of a job its answers are of. Pure.
+ *
+ * @param mixed $answers
+ * @return string
+ */
+function ws_assist_rn_left_key($answers)
+{
+    return substr(sha1((string) json_encode(array_map('strval', array_filter((array) $answers, 'is_scalar')))), 0, 16);
+}
 
-        $out = ws_assist_tool_run($row, $state, 'propose_change', $call);
+/**
+ * Keeps in the job's config which pictures a new record goes without, for
+ * the job's own sentence of itself (assist_words.php); none takes the note
+ * away.
+ *
+ * @param int      $job_id
+ * @param string   $key    ws_assist_rn_left_key()
+ * @param string[] $names  the upload fields
+ * @param string   $why    what a person is told, '' for the plain sentence
+ */
+function ws_assist_rn_left_keep($job_id, $key, $names, $why = '')
+{
+    $had = json_decode((string) db_value("SELECT config FROM ws_assist_jobs WHERE id = '" . (int) $job_id . "'"), true)['pictures_left'] ?? array();
 
-        if ($record !== null) {
-            $state['record'] = $record;
-        }
-
-        if (!empty($out['error'])) {
-            // The first field stands for the kind: refused, nothing may be made.
-            return (($outside === '') || ($outside === $first)) ? $out : array('error' => 'Outside the job\'s permission: ' . $outside
-                . ' cannot be set in this job. Nothing of it was proposed: call propose_record again without ' . $outside . ', and say so in the answer.');
-        }
+    if (!$names && !isset($had[$key])) {
+        return;
     }
 
-    return $out;
+    ws_assist_config_change((int) $job_id, function ($config) use ($key, $names, $why) {
+        $left = (array) ($config['pictures_left'] ?? array());
+        unset($left[$key]);
+
+        if ($names) {
+            $left[$key] = array('names' => array_map('strval', array_values($names)), 'why' => mb_substr((string) $why, 0, 255));
+        }
+
+        $config['pictures_left'] = $left;
+
+        return $config;
+    });
+}
+
+/**
+ * The line of a job whose new records were made without a picture they were
+ * to have, '' for none. Pure but for lang().
+ *
+ * @param mixed $left ws_assist_rn_left_keep()
+ * @return string
+ */
+function ws_assist_rn_left_said($left)
+{
+    $count = count((array) $left);
+
+    if ($count === 0) {
+        return '';
+    }
+
+    $said = ($count === 1) ? lang('A picture could not be added to the new record.') : lang(array('string' => 'A picture could not be added to {var:1} new records.', 'vars' => $count));
+    $why = array_unique(array_filter(array_map('strval', array_column((array) $left, 'why')), 'strlen'));
+
+    return trim($said . ' ' . implode(' ', $why));
+}
+
+/**
+ * Keeps in the job's config that its last new record or product was refused,
+ * for the job's own sentence of itself (assist_words.php); one that is
+ * proposed takes the note away.
+ *
+ * @param int    $job_id
+ * @param string $type   record_new, product_new, or '' for one proposed
+ */
+function ws_assist_rn_refused_keep($job_id, $type)
+{
+    $had = (string) (json_decode((string) db_value("SELECT config FROM ws_assist_jobs WHERE id = '" . (int) $job_id . "'"), true)['record_refused'] ?? '');
+
+    if ($had === (string) $type) {
+        return;
+    }
+
+    ws_assist_config_change((int) $job_id, function ($config) use ($type) {
+        unset($config['record_refused']);
+
+        return (($type !== '') ? array('record_refused' => (string) $type) : array()) + $config;
+    });
+}
+
+/**
+ * The line of a job whose last new record or product was refused and never
+ * proposed again, '' for none. Pure but for lang().
+ *
+ * @param mixed $type ws_assist_rn_refused_keep()
+ * @return string
+ */
+function ws_assist_rn_refused_said($type)
+{
+    if (!is_string($type) || ($type === '')) {
+        return '';
+    }
+
+    return ($type === 'product_new') ? lang('A new product could not be made.') : lang('A new record could not be made.');
 }
 
 /**

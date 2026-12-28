@@ -66,7 +66,7 @@ function ws_keeper_setup_html($viewer, $keeper, $step, $question = null, $said =
 
     return ws_keeper_setup_frame_html($step,
         '<section data-ws-keeper-step="1"' . (($step === 1) ? '' : ' hidden') . '>' . ws_keeper_setup_assistant_html($assistants, $chosen) . '</section>'
-        . '<section data-ws-keeper-step="2"' . (($step === 2) ? '' : ' hidden') . '>' . ws_keeper_setup_duties_html(ws_keeper_ready_duties(), $duties, ws_keeper_quiet_hours(pg_config_text(WS_KEEPER_QUIET_ROW)), $said) . '</section>')
+        . '<section data-ws-keeper-step="2"' . (($step === 2) ? '' : ' hidden') . '>' . ws_keeper_setup_duties_html(ws_keeper_ready_duties(), $duties, ws_keeper_quiet_hours(pg_config_text(WS_KEEPER_QUIET_ROW)), $said, ws_keeper_setup_lacking()) . '</section>')
         . ws_model_test_card_script();
 }
 
@@ -256,9 +256,10 @@ function ws_keeper_setup_assistants_html($assistants, $chosen)
  * @param array[]    $duties key, ready, text
  * @param array|null $quiet  ws_keeper_quiet_hours()
  * @param string     $said   why the plan asked before did not come
+ * @param string     $lacks  ws_keeper_setup_lacking_html()
  * @return string HTML
  */
-function ws_keeper_setup_duties_html($ready, $duties, $quiet, $said = '')
+function ws_keeper_setup_duties_html($ready, $duties, $quiet, $said = '', $lacks = '')
 {
     $chips = '';
     $boxes = '';
@@ -280,6 +281,7 @@ function ws_keeper_setup_duties_html($ready, $duties, $quiet, $said = '')
         (($said !== '') ? '<div class="alert theme-warning small py-3 mb-0">' . h($said) . '</div>' : '')
             . '<div class="ws-keeper-chips" role="group" aria-label="' . h(lang('Ready duties')) . '">' . $chips . '</div>'
             . '<p class="pg-field-help mb-0" data-ws-keeper-cannot data-text="' . h(lang('The chosen assistant cannot do: {duties}. It does not read what these are about.')) . '" hidden></p>'
+            . '<div role="status" class="ws-keeper-lacks">' . $lacks . '</div>'
             . '<div class="ws-keeper-duties" data-ws-keeper-duties data-max="' . WS_KEEPER_DUTIES_MAX . '">' . $boxes . '</div>'
             . '<template data-ws-keeper-blank>' . ws_keeper_setup_duty_html(array('key' => '', 'ready' => '', 'text' => ''), '', 'NEW') . '</template>'
             . '<div><button type="button" class="pg-button pg-button-quiet pg-button-sm" data-ws-keeper-own><i class="bi bi-plus-lg" aria-hidden="true"></i>' . h(lang('Write a duty of your own')) . '</button></div>'
@@ -287,6 +289,48 @@ function ws_keeper_setup_duties_html($ready, $duties, $quiet, $said = '')
                 '<div class="ws-keeper-times">' . $time('quiet-start', lang('Start time'), $quiet['start'] ?? '') . $time('quiet-end', lang('End time'), $quiet['end'] ?? '') . '</div>'
                 . '<p class="pg-field-help mb-0">' . h(lang('In these hours it puts nothing new online and writes to no customer; a text on a page that is online already may still change. It still tells you at once when something is wrong. Leave both empty for none.')) . '</p>'),
         '<button type="button" class="pg-button pg-button-ghost" data-ws-keeper-go="1"><i class="bi bi-arrow-left" aria-hidden="true"></i>' . h(lang('Back')) . '</button><button type="button" class="pg-button pg-button-fill" data-ws-keeper-ask data-working="' . h(lang('The assistant is working out what it needs for these duties. This can take a minute.')) . '" data-empty="' . h(lang('Write what the site keeper should do.')) . '" data-lost="' . h(lang('The connection was lost. Try again.')) . '">' . h(lang('Continue')) . '<i class="bi bi-arrow-right" aria-hidden="true"></i></button>');
+}
+
+/**
+ * What the ready watch duties cannot read on this site yet. Pinegrap AI and
+ * the site's model assistants read with one application; an agent of another
+ * one is offered neither duty.
+ *
+ * @return string HTML, '' where nothing is missing
+ */
+function ws_keeper_setup_lacking()
+{
+    $app = ws_ai_app();
+
+    if (!$app) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/api_gate.php');
+    pg_api_panel_require('scopes');
+
+    return ws_keeper_setup_lacking_html(ws_keeper_ready_lacking($app['scopes'], api_scope_groups()), (string) $app['name']);
+}
+
+/**
+ * The lines of ws_keeper_setup_lacking(), each shown by the script once its
+ * duty is picked. Pure but for lang().
+ *
+ * @param array  $lacking ws_keeper_ready_lacking()
+ * @param string $app     the application's name
+ * @return string HTML
+ */
+function ws_keeper_setup_lacking_html($lacking, $app)
+{
+    $html = '';
+
+    foreach ($lacking as $duty => $one) {
+        $html .= '<div class="alert theme-warning small py-3 mb-0" data-ws-keeper-lacks="' . h($duty) . '" hidden><strong>' . h(ws_keeper_ready_duties()[$duty]['label']) . '</strong><br>'
+            . h(lang(array('string' => 'It cannot read these yet: {var:1}. The application “{var:2}” lacks the permission{suffix:1}: {var:3}.', 'vars' => array(implode(', ', $one['reads']), $app, implode(', ', $one['permissions'])), 'suffix' => (count($one['permissions']) === 1) ? '' : 's')))
+            . ' <a href="api_settings.php" target="_blank" rel="noopener">' . h(lang('Application Access')) . '</a></div>';
+    }
+
+    return $html;
 }
 
 /**

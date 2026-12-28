@@ -12,7 +12,7 @@ description: The Site keeper's screen once something is allowed (site_keeper_run
 - The next wake with its duty's name, and each duty's own in its row, from the engine's rows (`ws_site_keeper_next_wakes()`). `ws_keeper_wakes_ahead()` leaves out a duty paused by itself: its row keeps a time and starts nothing. A duty that waits for events alone has none.
 
 ## What does a duty's row say?
-- Its rhythm, its last run with the work card's own pill, seven days in figures (`ws_keeper_figures()`), "Pause" or "Go on", "Remove" with a question. The figures come from the site's rows, never from an assistant's words.
+- Its rhythm, its last run with the work card's own pill, seven days in figures (`ws_keeper_figures()`), how often the records it made were read in them (`keeper-duty-worth.md`), "Pause" or "Go on", "Remove" with a question. The figures come from the site's rows, never from an assistant's words.
 - "Change" leads to the step "Duties". A duty that is allowed has no bin there: left out of a new plan it would stay allowed, so it is removed on this list, at once (`ws_keeper_narrow()`).
 
 ## What is a person's pause of one duty?

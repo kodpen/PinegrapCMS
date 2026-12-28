@@ -85,7 +85,7 @@ function ws_site_keeper_channel_assistant_refusal($assistant, $channel_id)
  */
 function ws_site_keeper_channel_note($channel)
 {
-    return ((string) ($channel['kind'] ?? '') === 'public') ? lang('Everybody on the team will see the Site keeper\'s cards in this channel.') : '';
+    return ((string) ($channel['kind'] ?? '') === 'public') ? lang('Everybody on the team will see in this channel that the Site keeper ran; the administrators read what it found.') : '';
 }
 
 /**
