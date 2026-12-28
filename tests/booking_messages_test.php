@@ -487,3 +487,31 @@ function test_booking_messages_rescheduled_names_what_was_before()
 
 	pg_assert_contains("pg_booking_changed(\$id, 'rescheduled', true, \$row);", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/booking_manage.php'));
 }
+
+// A traveller reads the text in another zone than the site's: the built-in
+// texts name it beside the time, as the mail does, and a site's own text can.
+function test_booking_messages_sms_names_the_zone()
+{
+	$fields = array(
+		'store' => 'Transfers', 'name' => 'Karen Miller', 'service' => 'Airport transfer', 'date' => '3/14/2027', 'time' => '09:00 – 10:00', 'zone' => 'Europe/Istanbul', 'manage_url' => 'https://x.example/m',
+		'built_in' => array('time' => pg_booking_with_zone('09:00 – 10:00', 'Europe/Istanbul')),
+	);
+
+	foreach (pg_booking_mail_actions() as $event) {
+		pg_assert_contains('09:00 – 10:00 (Europe/Istanbul)', pg_sms_message_text($event, $fields, array()), $event);
+		pg_assert_same('At 09:00 – 10:00.', pg_sms_message_text($event, $fields, array($event => array('text' => 'At ^^time^^.'))), $event . ' in the site\'s own words');
+		pg_assert_same('Europe/Istanbul', pg_sms_message_text($event, $fields, array($event => array('text' => '^^zone^^'))), $event . ' offers the zone');
+		pg_assert_true(in_array('zone', pg_sms_message_events()[$event]['fields'], true), $event . ' lists the zone');
+	}
+
+	$write = pg_test_function_source('pg_booking_message_write');
+	pg_assert_contains("'time'       => pg_booking_with_zone(\$values['time'], \$values['zone'])", $write, 'the built-in text');
+	pg_assert_contains("'zone'       => \$values['zone']", $write, 'the site\'s own text');
+}
+
+function test_booking_messages_with_zone()
+{
+	pg_assert_same('09:00 (Europe/Istanbul)', pg_booking_with_zone('09:00', 'Europe/Istanbul'));
+	pg_assert_same('09:00', pg_booking_with_zone('09:00', ''), 'no zone, no empty brackets');
+	pg_assert_same('', pg_booking_with_zone('', 'Europe/Istanbul'));
+}
