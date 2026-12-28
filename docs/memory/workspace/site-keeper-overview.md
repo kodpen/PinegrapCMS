@@ -25,12 +25,13 @@ description: Start file of the site-keeper-* cluster: an assistant that keeps th
 - How the assistant is asked for the plan, and what a changed plan asks again: `site-keeper-plan-question.md`.
 - Propose, Allow, taking away, the history, the trial week: `site-keeper-permission-kept.md`.
 - The permission in a job: reads, changes, tools, MCP servers, who decides on a proposal: `site-keeper-gate.md`.
-- The duties as flows and the report channel: `site-keeper-duties.md`; their wakes, and the alert of a silent keeper: `site-keeper-wakes.md`; the wakes a run sets itself: `site-keeper-single-wakes.md`.
+- The duties as flows and the report channel: `site-keeper-duties.md`; their wakes, and the alert of a silent keeper: `site-keeper-wakes.md`.
 - What it may spend, what cuts a run, what pauses a duty: `site-keeper-allowance.md`.
 - The mail at once: `site-keeper-report.md`; the summary by mail: `site-keeper-summary.md`.
 - The ready duty "Daily digest" and whose the day's digest is: `keeper-digest-duty.md`.
 - What a run is given and reads: `site-keeper-reads.md`; its ceilings of records and calls, what a cut run counts as: `site-keeper-ceilings.md`.
 - What a run may claim, and what is refused: `site-keeper-checks.md`.
+- The wakes a run sets itself, and "Waiting wakes": `site-keeper-single-wakes.md`.
 - What was tried of the box "Complete with an assistant" with nobody signed in: `site-keeper-proofs.md`.
 
 ## How is a new part added?

@@ -512,8 +512,7 @@ function ws_assist_trial_keep($row, $job, $change)
  * note is not kept.
  *
  * @param array  $job
- * @param string $name ask_question | note_for_next_time | keeper_note |
- *                     set_wake
+ * @param string $name ask_question | note_for_next_time | keeper_note
  * @param array  $args
  * @return array what the model is told
  */
