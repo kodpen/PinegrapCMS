@@ -4240,19 +4240,9 @@ function ws_ai_propose_refusal($row, $state, $type, $action, $id, $field, $value
         $known = in_array($tag . ':' . $id, $seen, true) || (($type === 'user') && in_array('user:' . $id, $seen, true));
 
         if (($id <= 0) || !$known) {
-            if ($type === 'mail_state') {
-                return 'Do not guess ids. Call list_mail first, then call propose_change again with the id it gives.';
-            }
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_everyday_words.php');
 
-            if (isset(ws_ai_tw_scopes()[$type])) {
-                return 'Do not guess ids. Read the message first (read_channel, search_messages, or read_module decisions), then call propose_change again with its id.';
-            }
-
-            if ($type === 'own_plan') {
-                return 'Do not guess ids. Call read_my_plans first, then call propose_change again with the id it gives.';
-            }
-
-            return 'Do not guess ids. Call search_records first (for a product: type "product" and a word from its name), then call propose_change again with the id it gives.';
+            return ws_ai_kind_guessed($type, isset(ws_ai_kind_finders()[$type]) ? ws_ai_viewer((int) ($row['requested_by'] ?? 0)) : null);
         }
     }
 
@@ -4364,6 +4354,12 @@ function ws_ai_propose_change($row, &$state, $args)
     }
 
     $refused = in_array($action, $types[$type]['actions'], true) ? '' : 'A ' . $type . ' takes these actions: ' . implode(', ', $types[$type]['actions']) . '.';
+
+    // A kind that is only changed: where the record it means is found.
+    if (($refused !== '') && ($action === 'create')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_everyday_words.php');
+        $refused .= isset(ws_ai_kind_finders()[$type]) ? ws_ai_kind_way_out($type, ws_ai_viewer((int) ($row['requested_by'] ?? 0))) : '';
+    }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_change_kinds.php');
@@ -7146,7 +7142,7 @@ function ws_ai_tool_groups()
         'module' => ws_ai_module_reads_group(),
         'report' => array(
             'tools' => array('read_report'),
-            'about' => 'read the figures of the site\'s reports (sales, visitors, sources...)',
+            'about' => 'read the figures of the site\'s reports (sales, visitors, sources, addresses not found...)',
             'words' => array('rapor', 'report', 'ziyaret', 'visit', 'trafik', 'traffic', 'satış', 'satis', 'sales', 'sold', 'sattı', 'ciro', 'revenue', 'gelir', 'kazan', 'kaç', 'how many', 'how much', 'toplam', 'total', 'ortalama', 'average', 'dönüşüm', 'donusum', 'conversion', 'kaynak', 'source', 'istatistik', 'statistic', 'analiz', 'analy', 'performans', 'performance', 'en çok', 'most', 'alacak', 'borç', 'aging', 'tıkla', 'click', 'arama', 'search term', 'hız', 'speed', 'vitals', 'sepet', 'cart'),
         ),
         'site' => ws_ai_reads_group(),
@@ -7769,7 +7765,9 @@ function ws_ai_tool_run($row, &$state, $name, $args)
             $query = trim(mb_substr((string) ($args['query'] ?? ''), 0, 100));
 
             if (($type !== 'all') && ($type !== 'user') && !isset($readable[$type])) {
-                return array('error' => 'Records of that kind cannot be read here.');
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_everyday_words.php');
+
+                return array('error' => ws_ai_kind_not_read($type, $asker));
             }
 
             if (($type === 'all') && (pg_search_text_length($query) < 2)) {
@@ -7884,7 +7882,9 @@ function ws_ai_tool_run($row, &$state, $name, $args)
             $type = strtolower(trim((string) ($args['type'] ?? '')));
 
             if (!isset($readable[$type])) {
-                return array('error' => 'Records of that kind cannot be read here.');
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_everyday_words.php');
+
+                return array('error' => ws_ai_kind_not_read($type, $asker));
             }
 
             // What an answer leaves out is named (ai_record_note.php).
