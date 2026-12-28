@@ -230,7 +230,8 @@ function site_keeper_outside_test_heard($name, $args, $status, $body)
 			function ws_site_keeper_viewer() { return array(); }
 			function ws_assist_record_ref($viewer, $type, $id) { return array("label" => "Order #100234"); }
 			function ws_keeper_outside_told($request, $change) { S::$did[] = array("told", $request, $change(array())); }
-			function ws_keeper_told_by($told, $name, $args, $result, $opened) { return $result; }');
+			function ws_keeper_told_by($told, $name, $args, $result, $opened) { return $result; }
+			function ws_keeper_names_keep($job, $name, $args, $result) {}');
 	}
 
 	\PgKeeperHeardTest\S::$did = array();
