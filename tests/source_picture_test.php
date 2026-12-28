@@ -125,7 +125,39 @@ function test_source_picture_may_is_asked_of_every_address()
 	};
 	pg_assert_true(isset(ws_source_picture_fetch('https://news.example.org/a', $request, $may)['error']));
 	pg_assert_same(array('https://news.example.org/a'), $asked);
-	pg_assert_false(ws_source_picture_may(array('id' => 1, 'actor_id' => 3), 'https://news.example.org/a'), 'a job with no duty has no list, so no tick');
+	pg_assert_false(ws_source_picture_may(array('id' => 1, 'actor_id' => 3), 'https://news.example.org/a', 'https://news.example.org/'), 'a job with no duty has no list, so no tick');
+}
+
+// On a platform many write on, the tick of one author is not the others'.
+function test_source_picture_page_stands_under_the_tick()
+{
+	$duty = array('pictures' => array('https://platform.example/anna', 'https://news.example.org/'));
+
+	pg_assert_true(ws_source_picture_page_may($duty, 'https://platform.example/anna'));
+	pg_assert_true(ws_source_picture_page_may($duty, 'https://platform.example/anna/tea'));
+	pg_assert_true(ws_source_picture_page_may($duty, 'https://news.example.org/2026/tea'));
+	pg_assert_false(ws_source_picture_page_may($duty, 'https://platform.example/annabel/tea'));
+	pg_assert_false(ws_source_picture_page_may($duty, 'https://platform.example/ben/tea'));
+	pg_assert_false(ws_source_picture_page_may($duty, 'https://platform.example/anna/../ben/tea'));
+	pg_assert_false(ws_source_picture_page_may($duty, ''));
+	pg_assert_false(ws_source_picture_page_may(array(), 'https://news.example.org/'));
+	pg_assert_false(ws_source_picture_page_may(null, 'https://news.example.org/'));
+
+	// No duty: nothing is told, and nothing is missing on the way.
+	$warned = array();
+	set_error_handler(function ($level, $text) use (&$warned) {
+		$warned[] = $text;
+
+		return true;
+	});
+	$told = ws_source_pictures_told(array('id' => 1, 'actor_id' => 3), array('url' => 'https://news.example.org/tea', 'pictures' => array(array('url' => 'https://news.example.org/a.jpg', 'alt' => ''))));
+	restore_error_handler();
+	pg_assert_same(array(array(), array()), array($told, $warned));
+
+	pg_assert_contains('ws_source_picture_page_may(', pg_test_function_source('ws_source_picture_may'));
+	pg_assert_contains("\$one['url'], \$read['url'])", pg_test_function_source('ws_source_pictures_told'));
+	pg_assert_same(2, substr_count(pg_test_function_source('ws_source_picture_take'), "\$one['page'])") - substr_count(pg_test_function_source('ws_source_picture_take'), "=== \$one['page'])"));
+	pg_assert_contains("(string) \$one['from'])", pg_test_function_source('ws_assist_picture_put'));
 }
 
 // The site's own request, not a stand-in, against a server that is there.

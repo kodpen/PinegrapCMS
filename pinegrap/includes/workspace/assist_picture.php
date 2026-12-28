@@ -691,7 +691,7 @@ function ws_assist_picture_put($job_id, $id, $user, $until, $shape = 'many')
     if (!empty($one['from'])) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_source_picture.php');
 
-        if (!ws_source_picture_may((array) ws_assist_job((int) $job_id), (string) $one['source_url'])) {
+        if (!ws_source_picture_may((array) ws_assist_job((int) $job_id), (string) $one['source_url'], (string) $one['from'])) {
             return array('error' => lang('The pictures of this source may no longer be used.'));
         }
     }

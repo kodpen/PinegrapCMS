@@ -6,6 +6,7 @@ description: "A job takes a picture from a page it read: the tick at a listed so
 ## Where is it allowed?
 - Only where a person ticked, at that source of the duty's own list, that the site may use its pictures: `ws_source_picture_may()` (`assist_source_picture.php`) is the one place asked, and it asks `ws_keeper_news_pictures_may()` of the list (`site_keeper_news.php`). No list, no duty or no tick is no, so a person's flow takes none.
 - Architect (2026-12-28): not a line of the Content rules; a taken picture is the site owner's risk. The strict form first: a picture on another host than the ticked address is refused.
+- The page the picture was read on stands under a ticked address too (`ws_source_picture_page_may()`), path and all: on a platform many write on, one author's tick is not the others'.
 - Asked when the page is read, when the picture is taken, at each redirect and again when the change is applied (`ws_assist_picture_put()`).
 
 ## How does a job take one?
