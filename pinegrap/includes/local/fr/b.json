@@ -1349,6 +1349,7 @@
     "Bookings Note": "Note sur les réservations",
     "Bookings ahead": "Réservations à venir",
     "Bookings ahead with this person, which stay as they are: {var:1}.": "Réservations à venir avec cette personne, qui restent telles quelles : {var:1}.",
+    "Bookings already made in {var:1} for a time it can no longer be used: {var:2}. They still stand and the customers were told nothing: look at them in Bookings.": "Réservations déjà faites dans {var:1} à une heure où l’utilisation n’est plus possible : {var:2}. Elles restent valables et les clients n’ont pas été prévenus : regardez-les dans Réservations.",
     "Bookings already made with {var:1} that the new days off or special hours leave out: {var:2}. They still stand and the customers were told nothing: look at them in Bookings.": "Réservations déjà prises avec {var:1} que les nouveaux jours de congé ou horaires spéciaux excluent : {var:2}. Elles tiennent toujours et les clients n’ont rien reçu : examinez-les dans Réservations.",
     "Bookings and Estimates": "Réservations et devis",
     "Bookings and fares": "Réservations et tarifs",
