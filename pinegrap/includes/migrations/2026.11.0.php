@@ -16166,6 +16166,13 @@ function upgrade_2026_11_0_ws_profile_past() {
 // earlier shape. The values come after the old ones, so no row is rewritten.
 function upgrade_2026_11_0_page_trouble_kinds() {
 
+	// Only a site that counts already may have the earlier text on a page of its own.
+	if (function_exists('pg_page_clicks_switch_on') && pg_page_clicks_switch_on()) {
+
+		install_note(lang('Clicks and scrolling: renew the copy of the privacy text on your site. The text in Features now names rage clicks, dead clicks and forms left after a field was filled.'), 'do');
+
+	}
+
 	$kind = install_column_info('page_click_daily', 'kind');
 
 	if (!is_array($kind)) {
@@ -16182,9 +16189,6 @@ function upgrade_2026_11_0_page_trouble_kinds() {
 
 	}
 
-	// Only a site that counts already may have the earlier text on a page of its own.
-	$counts = function_exists('pg_page_clicks_switch_on') && pg_page_clicks_switch_on();
-
-	install_note(lang('Clicks and scrolling: where it is switched on, the site now also counts rage clicks, dead clicks and forms left after a field was filled. The privacy text in Features says so; a copy of it on your site has to be renewed.'), $counts ? 'do' : 'tell');
+	install_note(lang('Clicks and scrolling: where it is switched on, the site now also counts rage clicks, dead clicks and forms left after a field was filled. The privacy text in Features says so; a copy of it on your site has to be renewed.'));
 
 }
