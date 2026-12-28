@@ -6507,11 +6507,12 @@ function ws_change_apply_check($viewer, $change_id, $choices = array(), $chain =
         ws_ai_voice_change($change);
     }
 
-    if (((int) $change['requested_by'] !== (int) $viewer['id']) && !(isset(ws_change_types()['maintenance_page']) && ws_mp_keeper_decides($viewer, $change))) {
-        if (isset(ws_change_types()['maintenance_page']) && ws_mp_keepers_own($change)) {
+    // The keeper's own closing: an administrator decides in its asker's place.
+    if (isset(ws_change_types()['maintenance_page']) && ws_mp_keepers_own($change)) {
+        if (!ws_mp_keeper_decides($viewer, $change)) {
             return $fail(lang('Only an administrator who reads this channel decides on this change.'));
         }
-
+    } elseif ((int) $change['requested_by'] !== (int) $viewer['id']) {
         if ($proposer !== '') {
             return $fail(lang(array('string' => 'Only the person {var:1} proposed this change to can apply it.', 'vars' => $proposer)));
         }
@@ -6929,7 +6930,7 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
 
     // Applied at once by an agent's tier, a leave or a job: never for a kind
     // a person presses every time.
-    if (($by_kind !== '') && !$emergency && ws_change_person_only($type, $types)) {
+    if (($by_kind !== '') && ws_change_person_only($type, $types) && !$emergency) {
         return $fail(lang('Only a person applies this change, with the button on its card.'));
     }
 

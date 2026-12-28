@@ -183,5 +183,5 @@ function test_site_keeper_emergency_only_closes()
 	pg_assert_contains("/includes/workspace/change_maintenance.php'", pg_test_function_source('ws_keeper_emergency_facts'));
 
 	$apply = pg_test_function_source('ws_change_apply');
-	pg_assert_same(2, substr_count($apply, '!$emergency &&'), 'the two refusals of this kind, and no other');
+	pg_assert_same(2, substr_count($apply, '!$emergency'), 'the two refusals of this kind, and no other');
 }
