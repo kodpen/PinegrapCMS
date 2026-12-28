@@ -313,6 +313,7 @@
 - assistant-record-last-changed.md: read_record tells Pinegrap AI and the model assistants when a record was last changed and by whom (last_changed): where the time comes from, who is told the person, what a kind without a time says
 - assistant-record-numbers.md: Every reading of an assistant that names an order, invoice, quote, purchase order or receipt by its id gives the number beside it, where the asker may see that record
 - assistant-refused-field-leaves.md: propose_change: a refused field leaves the kept proposal, a cancelled booking with notify is refused at once, no card is told of while a change waits for a field
+- assistant-refused-write-told.md: A refused tool that writes at once (a note, voice message, document, picture, video, memory, channel message) holds the answer back; a claim that stays gets a plain line (#22589)
 - assistant-replaced-card-told.md: What an assistant is told of the older card its proposal replaces: closes by itself as "Replaced", rows counted over the whole answer, a refused call leaves it, a chain replaces nothing
 - assistant-report-order-and-cut.md: read_report's products_sold (best sellers by units or revenue, from orders), order (what a list is ranked by), and the sentences that tell a cut list and uninvoiced orders
 - assistant-request-person-words.md: A request is judged by the words the person wrote, without the line the Assistant column writes behind them (ws_talk_person_words()); which rules read it so, the report screen's own tool group
@@ -685,6 +686,7 @@
 - keeper-test-pinegrap-ai.md: The security test with Pinegrap AI as the model, once at the Site keeper's set-up: how it goes through the model assistants' test, what is kept without a version, the allowance, what a failure means
 - kind-tags.md: A tag of a change's kind (<#product_attribute:5>) said in words, and an assistant's tag written with &lt; or without its brackets read as a tag: where, whose names, what a new kind needs
 - law-office-hours-hunt.md: Bug hunt of a law office's quarter (2026-12-25, #20680): private matter, name check, deadlines, billed hours, a returned invoice, erasure
+- law-office-hunt.md: Bug hunt of a law office at the end of the year (2026-12-28), from the consultation to a client's erasure: no fault found, what read clean, what was not tried
 - leave-bookings-other-ways.md: What /away, a holiday added in the settings, the API, a Pinegrap AI card and Edit User say when a leave or a switched-off account leaves bookings ahead
 - leave-corrected-and-told.md: Who changes or removes a leave on the Workspace plan, which of the two people concerned hears of it in the inbox, and days in a row read as a range in the warnings [decision: here]
 - leave-names-bookings.md: A leave or day off saved on the Work Calendar, My calendar or the Planning Board over bookings already made: the notice with their number and its link, who gets it, where the count comes from
@@ -955,6 +957,7 @@
 - site-content-reading.md: How an assistant knows what the site already says: read_site kind site_content and GET /site-content, what is listed and left out, where summary and key words come from, whose rights count
 - site-keeper-actor.md: Who acts in the Site keeper's runs: a number no account can have (PG_SITE_KEEPER_ID), what loads it, where it is nobody, whom a failure is told to, the closed list of a job's tools outside the gate [decision: here]
 - site-keeper-agent-plan.md: The Site keeper's plan asked of an application agent over its queue (site_keeper_plan_queue.php): which agent can be the keeper, what is said before it is chosen, the waiting step, a replaced question
+- site-keeper-agent-routes.md: The routes of an application agent that is the Site keeper (api_site_keeper_run.php): its duties, the notebook, one single wake; why the common page is not its to write
 - site-keeper-allowance.md: The Site keeper's allowance (site_keeper_allowance.php): its share of the day, a run's token ceiling, when a duty waits, what counts as a failed run and pauses a duty, which mail tells it [decision: here]
 - site-keeper-alone-list.md: The single changes a Site keeper's duty makes by itself after words from outside (site_keeper_alone_list.php): kind, field, allowed values; how it is checked and asked again [decision: here]
 - site-keeper-alone.md: The Site keeper's run without a person: what it applies by itself, the guard right before the write, words from outside, the record lock, the name on every row it writes, what is not covered [decision: here]
@@ -989,6 +992,7 @@
 - site-keeper-waiting.md: The Site keeper's proposals that wait for a person (site_keeper_waiting.php): they hold no run up, one card a record and field, the newest value, at most 20 a duty, what the next run is told
 - site-keeper-wakes.md: The Site keeper's wakes (site_keeper_wakes.php): a duty's second and third wake as hidden scheduled actions, the one start by event kept, the alert when it falls silent, when its mails go [decision: here]
 - slash-commands-hunt.md: Bug hunt of the Workspace slash commands (commands.php, command_registry.php, api_commands.php): what was fixed, what read clean, what was left
+- source-picture.md: "A job takes a picture from a page it read: the tick at a listed source, the guards, the source line written by code, what Undo takes" [decision: here]
 - speed-census-record-button.md: The Workspace button costs a record's screen 29 queries, half the CPU and 360 KB; what can wait until its drawer opens; the customer card's journey asks the folder right once a form
 - speed-census-workspace-cuts.md: Causes A-I of the Workspace speed census: the query that grows and its function, the cut and its expected size, the open PR on the file, index questions with EXPLAIN, what was not measured [decision: decisions-made-product-365.md]
 - speed-census-workspace.md: Speed census of the Workspace (2026-12-25): queries, CPU and time of each screen, repeating call and API read with 1 row and with 45, worst first
@@ -1012,6 +1016,7 @@
 - task-bin-screens.md: The screens of the Workspace task bin (PR #17274): Delete in the task menu, the confirm, the Undo toast, the Deleted tasks view of the Tasks screen and a channel's list, Restore and Delete for good [decision: decisions-made-workspace-88.md]
 - task-bin.md: The bin of Workspace tasks (11.0.338, PR #17253): ws_tasks.deleted_at, the one gate ws_task_live_sql() every reader adds, who may delete, what a deleted task stops, the sweep, the census test [decision: decisions-made-workspace-88.md]
 - task-delegation-hunt.md: Hunt of the area task-delegation (bug-hunt-areas-13, 2026-11-29, PR #12500): includes/workspace/delegation.php and its API doors; what it fixed, what read clean
+- task-due-word-reader-day.md: Whose day "Today", "Tomorrow" and "(overdue)" of a task's due day are said by where a tag, a search result or a dashboard card names the task, and which readers keep the site's day
 - task-fields-cards-hunt.md: The bug hunt of a channel's task fields on cards, rows and in the Board's filter (2026-12-28, #22492): what was fixed, what read clean, what was left
 - task-files-approval-hunt.md: Bug hunt of a task's files, cover picture and Customer approval form (2026-12-22, #17579): the eight faults fixed, the approval form's draft, what read clean, what was left
 - task-from-message.md: "Make a task of it" on a channel message: how New task's title and description are filled, the tags' names, somebody else's message read back from what is drawn (fromDrawn()), raw only to the author
@@ -1130,7 +1135,7 @@
 - workspace-ai-store-attribute-offer.md: Pinegrap AI's product attribute kind (options added, renamed, removed) and a new offer as POST /offers takes it: shared writes, scopes, the leave (PP4g)
 - workspace-ai-store-setting-writes.md: Pinegrap AI and Claude propose the store settings (shipping, zones, taxes, countries, arrival dates, currencies, rates): the store.* routes' checks and saves, what asks every time (PP4g)
 - workspace-ai-token-counter.md: Pinegrap AI's daily token counter on the licence card and the Pinegrap AI settings row: where the figure and the tokens read from the cache come from, when it is asked again, when the day ends [decision: here]
-- workspace-ai-turn-calls.md: How ws_ai_step() makes one model turn's tool calls: answer, fail and decide last; a failed canvas, page or proposing tool (propose_flow too) holds the turn's answer back; why
+- workspace-ai-turn-calls.md: How ws_ai_step() makes one model turn's tool calls: answer, fail and decide last; a failed tool that proposes, draws or writes holds the turn's answer back; why
 - workspace-api-bin-flow-blocks-followup.md: Workspace API routes of CA16 (#9831): a binned table row deleted for good (person only, no MCP tool), a draft flow from a table, titled blocks searched and read, a customer channel's follow-up
 - workspace-api-callers.md: Which Workspace API writes the person must make themselves: ws_api_person_only() vs ws_api_own_words_only(), whose name a write carries, refusals, which are no MCP tools [decision: here]
 - workspace-api-changes-reach.md: Which proposed changes GET /workspace/changes, apply and dismiss reach: readable channels, the discussions the owner is in, tasks they see; the assistant requests read channels only

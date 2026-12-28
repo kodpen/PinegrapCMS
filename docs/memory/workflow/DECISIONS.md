@@ -1170,6 +1170,12 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-43.md: What does the badge of a Legacy design read? (owner, 2026-11-11, #8671)
 - decisions-made-product-43.md: What follows the group move? (owner, 2026-11-11, #8671)
 - decisions-made-product-430.md: What counts as private material in a person's own talk? (architect, 2026-12-28)
+- decisions-made-product-431.md: When does a run publish by itself what it wrote after reading the web? (architect, 2026-12-28)
+- decisions-made-product-431.md: What holds once it is open?
+- decisions-made-product-431.md: Does the second check need another model than the writer's?
+- decisions-made-product-431.md: Which currency is a bank statement's line in? (architect, 2026-12-28, #22681)
+- decisions-made-product-431.md: What does the "no right of withdrawal" mark do on the customer's return form? (architect, 2026-12-28, #22696)
+- decisions-made-product-431.md: Does a customer see a mailing list's text on E-mail Preferences? (architect, 2026-12-28, #22657)
 - decisions-made-product-44.md: May a hero video play by itself? (owner, 2026-11-11, #8687)
 - decisions-made-product-44.md: Can a whole design be light, dark or follow the system? (owner, 2026-11-11, #8687)
 - decisions-made-product-45.md: Does the Kodpen API client go on before its release keys exist? (owner, 2026-11-11, #8755)
@@ -3736,6 +3742,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/site-keeper-summary.md: The Site keeper's summary by e-mail (site_keeper_summary.php): when it is due, how each figure is counted, what was not done and why, the month against the estimate, the trial week's mail
 - workspace/site-keeper-upkeep.md: How the Site keeper's notebook is kept clean (site_keeper_upkeep.php) and what it learns from an Undo (site_keeper_lesson.php): which lines go, removed lines, the kind of change paused after two Undos
 - workspace/site-keeper-wakes.md: The Site keeper's wakes (site_keeper_wakes.php): a duty's second and third wake as hidden scheduled actions, the one start by event kept, the alert when it falls silent, when its mails go
+- workspace/source-picture.md: "A job takes a picture from a page it read: the tick at a listed source, the guards, the source line written by code, what Undo takes"
 - workspace/support-request-page.md: A customer's own support requests (HC4): My Account section requests, support_request.php by a signed link in the automatic answer, the mails shown, the Reply box
 - workspace/support-requests.md: Support requests (help centre) as a whole: a support-box mail conversation, its doors, what the customer sees, privacy, what was left out, which file holds each part
 - workspace/tags-neutral-in-shared-texts.md: Texts read by others than their writer (a discussion's title, a task made of a reply, webhook and flow texts) read a # tag as a neutral word, a message tag as its number (PR #16901)
