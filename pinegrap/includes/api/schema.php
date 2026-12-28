@@ -5704,7 +5704,7 @@ function api_schema() {
 			'returns' => 'Form',
 			'summary' => 'One form, with its fields',
 			'description' => 'The fields as the page designer holds them: name, label, type, required, a pick list\'s choices and the contact field each feeds; office_use_only marks a field only staff fill in. Also framework (bootstrap5, custom or legacy; rich text carries no classes), is_collection, and record_url_pattern, where a record is read on the site (null when no public page shows records). A form in a folder the owner may not edit is 404.',
-			'details' => 'office_use_only: the visitor never sees the field; the operator fills it in afterwards on the submission screen. framework is the page framework of the form page\'s design; legacy is a classic style moved into the editor; see html_allowed in GET /forms/{id}/fields. record_url_pattern has {address_name} or {reference_code} in place of the record, from a designed record view or a classic form item view page.',
+			'details' => 'office_use_only: the visitor never sees the field; the operator fills it in afterwards on the submission screen. framework is the page framework of the form page\'s design; legacy is a classic style moved into the editor; see html_allowed in GET /forms/{id}/fields. record_url_pattern has {address_name} or {reference_code} in place of the record, from a designed record view or a classic form item view page; a classic page\'s records are named under the page that lists them.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The form id, which is the page id.')
 			)
