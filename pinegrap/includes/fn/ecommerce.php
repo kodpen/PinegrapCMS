@@ -2335,7 +2335,8 @@ function pg_order_quick_edit_columns()
  *
  * @param array $order      status, payment_method, paid_at, parasut_exported
  *                          and parasut_invoice_id of an order, proof_waits
- *                          (pg_order_proofs_waiting()), no_certificate
+ *                          (pg_order_proofs_waiting()), booking_gone
+ *                          (pg_booking_cancel_order_marks()), no_certificate
  *                          (pg_order_no_certificate_column())
  * @param bool  $paid_known whether orders.paid_at exists (the 2026.4.4
  *                          upgrade); without it nothing is known to be unpaid
@@ -2351,6 +2352,12 @@ function pg_order_list_status_html($order, $paid_known)
     if (in_array($status, array('incomplete', 'complete', 'exported', 'canceled', 'cancelled'), true)) {
         $pill = pg_order_status_pill($status);
         $html = pg_pill($pill[0], $pill[1]);
+    }
+
+    // Stands although the booking whose deposit it is was cancelled: the
+    // first after the status, as a narrow column cuts the last ones.
+    if (!empty($order['booking_gone'])) {
+        $html .= ' ' . pg_booking_cancel_order_mark_html();
     }
 
     // A bank transfer order whose money has not arrived is complete but not
@@ -2477,6 +2484,7 @@ function pg_order_quick_update($order_id, $field, $value)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs.php');
     $order['proof_waits'] = isset(pg_order_proofs_waiting(array($order_id))[$order_id]);
+    $order['booking_gone'] = isset(pg_booking_cancel_order_marks(array($order_id))[$order_id]);
 
     return array(
         'ok'    => true,
@@ -7476,28 +7484,6 @@ function pg_offer_cheapest_units($offer_id, $offer_action, $ship_to_id = 0)
     return pg_offer_cheapest_pick($offer_action, ($options['repeat'] || $options['group']) ? pg_offer_rule_counts($offer_id) : array(), $lines);
 }
 
-// Whether a "cheapest item" result takes a piece of the current cart, for an
-// offer whose conditions the whole cart meets: with the scope "Recipient" one
-// of the recipients has to meet them alone.
-function pg_offer_cheapest_applies($offer_id, $scope, $offer_action)
-{
-    $ship_to_ids = array();
-    if ((ECOMMERCE_SHIPPING == true) && (ECOMMERCE_RECIPIENT_MODE != 'single recipient') && ($scope != 'order')) {
-        $ship_to_ids = (array) db_values("SELECT DISTINCT ship_to_id FROM order_items
-
-            WHERE (order_id = '" . e($_SESSION['ecommerce']['order_id'] ?? '') . "') AND (ship_to_id > 0)" . pg_order_item_active_sql());
-    }
-    if (!$ship_to_ids) {
-        return (bool) pg_offer_cheapest_units($offer_id, $offer_action);
-    }
-    foreach ($ship_to_ids as $ship_to_id) {
-        if (validate_offer($offer_id, $ship_to_id) && pg_offer_cheapest_units($offer_id, $offer_action, $ship_to_id)) {
-            return true;
-        }
-    }
-    return false;
-}
-
 // Does this product discount apply to this cart line? A cheapest-line target
 // cannot answer from the product alone: $cheapest_units says which lines it
 // takes (pg_offer_cheapest_units()).
@@ -8369,18 +8355,6 @@ function pg_offer_tiers($offer_id)
     }
     // The rungs are compared with the cart's subtotal, in its currency.
     return pg_market_cart_tiers_for(pg_market_cart(), $tiers);
-}
-
-// The percentage the cart has earned, or 0 when the offer has no ladder or the
-// cart has not reached the first rung.
-function pg_offer_tier_percentage($offer_id, $subtotal)
-{
-    foreach (pg_offer_tiers($offer_id) as $tier) {
-        if ($subtotal >= $tier['min']) {
-            return $tier['percent'];
-        }
-    }
-    return 0;
 }
 
 // The percentage an order discount takes off this subtotal. A ladder replaces
@@ -15396,6 +15370,9 @@ function get_protected_shipping_method_filter()
  *                                 'fee_record_deleted' TRUE beside it: the
  *                                 order is the unpaid fee of a form record
  *                                 its sender just deleted, and goes with it;
+ *                                 'booking_cancelled' TRUE beside it: the
+ *                                 same for the unpaid deposit order of a
+ *                                 booking that was just cancelled;
  *                                 'sent_stock_back' TRUE puts back the units
  *                                 that left the shop too, for goods that came
  *                                 back (a marketplace's own cancel does).
@@ -15517,11 +15494,11 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
     // ── What the customer may cancel (CUSTOMERS ONLY) ────────────────────
     // Staff are never blocked: an operator cancelling from the panel has
     // context the code does not (a customer phoned, the courier returned the
-    // parcel). A form record's own delete ends its unpaid fee whoever deletes
-    // it. The refusal comes before the refund is tried or anything is written.
+    // parcel). A form record's own delete ends its unpaid fee, and a booking's
+    // own cancel its unpaid deposit order, whoever does it. The refusal comes before the refund is tried or anything is written.
     $refund_unread = false;
 
-    if (!$is_admin && !(!empty($ask['fee_record_deleted']) && !empty($ask['unpaid_only']))) {
+    if (!$is_admin && !((!empty($ask['fee_record_deleted']) || !empty($ask['booking_cancelled'])) && !empty($ask['unpaid_only']))) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_order_cancel.php');
         $answer = pg_customer_order_cancel_answer($order_id);
 
@@ -18746,6 +18723,8 @@ function pg_products_import_fixed_column($heading)
         'access_when_paid' => 'access_when_paid',
         'proof_required' => 'proof_required',
         'withdrawal_exempt' => 'withdrawal_exempt',
+        'content_amount' => 'content_amount',
+        'content_unit' => 'content_unit',
         'start_page_id' => 'send_to_page',
         'reward_points' => 'reward_points',
         'gift_card' => 'gift_card',

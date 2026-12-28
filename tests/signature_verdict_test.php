@@ -46,6 +46,8 @@ function test_signature_verdicts_leave_out_an_unrecorded_drawing()
 	pg_assert_same(
 		array(lang('Record does not match its seal'), lang('Document not recorded')),
 		pg_signature_verdicts(false, null, null));
+	pg_assert_same(lang('Record seal cannot be checked here'), pg_signature_verdicts(false, null, null, true)[0], 'sealed with a key this site does not have');
+	pg_assert_same(lang('Record intact'), pg_signature_verdicts(true, null, null, true)[0]);
 }
 
 // The display line is built from the verdicts, so the drawing's check is

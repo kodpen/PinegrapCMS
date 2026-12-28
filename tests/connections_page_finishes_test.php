@@ -82,3 +82,12 @@ function test_connections_page_finishes_drives_one_answer()
 	pg_assert_same('connections.php?service=onedrive&from=maintenance%2Fpgset-backup#connections-app', pg_backup_cloud_app_url('onedrive'));
 	pg_assert_same('connections.php#connections-dropbox', pg_backup_cloud_app_url('dropbox'), 'Dropbox keeps its drawer');
 }
+
+function test_connections_page_prints_its_warnings()
+{
+	$screen = connections_page_finishes_test_source('connections.php');
+
+	pg_assert_contains('$liveform->add_warning(', $screen, 'the writes of this page leave warnings');
+	pg_assert_contains('$liveform_messages = $liveform->get_messages();', $screen, 'errors, warnings and notices are all printed');
+	pg_assert_contains('!$liveform->check_form_errors() && !$liveform->get_warning_messages()', $screen, 'a warning is read here before the return to the card that led here');
+}

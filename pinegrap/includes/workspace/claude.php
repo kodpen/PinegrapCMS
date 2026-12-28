@@ -2352,7 +2352,8 @@ Work through the queue:
           object of market id => minor units, only the markets to change; null
           takes one off), address (the last part of its page's address, which
           no other product or product group has), barcode (only added,
-          never taken off), hs_code, origin_country (2-letter code),
+          never taken off), content (what one of it contains, an amount with
+          its unit such as "250 g", "0.75 l" or "6 piece"; "" takes it off), hs_code, origin_country (2-letter code),
           preorder_date (YYYY-MM-DD, the day it ships from; "" ends the
           pre-order), stock_by_location (an object of stock location id =>
           units there), shelf (an object of stock location id => shelf address,
@@ -2429,9 +2430,12 @@ Work through the queue:
           one's). After a cancelling step: can_now.after_cancelled. label
           buys the shipping label of one address (address_id; where the order
           has several, ask the person which) and takes the store's right alone;
-          the service may charge for it. paid (records the payment it waits for)
-          and credit (what a cancelled order owes, as store credit) take no
-          field, refund (money back through the payment service, of an order
+          the service may charge for it. paid (records the payment it waits for:
+          no field for the whole; for a part of it amount, minor units, and
+          cash_account_id as for an invoice's payment, with the ERP and cash
+          rights and an issued invoice, and the order goes on waiting) and
+          credit (what a cancelled order owes, as store credit; no field),
+          refund (money back through the payment service, of an order
           not cancelled) amount or nothing for all that is left, which cancels
           the order: the site puts the amount on the card; all mail by
           themselves.

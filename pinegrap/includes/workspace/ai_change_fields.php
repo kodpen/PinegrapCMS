@@ -101,6 +101,77 @@ function ws_ai_field_value_refusal($field, $name, $value)
 }
 
 /**
+ * A field of a call in the shape its kind keeps, as ws_changes_input() turns
+ * it before it checks it: a label, a column or a department by name, an
+ * estimate in words, a table row's cells by their columns, an amount in
+ * another currency. Only this one field is read, so each of the call is told
+ * its own refusal; what is proposed stays as it was sent.
+ *
+ * @param array  $row    the request: requested_by
+ * @param array  $change type, action, id
+ * @param string $name
+ * @param mixed  $value
+ * @param array  $beside the fields of the change, name => value: the task's
+ *                       channel, the row's table
+ * @param mixed  $currency the call's currency
+ * @return array|null error ('' or why not), value; null when only the check
+ *                    of the whole can tell
+ */
+function ws_ai_field_kept($row, $change, $name, $value, $beside, $currency = '')
+{
+    $type = (string) $change['type'];
+    $action = (string) $change['action'];
+    $asker_id = (int) ($row['requested_by'] ?? 0);
+    $one = array($name => $value);
+    $sent = array('error' => '', 'fields' => $one);
+
+    if ($type === 'own_status') {
+        $sent = ws_ai_pk_sent(ws_change_viewer_for_id($asker_id), $type, $action, $one + $beside);
+    } elseif (($type === 'short_link') && ($name === 'name')) {
+        $stored = pg_short_link_name_from_address($value);
+        $sent['fields'][$name] = ($stored !== '') ? $stored : $value;
+    } elseif (($type === 'task') || (($type === 'table_row') && ($name === 'cells'))) {
+        $asker = ws_change_viewer_for_id($asker_id);
+        $record = ($action === 'create') ? null : ws_change_record($type, (int) $change['id']);
+
+        // The names there are, only to who may make the change.
+        if ((($action !== 'create') && ($record === null)) || !ws_change_allowed($asker, $type, (int) $change['id'])) {
+            return null;
+        }
+
+        // Names of a channel or a table that is not told yet.
+        $of = ($type === 'task') ? 'channel_id' : 'table_id';
+
+        if (($record === null) && empty($beside[$of]) && (($type !== 'task') || in_array($name, array('labels', 'column', 'fields'), true))) {
+            return null;
+        }
+
+        $place = array_intersect_key($beside, array($of => 1));
+
+        // With a title a task's one field that changes nothing is no refusal.
+        $sent = ($type === 'task')
+            ? ws_task_whole_sent($asker, $action, $record, $one + $place + array('title' => ''))
+            : ws_ai_wk_cells_taken($asker, $record, $one + $place);
+    } elseif (!empty($currency)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency.php');
+        $said = ws_change_currency_said($currency, array($name), $type);
+        $sent = $said ? ws_change_currency_apply($type, $action, ($action === 'create') ? null : ws_change_record($type, (int) $change['id']), $one + $beside, $said) : $sent;
+
+        // Whether the person named that currency is asked before its rate.
+        if ($sent['error'] !== '') {
+            return null;
+        }
+    }
+
+    if ($sent['error'] !== '') {
+        return array('error' => $sent['error'], 'value' => $value);
+    }
+
+    // One that left (nothing to clear, ticked already) has nothing to check.
+    return array_key_exists($name, $sent['fields']) ? array('error' => '', 'value' => $sent['fields'][$name]) : null;
+}
+
+/**
  * What a call is told when fields of it are refused: every one with its
  * reason, a reason they share once. Pure.
  *

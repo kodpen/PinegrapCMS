@@ -113,6 +113,10 @@ function test_explorer_move_page_refusal()
 	pg_assert_same('into_drafts', pg_explorer_move_page_refusal(3, 9, 9), 'a live page is not made a draft');
 	pg_assert_same('', pg_explorer_move_page_refusal(3, 6, 9), 'a live page moves');
 	pg_assert_same('', pg_explorer_move_page_refusal(3, 6, 0), 'no Drafts folder');
+	pg_assert_same('workspace', pg_explorer_move_page_refusal(3, 6, 9, true), 'no page is moved into the Workspace folder');
+	pg_assert_same('workspace', pg_explorer_move_page_refusal(3, 6, 0, true), 'on a site with no Drafts folder too');
+	pg_assert_same('', pg_explorer_move_page_refusal(6, 6, 9, true), 'a page already in that folder stays there');
+	pg_assert_same('draft', pg_explorer_move_page_refusal(9, 6, 9, true), 'a draft is told it is a draft');
 
 	$body = explorer_handle_items_test_body('pg_explorer_handle_move');
 	pg_assert_true(strpos($body, 'pg_explorer_move_page_refusal(') < strpos($body, 'UPDATE page SET'), 'the page is checked before it is written');
@@ -130,6 +134,9 @@ function test_explorer_copy_page_refusal()
 	pg_assert_same('', pg_explorer_copy_page_refusal(3, 6, 9), 'a live page is copied');
 	pg_assert_same('', pg_explorer_copy_page_refusal(3, 3, 9), 'a live page beside its original');
 	pg_assert_same('', pg_explorer_copy_page_refusal(3, 6, 0), 'no Drafts folder');
+	pg_assert_same('workspace', pg_explorer_copy_page_refusal(3, 6, 9, true), 'no page is copied into the Workspace folder');
+	pg_assert_same('workspace', pg_explorer_copy_page_refusal(6, 6, 9, true), 'nor beside an original already there');
+	pg_assert_same('workspace', pg_explorer_copy_page_refusal(3, 6, 0, true), 'on a site with no Drafts folder too');
 
 	pg_assert_contains('pg_explorer_move_page_refusal(', explorer_handle_items_test_body('pg_explorer_copy_page_refusal'), 'the rule is the move\'s');
 }
@@ -139,6 +146,7 @@ function test_explorer_page_refusal_message()
 {
 	pg_assert_same(lang(array('string' => '{var:1} is a draft. A draft is published in the Page Design Studio.', 'vars' => array('spring'))), pg_explorer_page_refusal_message('draft', 'spring'), 'a draft');
 	pg_assert_same(lang(array('string' => '{var:1} was not moved to the Drafts folder. A page becomes a draft in the Page Design Studio.', 'vars' => array('spring'))), pg_explorer_page_refusal_message('into_drafts', 'spring'), 'into the drafts');
+	pg_assert_same(lang('A page cannot be placed in the Workspace folder. Please select another folder.'), pg_explorer_page_refusal_message('workspace', 'spring'), 'the page form\'s own sentence');
 	pg_assert_same('', pg_explorer_page_refusal_message('', 'spring'), 'allowed');
 
 	pg_assert_contains('pg_explorer_page_refusal_message(', explorer_handle_items_test_body('pg_explorer_handle_move'), 'the move uses it');

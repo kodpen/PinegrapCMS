@@ -133,14 +133,18 @@ function ws_channels_fold_link_preview($on, $demo)
  *
  * @param bool $on    the calls switch
  * @param bool $relay at least one relay address is set
+ * @param bool $lost  the relay's stored secret does not open: calls go
+ *                    without the relay
  * @return array line, pill, attention
  */
-function ws_channels_fold_calls($on, $relay)
+function ws_channels_fold_calls($on, $relay, $lost = false)
 {
+    $lost = $on && $relay && $lost;
+
     return array(
-        'line'      => lang('Voice and video calls') . ' · ' . ($relay ? lang('your own relay server') : lang('no relay of your own')),
+        'line'      => lang('Voice and video calls') . ' · ' . ($lost ? lang('the relay\'s secret cannot be read: enter it again') : ($relay ? lang('your own relay server') : lang('no relay of your own'))),
         'pill'      => ws_channels_fold_switch_pill((bool) $on),
-        'attention' => false,
+        'attention' => $lost,
     );
 }
 
@@ -169,11 +173,11 @@ function ws_channels_fold_facts_templates($viewer)
 }
 
 /**
- * @return array on, relay
+ * @return array on, relay, lost
  */
 function ws_channels_fold_facts_calls()
 {
     $settings = ws_calls_settings();
 
-    return array('on' => !empty($settings['on']), 'relay' => !empty($settings['turn_url']));
+    return array('on' => !empty($settings['on']), 'relay' => !empty($settings['turn_url']), 'lost' => ws_calls_turn_secret_lost($settings));
 }

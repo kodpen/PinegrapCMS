@@ -112,7 +112,7 @@ function test_install_writes_the_site_path()
 {
 	$installer = (string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php');
 
-	pg_assert_contains('db_q("UPDATE config SET url_scheme = ?, hostname = ?, path = ?", array(pg_install_url_scheme(db_value("SELECT url_scheme FROM config")), (string) $_SERVER[\'HTTP_HOST\'], (string) PATH))', $installer, 'scheme, hostname and path in one update');
+	pg_assert_contains('db_q("UPDATE config SET url_scheme = ?, hostname = ?, path = ?", array(pg_install_url_scheme(db_value("SELECT url_scheme FROM config"), $install_plain), (string) $_SERVER[\'HTTP_HOST\'], (string) PATH))', $installer, 'scheme, hostname and path in one update');
 }
 
 // A data/config.php that names the database fills in the database variables that are not set;
@@ -414,7 +414,7 @@ function test_install_cli_usage_lists_every_variable()
 		pg_assert_contains('  ' . $name . ' ', $usage, $name);
 	}
 
-	pg_assert_same(15, count(install_cli_variables()), 'variables');
+	pg_assert_same(16, count(install_cli_variables()), 'variables');
 
 	foreach (array('PG_INSTALL_DESIGN', 'PG_INSTALL_COUNTRY', 'PG_INSTALL_TIMEZONE') as $name) {
 		pg_assert_true(isset(install_cli_variables()[$name]), $name);
@@ -456,6 +456,31 @@ function test_install_cli_read_design_later()
 
 	pg_assert_same(array(), $read['problems'], 'the country and the time zone are optional');
 	pg_assert_true(!isset($read['fields']['install_country']) && !isset($read['fields']['install_timezone']), 'then the language\'s home country');
+}
+
+// Nobody sees the problem report's question on the command line: the report stays off
+// unless the variable asks for it, with a design and without one.
+function test_install_cli_read_problem_report()
+{
+	$asked = array('problem_report_question', 'problem_report_on', 'problem_report_identity');
+
+	foreach (array(array(), array('PG_INSTALL_PROBLEM_REPORT' => ''), array('PG_INSTALL_DESIGN' => 'later')) as $env) {
+		$read = install_cli_read(install_cli_test_env() + $env, array(), install_cli_test_starters());
+		pg_assert_same(array(), array_intersect($asked, array_keys($read['fields'])), 'not posted unasked');
+	}
+
+	foreach (array('anonymous' => '1', ' Domain ' => '2') as $value => $identity) {
+		$read = install_cli_read(install_cli_test_env() + array('PG_INSTALL_PROBLEM_REPORT' => $value), array(), install_cli_test_starters());
+		pg_assert_same(array(), $read['problems'], $value);
+		pg_assert_same(array(), $read['notes'], $value);
+		pg_assert_same(array('1', '1', $identity), array($read['fields']['problem_report_question'], $read['fields']['problem_report_on'], $read['fields']['problem_report_identity']), $value);
+	}
+
+	foreach (array('1', 'yes', 'off') as $value) {
+		$problems = install_cli_read(install_cli_test_env() + array('PG_INSTALL_PROBLEM_REPORT' => $value), array(), install_cli_test_starters())['problems'];
+		pg_assert_same(1, count($problems), $value);
+		pg_assert_contains('PG_INSTALL_PROBLEM_REPORT', $problems[0]);
+	}
 }
 
 // Without PG_INSTALL_DESIGN, or with an empty one as Docker passes it, the form is the one the

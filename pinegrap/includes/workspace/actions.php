@@ -3940,7 +3940,7 @@ function ws_handle_action($action, $request)
             ));
 
             return $result['ok']
-                ? ws_action_ok(array('message_id' => $result['message_id'], 'approval_id' => $result['approval_id']))
+                ? ws_action_ok(array('message_id' => $result['message_id'], 'approval_id' => $result['approval_id'], 'unsent' => implode(', ', $result['unsent'])))
                 : ws_action_error($result['error'], $result['field']);
 
         // A customer asked from a task's drawer, and a new link for somebody

@@ -10,8 +10,7 @@ description: A talk's pieces drawn in the background (AC6): make_video, the serv
 - As a translated video (`core/picture-text-animation-video.md`): the server paints PNG frames and joins them with `pg_ffmpeg_video()`; a tab, the Save animation's renderer.
 
 ## What is make_video?
-- Pinegrap AI's talk tool (beside draw_picture): `file` (a canvas the asker may view, `pg_folder_view_access()`), `format` mp4 or webm, `name`. The canvas as it is then is kept in `data/assistant_talk/piece-<id>.json`, so a later edit does not change the video. Work row "Started a video".
-- Claude has no route for it yet.
+- `assistant-video-of-canvas.md`: its arguments, where the file id comes from.
 
 ## What limits does a video keep?
 - On both ways the server's own (`ws_talk_video_limits()`): 450 frames, 200 M frames times pixels, ffmpeg's 60 s and 256 MB. 30 frames a second, fewer for a longer canvas (`ws_talk_video_frames()`), never under 12: at most 37 s. The edge is the board's, at most 1280, smaller where 300 frames would pass the footage (a 10 s 16:9 video is 1088 × 612).

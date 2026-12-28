@@ -468,3 +468,28 @@ function test_workspace_ai_module_reads_viewer_runner()
 
 	pg_assert_contains("ws_api_is_claude() ? 'ws_claude_channel_allowed' : null", $day, 'the route keeps Claude\'s channel gate');
 }
+
+// Two reads speak of profit: the orders' own, and the profit and loss with the
+// period's expenses. Each says which it is, and the one without the expenses
+// never leaves the reader to think that there are none.
+function test_workspace_ai_module_reads_profit_says_what_it_leaves_out()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/report_ai.php');
+
+	$orders = ws_ai_module_reads_catalogue()['profitability']['about'];
+	pg_assert_contains('expenses left out', $orders);
+	pg_assert_contains('read_report profit', $orders);
+
+	$books = ws_report_ai_catalogue()['profit']['about'];
+	pg_assert_contains('expenses and net profit', $books);
+	pg_assert_contains('not profit', ws_report_ai_catalogue()['sales']['about']);
+
+	foreach (array('profitability', 'order_profit') as $kind) {
+		$note = ws_ai_module_reads_note($kind);
+		pg_assert_contains('expenses were not read', $note['note'], $kind);
+		pg_assert_contains('Never say that no expenses are recorded', $note['note'], $kind);
+		pg_assert_contains('read_report profit', $note['note'], $kind);
+	}
+
+	pg_assert_same(array(), ws_ai_module_reads_note('invoices'));
+}

@@ -314,6 +314,7 @@ function test_site_keeper_second_facts_a_record_without_a_number_is_no_clean_one
 function test_site_keeper_second_facts_titles_told_at_the_start_count()
 {
 	pg_assert_same(array('form:7', 'form:9'), ws_keeper_facts_in_text("Drafts:\n<#form:7> A title\n<#form:9> Another\n<#form:7> again"));
+	pg_assert_same(array('form:8'), ws_keeper_facts_in_text("Not in every language yet:\n<#form:8> A title (de, fr)"));
 	pg_assert_same(array(), ws_keeper_facts_in_text(''));
 	pg_assert_contains("ws_keeper_facts_shown_keep((int) \$job['id'], array('shown' => array(), 'named' => ws_keeper_facts_in_text(\$posts)))", pg_test_function_source('ws_keeper_wake_brief'));
 }

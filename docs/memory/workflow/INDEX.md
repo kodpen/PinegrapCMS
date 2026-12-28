@@ -45,7 +45,7 @@
 - claude-context-reader.md: tools/claude_context.php reads a Claude Code session's used context from its newest transcript; ws_profile.php --context=auto sends it (#11871)
 - cloud-php-version.md: tools/install_ci_php.sh gives a cloud session the PHP version CI's unit tests run (8.6): why, how far it trusts the package source, when the image's PHP stays, raising the version
 - coordinator-context.md: Keeping a coordinator's context small (2026-11-04): what its first turn and each check-in read, tools/free_work.php for free work, what it never reads whole
-- coordinator-limits.md: Coordinator rules: model and effort, the limit guard, a new worker for a decided draft, the session depth limit of 8, archiving done workers and old coordinators
+- coordinator-limits.md: Coordinator rules: model and effort, the limit guard, a new worker for a decided draft, the session depth limit of 8, archiving done workers and old coordinators [decision: here]
 - coordinator-no-plans.md: Design template work: no new template is made (owner 2026-12-23), the shipped ones are updated, their second round is done; low priority; bug issues are work like plan steps [decision: decisions-made-product-154.md, decisions-made-product-162.md, decisions-made-product-264.md, decisions-made-product-265.md, decisions-made-product-308.md]
 - coordinator-test-and-fix.md: A coordinator on the test-and-fix line (owner, 2026-12-18): a review brief after fixes land, its tests, mixed problems with the human tester; how it asks the architect for a drawing [decision: here]
 - coordinator-todo-list.md: Coordinator's to-do list (2026-10-27): one item per worker PR in the list shown in its own window, added when the draft is on GitHub, struck through once the PR is merged
@@ -474,8 +474,14 @@
 - decisions-made-product-445.md: Decisions made, product part 445 (2026-12-28): a restore on another server (Secure Mode over http, the old server under the same address); the event tickets' key that cannot be read
 - decisions-made-product-446.md: Decisions made, product part 446 (2026-12-28): the Site keeper's three switches open by stages in 2026.11.0; the ceilings' defaults from the first measured run
 - decisions-made-product-447.md: Decisions made, product part 447 (2026-12-28): the installed panel turns with the device; what of a subscription's change enters 2026.11.0
+- decisions-made-product-448.md: Decisions made, product part 448 (2026-12-28): a mailing group's switch when an assistant fills it; a customer is told when staff take back their skip; the rows of a screen an assistant reads
+- decisions-made-product-449.md: Decisions made, product part 449 (2026-12-28), the Site keeper: an outside agent's article waits, a yes and its stage, 40 turns a run, a rhythm on a card, links, the second run's wake
 - decisions-made-product-45.md: Decisions list, product part 45 (2026-11-11 on): the Kodpen API client goes on before its release keys exist; the api2 client branches leave in the next open version; the api2 server stays open
+- decisions-made-product-450.md: Decisions made, product part 450 (2026-12-28): the problem report starts ticked at installation; the credit limit's warning names waiting orders; a marketplace line's share of a discount
+- decisions-made-product-451.md: Decisions made, product part 451 (2026-12-28), the Site keeper: which posts are the site's own, translations after publishing, a cover by language, a page changed by itself is told, the orders watch
+- decisions-made-product-452.md: Decisions made, product part 452 (2026-12-28): the owner's yes to the new arrangement of Site Settings, Assistants and agents, its permission window and the Site keeper's strip on the dashboard
 - decisions-made-product-46.md: Decisions list, product part 46 (2026-11-12 on): a picture saved again from the Artifact Canvas shows at once; the Legacy helper after its census (#8942); a plan for the custom layouts
+- decisions-made-product-460.md: Decisions made, product part 460 (2026-12-28): a locked layer of the Artifact Canvas keeps its colours and font when a Look is applied, and the line after it says how many were left
 - decisions-made-product-47.md: Decisions list, product part 47 (2026-11-12 on): WhatsApp as a channel, templates, offer codes (#8950); one messages area, campaign profiles turned into flows (#8961)
 - decisions-made-product-48.md: Decisions list, product part 48 (2026-11-12 on): Legacy to Bootstrap helper (#8967), the picker's list of everything (#9070), designer canvas samples (#9076), WhatsApp marketing consent (#9087)
 - decisions-made-product-49.md: Decisions list, product part 49 (2026-11-13 on): a customer's WhatsApp message and SMS land in a channel and are answered as an e-mail is (#9151); the image editor's phone rows approved (#8863)
@@ -892,6 +898,7 @@
 - static-analysis-tools.md: Where tools/static_analysis.sh gets PHPStan, PHP_CodeSniffer and PHPCompatibility, what a version change takes, and which PHPCompatibility sniff tools/phpcs.xml leaves out
 - static-analysis.md: CI's PHPStan level 0 and PHPCompatibility (PHP 7.1+) checks: what they catch, baselines and how they shrink, guarded newer APIs, pinned tools, running them in a session
 - test-coordinator.md: Test coordinator (2026-10-31): starts no workers, tests and opens `bug` issues, which coordinators give to workers like plan steps; the merging session closes a fixed one
+- test-run-time.md: Why the full run of tools/test.php got slow, how the runner keeps it short (--parts, an opcache folder of the run), which test needs its process without it, how a new test stays cheap
 - test-shell-samples.md: No file under tests/ or tools/ holds a web shell line (Windows Defender, OneDrive flagged one); samples are joined with pg_test_join(), a guard test keeps it so [decision: here]
 - test-sqlite-connection.md: How a test opens an SQLite database with functions of its own (IF, CONCAT, UNIX_TIMESTAMP) so that it runs on every PHP version: tests/helpers/sqlite.php; why a local run hid the fault
 - tools-git-without-shell.md: Why tools/free_work.php and its test run git through free_work_git() (proc_open, no shell) and never with >/dev/null, inline GIT_* variables or rm -rf; the Windows push that it unblocked (#11616)

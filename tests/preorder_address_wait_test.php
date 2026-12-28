@@ -61,3 +61,29 @@ function test_preorder_address_wait_label_is_counted_from_the_day()
 	pg_assert_contains('pg_preorder_address_waits_sql(', $body, 'no label is bought before the book exists');
 	pg_assert_contains('pg_preorder_order_days(', $body, 'an order placed long before its day is still found');
 }
+
+function test_preorder_address_wait_moved_day_keeps_the_right_open()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/preorder.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns.php');
+
+	$bag = array('waits' => '1', 'day' => '2027-09-24');
+	$mug = array('waits' => '0', 'day' => null);
+
+	pg_assert_same(array('day' => '', 'all' => false), pg_preorder_address_wait_of(array()), 'an address without lines waits for nothing');
+	pg_assert_same(array('day' => '', 'all' => false), pg_preorder_address_wait_of(array($mug)), 'goods from stock do not wait');
+	pg_assert_same(array('day' => '2027-09-24', 'all' => true), pg_preorder_address_wait_of(array($bag, array('waits' => '1', 'day' => '2027-03-01'))), 'the last of the goods counts');
+	pg_assert_same(array('day' => '2027-09-24', 'all' => false), pg_preorder_address_wait_of(array($mug, $bag)), 'one line can be sent now');
+
+	$planned = array('delivered' => '', 'ship_date' => '2026-11-20', 'delivery_date' => '2026-11-25');
+
+	pg_assert_false(pg_return_window($planned, '2026-12-28')['open'], 'by the day planned at the sale the period is over');
+	pg_assert_true(pg_return_window(pg_return_dates_not_out($planned, '2027-09-24'), '2026-12-28')['open'], 'the goods come later: it is open');
+	pg_assert_same($planned, pg_return_dates_not_out($planned, ''), 'nothing waits: the sale\'s own dates');
+	pg_assert_same('2026-11-20', pg_return_dates_not_out($planned, '2026-10-01')['ship_date'], 'an earlier day moves nothing');
+
+	$body = preorder_address_wait_test_body('returns.php', 'pg_return_delivery_state');
+
+	pg_assert_contains('pg_return_dates_not_out($dates, $not_out[\'day\'])', $body, 'the delivery reads it');
+	pg_assert_contains("\$not_out['all'] ? ''", $body, 'goods that are not out have not left');
+}

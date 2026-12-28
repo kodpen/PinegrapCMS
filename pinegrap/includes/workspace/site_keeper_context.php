@@ -166,7 +166,7 @@ function ws_keeper_news_of($areas, $reads)
 /**
  * When the duty last looked at the site: the start of its last run that came
  * to its own end. One that failed or was cut has not seen everything, and one
- * an event or a single wake started looked at one matter: what changed is
+ * an event, a single wake or a person's order started looked at one matter: what changed is
  * counted from the run before it. A duty that only events wake has no other
  * runs, so there an event's run counts.
  *
@@ -180,7 +180,7 @@ function ws_keeper_last_look($job, $timed = true)
         WHERE flow_id = '" . (int) $job['flow_id'] . "' AND node_id = '" . e((string) $job['node_id']) . "' AND id < '" . (int) $job['id'] . "'
             AND actor_id = '" . (int) $job['actor_id'] . "' AND finished_at > 0 AND status = 'done' AND outcome <> 'failed'
             AND COALESCE(log, '') NOT LIKE '%\"kind\":\"stopped\"%'
-            AND NOT EXISTS (SELECT 1 FROM ws_flow_runs r WHERE r.id = ws_assist_jobs.run_id AND (r.start_key LIKE 'wake:%'" . ($timed ? " OR r.start_key LIKE 'event:%'" : '') . "))
+            AND NOT EXISTS (SELECT 1 FROM ws_flow_runs r WHERE r.id = ws_assist_jobs.run_id AND (r.start_key LIKE 'wake:%' OR (r.start_key LIKE 'manual:%' AND r.context LIKE '%\"told\":%')" . ($timed ? " OR r.start_key LIKE 'event:%'" : '') . "))
         ORDER BY id DESC LIMIT 1");
 }
 
@@ -214,7 +214,7 @@ function ws_keeper_news($kinds, $since)
  *
  * @param array  $given    ws_keeper_wake_given()
  * @param string $woke     "kind:id" of the record whose event started it, or ''
- * @param string $stood    "kind:id" the run before stood at when it was cut, or ''
+ * @param string $stood    ws_keeper_pass_said(): what the runs before did of the list, or ''
  * @param string $since    the last look in words, '' for the first run
  * @param array  $news     ws_keeper_news()
  * @param array  $settings ws_keeper_context_settings()
@@ -228,7 +228,7 @@ function ws_keeper_wake_said($given, $woke, $stood, $since, $news, $settings, $b
     $pointers = false;
 
     if ($stood !== '') {
-        $parts[] = 'The run before this one was cut before its work was done. The last record it opened is <#' . $stood . '>: go on after it.';
+        $parts[] = $stood;
     }
 
     foreach (array('note' => 'The note this wake was set with:', 'page' => 'The page of your notebook for this duty:', 'common' => 'The common page of your notebook:') as $name => $head) {
@@ -286,21 +286,21 @@ function ws_keeper_wake_brief($job, &$told)
     $config = json_decode((string) $job['config'], true);
     $settings = ws_keeper_context_settings(pg_config_text(WS_KEEPER_CONTEXT_ROW));
     $woke = (string) ($config['started'] ?? '');
-    // Its number alone: a record's title may be a visitor's words.
-    $stood = (string) (ws_keeper_stood_last(substr((string) $job['node_id'], 2))['at'] ?? '');
-    $stood = preg_match('/^[a-z_]+:[0-9]+$/', $stood) ? $stood : '';
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_goes_on.php');
+    $stood = ws_keeper_pass_said(ws_keeper_pass_of((int) $job['id']), ws_keeper_agent_is((string) $job['assistant']));
     $day = ($since > 0) ? date('Y-m-d H:i', $since) : '';
     $news = ($since > 0) ? ws_keeper_news($kinds, $since) : array();
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_proof.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_posts.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_after_web.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_services.php');
     $posts = ws_keeper_posts_brief($job, $duty, time()) . ws_keeper_after_web_said($duty);
     // The titles of its earlier articles, given before any tool is called.
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second_facts.php');
     ws_keeper_facts_shown_keep((int) $job['id'], array('shown' => array(), 'named' => ws_keeper_facts_in_text($posts)));
-    $told = ws_keeper_told_add($told, ws_keeper_wake_said(array('note' => '', 'page' => '', 'common' => ''), $woke, $stood, $day, $news, $settings) . $posts . "\n" . ($config['instruction'] ?? '') . "\n" . date('Y-m-d'), true);
+    $told = ws_keeper_told_add($told, ws_keeper_wake_said(array('note' => '', 'page' => '', 'common' => ''), $woke, '', $day, $news, $settings) . $posts . "\n" . ($config['instruction'] ?? '') . "\n" . date('Y-m-d'), true);
 
-    return ws_keeper_wake_said(ws_keeper_wake_given($job), $woke, $stood, $day, $news, $settings, date('Y-m-d H:i', (int) $job['created_at'])) . $posts;
+    return ws_keeper_wake_said(ws_keeper_wake_given($job), $woke, $stood, $day, $news, $settings, date('Y-m-d H:i', (int) $job['created_at'])) . $posts . ws_keeper_services_brief($job, $duty);
 }
 
 // ----------------------------------------------------------------------------
@@ -494,11 +494,19 @@ function ws_keeper_list_total($args, $result)
  *
  * @param int      $job_id
  * @param string[] $opened "kind:id"
+ * @param int|null $turn   the turn that called, null where the site counts none:
+ *                         what the last one opened is "last" (ws_keeper_run_done())
  */
-function ws_keeper_call_kept($job_id, $opened)
+function ws_keeper_call_kept($job_id, $opened, $turn = null)
 {
-    ws_assist_config_change((int) $job_id, function ($config) use ($opened) {
+    ws_assist_config_change((int) $job_id, function ($config) use ($opened, $turn) {
         $kept = (array) ($config['keeper'] ?? array());
+
+        if ($turn !== null) {
+            $last = ((int) ($kept['turn'] ?? -1) === (int) $turn) ? (array) ($kept['last'] ?? array()) : array();
+            $kept = array('turn' => (int) $turn, 'last' => array_values(array_unique(array_merge($last, $opened)))) + $kept;
+        }
+
         $config['keeper'] = array(
             'calls'  => (int) ($kept['calls'] ?? 0) + 1,
             'opened' => array_values(array_unique(array_merge((array) ($kept['opened'] ?? array()), $opened))),
@@ -555,8 +563,14 @@ function ws_keeper_tool_run($row, &$state, $name, $args)
     try {
         // What the tool itself writes, a file or a line of a log, is the run's.
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_run.php');
-        $result = ws_keeper_as_run(ws_assist_job($job_id), function () use ($row, &$state, $name, $args) {
-            return ws_ai_tool_run($row, $state, $name, $args);
+        $result = ws_keeper_as_run(ws_assist_job($job_id), function () use ($row, &$state, $name, $args, $job_id) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_goes_on.php');
+
+            $list = in_array((string) $name, array('read_site', 'read_module', 'search_records'), true) && empty($args['id']);
+
+            return ws_keeper_list_read_on($args, $state, $list ? ws_keeper_pass_of($job_id)['done'] : array(), function ($args) use ($row, &$state, $name) {
+                return ws_ai_tool_run($row, $state, $name, $args);
+            });
         });
     } finally {
         ws_site_keeper_reading(false);
@@ -593,7 +607,7 @@ function ws_keeper_tool_run($row, &$state, $name, $args)
         ws_ai_seen_record($state, explode(':', $record)[0], (int) explode(':', $record)[1]);
     }
 
-    ws_keeper_call_kept($job_id, $opened);
+    ws_keeper_call_kept($job_id, $opened, (int) ($row['ai_steps'] ?? 0));
 
     if ($given) {
         $result = ws_keeper_list_lean($name, ws_keeper_list_total($args, $result));

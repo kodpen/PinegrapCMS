@@ -102,7 +102,7 @@ function pg_order_made_line_states(array $line, array $forms, array $void = arra
         return array_fill_keys($forms, 'given_back');
     }
 
-    $units = (count($void) === $back) ? $void : ((count($named) === $back) ? $named : array());
+    $units = pg_order_line_units_back($quantity, $back, $void, $named);
 
     if (!$units || (count($forms) !== $quantity)) {
         return array_fill_keys($forms, 'partly_given_back');
@@ -115,6 +115,100 @@ function pg_order_made_line_states(array $line, array $forms, array $void = arra
     }
 
     return $states;
+}
+
+/**
+ * Which units of a line were given back: all of them, those of its void
+ * tickets, else those its refunded returns name. Pure.
+ *
+ * @param int   $quantity the line's units
+ * @param int   $back     how many of them came back
+ * @param int[] $void     the units whose ticket is void
+ * @param int[] $named    the units its refunded returns name
+ * @return int[] empty when none came back, and when it cannot be told which
+ */
+function pg_order_line_units_back($quantity, $back, array $void = array(), array $named = array())
+{
+    if ($back <= 0) {
+        return array();
+    }
+
+    if ($back >= $quantity) {
+        return ($quantity > 0) ? range(1, (int) $quantity) : array();
+    }
+
+    return (count($void) === $back) ? $void : ((count($named) === $back) ? $named : array());
+}
+
+/**
+ * The units given back on the lines of some orders, so that the answers of a
+ * guest who no longer comes, or of a cup that came back, are told from the
+ * others'. A cancelled order says so itself and is left out.
+ *
+ * @param array $order_ids
+ * @return array order item id => array(quantity, units), only lines of which
+ *               it is known which units came back
+ */
+function pg_orders_units_back(array $order_ids)
+{
+    $lines = array();
+    $part = array();
+    $order_ids = array_values(array_unique(array_filter(array_map('intval', $order_ids))));
+    $counts = $order_ids ? array_filter(pg_credit_points_orders_counted($order_ids)) : array();
+
+    if (!$counts) {
+        return $lines;
+    }
+
+    foreach ((array) db_items(
+        "SELECT order_items.id, order_items.order_id, order_items.quantity
+        FROM order_items
+        INNER JOIN orders ON orders.id = order_items.order_id
+        WHERE order_items.order_id IN (" . implode(', ', array_keys($counts)) . ") AND orders.status != 'cancelled'") as $row) {
+        $id = (int) $row['id'];
+        $back = pg_credit_points_units_taken($row['quantity'], $counts[(int) $row['order_id']][$id] ?? array());
+
+        if ($back > 0) {
+            $lines[$id] = array('quantity' => (int) $row['quantity'], 'back' => $back);
+
+            if ($back < (int) $row['quantity']) {
+                $part[] = $id;
+            }
+        }
+    }
+
+    $units = pg_order_made_state_units($part);
+
+    foreach ($lines as $id => $line) {
+        $of_line = pg_order_line_units_back($line['quantity'], $line['back'], $units['void'][$id] ?? array(), $units['named'][$id] ?? array());
+        $lines[$id] = array('quantity' => $line['quantity'], 'units' => $of_line);
+    }
+
+    return array_filter($lines, function ($line) {
+        return $line['units'] !== array();
+    });
+}
+
+/**
+ * Whether the piece an answer is about was given back. One form for a whole
+ * line is about all its units, so it is back only with the last of them. Pure.
+ *
+ * @param array|null $line  pg_orders_units_back() of the line
+ * @param int        $piece form_data.quantity_number
+ * @param int        $forms how many pieces of the line have answers
+ * @return bool
+ */
+function pg_order_piece_is_back($line, $piece, $forms)
+{
+    if (!$line) {
+        return false;
+    }
+
+    if (count($line['units']) >= $line['quantity']) {
+        return true;
+    }
+
+    return ($forms > 1) && in_array((int) $piece, $line['units'], true);
 }
 
 /**

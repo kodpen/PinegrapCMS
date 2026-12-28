@@ -376,3 +376,23 @@ function test_form_keeper_remembers_a_file_button_of_a_ticked_list()
 		pg_assert_same(array(true, null, true, null), $got);
 	}
 }
+
+// A button of a form nobody typed in (Mark as shipped) goes out at once, but
+// not without a connection: the browser's own error page would take the
+// place of the screen, with no address bar in an installed panel.
+function test_form_keeper_asks_first_without_a_connection()
+{
+	$got = form_keeper_node('
+		console.log(JSON.stringify([
+			K.asksFirst("s", true, true), K.asksFirst("s", false, true),
+			K.asksFirst("s", false, false), K.asksFirst("s", true, false),
+			K.asksFirst("", true, false)
+		]));');
+
+	if (!form_keeper_has_node()) {
+		return;
+	}
+
+	pg_assert_same(array(true, false, true, true, false), $got, 'typed work always asks, the rest only without a connection, nothing without an address to ask');
+	pg_assert_contains('asksFirst(stateUrl, changed(form), root.navigator.onLine !== false)', form_keeper_source('assets/js/pg_form_keeper.js'), 'the submit asks it');
+}

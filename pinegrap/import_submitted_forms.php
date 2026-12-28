@@ -354,6 +354,7 @@ if (!$_POST && isset($record_import['main'])) {
                 $keys = array_merge(array_column($fields, 'key'), ($status_key === false) ? array() : array($status_key));
                 $rows = pg_list_run_form_rows($handle, $separator, $columns);
                 $run = pg_list_run_file('submitted_forms', $user, $_FILES['file'], $columns, '\\', lang('Import Submitted Forms'), $csv_read, array(
+                    'run'     => bin2hex(random_bytes(8)),
                     'numbers' => pg_number_separators(),
                     'fields'  => array_column($fields, 'id', 'key'),
                     'notes'   => $notes,
@@ -384,7 +385,7 @@ if (!$_POST && isset($record_import['main'])) {
 
             // Who wrote the words of a list is not known.
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_app_saves.php');
-            pg_form_import_kept($custom_form_page_id, $run['head']['run'], time());
+            pg_form_import_kept($custom_form_page_id, $run['head']['run'] ?? '', time());
 
             // loop through all rows of data in CSV file
             while ($entry = pg_list_run_next($run)) {

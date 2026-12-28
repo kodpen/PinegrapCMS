@@ -99,6 +99,19 @@ function pg_booking_mail_field_meanings()
 }
 
 /**
+ * A booking's time with the zone it is written in beside it (pure), for a
+ * reader who may be in another one: "09:00 (Europe/Istanbul)".
+ *
+ * @param string $time
+ * @param string $zone
+ * @return string
+ */
+function pg_booking_with_zone($time, $zone)
+{
+    return (((string) $time === '') || ((string) $zone === '')) ? (string) $time : $time . ' (' . $zone . ')';
+}
+
+/**
  * The day, the time range and the zone of a booking in the site's zone and
  * formats (pure). A time in the hour the clocks repeat names its zone
  * (pg_booking_range_zones()).
@@ -577,8 +590,9 @@ function pg_booking_mail_fields($values)
 /**
  * The context of a booking's messages on this site: its zone, formats,
  * place, manage link, for a booking made through a meeting link the staff
- * member's meeting address as it stands now, how to reach the business, and
- * whether the customer can no longer change the booking online.
+ * member's meeting address as it stands now, how to reach the business,
+ * whether the customer can no longer change the booking online, and whether
+ * its unpaid order was cancelled with it.
  *
  * @param array $row
  * @return array
@@ -596,6 +610,7 @@ function pg_booking_message_context($row)
         'meeting_url' => pg_booking_message_meeting_url($row),
         'contact'    => pg_booking_contact(),
         'closed'     => pg_booking_change_closed($row, pg_booking_policy(), time()),
+        'order_ended' => pg_booking_cancel_order_ended($row),
     );
 }
 
@@ -1018,7 +1033,7 @@ function pg_booking_message_write($row, $event, $hours, $action)
                 return pg_booking_mail_subject($subject, $person);
             },
             'body'             => function ($body) use ($context) {
-                return pg_booking_mail_body($body, $context['closed'], $context['contact']);
+                return pg_booking_mail_body($body, $context['closed'], $context['contact'], $context['order_ended']);
             },
             'fields'           => pg_booking_mail_fields($values),
             'data'             => array('booking' => $row),
@@ -1031,6 +1046,7 @@ function pg_booking_message_write($row, $event, $hours, $action)
             'service'    => $values['service'],
             'built_in'   => array(
                 'service'    => pg_booking_service_for($values['service'], $person, pg_booking_resource_short($values['resource'])),
+                'time'       => pg_booking_with_zone($values['time'], $values['zone']),
                 // In the language the built-in text is written in.
                 'manage_url' => pg_site_lang(function () use ($values, $context) {
                     return pg_booking_sms_manage($values['manage_url'], $context['closed'], $context['contact']);
@@ -1039,6 +1055,7 @@ function pg_booking_message_write($row, $event, $hours, $action)
             'resource'   => $values['resource'],
             'date'       => $values['date'],
             'time'       => $values['time'],
+            'zone'       => $values['zone'],
             'manage_url' => $values['manage_url'],
             'contact'    => pg_booking_contact_way($context['contact']),
         ), pg_booking_sms_reference($row, $event, $hours), ($event === 'reminder') ? (int) $row['start_at'] : 0);
@@ -1280,9 +1297,12 @@ function pg_booking_moved_mail_once($id)
  *                      mail or text (a booking cancelled after its end)
  * @param array  $before the bookings row before a move (rescheduled only):
  *                       the event says where the booking stood
+ * @param array  $order  about the unpaid deposit order a cancel ends:
+ *                       pg_booking_cancel_order_end()'s keep, by_customer
+ *                       and user_id
  * @return bool whether the booking was found
  */
-function pg_booking_changed($id, $event, $tell = true, $before = array())
+function pg_booking_changed($id, $event, $tell = true, $before = array(), $order = array())
 {
     if (!in_array($event, array('created', 'confirmed', 'rescheduled', 'cancelled', 'completed'), true)) {
         return false;
@@ -1293,6 +1313,11 @@ function pg_booking_changed($id, $event, $tell = true, $before = array())
 
         if (!$row) {
             return false;
+        }
+
+        // Before the event and the message, which say what became of it.
+        if (($event === 'cancelled') && pg_booking_cancel_order_end($row, array('tell' => $tell) + $order)) {
+            $row = pg_booking_message_row($id);
         }
 
         if (($event !== 'rescheduled') || !$before) {

@@ -37,7 +37,13 @@ function pg_panel_chat($request, $action)
 
     require_once(PG_FUNCTIONS_DIR . '/chat.php');
 
-    respond(pg_chat_handle_backend_action($action, $request));
+    // A reply or a file sent again after its answer was lost is given that
+    // answer.
+    require_once(PG_FUNCTIONS_DIR . '/includes/panel/sent_once.php');
+
+    respond(pg_panel_sent_once($action, $request, (int) USER_ID, function () use ($action, $request) {
+        return pg_chat_handle_backend_action($action, $request);
+    }));
 }
 
 function pg_panel_site_chat($request, $action)

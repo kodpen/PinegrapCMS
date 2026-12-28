@@ -342,8 +342,11 @@ define('PG_INTEGRITY_BETA_TAGS_MAX', 12);
 define('PG_INTEGRITY_BUILD_OFF_MAX', 10);
 
 // How often in an hour that is done beside the hourly attempt. One search may
-// be a dozen requests, and GitHub answers 60 an hour to an address.
-define('PG_INTEGRITY_EARLY_ASKS_MAX', 3);
+// be 17 requests, and GitHub answers 60 an hour to an address.
+define('PG_INTEGRITY_EARLY_ASKS_MAX', 2);
+
+// The branches of the software's repository a checkout's commit has to lie on.
+define('PG_INTEGRITY_BRANCHES', 'development,main');
 
 // The git_ref of the beta build this installation runs, '' when none is
 // recorded. The update channel does not matter: a site switched back to
@@ -483,6 +486,9 @@ function pg_integrity_http_get($url, $headers)
  * the one test. 'other_builds' lists the files only the other trees of the
  * version list: no product file of any build is moved to quarantine.
  *
+ * A checkout names its commit; one that lies on a branch of the software's own
+ * repository is asked for first and answers alone when every file is its.
+ *
  * Returns ['version', 'key', 'tag', 'sha', 'fetched', 'files' => [relative
  * path => blob SHA-1], 'partial' => true when GitHub stopped answering before
  * the search was over, 'other_builds' => [relative path]] for the files in
@@ -523,6 +529,25 @@ function pg_integrity_github_reference($version, $ignored_files, $git_ref = '', 
     $betas_tried = 0;
 
     $partial = false;
+    $commit = pg_integrity_checkout_commit($base_path);
+
+    if ($commit !== '') {
+        $ours = pg_integrity_commit_is_ours($commit, $get);
+        $reference = ($ours === true) ? pg_integrity_github_tree($version, $git_ref, $commit, $ignored_files, $get) : (($ours === null) ? false : 404);
+
+        if ($reference === false) {
+            return false;
+        }
+
+        if (is_array($reference)) {
+            $best = $reference;
+            $best_count = pg_integrity_tree_mismatches($reference['files'], $base_path, $ignored_files);
+            $seen = $reference['files'];
+            // An updated checkout holds a build's files beside its old commit.
+            $tags = ($best_count === 0) ? [] : $tags;
+            $listed = ($best_count === 0);
+        }
+    }
 
     while (true) {
         // Past the newest PG_INTEGRITY_BETA_TAGS_ALWAYS betas an older build
@@ -617,7 +642,8 @@ function pg_integrity_reference_refetch($mismatches, $may_ask, $just_fetched)
 
 /**
  * Is GitHub asked which build the files are although the hourly attempt was
- * made? Once for each state of the files, and within
+ * made? For more files than a hand fix explains, or any in a checkout that
+ * has moved to another commit than the list's. Once for each state of the files, and within
  * PG_INTEGRITY_EARLY_ASKS_MAX an hour. Pure.
  *
  * @param int    $mismatches files missing or changed
@@ -625,11 +651,12 @@ function pg_integrity_reference_refetch($mismatches, $may_ask, $just_fetched)
  * @param string $asked      the state GitHub was last asked about
  * @param int[]  $early      when it was asked so
  * @param int    $now
+ * @param bool   $pulled     the checkout holds another commit than the list's
  * @return bool
  */
-function pg_integrity_ask_early($mismatches, $files, $asked, array $early, $now)
+function pg_integrity_ask_early($mismatches, $files, $asked, array $early, $now, $pulled = false)
 {
-    return ((int) $mismatches > PG_INTEGRITY_BUILD_OFF_MAX)
+    return ((int) $mismatches > ($pulled ? 0 : PG_INTEGRITY_BUILD_OFF_MAX))
         && ((string) $files !== (string) $asked)
         && (count(pg_integrity_early_asks($early, $now)) < PG_INTEGRITY_EARLY_ASKS_MAX);
 }
@@ -686,6 +713,83 @@ function pg_integrity_build_stamp()
     clearstatcache();
 
     return md5(pg_integrity_build_ref() . '|' . (string) @file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/versions.php'));
+}
+
+/**
+ * The commit a git checkout of the software says it holds, '' for none. The
+ * software lies in a folder of its repository, so .git is looked for there and
+ * one folder above; in a worktree it is a file that names the folder.
+ *
+ * @param string $base_path the software directory
+ * @return string 40 hex digits or ''
+ */
+function pg_integrity_checkout_commit($base_path)
+{
+    foreach ([$base_path, dirname((string) $base_path)] as $folder) {
+        $git = $folder . '/.git';
+
+        if (@is_file($git) && preg_match('/^gitdir: (.+)$/m', (string) @file_get_contents($git, false, null, 0, 4096), $match)) {
+            $git = trim($match[1]);
+            $git = preg_match('/^(\/|[A-Za-z]:)/', $git) ? $git : $folder . '/' . $git;
+        }
+
+        if (!@is_file($git . '/HEAD')) {
+            continue;
+        }
+
+        $head = trim((string) @file_get_contents($git . '/HEAD', false, null, 0, 4096));
+
+        if (preg_match('/^ref: (refs\/[A-Za-z0-9._\/+-]+)$/', $head, $match) && (strpos($match[1], '..') === false)) {
+            $common = trim((string) @file_get_contents($git . '/commondir', false, null, 0, 4096));
+            $common = ($common === '') ? $git : (preg_match('/^(\/|[A-Za-z]:)/', $common) ? $common : $git . '/' . $common);
+            $head = trim((string) @file_get_contents($common . '/' . $match[1], false, null, 0, 4096));
+
+            if (($head === '') && preg_match('/^([0-9a-f]{40}) ' . preg_quote($match[1], '/') . '$/m', (string) @file_get_contents($common . '/packed-refs'), $packed)) {
+                $head = $packed[1];
+            }
+        }
+
+        return preg_match('/^[0-9a-f]{40}$/', $head) ? $head : '';
+    }
+
+    return '';
+}
+
+/**
+ * Does a commit lie on a branch of the software's own repository? GitHub says
+ * it: a commit it can name but that is on none of them, a fork's, does not
+ * pass.
+ *
+ * @param string   $commit
+ * @param callable $get
+ * @return bool|null null when GitHub could not be asked
+ */
+function pg_integrity_commit_is_ours($commit, $get)
+{
+    foreach (explode(',', PG_INTEGRITY_BRANCHES) as $branch) {
+        // The second page of one commit each: without the list of files.
+        $response = call_user_func(
+            $get,
+            'https://api.github.com/repos/' . pg_integrity_github_repository() . '/compare/' . $commit . '...' . $branch . '?per_page=1&page=2',
+            ['Accept: application/vnd.github+json', 'X-GitHub-Api-Version: 2022-11-28']
+        );
+
+        if (is_array($response) && ($response['status'] === 404)) {
+            return false;
+        }
+
+        $answer = (is_array($response) && ($response['status'] === 200)) ? json_decode($response['body'], true) : null;
+
+        if (!is_array($answer) || !isset($answer['behind_by'], $answer['merge_base_commit']['sha'])) {
+            return null;
+        }
+
+        if (((int) $answer['behind_by'] === 0) && ((string) $answer['merge_base_commit']['sha'] === (string) $commit)) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 /**
@@ -858,13 +962,15 @@ function pg_integrity_tree_mismatches($files, $base_path, $ignored_files, $stop 
  * to detect tampered or missing files. Ignores server-generated files like
  * error_log, .htaccess, etc.
  *
- * The reference is one of two things:
+ * The reference is one of three things:
  *
  *   - Generated on THIS installation for THIS version by _software_create_hash.php
  *     (data/temp/hash_reference.json, stamped "_generated": host, version, time).
  *     That is the ground truth on the development machine, which runs code no
  *     release has been tagged for yet. Compared hourly, SHA-256 of the file as it
  *     is and then with CRLF read as LF.
+ *   - In a git checkout, the commit it names, when GitHub finds it on a branch of
+ *     the software's own repository (pg_integrity_commit_is_ours()).
  *   - Everywhere else, the release's tag on GitHub (pg_integrity_github_reference()):
  *     the tree of v<version>, cached in data/temp/hash_reference_github.json and
  *     fetched again every 12 hours, so a cache an intruder rewrote to match their
@@ -1119,13 +1225,15 @@ function check_directory_file_integrity($asked = false)
     // and, when they choose another, are compared with it before anything is
     // reported: inside the hourly limit, and for more files than a hand fix
     // explains at once (pg_integrity_ask_early()).
-    $many = !$authoritative && (count($off_paths) > PG_INTEGRITY_BUILD_OFF_MAX);
+    $commit = ($authoritative || empty($off_paths)) ? '' : pg_integrity_checkout_commit($base_path);
+    $pulled = ($commit !== '') && ($commit !== (isset($github['tag']) ? (string) $github['tag'] : ''));
+    $many = $pulled || (!$authoritative && (count($off_paths) > PG_INTEGRITY_BUILD_OFF_MAX));
     $answered = $just_fetched ? is_array($fetched) : $asked;
 
     if (!$authoritative && !$asked && !$just_fetched && !empty($off_paths)) {
         // Asked about these very files before, the answer then still counts.
         $files_state = $many ? pg_integrity_files_state($base_path, $off_paths) : '';
-        $early = !$may_ask && pg_integrity_ask_early(count($off_paths), $files_state, $state['asked_state'], (array) $state['early_asks'], time());
+        $early = !$may_ask && pg_integrity_ask_early(count($off_paths), $files_state, $state['asked_state'], (array) $state['early_asks'], time(), $pulled);
         $answered = $many && ($files_state === $state['asked_state']) && empty($state['older_list']);
 
         if ($early || pg_integrity_reference_refetch(count($off_paths), $may_ask, $just_fetched)) {

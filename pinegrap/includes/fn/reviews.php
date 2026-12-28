@@ -951,7 +951,8 @@ function pg_review_request_targets_from_rows($rows)
 /**
  * What to ask a review of for an order: the items of its bought lines (a
  * line saved for later was not bought, one whose every unit was refunded is
- * no purchase any more, a place on a date that was called off was never taken),
+ * no purchase any more, a place on a date that was called off was never taken;
+ * what is still to come was not had yet, pg_review_line_not_had()),
  * in the order they were added. A product sold in more
  * than one group of options is reviewed on the oldest of them (the lowest
  * id).
@@ -976,6 +977,7 @@ function pg_review_request_targets($order_id)
             order_items.product_id,
             order_items.calendar_event_id,
             order_items.recurrence_number,
+            " . pg_review_preorder_waits_sql() . " AS preorder_waits,
             products.name AS product_name,
             " . pg_order_line_title_sql() . " AS product_short_description,
             products.address_name AS product_address_name,
@@ -1005,8 +1007,51 @@ function pg_review_request_targets($order_id)
         ORDER BY order_items.id ASC");
 
     return pg_review_request_targets_from_rows(array_filter((array) $rows, function ($row) {
-        return !pg_review_line_date_gone($row);
+        return !pg_review_line_not_had($row);
     }));
+}
+
+/**
+ * Whether the buyer has not had what an order line sold: a place on a date
+ * that was called off or is still to come, or a pre-order that is not out.
+ *
+ * @param array $line calendar_event_id and recurrence_number of order_items,
+ *                    preorder_waits (pg_review_preorder_waits_sql())
+ * @return bool
+ */
+function pg_review_line_not_had(array $line)
+{
+    return !empty($line['preorder_waits']) || pg_review_line_date_gone($line) || pg_review_line_date_to_come($line);
+}
+
+/**
+ * A condition on an order line joined with its product: it was sold on
+ * pre-order, the product is not out and the line was not sent ahead of it.
+ *
+ * @return string
+ */
+function pg_review_preorder_waits_sql()
+{
+    return pg_preorder_address_ready()
+        ? "(order_items.shipped_quantity < order_items.quantity AND " . pg_preorder_line_waits_sql(pg_preorder_today()) . ")"
+        : '0';
+}
+
+/**
+ * Whether an order line is a place on an event's date that has not begun.
+ *
+ * @param array $line calendar_event_id and recurrence_number of order_items
+ * @return bool
+ */
+function pg_review_line_date_to_come(array $line)
+{
+    if ((int) ($line['calendar_event_id'] ?? 0) <= 0) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_order_cancel.php');
+
+    return (int) pg_customer_order_cancel_event((int) $line['calendar_event_id'], (int) $line['recurrence_number'], time())['begins'] > time();
 }
 
 /**
@@ -1092,7 +1137,8 @@ function pg_review_request_subscription_asked($order_id)
 /**
  * Cancels a review request about to be sent when its customer has reviewed
  * everything it asks about since it was made, or when all of it was refunded,
- * is off sale by now or was for a date that was called off.
+ * is off sale by now, was for a date that was called off or is still to come
+ * (a visit moved to a later day).
  * One whose products were deleted is not decided here.
  *
  * @param int $campaign_id
@@ -1110,13 +1156,13 @@ function pg_review_request_close_reviewed($campaign_id, $order_id)
         }
 
     // No item is also what a failed read looks like, so the product off sale
-    // or refunded, or the date called off, is asked for by name.
+    // or refunded, or what was not had, is asked for by name.
     } elseif (!array_filter((array) db_items(
-        "SELECT order_items.calendar_event_id, order_items.recurrence_number
+        "SELECT order_items.calendar_event_id, order_items.recurrence_number, " . pg_review_preorder_waits_sql() . " AS preorder_waits
         FROM order_items
+        INNER JOIN products ON products.id = order_items.product_id
         WHERE
-            (order_items.order_id = '" . (int) $order_id . "')
-            AND (order_items.calendar_event_id > 0)" . pg_order_item_active_sql()), 'pg_review_line_date_gone') && !db_value(
+            (order_items.order_id = '" . (int) $order_id . "')" . pg_order_item_active_sql()), 'pg_review_line_not_had') && !db_value(
         "SELECT 1
         FROM order_items
         INNER JOIN products ON products.id = order_items.product_id

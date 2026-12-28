@@ -296,7 +296,7 @@ $application_row = function ($staff = false) use ($el, $span, $icon, $bind, $app
 // applicant's contact and words.
 $mail_application = function ($staff) use ($mail_box, $mail_line, $span, $bind, $applicant_name, $job_sample, $sample_letter) {
     $lines = array(
-        $mail_line(lang('Job'), array($span($job_sample['title'], '', lang('Job'), $bind('job')))),
+        $mail_line(lang('Position applied for'), array($span($job_sample['title'], '', lang('Job'), $bind('job')))),
     );
     if ($staff) {
         $lines[] = $mail_line(lang('Applicant'), $applicant_name());
@@ -479,7 +479,7 @@ $career_widgets = array(
         'slug'   => 'form',
         'config' => array('regionType' => 'custom_form', 'form_source' => 'page'),
         'tree'   => $widget_root(array(
-            $field('cn-app-job', lang('Job'), $select('cn-app-job', 'job', lang('Choose a job…'), $application_job_choices, true, '', array('url_param' => 'job'))),
+            $field('cn-app-job', lang('Position applied for'), $select('cn-app-job', 'job', lang('Choose a position…'), $application_job_choices, true, '', array('url_param' => 'job'))),
             $row(array(
                 $col(array($field('cn-app-first-name', lang('First Name'), $input('cn-app-first-name', 'text', 'first_name', 'given-name', true, array('contact_field' => 'first_name')))), '6'),
                 $col(array($field('cn-app-last-name', lang('Last Name'), $input('cn-app-last-name', 'text', 'last_name', 'family-name', true, array('contact_field' => 'last_name')))), '6'),

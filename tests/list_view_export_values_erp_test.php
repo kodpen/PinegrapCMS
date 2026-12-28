@@ -96,6 +96,26 @@ function test_list_view_export_values_erp_invoice()
 	pg_assert_false(isset($cells['edoc']), 'no cell added for a column the row lacks');
 }
 
+// A return's total has no sign: without the word its row reads, and adds up
+// in the file, as one more sale.
+function test_list_view_export_values_erp_invoice_return_said()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/erp/settlement.php');
+
+	$text = function ($html) {
+		return trim(preg_replace('/\s+/', ' ', strip_tags($html)));
+	};
+
+	pg_assert_same('Sales', erp_invoice_direction_html('Sales', 'invoice'), 'an invoice shows its direction alone');
+	pg_assert_same('Sales ' . lang('Return'), $text(erp_invoice_direction_html('Sales', 'return')), 'a sales return says so');
+	pg_assert_same('Purchase ' . lang('Return'), $text(erp_invoice_direction_html('Purchase', 'return')), 'so does a purchase return');
+	pg_assert_contains('&lt;b&gt;', erp_invoice_direction_html('<b>', 'return'), 'the words are escaped');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/erp_invoices.php');
+	pg_assert_contains("'direction' => pg_list_cell(erp_invoice_direction_html(", $source, 'the list draws the cell with it');
+	pg_assert_contains("array('expr' => 'i.doc_type', 'labels' => array('return' => lang('Return')))", $source, 'the search box finds the word the row shows');
+}
+
 function test_list_view_export_values_erp_waybill()
 {
 	$cells = erp_list_export_waybill(list_view_export_values_erp_cells(array('number', 'date', 'ship_date', 'lines')), array(

@@ -82,7 +82,7 @@ function ws_assist_reading_rows()
         )),
         // Only the kinds the box names (watch_reads.php).
         'read_watch'             => $of(array(
-            'own:watch'      => array('site_alerts', 'firewall_counts', 'backup_state', 'missing_pages', 'scheduled_jobs', 'sign_in_counts', 'file_integrity', 'update_state'),
+            'own:watch'      => array('site_alerts', 'firewall_counts', 'backup_state', 'missing_pages', 'scheduled_jobs', 'sign_in_counts', 'file_integrity', 'update_state', 'orders_waiting'),
         )),
     );
 }
@@ -164,7 +164,7 @@ function ws_assist_reading_groups()
         'report' => array(
             'tools' => array('read_report'),
             'about' => 'figures',
-            'words' => array('rapor', 'report', 'ziyaretçi', 'visitor', 'trafik', 'traffic', 'satışlar', 'sales', 'ciro', 'revenue', 'istatistik', 'statistic', 'analiz', 'analytic',
+            'words' => array('rapor', 'report', 'ziyaretçi', 'visitor', 'trafik', 'traffic', 'satışlar', 'sales', 'ciro', 'revenue', 'kâr', 'profit', 'istatistik', 'statistic', 'analiz', 'analytic',
                 'performans', 'performance', 'dönüşüm oran', 'conversion', 'arama terim', 'search term', 'vitals'),
         ),
         // With read_page_as_visitor (ai_drawn_page.php): a job is about pages
@@ -179,7 +179,9 @@ function ws_assist_reading_groups()
         'watch' => array(
             'tools' => array('read_watch'),
             'about' => 'the site\'s health',
-            'words' => array('uyarı', 'alert', 'güvenlik duvar', 'firewall', 'yedek', 'backup', 'bulunamayan sayfa', 'missing page', 'zamanlanmış', 'scheduled', 'siteyi izle', 'watch the site'),
+            'words' => array('uyarı', 'alert', 'güvenlik duvar', 'firewall', 'yedek', 'backup', 'bulunamayan sayfa', 'missing page', 'zamanlanmış', 'scheduled', 'siteyi izle', 'watch the site',
+                // Only a job that may read who waits (orders_waiting) is offered the tool.
+                'sipariş', 'orders'),
         ),
         'stuck' => array(
             'tools' => array('read_stuck_pages'),

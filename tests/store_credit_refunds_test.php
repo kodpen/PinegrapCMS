@@ -173,3 +173,22 @@ function test_store_credit_refund_of_a_counter_sale_goes_to_the_buyer()
 	pg_assert_contains('pg_credit_refund_issue($account_id,', $source, 'and gets the card');
 	pg_assert_false(strpos($source, "\$order['user_id']") !== false, 'never the order\'s user_id');
 }
+
+function test_store_credit_leaves_out_what_a_till_paid_back_already()
+{
+	pg_assert_same(19564, pg_credit_refund_sent_part(19564, 0, 0, 19564), 'the whole payment money went back from the till');
+	pg_assert_same(5000, pg_credit_refund_sent_part(5000, 0, 0, 19564), 'part of it');
+	pg_assert_same(0, pg_credit_refund_sent_part(0, 0, 0, 19564), 'nothing went back');
+	pg_assert_same(19564, pg_credit_refund_sent_part(30000, 0, 0, 19564), 'never more than is owed');
+	pg_assert_same(0, pg_credit_refund_sent_part(5000, 5000, 0, 14564), 'the payment that records a refund the order counts already');
+	pg_assert_same(2000, pg_credit_refund_sent_part(7000, 5000, 0, 14564), 'what went back beyond it');
+	pg_assert_same(3000, pg_credit_refund_sent_part(3000, 5000, 5000, 14564), 'an earlier refund given as store credit left no till');
+	pg_assert_same(0, pg_credit_refund_sent_part(5000, 0, 0, 0), 'no payment money owed');
+}
+
+function test_every_offer_of_store_credit_for_a_cancelled_order_leaves_it_out()
+{
+	foreach (array('view_order.php', 'includes/api/resources/order_payment_refund.php', 'includes/workspace/change_order_money.php', 'includes/fn/store_credit_refunds.php') as $file) {
+		pg_assert_contains('pg_credit_refund_cancel_owed($', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file);
+	}
+}

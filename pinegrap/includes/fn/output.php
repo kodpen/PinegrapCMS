@@ -313,6 +313,7 @@ function output_control_panel_header_includes($help_topic = '')
             software_directory = "' . escape_javascript(SOFTWARE_DIRECTORY) . '",
             software_system_language = "' . escape_javascript(lang(array('info' => ''))) . '",
             software_token = "' . ($_SESSION['software']['token'] ?? '') . '",
+            software_user = ' . (int) ($_SESSION['sessionuserid'] ?? 0) . ',
             software_user_role = ' . (defined('USER_ROLE') ? (int) USER_ROLE : 3) . ',
             software_backend_user = ' . (defined('USER_ROLE') ? 'true' : 'false') . ',
             software_user_manage_ecommerce = ' . ((defined('USER_MANAGE_ECOMMERCE') && USER_MANAGE_ECOMMERCE) ? 'true' : 'false') . ',
@@ -5777,6 +5778,9 @@ function output_menu($properties = false)
         case 'erp_stock_plan.php':
         case 'erp_stock_counts.php':
         case 'erp_stock_count.php':
+        case 'erp_makes.php':
+        case 'add_erp_make.php':
+        case 'erp_make.php':
         case 'erp_accountant.php':
         case 'erp_expenses.php':
         case 'add_erp_expense.php':
@@ -6871,8 +6875,9 @@ function pg_license_key_valid($key)
 // The pg_vendor_api_request() options of POST /licenses/verify for a
 // normalised key: the key as the bearer, the version (only a release number)
 // and the update channel as the body. site_required: the licence binds to
-// the site name, so without one nothing is sent.
-function pg_license_v1_options($key, $version, $channel)
+// the site name, so without one nothing is sent. $keeper: the field a site
+// with a Site keeper adds.
+function pg_license_v1_options($key, $version, $channel, $keeper = null)
 {
     $body = array();
 
@@ -6881,6 +6886,11 @@ function pg_license_v1_options($key, $version, $channel)
     }
 
     $body['channel'] = (string) $channel;
+
+    // The Site keeper's heartbeat (site_keeper_heartbeat.php).
+    if (is_array($keeper)) {
+        $body['keeper'] = $keeper;
+    }
 
     return array(
         'headers'       => array('Authorization: Bearer ' . $key),
@@ -7217,8 +7227,11 @@ function license_check($properties = false)
             $license_key = pg_license_key_normalize(SUBSCRIPTION_KEY);
 
             if (pg_license_key_valid($license_key)) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_heartbeat.php');
+                $keeper_beat = pg_keeper_beat_now(time());
                 $answer = pg_vendor_api_request('POST', pg_vendor_api_url('/licenses/verify'),
-                    pg_license_v1_options($license_key, pg_vendor_api_version(), function_exists('pg_update_channel') ? pg_update_channel() : 'stable'));
+                    pg_license_v1_options($license_key, pg_vendor_api_version(), function_exists('pg_update_channel') ? pg_update_channel() : 'stable', $keeper_beat));
+                pg_keeper_beat_done($keeper_beat, (int) $answer['status'] === 200, time());
                 $decoded = pg_license_map_v1($answer);
                 $response = $answer['body'];
                 $curl_errno = $answer['errno'];

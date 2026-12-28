@@ -35,6 +35,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 // What the deposit's order says went back, which pg_booking_deposit_view() reads.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_deposit_back.php');
+// The unpaid deposit order of a booking that is cancelled.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_cancel_order.php');
 
 /**
  * The fragment the widget's page is opened with after a payment, so the
@@ -438,7 +440,7 @@ function pg_booking_pay_line($row, $now)
 
     // Noon of the day in the server's own zone, which the long date reads.
     return lang(array('string' => 'We no longer keep {var:1} for you: the time to pay ran out. When you press Pay, we try to keep it again before anything is charged.',
-        'vars' => array(_pg_sw_long_date(strtotime($start->format('Y-m-d') . ' 12:00:00')) . ' ' . pg_booking_time_label((int) $row['start_at'], $zone))));
+        'vars' => array(_pg_sw_long_date(strtotime($start->format('Y-m-d') . ' 12:00:00')) . ' ' . pg_booking_with_zone(pg_booking_time_label((int) $row['start_at'], $zone), $zone))));
 }
 
 /* ---------------------------------------------------------------------------

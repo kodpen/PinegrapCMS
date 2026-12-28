@@ -113,6 +113,12 @@ if (isset($_POST['selection'])) {
     $_SESSION['software']['ecommerce']['view_orders'] = pg_list_tab_state('view_orders', $_POST['list_tab'] ?? '')
         ?? ($_SESSION['software']['ecommerce']['view_orders'] ?? array());
 
+    // Thousands of orders take longer than a request is given: stopped half
+    // way, the action would leave the rest as they were and say nothing of
+    // the payments to return.
+    pg_time_limit(0);
+    pg_ignore_user_abort(true);
+
     require(PG_FUNCTIONS_DIR . '/' . $bulk_file);
     exit;
 }

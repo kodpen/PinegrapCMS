@@ -92,16 +92,69 @@ function ws_keeper_shown_fields($form_id, $duty = '')
 }
 
 /**
- * A form record visitors read as read_record gives it to a run. Pure.
+ * The texts of a record's translation that belong to the fields a run is
+ * given. A field split into several texts has one use for each: "r8:2#0", an
+ * attribute's "r8:2@alt#0". Pure.
+ *
+ * @param array[] $uses  translation_uses: string_id, field
+ * @param int     $id    forms.id
+ * @param array   $shown ws_keeper_shown_fields(), id => name
+ * @return int[] string ids
+ */
+function ws_keeper_shown_texts_of($uses, $id, $shown)
+{
+    $out = array();
+
+    foreach ((array) $uses as $use) {
+        if (preg_match('/\Ar(\d+):(\d+)(?:[#@]|\z)/', (string) $use['field'], $of) && ((int) $of[1] === (int) $id) && isset($shown[(int) $of[2]])) {
+            $out[(int) $use['string_id']] = (int) $use['string_id'];
+        }
+    }
+
+    return array_values($out);
+}
+
+/**
+ * The same of one record, as the store has it.
+ *
+ * @param int        $form_id forms.id
+ * @param array|null $shown   ws_keeper_shown_fields(), null for a record nobody finds
+ * @return int[] string ids
+ */
+function ws_keeper_shown_texts($form_id, $shown)
+{
+    if (!$shown) {
+        return array();
+    }
+
+    return ws_keeper_shown_texts_of((array) db_items("SELECT string_id, field FROM translation_uses WHERE owner_type = 'form_records'
+        AND owner_id = (SELECT page_id FROM forms WHERE id = '" . (int) $form_id . "') AND field LIKE 'r" . (int) $form_id . ":%'"), $form_id, $shown);
+}
+
+/**
+ * A form record visitors read as read_record gives it to a run. Its texts by
+ * id, which write_translation asks for, come for the same fields. Pure.
  *
  * @param array $record as read_record answers it
  * @param array $shown  ws_keeper_shown_fields()
+ * @param int[] $texts  ws_keeper_shown_texts()
  * @return array
  */
-function ws_keeper_shown_record($record, $shown)
+function ws_keeper_shown_record($record, $shown, $texts = array())
 {
     $names = array_flip($shown);
     $out = array_intersect_key($record, array_flip(array('tag', 'name', 'status', 'can_now')));
+    $translations = is_array($record['translations'] ?? null) ? $record['translations'] : array();
+    $given = array_values(array_filter((array) ($translations['texts'] ?? array()), function ($text) use ($texts) {
+        return in_array((int) $text['id'], $texts, true);
+    }));
+
+    if ($given) {
+        $out['translations'] = array('texts' => $given, 'missing' => array_map(function ($ids) use ($texts) {
+            return array_values(array_intersect(array_map('intval', (array) $ids), $texts));
+        }, (array) ($translations['missing'] ?? array()))) + $translations;
+    }
+
     $out['fields'] = array_intersect_key((array) ($record['fields'] ?? array()), array('complete' => true));
 
     foreach (array('answers', 'files') as $part) {
@@ -171,6 +224,21 @@ function ws_keeper_fields_not_given($type, $fields, $shown, $types)
  */
 function ws_keeper_change_not_given($type, $action, $id, $fields, $made = false, $duty = '')
 {
+    // The texts of a translation, by their ids.
+    if (((string) $type === 'record_translation') && !$made) {
+        $texts = ws_keeper_shown_texts($id, ws_keeper_shown_fields($id, $duty));
+        $ids = array();
+
+        foreach ((array) $fields as $value) {
+            $value = is_string($value) ? json_decode($value, true) : $value;
+            $ids = array_merge($ids, is_array($value) ? array_keys($value) : array());
+        }
+
+        return array_map(function ($text) {
+            return 'text ' . $text;
+        }, array_values(array_diff($ids, $texts)));
+    }
+
     if (!isset(ws_keeper_customer_kinds()[(string) $type]) || (((string) $action === 'create') && !$made)) {
         return array();
     }

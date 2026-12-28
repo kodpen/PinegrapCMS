@@ -422,6 +422,15 @@
         return !!shown && (shown.length > 0) && shown.every(function (id) { return selection.has(id); });
     }
 
+    /**
+     * The number beside the screen's title. A list printed a page at a time
+     * counts the rows outside its page (outside) too, until a search or a
+     * filter leaves fewer rows (count) than are printed.
+     */
+    function headTotal(count, printed, outside) {
+        return (outside && (count === printed)) ? count + outside : count;
+    }
+
     // ------------------------------------------------------------------
     // Column preferences: order, shown or hidden, the details panel. Kept
     // in the browser per user and list (localStorage), never on the
@@ -966,6 +975,8 @@
         this.thumbs = { waiting: [], running: 0 };
 
         if (this.browser) {
+            // A list printed a page at a time holds more than its rows.
+            this.outside = Math.max(0, this.total - this.tbody.rows.length);
             this.total = this.tbody.rows.length;
             this.next = null;
 
@@ -2409,6 +2420,7 @@
     Driver.prototype.headCount = function () {
         var head = document.querySelector('#header .pg-navhead');
         var title = head ? head.querySelector('.pg-navhead-title') : null;
+        var count = headTotal(this.total, this.tbody.rows.length, this.outside || 0);
         var box;
 
         if (!title || this.uncounted || (this.root.getAttribute('data-pg-list-head-count') === '0') || !document.body.classList.contains('pg-measure-list') || (document.querySelectorAll('.pg-list-table').length !== 1)) {
@@ -2423,7 +2435,7 @@
             title.insertAdjacentElement('afterend', box);
         }
 
-        box.textContent = text((this.total === 1) ? this.texts.countOne : this.texts.countMany, this.total.toLocaleString(document.documentElement.lang || undefined));
+        box.textContent = text((count === 1) ? this.texts.countOne : this.texts.countMany, count.toLocaleString(document.documentElement.lang || undefined));
     };
 
     /**
@@ -3810,6 +3822,7 @@
         sortEdit: sortEdit,
         sortMarks: sortMarks,
         allSelected: allSelected,
+        headTotal: headTotal,
         tapToggles: tapToggles,
         holdSlipped: holdSlipped,
         holdHintDue: holdHintDue,

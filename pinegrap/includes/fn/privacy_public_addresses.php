@@ -119,7 +119,7 @@ function pg_privacy_public_addresses_close(array $open, $apply)
  */
 function pg_privacy_coming(array $open, array $scope, $now)
 {
-    $coming = array();
+    $coming = pg_privacy_coming_orders($scope, $now);
 
     if ($open['tickets']) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_check_in.php');
@@ -221,6 +221,8 @@ function pg_privacy_coming_labels()
         'approvals'     => lang('Approval waiting for them: its link closes'),
         'proofs'        => lang('Proof waiting for their answer: its link closes'),
         'subscriptions' => lang('Subscription: it ends'),
+        'bookings_now'  => lang('Booking under way: it stays without the name and the phone number, so settle first what the person still has to bring back'),
+        'bookings_refund' => lang('Booking whose deposit waits for a refund: refund it first, afterwards nobody can tell whose money it is'),
         'visits'        => lang('Customer visits: they stay on the calendar, without the customer'),
         'invoice_repeats' => lang('Repeating invoice: it stops'),
     );
@@ -245,14 +247,13 @@ function pg_privacy_coming_words()
  */
 function pg_privacy_coming_card(array $coming, $done)
 {
-    $labels = pg_privacy_coming_labels();
     $rows = '';
 
     foreach ($coming as $row) {
         $text = h($row['text']);
         $rows .= '
                             <tr>
-                                <td class="text-break">' . (($row['url'] !== '') ? '<a href="' . h($row['url']) . '" class="pg-link-body-emphasis">' . $text . '</a>' : $text) . '<div class="pg-text-meta">' . h($labels[$row['kind']]) . '</div></td>
+                                <td class="text-break">' . (($row['url'] !== '') ? '<a href="' . h($row['url']) . '" class="pg-link-body-emphasis">' . $text . '</a>' : $text) . '<div class="pg-text-meta">' . h(pg_privacy_coming_label($row['kind'])) . '</div></td>
                                 <td class="text-end">' . pg_format_number((int) $row['count'], 0) . '</td>
                             </tr>';
     }
@@ -276,6 +277,75 @@ function pg_privacy_coming_card(array $coming, $done)
                 </div>
                 <div class="card-body pg-text-meta">' . h(pg_privacy_coming_words()) . '</div>
             </div>';
+}
+
+/**
+ * What a row of pg_privacy_coming() is, and what the erasure does to it. An
+ * order that waits keeps neither a name nor an address to be sent to.
+ *
+ * @param string $kind
+ * @return string
+ */
+function pg_privacy_coming_label($kind)
+{
+    return ($kind === 'orders') ? lang('Order not sent yet: its name and delivery address go, so send it or refund it first')
+        : (string) (pg_privacy_coming_labels()[$kind] ?? '');
+}
+
+/**
+ * The person's own orders with goods that still have to be sent, a product
+ * sold on pre-order among them.
+ *
+ * @param array $scope  see pg_privacy_erase_scope()
+ * @param int   $now
+ * @return array[]  as pg_privacy_coming(): the order and its units
+ */
+function pg_privacy_coming_orders(array $scope, $now)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
+
+    $coming = array();
+
+    foreach (array_chunk($scope['order_ids'], 500) as $ids) {
+        $orders = array();
+        $lines = array();
+
+        foreach ((array) db_items("SELECT id, order_number FROM orders WHERE status NOT IN ('incomplete', 'cancelled', 'canceled') AND " . _pg_privacy_export_in('id', $ids) . " ORDER BY id") as $row) {
+            $orders[(int) $row['id']] = (int) $row['order_number'];
+        }
+
+        foreach ($orders ? (array) db_items("SELECT id, order_id FROM order_items WHERE ship_to_id > 0 AND " . _pg_privacy_export_in('order_id', array_keys($orders))) : array() as $row) {
+            $lines[(int) $row['order_id']][] = (int) $row['id'];
+        }
+
+        $orders = array_intersect_key($orders, $lines);
+        $coming = array_merge($coming, pg_privacy_coming_orders_of($orders, $lines, $orders ? pg_orders_units_to_send(array_keys($orders), $now) : array()));
+    }
+
+    return $coming;
+}
+
+/**
+ * The rows of pg_privacy_coming_orders(). Pure.
+ *
+ * @param array $orders  order id => order number
+ * @param array $lines   order id => ids of its lines that go to an address
+ * @param array $units   pg_orders_units_to_send() of these orders
+ * @return array[]
+ */
+function pg_privacy_coming_orders_of(array $orders, array $lines, array $units)
+{
+    $coming = array();
+
+    foreach ($orders as $order_id => $number) {
+        $left = array_sum(array_column(array_intersect_key($units[$order_id] ?? array(), array_flip($lines[$order_id] ?? array())), 'to_send'));
+
+        if ($left > 0) {
+            $coming[] = array('kind' => 'orders', 'text' => '#' . $number, 'count' => $left, 'url' => 'view_order.php?id=' . $order_id);
+        }
+    }
+
+    return $coming;
 }
 
 /**

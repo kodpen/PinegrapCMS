@@ -920,7 +920,7 @@ function _render_system_widget_email_preferences($tree_json, $widget_id, $cfg = 
     $rendered = str_replace('<!--pg-loop-slot-->', $rows, trim(_render_tree_node($split['static_tree'], 0, 0)));
     $lf->remove();
     $rendered = pg_email_boxes_lock($rendered, $locked);
-    $rendered .= pg_email_preferences_drawn_field($drawn) . pg_email_preferences_script();
+    $rendered .= pg_email_preferences_drawn_field($drawn, $email) . pg_email_preferences_script();
     $rendered = _pg_member_form_wrap($rendered, _pg_acct_software_path() . '/email_preferences.php', array(
         'id'          => $signed_in ? '' : $link_id,
         'sig'         => $signed_in ? '' : $link_sig,
@@ -2273,12 +2273,13 @@ function _pg_my_account_extras($logged_in, $cfg = array(), $tree = array())
     }
     if (($viewer['id'] > 0) && pg_shop_part_open('subscriptions')) {
         // The actions post back to the page the member is on; ?change_address=
-        // opens the address form of one of the member's own rows.
+        // opens the address form of one of the member's own rows,
+        // ?change_subscription= the one of its product and quantity.
         $here = pg_safe_redirect_path(isset($_SERVER['REQUEST_URI']) ? strtok((string)$_SERVER['REQUEST_URI'], '?') : '', defined('PATH') ? PATH : '/');
         $out['subscriptions'] = pg_subscription_customer_view_rows(
-            pg_subscription_address_account_rows(pg_subscription_customer_rows($viewer['id']), $here,
+            pg_subscription_change_account_rows(pg_subscription_address_account_rows(pg_subscription_customer_rows($viewer['id']), $here,
                 ($links['__address_book_url'] !== '') ? $links['__address_book_url'] : pg_tr_script_url(_pg_acct_software_path() . '/update_address_book.php'),
-                (isset($_GET['change_address']) && is_scalar($_GET['change_address'])) ? (int)$_GET['change_address'] : 0),
+                (isset($_GET['change_address']) && is_scalar($_GET['change_address'])) ? (int)$_GET['change_address'] : 0), $_GET),
             _pg_acct_software_path() . '/subscription_action.php',
             $here,
             isset($_SESSION['software']['token']) ? (string)$_SESSION['software']['token'] : '');
@@ -2524,6 +2525,7 @@ function pg_acct_part($section)
             pg_sw_part_el('div', 'small text-body-secondary', lang('Details'), array(), array_merge(
                 $tones('me-2', '__subscription_status_label', '__subscription_tone', array('success', 'warning', 'secondary')),
                 array(
+                    $bound('span', 'me-2', lang('Quantity'), '__subscription_quantity', $when('__subscription_quantity', 'not_empty')),
                     $bound('span', 'me-2', lang('Next charge or the last day'), '__subscription_next', $when('__subscription_next', 'not_empty')),
                     $bound('span', 'me-2', lang('Price change notice'), '__subscription_price', $when('__subscription_price', 'not_empty')),
                     $bound('span', 'me-2', lang('Card'), '__subscription_card', $when('__subscription_card', 'not_empty')),

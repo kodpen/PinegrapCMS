@@ -151,6 +151,8 @@ function pg_reseal_registry()
     $registry[] = $config_text('workspace', 'ws_calls_turn_secret', 'iv');
     // The event tickets' own key (event_tickets.php): their codes and links.
     $registry[] = $config_text('event_tickets', 'event_tickets_key', 'iv');
+    // Those kept from before: one sealed with an older key still is passed over.
+    $registry[] = $rows('event_tickets', 'config_text', 'value', 'name', 'iv', array('where' => "name LIKE 'event\\_tickets\\_key\\_kept\\_%' AND value <> ''"));
     // Meta Conversions API's access token (ad_conversions_meta.php).
     $registry[] = $config_text('ad_conversions', 'ad_conversions_meta_capi', 'connect', array('fields' => array('token')));
     // TikTok Events API's access token (ad_conversions_tiktok.php).

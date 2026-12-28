@@ -406,7 +406,7 @@ function ws_keeper_publish_after_words($job, $change)
  * @param array $change ws_ai_changes row
  * @param int   $now
  * @param bool  $last   right before the write, the change taken already
- * @return string '' | proposes (the duty only proposes this) | stopped | assistant | trial | permission | address | words | open | made | unread | changed | broken | repeated | replaced | own | embed | links | twin | day | mailed | second_waits | unchecked | second | quiet (ws_keeper_held_why())
+ * @return string '' | proposes (the duty only proposes this) | stopped | assistant | trial | permission | address | words | open | made | unread | changed | broken | repeated | dismissed | replaced | own | embed | links | twin | day | mailed | second_waits | unchecked | second | quiet (ws_keeper_held_why())
  */
 function ws_keeper_apply_why($job, $change, $now, $last = false)
 {
@@ -490,6 +490,12 @@ function ws_keeper_apply_why($job, $change, $now, $last = false)
         return 'broken';
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_dismissed.php');
+
+    if (ws_keeper_dismissed_holds($change)) {
+        return 'dismissed';
+    }
+
     return ws_keeper_replaced($change, $wrote, $marks) ? 'replaced' : ws_keeper_held_more($kept, $change, $duty, $now, $last);
 }
 
@@ -512,6 +518,7 @@ function ws_keeper_why_said($why)
         'changed'    => lang('Somebody changed the record after the job read it.'),
         'replaced'   => lang('A person changed what the Site keeper wrote here before, so it only proposes.'),
         'broken'     => lang('It was broken when the Site keeper last published it, so a person publishes it now.'),
+        'dismissed'  => lang('What the Site keeper proposed here before was turned down by a person, so it only proposes.'),
         'open'       => lang('Somebody has this page open in the editor.'),
         'own'        => lang('Only a draft that is still as the Site keeper wrote it goes on the site by itself.'),
         'embed'      => lang('The article holds a script, a form or an embedded page.'),

@@ -272,10 +272,8 @@ function ws_memory_panel_save($viewer, $request)
     }
 
     // Two saves of one record are read and written one after the other, or
-    // both would find it unchanged. GET_LOCK names belong to the whole
-    // database server, hence the database.
-    $lock = "CONCAT('pg_ws_memory_', MD5(CONCAT(DATABASE(), ':', " . $id . ")))";
-    db_value("SELECT GET_LOCK(" . $lock . ", 5)");
+    // both would find it unchanged.
+    ws_memory_in_hand($id);
 
     $current = ws_memory_row($id);
 
@@ -285,7 +283,7 @@ function ws_memory_panel_save($viewer, $request)
         $answer = ws_memory_panel_write($viewer, $place, $request, $current);
     }
 
-    db_value("SELECT RELEASE_LOCK(" . $lock . ")");
+    ws_memory_in_hand($id, false);
 
     return $answer;
 }

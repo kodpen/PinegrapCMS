@@ -9,7 +9,7 @@ module: cart_quotes
 - Below the count, the first 3 as "name × quantity" and "and N more" (`pg_cart_quote_lines_summary()`), inline after a `<br>`: the list table keeps one line per cell and ends it with its ellipsis; the phone card and the details panel show it whole. In a block (`<div>`) the names were cut off mid-word under the State column (#12837).
 
 ## What does an open quote say when its products sell out?
-- Under the "Open" badge: "{n} of {m} products cannot be ordered now." or "None of the products of this cart quote can be ordered now." (`pg_cart_quote_unorderable_text()`, read from the same `pg_cart_quote_plan()` as the link). Before #19346 the list said only "Open" while the link refused. A quote holds no stock, and making one for a sold-out product is not refused.
+- Under the "Open" badge: "{n} of {m} products cannot be ordered now." or "None of the products of this cart quote can be ordered now." (`pg_cart_quote_unorderable_text()`, read from the same `pg_cart_quote_plan()` as the link), and a line given with fewer pieces by its name and both numbers (#22993). Before #19346 the list said only "Open" while the link refused. A quote holds no stock, and making one for a sold-out product is not refused.
 
 ## Whom does a row name?
 - `pg_cart_quote_contact_text()`: "name · company", as View Order does, or the one the contact has (#18677; the company was used only when nobody was named). With neither, the contact's number: the e-mail address is never read, as the store's right alone opens the list.
