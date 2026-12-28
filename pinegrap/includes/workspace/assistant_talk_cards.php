@@ -1554,10 +1554,14 @@ function ws_talk_answer_all_cards($viewer, $message_id)
  */
 function ws_talk_cards_refused($cards, $refused)
 {
+    // Where a record in the Recycle Bin is, the card says as it is now.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_binned.php');
+    $refused = array_diff(array_filter((array) $refused, 'is_string'), array_column(ws_change_bin_tables(), 'says'));
+
     foreach ((array) $cards as $index => $card) {
         $id = $card['id'] ?? null;
 
-        if (is_int($id) && isset($refused[$id]) && is_string($refused[$id]) && ((string) ($card['status'] ?? '') === 'pending')) {
+        if (is_int($id) && isset($refused[$id]) && ((string) ($card['status'] ?? '') === 'pending')) {
             $cards[$index]['trouble'] = $refused[$id];
         }
     }

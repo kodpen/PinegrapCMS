@@ -16,7 +16,7 @@ description: PP4f design writes: change kinds page_restore, bundle_publish and p
 
 ## Which holds are asked?
 - When proposed and again at the press, in the screen's words: the page open in the editor, a prototype's approval, an experiment, a bundle's page published by hand since its copy ("Replace anyway" / "Leave out" are chosen on the Bundles screen only).
-- A held press leaves the card waiting: nothing was written and the hold ends by itself. Other kinds turn failed.
+- A held press leaves the card waiting: nothing was written and the hold ends by itself. Of other kinds a refused press turns failed, except where the record is in the Recycle Bin (`assistant-card-record-binned.md`).
 - Stale: a publish since the proposal (the newest revision moved), another set of pages in the bundle (`from_pages`, change_moves.php).
 
 ## Which writer?
