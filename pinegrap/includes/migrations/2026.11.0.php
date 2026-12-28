@@ -436,7 +436,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_ws_profile_past();        // 11.0.447
 	upgrade_2026_11_0_page_trouble_kinds();     // 11.0.448
 	upgrade_2026_11_0_booking_service_place();  // 11.0.449
-	upgrade_2026_11_0_erp_makes();              // 11.0.450
+	upgrade_2026_11_0_erp_makes();              // 11.0.452
 
 }
 
@@ -16218,7 +16218,7 @@ function upgrade_2026_11_0_booking_service_place() {
 
 }
 
-// 11.0.450 - a make: goods that go in leave the stock at their average cost
+// 11.0.452 - a make: goods that go in leave the stock at their average cost
 // and the goods that come out enter it with the sum of those
 // (erp_stock_record(), includes/erp/stock.php). erp_makes is the entry,
 // erp_make_items a row for each product in it: direction 'out' left the stock

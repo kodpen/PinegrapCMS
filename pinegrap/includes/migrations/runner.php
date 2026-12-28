@@ -2253,7 +2253,7 @@ function install_heavy_tables() {
 		// form_data.part_product_id (11.0.434) copies every submitted form's
 		// and order's answers, one row per field; order_item_components takes
 		// product_title in the same step.
-		// erp_stock_moves.kind (11.0.450) takes three more values at its end,
+		// erp_stock_moves.kind (11.0.452) takes three more values at its end,
 		// which a server that cannot do so in place copies the table for.
 		'2026.11.0' => array('products', 'page', 'style', 'comments', 'order_items', 'contacts', 'ship_tos', 'contacts_contact_groups_xref', 'forms', 'orders', 'shipping_tracking_numbers', 'user', 'files', 'erp_account_transactions', 'erp_cash_transactions', 'perf_stats', 'address_book', 'visitors', 'erp_stock_moves', 'seo_search_daily', 'page_click_daily', 'lead_browsers', 'erp_order_profit', 'ws_reactions', 'iyzipay_3ds_state', 'visitor_content_hourly', 'email_recipients', 'ws_messages', 'erp_invoice_items', 'erp_expenses', 'erp_settlements', 'order_item_components', 'form_data'),
 	);

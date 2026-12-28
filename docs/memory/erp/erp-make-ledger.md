@@ -7,7 +7,7 @@ module: stock_cost
 ## What is a make in the ledger? (#20547, #22497)
 - Goods leave the stock at their average cost and the sum is shared over the goods that came out, which enter the stock with that cost. No recipe is kept.
 - `erp_makes` is the entry, `erp_make_items` a row for each product: `direction` `out` left the stock and went into the make, `in` came out of it. `cost_total` is in the base currency's minor units.
-- `erp_stock_moves.kind` has `make_out`, `make_in` and `make_undo` (11.0.450); `line_id` is the `erp_make_items` row, `invoice_id` stays 0.
+- `erp_stock_moves.kind` has `make_out`, `make_in` and `make_undo` (11.0.452); `line_id` is the `erp_make_items` row, `invoice_id` stays 0.
 - Until the entry has its rules and its screen, nothing writes a make.
 
 ## How is a move of a make written?
