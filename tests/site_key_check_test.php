@@ -103,6 +103,10 @@ function test_site_key_refusal_and_missing()
 	pg_assert_same(false, pg_site_key_missing('given', '', 'same'));
 
 	pg_assert_same(3, count(pg_site_key_missing_lines()));
+
+	$lines = pg_site_key_missing_lines(2);
+	pg_assert_same(4, count($lines), 'people with an authenticator app get a line');
+	pg_assert_contains('recovery code', $lines[1], 'and the way in that still works');
 }
 
 // The installation keeps every posted field in the session.

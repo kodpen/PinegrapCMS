@@ -249,13 +249,20 @@ function pg_site_key_refusal($key, $verdict)
  *
  * @return string[]
  */
-function pg_site_key_missing_lines()
+function pg_site_key_missing_lines($two_step = 0)
 {
-    return array(
+    $lines = array(
         lang('The encryption key of the site the backup was taken from is not on this server, so the passwords and keys stored in it (mail, payments, connected accounts, two-step sign-in) cannot be read here. Enter them again on their settings screens.'),
         lang('The marketing refusals and erasures of people who are no longer in the contacts cannot be recognised either. Before you import contacts or send a campaign, check the list yourself: an import can reach those people again.'),
         lang('If you still have the key (the ENCRYPTION_KEY line in the old site\'s data/config.php), restore the backup once more on a server whose data/config.php has no key yet, and give it there.'),
     );
+
+    // They cannot reach a settings screen to enter anything again.
+    if ((int) $two_step > 0) {
+        array_splice($lines, 1, 0, array(lang(array('string' => '{var:1} person(s) sign in with codes from an authenticator app, which cannot be checked here. Each signs in with a recovery code and sets the app up again, or an administrator resets two-step verification on the person\'s user screen. If you are one of them and have no recovery code, restore the backup with the key.', 'vars' => array(number_format((int) $two_step))))));
+    }
+
+    return $lines;
 }
 
 /**

@@ -14762,6 +14762,7 @@
     "This server cannot open zip files (the PHP zip extension is missing). Upload the Markdown files themselves instead.": "Bu sunucu zip dosyalarını açamıyor (PHP zip eklentisi yok). Bunun yerine Markdown dosyalarının kendisini yükleyin.",
     "This server cannot produce WebP images (neither Imagick nor GD supports it).": "Bu sunucu WebP üretemiyor (Imagick da GD de desteklemiyor).",
     "This server cannot read Evernote exports (the PHP xml extension is missing).": "Bu sunucu Evernote dışa aktarımlarını okuyamıyor (PHP xml eklentisi yok).",
+    "This server cannot read the key of your authenticator app, so its codes cannot be checked here: the site was moved without its encryption key. Sign in with one of your recovery codes, or ask an administrator to reset two-step verification for your account.": "Bu sunucu, kimlik doğrulama uygulamanızın anahtarını okuyamıyor; bu yüzden uygulamanın kodları burada denetlenemiyor: site, şifreleme anahtarı olmadan taşınmış. Kurtarma kodlarınızdan biriyle giriş yapın ya da bir yöneticiden hesabınızın iki adımlı doğrulamasını sıfırlamasını isteyin.",
     "This server cannot read web pages (the PHP dom extension is missing).": "Bu sunucu web sayfalarını okuyamıyor (PHP dom eklentisi yok).",
     "This server cannot send native push notifications.": "Bu sunucu yerel anlık bildirim gönderemiyor.",
     "This server cannot send push notifications.": "Bu sunucu anlık bildirim gönderemiyor.",

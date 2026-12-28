@@ -14694,6 +14694,7 @@
     "This server cannot open zip files (the PHP zip extension is missing). Upload the Markdown files themselves instead.": "Este servidor no puede abrir archivos zip (falta la extensión zip de PHP). Suba los propios archivos Markdown.",
     "This server cannot produce WebP images (neither Imagick nor GD supports it).": "Este servidor no puede producir imágenes WebP (ni Imagick ni GD lo admiten).",
     "This server cannot read Evernote exports (the PHP xml extension is missing).": "Este servidor no puede leer exportaciones de Evernote (falta la extensión xml de PHP).",
+    "This server cannot read the key of your authenticator app, so its codes cannot be checked here: the site was moved without its encryption key. Sign in with one of your recovery codes, or ask an administrator to reset two-step verification for your account.": "Este servidor no puede leer la clave de su aplicación de autenticación, así que aquí no se pueden comprobar sus códigos: el sitio se trasladó sin su clave de cifrado. Inicie sesión con uno de sus códigos de recuperación o pida a un administrador que restablezca la verificación en dos pasos de su cuenta.",
     "This server cannot read web pages (the PHP dom extension is missing).": "Este servidor no puede leer páginas web (falta la extensión dom de PHP).",
     "This server cannot send native push notifications.": "Este servidor no puede enviar notificaciones push nativas.",
     "This server cannot send push notifications.": "Este servidor no puede enviar notificaciones push.",

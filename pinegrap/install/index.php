@@ -7039,7 +7039,7 @@ http://' . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/';
 
 			require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_key_check.php');
 
-			$install_result_moved = array_merge($install_result_moved, array_map('h', pg_site_key_missing_lines()));
+			$install_result_moved = array_merge($install_result_moved, array_map('h', pg_site_key_missing_lines(pg_address_move_count("SELECT COUNT(*) FROM user_mfa WHERE (enabled_at > 0) AND (totp_secret <> '')"))));
 
 		}
 
