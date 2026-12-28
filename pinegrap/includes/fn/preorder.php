@@ -818,6 +818,53 @@ function pg_preorder_address_waits_sql($today, $active, $address = 'ship_tos.id'
 }
 
 /**
+ * What an address still waits for: goods sold on pre-order whose product is
+ * not out yet, by the day the product has now. The dates kept at the sale do
+ * not follow a day that was moved.
+ *
+ * @param int    $ship_to_id
+ * @param string $today YYYY-MM-DD in the site's time zone.
+ * @return array day (the latest day a waiting line can be sent from, or ''),
+ *               all (bool, no line of the address can be sent before its day)
+ */
+function pg_preorder_address_wait($ship_to_id, $today)
+{
+    if (((int) $ship_to_id <= 0) || !pg_preorder_address_ready()) {
+        return pg_preorder_address_wait_of(array());
+    }
+
+    $active = function_exists('pg_order_item_active_sql') ? pg_order_item_active_sql() : '';
+
+    return pg_preorder_address_wait_of((array) db_items(
+        "SELECT " . pg_preorder_line_waits_sql($today) . " AS waits, " . pg_preorder_line_day_sql() . " AS day
+        FROM order_items
+        LEFT JOIN products ON products.id = order_items.product_id
+        WHERE order_items.ship_to_id = '" . (int) $ship_to_id . "'" . $active));
+}
+
+/**
+ * pg_preorder_address_wait() of an address's lines. Pure.
+ *
+ * @param array $lines waits (0 or 1), day (Y-m-d) of each line
+ * @return array as pg_preorder_address_wait()
+ */
+function pg_preorder_address_wait_of($lines)
+{
+    $days = array();
+
+    foreach ($lines as $line) {
+        if ((int) $line['waits'] === 1) {
+            $days[] = substr((string) $line['day'], 0, 10);
+        }
+    }
+
+    return array(
+        'day' => $days ? max($days) : '',
+        'all' => $days && (count($days) === count($lines)),
+    );
+}
+
+/**
  * The moment an address's advance orders could be sent from, as an SQL
  * expression over ship_tos: the latest day among its lines sold on pre-order
  * that are out by now and still have units to send, never later than $now

@@ -923,6 +923,24 @@ function pg_return_dates_part_sent($dates, $today)
 }
 
 /**
+ * The dates pg_return_window() reads for an address nothing was sent on yet
+ * and whose advance goods are not out: they leave on the day the product has
+ * now, whatever day the sale planned. Pure.
+ *
+ * @param array  $dates pg_return_window()'s
+ * @param string $day   Y-m-d the last of the goods can be sent from, or ''
+ * @return array
+ */
+function pg_return_dates_not_out($dates, $day)
+{
+    if (pg_return_date($day) !== '') {
+        $dates['ship_date'] = max(pg_return_date($dates['ship_date'] ?? ''), pg_return_date($day));
+    }
+
+    return $dates;
+}
+
+/**
  * Whether a return came in time, as the panel's side column and the external
  * API's OrderReturn read it: the delivery's window (pg_return_window(), as the
  * delivery is known today) and the request's own day. A delivery date learned
@@ -1737,6 +1755,16 @@ function pg_return_delivery_state($order_id, $ship_to_id, $today = '')
     $told = pg_delivery_told($ship_to);
     $dates = ($told > 0) ? array('delivered' => date('Y-m-d', $told)) : $dates;
 
+    // Nothing was sent and the goods are not out yet: the sale's own dates are
+    // a plan the product's day has moved away from.
+    $not_out = array('day' => '', 'all' => false);
+
+    if (($told === 0) && !$has_left && ($shipped_quantity <= 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/preorder.php');
+        $not_out = pg_preorder_address_wait($ship_to_id, $today);
+        $dates = pg_return_dates_not_out($dates, $not_out['day']);
+    }
+
     $waits = ($told === 0) && (($rich && pg_delivery_told_on_road($rows, $today)) || pg_ship_to_part_sent($order_id, $ship_to_id));
     $window = pg_return_window($waits ? pg_return_dates_part_sent($dates, $today) : $dates, $today);
 
@@ -1750,7 +1778,7 @@ function pg_return_delivery_state($order_id, $ship_to_id, $today = '')
             'method_code'   => $method_code,
         ),
         'parcels'    => $parcels,
-        'goods_left' => pg_return_goods_left($has_left, $shipped_quantity, (string) $ship_to['ship_date'], $today),
+        'goods_left' => pg_return_goods_left($has_left, $shipped_quantity, $not_out['all'] ? '' : (string) $ship_to['ship_date'], $today),
         'window'     => $window,
     );
 }
