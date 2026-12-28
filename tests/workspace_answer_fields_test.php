@@ -129,9 +129,10 @@ function test_workspace_answer_choices_are_held_to_the_options()
 {
 	pg_assert_true(ws_answer_fills(array('type' => 'pick list', 'multiple' => '0')));
 	pg_assert_true(ws_answer_fills(array('type' => 'radio button')));
-	// A choice of several is several rows, which one answer would write over.
+	// A choice of several is told by its options, here not given.
 	pg_assert_same(false, ws_answer_fills(array('type' => 'pick list', 'multiple' => '1')));
 	pg_assert_same(false, ws_answer_fills(array('type' => 'check box')));
+	pg_assert_same(false, ws_answer_fills(array('type' => 'check box', 'options' => array('I agree'))), 'a single box is the person\'s own');
 	pg_assert_same(false, ws_answer_fills(array('type' => 'file upload')));
 
 	$options = array('Draft', 'Published');
@@ -273,4 +274,56 @@ function test_workspace_answer_never_names_a_record_the_person_may_not_read()
 	pg_assert_same('AAAAAAAAAA', $read(3, array('artist' => ' ada '))['answers']['artist']);
 	pg_assert_same(array('answers' => array('title' => 'A'), 'error' => ''), $read(1, array('title' => 'A'), false), 'a change leaves out what it does not write');
 	pg_assert_same(array('artist' => 'AAAAAAAAAA'), $read(1, array('artist' => 'Ada'))['answers'], 'nor is an optional one added');
+}
+
+function test_workspace_answer_several_is_told_from_a_statement()
+{
+	$options = array('Vegetarian', 'Vegan', 'Spicy, hot');
+
+	foreach (array(array('type' => 'check box'), array('type' => 'pick list', 'multiple' => '1')) as $field) {
+		pg_assert_true(ws_answer_fills($field + array('options' => $options)));
+		pg_assert_true(ws_assist_rn_fills($field + array('control' => '', 'options' => $options)));
+	}
+
+	pg_assert_same(false, ws_assist_rn_fills(array('type' => 'check box', 'control' => '', 'options' => array('I agree'))));
+	pg_assert_same(false, ws_answer_is_several(array('type' => 'pick list', 'multiple' => '0', 'options' => $options)), 'one answer');
+}
+
+function test_workspace_answer_several_is_read_as_it_is_written()
+{
+	$options = array('Vegetarian', 'Vegan', 'Spicy, hot');
+
+	// One a line, in the form's order.
+	foreach (array(array('spicy, hot', 'Vegan'), "Spicy, hot\r\nvegan", 'Vegan | Spicy, hot', "Vegan\nVegan\nSpicy, hot") as $given) {
+		pg_assert_same("Vegan\nSpicy, hot", ws_answer_several_text($options, $given));
+	}
+
+	pg_assert_same("Vegetarian\nVegan", ws_answer_several_text($options, 'Vegan, Vegetarian'));
+	pg_assert_same('Spicy, hot', ws_answer_several_text($options, 'Spicy, hot'), 'a comma of an option parts nothing');
+	pg_assert_same("Vegan\nSpicy, hot", ws_answer_several_text($options, 'spicy, hot, Vegan'), 'nor beside another');
+	pg_assert_same(null, ws_answer_several_text($options, 'Vegan, Spicy, cold'));
+	pg_assert_same('', ws_answer_several_text($options, ''));
+	pg_assert_same('', ws_answer_several_text($options, array()));
+	pg_assert_same(null, ws_answer_several_text($options, 'Vegan | Salty'));
+	pg_assert_same(null, ws_answer_several_text($options, array('Vegan', array('Spicy, hot'))));
+
+	pg_assert_same('', ws_answer_choice_refusal($options, "Vegan\nVegetarian", 'diet', true));
+	pg_assert_contains('Vegetarian | Vegan', ws_answer_choice_refusal($options, "Vegan\nSalty", 'diet', true));
+	pg_assert_same('any of these, one a line: Vegetarian | Vegan | Spicy, hot', ws_plain_fields_told('form', array('__answer_kinds' => array('diet' => array('type' => 'check box', 'several' => true, 'options' => $options))))['text_fields']['diet']);
+}
+
+function test_workspace_answer_several_of_a_new_record()
+{
+	$fields = array('name' => array('type' => 'text box', 'control' => 'text'), 'diet' => array('type' => 'check box', 'control' => '', 'options' => array('Vegetarian', 'Vegan')));
+
+	pg_assert_same(array('name' => 'Soup', 'diet' => "Vegan\nVegetarian"), ws_assist_rn_answers($fields, array('name' => 'Soup', 'diet' => array('Vegan', 'Vegetarian'))));
+	pg_assert_contains('not a list', ws_assist_rn_answers($fields, array('name' => array('Soup'))));
+}
+
+function test_workspace_answer_several_stand_in_one_line_on_a_card()
+{
+	require_once PG_FUNCTIONS_DIR . '/includes/workspace/change_record_title.php';
+	$fields = array('diet' => array('label' => 'Diet', 'several' => true), 'note' => array('label' => 'Note'));
+
+	pg_assert_same(array('Diet' => 'Vegan, Spicy', 'Note' => "a\nb"), ws_change_answers_by_label(array('diet' => "Vegan\nSpicy", 'note' => "a\nb"), $fields));
 }

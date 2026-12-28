@@ -457,7 +457,7 @@ function ws_assist_rn_fills($field)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_fields.php');
 
-    return ((string) $field['control'] !== '') || ws_answer_is_date($field['type'] ?? '') || ws_answer_points($field);
+    return ((string) $field['control'] !== '') || ws_answer_is_date($field['type'] ?? '') || ws_answer_points($field) || ws_answer_is_several($field);
 }
 
 /**
@@ -473,7 +473,9 @@ function ws_assist_rn_fields($form)
 {
     $out = array();
 
-    foreach ((array) pg_rec_new_fields((int) $form) as $field) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_fields.php');
+
+    foreach (ws_answer_fields_optioned((array) pg_rec_new_fields((int) $form), (int) $form) as $field) {
         if (((string) $field['name'] !== '') && ws_assist_rn_fills($field)) {
             // Its starting value as the record will keep it.
             if (ws_answer_is_date($field['type'])) {
@@ -506,7 +508,10 @@ function ws_assist_rn_answers($fields, $answers)
             return 'answers: "' . $name . '" is not a field that can be filled. Use: ' . implode(', ', array_keys($fields)) . '.';
         }
 
-        if (($answer !== null) && !is_scalar($answer)) {
+        // Several answers of one field, one a line.
+        if (is_array($answer) && ws_answer_is_several($fields[(string) $name])) {
+            $answers[$name] = implode("\n", array_filter($answer, 'is_scalar'));
+        } elseif (($answer !== null) && !is_scalar($answer)) {
             return 'answers: "' . $name . '" takes one text, not a list.';
         }
     }
@@ -549,13 +554,14 @@ function ws_assist_rn_record_of($type, $row)
     $data = array();
 
     foreach ((array) db_items("SELECT form_field_id, data FROM form_data WHERE form_id = '" . (int) $row['id'] . "' ORDER BY id") as $answer) {
-        $data[(int) $answer['form_field_id']] = $data[(int) $answer['form_field_id']] ?? trim(str_replace("\r\n", "\n", (string) $answer['data']));
+        $data[(int) $answer['form_field_id']][] = trim(str_replace("\r\n", "\n", (string) $answer['data']));
     }
 
     $row['__rn_answers'] = array();
 
     foreach (ws_assist_rn_fields((int) $row['page_id']) as $name => $field) {
-        $row['__rn_answers'][$name] = $data[(int) $field['id']] ?? '';
+        $kept = $data[(int) $field['id']] ?? array('');
+        $row['__rn_answers'][$name] = ws_answer_is_several($field) ? trim(implode("\n", $kept)) : $kept[0];
     }
 
     $row['__rn_files'] = ws_cp_record_files((int) $row['id'], (int) $row['page_id']);
@@ -671,7 +677,10 @@ function ws_assist_rn_prepare($got, $answers)
     $fields = array();
     $values = array();
 
-    foreach ((array) $got['fields'] as $field) {
+    $several = array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_fields.php');
+
+    foreach (ws_answer_fields_optioned((array) $got['fields'], (int) $got['form']['page_id']) as $field) {
         $fields[(string) $field['name']] = $field;
     }
 
@@ -685,6 +694,17 @@ function ws_assist_rn_prepare($got, $answers)
 
         $values[(int) $fields[(string) $name]['id']] = (string) $answer;
 
+        if (ws_answer_is_several($fields[(string) $name])) {
+            $refusal = ws_answer_choice_refusal($fields[(string) $name]['options'], (string) $answer, (string) $name, true);
+
+            if ($refusal !== '') {
+                return $refusal;
+            }
+
+            $several[(int) $fields[(string) $name]['id']] = ((string) $answer !== '') ? ws_answer_lines($answer) : '';
+            continue;
+        }
+
         // A required time left empty is asked for when the record is published.
         if (!in_array($fields[(string) $name], $asked, true) && (((string) $fields[(string) $name]['control'] !== '') || ((string) $answer !== ''))) {
             $asked[] = $fields[(string) $name];
@@ -692,6 +712,8 @@ function ws_assist_rn_prepare($got, $answers)
     }
 
     $errors = pg_rec_new_refusals($asked, $values, (int) $set['title'], '');
+    // Written as a row for each.
+    $values = array_replace($values, $several);
     $errors = $errors ? $errors : pg_rec_new_check((int) $got['form']['page_id'], $got['fields'], $values);
 
     return $errors ? (string) reset($errors) : $values;
@@ -825,7 +847,7 @@ function ws_assist_rn_tool($changes, $which = 'record')
         'parameters'  => array('type' => 'object', 'properties' => (object) array(
             'type'    => array('type' => 'string', 'enum' => array_keys($kinds)),
             'form'    => array('type' => 'integer', 'description' => 'For record_new: the collection\'s form page id.'),
-            'answers' => array('type' => 'object', 'additionalProperties' => array('type' => 'string'), 'description' => 'For record_new: field name => answer. A field that points at another record takes its name or reference code.'),
+            'answers' => array('type' => 'object', 'additionalProperties' => array('type' => 'string'), 'description' => 'For record_new: field name => answer. A field that points at another record takes its name or reference code; a choice of several, its options one a line.'),
             'another' => array('type' => 'boolean', 'description' => 'record_new: true for one more record beside the one proposed, which stays; false puts this one in its place.'),
             'files'   => array('type' => 'object', 'description' => 'For record_new: upload field name => the id of a file already on the site, not an address or a name, or a picture made in this job (m1) or a photo {source, id}.'),
             'fields'  => array('type' => 'object', 'additionalProperties' => array('type' => 'string'), 'description' => 'For product_new: field => value; name (its Product ID / SKU, a code) is required, product_name is its Product Name, which customers see; images is a JSON list of file names already on the site, the main picture first; zone_ids is a JSON list of shipping zone ids, every zone when left out; options is a JSON list of {"attribute_id": n, "option_id": n}, one per attribute, or a row for each option of an attribute a product can have several of; market_prices is a JSON object of market id: minor units; compare_at_price is the "was" price in minor units; address is the last part of the page address. enabled: true only when the instruction asks for the product on sale: such a proposal always waits for a person.'),

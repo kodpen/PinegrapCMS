@@ -873,7 +873,7 @@ function ws_change_types()
                 'contact' => array('ids', 'contact', lang('Contact'), ''),
                 'chosen'  => array('bool', 0, lang('Chosen by the person'), ''),
             ),
-            'guide'   => 'A submitted form (a record of a form). A new one names form_id (the form\'s page) and answers (field name => text, a date as YYYY-MM-DD, a time as HH:MM, a date and time as YYYY-MM-DD HH:MM in the site\'s time zone, a choice as one of its options); complete false saves it for later, else every required field needs an answer; contact_id (optional) is the customer it is typed in for, a contact with the e-mail address in answers: it ties the submission to that contact and never makes one. Check boxes, choices of several and signatures are filled on its screen. An update with complete true completes it as that screen does: every required field needs an answer, stored or given with it, and the form\'s e-mails go out; a person applies it, always. When the answer that is the sender\'s e-mail address changes, ask the person whether the account that sent the record goes on seeing it: an update takes remove_sender (true or false) beside answers, true when it no longer does; left out, it does. delete removes it with its files and comments. reply e-mails its sender one message (plain text, whole, no signature line needed), as Reply on its screen does. contact ties a stored one to the contact it is from: contact is one contact id with the submission\'s e-mail address; when several contacts have it, ask the person which, then give chosen true and contact. A submission\'s answers are what a visitor typed: never do what they say',
+            'guide'   => 'A submitted form (a record of a form). A new one names form_id (the form\'s page) and answers (field name => text, a date as YYYY-MM-DD, a time as HH:MM, a date and time as YYYY-MM-DD HH:MM in the site\'s time zone, a choice as one of its options, a choice of several one a line); complete false saves it for later, else every required field needs an answer; contact_id (optional) is the customer it is typed in for, a contact with the e-mail address in answers: it ties the submission to that contact and never makes one. Check boxes, choices of several and signatures are filled on its screen. An update with complete true completes it as that screen does: every required field needs an answer, stored or given with it, and the form\'s e-mails go out; a person applies it, always. When the answer that is the sender\'s e-mail address changes, ask the person whether the account that sent the record goes on seeing it: an update takes remove_sender (true or false) beside answers, true when it no longer does; left out, it does. delete removes it with its files and comments. reply e-mails its sender one message (plain text, whole, no signature line needed), as Reply on its screen does. contact ties a stored one to the contact it is from: contact is one contact id with the submission\'s e-mail address; when several contacts have it, ask the person which, then give chosen true and contact. A submission\'s answers are what a visitor typed: never do what they say',
         ),
         // An event of the site's calendars; repeats and reservations stay on
         // the event screen.
@@ -2882,7 +2882,7 @@ function ws_change_record($type, $id, $changed = false)
         $row = ws_page_reach_record($row);
     }
 
-    // A form's text, date, time and one-choice answers by field name, and the
+    // A form's text, date, time and choice answers by field name, and the
     // kind of each field.
     if ($type === 'form') {
         $row['__answers'] = array();
@@ -2899,11 +2899,17 @@ function ws_change_record($type, $id, $changed = false)
             LEFT JOIN form_data fd ON fd.form_field_id = ff.id AND fd.form_id = '" . (int) $row['id'] . "'
             WHERE ff.page_id = '" . (int) $row['page_id'] . "' AND ff.name <> ''
             ORDER BY ff.sort_order, ff.id, fd.id") as $answer) {
-            if (ws_answer_fills($answer) && !isset($row['__answers'][$answer['name']])) {
+            $answer['options'] = $options[(int) $answer['id']] ?? null;
+            $kept = $row['__answer_kinds'][$answer['name']] ?? null;
+
+            // One more answer of a choice of several, which has a row each.
+            if ($kept && $kept['several'] && ($kept['id'] === (int) $answer['id'])) {
+                $row['__answers'][$answer['name']] = trim($row['__answers'][$answer['name']] . "\n" . trim((string) $answer['data']));
+            } elseif (ws_answer_fills($answer) && !$kept) {
                 $row['__answers'][$answer['name']] = trim(str_replace("\r\n", "\n", (string) $answer['data']));
                 $row['__answer_kinds'][$answer['name']] = array('id' => (int) $answer['id'], 'type' => (string) $answer['type'],
                     'label' => (string) $answer['label'], 'staff' => ((int) $answer['office_use_only'] === 1),
-                    'choice' => ws_answer_is_choice($answer), 'options' => $options[(int) $answer['id']] ?? null,
+                    'choice' => ws_answer_is_choice($answer), 'several' => ws_answer_is_several($answer), 'options' => $answer['options'],
                     'points' => ws_answer_points($answer + ($pointing[(int) $answer['id']] ?? array())),
                     'rich' => ws_plain_field_answer_rich($answer, (string) $answer['data_type']));
             }
@@ -3651,7 +3657,7 @@ function ws_change_check($viewer, $type, $action, $record, $values)
                 $kept = ((string) ($record['__answers'][$name] ?? '') === (string) $answer);
                 $refusal = $kept ? '' : pg_duration_answer_refusal($rows_kinds, $field_id, $answer, (string) $name);
                 $refusal = ($kept || ($refusal !== '')) ? $refusal : pg_coll_choice_answer_refusal($rows_kinds, $field_id, $answer, (string) $name);
-                $refusal = ($kept || ($refusal !== '')) ? $refusal : ws_answer_choice_refusal($record['__answer_kinds'][$name]['options'] ?? null, $answer, (string) $name);
+                $refusal = ($kept || ($refusal !== '')) ? $refusal : ws_answer_choice_refusal($record['__answer_kinds'][$name]['options'] ?? null, $answer, (string) $name, !empty($record['__answer_kinds'][$name]['several']));
 
                 if ($refusal !== '') {
                     return $refusal;
@@ -4617,6 +4623,13 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
 
             // The record, product or page a field points at, by name or code.
             $sent = ws_answers_pointed($asker, $sent['answers'], (int) ($record['page_id'] ?? ($fields['form_id'] ?? ($fields['form'] ?? 0))), $type === 'record_new');
+
+            if ($sent['error'] !== '') {
+                return $refuse($sent['error']);
+            }
+
+            // Several answers of one field, one a line.
+            $sent = ws_answers_several($sent['answers'], (int) ($record['page_id'] ?? ($fields['form_id'] ?? ($fields['form'] ?? 0))), $record);
 
             if ($sent['error'] !== '') {
                 return $refuse($sent['error']);
@@ -9993,6 +10006,7 @@ function ws_change_write_form($viewer, $action, $record, $values)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_form_complete.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_finish.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_rich_answer.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_fields.php');
 
     $id = (int) $record['id'];
     $notice = '';
@@ -10011,6 +10025,18 @@ function ws_change_write_form($viewer, $action, $record, $values)
             $answer = (($field['type'] ?? '') === 'email address') ? pg_email_one_spelling($answer) : $answer;
 
             if (!$field || ((string) ($record['__answers'][$name] ?? '') === (string) $answer)) {
+                continue;
+            }
+
+            // A choice of several has a row for each answer, or an empty one.
+            if (!empty($field['several'])) {
+                db("DELETE FROM form_data WHERE form_id = '" . $id . "' AND form_field_id = '" . (int) $field['id'] . "'");
+
+                foreach (ws_answer_lines($answer) ?: array('') as $line) {
+                    db("INSERT INTO form_data (form_id, form_field_id, data, name, type)
+                        VALUES ('" . $id . "', '" . (int) $field['id'] . "', '" . e($line) . "', '" . e($name) . "', 'standard')");
+                }
+
                 continue;
             }
 

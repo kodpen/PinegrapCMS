@@ -323,9 +323,9 @@ function ws_ai_agenda_calendar_refusal($action, $values, $taken = false, $events
 
 /**
  * Whether a new submission may be made from these answers: each named field
- * is a text, a date, a time or a choice of one answer (ws_answer_fills()) with a
+ * is a text, a date, a time or a choice (ws_answer_fills()) with a
  * valid address where it takes one, and a completed record leaves no
- * required field empty. Fields of other kinds (check boxes, files) are
+ * required field empty. Fields of other kinds (a single check box, files) are
  * filled on the submitted form's screen. Pure but for lang().
  *
  * @param array $fields   the form's writable fields (pg_submitted_form_fields())
@@ -815,6 +815,8 @@ function ws_ai_agenda_form_check($viewer, $action, $record, $values)
     $fields = array_filter($all, function ($field) {
         return pg_submitted_form_field_writable($field, true);
     });
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_fields.php');
+    $fields = ws_answer_fields_optioned($fields, (int) $form['page_id']);
 
     $answers = (array) ($values['answers'] ?? array());
     $refusal = ws_ai_agenda_form_answers_refusal($fields, $answers, !array_key_exists('complete', $values) || !empty($values['complete']), (array) ($values['files'] ?? array()));
@@ -826,11 +828,10 @@ function ws_ai_agenda_form_check($viewer, $action, $record, $values)
         return $refusal;
     }
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_fields.php');
     $options = ws_answer_options((int) $form['page_id']);
 
     foreach ($fields as $field) {
-        $refusal = ws_answer_choice_refusal($options[(int) $field['id']] ?? null, (string) ($answers[(string) $field['name']] ?? ''), (string) $field['name']);
+        $refusal = ws_answer_choice_refusal($options[(int) $field['id']] ?? null, (string) ($answers[(string) $field['name']] ?? ''), (string) $field['name'], ws_answer_is_several($field));
 
         if ($refusal !== '') {
             return $refusal;
@@ -906,9 +907,12 @@ function ws_ai_agenda_form_write($viewer, $action, $record, $values)
     $liveform = new liveform('ws_form_submission', $form_id);
     $liveform->remove_form();
 
-    foreach ((array) $fields as $field) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_fields.php');
+
+    foreach (ws_answer_fields_optioned($fields, $form_id) as $field) {
         if (array_key_exists((string) $field['name'], (array) ($values['answers'] ?? array()))) {
-            $liveform->assign_field_value($field['id'], (string) $values['answers'][(string) $field['name']]);
+            $answer = (string) $values['answers'][(string) $field['name']];
+            $liveform->assign_field_value($field['id'], (ws_answer_is_several($field) && ($answer !== '')) ? ws_answer_lines($answer) : $answer);
         }
     }
 
