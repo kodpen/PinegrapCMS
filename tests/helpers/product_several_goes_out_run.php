@@ -12,7 +12,8 @@
  *        definitions (a marketplace category's), chosen (the article's
  *        answers), sent (lists of [attribute id, option id], name => list),
  *        mark_gone (the marks go between the check and the write), shop
- *        (statements run on the shop first)>
+ *        (statements run on the shop first),
+ *        record (the product a Workspace change is of)>
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -70,6 +71,7 @@ function db_values($sql) { return array_map('current', db_items($sql)); }
 function api_rows($sql) { return db_items($sql); }
 function api_fail_validation($message, $field) { throw new UnexpectedValueException($field . ': ' . $message); }
 function ws_pr_load() {}
+function ws_pr_fit_sentence($group_id) { return 'does not fit set ' . $group_id; }
 
 function db_value($sql)
 {
@@ -140,7 +142,7 @@ foreach ($input['sent'] as $name => $list) {
 	$sent[$name] = array(
 		'api'       => is_array($api) ? array_map('array_values', $api) : $api,
 		'workspace' => ($value === null) ? null : array_map('array_values', $value),
-		'refused'   => ws_pr_check(array('id' => 1), 'update', array('id' => 3), array('options' => $list)),
+		'refused'   => ws_pr_check(array('id' => 1), 'update', ($input['record'] ?? array()) + array('id' => 3, '__options' => array()), array('options' => $list)),
 		'shown'     => ws_pr_show(array('options'), $list),
 	);
 }

@@ -172,6 +172,35 @@ function test_product_several_goes_out_lists_sent_by_api_and_workspace()
 	pg_assert_same(array('93', '10'), array_map('strval', $gone['written']), 'the mark taken off meanwhile leaves one option');
 }
 
+// Products 7 and 8 are both red in the variant set 5, a clash older than the
+// hold: the change that adds a machine to product 7 is no choice of its set.
+function test_product_several_goes_out_workspace_change_of_a_quality_beside_an_old_clash()
+{
+	$shop = array(
+		'CREATE TABLE product_groups_attributes_xref (product_group_id INT, attribute_id INT)',
+		"INSERT INTO product_groups (id, name, display_type) VALUES (5, 'Gaskets', 'select')",
+		'INSERT INTO product_groups_attributes_xref VALUES (5, 1)',
+		'INSERT INTO products_groups_xref VALUES (7, 5, 1), (8, 5, 2)',
+		"INSERT INTO product_attribute_options (id, product_attribute_id, label, no_value, sort_order) VALUES (11, 1, 'Blue', 0, 2)",
+	);
+	$read = function ($color) {
+		return array(array('attribute_id' => 1, 'option_id' => $color), array('attribute_id' => 9, 'option_id' => 91));
+	};
+	$ask = function ($color) use ($shop, $read) {
+		$seen = product_several_goes_out_test_shop(array(9), array('shop' => $shop, 'record' => array('id' => 7, '__options' => $read($color)),
+			'sent' => array('machine' => array(array(1, 10), array(9, 91), array(9, 92)))));
+
+		return ($seen === null) ? null : $seen['sent']['machine']['refused'];
+	};
+
+	if ($ask(10) === null) {
+		return;
+	}
+
+	pg_assert_same('', $ask(10), 'the color stays, as Edit Product and the API take it');
+	pg_assert_same('does not fit set 5', $ask(11), 'a color changed to one the set has is refused');
+}
+
 function test_product_several_goes_out_workspace_object_of_options()
 {
 	pg_assert_same(array(array('attribute_id' => 1, 'option_id' => 10), array('attribute_id' => 9, 'option_id' => 91), array('attribute_id' => 9, 'option_id' => 92)),
