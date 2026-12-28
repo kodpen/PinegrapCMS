@@ -121,3 +121,67 @@ function ws_event_repeats_move_said($record, $removed)
 
     return lang(array('string' => 'This event repeats monthly: {var:1} dates in all, the last now on {var:2}. The change applies to all of them.', 'vars' => $vars));
 }
+
+/**
+ * What the card of a new start or end says of the dates the event has once
+ * it is applied, by the calendar's own walk from the new start: every date of
+ * a short series, else how many, the first and the last. Pure.
+ *
+ * @param array  $record  calendar_events row as stored
+ * @param string $start   the new start, Y-m-d H:i:s
+ * @param array  $removed the numbers removed from the calendar now
+ * @param bool   $clears  whether the write puts those back
+ *                        (ws_change_calendar_event_clears_dates())
+ * @return string '' when it has one date, or too many to work out
+ */
+function ws_event_repeats_move_result($record, $start, $removed, $clears)
+{
+    $facts = pg_calendar_event_days_facts(array('start_time' => (string) $start) + (array) $record, $clears ? array() : (array) $removed);
+
+    if (($facts === null) || ($facts['dates'] === null) || ($facts['count'] < 2)) {
+        return '';
+    }
+
+    if (!$clears) {
+        return lang('Its dates stay the same.');
+    }
+
+    $dates = $facts['dates'];
+
+    if ($facts['count'] <= PG_CALENDAR_EVENT_DAYS_LISTED) {
+        return lang(array('string' => 'After the change it has {var:1} dates: {var:2}.', 'vars' => array($facts['count'], implode(', ', array_map('ws_customer_date_text', $dates)))));
+    }
+
+    return lang(array('string' => 'After the change it has {var:1} dates, the first on {var:2}, the last on {var:3}.', 'vars' => array($facts['count'], ws_customer_date_text($dates[0]), ws_customer_date_text(end($dates)))));
+}
+
+/**
+ * The new days of the dates that take place again once a move is applied. Pure.
+ *
+ * @param array  $record  calendar_events row as stored
+ * @param string $start   the new start, Y-m-d H:i:s
+ * @param array  $removed the numbers the move puts back
+ * @return string '' for none, for more than a list takes, or when the dates
+ *                are too many to work out
+ */
+function ws_event_repeats_back_said($record, $start, $removed)
+{
+    $facts = pg_calendar_event_days_facts(array('start_time' => (string) $start) + (array) $record, array());
+
+    if (($facts === null) || ($facts['dates'] === null)) {
+        return '';
+    }
+
+    // With none removed the dates stand under their own numbers.
+    $back = array_intersect_key($facts['dates'], array_flip(array_map('intval', (array) $removed)));
+
+    if (!$back || (count($back) > PG_CALENDAR_EVENT_DAYS_LISTED)) {
+        return '';
+    }
+
+    $days = implode(', ', array_map('ws_customer_date_text', $back));
+
+    return (count($back) === 1)
+        ? lang(array('string' => 'The date that is no longer cancelled falls on {var:1}.', 'vars' => $days))
+        : lang(array('string' => 'The dates that are no longer cancelled fall on {var:1}.', 'vars' => $days));
+}
