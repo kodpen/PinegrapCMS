@@ -672,6 +672,7 @@ function submit_order($type) {
             }
 
             $opt_in_written = pg_checkout_contact_write((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $contact_id, $user_id, $contact_made_here, $opt_in, $ghost, $liveform, true);
+            pg_checkout_contact_announce($contact_id, $contact_made_here, $billing_complete == 1);
         }
         
         // even though we are not done with validating all fields, we have to close out of this condition,

@@ -37,6 +37,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/translate/api.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/customers.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/meta.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_threads.php');
 
 // The core table and the modules' rows, keyed by route id. The module rows
 // are read directly, so the test does not depend on a module being switched

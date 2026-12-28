@@ -42,7 +42,7 @@ function ws_report_ai_catalogue()
         'traffic'        => array('route' => 'reports.traffic', 'scope' => 'visitors:read', 'about' => 'visits and page views by day'),
         'search'         => array('route' => 'reports.search', 'scope' => 'visitors:read', 'about' => 'search engine clicks, impressions, queries and pages'),
         'top_content'    => array('route' => 'reports.top_content', 'scope' => 'visitors:read', 'about' => 'the most viewed pages and items'),
-        'page_clicks'    => array('route' => 'reports.page_clicks', 'scope' => 'visitors:read', 'about' => 'clicks and scroll depth per page'),
+        'page_clicks'    => array('route' => 'reports.page_clicks', 'scope' => 'visitors:read', 'about' => 'clicks, scroll depth and where visitors get stuck, per page'),
         'page'           => array('route' => 'reports.pages', 'scope' => 'visitors:read', 'about' => 'one page (page_id): the visits that began on it, its page views by day and busiest day, Google Search clicks'),
         'lead_sources'   => array('route' => 'reports.lead_sources', 'scope' => 'visitors:read', 'about' => 'where leads and customers came from (by)'),
         'cart_recovery'  => array('route' => 'reports.cart_recovery', 'scope' => 'orders:read', 'about' => 'carts left, reached, returned and recovered'),
@@ -668,8 +668,6 @@ function ws_report_ai_plain_routes()
         'pages.list',
         'pages.get',
         'pages.content',
-        'folders.list',
-        'folders.get',
         'menus.list',
         'menus.get',
         'short_links.list',
@@ -729,6 +727,9 @@ function ws_report_ai_route_for($route, $owner, $asker)
 
         return $route;
     }
+
+    // With the place the answer is read in, for a row function that asks it.
+    $owner = array_intersect_key((array) $asker, array('answers_in' => 1, 'both' => 1)) + $owner;
 
     $route['handler'] = function ($params) use ($runner, $owner) {
         call_user_func($runner, $owner, $params);
@@ -896,7 +897,8 @@ function ws_report_ai_read($row, $asker, &$state, $args)
 
     ws_report_ai_api_load();
 
-    $owner = api_load_owner((int) $asker['id']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_actor.php');
+    $owner = ws_ai_asker_owner($asker);
 
     if ($owner === null) {
         return array('error' => 'The person who asked is no longer an active user.');

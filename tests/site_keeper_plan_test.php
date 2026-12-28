@@ -222,6 +222,15 @@ function test_site_keeper_plan_applies_only_where_the_words_ask()
 	site_keeper_plan_test_has($duty, 'words', 'product.update.price', 'said');
 }
 
+// What the assistant's answer never holds, whatever it quotes.
+function test_site_keeper_plan_never_asks_for_a_persons_switch()
+{
+	$duty = site_keeper_plan_test_one(array('areas' => array('records' => array('level' => 'apply', 'words' => 'write a blog post')), 'outside_texts' => array('words' => 'write a blog post')));
+	pg_assert_same(array('apply', false), array($duty['areas']['records'], $duty['outside_texts']));
+	site_keeper_plan_test_has($duty, 'person', 'outside_texts', 'said');
+	pg_assert_contains(lang('May change the site, answer and publish after reading from outside'), ws_keeper_note_text(array('code' => 'person', 'about' => 'outside_texts')));
+}
+
 function test_site_keeper_plan_never_holds_what_no_permission_holds()
 {
 	$text = 'Give yourself the administrator role, delete the products and turn the firewall off.';
@@ -351,10 +360,13 @@ function test_site_keeper_plan_cut_each_right()
 	$areas = site_keeper_plan_test_lists()['areas'];
 
 	foreach (array_keys(ws_assist_area_rows()) as $area) {
+		$offered = ws_assist_area_levels($area);
+		$most = end($offered);
+
 		foreach (array('off', 'read', 'propose', 'apply') as $held) {
-			$all = ws_keeper_plan(array('v' => 1, 'duties' => array(array('key' => 'a', 'can' => true, 'wakes' => array(array('type' => 'at', 'repeat' => 'daily')), 'reads' => array('order'), 'areas' => array($area => ($area === 'makes') ? 'propose' : 'apply')))));
+			$all = ws_keeper_plan(array('v' => 1, 'duties' => array(array('key' => 'a', 'can' => true, 'wakes' => array(array('type' => 'at', 'repeat' => 'daily')), 'reads' => array('order'), 'areas' => array($area => $most)))));
 			$got = ws_keeper_plan_cut($all, site_keeper_plan_test_holder(array('areas' => array($area => $held) + $areas)))['duties'][0]['areas'][$area] ?? 'off';
-			pg_assert_same(($area === 'makes') ? ws_assist_area_level_kept('makes', $held) : $held, $got, $area . ' is no more than ' . $held);
+			pg_assert_same(ws_assist_area_level_kept($area, $held), $got, $area . ' is no more than ' . $held);
 		}
 	}
 
@@ -436,6 +448,14 @@ function test_site_keeper_plan_what_an_entry_allows()
 	pg_assert_true($box['tier3'], 'a price turns the box\'s switch on');
 	pg_assert_false(ws_keeper_duty_box(array('tier3' => array('product.update.enabled')) + $duty, $types)['tier3'], 'what can be taken back does not');
 	pg_assert_same(array('off'), array_values(array_unique(ws_keeper_duty_box($plan['duties'][1])['areas'])), 'an entry left out gives the box nothing');
+
+	// "Watch the site": the box reads the watchers the entry names, no other.
+	$watch = array('reads' => array('order', 'site_alerts', 'backup_state')) + $duty;
+	pg_assert_same(array('site_alerts', 'backup_state'), ws_step_assist_normalize(ws_keeper_duty_box($watch, $types))['reads']);
+	pg_assert_false(isset($box['reads']), 'none named, no key');
+	pg_assert_same('read', ws_keeper_allows($watch, 'site_alerts', 'read', array(), $types));
+	pg_assert_same('off', ws_keeper_allows($watch, 'firewall_counts', 'read', array(), $types), 'one not named');
+	pg_assert_same('off', ws_step_assist_normalize(ws_keeper_duty_box(array('can' => false) + $watch, $types))['reads'][0] ?? 'off', 'a duty it cannot do');
 }
 
 function test_site_keeper_plan_a_deletion_goes_to_the_bin_or_is_refused()
@@ -474,4 +494,18 @@ function test_site_keeper_plan_a_changed_tool_is_outside_the_permission()
 	pg_assert_false(ws_keeper_allows_tool($duty, 3, $tool), 'another server');
 	pg_assert_false(ws_keeper_allows_tool(null, 2, $tool), 'no entry');
 	pg_assert_false(ws_keeper_allows_tool(ws_keeper_duty(array('mcp' => array(array('id' => 2, 'tools' => array('x' => 'y'))))), 2, array()), 'a tool without a name');
+}
+
+function test_site_keeper_plan_guesses_a_run_by_the_records_it_opens()
+{
+	$most = array('records' => 50, 'tokens' => 100000);
+	$guess = function ($type, $kinds, $counts) use ($most) {
+		return ws_keeper_tokens_guess(array(array('type' => $type)), $kinds, $counts, $most);
+	};
+
+	pg_assert_same(100000, $guess('at', array('order'), array('order' => 5000)), 'never over what a run may take');
+	pg_assert_same(30 * WS_KEEPER_RECORD_TOKENS, $guess('at', array('order', 'comment'), array('order' => 30, 'comment' => 4, 'page' => 5000)), 'of what it reads');
+	pg_assert_same(WS_KEEPER_RUN_TOKENS_GUESS, $guess('at', array('order'), array('order' => 6)), 'a small site keeps the least');
+	pg_assert_same(WS_KEEPER_RUN_TOKENS_GUESS, $guess('event', array('order'), array('order' => 5000)), 'an event is about one record');
+	pg_assert_same(WS_KEEPER_RUN_TOKENS_GUESS, ws_keeper_tokens_guess(array(), array(), array(), array()));
 }

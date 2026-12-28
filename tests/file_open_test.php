@@ -259,7 +259,8 @@ function file_open_test_door($door, $items)
 		}
 		function check_edit_access($id) { return true; }
 		function pg_recycle_is_inside($id) { return false; }
-		function pg_explorer_direct_folders_hidden() { return array(); }
+		function pg_folders_hidden_ids() { return array(); }
+		function pg_folder_hidden() { return false; }
 		function pg_file_withheld($name) { return false; }
 		function pg_files_refused_ids($ids, $user) { global $asked; $asked++; return array_values(array_intersect(array_map("intval", $ids), array(5, 6, 21))); }
 		function pg_explorer_refused_files($items, $user) { return pg_files_refused_ids(array_column($items, "id"), $user); }

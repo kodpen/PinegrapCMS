@@ -296,6 +296,7 @@ function ws_talk_picture_draw($asker, $row, $args)
         'height'  => $bh,
         'pending' => $pending,
         'note'    => 'Shown under your answer.' . (($window === 'channel') ? ws_ai_made_told($channel) : '') . ' For a record, give ' . $file . ' in its pictures (images).'
+            . ($layers ? ' For a post\'s cover: draft_post with ' . $file_id . ' in its picture field, or for a post or draft that is there propose_change type form, field files, value {"<its picture field>": ' . $file_id . '}.' : '')
             . ($layers ? '' : ' Its layers could not be kept: it opens as one flat picture. Tell the person so.'),
     );
 }
@@ -478,7 +479,7 @@ function ws_talk_picture_folder($user)
     $name = (string) db_value("SELECT folder_name FROM folder WHERE folder_id = '" . $id . "'");
 
     if (!pg_folder_edit_access($id, (int) $user['id'], (int) $user['role'])) {
-        return array('ok' => false, 'error' => lang(array('string' => 'You may not add files to the folder “{var:1}”, so the picture was not added.', 'vars' => $name)), 'folder' => $id, 'name' => $name);
+        return array('ok' => false, 'error' => lang(array('string' => 'You may not add files to the folder “{var:1}”, so the picture was not added.', 'vars' => pg_folder_shown_name($id))), 'folder' => $id, 'name' => $name);
     }
 
     return array('ok' => true, 'error' => '', 'folder' => $id, 'name' => $name);

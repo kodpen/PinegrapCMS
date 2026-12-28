@@ -1335,7 +1335,7 @@ var PgDesignerPublish = (function () {
         tile.setAttribute('aria-hidden', 'true');
         tile.appendChild(icon('bi-check-lg'));
         one.appendChild(tile);
-        one.appendChild(node('h4', '', text('one-live').replace('{page}', name)));
+        one.appendChild(node('h4', '', text('one-live').replace('{page}', function () { return name; })));
         one.appendChild(node('p', '', text('just-now')));
         if (url) {
             var a = shortUrl(url);

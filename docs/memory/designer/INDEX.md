@@ -658,6 +658,7 @@
 - design-template-veterinary-shop.md: Veterinary shop: health plans that renew every month beside the year paid at once, where their cards stand, favourites, the parcel link, what a site without the shop shows.
 - design-template-veterinary-theme.md: Veterinary template 1.2.0 and 1.3.1: what was fixed so its pages follow the palette and the look (fonts only under playful, no pill corner), what keeps Bootstrap's red and yellow and why, the test
 - design-template-veterinary.md: Veterinary template (pinegrap-veterinary): services, pets, emergencies, vets as a collection, online booking, appointment and health plan requests, plans in the shop, pvt- look, tests.
+- design-template-way-back.md: "Back to my account" and "Back to the staff page" on the pages of a shipped design template: which pages get one, where it stands, who sees it, how it is put in
 - design-template-wedding-pages.md: Wedding template 2.0.0: home, timeline, packages and venue on the Wedding blocks: the builders, each page's composition, motion, what left, the test
 - design-template-wedding-reviews.md: Wedding template 2.1.0 (TR45): reviews with stars under every deposit and gift card, the footer's shop link with the shop on, its features
 - design-template-wedding-theme.md: Wedding template 2.1.1: fonts and corners from the look, the invitation card over the photo again, card edges, dark theme lines; what keeps a fixed colour; what was opened
@@ -724,6 +725,7 @@
 - designer-assistant-apply-preview.md: A proposal's After tree without writing (#15369): pg_design_ai_apply_plan() behind Apply, ai_preview / ai_preview_page and the API dry run; answer, refusal codes
 - designer-assistant-component-tree.md: Shared component trees in the assistant: read inside a root that is never stored, one element, byte for byte on Take back; "The page could not be read." for headers and footers
 - designer-assistant-context.md: The Studio Assistant tab's Context row (five kinds, Compress, the fold at 90 %) and the ring beside Send (Today, This month, Context), where each figure comes from (SA3) [decision: decisions-made-product-215.md]
+- designer-assistant-open-design.md: "Whole design" on a site with several designs: the open design told, places by design, a change outside it refused unless the person named the design or component, the card's line (#22227)
 - designer-assistant-overview.md: The Page Design Studio's Assistant as a whole (start file): the tab, the rules every part keeps, the owner's decisions, which file holds each part, what was left out [decision: decisions-made-product-204.md, decisions-made-product-225.md]
 - designer-assistant-site-api.md: A request for the whole site over the API and MCP (SW5): GET /design/search as find_text, set on the page proposal route, Claude's routine and design block, the guide's line, the limits
 - designer-assistant-site-component.md: A shared component as a place of its own in a site request to the designer Assistant (SW4): component_id, the proposal with node_id *component:ID, its card, apply and take back
@@ -1648,6 +1650,7 @@
 - rich-text-profiles.md: pg_sanitize_rich_text() profiles: visitor (default, site output), staff (the shared allow-list), editor (staff with marks as typed); what each drops and who passes which. [decision: decisions-made-product-39.md]
 - rss-feeds-hunt.md: Bug hunt of the site's RSS feeds (2026-12-19): a catalog list feed with the shop off, a product page feed link escaped twice; what read clean, what was left
 - school-trip-form-hunt.md: Bug hunt of a school trip (a designed form with a signature and a fee, from the parents' phones to the refund): what was fixed, what read clean, what was left
+- search-file-readers.md: Which person a file found by the site search is listed for, where that is asked (the file gate), what the counts are made of, which readers of search_items list files
 - search-index-item-parts.md: Parts inside a search index item (page render, events, classic records, a host's records): budget after each part, pause and resume, the part marker, what a tick that died keeps
 - search-index-panel-request.md: How update_search_index.php tells a background run from a web request, guards a web request (POST with the form token, #5819) and closes the session before drawing pages (#5817)
 - search-index-resumable-pass.md: update_search_index.php as a resumable pass (stages, cursor file, skip rule, run budgets, panel window requests, sweep against the pass start) and the hourly delta run between full passes
@@ -1748,6 +1751,7 @@
 - studio-assistant-calls.md: The calls of the Studio's Assistant tab (ai_*): who may read a request and who may act on its proposal, the one list with the ids each call takes, how a new call is added [decision: here]
 - studio-assistant-check-hunt.md: Bug hunt of the Studio Assistant's server check after a proposal, the fixes it offers and the browser result read back (#16974): what was fixed, what read clean, what was left
 - studio-assistant-check-in-request.md: The browser check of a page an assistant changes runs before its answer when the Studio is open on that page: the wait, its ends, what the assistant is told, what counts as its fault (PR #21833)
+- studio-assistant-check-unchanged-page.md: "Check this page's design" on a page the request has not changed: what the Studio Assistant's check reads, what it says without the browser, and why a question no longer closes as "did not finish"
 - studio-assistant-check.md: The server's check after every Assistant proposal (SA7): links, files, bound data, unfinished components; only new problems; mended within two rounds, then the card's line
 - studio-assistant-component-alone.md: The Studio's Assistant tab on a shared component opened on its own (?component=): the sentence, the page it links, each state's sentence with no saved page, what asking there would take
 - studio-assistant-design-routes.md: The check of the Site API design routes against the Studio assistant's tools (PP4e): which tool or change kind covers each route, which are no tool on purpose, what is still owed

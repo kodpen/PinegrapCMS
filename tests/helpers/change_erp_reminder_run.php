@@ -35,10 +35,13 @@ $many = array();
 $mailed = 0;
 $site = array('ready' => true, 'sender' => 'shop@example.test', 'locked' => false, 'refuse' => false);
 $did = array();
+// The rows of orders the invoices are of, by id, and the paid counter sales the run leaves out first.
+$orders = array();
+$counter = array();
 
 function document($id, $open, $more = array())
 {
-	return $more + array('id' => $id, 'account_id' => 5, 'title' => 'ABC Ltd', 'full_number' => 'INV-' . $id, 'issue_date' => '2026-01-02', 'effective_due' => '2026-02-01', 'days' => 3, 'open' => $open,
+	return $more + array('id' => $id, 'account_id' => 5, 'title' => 'ABC Ltd', 'direction' => 'sales', 'full_number' => 'INV-' . $id, 'issue_date' => '2026-01-02', 'effective_due' => '2026-02-01', 'days' => 3, 'open' => $open,
 		'open_base' => $open, 'money_left' => $open, 'money_held' => 0, 'own_debt' => 0, 'currency' => 'USD', 'order_id' => 0, 'phase' => 'new', 'account_email' => 'buyer@example.test',
 		'customer_wanted' => true, 'held_deposits' => array());
 }
@@ -84,9 +87,21 @@ function erp_overdue_notify_candidates($now, $account_id, $every)
 {
 	did('candidates ' . $account_id . ' ' . var_export($every, true));
 
-	return array('new' => array_values(array_filter($GLOBALS['documents'], function ($row) use ($account_id) { return !$account_id || ($row['account_id'] === $account_id); })));
+	$found = array('new' => array(), 'snoozed' => array(), 'covered' => array());
+
+	foreach ($GLOBALS['documents'] as $row) {
+		if (!$account_id || ($row['account_id'] === $account_id)) {
+			$found[$row['phase']][] = $row;
+		}
+	}
+
+	return $found;
 }
-function erp_overdue_orders($rows) { return array(); }
+function erp_aging_invoices($direction, $as_of, $filters)
+{
+	return array_values(array_filter(array_merge($GLOBALS['documents'], $GLOBALS['counter']), function ($row) use ($filters) { return $row['account_id'] === $filters['account_id']; }));
+}
+function erp_overdue_orders($rows) { return array_values(array_intersect_key($GLOBALS['orders'], array_flip(array_column($rows, 'order_id')))); }
 function erp_fx_money_currency($row) { return strtoupper((string) $row['currency']); }
 function erp_money_out_currency($amount, $currency, $html = true) { return number_format($amount / 100, 2) . ' ' . $currency; }
 function erp_document_date($date) { return $date; }
@@ -107,11 +122,12 @@ function db_items($sql)
 {
 	preg_match('/IN \(([\d,]+)\)/', $sql, $m);
 
-	return array_values(array_intersect_key($GLOBALS['many'], array_flip(explode(',', $m[1]))));
+	return array_values(array_intersect_key((strpos($sql, 'FROM orders') !== false) ? $GLOBALS['orders'] : $GLOBALS['many'], array_flip(explode(',', $m[1]))));
 }
+// As ws_changes_input() names an order to an asker who may see it.
 function ws_changes_input($changes)
 {
-	$read = ws_erp_reminder_read($changes[0]['id']);
+	$read = ws_erp_reminder_read($changes[0]['id'], true);
 
 	return ($read['why'] !== '') ? array('ok' => false, 'error' => 'changes[0]: ' . $read['why'])
 		: array('ok' => true, 'error' => '', 'rows' => array(array('fields' => ws_erp_reminder_fill(array('id' => $changes[0]['id']), array()))));

@@ -234,10 +234,12 @@ function ws_flow_draft_proposal_row($asker_id, $change, $channel_id)
         return array('ok' => false, 'error' => $error, 'row' => null);
     };
 
-    $input = ws_flow_draft_proposal_input($change);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency_draft.php');
+    $sums = ws_change_currency_flow_change($change);
+    $input = ws_flow_draft_proposal_input($sums['change']);
 
-    if (!$input['ok']) {
-        return $fail($input['error']);
+    if (!$input['ok'] || ($sums['error'] !== '')) {
+        return $fail($input['error'] ?: $sums['error']);
     }
 
     if (!ws_flows_ready()) {
@@ -1760,10 +1762,12 @@ function ws_flow_ai_tool($catalogue)
         . ws_flow_ai_box_choice_text($catalogue) . ' '
         . "Kinds of box:\n" . ws_flow_ai_catalogue_text($catalogue);
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency_draft.php');
+
     return array('type' => 'function', 'function' => array(
         'name'        => 'propose_flow',
         'description' => $description,
-        'parameters'  => array('type' => 'object', 'properties' => (object) array(
+        'parameters'  => array('type' => 'object', 'properties' => (object) (array(
             'name'    => array('type' => 'string', 'description' => 'The name of a new flow.'),
             'template' => array('type' => 'string', 'description' => 'The key of a template read_flow gave with ready, in place of boxes and arrows: the draft is that template.'),
             'flow_id' => array('type' => 'integer', 'description' => 'A flow that exists, to change with changes.'),
@@ -1773,8 +1777,8 @@ function ws_flow_ai_tool($catalogue)
             'changes' => array('type' => 'array', 'description' => 'For flow_id, in order: add (id, kind, label, settings), connect (from, to, on, back), remove (id for a box with its arrows; from and to for an arrow), set (id, and label or settings to change), declare (variable, added or replacing the one of its name).', 'items' => array('type' => 'object', 'properties' => (object) (array(
                 'op' => array('type' => 'string', 'enum' => array('add', 'connect', 'remove', 'set', 'declare')),
             ) + $box + $arrow + array('variable' => $variable)), 'required' => array('op'))),
-            'reason'  => array('type' => 'string', 'description' => 'One line on what the flow does.'),
-        ), 'required' => array()),
+            'reason'  => array('type' => 'string', 'description' => 'One line on what the flow does, in the language of the request.'),
+        ) + ws_change_currency_flow_params()), 'required' => array()),
     ));
 }
 
@@ -2059,13 +2063,13 @@ function ws_flow_patch_apply($graph, $ops, $keys, $person = false)
         return is_scalar($value) ? (string) $value : '';
     };
     // The settings without the switch; the box noted when it was to change.
-    $unswitched = function ($id, $settings, $on) use ($person, &$switches) {
-        if (!$person && array_key_exists('publish', $settings)) {
-            if (ws_step_post_box_normalize($settings)['publish'] !== $on) {
+    $unswitched = function ($id, $settings, $on, $switch) use ($person, &$switches) {
+        if (!$person && array_key_exists($switch, $settings)) {
+            if (in_array($settings[$switch], array(true, 1, '1'), true) !== $on) {
                 $switches[$id] = true;
             }
 
-            unset($settings['publish']);
+            unset($settings[$switch]);
         }
 
         return $settings;
@@ -2091,8 +2095,8 @@ function ws_flow_patch_apply($graph, $ops, $keys, $person = false)
                 return $fail($where . 'a new box needs an id of small letters, digits and _ that no box has yet.');
             }
 
-            if ($made['node']['kind'] === 'write_post') {
-                $made['node']['config'] = $unswitched($id, $made['node']['config'], false);
+            if (isset(ws_step_person_switches()[$made['node']['kind']])) {
+                $made['node']['config'] = $unswitched($id, $made['node']['config'], false, ws_step_person_switches()[$made['node']['kind']]);
             }
 
             $graph['nodes'][] = $made['node'];
@@ -2195,9 +2199,10 @@ function ws_flow_patch_apply($graph, $ops, $keys, $person = false)
                 return $fail($made['error']);
             }
 
-            if ($node['kind'] === 'write_post') {
+            if (isset(ws_step_person_switches()[$node['kind']])) {
                 $sent = $made['node']['config'];
-                $made['node']['config'] = $unswitched($id, $sent, !empty($node['config']['publish']));
+                $switch = ws_step_person_switches()[$node['kind']];
+                $made['node']['config'] = $unswitched($id, $sent, !empty($node['config'][$switch]), $switch);
 
                 // Nothing but the switch was sent: no change is left.
                 if (!empty($sent) && empty($made['node']['config']) && !array_key_exists('label', $op)) {
@@ -2245,7 +2250,7 @@ function ws_flow_patch_apply($graph, $ops, $keys, $person = false)
     }
 
     if (empty($kept)) {
-        return $fail('only a person turns publish of a write_post box on or off, in the box\'s settings on the canvas; leave it out.');
+        return $fail('only a person turns publish of a write_post box or outside_texts of an assist box on or off, in the box\'s settings on the canvas; leave it out.');
     }
 
     $graph = ws_flow_graph_normalize($graph);
@@ -2538,6 +2543,15 @@ function ws_flow_ai_propose($row, &$state, $args)
         return array('error' => 'At most ' . WS_FLOW_AI_PER_ANSWER . ' flows are drafted for one request. Answer with those.');
     }
 
+    // An amount against the currency the person named it in.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency_draft.php');
+    $sums = ws_change_currency_flow_args($row, $asker, (string) ($state['request'] ?? ''), $args);
+
+    if ($sums['error'] !== '') {
+        return array('error' => $sums['error']);
+    }
+
+    $args = $sums['args'];
     // Where a new flow lives: the request's channel, or its task's.
     $here = ws_ai_request_channel_id($row, $asker);
     $catalogue = ws_flow_ai_catalogue();
@@ -2647,7 +2661,7 @@ function ws_flow_ai_propose($row, &$state, $args)
         'ok'       => true,
         'drafted'  => $said,
         'problems' => $problems,
-        'note'     => 'Drafted. It waits on a card under your answer; the person who asked presses Open as a flow on that card and publishes it on the canvas. Never send them to the Flows screen: the draft is not listed there until it is opened. Say that you drafted it, never that it is set up or running.'
+        'note'     => 'Drafted. It waits on a card under your answer; the person who asked presses Open as a flow on that card and publishes it on the canvas. Never send them to the Flows screen: the draft is not listed there until it is opened. Say that you drafted it, never that it is set up or running.' . $sums['told']
             // Whether a post goes live unread is not the model's to decide.
             . (empty($posts) ? '' : ' Say this too, in your own words: ' . implode(' ', $posts)),
     );

@@ -66,6 +66,7 @@ function pg_catalog_search_term($page_id, $layout_type) { return $GLOBALS['run_t
 // No page lists a product group here (catalog_reach.php), and its answer is
 // neither read from the site's own file nor kept there.
 define('VERSION', 'test');
+function pg_folder_hidden($id, $person = null) { return false; }
 function pg_page_cache_generation() { return -1; }
 function pg_page_cache_held_lock($lock = null) { return null; }
 function pg_page_cache_lock($file) { return false; }

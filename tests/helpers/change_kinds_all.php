@@ -50,6 +50,11 @@ if (($argv[1] ?? '') === 'enums') {
 	$waiting[] = 'ws_change_show';
 }
 
+if (($argv[1] ?? '') === 'guides') {
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_change_kinds.php');
+	array_push($waiting, 'ws_ai_changes_guide', 'ws_ai_change_tool_guide', 'ws_ai_change_kinds_allowed', 'ws_ai_change_kinds_rules', 'ws_ai_change_kinds_start');
+}
+
 $code = '';
 $done = array();
 
@@ -92,6 +97,41 @@ while ($waiting) {
 	}
 }
 
+// With the argument "guides": what propose_change says to a person who may
+// change every kind. "plain" is the whole guide of the same kinds without
+// their area and hint, "short" the tool's text with no kind told, "every" the
+// same for a request that names each kind, "told" the rules of each kind.
+if (($argv[1] ?? '') === 'guides') {
+	$code = str_replace('function ws_change_types(', 'function ws_change_types_whole(', $code)
+		. "function ws_change_types(\$plain = null) {
+			static \$off = false;
+			\$off = (\$plain === null) ? \$off : \$plain;
+			return array_map(function (\$type) use (\$off) {
+				return \$off ? array_diff_key(\$type, array('area' => 1, 'hint' => 1)) : \$type;
+			}, ws_change_types_whole());
+		}
+		function ws_change_allowed() { return true; }
+		function ws_ai_variant_attributes_guide() { return 'The shop\\'s attributes: Colour (attribute_id 1; option_id: Red 1, Blue 2, Green 3, Black 4); Size (attribute_id 2; option_id: S 5, M 6, L 7, XL 8)'; }";
+	eval('namespace PgTestEveryKind; ' . $code);
+
+	$asker = array('id' => 3);
+	$out = array('kinds' => array(), 'told' => array(), 'whole' => PgTestEveryKind\ws_ai_changes_guide($asker, 5), 'short' => PgTestEveryKind\ws_ai_change_tool_guide($asker, 5, false, array()));
+
+	$words = str_replace('_', ' ', implode(' ', array_keys(PgTestEveryKind\ws_ai_change_kinds_allowed($asker, 5))));
+	$out['every'] = PgTestEveryKind\ws_ai_change_tool_guide($asker, 5, false, PgTestEveryKind\ws_ai_change_kinds_start(array('channel_id' => 5), $asker, $words, '', ''));
+
+	foreach (PgTestEveryKind\ws_change_types() as $kind => $entry) {
+		$out['kinds'][$kind] = array_intersect_key($entry, array('label' => 1, 'actions' => 1, 'area' => 1, 'hint' => 1, 'required' => 1, 'words' => 1));
+		$out['told'][$kind] = PgTestEveryKind\ws_ai_changes_guide($asker, 5, array($kind), true);
+		$out['start'][$kind] = PgTestEveryKind\ws_ai_change_kinds_rules($asker, 5, array($kind), false, true);
+	}
+
+	PgTestEveryKind\ws_change_types(true);
+	$out['plain'] = PgTestEveryKind\ws_ai_changes_guide($asker, 5);
+
+	exit(json_encode($out));
+}
+
 eval('namespace PgTestEveryKind; ' . $code);
 
 $out = array();
@@ -121,7 +161,18 @@ foreach (PgTestEveryKind\ws_change_types() as $kind => $entry) {
 		}
 	}
 
-	$out[$kind] = array('tag' => (string) $entry['tag'], 'fields' => $fields) + array_intersect_key($entry, array('scope' => 1, 'actions' => 1));
+	// The fields only one action of the kind takes ("refund": its amount).
+	$own = array();
+
+	foreach (array_diff_key($entry, array_flip(array('fields', 'create', 'update', 'members', 'ship'))) as $group) {
+		foreach (is_array($group) ? $group : array() as $name => $field) {
+			if (is_string($name) && is_array($field) && is_string($field[0] ?? null) && (count($field) === 4)) {
+				$own[$name] = array($field[0], '', '', (string) $field[3]);
+			}
+		}
+	}
+
+	$out[$kind] = array('tag' => (string) $entry['tag'], 'fields' => $fields, 'own' => $own) + array_intersect_key($entry, array('scope' => 1, 'actions' => 1));
 }
 
 echo json_encode($out);

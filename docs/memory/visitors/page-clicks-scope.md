@@ -17,9 +17,12 @@ module: page_clicks
 - Architect (2026-11-16, agent channel messages 5763 and 5774): an element is named by four parts (page part, link or button, address, label), at most 200 elements a page and day, labels cut at 60 characters, rows kept 400 days; with the speed measurement on, both travel in one beacon.
 - A node id (`data-pg-node`) is never the key: it is printed only while the editor's SEO check draws a draft and repeats in loops and shared headers.
 
+## What is counted beside links and buttons?
+- Owner (2026-12-27): rage clicks, dead clicks and forms left, under the same bounds (`page-trouble-counts.md`).
+
 ## What is left out?
 - A heat map by coordinates and recorded sessions: outside the 5774 principle, they need an owner decision of their own.
-- Clicks on anything but links and buttons, a split by experiment variant, pages behind a sign-in: each a later yes, not built.
+- A split by experiment variant, pages behind a sign-in: each a later yes, not built.
 
 ## Whose look?
 - The Visitors section with its empty state and the designer's "Clicks" layer are the owner's look; the Features card "Clicks and scrolling" is the architect's.

@@ -286,7 +286,7 @@ function makeCtx(drawer, id) {
 	return { h: h, task: { id: id, title: "T" }, body: new El("div"), drawer: drawer };
 }
 function makeDrawer(id) {
-	return { task: { id: id }, node: new El("div"), values: function () { return { title: "T" }; }, render: function (task) { drawn.push(task.id); this.task = task; }, changed: function () {} };
+	return { task: { id: id }, node: new El("div"), fields: { description: {} }, values: function () { return { title: "T" }; }, render: function (task) { drawn.push(task.id); this.task = task; }, changed: function () {} };
 }
 function flush() { return new Promise(function (resolve) { setTimeout(resolve, 0); }); }
 function answerAll() { var list = waiting; waiting = []; list.forEach(function (fn) { fn(); }); return flush(); }

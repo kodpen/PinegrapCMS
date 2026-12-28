@@ -792,6 +792,7 @@ function pg_catalog_open_below_sql($group_id)
         return $kept[$group_id];
     }
 
+    pg_widget_load('catalog');
     $below = _pg_catalog_group_subtree_ids(array($group_id));
     $below = isset($below[$group_id]) ? array_map('intval', $below[$group_id]) : array($group_id);
     $groups = array_filter($below, 'pg_catalog_group_closed');

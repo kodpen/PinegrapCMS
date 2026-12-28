@@ -10,7 +10,7 @@ description: propose_change with several fields in one call (fields), every kind
 
 ## Is each field still checked?
 - Yes, in `ws_ai_propose_change()` one by one: the misread name, `ws_ai_propose_refusal()` (permissions, a record not read), the unit of a measure, the value itself; then `ws_changes_input()` over the whole, as for a single field.
-- One refused field refuses the call and nothing of it is kept. The answer names every refused field with its reason, a shared reason once (`ws_ai_fields_refused()`). Checks of the whole record (a taken code, a product that does not fit its set) still name the first fault only.
+- One refused field refuses the call and nothing of it is kept; one kept from an earlier call leaves (assistant-refused-field-leaves.md). The answer names every refused field with its reason, a shared reason once (`ws_ai_fields_refused()`). Checks of the whole record (a taken code, a product that does not fit its set) still name the first fault only.
 - A new record that lacks required fields is kept, and all of them are named (`ws_ai_fields_missing()`). A kind whose `ws_change_create_check()` asks for more than its `required` lists it there too. A new record given in one call that lacks nothing and still fails is refused.
 - An assistant's job: the gate is asked about all fields of the call (`ws_assist_tool_run()`); those outside its permission are named.
 - A product's stock is a kind of its own: `quantity` alone becomes `stock`, beside other fields it is refused with that hint.

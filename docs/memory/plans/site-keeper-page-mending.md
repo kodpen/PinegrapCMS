@@ -15,8 +15,10 @@ description: Site keeper, the duty that mends pages: rage clicks, dead clicks an
 - They follow the switch and the rules of `visitors/page-clicks-scope.md`: off until a person turns it on, counts only, kept as long as the clicks. The keeper cannot turn the switch on; it stands in the permission as a source.
 
 ## How does the duty work?
-- At its wake it reads the counts of the week: pages over a floor of distinct visits (a setting; the counts come from visitors' browsers and can be forged) whose element stands out against the page's own earlier weeks, not a single day's peak.
-- It opens the page as a visitor meets it, at the device's width where the signal came from, and names a cause it can see: a picture or a heading that looks like a link, a button under another layer, a target too small for a finger, a field that refuses without a message, a link to a missing address. No cause it can see: "Not verified", a line in the report, no change.
+- At its wake it reads the counts of the week: pages over a floor of page views (100 a week for each device class, a setting; the counts keep nothing of a visitor, so distinct visits cannot be known) whose element stands out against the page's own earlier weeks, not a single day's peak.
+- Architect (2026-12-28): in a week in which nothing stands out it also takes an element whose share of the page's views is high in every week read (10 %, a setting), named "always so" in the report: a fault that was there from the first day never stands out. A form left is counted of the page's views too.
+- The floor keeps thin weeks out, it is no proof against forged counts (they come from visitors' browsers): what holds those is the cause seen on the page.
+- It opens the page as a visitor meets it, at the device's width where the signal came from, and names a cause it can see: a picture or a heading that looks like a link, a button under another layer, a target too small for a finger, a field that refuses without a message, a link to a missing address. No cause it can see: "Not verified", a line in the report, no change; the element goes to the notebook with its share and is not opened again while the share stays.
 - It mends in the Studio through the design's own change kinds, inside the permission's level for page design: a restore point first, the second check, one page a run by default.
 - The run's line shows before and after as two pictures and the element's count.
 

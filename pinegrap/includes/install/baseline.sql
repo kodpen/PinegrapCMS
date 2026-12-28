@@ -5000,7 +5000,7 @@ CREATE TABLE `page_click_daily` (
   `day` date NOT NULL,
   `page_id` int(10) unsigned NOT NULL DEFAULT 0,
   `device` enum('desktop','mobile','tablet') NOT NULL DEFAULT 'desktop',
-  `kind` enum('view','depth','element','other') NOT NULL DEFAULT 'view',
+  `kind` enum('view','depth','element','other','rage','dead','left') NOT NULL DEFAULT 'view',
   `depth` tinyint(3) unsigned NOT NULL DEFAULT 0,
   `area` varchar(8) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT '',
   `role` varchar(6) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT '',
@@ -8699,6 +8699,7 @@ CREATE TABLE `ws_profiles` (
   `mail_pinned` tinyint(1) NOT NULL DEFAULT 0,
   `status` text DEFAULT NULL,
   `assistant_memory` tinyint(3) unsigned NOT NULL DEFAULT 1,
+  `assistant_past` tinyint(3) unsigned NOT NULL DEFAULT 1,
   PRIMARY KEY (`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `ws_reactions` (

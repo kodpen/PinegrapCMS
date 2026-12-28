@@ -66,5 +66,7 @@ function ws_api_messages_link_preview_delete($params)
 
     $row = ws_message((int) $message['id']);
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+
     api_ok(ws_api_message_present($viewer, $row, ws_refs_resolve($viewer, ws_tokens($row['body']))));
 }

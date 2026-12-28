@@ -50,8 +50,8 @@
 
     function text(key, a, b) {
         var s = strings[key] || key;
-        s = s.replace('{var2}', (b === undefined) ? '' : b);
-        return s.replace('{var}', (a === undefined) ? '' : a);
+        s = s.replace('{var2}', function () { return (b === undefined) ? '' : b; });
+        return s.replace('{var}', function () { return (a === undefined) ? '' : a; });
     }
 
     // A request that never reached the endpoint's own answer - the network,

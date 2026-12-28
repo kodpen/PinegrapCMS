@@ -3840,7 +3840,7 @@ function pg_product_jsonld_stock($product, $today)
  */
 function pg_product_jsonld_description($product)
 {
-    $text = function_exists('_pg_product_rss_description') ? (string) _pg_product_rss_description((array) $product) : '';
+    $text = _pg_product_rss_description((array) $product);
 
     return trim(strip_tags($text));
 }
@@ -3942,10 +3942,11 @@ function pg_product_jsonld_images($product_id, $image_name)
  */
 function pg_product_jsonld_category($product_id, $root_id)
 {
-    if (((int) $product_id <= 0) || ((int) $root_id <= 0) || !function_exists('_pg_catalog_product_group_paths')) {
+    if (((int) $product_id <= 0) || ((int) $root_id <= 0)) {
         return '';
     }
 
+    pg_widget_load('catalog');
     $paths = _pg_catalog_product_group_paths((int) $root_id);
 
     return isset($paths[(int) $product_id]) ? (string) $paths[(int) $product_id] : '';
@@ -4311,7 +4312,7 @@ function pg_product_list_page($detail_page_id)
 
         foreach (pg_sw_widget_pages('catalog_listing', $opens_here) as $row) {
             if (!isset($root_of[(int) $row['page_id']])) {
-                $listing = function_exists('_pg_find_system_widget_on_page') ? _pg_find_system_widget_on_page((int) $row['page_id'], 'catalog_listing') : null;
+                $listing = _pg_find_system_widget_on_page((int) $row['page_id'], 'catalog_listing');
                 $root_of[(int) $row['page_id']] = is_array($listing) ? (int) $listing['product_group_id'] : 0;
             }
 
@@ -6354,7 +6355,8 @@ function update_tag_cloud_keywords_for_search_results_page_type($page_id, $new_s
     // get search catalog items and product group id for this page
     $query = "SELECT search_catalog_items, product_group_id FROM search_results_pages WHERE page_id = ?";
     $result = db_q($query, array((string) $page_id)) or output_error(lang('Query failed.'));
-    $row = mysqli_fetch_assoc($result);
+    // A page that is new, or only now becoming this type, has no row yet: the shop search was off.
+    $row = mysqli_fetch_assoc($result) ?: array('search_catalog_items' => 0, 'product_group_id' => 0);
     $original_search_catalog_items = $row['search_catalog_items'];
     $original_product_group_id = $row['product_group_id'];
     if ($original_search_catalog_items == '') {
@@ -7527,7 +7529,7 @@ function pg_sw_page_item($page_id, $page_name, $home = false)
 
     $page_id = (int) $page_id;
 
-    if (($page_id <= 0) || !function_exists('_pg_find_system_widget_on_page')) {
+    if ($page_id <= 0) {
         return null;
     }
 
@@ -7639,6 +7641,7 @@ function pg_sw_page_item($page_id, $page_name, $home = false)
 
     // Without a product in the address the page may still show a record.
     if ($detail && (($segment !== '') || $by_pid)) {
+        pg_widget_load('catalog');
         $product = _pg_catalog_item_resolve_product($detail['product_group_id']);
 
         if (!is_array($product)) {

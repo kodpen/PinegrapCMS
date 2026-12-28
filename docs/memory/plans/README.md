@@ -18,15 +18,11 @@ Unfinished and shelved plans: remaining work, decisions made, open questions, wh
 - `addon-hook-*`: 12 files.
 - `agent-question-*`: 7 files.
 - `assistant-actions-*`: 7 files; start at `assistant-actions.md`.
-- `assistant-chains-*`: 6 files; start at `assistant-chains.md`.
 - `automation-platforms-*`: 6 files; start at `automation-platforms.md`.
-- `canvas-3d-*`: 12 files.
-- `canvas-drawing-*`: 7 files.
 - `integrations-census-*`: 12 files; start at `integrations-census.md`.
-- `page-cache-*`: 8 files.
 - `pinegrap-ai-*`: 15 files.
 - `product-attribute-*`: 6 files.
-- `site-keeper-*`: 21 files; start at `site-keeper.md`.
+- `site-keeper-*`: 23 files; start at `site-keeper.md`.
 - `storefront-api-*`: 10 files.
 
 ## Files

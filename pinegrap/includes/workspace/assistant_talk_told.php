@@ -208,6 +208,14 @@ function ws_talk_card($change)
     $fields = json_decode((string) ($change['fields'] ?? ''), true);
     $rows = array();
 
+    // A card of many records tells which and how many (bulk_work_told.php).
+    if (is_array($fields) && ((string) ($change['action'] ?? '') === 'bulk')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_work_told.php');
+        $held = ws_bulk_card_told_lines($change);
+        $rows = $held['lines'];
+        $fields = $held['work'] ? array() : $fields;
+    }
+
     // An amount is told with its currency, a field by its label (ai_money.php,
     // change_fields.php).
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_money.php');
@@ -835,6 +843,9 @@ function ws_talk_told_parts($asker, $channel, $row, $claude)
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_windows.php');
         $parts[] = ws_claude_talk_tools_told((int) $row['id'], ws_assistant_window_of($row) === 'studio');
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_past.php');
+    $parts = array_merge($parts, ws_past_told($row, $channel, $claude));
 
     // "Think deeply" was on (assistant_talk_think.php): Pinegrap AI gets it
     // as its gateway call's header, Claude as this line.

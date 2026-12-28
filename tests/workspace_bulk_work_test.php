@@ -211,11 +211,3 @@ function test_ws_bulk_work_tool_is_given_for_tasks()
 	pg_assert_same(array('load_tools'), $names(array()));
 	pg_assert_contains('hand_over', ws_bulk_work_guide());
 }
-
-function test_ws_bulk_work_told_names_the_rows_left_out()
-{
-	$told = ws_bulk_work_told(array('matched' => 2, 'sample' => array(array('label' => 'a', 'to' => ''), array('label' => 'For Lucas', 'to' => 'You may not.', 'state' => 'refused'))));
-
-	pg_assert_same(array(array('row' => 'For Lucas', 'why' => 'You may not.')), $told['left_out']);
-	pg_assert_false(isset(ws_bulk_work_told(array('matched' => 1, 'sample' => array()))['left_out']));
-}

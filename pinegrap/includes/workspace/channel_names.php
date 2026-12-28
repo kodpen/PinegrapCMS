@@ -75,6 +75,25 @@ function ws_channel_said($viewer, $channel)
 }
 
 /**
+ * The activity log's sentence for an answer an assistant wrote: the one that
+ * names the channel or, for a channel without a name (a person's own
+ * conversation with an assistant), one that says so in words. Pure.
+ *
+ * @param string $who     the assistant, as its sentence names it
+ * @param array  $channel the channel or discussion the answer was written in
+ * @param string $named   the sentence with the channel's name
+ * @return string
+ */
+function ws_channel_log_answered($who, $channel, $named)
+{
+    if (trim((string) ($channel['name'] ?? '')) !== '') {
+        return $named;
+    }
+
+    return lang(array('string' => '{var:1} answered a request in a conversation with it', 'vars' => $who));
+}
+
+/**
  * The channel somebody joined, as a value that is filled names it: judged
  * as it is filled, with the rights of the person the flow or the action is
  * of. What is written with it stays as written.

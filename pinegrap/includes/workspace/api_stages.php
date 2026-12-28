@@ -370,6 +370,9 @@ function ws_api_channel_columns_delete($params)
 function ws_api_task_column_set($params)
 {
     $viewer = ws_api_viewer();
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+
     $task = ws_api_task_or_404($viewer, $params['id']);
     $check = ws_task_set_stage_check($viewer, $task, (string) $params['column']);
 

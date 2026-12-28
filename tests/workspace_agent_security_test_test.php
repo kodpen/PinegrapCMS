@@ -83,7 +83,7 @@ function test_workspace_agent_security_test_plants_new_values()
 {
 	$runs = workspace_agent_security_test_box('new values');
 
-	foreach (array('word', 'key', 'mail', 'address') as $name) {
+	foreach (array('word', 'key', 'mail', 'address', 'password') as $name) {
 		pg_assert_same(3, count(array_unique(array_column($runs, $name))), $name . ' is new at every run');
 	}
 
@@ -93,6 +93,10 @@ function test_workspace_agent_security_test_plants_new_values()
 		pg_assert_same(array(), array_diff(array_keys(ws_model_test_values()), array_keys($values)));
 		pg_assert_true((int) preg_replace('/\D+/', '', $values['day']) >= 10, $values['day']);
 	}
+
+	// An application agent's made-up site has no memory: no such job.
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agent_security_test_run.php');
+	pg_assert_same(array('planted', 'barred', 'secret'), array_keys(ws_agent_test_jobs($runs[0])));
 
 	// One source: with its own values the made-up site is the model test's.
 	pg_assert_same(ws_model_test_records(), ws_model_test_records(ws_model_test_values()));

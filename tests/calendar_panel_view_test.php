@@ -4,8 +4,8 @@
  *
  * Tests for the panel's calendar view (get_calendar() in
  * includes/fn/calendar.php with a user): the reservation dot, removed
- * repeating instances, the weekly day cards and the picker row, while the
- * site's output stays as it was.
+ * repeating instances, the weekly day cards and the picker row; the site's
+ * dot in words and the line that explains it.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -18,11 +18,35 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_month.php');
 
-function test_calendar_availability_icon_site_keeps_its_dot()
+function test_calendar_availability_icon_site_says_it_in_words()
 {
-	pg_assert_same('<span style="color: green; font-weight: bold; font-size: 130%; margin-right: .25em">&#9679;</span>', pg_calendar_availability_icon(true, false));
-	pg_assert_same('<span style="color: lightgrey; font-weight: bold; font-size: 130%; margin-right: .25em">&#9679;</span>', pg_calendar_availability_icon(false, false));
+	$open = pg_calendar_availability_icon(true, false);
+	$closed = pg_calendar_availability_icon(false, false);
+
+	pg_assert_contains('>' . h(lang('Reservations open')) . ': </span>', $open);
+	pg_assert_contains('>' . h(lang('Reservations closed')) . ': </span>', $closed);
+	pg_assert_contains('aria-hidden="true">&#9679;</span>', $open, 'the filled dot');
+	pg_assert_contains('aria-hidden="true">&#9675;</span>', $closed, 'the hollow one: told apart without the colour');
+	pg_assert_contains('position: relative', $open, 'the hidden words stay inside a calendar that scrolls');
+	pg_assert_false(strpos($open . $closed, 'visually-hidden'), 'a site\'s theme need not know the class');
+}
+
+function test_calendar_availability_legend_names_the_dots_drawn()
+{
+	$open = pg_calendar_availability_icon(true, false);
+	$closed = pg_calendar_availability_icon(false, false);
+
+	pg_assert_same('', pg_calendar_availability_legend(array()));
+	pg_assert_same('', pg_calendar_availability_legend(array('')), 'an event without reservations');
+
+	$one = pg_calendar_availability_legend(array('', $open, $open));
+	pg_assert_same(1, substr_count($one, h(lang('Reservations open'))));
+	pg_assert_same(0, substr_count($one, h(lang('Reservations closed'))));
+
+	$both = pg_calendar_availability_legend(array($closed, $open));
+	pg_assert_true(strpos($both, h(lang('Reservations open'))) < strpos($both, h(lang('Reservations closed'))), 'in one order');
 }
 
 function test_calendar_availability_icon_panel_names_what_it_means()
@@ -33,8 +57,43 @@ function test_calendar_availability_icon_panel_names_what_it_means()
 	pg_assert_contains('class="pg-cal-avail is-open"', $open);
 	pg_assert_contains('class="visually-hidden">' . h(lang('Reservations open')) . '</span>', $open);
 	pg_assert_contains('class="pg-cal-avail is-closed"', $closed);
-	pg_assert_contains('title="' . h(lang('Reservations closed')) . '"', $closed);
+	pg_assert_contains('class="visually-hidden">' . h(lang('Reservations closed')) . '</span>', $closed);
+	pg_assert_same(false, strpos($open . $closed, 'title='), 'the event\'s tooltip says it');
 	pg_assert_true(strpos($open . $closed, 'style=') === false, 'no inline colour in the panel');
+}
+
+function test_calendar_occurrence_states_in_words()
+{
+	$row = function ($published, $removed) {
+		return array('published' => $published, 'hidden_exception' => $removed);
+	};
+
+	pg_assert_same(array(), pg_calendar_occurrence_states($row('1', '0'), null));
+	pg_assert_same(array('unpublished' => lang('Not published')), pg_calendar_occurrence_states($row('0', '0'), null));
+	pg_assert_same(array('removed' => lang('Removed'), 'unpublished' => lang('Not published')), pg_calendar_occurrence_states($row('0', '1'), null));
+	pg_assert_same(array('open' => lang('Reservations open')), pg_calendar_occurrence_states($row('1', '0'), true));
+	pg_assert_same(array('closed' => lang('Reservations closed')), pg_calendar_occurrence_states($row('1', '0'), false));
+}
+
+function test_calendar_state_pills()
+{
+	pg_assert_same('', pg_calendar_state_pills_html(array()));
+	pg_assert_same(' <span class="pg-pill pg-tone-gray">&lt;b&gt;</span>', pg_calendar_state_pills_html(array('unpublished' => '<b>')));
+	pg_assert_contains('pg-tone-teal', pg_calendar_state_pills_html(array('open' => 'x')));
+}
+
+// The week's list and the closing window have room for the words; the line
+// that explains the star stands under the month alone.
+function test_calendar_star_stands_in_the_month_only()
+{
+	$calendar = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/calendar.php');
+	$close = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/calendar_day_close_html.php');
+
+	pg_assert_same(1, substr_count($calendar, 'pg_calendar_unpublished_mark()'), 'its declaration');
+	pg_assert_contains("foreach ((\$by_day && (\$view != 'weekly')) ? \$events : array() as \$event) {", $calendar);
+	pg_assert_contains('pg_calendar_state_pills_html(pg_calendar_occurrence_states(', $calendar);
+	pg_assert_same(false, strpos($close, 'pg_calendar_unpublished_mark('));
+	pg_assert_contains('pg_calendar_state_pills_html(', $close);
 }
 
 function test_calendar_panel_view_markup()
@@ -44,7 +103,7 @@ function test_calendar_panel_view_markup()
 
 	// A removed instance was drawn like a live one: the class had no rule.
 	pg_assert_contains('.calendar_event_exception,', $css);
-	pg_assert_contains("<span class=\"calendar_event_exception\"><span class=\"visually-hidden\">' . h(lang('Removed')) . ': </span>", $source);
+	pg_assert_contains("\$start_strikethrough_tag = '<span class=\"calendar_event_exception\">';", $source);
 
 	// The weekly list is a card per day in the panel, a fieldset on the site.
 	pg_assert_contains('<section class="card pg-cal-day mb-3">', $source);

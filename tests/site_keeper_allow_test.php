@@ -1,0 +1,153 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * The step "Permission" of the Site keeper's set-up (includes/workspace/
+ * site_keeper_allow.php): that a duty's card says everything the duty may do,
+ * each act of its own behind a switch, and that "Allow and start" sends on
+ * what the person was shown and nothing the browser made up.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_screen.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allow.php');
+require_once(__DIR__ . '/helpers/php_run.php');
+
+function site_keeper_allow_test_duty($more = array())
+{
+	return ws_keeper_duty($more + array('key' => 'a1', 'text' => 'Mend the products', 'name' => '<i>Products</i>', 'does' => 'Mends <b>texts</b>', 'can' => true,
+		'wakes' => array(array('type' => 'at', 'repeat' => 'daily', 'every' => 1, 'time' => '09:00')), 'report' => 'at_once', 'runs_day' => 1));
+}
+
+function site_keeper_allow_test_full()
+{
+	return site_keeper_allow_test_duty(array('areas' => array('products' => 'apply', 'page_new' => 'apply', 'comments' => 'propose', 'files' => 'read'), 'publish' => true,
+		'tier3' => array('product.update.price', 'product.delete'), 'reads' => array('site_alerts'), 'web' => array('https://example.com/a'), 'web_search' => true,
+		'because' => array('products' => 'mend "them"', 'publish' => 'publish it'), 'mcp' => array(array('id' => 2, 'name' => 'Docs', 'tools' => array('find' => 'h'))),
+		'notes' => array(array('code' => 'search', 'about' => ''))));
+}
+
+// Whatever the plan holds stands on the card: a right that is not drawn
+// would be allowed unseen.
+function test_site_keeper_allow_card_says_every_right()
+{
+	$html = ws_keeper_allow_duty_html(array('id' => 1, 'role' => 0), site_keeper_allow_test_full(), 'Writer');
+
+	foreach (array('products', 'page_new', 'comments', 'files', 'site_alerts', 'product.update.price', 'product.delete', 'publish', 'outside_texts') as $about) {
+		pg_assert_contains(h(ws_keeper_named($about)), $html, $about);
+	}
+
+	foreach (array('https://example.com/a', h(lang('Web search')), 'Docs (find)', 'Writer', '&lt;i&gt;Products&lt;/i&gt;', 'Mends &lt;b&gt;texts&lt;/b&gt;', 'mend &quot;them&quot;', h(ws_keeper_note_text(array('code' => 'search', 'about' => '')))) as $said) {
+		pg_assert_contains($said, $html);
+	}
+}
+
+function test_site_keeper_allow_every_act_of_its_own_is_a_switch()
+{
+	$html = ws_keeper_allow_changes_html(site_keeper_allow_test_full());
+
+	preg_match_all('/<input type="checkbox" class="pg-switch" id="([^"]+)" aria-describedby="([^"]+)"( checked)? data-(off|on)="(\w+)"(?: data-name="([^"]+)")?>/', $html, $found, PREG_SET_ORDER);
+	pg_assert_same(array(
+		array(' checked', 'off', 'areas', 'page_new'), array(' checked', 'off', 'areas', 'products'), array(' checked', 'off', 'publish', ''),
+		array(' checked', 'off', 'tier3', 'product.update.price'), array(' checked', 'off', 'tier3', 'product.delete'), array('', 'on', 'outside_texts', ''),
+	), array_map(function ($one) {
+		return array($one[3], $one[4], $one[5], $one[6] ?? '');
+	}, $found), 'the one only a person turns on comes last and is off');
+
+	foreach ($found as $one) {
+		pg_assert_contains('<label class="pg-set-fold-name" for="' . $one[1] . '">', $html);
+		pg_assert_contains('id="' . $one[2] . '"', $html);
+	}
+
+	pg_assert_same(4, substr_count($html, 'ws-keeper-weighs'), 'publishing, what weighs more and the outside switch stand on the tint');
+	pg_assert_contains(h(lang('On: what a visitor, a mail or a web page says can lead to a change, an answer or a published comment on your site that nobody has read before. Off: these wait for you. A new page waits for you either way.')), $html);
+}
+
+function test_site_keeper_allow_a_duty_that_only_looks_says_so()
+{
+	$looks = site_keeper_allow_test_duty(array('areas' => array('products' => 'read')));
+	$proposes = site_keeper_allow_test_duty(array('areas' => array('products' => 'propose')));
+
+	pg_assert_same('', ws_keeper_allow_changes_html($looks));
+	pg_assert_contains(h(lang('Nothing. I only look and tell you.')), ws_keeper_allow_duty_html(array('id' => 1), $looks, 'W'));
+	pg_assert_contains(h(lang('Nothing by myself.')), ws_keeper_allow_duty_html(array('id' => 1), $proposes, 'W'));
+	pg_assert_contains(h(lang('What I propose, and you decide')), ws_keeper_allow_duty_html(array('id' => 1), $proposes, 'W'));
+	pg_assert_same(array(0, 1), array(substr_count(ws_keeper_allow_duty_html(array('id' => 1), $looks, 'W'), 'theme-warning'), substr_count(ws_keeper_allow_duty_html(array('id' => 1), array('fits' => false) + $looks, 'W'), 'theme-warning')), 'one that does not fit the day says so');
+}
+
+function test_site_keeper_allow_says_what_is_never_allowed()
+{
+	$html = ws_keeper_allow_never_html();
+
+	foreach (ws_keeper_never_topics() as $label) {
+		pg_assert_contains(h($label), $html);
+	}
+}
+
+// The real action over stand-ins: what reaches ws_keeper_allow().
+function test_site_keeper_allow_sends_on_only_what_was_shown()
+{
+	$ran = pg_test_php_run('define("PG_FUNCTIONS_DIR", $pg_dir); $calls = array();' . "\n" . <<<'PHP'
+function lang($text) { return is_array($text) ? $text['string'] : $text; }
+function h($text) { return $text; }
+function say($name, $what) { $GLOBALS['calls'][] = array($name, $what); }
+function ws_action_ok($data) { return array('ok' => $data); }
+function ws_action_error($message) { return array('error' => $message); }
+function ws_site_keeper() { return array('living' => true); }
+function ws_keeper_proposal($keeper, $mark, $now) { return ($mark === 'm1') ? array('plan' => array('assistant' => 'ai', 'report_to' => array('a@example.test'), 'report_channel' => 5, 'duties' => array(array('key' => 'a1', 'name' => 'One', 'can' => true), array('key' => 'b2', 'name' => 'Two', 'can' => false)))) : null; }
+function ws_keeper_plan_narrow($plan, $off) { $plan['duties'] = array_values(array_filter($plan['duties'], function ($duty) use ($off) { return ($off['duties'][$duty['key']] ?? null) !== true; })); return $plan; }
+function ws_scheduled_draft_addresses($list) { return array_values(array_filter($list, function ($one) { return strpos($one, '@') !== false; })); }
+function ws_scheduled_draft_int($value) { return (int) $value; }
+function ws_site_keeper_channel_refusal($viewer, $id) { return ($id > 0) ? '' : 'no channel'; }
+function ws_site_keeper_channel_assistant_refusal($assistant, $id) { return ($id === 9) ? 'not in it' : ''; }
+function ws_keeper_propose($viewer, $plan, $now) { say('propose', array($plan['report_to'], $plan['report_channel'], count($plan['duties']))); return array('ok' => true, 'error' => '', 'mark' => 'm2'); }
+function ws_model_agent_id_of($key) { return 0; }
+function ws_keeper_lists($viewer, $assistant, $model) { return array(); }
+function ws_keeper_allow($viewer, $mark, $off, $lists, $now, $trial, $on) { say('allow', array($mark, $off, $trial, $on)); return $GLOBALS['answer']; }
+function ws_keeper_setup_card_html($title, $help, $body, $foot) { return $body; }
+PHP
+	. "\n" . preg_replace('/^<\?php|^\s*require_once\([^;]*\);$/m', '', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allow.php')) . "\n" . <<<'PHP'
+$fine = array('ok' => true, 'error' => '', 'stopped' => array());
+$run = function ($request, $answer) { $GLOBALS['calls'] = array(); $GLOBALS['answer'] = $answer; return array(ws_keeper_allow_action(array('id' => 1), $request, 1000), $GLOBALS['calls']); };
+$good = array('mark' => 'm1', 'off' => array('duties' => array('a1' => array('publish' => true))), 'on' => array('a1'), 'trial' => true, 'report_to' => 'a@example.test', 'channel_id' => '5', 'plan' => array('mine'));
+echo json_encode(array(
+	'old'     => $run(array('mark' => 'm0') + $good, $fine),
+	'shape'   => $run(array('mark' => array('m1')) + $good, $fine),
+	'none'    => $run(array('off' => array('duties' => array('a1' => true))) + $good, $fine),
+	'typo'    => $run(array('report_to' => 'a@example.test, b') + $good, $fine),
+	'nobody'  => $run(array('report_to' => ' ') + $good, $fine),
+	'channel' => $run(array('channel_id' => 0) + $good, $fine),
+	'not_in'  => $run(array('channel_id' => 9) + $good, $fine),
+	'good'    => $run($good, $fine),
+	'moved'   => $run(array('report_to' => 'a@example.test, c@example.test', 'channel_id' => 6) + $good, array('ok' => false, 'error' => 'later')),
+	'stopped' => $run($good, array('stopped' => array('a1' => 'why')) + $fine),
+));
+PHP
+	);
+
+	if ($ran === null) {
+		return;
+	}
+
+	pg_assert_true(isset($ran['good']), substr((string) json_encode($ran), 0, 600));
+
+	foreach (array('old', 'shape', 'none', 'typo', 'nobody', 'channel', 'not_in') as $case) {
+		pg_assert_true(isset($ran[$case][0]['error']), $case);
+		pg_assert_same(array(), $ran[$case][1], $case . ': nothing is proposed or allowed');
+	}
+
+	pg_assert_same('Leave at least one duty on.', $ran['none'][0]['error'], 'one that cannot be done is no duty left on');
+	pg_assert_same(array(array('ok' => array('url' => 'site_keeper.php')), array(array('allow', array('m1', array('duties' => array('a1' => array('publish' => true))), true, array('a1'))))), $ran['good']);
+	pg_assert_same(array(array('propose', array(array('a@example.test', 'c@example.test'), 6, 2)), array('allow', array('m2', array('duties' => array('a1' => array('publish' => true))), true, array('a1')))), $ran['moved'][1], 'a new address is under the mark before it is allowed');
+	pg_assert_same(array('mark' => 'm2', 'error' => 'later'), $ran['moved'][0], 'and the page goes on with the mark that is good now');
+	pg_assert_contains('why', $ran['stopped'][0]['ok']['html'], 'a duty that does not start is not told as started');
+}

@@ -94,7 +94,7 @@ function test_workspace_ai_site_records_panel_right()
 	// At run time the key's scopes are narrowed to the asker as the API
 	// narrows a key to its owner, and the right is asked again.
 	$reader = workspace_ai_site_records_source('includes/workspace/record_ai_site.php', 'ws_record_site_reader');
-	pg_assert_contains('api_load_owner((int) $asker[\'id\'])', $reader);
+	pg_assert_contains('$owner = ws_ai_asker_owner($asker);', $reader, 'the asker\'s own account (site_keeper_actor.php)');
 	pg_assert_contains('ws_report_ai_scopes($owner)', $reader);
 	pg_assert_contains('api_has_scope($scopes, $info[$kind][\'scope\'])', $reader);
 	pg_assert_contains('ws_record_site_right($asker, $kind)', $reader);

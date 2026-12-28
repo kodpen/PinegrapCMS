@@ -17,7 +17,7 @@ description: A text an assistant writes for visitors waits for a person's press 
 
 ## What of Claude, application agents and MCP agents?
 - In a talk or a channel the site cannot know what they read, so their texts of these kinds always wait on a site with rules.
-- In a flow's job Claude's and an application agent's always wait too (`ws_content_rules_job_unseen()`): each holds a key of its own, whose calls without the job's token the job does not see. An MCP agent's job reads nothing of the site and does not wait.
+- In a flow's job Claude's and an application agent's always wait too (`ws_content_rules_job_unseen()`): each holds a key of its own, whose calls without the job's token the job does not see. An MCP agent's waits as words from outside (`job-outside-words-switch.md`).
 
 ## How does a job know what it read?
 - The mark is the job's, not the process's: `config.read_private` of `ws_assist_jobs`, set by `ws_content_rules_job_read()` after a tool of the job answered (a private call, a file of a message, a search that found a note), so it holds over the steps, requests and calls of the job and with no request open. (A long log folds its lines.) A new way to run a job's tools calls that function with the answer.
@@ -30,7 +30,7 @@ description: A text an assistant writes for visitors waits for a person's press 
 - The card of a change that a box would have applied says why it waits (`ws_content_rules_card_says()`).
 
 ## Where does it hold?
-- `ws_change_store_row()` marks the change (`rules_wait` in its `snapshot`, 1 for a private read, 2 for reads not seen, `ws_content_rules_stamp()`); emptying the rules later lifts nothing. `ws_change_apply()` refuses a marked one unless a person pressed, before it is taken; `ws_talk_leave_row_may()` leaves it out of a leave.
+- `ws_change_store_row()` marks the change (`rules_wait` in its `snapshot`, 1 private read, 2 reads not seen, 3 words from outside, `ws_content_rules_stamp()`); emptying the rules later lifts nothing. `ws_change_apply()` refuses a marked one unless a person pressed, before it is taken; `ws_talk_leave_row_may()` leaves it out of a leave.
 - What was read is noted where a tool runs (`ws_ai_tool_run()`) and kept in the conversation's state, so a read in an earlier step counts.
 - It judges proposals; a direct API route is governed by its own scope.
 

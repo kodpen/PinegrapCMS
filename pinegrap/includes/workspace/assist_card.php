@@ -99,6 +99,10 @@ function ws_assist_card_pill($state, $outcome, $counts, $made = false)
         return array('label' => lang('Made'), 'tone' => 'teal');
     }
 
+    if (($outcome === 'changed') && ((int) $counts['applied'] === 0) && ((int) ($counts['undone'] ?? 0) > 0)) {
+        return array('label' => lang('Undone'), 'tone' => 'gray');
+    }
+
     if ($outcome === 'changed') {
         return array('label' => lang(array('string' => '{var:1} change{suffix:1} applied', 'vars' => (int) $counts['applied'], 'suffix' => ws_assist_card_plural((int) $counts['applied']))), 'tone' => 'teal');
     }
@@ -192,10 +196,12 @@ function ws_assist_card_number($number)
 function ws_assist_card_stop_reason($log, $name = '')
 {
     $why = '';
+    $of = '';
 
     foreach ((array) $log as $line) {
         if ((string) ($line['kind'] ?? '') === 'stopped') {
             $why = (string) ($line['values']['why'] ?? '');
+            $of = (string) ($line['values']['of'] ?? '');
         }
     }
 
@@ -223,6 +229,15 @@ function ws_assist_card_stop_reason($log, $name = '')
 
         case 'run':
             return lang('The run was cancelled.');
+
+        case 'ceiling':
+            return ($of === 'records') ? lang('It stopped at its ceiling of opened records.') : (($of === 'calls') ? lang('It stopped at its ceiling of tool calls.') : lang('It stopped at its ceiling of tokens.'));
+
+        case 'share':
+            return lang('The Site keeper used its share of the day\'s tokens.');
+
+        case 'paused':
+            return lang('The Site keeper was paused.');
     }
 
     return lang('The job ended before its list did.');
@@ -281,7 +296,8 @@ function ws_assist_card_tile($type, $question = false)
  * @param array   $entries change id => ws_changes_map() entry for this reader
  * @param array   $reader  sees (record type => bool), closed (record type => ids
  *                         not theirs to open), may_stop, run_url, actor (name),
- *                         stopped_by (name)
+ *                         stopped_by (name), design (the sentence on a
+ *                         page design that waits for others)
  * @param int     $now
  * @return array
  */
@@ -363,6 +379,15 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
         }
 
         foreach ($by_record[$type . ':' . (int) $item['record_id']] ?? array() as $change) {
+            // Its buttons stand under the card (assist_design.php).
+            if ((string) $change['record_type'] === 'page_design') {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
+                $design = ws_assist_design_card_row($title, $change) + array('closed' => !$seen);
+                $design['line'] .= ($seen && ($says = ws_assist_design_waits_says($change))) ? ' · ' . $says : '';
+                $card['rows'][] = $design;
+                continue;
+            }
+
             $entry = $entries[(int) $change['id']] ?? null;
 
             if (is_array($entry) && isset($edited[(int) $change['id']])) {
@@ -492,8 +517,11 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
         $approve = 0;
         $dismiss = 0;
         $asked = 0;
+        $designs = 0;
 
         foreach ((array) $changes as $change) {
+            $designs += (((string) $change['record_type'] === 'page_design') && ((string) $change['status'] === 'pending')) ? 1 : 0;
+
             if (in_array((string) $change['status'], array('pending', 'applying'), true)) {
                 $entry = $entries[(int) $change['id']] ?? array();
                 // One asked every time is answered on its own row, never by
@@ -510,18 +538,24 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
         $card['foot']['time_left'] = ws_assist_card_time_left((int) ($job['decide_until'] ?? 0), $now);
 
         // What the reader may not decide waits for the person the flow runs
-        // for, and says so.
-        if (($approve === 0) && ($dismiss === 0) && ($asked === 0)) {
+        // for, and says so; a page's design for whoever may change the page.
+        $pending = (int) $counts['pending'] - $designs;
+
+        if (($pending > 0) && ($approve === 0) && ($dismiss === 0) && ($asked === 0)) {
             $card['foot']['others'] = lang(array('string' => 'Waiting for {var:1} to decide.', 'vars' => ((string) ($reader['actor'] ?? '') !== '') ? (string) $reader['actor'] : lang('the person the flow runs for')));
-        } elseif (($approve + $asked) < (int) $counts['pending']) {
-            $card['foot']['others'] = lang(array('string' => '{var:1} of them wait for another person.', 'vars' => (int) $counts['pending'] - $approve - $asked));
+        } elseif (($approve + $asked) < $pending) {
+            $card['foot']['others'] = lang(array('string' => '{var:1} of them wait for another person.', 'vars' => $pending - $approve - $asked));
         }
+
+        $card['foot']['others'] = trim($card['foot']['others'] . ' ' . (string) ($reader['design'] ?? ''));
 
         return $card;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_words.php');
+
     if ($state === 'empty') {
-        $summary = ($list || empty($reader['told']) || !ws_assist_records_open($reader, $items)) ? '' : ws_assist_two_sentences((string) ($job['summary'] ?? ''));
+        $summary = ($list || empty($reader['told']) || !ws_assist_records_open($reader, $items)) ? '' : ws_assist_words_short($job);
         $card['line'] = ($summary !== '') ? $summary : (($unsaved !== '') ? '' : lang('There was nothing to look at in this run.'));
         $card['line'] = trim($unsaved . ' ' . $card['line']);
         $card['foot']['run_url'] = (string) ($reader['run_url'] ?? '');
@@ -537,7 +571,7 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
     } elseif (!$list && (empty($reader['told']) || !ws_assist_records_open($reader, $items))) {
         $card['line'] = ((string) ($job['summary'] ?? '') !== '') ? lang('It read records you may not open, so what it wrote is not shown.') : '';
     } elseif (!$list) {
-        $card['line'] = ws_assist_two_sentences((string) ($job['summary'] ?? ''));
+        $card['line'] = ws_assist_words_short($job);
     }
 
     // One that was cut after it changed something says so too.
@@ -578,7 +612,7 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
 
     $card['foot']['stats'] = implode(' · ', $stats);
     $card['foot']['run_url'] = (string) ($reader['run_url'] ?? '');
-    $card['foot']['undo_run'] = ws_assist_undo_run_count($changes, $entries);
+    $card['foot']['undo_run'] = ws_assist_undo_run_count($changes, $entries) + (int) ($reader['design_undo'] ?? 0);
 
     return $card;
 }
@@ -636,6 +670,12 @@ function ws_assist_card_change_row($state, $title, $type, $change, $entry, $sees
     // Pressed once and left waiting, as a picture of it could not be put.
     if (($status === 'pending') && $sees && ((string) ($change['error'] ?? '') !== '')) {
         $row['line'] = lang(array('string' => 'Not applied yet: {var:1}', 'vars' => (string) $change['error'])) . (($row['line'] !== '') ? ' · ' . $row['line'] : '');
+    }
+
+    // Why it waits for a person though the box applies (content_rules.php),
+    // or how far it reaches.
+    if ($pending && $sees && ((string) ($entry['note'] ?? '') !== '')) {
+        $row['line'] .= (($row['line'] !== '') ? ' · ' : '') . (string) $entry['note'];
     }
 
     // What the press does beside: an upload it deletes for good, who does
@@ -948,6 +988,7 @@ function ws_assist_cards_map($viewer, $ids, $changes)
     }, $jobs);
     $items = array();
     $proposed = array();
+    $designed = array();
 
     // The records are named as the reader may read them now, those of every
     // card of the page together.
@@ -964,6 +1005,16 @@ function ws_assist_cards_map($viewer, $ids, $changes)
         $proposed[(int) $change['assist_job_id']][] = $change;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
+
+    $by_id = array_column($jobs, null, 'id');
+
+    foreach (ws_assist_design_rows($job_ids) as $change) {
+        $change['approvals'] = ($change['status'] === 'pending') ? ws_assist_design_approvals($by_id[$change['assist_job_id']], -$change['id'])['label'] : '';
+        $proposed[$change['assist_job_id']][] = $change;
+        $designed[$change['assist_job_id']][] = $change;
+    }
+
     $types = function_exists('ws_change_types') ? ws_change_types() : array();
     $sees = array();
 
@@ -973,6 +1024,7 @@ function ws_assist_cards_map($viewer, $ids, $changes)
 
     $now = time();
     $out = array();
+    $cards = array();
     $made = array();
 
     // The files every card's job made, by the reader's right on each
@@ -1021,6 +1073,8 @@ function ws_assist_cards_map($viewer, $ids, $changes)
         $reader['sees'] = $sees;
         $reader['closed'] = ws_assist_card_closed($viewer, $job, $items[(int) $job['id']] ?? array());
         $reader['answers'] = array();
+        $reader['design_undo'] = isset($designed[(int) $job['id']]) ? count(ws_assist_design_undo_ids($viewer, $job)) : 0;
+        $reader['design'] = ws_assist_design_waits($viewer, $designed[(int) $job['id']] ?? array(), $job);
         $reader['told'] = ws_assist_told($viewer, $job);
 
         // Who answers each open question (assist_answers.php).
@@ -1067,14 +1121,22 @@ function ws_assist_cards_map($viewer, $ids, $changes)
             $card['base'] = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/';
         }
 
+        $cards[$message_id] = $card;
         $out[$message_id] = array(
             'job_id'  => (int) $job['id'],
             'state'   => $card['state'],
             'flow'    => (string) ($config['flow_name'] ?? ''),
             'open'    => in_array($card['state'], array('working', 'waiting'), true),
-            'html'    => ws_assist_card_html($card),
+            'html'    => '',
             'changes' => (object) $entries,
         );
+    }
+
+    // A tagged record is named as the reader may read it (assist_words.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_words.php');
+
+    foreach (ws_assist_words_named($viewer, $cards) as $message_id => $card) {
+        $out[$message_id]['html'] = ws_assist_card_html($card);
     }
 
     return $out;
@@ -1436,6 +1498,8 @@ function ws_assist_decide_all_text($apply, $done, $left, $failed, $waiting = 0, 
  * Undo this run (the done card and the job record): every change the job
  * applied that is still open is undone through ws_agent_change_undo() and
  * its checks, newest first, so a record changed twice goes back in order.
+ * The records it made go last: a new page's publishing is applied inside the
+ * page's own write and can carry the older time of the two.
  * One the check refuses (the record changed since, no right) is counted
  * with its reason.
  *
@@ -1458,12 +1522,25 @@ function ws_assist_undo_run($viewer, $job_id)
     $done = 0;
 
     foreach ((array) db_items("SELECT * FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND status = 'applied' AND applied_by_kind = 'assist'
-            ORDER BY decided_at DESC, id DESC") as $change) {
+            ORDER BY (action = 'create'), decided_at DESC, id DESC") as $change) {
         if (!ws_agent_undo_open($change, $now)) {
             continue;
         }
 
         $undone = ws_agent_change_undo($viewer, (int) $change['id']);
+
+        if ($undone['ok']) {
+            $done++;
+        } else {
+            $reasons[] = (string) $undone['error'];
+        }
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
+
+    foreach (ws_assist_design_undo_ids($viewer, $job) as $id) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
+        $undone = pg_design_ai_ws_action($viewer, 'revert', $id);
 
         if ($undone['ok']) {
             $done++;
@@ -1504,7 +1581,9 @@ function ws_assist_undo_run_offered($viewer, $job)
             && ws_change_allowed($viewer, (string) $change['record_type'], (int) $change['record_id'])) ? 1 : 0;
     }
 
-    return $count;
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
+
+    return $count + count(ws_assist_design_undo_ids($viewer, $job));
 }
 
 /**

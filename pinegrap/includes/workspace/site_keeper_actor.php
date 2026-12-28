@@ -46,13 +46,18 @@ function ws_site_keeper_acts($keeper)
  */
 function ws_site_keeper_viewer()
 {
-    if (!ws_site_keeper_acts(ws_site_keeper())) {
+    $keeper = ws_site_keeper();
+
+    if (!ws_site_keeper_acts($keeper)) {
         return null;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_channel.php');
+    $channel_id = (int) ($keeper['report']['channel_id'] ?? 0);
+
     // Neither the site's settings nor people nor designs' reviews are ever
     // in a permission.
-    return array('users' => false, 'designs' => false) + ws_viewer_rights(array(
+    return array('users' => false, 'designs' => false, 'report_channel' => (ws_site_keeper_channel_refusal(null, $channel_id) === '') ? $channel_id : 0) + ws_viewer_rights(array(
         'id'       => PG_SITE_KEEPER_ID,
         'role'     => 2,
         'member'   => true,
@@ -74,6 +79,51 @@ function ws_site_keeper_user_row()
     $viewer = ws_site_keeper_viewer();
 
     return $viewer ? array('id' => $viewer['id'], 'username' => lang('Site keeper'), 'email_address' => '', 'role' => $viewer['role'], 'timezone' => '') : null;
+}
+
+/**
+ * Whether a tool of a keeper's run runs in this moment (ws_keeper_tool_run()).
+ *
+ * @param bool|null $set
+ * @return bool
+ */
+function ws_site_keeper_reading($set = null)
+{
+    static $on = false;
+    $on = ($set === null) ? $on : (bool) $set;
+
+    return $on;
+}
+
+/**
+ * Who asks, as the reading tools hand them to the Site API's own readers
+ * (api_load_owner()): a person by their account, the keeper by what it holds
+ * as a run's actor, and only while a tool of its run runs. An application, a
+ * key or a device is never the keeper's: those ask api_load_owner(), which
+ * finds no account.
+ *
+ * @param array $asker ws_viewer()
+ * @return array|null
+ */
+function ws_ai_asker_owner($asker)
+{
+    if (!pg_user_id_is_keeper($asker['id'] ?? 0)) {
+        return api_load_owner((int) $asker['id']);
+    }
+
+    $viewer = ws_site_keeper_reading() ? ws_site_keeper_viewer() : null;
+
+    if (!$viewer) {
+        return null;
+    }
+
+    $owner = array('id' => $viewer['id'], 'username' => lang('Site keeper'), 'role' => $viewer['role']);
+
+    foreach (array('ecommerce', 'contacts', 'forms', 'calendars', 'emails', 'erp', 'erp_cash') as $right) {
+        $owner['manage_' . $right] = !empty($viewer[$right]);
+    }
+
+    return $owner;
 }
 
 /**
@@ -116,6 +166,16 @@ function ws_site_keeper_told()
         return array($by);
     }
 
+    return ws_site_keeper_administrators();
+}
+
+/**
+ * The administrators whose accounts are open.
+ *
+ * @return int[]
+ */
+function ws_site_keeper_administrators()
+{
     $people = array();
 
     foreach (ws_team_members() as $person) {

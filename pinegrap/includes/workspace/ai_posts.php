@@ -623,7 +623,8 @@ function ws_ai_posts_caller($asker, $scope)
         return array('error' => ws_ai_posts_scope_refusal($scope, false), 'lacks' => 'app');
     }
 
-    $owner = api_load_owner((int) $asker['id']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_actor.php');
+    $owner = ws_ai_asker_owner($asker);
 
     if ($owner === null) {
         return array('error' => 'The person who asked is no longer an active user.', 'lacks' => 'person');
@@ -1036,7 +1037,10 @@ function ws_ai_posts_tool_run($row, &$state, $name, $args, $asker)
             }, ARRAY_FILTER_USE_KEY);
         }
 
-        return array('homes' => $list, 'note' => ws_ai_posts_homes_note(count($list)));
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_cover.php');
+        $cover = ws_change_cover_homes_told($homes);
+
+        return array('homes' => $list, 'note' => ws_ai_posts_homes_note(count($list))) + (($cover !== '') ? array('cover' => $cover) : array());
     }
 
     $id = is_scalar($args['home'] ?? null) ? (int) $args['home'] : 0;
@@ -1091,6 +1095,15 @@ function ws_ai_posts_tool_run($row, &$state, $name, $args, $asker)
     }
 
     $values = is_array($args['values'] ?? null) ? $args['values'] : null;
+    $apart = null;
+
+    // A picture the form does not take is proposed for the draft below.
+    if ($home['kind'] !== 'page') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_cover.php');
+        $apart = ws_change_cover_apart($asker, $caller, $home, $values);
+        $values = $apart['values'];
+    }
+
     $written = ws_ai_posts_save($asker, $caller, $home, $values);
 
     if (!empty($written['error'])) {
@@ -1104,8 +1117,13 @@ function ws_ai_posts_tool_run($row, &$state, $name, $args, $asker)
 
     $record = ws_ai_rt_posts($asker, $home['kind'], array(array('id' => $post['id'])))[0];
     ws_ai_rt_seen($state, $record);
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_cover.php');
-    $cover = (($home['kind'] === 'page') || !isset($record['change'])) ? '' : ws_change_cover_draft_told($home['__fields'], $values, (int) $post['id']);
+    $cover = '';
+
+    if ($apart && isset($record['change'])) {
+        $cover = ws_change_cover_drafted($row, $state, $home['__fields'], $apart, (int) $post['id']);
+    } elseif ($apart && ($apart['pictures'] || $apart['lost'])) {
+        $cover = 'The draft was saved without its picture, and the person may not change it here: say so, and that whoever may sets the picture on the draft\'s screen.';
+    }
 
     return array('drafted' => true) + $record + array(
         'visible' => $written['visible'],

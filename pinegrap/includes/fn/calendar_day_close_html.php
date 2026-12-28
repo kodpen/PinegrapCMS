@@ -161,25 +161,26 @@ function pg_calendar_day_close_pick_html(array $list, $calendar = '')
     $date_format = pg_sw_default_date_format('date');
     $time_format = pg_calendar_event_notice_time_format();
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_month.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
     pg_event_ticket_kind_rows(array_column($list['dates'], 'event_id'));
 
     foreach ($list['dates'] as $i => $date) {
         $line = pg_calendar_day_close_hours($date, $date_format, $time_format);
-        $mark = $date['published'] ? '' : pg_calendar_unpublished_mark();
+        $mark = $date['published'] ? '' : pg_calendar_state_pills_html(array('unpublished' => lang('Not published')));
 
         if ($date['state'] === 'open') {
             $open[] = $date;
             $line .= ' · ' . lang(array('string' => 'Places reserved: {var:1}', 'vars' => array(pg_format_number(pg_calendar_event_places_reserved($date['event_id'], $date['number'], $date['shared']), 0))));
             $rows .= '<li class="pg-list-row pg-dc-row"><input type="checkbox" class="pg-checkbox" id="pg_dc_' . $i . '" value="' . h($date['key']) . '" data-dc-date checked>'
-                . '<label class="pg-list-row-main" for="pg_dc_' . $i . '"><span class="pg-list-row-title">' . $mark . h($date['name']) . '</span><span class="pg-list-row-text">' . h($line) . '</span></label></li>';
+                . '<label class="pg-list-row-main" for="pg_dc_' . $i . '"><span class="pg-list-row-title">' . h($date['name']) . $mark . '</span><span class="pg-list-row-text">' . h($line) . '</span></label></li>';
             continue;
         }
 
         $why = ($date['state'] === 'over')
             ? h(lang('Already over.'))
             : h(lang('It has only this one date, so it is not closed here.')) . ' <a href="edit_calendar_event.php?id=' . (int) $date['event_id'] . '">' . h(lang('Open the event')) . '</a>';
-        $rows .= '<li class="pg-list-row pg-dc-row"><span class="pg-dc-none" aria-hidden="true"></span><div class="pg-list-row-main"><span class="pg-list-row-title">' . $mark . h($date['name']) . '</span>'
+        $rows .= '<li class="pg-list-row pg-dc-row"><span class="pg-dc-none" aria-hidden="true"></span><div class="pg-list-row-main"><span class="pg-list-row-title">' . h($date['name']) . $mark . '</span>'
             . '<span class="pg-list-row-text">' . h($line) . ' · ' . $why . '</span></div></li>';
     }
 

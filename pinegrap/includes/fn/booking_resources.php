@@ -161,9 +161,10 @@ function pg_booking_row_write($booking_id, $write, $locked)
  * @param int   $until
  * @param int   $now
  * @param int   $except a booking id whose own resources are not busy
+ * @param array|null $all pg_booking_resources(), read already
  * @return array the service with needs and needs_busy, as it was without needs
  */
-function pg_booking_service_with_needs($service, $from, $until, $now, $except = 0)
+function pg_booking_service_with_needs($service, $from, $until, $now, $except = 0, $all = null)
 {
     $needs = pg_booking_service_needs(array((int) $service['id']));
 
@@ -173,10 +174,27 @@ function pg_booking_service_with_needs($service, $from, $until, $now, $except = 
 
     $service['needs'] = $needs[(int) $service['id']];
     $ids = array_values(array_unique(array_merge(...array_values($service['needs']))));
-    $resources = array_filter(pg_booking_resources(), function ($resource) use ($ids) {
+    $resources = array_filter(($all === null) ? pg_booking_resources() : $all, function ($resource) use ($ids) {
         return in_array((int) $resource['id'], $ids, true);
     });
     $service['needs_busy'] = pg_booking_resource_busy($resources, pg_booking_resource_rows($ids, $from, $until, $service, $except), $now, new DateTimeZone(date_default_timezone_get()));
+
+    return $service;
+}
+
+/**
+ * A service with the length a booking of it was made for, whatever the
+ * service's length is now. Pure.
+ *
+ * @param array $service with length_minutes
+ * @param array $booking with start_at, end_at
+ * @return array
+ */
+function pg_booking_service_as_booked($service, $booking)
+{
+    if (pg_booking_end_at($booking['start_at'], $service['length_minutes']) !== (int) $booking['end_at']) {
+        $service['length_minutes'] = (int) (((int) $booking['end_at'] - (int) $booking['start_at']) / 60);
+    }
 
     return $service;
 }
@@ -426,6 +444,27 @@ function pg_booking_resource_uses($booking_ids)
     }
 
     return $uses;
+}
+
+/**
+ * The resources some bookings took.
+ *
+ * @param array $where sql (a condition on bookings) and params, as
+ *                     pg_booking_agenda_rows_where() answers
+ * @return int[]
+ */
+function pg_booking_resources_booked($where)
+{
+    $ids = array();
+    $result = pg_booking_resources_ready()
+        ? db_q('SELECT DISTINCT booking_resource_uses.resource_id FROM bookings INNER JOIN booking_resource_uses ON booking_resource_uses.booking_id = bookings.id WHERE ' . $where['sql'], $where['params'])
+        : false;
+
+    while ($result && ($row = mysqli_fetch_assoc($result))) {
+        $ids[] = (int) $row['resource_id'];
+    }
+
+    return $ids;
 }
 
 /**

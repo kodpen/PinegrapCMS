@@ -1000,7 +1000,7 @@
                 return;
             }
 
-            label = t('clipTransitionOpen').replace('{name}', self.layerName(o));
+            label = t('clipTransitionOpen').replace('{name}', function () { return self.layerName(o); });
             lane.appendChild(el('button', { type: 'button', class: 'pgie-cliptr' + (tr ? ' on' : ''), style: 'left: ' + pct(M.clipSpan(next).from, end), title: label, 'aria-label': label, onpointerdown: function (e) {
                 e.stopPropagation();
             }, onclick: function (e) {

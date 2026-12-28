@@ -2026,6 +2026,9 @@ function pg_panel_designer($request, $action)
             }
             $pc_device = (isset($request['device']) && is_string($request['device'])) ? $request['device'] : '';
             $pc_window = pg_page_clicks_designer_window(time());
+            $pc_figures = pg_page_clicks_page($pc_page, $pc_window[0], $pc_window[1], $pc_device);
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_trouble.php');
+            $pc_figures['trouble'] = pg_page_trouble_page($pc_page, $pc_window[0], $pc_window[1], $pc_device, $pc_figures['views']);
             if (!defined('PG_API_PANEL')) {
                 define('PG_API_PANEL', true);
             }
@@ -2035,8 +2038,7 @@ function pg_panel_designer($request, $action)
             respond(array(
                 'status' => 'success',
                 'on'     => pg_page_clicks_switch_on(),
-                'page'   => api_page_clicks_page_present($pc_page, (string)$pc_name,
-                    pg_page_clicks_page($pc_page, $pc_window[0], $pc_window[1], $pc_device)),
+                'page'   => api_page_clicks_page_present($pc_page, (string)$pc_name, $pc_figures),
             ));
             break;
 

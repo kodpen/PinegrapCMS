@@ -22,7 +22,7 @@
     pgDash.renderers = pgDash.renderers || {};
 
     function fill(text, value) {
-        return String(text || "").replace("{var:1}", value);
+        return String(text || "").replace("{var:1}", function () { return value; });
     }
 
     function button(className, text, label) {

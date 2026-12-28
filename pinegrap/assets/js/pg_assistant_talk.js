@@ -202,6 +202,9 @@
         return img;
     }
 
+    // This page among the browser's tabs, in what a talk tells the others.
+    var PAGE = String(Math.random());
+
     // The words and file a writing box held when its picker chose the other
     // assistant, by the holder's id, until that talk's box takes them.
     var drafts = {};
@@ -252,6 +255,32 @@
 
         return out.sort(function (a, b) {
             return a.id - b.id;
+        });
+    }
+
+    // The lines with every design's card as it is now: what the arrived ones
+    // say of a file, one they drew or an earlier answer's they changed
+    // (redrawn), goes on each line that holds it. The card stays where it
+    // stands and a line without a change stays the same object.
+    function designsNow(lines, arrived) {
+        var now = {};
+
+        arrived.slice().sort(function (a, b) {
+            return a.id - b.id;
+        }).forEach(function (line) {
+            (line.designs || []).concat(line.redrawn || []).forEach(function (card) {
+                now[card.file_id] = card;
+            });
+        });
+
+        return lines.map(function (line) {
+            var old = (line.designs || []).some(function (card) {
+                return now[card.file_id] && (now[card.file_id] !== card);
+            });
+
+            return !old ? line : Object.assign({}, line, {designs: line.designs.map(function (card) {
+                return now[card.file_id] || card;
+            })});
         });
     }
 
@@ -319,7 +348,7 @@
             return null;
         }
 
-        var lines = data.lines || [];
+        var lines = designsNow(data.lines || [], data.lines || []);
         var earlier = !!data.earlier;
         var running = !!data.running;
         // Read on for what is made in the background alone: a video, the
@@ -386,6 +415,8 @@
         // a new one began elsewhere while this talk was out of sight.
         var floor = Number(data.floor) || 0;
         var stale = false;
+        // Was this tab out of sight since it last looked at the talk?
+        var away = document.hidden;
         var conversations = null;
         // The conversation this one goes on from: {key, label}.
         var continued = data.continued || null;
@@ -903,7 +934,7 @@
                 chip.type = "button";
                 chip.appendChild(el("span", "pg-assistant-react-emoji", group.emoji));
                 chip.appendChild(el("span", "pg-assistant-react-count", String(group.count)));
-                chip.title = String(words.reacted_by || "").replace("{who}", (group.who || []).join(", ")).replace("{e}", group.emoji);
+                chip.title = String(words.reacted_by || "").replace("{who}", function () { return (group.who || []).join(", "); }).replace("{e}", group.emoji);
                 chip.setAttribute("aria-label", chip.title);
                 chip.setAttribute("aria-pressed", group.mine ? "true" : "false");
                 if (item.can_react) {
@@ -1587,7 +1618,7 @@
                     if (cards) {
                         cards.told(cards.cardsOf(lines), cards.cardsOf(got.lines));
                     }
-                    lines = merge(got.lines || [], lines);
+                    lines = designsNow(merge(got.lines || [], lines), got.lines || []);
                     draw(false);
                     resolve();
                     tellTabs();
@@ -1845,7 +1876,7 @@
                 // A line that asked is being edited: the assistant waits.
                 if (held) {
                     wait.appendChild(icon("bi-pencil"));
-                    wait.appendChild(el("span", "", String(words.edit_waiting || "").replace("{name}", held)));
+                    wait.appendChild(el("span", "", String(words.edit_waiting || "").replace("{name}", function () { return held; })));
                 } else if (waitsFor) {
                     wait.appendChild(icon("bi-hourglass-split"));
                     wait.appendChild(el("span", "", waitsFor));
@@ -2067,6 +2098,9 @@
         if (window.pgAssistantPlans && data.plans) {
             pgAssistantPlans.attach({holder: holder, plans: data.plans, send: send});
         }
+        if (window.pgAssistantPlans && data.past) {
+            pgAssistantPlans.attach({holder: holder, plans: data.past, send: send});
+        }
 
         // The list of the conversations before, in the talk's place.
         if (window.pgAssistantConversations) {
@@ -2212,7 +2246,7 @@
                     return;
                 }
 
-                lines = got.lines || [];
+                lines = designsNow(got.lines || [], got.lines || []);
                 earlier = !!got.earlier;
                 running = !!got.running;
                 resting = !!got.resting;
@@ -2431,7 +2465,7 @@
                 if (cards) {
                     cards.told(cards.cardsOf(lines), cards.cardsOf(fresh));
                 }
-                lines = merge(lines, got.lines || []);
+                lines = designsNow(merge(lines, got.lines || []), got.lines || []);
                 takeMarks(got.added);
                 if (began === asks) {
                     running = !!got.running;
@@ -2488,6 +2522,31 @@
             }
         }
 
+        // The answer that spoke last of each design none of the open ones
+        // speaks of, as many as a reading still takes: read again with them,
+        // never on their own, for a version saved or taken back elsewhere.
+        function drawnOn(open) {
+            var known = {};
+            var more = [];
+
+            lines.slice().reverse().sort(function (a, b) {
+                return (open.indexOf(b.id) >= 0) - (open.indexOf(a.id) >= 0);
+            }).forEach(function (item) {
+                var files = (item.designs || []).concat(item.redrawn || []).filter(function (card) {
+                    return !known[card.file_id];
+                });
+
+                files.forEach(function (card) {
+                    known[card.file_id] = true;
+                });
+                if (files.length && (open.indexOf(item.id) < 0)) {
+                    more.push(item.id);
+                }
+            });
+
+            return more.slice(0, Math.max(0, 20 - open.length));
+        }
+
         // The answers with something left to decide, read again: another tab
         // may have decided them, or carried the job on. Nothing is started
         // here. always: also with nothing open, for the lines another tab
@@ -2516,7 +2575,7 @@
             refreshing = true;
             var before = JSON.stringify(lines);
             var since = written;
-            send({action: "assistant_talk_sync", assistant: assistant.key, after_id: newest(), again: open.join(","), questions: stack ? stack.stamp() : ""}).done(function (answer) {
+            send({action: "assistant_talk_sync", assistant: assistant.key, after_id: newest(), again: open.concat(drawnOn(open)).join(","), questions: stack ? stack.stamp() : ""}).done(function (answer) {
                 var got = (answer && answer.status === "success" && answer.data) ? answer.data : null;
 
                 if (got && moved(got)) {
@@ -2532,7 +2591,8 @@
                 }
                 caughtUp = since;
 
-                var after = merge((got.again || []).concat(got.lines || []), lines);
+                var brought = (got.again || []).concat(got.lines || []);
+                var after = designsNow(merge(brought, lines), brought);
                 running = !!got.running;
                 resting = !!got.resting;
                 work = got.work || [];
@@ -2572,9 +2632,9 @@
             return true;
         }
 
-        // The tabs of one browser tell each other of a decision and of a New
-        // conversation; a tab entered again looks for itself (another
-        // browser, a phone).
+        // The tabs of one browser tell each other of a decision, of a New
+        // conversation and of a line sent; a tab entered again looks for
+        // itself (another browser, a phone).
         var tabs = (!opts.send && window.BroadcastChannel) ? new window.BroadcastChannel("pg_assistant_talk") : null;
 
         function tellTabs() {
@@ -2591,6 +2651,12 @@
                     return;
                 }
                 if (event.data === assistant.key) {
+                    refresh();
+                }
+                // Out of sight or shut it is read when shown. A window of
+                // this page tells its column itself (leave()).
+                if (event.data && (event.data.wrote === assistant.key) && (event.data.page !== PAGE) && live && !document.hidden) {
+                    written++;
                     refresh();
                 }
                 if (event.data && (event.data.began === assistant.key)) {
@@ -2610,11 +2676,19 @@
                 return;
             }
             if (document.hidden) {
+                away = true;
                 return;
+            }
+            // Entered after it was out of sight, it is behind until it has
+            // read once: another tab may have written into the talk.
+            var entered = away;
+            away = false;
+            if (entered) {
+                written++;
             }
             if (stale && live) {
                 reopen();
-            } else {
+            } else if (entered || !refreshing) {
                 refresh();
             }
         }
@@ -2629,7 +2703,7 @@
                 var got = (answer && answer.status === "success" && answer.data) ? answer.data : null;
 
                 if (got) {
-                    lines = merge(got.lines || [], lines);
+                    lines = designsNow(merge(got.lines || [], lines), got.lines || []);
                     earlier = !!got.earlier;
                     draw(true);
                     takeQuestions(got, true);
@@ -2794,9 +2868,10 @@
                     replyTo = null;
                     drawReply();
                 }
-                // The job went on: a tab that still offers it reads it.
-                if (continues) {
-                    tellTabs();
+                // The other tabs show it; a job that went on is offered no
+                // more in this page's other window either.
+                if (tabs) {
+                    tabs.postMessage({wrote: assistant.key, page: continues ? "" : PAGE});
                 }
                 if (sent.claude) {
                     send({action: "ws_claude_kick"});
@@ -2962,6 +3037,10 @@
                 refresh();
             },
             resume: function () {
+                // Opened again: another tab may have written meanwhile.
+                if (!live) {
+                    written++;
+                }
                 live = true;
                 // Drawn while the column was shut, the about line measured
                 // nothing.

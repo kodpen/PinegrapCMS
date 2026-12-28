@@ -18,6 +18,8 @@
  * table: remove to wishlist.php, add to cart to catalog_detail.php (the
  * catalog cards' form), both with the session token.
  *
+ * Loaded by pg_widget_load('wishlist') (includes/fn/widget_load.php).
+ *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
  * @copyright   2017–2026 Kodpen
@@ -392,57 +394,6 @@ function pg_wishlist_widget_html($tree, $widget_id, $rows, $ctx)
 }
 
 /**
- * The address of the first page carrying a Favourites widget the visitor
- * may open, '' when there is none: the My Account link
- * (^^__my_account_wishlist_url^^). Like the other account links, a page of
- * the design being drawn comes first, then one of the published design.
- *
- * @return string
- */
-function pg_wishlist_widget_page_url()
-{
-    // page_tree_json arrived with the multi-page editor; before that upgrade
-    // no designed page can carry a widget.
-    if (function_exists('pg_multi_page_design_ready') && !pg_multi_page_design_ready()) {
-        return '';
-    }
-
-    $name = _pg_sw_open_widget_page_name('wishlist', _pg_sw_preferred_style_ids());
-
-    return ($name === '') ? '' : (defined('PATH') ? PATH : '/') . encode_url_path($name);
-}
-
-/**
- * Where the empty list's shop link goes: the page the settings name, else
- * the first designed page carrying a catalog widget the visitor may open,
- * else the legacy catalog page outside the Recycle Bin. '' when the site has
- * none: the link drops.
- *
- * @param mixed $page_ref cfg shop_page_id
- * @return string
- */
-function pg_wishlist_widget_shop_url($page_ref)
-{
-    $url = _pg_member_page_url(is_scalar($page_ref) ? (int)$page_ref : 0);
-
-    if ($url !== '') {
-        return $url;
-    }
-
-    if (!function_exists('pg_multi_page_design_ready') || pg_multi_page_design_ready()) {
-        $name = _pg_sw_open_widget_page_name('catalog_listing');
-
-        if ($name !== '') {
-            return (defined('PATH') ? PATH : '/') . encode_url_path($name);
-        }
-    }
-
-    $legacy = pg_page_type_live_row('catalog', 'page_name');
-
-    return $legacy ? (defined('PATH') ? PATH : '/') . encode_url_path((string)$legacy['page_name']) : '';
-}
-
-/**
  * Whether the page is drawn for nobody's visit: for the search index
  * (update_search_index.php, which runs as the manager who started it), for
  * the SEO score or the editor's preview (pg_seo_rendering()), or as the body
@@ -618,6 +569,7 @@ function _render_system_widget_wishlist($tree_json, $widget_id, $cfg = array(), 
     // A product put in the cart from here comes back with ?cart_added=: the
     // catalog's notice says so and links to the cart.
     if ($rows) {
+        pg_widget_load('catalog');
         $html .= pg_sw_cart_toast_script('', pg_sw_cart_url(0));
     }
 

@@ -39,5 +39,6 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_allowance.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_memory.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_feedback.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_questions.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_past.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_permission_needs.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_studio_records.php');

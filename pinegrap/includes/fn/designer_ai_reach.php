@@ -159,6 +159,11 @@ function pg_design_ai_talk_card($proposal, $revertible, $decided, $open_url, $ma
             : lang(array('string' => '{var:1} changes on {var:2}', 'vars' => array($count, $page)));
     }
 
+    // Which designs show it, when that is not the open one alone.
+    if ((string) ($proposal['designs_told'] ?? '') !== '') {
+        $texts[] = (string) $proposal['designs_told'];
+    }
+
     // The rules of the page's CSS that go, change and are added; the ones
     // that go stand by name, a long list after the other lines.
     $rules = array();

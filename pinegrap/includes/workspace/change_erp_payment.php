@@ -11,7 +11,8 @@
  * invoice's is never converted and a sum above the open amount is never left
  * on the account. The day, the method, the rate and the text that were not
  * given are filled in and kept with the proposal, so the card shows what will
- * be stored. The invoice of an order is paid on the order.
+ * be stored. The invoice of an order that waits for its own payment is paid on
+ * the order; every other follows the receipt's screen.
  *
  * Loaded with require_once where a payment is proposed, shown or applied.
  *
@@ -43,20 +44,118 @@ function ws_erp_payment_refused($viewer, $type, $action)
 }
 
 /**
- * Why no payment can be recorded against an invoice as it stands, or ''.
+ * The order an invoice is of, or null.
+ *
+ * @param array $invoice the erp_invoices row
+ * @return array|null
+ */
+function ws_erp_payment_order($invoice)
+{
+    $order_id = (int) ($invoice['order_id'] ?? 0);
+    $order = ($order_id > 0) ? db_item("SELECT * FROM orders WHERE id = '" . $order_id . "'") : null;
+
+    return is_array($order) ? $order : null;
+}
+
+/**
+ * Why the payment of an invoice is its order's to record, or '': the order
+ * waits for it on its own screen, which also tells the buyer. A counter sale
+ * to be collected later never waits there; its payment is recorded here.
+ *
+ * @param array $invoice the erp_invoices row
+ * @param bool  $names   the answer may name the order and link the invoice:
+ *                       the asker has the right to orders and no guest reads it
+ * @return string
+ */
+function ws_erp_payment_order_refusal($invoice, $names)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_payment_received.php');
+    $order = ws_erp_payment_order($invoice);
+
+    if (($order === null) || !pg_order_payment_received_offered($order)) {
+        return '';
+    }
+
+    return $names
+        ? lang(array('string' => 'Invoice {var:1} is of order {var:2}, which waits for its payment: that is recorded on the order, with "{var:3}" on the order\'s screen.',
+            'vars' => array('<#invoice:' . (int) $invoice['id'] . '>', (string) ($order['order_number'] ?: $order['id']), lang('Payment Received'))))
+        : lang(array('string' => 'The order of this invoice waits for its payment: that is recorded on the order, with "{var:1}" on the order\'s screen.', 'vars' => lang('Payment Received')));
+}
+
+/**
+ * Invoices as an assistant reads them, with the order that waits for its
+ * payment told on each: that payment is the order's to record
+ * (ws_erp_payment_order_refusal()) and asks for no till. The note stands once
+ * beside the rows, for the model, so not translated.
+ *
+ * @param array $body  one invoice, or data with one or a list of them
+ * @param bool  $order the asker may propose a change of an order
+ * @return array
+ */
+function ws_erp_payment_orders_told($body, $order)
+{
+    $one = !isset($body['data']) || !is_array($body['data']);
+    $single = $one || isset($body['data']['id']);
+    $rows = $one ? array($body) : ($single ? array($body['data']) : $body['data']);
+    $ids = array();
+
+    foreach ($rows as $index => $row) {
+        if (((int) ($row['order_id'] ?? 0) > 0) && (($row['direction'] ?? '') === 'sales') && (($row['doc_type'] ?? '') !== 'return')
+            && in_array($row['status'] ?? '', array('draft', 'issued', 'partially_paid'), true)) {
+            $ids[$index] = (int) $row['order_id'];
+        }
+    }
+
+    if (!$ids) {
+        return $body;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_payment_received.php');
+    $waiting = array_column(array_filter((array) db_items("SELECT * FROM orders WHERE id IN (" . implode(',', array_unique($ids)) . ")"), 'pg_order_payment_received_offered'), 'id', 'id');
+    $ids = array_filter($ids, function ($id) use ($waiting) {
+        return isset($waiting[$id]);
+    });
+
+    if (!$ids) {
+        return $body;
+    }
+
+    foreach ($ids as $index => $id) {
+        $rows[$index] = array('order_waiting' => $order ? '<#order:' . $id . '>' : true) + $rows[$index];
+    }
+
+    $body = $one ? $rows[0] : array('data' => $single ? $rows[0] : $rows) + $body;
+
+    return array('order_waiting_note' => 'The order of an invoice with order_waiting waits for its payment, which is recorded on the order and never on the invoice: do not ask which till or bank account it went to. '
+        . ($order ? 'Told that it was paid, propose it at once with propose_change: type order, the id in order_waiting, action paid, no field.'
+            : 'The person who asked may not change orders: say that somebody with the right to orders records it on the order\'s screen.')) + $body;
+}
+
+/**
+ * Whether the answer to a proposal may name the order: nobody outside the
+ * team reads the place it is written in.
+ *
+ * @param int $asker_id
+ * @param int $channel_id
+ * @param int $task_id
+ * @return bool
+ */
+function ws_erp_payment_order_told($asker_id, $channel_id, $task_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
+
+    return !ws_ai_answer_place(array('requested_by' => (int) $asker_id, 'channel_id' => (int) $channel_id, 'task_id' => (int) $task_id))['outsider'];
+}
+
+/**
+ * Why no payment can be recorded against an invoice as it stands, or '': the
+ * rule of the receipt's screen.
  *
  * @param array $invoice the erp_invoices row, issued
  * @return string
  */
 function ws_erp_payment_invoice_refusal($invoice)
 {
-    $order_id = (int) ($invoice['order_id'] ?? 0);
-
-    if ($order_id > 0) {
-        return lang(array('string' => 'This is the invoice of order {var:1}: its payment is recorded on the order, with Mark as paid on the order\'s screen.',
-            'vars' => (string) (db_value("SELECT order_number FROM orders WHERE id = '" . $order_id . "'") ?: $order_id)));
-    }
-
     return erp_receipt_invoice_refusal($invoice, (int) $invoice['account_id'], erp_fx_money_currency($invoice), true);
 }
 
@@ -79,6 +178,19 @@ function ws_erp_payment_open($invoice)
     $lines = (array) db_items("SELECT * FROM erp_invoice_items WHERE invoice_id = '" . (int) $invoice['id'] . "' ORDER BY line_no ASC, id ASC");
 
     return (int) (ws_erp_invoice_built($lines, (string) $invoice['currency'])['totals']['grand_total'] ?? 0);
+}
+
+/**
+ * What a later press is measured against (ws_erp_payment_moved()).
+ *
+ * @param array $invoice the erp_invoices row
+ * @return array open; paid_at of the order it is of
+ */
+function ws_erp_payment_seen($invoice)
+{
+    $order = ws_erp_payment_order($invoice);
+
+    return array('open' => ws_erp_payment_open($invoice)) + (($order === null) ? array() : array('paid_at' => (int) ($order['paid_at'] ?? 0)));
 }
 
 /**
@@ -239,7 +351,7 @@ function ws_erp_payment_fill($invoice, $list)
 
     $data = $laid['data'];
     $foreign = ($data['currency'] !== erp_base_currency());
-    $seen = array('open' => $laid['open'], 'settles' => $laid['settles']);
+    $seen = array('open' => $laid['open'], 'settles' => $laid['settles']) + ws_erp_payment_seen($invoice);
 
     if ($foreign && ((string) $invoice['status'] !== 'draft')) {
         $seen['base'] = (int) erp_home_receipt_base($data['invoice_id'], $data['account_id'], $data['currency'], $data['amount'], $data['exchange_rate'], 'credit');
@@ -337,17 +449,22 @@ function ws_erp_payment_later($viewer, $row, $wrote)
 /**
  * Why a payment proposed earlier is not recorded any more, or '': money came
  * in, a return was written or the draft was changed since, so its figures are
- * no longer the ones on the card.
+ * no longer the ones on the card. An order paid by card or marked paid
+ * meanwhile leaves the open amount as it was, and may be the same money.
  *
- * @param int|null $was the open amount the card showed
- * @param int      $now
- * @param string   $currency
+ * @param array  $was ws_erp_payment_seen() the card was drawn on
+ * @param array  $now
+ * @param string $currency
  * @return string
  */
 function ws_erp_payment_moved($was, $now, $currency)
 {
-    return ($was === $now) ? '' : lang(array('string' => 'The open amount of the invoice changed after this was proposed, so nothing was recorded: it is {var:1} now. Check that this payment was not recorded already.',
-        'vars' => ws_erp_money_out($now, $currency)));
+    if (isset($was['paid_at']) && ($was['paid_at'] !== ($now['paid_at'] ?? 0))) {
+        return lang('The payment recorded on the order of this invoice changed after this was proposed, so nothing was recorded. Check that this payment was not recorded already.');
+    }
+
+    return (($was['open'] ?? null) === ($now['open'] ?? 0)) ? '' : lang(array('string' => 'The open amount of the invoice changed after this was proposed, so nothing was recorded: it is {var:1} now. Check that this payment was not recorded already.',
+        'vars' => ws_erp_money_out((int) ($now['open'] ?? 0), $currency)));
 }
 
 /**

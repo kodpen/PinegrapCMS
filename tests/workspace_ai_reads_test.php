@@ -205,7 +205,7 @@ function test_workspace_ai_reads_query()
 
 	pg_assert_same(array('status' => 'pending', 'order_id' => '1045', 'limit' => '20'), ws_ai_reads_query($catalogue['returns'], array('search' => 'mug', 'status' => 'pending', 'of_id' => 1045)), 'search is dropped where the kind has none');
 	pg_assert_same(array('q' => 'kampanya', 'limit' => '50', 'cursor' => 'abc'), ws_ai_reads_query($catalogue['short_links'], array('search' => ' kampanya ', 'limit' => 900, 'cursor' => 'abc')), 'the limit is bounded');
-	pg_assert_same(array('limit' => '5'), ws_ai_reads_query($catalogue['menus'], array('limit' => 5, 'of_id' => 'x', 'status' => array('a'))), 'values that are not one are dropped');
+	pg_assert_same(array('sort' => 'newest', 'limit' => '5'), ws_ai_reads_query($catalogue['menus'], array('limit' => 5, 'of_id' => 'x', 'status' => array('a'))), 'values that are not one are dropped');
 	pg_assert_same(array(), ws_ai_reads_query($catalogue['zones'], array('limit' => 5, 'cursor' => 'abc')), 'no limit where the route takes none');
 }
 
@@ -221,7 +221,7 @@ function test_workspace_ai_reads_orders_as_the_orders_list()
 	pg_assert_same('exclude', ws_ai_reads_query($catalogue['orders'], array('status' => 'cancelled,incomplete'))['empty_carts']);
 	pg_assert_false(isset(ws_ai_reads_query($catalogue['orders'], array('status' => 'cancelled'))['empty_carts']), 'placed orders alone need no such filter');
 	pg_assert_same(array('status' => 'incomplete', 'sort' => 'placed_desc', 'empty_carts' => 'exclude', 'limit' => '20'), ws_ai_reads_query($catalogue['orders'], array('status' => 'incomplete')), 'a status named narrows it');
-	pg_assert_same(array('limit' => '20'), ws_ai_reads_query($catalogue['pages'], array()), 'other kinds as the route lists them');
+	pg_assert_same(array('limit' => '20'), ws_ai_reads_query($catalogue['returns'], array()), 'a list that is newest first by itself as the route lists it');
 
 	$route = workspace_ai_reads_routes()['orders.list'];
 	$names = array();
@@ -235,6 +235,57 @@ function test_workspace_ai_reads_orders_as_the_orders_list()
 	}
 }
 
+// "The last two products" is one read: no list comes oldest first, and each
+// says its order. A list whose route can be sorted is sent the newest first.
+function test_workspace_ai_reads_the_newest_first()
+{
+	$routes = workspace_ai_reads_routes();
+	$catalogue = ws_ai_reads_catalogue();
+
+	foreach ($catalogue as $key => $kind) {
+		$params = array_column($routes[$kind['list']]['params'], null, 'name');
+		$query = ws_ai_reads_query($kind, array());
+
+		if (isset($params['sort'])) {
+			pg_assert_true(in_array($query['sort'] ?? '', array('newest', 'placed_desc'), true), $key . ' is read the newest first');
+			pg_assert_true(in_array($query['sort'], $params['sort']['values'], true), $key . ' takes that sort');
+		} else {
+			pg_assert_false(isset($query['sort']), $key . ' takes no sort');
+			// Its own words say which order it has, unless it is a setting's.
+			$said = (string) ($routes[$kind['list']]['description'] ?? '');
+			pg_assert_true((ws_ai_reads_order($key) !== 'newest first') || (stripos($said, 'newest first') !== false) || ($key === 'site_content'), $key . ' is newest first by itself');
+		}
+
+		pg_assert_true(ws_ai_reads_order($key) !== '', $key);
+	}
+
+	pg_assert_contains('last changed first', ws_ai_reads_order('products'));
+	pg_assert_same('the nearest to the text first', ws_ai_reads_order('site_content', array('search' => 'clay')));
+	pg_assert_same(array('order', 'has_more', 'data'), array_keys(ws_ai_reads_answer('pages', array('data' => array(), 'page' => array('has_more' => false)), '', 'last changed first')), 'told before the rows');
+	pg_assert_same(array('data'), array_keys(ws_ai_reads_answer('pages', array('data' => array()))));
+
+	// "The product I just added" stays the first through a bulk change of prices.
+	foreach ($catalogue as $key => $kind) {
+		$takes = in_array('added', array_column($routes[$kind['list']]['params'], null, 'name')['sort']['values'] ?? array(), true);
+		pg_assert_same($takes, (ws_ai_reads_query($kind, array('sort' => 'added'))['sort'] ?? '') === 'added', $key);
+		pg_assert_same(ws_ai_reads_query($kind, array()), ws_ai_reads_query($kind, array('sort' => 'changed')), $key . ': changed is the order without it');
+		pg_assert_same($takes, strpos(ws_ai_reads_order($key), 'not last added') !== false, $key . ' says which of the two it is');
+	}
+
+	pg_assert_same('last added first', ws_ai_reads_order('pages', array('sort' => 'added')));
+	pg_assert_same('last placed first', ws_ai_reads_order('orders', array('sort' => 'added')));
+
+	// A page of the Recycle Bin comes only when it is asked for.
+	pg_assert_same('false', ws_ai_reads_query($catalogue['pages'], array())['recycled']);
+	pg_assert_same('true', ws_ai_reads_query($catalogue['pages'], array('status' => 'recycled'))['recycled']);
+	pg_assert_same('bool', array_column($routes['pages.list']['params'], null, 'name')['recycled']['type'] ?? '');
+
+	$tool = function ($name, $description) {
+		return array('description' => $description);
+	};
+	pg_assert_contains('with sort added. Nothing is changed.', ws_ai_reads_tools($tool, array('products'))[0]['description']);
+}
+
 // What was made in the Artifact Canvas is a kind of its own over the files
 // list, newest first, its status one of the list's artifact kinds.
 function test_workspace_ai_reads_artifacts()
@@ -243,7 +294,7 @@ function test_workspace_ai_reads_artifacts()
 	$params = array_column(workspace_ai_reads_routes()['files.list']['params'], null, 'name');
 
 	pg_assert_same(array('q' => 'poster', 'artifact_kind' => 'picture', 'artifact' => 'true', 'sort' => 'newest', 'limit' => '20'), ws_ai_reads_query($kind, array('search' => 'poster', 'status' => 'picture')), 'a word and a kind');
-	pg_assert_same(array('limit' => '20'), ws_ai_reads_query(ws_ai_reads_catalogue()['files'], array()), 'the files as before');
+	pg_assert_same(array('sort' => 'newest', 'limit' => '20'), ws_ai_reads_query(ws_ai_reads_catalogue()['files'], array()), 'the files, newest first too');
 	pg_assert_same('bool', $params['artifact']['type'] ?? '');
 	pg_assert_same(array('picture', 'animation', 'video', 'presentation'), $params['artifact_kind']['values'] ?? array());
 	pg_assert_contains('canvas_url', $kind['about'], 'the answer gives the link that opens it');
@@ -482,7 +533,9 @@ function test_workspace_ai_reads_no_application_needed()
 
 			if ($for !== '') {
 				$given[] = $kind[$which];
-				pg_assert_contains($handler . "_for(api_current_app()['owner']", $source, $kind[$which] . ' passes the owner on');
+				// A folder read's owner comes with the place its answer is read in.
+				$owner = (strpos($handler, 'api_folders_') === 0) ? 'api_folders_caller()' : "api_current_app()['owner']";
+				pg_assert_contains($handler . '_for(' . $owner, $source, $kind[$which] . ' passes the owner on');
 				$source = $for;
 			}
 
@@ -490,7 +543,7 @@ function test_workspace_ai_reads_no_application_needed()
 		}
 	}
 
-	pg_assert_same(array('orders.get'), $given, 'the kinds that take the person who asked');
+	pg_assert_same(array('orders.get', 'folders.list', 'folders.get'), $given, 'the kinds that take the person who asked');
 
 	$read = workspace_ai_reads_source('includes/workspace/ai_reads.php', 'ws_ai_reads_read');
 	$bound = strpos($read, 'ws_report_ai_route_for($route, $owner, $asker)');

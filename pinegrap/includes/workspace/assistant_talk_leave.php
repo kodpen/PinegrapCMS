@@ -108,7 +108,8 @@ function ws_talk_leave_kinds()
         'table_row'      => 'may',
         'flow_state'     => 'may',
         'plan_item'      => 'may',
-        'memory'         => 'may',
+        // Many read it later, a flow's job too: seen before it is written.
+        'memory'         => 'asks',
         // Written with the answer or asked by its own rule
         // (assistant_memory_write.php), whatever the leave.
         'memory_record'  => 'asks',
@@ -268,7 +269,7 @@ function ws_talk_leave_row_may($row, $types = null)
         return ws_bulk_work_leave_may($row, $types);
     }
 
-    if (ws_change_deletes_upload($row) || ws_change_takes_canvas($row) || ws_change_replaces($row, $types)) {
+    if (ws_change_deletes_upload($row) || ws_change_takes_canvas($row) || ws_change_replaces($row, $types) || (ws_flow_unread_turned_on($row) !== '')) {
         return false;
     }
 

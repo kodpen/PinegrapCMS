@@ -42,6 +42,57 @@ function ws_ai_writing_groups()
 }
 
 /**
+ * The sentences of a request as its rules read them: in small letters, both
+ * letters i as one, and x for a name in quotes, a tag and a mention. Pure but
+ * for lang().
+ *
+ * @param string $request
+ * @return string[]
+ */
+function ws_ai_request_sentences($request)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_screen.php');
+    $text = ws_ai_request_plain(preg_replace(array('/<[@#][^>]*>/u', '/["“„«][^"”“»\n]*["”“»]/u', "/(^|\\s)'[^'\\n]*'/u", '/(^|\s)@[\w.-]+/u'), ' x ', ws_talk_person_words($request)));
+
+    return preg_split('/(?<=[.!?;:])\s+|\n+/u', $text, -1, PREG_SPLIT_NO_EMPTY) ?: array();
+}
+
+/**
+ * Small letters with both letters i read as one: a capital I may be either.
+ * Pure.
+ *
+ * @param string $text
+ * @return string
+ */
+function ws_ai_request_plain($text)
+{
+    return str_replace(array('ı', "i\u{0307}"), 'i', mb_strtolower((string) $text, 'UTF-8'));
+}
+
+/**
+ * The parts of a sentence, "cancel it, tell the customer and open a task" in
+ * three, without its greetings. Pure.
+ *
+ * @param string $sentence ws_ai_request_sentences()
+ * @return string[]
+ */
+function ws_ai_sentence_parts($sentence)
+{
+    $greeting = '/^(?:merhaba|selam|günaydin|iyi\s\S+|teşekkür\w*(?:\s\S+)?|sağ\s?ol\w*|hello|hi|hey|good\s\w+|thanks?(?:\s\w+)?|please|lütfen|x)?$/u';
+    $parts = array();
+
+    foreach (preg_split('/,\s|\s(?:ve|sonra|ama|and|then|but)\s/u', $sentence) as $part) {
+        $part = trim($part, " \t\r.!?;:()\"'");
+
+        if (!preg_match($greeting, $part)) {
+            $parts[] = preg_replace('/^(?:lütfen|please|peki|so|ok|also)\s/u', '', $part);
+        }
+    }
+
+    return $parts;
+}
+
+/**
  * Does a request plainly ask or read: every sentence of it is a question, asks
  * to be shown or told something, or is a greeting. Turkish and English are
  * told apart; in another language only a question mark says so. A doubtful
@@ -56,14 +107,7 @@ function ws_ai_writing_groups()
  */
 function ws_ai_only_asks($request, $work)
 {
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_screen.php');
-
-    // Both letters i are read as one: a capital I may be either.
-    $plain = function ($text) {
-        return str_replace(array('ı', "i\u{0307}"), 'i', mb_strtolower((string) $text, 'UTF-8'));
-    };
-    $text = $plain(preg_replace(array('/<[@#][^>]*>/u', '/["“„«][^"”“»\n]*["”“»]/u', "/(^|\\s)'[^'\\n]*'/u", '/(^|\s)@[\w.-]+/u'), ' x ', ws_talk_person_words($request)));
-    $work = array_map($plain, (array) $work);
+    $work = array_map('ws_ai_request_plain', (array) $work);
 
     $asks = '/\b(?:ne|nedir|neler\w*|neyi|neye|neyin|neydi|nasil\w*|neden|niçin|niye|kim|kimin|kime|kimler\w*|kimde|kaç\w*|hangi\w*|nere\w*|m[iuü]|m[iuü]y[dms]\w*|m[iuü]d[iuü]r)\b'
         . '|^(?:\w+\s)?(?:what\w*|which|who\w*|why|how)\b'
@@ -76,19 +120,10 @@ function ws_ai_only_asks($request, $work)
         . '|\b(?:can|could|would|will)\s(?:you|we)\s(?:please\s)?(?:list|show|tell|summari[sz]e|explain|compare|count|find|describe|look|search|read|see|check)\b/u';
     // "Could you ...", "would it be possible for us to cancel", "shall we".
     $polite = '/r\sm[iuü](?:s[iuü]n|y[iuü]z|y[iuü]m)(?:[iuü]z)?\b|(?:s[ae]k)\b(?:\sm[iuü])?$|\b(?:can|could|would|will)\s(?:you|we)\b/u';
-    $greeting = '/^(?:merhaba|selam|günaydin|iyi\s\S+|teşekkür\w*(?:\s\S+)?|sağ\s?ol\w*|hello|hi|hey|good\s\w+|thanks?(?:\s\w+)?|please|lütfen|x)?$/u';
 
-    foreach (preg_split('/(?<=[.!?;:])\s+|\n+/u', (string) $text, -1, PREG_SPLIT_NO_EMPTY) as $sentence) {
+    foreach (ws_ai_request_sentences($request) as $sentence) {
         $marked = (bool) preg_match('/[?؟][\s"\')]*$/u', $sentence);
-        $parts = array();
-
-        foreach (preg_split('/,\s|\s(?:ve|sonra|ama|and|then|but)\s/u', $sentence) as $part) {
-            $part = trim($part, " \t\r.!?;:()\"'");
-
-            if (!preg_match($greeting, $part)) {
-                $parts[] = preg_replace('/^(?:lütfen|please|peki|so|ok|also)\s/u', '', $part);
-            }
-        }
+        $parts = ws_ai_sentence_parts($sentence);
 
         foreach ($parts as $i => $part) {
             if (preg_match($reads, $part)) {
@@ -281,4 +316,23 @@ function ws_ai_denied_told($row, &$state, $text)
         . ($loaded ? ' propose_change is loaded now: its description names the records and fields it takes.' : '')
         . ($named ? ' load_tools ' . ($loaded ? 'also ' : '') . 'brings: ' . implode('; ', $named) . '.' : '')
         . ' If one of these does what was asked, use it, then finish. If none does, say what cannot be done, without a word on tools.';
+}
+
+/**
+ * The first fail of a Studio's request that proposes nothing is asked about:
+ * a model told that its words change nothing calls fail with what is an
+ * answer or a question to the person, and the request would close as one
+ * that did not finish. A second fail is a failure. Pure.
+ *
+ * @param array  $state  the request's state: design, proposals, fail_asked
+ * @param string $reason what fail was called with
+ * @return string what the call is sent back with, '' to let the request fail
+ */
+function ws_ai_studio_fail_meant($state, $reason)
+{
+    if (empty($state['design']) || !empty($state['proposals']['pages']) || !empty($state['fail_asked']) || (trim((string) $reason) === '')) {
+        return '';
+    }
+
+    return 'fail closes the request as one that could not be done. Is a change that was asked for impossible? Then call fail again with the reason. If the request asks for no change and your words answer it, or if they ask the person something you must know first, call answer with those words instead.';
 }

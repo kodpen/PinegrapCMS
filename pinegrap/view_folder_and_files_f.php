@@ -87,10 +87,10 @@ function pg_explorer_folder_map()
             }
         }
 
-        // A direct message's folder is its two people's: staff, who pass
-        // every private folder, never meet it in the tree, the listing or a
-        // move.
-        foreach (pg_explorer_direct_folders_hidden() as $folder_id) {
+        // A channel's or a note's folder is shown to whoever may open its
+        // files: staff, who pass every private folder, do not meet another
+        // one in the tree, the listing or a move.
+        foreach (pg_folders_hidden_ids() as $folder_id) {
             unset($map[$folder_id]);
         }
     }
@@ -105,21 +105,6 @@ function pg_explorer_own_name($name, $id)
     $original = pg_recycle_parked_original($name, $id);
 
     return ($original !== '') ? $original : (string) $name;
-}
-
-// The folders of the Workspace's direct messages (includes/workspace/direct.php)
-// and talks with an assistant (includes/workspace/assistant_talk.php) the
-// signed-in account is not one of the people of. Empty until
-// ws_channels.kind knows "direct" (step 11.0.294).
-function pg_explorer_direct_folders_hidden()
-{
-    if (!defined('USER_ID') || (strpos(pg_schema_column_type('ws_channels', 'kind'), "'direct'") === false)) {
-        return array();
-    }
-
-    return array_map('intval', (array) db_values("SELECT c.folder_id FROM ws_channels c
-        LEFT JOIN ws_channel_members m ON m.channel_id = c.id AND m.user_id = '" . (int) USER_ID . "'
-        WHERE c.kind IN ('direct', 'assistant') AND c.folder_id > 0 AND m.user_id IS NULL"));
 }
 
 // True when the folder is visible to the current backend user. Managers and
@@ -438,7 +423,7 @@ function pg_explorer_copy_folder($source_id, $target_parent_id, $user, &$errors,
         FROM folder
         WHERE folder_id = '" . e($source_id) . "'");
 
-    if (!$folder) {
+    if (!$folder || pg_folder_hidden($source_id)) {
         $errors[] = lang('Sorry, the folder could not be found.');
         return 0;
     }
@@ -607,7 +592,7 @@ function pg_explorer_copy_folder($source_id, $target_parent_id, $user, &$errors,
     // Sub-folders, bottom of the recursion.
     $children = db_items("SELECT folder_id FROM folder WHERE folder_parent = '" . e($source_id) . "' ORDER BY folder_order, folder_name");
 
-    foreach (pg_explorer_copy_child_ids($children, pg_explorer_direct_folders_hidden()) as $child_id) {
+    foreach (pg_explorer_copy_child_ids($children, pg_folders_hidden_ids()) as $child_id) {
         $copied += pg_explorer_copy_folder($child_id, $new_folder_id, $user, $errors, $created, $depth + 1, $copies, $left_out);
     }
 
@@ -615,7 +600,7 @@ function pg_explorer_copy_folder($source_id, $target_parent_id, $user, &$errors,
 }
 
 // The ids of the subfolder rows a folder copy takes along: all but $hidden,
-// other people's direct-message folders. They stay behind without a word,
+// the folders this person is not shown. They stay behind without a word,
 // as the listing does not show that they exist. Pure.
 function pg_explorer_copy_child_ids($children, $hidden)
 {
@@ -625,6 +610,7 @@ function pg_explorer_copy_child_ids($children, $hidden)
 }
 
 // Archives: the backup browser, zip creation and zip extraction.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/folder_hidden.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/explorer/archives.php');
 
 // What Files shows of the description of a file sent with an order.
@@ -1054,7 +1040,7 @@ function pg_explorer_folder_counts()
 {
     $counts = array();
 
-    $rows = db_items("SELECT folder_parent AS id, COUNT(*) AS total FROM folder WHERE folder_parent != '0' GROUP BY folder_parent");
+    $rows = db_items("SELECT folder_parent AS id, COUNT(*) AS total FROM folder WHERE folder_parent != '0'" . pg_folders_hidden_sql('folder_id') . " GROUP BY folder_parent");
     if ($rows) {
         foreach ($rows as $row) {
             $counts[(int) $row['id']]['folders'] = (int) $row['total'];
@@ -1158,7 +1144,7 @@ function pg_explorer_folder_totals($counts, $parents, $bin_id = 0)
 }
 
 // Of the folder rows a listing read, the ones it may show: a row must be in
-// the folder map, which leaves out other people's direct-message folders, and
+// the folder map, which leaves out what this person is not shown, and
 // must not be in $binned, a set of folder ids (id => true) in the Recycle
 // Bin that the listing leaves out: outside the bin, the bin is reached
 // through its own toolbar entry and a binned folder through the bin, never

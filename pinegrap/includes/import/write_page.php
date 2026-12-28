@@ -99,7 +99,8 @@ function pg_import_page_refusal($import)
 }
 
 /**
- * The check's question for one page item (pg_import_precheck()).
+ * The check's question for one page item (pg_import_precheck()), and in the
+ * run whether the pages were left out, which is chosen after the check.
  *
  * @param array $item
  * @param array $import pg_import_get()
@@ -107,7 +108,9 @@ function pg_import_page_refusal($import)
  */
 function pg_import_precheck_page($item, $import = array())
 {
-    return pg_import_page_refusal($import);
+    $refusal = pg_import_page_refusal($import);
+
+    return (($refusal === '') && pg_import_left_out($import, 'page_folder')) ? lang('Pages are left out of this import.') : $refusal;
 }
 
 /**

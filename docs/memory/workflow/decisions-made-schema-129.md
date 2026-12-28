@@ -6,7 +6,7 @@ description: Decisions made, schema part 129 (2026-12-26, owner's plan, architec
 ## Where are the rules and the other parts?
 - `decisions-made.md`; the generated `DECISIONS.md` lists every part's entries. The part before: `decisions-made-schema-128.md`.
 
-## Which columns do the three kinds of memory need? (architect, 2026-12-26, for `plans/assistant-memory-kinds.md`)
+## Which columns do the three kinds of memory need? (architect, 2026-12-26, for `workspace/assistant-memory-overview.md`)
 - `ws_channel_memory.user_id INT UNSIGNED NOT NULL DEFAULT 0` with `KEY idx_user (user_id, pinned, updated_at)`: set, the record is that person's own and its `channel_id` is 0; both 0, it is the general memory.
 - `ws_channel_memory.written_via VARCHAR(16) NOT NULL DEFAULT ''`: '' a person or an application wrote it themselves, else the assistant that wrote it for the author (`pinegrap_ai`, `claude`, `model`). `author_*` and `updated_by_*` keep naming the person or the application.
 - `ws_profiles.assistant_memory TINYINT UNSIGNED NOT NULL DEFAULT 1`: the person's switch "Use my memory". A lasting choice, so it is not kept in the session as "Read my plans" is.

@@ -45,6 +45,9 @@ define('WS_KEEPER_NOTES_MAX', 60);
 define('WS_KEEPER_RUN_TOKENS_MIN', 1000);
 define('WS_KEEPER_RUN_TOKENS_GUESS', 20000);
 
+/** Tokens a record opened in a run, for a duty over a list: how it was measured stands in site-keeper-ceilings.md. */
+define('WS_KEEPER_RECORD_TOKENS', 2500);
+
 /** Runs a day an event is counted for when the assistant gives none, and the most. */
 define('WS_KEEPER_EVENTS_DAY_GUESS', 10);
 define('WS_KEEPER_EVENTS_DAY_MAX', 1000);
@@ -286,6 +289,8 @@ function ws_keeper_duty($duty)
         'areas'   => array(),
         'scope'   => ws_assist_scope_normalize($duty['scope'] ?? null),
         'publish' => (($duty['publish'] ?? null) === true),
+        // Turned on by a person alone (ws_keeper_plan_switched()).
+        'outside_texts' => (($duty['outside_texts'] ?? null) === true),
         'tier3'   => $list('tier3', 100, 120),
         'reads'   => $list('reads', 50, 32),
         'because' => array(),
@@ -509,7 +514,8 @@ function ws_keeper_tool_hash($tool)
  *
  * @param array      $duty  ws_keeper_duty()
  * @param array|null $types ws_change_types()
- * @return array areas, scope, tier3, publish, web, web_search, mcp
+ * @return array areas, scope, tier3, publish, outside_texts, web,
+ *               web_search, mcp
  */
 function ws_keeper_duty_box($duty, $types = null)
 {
@@ -529,9 +535,13 @@ function ws_keeper_duty_box($duty, $types = null)
         'scope'      => $duty['scope'],
         'tier3'      => $duty['can'] && !empty($weighs),
         'publish'    => $duty['can'] && $duty['publish'],
+        'outside_texts' => $duty['can'] && $duty['outside_texts'],
         'web'        => $duty['can'] ? $duty['web'] : array(),
         'web_search' => $duty['can'] && $duty['web_search'],
         'mcp'        => $duty['can'] ? array_column($duty['mcp'], 'id') : array(),
+        // Of the kinds in no area the site's watchers are read by a key of
+        // the box (watch_reads.php), which drops any other name.
+        'reads'      => $duty['can'] ? $duty['reads'] : array(),
     );
 }
 
@@ -580,6 +590,11 @@ function ws_keeper_duty_settle($duty, $names)
     if ($duty['publish'] && (($duty['areas']['page_new'] ?? '') !== 'apply')) {
         $duty['publish'] = false;
         $duty['notes'][] = array('code' => 'idle', 'about' => 'publish');
+    }
+
+    if ($duty['outside_texts'] && !in_array('apply', $duty['areas'], true)) {
+        $duty['outside_texts'] = false;
+        $duty['notes'][] = array('code' => 'idle', 'about' => 'outside_texts');
     }
 
     $duty['scope'] = array_intersect_key($duty['scope'], array_flip($changes));
@@ -635,6 +650,25 @@ function ws_keeper_plan_check($answer, $duties, $lists, $assistant, $report_to =
     }
 
     return ws_keeper_plan(array('v' => WS_KEEPER_PLAN_VERSION, 'assistant' => $assistant, 'report_to' => $report_to, 'report_channel' => $channel, 'duties' => $out));
+}
+
+/**
+ * The site's own guess of a run's tokens, where the assistant gives none: a
+ * duty that wakes at a time goes through the records of what it reads, as
+ * many as a run may open. Pure.
+ *
+ * @param array    $wakes  ws_keeper_wake()s
+ * @param string[] $kinds  ws_keeper_news_of()
+ * @param array    $counts kind => records on the site
+ * @param array    $most   records and tokens a run may take
+ * @return int
+ */
+function ws_keeper_tokens_guess($wakes, $kinds, $counts, $most)
+{
+    $timed = in_array('at', array_column($wakes, 'type'), true);
+    $records = $timed ? min((int) ($most['records'] ?? 0), (int) max(array_merge(array(0), array_values(array_intersect_key($counts, array_flip($kinds)))))) : 0;
+
+    return max(WS_KEEPER_RUN_TOKENS_GUESS, min((int) ($most['tokens'] ?? 0), $records * WS_KEEPER_RECORD_TOKENS));
 }
 
 /**
@@ -726,6 +760,10 @@ function ws_keeper_duty_check($entry, $text, $lists)
         } else {
             $note('words', 'publish');
         }
+    }
+
+    if (!empty($entry['outside_texts'])) {
+        $note('person', 'outside_texts');
     }
 
     $tier3 = array();
@@ -854,10 +892,12 @@ function ws_keeper_duty_check($entry, $text, $lists)
     }
 
     $tokens = ws_scheduled_draft_int($entry['tokens'] ?? 0);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_context.php');
+    $guess = ws_keeper_tokens_guess($wakes, ws_keeper_news_of($areas, $reads), $lists['counts'] ?? array(), $lists['run'] ?? array());
 
     return array(
         'can'     => (($entry['can'] ?? true) !== false),
-        'publish' => $publish, 'web_search' => $search, 'guess' => ($tokens <= 0), 'tokens_run' => max(0, $tokens),
+        'publish' => $publish, 'web_search' => $search, 'guess' => ($tokens <= 0), 'tokens_run' => ($tokens > 0) ? $tokens : $guess,
         'notes'   => $notes, 'because' => $because, 'areas' => $areas, 'scope' => $scope, 'tier3' => $tier3, 'reads' => $reads,
         'wakes'   => $wakes, 'web' => $web, 'mcp' => $mcp,
     ) + array_intersect_key($entry, array_flip(array('name', 'does', 'cannot', 'report', 'events_day')));

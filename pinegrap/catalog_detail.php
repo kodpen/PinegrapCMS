@@ -246,6 +246,7 @@ if ($selection_type == 'donation') {
 
     // The least and the most a designed product page is set to.
     pg_widget_load('account');
+    pg_widget_load('catalog');
     $widget_cfg = pg_sw_widget_cfg($_POST['pg_widget_id'] ?? 0, 'catalog_item_view');
     $quantity_refusal = $widget_cfg ? pg_civ_quantity_refusal($quantity, $widget_cfg) : '';
     if ($quantity_refusal !== '') {

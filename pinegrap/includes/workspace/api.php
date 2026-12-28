@@ -19,8 +19,9 @@
  * in on their own device is that colleague, and writes in their own name
  * (ws_api_writer_app_id()).
  *
- * The handlers and presenters are in api_resources.php beside this file, and
- * in the api_*.php files it loads.
+ * The handlers and presenters are in the api_*.php files beside this file:
+ * those it loads give rows of their own, those of the rows below are loaded
+ * by the route that is called (ws_api_route_files()).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -38,7 +39,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/writing_rules.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_caller.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_highlights.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_read_all.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_link_preview.php');
@@ -46,15 +47,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_claude.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_proposals.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_assist_jobs.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_customer.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_templates.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_flows.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_threads.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_channel_reads.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_day.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_sync.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_inbox.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_mcp.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_commands.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_wtables.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_mail.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_mail_drafts.php');
@@ -305,6 +298,12 @@ function ws_webhook_event_scopes()
  */
 function ws_openapi_objects()
 {
+    // The description passes over an object whose function is not there
+    // (api_openapi_components()), so the files they stand in come first.
+    foreach (array_unique(array_merge(array('api_resources'), array_values(ws_api_route_files()))) as $file) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file . '.php');
+    }
+
     return array(
         'WorkspaceChannel'    => 'ws_api_channel_schema',
         'WorkspaceChannelDetail'    => 'ws_api_channel_detail_schema',
@@ -337,6 +336,7 @@ function ws_openapi_objects()
         'WorkspaceClaudeRequest'  => 'ws_api_claude_request_schema',
         'WorkspaceClaudeBrief'    => 'ws_api_claude_brief_schema',
         'WorkspaceClaudeTalk'     => 'ws_api_claude_talk_schema',
+        'WorkspaceClaudeTalkPast' => 'ws_api_claude_talk_past_schema',
         'WorkspaceClaudeMemory'   => 'ws_api_claude_memory_schema',
         'WorkspaceClaudeMemoryRecord' => 'ws_api_claude_memory_record_schema',
         'WorkspaceClaudeTalkCard' => 'ws_api_claude_talk_card_schema',
@@ -543,6 +543,61 @@ function ws_openapi_objects()
         'WorkspaceMailBlock'        => 'ws_api_mail_block_schema',
         'WorkspaceMailSignature'    => 'ws_api_mail_signature_schema',
     );
+}
+
+/**
+ * The files the handlers of ws_api_routes()'s own rows are in, by the
+ * beginning of the route's id: a call loads the one of its route
+ * (api_route_load()), every other row's handler is in api_resources.php. Of
+ * two beginnings that fit, the later one counts. Pure.
+ *
+ * @return string[]
+ */
+function ws_api_route_files()
+{
+    return array(
+        'workspace.flows.'                      => 'api_flows',
+        'workspace.flow_'                       => 'api_flows',
+        'workspace.threads.'                    => 'api_threads',
+        'workspace.scheduled_messages.'         => 'api_threads',
+        'workspace.channels.status'             => 'api_threads',
+        'workspace.checkins.'                   => 'api_threads',
+        'workspace.notes.versions.'             => 'api_threads',
+        'workspace.plan_items.'                 => 'api_day',
+        'workspace.my_day.'                     => 'api_day',
+        'workspace.search'                      => 'api_day',
+        'workspace.sync'                        => 'api_sync',
+        'workspace.inbox.'                      => 'api_inbox',
+        'workspace.mcp_servers.'                => 'api_mcp',
+        'workspace.commands.'                   => 'api_commands',
+        'workspace.templates.'                  => 'api_templates',
+        'workspace.channels.customer'           => 'api_customer',
+        'workspace.channels.customer_followup'  => 'api_resources',
+        'workspace.highlights.'                 => 'api_highlights',
+        'workspace.messages.highlights.'        => 'api_highlights',
+        'workspace.channels.apply_template'     => 'api_templates',
+    );
+}
+
+/**
+ * The rows with the file each one's handler is in, under includes/. Pure.
+ *
+ * @param array[] $routes
+ * @return array[]
+ */
+function ws_api_routes_with_files($routes)
+{
+    foreach ($routes as $index => $route) {
+        $routes[$index]['file'] = 'workspace/api_resources.php';
+
+        foreach (ws_api_route_files() as $start => $file) {
+            if (strpos($route['id'], $start) === 0) {
+                $routes[$index]['file'] = 'workspace/' . $file . '.php';
+            }
+        }
+    }
+
+    return $routes;
 }
 
 /**
@@ -2102,7 +2157,7 @@ function ws_api_routes()
             'dry_run' => true,
             'returns'     => 'WorkspaceChangeApplied',
             'summary'     => 'Apply a change an assistant proposed',
-            'description' => 'Writes a pending change, as Apply on its card does: only the person who asked the assistant, with their own rights to that record, signed in on a device (a Bearer token from POST /auth/login or a connection they made); an application key is refused with 403 forbidden, so an assistant never applies what it proposed. A change an application proposed (agent oauth:<client id> or app:<application id>) is applied by the person it was proposed to from their own team devices session (POST /auth/login) only: an OAuth connection is refused with 403 forbidden as well, so no application applies what it or another application proposed. Applied in a channel, it leaves a locked decision under the answer; on a task, the task\'s activity keeps it. A record that changed after the proposal is not written over: 409 stale. A change somebody already decided about is 409 already_decided. A change to many records at once starts here and goes on a slice at a time; its status stays applying until it is done. warnings is what the write has to say beside the change, plain sentences in the panel\'s language, as the decision in the channel says it: after a new company name or address, which waiting e-mail campaigns and product feeds took it and in which settings and places the old one is still written, by kind and number. It is an empty list when there is nothing to say; a dry run has no warnings.',
+            'description' => 'Writes a pending change, as Apply on its card does: only the person who asked the assistant, with their own rights to that record, signed in on a device (a Bearer token from POST /auth/login or a connection they made); an application key is refused with 403 forbidden, so an assistant never applies what it proposed. A change an application proposed (agent oauth:<client id> or app:<application id>) is applied by the person it was proposed to from their own team devices session (POST /auth/login) only: an OAuth connection is refused with 403 forbidden as well, so no application applies what it or another application proposed. One that turns on a flow whose box writes the answer of an AI or assistant box unread is refused to either with 403 flow_needs_person. Applied in a channel, it leaves a locked decision under the answer; on a task, the task\'s activity keeps it. A record that changed after the proposal is not written over: 409 stale. A change somebody already decided about is 409 already_decided. A change to many records at once starts here and goes on a slice at a time; its status stays applying until it is done. warnings is what the write has to say beside the change, plain sentences in the panel\'s language, as the decision in the channel says it: after a new company name or address, which waiting e-mail campaigns and product feeds took it and in which settings and places the old one is still written, by kind and number. It is an empty list when there is nothing to say; a dry run has no warnings.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
             ),
@@ -3157,7 +3212,7 @@ function ws_api_routes()
             'mcp'         => false,
             'returns'     => 'WorkspaceFlow',
             'summary'     => 'Publish a flow',
-            'description' => 'Publishes the draft of a flow of the owner\'s own as its next version and makes the flow live; earlier versions are kept for the runs that started on them. Only the flow\'s owner publishes it: a colleague it is shared with at edit changes the draft and is refused with 403, since the runs act with the owner\'s rights. A published flow later opens tasks in the person\'s own name, so only a team devices session (a Bearer token from POST /auth/login) may publish one: an application key and an OAuth connection write as the application and are refused with 403 forbidden. A draft with problems is refused with 422 (GET /workspace/flows/{id} lists them), and so is a task box with people on it the owner may not give work to. Send draft_rev, the one the draft was read at, to have the publish refused with 409 changed_meanwhile when the draft changed since; a second publish of the same moment is refused with 409 too. Publishing a paused flow makes it live again. A flow that was taken over from an owner who is gone and starts by a web address asks once what becomes of the address, which the owner before knew: the publish is refused with 422 and the field web_address until it carries renew or keep. The activity log gets a line, and one for that answer.',
+            'description' => 'Publishes the draft of a flow of the owner\'s own as its next version and makes the flow live; earlier versions are kept for the runs that started on them. Only the flow\'s owner publishes it: a colleague it is shared with at edit changes the draft and is refused with 403, since the runs act with the owner\'s rights. A published flow later opens tasks in the person\'s own name, so only a team devices session (a Bearer token from POST /auth/login) may publish one: an application key and an OAuth connection write as the application and are refused with 403 forbidden. Where a box of the flow writes the answer of an AI or assistant box and nobody reads it first, the refusal is 403 flow_needs_person and names the boxes. A draft with problems is refused with 422 (GET /workspace/flows/{id} lists them), and so is a task box with people on it the owner may not give work to. Send draft_rev, the one the draft was read at, to have the publish refused with 409 changed_meanwhile when the draft changed since; a second publish of the same moment is refused with 409 too. Publishing a paused flow makes it live again. A flow that was taken over from an owner who is gone and starts by a web address asks once what becomes of the address, which the owner before knew: the publish is refused with 422 and the field web_address until it carries renew or keep. The activity log gets a line, and one for that answer.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'draft_rev', 'in' => 'body', 'type' => 'int', 'min' => 0, 'description' => 'The draft_rev the draft was read at.'),
@@ -3193,7 +3248,7 @@ function ws_api_routes()
             'mcp'         => false,
             'returns'     => 'WorkspaceFlow',
             'summary'     => 'Resume a paused flow',
-            'description' => 'Makes a paused flow of the owner\'s own live again on the version it was paused at; its draft stays a draft (POST /workspace/flows/{id}/publish makes the draft live instead). Only the flow\'s owner resumes it: a colleague it is shared with at edit is refused with 403, since the runs act with the owner\'s rights. The version is checked again as a publish checks it, with the owner\'s rights now: a channel they no longer write in, a time already gone or a person they may no longer give work to is refused with 422, and the owner then publishes a changed draft. A flow that is not paused, or was never published, is refused with 422; a second resume of the same moment with 409. A web address the owner before knew is asked about as a publish asks: 422 with the field web_address until the call carries renew or keep. Only a team devices session (a Bearer token from POST /auth/login) may resume a flow: an application key and an OAuth connection are refused with 403 forbidden. The activity log gets a line.',
+            'description' => 'Makes a paused flow of the owner\'s own live again on the version it was paused at; its draft stays a draft (POST /workspace/flows/{id}/publish makes the draft live instead). Only the flow\'s owner resumes it: a colleague it is shared with at edit is refused with 403, since the runs act with the owner\'s rights. The version is checked again as a publish checks it, with the owner\'s rights now: a channel they no longer write in, a time already gone or a person they may no longer give work to is refused with 422, and the owner then publishes a changed draft. A flow that is not paused, or was never published, is refused with 422; a second resume of the same moment with 409. A web address the owner before knew is asked about as a publish asks: 422 with the field web_address until the call carries renew or keep. Only a team devices session (a Bearer token from POST /auth/login) may resume a flow: an application key and an OAuth connection are refused with 403 forbidden. Where a box of the flow writes the answer of an AI or assistant box and nobody reads it first, the refusal is 403 flow_needs_person and names the boxes. The activity log gets a line.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'web_address', 'in' => 'body', 'type' => 'enum', 'values' => array('renew', 'keep'), 'description' => 'What becomes of a web address the owner before knew: renew makes a new one and the old one stops at once, keep leaves it in use. Read only while the answer is owed.'),
@@ -3898,6 +3953,8 @@ function ws_api_routes()
         ),
 
     );
+
+    $routes = ws_api_routes_with_files($routes);
 
     // One channel's detail, its Files and Board tabs, the versions of its
     // conversation and its export (api_channel_reads.php).

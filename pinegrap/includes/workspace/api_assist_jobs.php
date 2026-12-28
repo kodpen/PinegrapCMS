@@ -315,6 +315,30 @@ function ws_assist_api_as_person($job, $route, $record)
 }
 
 /**
+ * The reader of a call an application makes for a job: held to what may be
+ * told in every place the job's answer is read in, where there are more than
+ * the report channel (assist_readers.php).
+ *
+ * @param array $job    ws_assist_jobs row
+ * @param array $viewer
+ * @param bool  $reads  the call reads: kept with the job
+ * @return array
+ */
+function ws_assist_api_reader($job, $viewer, $reads = false)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_told.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_readers.php');
+    $place = ws_ai_answer_place(array('assist_job_id' => (int) $job['id'], 'channel_id' => (int) $job['channel_id'], 'agent' => (string) ($job['assistant'] ?? '')));
+
+    if ($reads) {
+        ws_assist_memory_note((int) $job['id'], ws_assist_reads_of(array('other'), $place));
+    }
+
+    return empty($place['also']) ? $viewer : (array('answers_in' => array('agent' => true) + $place) + $viewer);
+}
+
+/**
  * The records a change is about: its own and, for a task's note or file,
  * the task and the file it names. As sent, before any of them is looked
  * up. Pure.
@@ -363,12 +387,17 @@ function ws_assist_api_target_open($job, $type, $id)
     }
 
     $owner = (array) (api_current_app()['owner'] ?? array());
+    $tag = ws_assist_gate_tag((string) $type, ws_change_types(), ws_record_kinds());
+
+    $reader = ($tag === 'task') ? ws_assist_api_reader($job, ws_ai_viewer((int) $job['actor_id'])) : null;
+
+    if (isset($reader['answers_in']) && (ws_assist_record_ref($reader, $tag, $id) === null)) {
+        return false;
+    }
 
     if ((int) ($owner['id'] ?? 0) === (int) $job['actor_id']) {
         return true;
     }
-
-    $tag = ws_assist_gate_tag((string) $type, ws_change_types(), ws_record_kinds());
 
     if ($tag === '') {
         return (int) ($owner['role'] ?? 3) < 3;
@@ -852,6 +881,8 @@ function ws_assist_api_job_access($viewer, $job)
 
     $run = ((int) $job['run_id'] > 0) ? ws_flow_run_for($viewer, (int) $job['run_id']) : null;
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_flows.php');
+
     if ($run && ws_api_flow_run_reachable($viewer, $run['flow'], $run)) {
         return ((string) $run['access'] === 'edit') ? 'edit' : 'read';
     }
@@ -912,7 +943,9 @@ function ws_assist_api_job_answer($viewer, $id)
     $access = $found['access'];
 
     $items = (array) db_items("SELECT * FROM ws_assist_items WHERE job_id = '" . (int) $job['id'] . "' ORDER BY position, id");
-    $changes = (array) db_items("SELECT id, record_type, record_id, status FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' ORDER BY id");
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
+    $changes = array_merge((array) db_items("SELECT id, record_type, record_id, status FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' ORDER BY id"),
+        ws_assist_design_rows(array((int) $job['id'])));
     $own = ws_assist_api_job();
     $own = $own && ((int) $own['id'] === (int) $job['id']);
     $names = $own ? ws_ai_viewer((int) $job['actor_id']) : $viewer;

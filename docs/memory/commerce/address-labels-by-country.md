@@ -12,7 +12,7 @@ module: shipping
 - Only a label holding a default word: `pg_address_label_key()` ignores asterisk, colon, case and spacing (none around a slash); `pg_address_label_swap()` keeps the spacing and asterisk around the words. A label a designer or a layout reworded ("İlçe/Semt", "Town") stays as it is. Saved trees, template pages and custom layouts are never rewritten.
 
 ## How do designer widgets do it?
-- At render, `pg_address_labels_tree_stamp()` finds the label beside the city and state controls, writes the current country's words and stamps `data-pg-addr-label` (country control name), `-codes`, `-tr`, `-other`. `pg_ship_to_district_script()` swaps the label's first text node when that country control changes (and on load).
+- At render, `pg_address_labels_tree_stamp()` finds the label beside the city and state controls, writes the current country's words and stamps `data-pg-addr-label` (country control name), `-codes`, `-tr`, `-other`. `pg_ship_to_district_script()` swaps the label's first text node (its end space kept) when that country control changes (and on load).
 - Express order: `_eo_fit_district_field()` stamps shipping and billing (country: the recipient's stored one, else `_eo_default_country()`); the server-drawn billing rows and per-recipient form use `pg_address_labels_html()`.
 - Shipping address, billing information, affiliate sign-up, account profile and address book: `pg_sa_address_labels($tree, $prefix, $country)` before the fill and the state split; each prints the script.
 

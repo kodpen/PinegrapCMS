@@ -10,7 +10,7 @@ description: Decisions made, schema part 117 (2026-12-25, owner polls 520, 521):
 - Before and, with the setting off, after: "Forgot password" answers every address alike; the sign-up, the affiliate sign-up, a form's and the checkout's account opening and an address change do not.
 - Asked with three choices: a site setting that starts off; the same on every site without a setting; as today. Owner: "Site ayarı olsun, kapalı başlasın".
 - Kept as the `config_text` row `account_existence_hidden` ('1' is on, no row is off), with no schema step: `config` takes no new column. One switch on Site Settings › Accounts and sign-in. A running site does not change.
-- What every door answers while it is on, and the steps: `plans/account-existence-setting.md`.
+- What every door answers while it is on, and the steps: `core/account-existence-setting.md`.
 - It is written everywhere as the setting and what it does.
 
 ## Does a product's maximum quantity count the customer's earlier orders? (owner, 2026-12-25, poll 521, message 8182)
@@ -27,4 +27,4 @@ description: Decisions made, schema part 117 (2026-12-25, owner polls 520, 521):
 - Each product row has its own limit, a variant too; one limit over a whole variant set is not part of it.
 - A guest who writes another address is not found; no shop software finds that.
 
-Related: docs/memory/plans/account-existence-setting.md, docs/memory/commerce/offer-same-customer.md
+Related: docs/memory/core/account-existence-setting.md, docs/memory/commerce/offer-same-customer.md

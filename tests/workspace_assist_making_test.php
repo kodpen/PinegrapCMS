@@ -60,6 +60,7 @@ function workspace_assist_making_load()
 		'ws_assist_making_files'   => 'return array("by_href" => array(), "by_op" => array(), "open" => false, "path" => function () { return null; });',
 		'ws_assist_making_sources' => 'return array();',
 		'ws_assist_making_undrawn' => 'return "This server cannot draw it.";',
+		'ws_assist_making_closed'  => 'return $GLOBALS["wamt"]["closed"];',
 		'ws_canvas_ai_photo_had'   => 'return array();',
 		'ws_canvas_ai_photo_edit_ops' => 'return array("error" => "", "operations" => func_get_arg(0), "found" => array(array("source" => "openverse")));',
 		'ws_canvas_ai_photo_pictures' => 'return array(func_get_arg(1) ? array("id" => 201, "url" => "/p.jpg") : array("url" => "/p.jpg"));',
@@ -113,7 +114,7 @@ function workspace_assist_making_site($with = array())
 	$GLOBALS['wamt'] = $with + array('person' => array('id' => 3, 'role' => 3, 'member' => 1), 'areas' => array('makes' => 'propose'), 'ceiling' => 'apply', 'max' => 5, 'folder' => 40,
 		'day_spent' => false, 'config' => array(), 'status' => 'running', 'posts' => true, 'place' => 'live', 'edits' => true, 'parent' => 0, 'access' => 'private', 'while' => null,
 		'refused' => array(), 'files' => array(), 'log' => array(), 'saved' => array(), 'thrown' => array(), 'drawn' => 0, 'asked' => 0, 'sql' => '',
-		'keeps' => true, 'doc' => true, 'png' => 'x', 'applied' => 0, 'apply_fails' => 0);
+		'keeps' => true, 'doc' => true, 'png' => 'x', 'applied' => 0, 'apply_fails' => 0, 'closed' => '');
 }
 
 // One call of a worker that stands at the $n-th thing of request $row.
@@ -257,7 +258,7 @@ function test_workspace_assist_making_nothing_twice()
 	pg_assert_contains('took this step over', (string) workspace_assist_making_call('draw_picture', array('name' => 'A'))['error']);
 	pg_assert_same(array(array(101), array(102)), array(array_column(ws_assist_made_done($GLOBALS['wamt']['config']), 'file_id'), $GLOBALS['wamt']['thrown']));
 
-	pg_assert_contains('ws_assist_made_done(json_decode((string) $before[\'config\'], true))', pg_test_function_source('ws_assist_job_start'), 'the run\'s next job takes the list along');
+	pg_assert_contains('ws_assist_made_done($earlier)', pg_test_function_source('ws_assist_job_start'), 'the run\'s next job takes the list along');
 	pg_assert_contains('m2: a picture', ws_assist_made_brief($GLOBALS['wamt']['config']));
 	pg_assert_same('', ws_assist_made_brief(array()));
 }
@@ -354,4 +355,25 @@ function test_workspace_assist_making_tool_words()
 	}
 
 	pg_assert_true(in_array('draw_canvas', $names, true) && in_array('find_photos', $names, true) && in_array('edit_canvas', $names, true), implode(',', $names));
+}
+
+// A server that draws nothing: free photos alone, and a call for a drawing
+// that comes all the same is answered with the reason and draws nothing.
+function test_workspace_assist_making_closed_server()
+{
+	workspace_assist_making_site(array('closed' => 'No picture can be made here.'));
+	ws_assist_making_load();
+	$tools = wamt_ws_assist_making_tools(array('id' => 7, 'actor_id' => 3, 'assistant' => 'ai'));
+	pg_assert_same(array('find_photos'), array_map(function ($tool) {
+		return $tool['function']['name'];
+	}, $tools));
+	pg_assert_contains('No picture can be made here.', $tools[0]['function']['description'], 'whatever language the instruction is in');
+
+	foreach (array_diff(ws_assist_making_names(), array('find_photos')) as $name) {
+		pg_assert_contains('No picture can be made here.', (string) (workspace_assist_making_call($name)['error'] ?? ''), $name);
+	}
+
+	pg_assert_same(0, $GLOBALS['wamt']['drawn']);
+	pg_assert_same(array(), $GLOBALS['wamt']['config'], 'nothing is counted');
+	pg_assert_same(array(), workspace_assist_making_call('find_photos')['photos'], 'free photos stay');
 }

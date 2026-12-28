@@ -144,15 +144,17 @@ function ws_change_form_known($form_id)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_plain_fields.php');
     $out = array('name' => '', 'fields' => array());
 
     if (($form_id > 0) && (ws_ai_agenda_form_page($form_id) !== null)) {
         $out['name'] = ws_change_name_text(ws_ai_agenda_form_name($form_id));
 
-        foreach ((array) db_items("SELECT name, label, type, contact_field, rss_field, office_use_only FROM form_fields
+        foreach ((array) db_items("SELECT name, label, type, wysiwyg, contact_field, rss_field, office_use_only FROM form_fields
             WHERE page_id = '" . $form_id . "' AND name <> '' ORDER BY sort_order, id") as $field) {
             $out['fields'] += array((string) $field['name'] => array(
                 'label' => (string) $field['label'],
+                'rich'  => ws_plain_field_answer_rich($field),
                 'title' => ((string) $field['rss_field'] === 'title') && ((int) $field['office_use_only'] === 0),
                 'contact' => ((string) ($field['type'] ?? '') === 'email address') || ws_contact_value_called($field['contact_field'] ?? '') || ws_contact_value_called($field['label']) || ws_contact_value_called($field['name']),
             ));
@@ -247,7 +249,9 @@ function ws_change_answer_rows($action, $item, $form_id, $limit = 300)
         }
 
         $row = array('name' => 'answers', 'label' => ws_change_answer_label($fields[$name]['label'] ?? '', $name), 'html' => '')
-            + ws_change_text_show(ws_change_text_pair($old, $new), $limit);
+            // A plain answer as it is stored; one stored as HTML, or that
+            // the form does not know, by its words.
+            + ws_change_text_show((($fields[$name]['rich'] ?? null) === false) ? ws_change_text_stored($old, $new) : ws_change_text_pair($old, $new), $limit);
         $row[($action === 'create') ? 'from' : 'to'] = in_array($action, array('create', 'delete'), true) ? '' : $row['to'];
         $rows[] = $row;
     }

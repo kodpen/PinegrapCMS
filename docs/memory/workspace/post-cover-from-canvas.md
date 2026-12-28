@@ -5,7 +5,7 @@ description: A canvas set as a post's cover in one card ("canvas:<message id>" i
 
 ## How does an assistant's canvas become a post's cover?
 - One change, one card: kind `form`, field `files`, `{"<upload field>": "canvas:<message id>"}`, update and create. Until #22019 it took two proposals: a `file`, then its id. Code: `includes/workspace/change_cover.php`, the value in `change_picture.php` (`ws_cp_canvas()`).
-- Why no chain whose second step takes the first one's file: `new:` names stand only in fields of ids, in some nine functions, and a chain asks for one record its steps hang on; a value needed none of it. `draft_post` keeps taking no canvas: it writes with no card, and a picture of the Workspace would be on the site unseen.
+- Why no chain whose second step takes the first one's file: `new:` names stand only in fields of ids, in some nine functions, and a chain asks for one record its steps hang on; a value needed none of it. `draft_post` writes no canvas into the draft: it proposes it for the draft on a card (`post-cover-every-road.md`).
 - It works wherever a change is proposed: a talk, a channel, a task, Claude's answer, `workspace.changes.propose` over the API and MCP. There an id from `POST /files/drawings` works too. `forms.submission_create` itself still takes only a file uploaded for the field.
 - The flow box "Write a post" gives no picture: it is one call without tools. A flow job may name a canvas message its person may read; its own made pictures (`m1`) are not taken here (`workspace-flows-assist-picture.md`).
 

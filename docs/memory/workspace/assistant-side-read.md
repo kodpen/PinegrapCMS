@@ -20,7 +20,7 @@ description: A side read of Pinegrap AI and model assistants (read_aside): many 
 - Two tries failed or cut, a call too large or an unreadable one end the side read alone: the request is told so in words and goes on.
 
 ## What does the request get?
-- A user message, 6,000 characters of what was found at most, in `pg_ai_data_block('side read')`, as data: the reader's summary, then the notes one by one as far as they fit.
+- A user message, 6,000 characters of what was found at most, in `pg_ai_data_block('side read')`, as data: the notes one by one as far as they fit, then the reader's summary (`assistant-side-read-notes.md`).
 - Before it, counted by the site: how many were read, how many noted, how many notes are not listed, and which rows were not looked at. A part is told as the first words of the answer, with the rest offered (`skip` lets a later side read start behind it).
 - The same list opened for the same fields by a second side read of one request ends it with the first one's result (`$state['asides_done']`); other fields are read (`assistant-side-read-second-pass.md`).
 - The work's list has one line, at its end: "Read 50 orders" (`ws_side_read_label()`), in the talk and in the Studio.

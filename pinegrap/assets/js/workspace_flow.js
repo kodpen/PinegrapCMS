@@ -14776,7 +14776,7 @@
         ['partial', 'amber', 'fl_assist_when_partial'], ['rejected', 'rose', 'fl_assist_when_rejected'], ['failed', 'rose', 'fl_assist_when_failed']];
 
     // An assistant's job box (flow_assist_box.php), its Job tab: who does
-    // it (with today's counter beside it), the instruction, which takes
+    // it (with today's counter under it), the instruction, which takes
     // values, the memory handed over whole and the channel the work card
     // goes to. Nothing is saved here but the box's settings.
     function assistFields(box, node) {
@@ -14830,20 +14830,24 @@
             whoField.appendChild(el('div', 'pg-field-help', t('fl_assist_none')));
         }
 
-        // An app agent that is asleep: why, and that the job waits for it.
-        if (who && who.why) {
-            whoField.appendChild(el('div', 'pg-field-help', who.why));
-        }
+        // What the assistant tells of itself, under the field: today's
+        // counter or an agent's tier and state, then why one is asleep and
+        // that the job waits for it. Beside the select it would take its
+        // room from the assistant's name.
+        var told = [];
 
-        // The counter at the right of the chosen assistant, as a select with
-        // its end text (.pg-input-end).
-        if (who && who.meta) {
-            var group = el('span', 'pg-input pg-input-sm');
+        ['meta', 'why'].forEach(function (key) {
+            if (who && who[key]) {
+                var line = el('div', 'pg-field-help', who[key]);
 
-            pick.parentNode.replaceChild(group, pick);
-            pick.className = '';
-            group.appendChild(pick);
-            group.appendChild(el('span', 'pg-input-end', who.meta));
+                line.id = pick.id + '-' + key;
+                told.push(line.id);
+                whoField.appendChild(line);
+            }
+        });
+
+        if (told.length) {
+            pick.setAttribute('aria-describedby', told.join(' '));
         }
 
         box.appendChild(whoField);
@@ -15294,19 +15298,24 @@
         box.appendChild(part);
     }
 
-    // The chosen records a box leaves out, each reason a line, by the names
+    // What a box's job leaves out of what it reads: its report channel, and
+    // the chosen records, each reason a line, by the names
     // this person may read (ws_assist_memory_warnings()): as of the last save.
     function fillAssistLeft(part, node) {
         var memory = (node.config || {}).memory || {};
         var lines = [];
 
         state.warnings.forEach(function (warning) {
+            if ((warning.node === node.id) && (warning.code === 'readings_left_out')) {
+                lines.push(t((warning.held === 'guest') ? 'fl_assist_held_guest' : 'fl_assist_held_place'));
+            }
+
             if ((warning.node !== node.id) || (warning.code !== 'memory_left_out')) {
                 return;
             }
 
             if (!warning.left) {
-                lines = (memory.kind === 'tag') ? [t('fl_assist_mem_left_tag')] : [];
+                lines = lines.concat((memory.kind === 'tag') ? [t('fl_assist_mem_left_tag')] : []);
                 return;
             }
 
@@ -15904,6 +15913,11 @@
         var picked = values[rule.ref] || null;
         var ops = valueOps(picked);
 
+        // A comparison kept from before the value had its list stays shown.
+        if (rule.op && picked && picked.values && (ops.indexOf(rule.op) === -1)) {
+            ops = ops.concat([rule.op]);
+        }
+
         if (fields.length) {
             var group = el('optgroup');
 
@@ -16098,7 +16112,14 @@
         var input;
 
         if (meta && (meta.kind === 'enum') && ((rule.op === 'eq') || (rule.op === 'neq'))) {
-            input = K.select([['', t('fl_cond_value_pick')]].concat((meta.values || []).map(function (item) {
+            var listed = (meta.values || []);
+
+            // A value typed before the list was there stays shown as it is.
+            if (rule.value && (listed.indexOf(rule.value) === -1)) {
+                listed = listed.concat([rule.value]);
+            }
+
+            input = K.select([['', t('fl_cond_value_pick')]].concat(listed.map(function (item) {
                 return [item, (meta.labels && meta.labels[item]) ? meta.labels[item] : item];
             })), rule.value || '');
             input.addEventListener('change', function () {

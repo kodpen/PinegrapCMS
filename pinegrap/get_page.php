@@ -2208,6 +2208,7 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 				$discounted_product_prices = get_discounted_product_prices(false);
 				// The products' gallery pictures, read once (empty under the
 				// Structured data switch turned off).
+				pg_widget_load('catalog');
 				$rss_product_galleries = _pg_product_rss_galleries(array_column((array) $products, 'id'));
 				// The products' own pictures and their groups', read once: none whose file was deleted.
 				$rss_product_pictures = pg_shop_product_pictures(array_column((array) $products, 'id'));
@@ -2496,6 +2497,7 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 			$_pg_rss_parts = pg_sw_form_feed_parts($page_id, $page_name, $page_title, $page_meta_description, $_pg_rss_list['feed'] + array('channel_title' => $_pg_rss_list['name']));
 		} else {
 			$output_google_declaration = ' xmlns:g="http://base.google.com/ns/1.0"';
+			pg_widget_load('catalog');
 			$_pg_rss_parts = _pg_build_catalog_listing_rss_parts($page_id, $page_name, $_pg_rss_list['feed']);
 		}
 		$output_channel_title = $_pg_rss_parts['title'];
@@ -2519,6 +2521,7 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 	elseif ($access_control_type == 'public' && pg_sw_feature_off('catalog_listing') === '' && ($_pg_rss_widget = _pg_find_system_widget_on_page($page_id, 'catalog_listing')))
 	{
 		$output_google_declaration = ' xmlns:g="http://base.google.com/ns/1.0"';
+		pg_widget_load('catalog');
 		$_pg_rss_parts = _pg_build_catalog_listing_rss_parts($page_id, $page_name, $_pg_rss_widget);
 		$output_channel_title = $_pg_rss_parts['title'];
 		$output_channel_link = $_pg_rss_parts['link'];
@@ -2528,6 +2531,7 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 	elseif ($access_control_type == 'public' && ($_pg_rss_widget = _pg_find_system_widget_on_page($page_id, 'catalog_item_view')))
 	{
 		$output_google_declaration = ' xmlns:g="http://base.google.com/ns/1.0"';
+		pg_widget_load('catalog');
 		$_pg_rss_parts = _pg_build_catalog_item_rss_parts($page_id, $page_name, $_pg_rss_widget);
 		$output_channel_title = $_pg_rss_parts['title'];
 		$output_channel_link = $_pg_rss_parts['link'];
@@ -3447,6 +3451,7 @@ if (function_exists('pg_clicks_beacon_inject')) {
 		'staff' => isset($user) && is_array($user) && ((int) $user['role'] < 3),
 		'signed_in' => (bool) USER_LOGGED_IN,
 		'public' => ($access_control_type == 'public'),
+		'page_type' => (string) $page_type,
 	));
 }
 

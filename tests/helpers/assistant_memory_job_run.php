@@ -44,6 +44,7 @@ function db_item($sql) { return db_items($sql)[0] ?? null; }
 function db_value($sql) { $row = db_item($sql); return $row ? reset($row) : null; }
 function db($sql) { $GLOBALS['changed'] = $GLOBALS['pdo']->exec($sql); }
 function db_q($sql, $values) { $done = $GLOBALS['pdo']->prepare(str_replace('BINARY ', '', $sql)); $done->execute($values); $GLOBALS['changed'] = $done->rowCount(); return $done; }
+function db_values($sql) { return array_map("current", db_items($sql)); }
 function e($text) { return str_replace("'", "''", (string) $text); }
 function lang($text) { return is_array($text) ? str_replace('{var:1}', implode(' | ', (array) $text['vars']), $text['string']) : $text; }
 function pg_schema_has() { return true; }
@@ -77,7 +78,7 @@ function ws_flow_approval_wait($step, $approval_id, $text, $data) { $GLOBALS['wa
 define('WS_MESSAGE_MAX', 8000);
 // Functions of a file that is not loaded whole, their connection's own
 // calls answered by the rows above.
-function load_source($code) { eval(str_replace('mysqli_affected_rows(db::$con)', '$GLOBALS[\'changed\']', $code)); }
+function load_source($code) { eval(preg_replace('/^ *require_once.*\/(frame|change_open|report_ai|ai_draft_reads)\.php.*$/m', '', str_replace('mysqli_affected_rows(db::$con)', '$GLOBALS[\'changed\']', $code))); }
 function load_functions($file, $names)
 {
 	$code = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file));
@@ -90,6 +91,14 @@ function load_functions($file, $names)
 load_functions('guests.php', array('ws_channel_share_open'));
 load_functions('flows.php', array('ws_flow_problem'));
 load_functions('flow_runs.php', array('ws_flow_effect_approved_id', 'ws_flow_step_let_out'));
+// Who reads an answer: the real functions, their files' other loads left out.
+function ws_ai_draft_reads_window($row) { return false; }
+function ws_guests_ready() { return true; }
+function ws_channel_is_thread($channel) { return $channel['kind'] === 'thread'; }
+load_functions('report_ai.php', array('ws_report_ai_request_channel'));
+load_functions('change_open.php', array('ws_change_told_channel', 'ws_change_channel_outsider'));
+load_functions('access.php', array('ws_answer_draws_on', 'ws_viewer_answers_others'));
+load_source(substr((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php'), 5));
 function ws_agent_channel_ready() { return true; }
 function ws_agent_channel_is($channel) { return false; }
 function ws_person_key($id) { return (string) $id; }
@@ -115,7 +124,7 @@ require PG_FUNCTIONS_DIR . '/includes/workspace/channel_memory.php';
 require PG_FUNCTIONS_DIR . '/includes/workspace/channel_memory_search.php';
 require PG_FUNCTIONS_DIR . '/includes/workspace/assist_notes.php';
 
-foreach (array('flow_assist_box', 'assist_areas', 'assist_deciders', 'assist_second', 'assist_list', 'assist_outside', 'flow_variables') as $file) {
+foreach (array('flow_assist_box', 'assist_areas', 'assist_deciders', 'assist_second', 'assist_list', 'assist_told', 'assist_outside', 'flow_variables') as $file) {
 	require PG_FUNCTIONS_DIR . '/includes/workspace/' . $file . '.php';
 }
 
@@ -155,7 +164,7 @@ $given = function ($by = 'ai', $more = array()) use (&$row, $actor) {
 		}
 	}
 
-	return array('texts' => $texts[0], 'ids' => $memory['ids'], 'cut' => $memory['cut'], 'rule' => $memory['rule'], 'text' => $memory['text'], 'opens' => $opens, 'left' => $memory['left'],
+	return array('held' => $memory['held'], 'texts' => $texts[0], 'ids' => $memory['ids'], 'cut' => $memory['cut'], 'rule' => $memory['rule'], 'text' => $memory['text'], 'opens' => $opens, 'left' => $memory['left'],
 		'of' => json_decode((string) db_value("SELECT config FROM ws_assist_jobs WHERE id = " . (int) $GLOBALS['job']['id']), true)['memory_of'] ?? array(),
 		'brief' => ws_assist_brief('Ada', 'Do it.', $memory, '2026-12-27', 'English'));
 };
@@ -167,6 +176,14 @@ $share = function ($channel_id, $open) {
 		db('INSERT INTO ws_guests (channel_id) VALUES (' . (int) $channel_id . ')');
 		db("INSERT INTO short_links (ws_guest_id, destination_type) VALUES (" . (int) $GLOBALS['pdo']->lastInsertId() . ", 'workspace_guest')");
 	}
+};
+// The channels the job's other readings draw on.
+$draws = function ($more = array()) {
+	$asker = ws_ai_asker($more + array('id' => 40, 'assist_job_id' => (int) $GLOBALS['job']['id'], 'channel_id' => (int) $GLOBALS['job']['channel_id'], 'agent' => 'ai', 'requested_by' => 3), $GLOBALS['actor']);
+
+	return array_values(array_filter(array(5, 6, 7, 9), function ($id) use ($asker) {
+		return ws_answer_draws_on($asker['answers_in'], ws_channel($id));
+	}));
 };
 $node = function ($id, $kind, $config = array()) {
 	return array('id' => $id, 'kind' => $kind, 'config' => $config);
@@ -234,9 +251,12 @@ foreach ($graphs as $name => $nodes) {
 		$out['to_' . $name . '_' . $kind] = $given();
 	}
 
+	$out['draws_' . $name] = $draws();
+
 	$out['warned_' . $name] = ws_assist_memory_warnings(3, $graph, 7);
 	$share(7, true);
 	$out['to_' . $name . '_guest'] = $given();
+	$out['draws_' . $name . '_guest'] = $draws();
 	$share(7, false);
 }
 
@@ -254,6 +274,12 @@ foreach (array('own' => array(5, array(0, 5)), 'moved' => array(7, array(7))) as
 	db("DELETE FROM ws_assist_jobs WHERE config LIKE '%kept_notes%'");
 }
 
+// A request that is no job's is answered in one place, as before.
+$job = array('id' => 0, 'channel_id' => 5);
+$out['place_of_a_request'] = array(ws_ai_answer_place(array('id' => 40, 'channel_id' => 5, 'agent' => 'claude')), ws_ai_answer_place(array('id' => 40, 'channel_id' => 9, 'agent' => 'ai')));
+$out['held_guest'] = $out['to_private_guest']['held'];
+$out['held_place'] = $out['to_private_general']['held'];
+$out['held_same'] = $out['to_same_general']['held'];
 $graph = array('nodes' => array(array('config' => array('memory' => array('kind' => 'tag', 'tag' => 'style')) + $assist['config']) + $assist), 'edges' => array());
 $out['warned_tag'] = ws_assist_memory_warnings(3, $graph, 0);
 $graph['nodes'][0]['config']['memory'] = array('kind' => 'general');
@@ -292,6 +318,33 @@ $out['hold_both_shared'] = $hold('SAID');
 $share(5, false);
 $share(6, false);
 $out['hold_share_ended'] = $hold('SAID');
+// A channel joined after the job had read its report channel's messages.
+$graph['nodes'][1] = $node('p', 'post', array('channel_id' => -1, 'body' => '{{node.n1.report}}'));
+$context = array('flow_name' => 'Flow', 'channel_id' => 0);
+foreach (array('' => 'other', '_orders' => 'orders:read') as $name => $read) {
+	db('DELETE FROM ws_assist_jobs');
+	$box('none');
+	$place = ws_ai_answer_place(array('assist_job_id' => $job['id'], 'channel_id' => 5));
+	ws_assist_memory_note((int) $job['id'], ws_assist_reads_of(array($read), $place));
+	$context['join_channel_id'] = 7;
+	$out['hold_joined' . $name] = $hold('SAID', array(), $graph['nodes'][1]);
+	unset($context['join_channel_id']);
+
+	if ($name === '') {
+		$out['joined_of'] = json_decode((string) db_value('SELECT config FROM ws_assist_jobs'), true)['memory_of'] ?? array();
+	}
+}
+$graph['nodes'][1] = $post;
+// A loop of more jobs than are looked at of earlier runs, the first of which
+// read the report channel's memory.
+db('DELETE FROM ws_assist_jobs');
+$box('none');
+ws_assist_memory_note((int) $job['id'], array(5));
+for ($i = 0; $i <= WS_ASSIST_READ_JOBS; $i++) {
+	$box('none');
+}
+$out['hold_loop'] = $hold('SAID');
+db('DELETE FROM ws_assist_jobs WHERE id <> ' . (int) $job['id']);
 // A job that does not say what it read, and one that read nothing.
 db("UPDATE ws_assist_jobs SET config = '{}', log = '{\"kind\":\"memory_read\"}'");
 $out['hold_unknown'] = $hold('SAID');
@@ -315,4 +368,59 @@ for ($i = 20; $i < 30; $i++) {
 $out['long'] = array_diff_key($given(), array('brief' => 1));
 $out['long_app'] = array_diff_key($given('app'), array('brief' => 1));
 
+// A working note makes the job know words from outside unless a job of its
+// box vouches for it: kept in the channel's memory, or with the box.
+$notes = function ($text, $by, $kept = false) use ($box, $given, $pdo) {
+	$pdo->exec("DELETE FROM ws_assist_jobs");
+	$pdo->exec("UPDATE ws_channel_memory SET text = '" . e($kept ? '' : $text) . "' WHERE id = 6");
+	$box('none');
+	$writer = (int) $GLOBALS['job']['id'];
+
+	if ($kept) {
+		ws_assist_notes_keep($GLOBALS['job'], ws_assist_notes_line(substr($text, 2)));
+	}
+
+	foreach ($by as $note) {
+		ws_assist_notes_vouch($writer, $note);
+	}
+
+	$box('none');
+	$told = $given()['text'];
+	$now = json_decode(ws_assist_job($GLOBALS['job']['id'])['config'], true);
+
+	return array('told' => (strpos($told, 'FIRST-NOTE') !== false), 'marked' => !empty($now['outside_words']));
+};
+$out['notes'] = array(
+	'nobody'      => $notes('- FIRST-NOTE', array()),
+	'vouched'     => $notes('- FIRST-NOTE', array(' FIRST-NOTE ')),
+	'one of two'  => $notes("- FIRST-NOTE\n- typed by hand", array('FIRST-NOTE')),
+	'both'        => $notes("- FIRST-NOTE\n- typed by hand", array('typed  by hand', 'FIRST-NOTE')),
+	'box'         => $notes('- FIRST-NOTE', array(), true),
+	'box vouched' => $notes('- FIRST-NOTE', array('FIRST-NOTE'), true),
+	'none'        => $notes('', array()),
+);
+
+
+// A record an application wrote with no person's press marks the job that is
+// given it; a person's does not.
+$app = function ($id, $kind, $more = array()) use ($box, $given, $pdo) {
+	$pdo->exec("UPDATE ws_channel_memory SET updated_by_kind = 'user', text = CASE WHEN id = 6 THEN '' ELSE text END");
+	$pdo->exec("UPDATE ws_channel_memory SET updated_by_kind = 'app' WHERE id = " . (int) $id);
+	$box($kind, $more);
+	$given();
+
+	return !empty(json_decode(ws_assist_job($GLOBALS['job']['id'])['config'], true)['outside_words']);
+};
+$out['app'] = array(
+	'nobody'           => $app(0, 'general'),
+	'general'          => $app(2, 'general'),
+	'channel'          => $app(3, 'general'),
+	'another channel'  => $app(5, 'general'),
+	'a person'         => $app(4, 'general'),
+	'another box'      => $app(7, 'general'),
+	'its own notes'    => $app(6, 'general'),
+	'chosen'           => $app(3, 'one', array('ids' => array(3))),
+	'not chosen'       => $app(2, 'one', array('ids' => array(3))),
+	'no memory'        => $app(2, 'none'),
+);
 print json_encode($out);

@@ -35,10 +35,12 @@ function ws_change_measures_unsaid($kind, $fields) { return ""; }
 function ws_ai_mk_fields($fields) { return $fields; }
 function ws_off_sale_told($rows, $viewer) { return array(); }
 function ws_ai_viewer($id) { return null; }
+function ws_ai_apart_told() { return ""; }
 take("ai", array("ws_ai_change_out", "ws_ai_changes_count"));
 take("ai_standing", array("ws_ai_standing_id"));
 take("ai_change_kinds", array("ws_ai_change_kinds_gate"));
 take("ai_chain", array("ws_ai_propose_chain", "ws_ai_chain_told", "ws_ai_chain_task_told", "ws_ai_chain_beside"));
+take("ai_chain_apart", array("ws_ai_apart_named"));
 $row = array("requested_by" => 1, "channel_id" => 3, "task_id" => 0, "assist_job_id" => 0);
 $single = function ($type, $action, $id, $fields, $new = "") { return array("type" => $type, "action" => $action, "id" => $id, "fields" => $fields, "product_ids" => array(), "reason" => "") + (($new !== "") ? array("new" => $new) : array()); };
 $order = array("type" => "order", "id" => 7, "fields" => array("title" => "B"));

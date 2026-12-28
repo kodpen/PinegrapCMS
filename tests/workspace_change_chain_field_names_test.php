@@ -54,6 +54,7 @@ take('ai', array('ws_ai_changes_count', 'ws_ai_change_out'));
 take('ai_standing', array('ws_ai_standing_id'));
 take('ai_change_kinds', array('ws_ai_change_kinds_gate'));
 take('ai_chain', array('ws_ai_chain_steps', 'ws_ai_propose_chain'));
+take('ai_chain_apart', array('ws_ai_apart_named', 'ws_ai_apart_told'));
 $row = array('requested_by' => 1, 'channel_id' => 3);
 $tool = function ($chain) use ($row) { $state = array(); $said = ws_ai_propose_chain($row, $state, array('chain' => $chain)); return array($said, $state); };
 SCENE
@@ -110,7 +111,7 @@ return array($answer(array("chain" => $misread)), $answer(array("changes" => arr
 
 	// The answer in a channel asks before it reads its changes.
 	require_once(__DIR__ . '/helpers/source_reader.php');
-	pg_assert_contains('ws_api_claude_fields_named(ws_api_proposal_sent($params));', pg_test_function_source('ws_api_claude_answer'));
+	pg_assert_contains('ws_api_claude_fields_named(ws_api_proposal_sent($params), $row);', pg_test_function_source('ws_api_claude_answer'));
 }
 
 function test_workspace_change_chain_field_names_a_connection_and_an_application()
@@ -253,6 +254,7 @@ function ws_talk_cut($text, $most, $flat = false) { return $text; }
 function ws_ai_money_card($type, $fields) { return $fields; }
 take("ai_cards", array("ws_ai_card_view", "ws_ai_card_change_whole"));
 take("assistant_talk_told", array("ws_talk_card"));
+take("bulk_work_told", array("ws_bulk_card_told_lines"));
 $ids = propose($named);
 $out = array();
 foreach ($ids as $id) {

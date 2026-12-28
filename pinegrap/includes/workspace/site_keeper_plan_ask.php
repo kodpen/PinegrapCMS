@@ -34,7 +34,8 @@ define('WS_KEEPER_ASK_NAMES_MAX', 200);
  * @param array      $viewer
  * @param string     $assistant ai or model:<id>
  * @param array|null $model     the model assistant's row, null for Pinegrap AI
- * @return array areas, tier3, tier3_site, reads, events, forms, folders, languages, channels, mcp, search
+ * @return array areas, tier3, tier3_site, reads, events, forms, folders, languages, channels, mcp, search,
+ *               counts, run
  */
 function ws_keeper_lists($viewer, $assistant, $model)
 {
@@ -67,6 +68,13 @@ function ws_keeper_lists($viewer, $assistant, $model)
         }
     }
 
+    // What the site's own watchers found (watch_reads.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/watch_reads.php');
+
+    if (ws_watch_assistant($assistant) && ws_watch_open_to($viewer) && ws_assist_site_outside_allows($site, $assistant, '')) {
+        $reads += ws_watch_labels();
+    }
+
     $forms = array();
 
     foreach (ws_assist_sources($viewer) as $key => $source) {
@@ -93,6 +101,8 @@ function ws_keeper_lists($viewer, $assistant, $model)
     }
 
     $form = ws_scheduled_draft_lists($viewer, 0);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_context.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allowance.php');
 
     return array(
         'areas'      => $areas,
@@ -108,6 +118,10 @@ function ws_keeper_lists($viewer, $assistant, $model)
         'channels'   => $form['channels'],
         'mcp'        => $mcp,
         'search'     => in_array((string) $assistant, ws_assist_outside_search_assistants(), true),
+        // For the site's own guess of a run's tokens; the assistant is not told them.
+        'counts'     => array_column(ws_keeper_news(array_keys(ws_keeper_news_kinds()), 0), 'count', 'kind'),
+        'run'        => array('records' => ws_keeper_context_settings(pg_config_text(WS_KEEPER_CONTEXT_ROW))['records'],
+            'tokens' => ws_keeper_allowance_settings(json_decode(pg_config_text(WS_KEEPER_ALLOWANCE_ROW), true))['run_tokens']),
     );
 }
 
@@ -126,6 +140,8 @@ function ws_keeper_holder($viewer, $lists)
     $types = ws_change_types();
     $staff = is_array($viewer) && ((int) ($viewer['role'] ?? 3) <= 2);
     $readable = is_array($viewer) ? ws_ref_types($viewer) : array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/watch_reads.php');
+    $readable += ws_watch_open_to($viewer) ? ws_watch_labels() : array();
     $areas = array();
 
     foreach ($lists['areas'] as $area => $most) {
@@ -155,6 +171,95 @@ function ws_keeper_holder($viewer, $lists)
         'search'  => ws_assist_site_builder($viewer),
         'mcp'     => ws_assist_site_builder($viewer) ? array_keys($lists['mcp']) : array(),
     );
+}
+
+/**
+ * The one place that says what of a proposal is held against the rights of
+ * the person who allows it: what is new. What stood already is the site's
+ * permission and stays, whoever allowed it, so each duty is cut to what the
+ * person holds together with what that duty was allowed before. A duty's
+ * words steer every right it holds, so changed words make the whole duty
+ * new: they are taken only where the person could allow all of it, else the
+ * duty stays as it stood and its card says why. Pure.
+ *
+ * @param array|null $allowed ws_keeper_plan()
+ * @param array      $plan    the proposal
+ * @param array      $holder  ws_keeper_holder() of the person
+ * @return array ws_keeper_plan()
+ */
+function ws_keeper_plan_cut_new($allowed, $plan, $holder)
+{
+    foreach ($plan['duties'] as $at => $duty) {
+        $was = ws_keeper_plan_duty($allowed, $duty['key']);
+        $holds = $holder;
+
+        if ($was && ($was['text'] !== $duty['text'])) {
+            $one = ws_keeper_plan_cut(ws_keeper_plan(array('duties' => array($duty)) + $plan), $holder)['duties'][0];
+            $lost = array_values(array_filter($one['notes'], function ($note) use ($duty) {
+                return ($note['code'] === 'right') && !in_array($note, $duty['notes'], true);
+            }));
+
+            if (!empty($lost)) {
+                unset($was['assistant']);
+                $one = array('notes' => array_merge(array(array('code' => 'right_words', 'about' => '')), $lost)) + $was;
+            }
+
+            $plan['duties'][$at] = $one;
+            continue;
+        }
+
+        if ($was) {
+            foreach ($was['areas'] as $area => $level) {
+                if (ws_assist_level_min($holds['areas'][$area] ?? 'off', $level) !== $level) {
+                    $holds['areas'][$area] = $level;
+                }
+            }
+
+            foreach (array('tier3', 'reads') as $key) {
+                $holds[$key] = array_values(array_unique(array_merge((array) ($holds[$key] ?? array()), $was[$key])));
+            }
+
+            foreach ($was['wakes'] as $wake) {
+                if ($wake['type'] === 'event') {
+                    $holds['events'][] = $wake['event'];
+                }
+            }
+
+            $holds['publish'] = !empty($holds['publish']) || $was['publish'];
+            $holds['search'] = !empty($holds['search']) || $was['web_search'];
+
+            // Of the addresses and the servers' tools a person may not give,
+            // those that stood stay and no other.
+            if (empty($holds['web'])) {
+                $duty['web'] = array_values(array_intersect($duty['web'], $was['web']));
+                $holds['web'] = !empty($duty['web']);
+            }
+
+            $tools = array_column($was['mcp'], 'tools', 'id');
+
+            foreach ($duty['mcp'] as $n => $server) {
+                if (!in_array($server['id'], (array) ($holds['mcp'] ?? array()), true) && isset($tools[$server['id']])) {
+                    $duty['mcp'][$n]['tools'] = array_intersect_assoc($server['tools'], $tools[$server['id']]);
+                    $holds['mcp'][] = $server['id'];
+                }
+            }
+        }
+
+        // What this person turned on reaches no further than their own rights.
+        if ($duty['outside_texts'] && (!$was || !$was['outside_texts'])) {
+            $own = ws_keeper_plan_cut(ws_keeper_plan(array('duties' => array($duty)) + $plan), $holder)['duties'][0];
+
+            if (array_keys($own['areas'], 'apply', true) !== array_keys($duty['areas'], 'apply', true)) {
+                $duty['outside_texts'] = false;
+                $duty['notes'][] = array('code' => 'right', 'about' => 'outside_texts');
+            }
+        }
+
+        $one = ws_keeper_plan_cut(ws_keeper_plan(array('duties' => array($duty)) + $plan), $holds);
+        $plan['duties'][$at] = $one['duties'][0];
+    }
+
+    return ws_keeper_plan($plan);
 }
 
 /**
@@ -322,9 +427,10 @@ function ws_keeper_ask_parse($content)
  * @param int    $share     the keeper's tokens a day, 0 when not known
  * @param int    $channel   the channel they chose for its reports, 0 for none; whether it
  *                          may be chosen is asked where the permission is given
+ * @param array|null $allowed the plan that is allowed now, ws_keeper_plan()
  * @return array ok, error, plan
  */
-function ws_keeper_ask($viewer, $assistant, $duties, $report_to, $share, $channel = 0)
+function ws_keeper_ask($viewer, $assistant, $duties, $report_to, $share, $channel = 0, $allowed = null)
 {
     $fail = function ($error) {
         return array('ok' => false, 'error' => (string) $error, 'plan' => null);
@@ -377,5 +483,5 @@ function ws_keeper_ask($viewer, $assistant, $duties, $report_to, $share, $channe
 
     $plan = ws_keeper_plan_check($answer, $duties, $lists, (string) $assistant, $report_to, $channel);
 
-    return array('ok' => true, 'error' => '', 'plan' => ws_keeper_plan_estimate(ws_keeper_plan_cut($plan, ws_keeper_holder($viewer, $lists)), $share));
+    return array('ok' => true, 'error' => '', 'plan' => ws_keeper_plan_estimate(ws_keeper_plan_cut_new($allowed, $plan, ws_keeper_holder($viewer, $lists)), $share));
 }

@@ -1393,7 +1393,7 @@ function pg_folder_view_access($folder_id, $person, $always_grant_access_for_reg
         case 'membership':
             // If the visitor is logged in and is a member
             // or has edit access, then the visitor has access.
-            if ($signed_in && (!empty($person['member']) || (pg_folder_edit_access($folder_id, $user_id, $user_role) == true))) {
+            if ($signed_in && (!empty($person['member']) || (pg_folder_edit_right($folder_id, $user_id, $user_role) == true))) {
                 $access = true;
             }
             break;
@@ -1555,7 +1555,25 @@ function pg_folder_rights_way_up($folder_id, $user_id)
 // session because the panel is no longer the only caller - a device
 // notification is prepared for people who are not the one making the request,
 // and the answer has to be theirs rather than the sender's.
+//
+// A Workspace channel's or note's folder is out of reach for whoever may not
+// open its files, whatever their rank (pg_folder_hidden()).
 function pg_folder_edit_access($folder_id, $user_id, $user_role)
+{
+    if (!pg_folder_edit_right($folder_id, $user_id, $user_role)) {
+        return false;
+    }
+
+    if (!function_exists('pg_folder_hidden')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/folder_hidden.php');
+    }
+
+    return !pg_folder_hidden($folder_id, array('id' => (int) $user_id));
+}
+
+// The rank and the given rights alone, without that question: for the file
+// gate, which answers it, and for a restore, which says no more than it does.
+function pg_folder_edit_right($folder_id, $user_id, $user_role)
 {
     if ($user_role < 3) {
         return true;
@@ -1575,11 +1593,15 @@ function pg_folder_edit_access($folder_id, $user_id, $user_role)
 // asked about somebody else.
 function check_edit_access($folder_id)
 {
-    if (USER_LOGGED_IN != true) {
+    if ((USER_LOGGED_IN != true) || !pg_folder_edit_right($folder_id, USER_ID, USER_ROLE)) {
         return false;
     }
 
-    return pg_folder_edit_access($folder_id, USER_ID, USER_ROLE);
+    if (!function_exists('pg_folder_hidden')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/folder_hidden.php');
+    }
+
+    return !pg_folder_hidden($folder_id);
 }
 
 // Create function in order to check if a visitor has access to a private folder.

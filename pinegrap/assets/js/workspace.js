@@ -2041,6 +2041,9 @@
                 dialog = el('dialog', 'dialog ws-ask-modal pg-dialog-centered');
                 dialog.id = 'ws-ask';
                 dialog.tabIndex = -1;
+                dialog.setAttribute('aria-modal', 'true');
+                // The Assistant column waits behind it (pg_assistant_panel.js).
+                dialog.setAttribute('data-pg-question', '');
                 dialog.setAttribute('aria-labelledby', 'ws-ask-text');
                 dialog.innerHTML = '<div class="dialog-body"><p class="mb-3" id="ws-ask-text" data-ws-ask-text></p><div data-ws-ask-details></div></div>'
                     + '<div class="dialog-footer"><button type="button" class="pg-button pg-button-ghost pg-button-sm" data-bs-dismiss="dialog" data-ws-ask-cancel></button>'
@@ -10475,8 +10478,12 @@
                 return editor.markup();
             },
             set: function (markup, labels) {
-                editor.setMarkup(String(markup || ''), labels || {});
+                field.put(markup, labels);
                 baseline = editor.markup();
+            },
+            // A text put in the box and not stored yet: it counts as changed.
+            put: function (markup, labels) {
+                editor.setMarkup(String(markup || ''), labels || {});
 
                 // setMarkup leaves the caret in the box; it is not focused.
                 if (document.activeElement !== editor.node) {
@@ -11211,6 +11218,38 @@
         return helpers;
     }
 
+    // A writing box of the task drawer keeps its text at every key
+    // (workspace_task_drafts.js) until it is saved, emptied or given up.
+    // field: richField() or tokenField(); stored: the text it changes, ''
+    // for a new one. Answers { kept: what an earlier visit left or null,
+    // drop() }.
+    function taskDraft(taskId, part, field, stored) {
+        function drop() {
+            window.PGWsTaskDrafts.write(BOOT.me.id, taskId, part, null);
+        }
+
+        function keep() {
+            var raw = field.rich ? field.value() : field.tokens(field.input.value);
+            var labels = {};
+
+            if ((raw.trim() === '') || (raw === stored)) {
+                drop();
+                return;
+            }
+
+            Array.prototype.forEach.call(field.input.querySelectorAll('[data-token]'), function (chip) {
+                labels[chip.getAttribute('data-token')] = chip.textContent.trim();
+            });
+            (field.rich ? [] : field.labels).forEach(function (one) { labels[one.token] = one.label; });
+
+            window.PGWsTaskDrafts.write(BOOT.me.id, taskId, part, { raw: raw, labels: labels, base: stored });
+        }
+
+        field.input.addEventListener('input', keep);
+
+        return { kept: window.PGWsTaskDrafts.read(BOOT.me.id, taskId, part), drop: drop };
+    }
+
     // ── The task drawer, shared by every screen ────────────────────────
 
     var taskDrawer = {
@@ -11385,6 +11424,7 @@
             }
 
             f.descriptionStart = descStart;
+            f.description.draft = (task && descRich) ? taskDraft(task.id, 'description', descRich, descRich.value()) : null;
             body.appendChild(formRow(t('description'), descWrap, descRich ? t('description_help_rich') : t('description_help')));
             descWrap.previousSibling.htmlFor = f.description.input.id;
 
@@ -12100,6 +12140,11 @@
             return row;
         },
 
+        // What an earlier visit left unsaved in a writing box of this task.
+        draftOf: function (part) {
+            return window.PGWsTaskDrafts.read(BOOT.me.id, this.task.id, part);
+        },
+
         // The box that writes a note, or changes one.
         noteComposer: function (note) {
             var self = this;
@@ -12123,11 +12168,6 @@
             if (rich) {
                 rich.input.setAttribute('aria-label', note ? t('edit') : t('add_note'));
                 wrap.appendChild(rich.input);
-
-                if (note) {
-                    rich.set(note.raw || '', note.labels || {});
-                }
-
                 actions = rich.tools(false);
                 actions.appendChild(el('span', 'ws-grow'));
             }
@@ -12148,11 +12188,22 @@
             // the task; a changed one asks nobody.
             field.asksAssistants = !note;
 
-            if (note && !rich) {
-                var value = note.raw || '';
+            // The note as stored, or as it was left when the drawer closed.
+            if (note && rich) {
+                rich.set(note.raw || '', note.labels || {});
+            }
 
-                Object.keys(note.labels || {}).forEach(function (token) {
-                    var shown = shownLabel(token.charAt(1), note.labels[token]);
+            var taskId = self.task.id;
+            var draft = taskDraft(taskId, note ? 'note-' + note.id : 'note', field, note ? (rich ? rich.value() : (note.raw || '')) : '');
+            var start = draft.kept || note;
+
+            if (draft.kept && rich) {
+                rich.set(start.raw, start.labels);
+            } else if (start && !rich) {
+                var value = start.raw || '';
+
+                Object.keys(start.labels || {}).forEach(function (token) {
+                    var shown = shownLabel(token.charAt(1), start.labels[token]);
 
                     value = value.split(token).join(shown);
                     field.labels.push({ label: shown, token: token });
@@ -12175,7 +12226,10 @@
 
             if (note) {
                 var cancel = button('pg-button pg-button-ghost pg-button-sm', t('cancel'));
-                cancel.addEventListener('click', function () { self.drawNotes(self.task); });
+                cancel.addEventListener('click', function () {
+                    draft.drop();
+                    self.drawNotes(self.task);
+                });
                 actions.appendChild(cancel);
             }
 
@@ -12191,7 +12245,8 @@
 
                 save.disabled = true;
 
-                api(note ? 'ws_task_note_edit' : 'ws_task_note_add', note ? { note_id: note.id, body: body } : { task_id: self.task.id, body: body }).then(function (data) {
+                api(note ? 'ws_task_note_edit' : 'ws_task_note_add', note ? { note_id: note.id, body: body } : { task_id: taskId, body: body }).then(function (data) {
+                    draft.drop();
                     self.drawWork(data.task);
                     self.changed();
 
@@ -16791,9 +16846,8 @@
         },
 
         // A talk of the chat's (a visitor's, a customer's, an account's
-        // outside the team, staff's AI Chat) in the channel view's place,
-        // drawn by the chat's own script (chat_backend.src.js) with its
-        // head's Close, Delete conversation and Make a support request.
+        // outside the team) in the channel view's place, drawn by the
+        // chat's own script (chat_backend.src.js) with its head's Close, Delete conversation and Make a support request.
         // Leaving it comes back to the screen with nothing chosen.
         showChat: function (talk) {
             var self = this;
@@ -20943,6 +20997,10 @@
                 main.appendChild(self.claudeStateNode(message));
             }
 
+            if (message.added) {
+                self.addedNodes(message).forEach(function (node) { main.appendChild(node); });
+            }
+
             // A discussion about this message (threads.php).
             if (message.thread && !self.isThread) {
                 main.appendChild(self.threadBar(message));
@@ -21760,6 +21818,7 @@
                     message.highlights = [];
                     message.thread = null;
                     message.claude = null;
+                    message.added = null;
                     message.drafts = [];
                     message.changes = [];
                     message.design = [];
@@ -23525,6 +23584,41 @@
             return line;
         },
 
+        // Under a reply the asker wrote while the assistant works: whether
+        // the work has it, and the assistant's short answer, in the look of
+        // the assistant's own window (pg_assistant_talk.js). The writer's
+        // window asks for the answer, once.
+        addedNodes: function (message) {
+            var self = this;
+            var state = message.added;
+            var taken = state.mark === 'taken';
+            var mark = el('span', 'pg-assistant-added');
+            var nodes = [mark];
+
+            mark.appendChild(icon(taken ? 'bi-check2' : 'bi-hourglass-split'));
+            mark.appendChild(el('span', '', taken ? t('added_taken') : t('added_waiting')));
+
+            if (state.short) {
+                var short = el('div', 'pg-assistant-short');
+                short.appendChild(icon('bi-chat-left-text'));
+                short.appendChild(el('span', '', state.short));
+                nodes.push(short);
+            }
+
+            self.shortAsked = self.shortAsked || {};
+
+            if (state.due && !self.shortAsked[message.id]) {
+                self.shortAsked[message.id] = true;
+                api('ws_added_short', { message_id: message.id }).then(function (data) {
+                    if (data.short) {
+                        self.sync();
+                    }
+                }).catch(function () {});
+            }
+
+            return nodes;
+        },
+
         // The agent states carried under a message, as a list. A single
         // state (older payloads) reads as a list of one.
         claudeStates: function (message) {
@@ -24861,18 +24955,27 @@
         // who asked - applying it to the saved page or taking it back.
         designNode: function (message) {
             var self = this;
-            var box = el('div', 'ws-drafts ws-changes ws-design');
+            // Under a flow job's work card, in its look.
+            var box = el('div', 'ws-drafts ws-changes ws-design' + (message.assist ? ' ws-assist-designs' : ''));
 
             box.appendChild(el('div', 'ws-drafts-title', proposerText(message, self.channel, { ai: 'design_title_ai', claude: 'design_title_claude', named: 'design_title_agent' })));
 
             message.design.forEach(function (proposal) {
-                var card = el('div', 'ws-draft ws-change ws-change-' + proposal.status);
+                var card = el('div', 'ws-draft ws-change ws-change-' + proposal.status + (message.assist ? ' pg-card-inner' : ''));
                 var head = el('div', 'ws-draft-head');
 
                 head.appendChild(icon(proposal.status === 'applied' ? 'bi-check2-circle' : 'bi-palette'));
                 head.appendChild(el('b', 'ws-change-record', proposal.page_name || ('#' + proposal.page_id)));
                 head.appendChild(el('span', 'ws-change-type', t('design_changes', proposal.ops_count) + (proposal.whole_page ? ' · ' + t('design_whole') : '')));
                 card.appendChild(head);
+
+                // Where the change shows: the pages of a shared component,
+                // and the designs when they are not the open one alone.
+                var shows = [proposal.pages_told, proposal.designs_told].filter(Boolean).join(' · ');
+
+                if (shows) {
+                    card.appendChild(el('div', 'ws-draft-meta', shows));
+                }
 
                 if (proposal.summary) {
                     card.appendChild(el('div', 'ws-draft-text', proposal.summary));
@@ -24951,9 +25054,9 @@
 
                             buttons.forEach(function (other) { other.disabled = true; });
 
-                            api('ws_ai_design_' + name, { proposal_id: proposal.id }).then(function () {
+                            api('ws_ai_design_' + name, { proposal_id: proposal.id }).then(function (answer) {
                                 if (done) {
-                                    toast(done, 'success');
+                                    toast((answer && answer.said) || done, 'success');
                                 }
 
                                 self.sync();
@@ -24969,7 +25072,7 @@
                 };
 
                 if (proposal.can_apply) {
-                    act(t('design_apply'), 'bi-check2', 'apply', t('design_apply_ask'), t('design_done'));
+                    act(t('design_apply'), 'bi-check2', 'apply', proposal.ask || t('design_apply_ask'), t('design_done'));
                 }
 
                 if (proposal.can_revert) {
@@ -24985,18 +25088,18 @@
                 }
 
                 if (proposal.gone) {
-                    card.appendChild(el('div', 'ws-draft-done fg-emphasis-warning', t('design_gone')));
+                    card.appendChild(el('div', 'ws-draft-done fg-emphasis-warning', proposal.gone_told || t('design_gone')));
                 } else if (proposal.status === 'pending' && !proposal.can_apply) {
-                    card.appendChild(el('div', 'ws-draft-done', t('design_waiting', proposal.asker)));
+                    card.appendChild(el('div', 'ws-draft-done', proposal.told || t('design_waiting', proposal.asker)));
                 } else if (proposal.status === 'applied') {
-                    var applied = el('div', 'ws-draft-done', t(proposal.applied_to === 'page' ? 'design_applied_page' : 'design_applied_editor', proposal.decider));
+                    var applied = el('div', 'ws-draft-done', proposal.told || t(proposal.applied_to === 'page' ? 'design_applied_page' : 'design_applied_editor', proposal.decider));
 
                     card.appendChild(applied);
                     self.foundNode(card, applied, proposal.found);
                 } else if (proposal.status === 'reverted') {
                     card.appendChild(el('div', 'ws-draft-done', t('design_reverted', proposal.decider)));
                 } else if (proposal.status === 'dismissed') {
-                    card.appendChild(el('div', 'ws-draft-done', t('design_dismissed', proposal.decider)));
+                    card.appendChild(el('div', 'ws-draft-done', proposal.told || t('design_dismissed', proposal.decider)));
                 } else if (proposal.status === 'stale') {
                     card.appendChild(el('div', 'ws-draft-done fg-emphasis-warning', t('design_stale')));
                 }
@@ -44824,6 +44927,7 @@
 
         boot().then(function (data) {
             BOOT = data;
+            window.PGWsTaskDrafts.others(BOOT.me.id);
 
             if (inline) {
                 BOOT.channels = inline.channels || [];

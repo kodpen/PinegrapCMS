@@ -6,7 +6,7 @@ description: What a File Manager restore says about items that came back changed
 ## Where does a restored folder, page or file go?
 - `pg_explorer_restore_target()` (`includes/explorer/handle_recycle.php`): the folder it came from, else the root with reason `gone` (folder deleted or none recorded) or `binned` (the folder is the bin or anywhere below it). Pure over `pg_explorer_folder_map()`; the restore and the bin listing both use it, so the badge and the restore never disagree.
 - The root fallback and the `[1]` renaming are intended.
-- An item whose folder exists but is hidden from the restorer (a direct message's folder it is not in, `pg_explorer_direct_folders_hidden()`) gets reason `hidden`: a file goes back there (`platform/binned-file-keeps-its-rule.md`), a folder or page stays in the bin with "{name} stays in the Recycle Bin: it came from a folder you cannot open."
+- An item whose folder exists but is hidden from the restorer (`pg_folders_hidden_ids()`, `folder-shown-to-who-opens-its-files.md`) gets reason `hidden`: a file goes back there (`platform/binned-file-keeps-its-rule.md`), a folder or page stays in the bin with "{name} stays in the Recycle Bin: it came from a folder you cannot open."
 - A row inside a binned folder has no record of its own: Restore answers "{name} is inside a folder in the Recycle Bin. Restore that folder, or drag it out to a folder." (before: "0 item(s) were restored" as a success).
 - A manager's restore of a design file: "{name} is a design file: only a designer or an administrator can restore it." (it said such files "can only be deleted").
 

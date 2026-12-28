@@ -130,8 +130,8 @@ function test_workspace_erp_reminder_says_what_stands_in_the_way()
 		'$GLOBALS["account"]["email"] = " ";' => 'has no e-mail address',
 		'$GLOBALS["account"]["email"] = "not an address";' => 'has no e-mail address',
 		'$GLOBALS["mailed"] = time();' => 'already e-mailed to this account today',
-		'$GLOBALS["documents"] = array();' => 'nothing to remind',
-		'$GLOBALS["documents"] = array(document(1, 500, array("money_left" => 0, "money_held" => 500)));' => 'nothing to remind',
+		'$GLOBALS["documents"] = array();' => 'This account has no overdue sales invoice.',
+		'$GLOBALS["documents"] = array(document(1, 500, array("money_left" => 0, "money_used" => 500, "money_held" => 500, "phase" => "covered")));' => 'Invoice INV-1: covered by the unallocated money on the account (5.00 USD).',
 	);
 
 	foreach ($scenes as $scene => $why) {

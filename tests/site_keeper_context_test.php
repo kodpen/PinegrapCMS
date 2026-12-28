@@ -1,0 +1,326 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for what a run of the Site keeper reads
+ * (includes/workspace/site_keeper_context.php): its first message, the counts
+ * of what changed since the duty last looked, short lists, and the ceilings
+ * of records opened and tool calls.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_context.php');
+require_once(__DIR__ . '/helpers/php_run.php');
+require_once(__DIR__ . '/helpers/source_reader.php');
+
+function test_site_keeper_context_ceilings_have_defaults_and_bounds()
+{
+	$defaults = array('records' => 50, 'calls' => 80, 'page_kb' => 16);
+
+	pg_assert_same($defaults, ws_keeper_context_settings(''));
+	pg_assert_same($defaults, ws_keeper_context_settings('not json'));
+	pg_assert_same(array('records' => 500, 'calls' => 5, 'page_kb' => 16), ws_keeper_context_settings('{"records":100000,"calls":0,"page_kb":[1]}'), 'held between the least and the most');
+}
+
+function test_site_keeper_context_first_message_holds_the_wake_alone()
+{
+	$none = array('note' => '', 'page' => '', 'common' => '');
+	$settings = ws_keeper_context_settings('');
+	$news = array('order' => array('count' => 5000, 'ids' => range(5000, 4981)), 'comment' => array('count' => 0, 'ids' => array()));
+	$text = ws_keeper_wake_said($none, '', '', '2026-03-10 08:00', $news, $settings);
+
+	pg_assert_true(strpos($text, 'order: 5000 (the newest: 5000, 4999,') !== false, 'a count with numbers');
+	pg_assert_true(strpos($text, "comment: 0\n") !== false, $text);
+	pg_assert_same(false, strpos($text, 'notebook'), 'no place is shown while it is empty');
+	pg_assert_true(strlen($text) < 2000, 'however many changed');
+	pg_assert_true(strpos(ws_keeper_wake_said($none, 'order:7', '', '', array(), $settings), 'the record <#order:7>. It is not opened yet, and it may stand for others') !== false);
+	pg_assert_true(strpos(ws_keeper_wake_said($none, '', '', '', array(), $settings), 'nothing is counted') !== false);
+	pg_assert_true(strpos(ws_keeper_wake_said($none, '', 'order:50', '', array(), $settings), 'opened is <#order:50>: go on after it') !== false);
+
+	$long = ws_keeper_wake_said(array('note' => 'Look at order 9', 'page' => str_repeat('ğ', 40000), 'common' => 'x'), '', '', '', array(), array('page_kb' => 1) + $settings);
+	pg_assert_true((strlen($long) < 4500) && (preg_match('//u', $long) === 1), 'a page is cut at its size, on a whole letter');
+	pg_assert_true(strpos($long, 'proves nothing') !== false);
+}
+
+function test_site_keeper_context_counts_only_what_the_duty_reads()
+{
+	pg_assert_same(array('order', 'comment'), ws_keeper_news_of(array('comments' => 'read', 'products' => 'off'), array('order')));
+	pg_assert_same(array(), ws_keeper_news_of(array(), array()));
+}
+
+function test_site_keeper_context_a_call_over_a_ceiling()
+{
+	$kept = array('calls' => 3, 'opened' => array('order:1', 'order:2'), 'over' => '');
+	$most = array('records' => 2, 'calls' => 4);
+
+	pg_assert_same('records', ws_keeper_call_over($kept, $most, 'read_record', array('type' => 'order', 'id' => 3)));
+	pg_assert_same('', ws_keeper_call_over($kept, $most, 'read_record', array('type' => 'Order', 'id' => '2')), 'an opened one is read again');
+	pg_assert_same('records', ws_keeper_call_over($kept, $most, 'read_site', array('kind' => 'orders', 'id' => 3)), 'by whichever tool');
+	pg_assert_same('', ws_keeper_call_over($kept, $most, 'read_site', array('kind' => 'orders')), 'a list opens none');
+	pg_assert_same('', ws_keeper_call_over($kept, $most, 'propose_change', array('type' => 'product', 'id' => 9)));
+	pg_assert_same('calls', ws_keeper_call_over(array('calls' => 4) + $kept, $most, 'propose_change', array()));
+	pg_assert_same('calls', ws_keeper_call_over(array('calls' => 4) + $kept, $most, 'read_record', array('type' => array(), 'id' => array())));
+}
+
+function test_site_keeper_context_what_a_call_opened()
+{
+	pg_assert_same(array('order:5'), ws_keeper_opened_by('read_record', array('type' => 'order', 'id' => 5), array('name' => '100'), array()));
+	pg_assert_same(array('order:5'), ws_keeper_opened_by('read_site', array('kind' => 'orders', 'id' => 5), array('read' => array('data' => array('tag' => '<#order:5>'))), array()));
+	pg_assert_same(array(), ws_keeper_opened_by('read_site', array('kind' => 'orders', 'id' => 5), array('read' => array('data' => array('tag' => '<#order:6>'))), array()));
+	pg_assert_same(array(), ws_keeper_opened_by('read_site', array('kind' => 'orders'), array('read' => array('data' => array(array('tag' => '<#order:6>')))), array()), 'a row of a list is not opened');
+	pg_assert_same(array(), ws_keeper_opened_by('search_records', array('type' => 'order', 'id' => 5), array('results' => array()), array()));
+	pg_assert_same(array('comment:3', 'comment:4'), ws_keeper_opened_by('read_site', array('kind' => 'comments'), array('kind' => 'comments', 'read' => array('data' => array(array('id' => 3), array('id' => 4)))), array()), 'a comment stands whole in its list');
+	pg_assert_same(array('comment:3'), ws_keeper_opened_by('read_site', array('kind' => 'comments', 'id' => 3), array('kind' => 'comments', 'read' => array('id' => 3)), array()));
+	pg_assert_same(array('redirect:5'), ws_keeper_opened_by('search_records', array(), array(), array('redirect:5')), 'a kind with no tag the call itself marked as read');
+}
+
+function test_site_keeper_context_a_search_says_no_insides()
+{
+	$found = array('results' => array(array('tag' => '<#order:1>', 'name' => '100', 'details' => array('notes' => 'x'), 'left_out' => array('a'))), 'count' => 5000, 'shown' => 10);
+	$lean = ws_keeper_list_lean('search_records', $found);
+
+	pg_assert_same(array(array('tag' => '<#order:1>', 'name' => '100')), $lean['results']);
+	pg_assert_same(array(5000, 10), array($lean['count'], $lean['shown']), 'the total stays');
+	pg_assert_same($found, ws_keeper_list_lean('read_site', $found));
+	pg_assert_same(array('error' => 'x'), ws_keeper_list_lean('search_records', array('error' => 'x')));
+}
+
+/**
+ * Runs $script with the real file over tables in SQLite.
+ *
+ * @param string $script fills $out
+ * @return mixed $out, null where PHP cannot be started again
+ */
+function site_keeper_context_test_run($script)
+{
+	if (!extension_loaded('pdo_sqlite')) {
+		return null;
+	}
+
+	return pg_test_php_run('define("PG_FUNCTIONS_DIR", $pg_dir); require $pg_dir . "/../tests/helpers/sqlite.php";' . "\n" . <<<'PHP'
+$pdo = pg_test_sqlite();
+$pdo->exec("CREATE TABLE ws_flow_runs (id INTEGER PRIMARY KEY, start_key TEXT)");
+$pdo->exec("CREATE TABLE ws_assist_jobs (id INTEGER PRIMARY KEY, run_id INTEGER, flow_id INTEGER, node_id TEXT, actor_id INTEGER, status TEXT, outcome TEXT, config TEXT, log TEXT NULL, started_at INTEGER, finished_at INTEGER)");
+$pdo->exec("CREATE TABLE orders (id INTEGER, last_modified_timestamp INTEGER, status TEXT)");
+function e($text) { return str_replace("'", "''", $text); }
+function db_value($sql) { return $GLOBALS['pdo']->query($sql)->fetchColumn(); }
+function db_item($sql) { $row = $GLOBALS['pdo']->query($sql)->fetch(PDO::FETCH_ASSOC); return $row ?: null; }
+function ws_assist_log_lines($text) { return array_values(array_filter(array_map(function ($line) { return json_decode($line, true); }, explode("\n", $text)), 'is_array')); }
+function db_values($sql) { return $GLOBALS['pdo']->query($sql)->fetchAll(PDO::FETCH_COLUMN); }
+function pg_config_text($name) { return $GLOBALS['settings'] ?? ''; }
+function ws_ai_seen_record(&$state, $type, $id) { $state['seen'][] = $type . ':' . $id; }
+function ws_change_types() { return array('comment' => array('tag' => ''), 'order' => array('tag' => 'order')); }
+function ws_assist_config_change($id, $change) { $config = json_encode($change(json_decode(db_value("SELECT config FROM ws_assist_jobs WHERE id = " . $id), true))); $GLOBALS['pdo']->prepare("UPDATE ws_assist_jobs SET config = ? WHERE id = ?")->execute(array($config, $id)); return true; }
+function ws_ai_tool_run($row, &$state, $name, $args) { $GLOBALS['asked'][] = array($name, $args, !empty($state['keeper_in'])); $answer = $GLOBALS['answer']; return $answer($name, $args); }
+$pdo->exec("CREATE TABLE ws_site_keepers (id INTEGER PRIMARY KEY, living INTEGER NULL, state TEXT, assistant TEXT, permission TEXT NULL, share INTEGER, report TEXT, allowed_by INTEGER, allowed_at INTEGER, created_by INTEGER, created_at INTEGER, updated_by INTEGER, updated_at INTEGER, ended_at INTEGER)");
+function pg_schema_has($table) { return true; }
+function api_load_owner($id) { return ($id === 5) ? array('id' => 5) : null; }
+function lang($text) { return $text; }
+function ws_viewer_rights($viewer, $user) { return $viewer + array('ecommerce' => true, 'contacts' => true, 'forms' => true, 'calendars' => true, 'emails' => true, 'erp' => false, 'erp_cash' => false); }
+function ws_channel($id) { return array('id' => $id, 'kind' => 'public', 'archived_at' => 0); }
+function ws_channel_share_guests($id, $fresh) { return array(); }
+require $pg_dir . '/includes/workspace/site_keeper_context.php';
+function job($id, $set = array()) {
+	$row = $set + array('id' => $id, 'run_id' => $id, 'flow_id' => 1, 'node_id' => 'd_a', 'actor_id' => 900, 'status' => 'done', 'outcome' => 'nothing', 'config' => '{}', 'log' => null, 'started_at' => $id * 100, 'finished_at' => $id * 100 + 5);
+	$GLOBALS['pdo']->prepare('INSERT INTO ws_assist_jobs (' . implode(',', array_keys($row)) . ') VALUES (' . implode(',', array_fill(0, count($row), '?')) . ')')->execute(array_values($row));
+	return $row;
+}
+$out = array(); $asked = array();
+PHP
+	. "\n" . $script . "\n" . 'echo json_encode($out);');
+}
+
+function test_site_keeper_context_since_the_run_that_came_to_its_end()
+{
+	$out = site_keeper_context_test_run(<<<'PHP'
+job(1); job(2, array('outcome' => 'failed', 'status' => 'failed')); job(3, array('outcome' => 'partial', 'log' => '{"t":1,"kind":"stopped"}')); job(4, array('node_id' => 'd_b')); job(5, array('actor_id' => 7));
+$pdo->exec("INSERT INTO ws_flow_runs VALUES (1, 'at:4:100'), (7, 'event:12-1'), (8, 'wake:3')");
+$out[] = ws_keeper_last_look(job(6, array('status' => 'running', 'finished_at' => 0)));
+$out[] = ws_keeper_last_look(array('id' => 1, 'flow_id' => 1, 'node_id' => 'd_a', 'actor_id' => 900));
+$pdo->beginTransaction();
+for ($i = 1; $i <= 5000; $i++) { $pdo->exec("INSERT INTO orders VALUES ($i, $i, 'complete')"); }
+$pdo->exec("INSERT INTO orders VALUES (9000, 9000, 'incomplete')");
+$pdo->commit();
+job(7); job(8);
+$out['one matter'] = ws_keeper_last_look(job(9, array('status' => 'running', 'finished_at' => 0)));
+$out['events alone'] = ws_keeper_last_look(array('id' => 9, 'flow_id' => 1, 'node_id' => 'd_a', 'actor_id' => 900), false);
+$news = ws_keeper_news(array('order'), 1001)['order'];
+$out[] = array($news['count'], count($news['ids']), $news['ids'][0]);
+$out[] = ws_keeper_news(array('order'), 5001)['order'];
+PHP
+	);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(100, $out[0] ?? $out, 'not the failed one, the cut one, another duty\'s or a person\'s');
+	pg_assert_same(0, $out[1], 'the first run');
+	pg_assert_same(700, $out['events alone'] ?? null, 'where no wake goes by the clock an event\'s run is the look, a single wake\'s never');
+	pg_assert_same(100, $out['one matter'], 'a run for an event or a single wake looked at one matter alone');
+	pg_assert_same(array(4000, 20, 5000), $out[2], 'a count, and the newest numbers alone');
+	pg_assert_same(array('kind' => 'order', 'count' => 0, 'ids' => array()), $out[3]);
+}
+
+function test_site_keeper_context_a_run_stops_at_its_ceilings()
+{
+	$out = site_keeper_context_test_run(<<<'PHP'
+$settings = json_encode(array('records' => 3, 'calls' => 6)); $row = array('assist_job_id' => 1); $job = job(1); $state = array();
+$answer = function ($name, $args) { return ($name === 'read_record') ? (($args['id'] === 99) ? array('error' => 'no') : array('name' => 'Order')) : array('read' => array()); };
+$read = function ($id) use ($row, &$state) { return ws_keeper_tool_run($row, $state, 'read_record', array('type' => 'order', 'id' => $id)); };
+ws_keeper_tool_run($row, $state, 'read_site', array('kind' => 'orders', 'limit' => 500));
+array_map($read, array(1, 99, 2, 2));
+$out = array($asked[0], ws_keeper_run_kept(1), ws_keeper_context_full($job), $read(3), $read(4));
+$out[] = array(count($asked), ws_keeper_context_full($job), isset($state['keeper_in']));
+$pdo->exec("UPDATE ws_assist_jobs SET config = '{\"keeper\":{\"calls\":1,\"opened\":[\"order:1\",\"order:2\",\"order:3\"]}}'");
+$out[] = $read(4);
+$out[] = ws_keeper_context_full($job);
+$before = count($asked);
+$out[] = isset(ws_keeper_tool_run($row, $state, 'read_module', array('kind' => 'Decisions'))['error']) && (count($asked) === $before);
+PHP
+	);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('read_site', array('kind' => 'orders', 'limit' => 20), true), $out[0] ?? $out, 'a list is asked for in short pages');
+	pg_assert_same(array('calls' => 5, 'opened' => array('order:1', 'order:2'), 'over' => ''), $out[1], 'one read twice is one, a refused read none');
+	pg_assert_same(array(), $out[2]);
+	pg_assert_true(empty($out[3]['error']));
+	pg_assert_true(strpos($out[4]['error'], 'as many tool calls') !== false, $out[4]['error']);
+	pg_assert_same(array(6, array('why' => 'ceiling', 'of' => 'calls', 'ceiling' => 6, 'spent' => 6), false), $out[5], 'the call over it was not made');
+	pg_assert_true(strpos($out[6]['error'] ?? '', 'as many records') !== false);
+	pg_assert_same(array('why' => 'ceiling', 'of' => 'records', 'ceiling' => 3, 'spent' => 3), $out[7]);
+	pg_assert_same(true, $out[8], 'what earlier runs proposed is not read');
+}
+
+function test_site_keeper_context_a_cut_run_that_moved_on()
+{
+	$out = site_keeper_context_test_run(<<<'PHP'
+$cut = function ($id, $opened, $more = array()) { return job($id, $more + array('log' => '{"kind":"stopped"}', 'config' => json_encode(array('keeper' => array('calls' => 9, 'opened' => $opened))))); };
+$out[] = ws_keeper_moved_on($cut(1, array('order:1', 'order:2')));
+$out[] = ws_keeper_moved_on($cut(2, array('order:2', 'order:3')));
+$out[] = ws_keeper_moved_on($cut(3, array('order:3', 'order:2')));
+$out[] = ws_keeper_moved_on($cut(4, array('order:3'), array('node_id' => 'd_b')));
+$out[] = ws_keeper_moved_on($cut(5, array()));
+$out[] = ws_keeper_moved_on($cut(6, array('order:3'), array('log' => null)));
+$out[] = ws_keeper_moved_on($cut(7, array('order:3')));
+PHP
+	);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(true, true, false, true, false, true, true), $out, 'the first cut one, a new record, the same ones, another duty, none, and after a run that was not cut');
+}
+
+function test_site_keeper_context_who_reads_for_the_keeper()
+{
+	$out = site_keeper_context_test_run(<<<'PHP'
+require_once $pg_dir . '/includes/workspace/site_keeper_actor.php';
+$pdo->exec("INSERT INTO ws_site_keepers VALUES (1, 1, 'set_up', 'ai', '{\"v\":1}', 30, '{\"channel_id\":1}', 5, 1, 5, 1, 5, 1, 0)");
+$ask = function ($id) { $owner = ws_ai_asker_owner(array('id' => $id)); return $owner ? array($owner['id'] === PG_SITE_KEEPER_ID ? 'keeper' : $owner['id'], $owner['role'] ?? null) : null; };
+$out['outside a run'] = $ask(PG_SITE_KEEPER_ID); $out['a person'] = $ask(5); $out['nobody'] = $ask(0);
+$seen = array(); $row = array('assist_job_id' => 1); $state = array(); job(1);
+$answer = function () use ($ask, &$seen) { $seen[] = array($ask(PG_SITE_KEEPER_ID), $ask(PG_SITE_KEEPER_ID - 1), $ask(5)); return array('read' => array()); };
+foreach (array('acts' => '', 'paused' => "UPDATE ws_site_keepers SET state = 'paused'", 'not allowed' => "UPDATE ws_site_keepers SET state = 'set_up', permission = NULL",
+	'ended' => "UPDATE ws_site_keepers SET permission = '{\"v\":1}', state = 'ended', living = NULL", 'none' => 'DELETE FROM ws_site_keepers') as $name => $sql) {
+	if ($sql !== '') { $pdo->exec($sql); }
+	ws_keeper_tool_run($row, $state, 'read_site', array('kind' => 'orders')); $out[$name] = array_pop($seen);
+}
+$pdo->exec("INSERT INTO ws_site_keepers VALUES (2, 1, 'set_up', 'ai', '{\"v\":1}', 30, '{\"channel_id\":1}', 5, 1, 5, 1, 5, 1, 0)");
+$answer = function () { throw new Exception('broken'); };
+try { ws_keeper_tool_run($row, $state, 'read_site', array('kind' => 'orders')); } catch (Exception $e) { $out['broke'] = array($e->getMessage(), $ask(PG_SITE_KEEPER_ID)); }
+PHP
+	);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(null, array(5, null), null), array($out['outside a run'] ?? null, $out['a person'] ?? $out, $out['nobody'] ?? null));
+	pg_assert_same(array(array('keeper', 2), null, array(5, null)), $out['acts'], 'its own number alone, in its run');
+
+	foreach (array('paused', 'ended', 'not allowed', 'none') as $name) {
+		pg_assert_same(array(null, null, array(5, null)), $out[$name], $name);
+	}
+
+	pg_assert_same(array('broken', null), $out['broke'] ?? null, 'a call that breaks leaves nothing open');
+}
+
+// A key, OAuth, a device and a person's session load who asks with
+// api_load_owner(), which finds no account under the keeper's number.
+function test_site_keeper_context_only_the_reading_tools_read_as_the_keeper()
+{
+	$callers = array();
+	$files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(PG_FUNCTIONS_DIR . '/includes', FilesystemIterator::SKIP_DOTS));
+
+	foreach ($files as $file) {
+		if ((substr($file->getFilename(), -4) === '.php') && preg_match('/ws_(?:ai_asker_owner|site_keeper_reading)\(/', (string) file_get_contents($file->getPathname()))) {
+			$callers[] = $file->getFilename();
+		}
+	}
+
+	sort($callers);
+	pg_assert_same(array('ai_module_reads.php', 'ai_posts.php', 'ai_reads.php', 'record_ai_site.php', 'report_ai.php', 'site_keeper_actor.php', 'site_keeper_context.php'), $callers);
+	pg_assert_same(false, strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/owner.php'), 'keeper'));
+}
+
+// The gate is asked before a reader, and a duty that does not name what a
+// reading holds gets none of it, whichever of the readers would answer.
+function test_site_keeper_context_a_reading_the_permission_does_not_hold_reaches_no_reader()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_reading.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
+
+	$asked = 0;
+	$other = ws_keeper_duty(array('key' => 'a', 'text' => 'x', 'can' => true, 'areas' => array('translations' => 'read'), 'reads' => array('order')));
+
+	foreach (ws_assist_reading_rows() as $tool => $kinds) {
+		foreach (is_array($kinds) ? array_keys($kinds) : array('') as $kind) {
+			$of = ws_assist_reading_of($tool, $kind);
+
+			if ($of['area'] === 'translations') {
+				continue;
+			}
+
+			$asked++;
+			$watched = ws_assist_reading_watched($of, $kind);
+			pg_assert_same('off', ws_keeper_gate_allows($other, '', 'read', $watched, $of['area']), $tool . ' ' . $kind);
+			pg_assert_same('off', ws_keeper_gate_allows(null, '', 'read', $watched, $of['area']), $tool . ' ' . $kind . ', no duty');
+		}
+	}
+
+	pg_assert_true($asked > 80, $asked . ' readings asked');
+
+	$run = pg_test_function_source('ws_assist_reading_run');
+	$gate = strpos($run, 'ws_assist_gate($job');
+
+	foreach (array('ws_ai_module_reads_read(', 'ws_report_ai_read(', 'ws_ai_reads_read(', 'ws_content_look_tool_run(') as $reader) {
+		pg_assert_true(($gate !== false) && (strpos($run, $reader) > $gate), $reader . ' comes after the gate');
+	}
+}
+
+function test_site_keeper_context_the_empty_memory_has_every_part_a_job_reads()
+{
+	$keys = function ($source, $from) {
+		preg_match_all("/'([a-z]+)'\s*=>/", (string) substr($source, (int) strpos($source, $from), 900), $found);
+
+		return $found[1];
+	};
+	$given = pg_test_function_source('ws_assist_memory_given');
+	preg_match("/\\\$memory = \\\$keeper \? (array\(.*\)) : ws_assist_memory_given\(/", pg_test_function_source('ws_assist_start'), $empty);
+
+	pg_assert_same($keys($given, "return array(\n"), $keys($empty[1] ?? '', 'array('));
+}

@@ -29,6 +29,9 @@ module: seo
 - Import, bulk edit, the API, publishing and the product screens never rebuild a page: they call `pg_tag_cloud_follow_products()` (`search-page-cloud-follows-group.md`).
 - A paste, copies and a change of a group rebuild each page once at the end. Emptying the Recycle Bin rebuilds once for each deleted group (`pg_pb_delete_variant_set()`), about a second each at 25,000 products.
 
+## What does the save of a page's own settings compare?
+- `update_tag_cloud_keywords_for_search_results_page_type()` holds the new "Search products" and group against the page's stored row, so it runs before that row is written. A page without a row yet (Add Page, a copy, a type just changed to Search Results) counts as "Search products" off: on builds, off does nothing. Before (#22159) such a page wrote two PHP warnings; its rows were right.
+
 Tests: `tests/search_page_keywords_on_save_test.php`.
 
 Related: docs/memory/designer/tag-cloud-widget.md, docs/memory/commerce/recycled-product-pickers-tag-cloud.md, docs/memory/commerce/catalog-manager-hunt.md

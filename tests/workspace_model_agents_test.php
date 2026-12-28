@@ -716,6 +716,36 @@ function test_workspace_model_log_line_names_the_assistant()
 	}
 }
 
+// A person's own conversation with an assistant has no name: each of the four
+// writers of the line says so in words, and none leaves a bare "#".
+function test_workspace_log_line_of_a_nameless_conversation()
+{
+	$talk = array('id' => 31, 'kind' => 'assistant', 'name' => '');
+	$says = function ($who) {
+		return lang(array('string' => '{var:1} answered a request in a conversation with it', 'vars' => $who));
+	};
+
+	pg_assert_same($says('Pinegrap AI'), ws_ai_log_answered($talk), 'Pinegrap AI');
+
+	ws_model_running(workspace_model_agents_test_running());
+
+	try {
+		pg_assert_same($says('@gemini'), ws_ai_log_answered($talk), 'a model assistant by its handle');
+	} finally {
+		ws_model_running(null);
+	}
+
+	pg_assert_same($says('Claude'), ws_channel_log_answered('Claude', $talk, 'in #'), 'Claude');
+	pg_assert_same('in #general', ws_channel_log_answered('Claude', array('name' => 'general'), 'in #general'), 'a channel with a name keeps its sentence');
+	pg_assert_same('in #0', ws_channel_log_answered('Claude', array('name' => '0'), 'in #0'), '0 is a name');
+	pg_assert_same($says('Claude'), ws_channel_log_answered('Claude', array('name' => ' '), 'in # '), 'blanks are no name');
+	pg_assert_false(strpos($says('Claude'), '#') !== false, 'no bare sign');
+
+	foreach (array('ws_ai_log_answered', 'ws_model_log_answered', 'ws_api_claude_answer', 'ws_api_agent_request_answer') as $writer) {
+		pg_assert_contains('ws_channel_log_answered(', workspace_model_agents_test_source($writer), $writer . ' asks the one rule');
+	}
+}
+
 // The loop writes its Site Log lines through them, and the assistant's line
 // is the one an application agent's answer leaves.
 function test_workspace_model_log_line_is_used()

@@ -1,0 +1,34 @@
+---
+name: keeper-setup-screen
+description: The Site keeper's screen (site_keeper.php): what opens it, what it shows before a keeper can be had, the set-up steps "Assistant" and "Duties", which assistant may be the keeper, the ready duties
+---
+
+## What opens the screen?
+- `site_keeper.php`, administrators only, from "Open the Site keeper" in the row "Site keeper" of Site Settings › Assistants and agents. No row of the main menu or of the Workspace list. While `WS_SITE_KEEPER_OPEN` is false the row is not drawn and the address shows one sentence.
+- It draws and calls the keeper's own functions and holds no rule of its own (Architect, 2026-12-27): a rule that is missing goes into the keeper's file, not into the screen.
+
+## Which file draws what?
+- `ws_keeper_screen_view()` (`site_keeper_screen.php`) says what is shown: update, closed, offer, empty, or step 1, 2, 3. A removed keeper is none; step 3 needs a kept proposal, else step 2.
+- `site_keeper_setup.php`: the steps' markup. Steps 1 and 2 stand in one page and `assets/js/site_keeper.js` shows one, so Back loses no text. Step 3 is always drawn from the proposal the site keeps.
+- `site_keeper_ready.php`: the ready duties, a text each. A new one is a text there with its Turkish; it says first when it wakes and gets no right of its own.
+
+## What does "Continue" of "Duties" do?
+- Panel action `ws_site_keeper_ask`: the assistant is judged, the quiet hours are saved, `ws_keeper_ask()` works out the plan, the record is made if there is none, `ws_keeper_propose()` keeps the plan. Nothing is allowed by it. An answer that does not come leaves no record.
+- The reports go first to the address of who sets it up; a plan that is there keeps its own addresses and channel.
+
+## Which assistant may be the keeper?
+- `ws_site_keeper_assistant_refusal()` (`site_keeper.php`), asked by the screen, by "Continue" and by `ws_site_keeper_create()`: a model assistant whose test holds for the model it runs on, no outside agent.
+- Architect (2026-12-27): Pinegrap AI, which has no test on the site yet, is let in only as a stand-in while `WS_SITE_KEEPER_ALONE` is false: `WS_SITE_KEEPER_UNTESTED`, one line, held by a test. The step that brings its test empties it. Its card says "No test yet".
+- An assistant that is not tested shows "Run the test", which opens its test's card in the list; `ws-model-test-done` of the card's script draws the list again once one more can be chosen. One that lacks a key leads to its settings.
+
+## How fast is it? (sandbox, 2026-12-27)
+- 68 queries empty, 75 at the set-up with 3 or 33 model assistants, about 45 ms, 205 KB. The tests' cards read their months once for all (`ws_model_test_months()`); before, a query an assistant.
+
+## Which trap was met?
+- `field-sizing: content` on a textarea in a grid: one long word made the page 1,528 px wide on a phone. The track is `minmax(0, 1fr)` and the field `width: 100%`.
+
+The step "Permission": `keeper-permission-step.md`.
+
+Tests: `tests/site_keeper_screen_test.php`, `tests/site_keeper_record_test.php`.
+
+Related: docs/memory/workspace/keeper-permission-step.md, docs/memory/workspace/site-keeper-row.md, docs/memory/workspace/site-keeper-permission-kept.md, docs/memory/workspace/site-keeper-plan-question.md

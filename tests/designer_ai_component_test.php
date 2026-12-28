@@ -130,3 +130,20 @@ function test_designer_ai_component_in_the_site_prompt()
 	pg_assert_contains('read_page and its component_id', $prompt, 'how it is read');
 	pg_assert_contains('Inside a page it stays a <pg-keep> part', $prompt, 'and what it is inside a page');
 }
+
+// A Workspace channel's card: a component is looked up as a component, not
+// as page 0, or its card says the page is gone and offers no Apply.
+function test_designer_ai_component_in_a_channel()
+{
+	$told = pg_design_ai_ws_component_told(array('component_id' => 7, 'component_pages' => 3));
+	pg_assert_contains('3', $told['pages_told'], 'on how many pages it shows');
+	pg_assert_same(false, strpos($told['pages_told'], '{n}'));
+	pg_assert_true($told['gone_told'] !== '', 'a deleted component is not told as a page');
+	pg_assert_same(array('pages_told' => '', 'gone_told' => ''), pg_design_ai_ws_component_told(array('component_id' => 0, 'component_pages' => 3)), 'a page has neither');
+
+	$code = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
+	$map = substr($code, strpos($code, 'function pg_design_ai_proposals_map('));
+	$map = substr($map, 0, strpos($map, "\n}\n"));
+	pg_assert_contains('!pg_design_ai_proposal_target($row)', $map, 'gone is asked of what the proposal changes');
+	pg_assert_same(false, strpos($map, '!pg_design_ai_page('));
+}

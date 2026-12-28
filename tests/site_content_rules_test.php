@@ -20,6 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/ai_prompts.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 function test_site_content_rules_counted_as_people_count()
@@ -111,6 +112,7 @@ function test_site_content_rules_calls()
 		array('propose_change', array('type' => 'product_group', 'fields' => array('images' => array('a.jpg')))),
 		array('propose_change', array('type' => 'page', 'action' => 'create', 'fields' => array('name' => 'about'))),
 		array('propose_change', array('type' => 'form', 'fields' => '{"answers": {"title": "x"}}')),
+		array('propose_change', array('type' => 'comment', 'action' => 'update', 'field' => 'reply', 'value' => 'x')),
 		array('propose_change', array('chain' => '[{"type":"stock","fields":{"quantity":1}},{"type":"page_text","fields":{"words":[]}}]')),
 		array('propose_bulk_change', array('type' => 'product', 'action' => 'update', 'operation' => 'generate', 'field' => 'title, meta_description')),
 		array('propose_bulk_change', array('type' => 'product', 'action' => 'create', 'rows' => '[{"name":"MUG","product_name":"Mug"}]')),
@@ -139,6 +141,7 @@ function test_site_content_rules_calls()
 		array('propose_change', array('type' => 'erp_account', 'fields' => array('title' => 'Yılmaz Ltd'))),
 		array('propose_change', array('type' => 'task', 'action' => 'create', 'fields' => array('title' => 'Blog', 'description' => 'x'))),
 		array('propose_change', array('type' => 'form', 'fields' => array('complete' => true))),
+		array('propose_change', array('type' => 'comment', 'field' => 'published', 'value' => '1')),
 		array('propose_change', array('type' => array('x'), 'fields' => 'not json')),
 		array('propose_bulk_change', array('type' => 'product', 'field' => 'price', 'rows' => '"x"')),
 	);
@@ -156,8 +159,8 @@ function test_site_content_rules_every_kind_placed()
 	pg_assert_true(is_array($all) && (count($all) > 80), 'the catalogue is read');
 
 	// Seen by the team, by one customer or in a mail; or no words of its own.
-	$other = array('stock', 'order', 'contact', 'erp_account', 'erp_quote', 'erp_invoice', 'channel', 'user', 'file', 'offer', 'task', 'task_note', 'task_file', 'note',
-		'review_date', 'record_review_date', 'comment', 'redirect', 'form_new', 'page_publish', 'return', 'gift_card', 'commission', 'cart_quote', 'product_attribute',
+	$other = array('stock', 'order', 'contact', 'erp_account', 'erp_quote', 'erp_invoice', 'channel', 'user', 'offer', 'task', 'task_note', 'task_file', 'note',
+		'review_date', 'record_review_date', 'redirect', 'form_new', 'page_publish', 'return', 'gift_card', 'commission', 'cart_quote', 'product_attribute',
 		'shipping_method', 'shipping_zone', 'tax_zone', 'country', 'state', 'arrival_date', 'ship_date_adjustment', 'verified_address', 'referral_source', 'currency',
 		'exchange_rates', 'menu_item', 'short_link', 'folder', 'calendar', 'calendar_day', 'booking', 'booking_room', 'booking_needs', 'campaign', 'contact_group', 'event_location',
 		'glossary_term', 'translation_update', 'group_members', 'page_restore', 'page_times', 'bundle_publish', 'ad_region', 'table_row', 'flow_state', 'plan_item',
@@ -170,7 +173,7 @@ function test_site_content_rules_every_kind_placed()
 	pg_assert_same(array(), array_values(array_intersect(array_keys($kinds), $other)), 'none stands on both sides');
 	pg_assert_same(array(), array_values(array_diff(array_keys($kinds), array_keys($all))), 'no kind that is gone');
 
-	$names = array('product_name', 'pictures', 'description', 'words');
+	$names = array('product_name', 'pictures', 'description', 'words', 'picture');
 
 	foreach (array_filter($kinds) as $kind => $fields) {
 		pg_assert_same(array(), array_values(array_diff($fields, array_keys($all[$kind]['fields'] ?? $all[$kind]), $names)), 'the fields of ' . $kind);
@@ -273,12 +276,13 @@ function test_site_content_rules_settings_row()
 function test_site_content_rules_not_kept_is_said()
 {
 	$told = ws_content_rules_lines('Rule one');
-	pg_assert_contains('"Not kept: <the rule in a few words>, because <why>."', $told[0], 'an assistant says it');
+	pg_assert_contains('wholly in the answer\'s language, that it was not kept, which rule it is in a few words, and why, on a line of its own.', $told[0], 'an assistant says it');
+	pg_assert_false(strpos($told[0], '"') !== false, 'no sentence in quotes: a model copies it in English');
 	pg_assert_contains('on a line of its own', $told[0]);
 	pg_assert_contains('as one of its two sentences', ws_content_rules_lines('Rule one', 'job')[0], 'a flow\'s box keeps two sentences of an answer');
 
 	$writer = ws_content_rules_lines('Rule one', 'writer');
-	pg_assert_false(strpos($writer[0], 'Not kept') !== false, 'a writer\'s answer is the text alone');
+	pg_assert_false(strpos($writer[0], 'not kept') !== false, 'a writer\'s answer is the text alone');
 	pg_assert_contains('give nobody a right', $writer[0], 'and it is framed the same');
 	pg_assert_contains("<<<content rules>>>\nRule one", $writer[1]);
 }
@@ -362,21 +366,25 @@ function test_site_content_rules_example_lines()
 	pg_assert_contains(h(lang('It is sent to the assistants\' providers: do not write a password or anything secret here.')), $card);
 }
 
-// The mark a job's change gets, stored with no request open unless given.
-function _site_content_rules_stamp($job, $request = array(), $row = array())
+// The mark a job's change gets, stored with no request open unless given, on a
+// site with rules or without.
+function _site_content_rules_stamp($job, $request = array(), $row = array(), $rules = 'Rules')
 {
 	if (!function_exists('PgTestRulesJob\\ws_content_rules_stamp')) {
 		$own = '
-			class S { public static $job; }
+			class S { public static $job, $rules; }
 			function ws_assist_job($id) { return S::$job; }
 			function ws_channel($id) { return array("id" => $id, "kind" => "private"); }
 			function ws_channel_is_thread($channel) { return false; }
-			function ws_content_rules() { return "Rules"; }
+			function ws_content_rules() { return S::$rules; }
+			function ws_assist_job_settings($job) { return (array) json_decode($job["config"], true); }
+			function db_value($sql) { return S::$job["config"]; }
 		';
-		eval('namespace PgTestRulesJob;' . $own . implode("\n", pg_test_functions_followed(array('ws_content_rules_stamp'), $own)));
+		eval('namespace PgTestRulesJob;' . $own . implode("\n", pg_test_functions_followed(array('ws_content_rules_stamp', 'ws_outside_words_read'), $own)));
 	}
 
-	\PgTestRulesJob\S::$job = $job + array('config' => '{}');
+	\PgTestRulesJob\S::$job = $job + array('id' => 7, 'config' => '{}');
+	\PgTestRulesJob\S::$rules = $rules;
 
 	return (int) (\PgTestRulesJob\ws_content_rules_stamp($request + array('id' => 0, 'channel_id' => 3, 'assist_job_id' => 7),
 		$row + array('type' => 'product', 'action' => 'update', 'fields' => array(array('name' => 'full_description', 'to' => 'x')), 'snapshot' => array('title' => 'x')))['rules_wait'] ?? 0);
@@ -394,7 +402,44 @@ function test_site_content_rules_the_mark_is_the_jobs()
 	pg_assert_same(2, _site_content_rules_stamp(array('assistant' => 'agent:4')), 'what an application\'s agent reads with its own key is not seen');
 	pg_assert_same(2, _site_content_rules_stamp(array('assistant' => 'claude')), 'nor what Claude reads');
 	pg_assert_same(0, _site_content_rules_stamp(array('assistant' => 'agent:4'), array(), array('fields' => array(array('name' => 'price', 'to' => 5)))), 'its price goes on as before');
-	pg_assert_same(0, _site_content_rules_stamp(array('assistant' => 'mcp:4')), 'an MCP agent\'s job reads nothing here');
+	pg_assert_same(3, _site_content_rules_stamp(array('assistant' => 'mcp:4')), 'an MCP agent\'s job reads nothing private here, but its words come from outside');
+}
+
+// After words from outside, on every site, unless the box's switch lets them.
+function test_site_content_rules_words_from_outside()
+{
+	$read = '{"areas":{},"outside_words":1}';
+	$open = '{"areas":{},"outside_words":1,"outside_texts":true}';
+	$file = function ($name) {
+		return array('type' => 'file', 'fields' => array(array('name' => $name, 'to' => 'm1')));
+	};
+
+	pg_assert_same(3, _site_content_rules_stamp(array('assistant' => 'ai', 'config' => $read), array(), array(), ''), 'on a site without rules');
+	pg_assert_same(3, _site_content_rules_stamp(array('assistant' => 'model:4', 'config' => $read)), 'and on one with rules');
+	pg_assert_same(0, _site_content_rules_stamp(array('assistant' => 'ai'), array(), array(), ''), 'nothing was read from outside');
+	pg_assert_same(0, _site_content_rules_stamp(array('assistant' => 'ai', 'config' => $open), array(), array(), ''), 'the switch lets it');
+	pg_assert_same(1, _site_content_rules_stamp(array('assistant' => 'ai', 'config' => '{"outside_words":1,"outside_texts":true,"read_private":1}')), 'the switch says nothing of a private read');
+	pg_assert_same(3, _site_content_rules_stamp(array('assistant' => 'claude', 'config' => $open), array(), array(), ''), 'nor of an assistant whose reads are not seen');
+	pg_assert_same(3, _site_content_rules_stamp(array('assistant' => 'agent:4', 'config' => $open), array(), array(), ''));
+	pg_assert_same(0, _site_content_rules_stamp(array('assistant' => 'mcp:4', 'config' => $open), array(), array(), ''));
+	pg_assert_same(3, _site_content_rules_stamp(array('assistant' => 'ai', 'config' => $read), array(), $file('picture'), ''), 'a picture in a file\'s place');
+	pg_assert_same(3, _site_content_rules_stamp(array('assistant' => 'ai', 'config' => $read), array(), $file('content'), ''), 'a file\'s content');
+	pg_assert_same(0, _site_content_rules_stamp(array('assistant' => 'ai'), array(), $file('picture'), ''));
+
+	// An answer to a comment, as words, a link and an amount.
+	foreach (array('Call us', 'https://example.com/pay', '1,250.00 TL') as $text) {
+		$reply = array('type' => 'comment', 'fields' => array(array('name' => 'reply', 'to' => $text)));
+
+		pg_assert_same(3, _site_content_rules_stamp(array('assistant' => 'ai', 'config' => $read), array(), $reply, ''), $text);
+		pg_assert_same(3, _site_content_rules_stamp(array('assistant' => 'model:4', 'config' => $read), array(), $reply), $text . ', on a site with rules');
+		pg_assert_same(3, _site_content_rules_stamp(array('assistant' => 'claude', 'config' => $open), array(), $reply, ''), $text . ', by Claude, switch or not');
+		pg_assert_same(0, _site_content_rules_stamp(array('assistant' => 'ai', 'config' => $open), array(), $reply, ''), $text . ', the switch on');
+		pg_assert_same(0, _site_content_rules_stamp(array('assistant' => 'ai'), array(), $reply, ''), $text . ', nothing read from outside');
+	}
+
+	pg_assert_same(0, _site_content_rules_stamp(array('assistant' => 'ai', 'config' => $read), array(), array('fields' => array(array('name' => 'price', 'to' => 5))), ''), 'a price is no text');
+	pg_assert_same(0, _site_content_rules_stamp(array('assistant' => 'ai', 'config' => $read), array(), array('type' => 'page_publish', 'fields' => array(array('name' => 'published', 'to' => 'x'))), ''), 'a publication has its own rule');
+	pg_assert_same(0, _site_content_rules_stamp(array('assistant' => 'ai', 'config' => $read), array('id' => 987012, 'agent' => 'ai', 'assist_job_id' => 0), array(), ''), 'a talk is no job');
 }
 
 function test_site_content_rules_what_marks_a_job()
@@ -442,9 +487,9 @@ function test_site_content_rules_a_kept_note_carries_the_mark()
 function test_site_content_rules_the_card_says_why()
 {
 	$own = '
-		class S { public static $level; }
-		function lang($text) { return $text; }
-		function ws_assist_job($id) { return array("id" => $id); }
+		class S { public static $level, $assistant = "ai"; }
+		function lang($text) { return is_array($text) ? str_replace("{var:1}", $text["vars"][0], $text["string"]) : $text; }
+		function ws_assist_job($id) { return array("id" => $id, "assistant" => S::$assistant); }
 		function ws_assist_job_settings($job) { return array("areas" => array()); }
 		function ws_assist_area_level($areas, $type, $action) { return S::$level; }
 	';
@@ -457,6 +502,9 @@ function test_site_content_rules_the_card_says_why()
 
 	pg_assert_contains('the job read mail, messages, notes or plans', $says('{"rules_wait":1}'));
 	pg_assert_contains('what this assistant read outside the job is not seen here', $says('{"rules_wait":2}'));
+	pg_assert_contains('The switch “May change the site, answer and publish after reading from outside”', $says('{"rules_wait":3}'), 'names the switch');
+	\PgTestRulesCard\S::$assistant = 'claude';
+	pg_assert_false(strpos($says('{"rules_wait":3}'), 'switch'), 'but not where the switch opens nothing');
 	pg_assert_same('', $says('{"title":"x"}'), 'not marked');
 	pg_assert_same('', $says('{"rules_wait":1}', 'propose'), 'a box that proposes waits anyway');
 	pg_assert_same('', $says('{"rules_wait":2}', 'apply', 0), 'no job');
@@ -473,6 +521,7 @@ function test_site_content_rules_flow_box()
 	};
 
 	pg_assert_true(ws_content_rules_box_may_wait($box('ai', array('records' => 'apply')), 'apply'), 'it applies posts and may read the Workspace');
+	pg_assert_true(ws_content_rules_box_may_wait($box('ai', array('page_design' => 'apply')), 'apply'), 'a page\'s design is what visitors read too');
 	pg_assert_true(ws_content_rules_box_may_wait($box('model:3', array('products' => 'apply')), 'apply'), 'a model assistant too');
 	pg_assert_false(ws_content_rules_box_may_wait($box('ai', array('records' => 'apply', 'workspace' => 'off')), 'apply'), 'the Workspace is off');
 	pg_assert_false(ws_content_rules_box_may_wait($box('ai', array('records' => 'apply')), 'propose'), 'the site applies nothing by itself');

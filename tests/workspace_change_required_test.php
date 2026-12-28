@@ -101,3 +101,32 @@ function test_workspace_change_required_card_counts_what_it_empties()
 	pg_assert_contains('change.bulk.empties', (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js'));
 	pg_assert_contains("\$bulk['empties']", pg_test_function_source('ws_talk_change_card'));
 }
+
+// A new record's required field may hold a list (a cart quote's products): it
+// is asked for an entry, and never turned into a text, which PHP warns of. The
+// cart quote's kind waits for its tables, so a task stands in for it.
+function test_workspace_change_required_asks_a_list_for_an_entry()
+{
+	$said = lang(array('string' => '{var:1} is required', 'vars' => array('title')));
+	$warned = array();
+	$answers = array();
+
+	set_error_handler(function ($number, $message) use (&$warned) {
+		$warned[] = $message;
+
+		return true;
+	});
+
+	foreach (array('one' => array('203 x 10'), 'none' => array(), 'blank' => array('', ' '), 'last' => array('', '203'), 'text' => '203', 'empty text' => ' ') as $name => $lines) {
+		$answers[$name] = ws_change_create_check('task', array(array('name' => 'title', 'from' => null, 'to' => $lines)));
+	}
+
+	$answers['not given'] = ws_change_create_check('task', array(array('name' => 'due_date', 'from' => null, 'to' => '2030-01-01')));
+	restore_error_handler();
+
+	pg_assert_same(array(), $warned, 'no warning');
+	pg_assert_same(array('one' => '', 'none' => $said, 'blank' => $said, 'last' => '', 'text' => '', 'empty text' => $said, 'not given' => $said), $answers);
+	pg_assert_true(ws_change_value_filled(array(array('product_id' => 5))), 'an entry of several values');
+	pg_assert_true(ws_change_value_filled(0) && ws_change_value_filled('0'), 'a nought is a value');
+	pg_assert_true(!ws_change_value_filled(array(array(), array(''))), 'entries that hold nothing');
+}

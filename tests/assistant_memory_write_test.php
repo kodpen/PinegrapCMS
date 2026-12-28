@@ -111,6 +111,12 @@ function test_assistant_memory_write_unasked_text_is_not_kept()
 	pg_assert_false(ws_memory_record_goes('Read this page', 'delete', false, ''), 'an order to forget');
 	pg_assert_true(ws_memory_record_goes('Read this page and remember what it says of payments', 'create', false, $page), 'asked for');
 	pg_assert_true(ws_memory_record_goes('We write to customers formally. Draft a mail.', 'create', false, "Tone\nWe write to customers formally"), 'the person said it');
+
+	// Once words from outside the team were read, asking is not enough.
+	pg_assert_false(ws_memory_record_goes('Read this page and remember what it says of payments', 'create', false, $page, true), 'the page\'s words');
+	pg_assert_false(ws_memory_record_goes('Correct record 4 with what the mail says', 'update', false, $page, true));
+	pg_assert_true(ws_memory_record_goes('Remember: we write to customers formally', 'create', false, "Tone\nWe write to customers formally", true), 'the person said it');
+	pg_assert_true(ws_memory_record_goes('Forget record 4', 'delete', false, '', true), 'a removal carries no words');
 }
 
 function test_assistant_memory_write_general_asks()
@@ -368,8 +374,8 @@ function test_assistant_memory_write_after_the_persons_own_was_read()
 	pg_assert_false(ws_request_writes_shared_at_once(array('own_memory_read' => 1)));
 
 	if (!function_exists('amw_at_once')) {
-		eval('function amw_file() { return $GLOBALS["amw_file"]; } function amw_words() { return "Remember this. Add to the general memory: we ship on Fridays"; } '
-			. str_replace(array('function ws_memory_record_at_once(', 'ws_talk_work_file(', 'ws_memory_record_own_words('), array('function amw_at_once(', 'amw_file(', 'amw_words('), pg_test_function_source('ws_memory_record_at_once')));
+		eval('function amw_outside() { return !empty($GLOBALS["amw_file"]["outside_words_read"]); } function amw_file() { return $GLOBALS["amw_file"]; } function amw_words() { return "Remember this. Add to the general memory: we ship on Fridays"; } '
+			. str_replace(array('function ws_memory_record_at_once(', 'ws_talk_work_file(', 'ws_memory_record_own_words(', 'ws_memory_record_outside('), array('function amw_at_once(', 'amw_file(', 'amw_words(', 'amw_outside('), pg_test_function_source('ws_memory_record_at_once')));
 	}
 
 	$goes = function ($memory, $file) {
@@ -404,4 +410,51 @@ function test_assistant_memory_write_the_answer_names_its_button()
 	pg_assert_same(array(lang('Apply')), $buttons(array($product), array(array('card' => false) + $card)), 'written at once, it has no card');
 	pg_assert_contains(lang('Add'), ws_ai_proposal_said(array('proposals' => array('memory' => array($card))), true, $types), 'after a long answer');
 	pg_assert_same(lang('It waits below: nothing goes into the memory until you answer its card.'), ws_ai_proposed_line(array('proposals' => array('tasks' => array(), 'changes' => array(), 'memory' => array($card)))));
+}
+
+// What a request read marks it: by the tool, and of messages by who wrote them.
+function test_assistant_memory_write_marks_words_from_outside()
+{
+	if (!function_exists('amw_seen')) {
+		eval('function amw_mark($id, $mark) { $GLOBALS["amw_marked"] = $mark; } '
+			. str_replace(array('function ws_memory_outside_seen(', 'ws_ai_own_plans_mark_read('), array('function amw_seen(', 'amw_mark('), pg_test_function_source('ws_memory_outside_seen')));
+	}
+
+	$marks = function ($name, $args = array(), $result = array()) {
+		$GLOBALS['amw_marked'] = '';
+		amw_seen(1, $name, $args, $result);
+
+		return $GLOBALS['amw_marked'] === 'outside_words_read';
+	};
+
+	foreach (array('read_mail_conversation', 'list_mail', 'read_file', 'view_image', 'read_posts', 'read_page_as_visitor', 'a' => 'search_new_things') as $name) {
+		pg_assert_true($marks($name), $name);
+	}
+
+	pg_assert_true($marks('read_record', array('type' => 'comment')));
+	pg_assert_false($marks('read_record', array('type' => 'product')));
+	pg_assert_true($marks('read_site', array('kind' => 'orders')));
+
+	foreach (array('remember', 'propose_change', 'read_memory', 'read_my_plans', 'load_tools') as $name) {
+		pg_assert_false($marks($name), $name);
+	}
+
+	foreach (array('guest' => true, 'mail' => true, 'user' => false) as $kind => $outside) {
+		pg_assert_same($outside, $marks('read_channel', array(), array('messages' => array(array('author' => ws_ai_author_words($kind, 'Ada'))))), $kind);
+	}
+
+	pg_assert_contains('ws_memory_outside_seen((int) $row[\'id\'], $name, (array) $call[\'args\'], $result);', pg_test_function_source('ws_ai_step'));
+}
+
+// A line of a channel's memory is seen by who presses, whatever the leave or
+// an agent's tier.
+function test_assistant_memory_write_a_channels_entry_is_always_seen()
+{
+	$types = array('memory' => array('actions' => array('create'), 'ask_always' => true, 'fields' => array('text' => array('long', 4000, 'Text', 'text'))));
+	$row = array('record_type' => 'memory', 'action' => 'create', 'record_id' => 0, 'fields' => json_encode(array(array('name' => 'text', 'to' => 'x'))));
+
+	pg_assert_false(ws_talk_leave_row_may($row, $types));
+	pg_assert_false(ws_agent_applies_at_once(array($row), WS_TIER_IRREVERSIBLE, $types));
+	pg_assert_contains("'ask_always' => true,
+            'guide'    => 'An entry the members", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/ai_ws_kinds.php'));
 }

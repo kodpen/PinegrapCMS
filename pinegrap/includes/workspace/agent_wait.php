@@ -689,6 +689,8 @@ function ws_agent_waited_present($viewer, $row, $present, $open = null, $refs = 
             return $entry['writer'] . ' (message ' . $entry['message_id'] . '): ' . $entry['text'];
         }, $entries));
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+
         // The copies all of them carry, in the same order.
         $forwards = $forwards ?? ws_api_message_forwards_map($viewer, array_column($entries, 'message_id'));
         $present['message']['forwards'] = array_merge(...array_map(function ($entry) use ($forwards) {

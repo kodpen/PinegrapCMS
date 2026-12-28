@@ -7,7 +7,7 @@ description: Claude as the assistant of the "Complete with an assistant" box (as
 - `includes/workspace/assist_claude.php` (prefix `ws_assist_claude_`), loaded after `assist_record.php`; tests `tests/workspace_assist_claude_test.php`. Built in AB22 on AB21's job token (`workspace-flows-assist-job-scope.md`).
 
 ## When is Claude offered?
-- `ws_step_assist_assistants()` lists `claude` whenever Claude's tables exist (`ws_assist_claude_option()`): end text "routine · ready" while `ws_claude_ready()`, else `off` "Set up Claude in Site Settings". The canvas shows an `off` line dimmed (a disabled option, its reason after its name) and a new box never picks it by itself.
+- `ws_step_assist_assistants()` lists `claude` whenever Claude's tables exist (`ws_assist_claude_option()`): under the field "routine · ready" while `ws_claude_ready()`, else `off` "Set up Claude in Site Settings". The canvas shows an `off` line dimmed (a disabled option, its reason after its name) and a new box never picks it by itself.
 - `ws_step_assist_check()` refuses an `off` assistant ("You may not use that assistant here, or it is switched off."), reads a list's kinds through Claude's application (`ws_assist_claude_readable()`), and asks the report channel by `ws_step_assist_channel_allowed()`: Claude by `ws_claude_channel_allowed()`, as `ws_assist_job_start()` does.
 
 ## How does the job reach Claude?

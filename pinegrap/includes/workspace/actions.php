@@ -5765,7 +5765,7 @@ function ws_handle_action($action, $request)
                 return pg_design_ai_ws_action($viewer, substr($action, strlen('ws_ai_design_')), (int) ($request['proposal_id'] ?? 0));
             }, array('ok' => false, 'error' => pg_error_json_action_sentence()));
 
-            return $result['ok'] ? ws_action_ok() : ws_action_error($result['error']);
+            return $result['ok'] ? ws_action_ok(array('said' => (string) ($result['said'] ?? ''))) : ws_action_error($result['error']);
 
         // Starts a run for what is queued, after a message asked Claude. Does
         // nothing when the queue is empty or a run is under way, so a second
@@ -5782,6 +5782,14 @@ function ws_handle_action($action, $request)
             $kick = function_exists('ws_ai_kick') ? ws_ai_kick() : array('status' => 'idle');
 
             return ws_action_ok(array('status' => (string) $kick['status']));
+
+        // The short answer under a reply of the viewer's own written while
+        // the assistant works (assistant_channel_added.php).
+        case 'ws_added_short':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_channel_added.php');
+            $short = ws_channel_added_short($viewer, (int) ($request['message_id'] ?? 0));
+
+            return ($short === null) ? ws_action_error(lang('That message could not be found.')) : ws_action_ok(array('short' => $short));
 
         // Writes out the voice messages waiting for a transcript, one call
         // to the service at most, for servers that cannot carry it on after

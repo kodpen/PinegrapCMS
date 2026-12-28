@@ -427,6 +427,10 @@ function pg_payment_iyzico_buyer($order, $payment)
 
     $customer_id = isset($payment['customer_id']) ? $payment['customer_id'] : '';
 
+    // iyzico's city is a Turkish address's province; an address of a country
+    // without states has only its city, and iyzico refuses an empty one.
+    $city = (trim($value('billing_state')) !== '') ? $value('billing_state') : $value('billing_city');
+
     $buyer = new \Iyzipay\Model\Buyer();
     $buyer->setId($customer_id ? $customer_id : 'Guest');
     $buyer->setName($value('billing_first_name'));
@@ -436,13 +440,13 @@ function pg_payment_iyzico_buyer($order, $payment)
     $buyer->setIdentityNumber(pg_payment_iyzico_identity_number($order));
     $buyer->setRegistrationAddress(trim($value('billing_address_1') . ' ' . $value('billing_address_2') . ' ' . $value('billing_city')));
     $buyer->setIp(h(isset($payment['ip']) ? (string) $payment['ip'] : ''));
-    $buyer->setCity($value('billing_state'));
+    $buyer->setCity($city);
     $buyer->setCountry($value('billing_country'));
     $buyer->setZipCode($value('billing_zip_code'));
 
     $billing = new \Iyzipay\Model\Address();
     $billing->setContactName(trim($value('billing_first_name') . ' ' . $value('billing_last_name')));
-    $billing->setCity($value('billing_state'));
+    $billing->setCity($city);
     $billing->setCountry($value('billing_country'));
     $billing->setAddress(trim($value('billing_address_1') . ' ' . $value('billing_address_2') . ' ' . $value('billing_city')));
     $billing->setZipCode($value('billing_zip_code'));
