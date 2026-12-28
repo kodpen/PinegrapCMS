@@ -25,6 +25,6 @@ module: reviews
 - The day passes and the product is sent by a door that mails nobody (API without `notify`, ShipWorks): none, as for any order.
 - The day is moved later after a shipment already started the request: it goes out without the product, once.
 
-Tests: `tests/review_request_preorder_test.php`, `tests/review_request_left_out_test.php`.
+Tests: `tests/review_request_left_out_test.php`.
 
 Related: docs/memory/commerce/product-review-request-email.md, docs/memory/commerce/product-preorder.md, docs/memory/commerce/units-to-send.md
