@@ -5682,6 +5682,7 @@
     "The file has more than one column for the same measure, so it was not imported: {var:1}. Keep one of them.": "Dosyada aynı ölçü için birden fazla sütun var, bu yüzden dosya içe aktarılmadı: {var:1}. Yalnızca birini bırakın.",
     "The file has more than {var:1} lines. Please upload it in parts.": "Dosyada {var:1} satırdan fazlası var. Lütfen parçalar hâlinde yükleyin.",
     "The file has more than {var:1} lines; split it into smaller files.": "Dosyada {var:1} satırdan fazlası var; daha küçük dosyalara bölün.",
+    "The file has more than {var:1} rows. Download the statement for a shorter period and take the parts in one after the other.": "Dosyada {var:1} satırdan fazlası var. Ekstreyi daha kısa bir dönem için indirip parçaları birbiri ardına alın.",
     "The file has no Member ID column, so no contact could be matched and its rows became new contacts.": "Dosyada Üye Kimliği sütunu yok, bu yüzden hiçbir kişi eşleştirilemedi ve satırlar yeni kişi oldu.",
     "The file has no column \"{var:1}\", which names the records.": "Dosyada kayıtları belirleyen \"{var:1}\" sütunu yok.",
     "The file has no column that can be corrected beside the one that names the records. A heading is the name of a field, or its label as the form shows it.": "Dosyada, kayıtları adlandıran sütunun dışında düzeltilebilecek bir sütun yok. Başlık, bir alanın adı ya da formda görünen etiketidir.",

@@ -225,3 +225,21 @@ function test_erp_bank_files_digits_of_other_scripts()
 	pg_assert_same(array('2026-09-23', '2026-09-23', '2026-09-23', ''), array_map('erp_bank_date', array('2026年9月23日', '2026年09月23日 14:05', '2026년 9월 23일', '2026年9月23日 家賃')));
 	pg_assert_contains('erp_bank_plain_cell(', implode('', preg_grep('/erp_bank_xls_cell\(\$cell\)/', file(PG_FUNCTIONS_DIR . '/includes/erp/bank_import.php'))), 'a workbook too');
 }
+
+function test_erp_bank_files_longer_than_a_statement_can_be()
+{
+	$csv = function ($lines) {
+		$text = 'Date;Description;Amount';
+
+		for ($at = 1; $at <= $lines; $at++) {
+			$text .= "\n23.09.2026;Sale " . $at . ';' . $at . ',00';
+		}
+
+		return $text;
+	};
+
+	$rows = erp_bank_files_test_rows($csv(ERP_BANK_IMPORT_MAX_ROWS - 1));
+	pg_assert_same(ERP_BANK_IMPORT_MAX_ROWS, is_array($rows) ? count($rows) : $rows, 'as many as it takes');
+	pg_assert_same(erp_bank_too_long(), erp_bank_files_test_rows($csv(ERP_BANK_IMPORT_MAX_ROWS)), 'the last line is not left out in silence');
+	pg_assert_same(2, substr_count((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/bank_import.php'), "'error' => erp_bank_too_long()"), 'a CSV and a workbook');
+}

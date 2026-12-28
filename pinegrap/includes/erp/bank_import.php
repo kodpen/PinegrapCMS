@@ -95,7 +95,7 @@ function erp_bank_read_csv($path, $separator = '', $encoding = '', &$set = null)
 
 /**
  * The non-empty lines of an uploaded CSV as UTF-8 text, the byte order mark
- * dropped, at most ERP_BANK_IMPORT_MAX_ROWS of them. Read by
+ * dropped; a file of more than ERP_BANK_IMPORT_MAX_ROWS is refused. Read by
  * pg_csv_bytes_utf8(): with no pick, a file that is not UTF-8 is read the way
  * the banks of the site's country save it.
  *
@@ -120,11 +120,11 @@ function erp_bank_csv_lines($path, $encoding = '', &$set = null)
 
     $lines = array();
     foreach (erp_bank_csv_joined(preg_split('/\r\n|\r|\n/', $text)) as $line) {
-        $lines[] = $line;
-
         if (count($lines) >= ERP_BANK_IMPORT_MAX_ROWS) {
-            break;
+            return array('lines' => array(), 'error' => erp_bank_too_long());
         }
+
+        $lines[] = $line;
     }
 
     if (empty($lines)) {
@@ -132,6 +132,20 @@ function erp_bank_csv_lines($path, $encoding = '', &$set = null)
     }
 
     return array('lines' => $lines, 'error' => '');
+}
+
+/**
+ * What a file with more rows than a statement takes is refused with: taken
+ * in up to the limit, its last movements would be missing without a word.
+ *
+ * @return string
+ */
+function erp_bank_too_long()
+{
+    return lang(array(
+        'string' => 'The file has more than {var:1} rows. Download the statement for a shorter period and take the parts in one after the other.',
+        'vars' => array(number_format(ERP_BANK_IMPORT_MAX_ROWS, 0, '', '')),
+    ));
 }
 
 /**
@@ -545,12 +559,12 @@ function erp_bank_read_spreadsheet($path, $extension, $sheet = 0)
             continue;
         }
 
+        if (count($rows) >= ERP_BANK_IMPORT_MAX_ROWS) {
+            return array('rows' => array(), 'error' => erp_bank_too_long());
+        }
+
         $rows[] = $cells;
         $width = max($width, count($cells));
-
-        if (count($rows) >= ERP_BANK_IMPORT_MAX_ROWS) {
-            break;
-        }
     }
 
     // What was read before the reader gave up is not taken.
