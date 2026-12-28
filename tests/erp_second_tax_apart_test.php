@@ -69,3 +69,10 @@ function test_erp_export_csv_without_the_second_tax_columns_keeps_the_whole_tax(
 	pg_assert_same('12.00', $row[22], 'nor of the invoice\'s');
 	pg_assert_same(31, count($row), 'no second tax columns');
 }
+
+function test_erp_invoices_list_names_both_taxes_over_their_sum()
+{
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/erp_invoices.php');
+
+	pg_assert_contains("'tax' => array('heading' => erp_line_tax_label('tax', (bool) array_filter(array_column(\$invoices, 'tax2_total')))", $source, 'the heading follows the invoices listed');
+}
