@@ -5236,7 +5236,10 @@ function ws_ai_channel_context($viewer, $channel, $limit = 40, $per = 800, $budg
         $tokens = array_merge($tokens, ws_tokens($row['body']));
     }
 
-    $refs = ws_refs_resolve($viewer, $tokens);
+    // What an assistant's answer among them made stands on its cards alone.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_channel_cards.php');
+    $made = ws_ai_answers_made_told($viewer, $rows, $per, $rest !== null);
+    $refs = ws_refs_resolve($viewer, array_merge($tokens, ws_tokens(implode("\n", $made))));
 
     // A voice message is read with its transcript once written out.
     $heard = function_exists('ws_voice_transcripts') ? ws_voice_transcripts($rows) : array();
@@ -5295,7 +5298,8 @@ function ws_ai_channel_context($viewer, $channel, $limit = 40, $per = 800, $budg
 
         $text = ws_ai_text($viewer, (string) $row['body'], $refs, $per);
         $text = isset($heard[(int) $row['file_id']]) ? ws_voice_with_transcript($text, $heard[(int) $row['file_id']], $per) : $text;
-        $lines[(int) $row['id']] = $line . ' ' . ws_forward_told_beside($text, $forwarded[(int) $row['id']] ?? array(), $per);
+        $lines[(int) $row['id']] = $line . ' ' . ws_forward_told_beside($text, $forwarded[(int) $row['id']] ?? array(), $per)
+            . (isset($made[(int) $row['id']]) ? "\n" . ws_ai_text($viewer, $made[(int) $row['id']], $refs) : '');
     }
 
     // Within the budget: the newest messages that fit, the rest left to

@@ -26,4 +26,8 @@ description: A picture, video or document an assistant makes in a channel: the f
 - Not the channel's Files tab, which lists messages with an attached file: the files are in the channel's folder in Files. A notice and an e-mail carry the answer's words alone.
 - "Send to channel" is left out for a picture and a video; a document keeps it. Claude makes no video anywhere (`../api/api-makes-media.md`).
 
+## What does the next request in the channel hear of it?
+- `ws_ai_channel_context()` (the briefing and `read_channel`, Pinegrap AI and Claude) tells under each answer what it made (`ws_ai_answers_made_told()`): pictures and videos by name and file id, a document with its words, cut as the messages are; `read_channel` gives the newest document up to 8,000 characters.
+- Symptom before: "make it shorter" under a written document got "I see no document".
+
 Related: assistant-windows-list.md, assistant-picture-card.md, assistant-background-pieces.md, ../plans/assistant-windows-same-tools.md

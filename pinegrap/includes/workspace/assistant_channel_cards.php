@@ -27,6 +27,11 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+/** The most characters read_channel gives of the newest document. */
+if (!defined('WS_AI_MADE_TOLD_MAX')) {
+    define('WS_AI_MADE_TOLD_MAX', 8000);
+}
+
 /**
  * Where a request may draw a picture, make a video or write a document: a
  * person's talk, a channel, a discussion or a direct message, or a task. A
@@ -270,6 +275,71 @@ function ws_ai_made_map($viewer, $message_ids)
 
         if ($made) {
             $out[(int) $row['reply_message_id']] = $made;
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * What the answers among a channel's messages made, as an assistant that
+ * reads the channel is told it: a picture and a video by name and file id,
+ * a document by its title and words.
+ *
+ * @param array   $viewer
+ * @param array[] $rows   ws_messages, the oldest first
+ * @param int     $per    the most characters of a document
+ * @param bool    $whole  the newest document up to WS_AI_MADE_TOLD_MAX
+ * @return string[] message id => text
+ */
+function ws_ai_answers_made_told($viewer, $rows, $per, $whole)
+{
+    $answers = array_filter((array) $rows, function ($row) {
+        return ((string) $row['sender_kind'] === 'app') && ((int) $row['deleted_at'] <= 0);
+    });
+
+    if (!$answers) {
+        return array();
+    }
+
+    ws_ai_cards_load();
+
+    return ws_ai_answers_made_lines(ws_ai_made_map($viewer, array_column($answers, 'id')), $per, $whole);
+}
+
+/**
+ * The lines of ws_ai_answers_made_told(). Pure.
+ *
+ * @param array $map   ws_ai_made_map()
+ * @param int   $per
+ * @param bool  $whole
+ * @return string[] message id => text
+ */
+function ws_ai_answers_made_lines($map, $per, $whole)
+{
+    $out = array();
+    krsort($map);
+
+    foreach ($map as $id => $made) {
+        $lines = array();
+
+        foreach (array('pictures' => 'picture', 'videos' => 'video') as $list => $kind) {
+            foreach ((array) ($made[$list] ?? array()) as $card) {
+                $lines[] = '(it made the ' . $kind . ' ' . $card['name'] . ', file ' . (int) $card['file_id'] . (!empty($card['failed']) ? ', never drawn' : (!empty($card['pending']) ? ', still being drawn' : '')) . ')';
+            }
+        }
+
+        foreach (array_reverse((array) ($made['documents'] ?? array())) as $card) {
+            $most = $whole ? WS_AI_MADE_TOLD_MAX : (int) $per;
+            $text = (string) $card['text'];
+            $cut = mb_strlen($text) > $most;
+            $lines[] = '(it wrote the document "' . $card['title'] . '":' . "\n" . ($cut ? rtrim(mb_substr($text, 0, $most)) . '…' : $text) . "\n"
+                . '(end of the document' . (!$cut ? '' : ($whole ? ', cut here' : ', cut here: read_channel reads more of the newest one')) . '))';
+            $whole = false;
+        }
+
+        if ($lines) {
+            $out[(int) $id] = implode("\n", $lines);
         }
     }
 
