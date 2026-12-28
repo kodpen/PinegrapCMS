@@ -157,6 +157,21 @@ function test_returns_without_delivery_tickets_alone()
 
 // functions.php does not load the file, so a visitor's page does not carry
 // it: whoever calls one of its functions loads it first.
+function test_returns_without_delivery_the_erp_return_names_the_tickets()
+{
+	pg_assert_same('', pg_return_erp_tickets_html(0, 12, true), 'an order without a valid ticket reads nothing');
+
+	$note = pg_return_erp_tickets_html(80, 12, true);
+	pg_assert_contains(': 80.', $note);
+	pg_assert_contains('the tickets stay valid', $note);
+	pg_assert_contains('href="add_return.php?order_id=12"', $note);
+	pg_assert_false(strpos(pg_return_erp_tickets_html(80, 12, false), 'add_return.php'), 'no way to a screen this person may not open');
+
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_erp_return.php');
+	pg_assert_contains("(\$refund_key === '') && (\$back_order_id < 1)) ? pg_return_erp_tickets_note(", $screen, 'after a refund on the order nothing is asked again');
+	pg_assert_contains('output_notices() . $output_tickets', $screen);
+}
+
 function test_returns_without_delivery_file_is_loaded_where_it_is_called()
 {
 	$file = '/includes/fn/return_tickets.php';
@@ -197,5 +212,5 @@ function test_returns_without_delivery_file_is_loaded_where_it_is_called()
 	$callers = array_values(array_unique($callers));
 	sort($callers);
 
-	pg_assert_same(array('add_return.php', 'change_return_open.php', 'orders.php', 'return_pieces.php', 'returns.php', 'returns_stock.php', 'view_return.php', 'withdrawal_panel.php', 'withdrawal_staff.php'), $callers);
+	pg_assert_same(array('add_erp_return.php', 'add_return.php', 'change_return_open.php', 'orders.php', 'return_pieces.php', 'returns.php', 'returns_stock.php', 'view_return.php', 'withdrawal_panel.php', 'withdrawal_staff.php'), $callers);
 }
