@@ -174,6 +174,63 @@ function ws_erp_payment_record_told($invoice, $asker, $scopes = null)
 }
 
 /**
+ * What a talk adds for the invoices its newest turns named: a later line
+ * ("it was paid") is a new request that holds no read of the invoice. The
+ * same two values as at the read (ws_erp_payment_orders_told()), as the
+ * invoices and their orders stand now. For the model, so not translated.
+ *
+ * Nothing for a person who may not read invoices or change orders, and
+ * nothing where no payment is waited for.
+ *
+ * @param int[]      $invoices ids, the one named last first (ws_talk_told_invoices())
+ * @param array      $asker    ws_ai_viewer()
+ * @param array|null $scopes   the permissions of the key that reads for Claude;
+ *                             null for Pinegrap AI and the model assistants
+ * @return string[]
+ */
+function ws_erp_payment_talk_told($invoices, $asker, $scopes = null)
+{
+    $invoices = array_filter(array_map('intval', (array) $invoices));
+
+    if (!$invoices || !ws_change_allowed($asker, 'order')) {
+        return array();
+    }
+
+    $readable = ($scopes === null) ? ws_ai_readable_types($asker) : ws_ref_types($asker);
+
+    foreach (array('invoice', 'order') as $type) {
+        if (!isset($readable[$type]) || (($scopes !== null) && !in_array(ws_ai_type_scope($type), $scopes, true))) {
+            return array();
+        }
+    }
+
+    $rows = (array) db_items("SELECT id, direction, doc_type, status, order_id FROM erp_invoices WHERE id IN (" . implode(',', $invoices) . ")");
+    $told = ws_erp_payment_orders_told(array('data' => $rows), true, ($scopes === null) ? 'tool' : 'answer');
+    $waiting = array_column($told['data'], 'order_waiting', 'id');
+    $lines = array();
+
+    foreach ($invoices as $id) {
+        if (isset($waiting[$id])) {
+            $lines[] = '<#invoice:' . $id . '> order_waiting: ' . $waiting[$id];
+        }
+    }
+
+    if (!$lines) {
+        return array();
+    }
+
+    array_unshift($lines, 'Named in the newest turns of this talk, as it stands now:');
+    $lines[] = 'order_waiting_note: ' . $told['order_waiting_note'];
+
+    // The heading, two invoices and the note.
+    if (count($lines) > 3) {
+        $lines[] = 'More than one invoice waits: when the person\'s words do not say which was paid, ask which.';
+    }
+
+    return $lines;
+}
+
+/**
  * Whether the answer to a proposal may name the order: nobody outside the
  * team reads the place it is written in.
  *
