@@ -1181,6 +1181,42 @@ function da_signature_message($reason, $version, $installed)
 }
 
 /**
+ * Drops what the opcode cache holds of files that were just replaced: the
+ * upgrade screen opened next would otherwise run the previous version's code
+ * until the cache looks at the files again, or for good where
+ * opcache.validate_timestamps is off. The twin of pg_update_clear_opcache()
+ * (includes/fn/update.php).
+ *
+ * @param array $files absolute paths that were written
+ * @return array array('running' => bool|null (null: unknown), 'cleared' => bool)
+ */
+function da_clear_opcache(array $files)
+{
+    $status = function_exists('opcache_get_status') ? @opcache_get_status(false) : null;
+    $running = is_array($status) ? !empty($status['opcache_enabled']) : null;
+
+    if ($running === false) {
+        return array('running' => false, 'cleared' => false);
+    }
+
+    $cleared = false;
+
+    if (function_exists('opcache_reset')) {
+        $cleared = (bool) @opcache_reset();
+    }
+
+    if (!$cleared && function_exists('opcache_invalidate')) {
+        foreach ($files as $file) {
+            if ((substr((string) $file, -4) === '.php') && @opcache_invalidate($file, true)) {
+                $cleared = true;
+            }
+        }
+    }
+
+    return array('running' => $running, 'cleared' => $cleared);
+}
+
+/**
  * A small file from the software server, held in memory up to $max_bytes:
  * https only, redirects included, the same certificate rules as the package.
  * Only a 200 body is read and capped: the server's 404 is a whole HTML page,
@@ -1959,6 +1995,11 @@ if (($action === 'install') || ($action === 'update')) {
 
     $extracted = $zip->extractTo($root);
     $zip->close();
+
+    // Also after a part of the files: what was written is what has to run.
+    da_clear_opcache(array_map(function ($entry) use ($root) {
+        return $root . '/' . $entry;
+    }, $expected_files));
 
     $missing = array();
 
