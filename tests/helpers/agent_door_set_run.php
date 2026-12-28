@@ -270,6 +270,12 @@ function db_item($sql)
 	return ((array) ($GLOBALS['pg_ds_input']['app'] ?? array())) + array('api_key' => 'key', 'api_secret_hash' => 'hash');
 }
 
+/** The assistant of these runs is an application: it has no hold of a model. */
+function ws_model_hold_clears($current, $values, $key_sealed)
+{
+	return false;
+}
+
 define('WS_MODEL_HOLD_MAX', 3600);
 define('WS_CLAUDE_BETA', 'beta');
 
