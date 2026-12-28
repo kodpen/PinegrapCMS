@@ -1,6 +1,6 @@
 ---
 name: site-keeper-look-own-answer
-description: Only an answer the site signed itself says that a publication of the Site keeper is broken or in order; a front server's error, a cache, a maintenance page and another site under the same name are "could not be looked at"
+description: Only an answer the site signed itself says that a publication of the Site keeper is broken or in order; a front server's error, a cache or another site is "could not be looked at"
 module: own_look
 ---
 
