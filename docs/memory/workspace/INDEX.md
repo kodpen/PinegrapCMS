@@ -333,6 +333,7 @@
 - assistant-replaced-card-told.md: What an assistant is told of the older card its proposal replaces: closes by itself as "Replaced", rows counted over the whole answer, a refused call leaves it, a chain replaces nothing
 - assistant-report-order-and-cut.md: read_report's products_sold (best sellers by units or revenue, from orders), order (what a list is ranked by), and the sentences that tell a cut list and uninvoiced orders
 - assistant-request-person-words.md: A request is judged by the words the person wrote, without the line the Assistant column writes behind them (ws_talk_person_words()); which rules read it so, the report screen's own tool group
+- assistant-requests-carried-on.md: Who goes on with a job's request nobody's screen carries: job.php at the end of every tick; its budget, waiting is no failure, time at work, one carrier, measured times [decision: here]
 - assistant-result-cards.md: The video's and the document's cards in a talk (AC7): write_document, what the work file keeps, Open, Send to channel, Draw again, Save as note
 - assistant-return-refund-moved.md: A return refund an assistant proposed is refused at Apply when the order was refunded meanwhile (#18117): from_refunded, refunded_was, the other store kinds checked
 - assistant-screen-block.md: What an assistant is told of the screen a talk line was asked on (the brief's screen block), one page's figures (page report, GET /reports/pages page_id) and its "Open visitors" button [decision: decisions-made-product-271.md]
@@ -726,6 +727,7 @@
 - leave-corrected-and-told.md: Who changes or removes a leave on the Workspace plan, which of the two people concerned hears of it in the inbox, and days in a row read as a range in the warnings [decision: here]
 - leave-names-bookings.md: A leave or day off saved on the Work Calendar, My calendar or the Planning Board over bookings already made: the notice with their number and its link, who gets it, where the count comes from
 - let-people-know-record-tags.md: A "Let people know" line draws the # tags of its text for its reader in the bell, the phone's notice, the Workspace inbox and the API's inbox (notice_words.php, PR #21448)
+- link-preview-written.md: Which message gets a link preview for which address (link_preview_written.php): a message an assistant or a flow wrote only for an address of the site, one a person listed or one the run opened [decision: here]
 - mail-add-sheet.md: Add a mailbox as the three-step sheet (EM5 #11175): Choose, Sign in, Details; the provider buttons on the site's own applications, the return, Test connection before the box is stored, Finish
 - mail-add-waiting.md: After Add a mailbox's Test connection: the answer, Details opened again on the page and in the settings dialog, the "waiting for its last step" row with Continue and Discard (#12696)
 - mail-answer-left.md: When a Workspace e-mail answer counts as an answer (#19034): a cancelled or failed one gives back "waiting" and "Answered", a Send later one counts from when it leaves; the functions
@@ -1016,6 +1018,7 @@
 - site-keeper-goes-on.md: A Site keeper's run has 40 turns of the model, a cut run says which ceiling cut it, the next run goes on in the list where it stopped, and a duty cut twice at the same place is named [decision: here]
 - site-keeper-guards.md: What the Site keeper leaves alone whatever its permission says (site_keeper_guards.php): the "Do not touch" lines, a record that waits for an approval, a locked layer; an act done once, an update
 - site-keeper-hand-over.md: What the Site keeper cannot solve becomes a task (site_keeper_hand_over.php): the tool hand_over, one open task a matter, whom it is given to, what its text never holds, when no task is made
+- site-keeper-languages.md: How a post of the Site keeper gets into the site's other languages (site_keeper_languages.php): its texts are read in when it is published, the next run writes them [decision: here]
 - site-keeper-licence-answer.md: What the licence's daily answer may carry for the Site keeper: ai.unattended_stop, the model versions that must not run unattended, and how the site compares them (site_keeper_model.php) [decision: here]
 - site-keeper-look-after.md: After a run of the Site keeper published a post or a page, the site opens it as a signed-out visitor; the run mends once, else the publication is taken back by its own Undo [decision: here]
 - site-keeper-look-own-answer.md: Only an answer the site signed itself says that a publication of the Site keeper is broken or in order; a front server's error, a cache or another site is "could not be looked at"
@@ -1053,6 +1056,7 @@
 - site-keeper-second.md: The Site keeper's second check before a write (site_keeper_second.php), one mail a matter to a customer, and what the quiet hours hold and a tick writes (site_keeper_held.php) [decision: here]
 - site-keeper-seen.md: "Seen" on the Site keeper's urgent mails (site_keeper_seen.php), the next address, the administrators, "Away until"; and the heartbeat to the licence service (site_keeper_heartbeat.php) [decision: here]
 - site-keeper-shown.md: The Site keeper is given a form record visitors read (an article, a post) whole, and cannot change a field it is not given; what the second check is not shown (site_keeper_shown.php)
+- site-keeper-silent.md: The Site keeper while its assistant does not answer (site_keeper_silent.php): no failure of the duty, one mail after a day, how an outage is told from an answer with an error [decision: here]
 - site-keeper-single-wakes.md: The Site keeper's single wakes (site_keeper_single_wakes.php, ws_site_keeper_wakes): the tool set_wake and its limits, one for a matter, taken once, a note's outside-words mark, pause and end [decision: here]
 - site-keeper-site-text.md: Which published posts of the site are no reading from outside for the Site keeper (site_keeper_site_text.php), how that is proved, and the narrowed content list [decision: decisions-made-product-451.md]
 - site-keeper-summary.md: The Site keeper's summary by e-mail (site_keeper_summary.php): when it is due, how each figure is counted, what was not done and why, the month against the estimate, the trial week's mail [decision: here]
@@ -1293,6 +1297,7 @@
 - workspace-calendar-write-refused.md: Google/Outlook calendar writer (calendar_sync.php): one event the service refuses, two runs at once, and Stop writing or the plans switch pressed while a run is going
 - workspace-calendar-write.md: A person's Workspace tasks written to their own Google or Outlook calendar (calendar_sync.php, #4387, #4420): app-made calendar, derived ids, sealed state per person, the hourly job [decision: decisions-made-workspace-6.md]
 - workspace-calendars-rounder-look.md: The rounder look of the Planning Board and both calendars (RL13, boards T6, T7): one row of buttons at 375 px, the name under it, the board's "⋯", round Figures and Filter
+- workspace-card-label-width.md: A Workspace card's label column stops at two fifths, so one long label does not leave the values a letter wide: which cards, the rule, why not max-content (#22880)
 - workspace-card-long-words.md: Task card in a channel and template card in the New channel drawer wrap a long word or link (overflow-wrap anywhere)
 - workspace-cards-of-a-kind.md: Workspace cards of a kind without the coloured left bar (SS2): icon tile and tone per card, the guest page's quote lines [decision: here]
 - workspace-cart-quote-tag.md: The cart quote's Workspace tag (cart_quote, #3256): prefixes, the ecommerce right, orders:read, what the chip shows, the search, view_cart_quotes.php?id= and its Workspace button

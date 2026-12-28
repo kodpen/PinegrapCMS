@@ -43,6 +43,17 @@ function test_site_keeper_shown_the_fields_a_page_draws()
 	pg_assert_same(array(1 => 'Title', 2 => 'body', 7 => 'source'), ws_keeper_shown_of($rows, null), 'a classic page: no way to reach somebody and no file');
 }
 
+// Where the texts of the record 8 stand: its title, a body of two parts with a
+// picture's alternative text, a remark for the office; and a record 81's.
+function site_keeper_shown_test_uses()
+{
+	$use = function ($id, $field) {
+		return array('string_id' => (string) $id, 'field' => $field);
+	};
+
+	return array($use(11, 'r8:1'), $use(12, 'r8:2#0'), $use(13, 'r8:2#1'), $use(14, 'r8:2@alt#0'), $use(15, 'r8:3'), $use(16, 'r8:22'), $use(17, 'r81:2'));
+}
+
 /**
  * The functions that read the site, as they stand in the source, over one
  * record: number 8 of the form 2, open says who finds it, page that it has one.
@@ -52,13 +63,13 @@ function site_keeper_shown_test_on($open, $page = true)
 	if (!class_exists('PgKeeperShownTest\S', false)) {
 		$source = '';
 
-		foreach (array('ws_keeper_shown_fields', 'ws_keeper_form_fields', 'ws_keeper_answer_of', 'ws_keeper_change_not_given', 'ws_keeper_unread_refused', 'ws_keeper_second_hidden') as $name) {
+		foreach (array('ws_keeper_shown_fields', 'ws_keeper_shown_texts', 'ws_keeper_form_fields', 'ws_keeper_answer_of', 'ws_keeper_change_not_given', 'ws_keeper_unread_refused', 'ws_keeper_second_hidden') as $name) {
 			$source .= preg_replace('/^\s*require_once\([^\n]*\n/m', '', pg_test_function_source($name)) . "\n";
 		}
 
 		eval('namespace PgKeeperShownTest; class S { public static $open, $page, $log, $own = ""; } ' . $source . '
 			function db_value($sql) { return (strpos($sql, "FROM forms WHERE id = \'8\'") !== false) ? 2 : 0; }
-			function db_items($sql) { return \site_keeper_shown_test_rows(); }
+			function db_items($sql) { return (strpos($sql, "translation_uses") !== false) ? \site_keeper_shown_test_uses() : \site_keeper_shown_test_rows(); }
 			function ws_report_ai_api_load() {}
 			function ws_keeper_own_draft($id, $duty) { return (S::$own !== "") && (S::$own === $duty); }
 			function api_form_record_page($id) { return S::$page ? array("page_id" => 4) : null; }
@@ -258,4 +269,44 @@ function test_site_keeper_shown_an_answer_beside_the_changed_one_is_no_change()
 		pg_assert_contains('ws_keeper_second_fields($change)', pg_test_function_source($function), $function);
 		pg_assert_false(strpos(pg_test_function_source($function), "json_decode((string) \$change['fields']"), $function . ' reads them there alone');
 	}
+}
+
+// The texts a translation is written by come for the fields the page draws,
+// so that a post can be written in the site's second language.
+function test_site_keeper_shown_the_texts_a_translation_is_written_by()
+{
+	pg_assert_same(array(11, 12, 13, 14), ws_keeper_shown_texts_of(site_keeper_shown_test_uses(), 8, array(1 => 'Title', 2 => 'body')));
+
+	$texts = array_map(function ($id) {
+		return array('id' => $id, 'text' => 'Text ' . $id);
+	}, array(11, 12, 13, 14, 15, 16));
+	$record = array('tag' => '<#form:8>', 'name' => 'Tea', 'fields' => array('complete' => true, 'answers' => array('body' => 'x', 'remark' => 'Slow')),
+		'translations' => array('source_language' => 'en', 'texts' => $texts, 'missing' => array('tr' => array(12, 15), 'de' => array(16)), 'note' => 'Write'));
+	$read = array('type' => 'form', 'id' => 8);
+
+	site_keeper_shown_test_on(true);
+	$told = \PgKeeperShownTest\ws_keeper_answer_of('read_record', $read, $record);
+	pg_assert_same(array(11, 12, 13, 14), array_column($told['translations']['texts'], 'id'), 'not the remark for the office');
+	pg_assert_same(array('tr' => array(12), 'de' => array()), $told['translations']['missing']);
+	pg_assert_same(array('en', 'Write'), array($told['translations']['source_language'], $told['translations']['note']));
+
+	unset($record['translations']);
+	pg_assert_same(false, isset(\PgKeeperShownTest\ws_keeper_answer_of('read_record', $read, $record)['translations']), 'none where the job may not translate');
+	site_keeper_shown_test_on(false);
+	pg_assert_same(false, isset(\PgKeeperShownTest\ws_keeper_answer_of('read_record', $read, $record + array('translations' => array('texts' => $texts)))['translations']), 'nor of a record nobody finds');
+}
+
+// What it is not given it cannot write a translation of either.
+function test_site_keeper_shown_refuses_a_translation_of_a_text_it_was_not_given()
+{
+	$ask = function ($texts) {
+		return \PgKeeperShownTest\ws_keeper_unread_refused(array('id' => 1), array(), 'propose_change', array('type' => 'record_translation', 'action' => 'update', 'id' => 8, 'fields' => array('tr' => $texts)));
+	};
+
+	site_keeper_shown_test_on(true);
+	pg_assert_same('', $ask(array(11 => 'Çay', 13 => 'İki')));
+	pg_assert_contains('"text 15" is not given to you', $ask(array(11 => 'Çay', 15 => 'Yavaş')));
+	pg_assert_contains('"text 15" is not given to you', $ask(json_encode(array(15 => 'Yavaş'))));
+	site_keeper_shown_test_on(false);
+	pg_assert_contains('"text 11" is not given to you', $ask(array(11 => 'Çay')), 'a record nobody finds');
 }

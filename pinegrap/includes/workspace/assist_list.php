@@ -546,7 +546,7 @@ function ws_assist_skip_verdict($skip_same, $hash, $last)
  *
  * @param int  $queued      items not yet handed over
  * @param bool $stopped     a person, a limit or the tokens stopped it
- * @param int  $elapsed     seconds since the job started
+ * @param int  $elapsed     seconds since the job started, or it was worked on
  * @param int  $time        seconds it may work
  * @param int  $proposed    changes it proposed so far
  * @param int  $changes_max the box's "Most changes", less what the site's
@@ -809,7 +809,11 @@ function ws_assist_job_advance($job_id)
     $queued = (int) db_value("SELECT COUNT(*) FROM ws_assist_items WHERE job_id = '" . (int) $job['id'] . "' AND status = 'queued'");
     $stopped = in_array('stopped', array_column(ws_assist_log_lines((string) $job['log']), 'kind'), true);
     $proposed = ws_assist_proposed_count((int) $job['id']);
-    $verdict = ws_assist_advance_verdict($queued, $stopped, time() - (int) $job['started_at'], (int) ($config['time'] ?? WS_ASSIST_TIME),
+    // Of an assistant whose calls the site makes the time at work counts, not
+    // the wait between two ticks of the general job.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_carry.php');
+    $elapsed = ws_request_is_carried(array('agent' => (string) $job['assistant'])) ? (int) ($config['worked'] ?? 0) : time() - (int) $job['started_at'];
+    $verdict = ws_assist_advance_verdict($queued, $stopped, $elapsed, (int) ($config['time'] ?? WS_ASSIST_TIME),
         $proposed, ws_assist_changes_cap((int) ($config['changes_max'] ?? WS_ASSIST_CHANGES_DEFAULT), $proposed),
         (int) $job['tokens_in'] + (int) $job['tokens_out'], (int) ($config['token_budget'] ?? 0));
 

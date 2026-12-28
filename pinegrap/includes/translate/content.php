@@ -2167,19 +2167,35 @@ function pg_tr_extract_form_records($form_page_id)
         pg_time_limit(300);
     }
 
+    $done[$form_page_id] = pg_tr_store_owner_segments('form_records', $form_page_id, pg_tr_form_record_segments($form_page_id));
+
+    return $done[$form_page_id];
+}
+
+/**
+ * The texts of a form's complete records, or of one of them, as
+ * pg_tr_extract_form_records() keeps them.
+ *
+ * @param int $form_page_id
+ * @param int $record_id    0 for all
+ * @param int $position     of the first text
+ * @return array segments
+ */
+function pg_tr_form_record_segments($form_page_id, $record_id = 0, $position = 0)
+{
     $segments = array();
-    $position = 0;
 
     // A field switched out of translation (icon names, codes, JSON) gives no
     // texts; its earlier ones leave the store with this extraction.
     $field_filter = pg_tr_has_column('form_fields', 'translate_values')
         ? " AND form_fields.translate_values = '1'" : '';
 
+    $one = ((int) $record_id > 0) ? " AND forms.id = '" . (int) $record_id . "'" : '';
     $rows = db_items("SELECT form_data.form_id, form_data.form_field_id, form_data.data, form_fields.type, form_fields.wysiwyg
                       FROM form_data
                       INNER JOIN forms ON forms.id = form_data.form_id
                       INNER JOIN form_fields ON form_fields.id = form_data.form_field_id
-                      WHERE forms.page_id = '$form_page_id'
+                      WHERE forms.page_id = '$form_page_id'$one
                         AND forms.complete = '1'
                         AND form_fields.type IN ('text box', 'text area')$field_filter
                       ORDER BY forms.id, form_fields.sort_order, form_data.id");
@@ -2216,9 +2232,32 @@ function pg_tr_extract_form_records($form_page_id)
         );
     }
 
-    $done[$form_page_id] = pg_tr_store_owner_segments('form_records', $form_page_id, $segments);
+    return $segments;
+}
 
-    return $done[$form_page_id];
+/**
+ * Reads the texts of one record again and leaves the form's other records as
+ * they are: a record just put on the site gets its texts without a scan of
+ * all. None while no widget includes the form's records in the translation,
+ * and a record that is not complete loses the ones it had.
+ *
+ * @param int $form_page_id
+ * @param int $record_id    forms.id
+ * @return int segments
+ */
+function pg_tr_extract_form_record($form_page_id, $record_id)
+{
+    $form_page_id = (int) $form_page_id;
+    $record_id = (int) $record_id;
+
+    if (($record_id <= 0) || !in_array($form_page_id, pg_tr_record_forms(), true)) {
+        return 0;
+    }
+
+    // After the other records' texts, as a scan of all would put a new one.
+    $last = db_value("SELECT MAX(position) FROM translation_uses WHERE owner_type = 'form_records' AND owner_id = '$form_page_id'");
+
+    return pg_tr_store_owner_segments('form_records', $form_page_id, pg_tr_form_record_segments($form_page_id, $record_id, is_numeric($last) ? (int) $last + 1 : 0), 'content', 'r' . $record_id . ':');
 }
 
 /**
@@ -2260,9 +2299,10 @@ function pg_tr_extract_widget_records($config_json)
  * @param int    $owner_id
  * @param array  $segments
  * @param string $kind
+ * @param string $part of pg_tr_uses_rewrite()
  * @return int uses written
  */
-function pg_tr_store_owner_segments($owner_type, $owner_id, $segments, $kind = 'content')
+function pg_tr_store_owner_segments($owner_type, $owner_id, $segments, $kind = 'content', $part = '')
 {
     $now = time();
     $strings = array();
@@ -2319,7 +2359,7 @@ function pg_tr_store_owner_segments($owner_type, $owner_id, $segments, $kind = '
         }
     }
 
-    pg_tr_uses_rewrite($owner_type, $owner_id, $uses);
+    pg_tr_uses_rewrite($owner_type, $owner_id, $uses, $part);
     pg_tr_addresses_hand_over($strings, $ids);
 
     return count($uses);

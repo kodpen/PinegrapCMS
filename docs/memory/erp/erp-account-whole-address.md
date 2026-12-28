@@ -5,6 +5,7 @@ description: The Address of an ERP account holds both address lines of the conta
 
 ## Which address does an ERP account take?
 - Address 1 and Address 2 joined with a space, from the contact's business address (`erp_account_data_from_contact()`) as from an order's billing block (`erp_account_data_with_order()`). Before (#18674) the contact's Address 2, with the floor and the door number, was missing from the account, its invoice and the e-document.
+- A person (no company) whose business street, city, state and postcode are all empty is read by the home address, as a whole; a business country alone does not count. A firm never takes a home address, an order's billing address goes before it, and the home phone is used when the other two are empty (`pg_contact_postal_block()`, `includes/fn/contact_postal_block.php`). Before #22981 such a household's invoice had no address.
 - An account opened before keeps its address: nothing is rewritten.
 
 ## What happens when the two are over 255 characters?

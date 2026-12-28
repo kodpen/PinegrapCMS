@@ -30,7 +30,8 @@ define('PG_TR_JOB_STALE', 86400);
 /**
  * The owners a scope names: 'all' is every owner; 'page:12' is the page, its
  * SEO fields and what it references; 'records:14' the records of one custom
- * form (a record save, pg_tr_records_saved()); 'file:9' the texts of one
+ * form (a record save, pg_tr_records_saved()), 'record:8' reads one of them
+ * again (ws_keeper_texts_collect()); 'file:9' the texts of one
  * Design Canvas picture (pg_picture_tr_texts_jobs()); 'product:5',
  * 'product_group:3', 'offer:2', 'form:14', 'booking_service:4',
  * 'shipping_method:6', 'contact_group:8', 'campaign_profile:9',
@@ -48,6 +49,10 @@ function pg_tr_scope_owners($scope)
 
     if (preg_match('/^records:(\d+)$/', (string) $scope, $m)) {
         return array(array('form_records', (int) $m[1]));
+    }
+
+    if (preg_match('/^record:(\d+)$/', (string) $scope, $m)) {
+        return array(array('form_records', (int) db_value("SELECT page_id FROM forms WHERE id = '" . (int) $m[1] . "'")));
     }
 
     if (preg_match('/^file:(\d+)$/', (string) $scope, $m)) {
@@ -105,6 +110,11 @@ function pg_tr_scope_extract($scope, $deadline = 0, $from = 0)
         $segments = in_array($form_page_id, pg_tr_record_forms(), true) ? pg_tr_extract_form_records($form_page_id) : 0;
 
         return array('pages' => 0, 'segments' => $segments);
+    }
+
+    // One record of a form, the others left as they are.
+    if (preg_match('/^record:(\d+)$/', (string) $scope, $m)) {
+        return array('pages' => 0, 'segments' => pg_tr_extract_form_record((int) db_value("SELECT page_id FROM forms WHERE id = '" . (int) $m[1] . "'"), (int) $m[1]));
     }
 
     // One item of a group, read again on its own.

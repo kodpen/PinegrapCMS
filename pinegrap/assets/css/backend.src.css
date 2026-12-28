@@ -25038,16 +25038,18 @@ a.ws-chip-message:hover,
 }
 .ws-preview dl {
   display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
+  grid-template-columns: fit-content(40%) minmax(0, 1fr);
   gap: .15rem .75rem;
   margin: .35rem 0;
 }
 .ws-preview dt {
   font-weight: 600;
+  overflow-wrap: anywhere;
   color: var(--pg-fg-2);
 }
 .ws-preview dd {
   margin: 0;
+  overflow-wrap: anywhere;
 }
 /* The /create row card: a text column's box is one line high at rest and
    grows with its lines up to eight where the browser can, scrolling past
@@ -37436,13 +37438,17 @@ a.ws-form-card-head:hover span {
     font-weight: 400;
     color: var(--pg-fg-2);
 }
+/* A long label wraps within two fifths of the card, so the values of every
+   field keep the rest. */
 .ws-form-card-fields {
     display: grid;
-    grid-template-columns: minmax(6rem, max-content) 1fr;
+    grid-template-columns: fit-content(40%) minmax(0, 1fr);
     gap: .15rem .75rem;
     margin: 0;
 }
 .ws-form-card-fields dt {
+    min-width: 6rem;
+    overflow-wrap: anywhere;
     font-weight: 400;
     color: var(--pg-fg-2);
 }
