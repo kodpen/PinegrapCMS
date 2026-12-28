@@ -216,6 +216,7 @@
     "Baking classes with a page each and a place request, sample classes the staff replace from a form, and a workshop calendar with a page per date.": "Des ateliers de boulangerie avec une page chacun et une demande de place, des exemples que l’équipe remplace depuis un formulaire, et un calendrier des ateliers avec une page par date.",
     "Baking from 05:30": "Au four dès 05:30",
     "Balance": "Solde",
+    "Balance (base currency)": "Solde (devise de base)",
     "Balance (what is owed today, or the credit in the customer's favour)": "Solde (ce qui est dû aujourd’hui, ou l’avoir en faveur du client)",
     "Balance as of": "Solde au",
     "Balance as of {var:1}": "Solde au {var:1}",

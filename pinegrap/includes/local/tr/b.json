@@ -216,6 +216,7 @@
     "Baking classes with a page each and a place request, sample classes the staff replace from a form, and a workshop calendar with a page per date.": "Her biri kendi sayfasında ve yer talebiyle fırıncılık atölyeleri, personelin bir formdan değiştirdiği örnek atölyeler ve her tarihe bir sayfa ayıran atölye takvimi.",
     "Baking from 05:30": "05:30'dan itibaren fırın",
     "Balance": "Bakiye",
+    "Balance (base currency)": "Bakiye (ana para birimi)",
     "Balance (what is owed today, or the credit in the customer's favour)": "Bakiye (bugünkü borç ya da müşterinin alacağı)",
     "Balance as of": "Bakiye tarihi",
     "Balance as of {var:1}": "{var:1} itibarıyla bakiye",
