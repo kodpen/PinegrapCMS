@@ -14,7 +14,7 @@ description: The Site keeper's permission at the gate of its jobs (site_keeper_g
 
 ## Why is a held change not a card?
 - Architect (2026-12-27): a keeper asks nobody. What the permission allows at once and the site's settings hold back is not done (`ws_keeper_gate_level()`). A card stands only where the plan says "Proposes", and while `WS_SITE_KEEPER_ALONE` is false.
-- The site's settings lower and never raise.
+- The site's settings lower and never raise. One exception: the switch for what cannot be undone does not hold the one article or page of `after_web` (`site-keeper-after-web.md`).
 
 ## What does the job's log say?
 - One line for each reason a job: "Not done: outside the permission" with the names that lack (areas, kinds, changes; never a record), "Not done: the site's settings", or "Not done: words from outside were read" for publishing, which no permission lets through then (`outside_words.php`). Kind `not_done`, `ws_keeper_not_done()`.

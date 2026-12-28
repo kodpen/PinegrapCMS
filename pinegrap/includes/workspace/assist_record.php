@@ -272,7 +272,8 @@ function ws_assist_record_sentence($line, $context)
             }
 
             if ((string) ($values['why'] ?? '') === 'away') {
-                return array('text' => lang('Not done: after a reading from outside nothing is taken away from visitors'), 'detail' => array());
+                return array('text' => lang('Not done: after a reading from outside nothing is taken away from visitors'),
+                    'detail' => array_values(array_filter(array($title($values['record_type'] ?? '', $values['record_id'] ?? 0)), 'strlen')));
             }
 
             if ((string) ($values['why'] ?? '') === 'full') {

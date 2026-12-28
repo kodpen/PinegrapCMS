@@ -156,7 +156,8 @@ function ws_keeper_page_text($lines)
 }
 
 /**
- * A page as a later run is given it. A line written after a reading from
+ * A page as a run of a duty that publishes after reading the web is given it,
+ * where such words would close the right. A line written after a reading from
  * outside comes without its words: its number, day, kind and the records it
  * names, so that no text from outside reaches a run by way of the notebook.
  * Pure but for the clock's zone.
@@ -205,7 +206,8 @@ function ws_keeper_page_percent($lines, $max)
 
 /**
  * The two pages a run is given, and how full its own is, said at every run. A
- * line that keeps the mark of words from outside marks the run.
+ * line that keeps the mark of words from outside marks the run; one of a duty
+ * that publishes after reading the web is given such a line without its words.
  *
  * @param array $job ws_assist_jobs
  * @return array page, common (plain texts, '' for an empty one), size (the
@@ -227,7 +229,7 @@ function ws_keeper_notebook_given($job)
     $max = ws_keeper_page_max();
 
     foreach ($pages as $name => $lines) {
-        $out[$name] = ws_keeper_page_given($lines);
+        $out[$name] = empty($duty['after_web']) ? ws_keeper_page_text($lines) : ws_keeper_page_given($lines);
 
         // A size made smaller: what is cut off the end is said in the summary.
         if (ws_keeper_page_percent($lines, $max) > 100) {
@@ -236,6 +238,11 @@ function ws_keeper_notebook_given($job)
     }
 
     $out['size'] = ws_keeper_size_words(ws_keeper_page_percent($pages['page'], $max));
+
+    if (empty($duty['after_web']) && in_array(true, array_column(array_merge($pages['page'], $pages['common']), 'outside'), true)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
+        ws_outside_words_mark($job);
+    }
 
     return $out;
 }
@@ -285,7 +292,7 @@ function ws_keeper_note_tool()
         'name'        => 'keeper_note',
         'description' => 'Write one line for the next run of this duty into the notebook, before you end: what you looked at last, what you decided and why, what you wait for, or the way of working you settled on. '
             . 'Name a customer by the record\'s number, never by name, address, e-mail or phone. No secret, nothing of the duty\'s text, no right: a line allows nothing. '
-            . 'After a reading from outside a later run sees only the records the line names, written as kind:id (order:1042).',
+            . 'Name a record as kind:id (order:1042): after a reading from outside that may be all a later run sees of the line.',
         'parameters'  => array('type' => 'object', 'properties' => (object) array(
             'text'   => array('type' => 'string', 'description' => 'One or two sentences, up to ' . WS_KEEPER_LINE_MAX . ' characters. Leave it empty to only take lines out.'),
             'kind'   => array('type' => 'string', 'enum' => ws_keeper_line_kinds(), 'description' => 'seen: how far you looked; decided: a decision with its reason; waits: what is open; way: the steps you follow.'),

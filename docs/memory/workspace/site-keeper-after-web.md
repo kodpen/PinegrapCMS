@@ -5,9 +5,10 @@ description: The Site keeper's right "Publishes after reading the web" (site_kee
 
 ## What does the right let a run do?
 - Architect (2026-12-28): a run that read the web may do one thing by itself: publish one new article or page in the collection or folder the permission names, with its pictures and languages. No other record, no mail, no change of an older text; links only to its sources and the site.
-- `after_web` of a duty: quoted from its words, of the weight of tier 3 (the site's own switch for that holds it), dropped where the area is not narrowed (`place`). It is not `outside_texts`, which stays a person's.
+- `after_web` of a duty: quoted from its words, dropped where the area is not narrowed (`place`).
+- Architect (2026-12-28): the person's tick with its named place is the permission, as for "publish". The site's switch for what cannot be undone is not asked for the one new article or page; every other change of that weight stays behind it. Only a person who holds every "Applies" of the duty gives the tick (`ws_keeper_plan_cut()`). It is not `outside_texts`, which stays a person's.
 - Architect (2026-12-28): giving it, or the plain right to publish, sets the duty's report to `at_once` (`ws_keeper_plan_over()`); a person may choose the summary afterwards.
-- It can be given and used only where the duty reads its listed sources by the call without tools (`ws_keeper_after_web_apart()`, which asks `site_keeper_news_read.php`): the run sees facts with quotes, never a source's words. Without that file no duty can have it. `WS_KEEPER_AFTER_WEB_OPEN` is false besides, so nobody can give it yet.
+- It can be given and used only where the duty reads its listed sources by the call without tools (`ws_keeper_after_web_apart()`, which asks `site_keeper_news_read.php`): the run sees facts with quotes, never a source's words. Without that file no duty can have it. `WS_KEEPER_AFTER_WEB_OPEN` closes it for every site in one line.
 
 ## What does the guard ask?
 - `ws_keeper_after_web_lists()`, a closed list, asked in `ws_content_rules_stamp()` and `ws_assist_pn_held_why()`, and before "words" is answered in `ws_keeper_apply_why()` (`ws_keeper_after_web_holds()`); `ws_keeper_after_web_publishes()` in `ws_assist_gate()`.

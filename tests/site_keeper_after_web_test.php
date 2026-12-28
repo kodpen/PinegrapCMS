@@ -25,7 +25,7 @@ require_once(__DIR__ . '/helpers/php_run.php');
 
 function site_keeper_after_web_test_checked($entry, $text = 'Research the web every morning, write an article and publish it without asking.', $open = true)
 {
-	$lists = array('areas' => array_fill_keys(array_keys(ws_assist_area_rows()), 'apply'), 'tier3' => array(), 'tier3_site' => true, 'after_web' => function () use ($open) { return $open; }, 'reads' => array(), 'events' => array(), 'forms' => array(12 => 'Blog'),
+	$lists = array('areas' => array_fill_keys(array_keys(ws_assist_area_rows()), 'apply'), 'tier3' => array('product.update.price' => array('tier' => WS_TIER_IRREVERSIBLE)), 'tier3_site' => false, 'after_web' => function () use ($open) { return $open; }, 'reads' => array(), 'events' => array(), 'forms' => array(12 => 'Blog'),
 		'folders' => array(), 'languages' => array(), 'channels' => array(), 'mcp' => array(), 'search' => true, 'counts' => array(), 'run' => array());
 
 	return ws_keeper_plan_check(array('duties' => array($entry + array('duty' => 1, 'wakes' => array(array('type' => 'at', 'repeat' => 'daily')),
@@ -54,10 +54,19 @@ function test_site_keeper_after_web_is_asked_for_in_the_duties_own_words()
 	pg_assert_true(ws_keeper_note_text(array('code' => 'later', 'about' => 'after_web')) !== '');
 	pg_assert_false(ws_keeper_after_web_apart(array('ready' => 'write_post')), 'no duty but one that reads so');
 	pg_assert_false(ws_keeper_after_web_apart(null));
-	pg_assert_false(WS_KEEPER_AFTER_WEB_OPEN, 'opened by one line of its own, never by a reader that comes');
+	pg_assert_true(WS_KEEPER_AFTER_WEB_OPEN, 'open, for a duty that reads its sources apart');
+	pg_assert_true(ws_keeper_after_web_apart(array('ready' => 'news')));
+	pg_assert_false(WS_SITE_KEEPER_ALONE, 'and the keeper itself writes nothing alone yet');
 	pg_assert_contains('!WS_KEEPER_AFTER_WEB_OPEN', pg_test_function_source('ws_keeper_after_web_apart'));
 	pg_assert_contains('!ws_keeper_after_web_apart($duty)', pg_test_function_source('ws_keeper_after_web_lists'), 'nor used');
 	pg_assert_contains('!ws_keeper_after_web_apart($duty)', pg_test_function_source('ws_keeper_after_web_publishes'));
+
+	// The site's switch for what cannot be undone is not asked for it, and
+	// for every other change of that weight it is.
+	$text = 'Research the web every morning, write an article and publish it without asking. Lower the price.';
+	$duty = site_keeper_after_web_test_checked(array('tier3' => array(array('name' => 'product.update.price', 'words' => 'Lower the price'))), $text);
+	pg_assert_same(array(true, array()), array($duty['after_web'], $duty['tier3']));
+	pg_assert_true(in_array(array('code' => 'site', 'about' => 'product.update.price'), $duty['notes'], true));
 	$duty = site_keeper_after_web_test_checked(array('scope' => array()));
 	pg_assert_false($duty['after_web'], 'no collection named');
 	pg_assert_true(in_array(array('code' => 'place', 'about' => 'after_web'), $duty['notes'], true));
@@ -79,6 +88,14 @@ function test_site_keeper_after_web_is_given_shown_and_taken_like_any_right()
 	pg_assert_true(ws_keeper_plan_cut($plan, array('publish' => true, 'after_web' => true) + $holder)['duties'][0]['after_web']);
 	pg_assert_true(ws_keeper_plan_cut_new($plan, $plan, $holder)['duties'][0]['after_web'], 'one that stood stays');
 	pg_assert_false(ws_keeper_plan_cut_new($without, $plan, $holder)['duties'][0]['after_web'], 'a new one needs the right');
+
+	// Only who holds everything the duty applies gives it.
+	$more = $plan;
+	$more['duties'][0]['areas']['products'] = 'apply';
+	$cut = ws_keeper_plan_cut($more, array('publish' => true, 'after_web' => true) + $holder)['duties'][0];
+	pg_assert_same(array(false, true), array($cut['after_web'], in_array(array('code' => 'right', 'about' => 'after_web'), $cut['notes'], true)));
+	$whole = array('areas' => array('records' => 'apply', 'products' => 'apply')) + $holder;
+	pg_assert_true(ws_keeper_plan_cut($more, array('publish' => true, 'after_web' => true) + $whole)['duties'][0]['after_web']);
 
 	$card = ws_keeper_allow_changes_html($plan['duties'][0]);
 	pg_assert_contains(' checked data-off="after_web"', $card);

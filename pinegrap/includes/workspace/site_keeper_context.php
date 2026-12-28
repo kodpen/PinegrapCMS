@@ -110,7 +110,7 @@ function ws_keeper_wake_given($job)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_single_wakes.php');
 
-    return array('note' => ws_site_keeper_wake_note((int) ($job['run_id'] ?? 0))) + ws_keeper_notebook_given($job);
+    return array('note' => ws_site_keeper_wake_note((int) ($job['run_id'] ?? 0), !empty(ws_keeper_job_duty($job)['after_web']))) + ws_keeper_notebook_given($job);
 }
 
 /**

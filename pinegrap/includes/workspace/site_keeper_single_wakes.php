@@ -263,16 +263,19 @@ function ws_site_keeper_wake_run($job, $args, $now, $keep = true)
 }
 
 /**
- * The note a run was woken with, '' for any other start.
+ * The note a run was woken with, '' for any other start. One written after a
+ * reading from outside comes without its words to a duty that publishes after
+ * reading the web, as a line of the notebook does.
  *
- * @param int $run_id
+ * @param int  $run_id
+ * @param bool $bare   the duty has that right
  * @return string
  */
-function ws_site_keeper_wake_note($run_id)
+function ws_site_keeper_wake_note($run_id, $bare = false)
 {
     $woke = ws_site_keeper_wake_of($run_id);
 
-    if (!$woke || !$woke['outside'] || ($woke['note'] === '')) {
+    if (!$woke || !$bare || !$woke['outside'] || ($woke['note'] === '')) {
         return $woke ? $woke['note'] : '';
     }
 
@@ -282,18 +285,19 @@ function ws_site_keeper_wake_note($run_id)
 }
 
 /**
- * Whether the run of a single wake counts as one that knows words from
- * outside from its start: only where its row cannot be read. A note written
- * after such words comes without them (ws_site_keeper_wake_note()).
+ * Whether the run of a single wake begins with words from outside: its note
+ * was written after some and is given with its words. A row that cannot be
+ * read counts as one.
  *
- * @param int $run_id
+ * @param int  $run_id
+ * @param bool $bare   the duty publishes after reading the web
  * @return bool false for a run no single wake made
  */
-function ws_site_keeper_wake_marks($run_id)
+function ws_site_keeper_wake_marks($run_id, $bare = false)
 {
     $woke = ws_site_keeper_wake_of($run_id);
 
-    return !$woke && (strpos((string) db_value("SELECT start_key FROM ws_flow_runs WHERE id = '" . (int) $run_id . "'"), 'wake:') === 0);
+    return $woke ? ($woke['outside'] && !$bare) : (strpos((string) db_value("SELECT start_key FROM ws_flow_runs WHERE id = '" . (int) $run_id . "'"), 'wake:') === 0);
 }
 
 /**

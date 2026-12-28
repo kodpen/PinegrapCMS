@@ -174,6 +174,28 @@ function ws_keeper_away_refused($job, $type, $action, $id, $values)
 }
 
 /**
+ * Keeps in the run's record what ws_keeper_away_refused() left out, by its
+ * record and once each, so that a person can do it.
+ *
+ * @param array  $job
+ * @param string $type
+ * @param string $action
+ * @param int    $id
+ */
+function ws_keeper_away_told($job, $type, $action, $id)
+{
+    $told = array('why' => 'away', 'names' => array(), 'record_type' => (string) $type, 'action' => (string) $action, 'record_id' => (int) $id);
+
+    foreach (ws_assist_log_lines((string) db_value("SELECT log FROM ws_assist_jobs WHERE id = '" . (int) $job['id'] . "'")) as $line) {
+        if (((string) ($line['kind'] ?? '') === 'not_done') && ((array) ($line['values'] ?? array()) == $told)) {
+            return;
+        }
+    }
+
+    ws_assist_log((int) $job['id'], 'not_done', $told);
+}
+
+/**
  * The changes of an answer of a keeper's job that are kept: one that would
  * only wait is left out where the same one waits already, or where its duty
  * has as many waiting as it may; after words from outside also one that takes
@@ -194,7 +216,7 @@ function ws_keeper_rows_kept($job, $rows)
         $change = array('id' => 0, 'record_type' => (string) $row['type'], 'action' => (string) $row['action'], 'record_id' => (int) $row['record_id'], 'fields' => (string) json_encode($row['fields'], JSON_PARTIAL_OUTPUT_ON_ERROR));
 
         if (ws_keeper_away_refused($job, $change['record_type'], $change['action'], $change['record_id'], array_column((array) $row['fields'], 'to', 'name'))) {
-            ws_assist_log((int) $job['id'], 'not_done', array('why' => 'away', 'names' => array()));
+            ws_keeper_away_told($job, $change['record_type'], $change['action'], $change['record_id']);
             continue;
         }
 

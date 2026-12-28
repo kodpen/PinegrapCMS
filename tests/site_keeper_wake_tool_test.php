@@ -86,8 +86,8 @@ PHP
 	}
 }
 
-// A note set after a reading from outside wakes a run with the records it
-// names and no word of it.
+// A note set after a reading from outside marks the run it wakes; a duty that
+// publishes after reading the web is given the records it names, no word.
 function test_site_keeper_wake_tool_hands_on_no_words_after_a_reading()
 {
 	$out = site_keeper_wake_tool_test_run(<<<'PHP'
@@ -95,7 +95,8 @@ set(job('orders', array('outside_words' => 1)), array('matter' => 'One', 'note' 
 set(job('orders'), array('matter' => 'Two'));
 $pdo->exec("INSERT INTO ws_flow_runs (id, flow_id, start_key, status) VALUES (1, 8, 'wake:1', 'running'), (2, 8, 'wake:2', 'running'), (3, 8, 'at:1:5', 'running'), (4, 8, 'wake:77', 'running')");
 $out['wakes'] = wakes('outside');
-foreach (array(1, 2, 3, 4) as $run) { $out['marks'][] = ws_site_keeper_wake_marks($run); $out['notes'][] = ws_site_keeper_wake_note($run); }
+foreach (array(1, 2, 3, 4) as $run) { $out['marks'][] = ws_site_keeper_wake_marks($run, true); $out['notes'][] = ws_site_keeper_wake_note($run, true); }
+$out['plain'] = array(ws_site_keeper_wake_marks(1), ws_site_keeper_wake_marks(2), ws_site_keeper_wake_note(1));
 PHP
 	);
 
@@ -106,10 +107,11 @@ PHP
 	pg_assert_same(array('1', '0'), array_map('strval', $out['wakes']));
 	pg_assert_same(array(false, false, false, true), $out['marks'], 'only a wake whose row is gone is taken for marked');
 	pg_assert_same(array('order:7 (written after a reading from outside, so its words are left out)', 'Has it shipped?', '', ''), $out['notes']);
+	pg_assert_same(array(true, false, 'Blue lamps for order 7'), $out['plain'], 'any other duty');
 	$start = pg_test_function_source('ws_assist_job_start');
 	pg_assert_contains("strpos((string) (\$run['start_key'] ?? ''), 'wake:') === 0", $start);
-	pg_assert_contains('ws_site_keeper_wake_marks((int) $run[\'id\'])', $start);
-	pg_assert_contains("array('note' => ws_site_keeper_wake_note((int) (\$job['run_id'] ?? 0)))", pg_test_function_source('ws_keeper_wake_given'));
+	pg_assert_contains('ws_site_keeper_wake_marks((int) $run[\'id\'],', $start);
+	pg_assert_contains("ws_site_keeper_wake_note((int) (\$job['run_id'] ?? 0), !empty(ws_keeper_job_duty(\$job)['after_web']))", pg_test_function_source('ws_keeper_wake_given'));
 }
 
 // A duty that is no longer allowed takes its waiting wakes along in the

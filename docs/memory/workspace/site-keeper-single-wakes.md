@@ -19,7 +19,7 @@ description: The Site keeper's single wakes (site_keeper_single_wakes.php, ws_si
 - Architect (2026-12-27): `chain` is 0 for a wake set by a run of the duty's own time, else one more than that of the wake that made the run.
 
 ## How does an order in an order's note not come back as the keeper's plan?
-- `outside` keeps with the note that its run knew words from outside (`ws_outside_words_read()`). The run it wakes is then given only the records the note names, not its words (`ws_site_keeper_wake_note()`), and is not marked for it. A wake whose row is gone counts as marked (`ws_site_keeper_wake_marks()` in `ws_assist_job_start()`).
+- `outside` keeps with the note that its run knew words from outside (`ws_outside_words_read()`). The run it wakes is then marked. A duty with `after_web` is given only the records the note names, not its words (`ws_site_keeper_wake_note()`), and is not marked for it. A wake whose row is gone counts as marked (`ws_site_keeper_wake_marks()` in `ws_assist_job_start()`).
 - The note stands in the run's first message as data, and is never kept as read (`site-keeper-checks.md`).
 
 ## What ends a waiting wake?

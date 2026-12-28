@@ -127,7 +127,7 @@ function ws_keeper_allow_changes_html($duty)
 
     if ($duty['after_web']) {
         $rows .= ws_keeper_allow_switch_html($id . 'after-web', 'amber', 'bi-newspaper', ws_keeper_named('after_web'),
-            $quoted('after_web', lang('After reading the web addresses above I put one new article or page a run on the site, with nobody reading it before. I change nothing else then. Off: it waits for you.')), true, ' data-off="after_web"', true);
+            $quoted('after_web', lang('After reading the web addresses above I put one new article or page a run on the site, with nobody reading it before, also where the site holds back what cannot be undone. I change nothing else then. Off: it waits for you.')), true, ' data-off="after_web"', true);
     }
 
     if ($duty['at_night']) {

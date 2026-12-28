@@ -17,10 +17,11 @@ module: memory_secret_status, privacy_own_memory
 ## What is refused?
 - What the memory others read refuses (keys, passwords, cards, e-mail addresses, phones), the name of a customer whose order or contact the run opened, a piece of the duty's own text, a record the run did not open.
 - The check is `ws_keeper_line_refusal()` of `site_keeper_written.php`, which needs no notebook; a wake's note asks it too.
-- Not caught: a customer's name the run did not read on an order or a contact, or only half of it.
+- Not caught: a name the run did not read on an order or a contact, or half of it.
 
 ## What of words from outside?
-- Architect (2026-12-28): no words written after a reading from outside go to a later run. A line keeps whether its run knew such words (`outside`); a later run is given its number, day, kind and the records it names as kind:id (`ws_keeper_page_given()`, `ws_keeper_pointers()`), and is not marked for it. An administrator reads the whole line.
+- A line keeps whether its run knew them (`ws_outside_words_read()`), says so where it is read, and marks the run that is given it (`ws_outside_words_mark()`).
+- Architect (2026-12-28): a duty that publishes after reading the web (`after_web`) is given such a line without its words, as they would close that right: number, day, kind and the records it names as kind:id (`ws_keeper_page_given()`, `ws_keeper_pointers()`). Its run is not marked for it. An administrator reads the whole line.
 - A single wake's note is treated the same (`site-keeper-single-wakes.md`). Titles and addresses are not handed on either: they are words too.
 - The common page is written only by a run without the mark whose duty names nothing in `reads`: every duty's run reads it, so one marked line would mark them all, and a duty could read there what it has no right to.
 
