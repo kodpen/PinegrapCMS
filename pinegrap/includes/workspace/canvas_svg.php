@@ -206,6 +206,120 @@ function ws_canvas_svg_numbers($value)
 }
 
 /**
+ * A length attribute (or a list of them) with its units and percentages as
+ * plain numbers, a percentage as its share of $whole; what is no such
+ * length (ems, words), and a percentage where $whole is null, as it is.
+ * Pure; M.svgPlain().
+ *
+ * @param mixed      $value
+ * @param float|null $whole
+ * @return string
+ */
+function ws_canvas_svg_units($value, $whole)
+{
+    $value = (string) $value;
+
+    if (!preg_match('/[0-9](?:%|px|pt|pc|in|cm|mm)/i', $value)) {
+        return $value;
+    }
+
+    $units = array('' => 1, 'px' => 1, 'pt' => 4 / 3, 'pc' => 16, 'in' => 96, 'cm' => 96 / 2.54, 'mm' => 96 / 25.4);
+    $out = array();
+
+    foreach (preg_split('/[\s,]+/', trim($value)) as $one) {
+        if (!preg_match('/^([-+]?[0-9]*\.?[0-9]+(?:e[-+]?[0-9]+)?)(%|px|pt|pc|in|cm|mm)?$/i', $one, $m) || ((($m[2] ?? '') === '%') && ($whole === null))) {
+            return $value;
+        }
+
+        $unit = strtolower($m[2] ?? '');
+        $n = floor((float) $m[1] * (($unit === '%') ? $whole / 100 : $units[$unit]) * 1e6 + 0.5) / 1e6;
+        $text = rtrim(rtrim(sprintf('%.6F', $n), '0'), '.');
+        $out[] = ($text === '-0') ? '0' : $text;
+    }
+
+    return implode(' ', $out);
+}
+
+/**
+ * The length attributes a drawing's elements are placed and sized by, and
+ * what their percentages are of: the width, the height or the diagonal
+ * (SVG_LENGTHS of pg_image_editor_model.js).
+ *
+ * @return array name => 0, 1 or 2
+ */
+function ws_canvas_svg_lengths()
+{
+    return array('x' => 0, 'x1' => 0, 'x2' => 0, 'cx' => 0, 'fx' => 0, 'rx' => 0, 'dx' => 0, 'width' => 0, 'y' => 1, 'y1' => 1, 'y2' => 1, 'cy' => 1, 'fy' => 1,
+        'ry' => 1, 'dy' => 1, 'height' => 1, 'r' => 2, 'stroke-width' => 2, 'stroke-dashoffset' => 2);
+}
+
+/**
+ * The lengths below a drawing's node as plain numbers of its space: moved
+ * into a layer, a percentage would be of another size than the file's.
+ * resolveUnits() in pg_image_editor_svg.js.
+ *
+ * @param DOMElement $node
+ * @param array|null $view the width and height percentages are of; null
+ *                         inside what is measured by a box of its own
+ */
+function ws_canvas_svg_resolve($node, $view)
+{
+    $lengths = ws_canvas_svg_lengths();
+    $whole = $view ? array($view[0], $view[1], sqrt(($view[0] * $view[0] + $view[1] * $view[1]) / 2)) : array(null, null, null);
+    // Which attribute says that an element's own lengths, or its content's,
+    // are shares of what it is used on, and what holds without it.
+    $own = array('linearGradient' => 'gradientUnits', 'radialGradient' => 'gradientUnits', 'pattern' => 'patternUnits', 'mask' => 'maskUnits', 'filter' => 'filterUnits');
+    $content = array('clipPath' => 'clipPathUnits', 'mask' => 'maskContentUnits', 'pattern' => 'patternContentUnits', 'filter' => 'primitiveUnits');
+
+    foreach ($node->childNodes as $child) {
+        if (!($child instanceof DOMElement)) {
+            continue;
+        }
+
+        $name = $child->localName;
+        $shares = isset($own[$name]) && ($child->getAttribute($own[$name]) !== 'userSpaceOnUse');
+
+        foreach ($lengths as $attribute => $axis) {
+            if ($child->hasAttribute($attribute)) {
+                $child->setAttribute($attribute, ws_canvas_svg_units($child->getAttribute($attribute), $shares ? null : $whole[$axis]));
+            }
+        }
+
+        if ($child->hasAttribute('font-size')) {
+            $child->setAttribute('font-size', ws_canvas_svg_units($child->getAttribute('font-size'), null));
+        }
+
+        if ($child->hasAttribute('style')) {
+            $child->setAttribute('style', preg_replace_callback('/((?:^|;)\s*(font-size|stroke-width|stroke-dashoffset)\s*:\s*)([^;!]*[^;!\s])/i', function ($m) use ($whole) {
+                $size = ws_canvas_svg_units($m[3], (strtolower($m[2]) === 'font-size') ? null : $whole[2]);
+
+                return $m[1] . $size . (($size !== $m[3]) ? 'px' : '');
+            }, $child->getAttribute('style')));
+        }
+
+        $inner = $view;
+
+        if (in_array($name, array('svg', 'symbol', 'marker', 'pattern'), true)) {
+            $vb = ws_canvas_svg_numbers($child->getAttribute('viewBox'));
+
+            if ((count($vb) === 4) && ($vb[2] > 0) && ($vb[3] > 0)) {
+                $inner = array($vb[2], $vb[3]);
+            } elseif ($name === 'svg') {
+                $inner = $view ? array(ws_canvas_svg_length($child->getAttribute('width')) ?: $view[0], ws_canvas_svg_length($child->getAttribute('height')) ?: $view[1]) : null;
+            } elseif ($name !== 'pattern') {
+                $inner = null;
+            }
+        }
+
+        if (isset($content[$name]) && ($child->getAttribute($content[$name]) === 'objectBoundingBox')) {
+            $inner = null;
+        }
+
+        ws_canvas_svg_resolve($child, $inner);
+    }
+}
+
+/**
  * Two matrices multiplied, as M.mul() does ([a, b, c, d, e, f]). Pure.
  *
  * @param float[] $a
@@ -231,7 +345,7 @@ function ws_canvas_svg_mul($a, $b)
  * @param mixed $height
  * @param mixed $view_box
  * @param mixed $ratio    the preserveAspectRatio attribute
- * @return array w, h, m
+ * @return array w, h, m, view: the width and height its percentages are of
  */
 function ws_canvas_svg_root($width, $height, $view_box, $ratio = '')
 {
@@ -255,7 +369,7 @@ function ws_canvas_svg_root($width, $height, $view_box, $ratio = '')
     $ah = (int) floor(min(max($h, $min), $max) + 0.5);
 
     if (!$vb) {
-        return array('w' => $aw, 'h' => $ah, 'm' => array($aw / $w, 0, 0, $ah / $h, 0, 0));
+        return array('w' => $aw, 'h' => $ah, 'm' => array($aw / $w, 0, 0, $ah / $h, 0, 0), 'view' => array($w, $h));
     }
 
     $fit = preg_match('/^\s*(none|x(Min|Mid|Max)Y(Min|Mid|Max))(?:\s+(meet|slice))?\s*$/', (string) $ratio, $m) ? $m : array('', '', 'Mid', 'Mid');
@@ -263,13 +377,13 @@ function ws_canvas_svg_root($width, $height, $view_box, $ratio = '')
     $ky = $ah / $vb[3];
 
     if ($fit[1] === 'none') {
-        return array('w' => $aw, 'h' => $ah, 'm' => array($kx, 0, 0, $ky, -$vb[0] * $kx, -$vb[1] * $ky));
+        return array('w' => $aw, 'h' => $ah, 'm' => array($kx, 0, 0, $ky, -$vb[0] * $kx, -$vb[1] * $ky), 'view' => array($vb[2], $vb[3]));
     }
 
     $share = array('Min' => 0, 'Mid' => 0.5, 'Max' => 1);
     $k = (($fit[4] ?? '') === 'slice') ? max($kx, $ky) : min($kx, $ky);
 
-    return array('w' => $aw, 'h' => $ah, 'm' => array($k, 0, 0, $k, ($aw - $vb[2] * $k) * $share[$fit[2]] - $vb[0] * $k, ($ah - $vb[3] * $k) * $share[$fit[3]] - $vb[1] * $k));
+    return array('w' => $aw, 'h' => $ah, 'm' => array($k, 0, 0, $k, ($aw - $vb[2] * $k) * $share[$fit[2]] - $vb[0] * $k, ($ah - $vb[3] * $k) * $share[$fit[3]] - $vb[1] * $k), 'view' => array($vb[2], $vb[3]));
 }
 
 /**
@@ -503,6 +617,7 @@ function ws_canvas_svg_layer($svg, $taken = array())
     ws_canvas_svg_rename_ids($root, ws_canvas_svg_id_map($ids, $taken));
 
     $size = ws_canvas_svg_root($root->getAttribute('width'), $root->getAttribute('height'), $root->getAttribute('viewBox'), $root->getAttribute('preserveAspectRatio'));
+    ws_canvas_svg_resolve($root, $size['view']);
     $out = new DOMDocument('1.0', 'UTF-8');
     $top = $out->createElementNS('http://www.w3.org/2000/svg', 'g');
     $inner = $out->createElementNS('http://www.w3.org/2000/svg', 'g');

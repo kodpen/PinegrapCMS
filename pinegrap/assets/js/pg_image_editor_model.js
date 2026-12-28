@@ -5618,10 +5618,42 @@
         return (String(value || '').match(/[-+]?(?:[0-9]*\.[0-9]+|[0-9]+\.?)(?:e[-+]?[0-9]+)?/gi) || []).map(Number);
     }
 
+    // The length attributes a drawing's elements are placed and sized by, and
+    // what their percentages are of: the width (0), the height (1) or the
+    // diagonal (2).
+    var SVG_LENGTHS = { x: 0, x1: 0, x2: 0, cx: 0, fx: 0, rx: 0, dx: 0, width: 0, y: 1, y1: 1, y2: 1, cy: 1, fy: 1, ry: 1, dy: 1, height: 1, r: 2, 'stroke-width': 2, 'stroke-dashoffset': 2 };
+
+    // A length attribute (or a list of them) with its units and percentages
+    // as plain numbers, a percentage as its share of whole; what is no such
+    // length (ems, words), and a percentage where whole is null, as it is.
+    function svgPlain(value, whole) {
+        value = String((value === undefined) || (value === null) ? '' : value);
+
+        if (!/[0-9](?:%|px|pt|pc|in|cm|mm)/i.test(value)) {
+            return value;
+        }
+
+        var units = { '': 1, px: 1, pt: 4 / 3, pc: 16, 'in': 96, cm: 96 / 2.54, mm: 96 / 25.4 }, known = true;
+        var out = value.trim().split(/[\s,]+/).map(function (one) {
+            var m = /^([-+]?[0-9]*\.?[0-9]+(?:e[-+]?[0-9]+)?)(%|px|pt|pc|in|cm|mm)?$/i.exec(one), unit = m ? (m[2] || '').toLowerCase() : '';
+
+            if (!m || ((unit === '%') && ((whole === null) || (whole === undefined)))) {
+                known = false;
+
+                return '';
+            }
+
+            return String(Math.round(Number(m[1]) * ((unit === '%') ? whole / 100 : units[unit]) * 1e6) / 1e6);
+        });
+
+        return known ? out.join(' ') : value;
+    }
+
     // An SVG root's artboard (w, h, whole pixels within the editor's sizes)
     // and the matrix from its user space (the view box) to the artboard;
     // the view box fits as preserveAspectRatio (ratio) says: centred, keeping
-    // its ratio, unless told otherwise.
+    // its ratio, unless told otherwise. view: the width and height its
+    // percentages are of.
     function svgRoot(width, height, viewBox, ratio) {
         var vb = svgNumbers(viewBox), w = svgLength(width), h = svgLength(height);
 
@@ -5639,19 +5671,19 @@
         var aw = Math.round(clamp(w, SIZE_MIN, SIZE_MAX)), ah = Math.round(clamp(h, SIZE_MIN, SIZE_MAX));
 
         if (!vb) {
-            return { w: aw, h: ah, m: scale(aw / w, ah / h) };
+            return { w: aw, h: ah, m: scale(aw / w, ah / h), view: [w, h] };
         }
 
         var fit = /^\s*(none|x(Min|Mid|Max)Y(Min|Mid|Max))(?:\s+(meet|slice))?\s*$/.exec(String(ratio || '')) || ['', '', 'Mid', 'Mid'];
         var kx = aw / vb[2], ky = ah / vb[3], share = { Min: 0, Mid: 0.5, Max: 1 };
 
         if (fit[1] === 'none') {
-            return { w: aw, h: ah, m: [kx, 0, 0, ky, -vb[0] * kx, -vb[1] * ky] };
+            return { w: aw, h: ah, m: [kx, 0, 0, ky, -vb[0] * kx, -vb[1] * ky], view: [vb[2], vb[3]] };
         }
 
         var k = (fit[4] === 'slice') ? Math.max(kx, ky) : Math.min(kx, ky);
 
-        return { w: aw, h: ah, m: [k, 0, 0, k, (aw - vb[2] * k) * share[fit[2]] - vb[0] * k, (ah - vb[3] * k) * share[fit[3]] - vb[1] * k] };
+        return { w: aw, h: ah, m: [k, 0, 0, k, (aw - vb[2] * k) * share[fit[2]] - vb[0] * k, (ah - vb[3] * k) * share[fit[3]] - vb[1] * k], view: [vb[2], vb[3]] };
     }
 
     // Presentation attributes a root passes down to its children; those that
@@ -6449,7 +6481,7 @@
         svgPlace: svgPlace, svgMatrix: svgMatrix, svgMatrixText: svgMatrixText, svgEscape: svgEscape, svgFile: svgFile,
         svgIdMap: svgIdMap, svgRenameValue: svgRenameValue, svgRenameCss: svgRenameCss, svgFit: svgFit,
         svgReach: svgReach, svgFrame: svgFrame,
-        SVG_INHERITED: SVG_INHERITED, SVG_WHOLE: SVG_WHOLE, svgRootLook: svgRootLook, svgOpacity: svgOpacity,
+        SVG_INHERITED: SVG_INHERITED, SVG_WHOLE: SVG_WHOLE, SVG_LENGTHS: SVG_LENGTHS, svgPlain: svgPlain, svgRootLook: svgRootLook, svgOpacity: svgOpacity,
         svgWordFace: svgWordFace, svgFontFacts: svgFontFacts
     };
 

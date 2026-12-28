@@ -162,3 +162,46 @@ function test_image_editor_svg_root_fits_the_view_box_as_told()
 
 	pg_assert_true(strpos($markup, 'matrix(4 0 0 1 0 0)') !== false, 'an imported file is stretched as it asks');
 }
+
+// Lengths in per cent and in units as plain numbers, one or a list.
+function test_image_editor_svg_root_lengths_in_units()
+{
+	$cases = array(
+		array('50%', 80), array(' -12.5% ', 80), array('1in', 80), array('1cm 2px, 50%', 200), array('0.5pc', null), array('50%', null),
+		array('12', 80), array('2em', 80), array('auto', 80), array('', 80), array('1e1mm', 80), array('30 60', 80),
+	);
+	$want = array('40', '-10', '96', '37.795276 2 100', '8', '50%', '12', '2em', 'auto', '', '37.795276', '30 60');
+	$node = image_editor_svg_root_node('svgPlain', $cases);
+
+	foreach ($cases as $i => $case) {
+		pg_assert_same($want[$i], ws_canvas_svg_units($case[0], $case[1]), 'the server reads length ' . $i);
+	}
+
+	if ($node !== null) {
+		pg_assert_same($want, $node, 'and the editor reads them alike');
+	}
+}
+
+function test_image_editor_svg_root_import_keeps_no_percentage()
+{
+	$svg = '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="400" viewBox="0 0 400 300"><defs>'
+		. '<linearGradient id="g" x1="0%" x2="100%"><stop offset="50%" stop-color="red"/></linearGradient>'
+		. '<linearGradient id="u" gradientUnits="userSpaceOnUse" x1="0%" x2="50%"><stop offset="0"/></linearGradient>'
+		. '<symbol id="s" viewBox="0 0 10 10"><rect id="in" width="50%" height="5"/></symbol>'
+		. '<clipPath id="c" clipPathUnits="objectBoundingBox"><rect id="part" width="50%" height="1"/></clipPath></defs>'
+		. '<rect id="back" width="100%" height="100%" stroke-width="1%"/><g><text id="t" x="50%" y="1in" style="font-size: 12pt; fill: red">Bir</text></g>'
+		. '<circle id="o" cx="25%" cy="50%" r="10%"/><svg id="n" x="50%" width="50%" height="30"><rect id="deep" width="50%" height="10%"/></svg></svg>';
+	$markup = image_editor_svg_root_markup($svg);
+
+	foreach (array(
+		'id="i1-back" width="400" height="300" stroke-width="3.535534"', 'id="i1-t" x="200" y="96" style="font-size: 16px; fill: red"', 'cx="100" cy="150" r="35.355339"',
+		'x1="0%" x2="100%"', 'x1="0" x2="200"', 'offset="50%"', 'id="i1-in" width="5"', 'id="i1-part" width="50%"', 'x="200" width="200" height="30"', 'id="i1-deep" width="100" height="3"',
+	) as $piece) {
+		pg_assert_true(strpos($markup, $piece) !== false, $piece . ' is in the import: ' . $markup);
+	}
+
+	$got = ws_canvas_split_layers(pg_svg_sanitize($svg));
+
+	pg_assert_same(array(800, 400), array($got['w'], $got['h']), 'the canvas has the file\'s size');
+	pg_assert_true(($got['layers'][0]['w'] > 530) && ($got['layers'][0]['h'] > 399), 'a background of 100% covers the drawing when it is taken apart');
+}

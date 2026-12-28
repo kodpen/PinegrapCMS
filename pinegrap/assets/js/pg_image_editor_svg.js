@@ -51,6 +51,56 @@
         return M.svgRootLook(attributes, css);
     }
 
+    // Which attribute says that an element's own lengths, or its content's,
+    // are shares of what it is used on.
+    var OWN_UNITS = { linearGradient: 'gradientUnits', radialGradient: 'gradientUnits', pattern: 'patternUnits', mask: 'maskUnits', filter: 'filterUnits' };
+    var CONTENT_UNITS = { clipPath: 'clipPathUnits', mask: 'maskContentUnits', pattern: 'patternContentUnits', filter: 'primitiveUnits' };
+
+    // The lengths below a drawing's node as plain numbers of its space (view:
+    // the width and height percentages are of, null inside what is measured
+    // by a box of its own): moved into a layer, a percentage would be of
+    // another size than the file's. ws_canvas_svg_resolve() on the server.
+    function resolveUnits(node, view) {
+        var whole = view ? [view[0], view[1], Math.sqrt((view[0] * view[0] + view[1] * view[1]) / 2)] : [null, null, null];
+
+        Array.prototype.forEach.call(node.children, function (child) {
+            var name = child.localName, inner = view;
+            var shares = !!OWN_UNITS[name] && (child.getAttribute(OWN_UNITS[name]) !== 'userSpaceOnUse');
+
+            Object.keys(M.SVG_LENGTHS).concat('font-size').forEach(function (a) {
+                if (child.hasAttribute(a)) {
+                    child.setAttribute(a, M.svgPlain(child.getAttribute(a), (shares || (a === 'font-size')) ? null : whole[M.SVG_LENGTHS[a]]));
+                }
+            });
+
+            if (child.hasAttribute('style')) {
+                child.setAttribute('style', child.getAttribute('style').replace(/((?:^|;)\s*(font-size|stroke-width|stroke-dashoffset)\s*:\s*)([^;!]*[^;!\s])/gi, function (all, before, a, value) {
+                    var size = M.svgPlain(value, (a.toLowerCase() === 'font-size') ? null : whole[2]);
+
+                    return before + size + ((size !== value) ? 'px' : '');
+                }));
+            }
+
+            if (['svg', 'symbol', 'marker', 'pattern'].indexOf(name) >= 0) {
+                var vb = M.svgNumbers(child.getAttribute('viewBox'));
+
+                if ((vb.length === 4) && (vb[2] > 0) && (vb[3] > 0)) {
+                    inner = [vb[2], vb[3]];
+                } else if (name === 'svg') {
+                    inner = view && [M.svgLength(child.getAttribute('width')) || view[0], M.svgLength(child.getAttribute('height')) || view[1]];
+                } else if (name !== 'pattern') {
+                    inner = null;
+                }
+            }
+
+            if (CONTENT_UNITS[name] && (child.getAttribute(CONTENT_UNITS[name]) === 'objectBoundingBox')) {
+                inner = null;
+            }
+
+            resolveUnits(child, inner);
+        });
+    }
+
     // A layer's markup as an element of this page, ready to be placed.
     function markupNode(markup) {
         if (!parsed[markup]) {
@@ -101,6 +151,9 @@
         }
 
         var size = M.svgRoot(root.getAttribute('width'), root.getAttribute('height'), root.getAttribute('viewBox'), root.getAttribute('preserveAspectRatio'));
+
+        resolveUnits(root, size.view);
+
         var look = rootLook(root), opacity = M.svgOpacity(look.opacity);
         var probe = document.createElementNS(SVGNS, 'svg'), defs = [], items = [], layers = [], out = { w: size.w, h: size.h, id: root.getAttribute('id') || '', defs: '', layers: layers };
 
@@ -312,6 +365,9 @@
         renameIds(root, M.svgIdMap([root.getAttribute('id')].concat(ids), takenIds(this.doc)));
 
         var size = M.svgRoot(root.getAttribute('width'), root.getAttribute('height'), root.getAttribute('viewBox'), root.getAttribute('preserveAspectRatio'));
+
+        resolveUnits(root, size.view);
+
         var top = document.createElementNS(SVGNS, 'g'), inner = document.createElementNS(SVGNS, 'g');
 
         top.setAttribute('id', root.getAttribute('id'));
