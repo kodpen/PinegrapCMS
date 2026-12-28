@@ -416,8 +416,13 @@ if ($_POST) {
 				api_app_mail_send_write((int)$made['id'], $liveform->get_field_value('name'), array(), $mail_send, $_SESSION['sessionusername']);
 			}
 
+			// What was refused after the application was made: step 3 opens
+			// over the page's notice, so it says them too.
+			$made_problems = array();
+
 			if ($return_hosts && !api_return_hosts_write((int)$made['id'], $made['key'], $liveform->get_field_value('name'), array(), $return_hosts, $_SESSION['sessionusername'])) {
-				$liveform->add_error(lang('The return addresses could not be saved.'));
+				$made_problems[] = lang('The return addresses could not be saved.');
+				$liveform->add_error($made_problems[0]);
 			}
 
 			// The one and only time this pair is readable. It is handed to the
@@ -439,8 +444,10 @@ if ($_POST) {
 			// "Agent in a channel": the agent and its channel rows, each
 			// refused part named; the application stays either way.
 			if ($start === 'agent') {
-				api_app_agent_after_create($user, $made, $_POST, $liveform);
+				$made_problems = array_merge($made_problems, api_app_agent_after_create($user, $made, $_POST, $liveform));
 			}
+
+			$_SESSION['software']['api_new_credentials']['problems'] = $made_problems;
 
 			header('Location: ' . $screen_url);
 

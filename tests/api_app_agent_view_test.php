@@ -139,3 +139,16 @@ function test_api_app_agent_view_the_window_says_what_the_save_answered()
 	pg_assert_contains('id="da_done"', api_app_agent_tab_html(array(), array(), ''), 'the line for what was written');
 	pg_assert_contains("\$_SESSION['software']['api_agent_said']", (string) file_get_contents(PG_FUNCTIONS_DIR . '/api_settings.php'), 'read by the screen');
 }
+
+// The sheet asks for the handle and the name before Create: without them the
+// application was made and its agent refused. The tab's fields share the
+// form that saves the application, so they never hold that save back.
+function test_api_app_agent_view_the_sheet_asks_for_handle_and_name()
+{
+	$sheet = api_app_agent_sheet_html(array(), array());
+	$pane = api_app_agent_tab_html(array(), array(), '');
+
+	pg_assert_same(1, preg_match('/id="na_handle"[^>]* required>/', $sheet), 'the handle');
+	pg_assert_same(1, preg_match('/id="na_name"[^>]* required>/', $sheet), 'the name');
+	pg_assert_false(strpos($pane, ' required') !== false, 'none on the tab');
+}

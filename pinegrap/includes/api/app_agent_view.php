@@ -57,8 +57,13 @@ function api_app_agent_app($app_id, $user) {
 }
 
 // The fields of the agent: handle, name, role, the door as two described
-// choices and the switch that holds it to its requests, on for a new one. $prefix keeps the ids of the window and the sheet apart.
-function api_app_agent_fields_html($prefix, $roles) {
+// choices and the switch that holds it to its requests, on for a new one.
+// $prefix keeps the ids of the window and the sheet apart; $required makes
+// the browser ask for the handle and the name, for the sheet alone: the
+// tab's fields sit in the form that saves the application.
+function api_app_agent_fields_html($prefix, $roles, $required = false) {
+
+	$required = $required ? ' required' : '';
 
 	$options = '<option value="">' . h(lang('No role')) . '</option>';
 
@@ -81,12 +86,12 @@ function api_app_agent_fields_html($prefix, $roles) {
 				<div class="row g-5 mb-5 align-items-start">
 					<div class="col-12 sm:col-6 form-field">
 						<label class="form-label pg-field-label" for="' . $prefix . '_handle">' . lang('Handle') . '</label>
-						<input type="text" class="form-control form-control-sm" name="agent_handle" id="' . $prefix . '_handle" maxlength="32" autocomplete="off" spellcheck="false" placeholder="console" aria-describedby="' . $prefix . '_handle_help">
+						<input type="text" class="form-control form-control-sm" name="agent_handle" id="' . $prefix . '_handle" maxlength="32" autocomplete="off" spellcheck="false" placeholder="console" aria-describedby="' . $prefix . '_handle_help"' . $required . '>
 						<div class="form-text" id="' . $prefix . '_handle_help">' . lang('People call the agent with it in a channel.') . '</div>
 					</div>
 					<div class="col-12 sm:col-6 form-field">
 						<label class="form-label pg-field-label" for="' . $prefix . '_name">' . lang('Agent name') . '</label>
-						<input type="text" class="form-control form-control-sm" name="agent_name" id="' . $prefix . '_name" maxlength="100">
+						<input type="text" class="form-control form-control-sm" name="agent_name" id="' . $prefix . '_name" maxlength="100"' . $required . '>
 					</div>
 					<div class="col-12 sm:col-6 form-field">
 						<label class="form-label pg-field-label" for="' . $prefix . '_role">' . lang('Role') . '</label>
@@ -208,7 +213,7 @@ function api_app_agent_sheet_html($roles, $channels) {
 	return '
 				<fieldset class="mb-5" id="n_agent" hidden disabled>
 					<legend class="form-label pg-field-label"><i class="bi bi-robot me-1" aria-hidden="true"></i>' . lang('The agent') . '</legend>
-					' . api_app_agent_fields_html('na', $roles) . '
+					' . api_app_agent_fields_html('na', $roles, true) . '
 					<div class="pg-field-label mb-2">' . lang('Channels') . '</div>
 					' . api_app_agent_channels_html('na', $channels) . '
 				</fieldset>';
@@ -334,6 +339,7 @@ function api_app_agent_said($errors, $notices, $field = '') {
 // After Create on "Agent in a channel": the agent, then its channel rows,
 // each by its own function. The application stays when a later part is
 // refused, and the sentence says which part failed and where to finish it.
+// Returns those sentences, escaped, for step 3, which covers the page.
 function api_app_agent_after_create($user, $made, $post, $liveform) {
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
@@ -343,8 +349,9 @@ function api_app_agent_after_create($user, $made, $post, $liveform) {
 	$ok = ws_agent_app_setup_check($viewer, array('id' => (int)$made['id'], 'kind' => $made['kind'], 'has_secret' => ($made['secret'] !== ''), 'locked' => false), $posted);
 
 	if (!$ok['ok']) {
-		$liveform->add_error(lang(array('string' => 'The application was created, but the agent was not: {var:1} Finish it on the application\'s AI agent tab.', 'vars' => h($ok['error']))));
-		return;
+		$problem = lang(array('string' => 'The application was created, but the agent was not: {var:1} Finish it on the application\'s AI agent tab.', 'vars' => h($ok['error'])));
+		$liveform->add_error($problem);
+		return array($problem);
 	}
 
 	$messages = ws_agent_app_setup_messages(ws_agent_app_setup_write($viewer, $ok), $ok['checked']['values']['handle']);
@@ -352,6 +359,8 @@ function api_app_agent_after_create($user, $made, $post, $liveform) {
 	foreach ($messages['errors'] as $error) {
 		$liveform->add_error($error);
 	}
+
+	return $messages['errors'];
 
 }
 
