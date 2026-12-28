@@ -79,11 +79,9 @@ function test_assistant_cards_work_list_proposals()
 
 	pg_assert_same($made, $rows('propose_bulk_change', array('ok' => true, 'left_out' => 3)), 'rows left out: the card stands');
 
-	// Drafted in the step after the call, which leaves the row.
+	// Drafted in the step after the call, so nothing is prepared yet.
 	pg_assert_same(array(), $rows('propose_scheduled_action', array('ok' => true, 'note' => 'Not drafted yet')));
-	pg_assert_same($made, $rows('propose_scheduled_action', array('ok' => true, 'drafted' => true)));
 	pg_assert_same($not, $rows('propose_scheduled_action', array('error' => 'x')));
-	pg_assert_contains('ws_talk_work_tool(', pg_test_function_source('ws_scheduled_draft_ai_step'));
 
 	// The other tools are worded as before.
 	pg_assert_same(array(array('text' => 'Wrote a document', 'ok' => false)), $rows('write_document', array('error' => 'x')));

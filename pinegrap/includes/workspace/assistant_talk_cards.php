@@ -184,7 +184,7 @@ function ws_talk_work_line($name, $args, $result, $now)
     }
 
     if ((strpos($name, 'propose_') === 0) && is_array($result) && !isset($result['error'])
-        && (isset($result['rules']) || (($name === 'propose_scheduled_action') && empty($result['drafted'])))) {
+        && (isset($result['rules']) || ($name === 'propose_scheduled_action'))) {
         return null;
     }
 
