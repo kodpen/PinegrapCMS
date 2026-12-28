@@ -45,7 +45,7 @@ function _workspace_change_record_title_run($script)
 
 	$own = '';
 
-	foreach (array('ws_change_chain_meta', 'ws_change_chain_entries', 'ws_change_chain_state', 'ws_change_chain_later_rest', 'ws_change_chain_steps', 'ws_changes_map', 'ws_change_field', 'ws_change_record_name', 'ws_change_name_text', 'ws_change_bool_words', 'ws_ai_agenda_form_page', 'ws_ai_agenda_form_name', 'ws_form_ref_name', 'ws_ai_new_called', 'pg_product_attribute_title', 'ws_change_plain_text', 'ws_assist_diff_lines', 'ws_assist_diff_untag', 'ws_change_is_item', 'ws_change_moves', 'ws_change_name_value', 'ws_change_bin_of', 'ws_contact_value_called') as $name) {
+	foreach (array('ws_change_chain_meta', 'ws_change_chain_entries', 'ws_change_chain_state', 'ws_change_chain_later_rest', 'ws_change_chain_steps', 'ws_changes_map', 'ws_change_field', 'ws_change_field_held', 'ws_change_record_name', 'ws_change_name_text', 'ws_change_bool_words', 'ws_ai_agenda_form_page', 'ws_ai_agenda_form_name', 'ws_form_ref_name', 'ws_ai_new_called', 'pg_product_attribute_title', 'ws_change_plain_text', 'ws_assist_diff_lines', 'ws_assist_diff_untag', 'ws_change_is_item', 'ws_change_moves', 'ws_change_name_value', 'ws_change_bin_of', 'ws_contact_value_called') as $name) {
 		$own .= pg_test_function_source($name) . "\n";
 	}
 

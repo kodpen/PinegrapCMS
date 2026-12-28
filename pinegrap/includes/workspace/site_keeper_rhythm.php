@@ -151,6 +151,8 @@ function ws_keeper_rhythm_value($value)
  */
 function ws_keeper_rhythm_time($asked, $time)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan.php');
+
     if (!is_array($asked) || (($asked['type'] ?? 'at') !== 'at')) {
         return null;
     }

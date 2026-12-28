@@ -56,6 +56,7 @@ function ws_assist_deciding($on = null) { return false; }
 function ws_assist_job_settle($id) { }
 function ws_assist_log($id, $kind, $more = array()) { $GLOBALS['job_log'][] = $kind; }
 function ws_assist_decide_all_text() { return ''; }
+function ws_keeper_rhythm_pressed() { return 0; }
 function ws_ai_viewer($id) { return array('id' => $id, 'role' => 0); }
 take('agent_tiers', array('ws_agent_applies_at_once', 'ws_agent_apply_within_tier'));
 take('assistant_talk_leave', array('ws_talk_leave_row_may', 'ws_talk_leave_may', 'ws_talk_leave_standing', 'ws_talk_leave_apply'));

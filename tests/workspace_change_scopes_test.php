@@ -76,6 +76,8 @@ function workspace_change_scopes_test_no_record()
 		'conditions', 'actions', 'erp_quote.lines', 'erp_invoice.lines',
 		// Shown as tags, which are kind and number.
 		'task.refs',
+		// Times, events and tokens of a duty.
+		'keeper_rhythm.rhythm', 'keeper_rhythm.cost',
 	);
 }
 

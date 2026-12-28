@@ -1362,6 +1362,8 @@ function ws_change_value($field, $value)
 {
     switch ($field[0]) {
         case 'keeper_rhythm':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_rhythm.php');
+
             return ws_keeper_rhythm_value($value);
 
         case 'keeper_cost':

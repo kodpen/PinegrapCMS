@@ -893,6 +893,8 @@ function ws_content_rules_stamp($request, $row)
 
     // Its card says so; a person's press is asked every time as it is.
     if ((string) $row['type'] === 'keeper_rhythm') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_rhythm.php');
+
         return ws_keeper_rhythm_stamped($snapshot, $job);
     }
 
