@@ -2337,7 +2337,8 @@ function erp_bank_suggestion_labels($suggestions)
  * money, so the till and the account counted it twice.
  *
  * @param int   $line_id
- * @param array $what     kind (account | expense), account_id, invoice_id, category_id
+ * @param array $what     kind (account | expense), account_id, invoice_id, category_id,
+ *                        exchange_rate (as typed, where no rate is recorded for the day)
  * @param int   $user_id
  * @return array ['success' => bool, 'error' => string]
  */
@@ -2390,6 +2391,34 @@ function erp_bank_line_record($line_id, $what, $user_id)
 }
 
 /**
+ * Whether a line waits for an exchange rate: its bank account is kept in
+ * another currency than the store's and no rate is recorded for its day or
+ * before it.
+ *
+ * @param string $till_currency
+ * @param string $date  Y-m-d
+ * @return bool
+ */
+function erp_bank_line_needs_rate($till_currency, $date)
+{
+    static $known = array();
+
+    $currency = erp_bank_line_currency($till_currency);
+
+    if ($currency === erp_base_currency()) {
+        return false;
+    }
+
+    $key = $currency . '|' . $date;
+
+    if (!isset($known[$key])) {
+        $known[$key] = is_array(erp_fx_rate_for($currency, $date));
+    }
+
+    return !$known[$key];
+}
+
+/**
  * Post a claimed statement line, inside erp_bank_line_record()'s transaction.
  *
  * @param array $line     erp_bank_statement_lines row with till_currency
@@ -2405,11 +2434,17 @@ function erp_bank_line_post($line, $what, $user_id)
     $rate = array('rate' => 1.0, 'rate_date' => (string) $line['doc_date'], 'source' => 'base');
 
     if ($currency !== $base) {
-        $known = erp_fx_rate_for($currency, (string) $line['doc_date']);
-        if (!is_array($known)) {
+        $typed = (string) ($what['exchange_rate'] ?? '');
+
+        if (!erp_fx_rate_typed_ok($typed)) {
+            return array('success' => false, 'error' => lang('Enter the exchange rate as a number.'));
+        }
+
+        $rate = erp_fx_rate_pick(erp_fx_rate_in($typed), erp_fx_rate_for($currency, (string) $line['doc_date']), (string) $line['doc_date']);
+
+        if ($rate['missing']) {
             return array('success' => false, 'error' => lang(array('string' => 'No exchange rate is recorded for {var:1} on {var:2}. Run Update Exchange Rates or enter the rate.', 'vars' => array($currency, prepare_form_data_for_output((string) $line['doc_date'], 'date')))));
         }
-        $rate = array('rate' => (float) $known['rate'], 'rate_date' => (string) $known['rate_date'], 'source' => (string) $known['source']);
     }
 
     $description = mb_substr(((string) $line['description'] !== '') ? (string) $line['description'] : lang('Bank statement line'), 0, 255);

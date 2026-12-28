@@ -200,7 +200,7 @@ if ($_POST) {
     // not given: (int) read an array line, account, invoice or category as
     // record 1 and recorded the line there, an array column as column 1.
     pg_request_single_values(array_merge(array('erp_action', 'header', 'date_order', 'decimal', 'col_date', 'col_description', 'col_amount', 'col_debit', 'col_credit',
-        'col_direction', 'col_balance', 'col_currency', 'others_seen', 'amount_sign', 'sign_mark', 'minus', 'side_marks', 'separator', 'line_id', 'account_id', 'invoice_id', 'category_id'), preg_grep('/^side_/', array_map('strval', array_keys($_POST)))));
+        'col_direction', 'col_balance', 'col_currency', 'others_seen', 'amount_sign', 'sign_mark', 'minus', 'side_marks', 'separator', 'line_id', 'account_id', 'invoice_id', 'category_id', 'exchange_rate'), preg_grep('/^side_/', array_map('strval', array_keys($_POST)))));
 
     // The columns the form holds, as erp_bank_statement_build() takes them. A
     // date order, a decimal mark or a side not chosen stays '' (erp_bank_mapping_check()),
@@ -406,6 +406,7 @@ if ($_POST) {
             'account_id' => (int) ($_POST['account_id'] ?? 0),
             'invoice_id' => (int) ($_POST['invoice_id'] ?? 0),
             'category_id' => (int) ($_POST['category_id'] ?? 0),
+            'exchange_rate' => trim((string) ($_POST['exchange_rate'] ?? '')),
         ), (int) $user['id']);
 
         if (!$done['success']) {
@@ -841,6 +842,10 @@ if ((string) $statement['status'] === 'mapping') {
             // A line dated inside the locked books cannot be recorded (it posts
             // with its own date): the reason replaces the Record steps.
             $line_locked = erp_lock_refusal((string) $line['doc_date']);
+            // Asked beside each Record button where no rate is recorded.
+            $rate_box = (($line_locked === '') && erp_bank_line_needs_rate((string) $statement['till_currency'], (string) $line['doc_date']))
+                ? '<input type="text" class="form-control form-control-sm text-end" name="exchange_rate" style="max-width:9rem" maxlength="20" inputmode="decimal" autocomplete="off" required aria-label="' . h(lang('Exchange Rate')) . '" placeholder="' . h(lang('Exchange Rate')) . '" />'
+                : '';
             $suggestion = $suggestions[(int) $line['id']] ?? array('account_id' => 0);
 
             // Matching writes nothing in the books, so the lock does not
@@ -854,7 +859,7 @@ if ((string) $statement['status'] === 'mapping') {
             } elseif ($suggestion['account_id'] > 0) {
                 $suggested++;
                 $title = (string) ($suggestion_labels[(int) $suggestion['account_id']] ?? '');
-                $action .= $post_form($hidden . '<input type="hidden" name="erp_action" value="record" /><input type="hidden" name="account_id" value="' . (int) $suggestion['account_id'] . '" /><input type="hidden" name="invoice_id" value="' . (int) $suggestion['invoice_id'] . '" />',
+                $action .= $post_form($hidden . '<input type="hidden" name="erp_action" value="record" /><input type="hidden" name="account_id" value="' . (int) $suggestion['account_id'] . '" /><input type="hidden" name="invoice_id" value="' . (int) $suggestion['invoice_id'] . '" />' . $rate_box,
                     '<i class="bi bi-check2 me-1" aria-hidden="true"></i>' . h(lang(array('string' => 'Record for {var:1}', 'vars' => $title))), 'btn-outline theme-success text-wrap text-start')
                     . '<div class="pg-text-2 text-wrap" style="max-width:24rem">' . h($suggestion['why']) . '</div>';
             }
@@ -869,7 +874,7 @@ if ((string) $statement['status'] === 'mapping') {
                     }
                 }
 
-                $action .= '<div class="mt-1">' . $post_form($hidden . '<input type="hidden" name="erp_action" value="record" /><select class="form-control form-control-sm" data-pg-combobox id="erp_bank_line_account_id" name="account_id" style="max-width:16rem" required aria-label="' . h(lang('Account')) . '"><option value="">' . lang('Choose an account') . '</option>' . $all_accounts . '</select>',
+                $action .= '<div class="mt-1">' . $post_form($hidden . '<input type="hidden" name="erp_action" value="record" /><select class="form-control form-control-sm" data-pg-combobox id="erp_bank_line_account_id" name="account_id" style="max-width:16rem" required aria-label="' . h(lang('Account')) . '"><option value="">' . lang('Choose an account') . '</option>' . $all_accounts . '</select>' . $rate_box,
                     $in ? lang('Record as a collection') : lang('Record as a payment'), 'pg-button pg-button-sm pg-button-fill')
                     . erp_account_quick_link('#erp_bank_line_account_id', $in ? 'customer' : 'supplier') . '</div>';
                 $output_bank_quick = erp_account_quick_modal();
@@ -881,7 +886,7 @@ if ((string) $statement['status'] === 'mapping') {
                             $categories .= '<option value="' . (int) $category['id'] . '">' . h((string) $category['name']) . '</option>';
                         }
                     }
-                    $action .= '<div class="mt-1">' . $post_form($hidden . '<input type="hidden" name="erp_action" value="expense" /><select class="form-control form-control-sm" name="category_id" style="max-width:16rem" required aria-label="' . h(lang('Expense category')) . '"><option value="">' . lang('Expense category') . '</option>' . $categories . '</select>',
+                    $action .= '<div class="mt-1">' . $post_form($hidden . '<input type="hidden" name="erp_action" value="expense" /><select class="form-control form-control-sm" name="category_id" style="max-width:16rem" required aria-label="' . h(lang('Expense category')) . '"><option value="">' . lang('Expense category') . '</option>' . $categories . '</select>' . $rate_box,
                         lang('Record as an expense'), 'pg-button pg-button-sm pg-button-quiet') . '</div>';
                 }
             } else {
