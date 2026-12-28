@@ -580,6 +580,62 @@ function pg_privacy_erase_booking_deposit(array $row)
 }
 
 /**
+ * The person's bookings the erasure leaves as they are though something is
+ * still open: one under way, and a request whose deposit waits to go back.
+ * Read before the erasure writes.
+ *
+ * @param array $scope pg_privacy_erase_scope()
+ * @param int   $now
+ * @return array[] as pg_privacy_coming()
+ */
+function pg_privacy_coming_bookings(array $scope, $now)
+{
+    $where = pg_schema_has('bookings', 'slot_at') ? pg_privacy_erase_where(pg_privacy_erase_tables()['bookings']['find'], $scope, 'bookings') : '';
+
+    if ($where === '') {
+        return array();
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_deposit_pay.php');
+
+    $deposits = pg_booking_deposit_ready();
+    $rows = (array) db_items("SELECT id, service_id, start_at, end_at, slot_at, status" . ($deposits ? ', order_id, paid_at' : '') . "
+        FROM bookings WHERE (" . $where . ") AND ((status = 'confirmed' AND start_at <= '" . (int) $now . "' AND end_at > '" . (int) $now . "')"
+        . ($deposits ? " OR (status = 'requested' AND slot_at IS NULL AND order_id > 0 AND paid_at > 0)" : '') . ") ORDER BY start_at, id");
+
+    return !$rows ? array() : pg_privacy_coming_bookings_of(pg_booking_deposit_rows($rows), array_column((array) db_items("SELECT id, name FROM booking_services"), 'name', 'id'), $now);
+}
+
+/**
+ * The rows of pg_privacy_coming_bookings(). Pure.
+ *
+ * @param array[] $rows     bookings rows as pg_booking_deposit_rows() returns them
+ * @param array   $services service id => name
+ * @param int     $now
+ * @return array[]
+ */
+function pg_privacy_coming_bookings_of(array $rows, array $services, $now)
+{
+    $coming = array();
+
+    foreach ($rows as $row) {
+        if (($row['slot_at'] === null) && (pg_booking_deposit_view($row)['state'] === 'refund')) {
+            $kind = 'bookings_refund';
+        } elseif (($row['status'] === 'confirmed') && ((int) $row['start_at'] <= $now) && ((int) $row['end_at'] > $now)) {
+            $kind = 'bookings_now';
+        } else {
+            continue;
+        }
+
+        $coming[] = array('kind' => $kind, 'text' => implode(' · ', array_filter(array(pg_booking_agenda_time($row['start_at'], true), (string) ($services[$row['service_id']] ?? '')), 'strlen')),
+            'count' => 1, 'url' => 'edit_booking.php?id=' . (int) $row['id']);
+    }
+
+    return $coming;
+}
+
+/**
  * What the erasure does with the deposits of the bookings it cancels.
  *
  * @return string

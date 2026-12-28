@@ -191,6 +191,37 @@ function test_privacy_erase_bookings_name_a_deposit()
 	pg_assert_contains('pg_booking_deposit_rows(', pg_test_function_source('pg_privacy_erase_coming_bookings'), 'the order is read with the booking');
 }
 
+// A booking under way and one whose deposit waits to go back are not
+// cancelled, but nobody can tell afterwards whose they were.
+function test_privacy_coming_bookings_that_stay()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_deposit_pay.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_public_addresses.php');
+
+	$now = 1800000000;
+	$base = array('service_id' => 3, 'start_at' => $now - 3600, 'end_at' => $now + 3600, 'slot_at' => $now - 3600, 'status' => 'confirmed', 'order_id' => 0, 'paid_at' => 0);
+	$owed = array('start_at' => $now - 90000, 'end_at' => $now - 80000, 'slot_at' => null, 'status' => 'requested', 'order_id' => 7, 'paid_at' => $now - 100000);
+	$rows = pg_privacy_coming_bookings_of(array(
+		array('id' => 1) + $base,
+		array('id' => 2) + $owed + $base,
+		array('id' => 3, 'end_at' => $now) + $base,
+		array('id' => 4, 'start_at' => $now + 60) + $base,
+		array('id' => 5, 'status' => 'done') + $base,
+		array('id' => 6, 'deposit_back' => array('state' => 'refunded', 'paid' => 50, 'back' => 50)) + $owed + $base,
+	), array(3 => 'Party tent'), $now);
+
+	pg_assert_same(array(array('bookings_now', 'edit_booking.php?id=1'), array('bookings_refund', 'edit_booking.php?id=2')),
+		array_map(function ($row) { return array($row['kind'], $row['url']); }, $rows), 'over, ahead, brought back and given back are not named');
+	pg_assert_contains('Party tent', $rows[0]['text']);
+	pg_assert_same(1, $rows[0]['count']);
+
+	$card = pg_privacy_coming_card($rows, false);
+	pg_assert_contains(h(pg_privacy_coming_labels()['bookings_now']), $card);
+	pg_assert_contains(h(pg_privacy_coming_labels()['bookings_refund']), $card);
+	pg_assert_contains('pg_privacy_coming_bookings($scope, ', pg_test_function_source('pg_privacy_erase'), 'read with the rest, before anything is written');
+}
+
 // List pages are found by the first words of a text, never by a short word.
 function test_privacy_search_words()
 {
