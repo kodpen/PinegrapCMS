@@ -967,11 +967,23 @@ window.pgQuestionStack = function (kit) {
             this.noteQuestions({ pollId: item.poll_id, text: text, words: words });
         },
 
-        noteQuestions: function (note) {
-            this.questionNotes = this.questionNotes || {};
-            this.questionNotes[this.channel.id] = note;
+        // The one line of the channel's stack. The words it holds stay in it,
+        // one question's after the other's, whatever is said next: only the
+        // reader takes them away (closed).
+        noteQuestions: function (note, closed) {
+            var notes = this.questionNotes = this.questionNotes || {};
+            var held = notes[this.channel.id];
 
-            if (note) {
+            if (held && held.words && !closed) {
+                note = note
+                    ? { pollId: note.pollId, text: note.text, words: held.words + (note.words ? '\n' + note.words : ''), about: note.words ? '' : (held.about || held.text) }
+                    : { pollId: held.pollId, text: held.about || held.text, words: held.words };
+                closed = note.text === held.text;
+            }
+
+            notes[this.channel.id] = note;
+
+            if (note && !closed) {
                 this.sayQuestions(note.text);
             }
         },
@@ -1240,7 +1252,7 @@ window.pgQuestionStack = function (kit) {
 
                 take.setAttribute('data-ws-qs', 'take');
                 take.addEventListener('click', function () {
-                    self.noteQuestions(null);
+                    self.noteQuestions(null, true);
                     self.closeQuestionSheet(function () {
                         self.insertText(note.words);
                         self.drawQuestions();
@@ -1251,7 +1263,7 @@ window.pgQuestionStack = function (kit) {
 
             close.setAttribute('data-ws-qs', 'close');
             close.addEventListener('click', function () {
-                self.noteQuestions(null);
+                self.noteQuestions(null, true);
                 self.drawQuestions();
             });
             node.appendChild(close);
@@ -1365,7 +1377,9 @@ window.pgQuestionStack = function (kit) {
             function keep(ticked) {
                 questionDrafts[poll.id] = draft;
 
-                if ((self.questionNotes || {})[self.channel.id] && (self.questionNotes[self.channel.id].pollId === poll.id)) {
+                var said = (self.questionNotes || {})[self.channel.id];
+
+                if (said && (said.pollId === poll.id) && !said.words) {
                     var line = card.querySelector('.ws-qs-note');
 
                     // Said about the last try; the card itself stays as it is.
