@@ -28,7 +28,8 @@
 //   text   record_like_count                 how many members like it
 //   shown when record_has_likes, record_liked_by_me
 // assets/js/pg_record_like.js sends the like in place; a button works
-// without it.
+// without it. A Form List View prints record_like_count on its cards and
+// orders by it (pg_sw_counter_order_sql()).
 if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
@@ -506,4 +507,28 @@ function pg_record_like_inject($content)
     $body = strripos($content, '</body>');
 
     return ($body !== false) ? substr_replace($content, $file, $body, 0) : $content . $file;
+}
+
+/**
+ * How many members like each of the records, in one query: record id =>
+ * number, 0 for one nobody likes and for all of them without the table.
+ *
+ * @param array $ids forms.id
+ * @return array
+ */
+function pg_record_like_counts($ids)
+{
+    $counts = array_fill_keys(array_filter(array_map('intval', (array) $ids)), 0);
+
+    if (!$counts || !pg_record_likes_ready()) {
+        return $counts;
+    }
+
+    $rows = db_items("SELECT form_id, COUNT(*) AS number FROM record_likes WHERE form_id IN (" . implode(',', array_keys($counts)) . ") GROUP BY form_id");
+
+    foreach (is_array($rows) ? $rows : array() as $row) {
+        $counts[(int) $row['form_id']] = (int) $row['number'];
+    }
+
+    return $counts;
 }

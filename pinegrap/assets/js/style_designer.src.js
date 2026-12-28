@@ -52822,7 +52822,9 @@ const StyleDesigner = (function () {
         ['__page_number',   _sdT('Page shown')],
         ['__page_count',    _sdT('Number of pages')],
         ['__prev_page_url', _sdT('Previous page link')],
-        ['__next_page_url', _sdT('Next page link')]
+        ['__next_page_url', _sdT('Next page link')],
+        // How many members like the row's record (pg_record_like_counts()).
+        ['record_like_count', _sdT('Number of likes (empty at none)')]
     ];
     var SW_BUILTIN_FIELD_OPTIONS = SW_STANDARD_FIELD_OPTIONS.concat(SW_FORM_LIST_VIEW_TOKENS);
 

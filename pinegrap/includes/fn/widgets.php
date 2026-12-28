@@ -2962,7 +2962,8 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
     // A filter on a standard field needs that field's table joined too.
     // A standard name the form has its own field for is not selected, so the
     // token prints that field or nothing (pg_sw_yielded_standard_names()).
-    $standard_skip   = array_merge(array('reference_code', 'address_name'), pg_sw_form_yields($template_tokens, $custom_form_page_id));
+    $form_yields     = pg_sw_form_yields($template_tokens, $custom_form_page_id);
+    $standard_skip   = array_merge(array('reference_code', 'address_name'), $form_yields);
     $standard_sql    = pg_sw_standard_sql($template_tokens + $filter_sql['tokens'], $detail_page_id, $standard_skip);
 
     // 1. Pull submitted form rows (the `forms` table) for this custom form,
@@ -3050,6 +3051,11 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
     }
     pg_coll_ref_fill($refs, $by_form, $by_form_source);
 
+    // The members' likes of the records shown, when a card prints them and
+    // the form has no field of that name.
+    $like_counts = (isset($template_tokens['record_like_count']) && !in_array('record_like_count', $form_yields, true))
+        ? pg_record_like_counts($form_ids) : array();
+
     // 3. Render each submission by cloning the LOOP template and replacing tokens.
     //    An identifier this form does not answer is swept after the pass, so a
     //    raw "^^something^^" never leaks into the page.
@@ -3079,6 +3085,7 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
         $extra['__detail_url'] = $extra['form_item_view'];
         $extra['__filter_value'] = pg_sw_filter_value_html($filter_value);
         $extra['__result_count'] = $result_count_html;
+        if (isset($like_counts[$fid])) $extra['record_like_count'] = h(pg_record_like_count_shown($like_counts[$fid]));
         $extra += $paging_tokens;
         // Links to another page, valued from this record (its address as a
         // whole address, pg_sw_page_link_record_value()).
