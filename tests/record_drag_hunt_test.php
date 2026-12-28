@@ -301,3 +301,63 @@ function test_record_drag_hunt_a_full_field_says_so()
 	$panel = (string) @pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
 	pg_assert_true(strpos($panel, "'as_full' => lang('The record does not fit") !== false, 'the column brings the sentence');
 }
+
+// A file from the computer let go over the assistant's writing box waits
+// there for Send, as one chosen with "+"; the browser does not open it. A
+// drag of anything else, and one beside the box, is left alone.
+function test_record_drag_hunt_a_file_waits_in_the_box()
+{
+	$lines = array();
+	$code = 1;
+	@exec('node --version 2>&1', $lines, $code);
+
+	if ($code !== 0) {
+		return;
+	}
+
+	$source = (string) @pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js');
+	$script = <<<'JS'
+'use strict';
+var heard = {};
+var document = { addEventListener: function () {}, documentElement: { lang: 'en' } };
+var window = { addEventListener: function (type, call) { (heard[type] = heard[type] || []).push(call); } };
+JS;
+	$script .= "\n" . $source . "\n" . <<<'JS'
+var taken = [];
+var box = { pgTakeFile: function (file) { taken.push(file.name); } };
+function go(type, over, types, files) {
+    var event = {
+        stopped: false, preventDefault: function () { event.stopped = true; },
+        target: { closest: function (selector) { return (over && (selector === '.pg-assistant-box')) ? box : null; } },
+        dataTransfer: { types: types, files: files, dropEffect: 'none' }
+    };
+    (heard[type] || []).forEach(function (call) { call(event); });
+    return [event.stopped, event.dataTransfer.dropEffect];
+}
+console.log(JSON.stringify({
+    over: go('dragover', true, ['Files'], []),
+    drop: go('drop', true, ['Files'], [{ name: 'offer.pdf' }, { name: 'second.pdf' }])[0],
+    words: go('drop', true, ['text/plain'], [])[0],
+    picture: go('drop', true, ['text/uri-list', 'text/html', 'Files'], [{ name: 'page.webp' }])[0],
+    beside: go('drop', false, ['Files'], [{ name: 'beside.pdf' }])[0],
+    taken: taken
+}));
+JS;
+	$file = tempnam(sys_get_temp_dir(), 'pgrefhunt');
+	file_put_contents($file, $script);
+	$lines = array();
+	exec('node ' . escapeshellarg($file) . ' 2>&1', $lines, $code);
+	unlink($file);
+	$answer = json_decode(implode("\n", $lines), true);
+
+	pg_assert_same(array(
+		'over' => array(true, 'copy'),
+		'drop' => true,
+		'words' => false,
+		'picture' => false,
+		'beside' => false,
+		'taken' => array('offer.pdf'),
+	), $answer, implode("\n", $lines));
+	pg_assert_true(strpos($source, 'form.pgTakeFile = takeFile;') !== false, 'the box takes it as "+" does');
+	pg_assert_true(strpos($source, 'takeFile((picker.files && picker.files[0])') !== false, 'one road for both');
+}

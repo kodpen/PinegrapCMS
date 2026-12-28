@@ -2396,9 +2396,9 @@
             plus.addEventListener("click", fromDevice);
         }
 
-        picker.addEventListener("change", function () {
-            var file = (picker.files && picker.files[0]) ? picker.files[0] : null;
-
+        // A file from the computer, chosen with "+" or let go over the box
+        // (dropsFiles()): it waits for the next line.
+        function takeFile(file) {
             if (!file) {
                 return;
             }
@@ -2411,7 +2411,12 @@
             staged = file;
             drawFile("");
             field.focus();
+        }
+
+        picker.addEventListener("change", function () {
+            takeFile((picker.files && picker.files[0]) ? picker.files[0] : null);
         });
+        form.pgTakeFile = takeFile;
 
         function drawBox() {
             var joins = busy();
@@ -3134,6 +3139,43 @@
         } finally {
             handing = false;
         }
+    }
+
+    // Files from the computer over a talk's box: without this the browser
+    // opens the one let go. On the window, after the screen's own listeners
+    // on the document: the File Manager gives such a drag the no-drop sign
+    // everywhere outside its list.
+    function dropsFiles() {
+        function boxUnder(event) {
+            var box = (event.target && event.target.closest) ? event.target.closest(".pg-assistant-box") : null;
+            var types = (event.dataTransfer && event.dataTransfer.types) || [];
+
+            // A picture dragged off a page names a file too, beside its HTML:
+            // that one stays the browser's.
+            return (box && box.pgTakeFile && (Array.prototype.indexOf.call(types, "Files") !== -1)
+                && (Array.prototype.indexOf.call(types, "text/html") === -1)) ? box : null;
+        }
+
+        ["dragenter", "dragover"].forEach(function (name) {
+            window.addEventListener(name, function (event) {
+                if (boxUnder(event)) {
+                    event.preventDefault();
+                    event.dataTransfer.dropEffect = "copy";
+                }
+            });
+        });
+        window.addEventListener("drop", function (event) {
+            var box = boxUnder(event);
+
+            if (box) {
+                event.preventDefault();
+                box.pgTakeFile((event.dataTransfer.files || [])[0] || null);
+            }
+        });
+    }
+
+    if (window.addEventListener) {
+        dropsFiles();
     }
 
     window.pgAssistantTalk = {mount: mount, send: apiSend, rows: rows, escapeOpen: escapeOpen};
