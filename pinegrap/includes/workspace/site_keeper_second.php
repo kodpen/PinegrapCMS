@@ -134,7 +134,7 @@ function ws_keeper_held_why($job, $change, $types, $now)
 
     if (ws_keeper_second_needed($change, $types)) {
         // It would let through what it is not shown.
-        if (ws_keeper_second_hidden($change)) {
+        if (ws_keeper_second_hidden($change, (string) ($job['node_id'] ?? ''))) {
             return 'unseen';
         }
 
@@ -217,16 +217,17 @@ function ws_keeper_second_fields($change)
  * The fields of a change the check is not shown: a customer's data, by the
  * rule the run itself is held to, of a new record too.
  *
- * @param array $change ws_ai_changes row
+ * @param array  $change ws_ai_changes row
+ * @param string $duty   the job's node_id (d_<key>), whose own draft it is shown
  * @return string[]
  */
-function ws_keeper_second_hidden($change)
+function ws_keeper_second_hidden($change, $duty = '')
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_shown.php');
     $hidden = array();
 
     foreach (ws_keeper_second_fields($change) as $name => $field) {
-        if (ws_keeper_change_not_given((string) $change['record_type'], (string) $change['action'], (int) $change['record_id'], array($name => $field['to'] ?? null), true)) {
+        if (ws_keeper_change_not_given((string) $change['record_type'], (string) $change['action'], (int) $change['record_id'], array($name => $field['to'] ?? null), true, (string) $duty)) {
             $hidden[] = (string) $name;
         }
     }
@@ -239,13 +240,14 @@ function ws_keeper_second_hidden($change)
  * holds before and after. What a visitor wrote is named and left out, and of
  * a customer's data only that it changes.
  *
- * @param array $change ws_ai_changes row
- * @param array $types  ws_change_types()
+ * @param array  $change ws_ai_changes row
+ * @param array  $types  ws_change_types()
+ * @param string $duty   the job's node_id (d_<key>), whose own draft it is shown
  * @return array type, action, id, fields
  */
-function ws_keeper_second_change($change, $types)
+function ws_keeper_second_change($change, $types, $duty = '')
 {
-    $hidden = ws_keeper_second_hidden($change);
+    $hidden = ws_keeper_second_hidden($change, $duty);
     $type = (string) $change['record_type'];
     $action = (string) $change['action'];
     // A comment and a submission hold a visitor's words.
@@ -318,7 +320,7 @@ function ws_keeper_second_start($row, $job)
     $changes = array();
 
     foreach ($ids ? (array) db_items("SELECT * FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND id IN (" . implode(',', array_map('intval', $ids)) . ") ORDER BY id") : array() as $change) {
-        $changes[(int) $change['id']] = ws_keeper_second_change($change, $types);
+        $changes[(int) $change['id']] = ws_keeper_second_change($change, $types, (string) ($job['node_id'] ?? ''));
     }
 
     $opened = array_map(function ($item) {
