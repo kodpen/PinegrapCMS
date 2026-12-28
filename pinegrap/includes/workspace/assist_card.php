@@ -771,7 +771,7 @@ function ws_assist_card_change_row($state, $title, $type, $change, $entry, $sees
 
             // A post that stands on the site by it (site_keeper_publish.php).
             if (!empty($entry['published'])) {
-                $row['pill']['label'] = lang('Published');
+                $row['pill']['label'] = lang('Published on the site');
                 $row['link'] = (string) $entry['published']['url'];
             }
         } elseif (($state === 'working') || ($by === '')) {

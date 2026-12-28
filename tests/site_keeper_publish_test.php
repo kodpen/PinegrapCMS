@@ -18,9 +18,10 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agent_tiers.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_card.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 
-foreach (array('publish', 'plan', 'permission', 'allowance', 'apply', 'report', 'tell', 'second', 'held') as $_site_keeper_publish_file) {
+foreach (array('publish', 'plan', 'permission', 'allowance', 'apply', 'report', 'tell', 'second', 'held', 'look_after') as $_site_keeper_publish_file) {
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_' . $_site_keeper_publish_file . '.php');
 }
 
@@ -205,4 +206,23 @@ function test_site_keeper_publish_the_figure_a_person_writes()
 	pg_assert_same(true, ws_keeper_duty_publishes(ws_keeper_duty($duty)));
 	pg_assert_same(false, ws_keeper_duty_publishes(ws_keeper_duty(array('areas' => array('records' => 'propose')) + $duty)));
 	pg_assert_same(false, ws_keeper_duty_publishes(ws_keeper_duty(array('tier3' => array()) + $duty)));
+}
+
+// Its card speaks of a post, never of a submission's status, and leads to it.
+function test_site_keeper_publish_its_card_in_plain_words()
+{
+	$row = array('record_type' => 'form', 'action' => 'update', 'record_id' => 9, 'requested_by' => (string) PG_SITE_KEEPER_ID, 'applied_by_kind' => 'user', 'assist_job_id' => '7', 'status' => 'pending',
+		'fields' => '[{"name":"complete","from":false,"to":true}]');
+	$label = ws_change_field(ws_change_types()['form'], 'complete')[2];
+	$entry = array('fields' => array(array('label' => $label, 'from' => lang('Incomplete'), 'to' => lang('Complete')), array('label' => 'Title', 'from' => lang('Incomplete'), 'to' => 'x')));
+	$said = ws_keeper_publication_entry($row, $entry);
+	pg_assert_same(array(lang('Draft'), lang('Published on the site')), array($said['fields'][0]['from'], $said['fields'][0]['to']));
+	pg_assert_same($entry['fields'][1], $said['fields'][1], 'an answer that reads the same stays');
+	pg_assert_same(false, isset($said['published']), 'a proposal has no address yet');
+	pg_assert_same($entry, ws_keeper_publication_entry(array('fields' => '[{"name":"answers","from":null,"to":[]}]') + $row, $entry), 'another change of a record');
+
+	$html = ws_assist_card_row_html(array('kind' => 'change', 'title' => 'A <b>', 'line' => '', 'tile' => array('tone' => 'blue', 'icon' => 'bi-x'), 'pill' => null, 'change' => 5, 'buttons' => array('undo'), 'link' => 'https://shop.example/post?a=1&b=2'), function () { return ''; });
+	pg_assert_contains('href="https://shop.example/post?a=1&amp;b=2" target="_blank" rel="noopener"', $html);
+	pg_assert_true(strpos($html, 'A <b>') === false);
+	pg_assert_contains('data-ws-assist="undo"', $html);
 }

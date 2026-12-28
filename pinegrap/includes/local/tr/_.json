@@ -3558,6 +3558,7 @@
     "{var:1} was not written: the books are locked up to {var:2}.": "{var:1} yazılmadı: defterler {var:2} dahil kilitli.",
     "{var:1} was opened again on Claude's proposal.": "{var:1}, Claude'un önerisiyle yeniden açıldı.",
     "{var:1} was overdue": "{var:1} gecikmişti",
+    "{var:1} was published on the site.": "{var:1} sitede yayımlandı.",
     "{var:1} was put under {var:2}: its parent group is gone.": "{var:1}, {var:2} altına kondu: üst grubu artık yok.",
     "{var:1} was put under {var:2}: its parent group {var:3} is in the Recycle Bin.": "{var:1}, {var:2} altına kondu: üst grubu {var:3} Geri Dönüşüm Kutusu'nda.",
     "{var:1} was received for this order, and what the customer keeps of it comes to {var:2}, shipping and fees included: at most {var:3} can be given back.": "Bu sipariş için {var:1} alındı, müşterinin elinde kalan kısım ise kargo ve ücretler dahil {var:2} tutuyor: en fazla {var:3} geri verilebilir.",

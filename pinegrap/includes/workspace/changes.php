@@ -7230,6 +7230,13 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
     $decision = ws_change_decision_text($types, $type, $action, $fields, $values, $record, $record_id, $done, $label, $named, ws_ai_pk_own_talk($channel, (int) $viewer['id']), $site);
     $body = $decision['body'];
 
+    // A post the Site keeper put on the site by itself, not a submission's status.
+    if (($type === 'form') && $named && pg_user_id_is_keeper($viewer['id'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_publish.php');
+        $body = (ws_keeper_change_publishes($change) && (array_keys($values) === array('complete')))
+            ? lang(array('string' => '{var:1} was published on the site.', 'vars' => '<#form:' . $record_id . '>')) : $body;
+    }
+
     // What goes beside the change is about the record as well; who applied it
     // is told it either way.
     if (($notice !== '') && $named) {

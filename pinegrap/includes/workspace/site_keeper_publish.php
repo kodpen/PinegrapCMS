@@ -240,7 +240,7 @@ function ws_keeper_publication_entry($row, $entry)
     $fields = (array) json_decode((string) $row['fields'], true);
     $complete = ws_change_field(ws_change_types()['form'], 'complete');
     $words = ws_change_bool_words('form', 'complete');
-    $post = array($words[0] => lang('Published'), $words[1] => lang('Draft'));
+    $post = array($words[0] => lang('Published on the site'), $words[1] => lang('Draft'));
 
     if (!in_array('complete', array_column($fields, 'name'), true) || !$complete) {
         return $entry;
