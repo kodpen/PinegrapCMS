@@ -4558,7 +4558,7 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
             }
 
             // The record, product or page a field points at, by name or code.
-            $sent = ws_answers_pointed($sent['answers'], (int) ($record['page_id'] ?? ($fields['form_id'] ?? ($fields['form'] ?? 0))));
+            $sent = ws_answers_pointed($asker, $sent['answers'], (int) ($record['page_id'] ?? ($fields['form_id'] ?? ($fields['form'] ?? 0))), $type === 'record_new');
 
             if ($sent['error'] !== '') {
                 return $refuse($sent['error']);

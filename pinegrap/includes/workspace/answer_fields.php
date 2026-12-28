@@ -124,19 +124,85 @@ function ws_answer_pointed($choices, $answer)
 }
 
 /**
+ * What a pointing field may be answered with by this person: a record of a
+ * collection they may edit, else one every visitor is offered; a product on
+ * sale; a page every visitor may open. No other is named to them.
+ *
+ * @param array  $viewer id, role
+ * @param array  $kind   pg_coll_field_kinds() entry
+ * @param string $asked  the answer, read by itself past the newest 500
+ * @return array code => name
+ */
+function ws_answer_choices($viewer, $kind, $asked = '')
+{
+    if ($kind['kind'] === 'product') {
+        return pg_coll_product_options();
+    }
+
+    if ($kind['kind'] === 'page') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_reference_titles.php');
+        $public = array();
+        $out = array();
+
+        foreach ((array) db_items("SELECT page.page_id, page.page_name, page.page_folder FROM page INNER JOIN folder ON folder.folder_id = page.page_folder
+            WHERE folder.folder_archived = '0'" . pg_designer_not_binned_sql('page.page_folder') . " ORDER BY page.page_id DESC LIMIT 500") as $page) {
+            $folder = (int) $page['page_folder'];
+            $public[$folder] = $public[$folder] ?? pg_form_reference_folder_public($folder);
+
+            if ($public[$folder]) {
+                $out[(int) $page['page_id']] = (string) $page['page_name'];
+            }
+        }
+
+        return $out;
+    }
+
+    $form = (int) $kind['reference_page_id'];
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/reference_choices.php');
+    $shown = ws_answer_form_open($viewer, $form) ? null : pg_reference_shown_sql($form, true);
+
+    return pg_reference_with_asked(pg_coll_reference_options($form, $shown), $asked, function ($codes) use ($form, $shown) {
+        $codes = array_filter($codes, function ($code) {
+            return strlen($code) <= 10;
+        });
+
+        return !$codes ? array() : pg_coll_reference_options($form, "forms.reference_code IN ('" . implode("', '", array_map('escape', $codes)) . "')"
+            . (($shown === null) ? '' : ' AND ' . $shown));
+    });
+}
+
+/**
+ * May this person edit the form a record belongs to?
+ *
+ * @param array $viewer id, role
+ * @param int   $form_id
+ * @return bool
+ */
+function ws_answer_form_open($viewer, $form_id)
+{
+    $folder = db_value("SELECT page_folder FROM page WHERE page_id = '" . (int) $form_id . "'");
+
+    return is_numeric($folder) && pg_page_person_edit_access((int) $form_id, (int) $folder, (int) $viewer['id'], (int) $viewer['role']);
+}
+
+/**
  * Answers with the names of the records, products and pages they point at
  * turned into the codes a form keeps. One that names none is refused with
- * what the field offers.
+ * what the field may be answered with, and so is a required one left out of a
+ * new record: nobody could publish it. A form the person may not edit is left
+ * as given, for its own refusal, which names nothing.
  *
+ * @param array $viewer  id, role
  * @param mixed $answers field name => answer, as given
  * @param int   $form_id
+ * @param bool  $new     a new record of a collection
  * @return array answers, error
  */
-function ws_answers_pointed($answers, $form_id)
+function ws_answers_pointed($viewer, $answers, $form_id, $new = false)
 {
     $kinds = pg_coll_field_kinds((int) $form_id);
 
-    if (!is_array($answers) || !$kinds) {
+    if (!is_array($answers) || !$kinds || !ws_answer_form_open($viewer, $form_id)) {
         return array('answers' => $answers, 'error' => '');
     }
 
@@ -145,50 +211,66 @@ function ws_answers_pointed($answers, $form_id)
     foreach ((array) pg_submitted_form_fields((int) $form_id) as $field) {
         $name = (string) $field['name'];
         $kind = $kinds[(int) $field['id']] ?? array('kind' => '');
+        $answer = $answers[$name] ?? '';
 
-        if (!isset($answers[$name]) || !is_scalar($answers[$name]) || !ws_answer_points($field + $kind)) {
+        if (!is_scalar($answer) || !ws_answer_points($field + $kind)) {
             continue;
         }
 
-        $choices = (array) pg_coll_choices_asked($kind, $answers[$name]);
-        $code = ws_answer_pointed($choices, $answers[$name]);
+        $missing = (trim((string) $answer) === '');
 
-        if ($code === null) {
-            return array('answers' => $answers, 'error' => lang(array('string' => 'The answer to {var:1} is not one of the choices the field offers.', 'vars' => $name))
+        if ($missing && (!$new || empty($field['required']))) {
+            continue;
+        }
+
+        $choices = ws_answer_choices($viewer, $kind, (string) $answer);
+        $code = ws_answer_pointed($choices, $answer);
+
+        // With nothing to choose yet the record is saved without it.
+        if (($code === null) || ($missing && $choices)) {
+            return array('answers' => $answers, 'error' => lang(array('string' => $missing ? '{var:1} is required.' : 'The answer to {var:1} is not one of the choices the field offers.', 'vars' => $name))
                 . ' ' . ws_answer_options_said(array_map(function ($code, $label) {
                     return $label . ' (' . $code . ')';
                 }, array_keys($choices), $choices)));
         }
 
-        $answers[$name] = $code;
+        if (!$missing) {
+            $answers[$name] = $code;
+        }
     }
 
     return array('answers' => $answers, 'error' => '');
 }
 
 /**
- * The names of the records that answers point at by code, for a card. Only of
- * collections a field of some form points into, which offers those names.
+ * The names of the records that answers point at by code, for a card and its
+ * drawer. Whoever reads them is not known here, so only a record every
+ * visitor may open is named (pg_form_reference_label()); another keeps its
+ * code.
  *
  * @param array $answers field name => answer
- * @return array code => title
+ * @return array code => name
  */
 function ws_answers_pointed_names($answers)
 {
-    $codes = array_filter((array) $answers, function ($answer) {
+    $codes = array_unique(array_filter((array) $answers, function ($answer) {
         return is_string($answer) && preg_match('/^[A-Z0-9]{10}$/D', $answer);
-    });
+    }));
 
     if (!$codes || !pg_coll_ready()) {
         return array();
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_reference_titles.php');
     $names = array();
-    $forms = db_values("SELECT DISTINCT forms.page_id FROM forms INNER JOIN form_fields ON form_fields.reference_page_id = forms.page_id AND form_fields.collection_kind = 'reference'
-        WHERE forms.reference_code IN ('" . implode("', '", array_map('escape', $codes)) . "')");
 
-    foreach ((array) $forms as $form) {
-        $names += pg_coll_choices_named(array('kind' => 'reference', 'reference_page_id' => (int) $form), array_values($codes));
+    foreach ((array) db_items("SELECT DISTINCT forms.reference_code, forms.page_id FROM forms INNER JOIN form_fields ON form_fields.reference_page_id = forms.page_id AND form_fields.collection_kind = 'reference'
+        WHERE forms.reference_code IN ('" . implode("', '", array_map('escape', $codes)) . "')") as $row) {
+        $name = pg_form_reference_label(array('kind' => 'reference', 'reference_page_id' => (int) $row['page_id']), (string) $row['reference_code']);
+
+        if ($name !== null) {
+            $names[(string) $row['reference_code']] = (string) $name;
+        }
     }
 
     return $names;

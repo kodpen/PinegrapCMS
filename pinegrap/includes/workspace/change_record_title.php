@@ -238,6 +238,8 @@ function ws_change_answer_rows($action, $item, $form_id, $limit = 300)
     $to = ($action === 'delete') ? array() : (array) ($item['to'] ?? array());
     $fields = ws_change_form_known($form_id)['fields'];
     $rows = array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_fields.php');
+    $pointed = ws_answers_pointed_names(array_merge(array_values($from), array_values($to)));
 
     // In the form's order, what the form does not know last.
     foreach (array_keys(array_intersect_key($fields, $from + $to) + $from + $to) as $name) {
@@ -247,6 +249,10 @@ function ws_change_answer_rows($action, $item, $form_id, $limit = 300)
         if ($old === $new) {
             continue;
         }
+
+        // The record an answer points at, by its name.
+        $old = $pointed[$old] ?? $old;
+        $new = $pointed[$new] ?? $new;
 
         $row = array('name' => 'answers', 'label' => ws_change_answer_label($fields[$name]['label'] ?? '', $name), 'html' => '')
             // A plain answer as it is stored; one stored as HTML, or that
