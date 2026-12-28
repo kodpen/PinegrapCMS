@@ -13502,6 +13502,7 @@
     "This condition type is not available.": "Bu koşul türü kullanılamıyor.",
     "This confirms that your withdrawal from order #{var:1} reached us. Keep this e-mail: it is your receipt.": "#{var:1} numaralı siparişten cayma beyanınızın bize ulaştığını onaylıyoruz. Bu e-postayı saklayın: alındı belgenizdir.",
     "This connection answers as @claude in the channel. For another agent that answers under its own name, use the Workspace agents row.": "Bu bağlantı kanalda @claude olarak yanıt verir. Kendi adıyla yanıt veren başka bir ajan için Ajanlar satırını kullanın.",
+    "This connection works in another company of {var:1} than before. The customer and supplier cards kept from the earlier one ({var:2}) were set aside, so no invoice is put on them. Read the cards again on the Account sync screen.": "{var:1} bağlantısı artık öncekinden başka bir firmada çalışıyor. Önceki firmadan tutulan müşteri ve tedarikçi kartları ({var:2}) kenara ayrıldı; hiçbir fatura onlara yazılmaz. Kartları Cari eşitleme ekranından yeniden okuyun.",
     "This consultation could not be found, or it is not yours to see.": "Bu danışmanlık talebi bulunamadı ya da görme yetkiniz yok.",
     "This consultation request could not be found, or it is not yours to see.": "Bu ön görüşme talebi bulunamadı ya da görmeye yetkiniz yok.",
     "This consultation request was not found.": "Bu ön görüşme talebi bulunamadı.",

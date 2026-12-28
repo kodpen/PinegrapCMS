@@ -1403,8 +1403,13 @@ if ($_POST) {
 
 				if (!$liveform->check_form_errors()) {
 
-					if (erp_edoc_credentials_save($edoc_code, $edoc_page['posted'], $edoc_page['cleared'])) {
+					if (erp_edoc_credentials_save($edoc_code, $edoc_page['posted'], $edoc_page['cleared'], $edoc_aside)) {
 						$liveform->add_notice(lang(array('string' => 'The {var:1} settings were saved.', 'vars' => h($edoc_label))));
+
+						if ($edoc_aside > 0) {
+							$liveform->add_warning(lang(array('string' => 'This connection works in another company of {var:1} than before. The customer and supplier cards kept from the earlier one ({var:2}) were set aside, so no invoice is put on them. Read the cards again on the Account sync screen.', 'vars' => array(h($edoc_label), (int) $edoc_aside))));
+						}
+
 						log_activity(lang(array('string' => 'changed the {var:1} connection', 'vars' => $edoc_label)), $_SESSION['sessionusername']);
 					} else {
 						$liveform->add_error(lang('The database has not been upgraded yet. Run the software update first.'));
