@@ -18,6 +18,7 @@ module: withdrawals
 
 ## How many pieces are left?
 - `pg_withdrawal_taken()`: statements that are not refused, plus return requests that hold goods. One opened from a statement (`order_returns.withdrawal_id`) is about the same pieces: the larger of the two counts, never both.
+- A statement its returns answered (handled, no staff note) holds only what those returns hold: one closed with nothing sent frees its pieces for a new statement and for Record a Return. Before #22442 they were held for good.
 - Pieces View Order refunded by lines count too (`pg_credit_points_lines_counted()`) and may have answered a statement: again the larger counts; a return that paid money is about other pieces.
 - `ended` is said only where no line's period runs any more; where the lines still open are all taken, `nothing_left`.
 - The other way round, `pg_return_held()` counts what is stated and not refused (`pg_withdrawal_taken_of_order($order_id, false)`, without refunds); with no statement it is one query.

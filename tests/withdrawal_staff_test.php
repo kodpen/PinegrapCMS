@@ -64,6 +64,12 @@ function test_withdrawal_opens_its_return()
 	pg_assert_same(array('withdrawal_missing', 'lines'), $run['without a statement'], 'a return of this source takes nothing without its statement');
 }
 
+function test_withdrawal_return_closed_frees_its_pieces()
+{
+	pg_assert_same(array(array(1, 1), array(1, 1), array(3, 3), array(1, 1)), _withdrawal_staff_run()['answered by its return'],
+		'held by the open return and by a closed one whose parcel left; free once it is closed with nothing sent; held where staff answered with a note');
+}
+
 function test_withdrawal_two_people_at_once()
 {
 	$run = _withdrawal_staff_run();

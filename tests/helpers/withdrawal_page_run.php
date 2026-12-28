@@ -148,7 +148,7 @@ foreach (array(
 	"CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, product_id INT, product_name TEXT, product_title TEXT DEFAULT '', quantity INT, saved_for_later INT DEFAULT 0)",
 	"CREATE TABLE order_returns (id INTEGER PRIMARY KEY, order_id INT, status TEXT, shipped_at INT DEFAULT 0, received_at INT DEFAULT 0, refunded_at INT DEFAULT 0, withdrawal_id INT DEFAULT 0)",
 	"CREATE TABLE order_return_items (return_id INT, order_item_id INT, quantity INT)",
-	"CREATE TABLE order_withdrawals (id INTEGER PRIMARY KEY, order_id INT, user_id INT, name TEXT, email TEXT, whole INT, note TEXT, source TEXT, language TEXT, status TEXT, submitted_at INT, receipt_sent_at INT DEFAULT 0, updated_at INT)",
+	"CREATE TABLE order_withdrawals (id INTEGER PRIMARY KEY, order_id INT, user_id INT, name TEXT, email TEXT, whole INT, note TEXT, source TEXT, language TEXT, status TEXT, staff_note TEXT, submitted_at INT, receipt_sent_at INT DEFAULT 0, updated_at INT)",
 	"CREATE TABLE order_withdrawal_items (id INTEGER PRIMARY KEY, withdrawal_id INT, order_item_id INT, quantity INT)",
 	"CREATE TABLE mail_outbox (id INTEGER PRIMARY KEY, created_at INT, mail_type TEXT, recipient TEXT, status TEXT, attempts INT, properties TEXT)",
 	"CREATE TABLE express_order_pages (page_id INT)",
