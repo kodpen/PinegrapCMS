@@ -60,7 +60,7 @@
 - erp-back-targets.md: ERP detail screens go back to the filtered list they were opened from through send_to (row link, drawer Open in full, reloads, forms); which screens, which are left
 - erp-bank-name-whole-words.md: A bank line names an ERP account only where the account's name stands as whole words (erp_bank_name_places()); what joins a word, what a boundary is, which glued texts are no longer suggested
 - erp-bank-overview.md: Start here for ERP bank statements: from the uploaded file to a recorded line, which file holds which step, and the rules every step keeps
-- erp-bank-statement-column-guess.md: How the column screen of an ERP bank statement comes with its columns chosen: the headings' words, the values, the running balance; what is left unchosen; the date order and the decimal mark
+- erp-bank-statement-column-guess.md: How the column screen of an ERP bank statement comes with its columns chosen: the headings' words, the values, the running balance; what is left unchosen; the date order and the decimal mark [decision: decisions-made-product-419.md]
 - erp-bank-statement-dates.md: Which dates an ERP bank statement may be written in: with separators, 20260923, a month's name long or short in 19 languages; why Croatian names are left out
 - erp-bank-statement-delete.md: A bank statement with no recorded or matched line deletes with its open lines; otherwise refused naming them; a file with no dated amount is refused at upload [decision: decisions-made-product-20.md]
 - erp-bank-statement-letters.md: A letter in the amount's own cell of a bank statement (800,00 D, 1.250,00 CR) or on its running balance (200,00 DR): told from a currency, asked, remembered, never read as the bare number
@@ -68,6 +68,7 @@
 - erp-bank-statement-matching.md: ERP bank statement matching: which till movements a line matches, cancels left out, undoing a match, which tills take a statement.
 - erp-bank-statement-money-side.md: Which way the money of a bank statement went: what a plus means, the Direction column (D/C, B/A, S/H, Af/Bij) and its values, the running balance that holds the taking in, what is remembered
 - erp-bank-statement-suggestions.md: ERP bank statement suggestions worked out once per statement (erp_bank_statement_suggestions): one line per open invoice, the per-line buttons, the count and Record the N suggested lines.
+- erp-bank-statements-hunt-files.md: Bug hunt of bank statement files of several countries (2026-12-28, PR #22500): eight faults in quotes, signs, currency, calendar, digits and rows; what read clean, what was left [decision: decisions-made-product-419.md]
 - erp-bank-statements-hunt.md: Bug hunt of the ERP bank statements (2026-12-17): amounts with T.L., the account a line names, a failed line insert, two builds of one bank account; what read clean.
 - erp-bank-statements.md: ERP bank statement import (4.102): readers (the sheet reader for workbooks), title-block cut, CSV separator, amount sign and decimals; the lines are in erp-bank-statement-lines.md.
 - erp-base-currency-move.md: What a base currency move does in the ERP (BC4; architect, 2026-12-23): every base figure and rate re-expressed at the move's rate, tills, foreign currency switched on, the period lock [decision: decisions-made-product-294.md]
@@ -202,6 +203,7 @@
 - erp-long-lists-hunt.md: Bug hunt of a site ten years old (2026-12-22): 50,000 contacts, 20,000 orders, 18,000 invoices; what was slow or cut without a word in the ERP and was fixed, what read clean, what was left
 - erp-mail-attachments.md: Which files an ERP invoice's e-mail carries and under which names (erp_mail_invoice_attachments()), and what the API's rehearsal of it (erp.invoices.email, X-Dry-Run) names and does not foresee
 - erp-mail-failed-bell.md: The bell notice (mail_failed) of automatic ERP invoice e-mails that did not leave: one names its customer, several ring once with their number, and who sees it [decision: here]
+- erp-make-ledger.md: A make (goods in, other goods out, no recipe) in the stock ledger: tables erp_makes, erp_make_items, kinds make_out, make_in, make_undo, the average cost, undoing, Opening costs [decision: decisions-made-product-417.md, decisions-made-schema-138.md]
 - erp-manual-invoice-draft-issue.md: Manual ERP invoices: files and endpoints, the draft boundary (_D series, no number), the issue transaction and its refusals, what may change after issue, invoice_manual.php functions, FX drafts.
 - erp-manual-invoice-form-and-snapshot.md: Manual invoice form mechanics (lines[n][field] arrays, template row, JS vs PHP totals), the account snapshot columns (4.51, 4.64 district and postcode) and extra document data.
 - erp-manual-invoice-hunt.md: The bug hunt of the ERP invoice typed by hand (PR #16167): a purchase order or late fee draft switched side, a due date left on the old account's term; what read clean, what was left [decision: here]
@@ -221,6 +223,7 @@
 - erp-notice-texts.md: ERP bell rows keep their own words as a key (walk-in sale, web store, why an order was not invoiced), so each reader reads them in their own language; adding a refusal reason
 - erp-number-input-and-display.md: How the ERP reads typed quantities, amounts and rates and writes figures back: decimal comma by store country, separators by panel language, percent text, CSV delimiter, paper size.
 - erp-numbers-archive-hunt.md: The bug hunt of ERP document numbers, kept copies, VAT withholding and the e-Fatura threshold (2026-12-22, PR #17596): what it fixed, what read clean, what was left
+- erp-on-behalf-hunt.md: Bug hunt of the mark "Paid on the customer's behalf" (on_behalf), 2026-12-28, from its writers to its reports: two faults fixed, what read clean, what was left [decision: decisions-made-product-418.md]
 - erp-on-behalf-mark.md: The mark "Paid on the customer's behalf" (on_behalf) on invoice lines, products, expenses and expense categories; whose mark counts, which side keeps its tax, what a caller without the field does [decision: here]
 - erp-on-behalf-paper.md: The printed invoice and quote (PDF, e-mail) group lines marked "Paid on the customer's behalf" (on_behalf) last with a subtotal; template tokens, page breaks, custom templates
 - erp-on-behalf-reports.md: How Profit and loss, Profitability, an order's Profit card, the VAT report, the accountant's file and the API's reports treat a line or an expense marked "Paid on the customer's behalf" (on_behalf)

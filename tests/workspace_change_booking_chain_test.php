@@ -208,7 +208,7 @@ function test_workspace_change_booking_chain_says_no_address()
 	pg_assert_false(strpos(json_encode($said), 'Ada') !== false, $said['body']);
 	pg_assert_false(strpos(json_encode($said), 'ada@') !== false, $said['body']);
 	pg_assert_contains('not taken back', ws_booking_chain_warning('email', 21, array()));
-	pg_assert_same('', ws_booking_chain_warning('update', 21, array('status' => 'confirmed')));
+	pg_assert_same('', ws_booking_chain_warning('update', 21, array('status' => 'done')));
 	pg_assert_same('the link was sent again', ws_change_chain_does(array('record_type' => 'booking', 'action' => 'email')));
 }
 
@@ -219,4 +219,35 @@ function test_workspace_change_booking_chain_guide_says_nothing_was_paid()
 
 	pg_assert_contains('without an order_id nothing was paid for it: say so, propose the cancellation alone, look for no order and ask for no number', $guide);
 	pg_assert_contains('say that the customer gets the e-mail, never write the address', $guide);
+}
+
+// A booking made or confirmed writes to its customer at the press, so the
+// card says it first, as it does of a cancellation.
+function test_workspace_change_booking_chain_says_a_confirmation_is_mailed()
+{
+	$ran = workspace_change_booking_chain_test_scene('
+foreach (array("pg_booking_message_action", "pg_booking_message_ways", "pg_booking_message_ways_now", "pg_booking_message_ahead_text") as $name) { eval(pg_test_function_text("includes/fn/booking_messages.php", $name)); }
+function pg_privacy_shown_address($address) { return $address; }
+function pg_booking_flow_mails($action) { return false; }
+$GLOBALS["pdo"]->exec("CREATE TABLE bookings (id INT, name TEXT, email TEXT, phone TEXT, user_id INT, status TEXT, end_at INT)");
+db("INSERT INTO bookings VALUES (31, \'Ada\', \'ada@example.com\', \'\', 0, \'requested\', 0), (32, \'Ada\', \'ada@example.com\', \'\', 0, \'held\', 0), (33, \'Ada\', \'ada@example.com\', \'\', 0, \'confirmed\', 0), (34, \'Bo\', \'\', \'\', 0, \'requested\', 0)");
+$new = array("name" => "Ada", "email" => "ada@example.com");
+$out = array();
+foreach (array("made confirmed" => array("create", 0, array("status" => "confirmed") + $new), "made as a request" => array("create", 0, array("status" => "requested") + $new), "made without an address" => array("create", 0, array("status" => "confirmed", "name" => "Ada")),
+	"request confirmed" => array("update", 31, array("status" => "confirmed")), "hold confirmed" => array("update", 32, array("status" => "confirmed")), "confirmed already" => array("update", 33, array("status" => "confirmed")), "no address" => array("update", 34, array("status" => "confirmed")), "done" => array("update", 31, array("status" => "done"))) as $case => $one) {
+	$row = array("record_type" => "booking", "action" => $one[0], "record_id" => $one[1], "fields" => json_encode(array_map(function ($name, $to) { return array("name" => $name, "from" => null, "to" => $to); }, array_keys($one[2]), $one[2])));
+	$out[$case] = array(ws_booking_chain_warning($one[0], $one[1], $one[2]), in_array("mail", array_column(ws_change_chain_marks($row, ws_change_types()), "key"), true));
+}
+return $out;');
+
+	if ($ran === null) {
+		return;
+	}
+
+	$told = 'The customer is told by e-mail.';
+	$untold = 'The customer gets no e-mail or text about this. Please tell them yourself.';
+	pg_assert_same(array(
+		'made confirmed' => array($told, true), 'made as a request' => array('', false), 'made without an address' => array($untold, false),
+		'request confirmed' => array($told, true), 'hold confirmed' => array($told, true), 'confirmed already' => array('', false), 'no address' => array($untold, false), 'done' => array('', false),
+	), $ran['out'], json_encode($ran));
 }

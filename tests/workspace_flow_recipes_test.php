@@ -176,7 +176,7 @@ function test_workspace_flow_recipes_hidden_from_the_person()
 	$list = workspace_flow_recipes_test_by_key(array('events' => $events, 'starts' => array('manual'), 'site' => workspace_flow_recipes_test_site(array('events' => array_keys($events)))));
 
 	pg_assert_same(array('booking_tell', 'task_and_tell', 'hand_task'), array_keys($list), 'the rest wait for what the person may not see');
-	pg_assert_same('event:booking.confirmed', $list['booking_tell']['start'], 'the first of its starts they have');
+	pg_assert_same('event:booking.confirmed', $list['booking_tell']['start'], 'its start');
 	pg_assert_same('', $list['task_and_tell']['start'], 'chosen in the dialog');
 }
 

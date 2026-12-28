@@ -178,17 +178,23 @@ function pg_import_contact_lengths()
 
 /**
  * Why the writer skips a contact item, '' when it writes it: a row naming
- * nobody, or an address an existing contact holds. The dry run asks it too.
+ * nobody, or an address an existing contact holds. The dry run asks it too,
+ * and there also of the contacts the file named before.
  *
  * @param array $item
+ * @param array $import
  * @return string
  */
-function pg_import_precheck_contact($item)
+function pg_import_precheck_contact($item, $import = array())
 {
     $values = pg_import_contact_values((array) ($item['data'] ?? array()), pg_import_contact_lengths());
 
     if (($values['email_address'] === '') && ($values['first_name'] === '') && ($values['last_name'] === '') && ($values['mobile_phone'] === '')) {
         return lang('The row names nobody.');
+    }
+
+    if (pg_import_check_address_held($import, 'contact', $values['email_address'])) {
+        return lang('A row before it in the file has the same e-mail address.');
     }
 
     if (pg_contact_of_address($values['email_address']) > 0) {

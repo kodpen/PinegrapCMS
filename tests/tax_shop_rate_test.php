@@ -124,6 +124,54 @@ function test_tax_shop_rate_other_shops_stay()
 	pg_assert_same('none', tax_shop_rate_test_expect(array('country' => 'DE'), $none, 'Germany, no zone, the switch off')['key'], 'the switch off: the key as before');
 }
 
+// Zones drawn by state: the rate of the shop's own state, as a buyer there
+// pays it, never the oldest zone's ('zone', what no state answers).
+function test_tax_shop_rate_of_the_shops_own_state()
+{
+	$shop = array('country' => 'US', 'zone' => '20.000', 'states' => array('TX' => '20.000', 'NY' => '8.875', 'OR' => false), 'currency' => 'USD');
+	$figures = function ($gross, $rate) {
+		return array('standard' => array($gross, $rate), 'own' => array(($rate > 0) ? 11000 : 10000, ($rate > 0) ? 10 : 0), 'untaxed' => array(10000, 0));
+	};
+
+	$york = tax_shop_rate_test_expect(array('state' => 'NY') + $shop, $figures(10888, 8.875), 'New York');
+	pg_assert_same('8.875', $york['key'], 'the listings are sent again');
+	pg_assert_same('8.875', $york['store_zone'], 'the counter sale says the same');
+
+	pg_assert_same('8.875', tax_shop_rate_test_run(array('state' => 'new york') + $shop)['store_zone'], 'the state by its name');
+	pg_assert_same('20.000', tax_shop_rate_test_run(array('state' => 'Any State') + $shop)['store_zone'], 'a state the country does not have is none');
+
+	$oregon = tax_shop_rate_test_expect(array('state' => 'OR') + $shop, $figures(10000, 0), 'a state in no zone');
+	pg_assert_same('none', $oregon['key'], 'no tax is an answer too');
+	pg_assert_false($oregon['store_zone'], 'and the counter sale charges none');
+
+	$unset = tax_shop_rate_test_expect($shop, $figures(12000, 20), 'no state set: as before');
+	pg_assert_same('20.000', $unset['key'], 'no state set: the key as before');
+}
+
+// System Status asks for the state where the zones are drawn by it.
+function test_tax_shop_rate_state_missing()
+{
+	pg_assert_true(pg_shop_state_missing(true, true, '', 2), 'zones by state, no state');
+	pg_assert_false(pg_shop_state_missing(true, true, 'NY', 2), 'the state is known');
+	pg_assert_false(pg_shop_state_missing(true, true, '', 0), 'one zone for the country');
+	pg_assert_false(pg_shop_state_missing(false, true, '', 2), 'the shop off');
+	pg_assert_false(pg_shop_state_missing(true, false, '', 2), 'tax off');
+}
+
+// The note before and after a send caused by reading the shop's own state.
+function test_tax_shop_rate_state_note()
+{
+	pg_assert_true(mp_pricing_tax_from_state('20.000', '8.875', '20.000'), 'the oldest zone was sent, the own state charges');
+	pg_assert_true(mp_pricing_tax_from_state('20.000', 'none', '20.000'), 'a state without tax');
+	pg_assert_false(mp_pricing_tax_from_state('8.500', '8.875', '20.000'), 'the own zone\'s rate was changed by hand');
+	pg_assert_false(mp_pricing_tax_from_state('8.875', '8.875', '20.000'), 'nothing moved');
+	pg_assert_false(mp_pricing_tax_from_state('20.000', '20.000', '20.000'), 'the own state is the oldest zone');
+	pg_assert_false(mp_pricing_tax_from_state('20.000 in', '8.875 in', '20.000 in'), 'prices with tax are sent as they are');
+	pg_assert_false(mp_pricing_tax_from_state(null, '8.875', '20.000'), 'nothing was sent before');
+	pg_assert_false(mp_pricing_tax_from_state('20.000', '', ''), 'tax switched off');
+	pg_assert_false(mp_pricing_tax_from_state('20.000', '19.000/7.000', '20.000'), 'the list has its own note');
+}
+
 // System Status names a shop that charges tax and gives its own buyers none.
 function test_tax_shop_rate_zone_missing()
 {

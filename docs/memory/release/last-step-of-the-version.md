@@ -8,6 +8,11 @@ description: The last migration step of 2026.11.0 (11.0.454): notes of features 
 - A shop with the new Stripe or PayPal Checkout set up (`connect_apps`) also reads that its webhook needs the event for a failed refund (#21172). 2026.4.10 had neither webhook, so this reaches sites of an earlier beta.
 - It calls `pg_search_index_rebuild_soon()` and `pg_page_cache_bump()` once each, behind `function_exists()`. It has no schema change.
 
+## Which notes still wait for their feature?
+- #20547: "Accounting: goods can be made from other goods: what goes in leaves the stock at its cost, and what comes out takes that cost. The stock moves you already have stay as they are."
+- #22526: "Products: a product can say what it contains, and its price per kilo, litre, metre or piece then stands beside its price. No product has a content yet."
+- The job that makes the feature usable adds its line to `upgrade_2026_11_0_version_end()`, through `lang()` with its Turkish, and takes it out of here. That is no step of its own. A new schema step that comes before its feature writes its sentence here too.
+
 ## Why does it stand behind every other step?
 - What a page shows may change with any step, so the index and the kept pages are made anew after all of them. `pg_page_cache_bump()` needs `config.page_cache_generation` (11.0.29) and does nothing before it.
 - A new step of 2026.11.0 goes in front of it; `tests/version_end_step_test.php` fails otherwise.

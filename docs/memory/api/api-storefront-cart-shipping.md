@@ -12,6 +12,7 @@ module: ship_to_choice
 ## Which address is used?
 - The list takes one in the query, or the recipient's own when no `country` is sent. The choice takes a whole address and writes it with the method.
 - The tax in `totals` follows the recipients' addresses at once (`pg_cart_tax_lines_today()`); `tax_estimated` stays true until the checkout's tax pass.
+- A state is taken by its code or name and kept as the code; one the store does not list for a country whose states it lists is 422 `state`, here and for the bill (`api_storefront_cart_state()`): it would be taxed and shipped as the whole country is.
 
 ## What if the cart goes to several recipients?
 - The API adds every product for the buyer. A cart filled on the website may have more: each is in `recipients[]`, and `recipient_id` is then required (422).
@@ -27,6 +28,7 @@ module: ship_to_choice
 ## What is not asked?
 - The address check of the US postal service and the page's custom shipping form.
 - Nothing is copied into the customer's address book.
+- The salutation, the district and the address type. What a recipient has of them from the website stays only for the same person and the same place (`api_storefront_cart_address_kept()`), else it would go on another address's label (#22535).
 
 ## Tests?
 - `tests/api_storefront_cart_test.php` (answers and routes), `tests/storefront_cart_totals_test.php` (two addresses), `tests/ship_to_choice_test.php` (the write).

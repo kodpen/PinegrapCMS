@@ -69,6 +69,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_move_html.php');
 
 // The block "Proof" of each line.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proof_panel.php');
+// The certificates behind a tax-exempt order.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_exemption_order.php');
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/parasut.php');
 
@@ -569,6 +571,7 @@ if (!$_POST) {
     $order_outside_note = pg_vat_outside_note(pg_vat_order_outside_countries($id));
 
     $order_tax_exempt_shown = pg_vat_order_tax_exempt_shown($order_vat_row);
+    $order_certificates = $order_tax_exempt_shown ? pg_order_certificates($id) : null;
     $order_vat_id = pg_vat_id_shown($order_vat_id);
 
     if ($order_tax_exempt_shown) {
@@ -3207,7 +3210,7 @@ if (!$_POST) {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_edit.php');
     $output_billing_rows = pg_order_tax_view_rows($head_order, array('tax_number' => $contact_tax_number, 'tax_office' => $contact_tax_office))
         . pg_order_view_kv(lang('EU VAT ID'), (($order_vat_note !== '') ? h($order_vat_id) . '<span class="pg-kv-note">' . h($order_vat_note) . '</span>' : ''))
-        . ($order_tax_exempt_shown ? pg_order_view_kv(lang('Tax-Exempt'), $tax_exempt) : '')
+        . ($order_tax_exempt_shown ? pg_order_view_kv(lang('Tax-Exempt'), $tax_exempt . pg_order_certificates_html($order_certificates)) : '')
         . pg_order_view_kv(lang('Tax'), h($order_outside_note))
         . pg_order_view_kv(lang('PO Number'), h($po_number))
         . pg_order_view_kv(lang('Salutation'), h($billing_salutation))
@@ -3271,7 +3274,7 @@ if (!$_POST) {
         'title' => pg_order_view_head_title($order_number, $id),
         'copy' => (string) $order_number,
         'copy_label' => lang('Copy the order number'),
-        'pills' => array($head_states['order'], $head_states['payment'], $head_states['shipping'], pg_order_proof_head_pill($id)),
+        'pills' => array($head_states['order'], $head_states['payment'], $head_states['shipping'], pg_order_proof_head_pill($id), ($order_certificates === array()) ? array(lang('No certificate on file'), 'amber') : null),
         'meta' => array(
             $order_date,
             lang(h(ucwords($order_type))),
@@ -3954,6 +3957,12 @@ if (!$_POST) {
         $restored_key_code = pg_order_key_code_elsewhere_text($order_id);
         if ($restored_key_code !== '') {
             $liveform->add_warning(h($restored_key_code));
+        }
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_staff.php');
+        $restored_withdrawal = pg_withdrawal_restored_text($order_id);
+        if ($restored_withdrawal !== '') {
+            $liveform->add_warning(h($restored_withdrawal));
         }
 
         // The restore stands without the e-mail to the customer; staff tell

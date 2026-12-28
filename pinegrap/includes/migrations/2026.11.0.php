@@ -436,6 +436,10 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_ws_profile_past();        // 11.0.447
 	upgrade_2026_11_0_page_trouble_kinds();     // 11.0.448
 	upgrade_2026_11_0_booking_service_place();  // 11.0.449
+	upgrade_2026_11_0_record_likes();           // 11.0.450
+	upgrade_2026_11_0_ws_site_keeper_wakes();   // 11.0.451
+	upgrade_2026_11_0_erp_makes();              // 11.0.452
+	upgrade_2026_11_0_product_content();        // 11.0.453
 	upgrade_2026_11_0_version_end();            // 11.0.454
 
 }
@@ -16221,6 +16225,136 @@ function upgrade_2026_11_0_booking_service_place() {
 	install_add_column('booking_services', 'place', "VARCHAR(255) NOT NULL DEFAULT ''");
 
 	install_note(lang('Bookings: a service can be given its own place in Settings, Bookings. Its bookings name it in the e-mails, on the booking page and in the calendar file; a service without one names the organization address, as before.'));
+
+}
+
+// 11.0.450 - A signed-in member's like of a record (includes/fn/
+// record_likes.php, record_like.php). record_likes holds one row a member and
+// record (forms.id); the primary key counts a record's likes, idx_user finds
+// an account's for its data export and its deletion. No data is moved.
+function upgrade_2026_11_0_record_likes() {
+
+	install_create_table('record_likes', "CREATE TABLE record_likes (
+		form_id           INT UNSIGNED NOT NULL,
+		user_id           INT UNSIGNED NOT NULL,
+		created_timestamp INT UNSIGNED NOT NULL DEFAULT 0,
+		PRIMARY KEY (form_id, user_id),
+		KEY idx_user (user_id, created_timestamp)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+}
+
+// 11.0.451 - ws_site_keeper_wakes: the single wakes a run of the Site keeper
+// sets for its own duty (includes/workspace/site_keeper_single_wakes.php).
+// living is 1 while a wake waits and NULL after, so the unique key lets one
+// wait for a matter (the md5 of the duty and what it is about) and keeps the
+// ended ones. outside says that the note was written after words from outside
+// the team; chain counts the single wakes that led to it. status is waiting,
+// taken, ran, removed or dropped.
+function upgrade_2026_11_0_ws_site_keeper_wakes() {
+
+	install_create_table('ws_site_keeper_wakes', "CREATE TABLE ws_site_keeper_wakes (
+		id          INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		keeper_id   INT UNSIGNED NOT NULL DEFAULT 0,
+		duty        VARCHAR(30) NOT NULL DEFAULT '',
+		matter      CHAR(32) NOT NULL DEFAULT '',
+		living      TINYINT UNSIGNED NULL DEFAULT 1,
+		chain       TINYINT UNSIGNED NOT NULL DEFAULT 0,
+		note        VARCHAR(500) NOT NULL DEFAULT '',
+		outside     TINYINT UNSIGNED NOT NULL DEFAULT 0,
+		due_at      INT UNSIGNED NOT NULL DEFAULT 0,
+		status      VARCHAR(12) NOT NULL DEFAULT 'waiting',
+		job_id      INT UNSIGNED NOT NULL DEFAULT 0,
+		run_id      INT UNSIGNED NOT NULL DEFAULT 0,
+		created_at  INT UNSIGNED NOT NULL DEFAULT 0,
+		taken_at    INT UNSIGNED NOT NULL DEFAULT 0,
+		ended_at    INT UNSIGNED NOT NULL DEFAULT 0,
+		ended_by    INT UNSIGNED NOT NULL DEFAULT 0,
+		PRIMARY KEY (id),
+		UNIQUE KEY uq_matter (keeper_id, matter, living),
+		KEY idx_due (status, due_at)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+	install_note(lang('The Site keeper can keep the times it asks to be woken at once more.'));
+
+}
+
+// 11.0.452 - a make: goods that go in leave the stock at their average cost
+// and the goods that come out enter it with the sum of those
+// (erp_stock_record(), includes/erp/stock.php). erp_makes is the entry,
+// erp_make_items a row for each product in it: direction 'out' left the stock
+// and went into the make, 'in' came out of it; cost_total is in the base
+// currency's minor units. The moves are erp_stock_moves rows of three kinds of
+// their own whose line_id is the erp_make_items row. The kinds come after the
+// old ones, so no row is rewritten. Nothing writes a make yet, so the step
+// leaves no note.
+function upgrade_2026_11_0_erp_makes() {
+
+	install_create_table('erp_makes', "CREATE TABLE erp_makes (
+		id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		make_date DATE NOT NULL DEFAULT '0000-00-00',
+		status ENUM('done','cancelled') NOT NULL DEFAULT 'done',
+		share_by ENUM('quantity','weight') NOT NULL DEFAULT 'quantity',
+		note VARCHAR(255) NOT NULL DEFAULT '',
+		cancel_reason VARCHAR(255) NOT NULL DEFAULT '',
+		created_by INT UNSIGNED NOT NULL DEFAULT 0,
+		created_at INT UNSIGNED NOT NULL DEFAULT 0,
+		cancelled_by INT UNSIGNED NOT NULL DEFAULT 0,
+		cancelled_at INT UNSIGNED NOT NULL DEFAULT 0,
+		PRIMARY KEY (id),
+		KEY idx_date (make_date, id)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+	install_create_table('erp_make_items', "CREATE TABLE erp_make_items (
+		id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		make_id INT UNSIGNED NOT NULL DEFAULT 0,
+		product_id INT UNSIGNED NOT NULL DEFAULT 0,
+		direction ENUM('out','in') NOT NULL DEFAULT 'out',
+		product_name VARCHAR(255) NOT NULL DEFAULT '',
+		quantity DECIMAL(15,4) NOT NULL DEFAULT 0,
+		cost_total BIGINT NOT NULL DEFAULT 0,
+		sort SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+		PRIMARY KEY (id),
+		KEY idx_make (make_id, sort),
+		KEY idx_product (product_id)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+	$kind = install_column_info('erp_stock_moves', 'kind');
+
+	if (!is_array($kind)) {
+
+		install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => 'erp_stock_moves.kind')));
+
+	} elseif (strpos((string) $kind['Type'], "'make_undo'") !== false) {
+
+		install_skipped(lang(array('string' => '{var:1} already exists', 'vars' => 'erp_stock_moves.kind make_undo')));
+
+	} else {
+
+		install_modify_column('erp_stock_moves', 'kind', "ENUM('purchase','sale','purchase_return','sales_return','cancel','make_out','make_in','make_undo') NOT NULL DEFAULT 'purchase'");
+
+	}
+
+}
+
+// 11.0.453 - products.content_amount and content_unit: what one of a product
+// contains, for its price per kilo, litre, metre or piece
+// (includes/fn/unit_price.php). NULL and '' are no content, which every
+// product there has.
+function upgrade_2026_11_0_product_content() {
+
+	$columns = array(
+		'content_amount' => "DECIMAL(12,4) NULL DEFAULT NULL",
+		'content_unit'   => "VARCHAR(16) NOT NULL DEFAULT ''",
+	);
+
+	if (!install_add_columns_instant('products', $columns)) {
+
+		foreach ($columns as $column => $definition) {
+			install_add_column('products', $column, $definition);
+		}
+
+	}
 
 }
 

@@ -6,7 +6,7 @@ module: image_editor
 
 ## What does the Adjust tool offer?
 - Two tabs (Adjustments, Filters) on the tab line (`.pgie-subtabs`). Sliders: brightness, contrast, saturation, exposure, temperature, and under Details gamma, vignette (0-100), sharpen (0-100); the others -100 to 100, 0 changes nothing. Each is a slider row (name, track, a value that can be typed).
-- A double click sets it to 0; one drag or one typed value is one undo step (letting go ends it). Details is a folded part under them. Reset, while anything is set, is the action in the head of the sliders' (or the filter tiles') part and clears the adjustments and the filter; an Adjust inside layer has no Reset (CP2 #16261).
+- A double click sets it to 0; one drag or one typed value is one undo step (letting go ends it). Details is a folded part under them. Reset, while anything is set (asked again when a slider is let go), is the action in the head of the sliders' (or the filter tiles') part and clears the adjustments and the filter; an Adjust inside layer has no Reset (CP2 #16261).
 - Filters (none, mono, sepia, cool, warm, fade, vivid, noir, chrome) are fixed values of the same numbers, added to the sliders' and kept in range (`colorValues()`); the document keeps `adjust` and `filter` apart. The tiles show the picture with each filter over the current sliders, drawn with `applyColor()` on a small canvas.
 - Under them the Duotone group, a filter of two colours (`filter: 'duotone'`, `duo`): `image-editor-duotone.md`.
 

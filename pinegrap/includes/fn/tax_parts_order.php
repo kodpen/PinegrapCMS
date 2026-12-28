@@ -294,7 +294,7 @@ function pg_order_tax_lines_settled(array $order, array $lines, $step = 1)
     $include = $order['prices_include_tax'] ?? 0;
     $discount = max(0, (int) ($order['discount'] ?? 0));
     $taxes = pg_order_line_charged_taxes($lines, $discount, (int) ($order['tax'] ?? 0), $step, $include);
-    $shares = pg_order_discount_shares($discount, $lines);
+    $shares = pg_order_discount_shares($discount, $lines, $step);
 
     foreach ($lines as $id => $line) {
         $lines[$id]['parts'] = pg_tax_parts_share($line['parts'], $taxes[$id], $step);

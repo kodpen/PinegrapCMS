@@ -1122,9 +1122,16 @@ function pg_stock_move_refs(array $refs, $user)
     }
 
     if ($ids['moves']) {
-        foreach ((array) db_items("SELECT m.id, m.invoice_id, i.full_number FROM erp_stock_moves m
-            INNER JOIN erp_invoices i ON i.id = m.invoice_id
-            WHERE m.id IN (" . implode(',', $ids['moves']) . ")") as $row) {
+        foreach ((array) db_items("SELECT m.id, m.kind, m.invoice_id, i.full_number FROM erp_stock_moves m
+            LEFT JOIN erp_invoices i ON i.id = m.invoice_id
+            WHERE m.id IN (" . implode(',', $ids['moves']) . ") AND (i.id IS NOT NULL OR m.invoice_id = 0)") as $row) {
+            // A make's move names no invoice; its kind says what it was.
+            if ((int) $row['invoice_id'] === 0) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+                $out['erp:' . (int) $row['id']] = array('text' => erp_stock_kinds()[(string) $row['kind']] ?? (string) $row['kind'], 'url' => '');
+                continue;
+            }
+
             $out['erp:' . (int) $row['id']] = $may
                 ? array('text' => lang('Invoice') . ' ' . (((string) $row['full_number'] !== '') ? $row['full_number'] : '#' . (int) $row['invoice_id']), 'url' => 'edit_erp_invoice.php?id=' . (int) $row['invoice_id'])
                 : array('text' => lang('Invoice'), 'url' => '');

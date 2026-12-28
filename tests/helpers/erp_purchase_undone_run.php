@@ -11,6 +11,9 @@
  *   array('give back', return id, array(parent line id => quantity))
  *   array('sell', invoice id, array(line id => array(product, quantity))), array('count', product, units)
  *   array('cancel', document id), array('sql', statement), array('switch', 0 or 1)
+ *   array('make', make id, array(item id => array(product, quantity)) of what went in,
+ *     array(item id => array(product, quantity, cost, or null for the sum of what went in)))
+ *   array('undo make', make id), for tests/erp_make_ledger_test.php
  *   array('history', seed, moves, most units a purchase brings): product 1
  *     bought and sold at random, nothing undone
  * With 'whole' every step gives the cost rows and the moves as they are stored;
@@ -45,6 +48,7 @@ foreach (array(
     'erp_invoices' => 'id INTEGER PRIMARY KEY, direction DEFAULT \'purchase\', doc_type DEFAULT \'invoice\', order_id INTEGER DEFAULT 0, issue_date, currency DEFAULT \'TRY\', exchange_rate REAL DEFAULT 1',
     'erp_invoice_items' => 'id INTEGER PRIMARY KEY, invoice_id INTEGER, line_no INTEGER DEFAULT 1, product_id INTEGER, quantity REAL, line_total INTEGER DEFAULT 0, discount_amount INTEGER DEFAULT 0, parent_line_id INTEGER DEFAULT 0',
     'erp_invoice_item_components' => 'id INTEGER PRIMARY KEY, invoice_id INTEGER, line_id INTEGER, product_id INTEGER, quantity INTEGER',
+    'erp_make_items' => 'id INTEGER PRIMARY KEY, make_id INTEGER, product_id INTEGER, direction, quantity REAL',
     'supplier_feed_items' => 'product_id INTEGER, active INTEGER DEFAULT 1, dismissed INTEGER DEFAULT 0',
     'orders' => 'id INTEGER PRIMARY KEY, status DEFAULT \'complete\', order_date INTEGER DEFAULT 0',
     'order_items' => 'id INTEGER PRIMARY KEY, order_id INTEGER, product_id INTEGER, quantity INTEGER, saved_for_later INTEGER DEFAULT 0',
@@ -226,6 +230,25 @@ foreach ($shop['steps'] as $number => $step) {
         $pdo->exec('INSERT INTO erp_stock_count_items VALUES (last_insert_rowid(), ' . (int) $id . ')');
     } elseif ($what === 'cancel') {
         erp_stock_post_cancel($id);
+    } elseif ($what === 'make') {
+        $sum = 0;
+
+        foreach (array('out' => $step[2], 'in' => $step[3]) as $direction => $lines) {
+            foreach ($lines as $line => $made) {
+                $pdo->prepare('INSERT INTO erp_make_items (id, make_id, product_id, direction, quantity) VALUES (?, ?, ?, ?, ?)')
+                    ->execute(array($line, $id, $made[0], $direction, $made[1]));
+                erp_stock_record(array('product_id' => $made[0], 'invoice_id' => 0, 'line_id' => $line, 'kind' => 'make_' . $direction, 'direction' => $direction,
+                    'quantity' => $made[1], 'cost_total' => ($direction === 'out') ? null : ($made[2] ?? $sum), 'stock_wanted' => erp_stock_whole($made[1]), 'doc_date' => $date));
+            }
+
+            $sum = (int) db_value("SELECT SUM(m.cost_total) FROM erp_stock_moves m INNER JOIN erp_make_items i ON i.id = m.line_id AND i.make_id = " . (int) $id . " WHERE m.kind = 'make_out'");
+        }
+    } elseif ($what === 'undo make') {
+        foreach (db_items("SELECT m.* FROM erp_stock_moves m INNER JOIN erp_make_items i ON i.id = m.line_id AND i.make_id = " . (int) $id . "
+            WHERE m.kind IN ('make_out', 'make_in') ORDER BY m.id") as $move) {
+            erp_stock_record(array('kind' => 'make_undo', 'direction' => ($move['direction'] === 'in') ? 'out' : 'in', 'cost_total' => (int) $move['cost_total'],
+                'unit_cost' => erp_price_exact($move, 'unit_cost'), 'reverses_id' => (int) $move['id'], 'doc_date' => $date) + $move);
+        }
     } elseif ($what === 'switch') {
         $shop['documents_on'] = $id;
     } else {

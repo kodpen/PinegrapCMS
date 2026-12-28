@@ -97,6 +97,7 @@ function test_privacy_erase_account_takes_what_a_deleted_account_takes()
 		'pg_signin_identities_forget' => 'user_identities',
 		'pg_wishlist_forget_user'    => 'wishlist_items',
 		'pg_comment_likes_forget_user' => 'comment_likes',
+		'pg_record_likes_forget_user' => 'record_likes',
 		'pg_stock_notify_forget_user' => 'stock_notify',
 		'pg_site_push_forget_user'   => 'site_push_subscription',
 		'pg_data_site_forget_user'   => 'ws_wtable_site_people',

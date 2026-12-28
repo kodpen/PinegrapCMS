@@ -23,6 +23,7 @@ module: calendar
 
 ## How is a repeat written?
 - `pg_calendar_event_rrule()` (pure) gives the same dates as `pg_calendar_occurrence_date()`, which the event page uses for an occurrence: COUNT is the stored repeat count plus one; a daily repeat on chosen days names them (`FREQ=DAILY;BYDAY=MO,WE,FR`); a monthly repeat on the 29th to 31st is `BYMONTHDAY=d,-1;BYSETPOS=1` (the month's last day when it has no such date), 29 February yearly the same with `BYMONTH=2`; the fifth weekday of a month is `BYDAY=-1..`.
+- A daily repeat whose first date is on a day it does not name (Friday the 13th, then Mondays and Wednesdays; the form allows it) names that day too, and `pg_calendar_event_rrule_extra_dates()` gives the Fridays in between as EXDATE, counted in COUNT (#22477). Before, DTSTART was outside its own rule: a calendar could drop the first date and add one after the last.
 - Before the calendar events hunt every daily repeat was a bare `FREQ=DAILY` (a weekday class showed on weekends in the visitor's calendar and ended early), and a 31st monthly event skipped every shorter month.
 
 ## Is a removed occurrence left out?

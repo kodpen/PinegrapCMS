@@ -11,7 +11,7 @@ description: ERP tax captions (erp_tax_label, config.erp_tax_name), the zone rat
 
 ## Which rate does a product without its own rate get?
 - The ERP answers as the checkout does for the same address (owner poll 29, TZ2): a state no zone names takes the whole-country zone's rate where there is one, 0 where there is none (`commerce/zone-whole-country.md`).
-- Sold from the store: `erp_store_zone_rate()` = `get_tax_rate_for_address(store country, erp_store_tax_state())`, the store's state (`ORGANIZATION_STATE`) whenever the site knows it. `erp_default_tax_rate()` is the same as a float. Core `get_default_tax_rate()` is not changed for this.
+- Sold from the store: `erp_store_zone_rate()` = `pg_shop_zone_rate()`, the zone of the store's country and its state (`ORGANIZATION_STATE`) whenever the site knows it, as core `get_default_tax_rate()` (`commerce/shop-own-tax-rate.md`). `erp_default_tax_rate()` is the same as a float.
 - Sold to an account: `erp_account_zone_rate($account_id)` through the pure `erp_account_zone_rate_source()`: no country on the card → the store's rate; a state the site knows → the lookup; no known state where the country is drawn by state only → the store's rate at home with no state typed, else 0; otherwise the lookup.
 - `erp_zone_state($state, $country)`: the code of the country's state with that code or name, '' when unknown. Before TZ2 it returned a code only when a zone named the state.
 - `erp_country_has_state_zones()`: drawn by state only, some state in a zone and no whole-country zone (pure `erp_zone_drawn_by_state()`). Tests: `tests/erp_tax_zone_rate_test.php`.

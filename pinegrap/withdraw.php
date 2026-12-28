@@ -101,7 +101,7 @@ if ($posted) {
 
     } elseif (isset($_POST['order_number'])) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/guest_order_lookup.php');
-        $lookup = pg_guest_order_lookup($_POST['order_number'], pg_email_address_pasted(trim((string) ($_POST['email_address'] ?? ''))));
+        $lookup = pg_guest_order_lookup($_POST['order_number'], pg_email_address_pasted(trim((string) ($_POST['email_address'] ?? ''))), pg_withdrawal_lookup_many_text());
 
         if ($lookup['order_id'] > 0) {
             $_SESSION['software']['withdrawals'] = pg_withdrawal_session_with($held, 'orders', $lookup['order_id'], $now);

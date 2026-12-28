@@ -221,7 +221,7 @@ function ws_bulk_orders_does($action, $order, $fields)
             $parts[] = !empty($values[$name]) ? ws_change_show('order', $name, $values[$name], 80) : '';
         }
 
-        $parts[] = ws_order_ship_mail_warning($order['id']);
+        $parts[] = ws_order_ship_mail_warning($order['id'], (int) ($values['address_id'] ?? 0));
     }
 
     return implode(' · ', array_filter(array_map('strval', $parts), 'strlen'));

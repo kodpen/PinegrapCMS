@@ -1,10 +1,16 @@
 ---
 name: columns-ahead-of-their-readers
-description: Columns 2026.11.0 added before the code that reads them (none waits any more), why they came in one PR, and what a dropped job takes out before a release
+description: What 2026.11.0 adds before the code that reads it (a product's content, makes, record likes), why columns came in one PR, and what a dropped job takes out before a release
 ---
 
 ## Which columns of 2026.11.0 are there before the code that reads them?
-- None (searched 2026-12-28 on `development`): every job has landed. The index `orders.idx_contact` (poll 453) serves the readers of a contact's orders and waited for no job.
+| Table or column | Step | The job that reads it |
+|---|---|---|
+| `products.content_amount`, `products.content_unit` | 11.0.453, poll 614 | the price per kilo or litre in the shop window (UP2), then the product screen (UP3); until then only a copy carries them (`commerce/product-content-unit-price.md`) |
+| tables `erp_makes`, `erp_make_items`, the kinds `make_out`, `make_in`, `make_undo` of `erp_stock_moves` | 11.0.452 | goods made from other goods: the rules and the save (MK2), the screens (MK3) |
+| table `record_likes` | 11.0.450 | the like on a record's page (RL2); its door and its deletes are there |
+
+- The others have landed (searched 2026-12-28 on `development`). The index `orders.idx_contact` (poll 453) serves a contact's order list and count, and waited for no job.
 
 ## What happens when such a job is dropped?
 - It takes its column out of the open version's step, of the `CREATE TABLE` where the version creates the table (`open-version-creates-last-shape.md`), and of `baseline.sql` before the release: a released version's schema stays (`released-vs-open-version.md`). The architect decides on what nothing reads before a release is cut.

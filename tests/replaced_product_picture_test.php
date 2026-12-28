@@ -142,6 +142,6 @@ function test_replaced_picture_script_name()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_catalog_detail.php');
 
 	foreach (array('full_description', 'details', 'code') as $field) {
-		pg_assert_same(2, substr_count($source, "escape_javascript(pg_version_html_answer(\$item['" . $field . "']))"), 'the default ' . $field);
+		pg_assert_same(2, substr_count($source, "encode_json((string) pg_version_html_answer(\$item['" . $field . "']))"), 'the default ' . $field);
 	}
 }

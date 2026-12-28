@@ -379,7 +379,7 @@ function pg_check_in_payment_columns_sql($short_ready = null)
  * who may come in: a ticket goes out before the payment. Pure but for the
  * settings its reader asks.
  *
- * @param array $ticket the ticket with pg_check_in_payment_columns_sql() and
+ * @param array $ticket the ticket with its order_id, pg_check_in_payment_columns_sql() and
  *                      its order's status, as order_status or status
  * @return bool|null null when it is not told: a void ticket, which lets
  *                   nobody in, and an order that is gone or was not read.
@@ -392,7 +392,7 @@ function pg_check_in_awaiting_payment(array $ticket)
         return null;
     }
 
-    return pg_order_awaiting_payment(array('status' => (string) ($ticket['order_status'] ?? ($ticket['status'] ?? ''))) + $ticket);
+    return pg_order_awaiting_payment(array('id' => (int) ($ticket['order_id'] ?? 0), 'status' => (string) ($ticket['order_status'] ?? ($ticket['status'] ?? ''))) + $ticket);
 }
 
 /**

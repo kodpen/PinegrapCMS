@@ -131,6 +131,35 @@ function pg_site_log_list_period(array $request, $oldest, $now)
 }
 
 /**
+ * The Site Log's address with the period on screen: its forms post there and
+ * the redirect after them leads back there, so the switch and the delete
+ * buttons keep the days. Without a period asked for it is the bare address,
+ * which rolls with the day. Pure.
+ *
+ * @param array  $request the address's values (from, to, view, or the parts
+ *                        of an older link)
+ * @param array  $period  pg_site_log_list_period() of the same values
+ * @param string $focus   id of the control the redirect gives focus back to
+ * @return string
+ */
+function pg_site_log_list_address(array $request, array $period, $focus = '')
+{
+    $query = array();
+
+    if (($request['view'] ?? '') === 'all') {
+        $query['view'] = 'all';
+    } elseif (!empty($request['from']) || !empty($request['to']) || !empty($request['start_month'])) {
+        $query = array_filter(array('from' => $period['from'], 'to' => $period['to']), 'strlen');
+    }
+
+    if ($focus !== '') {
+        $query['focus'] = $focus;
+    }
+
+    return 'view_log.php' . ($query ? '?' . http_build_query($query, '', '&') : '');
+}
+
+/**
  * The two days of an address that carries the six numbers. mktime() throws a
  * TypeError for a missing, non-numeric or oversized value, so such a part
  * keeps its default, the last 30 days'.

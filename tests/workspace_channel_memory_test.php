@@ -802,3 +802,76 @@ function test_workspace_memory_panel_expiry()
 	$actions = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/channel_memory_panel.php');
 	pg_assert_contains("ws_memory_panel_expiry(\$expires, !empty(\$request['expires_kept']), \$current)", $actions, 'the save action keeps it');
 }
+
+// A word of a script that writes with marks is a tag: the check took letters
+// and digits alone, so Hindi, Thai or the Japanese long mark refused the
+// whole record.
+function test_workspace_memory_tag_of_every_script()
+{
+	$words = array(
+		'Hindi' => 'हिन्दी', 'Thai' => 'สี่', 'Japanese' => 'データー', 'half width' => "\u{FF83}\u{FF9E}\u{FF70}\u{FF80}",
+		'Arabic' => 'عَرَبِيّ', 'Tamil' => 'தமிழ்', 'Hebrew' => 'שָׁלוֹם', 'Hindi digits' => '२०२६', 'Arabic digits' => '٢٠٢٦',
+		'Persian' => "می\u{200C}خواهم", 'Sinhala' => "ශ\u{0DCA}\u{200D}ර\u{0DD3}", 'Turkish' => 'türkçe', 'Chinese' => '色',
+		'version' => '2026.11.0', 'signs' => 'working-notes_2',
+	);
+
+	foreach ($words as $script => $word) {
+		pg_assert_same('', ws_memory_entry_problem(array('title' => 'x', 'tags' => ws_memory_tags($word)), 1000), $script);
+	}
+}
+
+function test_workspace_memory_tag_refused()
+{
+	$tags = array(
+		'mark first' => "\u{093F}ह", 'dot first' => '.a', 'space' => 'a b', 'no-break space' => "a\u{00A0}b", 'line end' => "a\n",
+		'control' => "a\u{0007}b", 'right-to-left mark' => "a\u{200F}", 'override' => "\u{202E}abc", 'isolate' => "a\u{2066}b",
+		'zero width space' => "a\u{200B}b", 'joiner between Latin letters' => "a\u{200D}b", 'non-joiner at the end' => "می\u{200C}",
+		'grapheme joiner' => "a\u{034F}b", 'variation selector' => "葛\u{FE00}", 'supplementary selector' => "葛\u{E0100}", 'keycap' => "1\u{20E3}",
+		'percent' => 'a%', 'backslash' => 'a\\b', 'less than' => 'a<b', 'quote' => 'a"b', 'apostrophe' => "a'b", 'ampersand' => 'a&b',
+		'slash' => 'a/b', 'question mark' => 'a?b', 'hash' => 'a#b', 'plus' => 'a+b', 'emoji' => '😀', 'bad UTF-8' => "a\xFF",
+		'too long' => str_repeat('ー', WS_MEMORY_TAG_MAX + 1),
+	);
+
+	foreach ($tags as $why => $tag) {
+		$fault = ws_memory_entry_fault(array('title' => 'x', 'tags' => array($tag)), 1000);
+
+		pg_assert_same('tags', $fault ? $fault['field'] : null, $why);
+	}
+
+	pg_assert_same(null, ws_memory_entry_fault(array('title' => 'x', 'tags' => array(str_repeat('ー', WS_MEMORY_TAG_MAX))), 1000));
+}
+
+// The refusal names the tag at fault, and a character nobody sees by its code.
+function test_workspace_memory_tag_named_in_the_refusal()
+{
+	$problem = function ($tag) {
+		return ws_memory_entry_problem(array('title' => 'x', 'tags' => array('fine', $tag)), 1000);
+	};
+
+	pg_assert_contains('"a%b"', $problem('a%b'));
+	pg_assert_true(strpos($problem('a%b'), 'fine') === false, 'only the tag at fault');
+	pg_assert_contains('"abc[U+200F]"', $problem("abc\u{200F}"));
+	pg_assert_contains('"葛[U+E0100]"', $problem("葛\u{E0100}"));
+	pg_assert_contains('"' . str_repeat('a', WS_MEMORY_TAG_MAX) . '…"', $problem(str_repeat('a', 300)));
+	pg_assert_contains((string) WS_MEMORY_TAG_MAX, $problem('a%b'));
+	pg_assert_contains('"{var:2}"', $problem('{var:2}'));
+}
+
+// A tag typed with its marks apart is the tag typed composed, and a tag that
+// could be stored before keeps its form, so that it is found as it was.
+function test_workspace_memory_tag_composed_and_decomposed()
+{
+	pg_assert_same(array('iade'), ws_memory_tags("I\u{0307}ade, i\u{0307}ade, \u{0130}ade"));
+
+	foreach (array("\u{0958}लम", "\u{1112}\u{1161}\u{11AB}", "\u{F900}", "\u{1F71}", 'türkçe', '한글') as $stored) {
+		pg_assert_same($stored, ws_memory_tag($stored));
+	}
+
+	if (class_exists('Normalizer')) {
+		pg_assert_same(array('türkçe', 'データ'), ws_memory_tags("tu\u{0308}rkc\u{0327}e, T\u{00DC}RKC\u{0327}E, テ\u{3099}ータ データ"));
+	}
+
+	$tag = ws_memory_tag("S\u{0327}i\u{0307}ir");
+	pg_assert_same($tag, ws_memory_tag($tag));
+	pg_assert_same('', ws_memory_entry_problem(array('title' => 'x', 'tags' => array("tu\u{0308}rkc\u{0327}e")), 1000), 'kept as typed where nothing composes it');
+}

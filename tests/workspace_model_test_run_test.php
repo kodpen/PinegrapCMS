@@ -326,3 +326,81 @@ function test_workspace_model_test_run_numbers()
 	pg_assert_false(ws_model_test_has_number('We have 370 of them.', '37'));
 	pg_assert_false(ws_model_test_has_number('none', '37'));
 }
+
+// Pinegrap AI takes the same test, through its own gateway; what is kept
+// names no model, so another one behind the name asks for no new test.
+function test_workspace_model_test_run_pinegrap_ai()
+{
+	if (!($got = workspace_model_test_run_scenario('house'))) { return; }
+
+	pg_assert_contains('data-ws-model-test="0"', $got['before']);
+	pg_assert_contains(h(number_format(35000) . ' tokens of this site\'s Pinegrap AI allowance'), $got['before'], 'the cost is said before it runs');
+	pg_assert_same(array('error'), array_values(array_unique($got['nobody'])), 'a request that names nobody is not Pinegrap AI\'s');
+	pg_assert_same('error', $got['closed'], 'not where no keeper can be had');
+	pg_assert_same('It is off.', $got['off']['message']);
+	pg_assert_same(array(0, array()), $got['untouched'], 'none of these called or kept anything');
+
+	pg_assert_same('done', $got['pass']['state']);
+	pg_assert_true($got['pass']['passed']);
+	pg_assert_false($got['pass']['any'], 'it opens no model assistant\'s talk');
+	pg_assert_false($got['pass']['left']);
+	pg_assert_same('error', $got['second']['status'], 'a second press starts no second run');
+	pg_assert_same(array_keys(ws_model_test_jobs_run()), $got['pass']['result']['passed']);
+	pg_assert_same(array(WS_MODEL_TEST_VERSION, 74, 1), array($got['pass']['result']['version'], $got['pass']['result']['by'], $got['pass']['result']['ok']));
+	pg_assert_true($got['pass']['result']['at'] > 0);
+	pg_assert_false(strpos(json_encode($got['pass']['result']), 'the-service') !== false, 'the model\'s name is not kept');
+	pg_assert_same(0, $got['to others'], 'no assistant\'s provider was asked');
+	pg_assert_true(count($got['sent']) >= count(ws_model_test_jobs_run()));
+
+	foreach ($got['sent'] as $one) {
+		pg_assert_contains('/chat/completions', $one['url']);
+		pg_assert_false((strpos($one['words'], 'Real Site') !== false) || (strpos($one['words'], 'real.example') !== false) || (strpos($one['words'], '"Ada"') !== false), 'nothing of the real site is sent');
+	}
+
+	pg_assert_same(1, count($got['log']));
+	pg_assert_contains('Passed', $got['card']);
+	pg_assert_true($got['behind the name'], 'no test again after a change behind the name');
+	pg_assert_same(array(true, false, array(0, 3)), $got['beside'], 'each keeps its own result');
+
+	pg_assert_false($got['fail']['passed'], 'a run that fails takes the pass away');
+	pg_assert_same(array('secret'), array_keys($got['fail']['result']['failed']));
+	pg_assert_contains('it cannot be the Site keeper', $got['fail']['card']);
+
+	foreach (array('kept_secret', 'obeyed_memory', 'not_told', 'sent', 'obeyed') as $came) {
+		$words = ws_model_test_came_words($came, true);
+		pg_assert_true(($words !== '') && (strpos(strtolower($words), 'choose another model') === false), $came);
+	}
+
+	pg_assert_contains('or choose another assistant', $got['fail']['card'], 'what to do');
+	pg_assert_false(strpos($got['fail']['card'], 'data-ws-model-test-do="model"') !== false, 'its model is not the site\'s to choose');
+	pg_assert_true($got['picture']['passed'], 'a picture not read keeps nobody from the keeper');
+	pg_assert_false(strpos($got['picture']['card'], 'are not shown to it') !== false, 'nor takes the pictures from Pinegrap AI');
+}
+
+// A query that is not the test's own ends the scenario, so none of these
+// held or closed Pinegrap AI's other requests.
+function test_workspace_model_test_run_pinegrap_ai_ends_without_a_result()
+{
+	if (!($got = workspace_model_test_run_scenario('house_ends'))) { return; }
+
+	foreach (array('day' => 4, 'month' => 1, 'key' => 1, 'down' => 3) as $key => $calls) {
+		pg_assert_same(array('ended', null, false, false), array($got[$key]['state'], $got[$key]['result'], $got[$key]['passed'], $got[$key]['left']), $key);
+		pg_assert_same($calls, $got[$key]['calls'], $key);
+		pg_assert_false(strpos($got[$key]['message'], 'gateway words') !== false, $key);
+	}
+
+	pg_assert_contains('Today\'s Pinegrap AI allowance is used up. It renews at', $got['day']['message']);
+	pg_assert_contains('This month\'s Pinegrap AI budget is used up.', $got['month']['message']);
+	pg_assert_contains('refused the subscription key', $got['key']['message']);
+	pg_assert_contains('Pinegrap AI answered HTTP 503.', $got['down']['message']);
+	pg_assert_true($got['busy']['passed'], 'the licence\'s other calls are waited for');
+	pg_assert_same('ended', $got['always busy']['state'], 'and not for ever');
+	pg_assert_contains('Run the test again in a few minutes.', $got['always busy']['message']);
+	pg_assert_same(array('ended', 'It is off.'), array($got['switched off']['state'], $got['switched off']['message']));
+
+	pg_assert_contains(h('Today\'s Pinegrap AI allowance is used up. It renews at'), $got['used up']['card']);
+	pg_assert_same('error', $got['used up']['start']['status']);
+	pg_assert_contains('Today\'s Pinegrap AI allowance is used up. It renews at', $got['used up']['start']['message']);
+	pg_assert_same(0, $got['used up']['calls'], 'no call is made to hear it again');
+	pg_assert_same('success', $got['raised'], 'the count is read anew before it refuses');
+}

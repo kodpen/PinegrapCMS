@@ -774,14 +774,16 @@ function ws_change_currency_number()
  * @return array sums (list of text, minors), small (the hundredths any figure
  *               of the text can stand for, but for one that counts a thing),
  *               shares (the text may ask for a hundredth of a sum: 1 or 99
- *               per cent, a total over 100 pieces), spelled (a figure is
- *               written in words)
+ *               per cent, a total over 100 pieces), hundred (it counts a
+ *               hundred things, or says a hundred times), spelled (a figure
+ *               is written in words)
  */
 function ws_change_currency_plain($text)
 {
     $text = mb_strtolower(str_replace('İ', 'i', (string) $text));
-    $out = array('sums' => array(), 'small' => array(), 'shares' => false, 'spelled' => false);
+    $out = array('sums' => array(), 'small' => array(), 'shares' => false, 'hundred' => false, 'spelled' => false);
     $number = ws_change_currency_number() . '(?!\p{N}|[.,]\d)';
+    $things = 'adet|tane|ürün|kupa|parça|kişi|müşteri|sipariş|gün|hafta|ay(?!\p{L})|yıl|saat|dakika|kg|gr|gram|cm|mm|ml|litre|items?|pieces?|pcs|products?|orders?|customers?|days?|weeks?|months?|years?|hours?|minutes?|ocak|şubat|mart|nisan|mayıs|haziran|temmuz|ağustos|eylül|ekim|kasım|aralık|january|february|march|april|may|june|july|august|september|october|november|december';
     $set = '(?:yap|olsun|olarak|düşür|çıkar|indir|yükselt|artır|arttır|azalt|çek|getir|güncelle|ayarla|gir|yaz|koy|belirle|değiştir)\p{L}*';
     $share = '(?:[%\x{066A}]\s*(\d+(?:[.,]\d+)?)|(\d+(?:[.,]\d+)?)\s*(?:%|per\s?cent(?!\p{L}))|(?<!\p{L})yüzde\s+(\d+(?:[.,]\d+)?|bir(?!\p{L}))|(?<!\p{L})(one)\s+per\s?cent)';
 
@@ -806,6 +808,9 @@ function ws_change_currency_plain($text)
     $out['shares'] = $out['shares'] || (preg_match('~(?<![\p{N}.,])100(?!\p{N}|[.,]\d)~u', $text)
         && preg_match('~(?<!\p{L})(?:toplam|böl|birim|tane|başına|eşit|total|in all|divid|split|each|per|unit)~u', $text));
 
+    // "100 adet", "100 katı", "a hundred orders".
+    $out['hundred'] = preg_match('~(?<![\p{N}.,])100\s*(?:' . $things . '|kat|times(?!\p{L})|[x×](?!\p{L}))|(?<!\p{L})(?:yüz|hundred)\s+(?:' . $things . '|kat|times(?!\p{L}))~u', $text) === 1;
+
     // A figure in words: "dört lira", "fiyatı dört yap", "make it four".
     $words = '(?:bir|iki|üç|dört|beş|altı|yedi|sekiz|dokuz|on|yirmi|otuz|kırk|elli|altmış|yetmiş|seksen|doksan|yüz|buçuk|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\p{L}+teen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred)';
     $money = implode('|', array_filter(array_keys(ws_change_currency_spoken()), function ($word) {
@@ -818,7 +823,7 @@ function ws_change_currency_plain($text)
         $out['small'] = array_map('intval', $found[1]);
     }
 
-    $counted = '(?!\s*(?:adet|tane|ürün|kupa|parça|kişi|müşteri|sipariş|gün|hafta|ay(?!\p{L})|yıl|saat|dakika|kg|gr|gram|cm|mm|ml|litre|items?|pieces?|pcs|products?|orders?|customers?|days?|weeks?|months?|years?|hours?|minutes?|ocak|şubat|mart|nisan|mayıs|haziran|temmuz|ağustos|eylül|ekim|kasım|aralık|january|february|march|april|may|june|july|august|september|october|november|december))';
+    $counted = '(?!\s*(?:' . $things . '))';
 
     if (preg_match_all('~(?<![\p{N}_#/.,])' . $number . $counted . '~u', $text, $found, PREG_SET_ORDER)) {
         foreach ($found as $one) {
@@ -850,18 +855,20 @@ function ws_change_currency_plain($text)
 }
 
 /**
- * The sum of the person's line an amount is a hundredth of, null for none:
- * the amount itself is nowhere in the line, and no other amount of the same
- * change, or of the same box of a flow, is that sum. Pure.
+ * The sum of the person's line an amount was meant for and misses by its
+ * unit: a hundredth of it, a hundred times it where the setting takes whole
+ * units, or what it is worth in the shop's currency while the call names the
+ * person's. Null for none: the amount itself is nowhere in the line, and no
+ * other amount of the same change, or of the same box of a flow, is that sum.
  *
  * @param array   $amount  one of $amounts
  * @param array[] $amounts ws_change_currency_amounts()
  * @param string  $code    the currency it is in, '' to look in every one
  * @param array   $named   ws_change_currency_named()
  * @param array   $plain   ws_change_currency_plain()
- * @return array|null text, minors
+ * @return array|null text, minors (what may be sent), by (hundredth, hundredfold or converted)
  */
-function ws_change_currency_hundredth($amount, $amounts, $code, $named, $plain)
+function ws_change_currency_slip($amount, $amounts, $code, $named, $plain)
 {
     $minor = (int) $amount['minor'];
     $beside = array_column(array_filter($amounts, function ($other) use ($amount) {
@@ -872,14 +879,82 @@ function ws_change_currency_hundredth($amount, $amounts, $code, $named, $plain)
         return null;
     }
 
+    $twice = ($code !== '') && ($amount['said'] === $code) && ($code !== $amount['own']) && !empty($amount['converts']);
+
     foreach (array_merge($named['figures'], $plain['sums']) as $figure) {
-        if (in_array($minor * 100, $figure['minors'], true) && (($code === '') || !isset($figure['codes']) || in_array($code, $figure['codes'], true))
-            && !array_intersect($figure['minors'], $beside)) {
-            return $figure;
+        if ((($code !== '') && isset($figure['codes']) && !in_array($code, $figure['codes'], true)) || array_intersect($figure['minors'], $beside)) {
+            continue;
+        }
+
+        $by = '';
+        $most = max($figure['minors']);
+
+        if (in_array($minor * 100, $figure['minors'], true)) {
+            $by = 'hundredth';
+        } elseif (!empty($amount['whole']) && !$plain['hundred'] && ($minor === $most * 100)) {
+            // "5.000" is read as five thousand alone: a tenth of it is no
+            // hundred times five.
+            $by = 'hundredfold';
+        } elseif ($twice && isset($figure['codes']) && (ws_change_currency_in_base($most, $code) === $minor)) {
+            $by = 'converted';
+        }
+
+        if ($by !== '') {
+            return array('text' => $figure['text'], 'minors' => (($by === 'hundredth') && ($minor * 100 !== $most)) ? $figure['minors'] : array($most), 'by' => $by);
         }
     }
 
     return null;
+}
+
+/**
+ * Hundredths as the setting of an amount takes them: "40000", or "400" where
+ * it takes whole units. Pure.
+ *
+ * @param array $amount
+ * @param int[] $minors
+ * @return string
+ */
+function ws_change_currency_sent($amount, $minors)
+{
+    return implode(' or ', array_map(function ($minor) use ($amount) {
+        return !empty($amount['whole']) ? $minor / 100 : $minor;
+    }, $minors));
+}
+
+/**
+ * The settings of the same call that take the other unit than this amount's,
+ * so that a value named for one is not put in the others: their unit, and
+ * the figure that stands there where it is one the person wrote. Pure.
+ *
+ * @param array   $amount
+ * @param array[] $amounts ws_change_currency_amounts()
+ * @param array   $named   ws_change_currency_named()
+ * @param array   $plain   ws_change_currency_plain()
+ * @return string '' where every setting takes the same unit
+ */
+function ws_change_currency_units($amount, $amounts, $named, $plain)
+{
+    $told = array();
+
+    foreach ($amounts as $other) {
+        if (empty($other['whole']) === empty($amount['whole'])) {
+            continue;
+        }
+
+        $said = ' ' . $other['field'] . ' takes ' . (empty($other['whole']) ? 'hundredths' : 'whole units');
+
+        foreach (array_merge($named['figures'], $plain['sums']) as $figure) {
+            if (in_array($other['minor'], $figure['minors'], true)) {
+                $said .= ': ' . ws_change_currency_sent($other, array($other['minor'])) . ' there is "' . $figure['text'] . '"';
+                break;
+            }
+        }
+
+        $told[$said . '.'] = true;
+    }
+
+    return implode('', array_slice(array_keys($told), 0, 4));
 }
 
 /**
@@ -984,8 +1059,9 @@ function ws_change_currency_amounts($changes)
  * Why proposed amounts do not stand with the words of the person who asked,
  * '' when they do: a figure they wrote in one currency given in another, or
  * an amount whose currency the call leaves out while they named one that is
- * not the record's, or one that is a hundredth of the sum they wrote. In a
- * shop with one currency only the last is asked. Pure.
+ * not the record's, or one that misses the sum they wrote by its unit
+ * (ws_change_currency_slip()). In a shop with one currency only the last is
+ * asked.
  *
  * @param array[]  $amounts    ws_change_currency_amounts(); mend: what to do
  *                              instead, where the call is no change card's;
@@ -1032,15 +1108,23 @@ function ws_change_currency_unsaid($amounts, $request, $before, $currencies)
             continue;
         }
 
-        $sum = ($wrote === '') ? ws_change_currency_hundredth($amount, $amounts, $code, $named, $plain) : null;
+        $slip = ($wrote === '') ? ws_change_currency_slip($amount, $amounts, $code, $named, $plain) : null;
+        $units = ws_change_currency_units($amount, $amounts, $named, $plain);
 
-        if ($sum !== null) {
-            return $amount['field'] . ': the person wrote "' . $sum['text'] . '", and this call sets a hundredth of it.' . (!empty($amount['whole'])
-                ? ' This setting takes whole units: send ' . implode(' or ', array_map(function ($minor) {
-                    return $minor / 100;
-                }, $sum['minors'])) . '.'
-                : ' An amount is a whole number of hundredths, in every currency: send ' . implode(' or ', $sum['minors']) . '.')
-                . ' If they do mean the smaller sum, ask them to write it.';
+        if ($slip !== null) {
+            $whole = !empty($amount['whole']);
+            $sets = array(
+                'hundredth'   => 'a hundredth of it.',
+                'hundredfold' => 'a hundred times it.',
+                'converted'   => 'what it is worth in ' . $amount['own'] . ' with the currency ' . $code . ': the site converts it a second time.',
+            );
+
+            return $amount['field'] . ': the person wrote "' . $slip['text'] . '", and this call sets ' . $sets[$slip['by']]
+                . ($whole ? ' This setting takes whole units: send ' : ' This field takes a whole number of hundredths, in every currency: send ') . ws_change_currency_sent($amount, $slip['minors']) . '.'
+                . $units
+                // A scheduled action is drafted from a sentence, not from this value.
+                . (($whole && !isset($amount['box'])) ? ($amount['mend'] ?? '') : '')
+                . ' If they do mean the sum this call sets, ask them to write it.';
         }
 
         $mend = !empty($amount['mend']) ? $amount['mend'] : ($amount['converts']
@@ -1048,15 +1132,15 @@ function ws_change_currency_unsaid($amounts, $request, $before, $currencies)
             : ' This amount is kept in ' . $amount['own'] . ' and is never converted: ask the person how much it is in ' . $amount['own'] . ' and propose nothing yet.');
 
         if ($wrote !== '') {
-            return $amount['field'] . ': the person wrote "' . $wrote . '", and this call sets that figure in ' . $code . '.' . $mend;
+            return $amount['field'] . ': the person wrote "' . $wrote . '", and this call sets that figure in ' . $code . '.' . $mend . $units;
         }
 
         foreach (($amount['said'] === '') ? $codes : array() as $said) {
             if (!in_array($amount['own'], $said, true)) {
-                $sum = ($amount['converts'] && empty($amount['whole'])) ? ws_change_currency_hundredth($amount, $amounts, '', $named, $plain) : null;
+                $slip = $amount['converts'] ? ws_change_currency_slip($amount, $amounts, '', $named, $plain) : null;
 
                 return $amount['field'] . ': amounts here are in ' . $amount['own'] . ', and the person named ' . implode(' or ', $said) . '. Say in currency which one this figure is in.' . $mend
-                    . (($sum !== null) ? ' As hundredths "' . $sum['text'] . '" is ' . implode(' or ', $sum['minors']) . '.' : '');
+                    . (($slip !== null) ? (empty($amount['whole']) ? ' As hundredths "' : ' In whole units "') . $slip['text'] . '" is ' . ws_change_currency_sent($amount, $slip['minors']) . '.' : '') . $units;
             }
         }
     }
