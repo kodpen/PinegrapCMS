@@ -16,7 +16,7 @@ module: image_editor
 - A refused first page is asked again when the mode is shown again, e.g. from Frame back to Photos: the kept answer if there is one, else one call. Before #16527 the stale busy line stayed and nothing was asked.
 - A refused next page keeps the photos shown, puts the state under them and keeps More photos, which asks that page again. Before #16527 More photos was hidden and the page could not be retried.
 - Words typed and not asked yet stand in the state (`typed`, `timer`), so a photo that lands meanwhile loses none. Escape empties a filled field; every other key reaches the editor (Ctrl+S saves).
-- A tile press places the photo (`placeOpenverse()`), selects the layer and stays in Photos; the tile is busy (`aria-busy`) while the full size loads.
+- A tile press places the photo (`placeOpenverse()`), selects the layer and stays in Photos; the tile is busy (`aria-busy`) while the full size loads. Tiles drawn again keep the keyboard focus on their photo; More photos, hidden while it asks, gives it to the last tile.
 
 ## Where is the code and the test?
 - `Editor.panels.photos`, `stepOpenverse()`, `loadOpenverse()`, `drawOpenverse()`, `moreOpenverse()`, `pickOpenverse()` in `pg_image_editor_openverse.js`; the topics, the kept answers, the mode's changes (`M.openverseStep()`: open, topic, search, more; `M.openverseMoreOffered()`) and the fields an ask, an answer and a refusal set (`openverseAsked()`, `openverseAnswered()`, `openverseRefused()`) in the model's OPENVERSE section.

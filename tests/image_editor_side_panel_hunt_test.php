@@ -231,3 +231,30 @@ JS
 
 	pg_assert_same(array('kept' => 'moun', 'asked' => array('mountain'), 'shown' => 'mountain', 'escape' => true, 'save' => false, 'empty' => false), $r);
 }
+
+// The tiles drawn again keep the focus on the tile that had it; More
+// photos, hidden while the next page is asked, hands it to the last tile.
+function test_image_editor_side_panel_photo_focus()
+{
+	$r = image_editor_side_panel_run(array('', '_layers', '_artboard', '_openverse'), <<<'JS'
+var e = editor(), out = {}, st;
+var photo = function (n) { return { id: 'p' + n, title: 'Photo ' + n, creator: 'Ann', thumb: 'https://a.test/t.png', source: 'pixabay' }; };
+Editor.inits.forEach(function (fn) { fn.call(e); });
+st = e.openverse; st.grid = document.createElement('div'); st.moreBtn = document.createElement('button'); st.madeBy = document.createElement('p');
+st.photos = [photo(1), photo(2), photo(3)]; st.limit = 3; st.more = true;
+var at = function () { return document.activeElement.getAttribute('title') || document.activeElement.tagName; };
+e.drawOpenverse(); out.free = at();
+st.grid.children[1].focus(); st.busy = 'p2'; e.drawOpenverse(); out.tile = at();
+st.moreBtn.focus(); e.drawOpenverse(); out.more = document.activeElement === st.moreBtn;
+st.status = 'searching'; st.wanted = 2; e.drawOpenverse(); out.asking = at();
+st.status = ''; st.photos.push(photo(4)); st.limit = 4; e.drawOpenverse(); out.answered = at();
+console.log(JSON.stringify(out));
+JS
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same(array('free' => 'BODY', 'tile' => 'Photo 2', 'more' => true, 'asking' => 'Photo 3', 'answered' => 'Photo 3'), $r);
+}

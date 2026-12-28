@@ -170,19 +170,22 @@
     // answer) stand above the tiles for a new search and below them for a
     // next page.
     Editor.prototype.drawOpenverse = function () {
-        var self = this, st = this.openverse, grid = st.grid, note;
+        var self = this, st = this.openverse, grid = st.grid, had = document.activeElement, inGrid, tiles = {}, held = '', last = null, note;
 
         if (!grid) {
             return;
         }
 
+        // The tile with the keyboard focus gives it to its new copy.
+        inGrid = grid.contains(had);
+        held = inGrid ? (had.getAttribute('data-photo') || '') : '';
         grid.textContent = '';
         grid.setAttribute('aria-busy', (st.status === 'searching') ? 'true' : 'false');
 
         st.photos.slice(0, st.limit).forEach(function (p) {
             var name = p.creator || t('openverseUnknown'), busy = (st.busy === p.id), tile;
 
-            tile = el('button', { type: 'button', class: 'pgie-stkfile pgie-ovtile' + (busy ? ' pgie-busy' : ''), title: p.title || name,
+            tile = el('button', { type: 'button', class: 'pgie-stkfile pgie-ovtile' + (busy ? ' pgie-busy' : ''), title: p.title || name, 'data-photo': p.id,
                 'aria-label': (p.title ? p.title + ', ' : '') + name, 'aria-busy': busy ? 'true' : 'false', onclick: function () {
                     self.pickOpenverse(p);
                 } }, [
@@ -190,6 +193,7 @@
                 p.creditRequired ? null : el('span', { class: 'pgie-ovname', text: name })
             ].filter(Boolean));
 
+            tiles[p.id] = last = tile;
             // Its links cannot stand inside the button.
             grid.appendChild(p.creditRequired ? el('div', { class: 'pgie-ovcell' }, [tile, el('p', { class: 'pgie-note pgie-credit' }, credited(p))]) : tile);
         });
@@ -201,6 +205,16 @@
 
         st.moreBtn.hidden = !M.openverseMoreOffered(st);
         st.madeBy.hidden = !M.openverseNamed(st);
+
+        // More photos hides while the next page is asked: the last tile, just
+        // before the new ones, takes its focus.
+        if ((inGrid && held) || ((had === st.moreBtn) && st.moreBtn.hidden)) {
+            last = tiles[held] || last;
+
+            if (last) {
+                last.focus({ preventScroll: true });
+            }
+        }
     };
 
     // A tile pressed: the photo placed and selected, the mode kept; the
