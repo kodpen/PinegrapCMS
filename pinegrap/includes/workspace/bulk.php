@@ -1931,6 +1931,11 @@ function ws_bulk_continue($limit = 3)
     foreach ((array) db_values("SELECT id FROM ws_ai_changes WHERE action = 'bulk' AND status = 'applying' ORDER BY id LIMIT " . max(1, (int) $limit)) as $id) {
         ws_bulk_step((int) $id);
     }
+
+    // An Undo of a card of work that was cut off is offered again.
+    if (pg_schema_has('ws_ai_changes', 'undone_at')) {
+        ws_bulk_work_undo_release(time());
+    }
 }
 
 /**

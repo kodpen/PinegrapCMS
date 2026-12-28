@@ -1282,7 +1282,8 @@ function ws_bulk_work_changed($before, $after)
 }
 
 /**
- * The rows an applied card wrote, by key: id, before, after. Pure.
+ * The rows an applied card wrote and no Undo put back yet, by key: id, before,
+ * after. Pure.
  *
  * @return array[]
  */
@@ -1290,9 +1291,9 @@ function ws_bulk_work_undo_of($change)
 {
     $state = ws_bulk_work_row_is($change) ? json_decode((string) ($change['snapshot'] ?? ''), true) : null;
 
-    return is_array($state) ? array_filter((array) ($state['undo'] ?? array()), function ($one) {
-        return is_array($one) && ((int) ($one['id'] ?? 0) > 0) && !empty($one['after']);
-    }) : array();
+    return is_array($state) ? array_filter((array) ($state['undo'] ?? array()), function ($one, $key) use ($state) {
+        return is_array($one) && ((int) ($one['id'] ?? 0) > 0) && !empty($one['after']) && (($state['rows'][$key][0] ?? '') !== 'back');
+    }, ARRAY_FILTER_USE_BOTH) : array();
 }
 
 /**
@@ -1347,7 +1348,8 @@ function ws_bulk_work_back($viewer, $type, $one)
 
 /**
  * Undoes the rows the card wrote, the last first; one that cannot be put back
- * is counted.
+ * is counted. Each row is kept as it is put back: a request cut off in the
+ * middle leaves the others to ws_bulk_work_undo_release().
  *
  * @return array ok, error, said
  */
@@ -1355,8 +1357,7 @@ function ws_bulk_work_undo($viewer, $change)
 {
     $spec = (array) json_decode((string) $change['fields'], true);
     $state = (array) json_decode((string) $change['snapshot'], true);
-    $done = 0;
-    $left = 0;
+    $was = $state;
     $error = '';
     $taken = array();
 
@@ -1364,26 +1365,77 @@ function ws_bulk_work_undo($viewer, $change)
         pg_time_limit(120);
     }
 
+    $state['undoing'] = 1;
+    ws_bulk_save_state((int) $change['id'], $state);
+
     foreach (array_reverse(ws_bulk_work_undo_of($change), true) as $key => $one) {
         ws_task_taken_hold(true);
         $back = ws_bulk_work_back($viewer, (string) $spec['type'], $one);
         $taken = ws_task_taken_merge($taken, ws_task_taken_hold(false));
         $state['rows'][$key] = array(!empty($back['ok']) ? 'back' : 'kept', !empty($back['ok']) ? '' : (string) $back['error']);
-        $done += !empty($back['ok']) ? 1 : 0;
-        $left += !empty($back['ok']) ? 0 : 1;
         $error = !empty($back['ok']) ? $error : (string) $back['error'];
+        ws_bulk_save_state((int) $change['id'], $state);
     }
 
     ws_task_taken_tell($taken, (int) $viewer['id']);
+    $state = ws_bulk_work_undone($state);
 
-    if ($done === 0) {
+    // Nothing went back: the card stands as it was applied.
+    if ($state['undone']['done'] === 0) {
+        ws_bulk_save_state((int) $change['id'], $was);
+
         return array('ok' => false, 'error' => ($error !== '') ? $error : lang('This change can no longer be undone.'), 'said' => '');
     }
 
-    $state['undone'] = array('done' => $done, 'left' => $left);
     ws_bulk_save_state((int) $change['id'], $state);
 
     return array('ok' => true, 'error' => '', 'said' => ws_bulk_work_said($spec, $state));
+}
+
+/**
+ * The state of a card whose Undo went through its rows, with what it came to;
+ * the rows an Undo cut off before it had put back are counted too. Pure.
+ *
+ * @return array
+ */
+function ws_bulk_work_undone($state)
+{
+    $counts = array_count_values(array_column((array) ($state['rows'] ?? array()), 0));
+    $state['undone'] = array('done' => (int) ($counts['back'] ?? 0), 'left' => (int) ($counts['kept'] ?? 0));
+    unset($state['undoing']);
+
+    return $state;
+}
+
+/**
+ * Gives back the Undo of the cards whose Undo was cut off (the request died,
+ * or ran out of time): the rows put back stay so, the others can be undone
+ * again. Where every row was put back, the card is only closed.
+ *
+ * @param int $now
+ */
+function ws_bulk_work_undo_release($now)
+{
+    foreach ((array) db_values("SELECT id FROM ws_ai_changes WHERE action = 'bulk' AND status = 'undone' AND record_type IN ('" . implode("','", ws_bulk_work_types()) . "')
+            AND undone_at < '" . ((int) $now - WS_CHANGE_APPLYING_TIMEOUT) . "' AND snapshot LIKE '%\"undoing\":1%' ORDER BY id LIMIT 5") as $id) {
+        $change = db_item("SELECT * FROM ws_ai_changes WHERE id = '" . (int) $id . "'");
+        $state = json_decode((string) $change['snapshot'], true);
+
+        // The words may stand in a row's text; the mark is the key.
+        if (!is_array($state) || empty($state['undoing'])) {
+            continue;
+        }
+
+        if (ws_bulk_work_undo_of($change) === array()) {
+            ws_bulk_save_state((int) $id, ws_bulk_work_undone($state));
+        } else {
+            unset($state['undoing']);
+            ws_bulk_save_state((int) $id, $state);
+            db("UPDATE ws_ai_changes SET status = 'applied', undone_by = 0, undone_at = 0 WHERE id = '" . (int) $id . "' AND status = 'undone'");
+        }
+
+        ws_message_touch((int) $change['message_id']);
+    }
 }
 
 /* ---------------------------------------------------------------------------
