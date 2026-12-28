@@ -377,8 +377,13 @@
         this.key = null;
     }
 
+    // Whether a change with this key goes into the step before it.
+    History.prototype.continues = function (key) {
+        return !!key && (key === this.key) && (this.past.length > 0);
+    };
+
     History.prototype.push = function (snapshot, key) {
-        if (key && (key === this.key) && this.past.length) {
+        if (this.continues(key)) {
             this.future = [];
             return false;
         }
@@ -20207,6 +20212,12 @@
     // s and sn) are accepted. NaN when nothing is a number.
     function numParse(text, sep) {
         var s = String((text === null || text === undefined) ? '' : text).replace(/[\s\u00a0]/g, '').replace(/\u2212/g, '-').replace(/^\+/, '').replace(/(px|%|°|[a-z\u00e7\u011f\u0131\u00f6\u015f\u00fc]{1,3})$/i, '');
+
+        // Marked thousands (1.920 where the decimal is a comma, 1,920 where it
+        // is a point) are the whole number, not 1.92.
+        if ((sep === ',') ? /^-?[1-9]\d{0,2}(\.\d{3})+(,\d+)?$/.test(s) : /^-?[1-9]\d{0,2}(,\d{3})+(\.\d+)?$/.test(s)) {
+            s = s.split((sep === ',') ? '.' : ',').join('');
+        }
 
         if (sep && (sep !== '.')) {
             s = s.split(sep).join('.');

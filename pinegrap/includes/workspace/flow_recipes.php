@@ -127,11 +127,13 @@ final class WsFlowRecipeParts
      * @param string $title
      * @param int    $due_in   days
      * @param string $priority low, normal, high or urgent
+     * @param string $about    lines above the record, for what the record does
+     *                         not say or a run without one
      * @return array
      */
-    public function task($title, $due_in, $priority = 'normal')
+    public function task($title, $due_in, $priority = 'normal', $about = '')
     {
-        return array('kind' => 'task_open', 'config' => array('title' => $title, 'description' => '{{record}}' . "\n" . '{{record_link}}',
+        return array('kind' => 'task_open', 'config' => array('title' => $title, 'description' => (($about !== '') ? $about . "\n" : '') . '{{record}}' . "\n" . '{{record_link}}',
             'assignees' => array($this->me), 'due_in' => $due_in, 'priority' => $priority));
     }
 

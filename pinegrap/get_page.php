@@ -2638,7 +2638,7 @@ elseif (isset($_GET['icalendar']) && $_GET['icalendar'] == 'true')
 	// The repeat rule, and the dates removed from the calendar as EXDATE so a
 	// subscribed calendar does not keep showing a cancelled occurrence.
 	$output_recurrence_rule = pg_calendar_event_rrule($calendar_event);
-	$removed_dates = array();
+	$removed_dates = pg_calendar_event_rrule_extra_dates($calendar_event);
 	if ($output_recurrence_rule !== '')
 	{
 		$exception_result = db_q("SELECT DISTINCT recurrence_number FROM calendar_event_exceptions WHERE calendar_event_id = ?", array((string) $calendar_event['id'])) or output_error(lang('Query failed.'));
