@@ -577,6 +577,31 @@ function ws_personal_ical_moment($property)
 }
 
 /**
+ * The last moment a rule's UNTIL allows. Without a zone it is in the zone of
+ * the event's start, as RFC 5545 has it; a day given for an event with a
+ * time, as some calendars write it, counts to its end. Pure.
+ *
+ * @param string $value   the UNTIL value
+ * @param array  $start   DTSTART: value, params
+ * @param bool   $all_day
+ * @return DateTime|null
+ */
+function ws_personal_ical_until($value, $start, $all_day)
+{
+    $value = trim((string) $value);
+
+    if (!$all_day && preg_match('/^\d{8}$/', $value)) {
+        $value .= 'T235959';
+    }
+
+    if (!$all_day && (substr($value, -1) !== 'Z') && (substr(trim((string) $start['value']), -1) === 'Z')) {
+        $value .= 'Z';
+    }
+
+    return ws_personal_ical_moment(array('value' => $value, 'params' => $start['params'] ?? ''));
+}
+
+/**
  * The events of a person's calendar between two moments, timed and all-day,
  * a repeating event given as its occurrences: FREQ DAILY (every day also on
  * named weekdays with BYDAY), WEEKLY (with BYDAY, in weeks that start on WKST), MONTHLY (also on the nth weekday:
@@ -721,7 +746,7 @@ function ws_personal_ical_events($text, $from, $to)
 
         $interval = max(1, (int) ($rule['INTERVAL'] ?? 1));
         $count = isset($rule['COUNT']) ? max(1, (int) $rule['COUNT']) : 0;
-        $until = isset($rule['UNTIL']) ? ws_personal_ical_moment(array('value' => $rule['UNTIL'])) : null;
+        $until = isset($rule['UNTIL']) ? ws_personal_ical_until($rule['UNTIL'], $event['DTSTART'], $all_day) : null;
         $days = array();
         $week_start = 1;
 
