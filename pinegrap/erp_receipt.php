@@ -28,6 +28,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/receipt_paper_screen.php');
 include_once('liveform.class.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_saved_once.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_opening_lines.php');
 $liveform = new liveform('erp_receipt');
 
 $list_url = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/erp_cash.php';
@@ -229,6 +230,16 @@ if ($_POST) {
                 $result = erp_can_record_receipt()
                     ? erp_held_deposit_set_against($cash_id, (int) $invoice_id, $amount, (int) $user['id'])
                     : array('success' => false, 'error' => lang('Access denied'));
+            } elseif ((int) $invoice_id < 0) {
+                // A line of the opening balance (erp_opening_lines_open()).
+                $held = (int) db_value("SELECT " . pg_erp_settled_sql("e.account_txn_id = '" . $ledger_id . "' AND e.opening_txn_id = '" . -(int) $invoice_id . "'"));
+
+                $result = erp_opening_line_allocate(array(
+                    'opening_txn_id' => -(int) $invoice_id,
+                    'account_txn_id' => $ledger_id,
+                    'amount' => $amount + $held,
+                    'created_by' => (int) $user['id'],
+                ));
             } else {
                 $held = (int) db_value("SELECT " . pg_erp_settled_sql("e.account_txn_id = '" . $ledger_id . "' AND e.invoice_id = '" . (int) $invoice_id . "'"));
 
@@ -400,7 +411,9 @@ foreach (erp_txn_settlements($ledger_id, true) as $settlement) {
     $output_allocation_rows .= '
                                 <tr>
                                     <td class="text-nowrap" data-sort="' . h(str_replace('-', '', (string) $settlement['doc_date'])) . '">' . h(prepare_form_data_for_output($settlement['doc_date'], 'date')) . '</td>
-                                    <td><a href="edit_erp_invoice.php?id=' . $invoice_id . '" class="pg-link-body-emphasis">' . h($settlement['full_number']) . '</a>'
+                                    <td>' . (((int) $settlement['opening_txn_id'] > 0)
+                                        ? h($settlement['full_number']) . '<div class="pg-text-meta">' . lang('Opening balance') . '</div>'
+                                        : '<a href="edit_erp_invoice.php?id=' . $invoice_id . '" class="pg-link-body-emphasis">' . h($settlement['full_number']) . '</a>')
                                         . erp_settlement_changes_html($settlement_changes[(int) $settlement['id']] ?? array(), $money) . '</td>
                                     <td>' . h(erp_invoice_status_label((string) $settlement['invoice_status'])) . '</td>
                                     <td class="text-end" data-sort="' . (int) $settlement['amount'] . '">' . $money((int) $settlement['amount'])
@@ -542,7 +555,12 @@ if (!$readonly && !$no_allocation && $is_deposit && ($deposit['left'] > 0)) {
 }
 
 if (!$readonly && !$no_allocation && ($unallocated > 0)) {
-    $open_invoices = erp_open_invoices((int) $receipt['account_id'], 200, $is_collection ? 'sales' : 'purchase');
+    // The lines of the opening balance came before every invoice. A deposit is
+    // set against an invoice alone.
+    $open_invoices = array_merge(
+        $is_deposit ? array() : erp_opening_lines_open((int) $receipt['account_id'], $is_collection ? 'sales' : 'purchase'),
+        erp_open_invoices((int) $receipt['account_id'], 200, $is_collection ? 'sales' : 'purchase')
+    );
     $suggestion = $is_deposit ? array() : erp_settlement_suggest($ledger_id, $open_invoices);
 
     $output_open_rows = '';
@@ -556,7 +574,9 @@ if (!$readonly && !$no_allocation && ($unallocated > 0)) {
 
         $output_open_rows .= '
                                 <tr>
-                                    <td><a href="edit_erp_invoice.php?id=' . $invoice_id . '" class="pg-link-body-emphasis">' . h($invoice['full_number']) . '</a></td>
+                                    <td>' . (($invoice_id < 0)
+                                        ? h($invoice['full_number']) . '<div class="pg-text-meta">' . lang('Opening balance') . '</div>'
+                                        : '<a href="edit_erp_invoice.php?id=' . $invoice_id . '" class="pg-link-body-emphasis">' . h($invoice['full_number']) . '</a>') . '</td>
                                     <td class="text-nowrap" data-sort="' . h(str_replace('-', '', (string) $invoice['issue_date'])) . '">' . h(prepare_form_data_for_output($invoice['issue_date'], 'date')) . '</td>
                                     <td class="text-end" data-sort="' . (int) $invoice['open_amount'] . '">' . $money((int) $invoice['open_amount']) . '</td>
                                     <td class="text-end" style="width:12rem; min-width:7rem">

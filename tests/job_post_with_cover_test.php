@@ -121,6 +121,23 @@ function test_job_post_with_cover_said()
 	pg_assert_true(ws_assist_rn_left_key(array('Title' => 'A')) !== ws_assist_rn_left_key(array('Title' => 'B')));
 }
 
+// A run that was to draw on a server that draws nothing.
+function test_job_post_with_cover_the_server_drew_none()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making_server.php');
+	$bare = array('fields' => json_encode(array(array('name' => 'form', 'to' => 5), array('name' => 'files', 'to' => array()))));
+	$with = array('fields' => json_encode(array(array('name' => 'files', 'to' => array('Cover' => 12)))));
+	$words = 'Write one blog post and give it a cover image.';
+
+	pg_assert_same(true, ws_assist_making_missed('engine', $words, array($with, $bare)));
+	pg_assert_same(false, ws_assist_making_missed('', $words, array($bare)), 'it draws');
+	pg_assert_same(false, ws_assist_making_missed('engine', $words, array($with)), 'a free photo took its place');
+	pg_assert_same(false, ws_assist_making_missed('engine', $words, array()), 'nothing was written');
+	pg_assert_same(false, ws_assist_making_missed('engine', 'Write one short announcement.', array($bare)), 'none was asked for');
+	pg_assert_contains("empty(\$said['undrawn'])", pg_test_function_source('ws_assist_words_renew'));
+	pg_assert_contains('=== PG_SITE_KEEPER_ID', pg_test_function_source('ws_assist_words_kept'));
+}
+
 // A record that was refused and never proposed again: the job's words may
 // still say that it is ready.
 function test_job_post_with_cover_refused_record_said()
@@ -188,4 +205,69 @@ function test_job_post_with_cover_source()
 
 	pg_assert_contains('ws_assist_pictures_take_back(', pg_test_function_source('ws_change_write_record_new'), 'Undo takes the cover too');
 	pg_assert_contains('ws_assist_picture_on_site($file)', pg_test_function_source('ws_assist_pictures_take_back'), 'one something shows stays');
+}
+
+/**
+ * The readers of a drawn design's pictures, copied under the prefix jpwc_: the
+ * files are 10 (m1), 20 (the 3D drawing beside a design), 30 (made by another
+ * job) and 40 (somebody else's), all in the folder of the report channel.
+ */
+function job_post_with_cover_readers($keeper)
+{
+	$GLOBALS['jpwc'] = array('keeper' => $keeper, 'files' => array('m1.png' => 10, 'drawing.webp' => 20, 'other.png' => 30, 'theirs.png' => 40), 'own' => array(10, 20, 30), 'read' => null);
+
+	if (function_exists('jpwc_ws_assist_making_files')) {
+		return;
+	}
+
+	$answers = array(
+		'ws_assist_made_done'       => 'return array(array("id" => "m1", "file_id" => 10));',
+		'pg_file_refused'           => 'return $GLOBALS["jpwc"]["keeper"] || (func_get_arg(0) === 40);',
+		'pg_user_id_is_keeper'      => 'return $GLOBALS["jpwc"]["keeper"];',
+		'ws_ai_viewer'              => 'return array("id" => 3, "report_channel" => 5);',
+		'db_value'                  => '$sql = func_get_arg(0); if (preg_match("/WHERE name = \'([^\']*)\'/", $sql, $m)) { return $GLOBALS["jpwc"]["files"][$m[1]] ?? ""; }
+			return (preg_match("/f\\.id = \'(\\d+)\'/", $sql, $m) && in_array((int) $m[1], $GLOBALS["jpwc"]["own"], true)) ? "5" : "";',
+		'ws_assist_gate'            => 'return "read";',
+		'ws_channel'                => 'return array("id" => 5);',
+		'ws_can_read_channel'       => 'return false;',
+		'ws_talk_canvas_design_files' => 'return null;',
+		'ws_talk_canvas_file_reader'  => 'return null;',
+		'pg_file_local_copy'        => 'return "/copy/" . func_get_arg(0);',
+		'pg_picture_load'           => '',
+		'ws_canvas_open_doc'        => 'return (object) array("layers" => array((object) array("src" => "/drawing.webp"), (object) array("src" => "/theirs.png")));',
+		'pg_file_versions_newest'   => 'return array("version_no" => 1);',
+		'ws_canvas_drawings_settle' => 'return true;',
+		'pg_picture_drawing_render' => '$GLOBALS["jpwc"]["read"] = array_map(func_get_arg(1), array("/drawing.webp", "/theirs.png", "/other.png")); return "";',
+	);
+	$copied = array('ws_assist_making_files', 'ws_assist_made_closed', 'ws_assist_drawing_settle');
+	$code = '';
+
+	foreach ($answers as $name => $body) {
+		$code .= 'function jpwc_' . $name . '() { ' . $body . " }\n";
+	}
+
+	foreach ($copied as $name) {
+		$code .= pg_test_function_source($name) . "\n";
+	}
+
+	eval(preg_replace('/(?<![A-Za-z0-9_\'"$>])(' . implode('|', array_merge($copied, array_keys($answers))) . ')\(/', 'jpwc_$1(', $code));
+}
+
+// A cover on a 3D drawing: the drawing's picture lies beside the design, in the
+// folder of the channel the keeper reports to and may not open.
+function test_job_post_with_cover_on_a_3d_drawing()
+{
+	job_post_with_cover_readers(true);
+	$path = jpwc_ws_assist_making_files(array('channel_id' => 5), array(), array('id' => 3))['path'](array('/drawing.webp', '/theirs.png'));
+	pg_assert_same('/copy/20', $path('/drawing.webp'), 'the drawing under the words');
+	pg_assert_same('/copy/10', $path('/m1.png'), 'what the job made');
+	pg_assert_same('', $path('/other.png'), 'a file of another job stays closed');
+	pg_assert_same('', $path('/theirs.png'), 'and so does one somebody else made, though the design names it');
+
+	jpwc_ws_assist_drawing_settle(array('id' => 10, 'folder' => 7), array('id' => 3));
+	pg_assert_same(array('/copy/20', '', ''), $GLOBALS['jpwc']['read'], 'the full size is drawn under the words too');
+
+	job_post_with_cover_readers(false);
+	$path = jpwc_ws_assist_making_files(array('channel_id' => 5), array(), array('id' => 3))['path'](array('/drawing.webp', '/theirs.png'));
+	pg_assert_same(array('/copy/20', '/copy/30', ''), array_map($path, array('/drawing.webp', '/other.png', '/theirs.png')), 'a person\'s own rights decide as before');
 }

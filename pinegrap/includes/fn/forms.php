@@ -4091,7 +4091,7 @@ function pg_form_output_time($time, $time_format = null)
  */
 function pg_form_relative_dates_ok()
 {
-    $context = pg_sw_render_context();
+    $context = function_exists('pg_sw_render_context') ? pg_sw_render_context() : array();
 
     return isset($context['email']) && !$context['email'];
 }
@@ -4109,9 +4109,9 @@ function pg_form_language_held()
 }
 
 /**
- * A moment in a date() format. While a language is held its month and day
- * names are written in it; otherwise date()'s own, as a form's fields and the
- * panel read them back.
+ * A moment in a date() format. On a page being drawn and while a language is
+ * held its month and day names are written in the reader's language;
+ * otherwise date()'s own, as a form's fields and the panel read them back.
  *
  * @param string $format    a date() format; an escaped letter is no name
  * @param int    $timestamp in the site's time zone
@@ -4119,7 +4119,7 @@ function pg_form_language_held()
  */
 function pg_form_date_written($format, $timestamp)
 {
-    if (pg_form_language_held()) {
+    if (pg_form_relative_dates_ok() || pg_form_language_held()) {
         $format = preg_replace_callback('/\\\\.|[FMlD]/s', function ($found) use ($timestamp) {
             if ($found[0][0] === '\\') {
                 return $found[0];

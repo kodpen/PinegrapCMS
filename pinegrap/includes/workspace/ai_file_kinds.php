@@ -117,7 +117,7 @@ function ws_ai_wf_kinds()
                 'text'       => array('long', 4000, lang('Message'), ''),
                 'parent_id'  => array('int', $id, lang('In reply to'), ''),
             ),
-            'guide'    => 'A file posted in a channel as a message carrying it, as the person who applies it. channel_id is the channel\'s id as <#channel:ID> names it. Give one of: file_id (a file of the file manager search_records gave), new (xlsx for an empty workbook, docx for an empty document), or name with its extension and content (the whole text of a text file such as .txt, .md, .csv). text is the words beside it; parent_id answers a message of that channel',
+            'guide'    => 'A file posted in a channel as a message carrying it, as the person who applies it. channel_id is the channel\'s id as <#channel:ID> names it. Give one of: file_id (a file of the file manager search_records gave), new (xlsx for an empty workbook, docx for an empty document), or name with its extension and content (the whole text of a text file such as .txt, .md, .csv). With file_id or new, name is optional: the name it is posted under, with the file\'s own extension. text is the words beside it; parent_id answers a message of that channel',
         ),
         'message_file' => array(
             'label'    => lang('File of a message'),
@@ -554,6 +554,38 @@ function ws_ai_wf_message_plan($viewer, $record, $values)
 }
 
 /**
+ * The name a posted file goes by: the one given, or the file's own. One the
+ * message would carry otherwise is refused: another extension, or a slash,
+ * which a stored name loses with all before it. Pure but for the words.
+ *
+ * @param string $own   the file's own name
+ * @param string $given the name proposed, '' for none
+ * @return array name, error ('' when it may be used)
+ */
+function ws_ai_wf_channel_name($own, $given)
+{
+    $given = trim((string) $given);
+
+    if ($given === '') {
+        return array('name' => (string) $own, 'error' => '');
+    }
+
+    if (strpbrk($given, '/\\') !== false) {
+        return array('name' => '', 'error' => lang('A file name takes no / or \\.'));
+    }
+
+    $extension = (string) pathinfo((string) $own, PATHINFO_EXTENSION);
+
+    if (strcasecmp($extension, (string) pathinfo($given, PATHINFO_EXTENSION)) !== 0) {
+        return array('name' => '', 'error' => ($extension === '')
+            ? lang('The name of this file takes no extension.')
+            : lang(array('string' => 'The name of this file ends with .{var:1}, as the file does.', 'vars' => $extension)));
+    }
+
+    return array('name' => $given, 'error' => '');
+}
+
+/**
  * What a new file of a channel comes to for this person, checked as the
  * paperclip, From the file manager, New spreadsheet and New document and
  * their Site API routes check it. Nothing is kept.
@@ -607,6 +639,15 @@ function ws_ai_wf_channel_plan($viewer, $values)
         $name = (string) $values['name'];
     }
 
+    // The card shows the name given, so the message carries it. The bytes are
+    // a copy: a file of the file manager keeps its own name there.
+    $named = ws_ai_wf_channel_name($name, (string) ($values['name'] ?? ''));
+
+    if ($named['error'] !== '') {
+        return $fail($named['error']);
+    }
+
+    $name = $named['name'];
     $parent_id = (int) ($values['parent_id'] ?? 0);
     $checked = ws_ai_wf_post_check($viewer, $channel, $name, $bytes, $text, $parent_id);
 

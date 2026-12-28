@@ -157,6 +157,12 @@ function ws_change_no_way_back($row, $types, $bin_of = null)
         return call_user_func($bin_of ?? 'ws_change_bin_of', $type) === '';
     }
 
+    // A part of an order's payment is a receipt, taken back on its own screen
+    // as an invoice's payment is.
+    if (($type === 'order') && ($action === 'paid') && ((string) ($values['part'] ?? '') === 'receipt')) {
+        return false;
+    }
+
     if (in_array($action, ws_change_no_way_back_actions(), true)) {
         return true;
     }

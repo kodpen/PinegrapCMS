@@ -1,10 +1,10 @@
 ---
 name: assistant-invoice-read-order-waits
-description: An assistant reading a sales invoice, or told a talk that named one, learns that its order waits for the payment (order_waiting), so no till is asked for (#22300, #22406, #22498)
+description: An assistant reading a sales invoice, or told a talk that named one, learns that its order waits for the payment (order_waiting), so the whole asks for no till (#22300, #22406, #22498)
 ---
 
 ## What does the read of an invoice say of its order's payment?
-- `read_module` kind `invoices`, a list or one: a row whose order waits for its payment starts with `order_waiting`, the order's tag, and the answer with one `order_waiting_note`: propose the order's action `paid`, ask for no till or bank account.
+- `read_module` kind `invoices`, a list or one: a row whose order waits for its payment starts with `order_waiting`, the order's tag, and the answer with one `order_waiting_note`: propose the order's action `paid`; only a part needs `amount` and the till (`assistant-chain-order-part-paid.md`).
 - "Waits" is `pg_order_payment_received_offered()`, the question that refuses the payment on the invoice's card (`assistant-chain-payment-order.md`), so the read and the refusal cannot differ.
 - Only a sales invoice that is a draft, issued or partly paid; a return, a cancelled and a paid one say nothing.
 - `read_record` of an invoice says the same two (#22406): the model opened the invoice there, read nothing of the order and asked for the till.
@@ -16,7 +16,7 @@ description: An assistant reading a sales invoice, or told a talk that named one
 - Claude's record route: `order_waiting` is the tag, or the text `true`; the tag needs `orders:read` on the key that asks, not on Pinegrap AI's application. Its note says to put the change among the answer's changes, as Claude has no `propose_change`.
 
 ## And when the invoice was read a turn earlier ("it was paid")?
-- Each line of a talk is a new request that holds no earlier read, so the assistant asked for the till (#22498). `ws_talk_told_parts()` now ends with the same two values for the invoices the newest 3 turns name (`ws_talk_told_invoices()`: words, answer, the record asked on; at most 5), from `ws_erp_payment_talk_told()`.
+- A talk's line is a new request without the earlier read, so it asked for the till (#22498). `ws_talk_told_parts()` now ends with the same two values for the invoices the newest 3 turns name (`ws_talk_told_invoices()`: words, answer, the record asked on; at most 5), from `ws_erp_payment_talk_told()`.
 - Read anew at the telling: paid or cancelled meanwhile says nothing. Two that wait are both named and the assistant asks which.
 - Only for a person who may read invoices and change orders, by the application's permissions or the key's of Claude; without them nothing is added. No query without an invoice tag or the ERP module.
 - It stands behind the turns, so the cached start holds (`ai-request-stable-start.md`). Pinegrap AI, model assistants, Claude and the Studio's tab have it.

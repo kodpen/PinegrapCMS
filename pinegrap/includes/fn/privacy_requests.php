@@ -1042,8 +1042,8 @@ function pg_privacy_request_gather_lists($mode, array $raw, $own = 0)
             $rows = (int) ($table['rows'] ?? 0) - (($key === 'privacy_requests') ? max(0, (int) $own) : 0);
 
             // No law keeps a row another record keeps: "Where the name may still
-            // stand" lists it.
-            if (($rows > 0) && ($key !== 'shared_rows')) {
+            // stand" lists it. Nor one that is somebody else's.
+            if (($rows > 0) && !in_array($key, array('shared_rows', 'other_bookings'), true)) {
                 // A submission other people answered stays for them, not
                 // because a law keeps it.
                 $list = ($key === 'kept_forms') ? 'answered' : ((($table['action'] ?? '') === 'delete') ? 'deleted'
@@ -1373,15 +1373,18 @@ function _pg_privacy_request_gather_notes(array $gathered)
     $lines = array_values(array_filter(pg_privacy_thread_notes((array) ($gathered['threads'] ?? array())), 'strlen'));
 
     foreach ((array) ($gathered['bookings'] ?? array()) as $booking) {
-        $lines[] = lang(array('string' => 'A coming booking will be cancelled: {var:1}', 'vars' => array(implode(' · ', array_filter(array(pg_booking_agenda_time($booking['start_at'], true), $booking['service'], $booking['staff']), 'strlen')))));
+        $lines[] = lang(array('string' => 'A coming booking will be cancelled: {var:1}', 'vars' => array(implode(' · ', array_filter(array(pg_booking_agenda_time($booking['start_at'], true), $booking['service'], $booking['staff'], (string) ($booking['deposit']['text'] ?? '')), 'strlen')))));
+    }
+
+    if (array_filter(array_column((array) ($gathered['bookings'] ?? array()), 'deposit'))) {
+        $lines[] = pg_privacy_erase_deposit_words();
     }
 
     if (!empty($gathered['coming'])) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_public_addresses.php');
-        $labels = pg_privacy_coming_labels();
 
         foreach ($gathered['coming'] as $row) {
-            $lines[] = lang(array('string' => 'Still to come: {var:1}', 'vars' => array($row['text'] . ' · ' . pg_format_number((int) $row['count'], 0) . ' · ' . $labels[$row['kind']])));
+            $lines[] = lang(array('string' => 'Still to come: {var:1}', 'vars' => array($row['text'] . ' · ' . pg_format_number((int) $row['count'], 0) . ' · ' . pg_privacy_coming_label($row['kind']))));
         }
 
         $lines[] = pg_privacy_coming_words();

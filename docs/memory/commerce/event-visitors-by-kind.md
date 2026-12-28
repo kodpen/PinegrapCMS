@@ -24,9 +24,8 @@ module: event_visitors
 - One each for the events, the sold pieces, the check-ins and the kinds, whatever the number of events; an order with a refund by lines adds the read of its note.
 
 ## How are two events of one name told apart?
-- `pg_event_visitors_labels()`: a name that repeats gets the hour the event starts at, then its first date where the hour is the same, then its number; one that stands alone stays as it is. In the event picker and the CSV; the API keeps `event_name` plain beside `event_id`.
-- A repeating event has one hour a day, so a film shown twice a day is two events with one name; before (#22781) the picker and the CSV showed two equal rows.
+- In the event picker and the CSV by the hour, the first date and the number (`calendar-event-names.md`); the API keeps `event_name` plain beside `event_id`. Before (#22781) a film shown twice a day stood in two equal rows.
 
 Tests: `tests/event_visitors_test.php`.
 
-Related: docs/memory/commerce/event-ticket-kinds.md, docs/memory/commerce/event-refunded-places-read.md, docs/memory/commerce/event-tickets-api.md
+Related: docs/memory/commerce/calendar-event-names.md, docs/memory/commerce/event-ticket-kinds.md, docs/memory/commerce/event-refunded-places-read.md, docs/memory/commerce/event-tickets-api.md

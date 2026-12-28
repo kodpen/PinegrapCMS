@@ -975,7 +975,7 @@ function ws_bulk_new_value($spec, $field, $record)
 
 /**
  * What a row of new products sets beside its names, price and pictures, each
- * under its field's label: options, compare-at price, prices by market and
+ * under its field's label: options, compare-at price, content, prices by market and
  * address.
  *
  * @param string $type
@@ -987,7 +987,7 @@ function ws_bulk_create_more($type, $values)
     $kind = ws_change_types()[$type] ?? array('fields' => array());
     $out = array();
 
-    foreach (array('options', 'compare_at_price', 'market_prices', 'address') as $name) {
+    foreach (array('options', 'compare_at_price', 'content', 'market_prices', 'address') as $name) {
         $field = !empty($values[$name]) ? ws_change_field($kind, $name) : null;
 
         if ($field) {
@@ -1420,6 +1420,7 @@ function ws_bulk_step($change_id)
         return array('status' => 'failed', 'progress' => null);
     }
 
+    $state = ws_bulk_cut_off_told($state);
     $type = $spec['type'];
     $step = (($spec['action'] === 'create') || ws_bulk_work_is($spec)) ? WS_BULK_CREATE_STEP : (($spec['operation'] === 'generate') ? WS_BULK_AI_STEP : WS_BULK_STEP);
     $step = ws_bulk_sets_is($spec) ? WS_BULK_SETS_STEP : $step;
@@ -1581,8 +1582,9 @@ function ws_bulk_step($change_id)
 
         // The place, already counted in pos, is kept first: a request that
         // dies after the write does not raise a percent or add change twice
-        // on resume (as ws_bulk_create_row() does for a new record).
-        ws_bulk_save_state((int) $change['id'], $state);
+        // on resume (as ws_bulk_create_row() does for a new record), and is
+        // told of there (ws_bulk_cut_off_told()).
+        ws_bulk_save_state((int) $change['id'], $state + array('writing' => '#' . (int) $id));
 
         // Whoever is taken off their tasks is told once, at the end
         // (ws_bulk_finish(), task_taken.php).
@@ -1684,10 +1686,29 @@ function ws_bulk_save_state($change_id, $state)
 }
 
 /**
+ * The state of a bulk change that goes on after its request died while a
+ * record was being written: nobody knows whether that one was written, so it
+ * is counted among those that could not be and named for a look. Pure.
+ *
+ * @param array $state with writing, the record's name, when one was cut off
+ * @return array without writing
+ */
+function ws_bulk_cut_off_told($state)
+{
+    if (isset($state['writing'])) {
+        $state['failed'] = (int) ($state['failed'] ?? 0) + 1;
+        $state['errors'][] = lang(array('string' => '{var:1}: the work was cut off here, so it may or may not be written. Please look at it.', 'vars' => (string) $state['writing']));
+        unset($state['writing']);
+    }
+
+    return $state;
+}
+
+/**
  * Makes one row of a bulk create (ws_bulk_step(), under its lock). The
  * row's place, already counted in pos, is saved first: when the request
- * dies after the write, the row is not written again on resume, and at
- * worst it is neither counted nor written, never made twice.
+ * dies after the write, the row is not written again on resume, never made
+ * twice; the resume counts and names it (ws_bulk_cut_off_told()).
  *
  * @param array $viewer
  * @param int   $change_id
@@ -1733,7 +1754,7 @@ function ws_bulk_create_row($viewer, $change_id, $spec, &$state, $index)
         return;
     }
 
-    ws_bulk_save_state($change_id, $state);
+    ws_bulk_save_state($change_id, $state + array('writing' => rtrim($where, ': ')));
 
     // Drawn before the product is made: a row that asked for a placeholder
     // is never made without one.

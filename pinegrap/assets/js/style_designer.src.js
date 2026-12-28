@@ -18071,7 +18071,7 @@ const StyleDesigner = (function () {
         // A paused subscription beside the active one; a used store credit
         // card beside the open one, and a second order that spent it.
         'account.subscriptions': [
-            { __subscription_id: '7', __subscription_product: _sdT('Coffee of the month'), __subscription_amount: '89,00 TRY',
+            { __subscription_id: '7', __subscription_product: _sdT('Coffee of the month'), __subscription_quantity: _sdT('Quantity:') + ' 2', __subscription_amount: '89,00 TRY',
               __subscription_status: 'paused', __subscription_status_label: _sdT('Paused'), __subscription_tone: 'secondary',
               __subscription_next: _sdT('Next charge:') + ' 01.12.2026', __subscription_price: '', __subscription_card: '',
               __subscription_event: _sdT('Last event:') + ' ' + _sdT('Paused') + ' (02.11.2026)', __subscription_confirm_url: '',
@@ -22864,6 +22864,7 @@ const StyleDesigner = (function () {
             __out_of_stock_message: _sdT('This product is out of stock right now.'),
             __mpn: 'LS-2026-M', __gtin: '8690000010019', __brand: _sdT('Cooper Studio'), __manufacturer: _sdT('Cooper Studio'),
             __weight: _sdMeasure(0.35, 0.77), __weight_with_unit: _sdMeasure(0.35, 0.77, _sdWeightUnit()), __shippable: '1', __taxable: '1',
+            __content: _sdT('Content: 300 g'), __unit_price: _sdMoney(1500) + ' / kg',
             __category_id: '12', __category_name: _sdT('Shirts'), __active_cat_id: '12', __active_cat_name: _sdT('Shirts'),
             __active_cat_description: _sdT('Shirts in linen and cotton for every season.'), __active_cat_code: '',
             __featured: '1', __is_new: '1', __has_variants: '1', __variant_count: '3', __has_children: '0', __has_breadcrumb: '1',
@@ -54344,7 +54345,9 @@ const StyleDesigner = (function () {
             ['__price_range',       _sdT('Price range (formatted)')],
             ['__price_block_html',  _sdT('Price block (automatic struck-through + new, HTML)')],
             ['__reference_price',   _sdT('Price before the discount (the reference price rule, with symbol)')],
-            ['__reference_label',   _sdT('Reference price label (e.g. lowest price of the last 30 days)')]
+            ['__reference_label',   _sdT('Reference price label (e.g. lowest price of the last 30 days)')],
+            ['__unit_price',        _sdT('Unit price (e.g. per kg)')],
+            ['__content',           _sdT('Content (e.g. 250 g)')]
         ]},
         { label: _sdT('Image'), tokens: [
             ['__image_url',         _sdT('Image URL')],
@@ -54548,7 +54551,9 @@ const StyleDesigner = (function () {
             ['__price_range',       _sdT('Price range (formatted)')],
             ['__price_block_html',  _sdT('Price block (automatic struck-through + new, HTML)')],
             ['__reference_price',   _sdT('Price before the discount (the reference price rule, with symbol)')],
-            ['__reference_label',   _sdT('Reference price label (e.g. lowest price of the last 30 days)')]
+            ['__reference_label',   _sdT('Reference price label (e.g. lowest price of the last 30 days)')],
+            ['__unit_price',        _sdT('Unit price (e.g. per kg)')],
+            ['__content',           _sdT('Content (e.g. 250 g)')]
         ]},
         { label: _sdT('Image'), tokens: [
             ['__image_url',         _sdT('Main image URL')],
@@ -55095,6 +55100,8 @@ const StyleDesigner = (function () {
             ['__discount_percent',         _sdT('Discount percentage (number, without the % sign)')],
             ['__reference_price',          _sdT('Price before the discount (the reference price rule, with symbol)')],
             ['__reference_label',          _sdT('Reference price label (e.g. lowest price of the last 30 days)')],
+            ['__unit_price',               _sdT('Unit price (e.g. per kg)')],
+            ['__content',                  _sdT('Content (e.g. 250 g)')],
             ['__image_url',                _sdT('Image URL')],
             ['__image_alt',                _sdT('Image alt text')],
             ['__out_of_stock_label',       _sdT('Out of stock label')],
@@ -55178,6 +55185,8 @@ const StyleDesigner = (function () {
             ['__short_description',     _sdT('Product name (shown in the store)')],
             ['__description',           _sdT('Description (long)')],
             ['__price_formatted',       _sdT('Price (with symbol)')],
+            ['__unit_price',            _sdT('Unit price (e.g. per kg)')],
+            ['__content',               _sdT('Content (e.g. 250 g)')],
             ['__image_url',             _sdT('Image URL')],
             ['__image_alt',             _sdT('Image alt text')],
             ['__out_of_stock_message',  _sdT('Out of stock message')],
@@ -58556,6 +58565,7 @@ const StyleDesigner = (function () {
                 ]),
                 _sdPartEl('div', 'small text-body-secondary', _sdT('Details'), {},
                     tones('me-2', '__subscription_status_label', '__subscription_tone', ['success', 'warning', 'secondary']).concat([
+                        bound('span', 'me-2', _sdT('Quantity'), '__subscription_quantity', _sdPartWhen('__subscription_quantity', 'not_empty')),
                         bound('span', 'me-2', _sdT('Next charge or the last day'), '__subscription_next', _sdPartWhen('__subscription_next', 'not_empty')),
                         bound('span', 'me-2', _sdT('Price change notice'), '__subscription_price', _sdPartWhen('__subscription_price', 'not_empty')),
                         bound('span', 'me-2', _sdT('Card'), '__subscription_card', _sdPartWhen('__subscription_card', 'not_empty')),
@@ -80175,6 +80185,7 @@ const StyleDesigner = (function () {
                 ['__subscription_status',       _sdT('Status (raw text)')],
                 ['__subscription_status_label', _sdT('Status')],
                 ['__subscription_tone',         _sdT('Status colour (warning, success or secondary)')],
+                ['__subscription_quantity',     _sdT('Quantity')],
                 ['__subscription_next',         _sdT('Next charge or the last day')],
                 ['__subscription_price',        _sdT('Price change notice')],
                 ['__subscription_card',         _sdT('Card')],

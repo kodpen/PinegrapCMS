@@ -729,7 +729,9 @@ function ws_agent_waited_start($row)
 
     $state = $start['state'];
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/forward_told.php');
-    $told = implode("\n", ws_agent_waited_brief_lines($entries, ws_forwards_told($asker, array_column($entries, 'message'))));
+    $forwarded = ws_forwards_told($asker, array_column($entries, 'message'));
+    $told = implode("\n", ws_agent_waited_brief_lines($entries, $forwarded));
+    $state['forwarded_from'] = array_values(array_unique(array_merge((array) ($state['forwarded_from'] ?? array()), ws_forward_told_from($forwarded))));
     $state['messages'][1]['content'] .= "\n\n" . $told;
     $state['request'] = implode("\n", array_column($entries, 'text'));
     ws_ai_seen_add($state, $told);

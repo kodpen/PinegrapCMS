@@ -38,6 +38,7 @@ function api_storefront_cart_schema() {
 			'name'            => 'string',
 			'quantity'        => 'integer',
 			'unit_price'      => 'integer',
+			'unit_price_per_base' => 'integer?',
 			'total'           => 'integer',
 			'tax'             => 'integer',
 			'added_by_offer'  => 'boolean',
@@ -82,8 +83,10 @@ function api_storefront_cart_schema() {
 }
 
 // One line as the answer tells it; $tax is the line's part of the cart's tax
-// before an order discount. Pure.
-function api_storefront_cart_line_present($row, $tax) {
+// before an order discount. $contents is pg_unit_price_products() of the
+// cart's products and $step the smallest unit of its currency: the price of
+// one kilo, litre, metre or piece at the price the line pays. Pure.
+function api_storefront_cart_line_present($row, $tax, $contents, $step) {
 
 	return array(
 		'id'              => (int)$row['id'],
@@ -92,6 +95,7 @@ function api_storefront_cart_line_present($row, $tax) {
 		'name'            => (string)$row['name'],
 		'quantity'        => (int)$row['quantity'],
 		'unit_price'      => api_money($row['price']),
+		'unit_price_per_base' => pg_unit_price((int)$row['price'], $contents[(int)$row['product_id']] ?? array(), $step),
 		'total'           => api_money((int)$row['price'] * (int)$row['quantity']),
 		'tax'             => api_money($tax),
 		'added_by_offer'  => ((int)$row['added_by_offer'] === 1),
@@ -149,17 +153,22 @@ function api_storefront_cart_present($order_id, $messages) {
 	$lines = array();
 	$recipients = array();
 	$offers = array();
+	$currency = (($market !== null) && ($market['code'] !== '')) ? $market['code'] : BASE_CURRENCY_CODE;
 
-	foreach (api_rows("SELECT order_items.id, order_items.product_id, order_items.product_name, order_items.quantity, order_items.price,
+	$rows = api_rows("SELECT order_items.id, order_items.product_id, order_items.product_name, order_items.quantity, order_items.price,
 			order_items.added_by_offer, order_items.ship_to_id, " . pg_order_line_title_sql() . " AS short_description,
 			" . (pg_schema_has('order_items', 'saved_for_later') ? 'order_items.saved_for_later' : '0') . " AS saved_for_later
 		FROM order_items
 		LEFT JOIN products ON products.id = order_items.product_id
 		WHERE order_items.order_id = '" . $order_id . "'
-		ORDER BY order_items.id") as $row) {
+		ORDER BY order_items.id");
+	$contents = pg_unit_price_products(array_column($rows, 'product_id'));
+	$step = pg_currency_minor_step($currency);
+
+	foreach ($rows as $row) {
 
 		$row['name'] = pg_tr_data_text(pg_product_store_name($row['short_description'], $row['product_name']));
-		$lines[] = api_storefront_cart_line_present($row, $totals['line_taxes'][(int)$row['id']]['tax'] ?? 0);
+		$lines[] = api_storefront_cart_line_present($row, $totals['line_taxes'][(int)$row['id']]['tax'] ?? 0, $contents, $step);
 
 	}
 
@@ -188,7 +197,7 @@ function api_storefront_cart_present($order_id, $messages) {
 		'cart_token'            => null,
 		'cart_token_expires_at' => null,
 		'cart_token_expires_at_unix' => null,
-		'currency'              => (($market !== null) && ($market['code'] !== '')) ? $market['code'] : BASE_CURRENCY_CODE,
+		'currency'              => $currency,
 		'lines'                 => $lines,
 		'recipients'            => $recipients,
 		'coupon'                => (trim((string)$order['special_offer_code']) !== '') ? (string)$order['special_offer_code'] : null,

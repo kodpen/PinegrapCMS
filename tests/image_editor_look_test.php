@@ -256,6 +256,69 @@ function test_image_editor_look_text_effects()
 	pg_assert_same(-1, $r['own'], 'a text without an outline gets none');
 }
 
+// A locked layer keeps its colours, its effects and its font; the others are
+// mapped as if only they were there.
+function test_image_editor_look_locked_kept()
+{
+	$r = image_editor_look_node('var d = M.clone(doc), out;' . "\n"
+		. 'd.layers[0].locked = true;' . "\n"
+		. 'Object.assign(d.layers[3], { locked: true, bg: "#ffff00", outline: { width: 0.02, color: "#123123" }, marks: [{ from: 0, to: 1, kind: "marker", color: "#00ff00" }] });' . "\n"
+		. 'out = M.lookApply(d, look);' . "\n"
+		. 'console.log(JSON.stringify({ rect: JSON.stringify(out.layers[0]) === JSON.stringify(d.layers[0]), text: JSON.stringify(out.layers[3]) === JSON.stringify(d.layers[3]), ground: out.artboard.background === look.colors[0], free: [out.layers[1].color, out.layers[2].color], ranked: M.lookColors(d).map(function (c) { return c.color; }), font: out.layers[4].font === "g:" + look.head.family, look: look.colors, left: M.lookLeft(d), none: M.lookLeft(doc) }));');
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_true($r['rect'], 'a locked shape stays as it was');
+	pg_assert_true($r['text'], 'a locked text too: colour, background, effects, font and weight');
+	pg_assert_true($r['ground'], 'the board takes the look\'s ground');
+	pg_assert_true(!in_array('#ff0000', $r['ranked'], true), 'a locked colour takes no place of the palette');
+	sort($r['free']);
+	$accents = array_slice($r['look'], 2, 2);
+	sort($accents);
+	pg_assert_same($accents, $r['free'], 'the unlocked ones take the first accents');
+	pg_assert_true($r['font'], 'the largest unlocked text takes the heading font');
+	pg_assert_same(2, $r['left']);
+	pg_assert_same(0, $r['none']);
+}
+
+// A colour a locked and an unlocked layer share changes on the unlocked one
+// alone; an unlocked text on a locked shape is made readable against the
+// colour that shape keeps; a picture is not counted as left.
+function test_image_editor_look_locked_beside_unlocked()
+{
+	$r = image_editor_look_node('var d = M.clone(doc), out, two, night = M.LOOKS_READY.filter(function (l) { return l.id === "night"; })[0];' . "\n"
+		. 'Object.assign(d.layers[0], { w: 1000, h: 600, color: "#ffffff", locked: true }); d.layers[1].color = "#ffffff"; d.layers[5].locked = true;' . "\n"
+		. 'out = M.lookApply(d, night); two = M.lookApply(out, Object.assign({}, night, { shuffle: 1 }));' . "\n"
+		. 'console.log(JSON.stringify({ locked: [out.layers[0].color, two.layers[0].color], free: out.layers[1].color, read: M.lookContrast(out.layers[3].color, "#ffffff"), left: M.lookLeft(d) }));');
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same(array('#ffffff', '#ffffff'), $r['locked'], 'kept, a shuffle after it too');
+	pg_assert_true($r['free'] !== '#ffffff', 'the unlocked one changes');
+	pg_assert_true($r['read'] >= 4.5, 'a text on the kept shape can be read');
+	pg_assert_same(1, $r['left'], 'the shape; a picture never changes');
+}
+
+// The assistant's step goes the same way and says how many it left.
+function test_image_editor_look_locked_assistant()
+{
+	$r = image_editor_look_node('var run = function (lock) { var d = M.clone(doc), was, r; lock.forEach(function (i) { d.layers[i].locked = true; }); was = d.layers.map(function (l) { return JSON.stringify(l); }); r = M.assistApply(d, { op: "look", look: "night" }, { scope: "canvas" }, {}); return { ok: r.ok, kept: r.kept, same: lock.every(function (i) { return JSON.stringify(d.layers[i]) === was[i]; }) }; };' . "\n"
+		. 'console.log(JSON.stringify([run([]), run([3]), run([0, 3])]));');
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same(array(array('ok' => true, 'kept' => 0, 'same' => true), array('ok' => true, 'kept' => 1, 'same' => true), array('ok' => true, 'kept' => 2, 'same' => true)), $r);
+}
+
 // The texts of the largest size take the heading font, the others the
 // body font.
 function test_image_editor_look_fonts()

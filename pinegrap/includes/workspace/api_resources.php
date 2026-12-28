@@ -7630,7 +7630,7 @@ function ws_api_change_fields_present($row, $action, $entry = array())
     }
 
     // A payment by the rows of its card (change_erp_payment.php).
-    if (($type === 'erp_invoice') && ($action === 'payment')) {
+    if ((($type === 'erp_invoice') && ($action === 'payment')) || (($type === 'order') && (ws_order_document_word($action, $fields) === 'part_paid'))) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_payment.php');
 
         foreach (ws_erp_payment_told($fields) as $item) {

@@ -164,10 +164,11 @@ function ws_bulk_pictures_is() { return false; }
 function ws_bulk_generate_ready() { return true; }
 function ws_bulk_generate($viewer, $spec, $ids) { return array_fill_keys($ids, array($spec['field'] => '')); }
 
+require PG_FUNCTIONS_DIR . '/includes/workspace/change_list_refusal.php';
 bulk_reach_load('changes.php', array('ws_change_field', 'ws_change_value_empty', 'ws_change_required_refusal', 'ws_change_money_decimal', 'ws_change_value', 'ws_change_current_value', 'ws_change_value_refusal'));
 bulk_reach_load('bulk_work.php', array('ws_bulk_work_types', 'ws_bulk_orders_is', 'ws_bulk_reminders_is', 'ws_bulk_pressed_is', 'ws_bulk_work_is', 'ws_bulk_work_changes', 'ws_bulk_work_find'));
 bulk_reach_load('bulk.php', array('ws_bulk_ready', 'ws_bulk_types', 'ws_bulk_create_types', 'ws_bulk_operations', 'ws_bulk_match', 'ws_bulk_input', 'ws_bulk_reach_refusal', 'ws_bulk_new_value',
-	'ws_bulk_sample', 'ws_bulk_summary', 'ws_bulk_present', 'ws_bulk_start', 'ws_bulk_step', 'ws_bulk_step_verdict', 'ws_bulk_save_state', 'ws_bulk_record_ids', 'ws_bulk_finish', 'ws_bulk_ended_as'));
+	'ws_bulk_sample', 'ws_bulk_summary', 'ws_bulk_present', 'ws_bulk_start', 'ws_bulk_step', 'ws_bulk_step_verdict', 'ws_bulk_cut_off_told', 'ws_bulk_save_state', 'ws_bulk_record_ids', 'ws_bulk_finish', 'ws_bulk_ended_as'));
 bulk_reach_part('bulk_reach.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_diff.php');
 

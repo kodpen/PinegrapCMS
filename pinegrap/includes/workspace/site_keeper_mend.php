@@ -146,6 +146,7 @@ function ws_keeper_mend_said($why)
         'never'  => lang('A page of this kind is never changed by the Site keeper.'),
         'closed' => lang('The page was mended before, and that is still being looked at or did not help twice.'),
         'person' => lang('A person took an earlier mend of this page back.'),
+        'again'  => lang('A person turned the same design down before.'),
         'rules'  => lang('The Content rules leave this text to a person.'),
         'failed' => lang('The page could not be saved.'),
     );
@@ -155,15 +156,15 @@ function ws_keeper_mend_said($why)
 
 /**
  * Whether what holds a mend back leaves it on its card for a person, as the
- * keeper's other changes are left: in the trial week and after words from
- * outside. All else is not done, as a keeper asks nobody. Pure.
+ * keeper's other changes are left: in the trial week, after words from
+ * outside and where a person turned a design of the page down. All else is not done, as a keeper asks nobody. Pure.
  *
  * @param string $why
  * @return bool
  */
 function ws_keeper_mend_waits($why)
 {
-    return in_array((string) $why, array('trial', 'words'), true);
+    return in_array((string) $why, array('trial', 'words', 'dismissed'), true);
 }
 
 /**
@@ -205,6 +206,12 @@ function ws_keeper_mend_held($job, $page_id, $now)
 
     if (ws_outside_words_read($kept) && empty($duty['outside_texts'])) {
         return 'words';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_dismissed.php');
+
+    if (ws_keeper_dismissed_designs($page_id)) {
+        return 'dismissed';
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/designer_collab.php');

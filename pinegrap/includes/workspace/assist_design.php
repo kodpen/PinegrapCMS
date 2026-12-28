@@ -336,6 +336,17 @@ function ws_assist_design_keep($row, $job, $pages, $text, $channel)
         // With a second pair of eyes nothing is applied by the job.
         $wait = (($level === 'apply') && ($values['design'] > 0)) ? ws_assist_design_rules_wait($row) : 0;
 
+        // The Site keeper does not ask again for what a person turned down.
+        if (($values['design'] > 0) && ws_keeper_job_is($job)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_dismissed.php');
+
+            if (in_array((string) db_value("SELECT ops FROM design_proposals WHERE id = '" . $values['design'] . "'"), ws_keeper_dismissed_designs($page_id), true)) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_mend.php');
+                ws_keeper_mend_not($job, $values['design'], $page_id, 'again');
+                continue;
+            }
+        }
+
         // The Site keeper asks nobody: it goes on by its own checks.
         if (($level === 'apply') && ($values['design'] > 0) && ws_keeper_job_is($job)) {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_mend.php');

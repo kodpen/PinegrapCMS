@@ -13,6 +13,9 @@ module: core, cron
 ## And once the Site API or MCP is running?
 - `api_fail_if_database_lost()` (`includes/api/bootstrap.php`) answers `database_unavailable` after a failed query when the connection was lost and returns otherwise. Called by `api_query()` and before both `not_installed` answers: those said `server_error`, or that the upgrade had not been run.
 
+- Any other failed query of the shared helpers (a lock held too long, a deadlock) is thrown by `output_error()` when `PG_API_ENTRY` and `api_fault_guard()` are there, so it is 500 `server_error` in JSON (PR #22893). Before, the client got the status 200 with an HTML sentence, the request log had no line, and the Idempotency-Key answered 409 `idempotency_in_progress` for five minutes.
+- `api_fault_throwable()` takes back an open transaction first (`api_fault_roll_back()`): the log row and the released key written inside it would go with it.
+
 ## How does a scheduled job handle a failed query?
 - The db helpers (`db()`, `db_items()` …) do it themselves. A query run with `db_q()` or `mysqli_query()` ends in `or pg_db_failed()` (`includes/fn/core.php`): the reason goes to the error log, the answer is `output_error()`'s plain sentence. `membership_job.php` and `recurring_payment_job.php` use it.
 

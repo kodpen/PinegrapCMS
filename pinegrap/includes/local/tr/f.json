@@ -658,6 +658,7 @@
     "Filled in from the event's page; write the event's name if it is empty.": "Etkinliğin sayfasından doldurulur; boşsa etkinliğin adını yazın.",
     "Filled in from the title's page; write the title and its author if it is empty.": "Eserin sayfasından doldurulur; boşsa eserin adını ve yazarını yazın.",
     "Filled in from your sentence. Check each step and the summary before you save.": "Cümlenizden dolduruldu. Kaydetmeden önce her adıma ve özete bakın.",
+    "Filled in from {var:1}; nothing is saved yet.": "{var:1} bilgileriyle dolduruldu; henüz hiçbir şey kaydedilmedi.",
     "Filled in here they go on the account card and on this document at once, so the invoice does not have to be raised again.": "Buraya girilenler hem cari kartına hem bu belgeye aynı anda yazılır; faturanın yeniden kesilmesi gerekmez.",
     "Filled in only in the e-mail to the person who sent the form; empty on the page and in other copies.": "Yalnızca formu gönderen kişiye giden e-postada doldurulur; sayfada ve diğer kopyalarda boş kalır.",
     "Filled in when you come from a course's page.": "Bir kursun sayfasından geldiğinizde doldurulur.",

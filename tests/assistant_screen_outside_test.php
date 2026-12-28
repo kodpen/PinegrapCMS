@@ -26,7 +26,7 @@ function assistant_screen_outside_test_form($screen = 'edit_contact.php', $page 
 {
 	return json_encode(array('look' => $page . '-1', 'screen' => $screen, 'title' => 'Edit Contact', 'fields' => array(
 		array('key' => 'first_name', 'label' => 'First Name', 'type' => 'text'),
-		array('key' => 'opt_in', 'label' => 'E-mail', 'type' => 'checkbox'),
+		array('key' => 'affiliate_approved', 'label' => 'E-mail', 'type' => 'checkbox'),
 		array('key' => 'country', 'label' => 'Country', 'type' => 'select', 'choices' => array(array('TR', 'Turkey'))),
 		array('key' => 'pass', 'label' => 'Password', 'type' => 'password'),
 		array('key' => 'variants', 'label' => 'Variants', 'type' => 'variants', 'axes' => array(array('Size', array('S')))),
@@ -72,7 +72,7 @@ function assistant_screen_outside_test_look($user, $device = 5, $screen = 'edit_
 
 function assistant_screen_outside_test_values($name = 'Ada')
 {
-	return array(array('key' => 'first_name', 'value' => $name), array('key' => 'opt_in', 'value' => 'on'));
+	return array(array('key' => 'first_name', 'value' => $name), array('key' => 'affiliate_approved', 'value' => 'on'));
 }
 
 function assistant_screen_outside_test_act($user, $request)
@@ -135,7 +135,7 @@ function test_assistant_screen_outside_answer()
 		$file = ws_ai_outside_file(assistant_screen_outside_test_look($user));
 		pg_assert_same('Edit Contact', $file['title']);
 		pg_assert_same('edit_contact.php', $file['screen']);
-		pg_assert_same(array('first_name', 'opt_in', 'country'), array_keys($file['screen_form']['fields']));
+		pg_assert_same(array('first_name', 'affiliate_approved', 'country'), array_keys($file['screen_form']['fields']));
 
 		// A closed screen is named and read, no field of it is listed.
 		foreach (array('edit_user.php', 'api_settings.php', 'connections.php', 'settings_payment.php') as $screen) {
@@ -210,13 +210,13 @@ function test_assistant_screen_outside_fill_and_take()
 		pg_assert_true(in_array('edit_user.php', $fill['closed']['screens'], true), 'the browser checks the closed screens again');
 		pg_assert_same(array('gone' => true), assistant_screen_outside_test_act($user, array('do' => 'take', 'id' => $id, 'rev' => 1)), 'once');
 
-		$report = json_encode(array('state' => 'done', 'rows' => array(array('key' => 'first_name', 'from' => 'Old', 'to' => 'Ada')), 'left' => array(array('key' => 'opt_in', 'why' => 'shut'))));
+		$report = json_encode(array('state' => 'done', 'rows' => array(array('key' => 'first_name', 'from' => 'Old', 'to' => 'Ada')), 'left' => array(array('key' => 'affiliate_approved', 'why' => 'shut'))));
 		pg_assert_same('error', ws_ai_fill_report(array('id' => $user + 1), array('request' => $id, 'report' => $report))['status']);
 		pg_assert_same('success', ws_ai_fill_report(array('id' => $user), array('request' => $id, 'report' => $report))['status']);
 		$last = ws_ai_outside_last($user, 5);
 		pg_assert_same('filled', $last['state']);
 		pg_assert_same(1, $last['fields']);
-		pg_assert_same('opt_in', $last['not_written'][0]['key']);
+		pg_assert_same('affiliate_approved', $last['not_written'][0]['key']);
 		pg_assert_same(null, ws_ai_outside_last($user, 6), 'another connection is told nothing of it');
 		pg_assert_false(strpos(file_get_contents(ws_ai_outside_path($id)), 'Old'), 'what stood in the field is not kept');
 	});

@@ -157,7 +157,8 @@ function duplicate_folder($request) {
     $pages_copied = 0;
     // original page id => its copy's
     $copies = array();
-    // Why a page was left out, a sentence each: a draft is not copied.
+    // Why a page was left out, a sentence each: a draft is not copied, nor a
+    // page of a folder in the Workspace's.
     $skipped = array();
 
     if ($pages) {
@@ -184,5 +185,5 @@ function duplicate_folder($request) {
         'status' => 'success',
         'folder' => $new_folder,
         'pages_copied' => $pages_copied,
-        'skipped' => $skipped);
+        'skipped' => array_values(array_unique($skipped)));
 }

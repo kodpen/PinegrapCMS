@@ -191,6 +191,14 @@ function ws_keeper_rows_kept($job, $rows)
     $kept = array();
 
     foreach ($rows as $row) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_dismissed.php');
+        $row = ws_keeper_dismissed_row($row);
+
+        if ($row === null) {
+            ws_assist_log((int) $job['id'], 'not_done', array('why' => 'dismissed', 'names' => array()));
+            continue;
+        }
+
         $change = array('id' => 0, 'record_type' => (string) $row['type'], 'action' => (string) $row['action'], 'record_id' => (int) $row['record_id'], 'fields' => (string) json_encode($row['fields'], JSON_PARTIAL_OUTPUT_ON_ERROR));
 
         if (ws_keeper_away_refused($job, $change['record_type'], $change['action'], $change['record_id'], array_column((array) $row['fields'], 'to', 'name'))) {
