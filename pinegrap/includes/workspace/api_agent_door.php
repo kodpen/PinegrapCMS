@@ -142,7 +142,9 @@ function ws_api_agent_door_set($params)
         }
     }
 
-    $asked = array('asked' => ws_agent_door_ask_present(ws_agent_door_ask_of($agent, $now)));
+    // A request that waits for another door is taken back by this one.
+    $ask = ws_agent_door_ask_of($agent, $now);
+    $asked = array('asked' => ws_agent_door_ask_present(($ask['state'] === 'waiting') ? array('state' => '') : $ask));
     $door = array('door_kind' => $check['kind'], 'door_url' => $check['url'], 'door_failures' => 0, 'door_error' => '');
     $door['door_last_knock'] = ($check['kind'] === 'push') ? $now : (int) $agent['door_last_knock'];
     $present = array_diff_key(ws_agent_door_guide_present($door + $agent, ws_claude_api_base()), array('text' => '')) + $asked;
@@ -164,6 +166,7 @@ function ws_api_agent_door_set($params)
     }
 
     ws_agent_door_set_save((int) $agent['id'], $check['kind'], $check['url'], $sealed, $now);
+    ws_agent_door_ask_overtaken($agent, $check['kind'], $check['url'], true, 0, $now);
     ws_api_log(ws_agent_door_set_line((string) $agent['handle'], $check['kind'], $present['address_host']));
     ws_agent_door_set_tell($agent, $check['kind'], $check['url']);
 

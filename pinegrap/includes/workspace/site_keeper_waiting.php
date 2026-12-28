@@ -207,6 +207,13 @@ function ws_keeper_rows_kept($job, $rows)
 
             if ($same || ($open >= $most)) {
                 ws_assist_log((int) $job['id'], 'not_done', array('why' => $same ? 'waits' : 'full', 'names' => array()));
+
+                // The job's own sentence says it, whatever its assistant wrote.
+                if (!$same && in_array((string) $row['type'], array('record_new', 'product_new'), true)) {
+                    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_record_new.php');
+                    ws_assist_rn_refused_keep((int) $job['id'], (string) $row['type']);
+                }
+
                 continue;
             }
 

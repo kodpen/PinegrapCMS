@@ -77,6 +77,25 @@ if (!defined('PG_SETTINGS_ENTRY')) {
         }
     }
 
+    // ── Number boxes ─────────────────────────────────────────────────────
+    // A figure past its limit is refused before anything is written, not cut
+    // to the limit.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/settings_fields.php');
+
+    foreach (pg_settings_figure_refusals($_POST, array(
+        'backup_keep'             => array(lang('Automatic backups to keep'), 0, 9999),
+        'ops_alert_error_rate'    => array(lang('PHP errors in an hour'), 0, 100000),
+        'ops_alert_disk_percent'  => array(lang('Free disk space below %'), 0, 50),
+        'ops_alert_mail_failures' => array(lang('Failed e-mails in a day'), 0, 100000),
+        'ops_alert_cert_days'     => array(lang('Certificate days left'), 0, 60),
+    )) as $maintenance_figure_field => $maintenance_figure_refusal) {
+        $liveform->mark_error($maintenance_figure_field, h($maintenance_figure_refusal));
+    }
+
+    if ($liveform->check_form_errors()) {
+        return;
+    }
+
     // ── Scheduled job dispatch ───────────────────────────────────────────
     // Same fragment pattern: an install that has not run the 2026.4.2 upgrade
     // saves nothing here instead of failing the whole screen on an unknown

@@ -833,6 +833,27 @@ function ws_assist_second_brief($row, $as)
 function ws_assist_second_keep($row, $verdicts)
 {
     $job = ws_assist_job((int) $row['assist_job_id']);
+    $assistant = (string) ($job['assistant'] ?? '');
+    $own = ws_model_agent_row(ws_model_agent_id_of($assistant));
+    // Without its row the work would run with Pinegrap AI's rights.
+    $gone = !$own && (strpos($assistant, 'model:') === 0);
+
+    ws_model_run_as($own, function () use ($row, $verdicts, $gone) {
+        ws_assist_second_keep_own($row, $verdicts, $gone);
+    });
+}
+
+/**
+ * ws_assist_second_keep() with the job's own assistant running: the gate asks
+ * what the running one may read, and the one that checked has its own rights.
+ *
+ * @param array $row      the review request
+ * @param array $verdicts id => ok, reason
+ * @param bool  $gone     the job's assistant is no longer there: its changes stay proposals
+ */
+function ws_assist_second_keep_own($row, $verdicts, $gone)
+{
+    $job = ws_assist_job((int) $row['assist_job_id']);
 
     if (!$job) {
         return;
@@ -849,7 +870,7 @@ function ws_assist_second_keep($row, $verdicts)
     db("UPDATE ws_assist_jobs SET " . ws_assist_job_tokens_set((int) $job['id']) . " WHERE id = '" . (int) $job['id'] . "'");
 
     $job = ws_assist_job((int) $job['id']);
-    $actor = ws_ai_viewer((int) $job['actor_id']);
+    $actor = $gone ? null : ws_ai_viewer((int) $job['actor_id']);
 
     foreach ($verdicts as $id => $verdict) {
         $change = db_item("SELECT * FROM ws_ai_changes WHERE id = '" . (int) $id . "' AND assist_job_id = '" . (int) $job['id'] . "'");
@@ -866,6 +887,11 @@ function ws_assist_second_keep($row, $verdicts)
         if (($verdict['ok'] || pg_user_id_is_keeper($job['actor_id'])) && $actor) {
             ws_assist_apply_at_once($job, $actor, $change, $item);
         }
+    }
+
+    if (pg_user_id_is_keeper($job['actor_id'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_tell.php');
+        ws_keeper_checked_told($job, time());
     }
 
     ws_message_touch((int) $job['message_id']);

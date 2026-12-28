@@ -6,6 +6,7 @@ module: calendar_event_days
 
 ## How does the assistant learn that a calendar event has more than one date?
 - From one ready English sentence, `repeats`, beside the fields: "Repeats daily: 3 dates in all, 2026-12-28, 2026-12-29, 2026-12-30. The start and the end given are those of the first date; a change of them applies to every date." An event of one date has no `repeats`.
+- For the site's own assistant each date has its day, `2026-12-28 (Monday)` (`assistant-weekdays-told.md`); an application reads the bare dates.
 - It stands in `search_records` (first results with details, and the filtered search), `read_record` and `read_module`, and in the Site API's record answer. It is no field of the change: `fields` holds what a proposal may set, and a repeat rule is not one.
 - `recurrence.summary` of the calendar events resource (Site API, MCP) is the same sentence. `times` there counts the repeats after the first date, so "3 dates" is `times` 2.
 

@@ -99,9 +99,13 @@ function ws_keeper_job_duty($job)
 function ws_keeper_job_settings($settings, $duty)
 {
     $box = ws_keeper_duty_box($duty ?: ws_keeper_duty(null));
+    // The pages the permission names as templates are never changed.
+    $never = array_map(function ($page_id) {
+        return array('type' => 'page', 'id' => (int) $page_id, 'label' => '');
+    }, (array) ($duty['templates'] ?? array()));
 
     return array('memory' => array('kind' => 'none', 'ids' => array(), 'tag' => ''), 'notes' => false,
-        'deciders' => array('kind' => 'channel', 'ids' => array(), 'need' => 'one'), 'on_close' => 'dismiss') + $box + $settings;
+        'deciders' => array('kind' => 'channel', 'ids' => array(), 'need' => 'one'), 'on_close' => 'dismiss', 'never' => array_merge($never, (array) ($settings['never'] ?? array()))) + $box + $settings;
 }
 
 /**

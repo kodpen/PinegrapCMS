@@ -26,6 +26,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan_difference
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_permission.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_channel.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_page.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_news_read.php');
 
 /**
  * The step's body.
@@ -59,7 +61,7 @@ function ws_keeper_allow_html($viewer, $keeper)
         . (($can && !WS_SITE_KEEPER_ALONE) ? '<div class="alert theme-primary small py-3 mb-0">' . h(lang('For now it changes nothing by itself: whatever it would change waits for you on a card.')) . '</div>' : '')
         . $cards
         . (($not !== '') ? '<div><div class="pg-group-label mb-3">' . h(lang('Left out: it cannot do these')) . '</div><div class="pg-card-inner">' . $not . '</div></div>' : '')
-        . ($can ? ws_keeper_allow_never_html() . ws_keeper_allow_reports_html($viewer, $plan, ($keeper['allowed_at'] === 0)) : '');
+        . ($can ? ws_keeper_page_html($viewer, $plan) . ws_keeper_allow_never_html() . ws_keeper_allow_reports_html($viewer, $plan, ($keeper['allowed_at'] === 0)) : '');
 
     return ws_keeper_setup_card_html($can ? lang('What may it do?') : lang('It cannot do any of these duties'),
         $can ? lang('Read what each duty does and turn off what you do not want. Only what is on here is allowed.') : lang('Go back, change the words of the duties and try again.'),
@@ -191,7 +193,7 @@ function ws_keeper_allow_facts_html($viewer, $duty, $acts)
             return h(ws_keeper_wake_text($viewer, $wake));
         }, $duty['wakes'])))
         . $row(lang('What I read'), $named(array_merge(array_keys($duty['areas']), $duty['reads'])))
-        . $row(lang('Read outside the site'), h(implode(', ', array_merge($outside, $duty['web']))))
+        . $row(lang('Read outside the site'), h(implode(', ', array_merge($outside, $duty['web'])) . (($duty['web'] && ws_keeper_duty_reads_apart($duty)) ? ' · ' . lang('each reading costs one more call to the assistant') : '')))
         . ($duty['pictures'] ? $row(lang('Whose pictures I may use'), h(implode(', ', array_map('ws_assist_outside_address_label', $duty['pictures'])))) : '')
         . $row(lang('What I propose, and you decide'), $named($proposes))
         . (($acts !== null) ? $row($acts ? lang('What I do by myself') : lang('What I change'), $acts ? $named($acts) : h($proposes ? lang('Nothing by myself.') : lang('Nothing. I only look and tell you.'))) : '')
@@ -345,7 +347,7 @@ function ws_keeper_allow_stopped_html($plan, $stopped)
  * "Allow and start": what the person was shown, less what they turned off.
  *
  * @param array $viewer
- * @param array $request mark, off, on, trial, report_to (text), channel_id
+ * @param array $request mark, off, on, pages (ws_keeper_page_chosen()), trial, report_to (text), channel_id
  * @param int   $now
  * @return array ws_action_ok() or ws_action_error(), with the mark that is good now
  */
@@ -392,9 +394,19 @@ function ws_keeper_allow_action($viewer, $request, $now)
         return ws_action_error($refused);
     }
 
-    // The addresses and the channel are the person's own, typed beside the
-    // plan: they are kept in it first, so that the mark covers them too.
-    if (($to !== $plan['report_to']) || ($channel !== $plan['report_channel'])) {
+    $chosen = ws_keeper_page_chosen($viewer, $plan, $request['pages'] ?? null, $off);
+
+    if ($chosen['error'] !== '') {
+        return ws_action_error($chosen['error']);
+    }
+
+    $plan = $chosen['plan'];
+    $off = $chosen['off'];
+
+    // The addresses, the channel and the page new pages are copies of are the
+    // person's own, given beside the plan: they are kept in it first, so that
+    // the mark covers them too.
+    if (($plan !== $proposed['plan']) || ($to !== $plan['report_to']) || ($channel !== $plan['report_channel'])) {
         $kept = ws_keeper_propose($viewer, array('report_to' => $to, 'report_channel' => $channel) + $plan, $now);
 
         if (!$kept['ok']) {

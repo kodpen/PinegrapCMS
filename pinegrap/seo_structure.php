@@ -1217,7 +1217,7 @@ function pg_seo_render_context($page_type, $page_id, $page_name)
         $submitted_form = db_item(
             "SELECT id
             FROM forms
-            WHERE page_id = '" . (int) $view['custom_form_page_id'] . "'
+            WHERE (page_id = '" . (int) $view['custom_form_page_id'] . "') AND (complete = 1)
             ORDER BY id DESC
             LIMIT 1");
 

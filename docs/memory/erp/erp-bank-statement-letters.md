@@ -17,8 +17,8 @@ description: A letter in the amount's own cell of a bank statement (800,00 D, 1.
 - `kr`, `DT`, `R` and the like are a currency where every amount has it and nothing else; beside another letter, or on some lines only, they are asked.
 - D, C, B, A, S, H and the other pair letters are always asked. "A currency, no direction" is the third answer, for a word the list does not know.
 
-## What if the amounts name another currency than the account's? (PR #22500)
-- The column is refused with both currencies named (`erp_bank_other_currency()`), by an ISO code in the amount's own cell or €, £, ₺, TL. `$`, `kr` and the like belong to several currencies and are not judged. £ passes in an account of another pound (EGP, SYP).
+## What if the amounts name another currency than the account's?
+- The lines are left out and named, by the same rule as a Currency column: [[erp-bank-statement-currency]]. `$`, `kr` and other signs of several currencies are not judged; £ passes in an account of another pound (EGP, SYP).
 
 ## What does a letter on the running balance do?
 - It gives the balance its sign, by the same answers. Unmarked balances beside ones marked money in only are on the other side.
