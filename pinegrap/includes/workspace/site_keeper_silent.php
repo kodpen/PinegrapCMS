@@ -43,16 +43,23 @@ function ws_keeper_service_answered($error)
 }
 
 /**
- * Did a failed run end because the assistant's service did not answer? Its
- * tries were used up without an answer, or its time ran out while the
- * service was held back after a failed call; a call that is answered ends
- * the hold.
+ * Did a run end because the assistant's service did not answer? It failed
+ * with its tries used up, or its time ran out while the service was held back
+ * after a failed call; a call that is answered ends the hold. A run cut by its
+ * time is left unfinished rather than failed: it was not answered when it cost
+ * no token.
  *
  * @param array $job ws_assist_jobs
  * @return bool
  */
 function ws_keeper_unanswered($job)
 {
+    $outcome = (string) ($job['outcome'] ?? '');
+
+    if (($outcome !== 'failed') && (($outcome !== 'partial') || ((int) $job['tokens_in'] + (int) $job['tokens_out'] > 0))) {
+        return false;
+    }
+
     if ((string) (json_decode((string) ($job['config'] ?? ''), true)['failed_by'] ?? '') === 'provider') {
         return true;
     }
@@ -77,9 +84,9 @@ function ws_keeper_unanswered($job)
  * a day does not lose its day to an outage. The kind of the failure is kept
  * with the job, so that the run and the summary name it.
  *
- * @param array  $job  ws_assist_jobs, failed
+ * @param array  $job  ws_assist_jobs, ended
  * @param array  $step its waiting box
- * @param string $text why it failed
+ * @param string $text how it ended
  * @param array  $data the values it gave
  * @param int    $now
  * @return bool whether the box waits for its next try
@@ -135,13 +142,12 @@ function ws_keeper_silent_after($mark, $silent, $from, $now)
  *
  * @param array $keeper ws_site_keeper()
  * @param int   $job_id
- * @param bool  $failed the run counts as failed
  * @param int   $now
- * @return bool whether it failed for want of an answer
+ * @return bool whether it ended for want of an answer
  */
-function ws_keeper_silent_run($keeper, $job_id, $failed, $now)
+function ws_keeper_silent_run($keeper, $job_id, $now)
 {
-    $job = $failed ? ws_assist_job((int) $job_id) : null;
+    $job = ws_assist_job((int) $job_id);
     $silent = $job && ws_keeper_unanswered($job);
     $text = ws_keeper_text_now(WS_KEEPER_SILENT_ROW);
     $kept = json_decode($text, true);

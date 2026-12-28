@@ -75,7 +75,7 @@ function ws_keeper_figures($actor, $from, $to)
 
     foreach ((array) db_items("SELECT j.node_id, COUNT(*) AS runs, SUM(j.applied) AS changes, SUM(j.tokens_in + j.tokens_out) AS tokens, MAX(j.flow_id) AS flow_id,
             SUM(" . $times('"kind":"refused"') . " + " . $times('"refused":"not_listed"') . ") AS refused, SUM(" . $times('"why":"keeper_replaced"') . ") AS replaced, SUM(" . $times('"why":"unread"') . ") AS unread, SUM(" . $times('"why":"unsaid"') . ") AS unsaid, SUM(" . $times('"cause":"not_verified"') . ") AS not_verified,
-            SUM(CASE WHEN j.outcome = 'failed' AND COALESCE(j.config, '') NOT LIKE '%\"failed_by\":\"provider\"%' THEN 1 ELSE 0 END) AS failed, SUM(CASE WHEN j.outcome = 'failed' AND j.config LIKE '%\"failed_by\":\"provider\"%' THEN 1 ELSE 0 END) AS unanswered, SUM(CASE WHEN j.outcome = 'rejected' AND EXISTS (SELECT 1 FROM ws_ai_changes c WHERE c.assist_job_id = j.id AND c.status = 'dismissed' AND c.decided_by > 0) THEN 1 ELSE 0 END) AS rejected
+            SUM(CASE WHEN j.outcome = 'failed' AND COALESCE(j.config, '') NOT LIKE '%\"failed_by\":\"provider\"%' THEN 1 ELSE 0 END) AS failed, SUM(CASE WHEN j.outcome IN ('failed', 'partial') AND j.config LIKE '%\"failed_by\":\"provider\"%' THEN 1 ELSE 0 END) AS unanswered, SUM(CASE WHEN j.outcome = 'rejected' AND EXISTS (SELECT 1 FROM ws_ai_changes c WHERE c.assist_job_id = j.id AND c.status = 'dismissed' AND c.decided_by > 0) THEN 1 ELSE 0 END) AS rejected
         FROM ws_assist_jobs j WHERE " . $ended . " GROUP BY j.node_id") as $row) {
         $key = $duty($row);
 
@@ -89,7 +89,7 @@ function ws_keeper_figures($actor, $from, $to)
 
     // Why a run ended before its work did stands in one of its last lines.
     foreach ((array) db_items("SELECT j.node_id, SUBSTR(j.log, GREATEST(1, CHAR_LENGTH(j.log) - 3999)) AS log FROM ws_assist_jobs j
-        WHERE " . $ended . " AND (j.outcome = 'partial' OR j.status = 'stopped') ORDER BY j.id DESC LIMIT 1000") as $row) {
+        WHERE " . $ended . " AND (j.outcome = 'partial' OR j.status = 'stopped') AND COALESCE(j.config, '') NOT LIKE '%\"failed_by\":\"provider\"%' ORDER BY j.id DESC LIMIT 1000") as $row) {
         $key = $duty($row);
         $why = 'cut';
 

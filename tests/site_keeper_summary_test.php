@@ -101,7 +101,7 @@ function test_site_keeper_summary_counts_the_sites_own_rows()
 {
 	$out = site_keeper_summary_test_run('
 		job("a", $noon - 60, array("applied" => 2, "log" => line("refused", array("record_type" => "order")) . line("record_read", array("title" => "\"kind\":\"refused\"")) . line("source_read", array("refused" => "not_listed")) . line("refused")));
-		job("a", $noon - 50, array("outcome" => "failed")); job("c", $noon - 45, array("outcome" => "failed", "config" => json_encode(array("failed_by" => "provider")))); $no = job("a", $noon - 40, array("outcome" => "rejected"));
+		job("a", $noon - 50, array("outcome" => "failed")); job("c", $noon - 45, array("outcome" => "failed", "config" => json_encode(array("failed_by" => "provider")))); job("c", $noon - 44, array("outcome" => "partial", "config" => json_encode(array("failed_by" => "provider")), "log" => line("stopped", array("why" => "time")))); $no = job("a", $noon - 40, array("outcome" => "rejected"));
 		// Set aside by a newer proposal of the keeper itself: nobody said no.
 		$aside = job("b", $noon - 35, array("outcome" => "rejected", "log" => line("not_applied", array("why" => "keeper_replaced"))));
 		$pdo->exec("INSERT INTO ws_ai_changes (assist_job_id, status, decided_by) VALUES ($no, \'dismissed\', 1), ($aside, \'dismissed\', 0)");
@@ -117,7 +117,7 @@ function test_site_keeper_summary_counts_the_sites_own_rows()
 	}
 
 	pg_assert_same(array('a', 'b', 'c'), array_keys($out));
-	pg_assert_same(array('unanswered' => 1), $out['c']['reasons'], 'an outage of the assistant is no failure of the duty');
+	pg_assert_same(array('unanswered' => 2), $out['c']['reasons'], 'an outage of the assistant is no failure of the duty');
 	pg_assert_same(array(3, 2, 2, 3, 300), array($out['a']['runs'], $out['a']['changes'], $out['a']['waits'], $out['a']['refused'], $out['a']['tokens']));
 	pg_assert_same(array('outside' => 3, 'failed' => 1, 'rejected' => 1), $out['a']['reasons']);
 	pg_assert_same(array(3, 0), array($out['b']['runs'], $out['b']['waits']));

@@ -745,7 +745,7 @@ function ws_keeper_run_ended($run, $state, $now)
     // A service that does not answer is no failure of the duty.
     if ($keeper && ($failed !== null) && ws_site_keeper_acts($keeper)) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_silent.php');
-        $failed = ws_keeper_silent_run($keeper, $job_id, $failed, $now) ? null : $failed;
+        $failed = ws_keeper_silent_run($keeper, $job_id, $now) ? null : $failed;
     }
 
     // Nor does a run count that a pause ended before it had a job.

@@ -43,10 +43,10 @@ function test_site_keeper_silent_an_outage_pauses_no_duty()
 {
 	$out = site_keeper_allowance_test_run('
 		$run = function ($state, $at, $kind = "") { static $id = 0; $id++;
-			job($at - 1800, 10, array("run_id" => $id, "started_at" => $at - 1800, "config" => json_encode(array("failed_by" => $kind))));
+			job($at - 1800, 10, array("run_id" => $id, "started_at" => $at - 1800, "outcome" => ($state === "failed") ? "failed" : ($kind ? "partial" : "nothing"), "config" => json_encode(array("failed_by" => $kind))));
 			ws_keeper_run_ended(array("id" => $id, "flow_id" => 1, "key" => "a"), $state, $at); };
 		$run("failed", $noon); $run("failed", $noon + 1);
-		for ($hour = 1; $hour <= 36; $hour++) { $run("failed", $noon + $hour * 3600, "provider"); if ($hour === 23) { $out["before"] = $mails; } }
+		for ($hour = 1; $hour <= 36; $hour++) { $run(($hour % 2) ? "failed" : "done", $noon + $hour * 3600, "provider"); if ($hour === 23) { $out["before"] = $mails; } }
 		$out["mails"] = $mails; $out["paused"] = $paused; $out["marks"] = ws_keeper_stops(3)["stops"]["failed"];
 		$out["silent"] = json_decode($config["ws_site_keeper_silent"], true);
 		$run("done", $noon + 37 * 3600); $out["after"] = array(json_decode($config["ws_site_keeper_silent"], true), ws_keeper_stops(3)["stops"]["failed"]);
@@ -72,15 +72,18 @@ function test_site_keeper_silent_a_late_run_is_read_by_the_hold()
 	$read = 'function held($hold, $error) { return array("hold_until" => $hold, "error" => $error); }';
 	$out = site_keeper_allowance_test_run($read . '
 		eval(str_replace(array("function ws_keeper_unanswered(", "ws_ai_config(true)"), array("function unanswered(", "\$GLOBALS[\"held\"]"), pg_test_function_text("includes/workspace/site_keeper_silent.php", "ws_keeper_unanswered"))); function ws_model_agent_id_of($assistant) { return 0; } function ws_keeper_service_answered($error) { return strpos($error, "HTTP 4") === 0; };
-		$job = array("assistant" => "ai", "config" => json_encode(array("failed_by" => "limit")));
+		$job = array("assistant" => "ai", "outcome" => "failed", "tokens_in" => 0, "tokens_out" => 0, "config" => json_encode(array("failed_by" => "limit")));
 		foreach (array(held(0, ""), held(50, "HTTP 503"), held(50, "HTTP 401")) as $held) { $out[] = unanswered($job); }
-		$out[] = unanswered(array("assistant" => "claude") + $job);');
+		$out[] = unanswered(array("assistant" => "claude") + $job);
+		// Cut by its time: left unfinished, and unanswered when it cost nothing.
+		$held = held(50, "HTTP 503");
+		foreach (array(array("partial", 0), array("partial", 5), array("nothing", 0)) as $end) { $out[] = unanswered(array("outcome" => $end[0], "tokens_in" => $end[1]) + $job); }');
 
 	if ($out === null) {
 		return;
 	}
 
-	pg_assert_same(array(false, true, false, false), $out);
+	pg_assert_same(array(false, true, false, false, true, false, false), $out);
 }
 
 // An unanswered run waits an hour for its next try, on the same day alone and
@@ -96,7 +99,7 @@ function test_site_keeper_silent_a_missed_run_is_tried_again_the_same_day()
 		function ws_flow_again_job($job) { return $GLOBALS["why"]; }
 		function ws_flow_retry_wait($step, $node, $text, $data, $from) { $GLOBALS["waits"][] = array($node["config"], $from); return true; }
 		require_once PG_FUNCTIONS_DIR . "/includes/workspace/site_keeper_silent.php";
-		$try = function ($flow, $at, $kind) { return ws_keeper_silent_again(array("id" => 1, "flow_id" => $flow, "assistant" => "model:0", "config" => json_encode(array("failed_by" => $kind))), array("id" => 9), "", array(), $at); };
+		$try = function ($flow, $at, $kind) { return ws_keeper_silent_again(array("id" => 1, "outcome" => "failed", "flow_id" => $flow, "assistant" => "model:0", "config" => json_encode(array("failed_by" => $kind))), array("id" => 9), "", array(), $at); };
 		job($noon, 0, array("config" => "{}"));
 		$out["daily"] = $try(1, $noon, "provider"); $out["kept"] = json_decode(ws_assist_job(1)["config"], true)["failed_by"];
 		$out["hourly"] = $try(2, $noon, "provider"); $out["night"] = $try(1, $noon + 41400, "provider"); $out["own"] = $try(1, $noon, "right");

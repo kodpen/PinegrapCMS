@@ -7,7 +7,7 @@ description: The Site keeper while its assistant does not answer (site_keeper_si
 - No. A failed run counts for nothing when the service did not answer (`ws_keeper_silent_run()` in `ws_keeper_run_ended()`): the count of failures stays as it was, no "The duty could not finish" is mailed, and the duty starts again the same day or at its next wake. Symptom before: each hourly run ended after 30 minutes as failed, and three hours of outage paused the duty until a person pressed "Go on" (#22742).
 
 ## How is an outage told from a failure?
-- The run ended failed, and either its kind is `provider` (tries used up without an answer), or the service is still held back after a failed call: `ws_ai_hold_until` for Pinegrap AI, `door_failures` for a connected assistant. A call that is answered ends the hold.
+- The run ended failed, and either its kind is `provider` (tries used up without an answer), or the service is still held back after a failed call: `ws_ai_hold_until` for Pinegrap AI, `door_failures` for a connected assistant. A call that is answered ends the hold. A run cut by its time ends "left unfinished" and not failed; it was not answered when it cost no token.
 - An answer with 4xx (a wrong key, a model that is gone; not 408) is an answer: it counts as a failure as before, since only a person can mend it.
 - An application agent keeps its own rule: its time counts (`site-keeper-outside-agent.md`).
 
