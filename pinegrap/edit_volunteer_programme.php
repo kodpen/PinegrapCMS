@@ -489,7 +489,7 @@ if ($vp_person !== null) {
                 </div>
                 <button type="button" class="btn-close ms-auto" data-bs-dismiss="drawer" aria-label="' . h(lang('Close')) . '"></button>
             </div>
-            <div class="drawer-body flex-grow-1 overflow-auto">
+            <div class="drawer-body flex-grow-1 overflow-auto">' . $liveform->get_messages() . '
                 <h6 class="pg-field-label">' . h(lang('Details')) . '</h6>
                 <div class="pg-card-inner mb-5">'
                     . $line(lang('E-mail'), h((string) $vp_person['email_address']))
@@ -521,12 +521,12 @@ if ($vp_view === 'shifts') {
     $vp_week_shifts = pg_volunteer_board_shifts($vp_id, $vp_monday, pg_volunteer_add_days($vp_monday, 7));
     $vp_board_query = 'id=' . $vp_id . '&amp;view=shifts&amp;week=' . $vp_monday . (($vp_place !== '') ? '&amp;place=' . rawurlencode($vp_place) : '');
     $vp_board_html = pg_volunteer_board_html($vp, $vp_week_shifts, $vp_monday, $vp_place, $vp_now)
-        . ($vp['roles'] ? pg_volunteer_shift_add_html($vp, $vp_monday, (array) $vp_shift_post, $vp_shift_post !== null) : '');
+        . ($vp['roles'] ? pg_volunteer_shift_add_html($vp, $vp_monday, (array) $vp_shift_post, $vp_shift_post !== null, ($vp_shift_post !== null) ? (string) $liveform->output_errors() : '') : '');
     $vp_open_shift = isset($_GET['shift']) ? pg_volunteer_shift_get($vp_id, (int) $_GET['shift']) : null;
 
     if ($vp_open_shift !== null) {
         $vp_to_call = count(pg_volunteer_shift_call_ids($vp, $vp_open_shift, pg_volunteer_call_people($vp, $vp_open_shift), $vp_now));
-        $vp_board_html .= pg_volunteer_shift_drawer_html($vp, $vp_open_shift, $vp_to_call, $vp_board_query, $vp_now);
+        $vp_board_html .= pg_volunteer_shift_drawer_html($vp, $vp_open_shift, $vp_to_call, $vp_board_query, $vp_now, (string) $liveform->get_messages());
     }
 
     $vp_board_bar = array(

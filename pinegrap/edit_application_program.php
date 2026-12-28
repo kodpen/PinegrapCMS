@@ -679,7 +679,7 @@ $ap_reviewers_html = '<form id="aprog_reviewers_form" action="edit_application_p
                 </div>
                 <button type="button" class="btn-close ms-auto" data-bs-dismiss="drawer" aria-label="' . h(lang('Close')) . '"></button>
             </div>
-            <div class="drawer-body flex-grow-1 overflow-auto">
+            <div class="drawer-body flex-grow-1 overflow-auto">' . (isset($_GET['add']) ? (string) $liveform->output_errors() : '') . '
                 <span class="pg-seg mb-5" role="group" aria-label="' . h(lang('Reviewer')) . '"><button type="button" class="pg-seg-item" aria-pressed="true" data-pg-ap-kind-choice="user">' . h(lang('Panel user')) . '</button><button type="button" class="pg-seg-item" aria-pressed="false" data-pg-ap-kind-choice="juror">' . h(lang('Outside juror')) . '</button></span>
                 <div data-pg-ap-kind-pane="user"><div class="form-field mb-5"><label class="form-label pg-field-label" for="aprog_reviewer_user">' . h(lang('User')) . '</label>' . $ap_user_field . '</div></div>
                 <div data-pg-ap-kind-pane="juror" hidden>

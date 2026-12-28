@@ -114,7 +114,7 @@ $programs_drawer = '
                 </div>
                 <button type="button" class="btn-close ms-auto" data-bs-dismiss="drawer" aria-label="' . h(lang('Close')) . '"></button>
             </div>
-            <div class="drawer-body flex-grow-1 overflow-auto">
+            <div class="drawer-body flex-grow-1 overflow-auto">' . (isset($_GET['add']) ? (string) $liveform->output_errors() : '') . '
                 <div class="form-field mb-5"><label class="form-label pg-field-label" for="aprog_add_name">' . h(lang('Name')) . '</label><input type="text" class="pg-input" id="aprog_add_name" name="name" maxlength="150" required></div>
                 <div class="form-field mb-5"><label class="form-label pg-field-label" for="aprog_add_form">' . h(lang('Form')) . '</label><select class="pg-input" id="aprog_add_form" name="page_id" required>' . $programs_form_options . '</select><div class="form-text">' . h(($programs_form_empty !== '') ? $programs_form_empty : lang('Applications are the form\'s submissions.')) . '</div></div>
             </div>

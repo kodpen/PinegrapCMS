@@ -97,7 +97,7 @@ if ($vp_staff) {
                 </div>
                 <button type="button" class="btn-close ms-auto" data-bs-dismiss="drawer" aria-label="' . h(lang('Close')) . '"></button>
             </div>
-            <div class="drawer-body flex-grow-1 overflow-auto">
+            <div class="drawer-body flex-grow-1 overflow-auto">' . (isset($_GET['add']) ? (string) $liveform->output_errors() : '') . '
                 <div class="form-field mb-5"><label class="form-label pg-field-label" for="vp_add_name">' . h(lang('Name')) . '</label><input type="text" class="pg-input" id="vp_add_name" name="name" maxlength="150" required></div>
                 <div class="form-field mb-5"><label class="form-label pg-field-label" for="vp_add_form">' . h(lang('Application form')) . '</label><select class="pg-input" id="vp_add_form" name="page_id" aria-describedby="vp_add_form_help">' . $vp_form_options . '</select><div class="pg-field-help" id="vp_add_form_help">' . h(lang('A custom form whose e-mail field makes a contact.')) . '</div></div>
             </div>

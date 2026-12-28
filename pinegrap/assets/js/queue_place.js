@@ -57,11 +57,19 @@
         return '';
     }
 
+    // The reason of a refused save goes with the values it was about.
+    function dropReason(drawer) {
+        drawer.querySelectorAll('.software_error').forEach(function (box) {
+            box.remove();
+        });
+    }
+
     // The desk drawer serves Add desk and a row's Edit: the title, the
     // button and its name follow, and the fields take the desk's values
     // (desk null: empty name, every service ticked).
     function fillDeskDrawer(drawer, desk) {
         var editing = desk !== null;
+        dropReason(drawer);
         var submit = drawer.querySelector('[data-pg-queue-desk-submit]');
         drawer.querySelector('[data-pg-queue-desk-title]').textContent = drawer.getAttribute(editing ? 'data-edit-title' : 'data-add-title');
         submit.textContent = drawer.getAttribute(editing ? 'data-edit-button' : 'data-add-button');
@@ -76,6 +84,7 @@
     // A drawer opened from its button starts empty: what a refused add left
     // in it, or was typed before Cancel, goes. A number starts at its least.
     function emptyDrawer(drawer) {
+        dropReason(drawer);
         drawer.querySelectorAll('input:not([type="hidden"]), select').forEach(function (field) {
             if (field.tagName === 'SELECT') {
                 field.selectedIndex = 0;
