@@ -185,3 +185,24 @@ document.activeElement = document.body; T.draw(host, ctx); out.push(at());");
 	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_board_timeline.js');
 	pg_assert_contains("part(head, 'group:' + key);", $js, 'a group\'s fold too');
 }
+
+function test_workspace_board_timeline_a_key_held_down_counts_once()
+{
+	$code = "var opened = 0; ctx.open = function () { opened++; };
+var hold = function (key) { bar.fire('keydown', { key: key, repeat: true, stopPropagation: function () {} }); };
+DOES; ctx.state.said = [ctx.frame.children.length, opened].join();";
+	$run = function ($does) use ($code) {
+		return workspace_board_timeline_carry(1, str_replace('DOES', $does, $code));
+	};
+	$space = $run("keys(' '); hold(' '); hold(' ')");
+
+	if ($space === null) {
+		return;
+	}
+
+	pg_assert_same('1,0', $space['said'], 'Space held a moment longer picks the row up and does not put it down again');
+	pg_assert_same(array(array(1, 0, 0, 2, 8)), $run("keys(' ', 'ArrowDown', 'Enter'); hold('Enter')")['sent'], 'Enter puts it down');
+	pg_assert_same('0,0', $run("keys(' ', 'ArrowDown', 'Enter'); hold('Enter')")['said'], 'Enter held after the drop does not open the task');
+	pg_assert_same('0,0', $run("keys('ArrowRight'); bar.fire('blur'); keys(' ')")['said'], 'Space while the dates are being saved waits, it does not open the task');
+	pg_assert_same('0,1', $run("keys('Enter')")['said'], 'Enter alone still opens it');
+}

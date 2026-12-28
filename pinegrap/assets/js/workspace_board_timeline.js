@@ -1157,6 +1157,14 @@
 
         bar.addEventListener('keydown', function (event) {
             var step = keyMove(event.key, event.shiftKey, event.altKey);
+            var press = (event.key === 'Enter') || (event.key === ' ');
+
+            // Held down, Enter and Space are one press; Space, which takes
+            // the row, waits while the dates are being saved.
+            if (press && (event.repeat || (taken && (event.key === ' ') && busy()))) {
+                event.preventDefault();
+                return;
+            }
 
             if (taken && !busy() && !drag && taken.key(event, keyed)) {
                 return;
@@ -1195,7 +1203,7 @@
                 return;
             }
 
-            if ((event.key === 'Enter') || (event.key === ' ')) {
+            if (press) {
                 event.preventDefault();
                 flush();
                 ctx.open(item);
