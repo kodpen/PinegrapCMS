@@ -177,6 +177,37 @@ function test_site_address_move_home_again()
 	pg_assert_same(0, pg_address_move_home_since(pg_address_move_record('', 1700000000), ''), 'no address');
 }
 
+// An order's mail or text message caught in the queue by the move linked to
+// the old address.
+function test_site_address_move_queued_mail()
+{
+	$mail = array('type' => 'system', 'to' => 'ada@old.example.test', 'subject' => 'Order', 'body' => '<a href="http://old.example.test/receipt?o=1">Order</a>', 'attachments' => array(array('content_base64' => 'eA==')));
+	$moved = pg_address_move_mail($mail, 'old.example.test', '/', 'http://shop.example.test', '/');
+
+	pg_assert_same('<a href="http://shop.example.test/receipt?o=1">Order</a>', $moved['body'], 'the link follows');
+	pg_assert_same('ada@old.example.test', $moved['to'], 'whom it goes to stays');
+	pg_assert_same($mail['attachments'], $moved['attachments'], 'and what is attached');
+	pg_assert_same(null, pg_address_move_mail(array('body' => 'Hello', 'to' => 'ada@old.example.test'), 'old.example.test', '/', 'http://shop.example.test', '/'), 'a message without a link is not written again');
+}
+
+// Visitors and printed links stayed on the old address for good, and nothing
+// said that a setting sends them on.
+function test_site_address_move_old_address_still_answers()
+{
+	pg_assert_contains('old.example.test', pg_address_move_answers_line('old.example.test', 'shop.example.test', false), 'said while it is off');
+	pg_assert_same('', pg_address_move_answers_line('old.example.test', 'shop.example.test', true), 'already sent on');
+	pg_assert_same('', pg_address_move_answers_line('192.0.2.7', 'shop.example.test', false), 'an address by number is never sent on');
+	pg_assert_same('', pg_address_move_answers_line('localhost:8000', 'shop.example.test', false), 'nor a local copy');
+}
+
+function test_site_address_move_captcha_keys_have_their_own_line()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/site_address_move.php');
+
+	pg_assert_same(1, count(pg_address_move_lines('test.example.com', site_address_move_left(array('captcha' => 1)))), 'said');
+	pg_assert_contains("(provider NOT LIKE 'captcha\\\\_%')", $source, 'and not counted as a service that calls the site');
+}
+
 // The places the lines count follow Find & Replace's: a blog post is a submitted form.
 function test_site_address_move_counts_submitted_forms()
 {
@@ -184,7 +215,9 @@ function test_site_address_move_counts_submitted_forms()
 
 	pg_assert_true(strpos($source, "array('form_data', '1', array('data'), lang('Submitted Forms'), 'replace')") !== false, 'blog posts and collection records');
 
-	foreach (array('calendar_events', 'custom_form_pages', 'order_preview_pages', 'express_order_pages', 'login_regions') as $table) {
+	foreach (array('calendar_events', 'custom_form_pages', 'order_preview_pages', 'express_order_pages', 'login_regions',
+		'form_fields', 'form_list_view_pages', 'form_item_view_pages', 'offers', 'sms_campaigns', 'connect_apps', 'whatsapp_templates', 'config_text', 'feedback_surveys',
+		'volunteer_programmes', 'application_programs', 'ws_saved_replies', 'ws_mail_boxes', 'ws_profiles', 'ws_flows') as $table) {
 		pg_assert_true(strpos($source, "array('" . $table) !== false, $table . ' holds texts people write');
 	}
 
