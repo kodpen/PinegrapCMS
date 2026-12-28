@@ -167,8 +167,8 @@ function ws_keeper_page_given($lines)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_context.php');
 
     return ws_keeper_page_text(array_map(function ($line) {
-        return $line['outside'] ? array('about' => '', 'record' => '', 'outside' => false,
-            'text' => trim(implode(', ', ws_keeper_pointers($line['record'] . ' ' . $line['about'] . ' ' . $line['text'])) . ' (written after a reading from outside, so its words are left out)')) + $line : $line;
+        return $line['outside'] ? array('about' => '', 'outside' => false,
+            'text' => trim(implode(', ', array_diff(ws_keeper_pointers($line['about'] . ' ' . $line['text']), array($line['record']))) . ' (written after a reading from outside, so its words are left out)')) + $line : $line;
     }, (array) $lines));
 }
 

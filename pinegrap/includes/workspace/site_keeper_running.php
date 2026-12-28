@@ -218,7 +218,7 @@ function ws_keeper_duties_html($viewer, $plan, $last, $week, $stops, $offered, $
  * @param array      $duty   ws_keeper_duty()
  * @param array|null $last   of ws_keeper_last_runs()
  * @param array|null $week   of ws_keeper_figures(), with its readings (ws_keeper_worth_into())
- * @param string     $paused '' | person | failed, what paused it
+ * @param string     $paused ws_keeper_paused_by()
  * @param int        $next   its next wake at a time of its own, 0 for none
  * @param int        $now
  * @return string HTML

@@ -310,6 +310,11 @@ function test_site_keeper_notebook_stands_in_what_a_wake_reads()
 
 function test_site_keeper_notebook_points_only_at_known_kinds()
 {
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_notebook.php');
+	$line = array('id' => 4, 'at' => 0, 'kind' => 'waits', 'record' => 'booking:9', 'about' => 'green', 'text' => 'Offered order:7 a lamp', 'outside' => true);
+	$given = ws_keeper_page_given(array($line, array('outside' => false) + $line));
+	pg_assert_contains(' waits booking:9: order:7 (written after', explode("\n", $given)[0], 'the record a line is about was opened by its run');
+	pg_assert_contains(' waits booking:9 (green): Offered order:7 a lamp', explode("\n", $given)[1]);
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_context.php');
 	pg_assert_same(array('order:7', 'page:12', 'contact:3'), ws_keeper_pointers('Order 7, page:12, contact #3, order:7, words:9, reorder 5, page:0, order x'));
 	pg_assert_same(10, count(ws_keeper_pointers(implode(' ', array_map(function ($id) { return 'order:' . $id; }, range(1, 40))))));
