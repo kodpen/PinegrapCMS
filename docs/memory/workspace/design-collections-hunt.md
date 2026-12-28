@@ -8,6 +8,10 @@ description: Every ready design's collections tried for an assistant (create, pu
 - Seen on a list: every one completed. The 119 record pages opened, each with its record.
 - Not on a home page: a record not marked "featured", an event later than the next three. That is the design's choice, not a fault; the list page has it.
 
+## Which list never came to a new record?
+- The starter design's About page (`about_team`): the 12 oldest people of the staff form, and no other public list, so the thirteenth was never seen. It is no longer cut; the widget pages a list by itself (2.8.11, installed designs unchanged).
+- `test_design_template_collections_reach_every_record` asks of every design that each public collection has a list that is not cut.
+
 ## Which fields stopped a record?
 - A required field that names a record of another collection: a work's artist (Art Gallery), an episode's podcast (Podcast Network), a performance's production (Theatre). The record was saved and could never be published.
 - The required box of News, Magazine and Social Community ("I wrote this myself"): not here, a person's statement.
