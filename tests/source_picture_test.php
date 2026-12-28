@@ -160,6 +160,22 @@ function test_source_picture_page_stands_under_the_tick()
 	pg_assert_contains("(string) \$one['from'])", pg_test_function_source('ws_assist_picture_put'));
 }
 
+// A tick that gave no picture is not silent.
+function test_source_picture_elsewhere_is_said()
+{
+	$own = array(array('fields' => json_encode(array(array('name' => 'files', 'to' => array('cover' => array('id' => 'm1')))))));
+	$bare = array(array('fields' => json_encode(array(array('name' => 'answers', 'to' => array('title' => 'Tea'))))));
+	$config = array('source_pictures_elsewhere' => true);
+
+	pg_assert_same(lang('The pictures of the source lie on another address, so the new record has one of its own.'), ws_source_pictures_elsewhere_said($config, $own));
+	pg_assert_same(lang('The pictures of the source lie on another address and were not used.'), ws_source_pictures_elsewhere_said($config, $bare));
+	pg_assert_same('', ws_source_pictures_elsewhere_said($config, array()), 'no new record');
+	pg_assert_same('', ws_source_pictures_elsewhere_said(array(), $own));
+	pg_assert_same('', ws_source_pictures_elsewhere_said($config + array('made' => array(array('from' => 'https://news.example.org/tea'))), $own), 'another page gave one');
+	pg_assert_contains('ws_source_pictures_elsewhere_said(', pg_test_function_source('ws_assist_words_renew'));
+	pg_assert_contains("['source_pictures_elsewhere'] = true", pg_test_function_source('ws_source_pictures_told'));
+}
+
 // The site's own request, not a stand-in, against a server that is there.
 function test_source_picture_local_server_is_not_asked()
 {

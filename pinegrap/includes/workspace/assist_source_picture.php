@@ -219,9 +219,19 @@ function ws_source_pictures_job($job)
  */
 function ws_source_pictures_told($job, $read)
 {
+    $shown = !empty($read['pictures']);
     $read['pictures'] = array_values(array_filter($read['pictures'] ?? array(), function ($one) use ($job, $read) {
         return ws_source_picture_may($job, $one['url'], $read['url']);
     }));
+
+    // A ticked page whose pictures all lie elsewhere, for the job's report.
+    if ($shown && !$read['pictures'] && ws_keeper_job_is($job) && ws_source_picture_page_may(ws_keeper_job_duty($job), $read['url'])) {
+        ws_assist_config_change((int) $job['id'], function ($config) {
+            $config['source_pictures_elsewhere'] = true;
+
+            return $config;
+        });
+    }
 
     if (!$read['pictures'] || !ws_source_pictures_job($job)) {
         return array();
@@ -247,6 +257,32 @@ function ws_source_pictures_told($job, $read)
         'pictures'      => pg_ai_data_block('pictures of that page', implode("\n", $lines)),
         'pictures_note' => 'A new record may use one of them: files of propose_record, upload field => {"source": "page", "id": "s1", "alt": "what it shows, in your words"}. The site keeps it and writes its source under it by itself. A picture of your own or a free photo comes first.',
     );
+}
+
+/**
+ * The line of a job whose ticked source keeps its pictures on another
+ * address, so that a tick does not seem to do nothing; '' for none. Pure but
+ * for lang().
+ *
+ * @param array   $config  the job's
+ * @param array[] $changes the job's new records: fields
+ * @return string
+ */
+function ws_source_pictures_elsewhere_said($config, $changes)
+{
+    if (empty($config['source_pictures_elsewhere']) || !$changes || array_filter(array_column((array) ($config['made'] ?? array()), 'from'))) {
+        return '';
+    }
+
+    foreach ($changes as $change) {
+        foreach ((array) json_decode((string) $change['fields'], true) as $field) {
+            if ((($field['name'] ?? '') === 'files') && !empty($field['to'])) {
+                return lang('The pictures of the source lie on another address, so the new record has one of its own.');
+            }
+        }
+    }
+
+    return lang('The pictures of the source lie on another address and were not used.');
 }
 
 /* ---------------------------------------------------------------------------

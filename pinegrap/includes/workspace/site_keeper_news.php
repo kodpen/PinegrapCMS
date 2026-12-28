@@ -366,9 +366,11 @@ function ws_keeper_news_said($kept, $urls, $now)
 }
 
 /**
- * May a picture of this address be used: does it stand under an address
- * whose pictures a person ticked? A picture kept on another host, as many
- * papers do, is no picture of the address. Pure.
+ * May a picture of this address be used: does it lie on the host and port of
+ * an address whose pictures a person ticked, whatever its path? One kept on
+ * another host, as many papers do, is no picture of the address. Whether the
+ * page that shows it was read from there is asked apart
+ * (ws_source_picture_page_may()). Pure.
  *
  * @param array|null $duty ws_keeper_duty()
  * @param string     $url
@@ -376,7 +378,14 @@ function ws_keeper_news_said($kept, $urls, $now)
  */
 function ws_keeper_news_pictures_may($duty, $url)
 {
-    $ticked = is_array($duty) ? (array) ($duty['pictures'] ?? array()) : array();
+    $ticked = array();
+
+    foreach (is_array($duty) ? (array) ($duty['pictures'] ?? array()) : array() as $address) {
+        // Without its path and query: the site's own first page.
+        if (preg_match('#^https?://[^/?\#]+#i', (string) $address, $host)) {
+            $ticked[] = $host[0] . '/';
+        }
+    }
 
     return $ticked && (ws_assist_outside_address_match($url, $ticked) !== '');
 }

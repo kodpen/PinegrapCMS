@@ -351,6 +351,7 @@ function test_site_keeper_news_the_person_lists_the_addresses()
 	pg_assert_same(array('https://notes.example/feed'), $with['duties'][0]['pictures'], 'the person\'s tick alone, on a listed address');
 	pg_assert_same(array(), $plan['duties'][0]['pictures'], 'off at first');
 	pg_assert_same(array(true, false, false), array(ws_keeper_news_pictures_may($with['duties'][0], 'https://notes.example/feed/a.jpg'), ws_keeper_news_pictures_may($with['duties'][0], 'https://paper.example/news/a.jpg'), ws_keeper_news_pictures_may(null, 'https://notes.example/feed')));
+	pg_assert_same(true, ws_keeper_news_pictures_may($with['duties'][0], 'https://notes.example/images/a.jpg'), 'whatever its path');
 	pg_assert_same(array('pictures'), array_column(ws_keeper_plan_difference($plan, $with), 'code'), 'a new tick is allowed anew');
 	pg_assert_same(array(), ws_keeper_plan_difference($with, $plan));
 	pg_assert_same(array(), ws_keeper_plan_narrow($with, array('duties' => array('a' => array('pictures' => array('https://notes.example/feed')))))['duties'][0]['pictures'], 'a tick is taken away alone');
@@ -374,4 +375,25 @@ function test_site_keeper_news_the_duty_says_when_it_looked()
 	pg_assert_contains('a.example', $said[2]);
 	pg_assert_contains(lang('moved to another address'), $said[2]);
 	pg_assert_contains(ws_seen_ago_words(3000, 5000), ws_keeper_news_said(array('found' => 3000) + $kept, array(), 5000)[0]);
+}
+
+// A picture lies where the site keeps its pictures, seldom under the address
+// that is followed: its host and port decide, not its path.
+function test_site_keeper_news_picture_host()
+{
+	foreach (array('https://paper.example/feed.xml', 'https://paper.example/feed?type=rss', 'https://paper.example/news/', 'https://paper.example/') as $tick) {
+		$duty = array('pictures' => array($tick));
+		pg_assert_same(true, ws_keeper_news_pictures_may($duty, 'https://paper.example/images/a.jpg?w=1600'), $tick);
+		pg_assert_same(true, ws_keeper_news_pictures_may($duty, 'https://paper.example/news/a.jpg'), $tick);
+
+		foreach (array('https://cdn.paper.example/a.jpg', 'https://paper.example.net/a.jpg', 'https://paper.example:8443/a.jpg', 'http://paper.example/a.jpg', 'https://paper.example/images/../a.jpg', 'https://paper.example/images/%2e%2e/a.jpg', '') as $url) {
+			pg_assert_same(false, ws_keeper_news_pictures_may($duty, $url), $tick . ' ' . $url);
+		}
+	}
+
+	pg_assert_same(true, ws_keeper_news_pictures_may(array('pictures' => array('http://paper.example/feed')), 'https://paper.example/a.jpg'), 'listed as http, read over https');
+	pg_assert_same(true, ws_keeper_news_pictures_may(array('pictures' => array('https://paper.example:8443/feed')), 'https://paper.example:8443/a.jpg'));
+	pg_assert_same(false, ws_keeper_news_pictures_may(array('pictures' => array('https://paper.example:8443/feed')), 'https://paper.example/a.jpg'));
+	pg_assert_same(false, ws_keeper_news_pictures_may(array('pictures' => array('')), 'https://paper.example/a.jpg'));
+	pg_assert_same(false, ws_keeper_news_pictures_may(array('pictures' => array()), 'https://paper.example/a.jpg'));
 }
