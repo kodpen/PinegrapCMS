@@ -1,7 +1,7 @@
 ---
 name: cart-default-quantity
 description: A product added without a quantity box enters the cart with pg_product_default_quantity(), at least 1; new products store default_quantity 1.
-module: ecommerce
+module: ecommerce, classic_catalog
 ---
 
 # Default quantity of a cart line
