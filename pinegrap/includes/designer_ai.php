@@ -4350,6 +4350,9 @@ function pg_design_ai_request_present($row, $viewer_id = 0, $line = null)
     }
 
     $status = (string) $row['status'];
+    // Loads the Workspace, which knows whether the cards are stored: nothing
+    // before this did for a request found answered.
+    $reader = pg_design_ai_tab_viewer(array('id' => (int) $viewer_id));
 
     // Closed, its cards still being stored: an open tab reads it once they are.
     if (($status === 'answered') && ((int) $row['channel_id'] > 0) && function_exists('ws_talk_job_settling') && ws_talk_job_settling(ws_talk_work_file((int) $row['id']))) {
@@ -4360,7 +4363,6 @@ function pg_design_ai_request_present($row, $viewer_id = 0, $line = null)
     $records = in_array($status, array('answered', 'failed'), true) ? pg_design_ai_tab_records($row, $viewer_id, $line) : null;
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/fail_words.php');
-    $reader = pg_design_ai_tab_viewer(array('id' => (int) $viewer_id));
 
     return array_merge(array(
         'id'           => (int) $row['id'],
@@ -5645,6 +5647,13 @@ function pg_design_ai_dismiss($user, $id)
 
     if (mysqli_affected_rows(db::$con) < 1) {
         return array('ok' => false, 'error' => lang('This proposal is closed.'), 'proposal' => null);
+    }
+
+    // The Site keeper learns from a person's "no"; one that no longer fits the
+    // page is only cleared away.
+    if (((string) $row['status'] === 'pending') && (pg_design_ai_job_id($row) > 0) && pg_design_ai_workspace()) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_dismissed.php');
+        ws_keeper_dismissed_told((int) $user['id'], array(-(int) $row['id']), time());
     }
 
     pg_design_ai_job_told($row);

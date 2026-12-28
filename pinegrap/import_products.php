@@ -654,6 +654,7 @@ if (!$_POST) {
     $rows_tax_rate_not_valid = array();
     $rows_not_yes_no = array();
     $rows_not_withdrawal = array();
+    $rows_not_content = array();
     // Rows whose picture cell is an address on another site, or names no file.
     $rows_picture_address = array();
     $rows_picture_missing = array();
@@ -917,7 +918,7 @@ if (!$_POST) {
                     contact_group_id,
                     image_name,
                     enabled,
-                    address_name" . ($bin_ready ? ', recycled' : '') . (isset($customs_positions['hs_code']) ? ', hs_code' : '') . ($number_positions ? ', ' . implode(', ', array_keys($number_positions)) : '') . "
+                    address_name" . ($bin_ready ? ', recycled' : '') . (isset($customs_positions['hs_code']) ? ', hs_code' : '') . (array_intersect($column_names, pg_products_import_content_columns()) ? ', content_amount, content_unit' : '') . ($number_positions ? ', ' . implode(', ', array_keys($number_positions)) : '') . "
                 FROM products
                 WHERE name = ?";
             $result = db_q($query, array((string) $row[$name_key])) or output_error('Query failed.');
@@ -959,6 +960,14 @@ if (!$_POST) {
 
                     if ($bundle_part_refusal !== '') {
                         $rows_left_alone[] = array($row_number, $row[$name_key] . ': ' . $bundle_part_refusal);
+                        continue;
+                    }
+
+                    // What it contains, completed by what the product has.
+                    $row_content = pg_products_import_content($row, $column_names, $row_2);
+
+                    if ($row_content === false) {
+                        $rows_not_content[] = $row_label;
                         continue;
                     }
 
@@ -1028,9 +1037,14 @@ if (!$_POST) {
                     }
                     
                     $update_values = '';
+
+                    if ($row_content !== null) {
+                        $update_values = pg_product_content_set_sql($row_content);
+                    }
                     
                     // Build update values to use in the query string
-                    foreach ($column_names as $column_name) {
+                    // (the content's two columns are written above, together)
+                    foreach (array_diff($column_names, pg_products_import_content_columns()) as $column_name) {
                         $column_value = $row[${$column_name . '_key'}];
                         if ($column_value != '') {
                             // The word for "it has the right" is stored as the empty reason.
@@ -1315,6 +1329,13 @@ if (!$_POST) {
                     continue;
                 }
 
+                $row_content = pg_products_import_content($row, $column_names, array());
+
+                if ($row_content === false) {
+                    $rows_not_content[] = $row_label;
+                    continue;
+                }
+
                 // A new product's HS code must be whole: a spreadsheet may
                 // have dropped a zero (pg_product_hs_code_import_cell()).
                 if (isset($customs_positions['hs_code'], $row[$customs_positions['hs_code']])) {
@@ -1353,8 +1374,8 @@ if (!$_POST) {
                 
                 // Loop through each column name to build dynamic data for the query string.
                 foreach ($column_names as $column_name) {
-                    // if the column name is not address_name, then continue, because we are going to set the address_name later
-                    if ($column_name != 'address_name') {
+                    // The address name is set later, and the content after this loop.
+                    if (($column_name != 'address_name') && !in_array($column_name, pg_products_import_content_columns(), true)) {
                         $column_value = $row[${$column_name . '_key'}];
                         if ($column_value != '') {
                             // The word for "it has the right" is stored as the empty reason.
@@ -1436,6 +1457,11 @@ if (!$_POST) {
                 foreach ($new_columns as $new_column => $new_value) {
                     $insert_columns .= ', ' . $new_column;
                     $insert_values .= ", '" . escape($new_value) . "'";
+                }
+
+                if (isset($row_content['content_amount'])) {
+                    $insert_columns .= ', content_amount, content_unit';
+                    $insert_values .= ", '" . $row_content['content_amount'] . "', '" . $row_content['content_unit'] . "'";
                 }
 
                 $products_taxed_by_default += (int) ($new_columns['taxable'] ?? 0);
@@ -1784,6 +1810,12 @@ if (!$_POST) {
         $liveform_view_products->add_error(lang(array('string' => 'These rows were not imported because a cell that takes yes or no (1 or 0) in them is neither: {var:1}.', 'vars' => array($rows_listed))));
     }
 
+    // Rows left out because their content is no amount with a unit.
+    if ($rows_not_content) {
+        $rows_listed = implode(', ', array_slice($rows_not_content, 0, 50)) . ((count($rows_not_content) > 50) ? ', ...' : '');
+        $liveform_view_products->add_error(lang(array('string' => 'These rows were not imported because their content_amount and content_unit cells are no amount with a unit, such as 250 and g: {var:1}. The units are {var:2}; an amount of 0 takes the content off.', 'vars' => array($rows_listed, implode(', ', array_keys(pg_product_content_units()))))));
+    }
+
     // Rows left out because their reason for no right of withdrawal is none.
     if ($rows_not_withdrawal) {
         $rows_listed = implode(', ', array_slice($rows_not_withdrawal, 0, 50)) . ((count($rows_not_withdrawal) > 50) ? ', ...' : '');
@@ -1949,6 +1981,10 @@ function convert_column_name($column_name)
 
         if ($column === 'withdrawal_exempt') {
             return pg_schema_has('products', 'withdrawal_exempt') ? $column : false;
+        }
+
+        if (($column === 'content_amount') || ($column === 'content_unit')) {
+            return pg_product_content_ready() ? $column : false;
         }
 
         return $column;

@@ -517,6 +517,14 @@ function api_validate_input($route, $input) {
 
 	}
 
+	$nulls = api_null_fields($route, $input);
+
+	if (!empty($nulls)) {
+
+		api_null_note($nulls);
+
+	}
+
 	return $checked['values'];
 
 }
@@ -715,14 +723,75 @@ function api_unread_warning($unread) {
 }
 
 // The same sentence for a handler that puts it into its answer itself, since
-// its warnings are objects; '' when all was read. The note is then settled.
+// its warnings are objects, with the one of the null fields after it; '' when
+// all was read. The notes are then settled.
 function api_unread_take() {
 
-	$warning = api_unread_warning(api_unread_note());
+	$warning = trim(api_unread_warning(api_unread_note()) . ' ' . api_null_warning(api_null_note()));
 
 	api_unread_note(array());
+	api_null_note(array());
 
 	return $warning;
+
+}
+
+// The body fields an update got as null that take no null: null counts as not
+// sent there, so the record keeps what it has. A create, whose null means the
+// default, names none, nor does a field declared nullable, which null clears.
+// Pure.
+function api_null_fields($route, $input) {
+
+	$methods = array_merge(array(isset($route['method']) ? $route['method'] : ''), isset($route['also_accepts']) ? (array)$route['also_accepts'] : array());
+
+	$found = array();
+
+	foreach (in_array('PATCH', $methods, true) ? $route['params'] : array() as $param) {
+
+		$name = $param['name'];
+
+		if ((isset($param['in']) ? $param['in'] : 'query') === 'body' && empty($param['nullable']) && !array_key_exists('default', $param)
+			&& is_array($input) && array_key_exists($name, $input) && ($input[$name] === null)) {
+
+			$found[] = $name;
+
+		}
+
+	}
+
+	return $found;
+
+}
+
+// Those names, kept from the validation to the answer.
+function api_null_note($set = null) {
+
+	static $nulls = array();
+
+	if ($set !== null) {
+
+		$nulls = $set;
+
+	}
+
+	return $nulls;
+
+}
+
+// The sentence of them; '' for none. Pure but for the translation.
+function api_null_warning($names) {
+
+	return empty($names) ? '' : lang(array(
+		'string' => 'Not read, as null counts as not sent: {var:1}. To clear a field that may be empty, send "".',
+		'vars'   => implode(', ', $names)
+	));
+
+}
+
+// A success with that sentence as a line in warnings.
+function api_null_answered($body, $names) {
+
+	return api_answer_warned($body, empty($names) ? null : array(api_null_warning($names)));
 
 }
 

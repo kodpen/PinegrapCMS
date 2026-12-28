@@ -433,6 +433,36 @@ function pg_order_refund_cards_spent_texts($order_id, $units = null)
 }
 
 /**
+ * The same of orders the list has cancelled, where no box was read: one
+ * sentence, before their money is returned.
+ *
+ * @param int[] $order_ids
+ * @return string plain text, '' when no card they sold was used
+ */
+function pg_order_cancelled_cards_spent(array $order_ids)
+{
+    $ids = array_filter(array_map('intval', $order_ids));
+    $rows = $ids ? db_items(
+        "SELECT orders.id, orders.order_number, SUM(gift_cards.amount - gift_cards.balance) AS spent
+        FROM gift_cards INNER JOIN orders ON orders.id = gift_cards.order_id
+        WHERE (orders.id IN (" . implode(', ', $ids) . ")) AND (gift_cards.balance < gift_cards.amount)
+        GROUP BY orders.id, orders.order_number ORDER BY orders.id") : array();
+
+    return pg_order_cancelled_cards_spent_text(is_array($rows) ? $rows : array());
+}
+
+/**
+ * @param array $rows id, order_number, spent (base minor units)
+ * @return string
+ */
+function pg_order_cancelled_cards_spent_text(array $rows)
+{
+    return $rows ? lang(array(
+        'string' => 'Gift cards that order(s) {var:1} sold were already used: {var:2} was spent from them and does not come back. Take this into account before you return the money.',
+        'vars'   => array('#' . implode(', #', array_map('pg_order_log_number', $rows)), pg_order_log_money(array_sum(array_column($rows, 'spent')))))) : '';
+}
+
+/**
  * What refunding the chosen lines would take back, before the press: a
  * sentence for each folder and the membership that change and for each gift
  * card that stops. Writes nothing.

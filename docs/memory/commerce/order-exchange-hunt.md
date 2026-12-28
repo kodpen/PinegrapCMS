@@ -28,6 +28,6 @@ module: return_exchange_press
 - #22457: an exchange order whose goods came back still asks for its unpaid difference.
 - Known limit: which line was exchanged for which goods is stored nowhere (`tax-report-exchanges.md`).
 - The API's `GET /returns` with `status=open` reads the stored status: a return owed again after a cancel is under `refunded`, with its refund date.
-- Not tried: another market's currency, the mails' and flows' texts, a return invoice after a cancelled exchange, the job that cancels unpaid orders.
+- Not tried: the mails' and flows' texts. Another market's currency and a return invoice beside a cancelled exchange ran clean later (`shop-walks-left-untried-hunt.md`); the job that cancels unpaid orders: `order-exchange-rest-told.md`.
 
 Related: docs/memory/commerce/order-exchanges-scope.md, docs/memory/commerce/order-exchange-press.md, docs/memory/commerce/clothing-shop-exchanges-hunt.md

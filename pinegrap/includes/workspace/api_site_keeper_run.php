@@ -105,14 +105,14 @@ function ws_api_keeper_notebook($params)
 /**
  * What a function of a run answered, as the API gives it.
  *
- * @param array  $done  note, or error
- * @param string $field
+ * @param array  $done  note, or error and the field it is about
+ * @param string $field where it names none
  * @param string $would what a rehearsal says would have happened
  */
 function ws_api_keeper_said($done, $field, $would)
 {
     if (isset($done['error'])) {
-        api_fail_validation(ws_keeper_outside_words($done['error']), $field);
+        api_fail_validation(ws_keeper_outside_words($done['error']), $done['field'] ?? $field);
     }
 
     api_dry_run_stop($would, 'workspace_site_keeper', array());

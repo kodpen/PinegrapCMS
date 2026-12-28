@@ -1367,6 +1367,12 @@ function ws_assist_cards_map($viewer, $ids, $changes)
         }
 
         $card = ws_assist_card_data($job, $items[(int) $job['id']] ?? array(), $proposed[(int) $job['id']] ?? array(), $entries, $reader, $now);
+        // What the Site keeper's run published is public, so every reader is told.
+        if (pg_user_id_is_keeper($job['actor_id'] ?? 0) && in_array($card['state'], array('done', 'empty', 'unfinished'), true)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_report_made.php');
+            $card['line'] = trim($card['line'] . ' ' . ws_keeper_made_card($job));
+        }
+
         // The hand-over and the second pair of eyes (assist_second.php).
         $card = ws_assist_second_card($card, $job);
         // Each record's checks of the instruction (assist_record_new.php).
@@ -1874,7 +1880,8 @@ function ws_assist_decide_all_text($apply, $done, $left, $failed, $waiting = 0, 
  * The records it made go last: a new page's publishing is applied inside the
  * page's own write and can carry the older time of the two.
  * One the check refuses (the record changed since, no right) is counted
- * with its reason.
+ * with its reason. A record it made has no way back; as a draft it stays,
+ * which is said and is no failure.
  *
  * @param array $viewer
  * @param int   $job_id
@@ -1893,6 +1900,7 @@ function ws_assist_undo_run($viewer, $job_id)
     $now = time();
     $reasons = array();
     $done = 0;
+    $drafts = 0;
 
     foreach ((array) db_items("SELECT * FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND status = 'applied' AND applied_by_kind = 'assist'
             ORDER BY (action = 'create'), decided_at DESC, id DESC") as $change) {
@@ -1904,6 +1912,8 @@ function ws_assist_undo_run($viewer, $job_id)
 
         if ($undone['ok']) {
             $done++;
+        } elseif (((string) $change['record_type'] === 'record_new') && ((string) db_value("SELECT complete FROM forms WHERE id = '" . (int) $change['record_id'] . "'") === '0')) {
+            $drafts++;
         } else {
             $reasons[] = (string) $undone['error'];
         }
@@ -1922,11 +1932,12 @@ function ws_assist_undo_run($viewer, $job_id)
         }
     }
 
+    // A draft that stays is told beside what was undone; alone it is nothing done.
     if (($done === 0) && empty($reasons)) {
         return array('ok' => false, 'error' => lang('Nothing of this run can be undone any more.'), 'done' => 0, 'failed' => 0, 'text' => '');
     }
 
-    return array('ok' => true, 'error' => '', 'done' => $done, 'failed' => count($reasons), 'text' => ws_assist_undo_run_text($done, $reasons));
+    return array('ok' => true, 'error' => '', 'done' => $done, 'failed' => count($reasons), 'text' => ws_assist_undo_run_text($done, $reasons, $drafts));
 }
 
 /**
@@ -1951,7 +1962,8 @@ function ws_assist_undo_run_offered($viewer, $job)
 
     foreach ((array) db_items("SELECT * FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND status = 'applied' AND applied_by_kind = 'assist'") as $change) {
         $count += (ws_agent_undo_open($change, $now) && (ws_agent_undo_reverse($change) !== null)
-            && ws_change_allowed($viewer, (string) $change['record_type'], (int) $change['record_id'])) ? 1 : 0;
+            && ws_change_allowed($viewer, (string) $change['record_type'], (int) $change['record_id'])
+            && (ws_assist_pn_undo_held($change) === '')) ? 1 : 0;
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
@@ -1965,9 +1977,10 @@ function ws_assist_undo_run_offered($viewer, $job)
  *
  * @param int      $done
  * @param string[] $reasons one for each change not undone
+ * @param int      $drafts  records it made that stay as drafts
  * @return string
  */
-function ws_assist_undo_run_text($done, $reasons)
+function ws_assist_undo_run_text($done, $reasons, $drafts = 0)
 {
     $parts = array(lang(array('string' => '{var:1} change{suffix:1} undone.', 'vars' => (int) $done, 'suffix' => ws_assist_card_plural((int) $done))));
     $reasons = array_values((array) $reasons);
@@ -1975,6 +1988,12 @@ function ws_assist_undo_run_text($done, $reasons)
     if (!empty($reasons)) {
         $parts[] = lang(array('string' => '{var:1} could not be undone:', 'vars' => count($reasons)));
         $parts[] = implode(' ', array_values(array_unique(array_filter($reasons))));
+    }
+
+    if ((int) $drafts === 1) {
+        $parts[] = lang('The draft it wrote stays, and no visitor sees it. Delete it on its own screen if you do not want it.');
+    } elseif ((int) $drafts > 1) {
+        $parts[] = lang(array('string' => 'The {var:1} drafts it wrote stay, and no visitor sees them. Delete them on their own screens if you do not want them.', 'vars' => (int) $drafts));
     }
 
     return implode(' ', $parts);

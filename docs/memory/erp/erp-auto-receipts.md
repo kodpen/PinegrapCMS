@@ -21,7 +21,8 @@ description: Automatic receipts by payment method, off by default: the switch an
 - An unusable till stays in the map, until another is chosen: made active again, it counts again.
 
 ## Which methods are listed?
-- `pg_payment_method_values()`, so a module's provider shows by itself, and "Payment on delivery" beside "Bank transfer". An order stores both as `Offline Payment`; `erp_auto_receipt_method($payment_method, $on_account, $cod_on)` tells them apart by `pg_order_is_cod()`. Two entries, because one would change its meaning with the text message switch.
+- `pg_payment_method_values()`, so a module's provider shows by itself, and "Payment on delivery" and "Payment on arrival" beside "Bank transfer". An order stores all three as `Offline Payment`; `erp_auto_receipt_method()` tells them apart by `pg_order_paid_on_arrival()`, then `pg_order_is_cod()`. Entries of their own, because one would change its meaning with the text message switch.
+- "Payment on arrival" is a booking's deposit, paid at the counter. It went under "Bank transfer", so the counter's cash stood in the bank account (#22899). It stands folded while no service asks for a deposit.
 - A currency is listed for a method only when the method can charge it.
 
 ## What is left out, and why?

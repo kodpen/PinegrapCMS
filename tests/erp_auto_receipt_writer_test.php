@@ -66,13 +66,15 @@ function test_erp_auto_receipt_asks_whether_goods_are_handed_over()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/auto_receipt_writer.php');
 
-	pg_assert_contains('pg_cod_event_on(), pg_order_hands_over($order_id))', $source);
+	pg_assert_contains('pg_cod_event_on(), pg_order_hands_over($order_id), ', $source);
 }
 
 function test_erp_auto_receipt_words_how_the_money_came()
 {
 	pg_assert_same('cash', erp_auto_receipt_cash_method('#cod', 'cash'));
 	pg_assert_same('transfer', erp_auto_receipt_cash_method('#cod', 'bank'), 'a carrier pays it out');
+	pg_assert_same('cash', erp_auto_receipt_cash_method('#arrival', 'cash'));
+	pg_assert_same('card', erp_auto_receipt_cash_method('#arrival', 'pos'), 'the counter\'s card terminal');
 	pg_assert_same('transfer', erp_auto_receipt_cash_method('Offline Payment', 'bank'));
 	pg_assert_same('card', erp_auto_receipt_cash_method('Credit/Debit Card', 'pos'));
 	pg_assert_same('other', erp_auto_receipt_cash_method('A provider added later', 'bank'));
@@ -148,6 +150,7 @@ function pg_config_text($name) { return ($name === 'erp_auto_receipts') ? '1' : 
 function pg_schema_has() { return true; }
 function pg_cod_event_on() { return $GLOBALS['cod']; }
 function pg_order_hands_over($order_id) { return true; }
+function pg_order_paid_on_arrival($order) { return !empty($order['booking_deposit']); }
 function pg_order_is_cod($method, $on_account, $on) { return $on && ($method === 'Offline Payment'); }
 function pg_order_gift_card_redeemed_sql($id) { return "(SELECT COALESCE(SUM(amount), 0) FROM applied_gift_cards WHERE order_id = " . $id . ")"; }
 function pg_order_erp_returned($id) { return 0; }

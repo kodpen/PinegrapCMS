@@ -654,7 +654,7 @@ function pg_of_row_html($row_tree, $product, $posted, $prefill, $schedule, $widg
     $out_of_stock = (!empty($p['inventory']) && (int)$p['inventory_quantity'] === 0
         && (string)$p['out_of_stock_message'] !== '<p></p>') ? (string)$p['out_of_stock_message'] : '';
     if ($rf['order_form_unavailable'] && pg_civ_stock_note(true, $out_of_stock, '') === '') $out_of_stock = h(lang('Out of stock'));
-    $html = _pg_sw_fill_tokens($html, array(
+    $html = _pg_sw_fill_tokens($html, pg_unit_price_once($html, array(
         '__id'                   => (string)$pid,
         '__name'                 => h((string)$p['name']),
         '__short_description'    => h(pg_product_store_name($p['short_description'], $p['name'])),
@@ -666,7 +666,7 @@ function pg_of_row_html($row_tree, $product, $posted, $prefill, $schedule, $widg
         '__out_of_stock_message' => $out_of_stock,
         '__preorder_label'       => h((string)($p['preorder_label'] ?? '')),
         '__schedule_payments_help' => $rf['has_recurring_schedule'] ? h(trim(get_number_of_payments_message())) : '',
-    ) + $form_tokens);
+    ) + array_map('h', (array)($p['unit_price_tokens'] ?? array())) + $form_tokens));
     $html = pg_sw_name_quantity_boxes(pg_sw_quantity_boxes_as_text(pg_sw_sweep_tokens($html), '/^product_\d+$/'), '/^product_(\d+)$/', function () use ($pid, $p) {
         return array($pid => pg_product_store_name($p['short_description'], $p['name']));
     });
@@ -776,10 +776,17 @@ function _render_system_widget_order_form($tree_json, $widget_id, $cfg = array()
     // price; one the stock leaves out carries its out-of-stock words.
     if ($of_flags['is_dropdown_layout']) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_catalog.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_donation_box.php');
+        // The amount of a donation without a price, read before the Messages
+        // node uses the form up.
+        $amount = pg_product_donation_list_box($products, 'order_form', 'pg-donation-amount-' . $widget_id);
         $labels = array();
         $skus = array();
         foreach ($products as $p) {
-            $label = pg_product_store_name($p['short_description'], $p['name']) . ' (' . pg_product_price_output($p['id'], $p['price'], isset($discounted[$p['id']]), isset($discounted[$p['id']]) ? $discounted[$p['id']] : '', 'plain_text') . ')';
+            $label = pg_product_store_name($p['short_description'], $p['name']);
+            if (!in_array((int)$p['id'], $amount['ids'], true)) {
+                $label .= ' (' . pg_product_price_output($p['id'], $p['price'], isset($discounted[$p['id']]), isset($discounted[$p['id']]) ? $discounted[$p['id']] : '', 'plain_text') . ')';
+            }
             $message = trim(convert_html_to_text((string)$p['out_of_stock_message']));
             if (!$p['available'] && $message !== '') {
                 $label .= ' - ' . (mb_strlen($message) > 50 ? mb_substr($message, 0, 50) . '...' : $message);
@@ -828,6 +835,7 @@ function _render_system_widget_order_form($tree_json, $widget_id, $cfg = array()
                 $schedule = _pg_of_schedule_html($pid, $schedule_values);
             }
             $p['price_html'] = $price_html($p);
+            $p['unit_price_tokens'] = pg_unit_price_tokens($pid, pg_product_price_shown($pid, $p['price'], $discounted[$p['id']] ?? null)['price']);
             $rows .= pg_of_row_html($row_tree, $p, array(
                 'product'  => (string)$lf->get_field_value('product_' . $pid),
                 'donation' => (string)$lf->get_field_value('donation_' . $pid),
@@ -837,6 +845,9 @@ function _render_system_widget_order_form($tree_json, $widget_id, $cfg = array()
     $static = pg_sw_quantity_boxes_as_text(trim(_render_tree_node($split['static_tree'], 0, 0)), '/^quantity$/');
     $rendered = str_replace('<!--pg-loop-slot-->', $rows, $static) . _pg_qty_stepper_inline_js();
     $lf->remove();
+    if ($of_flags['is_dropdown_layout'] && $amount['html'] !== '') {
+        $rendered = pg_product_donation_place($rendered, $amount['html'], '/<(?:button|input)\b[^>]*\sname="submit_add"/i');
+    }
 
     $rendered = _pg_member_apply_tokens($rendered, $tokens);
     // The picker's own form follows the widget's: forms cannot nest.

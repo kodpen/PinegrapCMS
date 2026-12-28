@@ -1155,6 +1155,8 @@ function ws_ai_posts_tool_run($row, &$state, $name, $args, $asker)
             $beside = array('drafts' => $unsent, 'drafts_note' => $unsent ? 'These are not on the site: never tell one as live.' : WS_AI_DRAFT_READS_NONE);
         }
 
+        // Whose words these are is asked by who may read them (ws_keeper_posts_inside()).
+        $state['posts_read'] = array('kind' => (string) $home['kind'], 'ids' => array_merge(array_column($posts, 'id'), array_column($unsent, 'id')));
         $beside += array('order' => ws_ai_pd_told($home['kind'], $read['by'] ?? ''), 'to_change' => ws_ai_rt_posts_told($home['kind'], array_merge($posts, $unsent)));
 
         if ($home['kind'] === 'page') {

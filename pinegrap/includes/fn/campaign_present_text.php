@@ -418,7 +418,7 @@ function pg_campaign_present_text(array $row, array &$drawn)
         }
 
         $subject = isset($action['person']) ? pg_booking_mail_subject($row['profile_subject'], $action['person']) : (string) $row['profile_subject'];
-        $body = isset($action['booking']) ? pg_booking_mail_body($row['profile_body'], $action['booking']['closed'], $action['booking']['contact']) : (string) $row['profile_body'];
+        $body = isset($action['booking']) ? pg_booking_mail_body($row['profile_body'], $action['booking']['closed'], $action['booking']['contact'], $action['booking']['order_ended']) : (string) $row['profile_body'];
 
         if ($html) {
             $key = implode(' ', array('body', (int) $row['email_campaign_profile_id'], $language, ($row['profile_purpose'] === 'commercial') ? (int) $row['created_timestamp'] : 0));

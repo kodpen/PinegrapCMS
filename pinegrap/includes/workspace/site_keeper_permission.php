@@ -508,7 +508,14 @@ function ws_keeper_permission_write($keeper, $permission, $more, $by, $now, $rep
         $row = db_item("SELECT report FROM ws_site_keepers WHERE id = '" . (int) $keeper['id'] . "'");
         $stood = is_array($row) ? (string) $row['report'] : '';
         $kept = json_decode($stood, true);
-        $set['report'] = json_encode($report + (is_array($kept) ? $kept : array()), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $kept = is_array($kept) ? $kept : array();
+
+        if (isset($report['to'])) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_readers.php');
+            $report['whose'] = ws_keeper_readers_whose($report['to'], $kept);
+        }
+
+        $set['report'] = json_encode($report + $kept, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     }
 
     $names = implode(' = ?, ', array_keys($set)) . ' = ?';

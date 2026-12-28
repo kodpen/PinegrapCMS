@@ -308,7 +308,7 @@ $apps = array(
 $audience = array(
     array('value' => '4', 'label' => lang('Podcasts on the network')),
     array('value' => lang('180K'), 'label' => lang('Monthly listens')),
-    array('value' => '68%', 'label' => lang('Listeners aged 25 to 44')),
+    array('value' => lang('68%'), 'label' => lang('Listeners aged 25 to 44')),
     array('value' => lang('1,200'), 'label' => lang('Listeners who support us')),
 );
 

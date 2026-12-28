@@ -23,7 +23,7 @@ require_once(__DIR__ . '/helpers/php_run.php');
 
 function site_keeper_running_test_band($more = array(), $use = array())
 {
-	return ws_keeper_band_html($more + array('on' => true, 'name' => '<b>Writer</b>', 'trial' => '', 'waits' => false, 'offered' => true, 'stop' => '', 'next' => null, 'day' => 'Up to 300 tokens a day.', 'people' => null,
+	return ws_keeper_band_html($more + array('on' => true, 'name' => '<b>Writer</b>', 'trial' => '', 'waits' => false, 'offered' => true, 'lack' => null, 'stop' => '', 'next' => null, 'day' => 'Up to 300 tokens a day.', 'people' => null,
 		'allowance' => $use + array('from' => 'setting', 'day' => 300, 'used' => 60, 'share' => 30)));
 }
 
@@ -74,6 +74,42 @@ function test_site_keeper_running_band_says_its_state()
 	// Not read is no day used up.
 	pg_assert_same(false, strpos(site_keeper_running_test_band(array(), array('from' => 'unread', 'day' => 0)), 'progressbar'));
 	pg_assert_contains('aria-valuenow="0"', site_keeper_running_test_band(array(), array('day' => 0, 'used' => 0)));
+}
+
+// "On" beside an assistant that cannot be called: the band says what it lacks
+// and leads to where that is set.
+function test_site_keeper_running_says_what_its_assistant_lacks()
+{
+	$ran = pg_test_php_run(<<<'PHP'
+class S { public static $lack = ''; public static $house = array(); }
+function lang($k) { return is_array($k) ? str_replace(array('{var:1}', '{var:2}'), $k['vars'], $k['string']) : $k; }
+function pg_settings_return_url($pane, $section) { return $pane . '/' . $section; }
+function ws_model_agent_row($id) { return ($id === 4) ? array('id' => 4, 'name' => 'Writer') : null; }
+function ws_model_agent_missing($agent) { return S::$lack; }
+function ws_ai_missing() { return S::$house; }
+PHP
+	. "\n" . pg_test_function_source('ws_keeper_running_lack') . "\n" . <<<'PHP'
+$out = array('nothing' => ws_keeper_running_lack('model:4'), 'gone' => ws_keeper_running_lack('model:9'), 'house' => ws_keeper_running_lack('ai'));
+S::$lack = 'Paste its key again.';
+S::$house = array('Pinegrap AI is switched off.', 'No application is chosen.');
+$out['key'] = ws_keeper_running_lack('model:4');
+$out['house off'] = ws_keeper_running_lack('ai');
+$out['agent'] = ws_keeper_running_lack('agent:4');
+echo json_encode($out);
+PHP
+	);
+
+	if ($ran !== null) {
+		pg_assert_same(array('nothing' => null, 'gone' => null, 'house' => null,
+			'key' => array('text' => 'Writer cannot answer yet: Paste its key again.', 'settings' => 'workspace_assistants/pgset-ws-agents'),
+			'house off' => array('text' => 'Pinegrap AI is switched off.', 'settings' => 'workspace_assistants/pgset-ws-ai'), 'agent' => null), $ran);
+	}
+
+	$band = site_keeper_running_test_band(array('lack' => array('text' => '<b>Writer</b> has no key', 'settings' => 'welcome.php#settings/a'), 'stop' => 'It is used up.'));
+	pg_assert_contains('&lt;b&gt;Writer&lt;/b&gt; has no key', $band);
+	pg_assert_contains('href="welcome.php#settings/a"', $band);
+	pg_assert_same(1, substr_count($band, 'class="alert'), 'one reason at a time, the one a person has to mend');
+	pg_assert_contains("'lack'      => ws_keeper_running_lack((string) \$keeper['assistant'])", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_running.php'));
 }
 
 // The time comes from the engine's own rows; a duty a person or its failures
@@ -185,9 +221,11 @@ PHP
 		array('narrow', array('duties' => array('a' => true))), array('narrow', array('duties' => array('' => true))), array('move', 'ended'), array('report', array('every' => 'daily', 'hour' => '7')), array('trial')), $ran[1] ?? null);
 }
 
-// A run that waits for an answer counts as a run of the week.
+// A run that waits for an answer is among the runs of the week already, and
+// is counted once.
 function test_site_keeper_running_row_counts_a_run_that_waits()
 {
-	$row = ws_keeper_duty_row_html(array('id' => 1), site_keeper_running_test_duty(array()), null, array('runs' => 0, 'open' => 1, 'changes' => 0, 'waits' => 1), '', 0, 10000);
+	$row = ws_keeper_duty_row_html(array('id' => 1), site_keeper_running_test_duty(array()), null, array('runs' => 1, 'changes' => 0, 'waits' => 1), '', 0, 10000);
 	pg_assert_contains(h(lang(array('string' => 'In 7 days: {var:1} run{suffix:1}, {var:2} change{suffix:2}, {var:3} waiting for you', 'vars' => array(1, 0, 1), 'suffix' => array('', 's')))), $row);
+	pg_assert_same(false, strpos(pg_test_function_source('ws_keeper_duty_row_html'), "['open']"));
 }

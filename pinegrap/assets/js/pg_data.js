@@ -19,7 +19,8 @@
  * value used it up (a game's next start then asks a new one; start(true)
  * asks one at once, to time from that moment); a write or a read refused
  * for its token (it ran out, the visitor signed in or out) asks start again
- * and is sent once more. Everything else the endpoint refuses rejects as it was
+ * and is sent once more; on a page another account opened that is refused as
+ * "person". Everything else the endpoint refuses rejects as it was
  * answered: {code, message, status, column?, revision?, retryAfter?}, the
  * message already in the site's language, for the page to show. A request
  * that never reached the endpoint rejects with the code "network" and no
@@ -254,6 +255,8 @@
                     data = null;
                 }
 
+                named(data);
+
                 if (response.ok && data && data.ok === true) {
                     return data;
                 }
@@ -263,6 +266,30 @@
         }, function () {
             throw refusal(0, null, 0);
         });
+    }
+
+    // The member the page was opened by, from the first answer that names
+    // one ('' for a visitor), kept in this script alone; null before it. A
+    // table's start carries it, and is refused with somebody else signed in.
+    var person = null;
+    var asking = null;
+
+    function named(data) {
+        if (person === null && data && typeof data.person === 'string') {
+            person = data.person;
+        }
+    }
+
+    // Asked once as the page loads, unless a table was started by then and
+    // brings the answer itself.
+    function askPerson() {
+        var endpoint = endpointFrom(ownSrc);
+
+        if (person === null && !asking && window.fetch && endpoint) {
+            asking = send(endpoint, { do: 'who' }).then(function () {}, function () {}).then(function () {
+                asking = null;
+            });
+        }
     }
 
     function Table(id, options) {
@@ -289,7 +316,15 @@
         }
 
         self.token = '';
-        self.starting = send(self.endpoint, { do: 'start', table: self.id }).then(function (data) {
+        self.starting = (asking || Promise.resolve()).then(function () {
+            var out = { do: 'start', table: self.id };
+
+            if (person) {
+                out.person = person;
+            }
+
+            return send(self.endpoint, out);
+        }).then(function (data) {
             self.starting = null;
             self.token = String(data.token || '');
             self.renewMs = renewAt(self.token, data.expires_at, Date.now());
@@ -480,4 +515,38 @@
         // The pure parts, read by tests/data_rows_script_test.php.
         parts: { endpointFrom: endpointFrom, renewAt: renewAt, refusal: refusal, queryBody: queryBody, cellsBody: cellsBody, keyValid: keyValid, addKey: addKey, captchaInfo: captchaInfo }
     };
+
+    // Once the page's own scripts have run as it loads; a table they started
+    // answers it.
+    function loaded() {
+        var busy = Object.keys(tables).some(function (key) {
+            return !!tables[key].starting;
+        });
+
+        if (!busy) {
+            askPerson();
+        }
+    }
+
+    // Brought back from the browser's history with another member signed in,
+    // the page still shows what the first one read: it is loaded again.
+    if (window.addEventListener) {
+        window.addEventListener('pageshow', function (event) {
+            if (event.persisted && person) {
+                send(endpointFrom(ownSrc), { do: 'who', person: person }).catch(function (error) {
+                    if (error && error.code === 'person') {
+                        window.location.reload();
+                    }
+                });
+            }
+        });
+    }
+
+    if (document && document.addEventListener) {
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', loaded);
+        } else {
+            setTimeout(loaded, 0);
+        }
+    }
 })(window, window.document);

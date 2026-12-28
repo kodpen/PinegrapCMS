@@ -223,13 +223,17 @@ function pg_subscription_renewal_tax_order(array $order, $state, $today_rate, $c
  * in another currency than the store's that currency and its net price. Pure.
  *
  * @param mixed $detail 'Y-m-d', behind it 'vat_ended', 'vat_confirmed',
- *                      'exemption_ended' or 'exemption_valid', behind that 'JPY 200000'
+ *                      'exemption_ended' or 'exemption_valid', behind that 'JPY 200000';
+ *                      a change's has words after a semicolon
  * @return array date ('' for another text), reason ('' for the price or the
  *               tax rate), currency ('' for a notice of the product's price),
  *               net (the unit price without tax, minor units; 0 for none)
  */
 function pg_subscription_notice_parts($detail)
 {
+    // A change's event says behind it who made it and what was changed.
+    $detail = explode('; ', (string) $detail, 2)[0];
+
     if (preg_match('/^([0-9]{4}-[0-9]{2}-[0-9]{2})(?: (vat_ended|vat_confirmed|exemption_ended|exemption_valid))?(?: ([A-Z]{3}) ([0-9]{1,12}))?$/', (string) $detail, $match) !== 1) {
         return array('date' => '', 'reason' => '', 'currency' => '', 'net' => 0);
     }

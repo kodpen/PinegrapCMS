@@ -8,6 +8,8 @@ module: install_first_day
 - The site's sender and recipient addresses (config, `custom_form_pages`, `page` comments, `products.email_bcc`, `email_campaign_profiles`): a new site's become the settings address, a backup's stay.
 - Every row's created, modified and submitted time (`forms.submitted_timestamp` among them): a new site's become the installation's, a backup's stay.
 - Both blocks of `install/index.php` ask `pg_install_writes_new_site_state($install_new_site_language)` (`includes/fn/install_first_day.php`): true for a starter folder or the baseline, false for a backup (language '').
+- `url_scheme` stays the backup's, except on a new server (another address, or no key of its own) opened over http: `http://`, and the result says Secure Mode is off (`pg_install_restore_plain()`). Before, the panel led to an https address nobody answered.
+- "Over http" is the enable guard's own answer (`check_if_request_is_secure()`) with the backup's Trusted Proxies, so turning it on again meets the same words and offer (`waf/waf-secure-mode-enable-guard.md`). It writes a Site Log line, and General settings shows it until "Got it" or Secure Mode is on (`config_text` `secure_mode_off_by_restore`).
 - Still written for a backup too: `config.software_language`, `url_scheme`/`hostname`/`path`, `config.last_modified_user_id`, the administrator (`install-run-screen.md`).
 
 ## Which encryption key does a restore write into data/config.php?

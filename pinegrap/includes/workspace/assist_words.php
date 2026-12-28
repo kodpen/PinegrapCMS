@@ -194,6 +194,16 @@ function ws_assist_words_kept($row, $text, $told = false)
         'short'   => '',
     );
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
+
+    // Said once by the site: the run of the Site keeper is read by somebody
+    // who was not there when the box said what this server draws.
+    if ((int) ($job['actor_id'] ?? 0) === PG_SITE_KEEPER_ID) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making_server.php');
+        $said['undrawn'] = ws_assist_making_missed(ws_assist_making_cause(pg_image_draw_can()), (string) (json_decode((string) $job['config'], true)['instruction'] ?? ''), (array) db_items("SELECT fields FROM ws_ai_changes
+            WHERE assist_job_id = '" . (int) $job['id'] . "' AND record_type = 'record_new' AND status IN ('pending', 'applied')"));
+    }
+
     ws_assist_config_change((int) $job['id'], function ($config) use ($said) {
         return array('said' => $said) + $config;
     });
@@ -237,7 +247,8 @@ function ws_assist_words_renew($job_id)
     // picture is there.
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_record_new.php');
     $config = json_decode((string) $job['config'], true);
-    $left = trim(ws_assist_rn_refused_said($config['record_refused'] ?? '') . ' ' . ws_assist_rn_left_said($config['pictures_left'] ?? array()));
+    $left = trim(ws_assist_rn_refused_said($config['record_refused'] ?? '') . ' ' . ws_assist_rn_left_said($config['pictures_left'] ?? array())
+        . (empty($said['undrawn']) ? '' : ' ' . lang('This server drew no cover, so what was written has none.')));
 
     if ($left !== '') {
         $now = array('text' => trim($left . "\n\n" . $now['text']), 'short' => ($now['short'] !== '') ? $left . ' ' . $now['short'] : '');

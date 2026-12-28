@@ -24,7 +24,8 @@ module: outside_mail_language
 | privacy answer, "Send a new link" | requester | theirs (was the panel's) |
 | privacy proof mail, `pg_eap_send()` | visitor | page's, else site's |
 | `email_a_friend.php` | visitor's friend | page's, else site's |
-| membership confirmed, expiry warning | member | theirs (was the request's, the job's) |
+| membership confirmed by staff | member | the form's (`membership_activations.data`), else theirs |
+| expiry warning | member | theirs (was the job's) |
 | password reset, passkey code | account | staff: request's; others: page's, else site's |
 | event tickets (`pg_event_tickets_order_mail()`) | buyer | the order's, else the site's (was the panel's) |
 | `pg_order_complete()`'s other mails, a form's copy to its sender | buyer, sender | none held for the source language: built-in words in the panel's (#20179) |
@@ -39,7 +40,7 @@ module: outside_mail_language
 | `pg_fs_send_confirmation()` | subscriber | theirs, the page's first (was the request's) |
 
 ## Do a mail's links open the page in its language?
-- The reset link does since #22687 (`/de/set-pass`), as the address proof did. In the site's own language there is no folder: `pg_tr_active()` answers false while the source language is held, as on the site's own page.
+- The reset link does since #22687 (`/de/set-pass`), as the address proof did. In the site's own language there is no folder: `pg_tr_active()` is false while it is held.
 
 ## How is a new call caught?
 - `tests/outside_mail_language_test.php` lists every function that calls `email()` and `lang()` without a language holder. A new one fails until it has a holder or a line there.

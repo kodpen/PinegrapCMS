@@ -24,23 +24,53 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_opening_lines.php');
+
 /**
- * The opening entry of an account.
+ * The opening entry of an account: the one in one amount, or one of its
+ * lines.
  *
  * @param int  $account_id
  * @param bool $for_update  Hold the row until the transaction ends
+ * @param int  $line_id     The line's ledger row, 0 for the one amount
  * @return array  Ledger row with the account's title, or empty
  */
-function erp_opening_entry($account_id, $for_update = false)
+function erp_opening_entry($account_id, $for_update = false, $line_id = 0)
 {
+    $lines = erp_opening_lines_ready();
     $row = db_item("SELECT t.id, t.account_id, t.doc_date, t.direction, t.amount, t.currency, t.exchange_rate,
-            t.exchange_rate_date, t.exchange_rate_source, t.amount_base, a.title
+            t.exchange_rate_date, t.exchange_rate_source, t.amount_base, a.title" . ($lines ? ', t.opening_number, t.opening_date, t.opening_due_date' : '') . "
         FROM erp_account_transactions t
         INNER JOIN erp_accounts a ON a.id = t.account_id
-        WHERE t.account_id = '" . (int) $account_id . "' AND t.kind = 'opening'
+        WHERE t.account_id = '" . (int) $account_id . "' AND t.kind = 'opening'" . erp_opening_lines_sql('t', (int) $line_id > 0, $lines)
+            . (((int) $line_id > 0) ? " AND t.id = '" . (int) $line_id . "'" : '') . "
         ORDER BY t.id ASC LIMIT 1" . ($for_update ? ' FOR UPDATE' : ''));
 
     return is_array($row) ? $row : array();
+}
+
+/**
+ * Why an account has no opening balance in one amount to correct.
+ *
+ * @param int $account_id
+ * @return string
+ */
+function erp_opening_none_text($account_id)
+{
+    return erp_opening_lines_rows(" AND t.account_id = '" . (int) $account_id . "'")
+        ? lang('This account\'s opening balance is entered in lines. Correct the line on the Opening balances screen, under Entered.')
+        : lang('This account has no opening balance yet.');
+}
+
+/**
+ * Whether an opening entry is a line, which always has a due date. Pure.
+ *
+ * @param array $entry  erp_opening_entry()
+ * @return bool
+ */
+function erp_opening_is_line(array $entry)
+{
+    return ((string) ($entry['opening_due_date'] ?? '') > '0000-00-00');
 }
 
 /**
@@ -68,15 +98,23 @@ function erp_opening_change_covered($amount, $held)
  * @param string   $currency
  * @param string[] $names     The receipts it stands on
  * @param callable $money     erp_money_out_currency()
+ * @param bool     $line      A line, whose money is allocated to it by hand
  * @return string  Plain text, '' when nothing covers it
  */
-function erp_opening_change_covered_text($covered, $currency, array $names, $money = 'erp_money_out_currency')
+function erp_opening_change_covered_text($covered, $currency, array $names, $money = 'erp_money_out_currency', $line = false)
 {
     if ((int) $covered <= 0) {
         return '';
     }
 
     $amount = call_user_func($money, (int) $covered, $currency);
+
+    if ($line) {
+        return lang(array(
+            'string' => '{var:1} of this line is paid by {var:2}. Remove that allocation on its own screen, then change the line.',
+            'vars' => array($amount, implode(', ', $names)),
+        ));
+    }
 
     return $names
         ? lang(array(
@@ -109,6 +147,18 @@ function erp_opening_change_covered_refusal(array $entry)
     $currency = erp_fx_money_currency($entry);
     $currency = ($currency === '') ? erp_base_currency() : $currency;
     $owes_us = ((string) $entry['direction'] === 'debit');
+
+    // Money is put on a line by its number, so what covers it is written down.
+    if (erp_opening_is_line($entry)) {
+        $on = (array) db_items("SELECT c.id, c.full_number, s.amount
+            FROM " . pg_erp_settlements_sql("e.opening_txn_id = '" . (int) $entry['id'] . "'") . " s
+            INNER JOIN erp_account_transactions t ON t.id = s.account_txn_id
+            INNER JOIN erp_cash_transactions c ON c.id = t.doc_id
+            ORDER BY s.doc_date ASC, s.id ASC");
+
+        return erp_opening_change_covered_text((int) array_sum(array_column($on, 'amount')), $currency, array_map('erp_receipt_name', $on), 'erp_money_out_currency', true);
+    }
+
     // The other side would call this position its money with the shop.
     $held = erp_account_open_deposits($account_id, $currency, !$owes_us);
     $covered = erp_opening_change_covered($amount, $held['total']);
@@ -259,7 +309,7 @@ function erp_opening_change_rate_doubt_html($rate, $currency)
 
 /**
  * An opening entry as the log writes it: day, side, amount and, in another
- * currency, the rate.
+ * currency, the rate; of a line its number and its two dates too.
  *
  * @param array    $entry  erp_opening_entry() shape
  * @param callable $money  erp_money_out_currency()
@@ -269,7 +319,9 @@ function erp_opening_change_log_words(array $entry, $money = 'erp_money_out_curr
 {
     $currency = ((string) $entry['currency'] !== '') ? (string) $entry['currency'] : erp_base_currency();
 
-    return (string) $entry['doc_date'] . ' · '
+    return (erp_opening_is_line($entry)
+            ? $entry['opening_number'] . ' · ' . $entry['opening_date'] . ' · ' . $entry['opening_due_date']
+            : (string) $entry['doc_date']) . ' · '
         . (((string) $entry['direction'] === 'credit') ? lang('you owe') : lang('owes you')) . ' '
         . call_user_func($money, (int) $entry['amount'], $currency)
         . (($currency !== erp_base_currency()) ? ' · ' . erp_fx_rate_text($entry['exchange_rate']) : '');
@@ -282,7 +334,8 @@ function erp_opening_change_log_words(array $entry, $money = 'erp_money_out_curr
  * in meanwhile waits and is counted by whichever comes second.
  *
  * @param int   $account_id
- * @param array $new      erp_opening_change_read()['new']
+ * @param array $new      erp_opening_change_read()['new']; for a line its
+ *                        line_id, number, date and due_date too
  * @param int   $user_id
  * @param bool  $dry_run  Make every check and write nothing
  * @return array ['error' => plain text, '' when done, 'field' => 'date' where
@@ -305,10 +358,11 @@ function erp_opening_change($account_id, array $new, $user_id, $dry_run = false)
         return $fail(erp_db_error());
     }
 
-    $entry = erp_opening_entry($account_id, true);
+    $line_id = (int) ($new['line_id'] ?? 0);
+    $entry = erp_opening_entry($account_id, true, $line_id);
 
     if (!$entry) {
-        return $fail(lang('This account has no opening balance yet.'));
+        return $fail(erp_opening_none_text($account_id));
     }
 
     $base = erp_base_currency();
@@ -324,7 +378,19 @@ function erp_opening_change($account_id, array $new, $user_id, $dry_run = false)
         'amount_base' => ($currency === $base) ? abs((int) $new['amount']) : erp_home_value(abs((int) $new['amount']), $rate),
     );
 
-    if (((string) $entry['doc_date'] === $changed['doc_date']) && ((string) $entry['direction'] === $changed['direction'])
+    if ($line_id > 0) {
+        $changed += array(
+            'opening_number' => (string) $new['number'],
+            'opening_date' => (string) $new['date'],
+            'opening_due_date' => (string) $new['due_date'],
+            'description' => erp_opening_line_description($new['number'], $new['due_date']),
+        );
+    }
+
+    $told = array('opening_number' => '', 'opening_date' => '', 'opening_due_date' => '');
+
+    if ((array_intersect_key($changed, $told) === array_intersect_key($entry, $told, $changed))
+        && ((string) $entry['doc_date'] === $changed['doc_date']) && ((string) $entry['direction'] === $changed['direction'])
         && ((int) $entry['amount'] === $changed['amount']) && erp_rate_same($entry['exchange_rate'], $rate)) {
         erp_tx_rollback();
 
@@ -390,14 +456,14 @@ function erp_opening_change_asked()
 }
 
 /**
- * The aging sentence of the opening screens. It ages invoices by their due
- * dates, and an opening balance has none.
+ * The aging sentence of the opening screens. The report ages by due dates, and
+ * an opening balance in one amount has none.
  *
  * @return string  Plain text
  */
 function erp_opening_not_aged_text()
 {
-    return lang('An opening balance has no due date, so the aging report does not sort it by age: it names it under the report.');
+    return lang('An opening balance in one amount has no due date, so the aging report names it under the report. Entered in lines, each old document is aged by its due date.');
 }
 
 /**
@@ -434,7 +500,7 @@ function erp_opening_change_screen($user)
 
     if (($change > 0) && !$entry) {
         $liveform = new liveform('erp_opening_change');
-        $liveform->add_warning(lang('This account has no opening balance yet.'));
+        $liveform->add_warning(erp_opening_none_text($change));
         go($list);
     }
 
@@ -465,8 +531,8 @@ function erp_opening_change_list_screen()
 
     $from = "FROM erp_account_transactions t INNER JOIN erp_accounts a ON a.id = t.account_id WHERE " . $where;
     $total = (int) db_value("SELECT COUNT(*) " . $from);
-    $entries = (array) db_items("SELECT t.account_id, t.doc_date, t.direction, t.amount, t.currency, t.exchange_rate, t.exchange_rate_source, a.title, a.tax_number " . $from . "
-        ORDER BY a.title ASC, a.id ASC LIMIT " . erp_openings_limit());
+    $entries = (array) db_items("SELECT t.account_id, t.doc_date, t.direction, t.amount, t.currency, t.exchange_rate, t.exchange_rate_source, a.title, a.tax_number" . (erp_opening_lines_ready() ? ', t.id, t.opening_number, t.opening_date, t.opening_due_date ' : ' ') . $from . "
+        ORDER BY a.title ASC, a.id ASC, t.id ASC LIMIT " . erp_openings_limit());
     $labels = erp_account_labels(array_column($entries, 'account_id'));
     $rows = '';
 
@@ -474,13 +540,17 @@ function erp_opening_change_list_screen()
         $id = (int) $entry['account_id'];
         $label = (string) ($labels[$id] ?? $entry['title']);
         $currency = ((string) $entry['currency'] !== '') ? (string) $entry['currency'] : erp_base_currency();
+        $line = erp_opening_is_line($entry);
+        $name = $line ? $label . ', ' . $entry['opening_number'] : $label;
         $rows .= '
                         <li class="list-group-item px-5">
                             <div class="d-flex flex-wrap align-items-center gap-3">
                                 <div class="flex-grow-1 text-break"><a class="pg-link-body-emphasis" href="edit_erp_account.php?id=' . $id . '">' . h($label) . '</a>
-                                    <div class="pg-text-meta">' . h(prepare_form_data_for_output((string) $entry['doc_date'], 'date')) . '</div>' . erp_opening_change_rate_doubt_html(erp_opening_change_rate_doubt($entry, erp_base_currency()), $currency) . '</div>
+                                    <div class="pg-text-meta">' . h($line
+                ? $entry['opening_number'] . ' · ' . lang(array('string' => '{var:1}, due {var:2}', 'vars' => array(prepare_form_data_for_output((string) $entry['opening_date'], 'date'), prepare_form_data_for_output((string) $entry['opening_due_date'], 'date'))))
+                : prepare_form_data_for_output((string) $entry['doc_date'], 'date')) . '</div>' . erp_opening_change_rate_doubt_html(erp_opening_change_rate_doubt($entry, erp_base_currency()), $currency) . '</div>
                                 <div class="text-end pg-text-2"><span class="fg-secondary">' . (((string) $entry['direction'] === 'credit') ? lang('you owe') : lang('owes you')) . '</span> ' . h(erp_money_out_currency((int) $entry['amount'], $currency)) . '</div>
-                                <a class="pg-button pg-button-quiet" href="erp_accounts.php?view=openings&amp;change=' . $id . '" aria-label="' . h(lang(array('string' => 'Change: {var:1}', 'vars' => $label))) . '">' . lang('Change') . '</a>
+                                <a class="pg-button pg-button-quiet" href="erp_accounts.php?view=openings&amp;' . ($line ? 'lines_of=' . $id . '&amp;line=' . (int) $entry['id'] : 'change=' . $id) . '" aria-label="' . h(lang(array('string' => 'Change: {var:1}', 'vars' => $name))) . '">' . lang('Change') . '</a>
                             </div>
                         </li>';
     }

@@ -28,13 +28,10 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
-(function () {
+// A screen may hold several lists of lines, each in a root of its own: a make
+// has the goods that went in and the goods that came out.
+Array.prototype.forEach.call(document.querySelectorAll('[data-erp-editor]'), function (root) {
     'use strict';
-
-    var root = document.querySelector('[data-erp-editor]');
-    if (!root) {
-        return;
-    }
 
     var tbody = root.querySelector('[data-erp-lines]');
     var template = root.querySelector('[data-erp-line-template]');
@@ -466,11 +463,11 @@
     function nextIndex() {
         var highest = -1;
         rows().forEach(function (row) {
-            var input = row.querySelector('[name^="lines["]');
+            var input = row.querySelector('[name*="["]');
             if (!input) {
                 return;
             }
-            var match = /^lines\[(\d+)\]/.exec(input.getAttribute('name'));
+            var match = /^\w+\[(\d+)\]/.exec(input.getAttribute('name'));
             if (match) {
                 highest = Math.max(highest, parseInt(match[1], 10));
             }
@@ -730,6 +727,12 @@
             withholdingTotal += lineTaxes.withholding;
         });
 
+        // For a screen that works something out from the lines by itself: a
+        // picked product and a removed line raise no input event.
+        if (typeof window.CustomEvent === 'function') {
+            root.dispatchEvent(new window.CustomEvent('erp-lines:changed', { bubbles: true }));
+        }
+
         if (!totalsBox) {
             return;
         }
@@ -908,8 +911,10 @@
         return fill(texts.percent, trimNumber(Number(rate).toFixed(3)).replace('.', decimalMark));
     }
 
+    // data-goods="in": a list of goods coming in on a screen without a
+    // direction to choose.
     function isPurchase() {
-        return !!(directionSelect && directionSelect.value === 'purchase');
+        return root.getAttribute('data-goods') === 'in' || !!(directionSelect && directionSelect.value === 'purchase');
     }
 
     function fill(text, value) {
@@ -1274,12 +1279,15 @@
                 item.appendChild(sku);
             }
 
-            var price = document.createElement('span');
-            price.className = 'fg-secondary small ms-3';
             // The product's own price is in the store's main currency,
-            // whatever currency the document is in.
-            price.textContent = formatMoney(product.price, baseCurrency);
-            item.appendChild(price);
+            // whatever currency the document is in. A screen of costs leaves
+            // the sales price out.
+            if (root.getAttribute('data-hide-price') !== '1') {
+                var price = document.createElement('span');
+                price.className = 'fg-secondary small ms-3';
+                price.textContent = formatMoney(product.price, baseCurrency);
+                item.appendChild(price);
+            }
 
             if (product.stock !== null && product.stock !== undefined) {
                 item.appendChild(product.stock > 0
@@ -2023,4 +2031,4 @@
     applyDirection();
     recalc();
     refreshRate();
-}());
+});

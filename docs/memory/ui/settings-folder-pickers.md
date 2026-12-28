@@ -18,5 +18,5 @@ module: auth
 - Tests: `tests/settings_folder_choice_test.php`.
 
 ## And the page and user-rights pickers? (#5102, owner)
-- Add Page, Edit Page and the Pages list's move picker use `pg_page_select_folder($stored)`: the Workspace subtree is left out, a page already filed there shows its folder selected with "(no longer offered)" and the row is not rewritten; pure part `pg_page_folder_left_out()`. No save refusal.
+- Add Page, Edit Page and the Pages list's move picker use `pg_page_select_folder($stored)`: the Workspace subtree is left out, a page already filed there shows its folder selected with "(no longer offered)" and the row is not rewritten; pure part `pg_page_folder_left_out()`. A save, a move and a copy into it are refused ([[page-into-workspace-folder]]).
 - The user-rights folder trees (`get_acl_folder_tree()`: Add User, Edit User, Import Users) keep the Workspace so rights can be granted on it.

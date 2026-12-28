@@ -164,7 +164,7 @@ function ws_assist_reading_groups()
         'report' => array(
             'tools' => array('read_report'),
             'about' => 'figures',
-            'words' => array('rapor', 'report', 'ziyaretçi', 'visitor', 'trafik', 'traffic', 'satışlar', 'sales', 'ciro', 'revenue', 'istatistik', 'statistic', 'analiz', 'analytic',
+            'words' => array('rapor', 'report', 'ziyaretçi', 'visitor', 'trafik', 'traffic', 'satışlar', 'sales', 'ciro', 'revenue', 'kâr', 'profit', 'istatistik', 'statistic', 'analiz', 'analytic',
                 'performans', 'performance', 'dönüşüm oran', 'conversion', 'arama terim', 'search term', 'vitals'),
         ),
         // With read_page_as_visitor (ai_drawn_page.php): a job is about pages

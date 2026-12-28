@@ -12,7 +12,7 @@ description: The Site keeper's run without a person: what it applies by itself, 
 - The job, its run or the keeper was stopped; the permission does not hold it any more; its assistant's test holds no more; the trial week runs; `WS_SITE_KEEPER_ALONE` is false (every change is then a plain proposal).
 - The run did not open the record, or a field it writes moved since it was opened. The marks are kept per field as a tool opens it (`ws_keeper_call_kept()`, `keeper_read` of the job's config): `from` of the change is read at the answer, which is too late.
 - The page is open in somebody's editor (`designer_page_lock`).
-- A person replaced what the keeper wrote there last, an Undo included: it never writes that field again by itself until a person applies one of its proposals (`ws_keeper_replaced()`, marks in the change's snapshot under `keeper.wrote`). The summary says so.
+- A person replaced what the keeper wrote there last, an Undo included: it never writes that field again by itself until a person applies one of its proposals (`ws_keeper_replaced()`, snapshot's `keeper.wrote`). So does a "Dismiss" (`site-keeper-dismissed.md`).
 - The same new record was just made by the same run, one at work at the same time, or the duty's run before that was cut (`ws_keeper_made_already()`).
 
 ## What may it still do after words from outside?

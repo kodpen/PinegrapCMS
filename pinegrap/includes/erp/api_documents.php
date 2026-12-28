@@ -1890,6 +1890,13 @@ function erp_api_quotes_invoice($params)
 
     $built = erp_api_document_check($draft, array('account_id' => 'id', 'currency' => 'id', 'exchange_rate' => 'id', 'due_date' => 'id', 'lines' => 'id'));
 
+    // Said by the rehearsal and by the answer of the real request alike.
+    $differs = erp_quote_invoice_differs($quote, (int) $built['totals']['grand_total'], erp_tax2_enabled());
+
+    if ($differs !== '') {
+        api_answer_warnings($differs);
+    }
+
     api_dry_run_stop('created', 'erp_invoice', array('status' => 'draft', 'quote_id' => (int) $quote['id'], 'issue_date' => date('Y-m-d')));
 
     $made = erp_quote_to_invoice((int) $quote['id'], erp_api_owner()['id']);
