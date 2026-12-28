@@ -394,6 +394,13 @@ function ws_keeper_call_refused($job, &$state, $name, $args)
         return $twin;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_photo.php');
+    $photo = ws_keeper_photo_call_refused($job, $name, (array) $args);
+
+    if ($photo !== '') {
+        return $photo;
+    }
+
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_publish.php');
     $waits = ws_keeper_publish_refused($job, $name, $args, time());
 

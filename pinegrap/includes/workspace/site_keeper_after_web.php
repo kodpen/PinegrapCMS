@@ -135,7 +135,7 @@ function ws_keeper_after_web_reads($job, $name, $args)
  */
 function ws_keeper_after_web_said($duty)
 {
-    return (empty($duty['after_web']) || !ws_keeper_after_web_apart($duty)) ? '' : "\n\n" . 'You may publish one new article in this run by yourself. Draw its cover with draw_picture. Looking for photos, or opening the text of an article, a comment or any other record people wrote, ends that right for this run: '
+    return (empty($duty['after_web']) || !ws_keeper_after_web_apart($duty)) ? '' : "\n\n" . 'You may publish one new article in this run by yourself. Draw its cover with draw_picture; where you have no such tool, take a photo by its number with find_photos. Opening the text of an article, a comment or any other record people wrote ends that right for this run: '
         . 'write and publish the new article first, and do such things after it.';
 }
 
@@ -150,7 +150,7 @@ function ws_keeper_after_web_said($duty)
  */
 function ws_keeper_after_web_named()
 {
-    return array('read_outside_source', 'find_post_homes', 'read_site', 'search_records', 'read_posts');
+    return array('read_outside_source', 'find_post_homes', 'read_site', 'search_records', 'read_posts', 'find_photos');
 }
 
 /**
