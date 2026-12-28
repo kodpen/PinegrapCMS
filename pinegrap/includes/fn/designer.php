@@ -7923,6 +7923,18 @@ function _render_content_html($props, $pad, $kids = '')
             break;
 
         case 'messages':
+            // A page's own body is stored and served to everybody: it keeps
+            // a placeholder, which get_page_content.php fills with the
+            // visitor's messages. Drawn here, the messages pending in the
+            // session of whoever saves the design would be stored instead.
+            $page_body = &pg_img_page_state();
+            if (!empty($page_body['active'])) {
+                $body_set = pg_messages_settings($props);
+                $body_set['style'] = _compose_inline_css($props, '', $sz_style);
+                $html .= $pad . pg_messages_marker($body_set, isset($props['cssClass']) ? (string)$props['cssClass'] : '') . "\n";
+                break;
+            }
+
             // PHP session messages (errors + warnings + notices) from the liveform system.
             // formName filters to a specific liveform; widgets auto-fill this in their
             // pre-process pass so each widget instance only shows its own form's alerts
