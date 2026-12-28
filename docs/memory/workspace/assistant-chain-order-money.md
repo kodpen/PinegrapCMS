@@ -12,7 +12,7 @@ description: An order marked as paid (paid) or its refund given as store credit 
 ## Which amount is applied?
 - The site fills it at the proposal (`ws_order_money_fill()`): `amount` and `part` for `paid`, `amount` and `credit` for `credit`. For `paid`, an amount below the open one is a part (`assistant-chain-order-part-paid.md`) and one above it is refused; for `credit` it is only compared.
 - At the press it is worked out again: `paid` under `pg_order_cancel_lock()`, `credit` under the order's refund lock (the `$shown` of `pg_credit_refund_cancelled_order()`). Another amount writes nothing and the refusal names the new one; the change is then failed, so it is proposed again.
-- `part` says which payment: `payment`, or `gift_card_short`, what a gift card did not cover. A change made for one never records the other.
+- `part` says which payment: `payment`; `gift_card_short`, what a gift card did not cover; `receipt` and `receipt_rest`, a part and the rest that goes into a till (`assistant-chain-order-part-paid.md`). A change made for one never records the other.
 
 ## What is refused, with its reason?
 - `paid`: an order never placed, one that waits for no payment, a cancelled one.

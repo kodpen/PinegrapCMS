@@ -9644,6 +9644,7 @@
     "The refund of {var:1} was given as store credit of {var:2}, but the e-mail to the customer could not be sent.": "{var:1} tutarındaki iade {var:2} tutarında mağaza kredisi olarak verildi, ancak müşteriye e-posta gönderilemedi.",
     "The refund of {var:1} was given as store credit of {var:2}.": "{var:1} tutarındaki iade {var:2} tutarında mağaza kredisi olarak verildi.",
     "The refund of {var:1} was given as store credit of {var:2}. The customer was told by e-mail.": "{var:1} tutarındaki iade {var:2} tutarında mağaza kredisi olarak verildi. Müşteriye e-postayla bildirildi.",
+    "The refund of {var:1} was given as store credit on Claude's proposal.": "{var:1} iadesi, Claude'un önerisiyle mağaza kredisi olarak verildi.",
     "The refund of {var:1} was recorded, but the e-mail to the customer could not be sent.": "{var:1} tutarındaki iade kaydedildi, ancak müşteriye e-posta gönderilemedi.",
     "The refund of {var:1} was recorded.": "{var:1} tutarındaki iade kaydedildi.",
     "The refund of {var:1} was recorded. The customer was told by e-mail.": "{var:1} tutarındaki iade kaydedildi. Müşteriye e-postayla bildirildi.",

@@ -3594,6 +3594,7 @@
     "{var:1} was left as it is: {var:2}": "{var:1} olduğu gibi bırakıldı: {var:2}",
     "{var:1} was left on MyISAM: {var:2}": "{var:1} MyISAM'da bırakıldı: {var:2}",
     "{var:1} was marked as accepted on Claude's proposal.": "{var:1}, Claude'un önerisiyle kabul edildi olarak işaretlendi.",
+    "{var:1} was marked as paid on Claude's proposal.": "{var:1}, Claude'un önerisiyle ödendi olarak işaretlendi.",
     "{var:1} was marked as rejected on Claude's proposal.": "{var:1}, Claude'un önerisiyle reddedildi olarak işaretlendi.",
     "{var:1} was marked as shipped on Claude's proposal. {var:2}": "{var:1}, Claude'un önerisiyle kargolandı olarak işaretlendi. {var:2}",
     "{var:1} was moved to the Recycle Bin": "{var:1} Geri Dönüşüm Kutusu’na taşındı",
