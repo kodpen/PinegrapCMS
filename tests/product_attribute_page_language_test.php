@@ -88,3 +88,39 @@ echo json_encode(array_column($rows, '__filter_chip_label'));
 PHP
 	);
 }
+
+// The classic product page's script draws the drop-downs again from its own
+// data, and the product's name and description with them.
+function test_product_attribute_page_language_classic_script()
+{
+	require_once(__DIR__ . '/helpers/source_reader.php');
+	$answer = pg_test_php_run('define("PG_FUNCTIONS_DIR", $pg_dir);' . "\n" . '$data = array(array("label" => "Color:", "options" => array(array("id" => "21", "label" => "Green", "look" => "<label for=\"a\"><span class=\"pg-attr-name\">Green</span></label>"))));' . "\n" . <<<'PHP'
+$words = array('Color:' => 'Farbe:', 'Green' => 'Grün', 'A shirt' => 'Ein Hemd');
+function pg_tr_language() { return 'de'; }
+function pg_tr_render_scope($scope) { return ''; }
+function pg_schema_has() { return true; }
+function lang($text) { return is_array($text) ? $text['string'] : $text; }
+function e($text) { return $text; }
+function h($text) { return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8'); }
+function db_items($sql) {
+	return array_map(function ($text, $word) { return array('hash' => pg_tr_hash($text, 'text'), 'text' => $word, 'engine' => '', 'status' => 'reviewed'); }, array_keys($GLOBALS['words']), $GLOBALS['words']);
+}
+require PG_FUNCTIONS_DIR . '/includes/translate/store.php';
+require PG_FUNCTIONS_DIR . '/includes/translate/content.php';
+$page = '<script>software.init_product_attributes({attributes: ' . json_encode($data) . ', default_full_description: ' . json_encode('<p>A shirt</p>') . '});</script>';
+$other = '<script>other({"label":"Green"});</script>';
+$drawn = pg_tr_render_db_texts($page . $other);
+echo json_encode(array(strpos($drawn, 'Color:'), substr_count($drawn, 'Green'), substr_count($drawn, 'Grün'), strpos($drawn, 'Ein Hemd') > 0, strpos($drawn, 'Farbe:') > 0, strpos($drawn, $other) > 0));
+PHP
+	);
+
+	if ($answer !== null) {
+		pg_assert_same(array(false, 1, 2, true, true, true), $answer);
+	}
+
+	$page = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/get_catalog_detail.php');
+
+	foreach (array('short_description', 'full_description', 'details', 'code') as $field) {
+		pg_assert_same(2, substr_count($page, 'default_' . $field . ": ' . encode_json("), $field . ' is a string the page pass can read');
+	}
+}
