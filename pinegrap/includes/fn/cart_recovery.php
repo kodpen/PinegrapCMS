@@ -166,6 +166,8 @@ function pg_abandoned_order_line_places(array $line, $now)
         return null;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
+
     $kind = pg_event_ticket_kind(pg_event_ticket_kinds($event_id, $line['product_id']), $line['product_id']);
 
     if (!$kind || pg_event_sale_closed_for_line($event, $removed, $now)) {
