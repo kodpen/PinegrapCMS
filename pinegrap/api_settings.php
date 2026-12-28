@@ -2516,7 +2516,7 @@ echo '
 <script>
 (function () {
 
-	var APPS = ' . json_encode($app_data, JSON_UNESCAPED_UNICODE) . ';
+	var APPS = ' . json_encode($app_data, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS) . ';
 
 	var API_BASE = ' . json_encode($api_base_url, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . ';
 	// The window\'s head for each kind of application.

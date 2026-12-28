@@ -156,3 +156,11 @@ function test_api_settings_head_links_connections()
 	pg_assert_contains("'pre_main_html'", $shell, 'the link is drawn under the screen\'s head');
 	pg_assert_contains('<a href="connections.php">\' . h(lang(\'Open Connections\'))', $shell, 'it leads to Connections');
 }
+
+// The rows go to the page inside a <script>: "<!--<script" in a name or a
+// description kept that script open to the end of the page, so no script
+// after it ran and the agent's fields never showed.
+function test_api_settings_the_rows_never_open_a_script_state()
+{
+	pg_assert_contains("var APPS = ' . json_encode(\$app_data, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS) . ';", api_settings_layout_source(), 'the angle brackets go out as escapes');
+}
