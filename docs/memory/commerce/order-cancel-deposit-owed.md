@@ -12,7 +12,8 @@ module: order_part_payment
 - `pg_order_cancel_received($order)` (`includes/fn/order_part_payment.php`), and `pg_order_cancel_received_sql()` in the sums: with the ERP on, an `Offline Payment` order not on the customer's account, or a counter sale whatever it was paid with.
 - What is settled on the order's invoice, without gift cards, a closed remainder and a return's credit; plus receipts tied to the order (`erp_cash_transactions.order_id`) less what of them pays any invoice. The order card's "Cancel the invoice" step ties a receipt before it frees it, so the figure stays after it.
 - A receipt in another currency counts at the invoice's rate. A receipt that was cancelled does not count.
-- A paid order on the customer's account: what it asked, less what return invoices credited before the payment (`pg_order_account_credited_sql()`: the smaller of its return invoices and the gap its receipts leave). 111.96 asked, 30.00 of deposits credited, 81.96 paid: 81.96 is owed back; before, 111.96. Goods credited after a full payment, or an order with no receipt, take nothing off. An unpaid one owes nothing.
+- Goods credited on a return invoice before the payment were never paid for (`pg_order_credited_unpaid_sql()`, #22668): 111.96 asked, 30.00 of bottle deposits credited, 81.96 paid, 81.96 is owed back; before, 111.96.
+- On the customer's account it is the smaller of its return invoices and the gap its receipts leave. With no receipt in the books (Payment Received pressed, no till), on account or not, it is the return invoices made by `paid_at`. Goods credited after the payment take nothing off. An unpaid order on account owes nothing.
 - Null when the books name nothing: then `paid_at` decides, as before (`order-cancel-refunded-payment.md`).
 
 ## Who reads it?

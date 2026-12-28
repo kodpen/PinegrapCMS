@@ -13,6 +13,6 @@ module: returns
 - The stored status stays `refunded`; the API answers it. No refund e-mail goes out, as for every refund of 0.
 
 ## And once the customer paid the rest?
-- A later return, and a cancellation, give back at most what was paid: the order's total less what its return invoices credited before the payment (`pg_order_account_credited()`, `order-cancel-deposit-owed.md`). Before, the whole total was offered.
+- A later return, and a cancellation, give back at most what was paid: the order's total less what its return invoices credited before the payment (`pg_order_credited_unpaid()`, `order-cancel-deposit-owed.md`). Before, the whole total was offered.
 
 Tests: `tests/order_cancel_deposit_test.php`, `tests/produce_wholesaler_test.php`. Related: docs/memory/commerce/order-returns-refund.md, docs/memory/erp/erp-credit-limit-and-on-account.md
