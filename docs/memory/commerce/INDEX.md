@@ -1527,6 +1527,7 @@
 - venue-for-weddings-hunt.md: The bug hunt of a hall hired for weddings (2026-12-24), from the viewing and the offer to the instalments, the guests' answers, a called-off date and the review: what it fixed, read clean and left
 - verified-shipping-address-screens.md: Verified shipping address screens: state labels via pg_geo_state_option_labels(), country sort by shown name, required state picker, state filter fit to the bar (#9080), Turkish name
 - verified-shipping-addresses-hunt.md: Bug hunt of the verified shipping addresses (2026-12-06, #13927): what was read, the one fault fixed (a deleted state saved from Create/Edit), what read clean
+- village-shop-funded-hunt.md: Bug hunt of a village that collects the money for its shop (2026-12-28): rewards beside an open gift, limited and early ones, one due in nine months, all refunded at once
 - visitor-currency-zero-rate.md: init.php uses a visitor's chosen currency only while its exchange rate is above zero (pg_visitor_currency_row()); a 0 rate, or the shop off, gives the base currency
 - visitor-other-currency-hunt.md: Bug hunt of a German visitor paying in EUR on a Turkish TRY shop, landing page to panel (2026-12-23, #18483): display rate and a market's own prices; what was fixed, what read clean, what is left
 - walk-in-desk-report-hunt.md: Bug hunt of the walk-in queue desk at work and the queue's report, 2026-12-06: one fault fixed (Call next at a desk closed meanwhile), what was left and why, what read clean
