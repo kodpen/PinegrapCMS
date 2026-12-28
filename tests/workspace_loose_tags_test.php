@@ -96,7 +96,7 @@ function test_workspace_loose_tags_leave_everything_else()
 function test_workspace_loose_tags_stand_on_the_answers_path()
 {
 	pg_assert_contains('ws_loose_tags_read($text, ', pg_test_function_source('ws_answer_tags_said'));
-	pg_assert_contains("empty(\$ref['known'])", pg_test_function_source('ws_loose_tag_names'), 'a record they may not open has no name');
+	pg_assert_contains("empty(\$ref['known'])", pg_test_function_source('ws_loose_tag_labels'), 'a record they may not open has no name');
 	pg_assert_same(array(), ws_loose_tag_names(0, array(array('sigil' => '#', 'type' => 'product', 'id' => 5))), 'nobody is asked');
 	pg_assert_same('Read <#product:5>.', ws_answer_tags_said('Read &lt;#product:5&gt;.'));
 }

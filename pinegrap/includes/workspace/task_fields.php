@@ -1105,36 +1105,102 @@ function ws_task_field_new_check($channel_id, $json)
 }
 
 /**
- * Writes a task's values, the whole set as ws_task_fields_check() gave it,
- * and announces workspace.task.fields_changed when a value changed.
+ * A task's values as they stand now with the ones a write names laid over
+ * them; a named field missing from $values is cleared. A field the task's
+ * channel no longer has takes nothing. Pure.
  *
- * @param array $before the task before the write
- * @param array $values field id => value
- * @return string[] the field ids whose value changed
+ * @param array $fields the channel's fields
+ * @param array $now    field id => value, as the task holds them now
+ * @param array $values field id => value, as ws_task_fields_check() gave them
+ * @param array $named  the field ids the write names
+ * @return array field id => value
  */
-function ws_task_fields_write($before, $values)
+function ws_task_field_values_over($fields, $now, $values, $named)
 {
-    $task_id = (int) $before['id'];
-    $old = ws_task_field_values_kept(ws_task_fields((int) $before['channel_id']), (string) ($before['fields'] ?? ''));
+    foreach ((array) $named as $key) {
+        $key = (string) $key;
+        unset($now[$key]);
+
+        if (array_key_exists($key, $values)) {
+            $now[$key] = $values[$key];
+        }
+    }
+
+    return ws_task_field_values_kept($fields, $now);
+}
+
+/**
+ * The fields whose value differs between two sets, compared as they are
+ * stored: a whole number is checked as 5.0 and read back from the JSON as 5,
+ * and the same figure written again is no change. Pure.
+ *
+ * @param array $old  field id => value
+ * @param array $next field id => value
+ * @return int[]
+ */
+function ws_task_field_values_changed($old, $next)
+{
     $changed = array();
 
-    foreach (array_unique(array_merge(array_keys($old), array_keys($values))) as $key) {
-        if (($old[$key] ?? null) !== ($values[$key] ?? null)) {
+    foreach (array_unique(array_merge(array_keys($old), array_keys($next))) as $key) {
+        if (json_encode($old[$key] ?? null) !== json_encode($next[$key] ?? null)) {
             $changed[] = (int) $key;
         }
     }
 
-    $stored = empty($values) ? null : json_encode((object) $values, JSON_UNESCAPED_UNICODE);
+    return $changed;
+}
 
-    if ($stored !== (((string) ($before['fields'] ?? '') === '') ? null : (string) $before['fields'])) {
-        db_q("UPDATE ws_tasks SET fields = ?, updated_at = ? WHERE id = ?", array($stored, time(), $task_id));
+/**
+ * Writes a task's values as ws_task_fields_check() gave them, and announces
+ * workspace.task.fields_changed when a value changed.
+ *
+ * The values are one JSON text on the task, and the check read them a moment
+ * ago: with $named only those fields are written, over what the task holds
+ * now, and the row takes them only while its text is still the one read.
+ * Another person's value for another field of the same moment stays.
+ *
+ * @param array      $before the task before the write
+ * @param array      $values field id => value
+ * @param array|null $named  the field ids the write names; null for the whole set
+ * @return string[] the field ids whose value changed
+ */
+function ws_task_fields_write($before, $values, $named = null)
+{
+    $task_id = (int) $before['id'];
+
+    for ($tries = 20; $tries > 0; $tries--) {
+        $fields = ws_task_fields((int) $before['channel_id']);
+        $held = (string) ($before['fields'] ?? '');
+        $old = ws_task_field_values_kept($fields, $held);
+        $next = ($named === null) ? $values : ws_task_field_values_over($fields, $old, $values, $named);
+        $stored = empty($next) ? null : json_encode((object) $next, JSON_UNESCAPED_UNICODE);
+
+        if ($stored === (($held === '') ? null : $held)) {
+            break;
+        }
+
+        // Compared as bytes: the column's collation takes "a" for "A".
+        $written = db_q("UPDATE ws_tasks SET fields = ?, updated_at = ? WHERE id = ?" . (($tries > 1) ? " AND CAST(COALESCE(fields, '') AS BINARY) = CAST(? AS BINARY)" : ''),
+            array_merge(array($stored, time(), $task_id), ($tries > 1) ? array($held) : array()));
+
+        if (!$written || (mysqli_affected_rows(db::$con) > 0)) {
+            break;
+        }
+
+        $before = ws_task($task_id);
+
+        if (!is_array($before)) {
+            return array();
+        }
     }
 
+    $changed = ws_task_field_values_changed($old, $next);
     $now = empty($changed) ? null : ws_task($task_id);
 
     if (is_array($now) && function_exists('pg_announce')) {
         pg_announce('workspace.task.fields_changed', ws_task_event_payload($now, ws_task_assignee_ids($task_id)) + array(
-            'fields'  => (object) $values,
+            'fields'  => (object) $next,
             'changed' => $changed,
         ));
     }

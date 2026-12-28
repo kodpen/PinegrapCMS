@@ -499,7 +499,7 @@ function ws_flow_event_outputs()
         $value('start_at', 'text', lang('Start')), $start_text));
     $booking = array($value('name', 'text', lang('Name')), $value('email', 'text', lang('E-mail')), $value('start_at', 'text', lang('Start')),
         $value('end_at', 'text', lang('End')), $coded('status', 'booking_status', lang('Status')), $value('service_name', 'text', (lang(array('string' => 'Service (booked)', 'if_known' => true)) ?? lang('Service'))),
-        $value('staff_name', 'text', lang('Staff member')));
+        $value('staff_name', 'text', lang('Staff member')), $start_text, $end_text);
     // An affiliate's application or approval (pg_affiliate_applied_event()).
     $affiliate = array($value('affiliate_code', 'text', lang('Affiliate code')), $value('affiliate_name', 'text', lang('Affiliate name')));
     // A reservation of an event's date (pg_event_ticket_line_event()).

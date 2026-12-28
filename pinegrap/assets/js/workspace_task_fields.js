@@ -374,6 +374,13 @@
         var typed = ctx.state && ctx.state.typed;
 
         field.type = 'text';
+        // What the box makes of the stored value: it takes no line break, so a
+        // text written over the API reads differently here, and leaving the box
+        // untouched must not save that reading.
+        field.value = row.form;
+
+        var shown = field.value;
+
         field.value = (typed && (typed.key === rowKey(row))) ? typed.value : row.form;
         field.setAttribute('aria-label', row.name);
         field.setAttribute('data-ws-tr-key', rowKey(row));
@@ -386,7 +393,7 @@
         function commit(focus) {
             var value = field.value.trim();
 
-            if (sent || (value === String(row.form))) {
+            if (sent || (field.value === shown) || (value === String(row.form))) {
                 return;
             }
 
@@ -398,7 +405,7 @@
             if ((event.key === 'Enter') && !event.isComposing) {
                 event.preventDefault();
                 commit(rowKey(row));
-            } else if ((event.key === 'Escape') && (field.value !== String(row.form))) {
+            } else if ((event.key === 'Escape') && (field.value !== shown)) {
                 event.preventDefault();
                 event.stopPropagation();
                 field.value = row.form;
@@ -1323,6 +1330,7 @@
                     pick({ id: field.id, value: item.value });
                 });
             });
+            place();
         }
 
         // The chosen row takes the focus, or the first one.
@@ -1360,7 +1368,17 @@
                     close(true);
                 }
             };
-            box.style.top = Math.max(8, Math.min(parseFloat(box.style.top) || 8, window.innerHeight - box.offsetHeight - 8)) + 'px';
+            place();
+        }
+
+        // The values are often a longer list than the fields: the box is
+        // placed again at every drawing, or its end lies under the window.
+        function place() {
+            var box = list.hidden ? null : node.closest('.ws-ctx');
+
+            if (box) {
+                box.style.top = Math.max(8, Math.min(parseFloat(box.style.top) || 8, window.innerHeight - box.offsetHeight - 8)) + 'px';
+            }
         }
 
         function close(focus) {

@@ -19,6 +19,8 @@ module: page_cache_forms
 ## What does the script do?
 - It holds a press after the browser's own validation and before any other script (capture on window), then `requestSubmit()` with the same button. Past 0.4 s `pg_send_once.js` says it is being sent (event `pg-send-held`).
 - Values are old after 10 minutes, after Back from the browser's history and when the tab is shown again. What a site form keeps then, and its 3 seconds: `page-cache-site-forms.md`.
+- On a first visit it asks only once `page_view.php` has answered (`window.pgPageView`, 3 s at most): both start the session, and with two at once the answer that came last was the visit's session, the token the other's. The message was refused ("Something Went Wrong") and lost (#22443).
+- A form with a button named `submit` keeps its own `submit()`: the property cannot be replaced, and trying stopped the script before Back and the shown tab were watched (#22443).
 - A call that fails (10 s, 403, 429, 500) sends the form with an empty token: the way without scripts.
 
 ## What does a form's script do for a browser without scripts?

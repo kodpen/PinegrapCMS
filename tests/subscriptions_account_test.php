@@ -230,6 +230,55 @@ function test_subscription_customer_pause_refused_after_a_concurrent_renewal_fai
 	pg_assert_same(array(), $calls, 'no event written');
 }
 
+// A renewal can end while the move waits for its lock, with the status as it
+// was: it charged a replaced card and dropped the old one, or it left the row
+// held. The move works on the row as it stands inside the lock.
+function test_subscription_customer_cancel_forgets_the_card_the_renewal_left()
+{
+	$store = subscriptions_account_test_row(array('card_ref' => 'old card'));
+	$calls = array();
+	$forgotten = array();
+	$asked = array();
+	$io = subscriptions_account_test_io($store, $calls);
+	$io['lock'] = function ($id, $wait = 0) use (&$store) {
+		$store['card_ref'] = 'new card';
+		$store['driver'] = 'iyzico';
+		return true;
+	};
+	$io['card_shared'] = function ($row) use (&$asked) {
+		$asked[] = $row['card_ref'];
+		return false;
+	};
+	$io['call'] = function ($driver, $operation, $driver_row) use (&$forgotten) {
+		$forgotten[] = array($driver, $operation);
+		return array('success' => true);
+	};
+
+	pg_assert_same('done', pg_subscription_customer_action(17, 7, 'cancel', '', $io)['result']);
+	pg_assert_same(array('new card'), $asked);
+	pg_assert_same(array(array('iyzico', 'subscription_cancel')), $forgotten, 'at the service that keeps the card now');
+}
+
+function test_subscription_customer_pause_refused_when_the_renewal_left_the_row_held()
+{
+	$store = subscriptions_account_test_row();
+	$calls = array();
+	$released = 0;
+	$io = subscriptions_account_test_io($store, $calls);
+	$io['lock'] = function ($id, $wait = 0) use (&$store) {
+		$store['next_charge_at'] = '0';
+		return true;
+	};
+	$io['unlock'] = function ($id) use (&$released) {
+		$released++;
+	};
+
+	pg_assert_same('refused', pg_subscription_customer_action(17, 7, 'pause', '', $io)['result']);
+	pg_assert_same('active', $store['status'], 'the paid report settles a running row only');
+	pg_assert_same(array(), $calls);
+	pg_assert_same(1, $released);
+}
+
 function test_subscription_customer_cancel_keeps_the_paid_period()
 {
 	$next = mktime(10, 0, 0, 3, 31, 2027);

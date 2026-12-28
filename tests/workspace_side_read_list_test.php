@@ -266,14 +266,14 @@ function test_the_reader_has_no_cursor_and_its_own_note_tool()
  *
  * @return array|null null when PHP cannot be started again
  */
-function side_read_scripted($question, $turns, $asides = 1, $count = 121, $no_total = false, $guest = false)
+function side_read_scripted($question, $turns, $asides = 1, $count = 121, $no_total = false, $guest = false, $long = 0)
 {
 	if (!function_exists('exec') || !defined('PHP_BINARY') || (PHP_BINARY === '')) {
 		return null;
 	}
 
 	$lines = array();
-	$run = base64_encode((string) json_encode(array('question' => $question, 'turns' => $turns, 'asides' => $asides, 'count' => $count, 'no_total' => $no_total, 'guest' => $guest)));
+	$run = base64_encode((string) json_encode(array('question' => $question, 'turns' => $turns, 'asides' => $asides, 'count' => $count, 'no_total' => $no_total, 'guest' => $guest, 'long' => $long)));
 	exec(escapeshellarg(PHP_BINARY) . ' -d display_errors=stderr ' . escapeshellarg(__DIR__ . '/helpers/side_read_run.php') . ' ' . $run . ' 2>&1', $lines);
 	$got = json_decode(implode("\n", $lines), true);
 	pg_assert_true(is_array($got), 'the script ran: ' . (is_array($got) ? '' : implode("\n", array_slice($lines, 0, 8))));
@@ -950,4 +950,157 @@ function test_a_row_marked_by_the_rest_is_told_as_looked_at()
 	pg_assert_contains('2 of them stand without words of their own: each was looked at and judged with the others like it.', $told);
 	pg_assert_same(false, strpos($told, 'have no note'));
 	pg_assert_same(false, strpos(ws_side_read_told('One.', '', array('orders' => 4), false, side_read_numbered_orders()), 'without words of their own'));
+}
+
+// A site whose products have a long text, the warranty at its end in some;
+// product 9 cannot be read by its id once its row was shown.
+function side_read_long_site($count, &$calls)
+{
+	return function ($name, $args) use ($count, &$calls) {
+		$text = function ($id) {
+			return str_repeat('clay ', 100) . ((($id % 2) === 0) ? 'warranty of two years' : 'no more');
+		};
+
+		if (isset($args['id'])) {
+			$calls[] = $name . ' ' . $args['id'];
+
+			if (((int) $args['id'] === 9) && (($name !== 'read_record') || (count(array_keys($calls, 'read_record 9', true)) > 1))) {
+				return array('error' => 'gone');
+			}
+
+			return ($name === 'read_record')
+				? array('fields' => array('name' => 'P' . $args['id'], 'full_description' => $text($args['id'])))
+				: array('read' => array('id' => $args['id'], 'name' => 'P' . $args['id'], 'text' => $text($args['id'])));
+		}
+
+		$from = (int) ($args['cursor'] ?? 0);
+		$rows = array();
+
+		for ($id = $from + 1; $id <= min($count, $from + $args['limit']); $id++) {
+			$rows[] = array('id' => $id, 'name' => 'P' . $id, 'text' => $text($id), 'short' => 'mug');
+		}
+
+		return array('read' => array('data' => $rows, 'next_cursor' => ($from + $args['limit'] < $count) ? (string) ($from + $args['limit']) : ''), 'total' => $count);
+	};
+}
+
+function test_a_row_left_open_is_shown_whole_after_the_last_rows()
+{
+	foreach (array(array('read_module', 'things', 'text', 'read_module'), array('read_site', 'products', 'full_description', 'read_record')) as $of) {
+		$calls = array();
+		$aside = array('messages' => array());
+		$read = side_read_long_site(80, $calls);
+		$told = ws_side_read_list_open($read, $aside, array(), $of[0], array('kind' => $of[1], 'fields' => array($of[2])), time() + 60);
+		pg_assert_contains('put the id in open', $told['now']);
+
+		// The second is noted from its first words and left open: the yes waits.
+		$told = ws_side_read_noted($read, $aside, array('found' => array(array('id' => '3', 'note' => 'cut', 'yes' => false)), 'open' => array('2', '<#product:3>', 'P9', '500'), 'rest' => 'not_in_the_answer'), 6, time() + 60);
+		pg_assert_same('76', $told['rows'][0]['id'], 'the next rows come first');
+		pg_assert_same(false, isset($aside['found'][$of[1] . ':2']), 'not marked by the rest');
+		pg_assert_same(false, isset($aside['found'][$of[1] . ':3']['yes']));
+		pg_assert_same(false, $aside['found'][$of[1] . ':4']['yes']);
+
+		$told = ws_side_read_noted($read, $aside, array('found' => array(), 'rest' => 'not_in_the_answer'), 5, time() + 60);
+		pg_assert_same(array('2', '3'), array_column($told['rows'], 'id'));
+		pg_assert_contains('warranty of two years', $told['rows'][0][$of[2]]);
+		pg_assert_contains('texts whole', $told['now']);
+		pg_assert_true(in_array($of[3] . ' 9', $calls, true), 'the third could not be read');
+
+		$told = ws_side_read_noted($read, $aside, array('found' => array(array('id' => '2', 'note' => 'two years', 'yes' => true)), 'rest' => 'not_in_the_answer'), 4, time() + 60);
+		pg_assert_contains('All 80 ' . $of[1] . ' were looked at', $told['done']);
+		pg_assert_contains('In 78 of them a text goes on', $told['done']);
+		pg_assert_contains('1 of them was not judged', $told['done']);
+		pg_assert_same(true, $aside['found'][$of[1] . ':2']['yes']);
+		pg_assert_same(false, $aside['found'][$of[1] . ':3']['yes'], 'the rest marks what was open too');
+		pg_assert_same(79, count($aside['found']));
+		pg_assert_same(array('9 (P9)'), ws_side_read_unjudged($aside));
+		pg_assert_same(array(), ws_side_read_unnoted($aside), 'and is not told as one without a note');
+
+		$end = ws_side_read_told('One.', '', array($of[1] => 80), false, $aside + array('unnoted' => array(), 'unjudged' => ws_side_read_unjudged($aside)));
+		pg_assert_contains('was not read to its end (say so in your answer): 9 (P9)', $end);
+	}
+}
+
+function test_rows_left_open_are_shown_within_the_calls_and_the_most()
+{
+	$calls = array();
+	$aside = array('messages' => array());
+	$read = side_read_long_site(75, $calls);
+	$open = function () use ($read, &$aside) {
+		$aside = array('messages' => array());
+		ws_side_read_list_open($read, $aside, array(), 'read_module', array('kind' => 'things', 'fields' => 'text'), time() + 60);
+	};
+
+	// No call to note them: they are told, not counted as a no.
+	$open();
+	$told = ws_side_read_noted($read, $aside, array('found' => array(), 'open' => array('2', '4'), 'rest' => 'not_in_the_answer'), 1, time() + 60);
+	pg_assert_contains('2 of them were not judged', $told['done']);
+	pg_assert_same(73, count($aside['found']));
+	pg_assert_same(array('2 (P2)', '4 (P4)'), ws_side_read_unjudged($aside));
+
+	// One opened by its id afterwards is no longer among them.
+	ws_side_read_uncut($aside, 'read_module', array('kind' => 'things', 'id' => 2));
+	pg_assert_same(array('4 (P4)'), ws_side_read_unjudged($aside));
+
+	// Everything asked for: the first thirty.
+	$open();
+	$told = ws_side_read_noted($read, $aside, array('found' => array(), 'open' => array_map('strval', array_merge(range(1, 8), range(10, 75)))), 9, time() + 60);
+	pg_assert_same(WS_SIDE_READ_WHOLE, count($told['rows']));
+	$told = ws_side_read_noted($read, $aside, array('found' => array(), 'rest' => 'in_the_answer'), 8, time() + 60);
+	pg_assert_contains('44 of them were not judged', $told['done']);
+
+	// Ended while they lay on the table: looked at, and still open.
+	$open();
+	ws_side_read_noted($read, $aside, array('found' => array(), 'open' => array('2')), 5, time() + 60);
+	$list = $aside['list'];
+	unset($aside['list']);
+	ws_side_read_list_close($aside, $list);
+	pg_assert_same(75, $aside['lists'][0]['looked']);
+	pg_assert_same(75, count($aside['lists'][0]['ids']));
+	pg_assert_same('all', $aside['lists'][0]['end']);
+	pg_assert_same(array('2'), $aside['lists'][0]['unread']);
+}
+
+function test_open_is_offered_where_a_text_is_cut_alone()
+{
+	$has = function ($tool) {
+		return isset($tool['function']['parameters']['properties']['open']);
+	};
+	pg_assert_same(false, $has(ws_side_read_note_tool()));
+	pg_assert_same(true, $has(ws_side_read_note_tool(true)));
+
+	// A row that shows all it has cannot be left open, nor is it marked.
+	$calls = array();
+	$aside = array('messages' => array());
+	$read = side_read_long_site(75, $calls);
+	$told = ws_side_read_list_open($read, $aside, array(), 'read_module', array('kind' => 'things', 'fields' => 'short'), time() + 60);
+	pg_assert_same(false, strpos($told['now'], 'in open'));
+	$told = ws_side_read_noted($read, $aside, array('found' => array(), 'open' => array('2'), 'rest' => 'not_in_the_answer'), 5, time() + 60);
+	pg_assert_true(isset($told['done']));
+	pg_assert_same(array('2 (P2)'), ws_side_read_unnoted($aside));
+	pg_assert_same(array(), ws_side_read_unjudged($aside));
+}
+
+// The same through the side read's own loop: "open" is offered with the cut
+// rows, not with the whole ones, and the summary follows their notes.
+function test_rows_left_open_go_through_the_loop()
+{
+	$note = function ($args) {
+		return array(array('note_found', $args));
+	};
+	$got = side_read_scripted('Which speak of a warranty?', array(
+		array(array('read_site', array('kind' => 'products', 'fields' => array('full_description')))),
+		$note(array('found' => array(), 'open' => array('41', '42', '43'), 'rest' => 'not_in_the_answer')),
+		$note(array('found' => array(array('id' => '41', 'note' => 'two years', 'yes' => true), array('id' => '42', 'note' => 'two years', 'yes' => true)), 'rest' => 'not_in_the_answer')),
+		'Two of them.',
+	), 1, 60, false, false, 60);
+
+	if (!$got) { return; }
+
+	pg_assert_same(array(false, true, false, false), $got['open_offered']);
+	pg_assert_same(3, count($got['turns_seen'][2]), 'the conversation begins again with the whole texts');
+	pg_assert_contains('with two years of warranty', $got['turns_seen'][2][2][1]);
+	pg_assert_contains('texts whole', $got['turns_seen'][2][2][1]);
+	pg_assert_contains('Of the records noted 2 are among those the question asks for (yes) and 58 are not (no).', $got['messages'][0]);
+	pg_assert_same(false, strpos($got['messages'][0], 'not judged'));
 }
