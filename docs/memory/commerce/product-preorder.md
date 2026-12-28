@@ -11,7 +11,7 @@ module: preorder
 
 ## How is a pre-order product sold?
 - On the back order path: the product screen (`pg_preorder_from_post()`) and the API turn `backorder` on with it, so every stock gate of cart and checkout lets it through.
-- Turned on it needs a date after today (`pg_preorder_problem()`); the screen and the API refuse otherwise.
+- Turned on it needs a date after today (`pg_preorder_problem()`); refused otherwise.
 - How many may be sold this way: [[preorder-limit]].
 - The counter refuses it until its day (2026.11.0 only, #23006): [[counter-sale-preorder]].
 
@@ -22,13 +22,13 @@ module: preorder
 - A bundle takes the latest date still to come among its products: [[product-bundle-parts-told]].
 
 ## Where is the note shown?
-- Catalog list and product page widgets: `__preorder` (0/1), `__preorder_date`, `__preorder_label` ("Pre-order, ships from <date>"), beside `__out_of_stock`; the product starter places `__preorder_label`.
+- Catalog list and product page widgets: `__preorder` (0/1), `__preorder_date`, `__preorder_label` ("Pre-order, ships from <date>"), next to the `__out_of_stock` family; the product starter places `__preorder_label`.
 - Cart line: `__item_preorder_label` (cart starter places it), live from today's product: nothing is sold yet.
-- Order view widget (the HTML receipt mail and account order page): `__item_preorder_label`; plain-text receipt: appended to the line's description. Both read the line's stored date through `pg_preorder_order_line_label()`, not today's product (#13255); the receipt e-mail, drawn before the line is stored, reads the product. The note stays after the date.
-- Classic shop pages; order form, express order, order preview widgets: [[preorder-classic-pages]]. Feeds: `book-launch-hunt.md`. Not in panel orders.
+- Order view widget (the HTML receipt mail and account order page): `__item_preorder_label`; plain-text receipt: appended to the line's description. Both read the line's stored date through `pg_preorder_order_line_label()`, not today's product (#13255); the receipt e-mail, drawn before the line is stored, reads the product. The note stays after the date passes.
+- Classic shop pages; order form, express order, order preview widgets: [[preorder-classic-pages]]. Feeds: `book-launch-hunt.md`. Not in the panel's orders.
 
 ## How is the arrival date bound?
-- `get_shipping_methods()` (shipping.php) answers `code => 'arrival_date'` when a real requested arrival date (custom or fixed choice) falls before the latest running pre-order date of the order's active lines (`pg_preorder_order_earliest_arrival()`).
+- `get_shipping_methods()` (shipping.php) answers `code => 'arrival_date'` when a real requested arrival date falls before the latest running pre-order date of the order's active lines (`pg_preorder_order_earliest_arrival()`).
 - The classic checkout's Shipping Address and Arrival step (`shipping_address_and_arrival.php`, classic page and widget) refuses the same day where it is chosen (`pg_sa_preorder_arrival_message()`).
 
 ## When is an advance order sent?
