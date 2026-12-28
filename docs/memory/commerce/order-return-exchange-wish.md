@@ -10,6 +10,7 @@ module: return_exchange
 
 ## Which variants are offered?
 - The other products of the line's select product groups (`pg_return_exchange_sets()`), enabled, buyable now (`pg_return_exchange_buyable()`) and with stock left. The line's own product is no wish.
+- A recurring product is offered only for a line whose own product is recurring (`pg_return_exchange_offered()`). Before (#22675), a refill bought once at 30.00 could be exchanged for the subscription's at 25.00: 5.00 was owed back and no subscription started.
 - A product without another variant shows no choice at all: its form is byte for byte as it was before.
 - The server checks again on sending (`pg_return_exchange_check()`): a variant that sold out meanwhile, one of another product, and a wish on a line with quantity 0 are refused. Two lines wishing one variant are added up against its stock.
 - The difference is the two variants' prices of today, public offers included, for one piece, in the order's currency; none is written when it cannot be priced.

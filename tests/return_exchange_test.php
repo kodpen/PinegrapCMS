@@ -99,6 +99,22 @@ function test_return_exchange_a_wish_is_checked_again()
 	}
 }
 
+// The price of a subscription is for goods that come again: a piece bought
+// once is not exchanged for it, a shade of the subscription for another is.
+function test_return_exchange_offers_no_subscription_for_a_piece_bought_once()
+{
+	if (!extension_loaded('pdo_sqlite')) {
+		return;
+	}
+
+	$out = return_exchange_test_run();
+
+	pg_assert_same(array(51), $out['refills'][50], 'bought once: the other shade sold once');
+	pg_assert_same(array(50, 51, 53), $out['refills'][52], 'of a subscription: every other one');
+	pg_assert_same(array(false, 'Line 11: the size or colour you chose cannot be bought now. Choose another one or "Money back".'), array($out['refill_wish'][0]['ok'], $out['refill_wish'][0]['error']));
+	pg_assert_same(array(11 => 53), $out['refill_wish'][1]['exchange']);
+}
+
 function test_return_exchange_before_the_update_there_is_no_choice()
 {
 	if (!extension_loaded('pdo_sqlite')) {
