@@ -436,7 +436,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_ws_profile_past();        // 11.0.447
 	upgrade_2026_11_0_page_trouble_kinds();     // 11.0.448
 	upgrade_2026_11_0_booking_service_place();  // 11.0.449
-	upgrade_2026_11_0_record_likes();           // 11.0.450
+	upgrade_2026_11_0_record_likes();           // 11.0.451
 
 }
 
@@ -16218,7 +16218,7 @@ function upgrade_2026_11_0_booking_service_place() {
 
 }
 
-// 11.0.450 - A signed-in member's like of a record (includes/fn/
+// 11.0.451 - A signed-in member's like of a record (includes/fn/
 // record_likes.php, record_like.php). record_likes holds one row a member and
 // record (forms.id); the primary key counts a record's likes, idx_user finds
 // an account's for its data export and its deletion. No data is moved.
