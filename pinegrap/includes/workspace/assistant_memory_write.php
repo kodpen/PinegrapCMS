@@ -622,7 +622,8 @@ function ws_memory_record_tool_run($row, &$state, $asker, $name, $args)
     $before = (array) ($state['proposals']['memory'] ?? array());
     $action = array('remember' => 'create', 'correct_memory' => 'update', 'forget_memory' => 'delete')[$name];
     $id = is_scalar($args['id'] ?? null) ? (int) ltrim((string) $args['id'], '# ') : 0;
-    // A second word on one record takes the first one's place.
+    // One change a record: a second word takes the first one's place, or adds
+    // to it where both correct the record.
     $key = ($action === 'create') ? 'new:' . ws_memory_record_fold(is_scalar($args['title'] ?? null) ? (string) $args['title'] : '') : 'id:' . $id;
 
     if (!isset($before[$key]) && (count($before) + ws_memory_record_count($state['proposals']['changes'] ?? array()) >= WS_MEMORY_RECORD_WRITES)) {
@@ -633,6 +634,11 @@ function ws_memory_record_tool_run($row, &$state, $asker, $name, $args)
 
     if ($laid['error'] !== '') {
         return array('error' => $laid['error']);
+    }
+
+    // Two corrections of one record are one change that makes both.
+    if (($action === 'update') && (($before[$key]['action'] ?? '') === 'update')) {
+        $laid['change']['fields'] += (array) $before[$key]['fields'];
     }
 
     $checked = ws_changes_input(array($laid['change']), (int) $row['requested_by'], (int) $row['channel_id'], (int) ($row['task_id'] ?? 0));

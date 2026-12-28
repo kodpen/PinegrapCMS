@@ -273,12 +273,55 @@ function test_assistant_memory_write_three_a_request()
 	pg_assert_same(0, ws_memory_record_count('x'));
 
 	$state = array('proposals' => array('memory' => array('id:1' => $one, 'id:2' => $one), 'changes' => array(array('type' => 'memory'))));
-	$code = str_replace(array('function ws_memory_record_tool_run(', 'ws_ai_wk_scope_refusal(', 'ws_ai_app('), array('function amw_tool_run(', 'amw_nothing(', 'amw_nothing('), pg_test_function_source('ws_memory_record_tool_run'));
-	eval('function amw_nothing() { return ""; } ' . str_replace("(array) (amw_nothing()['scopes'] ?? array())", 'array()', $code));
 
 	foreach (array('remember' => array('title' => 'A', 'text' => 'B'), 'correct_memory' => array('id' => 9), 'forget_memory' => array('id' => 9)) as $name => $args) {
-		pg_assert_contains('at most 3 times', (string) (amw_tool_run(array('id' => 1), $state, array('id' => 3), $name, $args)['error'] ?? ''), $name);
+		pg_assert_contains('at most 3 times', (string) (assistant_memory_write_tool($state, $name, $args)['error'] ?? ''), $name);
 	}
+}
+
+/**
+ * A call of a memory tool, the memories it may write and the gate of the
+ * changes left out: the write is laid as the model sent it, into "mine"
+ * where it names no memory, and goes at once.
+ */
+function assistant_memory_write_tool(&$state, $name, $args)
+{
+	if (!function_exists('amw_tool_run')) {
+		$code = str_replace(array('function ws_memory_record_tool_run(', 'ws_ai_wk_scope_refusal(', "(array) (ws_ai_app()['scopes'] ?? array())", 'ws_memory_record_sent(', 'ws_changes_input(', 'ws_memory_record_at_once('),
+			array('function amw_tool_run(', 'amw_nothing(', 'array()', 'amw_laid(', 'amw_input(', 'amw_goes_now('), pg_test_function_source('ws_memory_record_tool_run'));
+		eval('function amw_nothing() { return ""; } function amw_goes_now() { return true; }
+			function amw_laid($row, $asker, $change) {
+				$fields = $change["fields"]; unset($fields["id"]);
+				if ($change["action"] === "create") { $fields += array("memory" => "mine"); }
+				return array("error" => "", "change" => array("type" => "memory_record", "action" => $change["action"], "id" => $change["id"]) + (($change["action"] === "delete") ? array() : array("fields" => $fields)));
+			}
+			function amw_input($changes) { $GLOBALS["amw_checked"] = $changes[0]; return array("ok" => true, "rows" => array(array("action" => $changes[0]["action"], "fields" => array(), "snapshot" => null))); }
+			' . $code);
+	}
+
+	return amw_tool_run(array('id' => 1, 'requested_by' => 3, 'channel_id' => 5), $state, array('id' => 3), $name, $args);
+}
+
+// Two corrections of one record in one answer are both made.
+function test_assistant_memory_write_a_second_word_adds_to_the_first()
+{
+	$state = array('proposals' => array());
+
+	assistant_memory_write_tool($state, 'correct_memory', array('id' => 9, 'title' => 'Opening hours', 'tags' => 'shop'));
+	assistant_memory_write_tool($state, 'correct_memory', array('id' => 9, 'text' => 'Open from 9 to 18', 'tags' => 'shop,hours'));
+
+	pg_assert_same(1, count($state['proposals']['memory']), 'one change of the record');
+	$fields = $state['proposals']['memory']['id:9']['fields'];
+	ksort($fields);
+	pg_assert_same(array('tags' => 'shop,hours', 'text' => 'Open from 9 to 18', 'title' => 'Opening hours'), $fields);
+	pg_assert_same($state['proposals']['memory']['id:9']['fields'], $GLOBALS['amw_checked']['fields'], 'the whole change is checked, not its last part');
+
+	// Taken out after all, and put right in place of being taken out.
+	assistant_memory_write_tool($state, 'forget_memory', array('id' => 9));
+	pg_assert_same('delete', $state['proposals']['memory']['id:9']['action']);
+	pg_assert_false(isset($state['proposals']['memory']['id:9']['fields']));
+	assistant_memory_write_tool($state, 'correct_memory', array('id' => 9, 'text' => 'Closed'));
+	pg_assert_same(array('text' => 'Closed'), $state['proposals']['memory']['id:9']['fields']);
 }
 
 function test_assistant_memory_write_whose_and_who_reads_it()
