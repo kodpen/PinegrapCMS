@@ -14,7 +14,7 @@ description: One change over many records by a flow's assistant job (propose_bul
 
 ## How is it counted?
 - Row by row, against the box's most changes and the site's changes a day: ten records are ten changes (`count` on the change in the conversation, `ws_assist_bulk_reach()` of the stored one). More than are left is refused whole with the number left.
-- On the card it is one proposal.
+- On the card it is one proposal; approved, it counts as applied only if it wrote a record (`workspace-flows-assist-bulk-nothing.md`).
 
 ## Who says yes?
 - A person, whatever the area's level: `ws_assist_area_of()` has no area for the action `bulk`, the one place that holds it, so neither "Applies" nor the end of the time writes it. The box's deciders and the second pair of eyes see it as any proposal.

@@ -91,7 +91,7 @@ function ws_assist_record_tile($kind, $values)
         $tile = array('bi-arrows-collapse', '');
     } elseif (($kind === 'second') && empty($values['ok'])) {
         $tile = array('bi-eye-slash', 'rose');
-    } elseif (($kind === 'decided') && ((string) ($values['status'] ?? '') === 'applied')) {
+    } elseif (($kind === 'decided') && ((string) ($values['status'] ?? '') === 'applied') && empty($values['nothing'])) {
         $tile = array('bi-check2-all', 'teal');
     } elseif ($kind === 'visited') {
         $tile = array('bi-globe2', array('fine' => 'teal', 'back' => 'rose', 'left' => 'rose')[(string) ($values['state'] ?? '')] ?? 'amber');
@@ -427,7 +427,7 @@ function ws_assist_record_sentence($line, $context)
             $change = isset($values['design']) ? array((string) $values['record_type'], (int) $values['record_id']) : $change;
             $detail[] = !empty($change) ? $title($change[0], $change[1]) : lang('A record');
             $detail[] = isset($values['design']) ? lang('Page design') : lang(array('string' => 'change #{var:1}', 'vars' => (int) ($values['change'] ?? 0)));
-            $text = ($status === 'applied') ? lang('The change was applied') : (in_array($status, array('dismissed', 'rejected'), true) ? lang('The change was dismissed') : lang('Change not applied'));
+            $text = !empty($values['nothing']) ? lang('Nothing was changed.') : (($status === 'applied') ? lang('The change was applied') : (in_array($status, array('dismissed', 'rejected'), true) ? lang('The change was dismissed') : lang('Change not applied')));
 
             return array('text' => $text, 'detail' => $detail);
 
@@ -972,7 +972,7 @@ function ws_assist_records_of_run($viewer, $run, $graph)
             $items[(int) $item['job_id']][] = $item;
         }
 
-        foreach ((array) db_items("SELECT id, assist_job_id, record_type, record_id, status FROM ws_ai_changes WHERE assist_job_id IN (" . implode(',', $ids) . ") ORDER BY id") as $change) {
+        foreach (ws_assist_changes_weighed((array) db_items("SELECT id, assist_job_id, record_type, record_id, status FROM ws_ai_changes WHERE assist_job_id IN (" . implode(',', $ids) . ") ORDER BY id")) as $change) {
             $changes[(int) $change['assist_job_id']][] = $change;
         }
 
