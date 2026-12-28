@@ -3932,6 +3932,7 @@
     "Not indexed (visitors only)": "İndekslenmez (yalnız ziyaretçiler için)",
     "Not into stock": "Stoka girmesin",
     "Not invited": "Davet edilmedi",
+    "Not invoiced yet: after the erasure no invoice can be issued for these orders, and they leave the list of orders without an invoice. Invoice them first.": "Henüz faturası kesilmedi: silme işleminden sonra bu siparişler için fatura kesilemez ve siparişler faturası olmayan siparişler listesinden çıkar. Önce faturalarını kesin.",
     "Not kept on the card: the number on the card is a different one. Save the account first.": "Karta işlenmedi: karttaki numara başka. Önce cariyi kaydedin.",
     "Not kept: the request was stopped or the right to it was taken back.": "Saklanmadı: istek durduruldu ya da bunun için gereken yetki geri alındı.",
     "Not knocked yet": "Henüz dürtülmedi",

@@ -28,5 +28,6 @@ description: Accounting switched on in a shop that sold for years: the day the b
 ## What else reads the mark?
 - The unpaid transfer sweep (`job.php`) does not cancel a marked order: it has an invoice, as one invoiced here.
 - The account's credit limit at checkout: a marked order on account no longer holds the limit; one before the day stops holding it once the account's opening balance is dated on or after the order's day, since the balance holds the debt then (`erp_storefront_opened_sql()`).
+- The personal data erasure names the person's orders that still wait, before it takes the contact off them (`core/erasure-open-books.md`).
 
 Related: docs/memory/erp/erp-auto-invoice.md, docs/memory/erp/erp-start-mid-year-hunt.md, docs/memory/erp/erp-profit-report.md

@@ -37,6 +37,6 @@ description: privacy_erase.php (#1706): erasing one person after a dry run; whos
 
 ## Not reached?
 - Paraşüt's copies, customer channels, `visitors`; Data tables others open (`account-own-workspace-rows.md`).
-- Copied texts, what is listed: `privacy-copied-texts.md`.
+- Copied texts: `privacy-copied-texts.md`.
 
-Related: [[personal-data-export]], [[consent-log-and-audit-trail]], [[audit-trail-writers]]
+Related: [[erasure-open-books]], [[personal-data-export]], [[consent-log-and-audit-trail]], [[audit-trail-writers]]
