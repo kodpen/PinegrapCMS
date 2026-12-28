@@ -1,7 +1,6 @@
 ---
 name: customer-guest-project-hunt
-description: Bug hunt of a project whose customer is a guest of one Workspace channel, walked from both sides: a lost first request, videos on an iPhone, rows in use, words kept while sending, a line far back, files, the link line
-module: workspace/guests
+description: Hunt of a customer as guest of one Workspace channel: lost first request, iPhone videos, rows in use, words kept, a line far back, dropped files, the link line
 ---
 
 ## What was the area?
