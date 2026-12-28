@@ -207,6 +207,8 @@ function test_subscription_card_account_the_customer_and_the_staff_are_told()
 	pg_assert_same('', pg_subscription_webhook_event('card_unknown', 'active', 'active'), 'no payment failed');
 	pg_assert_true(pg_subscription_operator_event_label('card_unknown') !== '');
 	pg_assert_true(pg_subscription_customer_event_label('card_unknown') !== '');
+	pg_assert_same('New card saved', pg_subscription_operator_event_label('card_moved', 'stripe > stripe'));
+	pg_assert_true(pg_subscription_operator_event_label('card_moved', 'iyzico > stripe') !== 'New card saved');
 	pg_assert_contains('Stripe', pg_subscription_renewals_waiting_line(3, 'account', 'stripe'));
 	pg_assert_true(mb_strlen(pg_subscription_renewals_waiting_line(100000, 'account', 'iyzico')) <= 250);
 }

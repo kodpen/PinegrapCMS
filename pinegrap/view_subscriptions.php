@@ -267,7 +267,7 @@ if ($subscription_id > 0) {
     $output_events = '';
 
     foreach ($record['events'] as $event) {
-        $label = pg_subscription_operator_event_label((string) $event['kind']);
+        $label = pg_subscription_operator_event_label((string) $event['kind'], (string) $event['detail']);
         $output_events .= '
                             <tr>
                                 <td class="text-nowrap">' . h(get_absolute_time(array('timestamp' => (int) $event['created_at'], 'format' => 'plain_text'))) . '</td>

@@ -583,11 +583,21 @@ function pg_subscription_operator_order_status_label($status)
  * The words staff read for an event in a subscription's history: the
  * customer's words, except where those address the customer.
  *
- * @param string $kind subscription_events.kind
+ * @param string $kind   subscription_events.kind
+ * @param string $detail subscription_events.detail: a card saved again at the
+ *                       same service is no move
  * @return string empty for an unknown kind
  */
-function pg_subscription_operator_event_label($kind)
+function pg_subscription_operator_event_label($kind, $detail = '')
 {
+    if ((string) $kind === 'card_moved') {
+        $parts = pg_subscription_card_move_parts($detail);
+
+        if (($parts !== null) && ($parts[0] === $parts[1])) {
+            return lang('New card saved');
+        }
+    }
+
     if ((string) $kind === 'confirm_needed') {
         return lang('Payment awaits the customer\'s confirmation');
     }

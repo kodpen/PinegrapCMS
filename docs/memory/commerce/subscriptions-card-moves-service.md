@@ -6,7 +6,7 @@ module: subscription_card_move, subscriptions_account
 
 ## Where does "Update card" save the card after the shop changed its payment service?
 - At the service of the chosen Payment Gateway, when it can take the subscription over (`pg_subscription_card_move_target()`); charged there from its next date. Price, currency, dates, tries and history stay (#19410, option 1; PR #20202). My Account and the failed payment's mail link open the same page (`pg_subscription_card_open()`).
-- Else as before at its own service (`update_card`), also when the new one refuses the site's keys. Neither works: "cannot be changed online at the moment. Please contact us."
+- Else as before at its own service (`update_card`), also when the new one refuses the site's keys. Its account does not have the customer: `new_card` there (`subscriptions-card-of-earlier-account.md`). None works: "cannot be changed online at the moment. Please contact us."
 
 ## Which service can take a subscription over?
 | Driver | Its page saves a card without a payment | Takes a subscription |
@@ -20,7 +20,7 @@ module: subscription_card_move, subscriptions_account
 ## When does it move?
 - Only when the new service itself says "saved" (`pg_subscription_card_move_settle()`), asked at the customer's return (`subscription_card.php?…&r=1`, GET or POST), on Stripe's `setup_intent.succeeded` with metadata `new_card`, and by the daily job before the renewals (pages of the last two days).
 - Driver, `card_ref` and last four change in one UPDATE inside the renewal's row lock. Repeated answers change nothing.
-- `pg_subscription_customer_io()` joins `pg_subscription_card_move_io()` with `+`, where the first of a shared name wins: a skip's step called `move` hid the card's, so no card was moved (seen before a release). A test holds the names apart.
+- `pg_subscription_customer_io()` joins `pg_subscription_card_move_io()` with `+`, where the first of a shared name wins: a skip's step called `move` hid the card's. A test holds the names apart.
 - The page's name is kept sealed in the event `card_move_opened`; `card_moved` holds "iyzico > stripe"; `card_move_dropped` why a saved card was not used. No schema change.
 - Left or refused page: nothing changes, the old card goes on.
 

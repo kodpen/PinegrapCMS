@@ -23,7 +23,7 @@ module: payments, connections_screen, subscriptions
 - A gateway is newly chosen only once its keys are stored.
 
 ## What was left?
-- Both done since: renewals without keys (#19409, `subscriptions-provider-keys.md`), subscriptions that move (#19410, `subscriptions-card-moves-service.md`).
+- Done since: renewals without keys (#19409, `subscriptions-provider-keys.md`), subscriptions that move (#19410, `subscriptions-card-moves-service.md`). Another account of the same service: #23009, `subscriptions-card-of-earlier-account.md`.
 - iyzico's test or live host follows the shared Mode of the Payment Methods card, so iyzico renewals and refunds go to its sandbox while another gateway is tried in Test. Read in the code only.
 
 Tests: `tests/payment_provider_changed_test.php`.
