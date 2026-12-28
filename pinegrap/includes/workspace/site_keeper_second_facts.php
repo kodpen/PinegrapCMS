@@ -219,6 +219,23 @@ function ws_keeper_facts_shown($name, $args, $result)
 }
 
 /**
+ * Keeps them with the job.
+ *
+ * @param int      $job_id
+ * @param string[] $shown ws_keeper_facts_shown()
+ */
+function ws_keeper_facts_shown_keep($job_id, $shown)
+{
+    if ($shown) {
+        ws_assist_config_change((int) $job_id, function ($config) use ($shown) {
+            $config['read_shown'] = array_values(array_unique(array_merge((array) ($config['read_shown'] ?? array()), $shown)));
+
+            return $config;
+        });
+    }
+}
+
+/**
  * The records a job opened or was shown, less those it had opened when its check was given
  * no facts, as there were none behind them. What it opened later counts, and
  * so does one whose text is another since.
@@ -231,7 +248,7 @@ function ws_keeper_facts_opened($config)
     $clean = (array) ($config['second_clean'] ?? array());
     // Beside facts of its own the check asks a quote of what other articles say.
     $from = array_merge((array) ($config['own_web'] ?? array()), empty($config['read_facts']) ? (array) ($config['articles_from'] ?? array()) : array());
-    $opened = array_merge(array_map('strval', array_merge((array) ($config['keeper']['opened'] ?? array()), (array) ($config['keeper']['shown'] ?? array()))), array_map(function ($id) {
+    $opened = array_merge(array_map('strval', array_merge((array) ($config['keeper']['opened'] ?? array()), (array) ($config['read_shown'] ?? array()))), array_map(function ($id) {
         return 'form:' . (int) $id;
     }, $from));
 

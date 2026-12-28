@@ -491,16 +491,15 @@ function ws_keeper_list_total($args, $result)
  *
  * @param int      $job_id
  * @param string[] $opened "kind:id"
- * @param string[] $shown  ws_keeper_facts_shown()
  */
-function ws_keeper_call_kept($job_id, $opened, $shown = array())
+function ws_keeper_call_kept($job_id, $opened)
 {
-    ws_assist_config_change((int) $job_id, function ($config) use ($opened, $shown) {
+    ws_assist_config_change((int) $job_id, function ($config) use ($opened) {
         $kept = (array) ($config['keeper'] ?? array());
         $config['keeper'] = array(
             'calls'  => (int) ($kept['calls'] ?? 0) + 1,
             'opened' => array_values(array_unique(array_merge((array) ($kept['opened'] ?? array()), $opened))),
-        ) + ($shown ? array('shown' => array_values(array_unique(array_merge((array) ($kept['shown'] ?? array()), $shown)))) : array()) + $kept;
+        ) + $kept;
 
         return $config;
     });
@@ -568,6 +567,8 @@ function ws_keeper_tool_run($row, &$state, $name, $args)
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_twins.php');
         $beside = ws_keeper_drafts_beside($name, $args);
         $result += ($beside !== '') ? array('draft_there' => $beside) : array();
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second_facts.php');
+        ws_keeper_facts_shown_keep($job_id, ws_keeper_facts_shown($name, (array) $args, $result));
     }
 
     $types = ws_change_types();
@@ -582,8 +583,7 @@ function ws_keeper_tool_run($row, &$state, $name, $args)
         ws_ai_seen_record($state, explode(':', $record)[0], (int) explode(':', $record)[1]);
     }
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second_facts.php');
-    ws_keeper_call_kept($job_id, $opened, $given ? ws_keeper_facts_shown($name, (array) $args, $result) : array());
+    ws_keeper_call_kept($job_id, $opened);
 
     if ($given) {
         $result = ws_keeper_list_lean($name, ws_keeper_list_total($args, $result));

@@ -205,8 +205,8 @@ $out['one that opened more after its check'] = $ask(array('form'), array(50 => $
 $job['config'] = $opens(array('form:70', 'product:7')); $ask(array('form'), array()); $out['kept what was open at a check with none'] = $kept['second_clean'] ?? null;
 $kept = array(); $ask(array('form'), array(70 => $web(3, $facts('a', 5)))); $out['not at one with facts'] = $kept['second_clean'] ?? null;
 $job['config'] = $opens(array('form:50', 'page:60'));
-$job['config'] = json_encode(array('keeper' => array('shown' => array('drawn:1')))); $out['a page as a visitor sees it'] = $ask(array('form'), array());
-$job['config'] = json_encode(array('keeper' => array('shown' => array('form:50')))); $out['a row with its answers'] = $ask(array('form'), array(50 => $web(3, $facts('a', 5))));
+$job['config'] = json_encode(array('read_shown' => array('drawn:1'))); $out['a page as a visitor sees it'] = $ask(array('form'), array());
+$job['config'] = json_encode(array('read_shown' => array('form:50'))); $out['a row with its answers'] = $ask(array('form'), array(50 => $web(3, $facts('a', 5))));
 $job['config'] = '{"articles_from":[50]}'; $out['the site\'s other articles'] = $ask(array('form'), array(50 => $web(3, '{"read_apart":1}')));
 $job['config'] = json_encode(array('articles_from' => array(50)) + json_decode($facts('b', 2), true)); $out['beside facts of its own'] = $ask(array('form'), array(50 => $web(3, '{"read_apart":1}')));
 $job['config'] = $opens(array('form:50', 'page:60'));
