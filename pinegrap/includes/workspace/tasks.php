@@ -1553,6 +1553,21 @@ function ws_task_set_status_check($viewer, $task, $status)
 }
 
 /**
+ * After a move that found the task no longer in the status it was read in:
+ * is there still something to move? Not where somebody else brought it to
+ * the status asked, nor where it reads as it did. Pure.
+ *
+ * @param string $read  the status it was read in
+ * @param string $now   the status it has now
+ * @param string $asked the status asked for
+ * @return bool
+ */
+function ws_task_status_moved($read, $now, $asked)
+{
+    return ($now !== $asked) && ($now !== $read);
+}
+
+/**
  * Moves a task to another status and says so where it matters: the person
  * who created it hears that it is done, and the channel it came from gets a
  * line when it is finished. The task goes to the given column of its
@@ -1588,7 +1603,17 @@ function ws_task_set_status($viewer, $task, $status, $stage_id = 0)
             " . (ws_channel_stages_ready() ? "stage_id = '" . (int) $stage_id . "'," : '') . "
             " . (ws_board_place_ready() ? "board_position = 0," : '') . "
             updated_at = '" . $now . "'
-        WHERE id = '" . (int) $task['id'] . "'");
+        WHERE id = '" . (int) $task['id'] . "' AND status = '" . e((string) $task['status']) . "'");
+
+    // Somebody else moved it since it was read: a task they moved here is
+    // told by them alone, any other is moved from where it stands now.
+    if (mysqli_affected_rows(db::$con) < 1) {
+        $now_task = ws_task($task['id']);
+
+        return ($now_task && ws_task_status_moved((string) $task['status'], (string) $now_task['status'], $status))
+            ? ws_task_set_status($viewer, $now_task, $status, $stage_id)
+            : array('ok' => true, 'error' => '');
+    }
 
     // Each person's own place of it on My Tasks belonged to the column left.
     if (ws_board_mine_ready()) {
