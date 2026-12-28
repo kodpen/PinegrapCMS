@@ -98,7 +98,7 @@ function ws_keeper_words_rows($value, $change, $top = true)
  */
 function ws_keeper_words_bare($row, &$left)
 {
-    $codes = array('item_type', 'entity_type', 'code', 'severity', 'source', 'area', 'role', 'kind', 'date', 'day', 'month', 'from', 'to', 'type', 'price', 'updated_at', 'uploaded_at', 'canvas_url', 'artifact_kind');
+    $codes = array('tag', 'item_type', 'entity_type', 'code', 'severity', 'source', 'area', 'role', 'kind', 'date', 'day', 'month', 'from', 'to', 'type', 'price', 'updated_at', 'uploaded_at', 'canvas_url', 'artifact_kind');
 
     foreach ($row as $key => $value) {
         if (is_array($value)) {
