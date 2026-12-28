@@ -4555,6 +4555,13 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
                 return $refuse($sent['error']);
             }
 
+            // The record, product or page a field points at, by name or code.
+            $sent = ws_answers_pointed($sent['answers'], (int) ($record['page_id'] ?? ($fields['form_id'] ?? ($fields['form'] ?? 0))));
+
+            if ($sent['error'] !== '') {
+                return $refuse($sent['error']);
+            }
+
             $fields['answers'] = $sent['answers'];
         }
 
@@ -5538,9 +5545,12 @@ function ws_change_show($type, $name, $value, $limit = 300, $record_id = 0)
 
         case 'answers':
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_plain_fields.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_fields.php');
             $pairs = array();
+            $pointed = ws_answers_pointed_names($value);
 
             foreach ((array) $value as $name => $answer) {
+                $answer = is_scalar($answer) ? ($pointed[(string) $answer] ?? $answer) : $answer;
                 $pairs[] = $name . ': ' . ((trim((string) $answer) === '') ? '—' : ws_plain_field_words($answer));
             }
 

@@ -218,3 +218,20 @@ function test_workspace_publish_is_said_in_the_run_record()
 	$said = ws_assist_record_sentence(array('kind' => 'box_left', 'values' => array('record_type' => 'form', 'record_id' => 4, 'box' => 'I wrote this')), $context);
 	pg_assert_contains('I wrote this', $said['text']);
 }
+
+function test_workspace_answer_points_at_a_record_by_name_or_code()
+{
+	$choices = array('AB12CD34EF' => 'Ayşe Demir', 'GH56IJ78KL' => 'Şule Işık', 'MN90OP12QR' => 'Same', 'ST34UV56WX' => 'same');
+
+	pg_assert_same('AB12CD34EF', ws_answer_pointed($choices, 'AB12CD34EF'));
+	pg_assert_same('AB12CD34EF', ws_answer_pointed($choices, ' ayşe demir '));
+	pg_assert_same('GH56IJ78KL', ws_answer_pointed($choices, 'Şule Işık'));
+	pg_assert_same('', ws_answer_pointed($choices, ''));
+	pg_assert_same(null, ws_answer_pointed($choices, 'Nobody'));
+	pg_assert_same(null, ws_answer_pointed($choices, 'Same'), 'two records of one name: only the code tells them apart');
+
+	$field = array('type' => 'pick list', 'multiple' => '0', 'kind' => 'reference', 'control' => '');
+	pg_assert_true(ws_assist_rn_fills($field), 'the artist of a new artwork');
+	pg_assert_same(false, ws_assist_rn_fills(array('multiple' => '1') + $field));
+	pg_assert_same(false, ws_answer_points(array('kind' => '') + $field));
+}

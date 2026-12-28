@@ -90,6 +90,111 @@ function ws_answer_choice_refusal($options, $answer, $name)
 }
 
 /**
+ * Does a field point at one record, product or page? Pure.
+ *
+ * @param array $field type, multiple, kind (its kind on a collection)
+ * @return bool
+ */
+function ws_answer_points($field)
+{
+    return ws_answer_is_choice($field) && in_array((string) ($field['kind'] ?? ''), array('reference', 'product', 'page'), true);
+}
+
+/**
+ * The code a pointing field keeps for an answer: the code itself, or the one
+ * record the field offers under this name. Pure.
+ *
+ * @param array  $choices code => name
+ * @param string $answer
+ * @return string|null null when it names none, or several
+ */
+function ws_answer_pointed($choices, $answer)
+{
+    $answer = trim((string) $answer);
+
+    if (($answer === '') || isset($choices[$answer])) {
+        return $answer;
+    }
+
+    $found = array_keys(array_map(function ($name) {
+        return mb_strtolower(trim((string) $name), 'UTF-8');
+    }, (array) $choices), mb_strtolower($answer, 'UTF-8'), true);
+
+    return (count($found) === 1) ? (string) $found[0] : null;
+}
+
+/**
+ * Answers with the names of the records, products and pages they point at
+ * turned into the codes a form keeps. One that names none is refused with
+ * what the field offers.
+ *
+ * @param mixed $answers field name => answer, as given
+ * @param int   $form_id
+ * @return array answers, error
+ */
+function ws_answers_pointed($answers, $form_id)
+{
+    $kinds = pg_coll_field_kinds((int) $form_id);
+
+    if (!is_array($answers) || !$kinds) {
+        return array('answers' => $answers, 'error' => '');
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_writes.php');
+
+    foreach ((array) pg_submitted_form_fields((int) $form_id) as $field) {
+        $name = (string) $field['name'];
+        $kind = $kinds[(int) $field['id']] ?? array('kind' => '');
+
+        if (!isset($answers[$name]) || !is_scalar($answers[$name]) || !ws_answer_points($field + $kind)) {
+            continue;
+        }
+
+        $choices = (array) pg_coll_choices_asked($kind, $answers[$name]);
+        $code = ws_answer_pointed($choices, $answers[$name]);
+
+        if ($code === null) {
+            return array('answers' => $answers, 'error' => lang(array('string' => 'The answer to {var:1} is not one of the choices the field offers.', 'vars' => $name))
+                . ' ' . ws_answer_options_said(array_map(function ($code, $label) {
+                    return $label . ' (' . $code . ')';
+                }, array_keys($choices), $choices)));
+        }
+
+        $answers[$name] = $code;
+    }
+
+    return array('answers' => $answers, 'error' => '');
+}
+
+/**
+ * The names of the records that answers point at by code, for a card. Only of
+ * collections a field of some form points into, which offers those names.
+ *
+ * @param array $answers field name => answer
+ * @return array code => title
+ */
+function ws_answers_pointed_names($answers)
+{
+    $codes = array_filter((array) $answers, function ($answer) {
+        return is_string($answer) && preg_match('/^[A-Z0-9]{10}$/D', $answer);
+    });
+
+    if (!$codes || !pg_coll_ready()) {
+        return array();
+    }
+
+    $names = array();
+    $forms = db_values("SELECT DISTINCT forms.page_id FROM forms INNER JOIN form_fields ON form_fields.reference_page_id = forms.page_id AND form_fields.collection_kind = 'reference'
+        WHERE forms.reference_code IN ('" . implode("', '", array_map('escape', $codes)) . "')");
+
+    foreach ((array) $forms as $form) {
+        $names += pg_coll_choices_named(array('kind' => 'reference', 'reference_page_id' => (int) $form), array_values($codes));
+    }
+
+    return $names;
+}
+
+/**
  * A field's options in a line, the first forty. Pure.
  *
  * @param string[] $options
