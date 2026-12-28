@@ -12,6 +12,7 @@ module: erp_make_list
 
 ## Who may use them?
 - `validate_erp_access()`. The accountant's read-only right opens the list and a make, without "New make" and "Undo"; the form and every POST are refused.
+- The log lines "erp make (12) was saved" and "… was undone" name no amount, so a reader without the money right sees them whole (`erp_audit_open_sentence_keys()`).
 
 ## How is the result shown while typing?
 - `assets/js/erp_make.js` posts the form with `preview=1` to `add_erp_make.php`; the answer is the drawn result (`erp_make_result_html()`) from `erp_make_check()`. No sum is worked out in JavaScript.
