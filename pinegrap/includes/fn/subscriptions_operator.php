@@ -640,6 +640,8 @@ function pg_subscription_operator_event_detail($kind, $detail, $date = null)
         };
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_change_account.php');
+
     $change = pg_subscription_change_detail_parts($kind, $detail);
 
     if ($change !== null) {

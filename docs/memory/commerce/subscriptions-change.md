@@ -21,6 +21,7 @@ module: subscription_change, subscription_change_account
 ## What is offered?
 - The product renewed now, and those that share an enabled product group with it, are renewed at the same period with the same number of payments, can be delivered to the subscription's address and are in stock.
 - Not offered: donation, gift card, bundle, event ticket, a product that needs another, one whose form asks for a file.
+- Before a save the form says when the product renewed now could not be chosen again: a set, one off sale or sold out (`pg_subscription_change_leaves_text()`).
 - A subscription in another currency than the store's changes its quantity and answers only: its price in that currency is its own.
 
 ## When is it refused?

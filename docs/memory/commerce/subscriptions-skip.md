@@ -1,6 +1,6 @@
 ---
 name: subscriptions-skip
-description: "Skip next delivery" of a store-run subscription and its take back (#20546): who is offered it, what moves, one skip until the next charge, the day the form sends, no order, no mail, no column
+description: "Skip next delivery" of a store-run subscription and its take back (#20546): who is offered it, what moves, one skip until the next charge, the day the form sends, no order, who is mailed, no column
 module: subscription_skip
 ---
 
@@ -8,7 +8,9 @@ module: subscription_skip
 - `next_charge_at` moves to the next date of the subscription's own series (`pg_subscription_price_series_after()`), so the billing day stays: 28 February left out of a series from 31 January is charged on 31 March. An event `skipped` is written; no order, no charge, no invoice for the period left out.
 - A number of payments stays and its end moves by one period: the count reads the `renewed` events alone.
 - A price change told for the date left out stays told and is charged at the first charge after it, with no second notice.
-- No mail, as pause and resume send none. The new date stands on the screens.
+- A skip sends no mail, as pause and resume. The new date stands on the screens.
+- Architect (2026-12-28): when someone else moves the day a customer was told, the customer is told. A skip the customer made and staff, the assistant or the API take back sends the `subscription_updated` mail with both days (`charge_moved`, `pg_subscription_skip_is_customers()`; one that names nobody counts as the customer's). A skip of the shop's own: none.
+- Before that press both days are named, and that the shop has to tell the customer where no profile is on (`pg_subscription_skip_back_shop_question()`).
 
 ## When is it offered?
 - Active, no failed try, a next charge after today, no open `renewal_sent` event, and something is delivered (the first order's line has a recipient): `pg_subscription_skip_refusal()`.

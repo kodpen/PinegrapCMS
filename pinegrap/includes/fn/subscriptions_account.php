@@ -185,6 +185,10 @@ function pg_subscription_customer_io()
         },
         'skip_move' => 'pg_subscription_skip_move',
         'announce' => 'pg_subscription_announce',
+        // The day the customer was told, when the shop moved it.
+        'mail' => function ($id, $day) {
+            return pg_subscription_mail_send($id, 1, 'charge_moved', 'active', 'active', 0, $day);
+        },
         // Why a card page cannot be asked for (pg_subscription_renewal_wait_reason()).
         'unreadable' => 'pg_subscription_renewal_card_unreadable',
         'keys_missing' => 'pg_subscription_renewal_keys_missing',
@@ -292,13 +296,22 @@ function pg_subscription_store_move($row, $action, $detail, $io)
         return false;
     }
 
+    $moved = '';
+
     try {
         if ($action === 'skip') {
             return pg_subscription_skip($row, (string) $detail, $io);
         }
 
         if ($action === 'unskip') {
-            return pg_subscription_skip_take_back($row, (string) $detail, $io);
+            $done = pg_subscription_skip_take_back($row, (string) $detail, $io);
+
+            // The shop moves a day the customer chose.
+            if ($done && ((string) $detail !== 'customer') && pg_subscription_skip_is_customers($row)) {
+                $moved = date('Y-m-d', (int) $row['next_charge_at']);
+            }
+
+            return $done;
         }
 
         // The renewal that held the lock may have replaced the card or left
@@ -333,6 +346,11 @@ function pg_subscription_store_move($row, $action, $detail, $io)
         return true;
     } finally {
         $io['unlock']((int) $row['id']);
+
+        // With the lock let go: a mail never holds up a renewal.
+        if ($moved !== '') {
+            $io['mail']((int) $row['id'], $moved);
+        }
     }
 }
 
@@ -426,6 +444,8 @@ function pg_subscription_customer_rows($user_id)
     if (((int) $user_id <= 0) || !pg_subscriptions_ready()) {
         return array();
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_change.php');
 
     $select = "SELECT s.id, s.user_id, s.product_id, s.driver, s.status, s.period, s.amount, s.currency,
             s.next_charge_at, s.retry_count, s.card_last4, s.created_at, s.cancelled_at, s.ended_at,
@@ -568,6 +588,8 @@ function pg_subscription_customer_event_label($kind)
  */
 function pg_subscription_customer_view_rows($rows, $action_url, $send_to, $token)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_change_account.php');
+
     $date_format = pg_sw_default_date_format('date');
     $view = array();
 
