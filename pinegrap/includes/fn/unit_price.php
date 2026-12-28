@@ -114,13 +114,18 @@ function pg_product_content_parse($amount, $unit)
  * @param array      $product content_amount, content_unit, gift_card, selection_type
  * @param int        $step    the smallest unit of the currency the price is
  *                            shown in (pg_currency_minor_step())
+ * @param string     $none    filled with why there is none: content, kind (a
+ *                            gift card or a donation), price, base, under or
+ *                            over; '' when there is one
  * @return int|null hundredths
  */
-function pg_unit_price($price, $product, $step)
+function pg_unit_price($price, $product, $step, &$none = '')
 {
+    $none = '';
     $content = pg_product_content_parse($product['content_amount'] ?? null, $product['content_unit'] ?? null);
 
     if (!$content || !empty($product['gift_card']) || (($product['selection_type'] ?? '') === 'donation')) {
+        $none = $content ? 'kind' : 'content';
         return null;
     }
 
@@ -131,6 +136,7 @@ function pg_unit_price($price, $product, $step)
     $power = pg_product_content_units()[$content['unit']]['power'] + 4;
 
     if (($price < 1) || ($price > PG_UNIT_PRICE_MAX) || ($amount === (float) ('1' . str_repeat('0', $power)))) {
+        $none = (($price < 1) || ($price > PG_UNIT_PRICE_MAX)) ? 'price' : 'base';
         return null;
     }
 
@@ -144,17 +150,21 @@ function pg_unit_price($price, $product, $step)
         $steps = ($steps * 10) + (($next - $rest) / $divisor);
 
         if (($steps * $step) > PG_UNIT_PRICE_MAX) {
+            $none = 'over';
             return null;
         }
     }
 
     if ($steps < 1) {
+        $none = 'under';
         return null;
     }
 
     $unit_price = ($steps + ((($rest * 2) >= $divisor) ? 1 : 0)) * $step;
 
-    return ($unit_price > PG_UNIT_PRICE_MAX) ? null : (int) $unit_price;
+    $none = ($unit_price > PG_UNIT_PRICE_MAX) ? 'over' : '';
+
+    return ($none !== '') ? null : (int) $unit_price;
 }
 
 /**

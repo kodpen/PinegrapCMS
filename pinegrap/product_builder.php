@@ -44,6 +44,7 @@ require_once(dirname(__FILE__) . '/seo.php');
 require_once(dirname(__FILE__) . '/seo_structure.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/sub_fold.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_opened_values.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_content_screen.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/product_several_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_sample.php');
 
@@ -1082,7 +1083,8 @@ function pg_pb_managed_product_columns()
 {
     return array(
         'name', 'enabled', 'short_description', 'full_description', 'details',
-        'code', 'keywords', 'image_name', 'price', 'compare_at_price', 'taxable', 'tax_rate', 'selection_type',
+        'code', 'keywords', 'image_name', 'price', 'compare_at_price', 'content_amount', 'content_unit',
+        'taxable', 'tax_rate', 'selection_type',
         'default_quantity', 'minimum_quantity', 'maximum_quantity',
         'title', 'meta_description', 'address_name',
         'inventory', 'inventory_quantity', 'backorder', 'out_of_stock_message',
@@ -1593,9 +1595,10 @@ function pg_pb_untouched_columns($product, $post, $kinds)
     }
 
     // A pre-order is its switch, its date and its limit, and it switches the
-    // back order on with it.
+    // back order on with it. A content's amount says nothing without its unit.
     return pg_form_opened_untouched($post['opened_values'] ?? null, $product, $kinds, array(
         array('preorder', 'preorder_date', 'preorder_limit', 'backorder'),
+        array('content_amount', 'content_unit'),
     ));
 }
 
@@ -2317,6 +2320,11 @@ function pg_pb_save_new_product()
     // being built, and each variant gets its own on its edit screen.
     if (pg_compare_at_price_ready()) {
         $product['compare_at_price'] = pg_pb_compare_at_price_posted();
+    }
+
+    // The content is one article's as well.
+    if (pg_product_content_ready()) {
+        $product = (pg_content_columns($_POST) ?: array()) + $product;
     }
 
     if ($ai_posted !== NULL) {
@@ -6320,6 +6328,17 @@ function pg_pb_render_product_screen($values = array(), $context = array())
             '</div>';
     }
 
+    // What one of the product contains, for the price per kilo or litre.
+    $output_content_row = pg_content_row(array(
+        'price'          => $v('price', '0'),
+        'content_amount' => $v('content_amount', ''),
+        'content_unit'   => $v('content_unit', ''),
+        'selection_type' => $v('selection_type', 'quantity'),
+        'gift_card'      => $v('gift_card', ''),
+        'bundle'         => $v('bundle', ''),
+        'bundle_pricing' => $v('bundle_pricing', 'fixed'),
+    ), ($pg_mode === 'edit') ? $pg_product_id : 0);
+
     // Customs data for parcels sent abroad, on a site that has the columns.
     // Empty is the shop default of the label driver's settings, which the
     // hint says, so an empty field is not read as "no customs data".
@@ -6971,6 +6990,7 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                                             )) .
                                             $output_on_behalf_row .
                                             $output_compare_at_price .
+                                            $output_content_row .
                                             // Recurring lives here rather than in a card of its own:
                                             // it changes what the variant rows offer, so it has to be
                                             // decided before the operator gets to them.
@@ -8027,6 +8047,10 @@ function pg_pb_load_product($product_id)
     $row['compare_at_price_enabled'] = is_int($compare_at);
     $row['compare_at_price']         = is_int($compare_at) ? pg_money_box($compare_at, pg_shop_currency_code()) : '';
 
+    if (isset($row['content_amount'])) {
+        $row['content_amount'] = pg_content_box($row['content_amount']);
+    }
+
     $row = pg_pb_blank_unlimited_zeros($row);
 
     // The cover is products.image_name and the rest live in the xref, in the
@@ -8219,6 +8243,11 @@ function pg_pb_update_product($product_id)
     // Its switch off, or the amount emptied, takes the "was" price off.
     if (pg_compare_at_price_ready()) {
         $product['compare_at_price'] = pg_pb_compare_at_price_posted();
+    }
+
+    // So does the content's switch.
+    if (pg_product_content_ready()) {
+        $product = (pg_content_columns($_POST) ?: array()) + $product;
     }
 
     // A price or the Enabled switch nobody changed on the screen keeps what
@@ -8946,6 +8975,14 @@ function pg_pb_validate_product_post($user, $product_id = 0)
     }
 
     if ($product_id || (pg_pb_mode($variant_rows) === 'single')) {
+        // A content that is no amount, or an amount without its unit. A new
+        // variant set hides the row, so nothing in it is looked at.
+        $content_problem = pg_product_content_ready() ? pg_content_refusal($_POST) : '';
+
+        if ($content_problem !== '') {
+            output_error(h(lang('Content') . ': ' . $content_problem) . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
+        }
+
         $variant_problem = pg_pb_variant_set_problem(
             $product_id,
             $variant_rows,
