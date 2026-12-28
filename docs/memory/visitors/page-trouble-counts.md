@@ -25,13 +25,13 @@ module: page_trouble
 ## What does a dead click leave out?
 - Labels, `summary`, fields, players, canvas, custom elements, maps, `onclick`, a jQuery handler (also one handed down from the document), widget roles, `data-bs-toggle`, a click within 300 ms of a scroll or of leaving a field, an empty place.
 - Any change of the page within the second is an answer; an attribute written with the value it had is none (a menu wrote `aria-expanded="false"` at every tap).
-- Text selected by dragging or keyboard, or before the first click. A mouse's second click selects a word, the third a paragraph: the first stays dead, on a heading as on a text (#22363). Three are `rage` only where the text looks like a link; else the visitor may be copying it.
+- Text selected by dragging or keyboard, or before the first click. A mouse's second click selects a word, the third a paragraph: the first stays dead (#22363). Three are `rage` only where the text looks like a link; else it may be copied.
 
 ## What can still be counted wrongly?
-- Dead: a handler added with `addEventListener()` that changes nothing in the page (a sound, a request answered later than a second, an animation without a style change). A double click to copy a word. Not counted though dead: a page that moves all the time (a countdown).
+- Dead: a handler added with `addEventListener()` that changes nothing in the page (a sound, an answer later than a second, an animation without a style change). A double click to copy a word. Not counted though dead: a page that moves all the time (a countdown).
 - Rage: a button meant to be clicked fast, such as a plus with no field beside it (`.pg-qty-stepper`, `[data-bs-slide]` are left out). Not counted: three mouse clicks on a text unlike a link (dead).
 - Left: a form a script sends without `submit` or `form.submit()`. Only forms with method post count, so a search or filter never does.
 
 ## Where is it shown?
 - The Visitors section (`ui/visitors-clicks-section.md`), the Studio's layer (`page-clicks-designer-layer.md`), `GET /reports/page-clicks` (`trouble`).
-- `tests/page_trouble_test.php`; a real mouse: `node tests/js/page_trouble_clicks.js`. A browser test on a site needs `--user-agent=`: the request sent as the page goes carries the headless name, refused as a crawler.
+- `tests/page_trouble_test.php`; a real mouse: `node tests/js/page_trouble_clicks.js`. On a site a browser test needs `--user-agent=`: the headless name is refused as a crawler.
