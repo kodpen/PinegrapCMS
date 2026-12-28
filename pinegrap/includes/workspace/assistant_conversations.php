@@ -452,19 +452,13 @@ function ws_conversation_rows($viewer, $chains)
 
     foreach ($chains as $key => $parts) {
         $newest = $parts[count($parts) - 1];
-        $title = '';
+        $said = array();
 
-        // The newest part that has a name gives it; one still being written
-        // and that goes on from another keeps that one's.
-        for ($at = count($parts) - 1; ($at >= 0) && ($title === ''); $at--) {
-            if (($at > 0) && ($parts[$at]['era'] === 0)) {
-                continue;
-            }
-
-            $title = ($parts[$at]['title'] !== '') ? $parts[$at]['title'] : ($words[$key . ':' . $at] ?? '');
+        foreach ($parts as $at => $part) {
+            $said[$at] = $words[$key . ':' . $at] ?? '';
         }
 
-        $title = ($title !== '') ? $title : ($words[$key . ':' . (count($parts) - 1)] ?? '');
+        $title = ws_conversation_title($parts, $said);
 
         $rows[] = array(
             'key'            => (string) $key,
@@ -483,6 +477,28 @@ function ws_conversation_rows($viewer, $chains)
     }
 
     return $rows;
+}
+
+/**
+ * The name of a conversation: the one its newest named part was given, else
+ * the words it began with, so that it keeps them while it is gone on with.
+ * Pure.
+ *
+ * @param array[]  $parts oldest first
+ * @param string[] $words the first words of each part, by its place in $parts
+ * @return string
+ */
+function ws_conversation_title($parts, $words)
+{
+    $names = array_filter(array_column($parts, 'title'), 'strlen');
+
+    if ($names) {
+        return (string) end($names);
+    }
+
+    ksort($words);
+
+    return (string) (array_values(array_filter($words, 'strlen'))[0] ?? '');
 }
 
 /**

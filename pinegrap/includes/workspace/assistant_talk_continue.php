@@ -267,7 +267,7 @@ function ws_talk_link($talk, $era_id)
     $row = db_item("SELECT title, pinned_at FROM ws_channel_eras WHERE id = '" . $before . "'");
 
     db("UPDATE ws_channel_eras SET continues_id = '" . $before . "'"
-        . (is_array($row) ? ", pinned_at = '" . (int) $row['pinned_at'] . "'" . (((string) $row['title'] !== '') ? ", title = '" . e($row['title']) . "'" : '') : '')
+        . (is_array($row) ? ", pinned_at = '" . (int) $row['pinned_at'] . "', title = '" . e($row['title']) . "'" : '')
         . " WHERE id = '" . (int) $era_id . "' AND channel_id = '" . (int) $talk['id'] . "'");
     db("UPDATE ws_channels SET era_continues = 0 WHERE id = '" . (int) $talk['id'] . "' AND era_continues = '" . $before . "'");
 }

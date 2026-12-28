@@ -42,7 +42,7 @@ PHP
 	pg_assert_same(array(false, 'Writer', 'Of the writer', 9), array($pinned['now'], $pinned['assistant_name'], $pinned['title'], $pinned['pinned_at']), 'a removed assistant\'s talk stays readable');
 	pg_assert_same('Ship Order 1042 for @Zoë', $unnamed['title'], 'an older row reads its first line, on one line, its tags as names');
 	pg_assert_same('Orders', $unnamed['place'], 'the records of a screen count together');
-	pg_assert_same(array('claude', 'Goes on', 4, 200), array($continued['assistant'], $continued['title'], $continued['lines'], $continued['at']), 'its newest name, the lines of its parts together');
+	pg_assert_same(array('claude', 'The first', 4, 200), array($continued['assistant'], $continued['title'], $continued['lines'], $continued['at']), 'the name its parts were given, their lines together');
 }
 
 function test_assistant_conversations_parts_are_spans_oldest_first()
@@ -70,7 +70,7 @@ PHP
 	pg_assert_same(array(array(7, 1, 10), array(8, 11, 20), array(7, 31, 4294967295)), $run['now'], 'the conversation of now goes on from a kept one');
 	pg_assert_same(array(array(8, 21, 4294967295)), $run['empty'], 'its open part is there with no line yet');
 	pg_assert_same(array(array('now-7'), array('4', '3'), ''), $run['list'], 'what now goes on from is no row of its own');
-	pg_assert_same('Goes on', $run['one'], 'one that goes on keeps the name it had');
+	pg_assert_same('The first', $run['one'], 'one that goes on keeps the name it had');
 	pg_assert_same(null, $run['none']);
 	pg_assert_same(array(array(8, 11, 20)), $run['itself'], 'a row that names itself ends the walk');
 	pg_assert_same(array(array(array(8, 11, 20)), array(array(8, 11, 20), array(7, 21, 30)), array('4', '3', '1')), $run['ring'], 'two rows that name each other end the walk, and neither hides both');
@@ -378,6 +378,41 @@ PHP
 	pg_assert_same('', $run['list'][2][3], 'no text is no name');
 	pg_assert_same(array_fill(0, 5, 'error'), $run['refused'], 'another person\'s, one of now, no key');
 	pg_assert_true($run['same'], 'and nothing is written');
+}
+
+function test_assistant_conversations_view_a_name_stays_while_it_goes_on()
+{
+	$run = assistant_conversations_test_search(<<<'PHP'
+$title = function ($key) use ($five) { return ws_conversation($five, $key)['title']; };
+// Kept 3 begins with a tag, so it has no name of its own.
+$out = array('before' => $title('3'));
+ws_conversation_continue($five, array('key' => '3'));
+$pdo->exec("INSERT INTO ws_messages (id, channel_id, body) VALUES (200, 7, 'Thank you')");
+$out['now'] = $title('now-7');
+$kept = (string) ws_talk_new($five, ws_channel(7))['era'];
+$out['kept'] = $title($kept);
+ws_conversation_note($five, array('key' => $kept));
+$out['note'] = db_value('SELECT title FROM ws_notes');
+$rename = function ($name) use ($five, $kept) { return ws_conversation_rename($five, array('key' => $kept, 'title' => $name))['data']['conversation']['title']; };
+$out['named'] = $rename('Shipping');
+// It goes on once more, then its name is emptied.
+ws_conversation_continue($five, array('key' => $kept));
+$pdo->exec("INSERT INTO ws_messages (id, channel_id, body) VALUES (220, 7, 'Again')");
+$kept = (string) ws_talk_new($five, ws_channel(7))['era'];
+$out['again'] = $title($kept);
+$rename = function ($name) use ($five, $kept) { return ws_conversation_rename($five, array('key' => $kept, 'title' => $name))['data']['conversation']['title']; };
+$out['emptied'] = $rename('');
+$out['found'] = array($find($five, 'Shipping'), array_column($find($five, 'again'), 0) === array($kept));
+echo json_encode($out);
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array('before' => 'Ship Order 1042 for @Zoë', 'now' => 'Ship Order 1042 for @Zoë', 'kept' => 'Ship Order 1042 for @Zoë', 'note' => 'Thank you', 'named' => 'Shipping', 'again' => 'Shipping',
+		'emptied' => 'Ship Order 1042 for @Zoë', 'found' => array(array(), true)), $run);
 }
 
 function test_assistant_conversations_view_a_line_shows_what_its_reader_may_see_today()

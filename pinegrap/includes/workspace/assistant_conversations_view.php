@@ -448,7 +448,11 @@ function ws_conversation_name_clean($title)
  */
 function ws_conversation_rename($viewer, $request)
 {
-    return ws_conversation_write($viewer, $request, "title = '" . e(ws_conversation_name_clean($request['title'] ?? '')) . "'");
+    $title = ws_conversation_name_clean($request['title'] ?? '');
+
+    // A name taken back goes from every part: one that an earlier part still
+    // carried would be shown and found again.
+    return ws_conversation_write($viewer, $request, "title = '" . e($title) . "'", $title === '');
 }
 
 /**
@@ -475,9 +479,10 @@ function ws_conversation_pin($viewer, $request)
  * @param array  $viewer
  * @param array  $request key
  * @param string $set     SQL, built from escaped values
+ * @param bool   $all     on every kept part of it
  * @return array a respond() answer: conversation (ws_conversation_shown())
  */
-function ws_conversation_write($viewer, $request, $set)
+function ws_conversation_write($viewer, $request, $set, $all = false)
 {
     $key = is_string($request['key'] ?? null) ? $request['key'] : '';
     $parts = ws_conversation_parts($viewer, $key);
@@ -487,7 +492,9 @@ function ws_conversation_write($viewer, $request, $set)
         return ws_conversation_missing();
     }
 
-    db("UPDATE ws_channel_eras SET " . $set . " WHERE id = '" . (int) $newest['era'] . "' AND channel_id = '" . (int) $newest['talk'] . "'");
+    foreach ($all ? $parts : array($newest) as $part) {
+        db("UPDATE ws_channel_eras SET " . $set . " WHERE id = '" . (int) $part['era'] . "' AND channel_id = '" . (int) $part['talk'] . "'");
+    }
 
     $avatars = array_map(function ($one) { return (string) ($one['avatar'] ?? ''); }, ws_assistants());
 
