@@ -110,6 +110,71 @@ function pg_booking_phone_contacts($phone)
 }
 
 /**
+ * pg_booking_phone_contacts() of several numbers. A few are asked one by one;
+ * for more every contact with a number is read once, as each question reads
+ * the whole table.
+ *
+ * @param string[] $phones
+ * @return array the number as pg_phone_search_national() writes it => contacts rows
+ */
+function pg_booking_phone_contacts_of(array $phones)
+{
+    $found = array();
+    // The last seven digits, however the number is written: a quick look
+    // before the exact comparison.
+    $ends = array();
+
+    foreach ($phones as $phone) {
+        $national = pg_phone_search_national((string) $phone);
+
+        if ($national !== '') {
+            $found[$national] = array();
+            $ends[substr($national, -7)] = true;
+        }
+    }
+
+    if (count($found) <= 5) {
+        foreach (array_keys($found) as $national) {
+            $found[$national] = pg_booking_phone_contacts((string) $national);
+        }
+
+        return $found;
+    }
+
+    $columns = pg_booking_phone_columns();
+    $after = 0;
+
+    do {
+        $rows = (array) db_items(
+            "SELECT id, first_name, last_name, company, " . implode(', ', $columns) . "
+            FROM contacts
+            WHERE (id > " . $after . ") AND ((" . implode(" <> '') OR (", $columns) . " <> ''))
+            ORDER BY id
+            LIMIT 5000");
+
+        foreach ($rows as $row) {
+            $after = (int) $row['id'];
+            $numbers = array();
+
+            foreach ($columns as $column) {
+                if (isset($ends[substr((string) preg_replace('/\D/', '', (string) $row[$column]), -7)])) {
+                    $numbers[pg_phone_search_national((string) $row[$column])] = true;
+                }
+            }
+
+            foreach (array_keys($numbers) as $national) {
+                // As many as pg_booking_phone_contacts() reads.
+                if (isset($found[$national]) && (count($found[$national]) < 200)) {
+                    $found[$national][] = $row;
+                }
+            }
+        }
+    } while (count($rows) === 5000);
+
+    return $found;
+}
+
+/**
  * The best fit of these contacts for a booking, the oldest of several. Pure.
  *
  * @param array $booking  name, email, phone

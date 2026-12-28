@@ -536,8 +536,9 @@ function pg_audience_text($value)
 /**
  * The SELECT of the ids of the contacts a rule set selects, with its values
  * as ? placeholders: array('sql' => ..., 'params' => array(...)), for
- * db_q($sql, $params). Pure: no query is run. A rule set with no condition
- * selects nobody.
+ * db_q($sql, $params). Only a rule about bookings runs a query here, for the
+ * bookings taken by phone (pg_audience_booked_by_phone()). A rule set with no
+ * condition selects nobody.
  *
  * @param mixed    $rules a rule set (cleaned here)
  * @param int|null $now   the time the day windows count back from
@@ -964,7 +965,8 @@ function pg_audience_sql_did($sub, $did, array $values, array &$params)
  * The contacts with a booking of a kind, or without one. A booking holds no
  * contact: it is of the contacts with its e-mail address, and of the contact
  * of the account it was made with when no contact has that address, as Edit
- * Booking's customer card is found. One with a phone number alone is nobody's.
+ * Booking's customer card is found. One without an address and an account is
+ * of the contact with its phone number and name (pg_audience_booked_by_phone()).
  * "Without" leaves out every contact of the address (pg_audience_sql_did()).
  * Both select nobody on a site with no booking and no service switched on.
  *
@@ -978,18 +980,57 @@ function pg_audience_sql_booked($where, $did, array $values, array &$params)
 {
     $on = pg_audience_bookings_on_sql();
     $params = array_merge($params, $values);
-    $by_address = ($did ? '' : 'NOT ') . "EXISTS (SELECT 1 FROM bookings WHERE bookings.email <> '' AND "
-        . pg_email_address_outer_sql('bookings.email', 'contacts.email_address', 'contacts.id') . ' AND ' . $where . ')';
+    // A contact without an address is not looked up: the database would read
+    // every booking without one for it, all those taken by phone.
+    $by_address = ($did ? "(contacts.email_address <> '' AND " : "(COALESCE(contacts.email_address, '') = '' OR NOT ")
+        . "EXISTS (SELECT 1 FROM bookings WHERE bookings.email <> '' AND "
+        . pg_email_address_outer_sql('bookings.email', 'contacts.email_address', 'contacts.id') . ' AND ' . $where . '))';
+    $phone_ids = pg_audience_booked_by_phone($where, $values);
     $by_account = pg_audience_sql_did("SELECT user.user_contact FROM bookings"
         . " INNER JOIN user ON user.user_id = bookings.user_id"
         . " LEFT JOIN contacts AS named ON " . pg_email_address_columns_sql('named.email_address', 'bookings.email') . " AND named.email_address <> ''"
         . " WHERE bookings.user_id <> 0 AND user.user_contact IS NOT NULL AND named.id IS NULL AND " . $where, $did, $values, $params);
 
-    if ($did) {
-        return '(' . $on . ' AND (' . $by_address . ' OR ' . $by_account . '))';
+    $parts = array($by_address, $by_account);
+
+    if ($phone_ids) {
+        $parts[] = pg_audience_sql_did(implode(', ', $phone_ids), $did, array(), $params);
     }
 
-    return '(' . $on . ' AND ' . $by_address . ' AND ' . $by_account . ')';
+    return '(' . $on . ' AND (' . implode($did ? ' OR ' : ' AND ', $parts) . '))';
+}
+
+/**
+ * The contacts with a booking of a kind that was taken by phone: without an
+ * e-mail address and without an account. Whose each is, Edit Contact's
+ * Bookings card answers (pg_contact_bookings_contact_ids()): the number and
+ * the whole name, never one of them alone.
+ *
+ * @param string $where  a test on bookings, with ? placeholders
+ * @param array  $values their values
+ * @return int[] contact ids, ascending
+ */
+function pg_audience_booked_by_phone($where, array $values)
+{
+    static $answers = array();
+
+    if (!pg_booking_ready()) {
+        return array();
+    }
+
+    $query = pg_db_bind("SELECT bookings.id, bookings.name, bookings.email, bookings.phone, bookings.user_id FROM bookings"
+        . " WHERE bookings.email = '' AND bookings.phone <> '' AND bookings.user_id = 0 AND " . $where, $values, 'escape');
+
+    // A pass over the contacts asks the same for each of its pages.
+    if (!isset($answers[$query])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_bookings.php');
+
+        $ids = array_keys(pg_audience_id_set(pg_contact_bookings_contact_ids((array) db_items($query))));
+        sort($ids);
+        $answers = array_slice($answers, -39, null, true) + array($query => $ids);
+    }
+
+    return $answers[$query];
 }
 
 /**
