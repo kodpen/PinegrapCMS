@@ -161,3 +161,33 @@ function test_site_keeper_publish_is_held_in_the_quiet_hours()
 	pg_assert_same('', $act('form', array(array('name' => 'complete', 'from' => true, 'to' => false))), 'taken off the site');
 	pg_assert_same('', $act('form', array(array('name' => 'answers', 'from' => null, 'to' => array('title' => 'x')))));
 }
+
+// A job's new record is a draft in whatever collection it is made: one writer, never complete, and no field that says so.
+function test_site_keeper_publish_a_new_record_is_a_draft()
+{
+	$write = pg_test_function_source('ws_change_write_record_new');
+	pg_assert_same(1, substr_count($write, 'pg_rec_new_write('));
+	pg_assert_true(strpos($write, "pg_rec_new_write($user, $got['form'], $got['fields'], $prepared, false, 'workspace'") !== false, 'complete is false');
+
+	$kind = ws_change_types()['record_new'];
+	pg_assert_same(false, isset($kind['fields']['complete']) || isset($kind['create']['complete']) || isset($kind['job']['complete']));
+	pg_assert_same('', ws_keeper_held_act(array('record_type' => 'record_new', 'action' => 'create', 'fields' => '[]')), 'so the quiet hours do not hold it');
+}
+
+// The second check reads the article, not that it is complete.
+function test_site_keeper_publish_the_second_check_reads_the_article()
+{
+	$rows = array(array('name' => 'title', 'data' => 'Paper'), array('name' => 'details', 'data' => str_repeat('Words "here". ', 400)), array('name' => 'summary', 'data' => ' '), array('name' => 'tags', 'data' => 'a'), array('name' => 'tags', 'data' => 'b'));
+	pg_assert_same(array('title', 'details', 'tags'), array_keys(ws_keeper_second_cut($rows, 40000)));
+	pg_assert_same("a\nb", ws_keeper_second_cut($rows, 40000)['tags']);
+
+	$cut = ws_keeper_second_cut($rows, 1000);
+	pg_assert_same(array('Paper', "a\nb"), array($cut['title'], $cut['tags']), 'the long body gives way');
+	pg_assert_contains('(cut here: the article goes on)', $cut['details']);
+	pg_assert_true(mb_strlen(json_encode($cut, JSON_UNESCAPED_UNICODE)) < 1200);
+
+	$text = ws_keeper_second_text(array('text' => 'Write.'), '', array(), array(5 => array('type' => 'form', 'article' => ws_keeper_second_cut($rows, WS_KEEPER_SECOND_CHARS - 4000))));
+	pg_assert_contains('"title": "Paper"', $text);
+	pg_assert_contains('judge the article', $text);
+	pg_assert_true(ws_keeper_second_text(array('text' => 'Write.'), '', array(), array(5 => array('type' => 'form', 'article' => ws_keeper_second_cut(array(array('name' => 'b', 'data' => str_repeat("<p>\"é\"</p>\n", 9000))), WS_KEEPER_SECOND_CHARS - 4000)))) !== '', 'a long one is still handed over');
+}

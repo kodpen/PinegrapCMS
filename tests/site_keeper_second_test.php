@@ -156,7 +156,7 @@ function test_site_keeper_second_what_the_quiet_hours_hold()
 {
 	$act = function ($type, $action = 'update', $fields = array('title' => 'x')) { return ws_keeper_held_act(site_keeper_second_test_change($type, $fields, $action)); };
 
-	pg_assert_same(array('publish', 'publish', 'publish', '', '', 'customer_mail', ''), array($act('page_publish'), $act('record_new', 'create'), $act('page_new', 'create', array('publish' => 1)),
+	pg_assert_same(array('publish', '', 'publish', '', '', 'customer_mail', ''), array($act('page_publish'), $act('record_new', 'create'), $act('page_new', 'create', array('publish' => 1)),
 		$act('page_new', 'create', array('publish' => 0)), $act('page_text'), $act('order', 'ship'), $act('stock')));
 
 	// No area of a duty holds an act that mails a customer; the step that

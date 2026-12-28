@@ -47,7 +47,8 @@ function ws_keeper_held_act($change)
         return ws_keeper_change_publishes($change) ? 'publish' : '';
     }
 
-    return (in_array($type, array('page_publish', 'record_new'), true) || (($type === 'page_new') && !empty(array_column((array) json_decode((string) $change['fields'], true), 'to', 'name')['publish']))) ? 'publish' : '';
+    // A new record is always a draft (ws_change_write_record_new()).
+    return (($type === 'page_publish') || (($type === 'page_new') && !empty(array_column((array) json_decode((string) $change['fields'], true), 'to', 'name')['publish']))) ? 'publish' : '';
 }
 
 /**
