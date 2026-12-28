@@ -256,6 +256,7 @@ function test_ws_ai_store_card_names_the_record()
 	pg_assert_same('Marmara', ws_ai_store_name_of($kinds['tax_zone'], 3, array('name' => 'Marmara')), 'a zone by its name');
 	pg_assert_same('Main St 1', ws_ai_store_name_of($kinds['verified_address'], 3, array('company' => '', 'address_1' => 'Main St 1')), 'the first name filled');
 	pg_assert_same('#9', ws_ai_store_name_of(array('names' => array()), 9, array('code' => 'ABCD-1234')), 'a gift card never by its code');
+	pg_assert_same(lang('Deleted record'), ws_ai_store_name_of($kinds['verified_address'], 9, null), 'one that is gone is no number');
 	pg_assert_same('', ws_ai_store_record_label('product', 9), 'another kind not here');
 	pg_assert_contains('ws_ai_store_card_type(', pg_test_function_source('ws_assist_up_change_label'), 'the card asks the kind');
 	pg_assert_contains('ws_ai_store_record_label(', pg_test_function_source('ws_assist_up_record_label'), 'and the name');
