@@ -18,7 +18,12 @@ description: Which reads leave the Site keeper's right "Publishes after reading 
 
 ## Whose titles are told?
 - Those of published records that only staff or the keeper wrote, by the proof of `site-keeper-site-text.md`, and the keeper's own drafts by its journal (`ws_keeper_site_texts($ids, true)`).
-- Being live proves nothing: a visitor's record of a public form is complete as it is sent. A record of any other hand comes as its number alone, so that one of them in a home does not close the right for every run.
+- Being live proves nothing: a visitor's record of a public form is complete as it is sent. A record of any other hand comes as its number, so that one of them in a home does not close the right for every run.
+
+## What of the articles of another hand?
+- Architect (2026-12-28): an article that cannot be proved the team's reaches the writer through the reader apart, title and text as facts with quotes (`site_keeper_articles_read.php`). So the keeper knows them also where an application or Pinegrap AI is set up.
+- The 10 newest published ones of the search, a visitor's too, once a run, in one call without tools. Read are the home's title (its own mark, or a field named title or subject) and its text field, each only where its public page shows it; never another answer of the form. A home that does not say its title gives none.
+- Its facts do not close the right. Without an answer the run goes on with the numbers. The duty's estimate counts one call more (`WS_KEEPER_SOURCE_TOKENS`).
 
 ## What closes it?
 - An article's text, a comment, a form entry, an order, a mail, a picture, a file, a search of all kinds, another form's posts, web search, an MCP server. They set `outside_else` of the job's config.
