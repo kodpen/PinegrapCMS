@@ -12,6 +12,7 @@ description: What the Site keeper keeps to when it writes (site_keeper_articles.
 
 ## Where may a link of an article lead?
 - To content any visitor finds (the site's content list, `site-content-reading.md`), to a product or group on sale, or to a file. "Include in site search" does not count (`site-content-unticked.md`). A page left out of the list, such as a login page, is refused as `unlisted`.
+- One function judges it whatever form the address has: `ws_keeper_content_at($item, $query)`. `pg_link_parse()` leaves the query out of `item`, so it is handed over: a post of the default design is `/blog-post?r=<code>`. Symptom before (#22937): no such post could be linked to.
 - Content in another language than the article's is refused as `language`. Turkish and English alone are told apart; a language that cannot be told is let through. A product has one address for every language.
 - A link that already stands in the record is kept as it is.
 

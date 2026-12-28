@@ -185,14 +185,32 @@ function ws_keeper_article_link($link, $language, $at)
 }
 
 /**
+ * The addresses of the content list a link may mean, the nearer first: a post
+ * named by its code in the query, then the page alone, which answers for
+ * every other query. A record page without its record is in no list. Pure.
+ *
+ * @param string $name  the path below the site
+ * @param string $query
+ * @return string[]
+ */
+function ws_keeper_content_addresses($name, $query)
+{
+    parse_str(str_replace('&amp;', '&', (string) $query), $asked);
+    $code = is_string($asked['r'] ?? null) ? trim($asked['r']) : '';
+
+    return ($code !== '') ? array($name . '?r=' . rawurlencode($code), $name) : array($name);
+}
+
+/**
  * What stands at an address of the site, as its content list has it; a
  * product, a group and a file have no language. Null for an address that is
  * not in the list.
  *
  * @param string $item  the path below the site (pg_link_parse())
+ * @param string $query the address's query, which may name a record
  * @return array|null language (null for none), title
  */
-function ws_keeper_content_at($item)
+function ws_keeper_content_at($item, $query = '')
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_content.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/short_link_answer.php');
@@ -205,7 +223,11 @@ function ws_keeper_content_at($item)
     }
 
     $folders = pg_site_content_folders();
-    $found = pg_site_content_at($folders, $name, false, 700);
+    $found = null;
+
+    foreach (ws_keeper_content_addresses($name, $query) as $address) {
+        $found = $found ?? pg_site_content_at($folders, $address, false, 700);
+    }
 
     if ($found) {
         $row = pg_site_content_present($found);

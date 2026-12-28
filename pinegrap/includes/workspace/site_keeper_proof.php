@@ -768,7 +768,9 @@ function ws_keeper_article_links_wrong($text, $own)
         }
 
         $language = ($language === null) ? pg_site_content_language(ws_keeper_plain($text)) : $language;
-        $why = ws_keeper_article_link($parsed['item'], $language, 'ws_keeper_content_at');
+        $why = ws_keeper_article_link($parsed['item'], $language, function ($item) use ($link) {
+            return ws_keeper_content_at($item, (string) parse_url($link, PHP_URL_QUERY));
+        });
 
         if ($why !== '') {
             return array('about' => $why, 'what' => $link);
@@ -940,9 +942,9 @@ function ws_keeper_unread_refused($job, $state, $name, $args)
             ws_keeper_unread_log($job, $unread, $change['type']);
             $said = array(
                 'record' => 'the record <#' . $unread['what'] . '> was not opened. Open it with read_record first, or leave it out.',
-                'unlisted' => 'the address ' . mb_substr($unread['what'], 0, 200) . ' is no content a visitor finds on the site. Take one from read_site kind site_content.',
-                'language' => 'the address ' . mb_substr($unread['what'], 0, 200) . ' is in another language than this text. Take one in its language from read_site kind site_content.',
-                'link'   => 'the address ' . mb_substr($unread['what'], 0, 200) . ' is not on the site for any visitor, nor one you read. Leave it out, or take one from read_site kind site_content.',
+                'unlisted' => 'the address ' . mb_substr($unread['what'], 0, 200) . ' is no content a visitor finds on the site. Leave it out, or take one from read_site kind site_content or read_posts, where you have them.',
+                'language' => 'the address ' . mb_substr($unread['what'], 0, 200) . ' is in another language than this text. Leave it out, or take one in its language from read_site kind site_content or read_posts, where you have them.',
+                'link'   => 'the address ' . mb_substr($unread['what'], 0, 200) . ' is not on the site for any visitor, nor one you read. Leave it out, or take one from read_site kind site_content or read_posts, where you have them.',
                 'embed'  => 'the text holds ' . mb_substr($unread['what'], 0, 80) . ', which runs, asks a visitor for something or brings another page in. Write it without; put a picture in by its own field.',
                 'number' => 'the number ' . $unread['what'] . ' names a record you did not read. Leave it out, or open the record that has it.',
                 'amount' => 'the amount ' . $unread['what'] . ' stands in nothing you read. Leave it out, or read the record that has it.',
