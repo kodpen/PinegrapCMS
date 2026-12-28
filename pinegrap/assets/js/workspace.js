@@ -63,13 +63,19 @@
     // page left open overnight "tomorrow" was still today. Counted from the
     // server's clock, so a wrong one on the computer changes nothing.
     if (CFG.today && CFG.now) {
-        (function (printed, ahead) {
+        (function (printed, reader, ahead) {
             Object.defineProperty(CFG, 'today', {
                 get: function () {
                     return siteDay(Date.now() + ahead, CFG.timezone, printed);
                 }
             });
-        })(CFG.today, CFG.now * 1000 - Date.now());
+            // The day where the reader is, by which a task is due "Today".
+            Object.defineProperty(CFG, 'reader_today', {
+                get: function () {
+                    return siteDay(Date.now() + ahead, CFG.reader_timezone || CFG.timezone, reader);
+                }
+            });
+        })(CFG.today, CFG.reader_today || CFG.today, CFG.now * 1000 - Date.now());
     }
 
     var S = CFG.strings || {};
@@ -11245,6 +11251,7 @@
         helpers.taskMenu = taskMenu;
         helpers.warningList = warningList;
         helpers.dateShown = dateShown;
+        helpers.today = function () { return CFG.reader_today; };
         // "Files": the writing box's upload, its card and its sizes.
         helpers.apiUpload = apiUpload;
         helpers.uploadCard = uploadCard;
@@ -17022,7 +17029,7 @@
             }
 
             var serial = self.homeSerial = (self.homeSerial || 0) + 1;
-            self.homeDay = CFG.today;
+            self.homeDay = CFG.today + CFG.reader_today;
 
             api('ws_home', { tables: homeTablesKept() }).then(function (data) {
                 if ((serial !== self.homeSerial) || (self.view !== 'home')) {
@@ -17470,13 +17477,15 @@
         // events (home.php) as the new dashboard's list rows: a time box
         // (the start hour, or "all day") in front of the title and its
         // span; the one going on now framed in the accent with its badge and
-        // a meeting's call to join, the ones over dimmed.
+        // a meeting's call to join, the ones over dimmed. The day is the site's;
+        // a reader on another one is told its date instead of "today".
         homeCalendar: function (data) {
-            var card = todayCard('calendar', t('home_calendar'), 'bi-calendar-event', 'S', 'team', CFG.urls.calendar || '', t('home_calendar_more'));
+            var title = data.calendar_date ? t('home_calendar_day').replace('{date}', data.calendar_date) : t('home_calendar');
+            var card = todayCard('calendar', title, 'bi-calendar-event', 'S', 'team', CFG.urls.calendar || '', t('home_calendar_more'));
             var items = data.calendar || [];
 
             if (!items.length) {
-                card.body.appendChild(el('p', 'pg-dash-item-none', t('home_calendar_empty')));
+                card.body.appendChild(el('p', 'pg-dash-item-none', t(data.calendar_date ? 'home_calendar_day_empty' : 'home_calendar_empty')));
                 return card.node;
             }
 
@@ -24589,6 +24598,12 @@
                         } else if (field.steps) {
                             value.appendChild(self.changeSteps(change, field));
                         } else if (field.html) {
+                            // The page or folder it pointed at before.
+                            if (field.was && field.from) {
+                                value.appendChild(el('span', 'ws-change-from', field.from));
+                                value.appendChild(icon('bi-arrow-right', 'ws-change-arrow'));
+                            }
+
                             // Records the change names: products, a parent group.
                             var chips = el('span', 'ws-change-to');
                             setHtml(chips, field.html);
@@ -31094,6 +31109,9 @@
             var argument = self.argument;
             var source = self.argumentSource(argument);
             var values = BOOT.command_values || {};
+            // A task's day counts from the reader's own today, the others from
+            // the site's (ws_command_suggestions()).
+            var dates = ((argument.entry.key === 'task') || (argument.entry.key === 'postpone')) ? (values.task_dates || values.dates) : values.dates;
             var typed = foldText(query);
             var first = query.charAt(0);
 
@@ -31134,7 +31152,7 @@
                         }
                     } else if (arg.suggest === 'dates') {
                         if ((first !== '~') && (first !== '!')) {
-                            rows = rows.concat(fixed(values.dates, 'bi-calendar-event'));
+                            rows = rows.concat(fixed(dates, 'bi-calendar-event'));
                         }
                     } else if (arg.suggest === 'estimates') {
                         if (!query) {
@@ -31158,7 +31176,7 @@
             }
 
             if (source === 'dates') {
-                show(fixed(values.dates, 'bi-calendar-event'));
+                show(fixed(dates, 'bi-calendar-event'));
                 return;
             }
 
@@ -33532,7 +33550,7 @@
             if (!self.channel) {
                 // Today was drawn on another day: its date, tasks and
                 // calendar are asked again.
-                if ((self.view === 'home') && self.homeDay && (self.homeDay !== CFG.today)) {
+                if ((self.view === 'home') && self.homeDay && (self.homeDay !== CFG.today + CFG.reader_today)) {
                     self.showHome(false);
                 }
 

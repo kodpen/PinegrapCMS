@@ -82,7 +82,7 @@ function ws_keeper_published_today($node_id, $now, $but = 0)
  */
 function ws_keeper_publish_why($duty, $today, $quiet_until)
 {
-    if ((int) $quiet_until > 0) {
+    if (((int) $quiet_until > 0) && empty($duty['at_night'])) {
         return 'quiet';
     }
 

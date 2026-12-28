@@ -89,6 +89,7 @@ function pg_return_exchange_sets(array $product_ids)
             products.enabled,
             products.selection_type,
             products.gift_card,
+            products.recurring,
             products.inventory,
             products.backorder,
             " . (pg_catalog_bin_ready() ? "products.recycled" : "0 AS recycled") . ",
@@ -123,6 +124,20 @@ function pg_return_exchange_buyable(array $row)
     }
 
     return (pg_return_exchange_left($row) !== 0) && !pg_preorder_full($row, pg_preorder_today());
+}
+
+/**
+ * Whether a variant can take the place of the returned product: it can be
+ * bought now, and it is no subscription in place of goods sold once, whose
+ * price is for goods that come again and whose exchange starts none.
+ *
+ * @param array $own the returned product's row of pg_return_exchange_sets()
+ * @param array $row the variant's
+ * @return bool
+ */
+function pg_return_exchange_offered(array $own, array $row)
+{
+    return pg_return_exchange_buyable($row) && (empty($row['recurring']) || !empty($own['recurring']));
 }
 
 /**
@@ -244,7 +259,7 @@ function pg_return_exchange_lines(array $lines, $order_id)
 
     foreach ($sets as $own_id => $set) {
         foreach ($set as $id => $row) {
-            if (($id !== $own_id) && pg_return_exchange_buyable($row)) {
+            if (($id !== $own_id) && pg_return_exchange_offered($set[$own_id] ?? array(), $row)) {
                 $offered[$own_id][$id] = $id;
                 $rows[$id] = $row;
             }
@@ -390,7 +405,7 @@ function pg_return_exchange_check(array $checked, array $lines, $sent, $order_id
 
         $row = $sets[$own_id][$wish] ?? null;
 
-        if (($row === null) || ($wish === $own_id) || !empty($lines[$id]['gift_card']) || !pg_return_exchange_buyable($row)) {
+        if (($row === null) || ($wish === $own_id) || !empty($lines[$id]['gift_card']) || !pg_return_exchange_offered($sets[$own_id][$own_id] ?? array(), $row)) {
             return $refuse(lang(array('string' => '{var:1}: the size or colour you chose cannot be bought now. Choose another one or "Money back".', 'vars' => array($name))));
         }
 

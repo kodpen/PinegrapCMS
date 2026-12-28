@@ -92,7 +92,7 @@ db::$con->exec('INSERT INTO marketplace_order_map VALUES (1, 6)');
 db::$con->exec('CREATE TABLE product_groups (id INT, display_type TEXT)');
 db::$con->exec("INSERT INTO product_groups VALUES (1, 'browse'), (2, 'select'), (3, 'select'), (4, 'select')");
 db::$con->exec('CREATE TABLE products_groups_xref (product INT, product_group INT, sort_order INT)');
-db::$con->exec('CREATE TABLE products (id INT, name TEXT, short_description TEXT, price INT, enabled INT, selection_type TEXT, gift_card INT, inventory INT, backorder INT, recycled INT, inventory_quantity INT)');
+db::$con->exec('CREATE TABLE products (id INT, name TEXT, short_description TEXT, price INT, enabled INT, selection_type TEXT, gift_card INT, inventory INT, backorder INT, recycled INT, inventory_quantity INT, recurring INT DEFAULT 0)');
 
 // The shirt's set: S (1), M (2), L (3, dearer), XL (4, sold out), XXL (5, off
 // sale), 3XL (6, in the bin), 4XL (7, sold out but on back order), 5XL (8,
@@ -104,8 +104,17 @@ foreach (array(
 	array(7, '4XL', 'Four', 1500, 1, 0, 1, 0), array(8, '5XL', 'Five', 2000, 1, 5, 0, 0), array(9, 'M-B', 'Medium', 2000, 1, 1, 0, 0),
 	array(20, 'MUG', 'Mug', 900, 1, 5, 0, 0), array(21, 'ONE', 'Alone', 900, 1, 5, 0, 0), array(30, 'CAP-R', 'Red cap', 700, 1, 5, 0, 0), array(31, 'CAP-B', 'Blue cap', 700, 1, 5, 0, 0),
 ) as $at => list($id, $name, $title, $price, $enabled, $stock, $backorder, $recycled)) {
-	db::$con->exec("INSERT INTO products VALUES (" . $id . ", '" . $name . "', '" . $title . "', " . $price . ", " . $enabled . ", 'quantity', 0, 1, " . $backorder . ", " . $recycled . ", " . $stock . ")");
+	db::$con->exec("INSERT INTO products (id, name, short_description, price, enabled, selection_type, gift_card, inventory, backorder, recycled, inventory_quantity) VALUES (" . $id . ", '" . $name . "', '" . $title . "', " . $price . ", " . $enabled . ", 'quantity', 0, 1, " . $backorder . ", " . $recycled . ", " . $stock . ")");
 	db::$con->exec('INSERT INTO products_groups_xref VALUES (' . $id . ', ' . (($id < 10) ? 2 : (($id === 20) ? 1 : (($id === 21) ? 3 : 4))) . ', ' . $at . ')');
+}
+
+// A refill sold once (50) and in rose (51), and as a subscription in two
+// shades (52, 53), all in one set.
+db::$con->exec("INSERT INTO product_groups VALUES (5, 'select')");
+
+foreach (array(50 => array(3000, 0), 51 => array(3200, 0), 52 => array(2500, 1), 53 => array(2500, 1)) as $id => list($price, $recurring)) {
+	db::$con->exec("INSERT INTO products VALUES (" . $id . ", 'R" . $id . "', 'Refill " . $id . "', " . $price . ", 1, 'quantity', 0, 1, 0, 0, 5, " . $recurring . ")");
+	db::$con->exec('INSERT INTO products_groups_xref VALUES (' . $id . ', 5, ' . $id . ')');
 }
 
 function line($id, $product, array $change = array())
@@ -156,6 +165,14 @@ db::$market = 'eu';
 $out['not_priceable'] = array_unique(array_column(pg_return_exchange_lines(array(line(11, 1)), 5)[0]['exchanges'], 'difference_text'));
 db::$market = '';
 db::$offers = array();
+
+$out['refills'] = array();
+
+foreach (array(50, 52) as $id) {
+	$out['refills'][$id] = array_column(pg_return_exchange_lines(array(line(11, $id)), 5)[0]['exchanges'], 'product_id');
+}
+
+$out['refill_wish'] = array(wish(array(11 => 1), array(11 => 52), array(11 => 50)), wish(array(11 => 1), array(11 => 53), array(11 => 52)));
 
 db::$ready = false;
 $out['before_update'] = array(pg_return_exchange_lines($lines, 5) === $lines, wish(array(11 => 1), array(11 => 2)), wish(array(11 => 1), array(11 => 0)));

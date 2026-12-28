@@ -2710,6 +2710,9 @@ function ws_flow_ai_propose($row, &$state, $args)
         $kept['snapshot']['converted'] = $converted;
     }
 
+    // First of its notes: the person's sum, where an amount misses it.
+    $kept['snapshot']['notes'] = array_merge($sums['doubts'], $kept['snapshot']['notes']);
+
     // A flow drafted again in the same answer takes the earlier one's place.
     $again = ws_flow_draft_again($drafts, $kept['snapshot']['data']['name'] ?? '', ($flow !== null) ? (int) $flow['id'] : 0, ($patch !== null) ? (array) $patch['touched'] : null);
 

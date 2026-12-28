@@ -257,6 +257,17 @@ function test_order_follow_names_settled_asks_the_refund_plan()
 		array(true, false, false, false, false, false, false, true, false, false, true, false, false, false), 'only a standing exchange order that left nothing, of goods that cost nothing too; what the buyer never paid is not left');
 }
 
+// 2,000.00 of goods with 1,700.00 received: 500.00 came back, 200.00 of it paid
+// the exchange order and the other 300.00 was never paid.
+function test_order_follow_names_a_rest_that_was_never_paid_is_settled()
+{
+	order_follow_names_test_check('require $pg_dir . "/includes/fn/return_exchange_order.php";
+		$ask = function ($left, $part) { $GLOBALS["plan"] = array("exchanged" => 20000, "estimate" => 50000, "rest" => 30000, "credit_remaining" => $left, "part" => $part, "order" => array("id" => 5)); return pg_return_exchange_settled(array("id" => 1, "exchange_order_id" => 6, "items" => array())); };
+		$part = array("received" => 170000, "kept" => 150000, "open" => 30000);
+		$out = array($ask(0, $part), $ask(1000, $part), $ask(0, null));',
+		array(true, false, false), 'nothing left to give back; money still left; an order paid in full');
+}
+
 // Returns 1 to 5 of order 5 (two lines of 100.00, ten pieces each) were all
 // exchanged; 6 follows it with 100.00 paid, 16 with 50.00 paid of 50.00.
 function test_order_follow_names_rows_are_answered_in_one_read()

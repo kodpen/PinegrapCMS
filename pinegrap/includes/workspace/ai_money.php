@@ -163,7 +163,63 @@ function ws_ai_money_in_base($kind, $name)
  */
 function ws_ai_money_text($minor, $currency = '', $symbols = null)
 {
-    return ws_order_money_out(array('charged_currency' => (string) $currency), (int) round((float) $minor), $symbols);
+    $text = ws_order_money_out(array('charged_currency' => (string) $currency), (int) round((float) $minor), $symbols);
+
+    return $text . (((string) $currency !== '') ? ws_ai_money_code((string) $currency, $symbols) : '');
+}
+
+/**
+ * The code to write after an amount whose currency has the sign of the
+ * store's own ("$100.00 CAD" where the store sells in USD): alone it would be
+ * told as the store's. Pure when the signs are given.
+ *
+ * @param string     $currency
+ * @param array|null $symbols  code => symbol; null reads the store's currencies
+ * @param string     $base     the store's own code, '' for this store's
+ * @return string ' CAD', or '' where the sign tells it
+ */
+function ws_ai_money_code($currency, $symbols = null, $base = '')
+{
+    $currency = pg_order_currency_code($currency);
+    $base = pg_order_currency_code(($base !== '') ? $base : (defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : ''));
+
+    if (($currency === '') || ($base === '') || ($currency === $base)) {
+        return '';
+    }
+
+    if ($symbols === null) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency.php');
+        $symbols = array_map(function ($row) {
+            return $row['symbol'];
+        }, ws_change_currencies());
+    }
+
+    $own = trim((string) ($symbols[$currency] ?? ''));
+
+    return (($own !== '') && ($own === trim((string) ($symbols[$base] ?? '')))) ? ' ' . $currency : '';
+}
+
+/**
+ * An account's credit limit as Edit Account means it: none, or the amount.
+ *
+ * @param mixed $minor
+ * @return mixed
+ */
+function ws_ai_money_limit($minor)
+{
+    return !is_numeric($minor) ? $minor : (((int) $minor > 0) ? ws_ai_money_text($minor) : lang('No limit'));
+}
+
+/**
+ * Who owes whom by an account's balance, as Edit Account says it. Pure but
+ * for lang().
+ *
+ * @param int $balance
+ * @return string '' for a balance of nothing
+ */
+function ws_ai_money_side($balance)
+{
+    return ((int) $balance > 0) ? lang('owes you') : (((int) $balance < 0) ? lang('you owe') : '');
 }
 
 /**
@@ -301,7 +357,12 @@ function ws_ai_money_tell($node, $kind, $currency = '', $text = 'ws_ai_money_tex
                 continue;
             }
 
-            $out[$name] = call_user_func($text, $value, $in);
+            $out[$name] = (($kind === 'accounts') && ($name === 'credit_limit') && ((int) $value === 0)) ? ws_ai_money_limit(0) : call_user_func($text, $value, $in);
+
+            // A minus alone does not tell who owes whom.
+            if (($kind === 'accounts') && in_array($name, array('balance', 'balance_fc'), true) && (ws_ai_money_side($value) !== '')) {
+                $out[$name . '_side'] = ws_ai_money_side($value);
+            }
 
             if (ws_ai_money_written($kind, $name)) {
                 $out[$name . '_minor'] = $value;
@@ -361,7 +422,7 @@ function ws_ai_money_fields($type, $fields, $types = null)
         }
 
         if (($kind === 'money') && is_numeric($value)) {
-            $out[$name] = ws_ai_money_text($value);
+            $out[$name] = (($type === 'erp_account') && ($name === 'credit_limit')) ? ws_ai_money_limit($value) : ws_ai_money_text($value);
             $out[$name . '_minor'] = (int) $value;
         } elseif (($kind === 'market_prices') && is_array($value) && $value) {
             $out[$name] = ws_ai_money_markets($value);
@@ -491,9 +552,11 @@ function ws_ai_money_rows($answer)
  * @param string $type
  * @param array  $fields   {name, from, to} rows, field => value, or a bulk rule
  * @param array|null $types ws_change_types(), read here when left out
+ * @param int    $record_id the record it is about, for the currency of its
+ *                          amounts
  * @return array
  */
-function ws_ai_money_card($type, $fields, $types = null)
+function ws_ai_money_card($type, $fields, $types = null, $record_id = 0)
 {
     // A payment by the rows of its card (change_erp_payment.php).
     if (($type === 'erp_invoice') && in_array('cash_account_id', array_column($fields, 'name'), true)) {
@@ -551,12 +614,27 @@ function ws_ai_money_card($type, $fields, $types = null)
             continue;
         }
 
+        // The fields of one action, as an order's payment, have a list of
+        // their own.
+        $field = $known[is_scalar($name) ? (string) $name : ''] ?? (ws_change_field($types[$type] ?? array('fields' => array()), (string) $name) ?? array());
+
         foreach (array('from', 'to') as $side) {
             if (!isset($row[$side])) {
                 continue;
             }
 
-            if ($money($name)) {
+            if (($type === 'order') && ($field[0] ?? '') === 'money') {
+                $fields[$key][$side] = is_numeric($row[$side]) ? ws_change_show('order', (string) $name, $row[$side], 300, (int) $record_id) : $row[$side];
+            } elseif (($name === 'base_rates') && is_array($row[$side])) {
+                $fields[$key][$side] = ws_ai_money_steps($row[$side]);
+            } elseif (is_array($row[$side]) && ((($type === 'offer') && ($kind === 'objects')) || ($kind === 'price_rules'))) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency.php');
+                $fields[$key][$side] = ws_change_currency_walk($type, (string) $name, $field, $row[$side], function ($minor) {
+                    return ws_ai_money_text($minor);
+                });
+            } elseif (($type === 'erp_account') && ($name === 'credit_limit')) {
+                $fields[$key][$side] = ws_ai_money_limit($row[$side]);
+            } elseif ($money($name)) {
                 $fields[$key][$side] = $say($row[$side], '');
             } elseif (is_array($row[$side]) && $row[$side] && ($kind === 'market_prices')) {
                 $fields[$key][$side] = ws_ai_money_markets($row[$side]);
@@ -567,6 +645,36 @@ function ws_ai_money_card($type, $fields, $types = null)
     }
 
     return $fields;
+}
+
+/**
+ * What a field of a stored card is told with: the value it proposes, of a
+ * deletion the one the record had, a choice and a yes or no by the word the card writes, a list of plain values
+ * one after the other, anything else as it is kept.
+ *
+ * @param mixed  $value a {name, from, to} row, or a value
+ * @param string $type  the card's kind
+ * @param string $name  the field
+ * @return string
+ */
+function ws_ai_money_card_value($value, $type = '', $name = '')
+{
+    if (is_array($value) && array_key_exists('to', $value)) {
+        $value = $value['to'] ?? ($value['from'] ?? '');
+    }
+
+    $kind = ws_change_types()[$type] ?? null;
+    $field = ($kind !== null) ? ws_change_field($kind, $name) : null;
+
+    if (is_scalar($value) && in_array($field[0] ?? '', array('enum', 'bool'), true) && ((string) $value !== '')) {
+        return (string) ws_change_show($type, $name, $value);
+    }
+
+    if (is_array($value) && $value && (array_keys($value) === range(0, count($value) - 1)) && (array_filter($value, 'is_scalar') === $value)) {
+        return implode(', ', array_map('strval', $value));
+    }
+
+    return is_scalar($value) ? (string) $value : (string) json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 }
 
 /**

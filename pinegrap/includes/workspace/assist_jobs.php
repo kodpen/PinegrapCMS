@@ -213,6 +213,21 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
     // of a person every time is done at once where it is named there.
     $keeper = ws_keeper_job_is($job);
     $duty = $keeper ? ws_keeper_job_duty($job) : null;
+    $publishes = $duty && $change && ws_keeper_after_web_publishes($duty, $job, $type, $action, $id, (array) $fields);
+
+    // Its own new article or page, by the right that names the place.
+    if ($publishes) {
+        $duty['tier3'][] = 'form.update.complete';
+        $facts = array('inside' => true, 'may_publish' => true, 'tier3_box' => true) + $facts;
+    }
+
+    // A page's draft of this duty, of an earlier run too while nobody touched
+    // it, counts by where it will stand.
+    if ($duty && ($type === 'page_publish') && !empty($config['publish']) && (!$facts['inside'] || !$facts['may_publish'])
+        && ($facts['may_publish'] || ws_keeper_after_web_draft($job, $id))) {
+        $facts = array('inside' => ws_keeper_after_web_inside($duty, $id), 'may_publish' => true) + $facts;
+    }
+
     $allowed = $keeper ? ws_keeper_gate_allows($duty, $type, $action, array_map('strval', (array) $fields), $area, $types) : '';
 
     // Undone by people in two runs of the duty (site_keeper_lesson.php).
@@ -227,7 +242,7 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
 
     // A job that knows words from outside publishes nothing by itself, the
     // Site keeper's included.
-    if ($facts['publishes'] && $facts['may_publish'] && !$facts['person']) {
+    if ($facts['publishes'] && $facts['may_publish'] && !$facts['person'] && !$publishes) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
         $facts['person'] = ws_outside_words_read($job);
     }
@@ -438,9 +453,10 @@ function ws_assist_memory_text($entries, $max)
  *
  * @param array $actor
  * @param array $memory  ws_step_assist_normalize() memory
+ * @param int   $limit   the records of a tag at most, of those they may read
  * @return array[] id, channel_id, title, text
  */
-function ws_assist_memory_entries($actor, $memory)
+function ws_assist_memory_entries($actor, $memory, $limit = WS_ASSIST_MEMORY_RECORDS_MAX)
 {
     $kind = (string) ($memory['kind'] ?? 'none');
 
@@ -454,10 +470,32 @@ function ws_assist_memory_entries($actor, $memory)
         $rows = (array) db_items("SELECT * FROM ws_channel_memory WHERE channel_id = 0 AND " . ws_memory_shared_sql() . " AND " . $live . " ORDER BY pinned DESC, updated_at DESC, id DESC LIMIT 200");
     } elseif ($kind === 'tag') {
         $tag = (string) ($memory['tag'] ?? '');
-        $rows = array_filter((array) db_items("SELECT * FROM ws_channel_memory WHERE FIND_IN_SET('" . e($tag) . "', REPLACE(tags, ' ', '')) AND " . ws_memory_shared_sql() . " AND " . $live . "
-            ORDER BY (channel_id = 0) DESC, pinned DESC, updated_at DESC, id DESC LIMIT 200"), function ($row) use ($tag) {
-            return in_array($tag, ws_memory_tags((string) $row['tags']), true);
-        });
+        $ids = array();
+        $open = array();
+
+        // Who may read a record and whether it holds this very tag are asked
+        // before the records are counted, or the others would take the places
+        // of the ones to hand over: the column's collation finds a tag that
+        // differs by its accents alone too. The texts are read of those left.
+        foreach ((array) db_items("SELECT id, channel_id, tags FROM ws_channel_memory WHERE FIND_IN_SET('" . e($tag) . "', REPLACE(tags, ' ', '')) AND " . ws_memory_shared_sql() . " AND " . $live . "
+            ORDER BY (channel_id = 0) DESC, pinned DESC, updated_at DESC, id DESC") as $row) {
+            $channel_id = (int) $row['channel_id'];
+
+            if (!isset($open[$channel_id])) {
+                $open[$channel_id] = ws_memory_can_read($actor, array('channel_id' => $channel_id));
+            }
+
+            if ($open[$channel_id] && in_array($tag, ws_memory_tags((string) $row['tags']), true)) {
+                $ids[] = (int) $row['id'];
+
+                if (count($ids) >= (int) $limit) {
+                    break;
+                }
+            }
+        }
+
+        $held = $ids ? array_column((array) db_items("SELECT * FROM ws_channel_memory WHERE id IN (" . implode(', ', $ids) . ")"), null, 'id') : array();
+        $rows = array_values(array_intersect_key(array_replace(array_flip($ids), $held), $held));
     } else {
         $rows = array();
 
@@ -1538,8 +1576,11 @@ function ws_assist_job_start($run, $step, $node, $actor, $action)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_single_wakes.php');
     $woken = (strpos((string) ($run['start_key'] ?? ''), 'wake:') === 0) && ws_site_keeper_wake_marks((int) $run['id']);
     $graph = ws_flow_run_graph($run);
-    $config += array_filter(array('outside_words' => (!empty(json_decode((string) $before['config'], true)['outside_words']) || $woken
+    $tried = (array) json_decode((string) $before['config'], true);
+    $config += array_filter(array('outside_words' => (!empty($tried['outside_words']) || $woken
         || ws_outside_words_start($run, ws_flow_run_context($run), $graph, (string) ($node['config']['instruction'] ?? ''), $list ? (string) (ws_assist_sources($actor)[$config['source']]['type'] ?? 'none') : '')) ? 1 : 0));
+    // Those of the try before were a listed web page's alone, or not.
+    $config += (!empty($config['outside_words']) && (empty($tried['outside_words']) || !empty($tried['outside_else']))) ? array('outside_else' => 1) : array();
 
     // The Site keeper's run: its duty, the permission it began under, its wake.
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_run.php');
@@ -2037,7 +2078,8 @@ function ws_assist_start($row, $asker, $logs = true)
     // What earlier runs left for a person, beside the wake's own brief.
     if ($keeper && !$mends) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_waiting.php');
-        $brief .= ws_keeper_wake_brief($job, $keeper_told) . ws_keeper_waiting_brief(ws_keeper_waiting(), (string) $job['node_id'], ws_keeper_waiting_max(pg_config_text(WS_KEEPER_WAITING_ROW)));
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_twins.php');
+        $brief .= ws_keeper_wake_brief($job, $keeper_told) . ws_keeper_waiting_brief(ws_keeper_waiting_titled(ws_keeper_waiting()), (string) $job['node_id'], ws_keeper_waiting_max(pg_config_text(WS_KEEPER_WAITING_ROW)));
     }
 
     $told = strlen($brief);
@@ -2086,7 +2128,7 @@ function ws_assist_start($row, $asker, $logs = true)
         if ($keeper) {
             // No more of a customer than its own read_record gives.
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_customers.php');
-            $fields = ws_keeper_answer($row, 'read_record', array('type' => (string) $item['record_type']), $fields);
+            $fields = ws_keeper_answer($row, 'read_record', array('type' => (string) $item['record_type'], 'id' => (int) $item['record_id']), $fields);
         }
 
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_record_note.php');
@@ -2220,7 +2262,7 @@ function ws_assist_tool_run($row, &$state, $name, $args)
 
         // What the Site keeper itself wrote, or only staff did, is not from outside.
         if (!ws_keeper_own_opened($job, $name, (array) $args) && !ws_keeper_site_read($job, $name, $args)) {
-            ws_outside_words_mark($job);
+            ws_outside_words_mark($job, !ws_keeper_after_web_reads($job, $name, (array) $args));
         }
     }
 
@@ -2344,6 +2386,18 @@ function ws_assist_tool_run($row, &$state, $name, $args)
 
             if ($fields === null) {
                 return array('error' => 'fields is a JSON object of field => value.');
+            }
+
+            // A Site keeper's run that knows words from outside takes nothing
+            // away from visitors; ws_keeper_rows_kept() asks once more.
+            if (pg_user_id_is_keeper($job['actor_id'])) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_waiting.php');
+
+                if (ws_keeper_away_refused($job, $type, $action, $id, $fields)) {
+                    ws_assist_log((int) $job['id'], 'not_done', array('why' => 'away', 'names' => array()));
+
+                    return array('error' => 'Refused: this run read words from outside the team, so it does not propose to delete, unpublish, switch off or move away what visitors see. Name it in your answer instead, and go on.');
+                }
             }
 
             // Every field of the call is held to the job's permission.

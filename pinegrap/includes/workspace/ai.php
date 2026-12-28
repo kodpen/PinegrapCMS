@@ -1987,6 +1987,7 @@ function ws_ai_step($row)
     // rest: every tool's schema is read again at every step.
     $tools = ws_ai_tools_offered($row, $state);
     $tools = ws_ai_answer_rest_told($tools);
+    $tools = ws_talk_added_answer_tool($tools, $state);
 
     $response = ws_ai_http('POST', '/chat/completions', array(
         'model'       => $model,
@@ -2852,6 +2853,10 @@ function ws_ai_quota_close($row, $reason)
     $text = ws_ai_written_answer($state);
     // Or the one sent back for one chain (ws_ai_finish_answer()).
     $text = ($text !== '') ? $text : (string) ($state['chain_apart']['answer'] ?? '');
+    // With what was held back as it proposed nothing.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_added.php');
+    $text = ws_talk_added_answer_whole($text, $state);
+    $text = ($text !== '') ? $text : (string) ($state['answer_held'] ?? '');
 
     if ($text !== '') {
         $agreed = ws_ai_new_agreed($row, $state, $text);
@@ -2930,6 +2935,8 @@ function ws_ai_final($row, $state, $model)
     }
 
     $text = ws_ai_strip_text_calls(ws_ai_text_answer(ws_ai_clean((string) ($response['json']['choices'][0]['message']['content'] ?? ''))));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_added.php');
+    $text = ws_talk_added_answer_whole($text, $state);
 
     if (($text === '') && !empty($state['proposals']) && (!empty($state['proposals']['pages']) || !empty($state['proposals']['changes']) || !empty($state['proposals']['tasks']) || !empty($state['proposals']['scheduled']) || !empty($state['proposals']['flows']))) {
         $text = ((int) ($row['assist_job_id'] ?? 0) > 0) ? lang('The changes are on the work card.') : ws_ai_proposed_line($state);
@@ -2986,6 +2993,8 @@ function ws_ai_final($row, $state, $model)
 function ws_ai_finish_answer($row, $state, $text, $steps, $content = '', $call_id = '', $said = null, $echo = array())
 {
     $text = ws_ai_strip_text_calls($text);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_added.php');
+    $text = ws_talk_added_answer_whole($text, $state);
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_request_asks.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_chain_apart.php');
 
@@ -3060,11 +3069,13 @@ function ws_ai_finish_answer($row, $state, $text, $steps, $content = '', $call_i
         // back once from fail are an answer or a question.
         $result = array('ok' => false, 'error' => 'Nothing was proposed, so the page stays as it is. If the request asks for a change, make it with the page tools first (page_set, page_css, page_replace, page_insert, page_remove, page_rewrite), then call answer again. If it asks for none (a question, a look, a check), or you must ask the person something first, call answer again with your words. Call fail only when a change that is asked for cannot be done.');
         $state['page_nudged'] = 1;
+        ws_talk_added_answer_hold($state, $text);
     } elseif (!empty($state['design_page']) && empty($state['proposals']['pages']) && empty($state['page_nudged']) && $room) {
         // A channel request that names a page, answered without a proposal:
         // words and code alone change nothing on the page.
         $result = array('ok' => false, 'error' => 'Nothing was proposed for page ' . (int) $state['design_page'] . ', which is shown above. If the request asks to change it, change it with the page tools (page_set, page_css, page_replace, page_insert, page_remove, page_rewrite) using the data-pg ids and the classes shown, then call answer again. Otherwise call answer again with your words.');
         $state['page_nudged'] = 1;
+        ws_talk_added_answer_hold($state, $text);
     } elseif ($looked !== '') {
         $result = array('ok' => false, 'error' => $looked);
     } elseif (empty($state['proposals']['tasks']) && empty($state['proposals']['scheduled']) && empty($state['proposals']['flows']) && empty($state['task_nudged']) && ((int) ($row['note_id'] ?? 0) === 0) && ((int) ($row['task_id'] ?? 0) === 0) && ((int) ($row['assist_job_id'] ?? 0) === 0) && empty($state['design'])
@@ -3145,7 +3156,8 @@ function ws_ai_proposed_words($text, $state)
         return $text;
     }
 
-    if (mb_strlen(trim((string) $text)) <= 240) {
+    // After a line written meanwhile the words answer more than the change.
+    if ((mb_strlen(trim((string) $text)) <= 240) && empty($state['taken'])) {
         return ws_ai_proposed_line($state);
     }
 
@@ -4893,6 +4905,11 @@ function ws_ai_propose_bulk($row, &$state, $args)
         return $said;
     }
 
+    // The line of its card, as ws_change_card_warns() tells it of one record.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_card_warning.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency_doubt.php');
+    $doubt = ws_change_currency_doubt_line(array('request_id' => (int) ($row['id'] ?? 0), 'record_type' => $bulk['type'], 'action' => 'bulk'), $checked['spec']);
+
     return array(
         'ok'      => true,
         'matched' => $checked['matched'],
@@ -4901,7 +4918,7 @@ function ws_ai_propose_bulk($row, &$state, $args)
         'note'    => ((($bulk['action'] ?? '') === 'create')
             ? 'Proposed, not done: it makes ' . $checked['matched'] . ' new ' . (($bulk['type'] === 'variant_set') ? 'variant products' : 'products') . ', off sale unless a row sets enabled, when the person who asked applies it. Then call answer, saying what you propose and how many products it makes.'
             : 'Proposed, not done: it reaches ' . $checked['matched'] . ' records' . (($page['of'] > 0) ? ', of the ' . $page['of'] . ' that match,' : '') . ' and the person who asked applies it. Then call answer, saying what you propose and how many records it reaches.') . $told,
-    ) + ws_off_sale_told(array(array('action' => 'bulk', 'fields' => $checked['spec'])), $asker);
+    ) + ws_off_sale_told(array(array('action' => 'bulk', 'fields' => $checked['spec'])), $asker) + ws_change_card_warns_told(($doubt === '') ? array() : array($doubt));
 }
 
 /**

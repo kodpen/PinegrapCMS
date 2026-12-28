@@ -218,17 +218,32 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawals.php');
 // when the file has no such column), or false when the cell is no reason
 // there is. "0" and "none" take the reason off; an empty cell is left empty,
 // which leaves the product as it is, the rule of every column. 'none' stands
-// in the row for that, as an empty cell is not written.
-function pg_products_import_withdrawal_row($row, $position)
+// in the row for that, as an empty cell is not written. $selection_type is
+// the kind the product has after the row: "purchase" is for "donation" alone.
+function pg_products_import_withdrawal_row($row, $position, $selection_type = '')
 {
     if (($position === false) || !isset($row[$position])) {
         return $row;
     }
 
     $cell = strtolower(trim((string) $row[$position]));
-    $row[$position] = in_array($cell, array('0', 'none'), true) ? 'none' : pg_withdrawal_exempt_code($cell);
+    $row[$position] = in_array($cell, array('0', 'none'), true) ? 'none' : pg_withdrawal_exempt_code($cell, $selection_type);
 
     return ($row[$position] === null) ? false : $row;
+}
+
+// The kind a row's product has after the import, asked only where the cell
+// says "purchase": the row's own selection_type cell, else the stored one,
+// '' for a new product, whose kind is then no donation.
+function pg_products_import_withdrawal_kind($row, $position, $kind_position, $name)
+{
+    if (($position === false) || (strtolower(trim((string) ($row[$position] ?? ''))) !== 'purchase')) {
+        return '';
+    }
+
+    $kind = ($kind_position === false) ? '' : strtolower(trim((string) ($row[$kind_position] ?? '')));
+
+    return ($kind !== '') ? $kind : (string) db_value("SELECT selection_type FROM products WHERE name = '" . e($name) . "'");
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_pictures.php');

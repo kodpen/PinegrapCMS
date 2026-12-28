@@ -103,8 +103,10 @@ function ws_keeper_plan_difference($old, $new)
         if (!$was) {
             $say('duty', $duty);
 
-            if ($duty['outside_texts']) {
-                $say('outside_texts', $duty);
+            foreach (array('after_web', 'at_night', 'outside_texts') as $key) {
+                if ($duty[$key]) {
+                    $say($key, $duty);
+                }
             }
 
             foreach ($duty['touch'] as $about) {
@@ -145,7 +147,7 @@ function ws_keeper_plan_difference($old, $new)
             $say('template', $duty, $duty['template']);
         }
 
-        foreach (array('publish', 'outside_texts', 'web_search') as $key) {
+        foreach (array('publish', 'after_web', 'at_night', 'outside_texts', 'web_search') as $key) {
             if ($duty[$key] && !$was[$key]) {
                 $say($key, $duty);
             }
@@ -202,7 +204,7 @@ function ws_keeper_named($about)
     $about = (string) $about;
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/watch_reads.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_guards.php');
-    $own = array('publish' => lang('Publishing'), 'outside_texts' => lang('May change the site, answer and publish after reading from outside'), 'web' => lang('Web addresses'), 'web_search' => lang('Web search')) + ws_watch_labels() + ws_keeper_touch_topics();
+    $own = array('publish' => lang('Publishing'), 'after_web' => lang('Publishes after reading the web'), 'at_night' => lang('Publishes in the quiet hours too'), 'outside_texts' => lang('May change the site, answer and publish after reading from outside'), 'web' => lang('Web addresses'), 'web_search' => lang('Web search')) + ws_watch_labels() + ws_keeper_touch_topics();
 
     if (isset($own[$about])) {
         return $own[$about];
@@ -271,6 +273,12 @@ function ws_keeper_note_text($note)
 
         case 'person':
             return lang(array('string' => '{var:1}: left out, as only a person turns it on.', 'vars' => $about));
+
+        case 'later':
+            return lang(array('string' => '{var:1}: left out, as the Site keeper cannot do this yet.', 'vars' => $about));
+
+        case 'place':
+            return lang(array('string' => '{var:1}: left out, as the duty does not name the collection or folder.', 'vars' => $about));
 
         case 'idle':
             return lang(array('string' => '{var:1}: left out, as nothing is changed there.', 'vars' => $about));
@@ -396,6 +404,12 @@ function ws_keeper_difference_text($viewer, $item, $assistant = '')
 
         case 'publish':
             return lang('It may publish');
+
+        case 'after_web':
+            return lang('It may publish what it wrote itself, also after reading the web');
+
+        case 'at_night':
+            return lang('It may publish in the quiet hours too');
 
         case 'outside_texts':
             return lang('May change the site, answer and publish after reading from outside');

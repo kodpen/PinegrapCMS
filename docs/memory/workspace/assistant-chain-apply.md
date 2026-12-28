@@ -5,6 +5,7 @@ description: How a chain of proposed changes is proposed, checked and applied st
 
 ## How is a chain proposed?
 - `propose_change` with action `chain`, or the parameter `chain` of `workspace.changes.propose`, its task twin, a job's route and an assistant's answer (#21577), where neither `changes` nor `chain` alone is required: two to eight changes, written in one transaction or none (`change_chain_steps.php`). One chain an answer (a second: assistant-chain-second-record.md); its steps count in the ten changes of an answer.
+- No step on what an earlier step deletes.
 - Never a step: a bulk card, a kind that is a person's alone, a deletion for good, a receipt with direction `payment`, a password link (`ws_change_chain_kept_out()`).
 - The channel route's tool is 4,027 bytes with every kind there is (2026-12-26); `tests/change_kinds_text_test.php` keeps it under 4,036. A new word there is paid for by another; a site without every module shows a smaller figure.
 
