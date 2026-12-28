@@ -338,7 +338,7 @@ function test_provider_keys_alert_names_the_service()
 		}
 	}
 
-	pg_assert_same(7, $found);
+	pg_assert_same(8, $found);
 }
 
 function test_provider_keys_card_page_sends_the_customer_to_the_shop()
