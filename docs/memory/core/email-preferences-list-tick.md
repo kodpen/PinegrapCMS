@@ -28,7 +28,9 @@ module: email_preference_lists, form_subscription
 - A guest's newsletter form makes a new contact that starts at 1, as before.
 
 ## What else changed on the page?
-- A list's description is the site owner's own note and is not shown; an older tree's binding to it prints nothing.
+- Nothing in a list's text. It is shown under or beside the list's name on both layouts, escaped, as 2026.4.10 showed it and as the box's label on the contact group says; #19733 had hidden it (architect 2026-12-28, #22657).
+- A list without a text leaves no line, in an older tree that holds `^^__group_description^^` with no condition too (`_pg_email_preferences_drop_text()`). Row flag: `group_has_description`.
+- The shipped designs make their list with one text for the customer, "Our news by e-mail. You can leave this list at any time."; a list already on the site keeps its own.
 - The notice names the lists that were switched on together with campaign e-mails.
 
 Tests: `tests/email_preferences_list_tick_test.php`.

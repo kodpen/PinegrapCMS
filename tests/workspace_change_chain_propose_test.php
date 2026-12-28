@@ -126,8 +126,9 @@ function ws_order_ship_load() { }
 function ws_order_ship_refusal() { return ""; }
 function pg_order_ship_mark_read($id, $address) { return array("offered" => true); }
 function pg_returns_ready() { return true; }
-function pg_return_staff_open($id, $type, $today) { return array("deliveries" => array(array("breach" => "window", "lines" => array(array("id" => 11, "name" => "Mug", "returnable" => 2), array("id" => 12, "name" => "Cup", "returnable" => 0)))), "unpaid" => false, "empty" => ""); }
+function pg_return_staff_open($id, $type, $today) { return array("deliveries" => array(array("breach" => "window", "lines" => array(array("id" => 11, "name" => "Mug", "event" => "Kennel: December 30", "returnable" => 2), array("id" => 12, "name" => "Cup", "returnable" => 0)))), "unpaid" => false, "empty" => ""); }
 function pg_return_staff_breach_text($breach) { return ($breach === "") ? "" : "Late."; }
+function pg_withdrawal_line_name($name, $event) { return ($event === "") ? $name : $name . " - " . $event; }
 take("change_return_open", array("ws_return_open_now"));
 function ws_order_money_now($id) { return array(array("step" => "paid")); }
 take("change_chain_order", array("ws_change_order_now", "ws_change_order_now_added"));
@@ -159,7 +160,7 @@ return array(
 		array('step' => 'waybill', 'label' => 'Waybill', 'state' => 'later', 'why_not' => 'The invoice comes first.'),
 		array('step' => 'ewaybill', 'label' => 'e-Delivery Note', 'state' => 'unavailable', 'why_not' => 'The e-Delivery Note is sent on the order\'s own screen, not from here.'),
 	), $whole['documents']);
-	pg_assert_same(array('possible' => true, 'deliveries' => array(array('lines' => array(array('order_item_id' => 11, 'product' => 'Mug', 'returnable' => 2)), 'late' => 'Late.'))), $whole['return'], 'what can come back, by the numbers a return is proposed with');
+	pg_assert_same(array('possible' => true, 'deliveries' => array(array('lines' => array(array('order_item_id' => 11, 'product' => 'Mug - Kennel: December 30', 'returnable' => 2)), 'late' => 'Late.'))), $whole['return'], 'what can come back, by the numbers a return is proposed with');
 	pg_assert_same(array($label, $money), $ran['out'][1]['documents'], 'an application without erp:read reads no document but the label, and the shop\'s money');
 	pg_assert_same(array($label, $money), $ran['out'][2]['documents'], 'nor does a person without the ERP');
 	pg_assert_false(isset($ran['out'][3]['can']) || isset($ran['out'][3]['propose']), 'whoever only reads the ERP is offered nothing');

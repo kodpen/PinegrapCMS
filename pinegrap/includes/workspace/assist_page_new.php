@@ -211,27 +211,11 @@ function ws_assist_pn_publishes($type)
  */
 function ws_assist_pn_own_draft($job, $page_id)
 {
-    return ((int) $page_id > 0) && (((int) ($job['made_page'] ?? 0) === (int) $page_id)
+    $making = ws_assist_pn_making();
+
+    return ((int) $page_id > 0) && (((int) ($job['made_page'] ?? 0) === (int) $page_id) || (($making['page'] === (int) $page_id) && ($making['job'] === (int) ($job['id'] ?? 0)))
         || ((int) db_value("SELECT COUNT(*) FROM ws_ai_changes WHERE assist_job_id = '" . (int) ($job['id'] ?? 0) . "' AND record_type = 'page_new' AND action = 'create'
             AND status = 'applied' AND record_id = '" . (int) $page_id . "'") > 0));
-}
-
-/**
- * The page whose making is being written now, its change not marked applied
- * yet (ws_assist_pn_publish_after()); 0 for none.
- *
- * @param int|null $page_id to keep it
- * @return int
- */
-function ws_assist_pn_made_now($page_id = null)
-{
-    static $made = 0;
-
-    if ($page_id !== null) {
-        $made = (int) $page_id;
-    }
-
-    return $made;
 }
 
 /**
@@ -718,9 +702,10 @@ function ws_change_write_page_new($viewer, $action, $record, $values)
     ws_change_log(lang(array('string' => 'Page ({var:1}) was made as a draft in the Workspace, on an assistant\'s proposal.', 'vars' => $address)));
 
     if (!empty($values['publish'])) {
-        ws_assist_pn_made_now($page_id);
+        $up = ws_assist_up_in_hand();
+        ws_assist_pn_making(array('job' => (int) ($up['assist_job_id'] ?? 0), 'page' => $page_id, 'change' => (int) ($up['id'] ?? 0)));
         ws_assist_pn_publish_after($page_id);
-        ws_assist_pn_made_now(0);
+        ws_assist_pn_making(array());
     }
 
     return array('ok' => true, 'error' => '', 'id' => $page_id);
@@ -763,6 +748,25 @@ function ws_assist_pn_publish_after($page_id)
         ws_assist_apply_at_once(array('made_page' => (int) $page_id) + $job, ws_ai_viewer((int) $job['actor_id']), $row, 0);
         ws_assist_applying($was);
     }
+}
+
+/**
+ * The page whose making is still being written, while its publication is
+ * asked: the journal names no page for it yet, and whoever reads the job anew
+ * has no made_page.
+ *
+ * @param array|null $making job, page, change (ids), array() for none; null to read
+ * @return array job, page, change
+ */
+function ws_assist_pn_making($making = null)
+{
+    static $now = array();
+
+    if ($making !== null) {
+        $now = $making;
+    }
+
+    return $now + array('job' => 0, 'page' => 0, 'change' => 0);
 }
 
 /**
@@ -1232,7 +1236,8 @@ function ws_assist_pn_diff_html($data, $change, $names, $url)
     $foot = '';
 
     if (!empty($data['may_apply'])) {
-        $foot .= '<button type="button" class="pg-button pg-button-fill" data-ws-diff="apply"><i class="bi bi-check2" aria-hidden="true"></i>' . h(lang('Approve and open the draft')) . '</button>';
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_card_warning.php');
+        $foot .= '<button type="button" class="pg-button pg-button-fill" data-ws-diff="apply"' . ws_change_asks_attribute($data['asks'] ?? '') . '><i class="bi bi-check2" aria-hidden="true"></i>' . h(lang('Approve and open the draft')) . '</button>';
     }
 
     if ($edit) {

@@ -1646,7 +1646,7 @@ function pg_accounting_sync_xero_order($order_id)
     // that fell short.
     $order['gift_card_redeemed'] = (int) db_value("SELECT COALESCE(SUM(amount), 0) FROM applied_gift_cards WHERE order_id = '" . (int) $order['id'] . "'");
 
-    $charged = erp_order_charged_items($order, $items);
+    $charged = erp_order_items_with_events($order, erp_order_charged_items($order, $items));
     $built = $charged ? erp_order_lines($order, $charged, null, true)
         : array('lines' => array(), 'totals' => array('grand_total' => 0, 'charges_left' => 0, 'gift_card_total' => 0));
 

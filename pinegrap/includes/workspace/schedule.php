@@ -823,15 +823,20 @@ function ws_day_ranges($dates)
 
 /**
  * A range of days in the site's date order: "Wed 12/23 – Tue 01/12", or the
- * day alone.
+ * day alone. Both days carry their year when one of them is of another year
+ * than this one.
  *
- * @param string $first Y-m-d
- * @param string $last  Y-m-d
+ * @param string   $first Y-m-d
+ * @param string   $last  Y-m-d
+ * @param int|null $now   null for this moment
  * @return string
  */
-function ws_day_range_label($first, $last)
+function ws_day_range_label($first, $last, $now = null)
 {
-    return ws_day_label($first) . (((string) $first !== (string) $last) ? ' – ' . ws_day_label($last) : '');
+    $this_year = date('Y', ($now === null) ? time() : (int) $now);
+    $year = (substr((string) $first, 0, 4) !== $this_year) || (substr((string) $last, 0, 4) !== $this_year);
+
+    return ws_day_label($first, $year) . (((string) $first !== (string) $last) ? ' – ' . ws_day_label($last, $year) : '');
 }
 
 /**
@@ -1311,7 +1316,7 @@ function ws_conflicts($viewer, $from, $to, $agent_channels = null)
                     'user_id' => $user_id,
                     'name'    => $people[$user_id]['name'] ?? '',
                     'date'    => $date,
-                    'day'     => ws_day_label($date),
+                    'day'     => ws_day_label_told($date),
                     'type'    => 'leave',
                     'load'    => $cell['load'],
                     'tasks'   => $cell['tasks'],
@@ -1321,7 +1326,7 @@ function ws_conflicts($viewer, $from, $to, $agent_channels = null)
                     'user_id' => $user_id,
                     'name'    => $people[$user_id]['name'] ?? '',
                     'date'    => $date,
-                    'day'     => ws_day_label($date),
+                    'day'     => ws_day_label_told($date),
                     'type'    => 'capacity',
                     'load'    => $cell['load'],
                     'day_off' => (ws_plan_day_state($cell) === 'off'),

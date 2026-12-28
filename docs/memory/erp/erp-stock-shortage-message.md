@@ -16,7 +16,7 @@ module: stock_locations
 
 ## What does a sales invoice say when the stock no longer holds its goods? (#20276)
 - A draft (typed, or made from a quote) warns while it is open: "This draft sells 1 × Used camera, the stock holds 0." (`erp_stock_draft_short_warnings()`); once issued, the document's page says what the stock gave (`erp_stock_sale_short_warnings()`). Both name Stock counts, and the location counted when there are any.
-- It refuses nothing: the goods may be in the shop and the count wrong. Left out: an order's invoice, untracked products, products on back order, parts of a unit; a bundle's parts are named only once it is issued.
+- It refuses nothing: the goods may be in the shop and the count wrong. Left out: an order's invoice, untracked products, products on back order, parts of a unit. A bundle is counted by its parts, added to lines of the same product (#22670): a set quoted while its machine was here said nothing on the draft once it was sold.
 - Before, a piece quoted to one customer and sold meanwhile on the site or at the counter was invoiced a second time without a word ("−1, stock now 0"). The API and a repeating invoice still say nothing.
 
 ## Where is the figure from?

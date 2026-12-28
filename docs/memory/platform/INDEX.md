@@ -27,7 +27,7 @@
 - activitypub-reactions.md: Fediverse likes and boosts of a page or record shown by the Comments widget: its tokens, which objects a thread counts, page cache.
 - activitypub-reply-edit.md: An edited Fediverse reply (Update of the Note): which comment it changes, the text only, moderation on a held page, no Edited mark (#16963) [decision: here]
 - ad-region-hunt.md: Auto dialogs and ad regions bug hunt: the dynamic ad region script's jQuery 3 fade fault and the address fragment rule (software_ad_region_hash_ad()); what read clean
-- app-manifest-name-icon.md: The installed panel's manifest (manifest.php): its name "Pinegrap <site title>" and the Application Icon's addresses, which carry the picture's version
+- app-manifest-name-icon.md: The installed panel's manifest (manifest.php): its name "Pinegrap <site title>" and the Application Icon's addresses, which carry the picture's version [decision: decisions-made-product-447.md]
 - article-published-date.md: Which day an article's share card, structured data and sitemap line name (article:published_time, datePublished, dateModified, lastmod): the moment the post went live, by the Fediverse's rule
 - audit-rule-registry.md: Audit rule registry (includes/fn/audit_rules.php): per concept the SEO and a11y codes, WCAG criterion, severities, editor rule ids, document/browser flags; tools/check_audit_rules.php
 - audit-rules-run-hunt.md: Bug hunt of the audit rule registry (includes/fn/audit_rules.php, tools/check_audit_rules.php) and the panel's audit buttons (audit_run.php), 2026-12-09: faults fixed, what read clean
@@ -413,6 +413,7 @@
 - new-site-census-starts.md: Census ND1 (sandbox): where a new site's sign-in, account, cart, search and e-mail pages come from per design start, and what a site with none of them answers
 - new-site-closed-to-search.md: A new site starts open to visitors and closed to search engines (robots.txt "Disallow: /") until "Go live"; the installer's last step search_closed, which starts get it, who never does [decision: decisions-made-product-324.md]
 - new-site-design-choice-hunt.md: The bug hunt of the new site's design choice and install steps (ND2-ND10), 2026-12-03, #13101: one fault fixed in the run's percentage; what read clean and what was left
+- new-version-new-year-hunt.md: Bug hunt of 2026.11.0 over New Year (2026-12-28): what landed since 22 December, played from 29 December to 5 January on a moved clock; fixed, read clean, left [decision: decisions-made-product-433.md]
 - not-found-log-hunt.md: Bug hunt of the 404 log (2026-12-17, #16144): a one-time link's token kept out of the log, the dashboard card's Recycle Bin state; what read clean, what is left
 - not-found-log-screen.md: The 404 log screen (view_not_found_log.php): rows and their state, the search in the stored form with the Turkish rule, wrapping cells, Create redirect
 - not-found-log-slash-variants.md: 404 log and a trailing or doubled slash: slash variants of live addresses stay out; an old address under a live page is recorded when no item has its name (#15094) [decision: decisions-made-product-260.md]
@@ -541,6 +542,7 @@
 - ops-alerts.md: Operations alerts (includes/fn/ops_alerts.php): codes, the once-a-day rule, channels, where each source is checked, the notification row as the record, settings columns, cron limits [decision: decisions-made-product-231.md, decisions-made-product-437.md, decisions-made-product-84.md]
 - organization-phone.md: The organization's phone number (Site Settings, General, Organization): where it is kept, the one function that reads it, when it is a link that dials, which papers, mails and structured data show it [decision: here]
 - outage-catch-up-hunt.md: Bug hunt over the first runs after the scheduled task stood still for three to five days: what is made up for, sent once, dropped or skipped (#18009)
+- outgoing-host-name.md: "The host name of an outgoing request: a name in letters of its own language is turned into its xn-- form once, and that form is checked and called; what a new caller does"
 - outside-call-double-press.md: The locks that keep a second press of a panel button from sending twice to an outside service: labels, marketplace packages, returns, questions, webhooks, connections, feeds, Cloudflare
 - outside-call-session-release.md: Panel pages that call an outside service let the session go first: the rule for a new one, the pages, what was not changed, what guards it
 - outside-service-down-hunt.md: Bug hunt of outside services that are slow, closed or answer something else (2026-12-22, #18279): address and map lookups, exchange rates, carriers, translation, AI, Kodpen API; fixed, clean, left
@@ -776,6 +778,7 @@
 - update-status-tile.md: When the Software Update tile of System Status may say "up to date": only from a recent check the update server answered, never from a failed, old or switched-off one.
 - update-tls-verification.md: TLS on outgoing cURL: pg_curl_tls() / da_curl_tls(), no silent downgrade, the store from pg_ca_bundle_effective(), ALLOW_INSECURE_UPDATE_TLS; who uses it (classic Stripe and iyzico do not). [decision: decisions-made-access.md]
 - updated-while-open-hunt.md: Pages, forms and payments open while the software is updated (PR #18216): what the old page, the gap before the upgrade steps and a second updater did, what was fixed, what read clean, what is left
+- upgrade-dashboard-note-shown.md: The upgrade screen shows the administrators' note of the old dashboard, which 2026.4.2 removes, as text to copy
 - upload-base64-decode.md: Base64 uploads (panel upload_file, chat attachments) decode with pg_upload_base64_decode(), cut at the first "base64,", strict; one whose text held "base64" was stored cut short (#8385)
 - upload-drop-area-sizes.md: Upload Design Files writes the drop-area sizes and the too-big refusal in the panel's units and decimal mark, not Dropzone's
 - upload-folder-in-recycle-bin.md: Where chat, product and API uploads (POST /files) go when their folder is in the Recycle Bin or deleted: pg_default_upload_folder(), "Private uploads", the API's 422 [decision: decisions-made-product-294.md]

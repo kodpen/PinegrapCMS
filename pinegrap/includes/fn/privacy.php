@@ -1134,6 +1134,8 @@ function pg_privacy_erase_tables()
             'user_id'    => 0,
             // The entry goes with the address book.
             'address_book_id' => null,
+            // The person's own words, as the answers of their orders.
+            'line_answers' => null,
         )),
         // The site log's lines written with a line of the trails about the
         // person (includes/fn/privacy_copied_texts.php). Before those trails,
@@ -1267,6 +1269,14 @@ function pg_privacy_erase_tables()
         )),
         'erp_quotes' => array('find' => array('account_id' => 'account_ids'), 'action' => 'anonymise', 'fields' => array(
             'form_data' => '',
+        )),
+        // A repeat would go on billing the emptied account, from its own copy
+        // of the invoice's lines and note
+        // (_pg_privacy_erase_apply_erp_invoice_recurrences()).
+        'erp_invoice_recurrences' => array('find' => array('account_id' => 'account_ids'), 'action' => 'anonymise', 'fields' => array(
+            'status'     => 'stopped',
+            'form_data'  => '',
+            'last_error' => '',
         )),
         'erp_waybills' => array('find' => array('account_id' => 'account_ids'), 'action' => 'anonymise', 'fields' => array(
             'ship_to_title'      => '{name}',
@@ -1821,6 +1831,7 @@ function pg_privacy_erase_labels()
         'erp_accounts'                 => lang('Current accounts'),
         'erp_invoices'                 => lang('Invoices'),
         'erp_quotes'                   => lang('Quotes'),
+        'erp_invoice_recurrences'      => lang('Repeating invoices, which stop'),
         'erp_waybills'                 => lang('Waybills'),
         'erp_cash_transactions'        => lang('Receipts and payments'),
         'erp_cheques'                  => lang('Cheques and notes'),
@@ -3718,6 +3729,23 @@ function _pg_privacy_erase_apply_comments($where, array $fields, array $scope, $
 }
 
 /**
+ * A site chat goes with the bell line that told the operator of it and quotes
+ * the visitor's words, as pg_chat_delete() does.
+ */
+function _pg_privacy_erase_apply_chat_conversations($where, array $fields, array $scope, $name)
+{
+    require_once(PG_FUNCTIONS_DIR . '/chat.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/notifications.php');
+
+    foreach (array_chunk((array) db_values("SELECT id FROM chat_conversations WHERE " . $where), 500) as $chunk) {
+        $marks = array_map('pg_chat_bell_mark', $chunk);
+        pg_notification_delete((array) db_values("SELECT id FROM notifications WHERE (action = 'custom') AND " . _pg_privacy_export_in('send_to', $marks)));
+    }
+
+    _pg_privacy_erase_write('chat_conversations', $where, array(), $name);
+}
+
+/**
  * An order keeps its row without its buyer; so does the bell row that told
  * the staff of it, whose user column holds the buyer's name and address.
  */
@@ -3938,6 +3966,24 @@ function _pg_privacy_erase_apply_store_credit($where, array $fields, array $scop
     }
 
     _pg_privacy_erase_write('gift_cards', '(' . $where . ') AND (balance = 0)', $fields, $name);
+}
+
+/**
+ * An erasure's step for erp_invoice_recurrences: a repeat still running
+ * stops today, one that ended before keeps the day it did. The write waits
+ * for a run that is making the repeat's invoice, which holds the row
+ * (erp_invoice_recurring_write()).
+ *
+ * @param string $where
+ * @param array  $fields
+ * @param array  $scope
+ * @param string $name
+ */
+function _pg_privacy_erase_apply_erp_invoice_recurrences($where, array $fields, array $scope, $name)
+{
+    db("UPDATE erp_invoice_recurrences SET stopped_at = '" . time() . "', updated_at = '" . time() . "' WHERE (" . $where . ") AND (status = 'active')");
+
+    _pg_privacy_erase_write('erp_invoice_recurrences', $where, $fields, $name);
 }
 
 /**

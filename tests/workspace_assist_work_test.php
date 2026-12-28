@@ -140,3 +140,41 @@ function test_workspace_assist_work_area()
 	pg_assert_same('', ws_assist_area_of('', 'schedule'), 'a scheduled action names its area itself');
 	pg_assert_true(ws_change_asks_always('', 'schedule', array()), 'and is never applied by the job');
 }
+
+// What a job made has no record as it is proposed: the boxes after it are
+// given a row for each, with its name and its record once it is there.
+function test_workspace_assist_work_items_each()
+{
+	$item = function ($type, $id, $title, $status) {
+		return array('record_type' => $type, 'record_id' => $id, 'title' => $title, 'status' => $status, 'question' => '');
+	};
+	$change = function ($type, $id, $status, $fields, $action = 'create') {
+		return array('record_type' => $type, 'record_id' => $id, 'action' => $action, 'status' => $status, 'fields' => json_encode($fields));
+	};
+	$items = array($item('page', 4, 'Contact', 'applied'), $item('task', 0, '', 'applied'), $item('product', 0, '', 'applied'));
+	$raise = array('type' => 'product', 'action' => 'update', 'scope' => 'ids', 'ids' => array(4, 5), 'field' => 'price', 'fields' => array('price'), 'operation' => 'percent', 'value' => 10);
+	$rows = ws_assist_work_items_each($items, array(
+		$change('page', 4, 'applied', array(array('name' => 'title', 'to' => 'x')), 'update'),
+		$change('task', 21, 'applied', array(array('name' => 'title', 'to' => 'Call Ada'))),
+		$change('task', 0, 'dismissed', array(array('name' => 'title', 'to' => 'Order paper'))),
+		$change('product', 0, 'applied', $raise, 'bulk'),
+	));
+
+	pg_assert_same(array(
+		array('Contact', 4, 'applied'), array('Call Ada', 21, 'applied'), array(ws_change_types()['task']['label'], 0, 'rejected'), array(ws_bulk_summary_unnamed($raise, 2), 0, 'applied'),
+	), array_map(function ($row) {
+		return array($row['title'], $row['record_id'], $row['status']);
+	}, $rows));
+	pg_assert_same($items, ws_assist_work_items_each($items, array()));
+
+	$data = ws_assist_result_data(array(), array_map(function ($row) {
+		return array('state' => $row['status'], 'url' => '') + $row;
+	}, $rows));
+	pg_assert_same("Contact\nCall Ada\n" . ws_bulk_summary_unnamed($raise, 2), $data['titles']);
+	pg_assert_contains(ws_change_types()['task']['label'] . ': ' . lang('Rejected'), $data['report']);
+
+	// The run settles by them, and a reader of the run is given the same rows.
+	foreach (array('ws_assist_step_settle', 'ws_assist_result_as_read') as $function) {
+		pg_assert_contains('ws_assist_work_items_each(', pg_test_function_source($function), $function);
+	}
+}

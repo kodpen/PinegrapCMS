@@ -541,9 +541,10 @@ function ws_flow_templates_specs($fill)
     // the start it has then. They say "tomorrow", so they go only when the
     // booking is on the next day: a run whose wait ended while the scheduled
     // task stood still goes on days later, and a booking made for today does
-    // not wait at all. The box eve holds the booking's start less a day. A
-    // booking moved to a later day during the wait is waited for again: the
-    // arrow from same leads back to the first read.
+    // not wait at all. The box eve holds the booking's start less a day. The
+    // wait moves with a booking moved meanwhile, earlier or later
+    // (fn/booking_flow_wait.php). A move it could not follow is seen by same,
+    // whose arrow leads back to the first read, to wait again.
     $read = function () {
         return array('kind' => 'record_get', 'config' => array('record' => 'booking', 'id' => '{{trigger.record_id}}'));
     };

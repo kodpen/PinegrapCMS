@@ -9,16 +9,16 @@ module: assistant_panel
 - Tool `fill_screen` (`fields`: a list of key and value), offered as `look_at_screen` is (`ws_ai_screen_tools()`); also told in the brief with the block `screen_fields` (`ws_ai_fill_told()`, Pinegrap AI only).
 
 ## Which way does a fill go?
-- The column sends `screen_form` with a line and `look.form` with a look: `pgAssistantFill.form(column)` (`assets/js/pg_assistant_fill.js`), JSON `{look, screen, title, fields: [{key, label, type, choices, more, screen}]}`. Kept as `screen_form` in the request's work file; the newest look replaces it.
+- The column sends `screen_form` with a line and `look.form` with a look: `pgAssistantFill.form(column)` (`assets/js/pg_assistant_fill.js`), JSON `{look, screen, title, fields: [{key, label, row, type, choices, more, screen}]}`. Kept as `screen_form` in the request's work file; the newest look replaces it.
 - `ws_ai_fill_run($row, $given)` (`includes/workspace/ai_screen_fill.php`) checks and keeps `screen_fill`; `ws_talk_extras()` puts it on the answer's line as `fill`; `opts.under` of the panel's column (`pgAssistantFill.under()`) writes it once and draws the card (`assistant-screen-fill-writer.md`).
 - The column reports what it wrote (`api.php assistant_talk_filled` → `ws_ai_fill_report()`, own request only), kept as `screen_filled`: after a reload the card reads the same, without "Undo", and the values are not sent again.
+- Another tab of the same talk holds no form and first says "Nothing was filled": the writing tab tells it once the report is kept (`tellFilled()`), and it reads the line again. Another browser reads it when entered (`fillsToRead()`).
 - The Studio and the canvas have no `under` for it: they show the answer's words only. The Workspace sends no fields, so nothing is filled there.
 
 ## Which fields may be filled?
 - Only keys of the last look, of a type in `ws_ai_fill_types()`. Limits: 300 fields and 50 choices a look, 100 fields an answer, 20,000 characters a value.
 - Never: what the watch does not read, a file, password, hidden, disabled or read-only field, a code field, a list's search, filters and rows, a toolbar's field, a form sent by GET, a field whose inline script sends its form.
 - A value that is not among the choices read is let through and told to the model as unsure: another field may bring the choice. Rich text passes `pg_sanitize_rich_text()` (staff).
-
 - Its answer names what is written by the screen's labels, and a name the screen has not is refused with the nearest (`workspace-change-field-labels.md`).
 
 ## On which screens is nothing filled?
@@ -27,13 +27,10 @@ module: assistant_panel
 
 ## What do later steps build on?
 - The product screen: `assistant-screen-fill-product.md`. Another part that is no plain field gets a type in `ws_ai_fill_types()` and a branch in `write()`, `raw()` and `restore()`, as its variants have.
-- Claude in the talk (AA16): its look keeps `screen_form` already; the route answers `ws_ai_fill_look_of()` and hands its `fill` to `ws_ai_fill_run()`.
+- Claude in the talk: `assistant-screen-fill-claude.md`.
 - Over MCP: a fill with no answer line has a card of its own with "Fill" and "Dismiss" (`assistant-asking-cards.md`), then the same `run()` (`assistant-screen-mcp.md`).
 
-## What is left out?
-- The Context figure does not count the list of fields.
-
 ## Tests?
-- `tests/assistant_screen_fill_test.php`; beside a person who types: `tests/assistant_screen_fill_hand_test.php` on `tests/helpers/assistant_fill_page.js`, a small page with a fast clock.
+- `tests/assistant_screen_fill_test.php`; beside a person who types: `tests/assistant_screen_fill_hand_test.php` on `tests/helpers/assistant_fill_page.js`.
 
-Related: assistant-screen-fill-writer.md, assistant-screen-fill-product.md, assistant-screen-view.md, assistant-screen-look.md, ui/assistant-panel-cards.md
+Related: assistant-screen-fill-rows.md, assistant-screen-fill-writer.md, assistant-screen-fill-product.md, assistant-screen-view.md, assistant-screen-look.md, ui/assistant-panel-cards.md

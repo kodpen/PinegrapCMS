@@ -943,6 +943,7 @@ function ws_scheduled_placeholders()
         '{{actor}}'         => lang('the person who completed or moved the task or settled the request, tagged'),
         '{{message}}'       => lang('what the guest wrote'),
         '{{amount}}'        => lang('the amount of the order'),
+        '{{amount_due}}'    => lang('what the buyer still has to pay of the order, 0 once it is paid'),
         '{{form_fields}}'   => lang('the fields of the submitted form, a line each. Members who may not see forms read the values too.'),
         '{{count:tasks_overdue}}' => lang('a count, by its key'),
     );
@@ -4014,10 +4015,14 @@ function ws_scheduled_run($limit = WS_SCHEDULED_BATCH, $flow_budget = 0)
         ws_acks_run();
     }
 
-    // What the Site keeper's quiet hours held and no longer do.
+    // What the Site keeper's quiet hours held and no longer do, and the look
+    // at its permission.
     if ($workspace) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_held.php');
         ws_keeper_held_apply(time());
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_actor.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_rights_look.php');
+        ws_keeper_rights_look_tell(time());
     }
 
     // The boxes of the flows' runs that are due, the ones the events above
@@ -5977,7 +5982,7 @@ function ws_scheduled_ssl_check($action)
         'verify_peer'       => false,
         'verify_peer_name'  => false,
         'SNI_enabled'       => true,
-        'peer_name'         => $host,
+        'peer_name'         => ws_scheduled_host($check['url']),
     )));
 
     $errno = 0;

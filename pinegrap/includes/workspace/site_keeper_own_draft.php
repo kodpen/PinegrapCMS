@@ -75,7 +75,8 @@ function ws_keeper_own_entries($id)
  * @param array $facts record (complete, submitted_timestamp, last_modified_timestamp, last_modified_user_id),
  *                     entries (the journal's rows that made it: status, requested_by, decided_at, snapshot),
  *                     later (other journal rows and comments of it), marks (what it holds now),
- *                     job (the writing job: id, trial, outside), keeper (created_at, rev), duty (who asks, d_<key>)
+ *                     job (the writing job: id, trial, outside), keeper (created_at, rev), duty (who asks, d_<key>),
+ *                     web (its run may have known words from outside)
  * @return bool
  */
 function ws_keeper_own_draft_holds($facts)
@@ -90,7 +91,7 @@ function ws_keeper_own_draft_holds($facts)
     }
 
     // From what: a run that knew no words from outside, its row still there to say so.
-    if (!is_array($facts['job']) || ((int) $facts['job']['id'] !== (int) ($mark['job'] ?? 0)) || !empty($facts['job']['trial']) || !empty($facts['job']['outside'])) {
+    if (!is_array($facts['job']) || ((int) $facts['job']['id'] !== (int) ($mark['job'] ?? 0)) || !empty($facts['job']['trial']) || (!empty($facts['job']['outside']) && empty($facts['web']))) {
         return false;
     }
 
@@ -120,9 +121,10 @@ function ws_keeper_own_draft_holds($facts)
  *
  * @param int    $id   forms.id
  * @param string $duty the duty that asks, a job's node_id (d_<key>)
+ * @param bool   $web  one a run wrote that knew words from outside counts too
  * @return bool
  */
-function ws_keeper_own_draft($id, $duty)
+function ws_keeper_own_draft($id, $duty, $web = false)
 {
     $id = (int) $id;
     $keeper = ws_site_keeper();
@@ -153,7 +155,24 @@ function ws_keeper_own_draft($id, $duty)
         'job'     => $job ? array('id' => $job['id'], 'trial' => $job['trial'], 'outside' => ws_outside_words_read($job)) : null,
         'keeper'  => array('created_at' => $keeper['created_at'], 'rev' => ws_keeper_permission($keeper)['rev']),
         'duty'    => (string) $duty,
+        'web'     => $web,
     ));
+}
+
+/**
+ * Is a record a draft an earlier run of a duty wrote after reading the web,
+ * as that run left it? A duty that may publish after the web may publish it
+ * (ws_keeper_after_web_own()); opening it is a reading from outside all the
+ * same, so the run does no more by itself than that right's list.
+ *
+ * @param array|null $duty ws_keeper_duty(), read now
+ * @param array      $job  ws_assist_jobs row of the run that asks
+ * @param int        $id   forms.id
+ * @return bool
+ */
+function ws_keeper_own_web_draft($duty, $job, $id)
+{
+    return is_array($duty) && (($duty['after_web'] ?? false) === true) && ws_keeper_own_draft($id, (string) $job['node_id'], true);
 }
 
 /**
@@ -169,13 +188,21 @@ function ws_keeper_own_opened($job, $name, $args)
 {
     $id = is_scalar($args['id'] ?? null) ? (int) $args['id'] : 0;
 
-    if (((string) $name !== 'read_record') || !is_scalar($args['type'] ?? null) || (strtolower(trim((string) $args['type'])) !== 'form')
-        || !ws_keeper_job_is($job) || !ws_keeper_own_draft($id, (string) $job['node_id'])) {
+    if (((string) $name !== 'read_record') || !is_scalar($args['type'] ?? null) || (strtolower(trim((string) $args['type'])) !== 'form') || !ws_keeper_job_is($job)) {
         return false;
     }
 
-    ws_assist_config_change((int) $job['id'], function ($config) use ($id) {
-        $config['keeper_own'] = array_values(array_unique(array_merge((array) ($config['keeper_own'] ?? array()), array($id))));
+    $web = !ws_keeper_own_draft($id, (string) $job['node_id']);
+
+    if ($web && !ws_keeper_own_web_draft(ws_keeper_job_duty($job), $job, $id)) {
+        return false;
+    }
+
+    ws_assist_config_change((int) $job['id'], function ($config) use ($id, $web) {
+        // Written from the web: the run knows words from outside from here on.
+        $kept = $web ? 'own_web' : 'keeper_own';
+        $config = ($web ? array('outside_words' => 1) : array()) + $config;
+        $config[$kept] = array_values(array_unique(array_merge((array) ($config[$kept] ?? array()), array($id))));
 
         return $config;
     });

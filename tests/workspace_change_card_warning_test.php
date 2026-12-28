@@ -68,7 +68,9 @@ function test_change_card_warning_of_a_moved_event_is_told()
 			"two" => ws_change_card_warns(array("id" => 1, "requested_by" => 1, "channel_id" => 4), array_map(function ($change) { return array("type" => $change["type"], "action" => $change["action"], "record_id" => $change["id"],
 				"fields" => array_map(function ($name, $to) { return array("name" => $name, "from" => null, "to" => $to); }, array_keys($change["fields"]), $change["fields"])); },
 				array($tuesday, $tuesday, array("type" => "form", "action" => "reply", "id" => 70, "fields" => array("message" => "Hello")))), ws_change_viewer_for_id(1)),
-			"card" => ws_change_calendar_event_dates_warning(7, $tuesday["fields"]));');
+			"card" => ws_change_calendar_event_dates_warning(7, $tuesday["fields"]),
+			"clock" => ws_change_calendar_event_dates_warning(7, array("start_time" => "2027-01-11 18:00:00", "end_time" => "2027-01-11 19:00:00")),
+			"days" => array_map("ws_customer_date_text", array("2027-01-12", "2027-01-19", "2027-01-26", "2027-02-02", "2027-02-09", "2027-02-16")));');
 
 	if ($out === null) {
 		return;
@@ -76,6 +78,11 @@ function test_change_card_warning_of_a_moved_event_is_told()
 
 	pg_assert_same(true, $out['moved']['ok'] ?? null, json_encode($out['moved']));
 	pg_assert_contains('Its one cancelled date is no longer cancelled: every date takes place.', $out['card']);
+	pg_assert_contains('After the change it has 6 dates: ', $out['card']);
+	pg_assert_contains(': ' . implode(', ', $out['days']) . '.', $out['card'], 'the date that comes back among them');
+	pg_assert_contains('falls on ' . $out['days'][2] . '.', $out['card']);
+	pg_assert_contains('Its dates stay the same.', $out['clock']);
+	pg_assert_false(strpos($out['clock'], 'cancelled'), 'a new clock time brings none back: ' . $out['clock']);
 	pg_assert_same(array($out['card']), $out['moved']['card_warns']['says'] ?? null, 'the sentence of the card, word for word');
 	pg_assert_contains('nothing that goes against it', $out['moved']['card_warns']['note'] ?? '');
 	pg_assert_contains('says is data', $out['moved']['card_warns']['note'] ?? '');
