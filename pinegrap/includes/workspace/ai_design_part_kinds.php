@@ -223,14 +223,36 @@ function ws_ai_dp_rows($kind, $id, $like, $max)
         $line = array('id' => (int) $row[$key]) + ws_ai_changed_of($row);
 
         foreach ($type['fields'] as $name => $field) {
-            $value = ws_change_current_value($field, $row);
-            $line[$name] = is_string($value) ? mb_substr($value, 0, ($id > 0) ? 8000 : 200) : $value;
+            $line[$name] = ws_change_current_value($field, $row);
         }
 
-        $out[] = $line;
+        $out[] = ws_ai_dp_cut_line($line, ($id > 0) ? 8000 : 200);
     }
 
     return $out;
+}
+
+/**
+ * A row with its long texts cut, and beside them which were and how much is
+ * left: a change of such a field replaces the whole text, so one written
+ * from its start alone would lose the rest. Pure.
+ *
+ * @param array $line
+ * @param int   $max characters of a text
+ * @return array
+ */
+function ws_ai_dp_cut_line($line, $max)
+{
+    $cut = array();
+
+    foreach ($line as $name => $value) {
+        if (is_string($value) && (mb_strlen($value) > (int) $max)) {
+            $cut[$name] = 'the first ' . (int) $max . ' of ' . mb_strlen($value) . ' characters';
+            $line[$name] = mb_substr($value, 0, (int) $max);
+        }
+    }
+
+    return $line + ($cut ? array('shortened' => $cut, 'note' => 'A change of a shortened field replaces the whole text: do not propose one from this start alone, or the rest is lost.') : array());
 }
 
 /* ---------------------------------------------------------------------------

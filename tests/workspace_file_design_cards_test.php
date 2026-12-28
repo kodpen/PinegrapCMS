@@ -59,3 +59,18 @@ function test_ws_file_card_keeps_the_encoding()
 	pg_assert_contains('pg_file_write_whole($path, $made[\'bytes\'])', $write, 'written whole or not at all');
 	pg_assert_same(false, strpos($write, 'file_put_contents('), 'never in place');
 }
+
+// A change replaces the whole text of a region or an ad, so a reader given
+// only its start is told so.
+function test_ws_design_card_cut_text_is_told()
+{
+	$whole = ws_ai_dp_cut_line(array('name' => 'footer', 'content' => 'short', 'width' => 4), 200);
+	pg_assert_same(array('name' => 'footer', 'content' => 'short', 'width' => 4), $whole, 'nothing cut, nothing said');
+
+	$cut = ws_ai_dp_cut_line(array('name' => 'footer', 'content' => str_repeat("\u{015F}", 9000)), 8000);
+	pg_assert_same(8000, mb_strlen($cut['content']), 'the start is given');
+	pg_assert_same(array('content' => 'the first 8000 of 9000 characters'), $cut['shortened'], 'and how much of it that is');
+	pg_assert_contains('replaces the whole text', $cut['note']);
+
+	pg_assert_contains('ws_ai_dp_cut_line(', pg_test_function_source('ws_ai_dp_rows'), 'each row goes through it');
+}
