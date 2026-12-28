@@ -100,6 +100,7 @@ function ws_keeper_article_form($form, $closed)
         ws_report_ai_api_load();
         require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/forms.php');
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/seo.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list_edit.php');
         $collection = ($form > 0) ? api_form_collection_settings($form) : null;
         $known[$form] = null;
 
@@ -113,7 +114,7 @@ function ws_keeper_article_form($form, $closed)
 
             $author = pg_blogposting_author_setting_ready() ? pg_blogposting_author_choice(db_value("SELECT schema_author FROM custom_form_pages WHERE page_id = '" . $form . "'"))['field_id'] : 0;
             $known[$form] = ws_keeper_article_roles($fields, (int) $author) + array('names' => array_values(array_filter(array_map('strval', array_column($fields, 'name')), 'strlen')));
-            $known[$form]['unfilled'] = ws_keeper_article_unfilled($fields, $known[$form], ws_keeper_article_starts($form), $collection['filters']);
+            $known[$form]['unfilled'] = ws_keeper_article_unfilled($fields, $known[$form], ws_keeper_article_starts($form), $collection['filters'], pg_submitted_form_statements($form));
         }
     }
 
@@ -125,15 +126,17 @@ function ws_keeper_article_form($form, $closed)
 /**
  * The fields a form requires that nobody fills in an article of a duty: not
  * its writer's, without a starting value, and neither the name under it nor
- * what its publication sets. Pure.
+ * what its publication sets. A box in which a person states something about
+ * themselves stays empty and stops no article, so it is not named. Pure.
  *
  * @param array[]  $fields  id, name, label, type, required, role
  * @param array    $of      ws_keeper_article_roles()
  * @param string[] $starts  ws_keeper_article_starts()
  * @param array    $filters the article page's live filters
+ * @param array    $states  pg_submitted_form_statements(): field id => how it is called
  * @return string[] their labels
  */
-function ws_keeper_article_unfilled($fields, $of, $starts, $filters)
+function ws_keeper_article_unfilled($fields, $of, $starts, $filters, $states = array())
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_fields.php');
     $kinds = array();
@@ -148,7 +151,7 @@ function ws_keeper_article_unfilled($fields, $of, $starts, $filters)
     foreach ((array) $fields as $field) {
         $name = (string) $field['name'];
 
-        if (!empty($field['required']) && !isset($of['writes'][$name]) && ($name !== $of['byline']) && ((string) ($starts[$name] ?? '') === '') && !isset($asks['live'][$name]) && !isset($asks['dates'][$name])) {
+        if (!empty($field['required']) && !isset($states[(string) $field['id']]) && !isset($of['writes'][$name]) && ($name !== $of['byline']) && ((string) ($starts[$name] ?? '') === '') && !isset($asks['live'][$name]) && !isset($asks['dates'][$name])) {
             // A box to tick has a whole sentence for its label.
             $label = rtrim(trim(strip_tags((string) ($field['label'] ?? ''))), ':');
             $out[] = '“' . (($label === '') ? $name : ((mb_strlen($label) > 60) ? rtrim(mb_substr($label, 0, 60)) . '…' : $label)) . '”';
