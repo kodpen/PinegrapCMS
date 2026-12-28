@@ -5777,6 +5777,9 @@ function output_menu($properties = false)
         case 'erp_stock_plan.php':
         case 'erp_stock_counts.php':
         case 'erp_stock_count.php':
+        case 'erp_makes.php':
+        case 'add_erp_make.php':
+        case 'erp_make.php':
         case 'erp_accountant.php':
         case 'erp_expenses.php':
         case 'add_erp_expense.php':

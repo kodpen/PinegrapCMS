@@ -1991,6 +1991,8 @@
     "It is set up with an application of the site's own. What you write goes to ai.pinegrap.com.": "Sitenin kendi uygulamasıyla kurulur. Yazdıklarınız ai.pinegrap.com adresine gider.",
     "It is set up with the site's own Claude routine. What you write goes to Anthropic.": "Sitenin kendi Claude rutiniyle kurulur. Yazdıklarınız Anthropic hizmetine gider.",
     "It is set up with the site's own {provider} key. What you write goes to {provider}.": "Sitenin kendi {provider} anahtarıyla kurulur. Yazdıklarınız {provider} hizmetine gider.",
+    "It is shared by quantity.": "Maliyet miktara göre paylaşılır.",
+    "It is shared by weight.": "Maliyet ağırlığa göre paylaşılır.",
     "It is shown only now. Anyone who has it can download the pack, so send it to the accountant only.": "Yalnızca şimdi gösterilir. Bağlantıya sahip olan herkes paketi indirebilir; yalnızca muhasebecinize gönderin.",
     "It is slanted, stretched or mirrored.": "Eğik, esnetilmiş ya da aynalanmış.",
     "It is slanted, stretched, mirrored or cut to its frame.": "Eğik, esnetilmiş, aynalanmış ya da çerçevesine göre kırpılmış.",
