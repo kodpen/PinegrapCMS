@@ -2253,7 +2253,13 @@ function ws_ai_step($row)
                     }
 
                     $rules = ws_ai_test_site($row) ? '' : ws_content_rules_hold($state, $written['name'], (array) $written['args'], $steps, $most, null, $rules_for);
-                    $ran[] = array('tool' => $written['name'], 'result' => ($rules !== '') ? array('rules' => $rules) : ws_ai_permission_tool_run($row, $state, $written['name'], $written['args']));
+                    $result = ($rules !== '') ? array('rules' => $rules) : ws_ai_permission_tool_run($row, $state, $written['name'], $written['args']);
+
+                    if ($rules === '') {
+                        ws_content_rules_answer_read($row, $state, $written['name'], (array) $written['args'], $result);
+                    }
+
+                    $ran[] = array('tool' => $written['name'], 'result' => $result);
                 }
 
                 $state['messages'][] = ws_ai_tool_message($call['id'], array('ran' => $ran), 'The answer had tool calls written into its text. They were made now; their results are in "ran" below. Fix what they report, then call answer again with only the words for the person, no tool calls in them.' . ws_ai_refused_told());
@@ -2394,18 +2400,7 @@ function ws_ai_step($row)
         // under the answer (assistant_permission_needs.php).
         $result = ws_ai_permission_tool_run($row, $state, $name, $call['args']);
 
-        // Words from outside keep a memory from being written unseen.
-        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_memory_write.php');
-        ws_memory_outside_seen((int) $row['id'], $name, (array) $call['args'], $result);
-
-        // A search of every kind may answer with a note.
-        if (($name === 'search_records') && (strpos((string) json_encode($result), '#note:') !== false)) {
-            $state['read_private'] = 1;
-            ws_content_rules_private_read((int) $row['id'], true);
-        }
-
-        // What a job read is the job's (content_rules.php).
-        ws_content_rules_job_read($row, $state, $name, $call['args'], $result);
+        ws_content_rules_answer_read($row, $state, $name, (array) $call['args'], $result);
 
         // A page of a search that may be cut (bulk_reach.php).
         if ($name === 'search_records') {
