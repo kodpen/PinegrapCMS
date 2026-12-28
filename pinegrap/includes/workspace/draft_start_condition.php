@@ -165,18 +165,19 @@ function ws_draft_start_told($row, &$state, $steps, $sentence, $result, $asker)
  * compares something with a sum, and no box of it compares anything.
  *
  * @param string $request the person's line
- * @param array  $graph   ws_flow_ai_graph()
+ * @param mixed  $boxes   the boxes as they were sent: kind, settings
  * @return string '' when it stands
  */
-function ws_draft_start_unchecked($request, $graph)
+function ws_draft_start_unchecked($request, $boxes)
 {
     $event = false;
 
-    foreach ((array) ($graph['nodes'] ?? array()) as $node) {
-        $config = (array) ($node['config'] ?? array());
-        $event = $event || ($node['kind'] === 'event');
+    foreach (array_filter((array) $boxes, 'is_array') as $box) {
+        $config = (array) ($box['settings'] ?? array());
+        $kind = $box['kind'] ?? '';
+        $event = $event || ($kind === 'event');
 
-        if (($node['kind'] === 'condition') || !empty($config['where'])) {
+        if (($kind === 'condition') || !empty($config['where'])) {
             return '';
         }
     }

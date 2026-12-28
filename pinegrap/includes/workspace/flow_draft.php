@@ -2532,46 +2532,6 @@ function ws_flow_draft_answer_refusal($graph, $catalogue = null, $problems = nul
 }
 
 /**
- * The draft of the same answer a flow is drafted again for: a new flow of the
- * same name, or changes to the same flow that touch every box the earlier
- * ones did, so that no part of an earlier draft is lost. Pure.
- *
- * @param array[]       $drafts  the flow drafts of the answer
- * @param mixed         $name    of a new flow
- * @param int           $flow_id the flow that is changed, 0 for a new one
- * @param string[]|null $touched the boxes the changes touch, null when not
- *                               known yet: any draft for that flow is meant
- * @return int|null its place in the list
- */
-function ws_flow_draft_again($drafts, $name, $flow_id, $touched = null)
-{
-    $named = function ($text) {
-        return is_scalar($text) ? mb_strtolower(trim((string) preg_replace('/\s+/u', ' ', (string) $text))) : '';
-    };
-
-    foreach ($drafts as $at => $draft) {
-        $snapshot = (array) ($draft['snapshot'] ?? array());
-        $of = (int) ($snapshot['base']['flow_id'] ?? 0);
-
-        if ($of !== (int) $flow_id) {
-            continue;
-        }
-
-        if ($of > 0) {
-            $before = (array) ($snapshot['touched'] ?? array());
-
-            if (($touched === null) || ($before && !array_diff($before, $touched))) {
-                return $at;
-            }
-        } elseif (($named($name) !== '') && ($named($name) === $named($snapshot['data']['name'] ?? ''))) {
-            return $at;
-        }
-    }
-
-    return null;
-}
-
-/**
  * Pinegrap AI drafts a flow (propose_flow): a new one from boxes and arrows,
  * or changes to a flow the person who asked may change. It is checked as
  * POST /workspace/flows (or a draft save) would check it for them, and kept
@@ -2611,6 +2571,16 @@ function ws_flow_ai_propose($row, &$state, $args)
     }
 
     $args = $sums['args'];
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/draft_start_condition.php');
+    // Asked once: a model that then says what it leaves out is heard.
+    $unchecked = (((int) ($args['flow_id'] ?? 0) === 0) && empty($state['flow_start_asked'])) ? ws_draft_start_unchecked((string) ($state['request'] ?? ''), $args['boxes'] ?? null) : '';
+
+    if ($unchecked !== '') {
+        $state['flow_start_asked'] = 1;
+
+        return array('error' => $unchecked);
+    }
+
     // Where a new flow lives: the request's channel, or its task's.
     $here = ws_ai_request_channel_id($row, $asker);
     $catalogue = ws_flow_ai_catalogue();
@@ -2665,16 +2635,6 @@ function ws_flow_ai_propose($row, &$state, $args)
         }
 
         $graph = $made['graph'];
-    }
-
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/draft_start_condition.php');
-    // Asked once: a model that then says what it leaves out is heard.
-    $unchecked = (($flow === null) && ($ready === null) && empty($state['flow_start_asked'])) ? ws_draft_start_unchecked((string) ($state['request'] ?? ''), $graph) : '';
-
-    if ($unchecked !== '') {
-        $state['flow_start_asked'] = 1;
-
-        return array('error' => $unchecked);
     }
 
     $problems = ws_flow_ai_problem_texts($graph);
@@ -2749,6 +2709,46 @@ function ws_flow_ai_propose($row, &$state, $args)
             // Whether a post goes live unread is not the model's to decide.
             . (empty($posts) ? '' : ' Say this too, in your own words: ' . implode(' ', $posts)),
     );
+}
+
+/**
+ * The draft of the same answer a flow is drafted again for: a new flow of the
+ * same name, or changes to the same flow that touch every box the earlier
+ * ones did, so that no part of an earlier draft is lost. Pure.
+ *
+ * @param array[]       $drafts  the flow drafts of the answer
+ * @param mixed         $name    of a new flow
+ * @param int           $flow_id the flow that is changed, 0 for a new one
+ * @param string[]|null $touched the boxes the changes touch, null when not
+ *                               known yet: any draft for that flow is meant
+ * @return int|null its place in the list
+ */
+function ws_flow_draft_again($drafts, $name, $flow_id, $touched = null)
+{
+    $named = function ($text) {
+        return is_scalar($text) ? mb_strtolower(trim((string) preg_replace('/\s+/u', ' ', (string) $text))) : '';
+    };
+
+    foreach ($drafts as $at => $draft) {
+        $snapshot = (array) ($draft['snapshot'] ?? array());
+        $of = (int) ($snapshot['base']['flow_id'] ?? 0);
+
+        if ($of !== (int) $flow_id) {
+            continue;
+        }
+
+        if ($of > 0) {
+            $before = (array) ($snapshot['touched'] ?? array());
+
+            if (($touched === null) || ($before && !array_diff($before, $touched))) {
+                return $at;
+            }
+        } elseif (($named($name) !== '') && ($named($name) === $named($snapshot['data']['name'] ?? ''))) {
+            return $at;
+        }
+    }
+
+    return null;
 }
 
 /**
