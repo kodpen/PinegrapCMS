@@ -355,6 +355,26 @@ function test_workspace_ai_money_a_card_tells_its_amount()
 	pg_assert_same(10, ws_ai_money_card('product', array('operation' => 'percent', 'value' => 10) + $rule)['value'], 'a percentage stays one');
 }
 
+// An account's balance names who owes whom, and a limit of nothing is none.
+function test_workspace_ai_money_an_account_says_who_owes()
+{
+	$told = workspace_ai_money_told(array('currency' => 'EUR', 'balance' => -250000, 'balance_fc' => 1000, 'credit_limit' => 0), 'accounts');
+	pg_assert_same('-2500.00 BASE', $told['balance']);
+	pg_assert_same(lang('you owe'), $told['balance_side']);
+	pg_assert_same(lang('owes you'), $told['balance_fc_side']);
+	pg_assert_same(lang('No limit'), $told['credit_limit']);
+	pg_assert_same(0, $told['credit_limit_minor']);
+	pg_assert_true(!isset(workspace_ai_money_told(array('balance' => 0), 'accounts')['balance_side']));
+	pg_assert_true(!isset(workspace_ai_money_told(array('balance' => -5), 'gift_card')['balance_side']));
+
+	pg_assert_same(lang('No limit'), ws_ai_money_limit(0));
+	pg_assert_same(ws_money_out(500000), ws_ai_money_limit(500000));
+	pg_assert_same(lang('No limit'), ws_change_show('erp_account', 'credit_limit', 0));
+	pg_assert_same(ws_money_out(250000) . ' ' . lang('you owe'), ws_erp_balance_out(-250000));
+	pg_assert_same(ws_money_out(7500) . ' ' . lang('owes you'), ws_erp_balance_out(7500));
+	pg_assert_same(ws_money_out(0), ws_erp_balance_out(0));
+}
+
 // The tools say how money is written, none still says minor units; the Site
 // API's answer about a record keeps its hundredths.
 function test_workspace_ai_money_told_by_the_tools_not_the_api()

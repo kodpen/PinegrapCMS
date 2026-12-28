@@ -1737,6 +1737,20 @@ function ws_erp_money_out($minor, $currency)
 }
 
 /**
+ * A current account's balance as the ERP screens print it: the amount
+ * without a sign and who owes whom. Plain text the caller escapes.
+ *
+ * @param int $balance base-currency minor units, positive when the account owes
+ * @return string
+ */
+function ws_erp_balance_out($balance)
+{
+    $balance = (int) $balance;
+
+    return trim(ws_money_out(abs($balance)) . ' ' . (($balance > 0) ? lang('owes you') : (($balance < 0) ? lang('you owe') : '')));
+}
+
+/**
  * Load the ERP's file that reads the name a receipt was written to; the rest
  * of the ERP is not needed for it.
  */
@@ -2454,11 +2468,12 @@ function ws_refs_resolve($viewer, $tokens)
 
         foreach ($rows as $row) {
             if ($viewer['erp']) {
-                $meta = trim(($kinds[$row['kind']] ?? '') . ' · ' . ws_money_out($row['balance']), ' ·');
+                $balance = ws_erp_balance_out($row['balance']);
+                $meta = trim(($kinds[$row['kind']] ?? '') . ' · ' . $balance, ' ·');
 
                 $put('erp_account', $row['id'], $row['title'], $base . 'edit_erp_account.php?id=' . (int) $row['id'], $meta,
                     ($row['status'] === 'passive') ? lang('Passive') : '', true, 'bi-building');
-                $finish('erp_account', $row['id'], ws_money_out($row['balance']), ($row['status'] === 'passive') ? 'passive' : '');
+                $finish('erp_account', $row['id'], $balance, ($row['status'] === 'passive') ? 'passive' : '');
             } else {
                 $put('erp_account', $row['id'], lang('Current account'), '', '', '', false, 'bi-building');
             }

@@ -167,6 +167,29 @@ function ws_ai_money_text($minor, $currency = '', $symbols = null)
 }
 
 /**
+ * An account's credit limit as Edit Account means it: none, or the amount.
+ *
+ * @param mixed $minor
+ * @return mixed
+ */
+function ws_ai_money_limit($minor)
+{
+    return !is_numeric($minor) ? $minor : (((int) $minor > 0) ? ws_ai_money_text($minor) : lang('No limit'));
+}
+
+/**
+ * Who owes whom by an account's balance, as Edit Account says it. Pure but
+ * for lang().
+ *
+ * @param int $balance
+ * @return string '' for a balance of nothing
+ */
+function ws_ai_money_side($balance)
+{
+    return ((int) $balance > 0) ? lang('owes you') : (((int) $balance < 0) ? lang('you owe') : '');
+}
+
+/**
  * A document line's price finer than a hundredth ("0.085"), as the ERP
  * prints it, in the document's currency.
  *
@@ -301,7 +324,12 @@ function ws_ai_money_tell($node, $kind, $currency = '', $text = 'ws_ai_money_tex
                 continue;
             }
 
-            $out[$name] = call_user_func($text, $value, $in);
+            $out[$name] = (($kind === 'accounts') && ($name === 'credit_limit') && ((int) $value === 0)) ? ws_ai_money_limit(0) : call_user_func($text, $value, $in);
+
+            // A minus alone does not tell who owes whom.
+            if (($kind === 'accounts') && in_array($name, array('balance', 'balance_fc'), true) && (ws_ai_money_side($value) !== '')) {
+                $out[$name . '_side'] = ws_ai_money_side($value);
+            }
 
             if (ws_ai_money_written($kind, $name)) {
                 $out[$name . '_minor'] = $value;
@@ -361,7 +389,7 @@ function ws_ai_money_fields($type, $fields, $types = null)
         }
 
         if (($kind === 'money') && is_numeric($value)) {
-            $out[$name] = ws_ai_money_text($value);
+            $out[$name] = (($type === 'erp_account') && ($name === 'credit_limit')) ? ws_ai_money_limit($value) : ws_ai_money_text($value);
             $out[$name . '_minor'] = (int) $value;
         } elseif (($kind === 'market_prices') && is_array($value) && $value) {
             $out[$name] = ws_ai_money_markets($value);

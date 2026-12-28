@@ -5333,6 +5333,11 @@ function ws_change_show($type, $name, $value, $limit = 300, $record_id = 0)
         return ws_change_ea_show($type, $name, $value) ?? '';
     }
 
+    // Its credit limit of nothing is none.
+    if (($type === 'erp_account') && ($name === 'credit_limit') && is_numeric($value) && ((int) $value === 0)) {
+        return lang('No limit');
+    }
+
     // A page's folder with who may open it there, a style by its name.
     $page = function_exists('ws_page_reach_show') ? ws_page_reach_show($type, $name, $value) : null;
 
