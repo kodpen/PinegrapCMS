@@ -86,7 +86,10 @@ if ($view['state'] === 'open') {
     $card .= '<table class="table pg-cart-quote-lines"><thead><tr><th scope="col">' . h(lang('Product')) . '</th><th scope="col" class="text-end">' . h(lang('Quantity')) . '</th></tr></thead><tbody>';
 
     foreach ($view['lines'] as $line) {
-        $card .= '<tr><td>' . pg_rtl_isolate(h($line['name'])) . '</td><td class="text-end">' . h(pg_format_number($line['quantity'], 0)) . '</td></tr>';
+        $cut = ($line['quantity'] < $line['asked'])
+            ? '<div class="pg-cart-quote-fine">' . h(pg_cart_quote_cut_text($line['quantity'], $line['asked'])) . '</div>'
+            : '';
+        $card .= '<tr><td>' . pg_rtl_isolate(h($line['name'])) . $cut . '</td><td class="text-end">' . h(pg_format_number($line['quantity'], 0)) . '</td></tr>';
     }
 
     $card .= '</tbody></table>';

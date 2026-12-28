@@ -205,16 +205,20 @@ function pg_cart_quote_lines_clean($given)
  *                        gift_card, inventory, inventory_quantity, backorder,
  *                        minimum_quantity, maximum_quantity, set_most)
  * @return array add (list of product_id, quantity), skipped (list of
- *               product_id, reason: missing | unavailable | date | stock)
+ *               product_id, reason: missing | unavailable | date | stock),
+ *               cut (product id => the quantity asked for, of a line added
+ *               with fewer)
  */
 function pg_cart_quote_plan(array $lines, array $products)
 {
     $add = array();
     $skipped = array();
+    $cut = array();
 
     foreach ($lines as $line) {
         $id = (int) ($line['product_id'] ?? 0);
         $quantity = max(1, (int) ($line['quantity'] ?? 1));
+        $asked = $quantity;
         $product = isset($products[$id]) ? $products[$id] : null;
 
         if (!is_array($product)) {
@@ -277,9 +281,13 @@ function pg_cart_quote_plan(array $lines, array $products)
         }
 
         $add[] = array('product_id' => $id, 'quantity' => $quantity);
+
+        if ($quantity < $asked) {
+            $cut[$id] = $asked;
+        }
     }
 
-    return array('add' => $add, 'skipped' => $skipped);
+    return array('add' => $add, 'skipped' => $skipped, 'cut' => $cut);
 }
 
 /**
@@ -304,9 +312,41 @@ function pg_cart_quote_dates_html(array $skipped)
 }
 
 /**
+ * A product's name as the store shows it, else its product ID. Pure.
+ *
+ * @param array $product products row (name, short_description)
+ * @return string
+ */
+function pg_cart_quote_product_name(array $product)
+{
+    $name = trim((string) ($product['short_description'] ?? ''));
+
+    return ($name !== '') ? $name : (string) ($product['name'] ?? '');
+}
+
+/**
+ * What is said of a line the link puts into the cart with fewer pieces than
+ * the quote asks for, as the stock or a limit of the product allows no more.
+ * Pure but for lang().
+ *
+ * @param int    $quantity what the cart gets
+ * @param int    $asked    what the quote holds
+ * @param string $name     the product, '' where it stands beside the text
+ * @return string
+ */
+function pg_cart_quote_cut_text($quantity, $asked, $name = '')
+{
+    $numbers = array(pg_format_number((int) $quantity, 0), pg_format_number((int) $asked, 0));
+
+    return ((string) $name !== '')
+        ? lang(array('string' => '{var:3}: only {var:1} of {var:2} pieces can be ordered now.', 'vars' => array_merge($numbers, array($name))))
+        : lang(array('string' => 'Only {var:1} of {var:2} pieces can be ordered now.', 'vars' => $numbers));
+}
+
+/**
  * What the list says under an open quote whose products can no longer all be
- * ordered: its link leaves them out, or puts nothing in the cart. '' while
- * each can be. Pure.
+ * ordered as asked: its link leaves them out, puts fewer pieces of them or
+ * nothing in the cart. '' while each can be. Pure.
  *
  * @param array $lines    product_id, quantity
  * @param array $products pg_cart_quote_products() of these lines
@@ -316,13 +356,23 @@ function pg_cart_quote_unorderable_text(array $lines, array $products)
 {
     $plan = pg_cart_quote_plan($lines, $products);
 
-    if (!$plan['skipped']) {
-        return '';
+    if ($plan['skipped'] && !$plan['add']) {
+        return lang('None of the products of this cart quote can be ordered now.');
     }
 
-    return $plan['add']
-        ? lang(array('string' => '{var:1} of {var:2} products cannot be ordered now.', 'vars' => array(count($plan['skipped']), count($lines))))
-        : lang('None of the products of this cart quote can be ordered now.');
+    $texts = array();
+
+    if ($plan['skipped']) {
+        $texts[] = lang(array('string' => '{var:1} of {var:2} products cannot be ordered now.', 'vars' => array(count($plan['skipped']), count($lines))));
+    }
+
+    foreach ($plan['add'] as $line) {
+        if (isset($plan['cut'][$line['product_id']])) {
+            $texts[] = pg_cart_quote_cut_text($line['quantity'], $plan['cut'][$line['product_id']], pg_cart_quote_product_name($products[$line['product_id']]));
+        }
+    }
+
+    return implode(' ', $texts);
 }
 
 /**
@@ -750,7 +800,7 @@ function pg_cart_quote_cart_products($order_id)
  *
  * @param string $token
  * @return array state (open | ordered | expired | cancelled | invalid),
- *               lines (list of name, quantity), skipped (count), valid_until,
+ *               lines (list of name, quantity, asked), skipped (count), valid_until,
  *               dates of an open one (pg_cart_quote_dates_html())
  */
 function pg_cart_quote_view($token)
@@ -773,12 +823,10 @@ function pg_cart_quote_view($token)
     $plan = pg_cart_quote_plan($lines, $products);
 
     foreach ($plan['add'] as $line) {
-        $product = $products[$line['product_id']];
-        $name = trim((string) $product['short_description']);
-
         $view['lines'][] = array(
-            'name'     => ($name !== '') ? $name : (string) $product['name'],
+            'name'     => pg_cart_quote_product_name($products[$line['product_id']]),
             'quantity' => (int) $line['quantity'],
+            'asked'    => (int) ($plan['cut'][$line['product_id']] ?? $line['quantity']),
         );
     }
 

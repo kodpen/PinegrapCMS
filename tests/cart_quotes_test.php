@@ -549,3 +549,18 @@ function test_cart_quote_is_ordered_only_with_one_of_its_products()
 	pg_assert_true(!pg_cart_quote_bought($lines, array()), 'an order with no line');
 	pg_assert_contains('pg_cart_quote_bought(', pg_test_function_source('pg_cart_quote_order_completed'), 'the completion asks');
 }
+
+function test_cart_quote_says_a_quantity_it_cuts()
+{
+	$lines = array(array('product_id' => 42, 'quantity' => 5), array('product_id' => 45, 'quantity' => 1));
+	$few = cart_quotes_test_product(array('inventory' => '1', 'inventory_quantity' => '3', 'name' => 'CGB', 'short_description' => 'Basket'));
+	$any = cart_quotes_test_product(array('name' => '543', 'short_description' => 'Case'));
+	$plan = pg_cart_quote_plan($lines, array(42 => $few, 45 => $any));
+
+	pg_assert_same(array(42 => 5), $plan['cut'], 'the line and what was asked');
+	pg_assert_same(array(), pg_cart_quote_plan($lines, array(42 => $any, 45 => $any))['cut'], 'none cut');
+	pg_assert_same('Basket: only 3 of 5 pieces can be ordered now.', pg_cart_quote_unorderable_text($lines, array(42 => $few, 45 => $any)), 'the list');
+	pg_assert_same('1 of 2 products cannot be ordered now. Basket: only 3 of 5 pieces can be ordered now.', pg_cart_quote_unorderable_text($lines, array(42 => $few)), 'beside one left out');
+	pg_assert_same('Only 3 of 5 pieces can be ordered now.', pg_cart_quote_cut_text(3, 5), 'the link page, beside the name');
+	pg_assert_contains('pg_cart_quote_cut_text(', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/cart_quote.php'), 'the page says it');
+}
