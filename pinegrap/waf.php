@@ -5401,6 +5401,10 @@ function waf_shield_drain()
         // a live one for the same address and path share a row.
         $event_key = sha1($group['ip'] . '|ip-list-shield|block|iplist|' . $group['path']);
 
+        if (waf_log_repeat($event_key, $group['bucket'], $group['n'], $group['last'], 10, $group['reference'])) {
+            continue;
+        }
+
         @mysqli_query(
             db::$con,
             "INSERT INTO waf_log
@@ -5427,8 +5431,7 @@ function waf_shield_drain()
                  " . (int) $group['last'] . ")
              ON DUPLICATE KEY UPDATE
                 hit_count = hit_count + " . (int) $group['n'] . ",
-                last_seen = GREATEST(last_seen, " . (int) $group['last'] . "),
-                reference = IF('" . waf_escape($group['reference']) . "' = '', reference, '" . waf_escape($group['reference']) . "')"
+                last_seen = GREATEST(last_seen, " . (int) $group['last'] . ")" . waf_log_reference_set($group['reference'])
         );
     }
 }
@@ -5446,8 +5449,10 @@ function waf_sweep()
     // The row cap runs far more often than the rest of the sweep. Time-based
     // retention is the slow, tidy job; the cap is the safety valve, and a
     // safety valve checked once every two hundred requests is not a safety
-    // valve during a flood.
-    if (mt_rand(1, 20) === 1) {
+    // valve during a flood. A cap far above the default is checked less
+    // often: the walk to its cut-off is as long as the cap, and one check
+    // removes more rows than the requests between two can write.
+    if (mt_rand(1, max(20, (int) ((int) waf_setting('waf_log_max_rows', 20000) / 1000))) === 1) {
         waf_enforce_log_cap();
     }
 
@@ -5681,9 +5686,7 @@ function waf_upkeep_queries($now, $days, $cut_off, $expires, $slice)
  * Trim the log back to its configured maximum number of rows.
  *
  * Deliberately does NOT use COUNT(*): on InnoDB that is a full index scan,
- * and this runs on live requests. The primary key is auto-increment, so the
- * distance between MAX(id) and the cap gives a cut-off that is both accurate
- * enough and answerable from the index in constant time.
+ * and this runs on live requests. See waf_log_cap_cut_off().
  *
  * Retention by age cannot do this job on its own. Fourteen days of a quiet
  * site is a few hundred rows; fourteen days containing one determined
@@ -5706,6 +5709,11 @@ function waf_enforce_log_cap()
 /**
  * The newest id over the log's row cap, or 0 when nothing is over it.
  *
+ * The distance between the first and the last id is read from the index in
+ * constant time, and a log whose ids span no more than the cap cannot hold
+ * more rows than it. A wider span proves nothing, as ids have gaps: the row
+ * the cap falls on is then looked up, a walk no longer than the cap.
+ *
  * @return int
  */
 function waf_log_cap_cut_off()
@@ -5716,10 +5724,17 @@ function waf_log_cap_cut_off()
         return 0;
     }
 
-    $result = @mysqli_query(db::$con, "SELECT MAX(id) AS max_id FROM waf_log");
+    $result = @mysqli_query(db::$con, "SELECT MIN(id) AS min_id, MAX(id) AS max_id FROM waf_log");
     $row = $result ? @mysqli_fetch_assoc($result) : null;
 
-    return $row ? max(0, (int) $row['max_id'] - $max_rows) : 0;
+    if (!$row || (((int) $row['max_id'] - (int) $row['min_id']) < $max_rows)) {
+        return 0;
+    }
+
+    $result = @mysqli_query(db::$con, "SELECT id FROM waf_log ORDER BY id DESC LIMIT 1 OFFSET " . $max_rows);
+    $row = $result ? @mysqli_fetch_assoc($result) : null;
+
+    return $row ? (int) $row['id'] : 0;
 }
 
 function waf_escape($value)
@@ -5838,14 +5853,19 @@ function waf_log_event($action, $rule_id, $category, $score, $target, $matched)
     $now = time();
     $window_start = $now - ($now % WAF_LOG_WINDOW);
 
-    // One statement whether this is the first occurrence or the ten
-    // thousandth. On a repeat it touches a single row through the unique key
-    // and the table does not grow at all — which is the entire point: under
-    // a flood the log must stop being a write amplifier.
+    // A repeat updates its one row through the unique key and ends here, so
+    // under a flood the table does not grow at all: the log must not become
+    // a write amplifier.
     //
     // The sample columns are NOT overwritten on repeats. The first occurrence
     // is the useful one to keep, and rewriting five string columns on every
     // blocked request would put the cost straight back.
+    if (waf_log_repeat($event_key, $window_start, 1, $now, (int) $score, '')) {
+        return;
+    }
+
+    // The first occurrence. The same event may have been written by another
+    // request since the line above, hence the duplicate branch.
     @mysqli_query(
         db::$con,
         "INSERT INTO waf_log
@@ -5872,9 +5892,49 @@ function waf_log_event($action, $rule_id, $category, $score, $target, $matched)
              " . $now . ")
          ON DUPLICATE KEY UPDATE
             hit_count = hit_count + 1,
-            last_seen = " . $now . ",
+            last_seen = GREATEST(last_seen, " . $now . "),
             score = GREATEST(score, " . (int) $score . ")"
     );
+}
+
+/**
+ * Count a repeated event on the row it already has.
+ *
+ * Asked before the INSERT, not left to its duplicate branch: InnoDB takes a
+ * new id for every INSERT, the ones that end as an update too, so a flood
+ * of one event would leave a gap in the ids as long as the flood.
+ *
+ * @param string $event_key
+ * @param int    $window_start
+ * @param int    $hits      occurrences to add
+ * @param int    $last_seen
+ * @param int    $score
+ * @param string $reference the newest refusal's reference, '' keeps the row's
+ * @return bool false when the event has no row yet
+ */
+function waf_log_repeat($event_key, $window_start, $hits, $last_seen, $score, $reference)
+{
+    $updated = @mysqli_query(
+        db::$con,
+        "UPDATE waf_log SET
+            hit_count = hit_count + " . (int) $hits . ",
+            last_seen = GREATEST(last_seen, " . (int) $last_seen . "),
+            score = GREATEST(score, " . (int) $score . ")" . waf_log_reference_set($reference) . "
+         WHERE event_key = '" . waf_escape($event_key) . "' AND window_start = " . (int) $window_start
+    );
+
+    return $updated && (mysqli_affected_rows(db::$con) > 0);
+}
+
+/**
+ * The part of an update of a log row that stores a newer reference.
+ *
+ * @param string $reference '' keeps the row's own
+ * @return string
+ */
+function waf_log_reference_set($reference)
+{
+    return ((string) $reference === '') ? '' : ", reference = '" . waf_escape($reference) . "'";
 }
 
 /**
