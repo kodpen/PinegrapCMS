@@ -1,6 +1,6 @@
 ---
 name: api-idempotency-written
-description: A write that is done and then fails before its answer keeps its Idempotency-Key: api_idempotency_written(), status_code 1, the answer function a retry gets, which writes use it, one failed item of a stock batch
+description: A write done before its call failed keeps its Idempotency-Key: api_idempotency_written(), status_code 1, the function that answers the retry, one failed item of a stock batch
 ---
 
 ## What does a retry get when the first call failed after its write?
