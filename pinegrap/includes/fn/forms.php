@@ -4234,11 +4234,11 @@ function prepare_form_data_for_output($data, $type, $prepare_for_html = true, $d
                         }
                         // else the format is not relative, so use format
                     } else {
-                        // If the visitor is logged in,
-                        // and the user has a specific timezone set,
-                        // and the date format contains a timezone,
-                        // then get date & time in user's timezone.
-                        if (pg_time_uses_user_zone(array()) && ((preg_match("/[^\\\]T/", $date_format) == 1) || (preg_match("/[^\\\]e/", $date_format) == 1))) {
+                        // On a page a format that names the time zone is written
+                        // in the zone of the signed-in person who reads it. In
+                        // an e-mail that person is the sender, so it stays in
+                        // the site's, as its other dates.
+                        if (pg_form_relative_dates_ok() && pg_time_uses_user_zone(array()) && ((preg_match("/[^\\\]T/", $date_format) == 1) || (preg_match("/[^\\\]e/", $date_format) == 1))) {
                             $date = new DateTime('@' . strtotime($data));
                             $date->setTimezone(pg_timezone_object(USER_TIMEZONE));
                             $output = $date->format($date_format);
