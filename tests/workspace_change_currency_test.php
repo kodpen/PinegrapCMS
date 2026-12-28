@@ -443,3 +443,25 @@ function test_change_currency_wired()
 	pg_assert_contains('ws_change_currency_rows($fields)', pg_test_function_source('ws_changes_map'), 'the card tells it');
 	pg_assert_contains('ws_change_currency_rows($list)', pg_test_function_source('ws_change_card_told'), 'and the model reads the same row');
 }
+
+/** An outside agent's job: through its own route and in an MCP answer. */
+function test_change_currency_hundredth_outside_job()
+{
+	foreach (array(array('one' => true), array('one' => false), array('trial' => true), array('dry' => true)) as $way) {
+		$run = change_currency_test_run($way + array('do' => 'job', 'config' => array('instruction' => '<#product:3> fiyatını 31 dolar yap'), 'follow' => '0,31 olsun', 'fields' => array(array('price' => 31), array('price' => 3100))));
+
+		foreach (array('api', 'mcp') as $door) {
+			pg_assert_contains('send 3100', $run[$door][0], $door . ': a hundredth is refused');
+			pg_assert_same('kept', $run[$door][1], $door . ': the right amount is kept');
+			pg_assert_same('kept', $run[$door][2], $door . ': the smaller sum stands in the answer to its question');
+		}
+	}
+
+	// A rehearsal and a trial are refused alike, and nothing is held or kept.
+	$route = pg_test_function_source('ws_assist_api_changes_propose');
+	$at = strpos($route, 'ws_change_currency_job_refusal($job, null, $sent)');
+
+	foreach (array('GET_LOCK', 'api_dry_run_requested()', '!empty($job[\'trial\'])', 'ws_changes_store(', 'ws_assist_log(') as $later) {
+		pg_assert_true(($at !== false) && ($at < strpos($route, $later)), 'before ' . $later);
+	}
+}

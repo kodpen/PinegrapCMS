@@ -1100,6 +1100,27 @@ function ws_change_currency_held($row, $request, $amounts)
 }
 
 /**
+ * The same for the changes an outside agent sends for a flow's job, against
+ * the job's instruction.
+ *
+ * @param array      $job     ws_assist_jobs
+ * @param array|null $row     the job's request, null to read the open one
+ * @param mixed      $changes as sent
+ * @return string
+ */
+function ws_change_currency_job_refusal($job, $row, $changes)
+{
+    if (!is_array($changes) || !ws_change_currencies()) {
+        return '';
+    }
+
+    $row = $row ?? db_item("SELECT * FROM ws_ai_requests WHERE assist_job_id = '" . (int) $job['id'] . "' AND status IN ('queued', 'sent', 'running') ORDER BY id DESC LIMIT 1");
+    $config = json_decode((string) $job['config'], true);
+
+    return ws_change_currency_refusal(array('assist_job_id' => (int) $job['id']) + (is_array($row) ? $row : array()), (string) ($config['instruction'] ?? ''), $changes);
+}
+
+/**
  * The same for the changes Claude's answer brings, against the message, the
  * note or the task line it was asked with.
  *

@@ -28,10 +28,10 @@ module: order_currency
 ## What is not caught?
 - A bare figure with no price word before it ("31 olsun", "sell it for 31", "make it 31"), and a sum named only in an earlier line ("evet").
 - A sum that is wrong by another factor, and a wrong one beside the right one in the same call.
-- What an outside agent proposes through `POST /workspace/assist-jobs/{id}/changes`: `ws_assist_api_changes_propose()` does not ask `ws_change_currency_refusal()`.
 
 ## What is a flow's job held against?
 - Its instruction as filled (`$state['request']`, `ws_assist_start()`), and the answer or reply it goes on from (`note_text` of its request).
+- An outside agent's changes as well, a trial's and a rehearsal's too: `ws_change_currency_job_refusal()`, asked by `ws_assist_api_changes_propose()` (422) and `ws_assist_mcp_store()` (the answer's changes are left out and the job's log has a refused line).
 
 Tests: `test_change_currency_hundredth*` in `tests/workspace_change_currency_test.php`, `test_draft_currency_hundredth`. No real model was asked.
 
