@@ -31,9 +31,9 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/save_bar.php');
 // Each of these is one value: one sent as an array counts as not given.
 pg_request_single_values(array('id', 'product', 'quantity', 'amount', 'day'));
 
-$id = (int) ($_REQUEST['id'] ?? 0);
-$product_id = (int) ($_REQUEST['product'] ?? 0);
-$quantity = (int) ($_REQUEST['quantity'] ?? 0);
+$id = is_scalar($_REQUEST['id'] ?? null) ? (int) $_REQUEST['id'] : 0;
+$product_id = is_scalar($_REQUEST['product'] ?? null) ? (int) $_REQUEST['product'] : 0;
+$quantity = is_scalar($_REQUEST['quantity'] ?? null) ? (int) $_REQUEST['quantity'] : 0;
 $subscription_url = PATH . SOFTWARE_DIRECTORY . '/view_subscriptions.php' . (($id > 0) ? '?id=' . $id : '');
 $liveform = new liveform('edit_subscription');
 
