@@ -11,6 +11,7 @@ description: Decisions list, product part 6 (2026-10-29 night on): subscriptions
 
 ## Does the panel get an operator Subscriptions screen? (#3343)
 - Decided (architect, 2026-10-30, inside the subscriptions plan): yes, `view_subscriptions.php` under orders, gated like `view_orders.php`: a list (customer, product, amount, period, status, next charge, card last 4; status and next-charge filters) and a row page (events, renewal orders). Operator actions pause, resume and cancel at period end, each a `subscription_events` row naming the operator, with the existing campaign mails; no "cancel now", no refunds, no price or period edits (refunds stay on the renewal order's screen). No schema. After slice 5.
+- Architect (2026-12-28): staff also skip a delivery, take the skip back and change product and quantity for one subscription, through the customer's own move (`decisions-made-product-415.md`, #20546). Still no typed price and no change of period.
 
 ## Does the visitor AI assistant start in 2026.11.0? (#3313)
 - Decided (owner, 2026-10-30): no; the plan stays a weak plan for now and is evaluated later, the roadmap's watch-list line stays. The architect's design for the day it starts is in `plans/visitor-ai-assistant.md`.
