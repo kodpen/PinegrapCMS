@@ -213,7 +213,7 @@ function pg_ops_alert_codes()
         'site_keeper_silent' => array(
             'label' => lang('The Site keeper does not wake'),
             'type'  => 'warning',
-            'url'   => 'settings_workspace_assistants.php',
+            'url'   => 'site_keeper.php',
         ),
         // One of the site's connected accounts lost its permission
         // (includes/fn/connect_stopped.php); the detail names the provider
