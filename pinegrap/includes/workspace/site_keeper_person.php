@@ -121,6 +121,32 @@ function ws_keeper_order_of($job)
 }
 
 /**
+ * Whether a job works for a person's order: its own run was given one, or a
+ * single wake made the run and the run that set it, however many wakes back,
+ * was.
+ *
+ * @param array $job ws_assist_jobs row
+ * @return bool
+ */
+function ws_keeper_for_order($job)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_single_wakes.php');
+    $seen = array();
+
+    while ($job && !isset($seen[(int) $job['id']])) {
+        if (ws_keeper_order_of($job) !== '') {
+            return true;
+        }
+
+        $seen[(int) $job['id']] = true;
+        $woke = ws_site_keeper_wake_of((int) $job['run_id']);
+        $job = $woke ? ws_assist_job((int) db_value("SELECT job_id FROM ws_site_keeper_wakes WHERE id = '" . $woke['id'] . "'")) : null;
+    }
+
+    return false;
+}
+
+/**
  * The settings a job of a duty starts with where a person asked for the run:
  * who asked, and their order in the place of the duty's text. The values the
  * text was filled with go with it; everything else, the rights above all, is

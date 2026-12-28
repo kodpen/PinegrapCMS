@@ -17,5 +17,10 @@ description: What a person asks of the Site keeper (site_keeper_person.php): "Ru
 - The order takes the place of the duty's text in the job's instruction (`ws_keeper_box_told()`), and of nothing else: areas, limits and guards are the duty's. An order to the duty "Daily digest" writes no digest.
 - Its context has `by_hand` (who pressed) and `told`; `ws_keeper_asked_by($job)` and `ws_keeper_order_of($job)` read them. Its key is `manual:…`. The context is emptied with what a removed keeper leaves. A run for an order looked at one matter, so the next run counts what changed from the run before it (`ws_keeper_last_look()`).
 
+## Does an order count as a failure of the duty?
+- No, and it is no success either: a failed order adds nothing to the three failures in a row that pause a duty, and one that went well does not end their row (`ws_keeper_run_ended()`). It says nothing of the duty's own work. "Run now" does that work, so it counts. Symptom before: three failed orders paused the duty, and one good order hid a duty that kept failing.
+- A single wake the order's run set (`set_wake`) belongs to the order, and so does the next one it sets (`ws_keeper_for_order()`).
+- A failed order is still told at once where the duty tells at once, and one the assistant did not answer still counts for the outage (`site-keeper-silent.md`).
+
 Tests: `tests/site_keeper_person_test.php`, `tests/assistant_use_by_person_test.php`.
 Related: docs/memory/workspace/site-keeper-allowance.md, docs/memory/workspace/assistant-use-what-counts.md

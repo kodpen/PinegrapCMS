@@ -8,7 +8,8 @@ description: The Site keeper while its assistant does not answer (site_keeper_si
 
 ## How is an outage told from a failure?
 - The run ended failed, and either its kind is `provider` (tries used up without an answer), or the service is still held back after a failed call: `ws_ai_hold_until` for Pinegrap AI, `door_failures` for a connected assistant. A call that is answered ends the hold. A run cut by its time ends "left unfinished" and not failed; it was not answered when it cost no token.
-- A server that ends the process inside each call (the host's time limit) is an outage too, named apart: a call is counted before it is made and a failed one leaves a hold, so one that was counted and left none never came back (`ws_keeper_server_cut()`, `failed_by` `server`). The run, the summary and the one mail (code `server_cut`) say that the host's time limit for PHP is the thing to raise. Read in the code and tested on the functions, not tried on such a host.
+- A server that ends the process inside each call (the host's time limit) is an outage too, named apart: a call is counted before it is made and a failed one leaves a hold, so one that was counted and left none never came back (`ws_keeper_server_cut()`, `failed_by` `server`).
+- That is said: the run, the summary and the one mail (code `server_cut`) say that the host's time limit for PHP is the thing to raise. The last call decides: a hold older than it (`sent_at`) is an earlier call's. Sandbox, the process killed in every call (confirmed 1, 2026-12-28).
 - An answer with 4xx (a wrong key, a model that is gone; not 408) is an answer: it counts as a failure as before, since only a person can mend it.
 - An application agent keeps its own rule: its time counts (`site-keeper-outside-agent.md`).
 

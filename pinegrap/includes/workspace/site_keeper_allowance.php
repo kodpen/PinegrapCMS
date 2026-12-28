@@ -706,7 +706,9 @@ function ws_keeper_cut_failed($job_id)
 
 /**
  * A run of a duty ended (ws_flow_run_end()): the third failed one in a row
- * pauses that duty alone, and those who answer for the keeper hear of it.
+ * pauses that duty alone, and those who answer for the keeper hear of it. A
+ * run for a person's order, or for a wake such a run set, says nothing of
+ * the duty's own work: it neither adds to the row nor ends it.
  *
  * @param array  $run   ws_flow_runs
  * @param string $state done | failed
@@ -738,8 +740,11 @@ function ws_keeper_run_ended($run, $state, $now)
         return;
     }
 
-    $marks = ws_keeper_stops_change($keeper['id'], function ($stops) use ($key, $failed, $now) {
-        return ws_keeper_stops_after($stops, $key, $failed, $now);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_person.php');
+    $ordered = ws_keeper_for_order(ws_assist_job($job_id));
+
+    $marks = ws_keeper_stops_change($keeper['id'], function ($stops) use ($key, $failed, $ordered, $now) {
+        return $ordered ? $stops : ws_keeper_stops_after($stops, $key, $failed, $now);
     });
 
     if (!$marks || isset($marks['before']['paused'][$key]) || !isset($marks['after']['paused'][$key])) {

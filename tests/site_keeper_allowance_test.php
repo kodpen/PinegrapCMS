@@ -54,6 +54,8 @@ $pdo = pg_test_sqlite();
 $pdo->exec("CREATE TABLE ws_assist_jobs (id INTEGER PRIMARY KEY AUTOINCREMENT, run_id INTEGER DEFAULT 0, flow_id INTEGER DEFAULT 1, node_id TEXT, actor_id INTEGER, assistant TEXT, mode TEXT, status TEXT, outcome TEXT, config TEXT, log TEXT, trial INTEGER, tokens_in INTEGER, tokens_out INTEGER, started_at INTEGER, finished_at INTEGER)");
 $pdo->exec("CREATE TABLE ws_ai_requests (id INTEGER PRIMARY KEY AUTOINCREMENT, assist_job_id INTEGER, agent TEXT, status TEXT, requested_by INTEGER, note_text TEXT DEFAULT '', message_id INTEGER, mcp_task_note TEXT, tokens_in INTEGER, tokens_out INTEGER, created_at INTEGER)");
 $pdo->exec("CREATE TABLE ws_assist_items (id INTEGER PRIMARY KEY AUTOINCREMENT, job_id INTEGER, record_type TEXT, record_id INTEGER, title TEXT, position INTEGER)");
+$pdo->exec("CREATE TABLE ws_flow_runs (id INTEGER, start_key TEXT)");
+$pdo->exec("CREATE TABLE ws_site_keeper_wakes (id INTEGER, job_id INTEGER, note TEXT DEFAULT '', outside INTEGER DEFAULT 0, chain INTEGER DEFAULT 0, due_at INTEGER DEFAULT 0)");
 $pdo->exec("CREATE TABLE ws_ai_changes (id INTEGER PRIMARY KEY AUTOINCREMENT, assist_job_id INTEGER)");
 $pdo->exec("CREATE TABLE ws_site_keepers (id INTEGER, living INTEGER, state TEXT, assistant TEXT, permission TEXT, share INTEGER, report TEXT, allowed_by INTEGER, allowed_at INTEGER, created_by INTEGER, created_at INTEGER, updated_by INTEGER, updated_at INTEGER, ended_at INTEGER)");
 $pdo->prepare("INSERT INTO ws_site_keepers VALUES (3, 1, 'set_up', 'ai', ?, 30, ?, 7, 1000, 7, 1000, 7, 1000, 0)")->execute(array(json_encode(array('v' => 1, 'allowed' => array('v' => 1, 'assistant' => 'ai', 'report_to' => array('out@else.example'), 'duties' => array()))), json_encode(array('to' => array('out@else.example'), 'whose' => array('out@else.example' => 0)))));
@@ -74,8 +76,8 @@ function &pg_config_texts_kept() { static $kept = array(); return $kept; }
 function pg_config_text($name) { return $GLOBALS['config'][$name] ?? ''; }
 function pg_config_text_save($name, $value) { $GLOBALS['config'][$name] = $value; return true; }
 function pg_config_text_claim($name, $was, $value) { if (pg_config_text($name) !== $was) { return false; } $GLOBALS['config'][$name] = $value; return true; }
-// Run 61 is one person 7 asked for.
-function ws_flow_run($id) { return array('context' => ((int) $id === 61) ? '{"by_hand":7}' : '{}'); }
+// Person 7 asked for run 61 ("Run now") and, with an order, for those from 70 on.
+function ws_flow_run($id) { return array('context' => ((int) $id >= 70) ? '{"by_hand":7,"told":"Look at the prices"}' : (((int) $id === 61) ? '{"by_hand":7}' : '{}')); }
 function ws_flow_run_context($run) { return (array) json_decode($run['context'], true); }
 function pg_code_version() { return '1.0'; }
 function pg_extract_archive_claim($parent) { return null; }
@@ -426,6 +428,33 @@ function test_site_keeper_allowance_pauses_a_failing_duty()
 	pg_assert_same(array('a'), array_keys($out['marks']['paused']));
 	pg_assert_same(array('failed' => array(), 'paused' => array(), 'by' => array(), 'undone' => array()), $out['other']);
 	pg_assert_same(array(), $out['marks']['by'], 'no person paused it');
+}
+
+// An order a person wrote neither adds to the duty's failures nor ends their
+// row, nor does a wake its run set; "Run now" does the duty's own work and counts as its own wake does.
+function test_site_keeper_allowance_an_order_is_no_run_of_the_duty()
+{
+	$out = site_keeper_allowance_test_run('
+		$run = function ($id, $state) use ($noon) { job($noon, 10, array("run_id" => $id));
+			ws_keeper_run_ended(array("id" => $id, "flow_id" => 1, "key" => "a"), $state, $noon); return ws_keeper_stops(3)["stops"]["failed"]["a"] ?? 0; };
+		$out["orders"] = array($run(70, "failed"), $run(71, "failed"), $run(72, "failed"), count($paused));
+		$out["between"] = array($run(1, "failed"), $run(2, "failed"), $run(73, "done"), $run(74, "failed"), count($paused));
+		// Wake 5 was set by run 73 with an order, wake 6 by the run of wake 5, wake 7 by run 1 of the duty.
+		$of = function ($id) { return (int) db_value("SELECT id FROM ws_assist_jobs WHERE run_id = " . $id); };
+		foreach (array(array(20, 5, 73), array(21, 6, 20), array(22, 7, 1)) as $wake) {
+			db_q("INSERT INTO ws_flow_runs VALUES (?, ?)", array($wake[0], "wake:" . $wake[1])); db_q("INSERT INTO ws_site_keeper_wakes (id, job_id) VALUES (?, ?)", array($wake[1], $of($wake[2])));
+			$out["wakes"][] = array($run($wake[0], "failed"), count($paused)); }
+		ws_keeper_stops_change(3, function () { return array("failed" => array("a" => 2), "paused" => array(), "by" => array()); }); $paused = array();
+		$run(61, "failed"); $out["run now"] = count($paused);
+		ws_keeper_stops_change(3, function () { return array("failed" => array("a" => 2), "paused" => array(), "by" => array()); });
+		$out["run now went well"] = $run(61, "done");');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('orders' => array(0, 0, 0, 0), 'between' => array(1, 2, 2, 2, 0),
+		'wakes' => array(array(2, 0), array(2, 0), array(0, 1)), 'run now' => 1, 'run now went well' => 0), $out);
 }
 
 // A person's pause of one duty: a run at work stops at its next step, which
