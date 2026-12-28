@@ -19,6 +19,39 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_writes_at_once.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_windows.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_trial.php');
 
+// Every tool that leaves a proposal or writes at once, found in the lists of
+// all tools: refused or never run, it holds back the words that tell of it.
+function test_workspace_ai_writes_at_once_holds_the_answer()
+{
+	// Reads, asks the person or ends the request: nothing of theirs is told.
+	$others = array('answer', 'fail', 'match_product_pictures', 'ask_person', 'ask_to_watch_screen', 'console_read');
+	$holding = array();
+
+	foreach (array_unique(array_merge(ws_ai_tool_names(), array_keys(ws_assist_trial_tool_kinds()), ...array_values(ws_assistant_abilities()))) as $name) {
+		if (in_array($name, $others, true) || preg_match('/^(read|find|list|search|look|view|load)_/', $name)) {
+			continue;
+		}
+
+		$holding[] = $name;
+		pg_assert_true(ws_ai_holds_answer($name, array('error' => 'x')), $name . ' refused holds the answer, or stands on the list of the others');
+		pg_assert_true(ws_ai_holds_answer($name, null), $name . ' with arguments that are no JSON');
+		pg_assert_false(ws_ai_holds_answer($name, array('ok' => true)), $name . ' kept');
+	}
+
+	foreach (array('propose_task', 'propose_change', 'propose_bulk_change', 'propose_flow', 'propose_scheduled_action', 'propose_record', 'propose_page', 'draft_post', 'draft_feedback', 'ask_page_design', 'write_translation', 'mark_checks', 'place_component',
+		'add_task_note', 'send_voice_message', 'write_document', 'draw_picture', 'make_video', 'remember', 'forget_memory', 'fill_screen', 'pin_message', 'post_message', 'keeper_note', 'name_stuck_cause') as $name) {
+		pg_assert_true(in_array($name, $holding, true), $name . ' is walked');
+	}
+
+	foreach ($others as $name) {
+		pg_assert_false(ws_ai_holds_answer($name, array('error' => 'x')), $name);
+	}
+
+	pg_assert_false(ws_ai_holds_answer('a_tool_of_an_mcp_server', array('error' => 'x')), 'what is not known to write');
+	pg_assert_true(ws_ai_holds_answer('fill_screen', array('ok' => true, 'not_written' => array('Price' => 'x'))), 'a field left out');
+	pg_assert_false(ws_ai_holds_answer('pin_message', array('done' => true, 'message_id' => 5)), 'pinned already: nothing to do is no refusal');
+}
+
 // What each tool's false answers say, and its honest ones.
 function workspace_ai_writes_at_once_told()
 {
@@ -50,6 +83,8 @@ function workspace_ai_writes_at_once_told()
 		'note_for_next_time'  => array(array('Bunu not aldım.', 'I noted it for the next time.'), array('Not alınamadı.', 'The note could not be kept.')),
 		'keeper_note'         => array(array('Deftere yazdım.', 'I wrote it into the notebook.'), array('Deftere yazılamadı.', 'The notebook is full and the line was not kept: no note.')),
 		'name_stuck_cause'    => array(array('Nedeni kaydettim.', 'The cause is recorded.'), array('Neden kaydedilemedi.', 'The cause was not recorded.')),
+		'set_wake'            => array(array('Bir sonraki uyanmayı yarına ayarladım.', 'I set the next wake to tomorrow.'), array('Uyanma ayarlanamadı.', 'The wake was not set.')),
+		'hand_over'           => array(array('İşi Ayşe\'ye devrettim.', 'I handed it over to a person.', 'Görev oluşturuldu.'), array('Kimseye devredilemedi.', 'It could not be handed over.')),
 		'console_run'         => array(array('Komutu çalıştırdım.', 'I ran the command.'), array('Komut çalıştırılamadı.', 'The command was not run.')),
 	);
 }

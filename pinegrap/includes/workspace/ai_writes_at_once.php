@@ -158,6 +158,18 @@ function ws_ai_write_acts()
             'thing' => 'notes?|notebook|cause|not(?:u|unu|um|umu|lar\pL*)?|defter\pL*|neden\pL*|sebe[pb]\pL*',
             'own'   => 'I\s+(?:have\s+)?noted|not\s+(?:ettim|aldım|düştüm|edildi)',
         ),
+        'wake' => array(
+            'tools' => array('set_wake'),
+            'line'  => lang('No next run was set.'),
+            'thing' => 'wake|run|uyan\pL*|çalışma\pL*',
+            'own'   => '',
+        ),
+        'hand_over' => array(
+            'tools' => array('hand_over'),
+            'line'  => lang('Nothing was handed over to a person.'),
+            'thing' => 'tasks?|görev\pL*',
+            'own'   => 'handed\s+(?:it\s+)?over|devrettim|devredildi',
+        ),
         'console' => array(
             'tools' => array('console_run'),
             'line'  => lang('Nothing was run in the Console.'),

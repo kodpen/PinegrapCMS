@@ -22,4 +22,4 @@ description: How ws_ai_step() makes one model turn's tool calls: answer, fail an
 - The saved request (ws_ai_requests 3200) kept no state after it was answered at step 0 and the site logged no PHP error, so whether the drawings came after the answer or failed is not known.
 
 ## Tests?
-- `tests/workspace_ai_turn_test.php`: the order and the hold-back. The loop itself needs a database and a model; not run live.
+- `tests/workspace_ai_turn_test.php`, `tests/workspace_ai_writes_at_once_test.php`: the order and the hold-back. The loop itself needs a database and a model; not run live.
