@@ -931,8 +931,10 @@ function ws_assist_records_of_run($viewer, $run, $graph)
         foreach ($jobs[$step_id] as $index => $job) {
             $reader = ws_assist_record_reader($viewer, $job, $edit);
             $reader['sees'] = $sees;
-            // Alike for every job that runs for the reader, and for every other.
-            $mine = (int) ((int) $job['actor_id'] === (int) $viewer['id']);
+            // Alike for every job that runs for the reader, and for every other;
+            // a drafted flow closes its own job alone.
+            $mine = (int) ((int) $job['actor_id'] === (int) $viewer['id'])
+                . (in_array('flow', array_column($changes[(int) $job['id']] ?? array(), 'record_type'), true) ? ':' . (int) $job['id'] : '');
             $closed[$mine] = $closed[$mine] ?? ws_assist_card_closed($viewer, $job, $worked);
             $reader['closed'] = $closed[$mine];
 
@@ -953,20 +955,24 @@ function ws_assist_records_of_run($viewer, $run, $graph)
 }
 
 /**
- * The kinds of records a reader holds the right of.
+ * The kinds of records a reader holds the right of: the kinds a change is
+ * made on, those a job only reads (an invoice, a booking, a plan item) and a
+ * page's design, which is its page's. A kind missing here is closed to
+ * everybody. A drafted flow has no right of its own: who may see it is asked
+ * of each draft (ws_assist_drafts_closed()).
  *
  * @param array $viewer
  * @return array record type => bool
  */
 function ws_assist_record_kinds($viewer)
 {
-    $sees = array();
+    $sees = array('plan' => true, 'flow' => true);
 
-    foreach ((function_exists('ws_change_types') ? ws_change_types() : array()) as $type => $info) {
+    foreach ((function_exists('ws_change_types') ? ws_change_types() : array()) + ws_record_kinds() as $type => $info) {
         $sees[$type] = ws_change_right_held($viewer, $info['right']);
     }
 
-    return $sees;
+    return $sees + array('page_design' => !empty($sees['page']));
 }
 
 /**
