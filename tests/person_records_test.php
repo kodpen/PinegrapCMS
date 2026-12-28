@@ -415,6 +415,24 @@ function test_person_records_ledger_line_asks_the_erp_right()
 	pg_assert_same(array(true, true, false, false), array_slice($run['out'], 4), 'a manager, a clerk, a read-only accountant, nobody');
 }
 
+// A contact's accounts on one card: the balance alone names none of them, and
+// a closed account's zero looks like an open one's.
+function test_person_records_ledger_line_tells_the_accounts_apart()
+{
+	$run = person_records_test_run('$row = function ($title, $balance, $status = "active", $own = false) { return array("own" => $own, "known" => true, "name" => $title, "url" => "a.php", "status" => $status, "balance" => $balance); };'
+		. ' $draw = function ($accounts) { return trim(preg_replace("/\\s+/", " ", strip_tags(pg_person_ledger_html(array("contact" => array("id" => 5), "accounts" => $accounts), false)))); };'
+		. ' $out = array($draw(array($row("Engine Ltd", 12345))), $draw(array($row("Engine Ltd", 0, "passive"))), $draw(array($row("Engine Ltd", 12345), $row("Ada <Shop>", -500, "passive"))), $draw(array($row("Open Ltd", 900, "active", true), $row("Engine Ltd", 12345))));');
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same('Ledger account: 123.45 owes you', $run['out'][0], 'one account needs no name');
+	pg_assert_same('Ledger account: 0.00 Passive', $run['out'][1], 'a closed one is marked');
+	pg_assert_same('Ledger account Engine Ltd: 123.45 owes youLedger account Ada &lt;Shop&gt;: 5.00 you owe Passive', $run['out'][2], 'several go by their titles');
+	pg_assert_same('Ledger account Engine Ltd: 123.45 owes you', $run['out'][3], 'another account beside the open one is never taken for it');
+}
+
 function test_person_records_screens_draw_the_one_card()
 {
 	foreach (array('edit_contact.php' => "'contact'", 'edit_user.php' => "'user_account'") as $file => $type) {
