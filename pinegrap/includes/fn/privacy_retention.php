@@ -398,7 +398,7 @@ function pg_privacy_rules_interval_limits()
  */
 function pg_privacy_rules_never_entries()
 {
-    return array('erp_audit_log', 'erp_accounts', 'erp_invoices', 'erp_quotes', 'erp_waybills', 'erp_cash_transactions', 'erp_cheques', 'erp_document_mails', 'order_documents',
+    return array('erp_audit_log', 'erp_accounts', 'erp_invoices', 'erp_quotes', 'erp_invoice_recurrences', 'erp_waybills', 'erp_cash_transactions', 'erp_cheques', 'erp_document_mails', 'order_documents',
         'site_log', 'product_audit', 'import_reports', 'import_items', 'import_files', 'key_code_notes', 'erp_reconciliation_log', 'order_vat_ids', 'subscription_vat_checks', 'invoice_vat_notes', 'order_line_watchers', 'webhook_queue', 'ws_events_in_said', 'ws_scheduled_queue_said', 'ws_flow_runs_said', 'ws_assist_items', 'ws_assist_jobs', 'ws_ai_changes', 'public_addresses', 'erp_bank_ledger', 'erp_bank_cash');
 }
 
@@ -1415,12 +1415,15 @@ function pg_privacy_rule_facts(array $found, array $scope, $now, $active = null)
  * (newsletter, campaign click, download) write neither the contact nor an
  * order, so without them the passive contacts rule took a person who came
  * yesterday. Neither do a booking and the appointment itself, a chat on
- * the site, a WhatsApp message or a mail received and a survey answered.
- * Pure.
+ * the site, a WhatsApp message or a mail received and a survey answered,
+ * nor a visit the team pays the customer and an invoice or a quote typed in
+ * the accounting without an order. Pure.
  *
  * @param array $scope  order_ids, form_ids, contact_ids, user_ids, emails,
- *                      phones, feedback_hashes
- * @return array  list of array(table, column, where)
+ *                      phones, feedback_hashes, booking_ids, account_ids
+ * @return array  list of array(table, time column, where), with a fourth
+ *                value when the condition reads a column a site that has
+ *                not been upgraded yet may lack
  */
 function pg_privacy_rule_activity_checks(array $scope)
 {
@@ -1463,13 +1466,17 @@ function pg_privacy_rule_activity_checks(array $scope)
             _pg_privacy_export_in('contact_id', $list('contact_ids')),
             _pg_privacy_export_in('person_hash', $list('feedback_hashes')),
         ))),
+        array('ws_events', 'ends_at', _pg_privacy_export_in('contact_id', $list('contact_ids')), 'contact_id'),
+        array('erp_invoices', 'created_at', _pg_privacy_export_in('account_id', $list('account_ids'))),
+        array('erp_quotes', 'created_at', _pg_privacy_export_in('account_id', $list('account_ids'))),
     );
 }
 
 /**
  * Whether a person did anything since the cutoff: an order, a form
  * submission, a queue number, a visit or journey row tied to their contact,
- * a booking, a message or a survey answer (pg_privacy_rule_activity_checks()),
+ * a booking, a message, a survey answer, a visit paid them, an invoice or a
+ * quote of their current account (pg_privacy_rule_activity_checks()),
  * a sign-in, a change to their contact, a consent answer; or holds a
  * volunteer profile they have not left, or left since.
  *
@@ -1498,7 +1505,7 @@ function _pg_privacy_rule_active(array $found, array $scope, $cutoff)
     $checks = array();
 
     foreach (pg_privacy_rule_activity_checks($scope) as $check) {
-        if (pg_schema_has($check[0], $check[1])) {
+        if (pg_schema_has($check[0], $check[1]) && (!isset($check[3]) || pg_schema_has($check[0], $check[3]))) {
             $checks[] = $check;
         }
     }
