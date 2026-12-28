@@ -1,6 +1,7 @@
 ---
 name: subscription-folder-access
 description: A folder sold without days by a subscription the store charges closes when it ends, unless all was paid or something else bought gives it; days run out on their own
+module: subscription_folder_access
 ---
 
 ## What happens to a subscription's folder access when it ends?

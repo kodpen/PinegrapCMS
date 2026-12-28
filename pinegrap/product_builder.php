@@ -6687,6 +6687,11 @@ function pg_pb_render_product_screen($values = array(), $context = array())
         'Create'             => lang('Create'),
         'Create & Continue'  => lang('Create & Continue'),
         'days_for_two'       => lang('A quantity adds the days up: two give 2 × {days} = {sum} days.'),
+        'access_no_days'     => lang('leave blank for no expiration'),
+        // With PayPal Payments Pro the product's own switch decides it.
+        'access_no_days_recurring' => ($output_recurring_profile_disabled === '')
+            ? lang('Left blank, the access ends with the subscription. Enter days only for an access that ends earlier or later.')
+            : lang('leave blank for no expiration'),
         'membership_summary' => lang('Buying this extends the customer\'s membership by {days} days.'),
         'single_summary'     => lang('A single product will be created. No catalog group is added.'),
         'group_summary'      => lang('{count} products and one product group covering them will be created.'),

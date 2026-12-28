@@ -848,6 +848,7 @@
     "Left behind": "Geride kalanlar",
     "Left blank, it is the {var:1} of General: {var:2}.": "Boş bırakılırsa Genel’deki {var:1} alınır: {var:2}.",
     "Left blank, nothing is told until the {var:1} in General names a country.": "Boş bırakılırsa Genel’deki {var:1} bir ülke belirtene kadar hiçbir şey bildirilmez.",
+    "Left blank, the access ends with the subscription. Enter days only for an access that ends earlier or later.": "Boş bırakılırsa erişim abonelikle birlikte biter. Yalnızca daha erken ya da daha geç bitecek bir erişim için gün girin.",
     "Left carts": "Terk edilen sepetler",
     "Left carts the messages brought back, by channel": "Mesajların geri getirdiği terk edilmiş sepetler, kanala göre",
     "Left empty": "Boş bırakılan",
