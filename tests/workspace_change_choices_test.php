@@ -219,7 +219,7 @@ function ws_change_item_moved($type, $item, $record) { return false; }
 function ws_assist_tr_kinds() { return array(); }
 function ws_change_check($viewer, $type, $action, $record, $values) { return ''; }
 PHP
-	. "\n" . $code . <<<'PHP'
+	. "\ndefine('PG_FUNCTIONS_DIR', " . var_export(PG_FUNCTIONS_DIR, true) . ");\n" . $code . <<<'PHP'
 $out = array();
 foreach (array('A', 'C') as $now) {
 	foreach (array(null, '{"choices":{"tell":{"set":true,"facts":{"told":3}}}}') as $snapshot) {

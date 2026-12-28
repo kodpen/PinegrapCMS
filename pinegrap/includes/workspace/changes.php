@@ -3480,6 +3480,12 @@ function ws_change_check($viewer, $type, $action, $record, $values)
         return $refusal;
     }
 
+    // No kind over a page writes to one in the Recycle Bin.
+    if (((string) (ws_change_types()[$type]['table'] ?? '') === 'page') && !in_array($action, array('create', 'delete'), true)
+        && is_array($record) && isset($record['page_folder']) && ws_change_recycle_ready() && pg_recycle_is_inside((int) $record['page_folder'])) {
+        return lang('This page is in the Recycle Bin.');
+    }
+
     switch ($type) {
 
         // Its reminder, or its contact, its discount and whose prices it uses.
@@ -6390,6 +6396,10 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
 
     $out = ws_change_gone_told(ws_change_gone_ids($rows, $types), $out);
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_binned.php');
+
+    $out = ws_change_binned_told(ws_change_binned_said($rows, $types), $out);
+
     // The steps of a chain: no card of one change decides about them.
     if (array_filter(array_column($rows, 'chain_id'))) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_card.php');
@@ -6594,7 +6604,8 @@ function ws_change_choices_load($type)
  * @param array $viewer
  * @param array $change the row
  * @return array ok, error, stale, record (null for a new one), fields (as
- *               proposed), values (name => new value)
+ *               proposed), values (name => new value), binned (refused only
+ *               because the record is in the Recycle Bin)
  */
 function ws_change_apply_record_check($viewer, $change)
 {
@@ -6613,6 +6624,15 @@ function ws_change_apply_record_check($viewer, $change)
 
         if ($record === null) {
             return $fail(lang('The record is gone.'));
+        }
+
+        // Before the values are compared: the bin alters some of them (a
+        // page's address), and they come back with the record.
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_binned.php');
+        $binned = ws_change_binned_refusal($type, $action, $record);
+
+        if ($binned !== '') {
+            return array('binned' => true) + $fail($binned);
         }
     }
 
@@ -6941,6 +6961,18 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
     if (!$laid['ok']) {
         if ($laid['stale']) {
             $release('stale');
+        } elseif (!empty($laid['binned']) && ((int) ($change['chain_id'] ?? 0) === 0)) {
+            // It can be restored: nothing was written, so the card waits on
+            // and says where the record is. A chain stops at the step, which
+            // it can try again.
+            db("UPDATE ws_ai_changes SET status = 'pending', decided_by = 0, decided_at = 0 WHERE id = '" . (int) $change['id'] . "'");
+
+            if ((int) ($change['assist_job_id'] ?? 0) > 0) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture.php');
+                ws_assist_pictures_wait($change, $laid['error']);
+            } else {
+                ws_message_touch((int) $change['message_id']);
+            }
         } elseif (ws_change_person_only($type, $types)) {
             // A hold ends (the page is closed in the editor, the draft is
             // approved): nothing was written, so the card waits on.

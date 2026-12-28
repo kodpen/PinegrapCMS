@@ -24732,6 +24732,13 @@
 
                                 self.sync();
                             }).catch(function (error) {
+                                // A refused change may wait on, unchanged, and its
+                                // card is then not drawn again.
+                                [apply, forGood, dismiss].forEach(function (one) {
+                                    if (one) {
+                                        one.disabled = false;
+                                    }
+                                });
                                 fail(error);
                                 self.sync();
                             });
