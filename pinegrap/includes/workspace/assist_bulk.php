@@ -110,6 +110,19 @@ function ws_assist_bulk_tools($job)
 }
 
 /**
+ * The fields a bulk change writes on every record. Pictures given out name
+ * the field of the products they go on. Pure.
+ *
+ * @param array $spec ws_bulk_input()'s
+ * @return string[]
+ */
+function ws_assist_bulk_fields($spec)
+{
+    return ws_bulk_pictures_is($spec) ? array(($spec['operation'] === 'picture_texts') ? 'image_alts' : 'images')
+        : array_map('strval', (array) (($spec['fields'] ?? array()) ?: array($spec['field'] ?? '')));
+}
+
+/**
  * What of a checked bulk change the gate is asked: each record with the
  * fields it changes. Pure but for the records a rule finds.
  *
@@ -131,12 +144,123 @@ function ws_assist_bulk_rows($spec, $actor)
         }, array_values((array) $spec['rows']));
     }
 
-    // Pictures given out name the field of the products they go on.
-    $fields = ws_bulk_pictures_is($spec) ? array(($spec['operation'] === 'picture_texts') ? 'image_alts' : 'images') : array_map('strval', (array) ($spec['fields'] ?: array($spec['field'])));
+    $fields = ws_assist_bulk_fields($spec);
 
     return array_map(function ($id) use ($fields) {
         return array('id' => (int) $id, 'fields' => $fields);
     }, (array) ws_bulk_match($spec, $actor)['ids']);
+}
+
+/**
+ * What a bulk change writes: each record with each field, a new one by its
+ * name. Two that share one of these write the same thing twice. Pure.
+ *
+ * @param mixed      $spec ws_ai_changes.fields or ws_bulk_input()'s spec, JSON or decoded
+ * @param int[]|null $ids  the records a rule found, where the spec names none
+ * @return string[]
+ */
+function ws_assist_bulk_touches($spec, $ids = null)
+{
+    $spec = is_array($spec) ? $spec : (array) json_decode((string) $spec, true);
+    $type = (string) ($spec['type'] ?? '');
+    $out = array();
+
+    if (($spec['action'] ?? '') === 'create') {
+        foreach ((array) ($spec['rows'] ?? array()) as $row) {
+            $name = (string) (is_scalar($row['name'] ?? null) ? $row['name'] : (is_scalar($row['title'] ?? null) ? $row['title'] : ''));
+            $out[] = ($name !== '') ? $type . ':new:' . mb_strtolower(trim($name)) : '';
+        }
+
+        return array_values(array_unique(array_filter($out)));
+    }
+
+    if (ws_bulk_work_is($spec)) {
+        foreach ((array) ($spec['rows'] ?? array()) as $row) {
+            foreach (array_column((array) ($row['fields'] ?? array()), 'name') as $field) {
+                $out[] = $type . ':' . (int) $row['id'] . ':' . $field;
+            }
+        }
+
+        return array_values(array_unique($out));
+    }
+
+    $ids = $ids ?? ((array) ($spec['ids'] ?? array()) ?: array_keys((array) ($spec['values'] ?? array())));
+    $fields = ws_assist_bulk_fields($spec);
+
+    foreach ($ids as $id) {
+        foreach ($fields as $field) {
+            $out[] = $type . ':' . (int) $id . ':' . $field;
+        }
+    }
+
+    return array_values(array_unique($out));
+}
+
+/**
+ * The bulk changes of an answer a new one takes the place of. Both would be
+ * applied, and a price raised twice, so one that covers all of an earlier one
+ * replaces it, and one that covers a part is refused: the rest of the earlier
+ * one would be lost without a word. Pure.
+ *
+ * @param array[]  $changes the answer's changes by key, bulk ones with touches
+ * @param string[] $touches ws_assist_bulk_touches() of the new one
+ * @return array replaced: keys, part: how many it shares with one it does not cover
+ */
+function ws_assist_bulk_before($changes, $touches)
+{
+    $out = array('replaced' => array(), 'part' => 0);
+
+    foreach ((array) $changes as $key => $change) {
+        $before = (array) ($change['touches'] ?? array());
+        $shared = array_intersect($before, (array) $touches);
+
+        if ($shared && (count($shared) === count($before))) {
+            $out['replaced'][] = (string) $key;
+        } elseif ($shared) {
+            $out['part'] = max($out['part'], count($shared));
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * The answer's changes without some of them. A bulk change's key is its place
+ * in the list, so those left are named again, or the next one would take the
+ * key of one that stands. Pure.
+ *
+ * @param array    $state
+ * @param string[] $keys
+ * @return array the state
+ */
+function ws_assist_bulk_without($state, $keys)
+{
+    $changes = array();
+    $names = array();
+
+    foreach ((array) ($state['proposals']['changes'] ?? array()) as $key => $change) {
+        if (!in_array((string) $key, (array) $keys, true)) {
+            $names[$key] = (strpos((string) $key, 'bulk:') === 0) ? 'bulk:' . count($changes) : $key;
+            $changes[$names[$key]] = $change;
+        }
+    }
+
+    // The waiting cards a change repeats are kept under its key.
+    foreach (array('twins', 'twins_stood') as $list) {
+        $kept = array();
+
+        foreach ((array) ($state[$list] ?? array()) as $key => $value) {
+            if (isset($names[$key]) || !isset($state['proposals']['changes'][$key])) {
+                $kept[$names[$key] ?? $key] = $value;
+            }
+        }
+
+        $state = isset($state[$list]) ? array($list => $kept) + $state : $state;
+    }
+
+    $state['proposals']['changes'] = $changes;
+
+    return $state;
 }
 
 /**
@@ -208,10 +332,23 @@ function ws_assist_bulk_run($row, &$state, $job, $args)
             . ' cannot be ' . (($action === 'create') ? 'made as asked' : 'changed this way') . ' in this job. Nothing was proposed: name the others with ids or values, or leave it.');
     }
 
+    $touches = ws_assist_bulk_touches($checked['spec'], array_column($rows, 'id'));
+    $before = ws_assist_bulk_before($state['proposals']['changes'] ?? array(), $touches);
+
+    if ($before['part'] > 0) {
+        return array('error' => 'An earlier bulk change of this answer already covers ' . $before['part'] . ' of these and others beside them, and both would be applied one after the other. Nothing was proposed. '
+            . 'To correct the earlier one, send all of its records in one call, with operation values where they differ; it then takes the earlier one\'s place.');
+    }
+
+    // The one it replaces stands in no way, and stays if this one is refused.
+    $held = $state;
+    $state = $before['replaced'] ? ws_assist_bulk_without($state, $before['replaced']) : $state;
     $most = (int) ($state['changes_max'] ?? WS_ASSIST_CHANGES_DEFAULT);
     $left = max(0, $most - ws_ai_changes_count(ws_assist_design_counted($state)));
 
     if (count($rows) > $left) {
+        $state = $held;
+
         if (empty($state['limit_logged'])) {
             $state['limit_logged'] = 1;
             ws_assist_log((int) $job['id'], 'stopped', array('why' => 'changes'));
@@ -237,13 +374,19 @@ function ws_assist_bulk_run($row, &$state, $job, $args)
     $told = ws_ai_propose_bulk($row, $state, $bulk);
 
     if (empty($told['ok'])) {
+        if ($before['replaced']) {
+            $state['proposals'] = $held['proposals'];
+            $state = array_intersect_key($held, array('twins' => 1, 'twins_stood' => 1)) + $state;
+        }
+
         return $told;
     }
 
     $keys = array_keys($state['proposals']['changes']);
-    $state['proposals']['changes'][end($keys)]['count'] = count($rows);
+    $state['proposals']['changes'][end($keys)] += array('count' => count($rows), 'touches' => $touches);
 
-    return array('note' => 'Proposed, not done: it waits on the job\'s card for a person\'s yes. Say in your answer what it changes and how many records it reaches.') + $told;
+    return array('note' => 'Proposed, not done: it waits on the job\'s card for a person\'s yes. Say in your answer what it changes and how many records it reaches.'
+        . ($before['replaced'] ? ' It takes the place of your earlier bulk change of the same records and field in this answer: the person sees this one alone, reckoned on what the records hold now, so do not speak of the earlier one.' : '')) + $told;
 }
 
 /**

@@ -104,3 +104,33 @@ function test_workspace_assist_bulk_reviewed()
 	$rows = array(array('id' => 4, 'label' => 'Mug', 'from' => '10,00', 'to' => '11,00'));
 	pg_assert_same($rows, ws_assist_second_bulk_rows(array('record_type' => 'product', 'fields' => json_encode(array('field' => 'price', 'operation' => 'percent'))), $rows), 'a price stays as it is');
 }
+
+// Two changes of one answer that write the same field of the same records
+// would both be applied, and a price raised twice.
+function test_workspace_assist_bulk_corrected()
+{
+	$raise = function ($ids, $value, $field = 'price') {
+		return array('type' => 'product', 'action' => 'update', 'scope' => 'ids', 'ids' => $ids, 'field' => $field, 'fields' => array($field), 'operation' => 'percent', 'value' => $value, 'values' => array(), 'rows' => array());
+	};
+	$ten = ws_assist_bulk_touches($raise(array(4, 5), 10));
+	pg_assert_same(array('product:4:price', 'product:5:price'), $ten);
+	pg_assert_same($ten, ws_assist_bulk_touches(json_encode(array('ids' => array()) + $raise(array(), 10)), array(4, 5)), 'those a rule found');
+	pg_assert_same(array('product:4:name'), ws_assist_bulk_touches(array('type' => 'product', 'action' => 'update', 'field' => 'name', 'operation' => 'values', 'values' => array(4 => 'A'))));
+	pg_assert_same(array('product:new:mug'), ws_assist_bulk_touches(array('type' => 'product', 'action' => 'create', 'operation' => '', 'rows' => array(array('name' => 'Mug '), array('name' => '')))));
+	$work = array('type' => 'task', 'action' => 'update', 'operation' => 'work', 'scope' => 'work', 'rows' => array(array('id' => 7, 'fields' => array(array('name' => 'due_date', 'to' => '2026-12-30')))));
+	pg_assert_same(array('task:7:due_date'), ws_assist_bulk_touches($work));
+
+	$changes = array('page:update:3' => array(), 'bulk:1' => array('touches' => $ten), 'bulk:2' => array('touches' => ws_assist_bulk_touches($raise(array(4, 5), 10, 'weight'))));
+	pg_assert_same(array('replaced' => array('bulk:1'), 'part' => 0), ws_assist_bulk_before($changes, ws_assist_bulk_touches($raise(array(4, 5, 6), 5))));
+	pg_assert_same(array('replaced' => array(), 'part' => 1), ws_assist_bulk_before($changes, ws_assist_bulk_touches($raise(array(5, 6), 5))), 'the other record would be lost');
+	pg_assert_same(array('replaced' => array(), 'part' => 0), ws_assist_bulk_before($changes, ws_assist_bulk_touches($raise(array(8), 5))));
+
+	// The key of the next one is its place: those left move up.
+	$left = ws_assist_bulk_without(array('proposals' => array('changes' => $changes), 'twins' => array('done' => 1, 'bulk:1' => array(9), 'bulk:2' => array(8))), array('bulk:1'));
+	pg_assert_same(array('page:update:3', 'bulk:1'), array_keys($left['proposals']['changes']));
+	pg_assert_same($changes['bulk:2'], $left['proposals']['changes']['bulk:1']);
+	pg_assert_same(array('done' => 1, 'bulk:1' => array(8)), $left['twins']);
+
+	$source = pg_test_function_source('ws_assist_bulk_run');
+	pg_assert_true(strpos($source, 'ws_assist_bulk_without(') < strpos($source, 'count($rows) > $left'), 'the replaced one is not counted');
+}
