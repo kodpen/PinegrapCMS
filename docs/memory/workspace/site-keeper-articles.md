@@ -11,7 +11,7 @@ description: What the Site keeper keeps to when it writes (site_keeper_articles.
 - A site that writes its first Content rules gets their waits for private reads too (`content-rules-waits.md`).
 
 ## Where may a link of an article lead?
-- To content any visitor finds (the site's content list, `site-content-reading.md`), to a product or group on sale, or to a file. A page left out of the list, such as a thank-you page, is refused as `unlisted`.
+- To content any visitor finds (the site's content list, `site-content-reading.md`), to a product or group on sale, or to a file. "Include in site search" does not count (`site-content-unticked.md`). A page left out of the list, such as a login page, is refused as `unlisted`.
 - Content in another language than the article's is refused as `language`. Turkish and English alone are told apart; a language that cannot be told is let through. A product has one address for every language.
 - A link that already stands in the record is kept as it is.
 

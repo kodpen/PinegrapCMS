@@ -205,10 +205,10 @@ function ws_keeper_content_at($item)
     }
 
     $folders = pg_site_content_folders();
-    $rows = pg_site_content_open(pg_site_content_rows($folders, '(search_items.url = ? OR search_items.url = ?)', array(encode_url_path($name), $name), 'ORDER BY search_items.id DESC LIMIT 1', '', 700), $folders);
+    $found = pg_site_content_at($folders, $name, false, 700);
 
-    if ($rows) {
-        $row = pg_site_content_present(reset($rows));
+    if ($found) {
+        $row = pg_site_content_present($found);
 
         // The site gives its translation under the language's own address.
         return array('language' => ((string) $split['language'] !== '') ? (string) $languages[$split['language']] : (string) $row['language'], 'title' => (string) $row['title']);
