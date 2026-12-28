@@ -142,15 +142,22 @@ foreach ($lines as $line) {
 	$words = array('SEPA 4711' => null, '' => null, 'BERGMANN OBST' => 5, 'JOHANN HUBER' => array(1 => true, 2 => true), 'MARIA GRUBER' => array(4 => false, 7 => true),
 		'ALICI OWN COMPANY LTD VKN 5550001112 HOF WINKLER' => 3, 'VKN 1234567890 JOHANN HUBER' => 5);
 	$who = $words[$line['description']];
-	if (is_int($who)) { $alone[$line['id']] = $who . '/0'; continue; }
+	if (is_int($who)) {
+		$rows = array_values(array_filter($rows, function ($row) use ($who) { return (int) $row['account_id'] === $who; }));
+		$alone[$line['id']] = $who . '/' . ((count($rows) === 1) ? $rows[0]['id'] : '0');
+		continue;
+	}
 	if ($who !== null) { $rows = array_values(array_filter($rows, function ($row) use ($who) { return isset($who[$row['account_id']]); })); }
 	if ((count($rows) === 1) && (($who === null) || $who[$rows[0]['account_id']])) { $alone[$line['id']] = $rows[0]['account_id'] . '/' . $rows[0]['id']; }
 }
-// The first line that points at an invoice takes it.
+// The first line that points at an invoice takes it; a later one keeps the
+// account it names.
 $taken = array();
 foreach ($alone as $id => $pick) {
 	$invoice = explode('/', $pick)[1];
-	if (($invoice !== '0') && isset($taken[$invoice])) { unset($alone[$id]); }
+	if (($invoice !== '0') && isset($taken[$invoice])) {
+		if (is_int($words[$lines[$id - 1]['description']])) { $alone[$id] = explode('/', $pick)[0] . '/0'; } else { unset($alone[$id]); }
+	}
 	$taken[$invoice] = true;
 }
 $asked = array();
