@@ -21,7 +21,7 @@ module: order_proofs
 - A set (bundle) goes by its own mark, not by its parts'.
 
 ## How is a version sent and answered?
-- `pg_order_proof_send()`: the next number, the open version (`sent` or `changes`) becomes `replaced`, an approved one stays. Two senders at once get two numbers.
+- `pg_order_proof_send()`: the next number, the open version (`sent` or `changes`) becomes `replaced`, an approved one stays.
 - The file must be the proof's own: a file picked from Files is copied first (`pg_pfu_copy_file()`), as the evidence may not change and it is deleted with the order.
 - `pg_order_proof_answer()`: once, the newest version only. The buyer needs a name, and words for changes; staff may only approve, with a note. Ten answers an hour a line.
 - Both move `orders.last_modified_timestamp`, answer `ok`, `code`, `error` (a sentence), `proof`, and announce the event ([[order-line-proofs-api]]) alone: the caller checks the right first, then mails and rings the bell.
@@ -35,4 +35,4 @@ module: order_proofs
 ## What is open?
 - `delete_order()` removes the rows and files; a marketplace line dropped alone leaves its rows until then, unlisted.
 
-Related: docs/memory/commerce/order-line-proofs-api.md, docs/memory/commerce/order-line-proofs-buyer.md, docs/memory/commerce/order-line-proofs.md, docs/memory/commerce/product-form-uploads.md
+Related: [[order-line-proofs-api]], [[order-line-proofs-buyer]], [[order-line-proofs]], [[product-form-uploads]]

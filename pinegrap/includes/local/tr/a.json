@@ -10726,6 +10726,7 @@
     "a device was signed out because a used refresh token was presented again (device {var:1})": "kullanılmış bir yenileme jetonu yeniden gönderildiği için bir cihazın oturumu kapatıldı (cihaz {var:1})",
     "a draft": "taslak",
     "a few are allowed": "birkaçına izin verilir",
+    "a field it is not given": "kendisine verilmeyen bir alan",
     "a figure that stands in nothing it read": "okuduğu hiçbir yerde geçmeyen bir rakam",
     "a figure with more than two decimals": "ikiden fazla ondalığı olan bir sayı",
     "a file": "bir dosya",

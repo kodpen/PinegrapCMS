@@ -325,6 +325,7 @@ function ws_assist_record_sentence($line, $context)
                     'unlisted' => lang('a link to no content a visitor finds') . ': ' . (string) ($values['what'] ?? ''),
                     'language' => lang('a link to content in another language') . ': ' . (string) ($values['what'] ?? ''),
                     'amount' => lang('a figure that stands in nothing it read'),
+                    'field'  => lang('a field it is not given') . ': ' . (string) ($values['what'] ?? ''),
                     'source' => lang('a text from the web without its source'),
                     'found'  => lang('an address from a search that is not said to be unchecked'),
                 );

@@ -21,7 +21,6 @@ module: order_send_again, order_send_again_make
 - The answers of its product form. With a form per piece (a name engraved on each cup) staff tick which pieces, as many as the quantity.
 - A changed address drops the first delivery's own form answers: they were given for the old address.
 - No new proof is asked for its goods; staff may still send one ([[order-line-proofs-model]]).
-
 - A set goes out with what the first order was sold with, also when the shop swapped a part since (`pg_bundle_items_to_send()`, `bundles.php`). Before #22675 it took today's contents: the slip named another shade and its stock went down. An exchange takes today's.
 
 ## Why does a double press make one order?
@@ -32,7 +31,7 @@ module: order_send_again, order_send_again_make
 
 ## Which papers does it get?
 - A delivery note. No invoice waits for it: `erp_order_kept_out()` answers `sent_again` for a `resend_*` order (SQL twin `erp_order_sent_again_sql()`), so lists, counts and the automatic invoice pass it by. An exchange (`exchange`) is a sale and is not kept out.
-- "Issue the Invoice" on the order's documents card still works by hand.
+- "Issue the Invoice" on the documents card still works by hand.
 
 ## Where is the cost of the goods sent again read?
 - In Profit and loss, in the line "Goods sent again": `erp/erp-profit-goods-sent-again.md`.
@@ -45,4 +44,4 @@ module: order_send_again, order_send_again_make
 
 Tests: `tests/order_send_again_test.php`, `tests/erp_books_start_test.php`.
 
-Related: docs/memory/commerce/order-follows-counts.md (take-backs and counts), docs/memory/erp/erp-books-start-date.md, docs/memory/commerce/README.md
+Related: [[order-follows-counts]] (take-backs and counts), [[erp-books-start-date]]

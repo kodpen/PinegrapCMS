@@ -2128,7 +2128,7 @@ function ws_assist_start($row, $asker, $logs = true)
         if ($keeper) {
             // No more of a customer than its own read_record gives.
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_customers.php');
-            $fields = ws_keeper_answer($row, 'read_record', array('type' => (string) $item['record_type']), $fields);
+            $fields = ws_keeper_answer($row, 'read_record', array('type' => (string) $item['record_type'], 'id' => (int) $item['record_id']), $fields);
         }
 
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_record_note.php');
