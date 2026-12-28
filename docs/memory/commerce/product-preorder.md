@@ -6,7 +6,7 @@ module: preorder
 
 ## What is stored?
 - `products.preorder` TINYINT (0/1) and `products.preorder_date` DATE NULL (11.0.151). Every reader asks `pg_product_preorder_ready()` and selects through `pg_preorder_select_sql($alias, $ready)`, which reads zeros and NULLs before the upgrade.
-- `order_items.preorder_date` DATE NULL (step `upgrade_2026_11_0_order_item_preorder()`, 11.0.313; owner, `workflow/decisions-made-schema-63.md`): the pre-order date the line was sold with. `pg_order_complete_lines()` calls `pg_preorder_line_store()` before the line takes stock: the product's running pre-order date (`pg_preorder_line_date()`), else NULL. Counter sales go through it too; marketplace imports do not.
+- `order_items.preorder_date` DATE NULL (step `upgrade_2026_11_0_order_item_preorder()`, 11.0.313; owner, `workflow/decisions-made-schema-63.md`): the pre-order date the line was sold with. `pg_order_complete_lines()` calls `pg_preorder_line_store()` before the line takes stock: the product's running pre-order date (`pg_preorder_line_date()`), else NULL. Counter sales too; marketplace imports not.
 - No backfill: a line placed before the step stays NULL and shows no note. Probe: `pg_order_item_preorder_ready()`; select: `pg_preorder_line_select_sql($alias, $ready)` (`line_preorder_date`).
 
 ## How is a pre-order product sold?
