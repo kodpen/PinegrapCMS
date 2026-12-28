@@ -22,7 +22,7 @@ module: drawing_3d
 
 ## What does it settle by itself?
 - A call cut off after it went out is sent once more with the same id. A busy wait of 10 seconds or less is waited out once, never for a turn or a loop.
-- `failed` or `stopped`: taken away and sent once more, then told; any 200 or 202 to `/delete` is a yes. `missing` (404 `drawing_not_found` or `not_found`) with the order still kept: sent again. After `_stop()` nothing is kept, so a question does not draw it anew.
+- `failed` or `stopped`: taken away and sent once more, then told; any 200 or 202 to `/delete` is a yes. `missing` (404 `drawing_not_found` or `not_found`) with the order still kept: sent again, and so is one whose picture is asked for after the address let it go (`pg_drawing_3d_picture()`). After `_stop()` nothing is kept, so a question does not draw it anew.
 - Waits: `away_until` (no answer, a 404 of the address) holds every call; `draw_until` (503 `drawing_away`) holds orders and reads, not the catalogue; `used_until` holds only the number that is used up (draft, final or long) and never one the address took before, which is asked for instead; `busy_until` holds orders.
 
 ## What is kept?

@@ -207,6 +207,34 @@ function test_drawing_3d_layer_actions()
 
 // ── The editor, under Node ───────────────────────────────────────────────────
 
+// The address keeps a drawing a day, the site what it ordered two: on the
+// second day its picture is drawn anew.
+function test_drawing_3d_layer_picture_a_day_later()
+{
+	if (!function_exists('imagewebp')) {
+		return;
+	}
+
+	$context = drawing_3d_layer_test_context(array('slow' => 0));
+	$id = pg_drawing_3d_order('draft', drawing_3d_layer_test_scene(), array(), 0, $context)['id'];
+	pg_assert_same('ok', pg_drawing_3d_picture($id, $context)['result']);
+
+	$next = drawing_3d_test_stand_in($context, array('slow' => 0));
+	$picture = pg_drawing_3d_picture($id, $next);
+	pg_assert_same(array('ok', true), array($picture['result'], pg_drawing_3d_file_fits($picture['bytes'], $picture['type'])));
+
+	// Still being drawn: said so, and there at the next question.
+	$slow = drawing_3d_test_stand_in($context, array('slow' => 2));
+	pg_assert_same('running', pg_drawing_3d_picture($id, $slow)['result']);
+	pg_assert_same(false, isset(pg_drawing_3d_kept($id, $context)->answer), 'its earlier files are not asked for again');
+	pg_drawing_3d_read($id, 0, $slow);
+	pg_drawing_3d_read($id, 0, $slow);
+	pg_assert_same('ok', pg_drawing_3d_picture($id, $slow)['result']);
+
+	// One nobody ordered here is not drawn.
+	pg_assert_same('missing', pg_drawing_3d_picture(str_repeat('0', 32), $next)['result']);
+}
+
 // Runs $script with an editor e on a canvas with a draft (l1), a copy of it
 // in a closed scene, and a photo (l2). answers(body) gives each action's
 // answer; asked lists the bodies. Answers the script's JSON; null without
