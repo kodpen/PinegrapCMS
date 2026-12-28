@@ -190,7 +190,7 @@ function ws_assist_record_sentence($line, $context)
         // A picture or a design (assist_making.php): its name stays with the
         // card, which asks the reader's right on the file.
         case 'made':
-            $things = array('design' => lang('Design'), 'page' => lang('Live page'));
+            $things = array('design' => lang('Design'), 'page' => lang('Live page'), 'document' => lang('Document'), 'post' => lang('Draft post'));
             $detail[] = $things[(string) ($values['thing'] ?? '')] ?? lang('Picture');
             $detail[] = (string) ($values['id'] ?? '');
 

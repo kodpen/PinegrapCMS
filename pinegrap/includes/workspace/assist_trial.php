@@ -85,6 +85,8 @@ function ws_assist_trial_tool_kinds()
         'propose_record'      => 'propose',
         'mark_checks'         => 'propose',
         'propose_page'        => 'propose',
+        'propose_task'        => 'propose',
+        'add_task_note'       => 'propose',
         'ask_question'        => 'send',
         'draw_picture'        => 'send',
         'draw_canvas'         => 'send',
@@ -94,6 +96,9 @@ function ws_assist_trial_tool_kinds()
         'edit_live_page'      => 'send',
         'note_for_next_time'  => 'send',
         'keeper_note'         => 'send',
+        'write_document'      => 'send',
+        'draft_post'          => 'send',
+        'propose_scheduled_action' => 'send',
     ) + str_replace('change', 'propose', ws_assist_design_tool_kinds());
 }
 
@@ -478,8 +483,15 @@ function ws_assist_trial_keep($row, $job, $change)
     $one = $checked['rows'][0];
     $fields = (string) json_encode($one['fields'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     $snapshot = ($one['snapshot'] !== null) ? json_encode($one['snapshot'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR) : null;
-    $kept = (int) db_value("SELECT id FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND request_id = '" . (int) $row['id'] . "'
-        AND record_type = '" . e((string) $one['type']) . "' AND action = '" . e((string) $one['action']) . "' AND record_id = '" . (int) $one['record_id'] . "' LIMIT 1");
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_work.php');
+    $name = ws_assist_work_name($one['type'], $one['fields']);
+    $kept = 0;
+
+    foreach ((array) db_items("SELECT id, fields FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND request_id = '" . (int) $row['id'] . "'
+        AND record_type = '" . e((string) $one['type']) . "' AND action = '" . e((string) $one['action']) . "' AND record_id = '" . (int) $one['record_id'] . "' ORDER BY id") as $before) {
+        // A second new task beside the first is one of its own.
+        $kept = (($kept === 0) && (ws_assist_work_name($one['type'], $before['fields']) === $name)) ? (int) $before['id'] : $kept;
+    }
 
     if ($kept > 0) {
         db_q("UPDATE ws_ai_changes SET fields = ?, reason = ?, snapshot = ? WHERE id = ? AND status = 'stale'", array($fields, (string) $one['reason'], $snapshot, $kept));
