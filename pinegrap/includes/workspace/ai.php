@@ -2953,10 +2953,11 @@ function ws_ai_final($row, $state, $model)
         $text = pg_design_ai_channel_words($text);
     }
 
-    // An order's number inside a tag, where a side read looked at that order.
-    if (!empty($state['asides_done'])) {
+    // An order's number inside a tag, where a side read looked at that order
+    // or the assistant was told the number alone.
+    if (strpos($text, '<#order:') !== false) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/order_number_tags.php');
-        $text = ws_answer_aside_numbers_said($row, $state, $text);
+        $text = ws_answer_told_numbers_said($row, $state, ws_answer_aside_numbers_said($row, $state, $text));
     }
 
     $agreed = ws_ai_new_agreed($row, $state, $text, null, $settled);
@@ -2998,10 +2999,11 @@ function ws_ai_finish_answer($row, $state, $text, $steps, $content = '', $call_i
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_request_asks.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_chain_apart.php');
 
-    // An order's number inside a tag, where a side read looked at that order.
-    if (!empty($state['asides_done'])) {
+    // An order's number inside a tag, where a side read looked at that order
+    // or the assistant was told the number alone.
+    if (strpos($text, '<#order:') !== false) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/order_number_tags.php');
-        $text = ws_answer_aside_numbers_said($row, $state, $text);
+        $text = ws_answer_told_numbers_said($row, $state, ws_answer_aside_numbers_said($row, $state, $text));
     }
 
     // What a canvas, a live page or the open screen took is no proposal, and
