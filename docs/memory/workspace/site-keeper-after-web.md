@@ -10,8 +10,10 @@ description: The Site keeper's right "Publishes after reading the web" (site_kee
 - It can be given and used only where the duty reads its listed sources by the call without tools (`ws_keeper_after_web_apart()`, which asks `site_keeper_news_read.php`): the run sees facts with quotes, never a source's words. Without that file no duty can have it. `WS_KEEPER_AFTER_WEB_OPEN` is false besides, so nobody can give it yet.
 
 ## What does the guard ask?
-- `ws_keeper_after_web_holds()`, a closed list, asked before "words" is answered: in `ws_keeper_apply_why()`, `ws_content_rules_stamp()` and `ws_assist_pn_held_why()`; `ws_keeper_after_web_publishes()` in `ws_assist_gate()`.
+- `ws_keeper_after_web_lists()`, a closed list, asked in `ws_content_rules_stamp()` and `ws_assist_pn_held_why()`, and before "words" is answered in `ws_keeper_apply_why()` (`ws_keeper_after_web_holds()`); `ws_keeper_after_web_publishes()` in `ws_assist_gate()`.
 - One new thing a run (`ws_keeper_after_web_done()`, an undone one counts); its own words, files, share picture and languages; its publication. A link leads to the site or an address the run read (`read_addresses`), a mail link never; a file is the job's own or public already.
+- With no report address left the right holds nothing (`ws_keeper_after_web_unheard()`): the article waits on its card with the reason. The permission itself cannot be given without one (`ws_keeper_allow_action()`).
+- It passes the words from outside alone: the trial week, the day's count, the second check and the rest of the guard stand. A page counts once a day, by its `page_publish`, not by its `page_new` with `publish`.
 - A record whose completion would write to anybody waits (`pg_submitted_form_completing_sends()`).
 
 ## Which words from outside does it stand?
@@ -27,6 +29,6 @@ description: The Site keeper's right "Publishes after reading the web" (site_kee
 ## Which folder counts?
 - A draft page counts by the folder Publish puts it in, never the drafts' own (`ws_keeper_after_web_inside()`), for the plain right to publish too.
 
-Tests: `tests/site_keeper_after_web_test.php`; on a sandbox with orders planted in a listed page, with and without the right (confirmed 1, 2026-12-28).
+Tests: `tests/site_keeper_after_web_test.php`, and on a sandbox.
 
 Related: docs/memory/workspace/site-keeper-alone.md, docs/memory/workspace/job-outside-words-mark.md

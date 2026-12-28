@@ -340,7 +340,7 @@ function ws_keeper_held_more($job, $change, $duty, $now, $last)
  * @param array $change ws_ai_changes row
  * @param int   $now
  * @param bool  $last   right before the write, the change taken already
- * @return string '' | proposes (the duty only proposes this) | stopped | assistant | trial | permission | words | open | made | unread | changed | replaced | own | embed | links | twin | day | mailed | second_waits | unchecked | second | quiet (ws_keeper_held_why())
+ * @return string '' | proposes (the duty only proposes this) | stopped | assistant | trial | permission | address | words | open | made | unread | changed | replaced | own | embed | links | twin | day | mailed | second_waits | unchecked | second | quiet (ws_keeper_held_why())
  */
 function ws_keeper_apply_why($job, $change, $now, $last = false)
 {
@@ -374,8 +374,13 @@ function ws_keeper_apply_why($job, $change, $now, $last = false)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
     $types = ws_change_types();
+    $outside = ws_outside_words_read($kept);
 
-    if (ws_keeper_outside_waits($duty, $change, ws_outside_words_read($kept), !empty(ws_assist_job_settings($kept)['outside_texts']), ws_content_rules_job_unseen((string) $kept['assistant']), $types)
+    if (ws_keeper_after_web_unheard($duty, $kept, $change, $outside)) {
+        return 'address';
+    }
+
+    if (ws_keeper_outside_waits($duty, $change, $outside, !empty(ws_assist_job_settings($kept)['outside_texts']), ws_content_rules_job_unseen((string) $kept['assistant']), $types)
         && !ws_keeper_after_web_holds($duty, $kept, $change)) {
         return 'words';
     }
@@ -419,6 +424,7 @@ function ws_keeper_why_said($why)
         'assistant'  => lang('The Site keeper\'s assistant has not passed its test, or its model changed since.'),
         'trial'      => lang('The Site keeper is in its trial week and changes nothing by itself.'),
         'permission' => lang('The Site keeper\'s permission does not hold this change any more.'),
+        'address'    => lang('The Site keeper has no report address, so nobody would hear of this. It waits for a person.'),
         'words'      => lang('The job read words from outside, and visitors or customers meet this change, so a person applies it.'),
         'unread'     => lang('The job did not open this record before it proposed the change.'),
         'changed'    => lang('Somebody changed the record after the job read it.'),

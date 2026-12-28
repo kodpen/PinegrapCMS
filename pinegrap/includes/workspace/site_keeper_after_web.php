@@ -324,6 +324,54 @@ function ws_keeper_after_web_publishes($duty, $job, $type, $action, $id, $fields
 }
 
 /**
+ * Is there an address that hears at once of what this right puts on the site?
+ *
+ * @return bool
+ */
+function ws_keeper_after_web_told()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_report.php');
+
+    return (bool) ws_keeper_report_to(ws_site_keeper());
+}
+
+/**
+ * Does a change wait only because nobody would hear of it: the right would
+ * make it, no address is left, and it needs the right, as the run knows words
+ * from outside or the duty has no plain right to publish?
+ *
+ * @param array|null $duty    ws_keeper_duty_of()
+ * @param array      $job     ws_assist_jobs row
+ * @param array      $change  ws_ai_changes row
+ * @param bool       $outside ws_outside_words_read()
+ * @return bool
+ */
+function ws_keeper_after_web_unheard($duty, $job, $change, $outside)
+{
+    if (empty($duty['after_web']) || ws_keeper_after_web_told()) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_publish.php');
+
+    return ($outside || (empty($duty['publish']) && ws_keeper_change_publishes($change))) && ws_keeper_after_web_lists($duty, $job, $change);
+}
+
+/**
+ * Does the right let a run make a change: one of its list, with somebody to
+ * be told of it?
+ *
+ * @param array|null $duty   ws_keeper_duty_of()
+ * @param array      $job    ws_assist_jobs row
+ * @param array      $change ws_ai_changes row; id 0 for one not stored yet
+ * @return bool
+ */
+function ws_keeper_after_web_holds($duty, $job, $change)
+{
+    return ws_keeper_after_web_lists($duty, $job, $change) && ws_keeper_after_web_told();
+}
+
+/**
  * Is a change one the right lets a run make that read the web? A closed list:
  * the one new article or page, that same record's own words and pictures, its
  * languages, and its publication. Everything else is a person's.
@@ -333,7 +381,7 @@ function ws_keeper_after_web_publishes($duty, $job, $type, $action, $id, $fields
  * @param array      $change ws_ai_changes row; id 0 for one not stored yet
  * @return bool
  */
-function ws_keeper_after_web_holds($duty, $job, $change)
+function ws_keeper_after_web_lists($duty, $job, $change)
 {
     $fields = json_decode((string) ($change['fields'] ?? ''), true);
 
@@ -404,7 +452,7 @@ function ws_keeper_after_web_quiet_form($id)
 }
 
 /**
- * ws_keeper_after_web_holds() of a change of any job, for the places that
+ * ws_keeper_after_web_lists() of a change of any job, for the places that
  * know the job alone.
  *
  * @param array|null $job
@@ -419,7 +467,7 @@ function ws_keeper_after_web_lets($job, $change)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
 
-    return ws_keeper_after_web_holds(ws_keeper_job_duty($job), $job, $change);
+    return ws_keeper_after_web_lists(ws_keeper_job_duty($job), $job, $change);
 }
 
 /**
