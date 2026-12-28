@@ -106,6 +106,45 @@ function test_ws_poll_vote_settles_an_agent_question()
 	pg_assert_contains('ws_agent_question_is($poll)', ws_agent_question_test_source('ws_guest_vote'));
 }
 
+// A card drawn before the agent changed the question or its options answers
+// nothing: the option keeps its id under other words.
+function test_ws_agent_question_answer_is_to_the_words_the_reader_saw()
+{
+	$poll = array('body' => '<@user:7> Delete the old backup?', 'multiple' => 0);
+	$options = array(
+		array('id' => 1, 'label' => 'Yes', 'description' => ''),
+		array('id' => 2, 'label' => 'No', 'description' => 'It stays'),
+	);
+	$seen = ws_agent_question_words_mark($poll, $options);
+
+	pg_assert_same($seen, ws_agent_question_words_mark($poll, array_reverse($options)), 'the order of the rows is no other question');
+	pg_assert_same('', ws_agent_question_seen_refusal($seen, $seen));
+	pg_assert_same('', ws_agent_question_seen_refusal(null, $seen), 'a caller that says nothing about what it saw');
+
+	$reworded = array_merge(array(array('id' => 1, 'label' => 'Keep it', 'description' => '')), array($options[1]));
+
+	foreach (array(
+		'the question'  => ws_agent_question_words_mark(array('body' => '<@user:7> Keep the old backup?') + $poll, $options),
+		'a label'       => ws_agent_question_words_mark($poll, $reworded),
+		'a description' => ws_agent_question_words_mark($poll, array($options[0], array('description' => 'It goes') + $options[1])),
+		'an option'     => ws_agent_question_words_mark($poll, array($options[0])),
+		'several'       => ws_agent_question_words_mark(array('multiple' => 1) + $poll, $options),
+	) as $what => $now) {
+		pg_assert_same('The question was changed meanwhile. Read it again before you answer.', ws_agent_question_seen_refusal($seen, $now), $what);
+	}
+
+	$vote = ws_agent_question_test_source('ws_poll_vote');
+	$check = strpos($vote, 'ws_agent_question_seen_refusal(');
+	pg_assert_true($check && ($check < strpos($vote, 'ws_agent_question_settle(')), 'asked before the question is settled');
+	pg_assert_contains('ws_agent_question_words_mark(', ws_agent_question_test_source('ws_polls_map'), 'the box carries the mark');
+	pg_assert_contains('$request[\'words_mark\']', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php'));
+
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	pg_assert_same(1, substr_count($js, "other_text: words || '', words_mark: poll.words_mark }"), 'the box sends what it showed');
+	pg_assert_same(1, substr_count($js, "other_text: words || '', words_mark: item.message.poll.words_mark }"), 'the stack too');
+	pg_assert_contains('GREATEST(', ws_agent_question_test_source('ws_poll_edit'), 'a look between the question and its options is not the last one');
+}
+
 // The answer: the labels in the options' order, then the "Other" words.
 function test_ws_agent_question_answer()
 {

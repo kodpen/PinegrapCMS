@@ -26010,7 +26010,7 @@
 
             function answer(ids, words) {
                 busy(true);
-                api('ws_poll_vote', { poll_id: poll.id, option_ids: ids, other_text: words || '' }).then(function (data) {
+                api('ws_poll_vote', { poll_id: poll.id, option_ids: ids, other_text: words || '', words_mark: poll.words_mark }).then(function (data) {
                     self.replaceMessage(data.message);
                     (self.isThread ? self.main : self).questionLeaves(poll.id);
                     self.sync(true);
@@ -26134,7 +26134,7 @@
             self.noteQuestions(null);
             self.drawQuestions();
 
-            api('ws_poll_vote', { poll_id: item.poll_id, option_ids: ids, other_text: words || '' }).then(function (data) {
+            api('ws_poll_vote', { poll_id: item.poll_id, option_ids: ids, other_text: words || '', words_mark: item.message.poll.words_mark }).then(function (data) {
                 delete questionsBusy[item.poll_id];
 
                 [self, self.threadView].forEach(function (view) {
