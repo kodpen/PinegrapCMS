@@ -1001,7 +1001,7 @@ function erp_bank_statement_rows($raw_rows, $separator_key)
  */
 function erp_bank_default_mapping()
 {
-    return array('header' => true, 'date' => -1, 'description' => -1, 'amount' => -1, 'debit' => -1, 'credit' => -1, 'direction' => -1, 'balance' => -1, 'date_order' => '', 'separator' => 'auto');
+    return array('header' => true, 'date' => -1, 'description' => -1, 'amount' => -1, 'debit' => -1, 'credit' => -1, 'direction' => -1, 'balance' => -1, 'currency' => -1, 'date_order' => '', 'separator' => 'auto');
 }
 
 /**
@@ -1377,13 +1377,16 @@ function erp_bank_line_read($cells, $mapping)
  *                        letter beside an amount or a balance => in | out | none
  *                        for a currency),
  *                        decimal (comma | point, '' when no amount needs it),
- *                        separator (a name from erp_bank_csv_separators(), for a CSV)
- * @return array ['success' => bool, 'added' => int, 'skipped' => int, 'matched' => int, 'error' => string]
+ *                        separator (a name from erp_bank_csv_separators(), for a CSV),
+ *                        currency (a column) with currencies (value => own | other, for
+ *                        the ones that do not say it by themselves)
+ * @return array ['success' => bool, 'added' => int, 'skipped' => int, 'matched' => int, 'error' => string,
+ *               'others' => array currency => lines left out for it, not counted as skipped]
  */
 function erp_bank_statement_build($statement_id, $mapping)
 {
     $fail = function ($message) {
-        return array('success' => false, 'added' => 0, 'skipped' => 0, 'matched' => 0, 'error' => $message);
+        return array('success' => false, 'added' => 0, 'skipped' => 0, 'matched' => 0, 'error' => $message, 'others' => array());
     };
 
     $statement = erp_bank_statement($statement_id);
@@ -1433,6 +1436,27 @@ function erp_bank_statement_build($statement_id, $mapping)
 
     if (!empty($mapping['header'])) {
         array_shift($rows);
+    }
+
+    // A line of another currency would be booked one to one. What a value
+    // of the Currency column leaves open was asked.
+    require_once(__DIR__ . '/bank_currency.php');
+    $till_currency = (string) $statement['till_currency'];
+
+    if (array_diff_key(erp_bank_currency_values($rows, $mapping, $till_currency), array_intersect((array) ($mapping['currencies'] ?? array()), array('own', 'other')))) {
+        erp_tx_rollback();
+        return $fail(lang('Choose for every value of the currency column whether it is the currency of the bank account.'));
+    }
+
+    $own = erp_bank_own_rows($rows, $mapping, $till_currency);
+    $others = $own['others'];
+    $rows = $own['rows'];
+
+    if ($others && !array_filter($rows, function ($cells) use ($mapping) {
+        return erp_bank_row_is_line($cells, $mapping);
+    })) {
+        erp_tx_rollback();
+        return $fail(erp_bank_no_own_line($others, $till_currency));
     }
 
     $added = 0;
@@ -1501,7 +1525,7 @@ function erp_bank_statement_build($statement_id, $mapping)
         return $fail($error);
     }
 
-    return array('success' => true, 'added' => $added, 'skipped' => $skipped, 'matched' => $matched, 'error' => '');
+    return array('success' => true, 'added' => $added, 'skipped' => $skipped, 'matched' => $matched, 'error' => '', 'others' => $others);
 }
 
 /**

@@ -259,6 +259,7 @@
 - assistant-looks-at-canvas.md: After draw_canvas and edit_canvas an assistant gets the picture and a check of the drawing as text, and mends it within two rounds a request; the count's file; the API's warnings
 - assistant-looks-in-the-past.md: An assistant finds what was said in the person's earlier conversations: search_past_talks, Claude's /talk/past, when it is offered, of which conversations it gives a word, the marks it takes over [decision: decisions-made-schema-132.md]
 - assistant-made-where-asked-hunt.md: Bug hunt of what an assistant makes in a channel, on a task and in a note (2026-12-28), with a voice message in the own talk: what was fixed (#22543), what read clean, what was left
+- assistant-mail-hunt.md: Bug hunt of Pinegrap AI working in the shared mailbox (2026-12-28, #22579): close, hand on, answer, send, undo; what was fixed, what read clean, what was left
 - assistant-memory-digest.md: What an assistant is given of the three memories with a request: the one builder, which window gets which memory, the pinned general texts and their budget, the tool read_memory and Claude's route
 - assistant-memory-hunt.md: Bug hunt of the assistants' three kinds of memory (a person's own, a channel's, the general one): the faults fixed (#22467), what read clean, what was left
 - assistant-memory-outside.md: Words from outside the team and an assistant's memory: when a request counts as knowing them, why a channel's memory then asks, and when a flow job given a record or a note counts as knowing them too
@@ -644,6 +645,7 @@
 - flow-schedule-box-day-hunt.md: Bug hunt of the Workspace (round 7): a new At a time box on the flow canvas and a strip note take today's day on the person's own clock, not in UTC; what read clean
 - flow-send-start-boxes-hunt.md: Bug hunt of the boxes a flow starts and reaches people with (2026-12-22): start keys, mention, join, sending hours, no-order start; what was fixed, what read clean, what was left [decision: decisions-made-product-281.md]
 - flow-templates-hunt.md: Bug hunt of the flow templates (flow_templates.php, the Workspace > Flows gallery and its setup panel): what was fixed, what read clean, what was left
+- flow-texts-name-or-kind.md: How a ready setup's or a template's text is worded around {{record_title}}, so that it reads well with a name and with the kind's word ("an invoice") alike; the test that refuses the kind said twice
 - flow-variables-split-leave-hunt.md: Bug hunt of flow variables, Set a variable, Split, Leaving the flow, return arrows, counts and versions (PR #17818): what was fixed, what read clean, what was left
 - flow-web-address-after-takeover.md: A flow taken over asks once, before it goes live, whether the web address its owner before knew is renewed or kept; its outside address boxes carry a line: the mark, the window, the API [decision: here]
 - flow-web-start-hunt.md: Bug hunt of the flow start box "When a web address is called" (flow_start.php, includes/workspace/flow_web_start.php): what was fixed in #16838 and what was checked and holds
@@ -914,6 +916,7 @@
 - read-receipt-late-joiner.md: Read receipts in the Workspace: who joined a channel after the request and never answered is reminded only of requests of the last 14 days (WS_ACK_LATE_DAYS), by the reminder, Ask again and the API [decision: here]
 - record-drag-from-file-manager.md: The File Manager's files and pages carry their record tag (<#file:N>, <#page:N>), drag into the Assistant column's field, and the right-click menu offers "Ask the assistant" (PP17b) [decision: decisions-made-product-428.md]
 - record-drag-from-panel-lists.md: A panel list's row (products, orders, contacts, pages, submitted forms) carries its record's tag, drags into the Assistant column's field; its row menu offers "Ask the assistant" (PP17) [decision: decisions-made-product-428.md]
+- record-drag-hunt.md: Bug hunt of a record dragged into a talk or a channel box and of "Ask the assistant" in the list rows' menus (#22626): what was fixed, what read clean, what was left [decision: decisions-made-product-428.md]
 - record-drag-into-assistant-column.md: The panel's Assistant column as a drop place for a dragged Workspace record and the target of "Ask the assistant" on panel screens (PP16b)
 - record-drag-into-talk.md: A Workspace record dragged into a channel box or a talk's field puts its tag at the caret; data-pg-ref, the drag type, the drop state, "Ask the assistant" (PP16a #17303) [decision: decisions-made-product-428.md]
 - record-drawer-first-opening.md: The Workspace button's drawer on record screens is read at its first opening (workspace_record_drawer.php): what the page keeps, rights asked, loading rows, Try again

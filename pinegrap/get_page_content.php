@@ -4326,12 +4326,19 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                                     WHERE forms.reference_code = ?";
                                 $result = db_q($query, array((string) $_GET['r'])) or output_error('Query failed.');
                                 $row = mysqli_fetch_assoc($result);
-                                
-                                $item_id = $row['id'];
-                                $form_editor_user_id = $row['form_editor_user_id'];
-                                $form_editor_username = $row['form_editor_username'];
-                                $form_editor_email_address = $row['form_editor_email_address'];
-                                $form_submitter_user_id = $row['user_id'];
+
+                                // A record the page keeps from this visitor has no thread here.
+                                require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_record_shown.php');
+
+                                if ($row && pg_classic_record_hidden($system_region_properties['page_id'], $row['id'])) {
+                                    $row = null;
+                                }
+
+                                $item_id = $row['id'] ?? null;
+                                $form_editor_user_id = $row['form_editor_user_id'] ?? null;
+                                $form_editor_username = $row['form_editor_username'] ?? null;
+                                $form_editor_email_address = $row['form_editor_email_address'] ?? null;
+                                $form_submitter_user_id = $row['user_id'] ?? null;
                                 
                                 $item_type = 'submitted_form';
                             }
