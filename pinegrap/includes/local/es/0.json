@@ -1,5 +1,6 @@
 {
     "0 for never; at most 7 more tries, 8 in all. The arrow on failed is taken once they are used.": "0 para nunca; como máximo 7 intentos más, 8 en total. La flecha de fallido se toma cuando se agotan.",
+    "0 for never; at most 7 more tries, 8 in all. The arrow on failed is taken once they are used. Work that may have changed something already is not done again.": "0 para nunca; como máximo 7 intentos más, 8 en total. La flecha de fallido se toma cuando se agotan. Un trabajo que ya puede haber cambiado algo no se hace de nuevo.",
     "0 for no limit.": "0 para no poner límite.",
     "0 for none": "0 para ninguno",
     "0 items": "0 artículos",
@@ -174,6 +175,7 @@
     "1 option set for {var}": "1 opción definida para {var}",
     "1 order": "1 pedido",
     "1 order of somebody else goes to a recipient with this name and this phone number or address. It may be another person.": "1 pedido de otra persona va a un destinatario con este nombre y este número de teléfono o dirección. Puede ser otra persona.",
+    "1 other product shows this picture and keeps its own text.": "Otro producto muestra esta imagen y conserva su propio texto.",
     "1 other submitted form names it in a Reference field: it is not deleted, but it no longer shows this name.": "1 formulario enviado más lo nombra en un campo de referencia: no se elimina, pero ya no muestra este nombre.",
     "1 other submitted form names one of them in a Reference field: it is not deleted, but it no longer shows that name.": "1 formulario enviado más nombra uno de ellos en un campo de referencia: no se elimina, pero ya no muestra ese nombre.",
     "1 outgoing link": "1 enlace saliente",
@@ -290,6 +292,7 @@
     "1 to 3 days": "De 1 a 3 días",
     "1 to 3 hours": "De 1 a 3 horas",
     "1 to 50, the most a For each box goes through. The count and the totals take every row that meets the conditions.": "De 1 a 50, el máximo que recorre un cuadro Para cada uno. La cantidad y los totales incluyen todas las filas que cumplen las condiciones.",
+    "1 to 50. All records that meet the conditions are counted and summed, also those the list leaves out.": "De 1 a 50. Se cuentan y suman todos los registros que cumplen las condiciones, también los que la lista deja fuera.",
     "1 to 720 hours. Pinegrap AI is asked again every hour until it answers; with no answer by then the box leaves on failed.": "De 1 a 720 horas. Se vuelve a preguntar a Pinegrap AI cada hora hasta que responda; si para entonces no hay respuesta, el cuadro sale por fallido.",
     "1 to 720 hours. With no answer by then the box leaves on failed.": "De 1 a 720 horas. Si para entonces no hay respuesta, el cuadro sale por fallido.",
     "1 to {var:1}. A person's message always wakes it and is not counted.": "De 1 a {var:1}. El mensaje de una persona siempre lo activa y no se cuenta.",

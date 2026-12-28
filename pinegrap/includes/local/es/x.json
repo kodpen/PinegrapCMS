@@ -15,5 +15,6 @@
     "Xero tracks the item {var:1} as stock, so a line sent as one cannot go on it.": "Xero controla el artículo {var:1} como existencias, así que una línea enviada como uno no puede ir en él.",
     "Xero was connected to several organisations. Choose the one the site's sales go to under Connection details.": "Xero se conectó a varias organizaciones. Elija en Detalles de la conexión aquella a la que van las ventas del sitio.",
     "Xero was connected, but no organisation was allowed. Connect it again and choose the organisation the site's sales go to.": "Xero se conectó, pero no se autorizó ninguna organización. Vuelva a conectarlo y elija la organización a la que van las ventas del sitio.",
-    "Xero's call limit is nearly reached.": "El límite de llamadas de Xero está casi alcanzado."
+    "Xero's call limit is nearly reached.": "El límite de llamadas de Xero está casi alcanzado.",
+    "xAI does not train on what is sent through its API unless you allow it, and deletes it after 30 days; it does not promise the region it is processed in.": "xAI no entrena con lo que se envía a través de su API a menos que usted lo permita, y lo elimina después de 30 días; no garantiza la región en que se procesa."
 }
