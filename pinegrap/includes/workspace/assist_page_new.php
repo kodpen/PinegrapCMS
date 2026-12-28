@@ -237,7 +237,9 @@ function ws_assist_pn_held_why($job, $change)
         return '';
     }
 
-    return !ws_assist_pn_own_draft($job, (int) $change['record_id']) ? 'not_own' : (ws_outside_words_read($job) ? 'outside_words' : '');
+    $own = ws_assist_pn_own_draft($job, (int) $change['record_id']) || (pg_user_id_is_keeper($job['actor_id'] ?? 0) && ws_keeper_after_web_draft($job, (int) $change['record_id']));
+
+    return !$own ? 'not_own' : (ws_outside_words_read($job) ? 'outside_words' : '');
 }
 
 /**

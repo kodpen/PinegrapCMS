@@ -271,10 +271,23 @@ function ws_keeper_after_web_own($duty, $job, $tag, $id, $but = 0)
         return in_array((int) db_value("SELECT page_id FROM forms WHERE id = '" . (int) $id . "'"), array_map('intval', $duty['scope']['records']['forms']), true);
     }
 
-    // A draft's folder is the one Publish puts it in.
-    $page = db_item("SELECT * FROM page WHERE page_id = '" . (int) $id . "'");
+    return ws_keeper_after_web_inside($duty, $id);
+}
 
-    return is_array($page) && in_array((int) ws_page_reach_record($page)['__page_folder'], array_map('intval', ws_assist_folder_tree((int) $duty['scope']['page_new']['folder'])), true);
+/**
+ * Will a page stand in the folder a duty makes pages in? A draft's folder is
+ * the one Publish puts it in, never the drafts' own.
+ *
+ * @param array $duty scope
+ * @param int   $id
+ * @return bool
+ */
+function ws_keeper_after_web_inside($duty, $id)
+{
+    $folder = (int) ($duty['scope']['page_new']['folder'] ?? 0);
+    $page = ((int) $id > 0) ? db_item("SELECT * FROM page WHERE page_id = '" . (int) $id . "'") : null;
+
+    return is_array($page) && (($folder <= 0) || in_array((int) ws_page_reach_record($page)['__page_folder'], array_map('intval', ws_assist_folder_tree($folder)), true));
 }
 
 /**

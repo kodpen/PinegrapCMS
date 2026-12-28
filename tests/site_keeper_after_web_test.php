@@ -132,7 +132,7 @@ function pg_files_public_sql() { return 'files.open = 1'; }
 function pg_link_resolve_env() { return array('host' => 'shop.example', 'path' => '/', 'software_directory' => 'pinegrap'); }
 function pg_link_parse($link, $site) { return array('result' => (strpos($link, '/') === 0 && strpos($link, '//') !== 0) ? null : array('class' => (strpos($link, 'mailto:') === 0) ? 'mail' : 'external'), 'item' => ''); }
 function ws_assist_folder_tree($folder) { return array($folder, 4); }
-function ws_page_reach_record($page) { return $page + array('__page_folder' => $page['page_folder']); }
+function ws_page_reach_record($page) { return $page + array('__page_folder' => ((int) $page['page_folder'] === 299) ? $GLOBALS['goes'] : $page['page_folder']); }
 require $pg_dir . '/includes/fn/site_keeper_number.php';
 function ws_change_record($type, $id) { return array('id' => $id, '__pn_live' => !empty($GLOBALS['live']), '__pn_binned' => false); }
 function pg_submitted_form_completing_sends($page, $id, $contact) { return $GLOBALS['sends']; }
@@ -235,4 +235,23 @@ function test_site_keeper_after_web_knows_the_draft_of_an_earlier_run()
 		pg_assert_same(array('untouched'), array_keys(array_filter($out)));
 		pg_assert_same(9, count($out));
 	}
+}
+
+// What counts for the permission is where Publish puts a draft, never the
+// folder it lies in until then.
+function test_site_keeper_after_web_a_draft_is_where_it_will_stand()
+{
+	$out = site_keeper_after_web_test_run('
+		$pdo->exec("INSERT INTO page VALUES (82, 299, \'Draft\', 1)"); $knows(array());
+		$at = function ($id, $scope) { return ws_keeper_after_web_inside(array("scope" => $scope), $id); };
+		$out = array($at(80, array("page_new" => array("folder" => 3))), $at(81, array("page_new" => array("folder" => 3))), $at(80, array()), $at(99, array("page_new" => array("folder" => 3))), $at(0, array()));
+		$goes = 4; $out[] = $at(82, array("page_new" => array("folder" => 3))); $goes = 9; $out[] = $at(82, array("page_new" => array("folder" => 3)));');
+
+	if ($out !== null) {
+		pg_assert_same(array(true, false, true, false, false, true, false), $out);
+	}
+
+	$gate = pg_test_function_source('ws_assist_gate');
+	pg_assert_contains('ws_keeper_after_web_inside($duty, $id)', $gate);
+	pg_assert_contains('ws_keeper_after_web_draft($job, $id)', $gate);
 }
