@@ -112,6 +112,7 @@ function test_workspace_ai_kind_finders_refusals_name_the_way_out()
 	}
 
 	pg_assert_contains('ws_ai_kind_guessed(', pg_test_function_source('ws_ai_propose_refusal'));
+	pg_assert_same(2, substr_count(pg_test_function_source('ws_ai_tool_run'), 'ws_ai_kind_not_read('), 'search_records and read_record');
 	pg_assert_contains('ws_ai_kind_not_read(', pg_test_function_source('ws_record_site_reader'));
 	pg_assert_contains('ws_ai_kind_way_out(', pg_test_function_source('ws_ai_propose_change'), 'a new one asked of a kind that is only changed');
 }

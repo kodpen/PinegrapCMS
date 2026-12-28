@@ -7733,7 +7733,9 @@ function ws_ai_tool_run($row, &$state, $name, $args)
             $query = trim(mb_substr((string) ($args['query'] ?? ''), 0, 100));
 
             if (($type !== 'all') && ($type !== 'user') && !isset($readable[$type])) {
-                return array('error' => 'Records of that kind cannot be read here.');
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_everyday_words.php');
+
+                return array('error' => ws_ai_kind_not_read($type, $asker));
             }
 
             if (($type === 'all') && (pg_search_text_length($query) < 2)) {
@@ -7844,7 +7846,9 @@ function ws_ai_tool_run($row, &$state, $name, $args)
             $type = strtolower(trim((string) ($args['type'] ?? '')));
 
             if (!isset($readable[$type])) {
-                return array('error' => 'Records of that kind cannot be read here.');
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_everyday_words.php');
+
+                return array('error' => ws_ai_kind_not_read($type, $asker));
             }
 
             // What an answer leaves out is named (ai_record_note.php).
