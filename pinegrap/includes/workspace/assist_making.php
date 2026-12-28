@@ -373,8 +373,8 @@ function ws_assist_made_day_spent($assistant, $keeper = false)
 
 /**
  * The making tools of a job, none where its box or the site turns the area
- * off, free photos alone where this server draws nothing. The windows' own
- * words, with a design named by its id (m1) instead of a message.
+ * off, free photos and documents where this server draws nothing. The windows'
+ * own words, with a design named by its id (m1) instead of a message.
  *
  * @param array $job
  * @return array[]
@@ -403,17 +403,17 @@ function ws_assist_making_tools($job)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture.php');
     $photos = ws_canvas_ai_photo_tool($tool);
     $photos['function']['description'] .= ws_assist_picture_words();
+    $document = ws_talk_document_tool($plain);
+    $document['function']['description'] = 'Write a document the job asks for (a report, a letter, a list, a plan) as a file kept under this job\'s card, not posted. Markdown is kept. Do not repeat its text in the answer. At most ' . WS_TALK_DOCUMENT_MAX . ' characters.';
+    $document['function']['parameters']['properties']->title['description'] = 'The document\'s title, short, in the language of the job.';
     $closed = ws_assist_making_closed();
 
     if ($closed !== '') {
         $photos['function']['description'] .= ' ' . $closed;
 
-        return array($photos);
+        return array($photos, $document);
     }
 
-    $document = ws_talk_document_tool($plain);
-    $document['function']['description'] = 'Write a document the job asks for (a report, a letter, a list, a plan) as a file kept under this job\'s card, not posted. Markdown is kept. Do not repeat its text in the answer. At most ' . WS_TALK_DOCUMENT_MAX . ' characters.';
-    $document['function']['parameters']['properties']->title['description'] = 'The document\'s title, short, in the language of the job.';
     $tools = array_merge(array($photos), $picture ? array($picture) : array(), ws_canvas_ai_tools($tool), array($document));
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d.php');
 
@@ -525,8 +525,8 @@ function ws_assist_making_run($row, &$state, $job, $name, $args)
         return $found;
     }
 
-    // Drawing may be paused between two steps of a run.
-    $closed = ws_assist_making_closed();
+    // Drawing may be paused between two steps of a run; a document draws nothing.
+    $closed = ($name === 'write_document') ? '' : ws_assist_making_closed();
 
     if ($closed !== '') {
         return array('error' => $closed . ' Do not try again.');
