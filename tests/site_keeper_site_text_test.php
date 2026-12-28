@@ -16,6 +16,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/php_run.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_site_text.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_content.php');
@@ -104,6 +105,31 @@ function test_site_keeper_site_text_of_the_keeper()
 	) as $why => $more) {
 		pg_assert_same(false, $holds(array(_site_keeper_site_text_entry($more))), $why);
 		pg_assert_same(false, $holds(array(_site_keeper_site_text_entry(), _site_keeper_site_text_entry($more))), $why . ', an earlier change');
+	}
+}
+
+// A post an assistant of the site wrote leaves no call, no journal entry and a person's name.
+function test_site_keeper_site_text_every_application_counts_from_its_first_day()
+{
+	$read = pg_test_php_run('
+require $pg_dir . "/../tests/helpers/sqlite.php";
+if (!in_array("sqlite", PDO::getAvailableDrivers(), true)) { echo json_encode("skipped"); exit; }
+define("PG_FUNCTIONS_DIR", $pg_dir);
+$pdo = pg_test_sqlite();
+$pdo->exec("CREATE TABLE api_apps (id INT, created_timestamp INT, last_used_timestamp INT)");
+$pdo->exec("CREATE TABLE api_devices (id INT, created_timestamp INT, last_used_timestamp INT)");
+$pdo->exec("INSERT INTO api_apps VALUES (1, 500, 0), (2, 600, 700)");
+$pdo->exec("INSERT INTO api_devices VALUES (1, 800, 900), (2, 950, 0)");
+function db_items($sql) { return $GLOBALS["pdo"]->query($sql)->fetchAll(PDO::FETCH_ASSOC); }
+function db_values($sql) { return $GLOBALS["pdo"]->query($sql)->fetchAll(PDO::FETCH_COLUMN); }
+function pg_schema_has($table, $column) { return true; }
+function pg_audit_ready() { return false; }
+require PG_FUNCTIONS_DIR . "/includes/workspace/site_keeper_site_text.php";
+echo json_encode(array_map(function ($span) { return array($span[0], min($span[1], 9999)); }, ws_keeper_app_spans()));
+');
+
+	if ($read !== 'skipped') {
+		pg_assert_same(array(array(500, 9999), array(600, 9999), array(800, 900)), $read);
 	}
 }
 

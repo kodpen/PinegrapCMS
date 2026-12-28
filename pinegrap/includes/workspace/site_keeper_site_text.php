@@ -96,8 +96,8 @@ function ws_keeper_site_text_holds($facts)
 }
 
 /**
- * The times in which an application could have written to the site: those of
- * now and, from the audit trail, those deleted since.
+ * The times in which an application or an assistant could have written to the
+ * site: those of now and, from the audit trail, those deleted since.
  *
  * @return array[] from, to
  */
@@ -105,10 +105,15 @@ function ws_keeper_app_spans()
 {
     $spans = array();
 
-    foreach (array('api_apps', 'api_devices') as $table) {
-        foreach (pg_schema_has($table, 'last_used_timestamp') ? (array) db_items("SELECT created_timestamp, last_used_timestamp FROM " . $table . " WHERE last_used_timestamp > 0") : array() as $row) {
-            $spans[] = array((int) $row['created_timestamp'], (int) $row['last_used_timestamp']);
-        }
+    // The site's own assistants write through an application inside the site,
+    // in a person's name, and no call is noted: so any counts from its first
+    // day on, as the one they use can be changed.
+    foreach ((array) db_values("SELECT created_timestamp FROM api_apps") as $from) {
+        $spans[] = array((int) $from, PHP_INT_MAX - WS_KEEPER_APP_LAG);
+    }
+
+    foreach (pg_schema_has('api_devices', 'last_used_timestamp') ? (array) db_items("SELECT created_timestamp, last_used_timestamp FROM api_devices WHERE last_used_timestamp > 0") : array() as $row) {
+        $spans[] = array((int) $row['created_timestamp'], (int) $row['last_used_timestamp']);
     }
 
     foreach (pg_audit_ready() ? (array) db_items("SELECT created_at, before_json FROM audit_log WHERE entity_type IN ('api_app', 'api_device', 'oauth_client') AND action IN ('delete', 'revoke')") : array() as $row) {
