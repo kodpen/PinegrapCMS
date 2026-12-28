@@ -212,9 +212,49 @@ function pg_return_tickets_line(array $line, array $tickets, array $held)
 }
 
 /**
- * Lines with the tickets they gave (pg_return_tickets_line()), without those
- * a line lost when it was made smaller. A series ticket entered on one of its
- * dates counts as checked in.
+ * Lines with the event date each reserved, in words, in the language held at
+ * the moment. Nothing is said while the calendars are off.
+ *
+ * @param array $lines any keys => order_item_id, or id
+ * @return array the same lines; those that reserved a date with event
+ */
+function pg_return_event_lines(array $lines)
+{
+    $ids = array();
+
+    foreach ($lines as $key => $line) {
+        $ids[$key] = (int) ($line['order_item_id'] ?? $line['id'] ?? 0);
+    }
+
+    $in = implode(',', array_unique(array_filter($ids)));
+
+    if (($in === '') || !defined('CALENDARS') || !CALENDARS) {
+        return $lines;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_order_told.php');
+
+    $events = array();
+
+    foreach ((array) db_items("SELECT id, calendar_event_id, recurrence_number FROM order_items WHERE id IN (" . $in . ") AND (calendar_event_id > 0)") as $row) {
+        $events[(int) $row['id']] = pg_order_view_told_event_words(pg_calendar_event_order_line((int) $row['calendar_event_id'], (int) $row['recurrence_number']));
+    }
+
+    foreach ($ids as $key => $id) {
+        if (isset($events[$id])) {
+            $lines[$key]['event'] = $events[$id];
+        }
+    }
+
+    return $lines;
+}
+
+/**
+ * Lines with the event date they reserved (pg_return_event_lines()) and the
+ * tickets they gave (pg_return_tickets_line()), without those a line lost
+ * when it was made smaller. A series ticket entered on one of its dates
+ * counts as checked in.
  *
  * @param array $lines  pg_return_pieces_lines(): any keys => order_item_id, or id
  * @param int   $except the return whose own pieces are not held
@@ -224,6 +264,7 @@ function pg_return_tickets_line(array $line, array $tickets, array $held)
  */
 function pg_return_tickets_lines(array $lines, $except = 0, $states = true)
 {
+    $lines = pg_return_event_lines($lines);
     $ids = array();
 
     foreach ($lines as $line) {

@@ -323,6 +323,7 @@ function test_event_ticket_fewer_a_return_lists_the_tickets_still_on_the_line()
 	$run = pg_test_php_run(<<<'PHP'
 $GLOBALS['quantity'] = 1;
 function pg_event_tickets_ready() { return true; }
+function pg_return_event_lines(array $lines) { return $lines; }
 function pg_event_ticket_checkins(array $ids) { return array(); }
 function pg_return_pieces_held(array $ids, $except) { return array(); }
 function pg_return_pieces_list($pieces) { return array_values(array_unique(array_map('intval', (array) $pieces))); }

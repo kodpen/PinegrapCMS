@@ -16,6 +16,9 @@ module: widgets_starters
 - Its stored layout is not changed. The block above the order (`pg_order_view_told_html()`, `fn/widgets_order_told.php`) names every reserved event once a line, with its date, hour and place (`pg_order_view_told_events()`, [[yoga-studio-hunt]]), on the page and in the mail, while the layout binds neither token. Placing one of the two silences it.
 - The same block speaks for a layout made from the palette's own order view, whose starter (`style_designer.src.js`) has no event lines yet.
 
+## Which other papers name it?
+- The buyer's printed sheet (`order_invoice_print.php`), under each line; the withdrawal page, its receipt, its mails and its panel screens, after the product's name (`pg_withdrawal_line_name()`); returns and the refund by lines ([[order-returns-without-delivery]]). Four nights of one stay read as four equal lines there, and the buyer could not tell which to tick (#22790).
+
 ## In which words is the date written?
 - As the event's page writes it (`pg_calendar_event_date_range()`): the page's or mail's language, the site's date order and its 12 or 24 hour clock. Event times are the site's own local times and are not moved to another zone.
 - An all-day event has no hour; an event whose end is not shown has only its start; a date of a series with places of its own is that occurrence's.
