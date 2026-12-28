@@ -1,6 +1,6 @@
 ---
 name: update-from-older-hunt
-description: Bug hunt (2026-12-28) of the update from 2026.3.1 and 2026.4.6 to 2026.11.0, the update that goes wrong (cut, two at once, full disk) and the first day after it; what was fixed, what read clean, what is left
+description: Bug hunt (2026-12-28) of the update from 2026.3.1 and 2026.4.6, cut, doubled and on a full disk, and the first day after it: fixed, clean, left
 module: update
 ---
 
