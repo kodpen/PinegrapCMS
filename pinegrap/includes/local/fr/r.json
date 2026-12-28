@@ -807,7 +807,7 @@
     "Record refunded": "Enregistrement remboursé",
     "Record rows": "Lignes d’enregistrement",
     "Record seal": "Sceau de l’enregistrement",
-    "Record seal cannot be checked here": "Le sceau de l'enregistrement ne peut pas être vérifié ici",
+    "Record seal cannot be checked here": "Le sceau de l’enregistrement ne peut pas être vérifié ici",
     "Record that PayPal completed the payment for this order?": "Enregistrer que PayPal a effectué le paiement de cette commande ?",
     "Record that Stripe completed the payment for this order?": "Enregistrer que Stripe a effectué le paiement de cette commande ?",
     "Record that the bank transfer for this order has arrived?": "Enregistrer que le virement de cette commande est arrivé ?",
