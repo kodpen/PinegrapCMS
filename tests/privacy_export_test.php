@@ -381,6 +381,38 @@ function test_privacy_export_summary_html()
 	}
 }
 
+// The money the books hold for the person is in their file beside the invoices:
+// a receipt, a deposit held for them, what was paid back, a cheque.
+function test_privacy_export_names_receipts_and_deposits()
+{
+	$sql = pg_privacy_export_money_sql('account_id IN (7)', true);
+
+	pg_assert_same(array('receipt', 'cheque'), array_keys($sql), 'both books are read');
+	pg_assert_contains('FROM erp_cash_transactions', $sql['receipt'], 'receipts and payments');
+	pg_assert_contains('held_deposit', $sql['receipt'], 'the mark of a deposit');
+	pg_assert_contains('account_id IN (7)', $sql['receipt'], 'of the person\'s accounts only');
+	pg_assert_contains('account_id IN (7)', $sql['cheque'], 'cheques of the person\'s accounts only');
+	pg_assert_false(strpos(pg_privacy_export_money_sql('account_id IN (7)', false)['receipt'], 'erp_account_transactions') !== false, 'before the site\'s update');
+	pg_assert_same(array(), pg_privacy_export_money_sql('', true), 'no account, nothing read');
+
+	$html = pg_privacy_export_summary_html(pg_privacy_export_document(
+		array('emails' => array('member@example.com')),
+		array('erp_documents' => array('rows' => array(
+			array('document' => 'invoice', 'full_number' => 'INV-1', 'issue_date' => '2026-10-01', 'currency' => 'TRY', 'grand_total' => '1000'),
+			array('document' => 'collection', 'held_deposit' => '1', 'full_number' => 'REC-1', 'issue_date' => '2026-10-02', 'currency' => 'TRY', 'grand_total' => '5000'),
+			array('document' => 'collection', 'held_deposit' => '0', 'full_number' => 'REC-2', 'issue_date' => '2026-10-03', 'currency' => 'TRY', 'grand_total' => '700'),
+			array('document' => 'payment', 'held_deposit' => '2', 'full_number' => 'PAY-1', 'issue_date' => '2026-10-04', 'currency' => 'TRY', 'grand_total' => '3000'),
+			array('document' => 'cancel', 'held_deposit' => '0', 'full_number' => '', 'issue_date' => '2026-10-05', 'currency' => 'TRY', 'grand_total' => '700'),
+			array('document' => 'note', 'full_number' => 'S-9', 'issue_date' => '2026-10-06', 'currency' => 'TRY', 'grand_total' => '900'),
+		))),
+		array('time' => 1760961600, 'site' => 'example.com', 'prepared_by' => 'admin')
+	));
+
+	foreach (array(array('Held deposit', 'REC-1'), array('Receipt', 'REC-2'), array('Payment', 'PAY-1'), array('Cancellation', ''), array('Promissory note', 'S-9')) as $row) {
+		pg_assert_contains('<td>' . h(lang($row[0])) . '</td><td>' . $row[1] . '</td>', $html, $row[0]);
+	}
+}
+
 // A pending group consent (a double opt-in mail not answered) is shown as waiting, never as given.
 function test_privacy_export_summary_pending_consent()
 {
