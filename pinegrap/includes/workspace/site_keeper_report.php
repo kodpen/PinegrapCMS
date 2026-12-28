@@ -455,6 +455,7 @@ function ws_keeper_report_codes()
             'allowance_spent' => lang('The assistant\'s allowance is used up, so no duty starts until it renews'),
             'assistant_unfit' => lang('Its assistant has not passed its test, or its model changed since, so no duty starts'),
             'assistant_silent' => lang('Its assistant\'s service has answered no run for a day or longer; the duties go on by themselves once it answers'),
+            'server_cut'      => lang('The server has ended the site\'s work before its assistant could answer for a day or longer. The host\'s time limit for PHP is the thing to raise; the duties go on by themselves then'),
             'licence_ended'   => lang('The subscription is not valid now, so no duty starts'),
             'model_stopped'   => lang('The version of its assistant must not work unattended for now, so no duty starts'),
             'duty_paused'     => lang('A duty failed three times in a row and is paused; the other duties go on'),
@@ -492,7 +493,7 @@ function ws_keeper_report_codes()
  */
 function ws_keeper_report_own()
 {
-    return array('share_spent', 'allowance_unread', 'allowance_spent', 'licence_ended', 'assistant_unfit', 'assistant_silent', 'model_stopped', 'duty_paused', 'duty_failed', 'tool_changed', 'article_live', 'article_back', 'article_left', 'article_unseen');
+    return array('share_spent', 'allowance_unread', 'allowance_spent', 'licence_ended', 'assistant_unfit', 'assistant_silent', 'server_cut', 'model_stopped', 'duty_paused', 'duty_failed', 'tool_changed', 'article_live', 'article_back', 'article_left', 'article_unseen');
 }
 
 /**

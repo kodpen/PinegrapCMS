@@ -15,6 +15,7 @@ description: A Site keeper's run has 40 turns of the model, a cut run says which
 
 ## Where does the next run go on?
 - `ws_keeper_pass()` reads it from the jobs' rows, no column: the records opened by the runs before that were cut, back to the last run that ended by itself. That one closes the list, and the next run begins it anew. A failed run is passed over; a run for an event or a single wake looks at one matter and does not count where the duty has a wake by the clock.
+- A person's order ("Tell the keeper") neither goes on nor counts, nor is it one of the two cut runs below; "Run now" does the duty's own work and counts.
 - `config.keeper.last` holds what the last turn opened: the run was cut before it could act on it, so the next one begins there. When one turn opened everything, only its last record counts as not done, or the list would not move on.
 - The first message names the numbers (200 at most). In a list the rows carry `opened_before`, and `ws_keeper_list_read_on()` passes over pages that hold nothing else, 25 in one call, so a long list costs no turns again. A search has ten rows and no next page: it is told to go on with `read_site`.
 - An application agent of the keeper reads by the API: it is told the numbers, its lists are not marked.
