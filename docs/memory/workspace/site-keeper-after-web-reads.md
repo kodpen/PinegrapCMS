@@ -22,7 +22,7 @@ description: Which reads leave the Site keeper's right "Publishes after reading 
 
 ## What of the articles of another hand?
 - Architect (2026-12-28): an article that cannot be proved the team's reaches the writer through the reader apart, title and text as facts with quotes (`site_keeper_articles_read.php`). So the keeper knows them also where an application or Pinegrap AI is set up.
-- The 10 newest published ones of the search, a visitor's too, once a run, in one call without tools. Read are the home's title (its own mark, or a field named title or subject) and its text field, each only where its public page shows it; never another answer of the form. A home that does not say its title gives none.
+- The 10 newest published ones of the search, a visitor's too, once a run, in one call without tools. Read are the home's title (its own mark, or a field named title or subject) and the longest of its text areas (a home's first one may hold its picture), each only where its public page shows it; never another answer of the form. A home that does not say its title gives none.
 - Its facts do not close the right. Without an answer the run goes on with the numbers. The duty's estimate counts one call more (`WS_KEEPER_SOURCE_TOKENS`).
 
 ## What closes it?

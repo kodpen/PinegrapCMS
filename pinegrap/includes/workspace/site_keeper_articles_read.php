@@ -25,20 +25,19 @@ define('WS_KEEPER_ARTICLES_READ', 10);
 define('WS_KEEPER_ARTICLES_CHARS', 6000);
 
 /**
- * The two fields of a home that make an article: the one that is its title
- * by the form's own mark or by its name, and its text, the first rich text
- * field or else the first text area. Never a field for office use or one
+ * The fields of a home that make an article: the one that is its title by the
+ * form's own mark or by its name, and its text areas, of which the longest is
+ * its text (ws_keeper_articles_shown()). Never a field for office use or one
  * that fills in a contact; a home that does not say its title has none. Pure.
  *
- * @param array[] $fields form_fields rows in their order: id, name, type, wysiwyg, rss_field, office_use_only, contact_field
- * @return int[] title, text; empty where one of them is not there
+ * @param array[] $fields form_fields rows in their order: id, name, type, rss_field, office_use_only, contact_field
+ * @return array title (int), texts (int[]); empty where one of them is not there
  */
 function ws_keeper_articles_fields($fields)
 {
     $title = 0;
     $named = 0;
-    $rich = 0;
-    $area = 0;
+    $texts = array();
 
     foreach ((array) $fields as $field) {
         if (!empty($field['office_use_only']) || ((string) $field['contact_field'] !== '')) {
@@ -51,15 +50,13 @@ function ws_keeper_articles_fields($fields)
         $named = (($named === 0) && $box && in_array(strtolower(trim((string) $field['name'])), array('title', 'subject'), true)) ? $id : $named;
 
         if ((string) $field['type'] === 'text area') {
-            $rich = (($rich === 0) && !empty($field['wysiwyg'])) ? $id : $rich;
-            $area = ($area === 0) ? $id : $area;
+            $texts[] = $id;
         }
     }
 
     $title = $title ?: $named;
-    $text = $rich ?: $area;
 
-    return ($title && $text) ? array('title' => $title, 'text' => $text) : array();
+    return ($title && $texts) ? array('title' => $title, 'texts' => $texts) : array();
 }
 
 /**
@@ -75,15 +72,15 @@ function ws_keeper_articles_plain($text)
 }
 
 /**
- * What of an article its public page shows: its title and its text, each
- * only where the page's own text holds how it begins. Pure.
+ * What of an article its public page shows: its title and the longest of its
+ * texts, each only where the page's own text holds how it begins. Pure.
  *
- * @param string $title
- * @param string $text
- * @param string $page the page as the site's list has it, title and text
+ * @param string   $title
+ * @param string[] $texts
+ * @param string   $page  the page as the site's list has it, title and text
  * @return string '' where the title is not shown
  */
-function ws_keeper_articles_shown($title, $text, $page)
+function ws_keeper_articles_shown($title, $texts, $page)
 {
     $page = mb_strtolower(ws_keeper_articles_plain($page));
     $shows = function ($words) use ($page) {
@@ -92,9 +89,13 @@ function ws_keeper_articles_shown($title, $text, $page)
         return ($begins !== '') && (mb_strpos($page, $begins) !== false);
     };
     $title = ws_keeper_articles_plain($title);
-    $text = ws_keeper_articles_plain($text);
+    $text = '';
 
-    return $shows($title) ? mb_substr($title . ($shows($text) ? "\n" . $text : ''), 0, WS_KEEPER_ARTICLES_CHARS) : '';
+    foreach (array_map('ws_keeper_articles_plain', $texts) as $one) {
+        $text = ((mb_strlen($one) > mb_strlen($text)) && $shows($one)) ? $one : $text;
+    }
+
+    return $shows($title) ? mb_substr(trim($title . "\n" . $text), 0, WS_KEEPER_ARTICLES_CHARS) : '';
 }
 
 /**
@@ -116,7 +117,7 @@ function ws_keeper_articles_parts($rows)
         }
 
         if (!isset($fields[$home])) {
-            $fields[$home] = ws_keeper_articles_fields((array) db_items("SELECT id, name, type, wysiwyg, rss_field, office_use_only, contact_field FROM form_fields WHERE page_id = '" . $home . "' ORDER BY sort_order, id"));
+            $fields[$home] = ws_keeper_articles_fields((array) db_items("SELECT id, name, type, rss_field, office_use_only, contact_field FROM form_fields WHERE page_id = '" . $home . "' ORDER BY sort_order, id"));
         }
 
         $listing = $fields[$home] ? ws_keeper_after_web_listing($row, 20000) : array();
@@ -125,8 +126,8 @@ function ws_keeper_articles_parts($rows)
             continue;
         }
 
-        $data = array_column((array) db_items("SELECT form_field_id, data FROM form_data WHERE form_id = '" . (int) $row['id'] . "' AND form_field_id IN (" . implode(',', $fields[$home]) . ')'), 'data', 'form_field_id');
-        $text = ws_keeper_articles_shown($data[$fields[$home]['title']] ?? '', $data[$fields[$home]['text']] ?? '', $listing['title'] . ' ' . ($listing['content'] ?? ''));
+        $data = array_column((array) db_items("SELECT form_field_id, data FROM form_data WHERE form_id = '" . (int) $row['id'] . "' AND form_field_id IN (" . implode(',', array_merge(array($fields[$home]['title']), $fields[$home]['texts'])) . ')'), 'data', 'form_field_id');
+        $text = ws_keeper_articles_shown($data[$fields[$home]['title']] ?? '', array_intersect_key($data, array_flip($fields[$home]['texts'])), $listing['title'] . ' ' . ($listing['content'] ?? ''));
 
         if ($text !== '') {
             $parts[count($parts) + 1] = array('text' => $text, 'url' => (string) pg_site_content_present($listing)['url'], 'at' => (int) $row['submitted_timestamp']);

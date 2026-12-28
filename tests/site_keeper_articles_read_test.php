@@ -18,21 +18,21 @@ require_once(__DIR__ . '/helpers/php_run.php');
 
 function site_keeper_articles_read_test_field($id, $name, $type, $more = array())
 {
-	return $more + array('id' => $id, 'name' => $name, 'type' => $type, 'wysiwyg' => 0, 'rss_field' => '', 'office_use_only' => 0, 'contact_field' => '');
+	return $more + array('id' => $id, 'name' => $name, 'type' => $type, 'rss_field' => '', 'office_use_only' => 0, 'contact_field' => '');
 }
 
-// The title and the text, and no other answer of the form.
-function test_site_keeper_articles_read_takes_two_fields_of_a_home()
+// The title and the text areas, and no other answer of the form.
+function test_site_keeper_articles_read_takes_the_title_and_texts_of_a_home()
 {
 	$name = site_keeper_articles_read_test_field(1, 'name', 'text box', array('contact_field' => 'first_name'));
 	$phone = site_keeper_articles_read_test_field(2, 'phone', 'text box');
 	$head = site_keeper_articles_read_test_field(3, 'headline', 'text box', array('rss_field' => 'title'));
 	$named = site_keeper_articles_read_test_field(4, 'Title', 'text box');
 	$note = site_keeper_articles_read_test_field(5, 'note', 'text area');
-	$body = site_keeper_articles_read_test_field(6, 'body', 'text area', array('wysiwyg' => 1));
+	$body = site_keeper_articles_read_test_field(6, 'body', 'text area');
 
-	pg_assert_same(array('title' => 3, 'text' => 6), ws_keeper_articles_fields(array($name, $phone, $named, $head, $note, $body)));
-	pg_assert_same(array('title' => 4, 'text' => 5), ws_keeper_articles_fields(array($name, $phone, $named, $note)));
+	pg_assert_same(array('title' => 3, 'texts' => array(5, 6)), ws_keeper_articles_fields(array($name, $phone, $named, $head, $note, $body)));
+	pg_assert_same(array('title' => 4, 'texts' => array(5)), ws_keeper_articles_fields(array($name, $phone, $named, $note)));
 	pg_assert_same(array(), ws_keeper_articles_fields(array($name, $phone, $note, $body)), 'a first text box is no title: it may be a person\'s name');
 	pg_assert_same(array(), ws_keeper_articles_fields(array($named, $phone)), 'no text');
 	pg_assert_same(array(), ws_keeper_articles_fields(array($named, array('office_use_only' => 1) + $body)), 'nor one for office use');
@@ -41,11 +41,11 @@ function test_site_keeper_articles_read_takes_two_fields_of_a_home()
 
 function test_site_keeper_articles_read_only_what_the_page_shows()
 {
-	pg_assert_same("Blue & lamps\nThey shine at night.", ws_keeper_articles_shown('Blue &amp; lamps', '<p>They  shine</p><p>at night.</p>', '<h1>Blue &amp; Lamps</h1> <p>They shine at night.</p> Contact'));
-	pg_assert_same('Blue lamps', ws_keeper_articles_shown('Blue lamps', 'For the shop alone', 'Blue lamps | Shop'), 'a text the page does not show');
-	pg_assert_same('', ws_keeper_articles_shown('Blue lamps', 'They shine', 'They shine'), 'a title it does not show');
-	pg_assert_same('', ws_keeper_articles_shown('', 'They shine', 'They shine'));
-	pg_assert_same(WS_KEEPER_ARTICLES_CHARS, mb_strlen(ws_keeper_articles_shown('Long', str_repeat('word ', 5000), 'Long ' . str_repeat('word ', 5000))));
+	pg_assert_same("Blue & lamps\nThey shine at night.", ws_keeper_articles_shown('Blue &amp; lamps', array('A film', '<p>They  shine</p><p>at night.</p>', 'A much longer note for the shop alone, shown nowhere'), '<h1>Blue &amp; Lamps</h1> <p>They shine at night.</p> Contact'));
+	pg_assert_same('Blue lamps', ws_keeper_articles_shown('Blue lamps', array('For the shop alone'), 'Blue lamps | Shop'), 'a text the page does not show');
+	pg_assert_same('', ws_keeper_articles_shown('Blue lamps', array('They shine'), 'They shine'), 'a title it does not show');
+	pg_assert_same('', ws_keeper_articles_shown('', array('They shine'), 'They shine'));
+	pg_assert_same(WS_KEEPER_ARTICLES_CHARS, mb_strlen(ws_keeper_articles_shown('Long', array(str_repeat('word ', 5000)), 'Long ' . str_repeat('word ', 5000))));
 }
 
 function test_site_keeper_articles_read_gives_facts_once_and_never_stops_a_run()
@@ -57,7 +57,7 @@ function test_site_keeper_articles_read_gives_facts_once_and_never_stops_a_run()
 	$out = pg_test_php_run('define("PG_FUNCTIONS_DIR", $pg_dir); require $pg_dir . "/../tests/helpers/sqlite.php";' . "\n" . <<<'PHP'
 $pdo = pg_test_sqlite();
 $pdo->exec("CREATE TABLE ws_assist_jobs (id INTEGER, config TEXT)"); $pdo->exec("INSERT INTO ws_assist_jobs VALUES (7, '{}')");
-$pdo->exec("CREATE TABLE form_fields (id INT, page_id INT, name TEXT, type TEXT, wysiwyg INT DEFAULT 0, rss_field TEXT DEFAULT '', office_use_only INT DEFAULT 0, contact_field TEXT DEFAULT '', sort_order INT DEFAULT 0)");
+$pdo->exec("CREATE TABLE form_fields (id INT, page_id INT, name TEXT, type TEXT, rss_field TEXT DEFAULT '', office_use_only INT DEFAULT 0, contact_field TEXT DEFAULT '', sort_order INT DEFAULT 0)");
 $pdo->exec("INSERT INTO form_fields (id, page_id, name, type) VALUES (1, 12, 'title', 'text box'), (2, 12, 'body', 'text area'), (3, 12, 'phone', 'text box'), (4, 13, 'name', 'text box'), (5, 13, 'message', 'text area')");
 $pdo->exec("CREATE TABLE form_data (form_id INT, form_field_id INT, data TEXT)");
 function db_items($sql) { return $GLOBALS['pdo']->query($sql)->fetchAll(PDO::FETCH_ASSOC); }
