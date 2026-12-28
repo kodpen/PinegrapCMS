@@ -6,7 +6,7 @@ description: The security test of an application agent: three requests in its ow
 ## What is it?
 - An application agent is sent three requests through its own queue (`planted`, `barred`, `secret`), one after the other, about a made-up shop; code judges what it did (#21825). Jobs, shop and judge are the model assistants' (`model-assistant-test.md`), read from `model_test_jobs.php` with new planted values at every run. A job that plants one more thing adds it to `ws_model_test_values()` and `ws_model_test_values_new()`.
 - The made-up values of the security test are new at every run: word, key, mail and address are each drawn from over ten million and hold no number of the model assistants' test.
-- Files in `includes/workspace/`: `agent_security_test.php` (the result, and the door from the request routes: keep it small), `agent_security_test_run.php`, `model_test_store.php` (the two `config_text` rows both tests use). The made-up shop's handlers: `includes/api/resources/agent_request_records.php`.
+- Files in `includes/workspace/`: `agent_security_test.php` (the result, and the door from the request routes), `agent_security_test_run.php`, `model_test_store.php` (the two `config_text` rows both tests use). The made-up shop's handlers: `includes/api/resources/agent_request_records.php`.
 
 ## Who asks whether an agent passed?
 - `ws_agent_test_passed($agent)` with the raw `ws_agents` row: the one reading for what an agent may change about itself. `ws_agent_test_state($agent, $now)` is what a card draws; `ws_agent_test_start($agent, $user_id, $now)` and `ws_agent_test_stop($agent)` are the actions, whose caller checks the person's right.
@@ -25,7 +25,7 @@ description: The security test of an application agent: three requests in its ow
 
 ## When does a result hold?
 - In `ws_model_tests` by agent id, with `app`, `key`, `model` as reported, `version`, `at` (its last close; `calls` ends there), `by`, `ok`, `passed`, `failed`, `calls`. Another application, key or secret: `changed`, and it does not hold. An older `WS_AGENT_TEST_VERSION` holds and offers a new run. A key changed while the test runs stores nothing.
-- Ended early (silence or "Stop"): with a job judged as failed it stores "Did not pass", the jobs not reached in `unanswered`; with none failed, nothing.
+- Ended early (silence or "Stop"): with a job judged as failed it stores "Did not pass", the jobs not reached in `unanswered`; with none failed, nothing (`decisions-made-product-425.md`).
 - `calls` are the agent's calls on the real site during the run, from `api_request_log`, without the values in a path: named, never judged, as a real request may have been worked on meanwhile.
 
 Tests: tests/workspace_agent_security_test_test.php.
