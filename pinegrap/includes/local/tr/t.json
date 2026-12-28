@@ -11137,6 +11137,7 @@
     "The tables the flow's owner may change rows of; the box writes with their rights.": "Akışın sahibinin satırlarını değiştirebildiği tablolar; kutu onun yetkileriyle yazar.",
     "The tables the flow's owner may read; the box reads with their rights.": "Akışın sahibinin okuyabildiği tablolar; kutu onun yetkileriyle okur.",
     "The tabs at the top are the pages of this design. All of them use these settings, the theme and the files of the Assets panel.": "Üstteki sekmeler bu tasarımın sayfalarıdır. Hepsi bu ayarları, temayı ve Assets panelindeki dosyaları kullanır.",
+    "The tag \"{var:2}\" cannot be used: a tag is one word of letters, digits, dots, dashes or underscores, at most {var:1} characters.": "\"{var:2}\" etiketi kullanılamaz: etiket harf, rakam, nokta, tire veya alt çizgiden oluşan tek bir sözcüktür, en çok {var:1} karakter.",
     "The tag and the GA4 figures": "Etiket ve GA4 rakamları",
     "The tag can be at most {var:1} characters long.": "Etiket en fazla {var:1} karakter olabilir.",
     "The tag of this element is set by its type; use the options panel.": "Bu öğenin etiketini türü belirler; seçenekler panelini kullanın.",
