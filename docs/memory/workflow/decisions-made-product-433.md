@@ -1,6 +1,6 @@
 ---
 name: decisions-made-product-433
-description: Decisions made, product part 433 (2026-12-28): the year in a site's copyright line, a field for the current year in the version after 2026.11.0, saved pages left as they are
+description: Decisions made, product part 433 (2026-12-28): the year in a site's copyright line (a field in the version after 2026.11.0); what a person's Dismiss of a Site keeper's change holds
 ---
 
 ## Where are the rules and the other parts?
@@ -18,4 +18,11 @@ description: Decisions made, product part 433 (2026-12-28): the year in a site's
 - The page cache does: its kept copies are made old once at the turn of the year in the site's time zone, by the general job, with no mark per page.
 - An export to HTML is a copy of its day and stays as drawn.
 
-Related: docs/memory/designer/design-templates-file-format.md, docs/memory/platform/record-live-time.md
+## What does a person's Dismiss of a Site keeper's change hold? (architect, 2026-12-28, #22743)
+- As much as an Undo: one lesson line on the duty's page, and the keeper never writes that field of that record by itself again until a person applies one of its proposals for it, the rule a replaced field has (`workspace/site-keeper-alone.md`).
+- The value turned down is not proposed again for that field; another value waits on a card. It is read from the change's own row, never copied into the notebook. For a new article or page the "no" holds its subject, by the twin check.
+- It does not count towards the pause of a kind: that stays for work done alone and taken back.
+- No "no": a card nobody answered, one closed by the end of its run, one that went stale. "Dismiss all" is a person's no for each card. An administrator takes the lesson out, which frees the field.
+- In 2026.11.0, before the keeper is offered. Before, a dismissed change was proposed again at the next wake and made by itself once the trial week had ended.
+
+Related: docs/memory/designer/design-templates-file-format.md, docs/memory/platform/record-live-time.md, docs/memory/workspace/site-keeper-upkeep.md
