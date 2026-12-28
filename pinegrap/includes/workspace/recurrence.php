@@ -443,6 +443,55 @@ function ws_recurrence_next($rule, $after, &$k)
 }
 
 /**
+ * The date a changed rule counts from, for a newest copy that a short month
+ * may have cut: a rule on the 31st whose copy is due on 28 February goes on
+ * from the nearest earlier month, by the new rule's own steps, that has the
+ * 31st, so the copies after it keep the day of the month. The copy's own day
+ * for any other: another frequency, a day that is not of the series, or a
+ * copy on the day the rule keeps. Pure.
+ *
+ * @param array|null $series the series as it stands
+ * @param array      $rule   the new rule: frequency, interval_count
+ * @param string     $date   the day the newest copy stands for, Y-m-d
+ * @return string Y-m-d, never after $date
+ */
+function ws_recurrence_kept_anchor($series, $rule, $date)
+{
+    $anchor = (string) ($series['anchor_date'] ?? '');
+    $frequency = (string) $rule['frequency'];
+    $day = (int) substr($anchor, 8, 2);
+    $kept = (int) substr($date, 8, 2);
+    $first = gmmktime(0, 0, 0, (int) substr($date, 5, 2), 1, (int) substr($date, 0, 4));
+
+    if (!$series || ((string) $series['status'] !== 'active') || ((string) $series['frequency'] !== $frequency)
+        || !in_array($frequency, array('monthly', 'yearly'), true) || ($day <= $kept) || ($kept !== (int) gmdate('t', $first))) {
+        return $date;
+    }
+
+    // Only a date of the series was cut by its month.
+    $k = 0;
+
+    if (ws_recurrence_next($series, gmdate('Y-m-d', gmmktime(0, 0, 0, (int) gmdate('n', $first), $kept - 1, (int) gmdate('Y', $first))), $k) !== $date) {
+        return $date;
+    }
+
+    $step = max(1, (int) $rule['interval_count']) * (($frequency === 'yearly') ? 12 : 1);
+
+    for ($i = 1; ($i <= 12) && ($kept < $day); $i++) {
+        $month = gmmktime(0, 0, 0, (int) gmdate('n', $first) - $step * $i, 1, (int) gmdate('Y', $first));
+        $has = min($day, (int) gmdate('t', $month));
+
+        // No such day in that month either: the longest one found stands.
+        if ($has > $kept) {
+            $kept = $has;
+            $date = gmdate('Y-m-', $month) . sprintf('%02d', $has);
+        }
+    }
+
+    return $date;
+}
+
+/**
  * The rule as people say it, with the day it falls on: "Every month on day
  * 16", "Every 2 weeks on Mon, Thu", "Every year on 16 September", followed by
  * the end date when there is one.
@@ -898,7 +947,8 @@ function ws_recurrence_save_check($viewer, $task, $data, $before = null)
  * Setting it on a task that does not repeat starts a series with this task
  * as its first copy. Changing it keeps the series and counts the new rule
  * from the latest copy, so no copy is made twice and none is skipped by the
- * change. A task with no date takes today as its due date
+ * change; a day of the month the latest copy's month cut short stays
+ * (ws_recurrence_kept_anchor()). A task with no date takes today as its due date
  * (ws_recurrence_task_after()), and the rule counts from it.
  *
  * The same rule sent again keeps the schedule, unless the newest copy's date
@@ -982,11 +1032,15 @@ function ws_recurrence_save($viewer, $task, $data, $before = null)
     // Counted from the day of the rule the latest copy stands for, unless its
     // date was changed in this save: then from the day chosen.
     $own_date = ((int) $latest['id'] === (int) $task['id']) && $dates_typed;
-    $anchor = $own_date ? ws_task_occurrence_date($latest) : ws_recurrence_base_date($latest);
+    $counted = $own_date ? ws_task_occurrence_date($latest) : ws_recurrence_base_date($latest);
+    // A due date left as it was may be a short month's end: the series keeps
+    // its day of the month.
+    $day_chosen = $own_date && (ws_task_occurrence_date($before) !== $counted);
+    $anchor = $day_chosen ? $counted : ws_recurrence_kept_anchor($series, $rule, $counted);
     $rule['anchor_date'] = $anchor;
     $lead_sql = ws_recurrence_has_lead() ? ", lead_days = '" . (int) $lead_of($latest) . "'" : '';
     $k = 0;
-    $next = ws_recurrence_next($rule, $anchor, $k);
+    $next = ws_recurrence_next($rule, $counted, $k);
     $ended = (($rule['end_date'] ?? null) !== null) && ($next > $rule['end_date']);
     $end_sql = ($rule['end_date'] === null) ? 'NULL' : "'" . e($rule['end_date']) . "'";
 

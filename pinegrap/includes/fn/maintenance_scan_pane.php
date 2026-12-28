@@ -850,6 +850,27 @@ function pg_maintenance_scan_row_now($name)
 }
 
 /**
+ * Which Site Settings panes this person may open. The scan's own answers
+ * draw the rows again without the settings screen, so its list is loaded
+ * here.
+ *
+ * @param array $viewer the row validate_user() returned
+ * @return callable pane key => bool
+ */
+function pg_maintenance_scan_may_open(array $viewer)
+{
+    if (!defined('PG_SETTINGS_MENU')) {
+        define('PG_SETTINGS_MENU', true);
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/settings/registry.php');
+
+    return function ($pane) use ($viewer) {
+        return pg_settings_may_open($pane, $viewer);
+    };
+}
+
+/**
  * Everything the pane draws from the scan, for one person: the head, the
  * Problems and the Quarantine and ignored rows, their faces. Read by the
  * pane and by the answers of api.php that draw it again.
@@ -864,9 +885,7 @@ function pg_maintenance_scan_view($role, $user = null)
 {
     // A way out is offered only to whoever may open its Site Settings pane.
     $viewer = is_array($user) ? $user : array('role' => (int) $role);
-    $may_open = function ($pane) use ($viewer) {
-        return !function_exists('pg_settings_may_open') || pg_settings_may_open($pane, $viewer);
-    };
+    $may_open = pg_maintenance_scan_may_open($viewer);
 
     $ready = function_exists('pg_security_finding_ready') && pg_security_finding_ready();
     $list = pg_maintenance_scan_list($role, pg_maintenance_scan_state(pg_maintenance_scan_row_now(PG_MAINTENANCE_SCAN_STATE)));

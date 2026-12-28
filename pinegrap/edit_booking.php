@@ -672,6 +672,7 @@ if ($move_step) {
         'targets'    => $move_targets,
         'target'     => $move_target,
         'day'        => $move_day,
+        'warning'    => ($move_target !== null) ? pg_booking_move_meeting_warning($booking, $booking_staff, $move_target) : '',
         'starts'     => $move_starts,
         'rooms'      => $booking['resources'] ?? '',
         'takes'      => pg_booking_agenda_takes($move_slots_service, (array) $move_starts, array_column($booking['rooms'] ?? array(), 'id')),

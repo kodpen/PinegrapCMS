@@ -9,6 +9,7 @@ description: How an assistant answer's usage is read for each provider (OpenAI, 
 ## How is each provider's usage read?
 - OpenAI chat completions (also Gemini's OpenAI endpoint): `prompt_tokens` / `completion_tokens`; `prompt_tokens` already holds `prompt_tokens_details.cached_tokens`. Without details: DeepSeek's `prompt_cache_hit_tokens`, then `cache_read_input_tokens`.
 - `prompt_tokens` present means this shape even when Anthropic's cache keys come beside it (a custom address or OpenRouter in front of Claude): they are never added to it. Before #15922 (2026-12-17) they were, and such a request showed its cached input twice in Tokens.
+- Thinking: Gemini's OpenAI endpoint leaves it out of `completion_tokens` and holds it in `total_tokens` alone, so `out` is `total_tokens` less `in` wherever the total is above both (not in Anthropic's shape, whose `output_tokens` holds it). Before #22599 a thinking Gemini assistant's Tokens and monthly limit missed most of what it was billed for.
 - Responses shape: `input_tokens` / `output_tokens`, with `input_tokens_details.cached_tokens` inside `input_tokens`.
 - Anthropic (kept as it came by `ws_model_anthropic_answer()`): `input_tokens` is only what came after the last cache mark, so `cache_read_input_tokens` and `cache_creation_input_tokens` are added to give `in`. Seen when either key is present.
 - Gemini's own shape (`usageMetadata` at the top, no `usage`): `promptTokenCount` holds `cachedContentTokenCount`; `out` is `candidatesTokenCount` + `thoughtsTokenCount`.

@@ -11,7 +11,7 @@ description: Membership widget render rules: closed feature = no output, canvas 
 ## How are errors and notices shown?
 - From a Messages node with the handler's liveform name (`login`, `forgot_password`, `register` — NOT `registration`; `membership_entrance`). The node prints the message and consumes the form, so the renderer reads what it needs from the liveform (`email`, `screen`, `remember_me`) BEFORE adding the Messages node and calls `$lf->remove()` after the screen is drawn (a stale attempt must not shape the next visit). `$_SESSION['login_error']`-style keys never existed; do not reinvent.
 - A message appears in its OWN widget's Messages node. The renderer stamps the widget's node `formName` with that handler's liveform name (`_pg_inject_messages_node($tree, '<name>')`); the node prints and consumes only that form; if none exists it is added at the start of the widget's first container.
-- The page-level node (`<!--pg-messages-placeholder-->`, `get_page_content.php`) prints whatever is left AFTER widgets render. Order is fixed: `_expand_system_widgets` first, placeholder second.
+- The page-level node (`<!--pg-messages-placeholder…-->`, `get_page_content.php`; its forms: `messages-node-settings.md`) prints whatever is left AFTER widgets render. Order is fixed: `_expand_system_widgets` first, placeholder second.
 - Every new widget renderer MUST stamp: an unstamped (empty `formName`) node prints EVERY form on the page and shows one widget's error in the other. A widget that submits nothing stamps a name nothing submits (`login_region`, `cart_link`): the account bar rendering before content once swallowed login and contact form errors (fixed 2026.4.6).
 
 ## Does the widget ever skip its own tree?

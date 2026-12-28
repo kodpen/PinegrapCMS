@@ -53,6 +53,15 @@ function test_ws_bulk_count_decrease_may_still_reach_zero()
 	pg_assert_same(0, ws_bulk_new_value(array('operation' => 'add', 'value' => -5.0, 'round' => ''), $quantity, array('id' => 1, 'inventory_quantity' => 3)), 'a count is not money: it may end at zero');
 }
 
+function test_ws_bulk_count_percent_is_rounded_never_cut()
+{
+	$quantity = array('int', array(0, 1000000), 'Quantity', 'inventory_quantity');
+
+	foreach (array(array(100, 15.0, 115), array(3, 50.0, 5), array(100, 10.0, 110), array(10, -25.0, 8), array(29, 100.0, 58), array(1, -90.0, 0)) as $case) {
+		pg_assert_same($case[2], ws_bulk_new_value(array('operation' => 'percent', 'value' => $case[1], 'round' => ''), $quantity, array('id' => 1, 'inventory_quantity' => $case[0])), $case[0] . ' by ' . $case[1] . '%');
+	}
+}
+
 function test_ws_bulk_reach_refuses_more_than_one_change_takes()
 {
 	pg_assert_same('', ws_bulk_reach_refusal(1), 'one record fits');

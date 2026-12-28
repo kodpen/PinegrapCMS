@@ -160,23 +160,6 @@ function pg_product_placeholder_names_sql()
 }
 
 /**
- * Those of some file names that are placeholder tiles.
- *
- * @param array $names
- * @return string[] as the files are named
- */
-function pg_product_placeholder_names($names)
-{
-    $names = array_filter(array_map('strval', (array) $names), 'strlen');
-
-    if (!$names) {
-        return array();
-    }
-
-    return array_map('strval', (array) db_values(pg_product_placeholder_names_sql() . " AND (files.name IN ('" . implode("', '", array_map('e', $names)) . "'))"));
-}
-
-/**
  * Why a person gets no placeholder made here, '' when they do: the server
  * does not draw, or they may not add files to the folder (to the top
  * folder, where it is not made yet).

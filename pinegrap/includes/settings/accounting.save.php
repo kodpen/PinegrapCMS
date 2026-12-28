@@ -106,6 +106,25 @@ foreach (explode(',', pg_email_list_spelling(post_value('erp_overdue_notify_reci
     }
 }
 
+// The number boxes: a figure past its limit is refused, not cut to it.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/settings_fields.php');
+$erp_figure_symbol = html_entity_decode(BASE_CURRENCY_SYMBOL, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+foreach (pg_settings_figure_refusals($_POST, array(
+    'erp_default_due_days'         => array(lang('Default payment term (days)'), 0, 3650),
+    'erp_overdue_notify_days'      => array(lang('Reminder threshold (days)'), 0, 3650),
+    'erp_notify_collection_min'    => array(lang(array('string' => 'From this amount up ({var:1})', 'vars' => $erp_figure_symbol)), 0, 100000000, true),
+    'erp_notify_quote_expiry_days' => array(lang('Days before it expires'), 1, 30),
+    'erp_auto_invoice_min_total'   => array(lang(array('string' => 'Smallest order invoiced on its own ({var:1})', 'vars' => $erp_figure_symbol)), 0, 10000000, true),
+)) as $erp_figure_field => $erp_figure_refusal) {
+    $liveform->mark_error($erp_figure_field, h($erp_figure_refusal));
+}
+
+// Emptied, the days before a quote's notice would become 1.
+if ((post_value('erp_notify_quote_expiry') == 1) && isset($_POST['erp_notify_quote_expiry_days']) && (trim((string) post_value('erp_notify_quote_expiry_days')) === '')) {
+    $liveform->mark_error('erp_notify_quote_expiry_days', h(lang(array('string' => '{var:1} must be a whole number from {var:2} to {var:3}.', 'vars' => array(lang('Days before it expires'), 1, 30)))));
+}
+
 // The typed next numbers: checked here, and written only when nothing above
 // is refused (includes/erp/numbering_start.php). The start of the fiscal year
 // is saved further down, and it says which year's counter they belong to; a
@@ -319,20 +338,13 @@ if ($liveform->check_form_errors()) {
     }
 
     if (waf_table_has_column('config', 'erp_fx_enabled')) {
-        $erp_fx_codes = array();
         $erp_fx_known = array();
 
         foreach ((array) db_items("SELECT code FROM currencies WHERE base != 1") as $erp_fx_row) {
             $erp_fx_known[] = strtoupper(trim((string) $erp_fx_row['code']));
         }
 
-        foreach ((array) post_value('erp_fx_currencies') as $erp_fx_code) {
-            $erp_fx_code = strtoupper(trim((string) $erp_fx_code));
-
-            if (preg_match('/^[A-Z]{3}$/', $erp_fx_code) && in_array($erp_fx_code, $erp_fx_known, true) && !in_array($erp_fx_code, $erp_fx_codes, true)) {
-                $erp_fx_codes[] = $erp_fx_code;
-            }
-        }
+        $erp_fx_codes = erp_fx_codes_to_store((array) post_value('erp_fx_currencies'), $erp_fx_known, (string) db_value("SELECT erp_fx_currencies FROM config"));
 
         $sql_erp_fx = "erp_fx_enabled = '" . ((post_value('erp_fx_enabled') == 1) ? 1 : 0) . "',
             erp_fx_currencies = '" . escape(substr(implode(',', $erp_fx_codes), 0, 64)) . "',
@@ -411,9 +423,11 @@ if ($liveform->check_form_errors()) {
         }
     }
 
-    // The daily stock record starts the night the module is on: its job joins
-    // the general job's list when the general job runs the jobs.
-    if ((post_value('erp_enabled') == 1) && defined('PG_ERP_ENTRY')) {
+    // The daily stock record starts the night the module is switched on: its
+    // job joins the general job's list when the general job runs the jobs. A
+    // save with the module on already leaves the list alone, so the job stays
+    // off where its own switch turned it off.
+    if ((post_value('erp_enabled') == 1) && !ERP_ENABLED && defined('PG_ERP_ENTRY')) {
         require_once(PG_FUNCTIONS_DIR . '/includes/erp/stock_plan.php');
         erp_stock_plan_job_switch_on();
     }
