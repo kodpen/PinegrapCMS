@@ -439,6 +439,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_record_likes();           // 11.0.450
 	upgrade_2026_11_0_ws_site_keeper_wakes();   // 11.0.451
 	upgrade_2026_11_0_erp_makes();              // 11.0.452
+	upgrade_2026_11_0_product_content();        // 11.0.453
 
 }
 
@@ -16330,6 +16331,27 @@ function upgrade_2026_11_0_erp_makes() {
 	} else {
 
 		install_modify_column('erp_stock_moves', 'kind', "ENUM('purchase','sale','purchase_return','sales_return','cancel','make_out','make_in','make_undo') NOT NULL DEFAULT 'purchase'");
+
+	}
+
+}
+
+// 11.0.453 - products.content_amount and content_unit: what one of a product
+// contains, for its price per kilo, litre, metre or piece
+// (includes/fn/unit_price.php). NULL and '' are no content, which every
+// product there has.
+function upgrade_2026_11_0_product_content() {
+
+	$columns = array(
+		'content_amount' => "DECIMAL(12,4) NULL DEFAULT NULL",
+		'content_unit'   => "VARCHAR(16) NOT NULL DEFAULT ''",
+	);
+
+	if (!install_add_columns_instant('products', $columns)) {
+
+		foreach ($columns as $column => $definition) {
+			install_add_column('products', $column, $definition);
+		}
 
 	}
 
