@@ -760,15 +760,15 @@ function ws_step_assist_memory_offered($viewer, $limit = 200)
         return array();
     }
 
-    $of = "(expires_at = 0 OR expires_at > '" . time() . "') AND " . ws_memory_shared_sql();
+    $live = "(expires_at = 0 OR expires_at > '" . time() . "')";
 
     // Which memories the person reads is asked first: the entries of the
     // others would take the places of the ones to offer.
-    $open = array_filter(array_map('intval', (array) db_values("SELECT DISTINCT channel_id FROM ws_channel_memory WHERE " . $of)), function ($channel_id) use ($viewer) {
+    $open = array_filter(array_map('intval', (array) db_values("SELECT DISTINCT channel_id FROM ws_channel_memory WHERE " . ws_memory_shared_sql() . " AND " . $live)), function ($channel_id) use ($viewer) {
         return ws_memory_can_read($viewer, array('channel_id' => $channel_id));
     });
     $rows = $open ? (array) db_items("SELECT id, channel_id, title, tags FROM ws_channel_memory
-        WHERE " . $of . " AND channel_id IN (" . implode(',', $open) . ")
+        WHERE " . ws_memory_shared_sql() . " AND " . $live . " AND channel_id IN (" . implode(',', $open) . ")
         ORDER BY (channel_id = 0) DESC, updated_at DESC, id DESC
         LIMIT " . (int) $limit) : array();
     $out = array();
