@@ -10,7 +10,9 @@
  * results of the security test, JSON; missing: none), app (fields over the
  * application's key and secret), guide (reads the guide instead), ask (the
  * row of a request for a routine's door), press (a button of its card; raced:
- * the row moved meanwhile, unread: the channel is closed to them, person), answer (pg_curl_run()'s fields),
+ * the row moved meanwhile, unread: the channel is closed to them, person),
+ * save (a person's save of the agent's form: fields over the row, sealed the
+ * token written with it), answer (pg_curl_run()'s fields),
  * agent (fields over the default row), dry_run, hits (changes made this
  * hour), knock (a request id: knocks the agent's door instead), moved (the row read again after the trial, null for a gone agent)
  *
@@ -268,6 +270,12 @@ function db_item($sql)
 	return ((array) ($GLOBALS['pg_ds_input']['app'] ?? array())) + array('api_key' => 'key', 'api_secret_hash' => 'hash');
 }
 
+/** The assistant of these runs is an application: it has no hold of a model. */
+function ws_model_hold_clears($current, $values, $key_sealed)
+{
+	return false;
+}
+
 define('WS_MODEL_HOLD_MAX', 3600);
 define('WS_CLAUDE_BETA', 'beta');
 
@@ -283,6 +291,14 @@ if (isset($pg_ds_input['knock'])) {
 if (isset($pg_ds_input['press'])) {
 	require(PG_FUNCTIONS_DIR . '/includes/workspace/agent_door_ask.php');
 	pg_ds_end(200, ws_agent_door_ask_action($pg_ds_input['press'], $pg_ds_input['params']));
+}
+
+// A person's save in Site Settings (ws_agents_settings_write()).
+if (isset($pg_ds_input['save'])) {
+	require(PG_FUNCTIONS_DIR . '/includes/workspace/agents_settings.php');
+	$current = ws_agent_shape($pg_ds_agent + array('name' => 'Helper'));
+	ws_agents_settings_write(validate_user(), array('values' => (array) $pg_ds_input['save'] + $current, 'current' => $current, 'key' => null, 'door' => $pg_ds_input['sealed'] ?? null, 'token_limit' => null));
+	pg_ds_end(200, array());
 }
 
 if (!empty($pg_ds_input['guide'])) {

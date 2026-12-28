@@ -200,7 +200,7 @@ function test_designer_ai_tab_list_a_line_joined_to_a_request_not_carried_here()
 	$got = designer_ai_tab_list_test_node('var state, did; function bridge() { return { treeJSON: function () { return ""; } }; }'
 		. ' var watch = null, el = {}; function drawSending() {} function draw() { did.push("draw"); } function poll() { did.push("poll"); } function load() { did.push("load"); }'
 		. ' function componentAlone() { return 0; } function askShorts() { did.push("short"); } function problem() { return "?"; } function drawList() {} function t(k) { return k; }'
-		. ' function post(name) { return { then: function (done) { done(answer); return { catch: function () {} }; } }; } var answer;'
+		. ' function post(name) { return { then: function (done) { done(answer); return { catch: function () {} }; } }; } function askOnce(fields, body) { return post("ask"); } var answer;'
 		. ' function replace(req) { state.requests = L.replace(state.requests, req); } var listLines = L.lines;'
 		. ' function waiting() { return state.requests.filter(function (r) { return r && r.waiting; }); }'
 		. substr($source, (int) $from, (int) $to - (int) $from + 7)

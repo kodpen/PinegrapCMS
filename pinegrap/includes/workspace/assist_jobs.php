@@ -350,11 +350,13 @@ function ws_assist_job_tools($row, $types)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_notebook.php');
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_hand_over.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/page_mending.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_single_wakes.php');
     $wake = ws_site_keeper_wakes_ready() ? array(ws_site_keeper_wake_tool(ws_site_keeper_wake_limits(pg_config_text(WS_SITE_KEEPER_WAKES_ROW)))) : array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_tell.php');
 
-    return array_merge($tools, ws_keeper_tools_given($more), array(ws_keeper_note_tool()), ws_mend_cause_tools(ws_mend_job_duty($job)), $wake);
+    return array_merge(ws_keeper_tell_tools($tools, ws_keeper_job_duty($job)), ws_keeper_tools_given($more), array(ws_keeper_note_tool(), ws_keeper_hand_over_tool()), ws_mend_cause_tools(ws_mend_job_duty($job)), $wake);
 }
 
 /**
@@ -2071,8 +2073,14 @@ function ws_assist_start($row, $asker, $logs = true)
             return array('ok' => false, 'error' => lang('Site Settings do not let this record be sent to an outside assistant.'), 'state' => null);
         }
 
+        if ($keeper) {
+            // No more of a customer than its own read_record gives.
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_customers.php');
+            $fields = ws_keeper_answer($row, 'read_record', array('type' => (string) $item['record_type']), $fields);
+        }
+
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_record_note.php');
-        $brief .= "\n\n" . ws_assist_record_brief($item, ws_ai_record_text((string) $item['record_type'], $fields))
+        $brief .= "\n\n" . ws_assist_record_brief($keeper ? array('title' => (string) ($fields['name'] ?? '')) + $item : $item, ws_ai_record_text((string) $item['record_type'], $fields))
             . "\n" . ws_ai_record_note((string) $item['record_type'], (int) $item['record_id'], false, array());
         $changes_max = max(0, $changes_max - $proposed);
 
@@ -2195,7 +2203,14 @@ function ws_assist_tool_run($row, &$state, $name, $args)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
 
     if (ws_outside_words_tool($name, (array) $args)) {
-        ws_outside_words_mark($job);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_own_draft.php');
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_site_text.php');
+
+        // What the Site keeper itself wrote, or only staff did, is not from outside.
+        if (!ws_keeper_own_opened($job, $name, (array) $args) && !ws_keeper_site_read($job, $name, $args)) {
+            ws_outside_words_mark($job);
+        }
     }
 
     // A turn of a list works on its record in hand; another is only read.
@@ -2476,6 +2491,12 @@ function ws_assist_tool_run($row, &$state, $name, $args)
 
             return empty($job['trial']) ? ws_keeper_note_run($job, $args, time()) : ws_assist_trial_held($job, $name, $args);
 
+        case 'hand_over':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_trial.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_hand_over.php');
+
+            return empty($job['trial']) ? ws_keeper_hand_over_run($job, $args, time()) : ws_assist_trial_held($job, $name, $args);
+
         case 'name_stuck_cause':
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_trial.php');
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/page_mending.php');
@@ -2510,8 +2531,21 @@ function ws_assist_tool_run($row, &$state, $name, $args)
         case 'read_file': case 'view_image': case 'read_module': case 'read_report': case 'read_site': case 'read_watch': case 'read_stuck_pages': case 'find_post_homes': case 'read_posts':
         case 'read_flow': case 'read_flow_runs': case 'list_mail': case 'read_mail_conversation': case 'search_messages':
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_reading.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_content.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_site_text.php');
 
-            return ws_assist_reading_run($row, $state, $job, $name, $args);
+            try {
+                $read = ws_assist_reading_run($row, $state, $job, $name, $args);
+            } finally {
+                // Set for this one reading (ws_keeper_site_read()).
+                $narrowed = (pg_site_content_narrow() !== null);
+
+                if ($narrowed) {
+                    pg_site_content_narrow(null);
+                }
+            }
+
+            return ($narrowed && empty($read['error'])) ? array('listed' => WS_KEEPER_SITE_LISTED) + (array) $read : $read;
     }
 
     return array('error' => 'There is no tool named ' . $name . ' in this job.');

@@ -317,6 +317,14 @@
                 card.querySelector('[data-ws-keeper-may-body]').hidden = !card.querySelector('[data-ws-keeper-duty-on]').checked;
             });
 
+            // A duty that is off needs no page to copy.
+            plan.querySelectorAll('[data-ws-keeper-page]').forEach(function (row) {
+                row.hidden = !plan.querySelector('[data-ws-keeper-may="' + row.getAttribute('data-ws-keeper-page') + '"] [data-ws-keeper-duty-on]').checked;
+            });
+            plan.querySelectorAll('[data-ws-keeper-pages]').forEach(function (group) {
+                group.hidden = !group.querySelector('[data-ws-keeper-page]:not([hidden])');
+            });
+
             if (channel) {
                 plan.querySelector('[data-ws-keeper-public]').hidden = !channel.selectedOptions[0].hasAttribute('data-public');
             }
@@ -350,6 +358,21 @@
             });
 
             return { duties: off };
+        }
+
+        // The page new pages are copies of and their folder, by duty.
+        function pages() {
+            var chosen = {};
+
+            plan.querySelectorAll('[data-ws-keeper-page]').forEach(function (row) {
+                var parts = chosen[row.getAttribute('data-ws-keeper-page')] = {};
+
+                row.querySelectorAll('[data-page-part]').forEach(function (select) {
+                    parts[select.getAttribute('data-page-part')] = Number(select.value);
+                });
+            });
+
+            return chosen;
         }
 
         plan.addEventListener('change', follow);
@@ -390,6 +413,7 @@
                 }).map(function (card) {
                     return card.getAttribute('data-ws-keeper-may');
                 }),
+                pages: pages(),
                 trial: !!(trial && trial.checked),
                 report_to: document.getElementById('ws-keeper-report-to').value,
                 channel_id: channel.value

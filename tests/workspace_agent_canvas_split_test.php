@@ -268,7 +268,7 @@ function test_workspace_canvas_split_create()
 	$em = ws_canvas_split_layers(pg_svg_sanitize('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100"><text x="10" y="20" font-size="20"><tspan x="10">Alpha</tspan><tspan x="10" dy="1.2em">Beta</tspan></text>'
 		. '<text x="10%" y="20"><tspan x="10%">Alpha</tspan><tspan x="10%" dy="1.2em">Beta</tspan></text></svg>'));
 	pg_assert_same(array('text', 1.2, 48), array($em['layers'][0]['type'], $em['layers'][0]['lineHeight'], $em['layers'][0]['h']), 'a line moved down by ems is that many sizes below');
-	pg_assert_same('svg', $em['layers'][1]['type'], 'a text placed by percent stays an svg layer');
+	pg_assert_same(array('text', 20), array($em['layers'][1]['type'], (int) round($em['layers'][1]['x'])), 'a text placed by percent stands at its share of the width');
 	pg_assert_same(array('text', 't', 'Hi'), array($motion['layers'][0]['type'], $motion['layers'][0]['name'], $motion['layers'][0]['text']), 'a saved motion group opens as its element, a text layer');
 }
 

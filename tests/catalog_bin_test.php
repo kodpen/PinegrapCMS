@@ -419,7 +419,7 @@ function test_catalog_bin_workspace_changes_do_not_write_a_binned_record()
 	pg_assert_true(ws_change_check($viewer, 'product_group', 'add', $binned, array('product_ids' => array(1))) !== '', 'nor a binned group');
 	pg_assert_same('', ws_change_check($viewer, 'product', 'update', $live, array('price' => 100)), 'a live product is');
 	pg_assert_same('', ws_change_check($viewer, 'product', 'update', array('id' => 12), array('price' => 100)), 'a database without the column is live');
-	pg_assert_same('', ws_change_check($viewer, 'product', 'create', null, array('name' => 'x')), 'creating has no record to be binned');
+	pg_assert_same('', ws_change_check($viewer, 'product', 'create', null, array('price' => 100)), 'creating has no record to be binned');
 	pg_assert_same('', ws_change_check($viewer, 'product', 'delete', $binned, array()), 'deleting again is ws_change_delete_blocked()\'s to refuse');
 	pg_assert_true(ws_change_delete_blocked('product', $binned) !== '', 'and it does');
 }

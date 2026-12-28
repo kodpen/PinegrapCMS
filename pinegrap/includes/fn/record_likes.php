@@ -20,6 +20,15 @@
 // counted from the rows; no column keeps it. Only an account likes: nothing
 // is stored of a visitor who is not signed in. record_like.php is the door.
 // Likes from the Fediverse (ap_reactions) are a number of their own.
+//
+// On the record page a Form Item View draws the like with these bindings,
+// while its Likes switch is on:
+//   action record_like (a link or a button)  likes or takes the like back;
+//                                            asks a visitor to sign in
+//   text   record_like_count                 how many members like it
+//   shown when record_has_likes, record_liked_by_me
+// assets/js/pg_record_like.js sends the like in place; a button works
+// without it.
 if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
@@ -236,4 +245,265 @@ function pg_record_likes_forget_user($user_id)
     }
 
     return db_q("DELETE FROM record_likes WHERE user_id = ?", array((string) $user_id)) !== false;
+}
+
+/**
+ * How a Form Item View draws its like: 'press' for a member signed in,
+ * 'sign_in' for a visitor, '' when it draws none (the switch is off, an
+ * e-mail, the search index, a widget the door would not ask because the
+ * page's first record view is another one, no table yet).
+ *
+ * @param mixed $cfg       the widget's system_region_config
+ * @param int   $widget_id
+ * @param int   $page_id
+ * @param bool  $email
+ * @return string
+ */
+function pg_record_like_mode($cfg, $widget_id, $page_id, $email)
+{
+    if (!pg_record_likes_switch($cfg) || $email || ((int) $page_id <= 0)
+        || (defined('UPDATE_SEARCH_INDEX') && (UPDATE_SEARCH_INDEX === true)) || !pg_record_likes_ready()) {
+        return '';
+    }
+
+    $first = pg_sw_page_widget($page_id, 'form_item_view');
+
+    if (!is_array($first) || ((int) $first['id'] !== (int) $widget_id)) {
+        return '';
+    }
+
+    return (defined('USER_LOGGED_IN') && (USER_LOGGED_IN == true) && defined('USER_ID') && ((int) USER_ID > 0)) ? 'press' : 'sign_in';
+}
+
+/**
+ * Wires the like of a record in a Form Item View's tree (see the top of
+ * this file for its bindings). With $mode '' the controls go, and the two
+ * conditions are left to the widget, which shows nothing for a flag it does
+ * not set. Otherwise a control is wired by _pg_like_control() and drawn
+ * under the internal flag pg_record_like_ok; an element shown by one of the
+ * two conditions stands between a pair of marks that
+ * pg_record_like_finish() reads; an element bound to the count is marked
+ * for the script and is not cut out while there is no like yet. A control
+ * inside another form or inside a list of the record's has no place and
+ * goes.
+ *
+ * @param array  $node
+ * @param string $mode    pg_record_like_mode()
+ * @param int    $page_id
+ * @param bool   $placed  false below a form or a list
+ */
+function pg_record_like_bindings(&$node, $mode, $page_id, $placed = true)
+{
+    static $marks = 0;
+
+    if ($mode !== '') {
+        pg_widget_load('comments');
+    }
+
+    if (!is_array($node) || empty($node['children']) || !is_array($node['children'])) {
+        return;
+    }
+
+    $html = function ($markup) {
+        return array('type' => 'content', 'props' => array('contentType' => 'custom_html', 'html' => $markup), 'children' => array());
+    };
+    $kept = array();
+
+    foreach ($node['children'] as $child) {
+        if (!is_array($child)) {
+            $kept[] = $child;
+            continue;
+        }
+
+        $bindings = (isset($child['props']['_bindings']) && is_array($child['props']['_bindings'])) ? $child['props']['_bindings'] : array();
+        $condition = isset($bindings['eo_visible_if']) ? $bindings['eo_visible_if'] : '';
+        $form = isset($child['type'], $child['props']['tag']) && ($child['type'] === 'semantic') && (strtolower((string) $child['props']['tag']) === 'form');
+        pg_record_like_bindings($child, $mode, $page_id, $placed && !$form && !pg_sw_list_is_sourced($child));
+
+        $conditional = ($mode !== '') && in_array($condition, array('record_has_likes', 'record_liked_by_me'), true);
+
+        if ($conditional) {
+            unset($child['props']['_bindings']['eo_visible_if']);
+        }
+
+        if (isset($bindings['action']) && ($bindings['action'] === 'record_like')) {
+            $child = (($mode !== '') && $placed) ? pg_record_like_control($child, $mode, $page_id) : null;
+
+            if ($child === null) {
+                continue;
+            }
+
+            $child = array('type' => 'root', 'props' => array('_bindings' => array('eo_visible_if' => 'pg_record_like_ok')), 'children' => array($child));
+        } elseif (($mode !== '') && isset($bindings['text']) && ($bindings['text'] === 'record_like_count')) {
+            _pg_comments_set_attrs($child, array('data-pg-record-like-count' => 1), array('data-pg-record-like-count' => '^^submitted_form_id^^'));
+
+            if (isset($child['props']['cssClass'])) {
+                $child['props']['cssClass'] = trim(preg_replace('/(^|\s)pg-hide-if-empty(?=\s|$)/', '', (string) $child['props']['cssClass']));
+            }
+        }
+
+        if ($conditional) {
+            $mark = ++$marks;
+            $kept[] = $html('<!--pg-like:' . (($condition === 'record_has_likes') ? 'has' : 'mine') . ':' . $mark . '-->');
+            $kept[] = $child;
+            $kept[] = $html('<!--/pg-like:' . $mark . '-->');
+            continue;
+        }
+
+        $kept[] = $child;
+    }
+
+    $node['children'] = $kept;
+}
+
+/**
+ * One record's like control, wired for the way the visitor likes, or null
+ * when it cannot be (_pg_like_control()).
+ *
+ * @param array  $node
+ * @param string $mode    'press' or 'sign_in'
+ * @param int    $page_id
+ * @return array|null
+ */
+function pg_record_like_control($node, $mode, $page_id)
+{
+    $here = pg_url_without_send_to(explode('#', (string) get_request_uri())[0]);
+    $sign_in = array('data' => array('data-pg-record-like-sign-in' => ''), 'href' => '', 'action' => '', 'hidden' => '');
+
+    if ($mode === 'sign_in') {
+        $url = (string) pg_comments_widget_login_url($page_id, $here);
+        $sign_in['href'] = str_replace('^', '%5E', $url);
+        $sign_in['action'] = explode('?', $url)[0];
+        parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+
+        foreach ($query as $name => $value) {
+            if (is_string($value)) {
+                $sign_in['hidden'] .= '<input type="hidden" name="' . pg_sw_filter_value_html($name) . '" value="' . pg_sw_filter_value_html($value) . '">';
+            }
+        }
+    }
+
+    return _pg_like_control($node, $mode, array(
+        'data' => array('data-pg-record-like' => '^^submitted_form_id^^', 'aria-pressed' => '^^pg_record_like_pressed^^'),
+        'href' => '^^form_item_view^^',
+        'action' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/record_like.php',
+        'form' => array('data-pg-record-like-form' => '^^submitted_form_id^^'),
+        'hidden' => ($mode !== 'press') ? '' : get_token_field()
+            . '<input type="hidden" name="page_id" value="' . (int) $page_id . '">'
+            . '<input type="hidden" name="record_id" value="^^submitted_form_id^^">'
+            . '<input type="hidden" name="action" value="^^pg_record_like_action^^">'
+            . '<input type="hidden" name="send_to" value="' . pg_sw_filter_value_html($here) . '">',
+    ), $sign_in);
+}
+
+/**
+ * Whether a drawn template shows anything of the record's likes, so a
+ * record view without them asks the database nothing.
+ *
+ * @param string $template
+ * @return bool
+ */
+function pg_record_like_drawn($template)
+{
+    return (strpos($template, 'record_like') !== false) || (strpos($template, '<!--pg-like:') !== false);
+}
+
+/**
+ * What a record's page shows of its likes.
+ *
+ * @param array $record forms row: id, user_id
+ * @return array count (int), liked (bool: the member signed in likes it),
+ *               ok (bool: the visitor may like it, or be asked to sign in;
+ *               not the member who sent the record)
+ */
+function pg_record_like_state($record)
+{
+    $user_id = (defined('USER_LOGGED_IN') && (USER_LOGGED_IN == true) && defined('USER_ID')) ? (int) USER_ID : 0;
+    $result = db_q("SELECT COUNT(*), SUM(user_id = ?) FROM record_likes WHERE form_id = ?", array((string) $user_id, (string) (int) $record['id']));
+    $row = $result ? mysqli_fetch_row($result) : null;
+
+    return array(
+        'count' => is_array($row) ? (int) $row[0] : 0,
+        'liked' => is_array($row) && ($user_id > 0) && ((int) $row[1] > 0),
+        'ok' => ($user_id === 0) || ((int) $record['user_id'] !== $user_id),
+    );
+}
+
+/**
+ * The number of likes as a page shows it, '' at none.
+ *
+ * @param int $count
+ * @return string
+ */
+function pg_record_like_count_shown($count)
+{
+    return ($count > 0) ? pg_format_number($count, 0) : '';
+}
+
+/**
+ * Finishes the drawn record: an element that stands between the marks of
+ * pg_record_like_bindings() is shown or not, and a pressed control gets the
+ * classes pg-record-liked, for a design's own rules, and active, which
+ * Bootstrap draws as a pressed button. For a member who may press, both
+ * kinds keep their marks, and one not shown waits in a <template>, so the
+ * script can change them with the like; for anybody else the marks go. Pure.
+ *
+ * @param mixed $html
+ * @param bool  $has   members like the record
+ * @param bool  $mine  the member signed in does
+ * @param bool  $press the page has a control the member may press
+ * @return mixed
+ */
+function pg_record_like_finish($html, $has, $mine, $press)
+{
+    if (!is_string($html)) {
+        return $html;
+    }
+
+    $marks = '/<!--pg-like:(has|mine):(\d+)-->(.*?)<!--\/pg-like:\2-->/s';
+
+    if (strpos($html, '<!--pg-like:') !== false) {
+        $html = preg_replace_callback($marks, function ($m) use ($has, $mine, $press) {
+            $shown = ($m[1] === 'has') ? $has : $mine;
+
+            if (!$press) {
+                return $shown ? pg_record_like_finish($m[3], $has, $mine, false) : '';
+            }
+
+            $inner = pg_record_like_finish($m[3], $has, $mine, true);
+
+            return '<!--pg-like:' . $m[1] . ':' . $m[2] . '-->' . ($shown ? $inner : '<template>' . $inner . '</template>') . '<!--/pg-like:' . $m[2] . '-->';
+        }, $html);
+    }
+
+    if (strpos($html, 'data-pg-record-like=') === false) {
+        return $html;
+    }
+
+    pg_widget_load('comments');
+
+    return pg_comments_like_pressed_class($html, 'data-pg-record-like', 'pg-record-liked active');
+}
+
+/**
+ * The like's script, for a page whose HTML holds a control a member may
+ * press (get_page_content.php, once everything is drawn in).
+ *
+ * @param string $content page HTML
+ * @return string
+ */
+function pg_record_like_inject($content)
+{
+    if ((strpos($content, 'data-pg-record-like-form=') === false) || (strpos($content, '/assets/js/pg_record_like.js') !== false)) {
+        return $content;
+    }
+
+    $file = '<script src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/pg_record_like.js?v='
+        . @filemtime(PG_FUNCTIONS_DIR . '/assets/js/pg_record_like.js') . '" defer></script>' . "\n";
+
+    // The last </body>: an earlier one can belong to markup the page shows
+    // as text or carries in an attribute.
+    $body = strripos($content, '</body>');
+
+    return ($body !== false) ? substr_replace($content, $file, $body, 0) : $content . $file;
 }

@@ -229,6 +229,6 @@ function test_workspace_ai_request_refused_flow_boxes_do_not_ask_again()
 	foreach (array('flow_ai_box.php', 'flow_post_box.php') as $file) {
 		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file);
 		$refused = strpos($source, "if (!empty(\$reply['refused'])) {");
-		pg_assert_true(($refused !== false) && ($refused < strpos($source, 'ws_step_ai_ask_later($step, $asked, ws_step_ai_unread($reply))')), $file);
+		pg_assert_true(($refused !== false) && ($refused < strpos($source, 'ws_step_ai_ask_later($step, $asked, ws_step_ai_unread($reply)')), $file);
 	}
 }

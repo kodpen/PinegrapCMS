@@ -118,3 +118,38 @@ function test_product_name_checked_before_anything_is_written()
 		pg_assert_contains('pg_pb_validate_product_post(', $screen_source, $screen . ' runs the checks');
 	}
 }
+
+// A change on a card holds the code to the rule of the product screen, when
+// it is proposed and again when it is applied.
+function test_product_name_taken_is_refused_on_a_change_card()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/changes.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/product_reach_fields.php');
+
+	$asked = array();
+	$lookup = function ($name, $except_id) use (&$asked) {
+		$asked[] = array($name, $except_id);
+		$holders = array(
+			'MUG-1' => array('id' => 42, 'name' => 'MUG-1', 'short_description' => 'Blue mug', 'recycled' => '0', 'barcode' => '0'),
+			'8690000000017' => array('id' => 43, 'name' => 'CUP', 'short_description' => 'Red cup', 'recycled' => '0', 'barcode' => '1'),
+		);
+
+		return $holders[$name] ?? null;
+	};
+	$record = array('id' => 7, 'name' => 'MUG-2');
+
+	pg_assert_contains('Blue mug', ws_pf_code_refusal('update', $record, array('name' => 'MUG-1'), $lookup), 'another product\'s code, its holder named');
+	pg_assert_contains('barcode of Red cup', ws_pf_code_refusal('update', $record, array('name' => '8690000000017'), $lookup), 'another product\'s barcode');
+	pg_assert_contains('Red cup', ws_pf_code_refusal('create', null, array('name' => '8690000000017'), $lookup), 'a new product\'s too');
+	pg_assert_same(array(array('MUG-1', 7), array('8690000000017', 7), array('8690000000017', 0)), $asked, 'the product itself is left out');
+
+	pg_assert_same('', ws_pf_code_refusal('update', $record, array('name' => 'MUG-3'), $lookup), 'a free code');
+
+	$asked = array();
+	pg_assert_same('', ws_pf_code_refusal('update', array('id' => 7, 'name' => 'MUG-1'), array('name' => 'MUG-1', 'price' => 100), $lookup), 'its own code sent back, in a shop that holds it twice');
+	pg_assert_same('', ws_pf_code_refusal('update', $record, array('price' => 100), $lookup), 'no code in the change');
+	pg_assert_same('', ws_pf_code_refusal('delete', $record, array('name' => 'MUG-1'), $lookup), 'nor in a delete');
+	pg_assert_same(array(), $asked, 'nothing is looked up for these');
+
+	pg_assert_contains('ws_pf_code_refusal($action, $record, (array) $values)', pg_test_function_source('ws_change_check'), 'asked by the check every card passes');
+}

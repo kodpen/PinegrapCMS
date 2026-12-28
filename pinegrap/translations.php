@@ -1105,6 +1105,7 @@ $config = array(
         'accept_count'      => lang('{var} text(s) will be approved as written in the source language.'),
         'suspicious_same'   => lang('The translation is the same as the source text.'),
         'suspicious_length' => lang('The length of the translation is out of proportion to the source text.'),
+        'suspicious_beside' => lang('This may be the translation of the text before or after it.'),
         'details_used'      => lang('Used in:'),
         'details_earlier'   => lang('Earlier wording:'),
         'details_more'      => lang('and {var} more'),
@@ -1484,7 +1485,7 @@ echo pg_page_shell(array(
                             <input value="1" class="check pg-tr-review-all-flagged" type="checkbox" id="pg_tr_review_all_flagged"' . (($review_all_flagged > 0) ? '' : ' disabled="disabled"') . '/>
                             <label class="" for="pg_tr_review_all_flagged">' . lang('Approve the ones flagged suspicious as well') . ' <span class="opacity-75 pg-tr-review-all-flagged-count">' . (int) $review_all_flagged . '</span></label>
                         </div>
-                        <p class="small fg-secondary ms-7 mb-5">' . lang('An answer that repeats the source text, or whose length is out of proportion to it, is flagged suspicious.') . (($review_all_flagged > 0) ? ' <a href="' . h($url(array('filter' => 'suspicious', 'p' => 0))) . '">' . lang('Show the suspicious ones') . '</a>' : '') . '</p>
+                        <p class="small fg-secondary ms-7 mb-5">' . lang('An answer that repeats the source text, whose length is out of proportion to it, or that looks like the translation of the text before or after it is flagged suspicious.') . (($review_all_flagged > 0) ? ' <a href="' . h($url(array('filter' => 'suspicious', 'p' => 0))) . '">' . lang('Show the suspicious ones') . '</a>' : '') . '</p>
                         <p class="fw-semibold mb-0 pg-tr-review-all-count"></p>
                     </div>
                     <div class="dialog-footer">

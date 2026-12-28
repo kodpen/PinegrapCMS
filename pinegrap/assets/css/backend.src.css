@@ -6131,6 +6131,11 @@ body.toolbar {
     width: 100%;
     border-left: 0;
   }
+  /* A notice shows over the column, which covers the screen here; its place
+     is written on the element (placeToastContainer()). */
+  body:has(.pg-assistant:not([hidden])) > #pg-toast-container {
+    z-index: 1045 !important;
+  }
 }
 .pg-assistant-head {
   flex: none;
@@ -49769,6 +49774,9 @@ button.pg-var-chip:focus-visible {
 .connections-drawer > .drawer-body {
   gap: 0;
   padding: 0;
+}
+.connections-drawer-said {
+  margin: 16px 20px;
 }
 .connections-drawer > .drawer-footer {
   display: flex;

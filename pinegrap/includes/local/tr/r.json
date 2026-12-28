@@ -826,7 +826,7 @@
     "Record the payment all the same?": "Ödeme yine de kaydedilsin mi?",
     "Record the refund": "Geri ödemeyi kaydet",
     "Record the refund all the same?": "Para iadesi yine de kaydedilsin mi?",
-    "Record the refused return on {{record_title}}": "Reddedilen iadeyi siparişe işleyin: {{record_title}}",
+    "Record the refused return on {{record_title}}": "Reddedilen iadeyi kaydedin: {{record_title}}",
     "Record the {var:1} suggested line(s)": "Önerilen {var:1} satırı kaydet",
     "Record this run, so the next one can leave these out": "Bu çalıştırmayı kaydet; sonraki çalıştırma bunları dışarıda bıraksın",
     "Record title": "Kayıt başlığı",

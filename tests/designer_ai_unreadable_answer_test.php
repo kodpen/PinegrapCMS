@@ -38,8 +38,9 @@ function designer_ai_unreadable_test_text()
 // Runs the panel with the editor's post answering each sub-action through
 // the JavaScript of `$answers` (sub-action => an expression giving a
 // promise), opens it, presses Apply on proposal 7 when `$click` and returns
-// what was shown; null when Node cannot run.
-function designer_ai_unreadable_test_run($answers, $click)
+// what was shown; null when Node cannot run. `$first` runs before the panel's
+// script, `$steps` once it is open, `$wait` ms before the end.
+function designer_ai_unreadable_test_run($answers, $click, $first = '', $steps = '', $wait = 40)
 {
 	if (!function_exists('exec')) {
 		return null;
@@ -93,10 +94,11 @@ function designer_ai_unreadable_test_run($answers, $click)
 		. '    tag: function () { return ""; }, design: function () { return "Design"; }, narrow: function () { return false; },' . "\n"
 		. '    pane: function () { return pane; }, shown: function () { return true; }, showTab: function () {}, hideTab: function () {}, retire: function () {},' . "\n"
 		. '    apply: function () { shown.applied++; },' . "\n"
-		. '    post: function (sub) { shown.calls.push(sub); return routes[sub] ? routes[sub]() : Promise.resolve({ status: "success" }); },' . "\n"
+		. '    post: function (sub, fields) { shown.calls.push(sub); shown.fields = fields; return routes[sub] ? routes[sub]() : Promise.resolve({ status: "success" }); },' . "\n"
 		. '    toast: function (html, kind) { shown.toasts.push({ html: html, kind: kind }); }' . "\n"
 		. '};' . "\n"
 		. 'var StyleDesigner = { aiBridge: function () { return bridge; } };' . "\n"
+		. $first
 		. file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/designer_ai.js') . "\n"
 		. 'window.PgDesignerAI.open();' . "\n"
 		. 'setTimeout(function () {' . "\n"
@@ -106,12 +108,13 @@ function designer_ai_unreadable_test_run($answers, $click)
 		. '    if (' . ($click ? 'true' : 'false') . ') {' . "\n"
 		. '        list.listeners.click[0]({ target: { closest: function (s) { return s === "[data-act]" ? button : null; } } });' . "\n"
 		. '    }' . "\n"
+		. $steps
 		. '    setTimeout(function () {' . "\n"
 		. '        shown.list = list.innerHTML;' . "\n"
 		. '        shown.disabled = button.disabled;' . "\n"
 		. '        console.log(JSON.stringify(shown));' . "\n"
 		. '        process.exit(0);' . "\n"
-		. '    }, 40);' . "\n"
+		. '    }, ' . (int) $wait . ');' . "\n"
 		. '}, 40);' . "\n";
 
 	$file = @tempnam(sys_get_temp_dir(), 'pgdai');

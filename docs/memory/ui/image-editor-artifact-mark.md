@@ -14,6 +14,7 @@ module: image_editor, file_version_rows
 ## Who sets it?
 - `pg_file_version_artifact()` (pure) decides, `pg_file_version_insert()` writes the row with it: `includes/fn/file_version_rows.php`, loaded by the functions that write a version, not by `functions.php`.
 - Every version goes through it: `pg_file_versions_add()` (editor, API, MCP, agents' canvases, restore, copies) and `ws_page_version_add()` (an agent's page). A second INSERT into the table fails `tests/file_version_artifact_test.php`, whose documents are what the editor saved on a test site.
+- A copy made in the File Manager (Paste, Duplicate, a folder's copy) gets the original's newest version and the base row its layers lie on, numbered from 1: `pg_file_versions_copy()` (#22595; before, the copy was a flat file). Not for a file that is no artifact, was changed outside the canvas or was redacted; older versions stay with the original.
 - The later writes to `doc_json` only take off a `picture` mark, so the row's mark stays right.
 - Between the new files and the upgrade the column may be missing: the row is written without it and the upgrade marks it.
 

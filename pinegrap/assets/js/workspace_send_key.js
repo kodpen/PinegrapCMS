@@ -14,9 +14,14 @@
  *               it rejects with error.lost when no answer came
  *
  * A key is kept only while its answer is missing: the same words sent on
- * purpose after an answer are a new message.
+ * purpose after an answer are a new message. A refusal of a write that was
+ * lost before does not end it: the sign-in or the form token may have been
+ * refused before the server looked for the key, and a refused write is
+ * really tried again under the same one.
  *
- * The File Manager's upload queue (view_folders.php) sends through it too.
+ * The File Manager's upload queue (view_folders.php), the talks with an
+ * assistant (pg_assistant_talk.js) and the Page Design Studio's Assistant
+ * tab (designer_ai.js) send through it too.
  * Also loaded by Node in tests/workspace_send_key_test.php.
  *
  * @author      Erdal Güral (Kodpen)
@@ -36,7 +41,7 @@
     var LOST_MS = 600000;
 
     // The actions the server keeps an answer for (pg_panel_sent_once_actions()).
-    var ACTIONS = ['explorer_upload', 'ws_attach', 'ws_event_save',
+    var ACTIONS = ['ai_ask', 'assistant_talk_attach', 'assistant_talk_send', 'explorer_upload', 'ws_attach', 'ws_event_save',
         'ws_file_office_copy', 'ws_file_office_new', 'ws_file_office_save', 'ws_file_text_save', 'ws_guest_send', 'ws_library_attach', 'ws_memory_save', 'ws_note_file',
         'ws_note_save', 'ws_personal_plan_save', 'ws_poll_create', 'ws_saved_reply_save', 'ws_scheduled_message_save', 'ws_send', 'ws_task_save'];
 
@@ -58,13 +63,18 @@
 
         function send(sign, request) {
             var kept = lost[sign];
-            var key = (kept && (now() - kept.at < LOST_MS)) ? kept.key : newKey();
+            var since = (kept && (now() - kept.at < LOST_MS)) ? kept.at : null;
+            var key = (since !== null) ? kept.key : newKey();
 
             delete lost[sign];
 
             function missed(error) {
                 if (error && error.lost) {
-                    lost[sign] = { key: key, at: now() };
+                    since = now();
+                }
+
+                if (since !== null) {
+                    lost[sign] = { key: key, at: since };
                 }
 
                 throw error;
@@ -74,6 +84,8 @@
                 if (!error || !error.lost) {
                     throw error;
                 }
+
+                since = now();
 
                 return new Promise(function (resolve) {
                     setTimeout(resolve, again);

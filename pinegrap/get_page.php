@@ -2210,9 +2210,9 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 				// Structured data switch turned off).
 				pg_widget_load('catalog');
 				$rss_product_galleries = _pg_product_rss_galleries(array_column((array) $products, 'id'));
-				// The products' own pictures and their groups', read once: none whose file was deleted.
+				// The products' own pictures and their groups', read once: none whose file was deleted and no placeholder.
 				$rss_product_pictures = pg_shop_product_pictures(array_column((array) $products, 'id'));
-				$rss_group_pictures = array_column(pg_shop_rows_pictures(db_items("SELECT id, image_name FROM product_groups WHERE id IN (" . implode(',', array_merge(array(0), array_map('intval', array_column((array) $products, 'product_group_id')))) . ")"), ''), 'image_name', 'id');
+				$rss_group_pictures = array_column(pg_shop_rows_pictures_given(db_items("SELECT id, image_name FROM product_groups WHERE id IN (" . implode(',', array_merge(array(0), array_map('intval', array_column((array) $products, 'product_group_id')))) . ")"), ''), 'image_name', 'id');
 				// loop through all products in order to prepare RSS
 				foreach ($products as $product)
 				{

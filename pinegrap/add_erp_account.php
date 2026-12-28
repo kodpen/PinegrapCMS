@@ -234,6 +234,7 @@ if (!$_POST) {
 
     // A contact that already belongs to another account refuses the save
     // before anything is written.
+    erp_account_form_let_gone_contact_go($liveform, 0);
     $contact_id = max(0, (int) $liveform->get_field_value('contact_id'));
 
     if ($contact_id > 0) {
@@ -241,8 +242,6 @@ if (!$_POST) {
 
         if (is_array($other)) {
             $liveform->mark_error('contact_id', lang(array('string' => 'This contact is already linked to the account "{var:1}". Unlink it there first.', 'vars' => h($other['title']))));
-        } elseif ((int) db_value("SELECT COUNT(*) FROM contacts WHERE id = '" . $contact_id . "'") === 0) {
-            $liveform->mark_error('contact_id', lang('The contact could not be found.'));
         }
     }
 

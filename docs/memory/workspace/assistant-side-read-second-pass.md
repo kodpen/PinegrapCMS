@@ -17,6 +17,8 @@ description: When a side read may go through a list it went through already: for
 
 ## What is the request told?
 - Beside how many rows were looked at, what was read of each: "All 121 products were looked at. Read of each: short_description, nothing else." Before, "121 products read" was taken for the whole record.
+- Where a long text was read, the request is also told which other text fields of those rows are filled and were not read, with how many rows have each (`ws_side_read_texts_left()`), so that the answer names what it rests on. The reader is not told: it would go through the list again for them. Before, "none mentions a guarantee" was said of 136 products, three of which do in `details` (#22621).
+- The site sees those fields while it reads the rows. Fields that only the record has are seen only where the pass reads one of them.
 
 ## How does the reader find the right field first?
 - Where the question names a field that only the record has, the list's sheet says so in `the_question_names` (`ws_side_read_named()`), and it is told to name all the fields at once. The line is about 100 characters; giving a product's long texts a place among the first fields would be about 530, in every sheet. A question in the person's own words names none, so the sheet's last line sends the reader to `more_fields` too (#22194).

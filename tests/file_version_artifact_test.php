@@ -111,3 +111,118 @@ function test_file_version_rows_have_one_writer()
 
 	pg_assert_same(array('includes/fn/file_version_rows.php' => 1), $writers, 'only pg_file_version_insert() writes a version row');
 }
+
+/**
+ * Copies file 1 to file 2 with pg_file_versions_copy() over an SQLite table.
+ *
+ * @param array  $rows  of file 1: version_no, doc_json, bytes, format, redacted, source
+ * @param string $bytes the copy's bytes
+ * @return array|null the answer and file 2's rows; null without SQLite
+ */
+function file_version_artifact_copied($rows, $bytes)
+{
+	if (!class_exists('PDO') || !in_array('sqlite', PDO::getAvailableDrivers(), true)) {
+		return null;
+	}
+
+	require_once(__DIR__ . '/helpers/php_run.php');
+
+	return pg_test_php_run('
+		require_once($pg_dir . "/../tests/helpers/sqlite.php");
+		define("PG_FUNCTIONS_DIR", $pg_dir);
+		$pdo = pg_test_sqlite();
+		$dir = sys_get_temp_dir() . "/pg_copy_" . getmypid();
+		mkdir($dir);
+		register_shutdown_function(function () use ($dir) { array_map("unlink", (array) glob($dir . "/*")); @rmdir($dir); });
+		$pdo->exec("CREATE TABLE file_versions (file_id INT, version_no INT, doc_json TEXT, stored_name TEXT, format TEXT, redacted INT, source TEXT)");
+		function pg_schema_has($table, $column = "") { return true; }
+		function db_item($sql) { return $GLOBALS["pdo"]->query($sql)->fetch(PDO::FETCH_ASSOC); }
+		function pg_picture_load() {}
+		function pg_image_editor_canvas_is_doc($doc) { return !empty($doc["canvas"]); }
+		function pg_image_editor_animation_of($json) { $doc = json_decode($json, true); return $doc["animation"] ?? null; }
+		function pg_image_editor_animation_source() { return "animation"; }
+		function pg_image_editor_animation_copied($format) { return $format !== "pdf"; }
+		function pg_picture_tr_saved($id, $doc, $user_id, $motion) { $GLOBALS["words"][] = array($id, is_array($doc), $motion); }
+		function pg_file_versions_path($row) { return $GLOBALS["dir"] . "/" . $row["stored_name"]; }
+		function pg_file_versions_matches_file($row, $path) { return sha1_file(pg_file_versions_path($row)) === sha1_file($path); }
+		function pg_file_versions_base_no($row) { $doc = json_decode($row["doc_json"], true); return (int) ($doc["source"]["base"] ?? 0); }
+		function put($id, $no, $json, $bytes, $format, $redacted, $source) {
+			$name = $id . "-" . $no;
+			file_put_contents($GLOBALS["dir"] . "/" . $name, $bytes);
+			$GLOBALS["pdo"]->prepare("INSERT INTO file_versions VALUES (?, ?, ?, ?, ?, ?, ?)")->execute(array($id, $no, $json, $name, $format, $redacted, $source));
+		}
+		function pg_file_versions_add($id, $path, $json, $source, $user_id, $redacted = false, $format = "") {
+			$no = 1 + (int) $GLOBALS["pdo"]->query("SELECT MAX(version_no) FROM file_versions WHERE file_id = " . (int) $id)->fetchColumn();
+			put($id, $no, $json, file_get_contents($path), $format, $redacted ? 1 : 0, $source);
+			return array("version_no" => $no);
+		}
+		$words = array();
+		foreach (' . var_export($rows, true) . ' as $row) { put(1, ...$row); }
+		file_put_contents($dir . "/copy", ' . var_export($bytes, true) . ');
+		require($pg_dir . "/includes/fn/file_version_rows.php");
+		$made = pg_file_versions_copy(1, 2, $dir . "/copy", 7);
+		$rows = array();
+		foreach ($pdo->query("SELECT * FROM file_versions WHERE file_id = 2 ORDER BY version_no")->fetchAll(PDO::FETCH_ASSOC) as $row) {
+			$rows[] = array((int) $row["version_no"], $row["doc_json"], file_get_contents($dir . "/" . $row["stored_name"]), $row["format"], $row["source"]);
+		}
+		echo json_encode(array("made" => $made, "rows" => $rows, "words" => $words));');
+}
+
+// Copy and paste, Duplicate and a folder's copy: the copy opens with its
+// layers, as the original does.
+function test_file_version_artifact_a_copy_keeps_the_layers()
+{
+	$canvas = '{"canvas":{"w":10},"look":{},"layers":[]}';
+	$copied = file_version_artifact_copied(array(array(1, $canvas, 'old', 'png', 0, 'new'), array(2, $canvas, 'now', 'png', 0, 'saved')), 'now');
+
+	if ($copied === null) {
+		return;
+	}
+
+	pg_assert_same(array('made' => true, 'rows' => array(array(1, $canvas, 'now', '', 'saved')), 'words' => array(array(2, true, false))), $copied, 'the newest version alone, as its first');
+
+	$photo = '{"source":{"fileId":1,"base":4},"look":{},"layers":[{"type":"text"}]}';
+	$copied = file_version_artifact_copied(array(array(4, '', 'photo', 'jpg', 0, 'save'), array(6, $photo, 'now', 'jpg', 0, 'save')), 'now');
+	pg_assert_same(array(
+		array(1, '', 'photo', '', 'save'),
+		array(2, '{"source":{"fileId":2,"base":1},"look":{},"layers":[{"type":"text"}]}', 'now', '', 'save'),
+	), $copied['rows'], 'a photo with the version its layers lie on, numbered anew');
+
+	$film = '{"canvas":{"w":10},"animation":{"source":9,"format":"mp4"}}';
+	$copied = file_version_artifact_copied(array(array(1, $film, 'film', 'mp4', 0, 'animation')), 'film');
+	pg_assert_same(array(array(1, $film, 'film', 'mp4', 'animation')), $copied['rows'], 'a video stays one');
+	pg_assert_same(array(array(2, true, true)), $copied['words'], 'its words are read over its scenes');
+}
+
+function test_file_version_artifact_a_flat_file_copies_flat()
+{
+	$canvas = '{"canvas":{"w":10}}';
+	$photo = '{"source":{"base":4},"layers":[{"type":"text"}]}';
+
+	foreach (array(
+		'changed outside the canvas' => array(array(1, $canvas, 'made', 'png', 0, 'new')),
+		'redacted' => array(array(1, $canvas, 'now', 'png', 1, 'redact')),
+		'no document' => array(array(1, '', 'now', 'png', 0, 'save')),
+		'no version' => array(),
+		'the version its layers lie on is gone' => array(array(6, $photo, 'now', 'jpg', 0, 'save')),
+	) as $why => $rows) {
+		$copied = file_version_artifact_copied($rows, 'now');
+
+		if ($copied === null) {
+			return;
+		}
+
+		pg_assert_same(array('made' => false, 'rows' => array(), 'words' => array()), $copied, $why);
+	}
+}
+
+function test_file_version_artifact_every_copy_of_a_file_is_given_them()
+{
+	require_once(__DIR__ . '/helpers/source_reader.php');
+
+	foreach (array('/includes/explorer/handle_files.php', '/view_folder_and_files_f.php') as $file) {
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . $file);
+		pg_assert_same(1, substr_count($source, 'pg_file_versions_copy('), $file);
+		pg_assert_contains("/includes/fn/file_version_rows.php'", $source);
+	}
+}
