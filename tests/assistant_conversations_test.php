@@ -860,6 +860,29 @@ PHP
 	pg_assert_same(array('x', 'x'), $run['files'], 'no other kind of address, none that would end the link early');
 }
 
+function test_assistant_conversations_a_line_whose_file_was_deleted_stays()
+{
+	$run = assistant_conversations_test_search(<<<'PHP'
+// Of kept 2: a line that is a file alone, one with words beside it.
+$gone_files = array(1 => 'of<fer>.pdf', 11 => 'list.xlsx');
+$pdo->exec("UPDATE ws_messages SET body = '' WHERE id = 1");
+$lines = ws_conversation_answer($five, array('key' => '2'))['data']['lines'];
+ws_conversation_note($five, array('key' => '2'));
+echo json_encode(array('lines' => array_column($lines, 'html', 'id'), 'files' => array_column($lines, 'file', 'id'), 'note' => db_value('SELECT body FROM ws_notes')));
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same('<p>of&lt;fer&gt;.pdf — This file was deleted.</p>', $run['lines'][1] ?? null);
+	pg_assert_contains('Goes on<p>list.xlsx — This file was deleted.</p>', $run['lines'][11] ?? '', 'after the words');
+	pg_assert_same(null, $run['files'][1] ?? null, 'no address');
+	pg_assert_contains("of<fer>.pdf — This file was deleted.", $run['note']);
+	pg_assert_contains("list.xlsx — This file was deleted.", $run['note']);
+}
+
 function test_assistant_conversations_go_on_in_a_talk()
 {
 	$run = assistant_conversations_test_view(<<<'PHP'

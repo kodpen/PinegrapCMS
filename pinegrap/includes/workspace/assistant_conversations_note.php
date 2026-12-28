@@ -107,6 +107,10 @@ function ws_conversation_note_line($line, $words, $who, $at, $cards, $tags, $sit
         $out[] = trim($words);
     }
 
+    if ((string) ($line['file_gone'] ?? '') !== '') {
+        $out[] = str_replace(array('[', ']'), ' ', $line['file_gone']);
+    }
+
     foreach ($files as $file) {
         $out[] = ws_conversation_note_file($file, $site);
     }
