@@ -9,6 +9,7 @@ module: site_keeper_heartbeat
 - It has an end: each address gets it once, the administrators once, then it is forgotten, seen or not. An address the mail server refuses is passed over at each step; where it takes none at all, it is tried again every quarter of an hour.
 - "Away until <day>" puts a deputy, one of those addresses, first through that day.
 - Kept in one row of `config_text` (`ws_site_keeper_seen`): codes and numbers, at most 30 mails, no customer's data. The row goes with what a removed keeper leaves (`site-keeper-removed.md`).
+- A mail of an article it published keeps the article's number alone: title and link are read anew at each sending (`ws_keeper_matter_mail()`), as it may be taken back in between. Refused by every address, it stays for the last one.
 
 ## How is it seen?
 - Coordinator (2026-12-27): nothing acts from the mail. Its link opens the panel with `keeper_seen=<mark>`; the screen calls `ws_keeper_seen_mark($viewer, $mark)`, which takes it from an administrator alone.
