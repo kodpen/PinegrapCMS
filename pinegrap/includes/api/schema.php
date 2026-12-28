@@ -8206,7 +8206,7 @@ function api_schema() {
 			'handler' => 'api_push_config',
 			'returns' => array('available' => 'boolean', 'public_key' => 'string?', 'known' => 'boolean'),
 			'summary' => 'What a device needs to register for push',
-			'description' => 'The site\'s VAPID public key for PushManager.subscribe(). Pass endpoint to ask whether this site still holds a registration for it - an operator may have ended it from the sessions screen while the device still thinks it is registered.',
+			'description' => 'The site\'s VAPID public key for PushManager.subscribe(). Pass endpoint to ask whether it is still known as yours - an operator may have ended the registration from the sessions screen while the device still thinks it is registered. When known is false, register with POST /push/subscriptions.',
 			'params'  => array(
 				array('name' => 'endpoint', 'in' => 'query', 'type' => 'string', 'max_length' => 500)
 			)
