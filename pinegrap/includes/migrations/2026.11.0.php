@@ -16232,6 +16232,4 @@ function upgrade_2026_11_0_record_likes() {
 		KEY idx_user (user_id, created_timestamp)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('Records: the likes signed-in members give a record now have a table of their own. No page of the site changes.');
-
 }

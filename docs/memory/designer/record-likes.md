@@ -1,6 +1,6 @@
 ---
 name: record-likes
-description: A signed-in member's like of a record on the server (11.0.450): the record_likes table, who may like, the record_like.php door, the widget's switch, what removes likes, export, erasure
+description: A signed-in member's like of a record on the server: the record_likes table, who may like, the record_like.php door, the widget's switch, what removes likes, export, erasure
 module: record_likes
 ---
 
