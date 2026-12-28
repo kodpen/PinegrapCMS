@@ -13,7 +13,7 @@ description: Start file of the site-keeper-* cluster: an assistant that keeps th
 - A right is allowed only as it was shown: by the mark of the proposal, inside the rights of who allows it (`site-keeper-permission-kept.md`).
 - The row is read at every question, so a pause and a right taken away hold inside a running job.
 - The site's settings lower what it may do and never raise it (`site-keeper-gate.md`).
-- It asks nobody and waits for no answer: a thing is done, proposed, or not done with its reason in the job's log.
+- It asks nobody: a thing is done, proposed, or not done with its reason in the job's log.
 - Its flows are nobody's: not listed, opened, saved or run as a person's (`site-keeper-duties.md`).
 - Where it is offered is asked of `ws_site_keeper_offered()` alone (`site-keeper-row.md`).
 
@@ -30,7 +30,7 @@ description: Start file of the site-keeper-* cluster: an assistant that keeps th
 - The duties as flows and the report channel: `site-keeper-duties.md`; their wakes, the alert of a silent keeper: `site-keeper-wakes.md`.
 - The second check, quiet hours: `site-keeper-second.md`; a faulty model version: `site-keeper-licence-answer.md`.
 - Asked by a person: `site-keeper-person.md`; "Seen": `site-keeper-seen.md`.
-- What it may spend, what cuts a run, what pauses a duty: `site-keeper-allowance.md`.
+- What it may spend, what cuts a run or pauses a duty: `site-keeper-allowance.md`.
 - The mail at once: `site-keeper-report.md`; the summary: `site-keeper-summary.md`.
 - The duty "Daily digest": `keeper-digest-duty.md`; "Watch security": `keeper-security-duty.md`.
 - What a run reads: `site-keeper-reads.md`; its ceilings, a cut run: `site-keeper-ceilings.md`.
