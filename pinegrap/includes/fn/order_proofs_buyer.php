@@ -557,14 +557,16 @@ function pg_order_proof_body_html(array $rows, array $page)
     $row = $rows[0];
     $html = '<p class="pg-proof-of">' . h(lang('Order Number')) . ': <strong>' . h($page['order_number']) . '</strong><br><strong>' . h($row['product']) . '</strong></p>';
 
-    if ((string) ($page['error'] ?? '') !== '') {
+    $open = $page['open'] && $row['open'];
+    $closed = $open ? '' : pg_order_proof_refusal($page['open'] ? $row['closed'] : 'cancelled');
+
+    // An answer refused because the proof is closed says no more than the note.
+    if (!in_array((string) ($page['error'] ?? ''), array('', $closed), true)) {
         $html .= '<p class="pg-proof-note pg-proof-error" role="alert">' . h($page['error']) . '</p>';
     }
 
-    $open = $page['open'] && $row['open'];
-
     if (!$open) {
-        $html .= '<p class="pg-proof-note">' . h(pg_order_proof_refusal($page['open'] ? $row['closed'] : 'cancelled')) . '</p>';
+        $html .= '<p class="pg-proof-note">' . h($closed) . '</p>';
     }
 
     if ($row['version'] <= 0) {

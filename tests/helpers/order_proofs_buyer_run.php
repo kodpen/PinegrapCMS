@@ -450,7 +450,7 @@ foreach (array('ahead' => array('confirmed', 86400), 'cancelled' => array('cance
 }
 $result['booking told'] = array(db::$told, $mails(), (string) db_value("SELECT status FROM order_item_proofs WHERE id = " . $waiting));
 db::$back = '141';
-$result['booking and refunded'] = $page(141);
+$result['booking and refunded'] = $page(141, array('error' => pg_order_proof_refusal('given_back')));
 db::$back = '0';
 db::$con->exec("DELETE FROM bookings");
 

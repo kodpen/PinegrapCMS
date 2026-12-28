@@ -197,7 +197,7 @@ function test_order_proofs_buyer_booking_over()
 	}
 
 	pg_assert_same(array(array(), array(), 'sent'), $run['booking told'], 'nothing is announced, mailed or written');
-	pg_assert_contains('This item was refunded in full', $run['booking and refunded'], 'one sentence, the line\'s own first');
+	pg_assert_same(1, substr_count($run['booking and refunded'], 'This item was refunded in full'), 'the line\'s own reason first, and once, though an answer was refused with it');
 	pg_assert_false(strpos($run['booking and refunded'], $words) !== false);
 }
 
