@@ -438,6 +438,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_booking_service_place();  // 11.0.449
 	upgrade_2026_11_0_record_likes();           // 11.0.450
 	upgrade_2026_11_0_ws_site_keeper_wakes();   // 11.0.451
+	upgrade_2026_11_0_erp_makes();              // 11.0.452
 
 }
 
@@ -16273,5 +16274,63 @@ function upgrade_2026_11_0_ws_site_keeper_wakes() {
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
 	install_note(lang('The Site keeper can keep the times it asks to be woken at once more.'));
+
+}
+
+// 11.0.452 - a make: goods that go in leave the stock at their average cost
+// and the goods that come out enter it with the sum of those
+// (erp_stock_record(), includes/erp/stock.php). erp_makes is the entry,
+// erp_make_items a row for each product in it: direction 'out' left the stock
+// and went into the make, 'in' came out of it; cost_total is in the base
+// currency's minor units. The moves are erp_stock_moves rows of three kinds of
+// their own whose line_id is the erp_make_items row. The kinds come after the
+// old ones, so no row is rewritten. Nothing writes a make yet, so the step
+// leaves no note.
+function upgrade_2026_11_0_erp_makes() {
+
+	install_create_table('erp_makes', "CREATE TABLE erp_makes (
+		id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		make_date DATE NOT NULL DEFAULT '0000-00-00',
+		status ENUM('done','cancelled') NOT NULL DEFAULT 'done',
+		share_by ENUM('quantity','weight') NOT NULL DEFAULT 'quantity',
+		note VARCHAR(255) NOT NULL DEFAULT '',
+		cancel_reason VARCHAR(255) NOT NULL DEFAULT '',
+		created_by INT UNSIGNED NOT NULL DEFAULT 0,
+		created_at INT UNSIGNED NOT NULL DEFAULT 0,
+		cancelled_by INT UNSIGNED NOT NULL DEFAULT 0,
+		cancelled_at INT UNSIGNED NOT NULL DEFAULT 0,
+		PRIMARY KEY (id),
+		KEY idx_date (make_date, id)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+	install_create_table('erp_make_items', "CREATE TABLE erp_make_items (
+		id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		make_id INT UNSIGNED NOT NULL DEFAULT 0,
+		product_id INT UNSIGNED NOT NULL DEFAULT 0,
+		direction ENUM('out','in') NOT NULL DEFAULT 'out',
+		product_name VARCHAR(255) NOT NULL DEFAULT '',
+		quantity DECIMAL(15,4) NOT NULL DEFAULT 0,
+		cost_total BIGINT NOT NULL DEFAULT 0,
+		sort SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+		PRIMARY KEY (id),
+		KEY idx_make (make_id, sort),
+		KEY idx_product (product_id)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+	$kind = install_column_info('erp_stock_moves', 'kind');
+
+	if (!is_array($kind)) {
+
+		install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => 'erp_stock_moves.kind')));
+
+	} elseif (strpos((string) $kind['Type'], "'make_undo'") !== false) {
+
+		install_skipped(lang(array('string' => '{var:1} already exists', 'vars' => 'erp_stock_moves.kind make_undo')));
+
+	} else {
+
+		install_modify_column('erp_stock_moves', 'kind', "ENUM('purchase','sale','purchase_return','sales_return','cancel','make_out','make_in','make_undo') NOT NULL DEFAULT 'purchase'");
+
+	}
 
 }
