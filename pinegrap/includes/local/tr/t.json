@@ -14061,6 +14061,7 @@
     "This is {var:1}; the order wants {var:2}.": "Bu {var:1}; sipariş {var:2} istiyor.",
     "This item already has an open task.": "Bu öğenin açık bir görevi zaten var.",
     "This item cannot be delivered to the specified shipping address. Please remove it from your order to continue.": "Bu ürün belirtilen teslimat adresine gönderilemiyor. Devam etmek için lütfen siparişinizden kaldırın.",
+    "This item could not be finished. Read the product's stock before you send it again.": "Bu öğe tamamlanamadı. Yeniden göndermeden önce ürünün stoğunu okuyun.",
     "This item could not be found.": "Bu öğe bulunamadı.",
     "This item has no review date: a page in the Recycle Bin, or a record of a form that is not a collection.": "Bu öğenin inceleme tarihi yok: Geri Dönüşüm Kutusundaki bir sayfa ya da koleksiyon olmayan bir formun kaydı.",
     "This item holds widgets or shared components: a designer adds it.": "Bu öğe bileşenler veya ortak bileşenler içeriyor: onu bir tasarımcı ekler.",
