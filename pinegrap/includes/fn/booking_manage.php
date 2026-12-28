@@ -394,8 +394,9 @@ function pg_booking_manage_cancel($row, $now)
 /**
  * Moves a booking to a new start under the staff member's lock: another
  * live booking overlapping the new time with the service's buffers refuses
- * it, then one UPDATE moves start, end and slot from the times read. The
- * booking's link stays as it is. 1062 on the unique key is "just taken", and
+ * it, then one UPDATE moves start, end and slot from the times and the staff
+ * member read: one handed over meanwhile is 'changed', as nobody asked
+ * whether its new member is free. The booking's link stays as it is. 1062 on the unique key is "just taken", and
  * so is a time at which a need of the service has no room or device free; the
  * booking keeps the one it has where that is free then.
  *
@@ -428,11 +429,11 @@ function pg_booking_manage_move($row, $service, $start, $now)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resources.php');
 
-    $answer = pg_booking_row_write($id, function ($and, $lane = '') use ($row, $id, $start, $end, $now) {
+    $answer = pg_booking_row_write($id, function ($and, $lane = '') use ($row, $staff_id, $id, $start, $end, $now) {
         $result = db_q(
             "UPDATE bookings SET start_at = ?, end_at = ?, slot_at = ?, updated_at = ?" . $lane . "
-            WHERE id = ? AND status = ? AND start_at = ?" . $and,
-            array($start, $end, $start, (int) $now, $id, (string) $row['status'], (int) $row['start_at']));
+            WHERE id = ? AND status = ? AND start_at = ? AND staff_id = ?" . $and,
+            array($start, $end, $start, (int) $now, $id, (string) $row['status'], (int) $row['start_at'], $staff_id));
         $answer = pg_booking_insert_answer($result, mysqli_errno(db::$con));
 
         return (($answer === 'ok') && (mysqli_affected_rows(db::$con) !== 1)) ? 'changed' : $answer;

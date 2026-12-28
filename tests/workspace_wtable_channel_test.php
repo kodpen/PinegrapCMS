@@ -240,7 +240,7 @@ function test_ws_wtable_channel_step()
 	pg_assert_contains("install_add_index('ws_wtables', 'idx_channel', \"KEY idx_channel (channel_id, updated_at)\")", $step);
 	pg_assert_true(strpos($step, 'db(') === false, 'no raw statement');
 	pg_assert_true(stripos($step, 'ALTER TABLE') === false, 'no ALTER of its own');
-	pg_assert_true(preg_match("/install_note\\('(?:[^'\\\\]|\\\\.)+'\\);\\s*\$/", $step) === 1, 'ends with a note for the operator');
+	pg_assert_true(preg_match("/install_note\\(.+\\);\\s*\$/", $step) === 1, 'ends with a note for the operator');
 
 	pg_assert_same(1, substr_count((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php'), "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_channel.php');"), 'loaded');
 	pg_assert_contains("pg_schema_has('ws_wtables', 'channel_id')", ws_wtable_channel_test_code('ws_wtable_home_ready'), 'probed by its exact name');

@@ -440,6 +440,8 @@
 - decisions-made-product-414.md: Decisions made, product part 414 (2026-12-27): the Site keeper changes no order by itself; "Follow the orders" watches, tells and hands over
 - decisions-made-product-415.md: Decisions made, product part 415 (2026-12-28): a subscription skipped and changed, record likes now, a price per kilo and a Make entry start; one invoice for several orders after the cut
 - decisions-made-product-416.md: Decisions made, product part 416 (2026-12-28): five finds of the hunts ruled: a proof of a line given back, the bell of a proof answer, a withdrawal at a restore, an unpaid rest, tax by state
+- decisions-made-product-417.md: Decisions made, product part 417 (2026-12-28): the ERP's "Make" entry starts now and is in 2026.11.0 if it lands in time; no further cost, shares by weight or quantity, what it refuses
+- decisions-made-product-418.md: Decisions made, product part 418 (2026-12-28): the unit price's rules; an on-behalf line waits for its account in the accounting sync; a subscription paid after midnight; a monthly plan's day
 - decisions-made-product-42.md: Decisions list, product part 42 (2026-11-10 on): one modern picker for a file or a page (no "Choose from File Manager" button), its screens, archived pages; the image editor's clip timeline and length
 - decisions-made-product-43.md: Decisions list, product part 43 (2026-11-11 on): classic styles sharing a CSS/JS set move as one "Legacy" design, its badge "Legacy" / "Eski", what follows the move (#8671)
 - decisions-made-product-44.md: Decisions list, product part 44 (2026-11-11 on): a muted, looping hero video may play by itself, with a pause button; a colour mode (light, dark, follow the system) for a whole design
@@ -546,6 +548,8 @@
 - decisions-made-schema-135.md: Decisions made, schema part 135 (2026-12-28): a booking service gets an optional place, booking_services.place; a booking names it, else the organization address
 - decisions-made-schema-136.md: Decisions made, schema part 136 (2026-12-28): a subscription's own line, subscriptions.quantity and subscriptions.line_answers; the e-mail action subscription_updated
 - decisions-made-schema-137.md: Decisions made, schema part 137 (2026-12-28): a member's like on a record, the table record_likes (form_id, user_id), counted and not kept
+- decisions-made-schema-138.md: Decisions made, schema part 138 (2026-12-28): the ERP's "Make" entry: the tables erp_makes and erp_make_items, and the kinds make_out, make_in, make_undo of erp_stock_moves
+- decisions-made-schema-139.md: Decisions made, schema part 139 (2026-12-28): a product's net content, products.content_amount and products.content_unit, for the price per kilo, litre, metre or piece
 - decisions-made-schema-14.md: Decisions list, schema part 14 (2026-11-09 on): a bundle's own back order choice (bundle_backorder); the workflow table bin and row numbers; the team replies right; agent token counts and limit
 - decisions-made-schema-15.md: Decisions list, schema part 15 (2026-11-10 on): ws_messages.via_client_id, ws_ai_requests.claimed_device_id, the Workspace mail screen's columns and ws_mail_reads, the image editor's largest upload
 - decisions-made-schema-16.md: Decisions list, schema part 16 (2026-11-11 on): ws_mail_items.body_html, kind mailbox on ws_channels, ws_agents.seen_at, ws_checks.app_id, ws_ai_requests.held_until for the edit hold

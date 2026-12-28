@@ -16,4 +16,4 @@ module: volunteer_programmes
 ## What keeps it?
 - `tests/volunteer_file_loads_test.php` reads each volunteer file and each caller of one, and names a call whose file is not loaded there.
 
-Related: docs/memory/core/volunteer-overview.md, docs/memory/core/functions-php-split-rules.md, docs/memory/plans/load-by-entry-point.md
+Related: docs/memory/core/volunteer-overview.md, docs/memory/core/functions-php-split-rules.md, docs/memory/platform/request-memory-ceilings.md
