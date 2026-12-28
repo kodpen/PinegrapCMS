@@ -455,3 +455,19 @@ return array($found, ws_change_chain_made($row), ws_change_chain_made(array("act
 		pg_assert_same(array(array('type' => 'invoice', 'id' => 90), null, array('type' => 'erp_quote', 'id' => 20)), $ran['out']);
 	}
 }
+
+// A step taken back while the chain still waited is not told as done.
+function test_workspace_change_chain_apply_an_undone_step_is_told_so()
+{
+	$ran = workspace_change_chain_apply_test_run('
+propose(array($order, $visit));
+press(1, "step", 1);
+db("UPDATE ws_ai_changes SET status = \'undone\' WHERE id = 1");
+press(1, "step", 2);
+return steps();');
+
+	if ($ran !== null) {
+		pg_assert_contains('1 of 2 steps were applied', $ran['told'][0]);
+		pg_assert_contains('1. <#order:7> – undone', $ran['told'][0]);
+	}
+}

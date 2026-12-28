@@ -446,10 +446,12 @@ function ws_change_chain_result_text($viewer, $steps, $channel)
         $label = (string) ($types[$type]['label'] ?? $type);
         $record = ws_change_chain_made($step) ?: (((int) $step['record_id'] > 0) ? array('type' => $type, 'id' => (int) $step['record_id']) : null);
         $tag = $record ? (isset($types[$record['type']]) ? (string) $types[$record['type']]['tag'] : $record['type']) : '';
-        $gone = ((string) $step['action'] === 'delete') && ((string) $step['status'] === 'applied');
+        $gone = in_array((string) $step['action'] . ' ' . (string) $step['status'], array('delete applied', 'create undone'), true);
         $name = (($tag !== '') && !$gone) ? '<#' . $tag . ':' . $record['id'] . '>' : $label;
 
-        if (($step['status'] === 'applied') || ($step['status'] === 'undone')) {
+        if ($step['status'] === 'undone') {
+            $end = lang('undone');
+        } elseif ($step['status'] === 'applied') {
             $end = !empty(ws_change_chain_meta($step)['already']) ? lang('it was already there') : ws_change_chain_does($step);
         } elseif (trim((string) $step['error']) === '') {
             $end = lang('not applied');
