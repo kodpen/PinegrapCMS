@@ -760,14 +760,21 @@ function ws_step_assist_memory_offered($viewer, $limit = 200)
         return array();
     }
 
-    $rows = (array) db_items("SELECT id, channel_id, title, tags FROM ws_channel_memory
-        WHERE (expires_at = 0 OR expires_at > '" . time() . "') AND " . ws_memory_shared_sql() . "
+    $of = "(expires_at = 0 OR expires_at > '" . time() . "') AND " . ws_memory_shared_sql();
+
+    // Which memories the person reads is asked first: the entries of the
+    // others would take the places of the ones to offer.
+    $open = array_filter(array_map('intval', (array) db_values("SELECT DISTINCT channel_id FROM ws_channel_memory WHERE " . $of)), function ($channel_id) use ($viewer) {
+        return ws_memory_can_read($viewer, array('channel_id' => $channel_id));
+    });
+    $rows = $open ? (array) db_items("SELECT id, channel_id, title, tags FROM ws_channel_memory
+        WHERE " . $of . " AND channel_id IN (" . implode(',', $open) . ")
         ORDER BY (channel_id = 0) DESC, updated_at DESC, id DESC
-        LIMIT " . (int) ($limit * 2));
+        LIMIT " . (int) $limit) : array();
     $out = array();
 
     foreach ($rows as $row) {
-        if ((count($out) < $limit) && ws_memory_can_read($viewer, $row)) {
+        if (ws_memory_can_read($viewer, $row)) {
             $out[] = array('id' => (int) $row['id'], 'title' => (string) $row['title'], 'tags' => ws_memory_tags((string) $row['tags']), 'general' => ws_memory_is_general($row));
         }
     }
