@@ -48,6 +48,7 @@
 - api-order-status-moves.md: What POST /orders/{id} does with a status (plain write, cancellation, restore) and which moves it refuses; incomplete is the cart's status and is not accepted (#877, PR #1258)
 - api-product-name-and-dimensions.md: External API product name (SKU) rule on create and update (trimmed, required, free: 409 name_taken) and the weight/length/width/height bounds that fit decimal(12,4) unsigned
 - api-store-hunt.md: Bug hunt of the external API store reference data (includes/api/resources/store.php, PR #13613): four faults fixed, what read clean
+- appliance-shop-installs-hunt.md: Business hunt of a shop that sells large appliances and installs them at home (#22670), quote to return to reports: what was walked, the three faults of a set with services, what was left [decision: decisions-made-product-309.md, decisions-made-product-325.md]
 - aras-sendcloud-drivers-hunt.md: Bug hunt of the Aras Kargo and Sendcloud label drivers (2026-12-20, #17120): three faults fixed, what was read clean, what was left
 - arrival-date-blank-as-soon-as-possible.md: A blank arrival date (stored 0000-00-00, the starter AT-ONCE row) means deliver as soon as possible; the arrival date screen, the list's quick edit and the API accept and keep it
 - arrival-dates-hunt.md: Bug hunt of the arrival dates (2026-12-06, PR #13926): screens, list, quick edit, the checkout's offer and cut-offs; what was fixed, read clean, left
@@ -1127,6 +1128,7 @@
 - product-off-sale-hunt.md: Bug hunt of a product, variant or product group taken off sale for good (switched off or in the Recycle Bin): the offer's gift, links to it, Stock Planning; what read clean, what is left
 - product-off-sale-other-doors.md: Where a product goes on being sold after a group, the price shield, a supplier feed, a scheduled change, an Undo or a delete takes it off sale: what each of them says and where
 - product-own-picture.md: A product on sale without a picture of its own is said, never refused (AP4): what counts as a picture, the one condition, where the line stands, the products list's view "On Sale Without a Picture"
+- product-page-donation-amount.md: The product page asks for the amount of a donation without a price (#22732): the box on both product pages, what catalog_detail.php refuses, variants, old layouts
 - product-page-reads-once.md: The designed product page reads its offers, its product and its comments once a page: pg_page_drawing(), pg_page_read(), what drops a kept answer, queries before and after
 - product-photos-renewed-hunt.md: Bug hunt (PR #19327), a shop renews all its product photos: broken uploads, gone pictures in feeds and marketplaces, original names in the import, stale small pictures
 - product-picture-copy-into-files.md: The products list's view "Picture on another site" and its button "Copy into Files": how outside picture addresses go on the waiting list in portions, what a product shows meanwhile, failures

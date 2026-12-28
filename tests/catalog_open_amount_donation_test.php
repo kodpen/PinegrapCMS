@@ -49,6 +49,6 @@ function test_catalog_detail_refuses_zero_donation()
 	$add = strpos($src, "\nadd_order_item(");
 	pg_assert_true($guard !== false, 'the guard is there');
 	pg_assert_true($guard < $add, 'before the line is written');
-	pg_assert_contains('pg_sw_catalog_detail_page_name(0)', substr($src, $guard, 1200), 'to the product page');
+	pg_assert_contains('pg_sw_catalog_detail_page_name(0)', substr($src, $guard, 2600), 'to the product page');
 	pg_assert_contains("        address_name,\n", $src, 'the address is read');
 }

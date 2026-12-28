@@ -139,7 +139,7 @@ function ws_ai_module_reads_catalogue()
 
         // ── The day and the plan board, read through the routes' row
         // functions with the person who asked as the viewer ──
-        'my_day'                => $kind('plans', 'workspace.my_day.get', '', 'workspace:read', array(), 'the day of the person who asked: tasks due, the timer, today\'s plan items, approvals and read receipts waiting, what was written to them'),
+        'my_day'                => $kind('plans', 'workspace.my_day.get', '', 'workspace:read', array(), 'the day of the person who asked: tasks due by their own day (tasks_date), the timer, today\'s plan items, approvals and read receipts waiting, what was written to them'),
         'time_entries'          => $kind('plans', 'workspace.time.list', '', 'tasks:read', array('from' => 'from', 'to' => 'to'), 'the time the person who asked wrote on tasks (from/to: days, this week when left out)'),
         'decisions'             => $kind('plans', 'workspace.decisions.list', '', 'workspace:read', array('search' => 'search', 'from' => 'from', 'to' => 'to', 'of' => 'channel_id'), 'what was decided in the channels the person who asked reads, newest first, each with its channel, its message (id, cited as <#message:ID>) and the tasks already made from it (of_id: a channel; search: words; from/to: days)'),
         'plan_board'            => $kind('plans', 'workspace.plan.get', '', 'tasks:read', array('from' => 'from', 'of' => 'department_id'), 'the planning board: each person\'s load per day for a week (from: the first day; of_id: a department)'),

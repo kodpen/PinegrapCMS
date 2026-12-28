@@ -717,9 +717,12 @@
                     // With "Also as a picture", a frame beside it.
                     lookPicture: watch.frame,
                     // The values an answer writes into this screen, and
-                    // their card (pg_assistant_fill.js).
-                    under: function (item) {
-                        return window.pgAssistantFill ? pgAssistantFill.under(item, column, pgAssistantTalk.send) : null;
+                    // their card (pg_assistant_fill.js). told: the server has
+                    // the report, for the talk's other tabs.
+                    under: function (item, told) {
+                        return window.pgAssistantFill ? pgAssistantFill.under(item, column, function (sent) {
+                            return pgAssistantTalk.send(sent).done(told);
+                        }) : null;
                     },
                     // Lines asked in the Studio, the canvas or the dashboard
                     // fold.

@@ -753,12 +753,12 @@ function _render_system_widget_account_profile($tree_json, $widget_id, $cfg = ar
 // the row's checkbox, named contact_group, becomes contact_group_<list id>
 // and is checked by the server. Trees saved before that carry the name
 // contact_group_^^__group_id^^, read the same way. Row tokens:
-// ^^__group_id^^, ^^__group_name^^. A list's description is the owner's own
-// note and is never shown: what an older tree binds to it prints nothing.
+// ^^__group_id^^, ^^__group_name^^, ^^__group_description^^; what is bound to
+// the description is not drawn for a list without one.
 //
 // Visibility flags: show_form (whose preferences is known), is_signed_in,
 // is_signed_out, has_contact_groups, no_contact_groups, shows_opt_in_sms
-// (the SMS box is offered). Tokens:
+// (the SMS box is offered); a row's group_has_description. Tokens:
 // ^^__site_name^^, ^^__email_address^^, ^^__opt_in_label^^,
 // ^^__opt_in_sms_label^^, ^^__my_account_url^^, ^^__login_url^^,
 // ^^__not_logged_in^^.
@@ -819,7 +819,7 @@ function _render_system_widget_email_preferences($tree_json, $widget_id, $cfg = 
     // The lists the person may see, and whether they are on each.
     $groups = array();
     foreach ((array)db_items(
-        "SELECT id, name, email_subscription_type FROM contact_groups
+        "SELECT id, name, description, email_subscription_type FROM contact_groups
          WHERE email_subscription = '1' ORDER BY name") as $g) {
         if ($g['email_subscription_type'] !== 'open' && !isset($lists[(int)$g['id']])) continue;
         $g['on'] = !empty($lists[(int)$g['id']]);
@@ -865,7 +865,8 @@ function _render_system_widget_email_preferences($tree_json, $widget_id, $cfg = 
         'no_contact_groups'  => count($groups) === 0,
         'shows_opt_in_sms'   => $sms_offered,
     );
-    _eo_apply_visibility_bindings($tree, $vis);
+    // group_has_description is a row's: kept here, decided per row below.
+    _eo_apply_visibility_bindings($tree, $vis + array('group_has_description' => true));
     _pg_member_drop_empty_links($tree, array('__my_account_url' => $account_url, '__login_url' => ''));
     pg_cf_link_labels($tree);
     _pg_inject_messages_node($tree, 'email_preferences');
@@ -892,6 +893,9 @@ function _render_system_widget_email_preferences($tree_json, $widget_id, $cfg = 
             $gid = (int)$g['id'];
             $checked = $submitted ? (bool)$lf->get_field_value('contact_group_' . $gid) : $g['on'];
             $t = $row_tree;
+            $text = trim((string)$g['description']);
+            _eo_apply_visibility_bindings($t, array('group_has_description' => $text !== '') + $vis);
+            if ($text === '') _pg_email_preferences_drop_text($t);
             _pg_email_preferences_name_box($t, 'contact_group_' . $gid);
             _pg_member_fill_control($t, 'contact_group_' . $gid, '1', $checked);
             if (!$has_box) {
@@ -904,6 +908,7 @@ function _render_system_widget_email_preferences($tree_json, $widget_id, $cfg = 
             $html = _pg_sw_fill_tokens($html, array(
                 '__group_id'          => (string)$gid,
                 '__group_name'        => h((string)$g['name']),
+                '__group_description' => h($text),
             ));
             $rows .= pg_sw_uniquify_row_ids($html, $widget_id, $gid);
             if ($has_box) {
@@ -931,6 +936,24 @@ function _render_system_widget_email_preferences($tree_json, $widget_id, $cfg = 
         '__opt_in_label'   => h(defined('OPT_IN_LABEL') ? (string)OPT_IN_LABEL : ''),
         '__opt_in_sms_label' => h(pg_sms_opt_in_label()),
     ));
+}
+
+// Take out of a mailing list's row what shows its description alone, so a
+// list without one leaves no empty line; a tree may hold it with no
+// condition of its own.
+function _pg_email_preferences_drop_text(&$tree)
+{
+    if (!is_array($tree) || empty($tree['children']) || !is_array($tree['children'])) return;
+    $kept = array();
+    foreach ($tree['children'] as $child) {
+        $props = (is_array($child) && isset($child['props']) && is_array($child['props'])) ? $child['props'] : array();
+        $bound = isset($props['_bindings']['text']) ? $props['_bindings']['text'] : '';
+        $words = (isset($props['text']) && is_string($props['text'])) ? trim($props['text']) : '';
+        if (empty($child['children']) && ($bound === '__group_description' || ($bound === '' && $words === '^^__group_description^^'))) continue;
+        if (is_array($child)) _pg_email_preferences_drop_text($child);
+        $kept[] = $child;
+    }
+    $tree['children'] = $kept;
 }
 
 // Give a mailing list row's checkbox the list's own name: `contact_group`,
