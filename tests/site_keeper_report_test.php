@@ -69,7 +69,7 @@ function pg_config_text($name) { return $GLOBALS['config'][$name] ?? ''; }
 function &pg_config_texts_kept() { static $kept = array(); return $kept; }
 function pg_config_text_claim($name, $was, $value) { if (pg_config_text($name) !== $was) { return false; } $GLOBALS['config'][$name] = $value; return true; }
 function pg_config_text_save($name, $value) { $GLOBALS['config'][$name] = $value; return true; }
-function email($mail) { if (($GLOBALS['mail_works'] !== true) && !in_array($GLOBALS['mail_works'], $mail['to'], true) && (($mail['keep_refused'] ?? true) !== 'handed')) { return false; } $GLOBALS['mails'][] = $mail; return true; }
+function email($mail) { $GLOBALS['tries'][] = $mail; if (($GLOBALS['mail_works'] !== true) && !in_array($GLOBALS['mail_works'], $mail['to'], true) && (($mail['keep_refused'] ?? true) !== 'handed')) { return false; } $GLOBALS['mails'][] = $mail; return true; }
 function ws_scheduled_draft_line($value, $max) { return is_scalar($value) ? mb_substr(trim((string) $value), 0, $max) : ''; }
 function ws_scheduled_draft_int($value) { return is_numeric($value) ? (int) $value : 0; }
 function ws_scheduled_draft_addresses($list) { return array_values(array_unique(array_filter((array) $list, function ($a) { return is_string($a) && filter_var($a, FILTER_VALIDATE_EMAIL); }))); }
@@ -400,4 +400,30 @@ function test_site_keeper_report_a_yes_without_a_line_still_goes()
 	pg_assert_contains('The duty could not finish: A record or a permission the job needs is not open to it.', $out['failed'][0]);
 	pg_assert_same('told', $out['failed'][1]);
 	pg_assert_contains('service did not answer.', $out['failed'][2]);
+}
+
+// A mail the server refuses is told again by the caller, so no copy is kept;
+// one about a publication nobody tells again, so its last try is kept. It is
+// headed by what it is for, whoever is asked to have seen it.
+function test_site_keeper_report_a_refused_publication_is_kept()
+{
+	$out = site_keeper_report_test_run('
+		$mail_works = false; $codes = ws_keeper_report_codes()["saw"];
+		foreach (array("order_late", "article_live") as $at => $code) {
+			if (!isset($codes[$code])) { continue; }
+			$tries = array(); ws_keeper_tell_now($keeper, array("saw" => array(array("code" => $code, "type" => "order", "id" => 60 + $at))), 0, $noon);
+			$last = end($tries); $out[$code] = array(count($tries), $last["keep_refused"], strpos($last["body"], "published by itself") !== false);
+		}');
+
+	if ($out === null) {
+		return;
+	}
+
+	$tries = $out['order_late'][0];
+	pg_assert_true($tries > 0);
+	pg_assert_same(array($tries, false, false), $out['order_late']);
+
+	if (isset(ws_keeper_report_codes()['saw']['article_live'])) {
+		pg_assert_same(array($tries, true, true), $out['article_live']);
+	}
 }
