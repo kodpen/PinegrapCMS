@@ -21,6 +21,9 @@ module: submitted_form_list
 - A value that is no real date or time ('31.02.2026', text) is null: the field is left empty and the line is named in the import's problem list (`$file_problems`, `pg_csv_problem_list()`).
 - Before, the cell was written as it came with `type='date'`; `prepare_form_data_for_output()` split '15/12/1990' by '-' and the edit screen showed `//15/12/1990` with two PHP warnings (#5589).
 
+## How is an answer typed beside "Other" read from a cell?
+- `pg_cf_other_leading()`: from the option's text up to the next option of the field, or the cell's end, so "Something else: pink, green" is one answer. Text that names an option after a comma ends there. "Correct existing records" takes such an answer too (#22658).
+
 ## How is the chosen custom form checked?
 - The page id must be a custom form page (`pg_form_page_sql('page')`), as on Add Submitted Form. A missing one marks "The selected custom form could not be found…" on the picker; before, a null row passed `check_edit_access()` for a manager and the screen said no valid field name was found (#5594).
 - The file box takes `accept=".csv,text/csv,text/plain"`.
