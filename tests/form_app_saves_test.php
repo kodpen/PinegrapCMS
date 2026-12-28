@@ -70,6 +70,22 @@ function test_form_app_saves_renew_their_line()
 }
 
 // Each handler that writes a record leaves the line, after its write.
+function test_form_app_saves_each_import_has_its_own_line()
+{
+	$labels = form_app_saves_test_run('pg_form_import_kept(3, "", 5); pg_form_import_kept(3, "", 9); pg_form_import_kept(3, "run", 9); echo json_encode(array_column($lines, 4));', '5000');
+	pg_assert_same(3, count(array_unique($labels)), 'an import without a mark never renews the line of another');
+	pg_assert_false(in_array(substr(sha1(''), 0, 16), $labels, true));
+	pg_assert_same(array(16, 16, 16), array_map('strlen', $labels));
+	pg_assert_same(substr(sha1('run'), 0, 16), $labels[2], 'the parts of one run share theirs');
+
+	// A direct import keeps its mark in the run's head, so one that was cut
+	// off goes on under it.
+	$source = file_get_contents(dirname(__DIR__) . '/pinegrap/import_submitted_forms.php');
+	$file = substr($source, strpos($source, "pg_list_run_file('submitted_forms'"), 500);
+	pg_assert_contains("'run'     => bin2hex(random_bytes(8))", $file);
+	pg_assert_contains("\$run['head']['run'] ?? ''", $source, 'and one begun before it had a mark');
+}
+
 function test_form_app_saves_every_handler()
 {
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/forms.php');
