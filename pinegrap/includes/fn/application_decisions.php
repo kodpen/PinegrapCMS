@@ -105,6 +105,30 @@ function pg_application_waitlist_next(array $entries, $category, $rank_by)
 }
 
 /**
+ * Takes the next on the waitlist for a freed place. One taken for another
+ * place between the read and the write leaves this place to the one after:
+ * two entries declined at the same moment call two. Pure but for $claim.
+ *
+ * @param array    $entries  as pg_application_waitlist_next()
+ * @param string   $category
+ * @param string   $rank_by  'raw' or 'corrected'
+ * @param callable $claim    fn(int $id): whether the entry was still waiting and is accepted now
+ * @return int the entry id; 0 when nobody waits
+ */
+function pg_application_waitlist_take(array $entries, $category, $rank_by, callable $claim)
+{
+    while (($next = pg_application_waitlist_next($entries, $category, $rank_by)) !== 0) {
+        if ($claim($next)) {
+            return $next;
+        }
+
+        unset($entries[$next]);
+    }
+
+    return 0;
+}
+
+/**
  * The decision e-mails waiting to go, per decision: how many can be sent,
  * how many have no e-mail address, and whether the programme's text for it
  * is written (a subject and a text).
@@ -495,15 +519,12 @@ function pg_application_waitlist_call_locked(array $program, $declined_id, $user
         $waiting[(int) $row['id']] = $row;
     }
 
-    $next = pg_application_waitlist_next($waiting, (string) $declined[0]['category'], $rank_by);
+    $next = pg_application_waitlist_take($waiting, (string) $declined[0]['category'], $rank_by, function ($id) use ($user_id) {
+        return db_q("UPDATE application_entries SET decision = 1, decided_at = UNIX_TIMESTAMP(), decided_by = ?, mailed_at = 0, updated_at = UNIX_TIMESTAMP() WHERE id = ? AND decision = 3", array((int) $user_id, $id))
+            && (mysqli_affected_rows(db::$con) > 0);
+    });
 
     if ($next === 0) {
-        return 0;
-    }
-
-    $ok = db_q("UPDATE application_entries SET decision = 1, decided_at = UNIX_TIMESTAMP(), decided_by = ?, mailed_at = 0, updated_at = UNIX_TIMESTAMP() WHERE id = ? AND decision = 3", array((int) $user_id, $next));
-
-    if (!$ok || (mysqli_affected_rows(db::$con) < 1)) {
         return 0;
     }
 
