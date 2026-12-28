@@ -3220,9 +3220,18 @@ function ws_assist_step_settle($job)
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_retry.php');
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/fail_words.php');
         $job['error'] = ws_fail_job_said($job);
+        $said = trim(lang(array('string' => 'The assistant\'s job failed: {var:1}', 'vars' => $job['error'])));
+        $data = ws_assist_result_data($job, $items);
 
-        return ws_flow_step_fail($step, 'waiting', trim(lang(array('string' => 'The assistant\'s job failed: {var:1}', 'vars' => $job['error']))),
-            ws_assist_result_data($job, $items), function () use ($job) {
+        if (pg_user_id_is_keeper($job['actor_id'])) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_silent.php');
+
+            if (ws_keeper_silent_again($job, $step, $said, $data, time())) {
+                return true;
+            }
+        }
+
+        return ws_flow_step_fail($step, 'waiting', $said, $data, function () use ($job) {
                 return ws_flow_again_sentence(ws_flow_again_job($job));
             });
     }

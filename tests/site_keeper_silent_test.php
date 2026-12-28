@@ -82,3 +82,30 @@ function test_site_keeper_silent_a_late_run_is_read_by_the_hold()
 
 	pg_assert_same(array(false, true, false, false), $out);
 }
+
+// An unanswered run waits an hour for its next try, on the same day alone and
+// not where the duty wakes before; its job keeps the kind of the failure.
+function test_site_keeper_silent_a_missed_run_is_tried_again_the_same_day()
+{
+	$out = site_keeper_allowance_test_run('
+		$pdo->exec("CREATE TABLE ws_scheduled_actions (flow_id INTEGER, status TEXT, next_run_at INTEGER)");
+		$pdo->exec("INSERT INTO ws_scheduled_actions VALUES (1, \'active\', " . ($noon + 86400) . "), (2, \'active\', " . ($noon + 1800) . "), (2, \'paused\', 5)");
+		$waits = array(); $why = "";
+		function ws_assist_config_change($id, $with) { db_q("UPDATE ws_assist_jobs SET config = ? WHERE id = ?", array(json_encode($with(json_decode(ws_assist_job($id)["config"], true))), $id)); }
+		function ws_model_agent_id_of($assistant) { return 0; }
+		function ws_flow_again_job($job) { return $GLOBALS["why"]; }
+		function ws_flow_retry_wait($step, $node, $text, $data, $from) { $GLOBALS["waits"][] = array($node["config"], $from); return true; }
+		require_once PG_FUNCTIONS_DIR . "/includes/workspace/site_keeper_silent.php";
+		$try = function ($flow, $at, $kind) { return ws_keeper_silent_again(array("id" => 1, "flow_id" => $flow, "assistant" => "model:0", "config" => json_encode(array("failed_by" => $kind))), array("id" => 9), "", array(), $at); };
+		job($noon, 0, array("config" => "{}"));
+		$out["daily"] = $try(1, $noon, "provider"); $out["kept"] = json_decode(ws_assist_job(1)["config"], true)["failed_by"];
+		$out["hourly"] = $try(2, $noon, "provider"); $out["night"] = $try(1, $noon + 41400, "provider"); $out["own"] = $try(1, $noon, "right");
+		$why = "changed"; $out["changed"] = $try(1, $noon, "provider"); $out["waits"] = $waits;');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('daily' => true, 'kept' => 'provider', 'hourly' => false, 'night' => false, 'own' => false, 'changed' => false,
+		'waits' => array(array(array('retry' => 3, 'retry_after' => 60), 'waiting'))), $out);
+}

@@ -4,7 +4,7 @@ description: The Site keeper while its assistant does not answer (site_keeper_si
 ---
 
 ## Does an outage of the assistant pause a duty?
-- No. A failed run counts for nothing when the service did not answer (`ws_keeper_silent_run()` in `ws_keeper_run_ended()`): the count of failures stays as it was, no "The duty could not finish" is mailed, and the duty starts at its next wake. Symptom before: each hourly run ended after 30 minutes as failed, and three hours of outage paused the duty until a person pressed "Go on" (#22742).
+- No. A failed run counts for nothing when the service did not answer (`ws_keeper_silent_run()` in `ws_keeper_run_ended()`): the count of failures stays as it was, no "The duty could not finish" is mailed, and the duty starts again the same day or at its next wake. Symptom before: each hourly run ended after 30 minutes as failed, and three hours of outage paused the duty until a person pressed "Go on" (#22742).
 
 ## How is an outage told from a failure?
 - The run ended failed, and either its kind is `provider` (tries used up without an answer), or the service is still held back after a failed call: `ws_ai_hold_until` for Pinegrap AI, `door_failures` for a connected assistant. A call that is answered ends the hold.
@@ -15,8 +15,9 @@ description: The Site keeper while its assistant does not answer (site_keeper_si
 - Once an outage, at the first unanswered run a day or more after the first one began (code `assistant_silent`, sent by the site alone). A mail that could not go out is tried at the next run. The mark is the row `ws_site_keeper_silent` (keeper, since, told); a run that was answered clears it.
 - The watch that needs no assistant (the site's own alerts) goes on.
 
-## What is not made up for?
-- A duty with one wake a day whose hour fell into the outage waits for the next day; no run is made again in between.
+## Is a missed day made up for?
+- Architect (2026-12-28): one more try an hour later the same day, three at most, by the flows' own retry (`ws_keeper_silent_again()` from `ws_assist_step_settle()`). None where the duty's next wake comes within the hour, the day ends, or the run had changed or proposed something. The box holds no retry setting, so a failure of the duty itself is not tried again.
+- A day no try answered stands in the run list and in the daily summary as "The assistant did not answer", apart from "The duty could not finish". Each try is a run of its own in the figures.
 
 Tests: `tests/site_keeper_silent_test.php`.
 Related: docs/memory/workspace/site-keeper-allowance.md, docs/memory/workspace/site-keeper-tell.md

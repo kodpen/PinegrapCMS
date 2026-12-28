@@ -75,7 +75,7 @@ function ws_keeper_figures($actor, $from, $to)
 
     foreach ((array) db_items("SELECT j.node_id, COUNT(*) AS runs, SUM(j.applied) AS changes, SUM(j.tokens_in + j.tokens_out) AS tokens, MAX(j.flow_id) AS flow_id,
             SUM(" . $times('"kind":"refused"') . " + " . $times('"refused":"not_listed"') . ") AS refused, SUM(" . $times('"why":"keeper_replaced"') . ") AS replaced, SUM(" . $times('"why":"unread"') . ") AS unread, SUM(" . $times('"why":"unsaid"') . ") AS unsaid, SUM(" . $times('"cause":"not_verified"') . ") AS not_verified,
-            SUM(CASE WHEN j.outcome = 'failed' THEN 1 ELSE 0 END) AS failed, SUM(CASE WHEN j.outcome = 'rejected' AND EXISTS (SELECT 1 FROM ws_ai_changes c WHERE c.assist_job_id = j.id AND c.status = 'dismissed' AND c.decided_by > 0) THEN 1 ELSE 0 END) AS rejected
+            SUM(CASE WHEN j.outcome = 'failed' AND COALESCE(j.config, '') NOT LIKE '%\"failed_by\":\"provider\"%' THEN 1 ELSE 0 END) AS failed, SUM(CASE WHEN j.outcome = 'failed' AND j.config LIKE '%\"failed_by\":\"provider\"%' THEN 1 ELSE 0 END) AS unanswered, SUM(CASE WHEN j.outcome = 'rejected' AND EXISTS (SELECT 1 FROM ws_ai_changes c WHERE c.assist_job_id = j.id AND c.status = 'dismissed' AND c.decided_by > 0) THEN 1 ELSE 0 END) AS rejected
         FROM ws_assist_jobs j WHERE " . $ended . " GROUP BY j.node_id") as $row) {
         $key = $duty($row);
 
@@ -84,7 +84,7 @@ function ws_keeper_figures($actor, $from, $to)
         }
 
         $out[$key]['reasons'] = array_filter(array('outside' => $out[$key]['refused'] - (int) round((float) $row['unread']) - (int) round((float) $row['unsaid']),
-            'unread' => (int) round((float) $row['unread']), 'unsaid' => (int) round((float) $row['unsaid']), 'replaced' => (int) round((float) $row['replaced']), 'failed' => (int) $row['failed'], 'rejected' => (int) $row['rejected'], 'not_verified' => (int) round((float) $row['not_verified'])));
+            'unread' => (int) round((float) $row['unread']), 'unsaid' => (int) round((float) $row['unsaid']), 'replaced' => (int) round((float) $row['replaced']), 'failed' => (int) $row['failed'], 'unanswered' => (int) $row['unanswered'], 'rejected' => (int) $row['rejected'], 'not_verified' => (int) round((float) $row['not_verified'])));
     }
 
     // Why a run ended before its work did stands in one of its last lines.
@@ -147,6 +147,7 @@ function ws_keeper_reason($code)
         'not_verified' => lang('No cause could be seen'),
         'unsaid'   => lang('Sentences not verified'),
         'failed'   => lang('The duty could not finish'),
+        'unanswered' => lang('The assistant did not answer'),
         'rejected' => lang('A person said no'),
         'replaced' => lang('A person changed it since, so it was only proposed'),
     );

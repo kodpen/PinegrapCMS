@@ -25,6 +25,10 @@ define('WS_KEEPER_SILENT_ROW', 'ws_site_keeper_silent');
 /** How long no run was answered before the mail goes out, in seconds. */
 define('WS_KEEPER_SILENT_TELL', 86400);
 
+/** How often a run nobody answered is tried again the same day, and after how many minutes. */
+define('WS_KEEPER_SILENT_TRIES', 3);
+define('WS_KEEPER_SILENT_AFTER', 60);
+
 /**
  * The status a service answered a failed call with, by the sentence kept
  * with the hold: an answer of the request, the key or the model (4xx but a
@@ -65,6 +69,42 @@ function ws_keeper_unanswered($job)
     $error = $model ? db_value("SELECT door_error FROM ws_agents WHERE id = '" . $model . "' AND door_failures > 0") : null;
 
     return is_string($error) && !ws_keeper_service_answered($error);
+}
+
+/**
+ * A run of a duty the assistant did not answer is tried again an hour later,
+ * the same day, unless the duty's next wake comes first: a duty with one wake
+ * a day does not lose its day to an outage. The kind of the failure is kept
+ * with the job, so that the run and the summary name it.
+ *
+ * @param array  $job  ws_assist_jobs, failed
+ * @param array  $step its waiting box
+ * @param string $text why it failed
+ * @param array  $data the values it gave
+ * @param int    $now
+ * @return bool whether the box waits for its next try
+ */
+function ws_keeper_silent_again($job, $step, $text, $data, $now)
+{
+    if (!ws_keeper_unanswered($job)) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_report.php');
+    ws_assist_config_change((int) $job['id'], function ($config) {
+        return array('failed_by' => 'provider') + $config;
+    });
+    $at = (int) $now + WS_KEEPER_SILENT_AFTER * 60;
+    $day = function ($time) {
+        return (new DateTime('@' . $time))->setTimezone(new DateTimeZone(ws_keeper_zone()))->format('Y-m-d');
+    };
+    $next = (int) db_value("SELECT MIN(next_run_at) FROM ws_scheduled_actions WHERE flow_id = '" . (int) $job['flow_id'] . "' AND status = 'active' AND next_run_at > 0");
+
+    if (($day($at) !== $day((int) $now)) || ($next && ($next <= $at)) || (ws_flow_again_job($job) !== '')) {
+        return false;
+    }
+
+    return ws_flow_retry_wait($step, array('config' => array('retry' => WS_KEEPER_SILENT_TRIES, 'retry_after' => WS_KEEPER_SILENT_AFTER)), $text, $data, 'waiting');
 }
 
 /**

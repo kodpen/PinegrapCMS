@@ -3115,6 +3115,7 @@
     "The assistant could not be loaded. Check the connection and try again.": "Asistan yüklenemedi. Bağlantıyı denetleyip yeniden deneyin.",
     "The assistant could not do the job.": "Asistan işi yapamadı.",
     "The assistant could not finish its daily job. The run says why.": "Asistan günlük işini bitiremedi. Nedeni çalıştırmada yazıyor.",
+    "The assistant did not answer": "Asistan yanıt vermedi",
     "The assistant did not answer, or had no right.": "Asistan cevap vermedi ya da yetkisi yoktu.",
     "The assistant did not answer. Nothing was changed.": "Asistan yanıt vermedi. Hiçbir şey değiştirilmedi.",
     "The assistant did not answer; the job passed to the second.": "Asistan cevap vermedi; iş ikinci asistana geçti.",
