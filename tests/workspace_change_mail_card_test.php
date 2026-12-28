@@ -1,0 +1,71 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the card of a proposed e-mail answer and of a conversation's
+ * status and holder (includes/workspace/change_mail_card.php): what stops an
+ * answer proposed earlier, and what the card names.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+if (!defined('PG_API_PANEL')) {
+	define('PG_API_PANEL', true);
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_mail_card.php');
+
+// The items of a proposed answer as they are stored.
+function workspace_change_mail_card_test_items($seen = array())
+{
+	return array(
+		array('name' => 'conversation_id', 'from' => '', 'to' => 78, 'seen' => $seen + array('to' => 'ali@customer.example', 'mail' => 40,
+			'label' => 'Where is my order? · Ali', 'box' => 'Support', 'others' => array('partner@customer.example'))),
+		array('name' => 'text', 'from' => '', 'to' => 'Tomorrow.'),
+		array('name' => 'send', 'from' => '', 'to' => true),
+	);
+}
+
+// The answer stands only on what it was proposed on; the sentence is read by
+// a whole channel, so it names nobody.
+function test_ws_change_mail_reply_moved()
+{
+	$seen = array('to' => 'ali@customer.example', 'mail' => 40);
+
+	pg_assert_same('', ws_change_mail_reply_moved_text($seen, 'Ali@customer.example', ''), 'nothing came');
+
+	$texts = array(
+		'the customer wrote again'  => ws_change_mail_reply_moved_text($seen, 'ali@customer.example', 'in'),
+		'somebody answered'         => ws_change_mail_reply_moved_text($seen, 'ali@customer.example', 'out'),
+		'the address is another'    => ws_change_mail_reply_moved_text($seen, 'new@customer.example', ''),
+	);
+
+	pg_assert_same(3, count(array_unique(array_filter($texts))), 'each has its own words');
+
+	foreach ($texts as $case => $text) {
+		pg_assert_false(strpos($text, '@'), $case . ': no address');
+		pg_assert_true(mb_strlen($text) <= 255, $case . ': fits the row');
+	}
+}
+
+// Kept when it is proposed, compared before it is written.
+function test_ws_change_mail_reply_wired()
+{
+	pg_assert_contains('ws_change_mail_reply_fill($asker', pg_test_function_source('ws_changes_input'));
+	pg_assert_contains('ws_change_mail_reply_moved($viewer, $fields)', pg_test_function_source('ws_change_apply_record_check'));
+
+	$moved = pg_test_function_source('ws_change_mail_reply_moved');
+	pg_assert_contains("!empty(\$values['send'])", $moved, 'a draft is kept all the same');
+	pg_assert_contains('ws_mail_drafts_excluded_sql()', $moved, 'a colleague\'s draft is no answer');
+	pg_assert_contains('ws_mail_auto_reply_sql()', $moved, 'nor is the automatic one');
+	pg_assert_contains("=== 'no_customer'", pg_test_function_source('ws_change_mail_reply_fill'), 'no draft where no e-mail can go');
+}

@@ -4811,6 +4811,19 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
             $list = $filled['list'];
         }
 
+        // Which conversation an e-mail answer is for, whom it goes to and the
+        // newest mail there was are kept with it (change_mail_card.php).
+        if ($type === 'mail_reply') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_mail_card.php');
+            $filled = ws_change_mail_reply_fill($asker, $list);
+
+            if ($filled['error'] !== '') {
+                return $refuse($filled['error']);
+            }
+
+            $list = $filled['list'];
+        }
+
         // An invoice draft is laid out as its save will read it; what is
         // issued, or mailed to whom, is kept with the others.
         if ($type === 'erp_invoice') {
@@ -6798,6 +6811,15 @@ function ws_change_apply_record_check($viewer, $change)
     if (($type === 'form') && ($action === 'reply')) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_form_reply.php');
         $moved = ws_change_form_reply_moved($viewer, $record, $fields);
+
+        if ($moved !== '') {
+            return $fail($moved, true);
+        }
+    }
+
+    if ($type === 'mail_reply') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_mail_card.php');
+        $moved = ws_change_mail_reply_moved($viewer, $fields);
 
         if ($moved !== '') {
             return $fail($moved, true);

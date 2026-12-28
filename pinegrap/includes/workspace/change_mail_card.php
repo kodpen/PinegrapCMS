@@ -1,0 +1,109 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Workspace - what the card of a proposed e-mail answer or of a conversation's
+ * status and holder says beside its fields (kinds mail_reply and mail_state of
+ * changes.php): which conversation in which mailbox, whom the answer goes to
+ * and who of the customer's copies it leaves out, who holds it for somebody
+ * away; and why an answer proposed earlier is no longer sent.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+/**
+ * A proposed answer's items with what it was proposed on: the conversation's
+ * name and mailbox, the address it goes to, the copies it leaves out and the
+ * newest mail there was. A conversation with no address (WhatsApp, SMS) is
+ * refused, a draft too: it could never be sent.
+ *
+ * @param array   $viewer the person who asked
+ * @param array[] $list   name, from, to
+ * @return array list, error
+ */
+function ws_change_mail_reply_fill($viewer, $list)
+{
+    foreach ($list as $i => $item) {
+        if ($item['name'] !== 'conversation_id') {
+            continue;
+        }
+
+        $form = ws_mail_answer_form($viewer, (int) $item['to']);
+
+        // The other reasons are the kind's own check's: a mailbox that cannot
+        // send yet still keeps a draft.
+        if (!$form['ok']) {
+            return array('list' => $list, 'error' => ($form['error'] === 'no_customer') ? ws_ai_wk_answer_refusal('no_customer') : '');
+        }
+
+        $record = ws_change_record('mail_state', (int) $item['to']);
+        $list[$i]['seen'] = array(
+            'to'     => (string) $form['to'],
+            'mail'   => (int) $form['seen'],
+            'label'  => (string) ($record['__label'] ?? ''),
+            'box'    => (string) $form['box']['name'],
+            'others' => array_values((array) $form['others']),
+        );
+    }
+
+    return array('list' => $list, 'error' => '');
+}
+
+/**
+ * Why an answer proposed earlier is not sent: it would go to another address
+ * than the card showed, the customer wrote again, or somebody answered. A
+ * draft is kept all the same, since its writer reads the conversation before
+ * sending it, and one proposed without what it was proposed on is not asked.
+ *
+ * @param array   $viewer
+ * @param array[] $fields the proposal's items
+ * @return string '' when it stands
+ */
+function ws_change_mail_reply_moved($viewer, $fields)
+{
+    $values = array_column($fields, 'to', 'name');
+    $seen = (array) (array_column($fields, 'seen', 'name')['conversation_id'] ?? array());
+    $target = (!empty($values['send']) && isset($seen['to'], $seen['mail'])) ? ws_mail_reply_target($viewer, (int) ($values['conversation_id'] ?? 0)) : null;
+
+    if (!$target || !$target['ok']) {
+        return '';
+    }
+
+    $newer = db_item("SELECT direction FROM ws_mail_items
+        WHERE conversation_id = '" . (int) $values['conversation_id'] . "' AND id > '" . (int) $seen['mail'] . "' AND send_state <> 'failed'
+            AND " . ws_mail_drafts_excluded_sql() . ' AND NOT ' . ws_mail_auto_reply_sql() . '
+        ORDER BY id DESC LIMIT 1');
+
+    return ws_change_mail_reply_moved_text($seen, (string) $target['conversation']['customer_email'], is_array($newer) ? (string) ($newer['direction'] ?? '') : '');
+}
+
+/**
+ * The sentence of ws_change_mail_reply_moved(). It stands where a whole
+ * channel reads it, so it names no address and no word of the mail. Pure.
+ *
+ * @param array  $seen  to, mail
+ * @param string $to    the address it would go to now
+ * @param string $newer the direction of the newest mail since, '' for none
+ * @return string
+ */
+function ws_change_mail_reply_moved_text($seen, $to, $newer)
+{
+    if (strcasecmp((string) $seen['to'], (string) $to) !== 0) {
+        return lang('The customer\'s address changed after this answer was proposed, so it was not sent.');
+    }
+
+    if ((string) $newer === '') {
+        return '';
+    }
+
+    return ((string) $newer === 'in')
+        ? lang('The customer wrote again after this answer was proposed, so it was not sent. Read the new e-mail and ask for the answer again.')
+        : lang('This conversation was answered after this answer was proposed, so it was not sent.');
+}
