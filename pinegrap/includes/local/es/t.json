@@ -16610,6 +16610,7 @@
     "Turn a file into a page.": "Convierta un archivo en una página.",
     "Turn a line into a task with Ctrl+Shift+T and give it a due date.": "Convierta una línea en una tarea con Ctrl+Mayús+T y póngale una fecha límite.",
     "Turn a message into a task with /gorev. The Planning Board shows who does what on which day and warns about clashes.": "Convierta un mensaje en una tarea con /gorev. El Tablero de planificación muestra quién hace qué cada día y advierte de los conflictos.",
+    "Turn a message into a task with /task. The Planning Board shows who does what on which day and warns about clashes.": "Convierta un mensaje en una tarea con /task. El Tablero de planificación muestra quién hace qué cada día y advierte de los conflictos.",
     "Turn camera off": "Apagar la cámara",
     "Turn camera on": "Encender la cámara",
     "Turn comments on": "Activar los comentarios",

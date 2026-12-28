@@ -16669,6 +16669,7 @@
     "Turn a file into a page.": "Bir dosyayı sayfaya dönüştürün.",
     "Turn a line into a task with Ctrl+Shift+T and give it a due date.": "Ctrl+Shift+T ile bir satırı göreve çevirin ve ona bir son tarih verin.",
     "Turn a message into a task with /gorev. The Planning Board shows who does what on which day and warns about clashes.": "/gorev ile mesajı göreve çevirin. Planlama Panosu kimin hangi gün ne yaptığını gösterir ve çakışmaları uyarır.",
+    "Turn a message into a task with /task. The Planning Board shows who does what on which day and warns about clashes.": "/görev ile mesajı göreve çevirin. Planlama Panosu kimin hangi gün ne yaptığını gösterir ve çakışmaları uyarır.",
     "Turn camera off": "Kamerayı kapat",
     "Turn camera on": "Kamerayı aç",
     "Turn comments on": "Yorumları aç",
