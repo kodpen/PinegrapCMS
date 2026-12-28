@@ -153,10 +153,43 @@ function erp_bank_csv_split($lines, $separator = '')
 
     $rows = array();
     foreach ($lines as $line) {
-        $rows[] = array_map('trim', erp_bank_csv_cells($line, $separator));
+        $rows[] = array_map('erp_bank_plain_cell', erp_bank_csv_cells($line, $separator));
     }
 
     return $rows;
+}
+
+/**
+ * A cell without the blanks around it; one that is a date or an amount and
+ * nothing more also with the digits 0-9, whatever script it is written in
+ * (٢٣/٠٩/٢٠٢٦, ۱٬۲۵۰٫۵۰, ２０２６), and without the marks that turn the
+ * reading direction. Any other text keeps the characters the bank wrote.
+ *
+ * @param string $text
+ * @return string
+ */
+function erp_bank_plain_cell($text)
+{
+    $text = trim((string) $text);
+
+    // Arabic and Persian digits, full-width characters, direction marks.
+    if ((strlen($text) > 120) || (preg_match('/\xD9[\xA0-\xAC]|\xDB[\xB0-\xB9]|\xEF\xBC|\xE2\x80[\x8E\x8F\xAA-\xAE]|\xE2\x81[\xA6-\xA9]|\xD8\x9C/', $text) !== 1)) {
+        return $text;
+    }
+
+    require_once(__DIR__ . '/bank_guess.php');
+
+    $plain = strtr(pg_full_width_plain($text), array(
+        '٠' => '0', '١' => '1', '٢' => '2', '٣' => '3', '٤' => '4', '٥' => '5', '٦' => '6', '٧' => '7', '٨' => '8', '٩' => '9',
+        '۰' => '0', '۱' => '1', '۲' => '2', '۳' => '3', '۴' => '4', '۵' => '5', '۶' => '6', '۷' => '7', '۸' => '8', '۹' => '9',
+        '٫' => '.', '٬' => ',',
+    ));
+    $plain = trim((string) preg_replace('/[\x{061C}\x{200E}\x{200F}\x{202A}-\x{202E}\x{2066}-\x{2069}]/u', '', $plain));
+
+    // 家賃９月 is a text, though as short as a currency's name; ５００円 is not.
+    $worded = (preg_match('/(?![円圓元원])[\p{Han}\p{Hiragana}\p{Katakana}\p{Hangul}]/u', $plain) === 1);
+
+    return (erp_bank_cell_is_date($plain) || (!$worded && erp_bank_cell_is_money($plain))) ? $plain : $text;
 }
 
 /**
@@ -289,7 +322,7 @@ function erp_bank_csv_joined($lines)
         for ($more = 1; ($more <= 20) && isset($lines[$at + $more]) && erp_bank_csv_ends_quoted($line, $separator); $more++) {
             $next = $lines[$at + $more];
 
-            $first = trim(erp_bank_csv_cells($next, $separator)[0]);
+            $first = erp_bank_plain_cell(erp_bank_csv_cells($next, $separator)[0]);
 
             // 02.10.2026" is the end of the text, 02.10.2026 the next movement.
             if ((strpos($next, $separator) !== false) && (substr($first, -1) !== '"') && (erp_bank_date($first) !== '')) {
@@ -412,7 +445,7 @@ function erp_bank_csv_separator($lines)
         $movements = 0;
 
         foreach ($sample as $line) {
-            $cells = erp_bank_csv_cells($line, $candidate);
+            $cells = array_map('erp_bank_plain_cell', erp_bank_csv_cells($line, $candidate));
             $width = count($cells);
 
             if ($width > 1) {
@@ -505,7 +538,7 @@ function erp_bank_read_spreadsheet($path, $extension, $sheet = 0)
         $cells = array();
 
         foreach ($row as $cell) {
-            $cells[] = trim(erp_bank_xls_cell($cell));
+            $cells[] = erp_bank_plain_cell(erp_bank_xls_cell($cell));
         }
 
         if (implode('', $cells) === '') {

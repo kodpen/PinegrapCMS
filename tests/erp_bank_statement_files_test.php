@@ -208,3 +208,20 @@ function test_erp_bank_files_lakh_grouping()
 		pg_assert_same($text === '12,34', erp_bank_cell_is_money($text), $text);
 	}
 }
+
+function test_erp_bank_files_digits_of_other_scripts()
+{
+	$csv = "Date;Description;Amount;Balance\n٢٣/٠٩/٢٠٢٦;Rent ١٠٤٢;-١٬٢٥٠٫٠٠;٨٬٧٥٠٫٠٠\n٢٤/٠٩/٢٠٢٦;٥ boxes;۲۰۰٫۵۰;۸٬۹۵۰٫۵۰";
+	pg_assert_same(array('2026-09-23 -125000 Rent ١٠٤٢', '2026-09-24 20050 ٥ boxes'), erp_bank_files_test_read($csv));
+
+	$csv = "Date,Description,Amount,Balance\n2026年9月23日,家賃,-80000.00,120000.00\n2026年10月1日,利息,５０．２５,120050.25";
+	pg_assert_same(array('2026-09-23 -8000000 家賃', '2026-10-01 5025 利息'), erp_bank_files_test_read($csv));
+
+	foreach (array('٢٣/٠٩/٢٠٢٦' => '23/09/2026', "\u{200F}-۱٬۲۵۰٫۵۰\u{200E}" => '-1,250.50', '２０２６／０９／２３' => '2026/09/23', "\u{200E}1.250,00 TL" => '1.250,00 TL',
+		'Rent ١٠٤٢' => 'Rent ١٠٤٢', '٠٥٣٢١٢٣٤٥٦٧' => '٠٥٣٢١٢٣٤٥٦٧', '家賃９月' => '家賃９月', '５００円' => '500円', '1.250,00' => '1.250,00', '' => '') as $text => $plain) {
+		pg_assert_same($plain, erp_bank_plain_cell((string) $text), (string) $text);
+	}
+
+	pg_assert_same(array('2026-09-23', '2026-09-23', '2026-09-23', ''), array_map('erp_bank_date', array('2026年9月23日', '2026年09月23日 14:05', '2026년 9월 23일', '2026年9月23日 家賃')));
+	pg_assert_contains('erp_bank_plain_cell(', implode('', preg_grep('/erp_bank_xls_cell\(\$cell\)/', file(PG_FUNCTIONS_DIR . '/includes/erp/bank_import.php'))), 'a workbook too');
+}
