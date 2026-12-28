@@ -6,7 +6,7 @@ module: page_trouble
 
 ## What is counted?
 - Owner (2026-12-27): in today's click table, three new kinds of row, no new table. `page_click_daily.kind` takes `rage`, `dead`, `left` (11.0.448; the table's own step holds them too).
-- `rage`: three clicks on one element within a second. `dead`: a click on something that is no link, button or field and that changed nothing within a second. `left`: a form left after a field was filled, by the last field filled: its label, never its value. A field sent by its number is named where the rows are read (`page-trouble-field-names.md`).
+- `rage`: three clicks on one element within a second. `dead`: a click on something that is no link, button or field and that changed nothing within a second. `left`: a form left after a field was filled, by the last field filled: its label, never its value.
 - `role` says what the element is: link, button, `image` (address and alt), `title` (a heading), `text`, `field` (its form's address in `url`). A dead link or button is one an empty layer over it took the click of.
 - Each element once a page view and kind, so its share of the views never passes 1.
 
