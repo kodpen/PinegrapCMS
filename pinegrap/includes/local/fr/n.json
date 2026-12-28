@@ -4014,7 +4014,7 @@
     "Not sent": "Non envoyé",
     "Not sent from {var:1}: {var:2}": "Non envoyé depuis {var:1} : {var:2}",
     "Not sent to an address": "Non envoyé à une adresse",
-    "Not sent yet": "Pas encore expédié",
+    "Not sent yet": "Pas encore envoyé",
     "Not sent yet, so there is nothing to come back. Do not send these goods; refund them on the order's screen, or cancel the order when the buyer keeps nothing of it.": "Pas encore envoyé ; il n’y a donc rien à récupérer. N’envoyez pas cette marchandise ; remboursez-la sur l’écran de la commande, ou annulez la commande si l’acheteur n’en garde rien.",
     "Not sent yet: the recipient is kept": "Pas encore envoyé : le destinataire est conservé",
     "Not sent. It is switched on under {var:1}.": "Non envoyé. Cela s’active sous {var:1}.",

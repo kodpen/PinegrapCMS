@@ -1551,7 +1551,7 @@
     "Boxes and tins filled the morning you collect them: a present, or breakfast for the family.": "Des boîtes et coffrets remplis le matin du retrait : un cadeau, ou le petit-déjeuner de la famille.",
     "Boxes chosen": "Blocs choisis",
     "Boxes not reached: {var:1}.": "Blocs non atteints : {var:1}.",
-    "Boxes placed again": "Cadres replacés",
+    "Boxes placed again": "Blocs replacés",
     "Boxes settled": "Cadres fixés",
     "Boxes that call an outside address the owner before knew: {var:1}": "Blocs qui appellent une adresse extérieure que connaissait l’ancien propriétaire : {var:1}",
     "Boxes that read do read; a box that sends, writes or calls does nothing. A Wait is passed. Nothing is kept.": "Les blocs qui lisent lisent vraiment ; un bloc qui envoie, écrit ou appelle ne fait rien. Une attente est passée. Rien n’est conservé.",
