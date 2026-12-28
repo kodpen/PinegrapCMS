@@ -61,6 +61,7 @@ function pg_privacy_export_sections()
         'order_proofs'       => lang('Proofs of order lines'),
         'gift_cards'         => lang('Gift cards'),
         'subscriptions'      => lang('Subscriptions'),
+        'private_access'     => lang('Private Content Access'),
         'event_tickets'      => lang('Event tickets'),
         'cart_quotes'        => lang('Cart quotes'),
         'form_submissions'   => lang('Form submissions'),
@@ -129,6 +130,42 @@ function pg_privacy_export_subscriptions_sql(array $user_ids, array $order_ids)
             . (pg_schema_has('subscriptions', 'address_book_id') ? ', address_book_id' : '')
             . (pg_schema_has('subscriptions', 'line_answers') ? ', quantity, line_answers' : '') . "
         FROM subscriptions WHERE " . $where . " ORDER BY id";
+}
+
+/**
+ * The statement reading the private folders a person's accounts may open.
+ * Pure.
+ *
+ * @param int[] $user_ids
+ * @return string  '' when there is no account
+ */
+function pg_privacy_export_access_sql(array $user_ids)
+{
+    $where = _pg_privacy_export_in('aclfolder_user', array_map('intval', $user_ids));
+
+    return ($where === '') ? '' : "SELECT aclfolder.aclfolder_user AS user_id, aclfolder.aclfolder_folder AS folder_id, folder.folder_name,
+            aclfolder.aclfolder_rights AS access, aclfolder.expiration_date AS last_day
+        FROM aclfolder INNER JOIN folder ON folder.folder_id = aclfolder.aclfolder_folder
+        WHERE " . $where . " AND (aclfolder.aclfolder_rights > 0) ORDER BY folder.folder_name, aclfolder.aclfolder_folder, aclfolder.aclfolder_user";
+}
+
+/**
+ * Those rows as the file writes them: the right in a word, and an empty last
+ * day for access that does not end. Pure.
+ *
+ * @param array $rows
+ * @return array
+ */
+function pg_privacy_export_access_rows(array $rows)
+{
+    $rights = array(1 => 'view', 2 => 'edit');
+
+    foreach ($rows as $index => $row) {
+        $rows[$index]['access'] = $rights[(int) $row['access']] ?? (string) $row['access'];
+        $rows[$index]['last_day'] = (strncmp((string) $row['last_day'], '0000', 4) === 0) ? '' : (string) $row['last_day'];
+    }
+
+    return $rows;
 }
 
 /**
@@ -1172,6 +1209,10 @@ function pg_privacy_export_collect(array $found, $operator_id = 0, $sent_to = ''
     if ($subscriptions_sql !== '') {
         $sections['subscriptions'] = _pg_privacy_export_select($subscriptions_sql, array(1));
     }
+
+    // The private folders their accounts may open, bought or given by staff.
+    $sections['private_access'] = _pg_privacy_export_select(pg_privacy_export_access_sql($user_ids), $user_ids);
+    $sections['private_access']['rows'] = pg_privacy_export_access_rows($sections['private_access']['rows']);
 
     // Event tickets of the person's orders: what each is for, its state and
     // check-in time. The code opens the door, so neither it nor its salt or
