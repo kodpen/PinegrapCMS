@@ -80,3 +80,22 @@ function test_order_proof_panel_file_is_an_attachment()
 		pg_assert_contains("VALUES (?, ?, ?, ?, ?, ?, '0', '1', UNIX_TIMESTAMP())", $source, $function);
 	}
 }
+
+function test_order_proof_panel_takes_no_heic_photo()
+{
+	$file = tempnam(sys_get_temp_dir(), 'pgop');
+	$refusal = function ($name, $bytes) use ($file) {
+		file_put_contents($file, $bytes);
+
+		return pg_order_proof_panel_file_refusal(array('name' => $name, 'tmp_name' => $file, 'error' => UPLOAD_ERR_OK, 'size' => strlen($bytes)), 0, array('id' => 1));
+	};
+	$heic = pack('N', 24) . 'ftypheic' . "\0\0\0\0mif1heic" . str_repeat("\0", 40);
+
+	pg_assert_same(pg_image_heic_refusal('image.jpg'), $refusal('image.jpg', $heic), 'an iPhone photo named as a JPEG');
+	pg_assert_same(pg_image_heic_refusal('IMG_1.HEIC'), $refusal('IMG_1.HEIC', $heic));
+	pg_assert_same('', $refusal('cake.jpg', "\xFF\xD8\xFF\xE0" . str_repeat('x', 40)));
+	pg_assert_same('', $refusal('card.pdf', '%PDF-1.4'));
+	unlink($file);
+
+	pg_assert_contains('pg_order_proof_panel_heic_refusal($name, pg_file_reader_path($name))', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_proof_panel.php'), 'a file picked from Files as well');
+}

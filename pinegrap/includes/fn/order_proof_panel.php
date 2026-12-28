@@ -432,6 +432,21 @@ function pg_order_proof_panel_uploaded($upload)
 }
 
 /**
+ * A phone's HEIC photo, under its own name or as "image.jpg": most browsers
+ * show nothing of it, and nobody approves what they cannot see.
+ *
+ * @param string $name
+ * @param string $path the bytes, '' for none
+ * @return string a sentence for the person, '' for any other file
+ */
+function pg_order_proof_panel_heic_refusal($name, $path)
+{
+    $named = in_array(strtolower((string) pathinfo((string) $name, PATHINFO_EXTENSION)), array('heic', 'heif'), true);
+
+    return ($named || (($path !== '') && pg_image_file_heic($path))) ? pg_image_heic_refusal($name) : '';
+}
+
+/**
  * Why the file given cannot be a proof's, '' for nothing. Writes nothing.
  *
  * @param mixed $upload  as pg_order_proof_panel_file()
@@ -442,7 +457,9 @@ function pg_order_proof_panel_uploaded($upload)
 function pg_order_proof_panel_file_refusal($upload, $file_id, array $user)
 {
     if (pg_order_proof_panel_uploaded($upload)) {
-        return pg_pfu_file_refusal($upload, pg_pfu_rule_clean(array()), pg_upload_limits()['file_max']);
+        $refusal = pg_pfu_file_refusal($upload, pg_pfu_rule_clean(array()), pg_upload_limits()['file_max']);
+
+        return ($refusal === '') ? pg_order_proof_panel_heic_refusal((string) ($upload['name'] ?? ''), (string) ($upload['tmp_name'] ?? '')) : $refusal;
     }
 
     if ((int) $file_id <= 0) {
@@ -460,7 +477,8 @@ function pg_order_proof_panel_file_refusal($upload, $file_id, array $user)
         return lang('You may not open this file, so it cannot be sent.');
     }
 
-    return pg_upload_name_blocked($name) ? lang(array('string' => '{var:1} cannot be uploaded: this type of file is not accepted.', 'vars' => array($name))) : '';
+    return pg_upload_name_blocked($name) ? lang(array('string' => '{var:1} cannot be uploaded: this type of file is not accepted.', 'vars' => array($name)))
+        : pg_order_proof_panel_heic_refusal($name, pg_file_reader_path($name));
 }
 
 /**
