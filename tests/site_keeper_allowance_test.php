@@ -128,7 +128,7 @@ require $pg_dir . '/includes/fn/ai_quota.php';
 require $pg_dir . '/includes/workspace/site_keeper_allowance.php';
 eval(implode("\n", array(pg_test_function_text('includes/workspace/assist_jobs.php', 'ws_assist_turn_verdict'), pg_test_function_text('includes/workspace/assist_jobs.php', 'ws_assist_tokens_spent'),
 	str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_new_records.php');", '', pg_test_function_text('includes/workspace/assist_jobs.php', 'ws_assist_turn_ends')),
-	pg_test_function_text('includes/workspace/assist_jobs.php', 'ws_assist_apply_at_once'), str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');", '', pg_test_function_text('includes/workspace/assist_jobs.php', 'ws_assist_tool_run')),
+	pg_test_function_text('includes/workspace/assist_jobs.php', 'ws_assist_apply_at_once'), str_replace(array("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');", "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_rehearsal.php');"), '', pg_test_function_text('includes/workspace/assist_jobs.php', 'ws_assist_tool_run')),
 	pg_test_function_text('includes/workspace/site_keeper_gate.php', 'ws_keeper_job_is'), pg_test_function_text('includes/workspace/site_keeper_gate.php', 'ws_keeper_call_refused'),
 	pg_test_function_text('includes/workspace/assist_card.php', 'ws_assist_card_stop_reason'))));
 function quota($limit, $used, $resets) { pg_ai_quota_kept(array('enabled' => true, 'limit' => $limit, 'used' => $used, 'resets_at' => $resets, 'checked' => $GLOBALS['noon'])); }
@@ -478,12 +478,12 @@ function test_site_keeper_allowance_counts_on_nobody()
 		function ws_assist_site_settings() { return array("ai_share" => 50); }
 		eval(pg_test_function_text("includes/workspace/assistant_use.php", "ws_assistant_use_sql") . pg_test_function_text("includes/workspace/assist_site.php", "ws_assist_site_ai_share_spent") . pg_test_function_text("includes/workspace/assist_site.php", "ws_assist_site_ai_spent"));
 		function ws_proposal_where() { return "1 = 1"; }
-		job(time(), 700, array("tokens_in" => 700)); job(time(), 40, array(), array("assist_job_id" => 0, "requested_by" => 7));
+		job(time(), 700, array("tokens_in" => 700)); job(time(), 700, array("actor_id" => 7, "trial" => 1, "node_id" => "~k9", "tokens_in" => 700)); job(time(), 700, array("actor_id" => 7, "trial" => 1, "node_id" => "~9")); job(time(), 40, array(), array("assist_job_id" => 0, "requested_by" => 7));
 		$out["people"] = array_column(db_items(ws_assistant_use_sql(time() - 100, time() + 100, true)), "tokens", "requested_by");
 		$out["flows"] = ws_assist_site_ai_spent(); job(time(), 700, array("actor_id" => 7, "tokens_in" => 700)); $out["person"] = ws_assist_site_ai_spent();');
 
 	if ($out !== null) {
-		pg_assert_same(array(7 => 40), array_map('intval', $out['people']));
+		pg_assert_same(array(7 => 740), array_map('intval', $out['people']), 'a rehearsal is the person\'s who started it, a box\'s trial is not');
 		pg_assert_same(array(false, true), array($out['flows'], $out['person']));
 	}
 }
