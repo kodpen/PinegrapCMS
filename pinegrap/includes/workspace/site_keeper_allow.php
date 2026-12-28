@@ -164,7 +164,6 @@ function ws_keeper_allow_facts_html($viewer, $duty, $acts)
         . $row(lang('Read outside the site'), h(implode(', ', array_merge($outside, $duty['web']))))
         . $row(lang('What I propose, and you decide'), $named($proposes))
         . (($acts !== null) ? $row($acts ? lang('What I do by myself') : lang('What I change'), $acts ? $named($acts) : h($proposes ? lang('Nothing by myself.') : lang('Nothing. I only look and tell you.'))) : '')
-        . ((($acts !== null) && !empty($duty['template'])) ? ws_keeper_page_fact($duty, $row) : '')
         . $row(lang('How I tell you'), h(($duty['report'] === 'at_once') ? lang('By e-mail at once') : lang('In the summary by e-mail')))
         . '</dl>';
 }

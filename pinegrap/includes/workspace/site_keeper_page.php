@@ -622,18 +622,22 @@ function ws_keeper_page_called($page_id)
 }
 
 /**
- * The page a duty's new pages are copies of and their folder, among the facts
+ * The page a duty's new pages are copies of and their folder, under the facts
  * of a permission that stands.
  *
- * @param array    $duty ws_keeper_duty(), one with a template
- * @param callable $row  label, HTML => a row
- * @return string HTML
+ * @param array $duty ws_keeper_duty()
+ * @return string HTML, '' for a duty without a template
  */
-function ws_keeper_page_fact($duty, $row)
+function ws_keeper_page_fact($duty)
 {
+    if (empty($duty['template'])) {
+        return '';
+    }
+
     $folder = db_value("SELECT folder_name FROM folder WHERE folder_id = '" . (int) ($duty['scope']['page_new']['folder'] ?? 0) . "'");
 
-    return $row(lang('Template page'), h(ws_keeper_page_called($duty['template']))) . $row(lang('Folder of new pages'), h((string) $folder));
+    return '<dl class="ws-keeper-facts"><div class="ws-keeper-fact"><dt>' . h(lang('Template page')) . '</dt><dd>' . h(ws_keeper_page_called($duty['template'])) . '</dd></div>'
+        . '<div class="ws-keeper-fact"><dt>' . h(lang('Folder of new pages')) . '</dt><dd>' . h((string) $folder) . '</dd></div></dl>';
 }
 
 /**
