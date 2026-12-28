@@ -522,7 +522,8 @@ function pg_privacy_thread_notes(array $threads)
  *
  * @param array $scope pg_privacy_erase_scope()
  * @param int   $now
- * @return array[] id, start_at, service, staff
+ * @return array[] id, start_at, service, staff, deposit
+ *                 (pg_privacy_erase_booking_deposit())
  */
 function pg_privacy_erase_coming_bookings(array $scope, $now)
 {
@@ -541,17 +542,51 @@ function pg_privacy_erase_coming_bookings(array $scope, $now)
     $staff = pg_booking_agenda_staff();
     $services = array_column((array) db_items("SELECT id, name FROM booking_services"), 'name', 'id');
     $out = array();
+    $rows = (array) db_items("SELECT id, start_at, service_id, staff_id, status" . (pg_booking_deposit_ready() ? ', order_id, paid_at' : '') . "
+        FROM bookings WHERE (" . $where . ") AND " . pg_booking_erase_cancel_where($now) . " ORDER BY start_at, id");
 
-    foreach ((array) db_items("SELECT id, start_at, service_id, staff_id FROM bookings WHERE (" . $where . ") AND " . pg_booking_erase_cancel_where($now) . " ORDER BY start_at, id") as $row) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_deposit_pay.php');
+
+    foreach (pg_booking_deposit_rows($rows) as $row) {
         $out[] = array(
             'id'       => (int) $row['id'],
             'start_at' => (int) $row['start_at'],
             'service'  => (string) ($services[$row['service_id']] ?? ''),
             'staff'    => (string) pg_booking_agenda_staff_label($staff, (int) $row['staff_id']),
+            'deposit'  => pg_privacy_erase_booking_deposit($row),
         );
     }
 
     return $out;
+}
+
+/**
+ * The deposit of a booking the erasure cancels, when the site still holds
+ * some of its money. Pure.
+ *
+ * @param array $row bookings row as pg_booking_deposit_rows() returns it
+ * @return array order_id and text, array() when nothing is held
+ */
+function pg_privacy_erase_booking_deposit(array $row)
+{
+    $view = pg_booking_deposit_view($row);
+    $held = in_array($view['state'], array('paid', 'refund', 'partly'), true)
+        || (($view['state'] === 'cancelled') && ((int) ($view['back']['paid'] ?? 0) > (int) ($view['back']['back'] ?? 0)));
+
+    return !$held ? array() : array(
+        'order_id' => $view['order_id'],
+        'text'     => pg_booking_deposit_words($view) . (($view['order_number'] !== '') ? ' · #' . $view['order_number'] : ''),
+    );
+}
+
+/**
+ * What the erasure does with the deposits of the bookings it cancels.
+ *
+ * @return string
+ */
+function pg_privacy_erase_deposit_words()
+{
+    return lang('The deposits paid for these bookings are not given back by the erasure. Refund what is owed from the order before the erasure: afterwards the order no longer says whose money it is.');
 }
 
 /**
@@ -570,12 +605,18 @@ function pg_privacy_erase_bookings_card(array $bookings, $done)
     }
 
     $rows = '';
+    $words = lang('Their times open again for others. The person gets no e-mail about it; the staff is told in the notifications.');
+
+    if (array_filter(array_column($bookings, 'deposit'))) {
+        $words .= ' ' . pg_privacy_erase_deposit_words();
+    }
 
     foreach ($bookings as $booking) {
+        $deposit = empty($booking['deposit']) ? '' : '<div class="pg-text-meta"><a href="view_order.php?id=' . (int) $booking['deposit']['order_id'] . '" class="pg-link-body-emphasis">' . h($booking['deposit']['text']) . '</a></div>';
         $rows .= '
                             <tr>
                                 <td><a href="edit_booking.php?id=' . (int) $booking['id'] . '" class="pg-link-body-emphasis">' . h(pg_booking_agenda_time($booking['start_at'], true)) . '</a></td>
-                                <td class="text-break">' . h($booking['service']) . '<div class="pg-text-meta">' . h($booking['staff']) . '</div></td>
+                                <td class="text-break">' . h($booking['service']) . '<div class="pg-text-meta">' . h($booking['staff']) . '</div>' . $deposit . '</td>
                             </tr>';
     }
 
@@ -597,6 +638,6 @@ function pg_privacy_erase_bookings_card(array $bookings, $done)
                         </tbody>
                     </table>
                 </div>
-                <div class="card-body pg-text-meta">' . h(lang('Their times open again for others. The person gets no e-mail about it; the staff is told in the notifications.')) . '</div>
+                <div class="card-body pg-text-meta">' . h($words) . '</div>
             </div>';
 }

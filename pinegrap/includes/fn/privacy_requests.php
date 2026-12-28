@@ -1373,7 +1373,11 @@ function _pg_privacy_request_gather_notes(array $gathered)
     $lines = array_values(array_filter(pg_privacy_thread_notes((array) ($gathered['threads'] ?? array())), 'strlen'));
 
     foreach ((array) ($gathered['bookings'] ?? array()) as $booking) {
-        $lines[] = lang(array('string' => 'A coming booking will be cancelled: {var:1}', 'vars' => array(implode(' · ', array_filter(array(pg_booking_agenda_time($booking['start_at'], true), $booking['service'], $booking['staff']), 'strlen')))));
+        $lines[] = lang(array('string' => 'A coming booking will be cancelled: {var:1}', 'vars' => array(implode(' · ', array_filter(array(pg_booking_agenda_time($booking['start_at'], true), $booking['service'], $booking['staff'], (string) ($booking['deposit']['text'] ?? '')), 'strlen')))));
+    }
+
+    if (array_filter(array_column((array) ($gathered['bookings'] ?? array()), 'deposit'))) {
+        $lines[] = pg_privacy_erase_deposit_words();
     }
 
     if (!empty($gathered['coming'])) {
