@@ -492,6 +492,13 @@ function ws_conversation_write($viewer, $request, $set, $all = false)
         return ws_conversation_missing();
     }
 
+    // Written on a part the list no longer shows, it would be said to be
+    // done and be seen nowhere. The part a conversation of now goes on from
+    // is still written: that one takes its name and its pin over.
+    if (ws_conversation_later($viewer, $newest['era'])) {
+        return array('status' => 'error', 'message' => ws_conversation_continued_text());
+    }
+
     foreach ($all ? $parts : array($newest) as $part) {
         db("UPDATE ws_channel_eras SET " . $set . " WHERE id = '" . (int) $part['era'] . "' AND channel_id = '" . (int) $part['talk'] . "'");
     }

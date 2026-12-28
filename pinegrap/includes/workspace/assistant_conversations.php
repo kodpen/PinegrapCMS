@@ -480,6 +480,30 @@ function ws_conversation_rows($viewer, $chains)
 }
 
 /**
+ * Whether a later kept part of this person's goes on from a kept one: the
+ * list shows that later one, under its own key.
+ *
+ * @param array $viewer
+ * @param int   $era_id
+ * @return bool
+ */
+function ws_conversation_later($viewer, $era_id)
+{
+    return ws_conversations_linked()
+        && ((int) db_value("SELECT COUNT(*) FROM ws_channel_eras later INNER JOIN ws_channels c ON c.id = later.channel_id AND c.kind = 'assistant' AND c.created_by = '" . (int) $viewer['id'] . "' WHERE later.continues_id = '" . (int) $era_id . "'") > 0);
+}
+
+/**
+ * The refusal of a kept part that was gone on with since, in another window.
+ *
+ * @return string
+ */
+function ws_conversation_continued_text()
+{
+    return lang('This conversation was continued already. Open Conversations again to find where it stands.');
+}
+
+/**
  * The name of a conversation: the one its newest named part was given, else
  * the words it began with, so that it keeps them while it is gone on with.
  * Pure.

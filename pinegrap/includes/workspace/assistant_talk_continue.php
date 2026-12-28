@@ -440,9 +440,9 @@ function ws_conversation_continue_in($viewer, $talk_id, $newest)
         }
     } elseif ((int) $talk['era_continues'] === $from) {
         return '';
-    } elseif (((int) db_value("SELECT COUNT(*) FROM ws_channel_eras later INNER JOIN ws_channels c ON c.id = later.channel_id AND c.kind = 'assistant' AND c.created_by = '" . (int) $viewer['id'] . "' WHERE later.continues_id = '" . $from . "'") > 0)
+    } elseif (ws_conversation_later($viewer, $from)
         || ((int) db_value("SELECT COUNT(*) FROM ws_channels WHERE kind = 'assistant' AND created_by = '" . (int) $viewer['id'] . "' AND era_continues = '" . $from . "'") > 0)) {
-        return lang('This conversation was continued already. Open Conversations again to find where it stands.');
+        return ws_conversation_continued_text();
     }
 
     $away = ws_talk_new($viewer, $talk);

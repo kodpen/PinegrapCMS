@@ -415,6 +415,33 @@ PHP
 		'emptied' => 'Ship Order 1042 for @Zoë', 'found' => array(array(), true)), $run);
 }
 
+function test_assistant_conversations_view_a_part_gone_on_with_since_takes_no_name_or_pin()
+{
+	$run = assistant_conversations_test_search(<<<'PHP'
+$write = function ($key) use ($five) { return array_map(function ($answer) { return array($answer['status'], $answer['message'] ?? ''); }, array(
+	ws_conversation_rename($five, array('key' => $key, 'title' => 'Late')), ws_conversation_pin($five, array('key' => $key, 'pinned' => 1)))); };
+$rows = function () { return db_items('SELECT id, title, pinned_at FROM ws_channel_eras ORDER BY id'); };
+$before = $rows();
+$out = array('hidden' => $write('1'), 'same' => $before === $rows());
+// What the conversation of now goes on from still takes both: they are handed on.
+ws_conversation_continue($five, array('key' => '3'));
+$out['open'] = $write('3');
+$out['now'] = ws_conversation($five, 'now-7')['title'];
+echo json_encode($out);
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	$since = array('error', 'This conversation was continued already. Open Conversations again to find where it stands.');
+	pg_assert_same(array($since, $since), $run['hidden']);
+	pg_assert_same(true, $run['same'], 'nothing is written on a row no list shows');
+	pg_assert_same(array(array('success', ''), array('success', '')), $run['open']);
+	pg_assert_same('Late', $run['now']);
+}
+
 function test_assistant_conversations_view_a_line_shows_what_its_reader_may_see_today()
 {
 	$run = assistant_conversations_test_view(<<<'PHP'
