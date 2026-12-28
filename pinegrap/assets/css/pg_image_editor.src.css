@@ -231,12 +231,22 @@
   white-space: nowrap;
 }
 
-/* A medium window (a tablet, 834 px) has no room for the size beside the
-   name: the name was squeezed to nothing and the size ran under Undo and
-   Redo. The foot bar below the stage shows the same size there. */
-@media (min-width: 600px) and (max-width: 991.98px) and (min-height: 500px) {
-  .pgie .pg-doc-head-meta {
+/* What the bar gives up where its row is too short (fitHead()), in this
+   order: the size, which the foot bar below the stage shows too; the state's
+   words, read out still, their dot and title staying; the words of the
+   slot's buttons, their glyph and name staying. */
+@media (min-width: 640px) {
+  .pgie .pgie-top--nosize .pg-doc-head-meta,
+  .pgie .pgie-top--glyphs .pg-doc-head-slot .pgie-vlabel {
     display: none;
+  }
+
+  .pgie .pgie-top--nostate .pg-doc-head-state-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 }
 

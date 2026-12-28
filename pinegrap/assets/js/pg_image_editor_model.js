@@ -1251,6 +1251,20 @@
         return true;
     }
 
+    // Whether letters are typed into the focused element, which then keeps the
+    // letter keys, Ctrl+Z and a paste: a text field or an edited text. A
+    // slider, a check box, a colour or a button takes none, so there they
+    // stay the editor's. A list is no text field: onKey() leaves it its keys.
+    // info: { tag, type, editable }.
+    var UNTYPED = /^(range|checkbox|radio|button|submit|reset|image|file|color)$/;
+
+    function typesIn(info) {
+        var tag = String((info && info.tag) || '').toUpperCase();
+
+        return !!info && (!!info.editable || (tag === 'TEXTAREA')
+            || ((tag === 'INPUT') && !UNTYPED.test(String(info.type || '').toLowerCase())));
+    }
+
     // Where the focus goes back after the panel is drawn again: the index in
     // the new panel's focusable controls of the one that had it, or -1 when
     // it is gone (the stage takes the focus then). before and after list
@@ -22206,7 +22220,7 @@
         DUO_READY: DUO_READY, duoPair: duoPair, duoReady: duoReady,
         newId: newId, corners: corners, bounds: bounds, drawnBounds: drawnBounds, local: local, hitLayer: hitLayer, layersInBox: layersInBox, insideBox: insideBox, resizeBox: resizeBox, angleTo: angleTo,
         align: align, distribute: distribute, snapBox: snapBox, reorder: reorder, pressSelects: pressSelects,
-        ownsKey: ownsKey, focusMatch: focusMatch, panelTitle: panelTitle, helpAnchor: helpAnchor
+        ownsKey: ownsKey, typesIn: typesIn, focusMatch: focusMatch, panelTitle: panelTitle, helpAnchor: helpAnchor
     };
 
     // A name taken twice would hide a function: the model refuses to load,

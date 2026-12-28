@@ -114618,6 +114618,8 @@ const StyleDesigner = (function () {
         var t = e.target;
         if (/^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName) || t.isContentEditable) return false;
         if (t.closest && t.closest('#sd-proto, .sd-bp-bar.sd-bp-proto, .cm-editor')) return false;
+        // The Artifact Canvas over the designer answers with its own list.
+        if (document.querySelector('.pgie-dialog[open]')) return false;
         e.preventDefault();
         openShortcutsModal();
         return true;
