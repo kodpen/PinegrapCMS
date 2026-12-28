@@ -703,7 +703,8 @@ function ws_flow_form_answer_fields_of($page_ids)
  *
  * @param array[] $rows form_fields rows in the form's order
  * @return array[] field id => id, name, label, type, kind (number for a number), several, html,
- *                 reference (what it points at, pg_submitted_form_reference_kinds(), null for nothing)
+ *                 reference (what it points at, pg_submitted_form_reference_kinds(), null for nothing),
+ *                 earlier (the values its options had before), other (the texts of its "Other" option)
  */
 function ws_flow_form_answer_fields_pick($rows)
 {
@@ -733,6 +734,7 @@ function ws_flow_form_answer_fields_pick($rows)
         }
 
         $seen[$shown] = true;
+        $other = pg_cf_field_other($row);
         $design = function_exists('pg_cf_field_kind') ? (string) (pg_cf_field_kind($row)['is'] ?? '') : '';
 
         $out[(int) $row['id']] = array(
@@ -745,6 +747,8 @@ function ws_flow_form_answer_fields_pick($rows)
             'html'    => ((string) $row['type'] === 'text area') && ((int) ($row['wysiwyg'] ?? 0) === 1),
             'reference' => (in_array($kind, array('reference', 'product', 'page'), true) && (pg_coll_field_kind($kind, (string) $row['type']) !== ''))
                 ? array('kind' => $kind, 'reference_page_id' => (int) ($row['reference_page_id'] ?? 0)) : null,
+            'earlier' => array_map('strval', array_keys(pg_cf_option_earlier($row))),
+            'other'   => ($other !== null) ? pg_cf_other_labels($other) : array(),
         );
     }
 
@@ -795,7 +799,8 @@ function ws_flow_form_answer_rows($form_id)
 /**
  * An answer as the text it fills in: a date as Y-m-d, a date and time as
  * Y-m-d H:i, a time as H:i, a formatted text as plain text with the whole
- * address of each link, several choices as "A, B".
+ * address of each link, several choices as "A, B". Words given before the
+ * field became a date or a time stay as they are.
  *
  * @param array    $field  ws_flow_form_answer_fields()
  * @param string[] $values its stored values
@@ -811,9 +816,13 @@ function ws_flow_form_answer_text($field, $values)
         $value = trim(str_replace("\r\n", "\n", (string) $value));
 
         if (in_array($field['type'], array('date', 'date and time'), true)) {
-            $value = (strpos($value, '0000-00-00') === 0) ? '' : substr($value, 0, ($field['type'] === 'date') ? 10 : 16);
+            $value = (strpos($value, '0000-00-00') === 0) ? '' : $value;
+
+            if (preg_match('/^\d{4}-\d{2}-\d{2}(?: \d{2}:\d{2}(?::\d{2})?)?$/D', $value)) {
+                $value = substr($value, 0, ($field['type'] === 'date') ? 10 : 16);
+            }
         } elseif ($field['type'] === 'time') {
-            $value = substr($value, 0, 5);
+            $value = preg_match('/^\d{2}:\d{2}:\d{2}$/D', $value) ? substr($value, 0, 5) : $value;
         } elseif (!empty($field['html'])) {
             $value = pg_form_rich_answer_text($value);
         }
@@ -1062,14 +1071,16 @@ function ws_flow_form_answer_link_check($columns, $cells)
 
 /**
  * Several choices, kept as "A, B", as a list again: by the field's own
- * choices, the longest first, so one with a comma in it stays whole; what
- * is none of them ends at the next comma and space. Pure.
+ * choices, the longest first, so one with a comma in it stays whole, as does
+ * the text typed beside "Other"; what is none of them ends at the next comma
+ * and space. Pure.
  *
  * @param string   $text
  * @param string[] $choices the field's choices
+ * @param string[] $others  the texts of its "Other" option
  * @return string[]
  */
-function ws_flow_form_answer_items($text, $choices)
+function ws_flow_form_answer_items($text, $choices, $others = array())
 {
     $out = array();
     $text = (string) $text;
@@ -1089,7 +1100,7 @@ function ws_flow_form_answer_items($text, $choices)
             }
         }
 
-        $item = $item ?? explode(', ', $text, 2)[0];
+        $item = $item ?? pg_cf_other_leading($others, $text, $choices) ?? explode(', ', $text, 2)[0];
         $out[] = trim($item);
         $text = (string) substr($text, strlen($item) + 2);
     }
@@ -1167,7 +1178,7 @@ function ws_flow_form_answer_cell($column, $field, $text, $choices = array())
             return ($tick !== null) ? $tick : (($field['type'] === 'check box') ? true : $text);
 
         case 'list':
-            $items = !empty($field['several']) ? ws_flow_form_answer_items($text, $choices)
+            $items = !empty($field['several']) ? ws_flow_form_answer_items($text, $choices, $field['other'] ?? array())
                 : (($field['type'] === 'text area') ? array_values(array_filter(array_map('trim', explode("\n", $text)), 'strlen')) : array($text));
 
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_import.php');
@@ -1233,7 +1244,7 @@ function ws_flow_form_answers_put($action, $config, $values, $graph)
         }
 
         $choices = (((string) $column['type'] === 'list') && !empty($field['several']))
-            ? (array) db_values("SELECT value FROM form_field_options WHERE form_field_id = '" . $field_id . "'") : array();
+            ? array_merge((array) db_values("SELECT value FROM form_field_options WHERE form_field_id = '" . $field_id . "'"), $field['earlier']) : array();
         $cell = ws_flow_form_answer_cell($column, $field, ws_step_value_of($match, $values), $choices);
         $check = ws_wtable_cell_check($column, $cell);
 

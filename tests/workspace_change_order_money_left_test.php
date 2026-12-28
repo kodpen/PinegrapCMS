@@ -162,8 +162,9 @@ function test_order_money_left_goes_with_every_way_a_change_is_written()
 	pg_assert_contains('ws_order_money_notice(', $write);
 	pg_assert_true(strpos($write, 'ws_order_money_notice(') > strpos($write, 'process_order_cancellation('), 'once the order is cancelled');
 	pg_assert_contains('ws_change_notice_lines($done)', pg_test_function_source('ws_change_apply'));
-	pg_assert_contains('ws_order_money_state_told($change)', pg_test_function_source('ws_talk_card'));
-	pg_assert_contains('ws_order_money_state_told($change)', pg_test_function_source('ws_ai_card_change_whole'));
+	pg_assert_contains('ws_order_money_state_told($change)', pg_test_function_source('ws_talk_card_state'));
+	pg_assert_contains('ws_talk_card_state($change)', pg_test_function_source('ws_talk_card'));
+	pg_assert_contains('ws_talk_card_state($change)', pg_test_function_source('ws_ai_card_change_whole'));
 }
 
 // An application without the order's scope is told hidden, and no amount.

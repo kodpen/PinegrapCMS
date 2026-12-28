@@ -487,7 +487,8 @@ function erp_order_flow_state($order_id)
         $step['state'] = 'ready';
         $step['action'] = 'waybill';
         $step['reason'] = lang('The note takes the order\'s items, its first recipient and the carrier recorded on the order.')
-            . ((is_array($delivery['units']) && ($delivery['units']['offered'] < $delivery['units']['left']))
+            . ((is_array($delivery['units']) && $delivery['units']['waits']) ? ' ' . erp_waybill_units_waits_text($delivery['units']) : '')
+            . ((is_array($delivery['units']) && !$delivery['units']['waits'] && ($delivery['units']['offered'] < $delivery['units']['left']))
                 ? ' ' . lang(array('string' => 'Recorded as sent: {var:1} of {var:2}. The note lists those.', 'vars' => array(erp_quantity_text($delivery['units']['offered']), erp_quantity_text($delivery['units']['left'])))) : '');
         $step['links'][] = array('label' => lang('Write it on the form'), 'url' => is_array($invoice) ? ('add_erp_waybill.php?invoice_id=' . (int) $invoice['id']) : ('add_erp_waybill.php?order_id=' . $order_id));
     }

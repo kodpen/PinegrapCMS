@@ -197,7 +197,7 @@ function pg_check_in_list_place(array $ticket)
 
 /**
  * A page of the list, each ticket as the door reads it on the pick's date,
- * with its guest's name and how many places of its reservation came.
+ * with its guest's name, how many places of its reservation came and its kind.
  *
  * @param array $pick
  * @param array $ask  show, q, limit, and after_id (the last ticket drawn, 0
@@ -222,7 +222,7 @@ function pg_check_in_list(array $pick, array $ask = array())
     $more = count($tickets) > $limit;
     $tickets = pg_check_in_series_overlay(pg_check_in_with_names(array_slice($tickets, 0, $limit)), $pick);
 
-    return array('tickets' => pg_check_in_with_came($tickets, $pick), 'more' => $more);
+    return array('tickets' => pg_check_in_with_kinds(pg_check_in_with_came($tickets, $pick)), 'more' => $more);
 }
 
 /**
@@ -275,6 +275,73 @@ function pg_check_in_with_came(array $tickets, array $pick)
         $tickets[$i]['came'] = (int) ($line['came'] ?? 0);
         $entry = pg_check_in_day_entry($pick, (int) $ticket['calendar_event_id']);
         $tickets[$i]['entry'] = ($entry === null) ? '' : pg_check_in_day_entry_label($entry);
+    }
+
+    return $tickets;
+}
+
+/**
+ * Adds to each ticket the kind it is, where its event sells several: a
+ * reservation of a pitch and of the levy beside it is a line each, and
+ * without the kind both read "ticket 1 of 2". One query for the lines, none
+ * on a date whose event sells one product.
+ *
+ * @param array $tickets
+ * @return array the tickets with kind, '' where the event has one product
+ */
+function pg_check_in_with_kinds(array $tickets)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_form.php');
+
+    $event_ids = array_values(array_unique(array_filter(array_map('intval', array_column($tickets, 'calendar_event_id')))));
+    $several = array();
+
+    // The events' rows are read at once.
+    pg_event_ticket_kind_rows($event_ids);
+
+    foreach ($event_ids as $event_id) {
+        $several[$event_id] = pg_event_ticket_form_on($event_id);
+    }
+
+    $line_ids = array();
+
+    foreach ($tickets as $ticket) {
+        if (!empty($several[(int) $ticket['calendar_event_id']])) {
+            $line_ids[(int) $ticket['order_item_id']] = true;
+        }
+    }
+
+    $titles = array();
+
+    if ($line_ids) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+
+        foreach (pg_check_in_rows(
+            "SELECT order_items.id, " . pg_order_line_name_sql() . " AS title
+            FROM order_items
+            LEFT JOIN products ON products.id = order_items.product_id
+            WHERE order_items.id IN (" . implode(',', array_fill(0, count($line_ids), '?')) . ")",
+            array_keys($line_ids)) as $row) {
+            $titles[(int) $row['id']] = (string) $row['title'];
+        }
+    }
+
+    return pg_check_in_kinds_named($tickets, $several, $titles);
+}
+
+/**
+ * The tickets with the name of their kind. Pure.
+ *
+ * @param array $tickets
+ * @param array $several event id => whether it sells several kinds
+ * @param array $titles  order line id => its product's name
+ * @return array
+ */
+function pg_check_in_kinds_named(array $tickets, array $several, array $titles)
+{
+    foreach ($tickets as $i => $ticket) {
+        $tickets[$i]['kind'] = empty($several[(int) $ticket['calendar_event_id']]) ? '' : trim((string) ($titles[(int) $ticket['order_item_id']] ?? ''));
     }
 
     return $tickets;
@@ -412,7 +479,7 @@ function pg_check_in_awaiting_text($ticket)
  *
  * @param array $ticket a ticket of pg_check_in_list()
  * @return array id, line (tickets of one line change their "came" together),
- *               name, of (booked by, ticket 1 of 2, the order), came ('' for
+ *               name, of (booked by, the kind, ticket 1 of 2, the order), came ('' for
  *               a reservation of one place), entry (its hour, '' but on
  *               a day), state, pill, tone, note,
  *               awaiting (pg_check_in_awaiting_text()), move (whether
@@ -432,6 +499,7 @@ function pg_check_in_row_out(array $ticket)
         'name'  => ($name !== '') ? $name : lang('No name'),
         'of'    => pg_check_in_detail_join(array(
             ($booked_by !== '') ? lang(array('string' => 'Booked by {var:1}', 'vars' => array($booked_by))) : '',
+            (string) ($ticket['kind'] ?? ''),
             pg_check_in_ticket_of($ticket),
             lang(array('string' => 'Order #{var:1}', 'vars' => array((string) ($ticket['order_number'] ?? '')))),
         )),
@@ -460,7 +528,8 @@ function pg_check_in_row_out(array $ticket)
  */
 function pg_check_in_row_now(array $ticket, array $pick, $answer = '')
 {
-    $row = pg_check_in_row_out(pg_check_in_with_came(array($ticket), $pick)[0]);
+    $ticket = pg_check_in_with_came(array($ticket), $pick)[0];
+    $row = pg_check_in_row_out(isset($ticket['kind']) ? $ticket : pg_check_in_with_kinds(array($ticket))[0]);
 
     return ($answer === 'used') ? array('pill' => lang('Already checked in'), 'tone' => 'amber') + $row : $row;
 }
@@ -585,6 +654,7 @@ function pg_check_in_export_row(array $ticket, $day = false)
         ($used && ((int) $ticket['used_at'] > 0)) ? pg_csv_export_time((int) $ticket['used_at']) : '',
         $used ? (string) ($ticket['used_by_name'] ?? '') : '',
         pg_check_in_awaiting_text($ticket),
+        (string) ($ticket['kind'] ?? ''),
     );
 
     return $day ? array_merge(array((string) ($ticket['entry'] ?? '')), $cells) : $cells;
@@ -596,7 +666,7 @@ function pg_check_in_export_row(array $ticket, $day = false)
  */
 function pg_check_in_export_headings($day = false)
 {
-    $headings = array(lang('Guest'), lang('Booked by'), lang('Order'), lang('Ticket'), lang('Tickets'), lang('Status'), lang('Checked in at'), lang('Checked in by'), lang('Payment'));
+    $headings = array(lang('Guest'), lang('Booked by'), lang('Order'), lang('Ticket'), lang('Tickets'), lang('Status'), lang('Checked in at'), lang('Checked in by'), lang('Payment'), lang('Kind of ticket'));
 
     return $day ? array_merge(array(lang('Entry time')), $headings) : $headings;
 }

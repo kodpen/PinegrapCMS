@@ -255,5 +255,8 @@ function test_workspace_flow_web_start_refusals()
 	$receive = pg_test_function_source('ws_flow_web_receive');
 
 	pg_assert_true(substr_count($receive, "header('Retry-After: 60')") >= 2, 'the flow\'s own 429 says when to try again');
-	pg_assert_contains("(\$_GET['key'] !== '')", $receive);
+	pg_assert_contains('ws_flow_web_given_key($_GET, $_SERVER)', $receive);
+	pg_assert_same('a', ws_flow_web_given_key(array('key' => 'a'), array('HTTP_X_FLOW_KEY' => 'b')), 'the address first');
+	pg_assert_same('b', ws_flow_web_given_key(array('key' => ''), array('HTTP_X_FLOW_KEY' => 'b')), 'an empty key does not hide the header');
+	pg_assert_same(null, ws_flow_web_given_key(array(), array()));
 }

@@ -197,7 +197,7 @@ function test_erp_bank_read_file_ods()
 			pg_assert_same('', $read['error'], $name . ' read');
 			pg_assert_same(array(
 				array('Tarih', 'Açıklama', '', 'Tutar'),
-				array('2026-09-23', 'Fatura 1042', '', '1250'),
+				array('2026-09-23', 'Fatura 1042', '', '1250 TRY'),
 				array('2026-09-24 14:30', 'Kira', '', '-800.50'),
 			), $read['rows'], $name . ' rows from the heading on, columns kept in place');
 		}

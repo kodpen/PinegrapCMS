@@ -98,9 +98,10 @@ function pg_customer_value_order_amount($order)
  *
  * @param string $table         the orders table's name or alias
  * @param bool   $has_refunded  orders.refunded_amount exists
+ * @param bool|null $has_returned  as pg_customer_value_order_back_sql() takes it
  * @return string  SQL
  */
-function pg_customer_value_order_amount_sql($table, $has_refunded)
+function pg_customer_value_order_amount_sql($table, $has_refunded, $has_returned = null)
 {
     $table = (string) preg_replace('/[^a-z0-9_]/i', '', (string) $table);
 
@@ -111,13 +112,52 @@ function pg_customer_value_order_amount_sql($table, $has_refunded)
         return $revenue;
     }
 
-    return '(CAST(' . $revenue . ' AS SIGNED) - ' . pg_customer_value_order_refunded_sql($table, true) . ')';
+    return '(CAST(' . $revenue . ' AS SIGNED) - GREATEST(0, LEAST(CAST(' . $table . '.total AS SIGNED), CAST('
+        . pg_customer_value_order_back_sql($table, true, $has_returned) . ' AS SIGNED))))';
 }
 
 /**
- * The part of an order's total that was refunded, in SQL: what
- * pg_customer_value_order_amount_sql() leaves out of it, never more than the
- * total, in the order's own units. Pure.
+ * What came off an order after it was placed, in SQL: the money refunded or
+ * what its return invoices credit, whichever is more. Goods given back on an
+ * order nobody has paid yet (on account, cash on delivery) return no money,
+ * only the invoice falls; of a paid order both name the same goods. The part
+ * of a return that paid an exchange stays with this order, as the exchange
+ * counts without it (pg_order_revenue()). Read as refunded_amount
+ * it is what pg_customer_value_order_counts() and
+ * pg_customer_value_order_amount() take off.
+ *
+ * @param string    $table         the orders table's name or alias
+ * @param bool      $has_refunded  orders.refunded_amount exists
+ * @param bool|null $has_returned  the ERP's return invoices exist, read when null
+ * @return string  SQL, in the order's own units
+ */
+function pg_customer_value_order_back_sql($table, $has_refunded, $has_returned = null)
+{
+    $table = (string) preg_replace('/[^a-z0-9_]/i', '', (string) $table);
+    $refunded = $has_refunded ? 'COALESCE(' . $table . '.refunded_amount, 0)' : '0';
+
+    if ($has_returned === null) {
+        $has_returned = pg_schema_has('orders', 'erp_invoice_id') && pg_schema_has('erp_invoices', 'parent_invoice_id');
+    }
+
+    if (!$has_returned) {
+        return $refunded;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/cash_on_delivery.php');
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+
+    $returned = 'CAST(' . pg_order_erp_returned_amount_sql($table) . ' AS SIGNED)'
+        . (pg_order_return_paid_ready() ? ' - CAST(' . pg_order_exchanged_away_sql($table . '.id', 1) . ' AS SIGNED)' : '');
+
+    return 'CASE WHEN ' . $table . '.erp_invoice_id > 0 THEN GREATEST(' . $refunded . ', ' . $returned . ') ELSE ' . $refunded . ' END';
+}
+
+/**
+ * The part of an order's total that was refunded, in SQL: the money that
+ * went back, without goods only credited on a return invoice
+ * (pg_customer_value_order_back_sql()), never more than the total, in the order's own units. Pure.
  *
  * @param string $table         the orders table's name or alias
  * @param bool   $has_refunded  orders.refunded_amount exists
@@ -752,23 +792,28 @@ function pg_customer_value_summary()
  * The read of one page of orders after the place ($date, $id), in date
  * order on the order_date index, up to the pass's start; an order with no
  * date is left out, as the pass's total leaves it. A column the site
- * does not have yet reads as its default. Pure.
+ * does not have yet reads as its default. refunded_amount is read with what
+ * the return invoices credit (pg_customer_value_order_back_sql()). Pure when
+ * $returned is given.
  *
  * @param int   $until
  * @param int   $date
  * @param int   $id
  * @param int   $limit
  * @param array $present  the optional columns the orders table has
+ * @param bool|null $returned  as pg_customer_value_order_back_sql() takes it
  * @return array  array(sql, params)
  */
-function pg_customer_value_page_query($until, $date, $id, $limit, $present)
+function pg_customer_value_page_query($until, $date, $id, $limit, $present, $returned = null)
 {
-    $optional = array('follows_kind' => "''", 'return_paid' => '0', 'refunded_amount' => '0', 'type' => "'online'", 'cancelled_at' => 'NULL', 'charged_currency' => "''", 'charged_rate' => '0');
+    $optional = array('follows_kind' => "''", 'return_paid' => '0', 'type' => "'online'", 'cancelled_at' => 'NULL', 'charged_currency' => "''", 'charged_rate' => '0');
     $columns = array('id', 'order_date', 'order_number', 'billing_email_address', 'contact_id', 'total', 'currency_code', 'status');
 
     foreach ($optional as $column => $default) {
         $columns[] = in_array($column, $present, true) ? $column : $default . ' AS ' . $column;
     }
+
+    $columns[] = pg_customer_value_order_back_sql('orders', in_array('refunded_amount', $present, true), $returned) . ' AS refunded_amount';
 
     $sql = 'SELECT ' . implode(', ', $columns) . ' FROM orders'
         . " WHERE (status IN ('complete', 'exported')) AND (order_date > 0) AND (order_date <= ?)"

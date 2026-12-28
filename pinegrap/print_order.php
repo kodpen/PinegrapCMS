@@ -456,16 +456,17 @@ if ($payment_method != '') {
                 </div>';
         }
         
+        // A renewal's order keeps neither: the card was given at the first order.
         $output_credit_debit_card_information =
-            '<div class="row" >
+            (((string) $card_type !== '') ? '<div class="row" >
                 <span class="translateable col fg-secondary">' . lang('Card Type') . ':</span>
                 <span class="col text-end">' . h($card_type) . '</span>
-            </div>
-            ' . $cardholder_row . '
+            </div>' : '') . '
+            ' . $cardholder_row . (((string) $card_number !== '') ? '
             <div class="row" >
                 <span class="translateable col fg-secondary">' . lang('Card Number') . ':</span>
                 <span class="col text-end">' . h($card_number) . '</span>
-            </div>
+            </div>' : '') . '
             ' . $expiration_row . '
             ' . $card_verification_number_row;
         

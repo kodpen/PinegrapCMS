@@ -391,8 +391,9 @@ function pg_form_payment_order_language($language, $at)
 
 /**
  * Writes a one-line fee order from pg_form_payment_order_columns(): the
- * incomplete order with a new reference code and its order_items line. A
- * booking's deposit order is written the same way.
+ * incomplete order with a new reference code, its order_items line and, for a
+ * gift card, the card's recipient. A booking's deposit order is written the
+ * same way.
  *
  * @param  array|null $columns order, item
  * @return int the order's id, 0 when none was written
@@ -425,6 +426,26 @@ function pg_form_payment_order_insert($columns)
 
     db_q("INSERT INTO order_items (" . implode(', ', array_keys($item)) . ")
         VALUES (" . implode(', ', array_fill(0, count($item), '?')) . ")", array_values($item)) or output_error('Query failed.');
+
+    // Read before the next query, which sets it back to 0.
+    $item_id = (int) mysqli_insert_id(db::$con);
+
+    // A gift card is mailed from its recipient row, which the checkout's form
+    // writes. A fee asks for no recipient: the code goes to whoever pays it.
+    if ((int) db_value("SELECT gift_card FROM products WHERE id = '" . (int) $item['product_id'] . "' LIMIT 1") === 1) {
+        $card = array(
+            'order_id'                => $order_id,
+            'order_item_id'           => $item_id,
+            'quantity_number'         => 1,
+            'from_name'               => mb_substr(trim(($order['billing_first_name'] ?? '') . ' ' . ($order['billing_last_name'] ?? '')), 0, 100),
+            'recipient_email_address' => (string) ($order['billing_email_address'] ?? ''),
+            'message'                 => '',
+            'delivery_date'           => '0000-00-00',
+        );
+
+        db_q("INSERT INTO order_item_gift_cards (" . implode(', ', array_keys($card)) . ")
+            VALUES (" . implode(', ', array_fill(0, count($card), '?')) . ")", array_values($card)) or output_error('Query failed.');
+    }
 
     return $order_id;
 }

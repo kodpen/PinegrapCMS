@@ -46,8 +46,9 @@ function pg_catalog_search_best(array $items)
 
 /**
  * What a list of catalog items asks for each of them, read together: the
- * address names, and the groups and products get_price_range() reads for a
- * product group.
+ * address names, the groups and products get_price_range() reads for a
+ * product group, and what the products' prices ask for
+ * (pg_market_prices_read()).
  *
  * @param array $items rows with type ('product group' or 'product') and id
  * @return array addresses (type => id => address name) and groups
@@ -73,6 +74,8 @@ function pg_catalog_items_read(array $items)
     if ($ids['product group']) {
         $read['groups'] = _pg_sw_search_groups_read(array_keys($ids['product group']));
     }
+
+    pg_market_prices_read($items);
 
     return $read;
 }

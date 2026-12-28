@@ -208,7 +208,10 @@ function test_erp_bank_side_remembered_is_tried()
 	$pair = array('amount' => -1, 'debit' => 3, 'credit' => 2, 'sign' => '', 'balance' => 4) + $stored;
 	$rows = erp_bank_side_test_rows("Date;Description;Debit;Credit;Balance\n23.09.2026;One;;100,00;1.100,00\n24.09.2026;Two;30,00;;1.070,00");
 	$screen = erp_bank_screen_mapping($pair, $rows);
-	pg_assert_same(array(true, 2, 3), array($screen['refit'], $screen['debit'], $screen['credit']));
+	pg_assert_same(array(true, 2, 3), array($screen['reread'], $screen['debit'], $screen['credit']), 'by its headings');
+	$rows[0] = array('Date', 'Description', 'One', 'Two', 'Balance');
+	$screen = erp_bank_screen_mapping($pair, $rows);
+	pg_assert_same(array(true, false, 2, 3), array($screen['refit'], $screen['reread'], $screen['debit'], $screen['credit']), 'by the balance');
 }
 
 function test_erp_bank_side_dates()

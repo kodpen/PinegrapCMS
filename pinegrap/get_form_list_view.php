@@ -2561,20 +2561,21 @@ function get_form_list_view($properties) {
             }
         }
         
-        // The star rating is an order of its own terms and join, as in the
-        // designed list. Without a detail page it gives none.
-        $rating_orders = array();
+        // The star rating and the number of likes are orders of their own
+        // terms and join, as in the designed list. Without a detail page they
+        // give none.
+        $counted_orders = array();
         $order_by_types = array(1 => $order_by_1_type, 2 => $order_by_2_type, 3 => $order_by_3_type);
 
         foreach (array(1 => $order_by_1, 2 => $order_by_2, 3 => $order_by_3) as $level => $order_by) {
-            if ($order_by !== 'comment_rating_average') {
+            if (!is_string($order_by) || !isset(pg_form_list_view_counted_orders()[$order_by])) {
                 continue;
             }
 
-            $rating_order = pg_sw_counter_order($order_by, (strpos((string) $order_by_types[$level], 'descending') === 0) ? 'DESC' : 'ASC', $form_item_view_page_id, null, false, 'rating_' . $level);
+            $counted_order = pg_sw_counter_order($order_by, (strpos((string) $order_by_types[$level], 'descending') === 0) ? 'DESC' : 'ASC', $form_item_view_page_id, null, false, 'rating_' . $level);
 
-            if ($rating_order) {
-                $rating_orders[$level] = $rating_order;
+            if ($counted_order) {
+                $counted_orders[$level] = $counted_order;
             } elseif ($level == 1) {
                 $order_by_1 = '';
             } elseif ($level == 2) {
@@ -2688,7 +2689,7 @@ function get_form_list_view($properties) {
                             }
                         }
 
-                        $sql_order_by .= isset($rating_orders[1]) ? $rating_orders[1]['sql'] : ($sql_name . " " . $sql_order_by_type);
+                        $sql_order_by .= isset($counted_orders[1]) ? $counted_orders[1]['sql'] : ($sql_name . " " . $sql_order_by_type);
                     }
                 }
                 
@@ -2784,7 +2785,7 @@ function get_form_list_view($properties) {
                         }
                     }
                     
-                    $sql_order_by .= isset($rating_orders[2]) ? $rating_orders[2]['sql'] : ($sql_name . " " . $sql_order_by_type);
+                    $sql_order_by .= isset($counted_orders[2]) ? $counted_orders[2]['sql'] : ($sql_name . " " . $sql_order_by_type);
                 }
                 
                 // if there is at least one more order by, then prepare comma
@@ -2879,15 +2880,15 @@ function get_form_list_view($properties) {
                         }
                     }
                     
-                    $sql_order_by .= isset($rating_orders[3]) ? $rating_orders[3]['sql'] : ($sql_name . " " . $sql_order_by_type);
+                    $sql_order_by .= isset($counted_orders[3]) ? $counted_orders[3]['sql'] : ($sql_name . " " . $sql_order_by_type);
                 }
             }
         }
 
         $sql_join_for_select = "";
 
-        foreach ($rating_orders as $rating_order) {
-            $sql_join_for_select .= $rating_order['join'] . "\n";
+        foreach ($counted_orders as $counted_order) {
+            $sql_join_for_select .= $counted_order['join'] . "\n";
         }
 
         // if a submitter join is required, then add join
@@ -3004,8 +3005,8 @@ function get_form_list_view($properties) {
             $number_of_results_for_this_page = $number_of_results - (($page_number - 1) * $maximum_number_of_results_per_page);
         }
         
-        if (isset($rating_orders[1])) {
-            $sql_order_by .= ', ' . $rating_orders[1]['last'];
+        if (isset($counted_orders[1]) && ($counted_orders[1]['last'] !== '')) {
+            $sql_order_by .= ', ' . $counted_orders[1]['last'];
         }
 
         // The record id breaks ties between records sharing a sort value, so

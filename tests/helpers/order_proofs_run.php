@@ -82,9 +82,13 @@ require_once(__DIR__ . '/function_text.php');
 \pg_test_functions_define(array(
 	'includes/fn/order_list.php' => array('pg_order_line_refunded_sql', 'pg_order_line_returned_sql'),
 	'includes/fn/units_to_send.php' => array('pg_shipment_left_shop_sql'),
+	'includes/fn/order_follow_counts.php' => array('pg_order_gave_sql'),
 ), 'PgOrderProofs');
 
-eval('namespace PgOrderProofs; ' . preg_replace('/^<\?php/', '', str_replace("\r\n", "\n", preg_replace('/^\s*require_once\(.*(order_list|units_to_send)\.php.*$/m', '', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs.php')))));
+// Asked for with function_exists(), which reads the global name.
+eval('function pg_booking_deposit_ready() { return true; }');
+
+eval('namespace PgOrderProofs; ' . preg_replace('/^<\?php/', '', str_replace("\r\n", "\n", preg_replace('/^\s*require_once\(.*(order_list|units_to_send|order_follow_counts)\.php.*$/m', '', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs.php')))));
 
 // Product 1 is marked, 2 is not, 3 is an unmarked set of which 1 is a part.
 // Order 10 holds one of each of 1 and 2, 11 only the unmarked one, 12 is
@@ -94,7 +98,7 @@ db::$con = new \PDO('sqlite::memory:');
 db::$con->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
 
 foreach (array(
-	"CREATE TABLE orders (id INTEGER PRIMARY KEY, status TEXT, order_number INT, reference_code TEXT, billing_email_address TEXT DEFAULT 'ada@example.test', billing_first_name TEXT DEFAULT 'Ada', type TEXT DEFAULT 'online', last_modified_timestamp INT DEFAULT 0)",
+	"CREATE TABLE orders (id INTEGER PRIMARY KEY, status TEXT, order_number INT, reference_code TEXT, billing_email_address TEXT DEFAULT 'ada@example.test', billing_first_name TEXT DEFAULT 'Ada', type TEXT DEFAULT 'online', follows_kind TEXT DEFAULT '', last_modified_timestamp INT DEFAULT 0)",
 	"CREATE TABLE products (id INTEGER PRIMARY KEY, proof_required INT)",
 	"CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT DEFAULT 0, product_id INT, saved_for_later INT DEFAULT 0, proof_required INT DEFAULT 0, quantity INT DEFAULT 1, shipped_quantity INT DEFAULT 0, show_shipped_quantity INT DEFAULT 0)",
 	"CREATE TABLE ship_tos (id INTEGER PRIMARY KEY, order_id INT, ship_date TEXT DEFAULT '0000-00-00')",
@@ -103,6 +107,7 @@ foreach (array(
 	"CREATE TABLE order_returns (id INTEGER PRIMARY KEY, order_id INT, refunded_at INT DEFAULT 0)",
 	"CREATE TABLE order_return_items (id INTEGER PRIMARY KEY, return_id INT, order_item_id INT, quantity INT)",
 	"CREATE TABLE files (id INTEGER PRIMARY KEY, name TEXT)",
+	"CREATE TABLE bookings (id INTEGER PRIMARY KEY, order_id INT, status TEXT, end_at INT)",
 	"CREATE TABLE order_item_proofs (id INTEGER PRIMARY KEY, order_id INT, order_item_id INT, version INT, file_id INT, note TEXT, status TEXT, sent_by INT DEFAULT 0, sent_at INT DEFAULT 0, answered_by INT DEFAULT 0, answer_name TEXT DEFAULT '', answer_note TEXT, answered_at INT DEFAULT 0, reminded_at INT DEFAULT 0, reminders INT DEFAULT 0, updated_at INT DEFAULT 0, UNIQUE (order_item_id, version))",
 	"INSERT INTO products VALUES (1, 1), (2, 0), (3, 0)",
 	"INSERT INTO orders (id, status, order_number, reference_code) VALUES (10, 'complete', 1010, 'R10'), (11, 'exported', 1011, 'R11'), (12, 'cancelled', 1012, 'R12'), (13, 'incomplete', 0, 'R13'), (14, 'complete', 1014, 'R14'), (15, 'complete', 1015, 'R15'), (16, 'complete', 1016, 'R16'), (17, 'complete', 1017, 'R17')",
@@ -237,6 +242,20 @@ db::$con->exec("INSERT INTO order_items (id, order_id, product_id) VALUES (191, 
 pg_order_proof_mark_lines(19);
 $result['copy'] = array($line(19, 191), $line(19, 192));
 
+// Orders that follow another: an exchange is new goods, one sent again is
+// goods that had left, so their proof was answered.
+foreach (array(20 => 'exchange', 21 => 'resend_wrong', 22 => 'resend_lost') as $id => $kind) {
+	db::$con->exec("INSERT INTO orders (id, status, order_number, reference_code, follows_kind) VALUES (" . $id . ", 'complete', " . (1000 + $id) . ", 'R" . $id . "', '" . $kind . "')");
+	db::$con->exec("INSERT INTO order_items (id, order_id, product_id) VALUES (" . $id . "1, " . $id . ", 2)");
+	pg_order_proof_mark_lines($id);
+	$result['follows'][$kind] = array($line($id, $id . '1'), pg_order_proof_notify_staff($id));
+}
+
+// Staff may still ask the buyer about goods sent again.
+pg_order_proof_send(211, 1, '', 7, $now);
+$result['follows']['asked'] = $line(21, 211);
+db::$bell = array();
+
 // What has been sent or given back waits for nobody. Every line is marked;
 // the word is what the shop knows of it.
 $story = function ($id, $type, $line, $more) use ($marks) {
@@ -269,6 +288,12 @@ $stories = array(
 	'refunded in part' => array('online', '2, 0, 0', array('refund 1')),
 	'one sent, one refunded' => array('online', '2, 1, 1', array('refund 1')),
 	'a counter sale returned' => array('local', '2, 0, 0', array('return 2')),
+	'a deposit of a booking ahead' => array('online', '1, 0, 0', array('booking confirmed ahead')),
+	'a deposit of a request ahead' => array('online', '1, 0, 0', array('booking requested ahead')),
+	'a deposit of a booking that is over' => array('online', '1, 0, 0', array('booking confirmed over')),
+	'a deposit kept of a cancelled booking' => array('online', '1, 0, 0', array('booking cancelled ahead')),
+	'a deposit kept of a no-show' => array('online', '1, 0, 0', array('booking no_show over')),
+	'a deposit of a booking marked done' => array('online', '1, 0, 0', array('booking done ahead')),
 );
 $story_id = 30;
 
@@ -283,6 +308,8 @@ foreach ($stories as $word => $told) {
 			$more[] = $dated($story_id);
 		} elseif ($part[0] === 'refund') {
 			$more[] = "INSERT INTO order_refunds (order_id, notes) VALUES (" . $story_id . ", 'lines:" . $story_id . "1=" . $part[1] . "')";
+		} elseif ($part[0] === 'booking') {
+			$more[] = "INSERT INTO bookings (order_id, status, end_at) VALUES (" . $story_id . ", '" . $part[1] . "', " . (time() + (($part[2] === 'over') ? -60 : 86400)) . ")";
 		} elseif ($part[0] === 'return') {
 			$more[] = "INSERT INTO order_returns (id, order_id, refunded_at) VALUES (" . $story_id . ", " . $story_id . ", 5)";
 			$more[] = "INSERT INTO order_return_items (return_id, order_item_id, quantity) VALUES (" . $story_id . ", " . $story_id . "1, " . $part[1] . ")";

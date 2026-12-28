@@ -574,6 +574,48 @@ function pg_order_line_answers_save($order_id, $order_item_id, $piece, array $po
 }
 
 /**
+ * The state of a line's proof, read after its answers were saved.
+ *
+ * @param int $order_id
+ * @param int $order_item_id
+ * @return string pg_order_proof_states(), '' for a line that asks for none
+ */
+function pg_order_line_answers_proof_state($order_id, $order_item_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs.php');
+
+    $orders = pg_order_proofs_of_orders((int) $order_id);
+
+    return (string) ($orders[(int) $order_id]['lines'][(int) $order_item_id]['state'] ?? '');
+}
+
+/**
+ * What a save says on View Order. A proof the customer looks at or approved
+ * shows the answers of its day, so staff are told to send a new version; one
+ * the customer wants changed is made anew without a word. Pure.
+ *
+ * @param int    $changed how many answers the save changed
+ * @param string $proof   pg_order_line_answers_proof_state()
+ * @return string
+ */
+function pg_order_line_answers_notice($changed, $proof)
+{
+    if ($changed <= 0) {
+        return lang('Nothing was changed.');
+    }
+
+    $notice = lang('The answers have been saved.');
+
+    if ($proof === 'approved') {
+        $notice .= ' ' . lang('The proof the customer approved was made with the earlier answers: send a new version.');
+    } elseif ($proof === 'sent') {
+        $notice .= ' ' . lang('The proof the customer has was made with the earlier answers: send a new version.');
+    }
+
+    return $notice;
+}
+
+/**
  * Writes the new values over the rows of each field: all of them or none.
  * A row is changed in place, so the answers keep their order.
  *
