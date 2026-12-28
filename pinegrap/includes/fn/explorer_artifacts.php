@@ -35,7 +35,8 @@ function pg_artifacts_ready()
 
 /**
  * The kind of an artifact, from its newest version. A moving PNG or WebP is
- * told from a still one by how it was saved, not by its format.
+ * told from a still one by how it was saved, not by its format. A PDF of a
+ * canvas's scenes is saved that way too and does not move.
  *
  * @param string $format the version's format (file_versions.format)
  * @param string $source how it was saved (file_versions.source)
@@ -53,7 +54,7 @@ function pg_artifact_kind($format, $source = '')
         return 'video';
     }
 
-    if (($format === 'gif') || ((string) $source === 'animation')) {
+    if (($format === 'gif') || (((string) $source === 'animation') && ($format !== 'pdf'))) {
         return 'animation';
     }
 

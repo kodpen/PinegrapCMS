@@ -66,6 +66,7 @@ function test_explorer_artifacts_kind_from_the_format()
 	pg_assert_same('video', pg_artifact_kind('.WebM'), 'case and dot do not matter');
 	pg_assert_same('video', pg_artifact_kind('m4v'), 'M4V');
 	pg_assert_same('presentation', pg_artifact_kind('PPTX'), 'a presentation');
+	pg_assert_same('picture', pg_artifact_kind('pdf', 'animation'), 'a PDF of the scenes is kept as an animation and does not move');
 }
 
 function test_explorer_artifacts_counts_only_what_it_is_given()
@@ -163,11 +164,24 @@ function test_explorer_artifacts_the_list_keeps_the_persons_rows()
 	pg_assert_contains("'artifact' => ''", $list, 'a closed file in the bin says nothing');
 }
 
+// A PDF of a canvas's scenes opens as that canvas, from the menu, a double
+// click and its file window.
+function test_explorer_artifacts_a_pdf_has_the_door()
+{
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_folders.php');
+
+	pg_assert_contains("return !!item.artifact && !!item.can_edit && (item.type === 'pdf');", $screen);
+	pg_assert_contains('(!!item.pptx_canvas || itemCanvasVideo(item) || itemCanvasPdf(item) ||', $screen, 'a double click');
+	pg_assert_contains('if (itemCanvasVideo(item) || itemCanvasPdf(item)) {', $screen, 'the menu');
+	pg_assert_contains("((kind === 'pdf') && file.on_disk && !!file.editor_project)", $screen, 'the file window');
+	pg_assert_contains("array_merge(pg_image_editor_clip_types(), array('pdf'))", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_file_window.php'));
+}
+
 function test_explorer_artifacts_the_screen_asks_todays_door()
 {
 	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_folders.php');
 
 	pg_assert_contains('if (item.artifact && !insideBin() && itemCanvasDoor(item)) { openItemCanvas(item); return; }', $screen, 'opening asks the menu\'s own right');
-	pg_assert_contains("(!!item.pptx_canvas || itemCanvasVideo(item) || (!!item.is_image && !!item.can_edit))", $screen, 'the door\'s rule');
+	pg_assert_contains("(!!item.pptx_canvas || itemCanvasVideo(item) || itemCanvasPdf(item) || (!!item.is_image && !!item.can_edit))", $screen, 'the door\'s rule');
 	pg_assert_contains("\$explorer_artifacts = (\$explorer_area != 'catalog') && pg_artifacts_ready();", $screen, 'the row waits for the mark');
 }
