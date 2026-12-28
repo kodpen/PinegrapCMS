@@ -21,6 +21,7 @@ description: How the Site keeper's notebook is kept clean (site_keeper_upkeep.ph
 ## What does it learn from an Undo?
 - `ws_agent_undo_said()` calls `ws_keeper_lesson()`: one line a run and kind of change (`page.update`) on the duty's page, also while the keeper is paused. `ws_keeper_lesson_why()` adds the reason of the person who undid it.
 - Undone in two runs, that kind is paused in that duty (`ws_keeper_paused()`), and the summary names it. Several changes undone from one run count once. Deleting one of the two lessons ends the pause.
+- A "Dismiss" leaves a line too, which pauses nothing: `site-keeper-dismissed.md`.
 
 ## What of "Good" and "Not like this"?
 - `ws_keeper_judge($viewer, $job_id, $good, $why, $now)`, an administrator, for a run that ended: a lesson with the matter `run.good` or `run.bad`, which pauses nothing. "Not like this" needs words; they keep the rule of a notebook's line. The same run judged again takes the place of what was said; a "Good" with no words that of the last such one.

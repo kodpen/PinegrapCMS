@@ -40,7 +40,8 @@ function ws_keeper_paused_of($lines)
     $runs = array();
 
     foreach ((array) $lines as $line) {
-        if (($line['kind'] === 'lesson') && (strpos($line['about'], WS_KEEPER_JUDGED) !== 0)) {
+        // A proposal turned down is no work taken back.
+        if (($line['kind'] === 'lesson') && empty($line['no']) && (strpos($line['about'], WS_KEEPER_JUDGED) !== 0)) {
             $runs[$line['about']][$line['job']] = true;
         }
     }
@@ -86,14 +87,16 @@ function ws_keeper_lesson_duty($keeper, $job)
 
 /**
  * Writes the lesson of a change a person has undone (from
- * ws_agent_undo_said()). One line a run and kind of change.
+ * ws_agent_undo_said()) or turned down (ws_keeper_dismissed_told()). One line
+ * a run and kind of change.
  *
- * @param array $viewer who undid it
+ * @param array $viewer who did it
  * @param array $change ws_ai_changes
  * @param int   $now
+ * @param bool  $no     it was turned down
  * @return int the line's number, 0 for none
  */
-function ws_keeper_lesson($viewer, $change, $now)
+function ws_keeper_lesson($viewer, $change, $now, $no = false)
 {
     $job = ((int) ($change['assist_job_id'] ?? 0) > 0) ? ws_assist_job((int) $change['assist_job_id']) : null;
 
@@ -111,21 +114,24 @@ function ws_keeper_lesson($viewer, $change, $now)
     $about = $change['record_type'] . '.' . $change['action'];
 
     foreach (ws_keeper_lines($keeper, $duty) as $line) {
-        if (($line['kind'] === 'lesson') && ($line['about'] === $about) && ($line['job'] === (int) $job['id'])) {
+        if (($line['kind'] === 'lesson') && ($line['about'] === $about) && ($line['job'] === (int) $job['id']) && (!empty($line['no']) === (bool) $no)) {
             return $line['id'];
         }
     }
 
-    $record = $change['record_type'] . ':' . (int) $change['record_id'];
+    // A page's design is no record of its own.
+    $record = (($change['record_type'] === 'page_design') ? 'page' : $change['record_type']) . ':' . (int) $change['record_id'];
 
     return ws_keeper_line_write(array(
         'page'    => $duty,
         'about'   => $about,
-        'text'    => lang(array('string' => 'A person undid this change: {var:1}', 'vars' => ws_keeper_lesson_label($about))),
+        'text'    => $no ? lang(array('string' => 'Turned down by a person before: {var:1}', 'vars' => ws_keeper_lesson_label($about)))
+            : lang(array('string' => 'A person undid this change: {var:1}', 'vars' => ws_keeper_lesson_label($about))),
         'kind'    => 'lesson',
         'record'  => ((int) $change['record_id'] > 0) ? $record : '',
         'outside' => false,
         'job'     => (int) $job['id'],
+        'no'      => (bool) $no,
     ), '', $now);
 }
 
@@ -146,7 +152,7 @@ function ws_keeper_lesson_label($about)
     $part = explode('.', (string) $about) + array('', '');
     $actions = array('create' => lang('Create'), 'update' => lang('Update'), 'delete' => lang('Delete'));
 
-    return (ws_change_types()[$part[0]]['label'] ?? $part[0]) . ' · ' . ($actions[$part[1]] ?? $part[1]);
+    return (($part[0] === 'page_design') ? lang('Page design') : (ws_change_types()[$part[0]]['label'] ?? $part[0])) . ' · ' . ($actions[$part[1]] ?? $part[1]);
 }
 
 /**
@@ -166,7 +172,7 @@ function ws_keeper_lesson_why($viewer, $change_id, $why)
 
     if (is_array($change) && ((string) $change['status'] === 'undone') && ((int) $change['undone_by'] === (int) ($viewer['id'] ?? 0)) && ($why !== '')) {
         foreach (ws_keeper_lines(ws_site_keeper()) as $one) {
-            $line = (($one['kind'] === 'lesson') && ($one['job'] === (int) $change['assist_job_id']) && ($one['about'] === $change['record_type'] . '.' . $change['action'])) ? $one : $line;
+            $line = (($one['kind'] === 'lesson') && empty($one['no']) && ($one['job'] === (int) $change['assist_job_id']) && ($one['about'] === $change['record_type'] . '.' . $change['action'])) ? $one : $line;
         }
     }
 
