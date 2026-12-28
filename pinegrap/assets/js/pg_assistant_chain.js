@@ -122,13 +122,16 @@
     }
 
     // What the person sets for a step as they press: a switch or a tick, its
-    // sentence following it.
+    // sentence following it. A tick the step needs is an answer to its
+    // sentence, so beside other words it is asked again.
     function choiceRow(one, step, choice) {
         var set = one.set[step.position] = one.set[step.position] || {};
         var row = el("div", "ws-change-choice");
         var said = el("p", "ws-change-warning mb-0");
         var label = el("label", "d-inline-flex align-items-center gap-2 mt-2");
         var box = el("input", choice.form === "tick" ? "pg-checkbox" : "pg-switch");
+        var name = step.position + "." + choice.key;
+        var words = choice.off + "\n" + choice.on;
 
         function tell() {
             said.textContent = set[choice.key] ? choice.on : choice.off;
@@ -163,6 +166,9 @@
             return row;
         }
         said.setAttribute("aria-live", "polite");
+        if (choice.form === "tick" && one.words[name] !== words) {
+            set[choice.key] = false;
+        }
         box.type = "checkbox";
         box.checked = !!set[choice.key];
         box.disabled = one.running || !!one.off[step.position];
@@ -171,6 +177,7 @@
         box.setAttribute("aria-describedby", said.id);
         box.addEventListener("change", function () {
             set[choice.key] = box.checked;
+            one.words[name] = words;
             tell();
         });
         tell();
@@ -631,7 +638,7 @@
         var drawn = {node: el("div", ""), given: given || {}};
 
         if (!one) {
-            one = held[data.chain.id] = {off: {}, set: {}, typed: {}, drawn: [], holders: [], warnings: [], error: "", at: 0, running: false, ticks: []};
+            one = held[data.chain.id] = {off: {}, set: {}, typed: {}, words: {}, drawn: [], holders: [], warnings: [], error: "", at: 0, running: false, ticks: []};
         }
         if (one.running && one.data) {
             // Read before the steps that ran meanwhile.
