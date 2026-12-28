@@ -260,6 +260,7 @@ function ws_keeper_tools_not()
         'propose_task'           => 'gives somebody work: a keeper\'s plan cannot name it yet',
         'add_task_note'          => 'writes to the people of a task: a keeper\'s plan cannot name it yet',
         'propose_scheduled_action' => 'asks a person to open it: a keeper\'s plan cannot name it yet',
+        'draft_post'             => 'writes at once, past the keeper\'s own guard: a post is proposed with propose_page or propose_record',
     );
 }
 
