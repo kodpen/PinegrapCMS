@@ -162,8 +162,11 @@ function pg_designer_page_access($page, $user, $judged_folder = null)
     // the manager rule the rest of the software already applies. A request
     // that signs nobody in (pg_auth_anonymous_run(): design_preview.php)
     // asks for the operator it read from the session, by the row's own id
-    // and role.
-    if (function_exists('pg_auth_anonymous_run') && pg_auth_anonymous_run()) {
+    // and role. So does the Site keeper, whose runs sign nobody in, for the
+    // page whose words it writes at this moment (ws_keeper_words_within()).
+    $judged_page = is_array($page) ? (int)(isset($page['page_id']) ? $page['page_id'] : 0) : (int)$page;
+    $keeper_writes = isset($user['id']) && function_exists('ws_keeper_words_may') && pg_user_id_is_keeper($user['id']) && ws_keeper_words_may($judged_page);
+    if ($keeper_writes || (function_exists('pg_auth_anonymous_run') && pg_auth_anonymous_run())) {
         $may_edit = isset($user['id']) && pg_folder_edit_access($folder_id, (int)$user['id'], isset($user['role']) ? (int)$user['role'] : 3);
     } else {
         $may_edit = check_edit_access($folder_id);

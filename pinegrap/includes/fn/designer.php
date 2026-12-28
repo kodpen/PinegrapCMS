@@ -4825,7 +4825,7 @@ function pg_designer_save_page($style_id, $page, $user, $dry_run = false)
                 $flag('page_name_redirect') === 1, (int)$user['id'], (int)$prev['page_folder']);
         }
         if (!$carried) {
-            log_activity(lang(array('string' => 'page ({var:1}) was modified', 'vars' => array($name))), $_SESSION['sessionusername']);
+            log_activity(lang(array('string' => 'page ({var:1}) was modified', 'vars' => array($name))), $_SESSION['sessionusername'] ?? '');
         }
     } else {
         $sql_noindex_cols = pg_page_noindex_ready() ? 'noindex, nofollow,' : '';

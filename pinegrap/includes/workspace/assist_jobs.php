@@ -184,11 +184,13 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
 
     if ($designs) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_mend.php');
+    } elseif ($keeper && ($type === 'page_text')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_words.php');
     }
 
     $facts = array(
         'may_read'     => ($id <= 0) || ($tag === '') || (ws_assist_record_ref($actor, $tag, $id) !== null),
-        'may_change'   => $makes || ($drafts && ws_can_schedule($actor)) || ($designs && ws_design_ai() && pg_design_ai_user_may(ws_keeper_designer($job, $actor)) && (($id <= 0) || ws_change_allowed($actor, 'page', $id))) || (!$designs && $change && (($id > 0) || $made || ($action === 'create')) && ws_change_allowed($actor, $type, $id)),
+        'may_change'   => $makes || ($drafts && ws_can_schedule($actor)) || ($designs && ws_design_ai() && pg_design_ai_user_may(ws_keeper_designer($job, $actor)) && (($id <= 0) || ws_change_allowed($actor, 'page', $id))) || (!$designs && $change && (($id > 0) || $made || ($action === 'create')) && (($keeper && ($type === 'page_text')) ? ws_keeper_words_open($duty, $id) : ws_change_allowed($actor, $type, $id))),
         'never'        => ws_assist_never_has(array_merge((array) $site['never'], $config['never']), $type, $id),
         'kind_level'   => empty($area) ? ws_assist_area_level($config['areas'], $type, 'read') : (string) ($config['areas'][$area] ?? 'read'),
         'action_level' => ($makes || $drafts) ? (string) ($config['areas'][$area] ?? 'off') : ($designs ? (string) $config['areas']['page_design'] : ($change ? ws_assist_area_level($config['areas'], $type, $action) : 'read')),
@@ -2422,6 +2424,8 @@ function ws_assist_tool_run($row, &$state, $name, $args)
             // A page's or a record's texts, where translations are not off.
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_money.php');
             $present = ws_assist_tr_read(ws_ai_money_record($type, ws_assist_item_present(ws_ai_asker($row), $type, $id)), $job, $type, $id);
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_words.php');
+            $present = ws_keeper_words_read($present, $job, $type, $id);
 
             if (in_array($type, array('order', 'erp_quote'), true)) {
                 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_order.php');
@@ -2580,7 +2584,7 @@ function ws_assist_tool_run($row, &$state, $name, $args)
                 return array('error' => 'This turn is about the record <#' . $state['record'] . '> only. Leave other records; each one of the list comes in its own turn.');
             }
 
-            $pt = ws_assist_pt_tool_args($args);
+            $pt = ws_assist_pt_tool_args($args, $job);
 
             if (isset($pt['error'])) {
                 return array('error' => $pt['error']);
@@ -2593,7 +2597,10 @@ function ws_assist_tool_run($row, &$state, $name, $args)
                 $state['record'] = 'page_text:' . $page;
             }
 
-            $proposed = ws_assist_tool_run($row, $state, 'propose_change', $pt);
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_words.php');
+            $proposed = ws_keeper_words_within($job, array($page), function () use ($row, &$state, $pt) {
+                return ws_assist_tool_run($row, $state, 'propose_change', $pt);
+            });
 
             if ($record !== null) {
                 $state['record'] = $record;
@@ -2712,6 +2719,8 @@ function ws_assist_changes_input($changes, $row)
 {
     $rows = array();
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_words.php');
+    $job = ws_assist_job((int) ($row['assist_job_id'] ?? 0));
 
     $chains = array_filter((array) $changes, function ($change) {
         return isset($change['chain']);
@@ -2719,8 +2728,10 @@ function ws_assist_changes_input($changes, $row)
 
     // The steps of a chain count, so it is a batch of its own.
     foreach (array_merge(array_chunk($chains, 1), array_chunk(array_diff_key((array) $changes, $chains), WS_CHANGES_PER_ANSWER)) as $batch) {
-        $checked = ws_assist_picture_within((int) ($row['assist_job_id'] ?? 0), function () use ($batch, $row) {
-            return ws_changes_input($batch, (int) $row['requested_by'], (int) $row['channel_id']);
+        $checked = ws_assist_picture_within((int) ($row['assist_job_id'] ?? 0), function () use ($batch, $row, $job) {
+            return ws_keeper_words_within($job, ws_keeper_words_pages($batch), function () use ($batch, $row) {
+                return ws_changes_input($batch, (int) $row['requested_by'], (int) $row['channel_id']);
+            });
         });
 
         if (!$checked['ok']) {

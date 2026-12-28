@@ -4,7 +4,7 @@ description: Page text and review date areas of the assistant box: kinds page_te
 ---
 
 ## Where is it?
-- `includes/workspace/assist_page_text.php` (prefix `ws_assist_pt_`) and `assist_review.php` (`ws_assist_rd_`), loaded by `assist_areas.php`; tests `tests/workspace_flow_assist_page_text_test.php`. Pictures `diff-page`, `sources`.
+- `includes/workspace/assist_page_text.php` (prefix `ws_assist_pt_`) and `assist_review.php` (`ws_assist_rd_`), loaded by `assist_areas.php`; tests `tests/workspace_flow_assist_page_text_test.php`.
 
 ## How is a page's text a change?
 - Kind `page_text` (tag `page`, table `page`), field `words`, value kind `words`: an object "<node id>:<field>" => text (at most `WS_ASSIST_PT_TEXTS_MAX` 100 texts, 20,000 characters each). The record's `__words` are every text replace_text reads (`ws_assist_pt_words()`: `pg_tr_node_fields()`, no `<pg-keep>` part, no bound text, no `_cond:` value), as stored, markup included.
@@ -14,7 +14,7 @@ description: Page text and review date areas of the assistant box: kinds page_te
 ## How is it written and undone?
 - `ws_change_write_page_text()` sets the texts in the tree, validates it (`_validate_and_clean_tree_json()`) and saves through `pg_design_ai_write_page()`: a revision of source `ai`, refused while the page is open in the Page Design Studio.
 - Undo is the field undo (`ws_agent_undo_reverse()`): the old texts go back. The editor's History also has the revision.
-- Who: a full designer (`pg_design_ai_user_may()`, roles 0-1), as for applying a design proposal.
+- Who: a full designer (`pg_design_ai_user_may()`, roles 0-1); the Site keeper: `site-keeper-page-text.md`.
 
 ## What does the assistant call?
 - `propose_page_text` {page, words [{find, replace}], reason, rule}, at most `WS_ASSIST_PT_PAIRS_MAX` 20 pairs. `ws_assist_pt_tool_args()` lays the pairs on the page in order with replace_text's search (`pg_design_ai_find_pattern()`, letters as written, a space finds any white space) and hands propose_change the texts.

@@ -169,16 +169,16 @@ function ws_keeper_running_lack($key)
 /**
  * The newest run of each duty, one that is at work included.
  *
- * @return array duty key => status, outcome, applied, at (unix)
+ * @return array duty key => status, outcome, applied, log (of a run that changed nothing), at (unix)
  */
 function ws_keeper_last_runs()
 {
     $out = array();
 
-    foreach ((array) db_items("SELECT j.node_id, j.status, j.outcome, j.applied, j.started_at, j.finished_at FROM ws_assist_jobs j
+    foreach ((array) db_items("SELECT j.node_id, j.status, j.outcome, j.applied, j.started_at, j.finished_at, IF(j.outcome IN ('nothing', 'rejected'), j.log, '') AS log FROM ws_assist_jobs j
         INNER JOIN (SELECT MAX(id) AS id FROM ws_assist_jobs WHERE actor_id = '" . PG_SITE_KEEPER_ID . "' AND trial = 0 GROUP BY node_id) n ON n.id = j.id") as $row) {
         $out[preg_replace('/^d_/', '', (string) $row['node_id'])] = array('status' => (string) $row['status'], 'outcome' => (string) $row['outcome'],
-            'applied' => (int) $row['applied'], 'at' => (int) $row['finished_at'] ?: (int) $row['started_at']);
+            'applied' => (int) $row['applied'], 'log' => (string) $row['log'], 'at' => (int) $row['finished_at'] ?: (int) $row['started_at']);
     }
 
     return $out;
@@ -278,7 +278,7 @@ function ws_keeper_duty_row_html($viewer, $duty, $last, $week, $paused, $next, $
     }
 
     if ($last) {
-        $pill = ws_assist_card_pill(ws_assist_card_state($last, 1), $last['outcome'], array('pending' => max(1, (int) ($week['waits'] ?? 0)), 'questions' => 0, 'applied' => $last['applied']));
+        $pill = ws_assist_job_pill($last, ws_assist_card_state($last, 1), array('pending' => max(1, (int) ($week['waits'] ?? 0)), 'questions' => 0, 'applied' => $last['applied']));
         $lines[] = lang(array('string' => 'Last run: {var:1}', 'vars' => ws_seen_ago_words($last['at'], $now)));
     }
 

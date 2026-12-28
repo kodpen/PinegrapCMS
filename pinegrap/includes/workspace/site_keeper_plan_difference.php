@@ -250,6 +250,9 @@ function ws_keeper_note_text($note)
         case 'duty':
             return lang(array('string' => '{var:1}: left out, as only the ready duty “Mend the pages” holds it.', 'vars' => $about));
 
+        case 'hand':
+            return lang(array('string' => '{var:1}: left out, as only a person does it.', 'vars' => $about));
+
         case 'site':
             return lang(array('string' => '{var:1}: held to what Site Settings let an assistant do.', 'vars' => $about));
 

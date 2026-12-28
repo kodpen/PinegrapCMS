@@ -36,7 +36,8 @@ define('WS_KEEPER_RUNS_SHOWN', 20);
  */
 function ws_keeper_runs($keeper, $duty, $before)
 {
-    return (array) db_items("SELECT id, node_id, status, outcome, proposed, applied, error, tokens_in, tokens_out, created_at, started_at, finished_at FROM ws_assist_jobs
+    return (array) db_items("SELECT id, node_id, status, outcome, proposed, applied, error, tokens_in, tokens_out, created_at, started_at, finished_at,
+            IF(outcome IN ('nothing', 'rejected'), log, '') AS log FROM ws_assist_jobs
         WHERE flow_id IN (SELECT id FROM ws_flows WHERE owner_id = '" . PG_SITE_KEEPER_ID . "') AND actor_id = '" . PG_SITE_KEEPER_ID . "' AND trial = 0
             AND created_at >= '" . (int) $keeper['created_at'] . "'"
         . (($duty !== '') ? " AND node_id = '" . e('d_' . $duty) . "'" : '') . (($before > 0) ? " AND id < '" . (int) $before . "'" : '')
@@ -72,7 +73,7 @@ function ws_keeper_runs_rows_html($runs, $names, $open = 0)
 
     foreach (array_slice($runs, 0, WS_KEEPER_RUNS_SHOWN) as $run) {
         $key = (string) preg_replace('/^d_/', '', (string) $run['node_id']);
-        $pill = ws_assist_card_pill(ws_assist_card_state($run, 1), (string) $run['outcome'], array('pending' => max(1, (int) $run['proposed'] - (int) $run['applied']), 'questions' => 0, 'applied' => (int) $run['applied']));
+        $pill = ws_assist_job_pill($run, ws_assist_card_state($run, 1), array('pending' => max(1, (int) $run['proposed'] - (int) $run['applied']), 'questions' => 0, 'applied' => (int) $run['applied']));
         $html .= '<details class="pg-sub-fold" data-ws-keeper-run="' . (int) $run['id'] . '"' . (((int) $run['id'] === $open) ? ' open' : '') . '><summary class="pg-sub-fold-head"><span class="pg-sub-fold-name">' . h($names[$key] ?? lang('A duty that is no longer there')) . '</span>'
             . '<span class="pg-sub-fold-state pg-tabular">' . h(pg_short_time_text((int) $run['started_at'] ?: (int) $run['created_at'], 'day_and_time')) . '</span>'
             . '<span class="pg-pill pg-tone-' . h($pill['tone']) . '">' . h($pill['label']) . '</span><i class="bi bi-chevron-down pg-sub-fold-chevron" aria-hidden="true"></i></summary>'

@@ -584,14 +584,29 @@ function ws_keeper_write_refused($change)
 function ws_keeper_apply($job, $actor, $change, $item)
 {
     $why = ws_keeper_apply_why($job, $change, time());
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_words.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
+
+    // The words of a page somebody has open, or that the Content rules leave
+    // to a person, are not done, as its design is. The mark of words from
+    // outside is no such rule: that change waits.
+    if (((string) $change['record_type'] === 'page_text') && (($why === 'open')
+        || (($why === '') && ws_content_rules_marked($change) && (ws_content_rules_outside_says($change, (string) $job['assistant']) === '')))) {
+        ws_keeper_words_not($job, $change, $why ?: 'rules');
+
+        return false;
+    }
+
     $error = ws_keeper_why_said($why);
 
     if ($why === '') {
         ws_assist_applying(true);
 
         try {
-            $done = ws_keeper_as_run($job, function () use ($actor, $change) {
-                return ws_change_apply($actor, (int) $change['id'], 'assist');
+            $done = ws_keeper_as_run($job, function () use ($job, $actor, $change) {
+                return ws_keeper_words_within($job, ws_keeper_words_pages(array($change)), function () use ($actor, $change) {
+                    return ws_change_apply($actor, (int) $change['id'], 'assist');
+                });
             });
         } finally {
             ws_assist_applying(false);
