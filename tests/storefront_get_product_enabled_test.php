@@ -72,6 +72,7 @@ function pg_shown_money($minor, $symbol) { return pg_visitor_money($minor / 100,
 function pg_shown_price_block($list, $price, $symbol) { return _pg_format_price_with_discount($list, $price, $symbol); }
 function pg_tax_note_html($ids) { return ''; }
 function pg_unit_price_html($id, $minor) { return ''; }
+function pg_unit_price_tokens($id, $minor) { return array('__unit_price' => '$' . $minor . ' / kg', '__content' => 'Content: 250 g'); }
 function pg_config_text_ahead($names) {}
 function pg_config_text($name) { return ''; }
 function pg_preorder_select_sql($table, $ready) { return ', 0 AS preorder, NULL AS preorder_date'; }
@@ -172,6 +173,8 @@ function test_storefront_get_product_answers_enabled_product()
 
 	pg_assert_false(isset($run['error']), isset($run['error']) ? $run['error'] : '');
 	pg_assert_same('success', $run['answer']['status']);
+	pg_assert_same('$12990 / kg', $run['answer']['product']['unit_price'], 'the price per unit follows the variant');
+	pg_assert_same('Content: 250 g', $run['answer']['product']['content']);
 	pg_assert_same('TSHIRT-RED-XL', $run['answer']['product']['name']);
 	pg_assert_same(12990, $run['answer']['product']['price_cents']);
 	pg_assert_same('1.25', $run['answer']['product']['weight'], 'the site\'s unit, never the stored pounds');

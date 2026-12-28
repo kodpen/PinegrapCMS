@@ -16,7 +16,7 @@ module: unit_price
 - `pg_product_content_parse($amount, $unit)`: `null` for none, `false` for a refusal, else amount (`'0.75'`, no closing zeros) and unit, ready to store. The amount is a plain decimal with a point; a screen reads a typed comma itself.
 - `pg_unit_price($price, $product, $step)`: whole hundredths, or `null` for none.
 - `pg_unit_price_text($price_text, $unit)` gives "359.60 / kg", `pg_product_content_text($product)` gives "Content: 250 g".
-- What a page calls to write it beside a price: `unit-price-shop-window.md`.
+- What a page calls to write it beside a price: `unit-price-shop-window.md`; in the cart and as a binding: `unit-price-cart-line.md`.
 
 ## How is it worked out?
 - Shown price x base / content, base always 1 kg, 1 l, 1 m, 1 m2, 1 m3 or 1 piece, rounded once, half away from zero, to the currency's smallest unit: `$step` is `pg_currency_minor_step()` of the currency the price is shown in, and `$price` is that shown price, not the stored one.
