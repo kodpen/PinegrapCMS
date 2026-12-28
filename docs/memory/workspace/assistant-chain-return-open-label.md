@@ -8,6 +8,7 @@ Code: `includes/workspace/change_return_open.php`, loaded where a return's card 
 ## How does an assistant open a return?
 - Kind `return`, action `create`: `order_id`, `lines` ("order_item_id x quantity"), `reason`, `customer_note`, `notify` (off when left out). The write is `pg_return_staff_record()`, the road of `add_return.php`, with the shop's right.
 - A return is for one delivery, found from the lines; lines of two deliveries are refused. `read_record` of the order says in `can_now.return` which lines can come back, how many, and whether it is late.
+- A line that reserved an event date is named with it, there and on the card (`pg_withdrawal_line_name()`): four nights of one stay read as one product, and neither the assistant nor the person who pressed could tell which one was given back (#22790).
 - What the form asks before it records is one function for both: `pg_return_staff_asked()` (`includes/fn/returns.php`): whole quantities, what is left on a line, the delivery, and which timing rule of the customer's the return breaks.
 
 ## What about a return after its time?

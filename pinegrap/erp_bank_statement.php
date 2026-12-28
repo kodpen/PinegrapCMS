@@ -417,6 +417,15 @@ if ($_POST) {
             go($self . '&line=' . $line_id . '#line-' . $line_id);
         }
 
+        if (($action === 'record') && ((int) ($_POST['invoice_id'] ?? 0) === 0)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_openings.php');
+            $line_day = (string) db_value("SELECT doc_date FROM erp_bank_statement_lines WHERE id = '" . $line_id . "' LIMIT 1");
+
+            if (($opening_warning = erp_opening_twice_warning((int) ($_POST['account_id'] ?? 0), $line_day, 'money')) !== '') {
+                $liveform->add_warning(h($opening_warning));
+            }
+        }
+
         go($self . '#line-' . $line_id);
     }
 

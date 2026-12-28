@@ -17,8 +17,5 @@ description: A run of the duty "Mend the pages": what read_stuck_pages tells, wh
 - One line of the duty's page of the notebook, its matter `stuck <element> <share in tenths of a percent>`; a newer one takes the older one's place. `read_stuck_pages` leaves the element out while its share is no more than a third higher. Taken out by a person or by the weekly cleaning, the element is only opened again.
 - The summary counts them under "Not done": "No cause could be seen".
 
-## What is not there yet?
-- The mend itself, the look back's wake, and the ready duty's chip: the duty is not offered before it can mend.
-
 Tests: `tests/page_mending_test.php`. Tried on a sandbox with a job row made by hand (confirmed 1, 2026-12-28); no real assistant was asked.
-Related: docs/memory/workspace/site-keeper-page-mending-rules.md, docs/memory/workspace/site-keeper-notebook.md
+Related: docs/memory/workspace/site-keeper-page-mending-mend.md, docs/memory/workspace/site-keeper-page-mending-rules.md, docs/memory/workspace/site-keeper-notebook.md

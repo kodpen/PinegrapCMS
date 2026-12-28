@@ -4498,6 +4498,7 @@
     "Signed-in guests see the directory from their account.": "Angemeldete Gäste sehen das Verzeichnis in ihrem Konto.",
     "Signed-in learners see the directory from their account.": "Angemeldete Lernende sehen das Verzeichnis in ihrem Konto.",
     "Signed-in members like comments; a visitor is asked to sign in. Every comments widget on a page must have it on.": "Angemeldete Mitglieder liken Kommentare; ein Besucher wird zur Anmeldung aufgefordert. Jedes Kommentar-Widget einer Seite muss es eingeschaltet haben.",
+    "Signed-in members like the record; a visitor is asked to sign in. Click inside the layout and add the \"{var}\" part from the Components list.": "Angemeldete Mitglieder liken den Datensatz; Besucher werden gebeten, sich anzumelden. Klicken Sie in das Layout und fügen Sie den Teil „{var}“ aus der Komponentenliste hinzu.",
     "Signed-in members see the directory from their account.": "Angemeldete Mitglieder sehen das Verzeichnis in ihrem Konto.",
     "Signed-in owners see the directory from their account.": "Angemeldete Tierhalter sehen das Verzeichnis in ihrem Konto.",
     "Signed-in parents see the directory from their account.": "Angemeldete Eltern sehen das Verzeichnis in ihrem Konto.",

@@ -25,6 +25,5 @@ description: Bug hunt over plans/assistant-answers-true.md (AT1-AT9): what an as
 - `my_day`, `plan_board`, `volunteer_shifts` with rows of their own, the asker in another zone than the site: days in the site's zone.
 
 ## What is left?
-- `worked_on` of `time_entries` and `volunteer_hours` has no weekday beside it (#22712), and a card of a deleted record still offers Apply, which then says the record is gone (#22713).
 - `assistant-reads-drawn-page.md` still says "form fields without values": to be corrected once #22574, which rewrites that line, has landed.
 - What a real model makes of these words was not tried.

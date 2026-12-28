@@ -404,6 +404,8 @@ function product_own_picture_test_code($file, $function)
 
 function test_ws_picture_line_change()
 {
+	pg_new_item_shop_lists(array());
+
 	pg_assert_same(null, ws_picture_line_change('product', 'create', 0, array('name' => 'A', 'enabled' => false)), 'off sale: nothing is said');
 	pg_assert_same(null, ws_picture_line_change('product', 'update', 4, array('price' => 100)), 'nor of a change that does not put it on sale');
 	pg_assert_same(null, ws_picture_line_change('product', 'delete', 4, array('enabled' => true)));
@@ -419,6 +421,8 @@ function test_ws_picture_line_change()
 
 function test_ws_picture_line_bulk()
 {
+	pg_new_item_shop_lists(array());
+
 	$create = function ($rows) {
 		return ws_picture_line_bulk(array('type' => 'product', 'action' => 'create', 'rows' => $rows));
 	};

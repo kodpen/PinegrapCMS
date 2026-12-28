@@ -61,6 +61,7 @@ function _record_sender_load()
 		function pg_record_sender_addresses($form_id) { return array(5 => $GLOBALS["_sender"]["address"]); }
 		function pg_record_sender_fee($sender) { return $GLOBALS["_sender"]["fee"]; }
 		function pg_record_sender_is_staff($sender) { return false; }
+		function pg_record_likes_forget_own($record_id) { return true; }
 		function pg_record_sender_follow($form_id, $page_id) { $GLOBALS["_sender"]["sql"][] = "follow"; return true; }
 		function pg_form_fee_delete_one($order_id, $code, $ask) { $GLOBALS["_sender"]["sql"][] = "end " . $order_id; $GLOBALS["_sender"]["ask"] = $ask; return $GLOBALS["_sender"]["ended"]; }
 		function log_activity($text, $user) { $GLOBALS["_sender"]["log"][] = array($text, $user); }

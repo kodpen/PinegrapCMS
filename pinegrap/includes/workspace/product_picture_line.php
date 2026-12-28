@@ -9,7 +9,8 @@
  * picture is product_own_picture.php's.
  *
  * The same line says that the product is in no product group, where the
- * shop's lists and its search do not show it (product_shown_in.php).
+ * shop's lists and its search do not show it (product_shown_in.php), and what
+ * the shop's lists do with a new product or variant set (new_item_lists.php).
  *
  * A line is text, url and link (the words of the link); url and link are ''
  * while there is no screen to send the person to.
@@ -26,6 +27,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_shown_in.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/new_item_lists.php');
 
 /**
  * A line with a second fact behind it. The line keeps its own link; a fact
@@ -127,6 +129,17 @@ function ws_picture_line_set_bare($values)
 }
 
 /**
+ * The product group a proposed variant set goes into. Pure.
+ *
+ * @param array $values the set, field => value
+ * @return int 0 when it names none that is there
+ */
+function ws_picture_line_parent($values)
+{
+    return (int) (array_values((array) ($values['parent_id'] ?? array()))[0] ?? 0);
+}
+
+/**
  * The line of a proposed change of one product (or a new variant set) that
  * puts it on sale, or null.
  *
@@ -143,7 +156,9 @@ function ws_picture_line_change($type, $action, $record_id, $values)
     }
 
     if (($type === 'variant_set') && ($action === 'create')) {
-        return ws_picture_line_many(count(ws_picture_line_set_bare($values)), count((array) ($values['variants'] ?? array())));
+        return ws_picture_line_and(
+            ws_picture_line_many(count(ws_picture_line_set_bare($values)), count((array) ($values['variants'] ?? array()))),
+            pg_new_variant_set_text(ws_picture_line_parent($values)));
     }
 
     if ($type !== 'product') {
@@ -161,7 +176,7 @@ function ws_picture_line_change($type, $action, $record_id, $values)
     // groups the change names.
     $no_group = (($action === 'create') ? empty($values['group_ids']) : (bool) pg_products_in_no_group(array((int) $record_id), false))
         ? pg_product_no_group_text()
-        : '';
+        : (($action === 'create') ? pg_new_product_text((array) $values['group_ids']) : '');
 
     if ($missing === '') {
         return ($action === 'create')
@@ -232,15 +247,18 @@ function ws_picture_line_bulk($spec, $viewer = null)
     // New variant sets: their variants counted together.
     if (ws_bulk_sets_is($spec)) {
         $bare = $count = 0;
+        $unlisted = array();
 
         foreach ((array) ($spec['rows'] ?? array()) as $row) {
             if (!empty($row['enabled'])) {
                 $count += count((array) $row['variants']);
                 $bare += count(ws_picture_line_set_bare($row));
+                $parent = ws_picture_line_parent($row);
+                $unlisted[$parent] = $unlisted[$parent] ?? pg_new_variant_set_text($parent);
             }
         }
 
-        return ws_picture_line_many($bare, $count);
+        return ws_picture_line_and(ws_picture_line_many($bare, $count), implode(' ', array_unique(array_filter($unlisted))));
     }
 
     if (!is_array($spec) || (($spec['type'] ?? '') !== 'product')) {
@@ -266,12 +284,17 @@ function ws_picture_line_bulk($spec, $viewer = null)
         $no_group = array_filter($rows, function ($row) {
             return empty($row['group_ids']);
         });
+        $group_ids = array();
 
-        return ws_picture_line_and(
+        foreach ($rows as $row) {
+            $group_ids = array_merge($group_ids, (array) ($row['group_ids'] ?? array()));
+        }
+
+        return ws_picture_line_and(ws_picture_line_and(
             ws_picture_line_many(count($missing), count($rows), count(array_keys($missing, 'gone', true))),
             ws_picture_line_no_group_many(count($no_group), count($rows)),
             ws_picture_line_no_group_list_url(),
-            lang('On sale, in no group'));
+            lang('On sale, in no group')), pg_new_product_text($group_ids));
     }
 
     if ((($spec['action'] ?? '') !== 'update') || (($spec['field'] ?? '') !== 'enabled')) {

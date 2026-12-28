@@ -179,7 +179,7 @@ function test_privacy_rules_may_change()
 // a staff member are never removed.
 function test_privacy_rule_skips()
 {
-	pg_assert_same(array('staff', 'open_order', 'open_return', 'refund', 'balance', 'booking', 'request', 'link', 'active'), pg_privacy_rule_skip_reasons(), 'the skips');
+	pg_assert_same(array('staff', 'open_order', 'invoice', 'open_return', 'refund', 'balance', 'booking', 'request', 'link', 'active'), pg_privacy_rule_skip_reasons(), 'the skips');
 	pg_assert_same(lang('Open privacy request'), pg_privacy_rules_labels()['skips']['request'], 'its label');
 	pg_assert_same('', pg_privacy_rule_skip_reason(array()), 'nothing holds the person');
 
