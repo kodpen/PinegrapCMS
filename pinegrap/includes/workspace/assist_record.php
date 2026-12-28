@@ -254,6 +254,14 @@ function ws_assist_record_sentence($line, $context)
                 return array('text' => lang('Not done: the site\'s settings'), 'detail' => array());
             }
 
+            if ((string) ($values['why'] ?? '') === 'waits') {
+                return array('text' => lang('Not done: the same proposal waits for a person already'), 'detail' => array());
+            }
+
+            if ((string) ($values['why'] ?? '') === 'full') {
+                return array('text' => lang('Not done: too many proposals of this duty wait for a person'), 'detail' => array());
+            }
+
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan.php');
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan_difference.php');
 
@@ -267,6 +275,7 @@ function ws_assist_record_sentence($line, $context)
                 $about = array(
                     'record' => $title($values['record_type'] ?? '', $values['record_id'] ?? 0),
                     'link'   => (string) ($values['what'] ?? ''),
+                    'number' => lang('a figure that stands in nothing it read'),
                     'amount' => lang('a figure that stands in nothing it read'),
                     'source' => lang('a text from the web without its source'),
                     'found'  => lang('an address from a search that is not said to be unchecked'),

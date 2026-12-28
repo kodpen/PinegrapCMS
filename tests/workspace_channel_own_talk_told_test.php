@@ -130,7 +130,7 @@ function test_workspace_channel_own_talk_not_told_otherwise()
 				pg_assert_same('', $told, $case . ': nothing is said of it');
 				pg_assert_same('- Others read this answer too, so you are given what all of them may read: this place and the public channels. Something may have been left out; you are not told whether or what, so never guess at it or say that there is more.'
 					. ' Only when you did not find what was asked for, say so and end with this sentence, put into the language of the request when that is another one: "OWN TALK SENTENCE" An answer that gives what was asked for ends without it.',
-					str_replace(WCOT_PUBLIC, '', $rule), $case . ': the rule as it was');
+					str_replace(WCOT_PUBLIC, '', explode("\n", $rule)[0]), $case . ': the rule as it was');
 			}
 		}
 	}

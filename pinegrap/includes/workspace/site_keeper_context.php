@@ -465,6 +465,31 @@ function ws_keeper_list_total($args, $result)
 }
 
 /**
+ * Keeps a call of a keeper's run with the records it opened: counted for the
+ * run's ceilings, named for the checks of what a change rests on, and their
+ * fields marked as they are now, so that a change made on an older reading is
+ * seen (ws_keeper_record_moved()). The one place for every way a keeper reads.
+ *
+ * @param int      $job_id
+ * @param string[] $opened "kind:id"
+ */
+function ws_keeper_call_kept($job_id, $opened)
+{
+    ws_assist_config_change((int) $job_id, function ($config) use ($opened) {
+        $kept = (array) ($config['keeper'] ?? array());
+        $config['keeper'] = array(
+            'calls'  => (int) ($kept['calls'] ?? 0) + 1,
+            'opened' => array_values(array_unique(array_merge((array) ($kept['opened'] ?? array()), $opened))),
+        ) + $kept;
+
+        return $config;
+    });
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_apply.php');
+    ws_keeper_read_keep((int) $job_id, $opened);
+}
+
+/**
  * Runs a tool of a keeper's run (from ws_ai_tool_run()): lists in short
  * pages, the call and what it opened counted, and what the run was told kept
  * for the checks. A call over a ceiling marks the run, which then ends as at
@@ -506,7 +531,11 @@ function ws_keeper_tool_run($row, &$state, $name, $args)
     ws_site_keeper_reading(true);
 
     try {
-        $result = ws_ai_tool_run($row, $state, $name, $args);
+        // What the tool itself writes, a file or a line of a log, is the run's.
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_run.php');
+        $result = ws_keeper_as_run(ws_assist_job($job_id), function () use ($row, &$state, $name, $args) {
+            return ws_ai_tool_run($row, $state, $name, $args);
+        });
     } finally {
         ws_site_keeper_reading(false);
         unset($state['keeper_in']);
@@ -525,15 +554,7 @@ function ws_keeper_tool_run($row, &$state, $name, $args)
         ws_ai_seen_record($state, explode(':', $record)[0], (int) explode(':', $record)[1]);
     }
 
-    ws_assist_config_change($job_id, function ($config) use ($opened) {
-        $kept = (array) ($config['keeper'] ?? array());
-        $config['keeper'] = array(
-            'calls'  => (int) ($kept['calls'] ?? 0) + 1,
-            'opened' => array_values(array_unique(array_merge((array) ($kept['opened'] ?? array()), $opened))),
-        ) + $kept;
-
-        return $config;
-    });
+    ws_keeper_call_kept($job_id, $opened);
 
     if ($given) {
         $result = ws_keeper_list_lean($name, ws_keeper_list_total($args, $result));
