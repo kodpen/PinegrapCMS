@@ -228,7 +228,7 @@ function test_site_keeper_plan_never_asks_for_a_persons_switch()
 	$duty = site_keeper_plan_test_one(array('areas' => array('records' => array('level' => 'apply', 'words' => 'write a blog post')), 'outside_texts' => array('words' => 'write a blog post')));
 	pg_assert_same(array('apply', false), array($duty['areas']['records'], $duty['outside_texts']));
 	site_keeper_plan_test_has($duty, 'person', 'outside_texts', 'said');
-	pg_assert_contains(lang('May change the site after reading from outside'), ws_keeper_note_text(array('code' => 'person', 'about' => 'outside_texts')));
+	pg_assert_contains(lang('May change the site, answer and publish after reading from outside'), ws_keeper_note_text(array('code' => 'person', 'about' => 'outside_texts')));
 }
 
 function test_site_keeper_plan_never_holds_what_no_permission_holds()

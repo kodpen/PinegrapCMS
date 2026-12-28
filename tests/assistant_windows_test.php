@@ -91,6 +91,8 @@ function assistant_windows_load()
 		'ws_assist_site_settings'      => 'return array("outside" => "all", "ceiling" => "apply", "never" => array());',
 		'ws_assist_gate'               => '$to = array("make" => "propose", "schedule" => "propose", "create" => "apply"); return $to[func_get_arg(2)] ?? "read";',
 		'ws_assist_tool_run'           => 'return null;',
+		// What a server that draws nothing leaves out: tests/workspace_assist_making_test.php.
+		'ws_assist_making_closed'      => 'return "";',
 	);
 
 	foreach (array('ws_ai_request_proposes', 'ws_ai_talk_holds', 'ws_mail_ready', 'ws_mail_ai_scope_held', 'ws_search_ai_scope_held', 'ws_runs_ai_scope_held', 'ws_flows_ready', 'ws_can_schedule', 'ws_changes_ready',

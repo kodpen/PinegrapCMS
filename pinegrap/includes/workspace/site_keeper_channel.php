@@ -50,6 +50,29 @@ function ws_site_keeper_channel_refusal($viewer, $channel_id)
 }
 
 /**
+ * Why the keeper's assistant cannot work in the channel, '' when it can: as
+ * for every assistant box it has to be allowed there, or no duty starts.
+ *
+ * @param string $assistant ai | model:<id>
+ * @param int    $channel_id
+ * @return string
+ */
+function ws_site_keeper_channel_assistant_refusal($assistant, $channel_id)
+{
+    $channel = ws_channel((int) $channel_id);
+    $model = ws_model_agent_id_of($assistant);
+    $agent = ($model > 0) ? ws_model_agent_row($model) : null;
+
+    if (($model > 0) ? ($agent && ws_model_channel_allowed($agent, $channel)) : (((string) $assistant === 'ai') && is_array($channel) && ws_ai_channel_allowed($channel))) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/delegation.php');
+
+    return lang(array('string' => '{var:1} is not in the channel #{var:2} yet. Add it in the settings of that channel, or choose another channel.', 'vars' => array(ws_assistant_name($assistant), is_array($channel) ? (string) $channel['name'] : '')));
+}
+
+/**
  * The line beside a public channel at the set-up, '' for a private one. Pure
  * but for lang().
  *

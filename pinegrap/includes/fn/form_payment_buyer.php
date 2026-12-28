@@ -28,6 +28,7 @@ function pg_form_payment_needs()
 {
     return array(
         'Pay With Iyzico' => array('first_name', 'last_name', 'email_address', 'address_1', 'city', 'country', 'state', 'zip_code'),
+        'PayTR'           => array('first_name', 'last_name', 'email_address', 'phone_number', 'address_1', 'city', 'country', 'state'),
     );
 }
 
@@ -84,7 +85,7 @@ function pg_form_payment_asked($method, array $order, array $places)
 {
     $missing = pg_form_payment_missing($method, $order, $places);
 
-    foreach (in_array('country', $missing, true) ? array('state', 'zip_code') : array() as $field) {
+    foreach (in_array('country', $missing, true) ? array_intersect(array('state', 'zip_code'), pg_form_payment_needs()[(string) $method]) : array() as $field) {
         if (trim((string) ($order['billing_' . $field] ?? '')) === '') {
             $missing[] = $field;
         }
@@ -131,7 +132,7 @@ function pg_form_payment_buyer_read($form, $method, array $order, array $places,
     }
 
     $words = array('first_name' => lang('First Name is required.'), 'last_name' => lang('Last Name is required.'),
-        'email_address' => lang('Email is required.'), 'address_1' => lang('Address 1 is required.'),
+        'email_address' => lang('Email is required.'), 'phone_number' => lang('Phone is required.'), 'address_1' => lang('Address 1 is required.'),
         'country' => lang('Country is required.'), 'zip_code' => lang('Zip/Postal Code is required.'));
 
     foreach (pg_form_payment_missing($method, $values + $order, $places) as $field) {
@@ -204,9 +205,10 @@ function pg_form_payment_buyer_ask($method, array &$order)
  */
 function pg_form_payment_buyer_start($form, array $order)
 {
-    if ($form->get_field_value('billing_address_1') !== null || $form->get_field_value('billing_country') !== null
-        || $form->get_field_value('billing_last_name') !== null) {
-        return array();
+    foreach (array_unique(array_merge(...array_values(pg_form_payment_needs()))) as $field) {
+        if ($form->get_field_value('billing_' . $field) !== null) {
+            return array();
+        }
     }
 
     $user_id = (defined('USER_LOGGED_IN') && USER_LOGGED_IN && defined('USER_ID')) ? (int) USER_ID : 0;
@@ -255,9 +257,15 @@ function pg_form_payment_buyer_html(array $methods, array $order, $form_id, $pla
 
     $places = $places ?? pg_form_payment_places();
     $asked = array();
+    $askers = array();
+    $asking = array();
 
     foreach (array_keys($needing) as $method) {
-        $asked = array_unique(array_merge($asked, pg_form_payment_asked($method, $order, $places)));
+        foreach (pg_form_payment_asked($method, $order, $places) as $field) {
+            $asked[] = $field;
+            $askers[$field][] = $method;
+            $asking[$method] = $needing[$method];
+        }
     }
 
     if (!$asked) {
@@ -278,6 +286,7 @@ function pg_form_payment_buyer_html(array $methods, array $order, $form_id, $pla
         'first_name'    => array(lang('First Name'), 'text', 'given-name'),
         'last_name'     => array(lang('Last Name'), 'text', 'family-name'),
         'email_address' => array(lang('Email'), 'email', 'email'),
+        'phone_number'  => array(lang('Phone'), 'tel', 'tel'),
         'address_1'     => array(lang('Address 1'), 'text', 'address-line1'),
         'country'       => array(lang('Country'), '', 'country'),
         'state'         => array(lang('State / Province'), '', ''),
@@ -302,7 +311,8 @@ function pg_form_payment_buyer_html(array $methods, array $order, $form_id, $pla
         $label = ($field === 'city') ? pg_address_labels_html($box[0], 'city', 'billing_country', $country) : array('text' => h($box[0]), 'attrs' => '');
         $zip_free = ($field === 'zip_code') && !in_array($country, $places['zip'], true);
         $attrs = ' id="' . $name . '" name="' . $name . '" autocomplete="' . $box[2] . '"' . ($zip_free ? '' : $must) . ($wrong ? ' aria-invalid="true"' : '');
-        $rows .= '<div class="col-12 col-md-6 mb-3"><label class="form-label small fw-semibold" for="' . $name . '"' . $label['attrs'] . '>' . $label['text'] . ' '
+        $own = (count($askers[$field]) < count($asking)) ? ' data-pg-pay-for="' . h(implode('|', $askers[$field])) . '"' : '';
+        $rows .= '<div class="col-12 col-md-6 mb-3"' . $own . '><label class="form-label small fw-semibold" for="' . $name . '"' . $label['attrs'] . '>' . $label['text'] . ' '
             . ($zip_free ? str_replace('">', '" hidden>', $star) : $star) . '</label>'
             . (($field === 'country')
                 ? '<select class="form-select' . ($wrong ? ' is-invalid' : '') . '"' . $attrs . '><option value="">' . h(lang('Select...')) . '</option>' . _eo_country_options($country) . '</select>'
@@ -311,9 +321,9 @@ function pg_form_payment_buyer_html(array $methods, array $order, $form_id, $pla
     }
 
     $answer['html'] = '<fieldset class="mb-3" data-pg-pay-buyer><legend class="small text-body-secondary fw-normal fs-6">'
-        . h(lang(array('string' => '{var:1} needs the name and address of the payer. Only what is missing is asked.', 'vars' => array(implode(', ', $needing))))) . '</legend>'
+        . h(lang(array('string' => '{var:1}: the payment service asks for these details of the payer. Only what is missing is asked.', 'vars' => array(implode(', ', $asking))))) . '</legend>'
         . '<input type="hidden" name="billing_asked" value="1"><div class="row">' . $rows . '</div></fieldset>'
-        . ((count($methods) > 1) ? pg_form_payment_buyer_script($form_id, array_keys($needing)) : '')
+        . ((count($methods) > 1) ? pg_form_payment_buyer_script($form_id, array_keys($asking)) : '')
         . (in_array('country', $asked, true) ? pg_sa_state_script($form_id, $places['states'], $places['zip'], 'billing_') . pg_ship_to_district_script() : '');
 
     return $answer;
@@ -321,7 +331,8 @@ function pg_form_payment_buyer_html(array $methods, array $order, $form_id, $pla
 
 /**
  * Shows the fields while a method that needs them is chosen; switched off,
- * they are neither checked by the browser nor posted. Pure.
+ * they are neither checked by the browser nor posted. A field only some of
+ * those methods ask for follows its own (data-pg-pay-for). Pure.
  *
  * @param string $form_id
  * @param array  $needing methods
@@ -333,7 +344,8 @@ function pg_form_payment_buyer_script($form_id, array $needing)
         . 'var f=document.getElementById(' . encode_json((string) $form_id) . '),b=f&&f.querySelector("[data-pg-pay-buyer]");if(!b)return;'
         . 'var m=' . str_replace('</', '<\/', encode_json(array_values($needing))) . ';'
         . 'b.querySelectorAll("[data-pg-pay-must]").forEach(function(x){x.required=true;});'
-        . 'function show(){var r=f.querySelector("input[name=payment_method]:checked"),on=!!r&&m.indexOf(r.value)!==-1;b.hidden=!on;b.disabled=!on;}'
+        . 'function show(){var r=f.querySelector("input[name=payment_method]:checked"),on=!!r&&m.indexOf(r.value)!==-1;b.hidden=!on;b.disabled=!on;'
+        . 'b.querySelectorAll("[data-pg-pay-for]").forEach(function(x){var no=!r||x.getAttribute("data-pg-pay-for").split("|").indexOf(r.value)===-1;x.hidden=no;x.querySelectorAll("input,select").forEach(function(i){i.disabled=no;});});}'
         . 'f.addEventListener("change",show);show();'
         . '})();</script>';
 }

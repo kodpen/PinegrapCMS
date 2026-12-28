@@ -17,6 +17,7 @@ description: The human tester's sitting tasks wear a simple drawn cover picture 
 
 ## How is it put on a task?
 - `POST /workspace/tasks/{id}/files` with the picture (form part `file`) and `cover` true: posted in the task's channel, tagged at the description's end, chosen as the cover, as the drawer's "Add a file" (`workspace/workspace-task-parts-assistants.md`, PP5d).
+- The route leaves a message in the task's channel; it is deleted at once with `DELETE /workspace/messages/{id}`: the task keeps the cover, its link and the file (tried on six tasks, 2026-12-27).
 - G-27 to G-40 were done before that route: posted in the agent channel, a line "Kapak görseli: <#file:ID>" written into the description by `PATCH`, `POST /workspace/tasks/{id}/cover`, then the message deleted (the task keeps the file, `decisions-made-workspace-58.md`).
 - Check after: `GET /workspace/tasks/{id}` shows `cover.file_id`, `files` 1, `checklist_total` and `checklist_done` as before.
 

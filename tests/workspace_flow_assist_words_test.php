@@ -1,0 +1,129 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * The closing words of an assistant job follow what became of its changes,
+ * on its card and in the values of its box, and a tagged record in them is
+ * named for the card's reader and for nobody in a value
+ * (includes/workspace/assist_words.php).
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(__DIR__ . '/helpers/function_text.php');
+
+function workspace_flow_assist_words_test_run()
+{
+	static $result = null;
+
+	if ($result === null) {
+		$output = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/assist_words_run.php') . ' 2>&1');
+		$marker = strrpos($output, '@@RESULT@@');
+		$result = ($marker === false) ? null : json_decode(substr($output, $marker + 10), true);
+		pg_assert_true(is_array($result) && (trim(substr($output, 0, $marker)) === ''), 'it runs: ' . substr($output, 0, 800));
+	}
+
+	return (array) $result;
+}
+
+function test_workspace_flow_assist_words_after_an_answered_question()
+{
+	$run = workspace_flow_assist_words_test_run();
+
+	pg_assert_same('I proposed no change. Which price?', $run['asked']['card']);
+	pg_assert_same('Applied 1 change. I changed the price.', $run['answered']['text']);
+	pg_assert_same('Applied 1 change. I changed the price.', $run['answered']['card']);
+	pg_assert_same(0, $run['same']['touched'], 'nothing is written where nothing changed');
+	pg_assert_same('Applied 1 change. I changed the price.', $run['replied']['text'], 'a reply keeps the words');
+	pg_assert_same('1 change undone.', $run['undone']['text']);
+	pg_assert_same(1, $run['undone']['touched'], 'the open card is drawn again');
+	pg_assert_same('Prices', $run['config']['flow_name'], 'the job\'s other settings stay');
+}
+
+function test_workspace_flow_assist_words_after_a_person_decides()
+{
+	$run = workspace_flow_assist_words_test_run();
+	$said = 'The design is ready as a proposal. A person must approve it. Three blocks.';
+
+	pg_assert_same($said, $run['design']['text']);
+	pg_assert_same('Applied 1 change.', $run['design_applied']['card']);
+	pg_assert_same("Applied 1 change.\n\nWritten when it was proposed:\n" . $said, $run['design_applied']['text'], 'its report is not lost');
+	pg_assert_same('1 change undone.', $run['design_undone']['card']);
+
+	pg_assert_same('The changes are proposed on the work card; nothing is changed until they are applied.', $run['two']['card']);
+	pg_assert_same('Applied 1 of 2 changes; the rest is on the work card.', $run['one_of_two']['card']);
+	pg_assert_same('Applied 1 of 2 changes.', $run['one_dismissed']['text']);
+	pg_assert_same('None of the proposed changes was applied.', $run['none']['text']);
+	pg_assert_same('Applied 1 change. I changed it.', $run['replaced']['text'], 'a replaced proposal is not counted');
+	pg_assert_same('Applied 1 change. I changed the page.', $run['design_replaced']['text'], 'nor a replaced page design');
+	pg_assert_same('Applied 1 of 2 changes.', $run['design_refused']['card'], 'one a person dismissed is');
+	pg_assert_same('Applied 1 change. I changed the second.', $run['list']['text']);
+	pg_assert_same('As it was.', $run['older']['text']);
+}
+
+function test_workspace_flow_assist_words_approved_at_once()
+{
+	$counts = array('proposed' => 1, 'applied' => 1, 'pending' => 0, 'undone' => 0);
+	$said = array('text' => 'The name was changed and waits for your approval.', 'total' => 1, 'applied' => 0, 'claims' => true);
+
+	pg_assert_same('Applied 1 change.', ws_assist_words_test_now($said, $counts)['short'], 'words written before the approval stand apart');
+	pg_assert_same('', ws_assist_words_test_now(array('applied' => 1) + $said, $counts)['short']);
+	pg_assert_same('Applied 1 change.', ws_assist_words_test_now(array('text' => '', 'claims' => false) + $said, $counts)['text']);
+}
+
+function ws_assist_words_test_now($said, $counts)
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_words.php');
+
+	return ws_assist_words_now($said, $counts);
+}
+
+// A value holds a word of the record's kind, and its lines as written.
+function test_workspace_flow_assist_words_values_hold_no_names()
+{
+	$job = array('id' => 1, 'mode' => 'single', 'summary' => "Looked at <#product:203>.\n- **<#page:4>** next.");
+	$items = array(array('title' => 'Shoe', 'record_type' => 'product', 'record_id' => 203, 'url' => '', 'state' => 'question', 'question' => 'Is <#product:203> on sale?'));
+	$data = ws_assist_result_data($job, $items);
+
+	pg_assert_same("Looked at a product.\n- **a page** next.", $data['answer']);
+	pg_assert_false(strpos($data['summary'], '<#'));
+	pg_assert_same('Shoe: Is a product on sale?', $data['questions']);
+	pg_assert_same('Looked at', ws_assist_words_short(array('summary' => 'Looked at <#product:20')), 'a tag cut by the length');
+}
+
+// The card names it by its reader's rights: a locked record by its kind.
+function test_workspace_flow_assist_words_card_names_for_its_reader()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_words.php');
+	$plain = array(5 => array('line' => 'No <b>tag</b> **here**', 'rows' => array(), 'questions' => array()));
+	pg_assert_same($plain, ws_assist_words_named(array(), $plain), 'nothing is read for a card without a tag');
+
+	$named = pg_test_function_source('ws_assist_words_named');
+	pg_assert_same(1, substr_count($named, 'ws_refs_resolve($viewer, $tokens)'), 'one read for all the cards');
+	pg_assert_contains('ws_plain_line($viewer, $text, $refs)', $named);
+	pg_assert_contains('ws_assist_words_named($viewer, $cards)', pg_test_function_source('ws_assist_cards_map'));
+}
+
+function test_workspace_flow_assist_words_are_renewed()
+{
+	pg_assert_contains('ws_assist_words_kept($row, ', pg_test_function_source('ws_assist_answered'));
+	pg_assert_contains('ws_assist_words_renew($job_id);', pg_test_function_source('ws_assist_job_settle'));
+	pg_assert_contains("ws_assist_words_renew((int) \$change['assist_job_id']);", pg_test_function_source('ws_agent_undo_said'));
+}
+
+function test_workspace_flow_assist_words_renewed_by_every_take_back()
+{
+	// Taking back is not deciding: no settle follows, so each says it itself.
+	foreach (array('designer_ai.php' => 'pg_design_ai_revert', 'workspace/agent_tiers.php' => 'ws_agent_undo_said') as $file => $function) {
+		preg_match('/^function ' . $function . '\(.*?^}$/ms', file_get_contents(dirname(__DIR__) . '/pinegrap/includes/' . $file), $code);
+		pg_assert_true(strpos($code[0] ?? '', 'ws_assist_words_renew(') !== false, $function);
+	}
+}

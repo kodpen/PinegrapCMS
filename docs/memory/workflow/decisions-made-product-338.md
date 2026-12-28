@@ -5,7 +5,7 @@ description: Decisions made, product part 338 (2026-12-24): the owner on the 3D 
 
 ## Where are the rules and the earlier parts?
 - `decisions-made.md`; the generated `DECISIONS.md` lists every part's entries. The part before: `decisions-made-product-337.md`.
-- The plan: `plans/canvas-3d-drawings.md`; what these answers change in it: `plans/canvas-3d-drawings-platform.md`.
+- Built: `platform/drawing-3d-overview.md`; what these answers changed in the plan: `platform/drawing-3d-settled.md`.
 
 ## What did the owner answer on the plan for 3D drawings? (owner, 2026-12-24, to the architect)
 - Asked by the architect after reading the plan, five points; the owner's first decisions on 3D drawings are in `decisions-made-product-336.md`.
@@ -19,4 +19,4 @@ description: Decisions made, product part 338 (2026-12-24): the owner on the 3D 
 - A site whose licence has no 3D shows the row on Connections with "This site's licence does not include 3D drawings." and nothing else: no tool, mode or route.
 - An API key gets a share of the licence's day, half without a setting, so a script cannot use up what the people in the panel draw with.
 
-Related: docs/memory/workflow/decisions-made-product-336.md, docs/memory/plans/canvas-3d-drawings.md
+Related: docs/memory/workflow/decisions-made-product-336.md, docs/memory/platform/drawing-3d-overview.md

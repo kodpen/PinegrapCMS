@@ -706,6 +706,52 @@ function ws_assist_pn_publish_after($page_id)
 }
 
 /**
+ * Takes a new page off the site before its creation is undone, where the
+ * same proposal or job put it there at once: each such publishing is undone
+ * as its own card's Undo does. A page a person published stays on the site,
+ * and ws_assist_pn_check() then refuses the undo. A page the Recycle Bin
+ * would not take is left as it is, so no half of the undo is done.
+ *
+ * @param array $viewer
+ * @param array $change the page_new row of ws_ai_changes
+ * @return string why the page cannot be taken back, '' when it can go on
+ */
+function ws_assist_pn_undo_publishing($viewer, $change)
+{
+    $page_id = (int) $change['record_id'];
+    $job_id = (int) ($change['assist_job_id'] ?? 0);
+    $rows = (array) db_items("SELECT id FROM ws_ai_changes WHERE (request_id = '" . (int) $change['request_id'] . "'" . (($job_id > 0) ? " OR assist_job_id = '" . $job_id . "'" : '') . ")
+        AND record_type = 'page_publish' AND record_id = '" . $page_id . "' AND status = 'applied'
+        AND applied_by_kind IN ('" . implode("','", ws_agent_undo_kinds()) . "') ORDER BY decided_at DESC, id DESC");
+
+    if (empty($rows)) {
+        return '';
+    }
+
+    ws_assist_pn_load();
+
+    if (!ws_change_recycle_ready()) {
+        return lang('This site has no Recycle Bin, so a page is not deleted from here.');
+    }
+
+    $held = pg_experiment_variant_hold_message($page_id, (string) db_value("SELECT page_name FROM page WHERE page_id = '" . $page_id . "'"));
+
+    if ($held !== '') {
+        return $held;
+    }
+
+    foreach ($rows as $row) {
+        $undone = ws_agent_change_undo($viewer, (int) $row['id']);
+
+        if (!$undone['ok']) {
+            return (string) $undone['error'];
+        }
+    }
+
+    return '';
+}
+
+/**
  * Puts a draft on the site, or takes it back off: the move the designs
  * list makes for a page (pg_page_draft_move()), to the folder the draft
  * returns to.
@@ -801,6 +847,7 @@ function ws_assist_pn_offer($viewer)
  */
 function ws_assist_pn_tool($changes)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_everyday_words.php');
     if (!in_array('create', (array) ($changes['page_new'] ?? array()), true)) {
         return null;
     }
@@ -817,7 +864,7 @@ function ws_assist_pn_tool($changes)
             'pictures'    => array('type' => 'object', 'description' => 'Picture place key => a picture made in this job (m1) or a photo {source, id}. A place left out keeps the template\'s.'),
             'form'        => array('type' => 'integer', 'description' => 'The page id of a form the page shows, such as one proposed with propose_form and made.'),
             'publish'     => array('type' => 'boolean', 'description' => 'Publish the page after the draft, only where the job may publish.'),
-            'reason'      => array('type' => 'string', 'description' => 'One line on why.'),
+            'reason'      => array('type' => 'string', 'description' => ws_ai_reason_told()),
             'rule'        => array('type' => 'string', 'description' => 'Title of the memory entry whose rule this follows.'),
         ), 'required' => array('title')),
     ));

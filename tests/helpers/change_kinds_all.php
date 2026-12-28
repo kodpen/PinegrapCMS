@@ -121,8 +121,9 @@ if (($argv[1] ?? '') === 'guides') {
 	$out['every'] = PgTestEveryKind\ws_ai_change_tool_guide($asker, 5, false, PgTestEveryKind\ws_ai_change_kinds_start(array('channel_id' => 5), $asker, $words, '', ''));
 
 	foreach (PgTestEveryKind\ws_change_types() as $kind => $entry) {
-		$out['kinds'][$kind] = array_intersect_key($entry, array('label' => 1, 'actions' => 1, 'area' => 1, 'hint' => 1, 'required' => 1));
+		$out['kinds'][$kind] = array_intersect_key($entry, array('label' => 1, 'actions' => 1, 'area' => 1, 'hint' => 1, 'required' => 1, 'words' => 1));
 		$out['told'][$kind] = PgTestEveryKind\ws_ai_changes_guide($asker, 5, array($kind), true);
+		$out['start'][$kind] = PgTestEveryKind\ws_ai_change_kinds_rules($asker, 5, array($kind), false, true);
 	}
 
 	PgTestEveryKind\ws_change_types(true);

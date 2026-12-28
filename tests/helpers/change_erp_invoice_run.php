@@ -99,6 +99,14 @@ function db_items($sql)
 		return $GLOBALS['tills'];
 	}
 
+	if (preg_match('/FROM orders WHERE id IN \(([\d,]+)\)/', $sql, $m)) {
+		did('orders ' . $m[1]);
+
+		return array_values(array_filter(array_merge(array($GLOBALS['order']), $GLOBALS['orders'] ?? array()), function ($order) use ($m) {
+			return in_array((string) $order['id'], explode(',', $m[1]), true);
+		}));
+	}
+
 	return (strpos($sql, 'FROM erp_invoice_items') !== false) ? $GLOBALS['lines'] : array();
 }
 function db_value($sql)

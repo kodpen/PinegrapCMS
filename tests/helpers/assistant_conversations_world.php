@@ -57,7 +57,8 @@ function db($sql)
 function db_items($sql) { return db($sql)->fetchAll(PDO::FETCH_ASSOC); }
 function db_item($sql) { $rows = db_items($sql); return $rows ? $rows[0] : ''; }
 function db_values($sql) { return db($sql)->fetchAll(PDO::FETCH_COLUMN); }
-function db_value($sql) { $rows = db_values($sql); return $rows ? $rows[0] : ''; }
+// A table named in $unread fails its read, as db_value() does: null.
+function db_value($sql) { if (!empty($GLOBALS['unread']) && (strpos($sql, $GLOBALS['unread']) !== false)) { return null; } $rows = db_values($sql); return $rows ? $rows[0] : ''; }
 function pg_schema_has($table, $column = null) { global $linked; return $linked || !in_array($column, array('continues_id', 'pinned_at', 'era_continues'), true); }
 function pg_schema_column_type($table, $column) { return "enum('public','assistant')"; }
 function waf_table_has_column($table, $column) { return pg_schema_has($table, $column); }

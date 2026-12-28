@@ -52,6 +52,20 @@ function ws_api_viewer()
         api_fail(403, 'forbidden', lang('The owner of this application is not a member of the workspace.'));
     }
 
+    return ws_api_placed($viewer);
+}
+
+/**
+ * The person a call reads for, held to the place its answer is written in:
+ * that of the request or the job the call names.
+ *
+ * @param array $viewer ws_viewer(), or the application's owner alone
+ * @return array with answers_in and both where the call has them
+ */
+function ws_api_placed($viewer)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_claude.php');
+
     // A job's read of tasks is held to what the application's owner sees too
     // (ws_assist_api_as_person()).
     $both = api_current_app()['both'] ?? null;
@@ -325,6 +339,8 @@ function ws_api_message_or_404($viewer, $id)
  */
 function ws_api_is_assistant()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_claude.php');
+
     $app_id = ws_api_app_id();
 
     if ($app_id <= 0) {

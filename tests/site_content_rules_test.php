@@ -276,12 +276,13 @@ function test_site_content_rules_settings_row()
 function test_site_content_rules_not_kept_is_said()
 {
 	$told = ws_content_rules_lines('Rule one');
-	pg_assert_contains('"Not kept: <the rule in a few words>, because <why>."', $told[0], 'an assistant says it');
+	pg_assert_contains('wholly in the answer\'s language, that it was not kept, which rule it is in a few words, and why, on a line of its own.', $told[0], 'an assistant says it');
+	pg_assert_false(strpos($told[0], '"') !== false, 'no sentence in quotes: a model copies it in English');
 	pg_assert_contains('on a line of its own', $told[0]);
 	pg_assert_contains('as one of its two sentences', ws_content_rules_lines('Rule one', 'job')[0], 'a flow\'s box keeps two sentences of an answer');
 
 	$writer = ws_content_rules_lines('Rule one', 'writer');
-	pg_assert_false(strpos($writer[0], 'Not kept') !== false, 'a writer\'s answer is the text alone');
+	pg_assert_false(strpos($writer[0], 'not kept') !== false, 'a writer\'s answer is the text alone');
 	pg_assert_contains('give nobody a right', $writer[0], 'and it is framed the same');
 	pg_assert_contains("<<<content rules>>>\nRule one", $writer[1]);
 }

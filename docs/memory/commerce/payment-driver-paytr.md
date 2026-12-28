@@ -5,14 +5,14 @@ description: PayTR iFrame driver (method 'PayTR', 11.0.122, PR #3036): get-token
 
 ## What is it?
 - `includes/payments/paytr.php`, key `paytr`, redirect driver for the payment method `PayTR` (appended to the `orders.payment_method` ENUM by 11.0.122, `upgrade_2026_11_0_paytr()`).
-- `connect_apps` `payment_paytr`: `merchant_id`, `merchant_key` and `merchant_salt` (sealed), `mode` (`live`/`test` → PayTR's `test_mode`), `max_installment` (installments, `payment-driver-paytr-installments.md`). Switch and choices on the card, keys on Connections. No `complete()`, so no return mode.
+- `connect_apps` `payment_paytr`: `merchant_id`, `merchant_key` and `merchant_salt` (sealed), `mode` (`live`/`test` → PayTR's `test_mode`), `max_installment` (installments, `payment-driver-paytr-installments.md`). No `complete()`, so no return mode.
 - No SDK: `pg_curl_run()` POST to `https://www.paytr.com/odeme/api/get-token`; `pg_payment_paytr_authorize_with()` / `_notify_with()` take settings and the HTTP caller for tests.
 
 ## How does a payment go?
 - `authorize()`: `merchant_oid` = `PG<order id>T<unix time>K<mark>` (new per attempt);
   `payment_amount` = hundredths (kuruş) with `round()`; basket = base64 JSON `[name, "unit price", qty]`; `no_installment`/`max_installment` from the setting; currency TRY → `TL` (EUR, USD, GBP, RUB as is; another store currency is refused). `paytr_token` = base64 HMAC-SHA256 (key) of merchant_id, user_ip, merchant_oid, email, payment_amount, user_basket, no_installment, max_installment, currency, test_mode + salt (`pg_payment_paytr_token_hash()`).
 - Answer: `redirect` with `html` = a small page framing `https://www.paytr.com/odeme/guvenli/<token>` plus PayTR's `iframeResizer.min.js`; `transaction_id` = the merchant_oid, kept by the incomplete order (`pg_payment_started_order_values()`, A1).
-- `merchant_ok_url` = the checkout page's next page (`pg_order_checkout_page_row()`), else a receipt or the checkout page; `merchant_fail_url` = the checkout page. Neither confirms anything.
+- `merchant_ok_url` = the checkout page's next page (`pg_order_checkout_page_row()`), else a receipt or the checkout page; `merchant_fail_url` = the checkout page. Neither confirms anything. A deposit's or a form fee's `return_url` is both (`booking-deposit-gateway-return.md`).
 
 ## How is the callback read?
 - `payment_callback.php?driver=paytr` ("Webhook Address" on the settings; the operator enters it as the Notification URL in the PayTR panel). Body form-encoded; hash = base64 HMAC-SHA256 (key) of merchant_oid + salt + status + total_amount (`pg_payment_paytr_callback_hash()`), compared with `hash_equals()`.
@@ -30,6 +30,6 @@ description: PayTR iFrame driver (method 'PayTR', 11.0.122, PR #3036): get-token
 - A test-mode payment completes the order like a live one; the log line says "(test mode)".
 
 ## How was it verified?
-- `tests/payment_paytr_test.php` (fixed hash vectors, stand-in get-token answers, outcome and reply). No live PayTR call.
+- `tests/payment_paytr_test.php` (fixed hash vectors, stand-in answers). No live PayTR call.
 
 Related: commerce/payment-driver-paytr-attempts.md, commerce/payment-driver-paytr-refund.md, commerce/payment-driver-paytr-installments.md, commerce/payment-drivers.md, commerce/payment-callback.md, commerce/payment-method-lists.md, commerce/payment-driver-layer-decisions.md

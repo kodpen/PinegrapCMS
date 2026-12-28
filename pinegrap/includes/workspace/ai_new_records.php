@@ -482,7 +482,7 @@ function ws_ai_new_settles($row)
  *
  * @param array $row   the request
  * @param array $state
- * @return array proposals, left (name, why, said: why as the person reads
+ * @return array proposals, left (key in changes, name, why, said: why as the person reads
  *               it, stays: the waiting cards it leaves as they are), twins, cards (how many proposals stand under the answer)
  */
 function ws_ai_new_settle($row, $state)
@@ -516,7 +516,7 @@ function ws_ai_new_settle($row, $state)
             if (!$checked['ok']) {
                 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values.php');
                 $why = ws_contact_values_refusal($row, preg_replace('/^changes\[0\]: /', '', (string) $checked['error']), $change);
-                $left[$key] = array('name' => ws_ai_new_called($change), 'why' => $why, 'said' => ws_ai_new_labelled($why, ws_change_types()[(string) $change['type']] ?? array(), (string) $change['type']));
+                $left[$key] = array('key' => $key, 'name' => ws_ai_new_called($change), 'why' => $why, 'said' => ws_ai_new_labelled($why, ws_change_types()[(string) $change['type']] ?? array(), (string) $change['type']));
                 continue;
             }
 
@@ -712,6 +712,30 @@ function ws_ai_new_worded($text, $line)
 }
 
 /**
+ * An answer with the server's line (ws_ai_new_worded()). Words that count a
+ * proposal where none stands are not left to say so: the line takes the place
+ * of a short answer and opens a long one. Pure.
+ *
+ * @param string $text
+ * @param string $line ws_ai_new_line()
+ * @param bool   $none the words count a proposal and none stands
+ * @return string
+ */
+function ws_ai_new_none_first($text, $line, $none)
+{
+    $text = trim((string) $text);
+
+    if (!$none || ($line === '') || ($text === '')) {
+        return ws_ai_new_worded($text, $line);
+    }
+
+    $line = ws_ai_new_worded('', $line);
+    $room = 3600 - mb_strlen($line);
+
+    return (mb_strlen($text) <= 240) ? $line : $line . "\n\n" . ((mb_strlen($text) > $room) ? rtrim(mb_substr($text, 0, $room - 1)) . '…' : $text);
+}
+
+/**
  * An answer's words and proposals made to agree, for an answer the model is
  * not asked about again (its last turn, the allowance used up).
  *
@@ -729,9 +753,10 @@ function ws_ai_new_agreed($row, $state, $text, $said = null, $settled = null)
     }
 
     $settled = $settled ?: ws_ai_new_settle($row, $state);
+    $line = ws_ai_new_line($said, $settled, !empty($state['propose_refused']), (int) ($state['changes_over'] ?? 0));
 
     return array(
-        'text'      => ws_ai_new_worded($text, ws_ai_new_line($said, $settled, !empty($state['propose_refused']), (int) ($state['changes_over'] ?? 0))),
+        'text'      => ws_ai_new_none_first($text, $line, ((int) $settled['cards'] === 0) && ((int) $said > 0)),
         'proposals' => $settled['proposals'],
     );
 }

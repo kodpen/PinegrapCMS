@@ -62,6 +62,11 @@ function test_site_keeper_screen_opens_the_step_that_can_be_drawn()
 	pg_assert_same(array('empty', '1', '1', '1', 'empty'), $views(site_keeper_screen_test_keeper(array('living' => false, 'state' => 'ended'))), 'a removed keeper is none');
 	pg_assert_same(array('2', '1', '2', '2', '2'), $views(site_keeper_screen_test_keeper()), 'no permission to draw without a proposal');
 	pg_assert_same(array('3', '1', '2', '3', '3'), $views(site_keeper_screen_test_proposed()));
+
+	$allowed = site_keeper_screen_test_proposed();
+	$allowed['permission']['allowed'] = $allowed['permission']['proposed']['plan'];
+	$allowed['permission']['proposed'] = null;
+	pg_assert_same(array('allowed', '1', '2', 'allowed', 'allowed'), $views($allowed));
 }
 
 function test_site_keeper_screen_ready_duties_hold_a_time_and_no_right_of_their_own()
@@ -74,7 +79,7 @@ function test_site_keeper_screen_ready_duties_hold_a_time_and_no_right_of_their_
 		pg_assert_same(array('icon', 'label', 'text'), array_keys($one), $key);
 		pg_assert_same($key, ws_keeper_duty(array('ready' => $key))['ready'], $key . ' stays in a plan as it is');
 		pg_assert_true(mb_strlen($one['text']) <= WS_KEEPER_DUTY_TEXT_MAX, $key);
-		pg_assert_same(1, preg_match('/^(Every|When) /', $one['text']), $key . ' says first when it wakes');
+		pg_assert_same(1, preg_match('/^(Every|When|Once a) /', $one['text']), $key . ' says first when it wakes');
 	}
 
 	foreach (array('watch_site', 'watch_security', 'forms') as $key) {
@@ -161,14 +166,15 @@ function ws_site_keeper_assistant_refusal($key) { return ($key === 'ai') ? '' : 
 function ws_keeper_quiet_save($viewer, $start, $end) { say('quiet', $start . '-' . $end); return array('ok' => $start !== 'x', 'error' => 'time'); }
 function ws_site_keeper() { return $GLOBALS['keeper']; }
 function ws_keeper_permission($keeper) { return $GLOBALS['permission']; }
-function ws_keeper_ask($viewer, $assistant, $duties, $to, $share, $channel, $allowed) { say('ask', implode(',', $to) . ' ' . $channel); return array('ok' => $duties !== array(), 'error' => 'empty', 'plan' => array('p')); }
+function ws_keeper_allowance($keeper, $now) { return array('day' => $keeper['share'] * 10); }
+function ws_keeper_ask($viewer, $assistant, $duties, $to, $share, $channel, $allowed) { say('ask', implode(',', $to) . ' ' . $channel . ' ' . $share); return array('ok' => $duties !== array(), 'error' => 'empty', 'plan' => array('p')); }
 function ws_site_keeper_create($viewer, $assistant, $now) { say('create', $assistant); return array('ok' => true, 'error' => ''); }
 function ws_keeper_propose($viewer, $plan, $now) { say('propose'); return array('ok' => true, 'error' => ''); }
 PHP
 	. "\n" . preg_replace('/^<\?php|^\s*require_once\([^;]*\);$/m', '', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_screen.php')) . "\n" . <<<'PHP'
 $none = array('proposed' => null, 'allowed' => null);
 $run = function ($request, $kept, $there) {
-	$GLOBALS['calls'] = array(); $GLOBALS['permission'] = $kept; $GLOBALS['keeper'] = $there ? array('living' => true) : null;
+	$GLOBALS['calls'] = array(); $GLOBALS['permission'] = $kept; $GLOBALS['keeper'] = $there ? array('living' => true, 'share' => 50) : null;
 	return array(ws_keeper_screen_ask(array('id' => 1), 'me@example.test', $request, 1000), $GLOBALS['calls']);
 };
 $good = array('assistant' => 'ai', 'duties' => array('d'), 'quiet_start' => '22:00', 'quiet_end' => '08:00');
@@ -192,8 +198,8 @@ PHP
 	pg_assert_same(array(array('error' => 'no'), array()), $ran['refused'], 'an untested assistant is asked nothing');
 	pg_assert_same(array(array('error' => 'no'), array()), $ran['shape']);
 	pg_assert_same(array(array('error' => 'time'), array('quiet x-08:00')), $ran['time']);
-	pg_assert_same(array(array('error' => 'empty'), array('quiet 22:00-08:00', 'ask me@example.test 0')), $ran['empty'], 'no record is made for a plan that did not come');
-	pg_assert_same(array('ask me@example.test 0', 'create ai', 'propose'), $ran['unsent'][1], 'quiet hours that are not sent stay as they are');
-	pg_assert_same(array(array('ok' => array('url' => 'site_keeper.php?step=3')), array('quiet 22:00-08:00', 'ask me@example.test 0', 'create ai', 'propose')), $ran['first']);
-	pg_assert_same(array('quiet 22:00-08:00', 'ask a@example.test 7', 'propose'), $ran['again'][1], 'the addresses and the channel it had stay');
+	pg_assert_same(array(array('error' => 'empty'), array('quiet 22:00-08:00', 'ask me@example.test 0 300')), $ran['empty'], 'no record is made for a plan that did not come');
+	pg_assert_same(array('ask me@example.test 0 300', 'create ai', 'propose'), $ran['unsent'][1], 'quiet hours that are not sent stay as they are');
+	pg_assert_same(array(array('ok' => array('url' => 'site_keeper.php?step=3')), array('quiet 22:00-08:00', 'ask me@example.test 0 300', 'create ai', 'propose')), $ran['first']);
+	pg_assert_same(array('quiet 22:00-08:00', 'ask a@example.test 7 500', 'propose'), $ran['again'][1], 'the addresses and the channel it had stay');
 }

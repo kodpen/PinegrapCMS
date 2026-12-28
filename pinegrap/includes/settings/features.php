@@ -482,11 +482,11 @@ if (function_exists('pg_page_clicks_ready') && pg_page_clicks_ready()) {
                                     <input type="hidden" name="page_clicks_card" value="1"/>
                                     <div class="row gy-12">
                                         <div class="col-12">
-                                            <div class="form-text mt-0">' . h(lang('Which links and buttons visitors click on each page and how far down they scroll, per page, day and device type, shown in Visitors. Signed-in members and visitors who refused statistics in the cookie notice are not counted.')) . '</div>
+                                            <div class="form-text mt-0">' . h(lang('Which links and buttons visitors click on each page, how far down they scroll and where they get stuck (rage clicks, dead clicks and forms left unsent), per page, day and device type, shown in Visitors. Signed-in members and visitors who refused statistics in the cookie notice are not counted.')) . '</div>
                                         </div>
                                         <div class="col-12">
                                             <div class="form-label" id="page_clicks_privacy_label">' . h(lang('For your privacy text')) . '</div>
-                                            <p class="form-text mt-0 mb-0 user-select-all" id="page_clicks_privacy" aria-labelledby="page_clicks_privacy_label">' . h(lang('We count which links and buttons are clicked on our pages and how far down they are scrolled, as totals per page, day and device type (desktop, phone or tablet). No cookie is set and nothing that identifies you is kept: no IP address, no identifier and no record per visitor. Nothing is counted if you refuse statistics in our cookie notice.')) . '</p>
+                                            <p class="form-text mt-0 mb-0 user-select-all" id="page_clicks_privacy" aria-labelledby="page_clicks_privacy_label">' . h(lang('We count which links and buttons are clicked on our pages, how far down they are scrolled, where clicks repeat or do nothing, and at which field a form is left unsent (the name of the field, never what was typed), as totals per page, day and device type (desktop, phone or tablet). No cookie is set and nothing that identifies you is kept: no IP address, no identifier and no record per visitor. Nothing is counted if you refuse statistics in our cookie notice.')) . '</p>
                                         </div>
                                     </div>
                                 </div>

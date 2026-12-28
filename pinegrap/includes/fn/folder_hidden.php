@@ -73,25 +73,37 @@ function pg_folder_rooms()
 
 /**
  * The channels' and notes' folders whose files this person may not open.
- * What the database knows of the person is read once for all of them.
+ * What the database knows of the person is read once for all of them. With
+ * nobody to ask about - no request with a person, an id no account has -
+ * every one is refused.
  *
- * @param array|null $person null: the request's own; else id
+ * @param array|null $person null: the request's own; else id, or a Workspace
+ *                           reader held to a place (answers_in, both):
+ *                           pg_folder_rooms_told()
  * @return array folder id => true
  */
 function pg_folder_rooms_refused($person = null)
 {
     $rooms = pg_folder_rooms();
 
-    // No room, or nobody to ask about: a request without a signed-in person
-    // reaches no folder screen.
-    if (!$rooms || (($person === null) && !defined('USER_ID'))) {
+    if (!$rooms) {
         return array();
     }
 
-    $id = ($person === null) ? (int) USER_ID : (int) ($person['id'] ?? 0);
+    $id = ($person === null) ? (defined('USER_ID') ? (int) USER_ID : 0) : (int) ($person['id'] ?? 0);
+
+    if ($id <= 0) {
+        return $rooms;
+    }
+
     $kept = &pg_folders_hidden_kept();
     $key = $id . (($person === null) ? ' session' : '') . (empty($GLOBALS['ws_request_carried']) ? '' : ' carried')
         . ' ' . implode(',', array_keys(array_filter((array) ($_SESSION['software']['ws_audit'] ?? array()))));
+    $placed = !empty($person['answers_in']) || !empty($person['both']);
+
+    if ($placed) {
+        $key .= ' ' . json_encode(array($person['answers_in'] ?? null, $person['both']['viewer']['id'] ?? 0, $person['both']['channel'] ?? 0));
+    }
 
     if (isset($kept['refused'][$key])) {
         return $kept['refused'][$key];
@@ -116,14 +128,12 @@ function pg_folder_rooms_refused($person = null)
             $ask->memo = $memo;
         }
 
-        $viewer = pg_file_open_viewer($ask);
+
+        if (!pg_file_open_viewer($ask)['signed_in']) {
+            return $kept['refused'][$key] = $rooms;
+        }
 
         foreach ($some as $file) {
-            // A basic user meets only the folders they may edit.
-            if (($viewer['role'] >= 3) && !pg_file_open_can_edit($ask, $file['folder_id'])) {
-                continue;
-            }
-
             $answer = pg_file_open_answer($file, $ask);
 
             if (!$answer['open'] && !in_array($answer['reason'], array('left', 'bin'), true)) {
@@ -134,7 +144,31 @@ function pg_folder_rooms_refused($person = null)
         $memo = $ask->memo;
     }
 
-    return $kept['refused'][$key] = $refused;
+    return $kept['refused'][$key] = $placed ? $refused + pg_folder_rooms_told($person, array_diff_key($rooms, $refused)) : $refused;
+}
+
+/**
+ * The folders among these that an answer others read may not name: as of
+ * their files (ws_files_opened()), asked once a room.
+ *
+ * @param array $person the whole Workspace reader, with answers_in or both
+ * @param array $rooms  folder id => true
+ * @return array folder id => true
+ */
+function pg_folder_rooms_told($person, $rooms)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/file_readers.php');
+
+    $files = array_map(function ($folder_id) {
+        return array('id' => -$folder_id, 'name' => '', 'folder' => $folder_id, 'attachment' => 0);
+    }, array_keys($rooms));
+
+    $opened = ws_files_opened($person, $files);
+
+    return array_filter($rooms, function ($folder_id) use ($opened) {
+        return !isset($opened[-$folder_id]);
+    }, ARRAY_FILTER_USE_KEY);
 }
 
 /**

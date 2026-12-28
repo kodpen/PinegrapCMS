@@ -159,7 +159,8 @@ function test_workspace_claude_request_reads_who_is_not_touched()
 
 	pg_assert_same($person, workspace_claude_request_reads_viewer(array('claude' => false)), 'a person signed in through the application, another application');
 	pg_assert_same($person, workspace_claude_request_reads_viewer(array('path' => '/workspace/claude/requests/{id}/brief')), 'the routes of a request itself');
-	pg_assert_contains('return ws_api_claude_reader($viewer);', pg_test_function_source('ws_api_viewer'), 'the one reader every handler takes');
+	pg_assert_contains('return ws_api_claude_reader($viewer);', pg_test_function_source('ws_api_placed'), 'the one reader every handler takes');
+	pg_assert_contains('return ws_api_placed($viewer);', pg_test_function_source('ws_api_viewer'), 'and it takes it by the place of the call');
 }
 
 function test_workspace_claude_request_reads_the_parameter()

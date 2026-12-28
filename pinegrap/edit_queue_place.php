@@ -67,6 +67,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($qp_new_id === 0) {
             $qp_list_form->add_error(h(lang('Give the place a name and at least one service: what people take a number for.')));
+            $qp_list_form->assign_field_value('name', $qp_new_name);
+            $qp_list_form->assign_field_value('service', $qp_new_service);
             go($qp_list . '?add=1');
         }
 

@@ -1774,7 +1774,7 @@ function ws_flow_ai_tool($catalogue)
             'changes' => array('type' => 'array', 'description' => 'For flow_id, in order: add (id, kind, label, settings), connect (from, to, on, back), remove (id for a box with its arrows; from and to for an arrow), set (id, and label or settings to change), declare (variable, added or replacing the one of its name).', 'items' => array('type' => 'object', 'properties' => (object) (array(
                 'op' => array('type' => 'string', 'enum' => array('add', 'connect', 'remove', 'set', 'declare')),
             ) + $box + $arrow + array('variable' => $variable)), 'required' => array('op'))),
-            'reason'  => array('type' => 'string', 'description' => 'One line on what the flow does.'),
+            'reason'  => array('type' => 'string', 'description' => 'One line on what the flow does, in the language of the request.'),
         ), 'required' => array()),
     ));
 }

@@ -551,6 +551,7 @@ function ws_assist_cap_line($changes_max)
  */
 function ws_assist_tools($types, $changes = null)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_everyday_words.php');
     $tool = function ($name, $description, $properties, $required) {
         return array('type' => 'function', 'function' => array(
             'name'        => $name,
@@ -613,7 +614,7 @@ function ws_assist_tools($types, $changes = null)
             'field'  => array('type' => 'string', 'description' => 'In place of fields, when you set a single field.'),
             'value'  => array('type' => 'string', 'description' => 'With field: its new value as text; a form\'s answers as a JSON object of field name => answer.'),
             'fields' => array('type' => 'string', 'description' => 'Everything the call sets on the record: a JSON object of field => value, each value as value takes it.'),
-            'reason' => array('type' => 'string', 'description' => 'One line on why.'),
+            'reason' => array('type' => 'string', 'description' => ws_ai_reason_told()),
             'rule'   => array('type' => 'string', 'description' => 'Title of the memory entry whose rule this follows.'),
         ) + $currency, array('type', 'action', 'id')),
         empty($translates) ? null : $tool('write_translation', 'Write the translations of a record\'s texts in one language (' . implode(', ', $translates) . '). read_record gives the texts by id and the ids each language lacks.', array(
@@ -621,13 +622,13 @@ function ws_assist_tools($types, $changes = null)
             'id'       => array('type' => 'integer', 'description' => 'The record id, as read.'),
             'language' => array('type' => 'string', 'description' => 'The language code, as read_record names it.'),
             'texts'    => array('type' => 'object', 'additionalProperties' => array('type' => 'string'), 'description' => 'Text id => its translation. Keep the markup and {placeholders} as they are.'),
-            'reason'   => array('type' => 'string', 'description' => 'One line on why.'),
+            'reason'   => array('type' => 'string', 'description' => ws_ai_reason_told()),
             'rule'     => array('type' => 'string', 'description' => 'Title of the memory entry whose rule this follows.'),
         ), array('type', 'id', 'language', 'texts')),
         $words ? $tool('propose_page_text', 'Change words on a design page: each pair\'s find, copied as the page has it, must be found exactly once, and only words change (design, images and links stay).', array(
             'page'   => array('type' => 'integer', 'description' => 'The page id, as read.'),
             'words'  => array('type' => 'array', 'items' => array('type' => 'object', 'properties' => (object) array('find' => array('type' => 'string'), 'replace' => array('type' => 'string')), 'required' => array('find', 'replace')), 'description' => 'Up to ' . WS_ASSIST_PT_PAIRS_MAX . ' pairs of {find, replace}.'),
-            'reason' => array('type' => 'string', 'description' => 'One line on why.'),
+            'reason' => array('type' => 'string', 'description' => ws_ai_reason_told()),
             'rule'   => array('type' => 'string', 'description' => 'Title of the memory entry whose rule this follows.'),
         ), array('page', 'words')) : null,
         $tool('ask_question', 'Ask a person for their choice about one record.', array(
@@ -1054,7 +1055,7 @@ function ws_assist_state_label($state)
 /**
  * The values the box gives the boxes after it, from its ended job: the 16
  * the box declares (ws_step_assist_outputs()), the list and texts within
- * the runner's limits. Pure but for lang().
+ * the runner's limits. Pure but for lang() and a mentioned person's name.
  *
  * @param array   $job   ws_assist_jobs with its counts, summary, error, times
  * @param array[] $items title, record_type, record_id, url, state, question
@@ -1094,6 +1095,7 @@ function ws_assist_result_data($job, $items)
     };
     $answer = (string) ($job['summary'] ?? '');
     $left = 0;
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_words.php');
 
     foreach ((array) $items as $item) {
         $left += ((string) $item['state'] === 'left') ? 1 : 0;
@@ -1103,11 +1105,12 @@ function ws_assist_result_data($job, $items)
     $summary = ((string) ($job['mode'] ?? '') === 'list')
         ? lang(array('string' => '{var:1} record{suffix:1} looked at, {var:2} skipped as unchanged, {var:3} change{suffix:3} proposed, {var:4} applied.',
             'vars' => array((int) ($job['looked'] ?? 0), (int) ($job['skipped'] ?? 0), (int) ($job['proposed'] ?? 0), (int) ($job['applied'] ?? 0)), 'suffix' => array(((int) ($job['looked'] ?? 0) === 1) ? '' : 's', '', ((int) ($job['proposed'] ?? 0) === 1) ? '' : 's')))
-        : ws_assist_two_sentences($answer);
+        : ws_assist_words_short($job);
     // A job that was cut says so to the boxes after it.
     $stopped = ws_assist_stopped_said($job);
 
-    return array(
+    // Names of records stay on the card.
+    return ws_assist_words_values($job, array(
         'summary' => (($stopped === '') || (strpos($summary, $stopped) !== false)) ? $summary : trim($summary . ' ' . $stopped),
         'report' => $cut($report),
         'items' => (string) ws_step_rows_get_list(array_slice($list, 0, WS_FLOW_LOOP_ITEMS_MAX), WS_FLOW_LOOP_LIST_BYTES)['json'],
@@ -1126,7 +1129,7 @@ function ws_assist_result_data($job, $items)
         'card' => ((int) ($job['message_id'] ?? 0) > 0) ? (int) $job['message_id'] : null,
         // A line for each record the instruction's checklist was marked for (assist_record_new.php).
         'checks' => function_exists('ws_assist_checks_text') ? ws_assist_checks_text($job, $items) : '',
-    );
+    ));
 }
 
 /**
@@ -1934,16 +1937,20 @@ function ws_assist_start($row, $asker)
     $item = ((string) $job['mode'] === 'list') ? ws_assist_request_item($row) : null;
     $brief = ws_assist_brief(ws_person_name($asker['id']), $instruction, $memory, date('Y-m-d'), ws_ai_language_name());
 
-    // An instruction that names 3D on a site that cannot draw it.
-    if (ws_canvas_ai_drawing_named($instruction)) {
+    // An instruction that asks for a picture or a design on a server that
+    // draws none, or names 3D on a site that cannot draw it.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making.php');
+    $closed = ws_assist_making_closed_line($job, $instruction);
+
+    if (($closed === '') && ws_canvas_ai_drawing_named($instruction)) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_drawing.php');
         $closed = ws_assist_drawing_closed_line($job, $instruction);
-        $brief .= ($closed !== '') ? "\n\n" . $closed : '';
     }
+
+    $brief .= ($closed !== '') ? "\n\n" . $closed : '';
 
     // What it made before: a run tried again, the second assistant and the
     // next record go on from it.
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making.php');
     $brief .= ws_step_assist_values_brief($config) . ws_assist_made_brief($config);
     $told = strlen($brief);
 
@@ -2453,8 +2460,6 @@ function ws_assist_answered($row, $text, $logged = false)
         array((int) $row['message_id'], mb_substr((string) preg_replace('/^<@user:[0-9]+>\s*/', '', (string) $text), 0, WS_ASSIST_ANSWER_MAX), time(), (int) $job['id']));
 
     $actor = ws_ai_viewer((int) $job['actor_id']);
-    $changes = 0;
-    $applied = 0;
 
     foreach ($logged ? array() : (array) db_items("SELECT * FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND request_id = '" . (int) $row['id'] . "' ORDER BY id") as $change) {
         // A translation is an item of its page or record.
@@ -2463,19 +2468,10 @@ function ws_assist_answered($row, $text, $logged = false)
         $item = ws_assist_item($job, $item_type, (int) $change['record_id'], $ref ? (string) $ref['label'] : '', 'proposed');
         ws_assist_log((int) $job['id'], 'proposed', array('change' => (int) $change['id'], 'record_type' => (string) $change['record_type'], 'record_id' => (int) $change['record_id']), $item);
 
-        $changes++;
-
         // Where the box's area applies, the change is written now.
-        if ($actor && !$second && ws_assist_apply_at_once($job, $actor, $change, $item)) {
-            $applied++;
+        if ($actor && !$second) {
+            ws_assist_apply_at_once($job, $actor, $change, $item);
         }
-    }
-
-    // An answer to the job itself says what became of its changes.
-    if (($changes > 0) && ((int) $row['message_id'] === 0)) {
-        $said = (string) preg_replace('/^<@user:[0-9]+>\s*/', '', (string) $text);
-        $words = ws_assist_answer_words($said, $changes, $applied, ws_ai_claims_done($said, array('proposals' => array('changes' => array(1)))));
-        db_q("UPDATE ws_assist_jobs SET summary = ? WHERE id = ?", array(mb_substr($words, 0, WS_ASSIST_ANSWER_MAX), (int) $job['id']));
     }
 
     // What the request cost goes onto its record and the job.
@@ -2484,6 +2480,10 @@ function ws_assist_answered($row, $text, $logged = false)
     // An answer or a reply on the card: its proposals replace the ones
     // waiting for the same records (assist_answers.php).
     ws_assist_replace_older($job, $row);
+
+    // The job's sentence says what became of its changes (assist_words.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_words.php');
+    ws_assist_words_kept($row, (string) preg_replace('/^<@user:[0-9]+>\s*/', '', (string) $text));
 
     if ($second) {
         ws_assist_second_ask(ws_assist_job((int) $job['id']), $row);
@@ -2771,6 +2771,8 @@ function ws_assist_job_changed($change)
  */
 function ws_assist_job_settle($job_id)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_words.php');
+    ws_assist_words_renew($job_id);
     $job = ws_assist_job($job_id);
 
     if (!$job) {

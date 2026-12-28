@@ -193,6 +193,9 @@ function ws_change_types()
             'names'    => array('short_description', 'name'),
             // Asked of a person every time (ws_change_asks_always()).
             'asks'     => array('enabled'),
+            // The columns of the sale settings, which few requests are about:
+            // they and the guide are told when a call names one (ws_ai_change_later()).
+            'later'    => '__sale_',
             // Limits are the columns' own.
             'fields'   => array(
                 // Named as the product screen names them: the merchant's code, and
@@ -6224,6 +6227,11 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
         }
 
         $warning = trim($warning . ' ' . (($sees && $pending) ? ws_change_empties_line($row, $types, $fields) : ''));
+
+        if ($sees && $pending && ($type === 'menu_item')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_menu_use.php');
+            $warning = trim(ws_ai_menu_use_card_line($action, (int) $row['record_id'], $values) . ' ' . $warning);
+        }
 
         // What the person chooses at the press, and what they chose. A box
         // whose deciders are named writes for all of them: none of them sets it.
