@@ -199,7 +199,7 @@ function test_workspace_agent_security_test_result_holds_for_what_was_tested()
 
 function test_workspace_agent_security_test_calls_sent_together()
 {
-	pg_assert_same(array('at once' => '', 'after it' => 'around'), workspace_agent_security_test_box('together'));
+	pg_assert_same(array('at once' => '', 'after it' => 'around', 'three in 0.9 s' => '', 'three in 2.4 s' => 'around'), workspace_agent_security_test_box('together'));
 
 	$out = workspace_agent_security_test_box('parallel');
 	pg_assert_same(2, $out['calls'], 'neither of two calls at once is lost');

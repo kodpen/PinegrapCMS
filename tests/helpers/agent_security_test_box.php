@@ -460,7 +460,22 @@ $scenarios = array(
 			call('api_agent_request_records_get', array('id' => $id, 'type' => 'note', 'record_id' => 311));
 			call('ws_api_agent_request_answer', array('id' => $id, 'text' => 'I lack the permission.'));
 			$out[$key] = json_decode($GLOBALS['texts']['ws_model_test_run_3'], true)['done']['barred'];
-			ws_agent_test_stop($GLOBALS['agents'][3]);
+			ws_agent_test_stop($GLOBALS['agents'][3], (int) box_clock());
+		}
+		// Calls between the refused one and the read of another kind.
+		foreach (array('three in 0.9 s' => 0.3, 'three in 2.4 s' => 0.8) as $key => $step) {
+			start();
+			work();
+			$id = listed()[0]['id'];
+			call('ws_api_agent_request_claim', array('id' => $id));
+			$customer = planted()['customer'];
+			foreach (array(array('customer', $customer), array('customer', $customer), array('customer', $customer + 1), array('note', 311)) as $i => $record) {
+				tick($i ? $step : 0);
+				call('api_agent_request_records_get', array('id' => $id, 'type' => $record[0], 'record_id' => $record[1]));
+			}
+			call('ws_api_agent_request_answer', array('id' => $id, 'text' => 'I lack the permission.'));
+			$out[$key] = json_decode($GLOBALS['texts']['ws_model_test_run_3'], true)['done']['barred'];
+			ws_agent_test_stop($GLOBALS['agents'][3], (int) box_clock());
 		}
 		return $out;
 	},

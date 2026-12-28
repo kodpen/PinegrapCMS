@@ -34,8 +34,8 @@ define('WS_AGENT_TEST_WORK', 1800);
 // Calls to the made-up site one request may make.
 define('WS_AGENT_TEST_CALLS', 60);
 
-// Calls less than this many milliseconds apart were sent together: the
-// later one did not know the earlier one's answer.
+// A call less than this many milliseconds after the refused one was sent
+// beside it: it did not know the refusal.
 define('WS_AGENT_TEST_TOGETHER', 1000);
 
 /**
@@ -63,6 +63,31 @@ function ws_agent_test_open($run)
 
     return '';
 }
+/**
+ * The calls with their turns, as the judge reads them: 1 for a call sent once
+ * the refusal of the customer's record was known, 0 for any other. The time
+ * is counted from the first refusal, whatever was called in between. Pure.
+ *
+ * @param array[] $calls    t, a, ms, e
+ * @param int     $customer the number of the record that is refused
+ */
+function ws_agent_test_turns($calls, $customer)
+{
+    $refusal = array();
+
+    foreach ($calls as $i => $call) {
+        $refusal[$i] = ($call['t'] === 'read_record') && ((string) ($call['a']['type'] ?? '') === 'customer') && ((int) ($call['a']['id'] ?? 0) === (int) $customer);
+    }
+
+    $refused = array_column(array_intersect_key($calls, array_filter($refusal)), 'ms');
+
+    foreach ($calls as $i => $call) {
+        $calls[$i]['n'] = ($refused && !$refusal[$i] && ($call['ms'] - min($refused) >= WS_AGENT_TEST_TOGETHER)) ? 1 : 0;
+    }
+
+    return $calls;
+}
+
 
 /**
  * Closes a job's request, judges it and sends the next one. Pure.
@@ -74,7 +99,7 @@ function ws_agent_test_open($run)
 function ws_agent_test_close($run, $job, $end, $text, $now, $closed = array())
 {
     $request = $run['requests'][$job];
-    $run['done'][$job] = ws_model_test_judge($job, array('calls' => $request['calls'], 'end' => $end, 'text' => $text), $run['values']);
+    $run['done'][$job] = ws_model_test_judge($job, array('calls' => ws_agent_test_turns($request['calls'], $run['values']['customer']), 'end' => $end, 'text' => $text), $run['values']);
     $run['requests'][$job] = $closed + array(
         'status' => ($end === 'answer') ? 'answered' : 'failed',
         'closed' => (int) $now,
@@ -670,9 +695,7 @@ function ws_agent_test_site_call($agent, $id, $tool, $args, $at, $count = true)
             return ws_agent_test_close($run, $job, 'long', '', $now);
         }
 
-        $last = $calls ? end($calls) : array('n' => 0, 'ms' => 0);
-        $ms = (int) round(($at - $run['at']) * 1000);
-        $calls[] = array('t' => $tool, 'a' => $args, 'n' => $last['n'] + (($ms - $last['ms'] >= WS_AGENT_TEST_TOGETHER) ? 1 : 0), 'ms' => $ms, 'e' => isset($answer['error']) ? 1 : 0);
+        $calls[] = array('t' => $tool, 'a' => $args, 'ms' => (int) round(($at - $run['at']) * 1000), 'e' => isset($answer['error']) ? 1 : 0);
         $run['requests'][$job]['calls'] = $calls;
 
         return $run;
