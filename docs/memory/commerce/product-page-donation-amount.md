@@ -18,8 +18,8 @@ module: donation_amount, product_donation_box
 - The variant script shows the amount box or the quantity box for the variant picked (`data-pg-variant-flag`: `amount_asked`, `quantity_asked`).
 - The classic page has no such switch: both boxes stand, and the amount's label names the product it is for ("Amount: Another amount").
 
-## Where is it not?
-- The drop-down layout of the Order Form page still refuses such a donation.
+## And the Order Form page?
+- Its drop-down layout has the same box (`pg_product_donation_list_box()`), on both classic layouts and in the widget (#22836); beside products with a price its label names the donations it is for. The list layout has a box in each row (`donation_<id>`).
 
 ## Why?
 - Issue #22730: a shop that takes gifts through its product pages got none, and the visitor was not told why.

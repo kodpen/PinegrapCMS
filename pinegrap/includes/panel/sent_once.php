@@ -50,6 +50,8 @@ function pg_panel_sent_once_actions()
         'ai_ask',
         'assistant_talk_attach',
         'assistant_talk_send',
+        'chat_attach',
+        'chat_send',
         'explorer_upload',
         'ws_attach',
         'ws_event_save',

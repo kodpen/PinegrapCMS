@@ -1707,6 +1707,7 @@
     "Event start": "Olay",
     "Event summary": "Etkinlik özeti",
     "Event tickets": "Etkinlik biletleri",
+    "Event tickets already given are still accepted at the door, but their page no longer shows the code to scan. New orders get tickets as before.": "Verilmiş etkinlik biletleri kapıda yine kabul edilir, ama sayfaları okutulacak kodu artık göstermez. Yeni siparişler eskisi gibi bilet alır.",
     "Event tickets key": "Etkinlik biletleri anahtarı",
     "Event time": "Etkinlik saati",
     "Event title": "Etkinlik başlığı",
