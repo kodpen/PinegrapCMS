@@ -175,7 +175,7 @@ function pg_pack_line_states_sql(array $ship_to_ids, $today, $parts)
                 INNER JOIN orders ON orders.id = line.order_id AND orders.status IN ('complete', 'exported')
                 WHERE line.ship_to_id IN (" . $in . ")" . pg_order_item_active_sql('line') . ") AS order_items
             LEFT JOIN products ON products.id = order_items.product_id
-            WHERE products.shippable IS NULL OR products.shippable != 0
+            WHERE products.shippable IS NULL OR products.shippable != 0 OR products.inventory != 0
             ORDER BY order_items.id";
     }
 

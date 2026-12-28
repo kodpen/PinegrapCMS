@@ -356,9 +356,9 @@ function pg_pick_wave_leavers(array $rows)
 
 /**
  * The components of bundle lines that are goods to pick and pack: a service
- * sold in the set (a product that is not shipped, such as an installation)
- * has no shelf and no barcode. A product deleted since the sale stays. A
- * bundle of services alone is left out, so its line stands as itself. Pure.
+ * sold in the set (a product that is not shipped and has no counted stock,
+ * such as an installation) has no shelf and no barcode. A product deleted
+ * since the sale stays. A bundle of services alone is left out, so its line stands as itself. Pure.
  *
  * @param array $components pg_pick_pack_bundle_components()
  * @return array order_items.id => rows, numbered from 0
@@ -367,7 +367,7 @@ function pg_pick_pack_goods(array $components)
 {
     return array_filter(array_map(function ($rows) {
         return array_values(array_filter($rows, function ($row) {
-            return !isset($row['shippable']) || ((int) $row['shippable'] !== 0);
+            return !isset($row['shippable']) || ((int) $row['shippable'] !== 0) || !empty($row['stock_tracked']);
         }));
     }, $components));
 }
@@ -495,7 +495,7 @@ function pg_pick_units_sql($item, $ready)
 
     return $item . '.quantity * COALESCE((SELECT SUM(bundle_part.quantity) FROM order_item_components AS bundle_part'
         . ' WHERE bundle_part.order_item_id = ' . $item . '.id'
-        . ' AND NOT EXISTS (SELECT 1 FROM products AS bundle_service WHERE bundle_service.id = bundle_part.product_id AND bundle_service.shippable = 0)), 1)';
+        . ' AND NOT EXISTS (SELECT 1 FROM products AS bundle_service WHERE bundle_service.id = bundle_part.product_id AND bundle_service.shippable = 0 AND bundle_service.inventory = 0)), 1)';
 }
 
 /**

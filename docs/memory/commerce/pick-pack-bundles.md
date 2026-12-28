@@ -10,7 +10,7 @@ module: pick_pack
 - Each component brings its own shelf address, code, barcode, picture and options; the bundle itself has no shelf (`pick-pack-shelf-address.md`).
 
 ## What of a service inside a set (a machine with its installation)?
-- A component that is not shipped (`products.shippable` 0) is no goods: `pg_pick_pack_goods()` leaves it out of the Picking list, Pack, the packing slip and the parcels, and `pg_pick_units_sql()` and `pg_pack_line_states_sql()` count the same. A set of services alone is picked as itself; a product deleted since the sale stays.
+- A component that is not shipped (`products.shippable` 0) and has no counted stock (`inventory` 0) is no goods; a part made while shipping was off keeps 0 there, so its counted stock keeps it on the papers: `pg_pick_pack_goods()` leaves it out of the Picking list, Pack, the packing slip and the parcels, and `pg_pick_units_sql()` and `pg_pack_line_states_sql()` count the same. A set of services alone is picked as itself; a product deleted since the sale stays.
 - Before (#22670) the Picking list sent staff to "No shelf" for the installation and Pack stayed at 1 of 2 units: the pack could only be closed short, so its address stayed open.
 - View Order, the API and ShipWorks still name everything the set was sold with.
 

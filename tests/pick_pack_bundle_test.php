@@ -112,6 +112,11 @@ function test_pick_pack_bundle_service_is_no_goods()
 	pg_assert_same(array(0, 1), array_keys($goods[7]), 'numbered from 0: the slip matches its parts by their place');
 	pg_assert_same(false, isset($goods[8]), 'a set of services alone is picked as itself');
 
+	// A part made while shipping was off is not marked as shipped; its counted stock tells that it is goods.
+	$counted = pg_pick_pack_goods(array(7 => array(array('product_id' => 14, 'quantity' => 1, 'shippable' => '0', 'stock_tracked' => '1'))));
+	pg_assert_same(array(14), array_column($counted[7] ?? array(), 'product_id'), 'a part whose stock is counted is goods');
+	pg_assert_contains('shippable = 0 AND bundle_service.inventory = 0', pg_pick_units_sql('order_items', true), 'the units leave out the same parts');
+
 	pg_assert_contains('shippable = 0', pg_pick_units_sql('order_items', true), 'the units counted are those of the pick list');
 
 	foreach (array('/print_packing_slip.php', '/includes/fn/pick_waves.php', '/includes/fn/pack.php', '/includes/fn/pack_line_state.php', '/includes/fn/pack_parcels.php', '/includes/fn/shipping_import.php') as $file) {
