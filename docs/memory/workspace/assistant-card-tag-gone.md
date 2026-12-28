@@ -21,6 +21,9 @@ module: assistant_panel
 ## A tag inside a text (a description, a checklist line, a note)?
 - It never cost the record: it is written and shows as "Deleted record".
 
+## A label or a "blocked by" task that was deleted?
+- Not covered: the press is refused as if the record had changed (issue #22876).
+
 Tests: `tests/workspace_change_tag_gone_test.php`.
 
 Related: docs/memory/workspace/assistant-card-record-gone.md, docs/memory/workspace/workspace-record-changes.md
