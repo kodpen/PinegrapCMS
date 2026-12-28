@@ -222,16 +222,25 @@
 
     // The talk's lines as rows, oldest first: a line, or a fold holding a
     // run of lines asked in another place than here. A line with no place
-    // stays with the run before it. The Workspace is a screen of the panel:
-    // its lines were asked in the same column. Pure.
+    // stays with the run before it, but for an assistant's own line that
+    // answers none of the run: an answer has its question's place, so this
+    // one tells of a note or a task, and its cards are not hidden there. The
+    // Workspace is a screen of the panel: its lines were asked in the same
+    // column. Pure.
     function rows(lines, here) {
         var out = [];
         var fold = null;
         var day = "";
+        var unplaced = false;
 
         lines.forEach(function (item) {
             if (item.day !== day) {
                 day = item.day;
+                fold = null;
+            }
+            if (item.mine) {
+                unplaced = !item.origin;
+            } else if (!item.origin && !unplaced && (item.mine === false) && !item.quiet) {
                 fold = null;
             }
 

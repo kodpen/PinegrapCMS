@@ -147,3 +147,38 @@ function test_assistant_windows_same_stopped_canvas_gets_its_picture()
 		pg_assert_true($refusal(3, $piece + array('file_id' => 12)) !== '', $refusal . ': the right is still asked');
 	}
 }
+
+// The line of a note's or a task's request, with its cards, is not hidden in
+// the folded lines of the Studio that happen to stand before it.
+function test_assistant_windows_same_note_line_is_not_folded_away()
+{
+	$node = array();
+	$status = 1;
+	@exec('node --version 2>&1', $node, $status);
+
+	if ($status !== 0) {
+		return;
+	}
+
+	$line = function ($id, $origin, $mine, $quiet = false) {
+		return array('id' => $id, 'origin' => $origin, 'place' => ($origin === 'studio') ? 'Studio · Home page' : '', 'mine' => $mine, 'quiet' => $quiet, 'day' => '2026-12-28', 'day_label' => 'Today');
+	};
+	$lines = array(
+		$line(1, 'studio', true),
+		$line(2, 'studio', false),
+		$line(3, '', false, true),
+		$line(4, '', false),
+		$line(5, 'studio', true),
+		$line(6, '', true),
+		$line(7, '', false),
+	);
+	$file = tempnam(sys_get_temp_dir(), 'pgsame');
+	file_put_contents($file, 'var window = {};' . "\n" . file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js') . "\n"
+		. 'console.log(JSON.stringify(window.pgAssistantTalk.rows(' . json_encode($lines) . ', "panel").map(function (r) { return r.fold ? r.lines.map(function (l) { return l.id; }) : r.id; })));');
+	$out = array();
+	exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $status);
+	unlink($file);
+
+	pg_assert_same(0, $status, implode("\n", array_slice($out, 0, 5)));
+	pg_assert_same(array(array(1, 2, 3), 4, array(5, 6, 7)), json_decode($out[0] ?? '', true), 'a refusal stays with its question, an answer with the unplaced words before it');
+}
