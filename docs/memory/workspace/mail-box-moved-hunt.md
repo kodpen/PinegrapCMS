@@ -7,7 +7,7 @@ description: Bug hunt of a Workspace mailbox that moves to another provider and 
 - Copies of old mail in the new account, dated by the server on the day of the copy, opened a conversation each: `mail-fetch-position.md`.
 - Test connection before the first read of the new server moved `ok_at`, and the mail that came while the old account was dead was never looked for (`ws_mail_box_test_counts_as_read()`).
 - The Sent folder kept its position on another server and brought in copies of old answers as new ones: `mail-sent-folder.md`.
-- The checking server goes with the receiving server; saved unchanged with a new one it gives way to the service's own or to none, which Test connection fills (`ws_mail_box_auth_server_kept()`).
+- The checking server goes with the receiving server; saved unchanged with a new one it gives way to the service's own or to none, which Test connection fills (`ws_mail_box_auth_server_kept()`), into the settings as they are when the test ends.
 - What waits in the mail queue leaves by the box's server, sign-in and address of now: `ws_mail_box_waiting_moved()` after every save rewrites the box's `queued` and `failed` rows, never one being sent. Before, it left by those it was written with, so an old password that had expired failed it.
 
 ## What does a box keep when its server and address are changed?

@@ -23,8 +23,12 @@ description: Bug hunt of a meeting from its invitation to what follows it (2026-
 ## What was left?
 - A deleted meeting's line counts on the inbox badge until the inbox is opened: `ws_event_delete()` leaves it (#18966; `schedule.php` was held).
 - A row changed while its task is made gets no tag, so it can be brought again.
+
+## What if two people bring the same note over? (#22971)
+- `ws_meeting_note_bring()` holds a lock on the note (`GET_LOCK`) and reads it again: the second one is told, and nothing is written twice. Before, every task and decision came twice.
+- The list sends `seen`, a mark of the rows it was drawn from (`ws_meeting_rows_mark()`). A note edited since is refused (field `changed_meanwhile`) and the drawer draws the list again; before, a line put in above made the row numbers bring other rows than the ticked ones.
 - A meeting without a video link has no notice, by design (`workspace-task-reminders.md`).
 
-Tests: `tests/workspace_meeting_story_test.php`.
+Tests: `tests/workspace_meeting_story_test.php`, `tests/workspace_meeting_bring_once_test.php`.
 
 Related: docs/memory/workspace/workspace-task-reminders.md, docs/memory/workspace/calendar-feed-hunt.md, docs/memory/commerce/booking-links-hunt.md
