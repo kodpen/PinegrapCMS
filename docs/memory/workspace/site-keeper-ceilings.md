@@ -17,7 +17,7 @@ description: How far a run of the Site keeper goes: 50 records opened, 80 tool c
 - 2,500 is an order at 30 records a run: sandbox, 4 bytes a token, no real provider. Who tries a real one replaces it.
 
 ## May the assistant's own figure stand under the site's? (#22551)
-- No. The assistant cannot know what the site sends along with each turn (its instructions, the tools, the notebook), and all of it counts. `ws_keeper_duty_check()` takes the larger of its figure and `ws_keeper_tokens_guess()`. Symptom before: a guess of 2,000 made a ceiling of 6,000, so a ready duty was cut in its first run.
+- No. The assistant cannot know what the site sends along with each turn (its instructions, the tools, the notebook), and all of it counts. `ws_keeper_tokens_least()` takes the larger of its figure and `ws_keeper_tokens_guess()`. Symptom before: a guess of 2,000 made a ceiling of 6,000, so a ready duty was cut in its first run.
 - A plan allowed before keeps its low figure in its flow; `ws_keeper_run_ceiling()` counts it as 20,000, so nobody allows it again.
 - A whole run at one call a turn (sandbox, stand-in, 3.5 bytes a token, confirmed 1, 2026-12-28): security 37,890, site 32,861, seven comments 41,970, eight orders 77,577, by hand 37,908; the first turn alone 2,700 to 3,700. Ten products one by one pass 100,000; five a turn end by themselves.
 - 4 KB of notebook add 11,000 to a run of ten turns, 14 KB 38,000: past about 8 KB the security duty meets its 60,000.

@@ -659,7 +659,7 @@ function ws_keeper_plan_check($answer, $duties, $lists, $assistant, $report_to =
 
     foreach (array_values((array) $duties) as $at => $duty) {
         $entry = $found[$at + 1] ?? null;
-        $checked = ($entry === null) ? array('notes' => array(array('code' => 'silent', 'about' => ''))) : ws_keeper_duty_check($entry, (string) ($duty['text'] ?? ''), $lists, (string) ($duty['ready'] ?? ''));
+        $checked = ($entry === null) ? array('notes' => array(array('code' => 'silent', 'about' => ''))) : ws_keeper_tokens_least(ws_keeper_duty_check($entry, (string) ($duty['text'] ?? ''), $lists, (string) ($duty['ready'] ?? '')), $lists);
         $checked = array('key' => $duty['key'] ?? '', 'text' => $duty['text'] ?? '', 'ready' => $duty['ready'] ?? '') + $checked;
         $out[] = ($entry === null) ? $checked : ws_keeper_duty_settle(ws_keeper_duty($checked), $lists['tier3']);
     }
@@ -684,6 +684,23 @@ function ws_keeper_tokens_guess($wakes, $kinds, $counts, $most)
     $records = $timed ? min((int) ($most['records'] ?? 0), (int) max(array_merge(array(0), array_values(array_intersect_key($counts, array_flip($kinds)))))) : 0;
 
     return max(WS_KEEPER_RUN_TOKENS_GUESS, min((int) ($most['tokens'] ?? 0), $records * WS_KEEPER_RECORD_TOKENS));
+}
+
+/**
+ * A checked duty with the site's own guess where the assistant's figure is
+ * lower: it cannot know what the site sends with every turn (its
+ * instructions, the tools, the notebook). Pure.
+ *
+ * @param array $checked ws_keeper_duty_check()
+ * @param array $lists   ws_keeper_lists()
+ * @return array
+ */
+function ws_keeper_tokens_least($checked, $lists)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_context.php');
+    $least = ws_keeper_tokens_guess($checked['wakes'], ws_keeper_news_of($checked['areas'], $checked['reads']), $lists['counts'] ?? array(), $lists['run'] ?? array());
+
+    return ($checked['tokens_run'] < $least) ? array('guess' => true, 'tokens_run' => $least) + $checked : $checked;
 }
 
 /**
@@ -911,15 +928,13 @@ function ws_keeper_duty_check($entry, $text, $lists, $ready = '')
         $note('search');
     }
 
-    // The assistant cannot know what the site sends with every turn (its
-    // instructions, the tools, the notebook): the site's figure is the least.
     $tokens = ws_scheduled_draft_int($entry['tokens'] ?? 0);
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_context.php');
     $guess = ws_keeper_tokens_guess($wakes, ws_keeper_news_of($areas, $reads), $lists['counts'] ?? array(), $lists['run'] ?? array());
 
     return array(
         'can'     => (($entry['can'] ?? true) !== false),
-        'publish' => $publish, 'web_search' => $search, 'guess' => ($tokens < $guess), 'tokens_run' => max($tokens, $guess),
+        'publish' => $publish, 'web_search' => $search, 'guess' => ($tokens <= 0), 'tokens_run' => ($tokens > 0) ? $tokens : $guess,
         'notes'   => $notes, 'because' => $because, 'areas' => $areas, 'scope' => $scope, 'tier3' => $tier3, 'reads' => $reads,
         'wakes'   => $wakes, 'web' => $web, 'mcp' => $mcp,
     ) + array_intersect_key($entry, array_flip(array('name', 'does', 'cannot', 'report', 'events_day')));
