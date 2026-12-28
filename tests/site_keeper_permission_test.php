@@ -597,7 +597,7 @@ function test_site_keeper_permission_a_part_of_the_plan_leaves_the_yes_as_it_was
 		preg_match_all('/(?<!function )\bws_keeper_allow\((?!\)).*;$/m', (string) file_get_contents($file), $found);
 
 		foreach ($found[0] as $call) {
-			if (preg_match('/, true\);$/', $call)) {
+			if (preg_match('/, true\);$|\\$request\[\'alone\'\]/', $call)) {
 				$callers[] = basename($file);
 			}
 		}

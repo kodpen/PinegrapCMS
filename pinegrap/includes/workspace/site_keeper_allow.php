@@ -65,7 +65,7 @@ function ws_keeper_allow_html($viewer, $keeper)
 
     return ws_keeper_setup_card_html($can ? lang('What may it do?') : lang('It cannot do any of these duties'),
         $can ? lang('Read what each duty does and turn off what you do not want. Only what is on here is allowed.') : lang('Go back, change the words of the duties and try again.'),
-        '<div class="ws-keeper-allow" data-ws-keeper-allow data-mark="' . h($permission['proposed']['mark']) . '">' . $body . '</div>',
+        '<div class="ws-keeper-allow" data-ws-keeper-allow data-mark="' . h($permission['proposed']['mark']) . '"' . (WS_SITE_KEEPER_ALONE ? ' data-alone' : '') . '>' . $body . '</div>',
         '<a class="pg-button pg-button-ghost" href="site_keeper.php?step=2"><i class="bi bi-arrow-left" aria-hidden="true"></i>' . h(lang('Back')) . '</a>'
             . ($can ? '<button type="button" class="pg-button pg-button-fill" data-ws-keeper-start data-none="' . h(lang('Leave at least one duty on.')) . '" data-lost="' . h(lang('The connection was lost. Try again.')) . '">' . h(lang('Allow and start')) . '</button>' : ''));
 }
@@ -487,7 +487,8 @@ function ws_keeper_allow_stopped_html($plan, $stopped)
  * "Allow and start": what the person was shown, less what they turned off.
  *
  * @param array $viewer
- * @param array $request mark, off, on, pages (ws_keeper_page_chosen()), trial, report_to (text), channel_id
+ * @param array $request mark, off, on, pages (ws_keeper_page_chosen()), trial, report_to (text), channel_id, alone (true from a
+ *                       step that showed the work by itself: one opened before says so by leaving it out)
  * @param int   $now
  * @return array ws_action_ok() or ws_action_error(), with the mark that is good now
  */
@@ -558,7 +559,7 @@ function ws_keeper_allow_action($viewer, $request, $now)
 
     $id = ws_model_agent_id_of($plan['assistant']);
     $lists = ws_keeper_lists($viewer, $plan['assistant'], ($id > 0) ? ws_model_agent_row($id) : null);
-    $done = ws_keeper_allow($viewer, $mark, $off, $lists, $now, !empty($request['trial']), $request['on'] ?? array(), true);
+    $done = ws_keeper_allow($viewer, $mark, $off, $lists, $now, !empty($request['trial']), $request['on'] ?? array(), ($request['alone'] ?? null) === true);
 
     if (!$done['ok']) {
         return array('mark' => $mark) + ws_action_error($done['error']);

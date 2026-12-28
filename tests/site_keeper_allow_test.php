@@ -171,7 +171,7 @@ function ws_site_keeper_channel_assistant_refusal($assistant, $id) { return ($id
 function ws_keeper_propose($viewer, $plan, $now) { say('propose', array($plan['report_to'], $plan['report_channel'], count($plan['duties']))); return array('ok' => true, 'error' => '', 'mark' => 'm2'); }
 function ws_model_agent_id_of($key) { return 0; }
 function ws_keeper_lists($viewer, $assistant, $model) { return array(); }
-function ws_keeper_allow($viewer, $mark, $off, $lists, $now, $trial, $on) { say('allow', array($mark, $off, $trial, $on)); return $GLOBALS['answer']; }
+function ws_keeper_allow($viewer, $mark, $off, $lists, $now, $trial, $on, $whole) { $GLOBALS['whole'][] = $whole; say('allow', array($mark, $off, $trial, $on)); return $GLOBALS['answer']; }
 function ws_keeper_setup_card_html($title, $help, $body, $foot) { return $body; }
 function ws_keeper_page_chosen($viewer, $plan, $sent, $off) { return array('plan' => (($sent === 'one') ? array('page' => 7) : array()) + $plan, 'off' => $off, 'error' => ($sent === 'bad') ? 'no such page' : ''); }
 PHP
@@ -192,6 +192,7 @@ echo json_encode(array(
 	'chosen'  => $run(array('pages' => 'one') + $good, $fine),
 	'moved'   => $run(array('report_to' => 'a@example.test, c@example.test', 'channel_id' => 6) + $good, array('ok' => false, 'error' => 'later')),
 	'stopped' => $run($good, array('stopped' => array('a1' => 'why')) + $fine),
+	'whole'   => array_map(function ($more) use ($run, $good, $fine) { $GLOBALS['whole'] = array(); $run($more + $good, $fine); return $GLOBALS['whole']; }, array(array(), array('alone' => false), array('alone' => 'false'), array('alone' => 1), array('alone' => true))),
 ));
 PHP
 	);
@@ -213,6 +214,9 @@ PHP
 	pg_assert_same(array('mark' => 'm2', 'error' => 'later'), $ran['moved'][0], 'and the page goes on with the mark that is good now');
 	pg_assert_same(array('propose', 'allow'), array_column($ran['chosen'][1], 0), 'a page to copy is under the mark before it is allowed');
 	pg_assert_contains('why', $ran['stopped'][0]['ok']['html'], 'a duty that does not start is not told as started');
+	pg_assert_same(array(array(false), array(false), array(false), array(false), array(true)), $ran['whole'], 'a step opened while the keeper only proposed is no yes to the work by itself');
+	pg_assert_contains("(WS_SITE_KEEPER_ALONE ? ' data-alone' : '')", pg_test_function_source('ws_keeper_allow_html'), 'it stands beside the sentence it follows');
+	pg_assert_contains("alone: plan.hasAttribute('data-alone')", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/site_keeper.js'));
 }
 
 // A right to publish the duty asked for and did not get stands open.

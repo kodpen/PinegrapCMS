@@ -611,7 +611,7 @@ function ws_keeper_duties_follow($now)
  * @param int        $now
  * @param bool       $trial "Try for a week first", asked at the first permission alone
  * @param mixed      $on    the duties whose ws_keeper_person_switch() the person turned on
- * @param bool       $whole the person was shown the whole plan: their yes covers the work by itself of every duty.
+ * @param bool       $whole the person was shown the whole plan and that it works by itself: their yes covers the work by itself of every duty.
  *                          Without it `alone` stays as it stood
  * @return array ok, error, stopped (allowed, but it does not start: duty key => why)
  */

@@ -544,6 +544,7 @@
                 on: given(left),
                 pages: pages(),
                 trial: !!(trial && trial.checked),
+                alone: plan.hasAttribute('data-alone'),
                 report_to: document.getElementById('ws-keeper-report-to').value,
                 channel_id: channel.value
             });
