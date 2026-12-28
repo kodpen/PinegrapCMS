@@ -20,7 +20,8 @@ description: Values in the instruction of "Complete with an assistant" and in th
 
 ## When does a value in the brief make the job's texts wait?
 - Architect (2026-12-28): on a site with content rules, what a flow's start hands a job counts as the call that would have read it (`ws_content_rules_brief_private()`, asked in `ws_assist_job_start()`).
-- Architect (2026-12-28): the mark follows the words. A marked job's result marks the next job of the run whose instruction carries it, straight or through "Ask Pinegrap AI", a loop, a value box or a variable set in the same run. So does the result of Claude's or an application agent's job, whose reads are not seen. An agent's answer and an approval's count by the channel they were given in. Not an outcome, a count or a class.
+- Architect (2026-12-28): the mark follows the words. A marked job's result marks the next job of the run whose instruction carries it, straight or through "Ask Pinegrap AI", a loop or a value box. So does the result of Claude's or an application agent's job, whose reads are not seen. An agent's answer and an approval's count by the channel they were given in. Not an outcome, a count or a class.
+- A variable: by the mark kept with its text, from this run or one before it (`workspace-flows-variables.md`).
 - A message's text (a mention, a guest's message) and a channel's name: by the channel, not of an open one. A task's title, column names and own fields: by the task's channel, or none. A mail's subject and customer: always. Not a number, a state or who wrote it alone, a row or a record.
 - Only when the brief carries it: the instruction names the value, or a value box or variable filled from it, and it is not empty. A value box that gives a number carries no words.
 
