@@ -171,6 +171,13 @@ function pg_ops_alert_codes()
             'url'    => 'view_subscriptions.php',
             'window' => 604800,
         ),
+        // Orders paid while the event tickets' key does not open
+        // (pg_event_tickets_wait()).
+        'tickets_wait' => array(
+            'label' => lang('Paid orders wait for their tickets'),
+            'type'  => 'error',
+            'url'   => 'settings_features.php#pgset-features',
+        ),
         // An order came in from a marketplace while the shop is switched off
         // (mp_order_shop_off_tell()); the record is the order. In no group: a
         // group of the shop's is not shown while the shop is off.

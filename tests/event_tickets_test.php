@@ -159,7 +159,63 @@ function test_event_tickets_own_key_sealed_with_the_site_key()
 
 	$module = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/event_tickets.php');
 	pg_assert_same(1, substr_count($module, 'pg_event_tickets_key_make(!pg_event_tickets_switch_on());'), 'made in one place only, over an unreadable one only as the switch goes on');
-	pg_assert_contains("(\$stored !== '') && (!\$replace || (pg_event_tickets_key_open(", $module, 'a key that opens never makes way');
+}
+
+// The old config.php comes back a day after a new key was made: the first key is taken
+// back, and the codes drawn under it are the ones the customers hold.
+function test_event_tickets_an_unreadable_key_is_kept_and_taken_back()
+{
+	$first = str_repeat('ab', 32);
+	$second = str_repeat('cd', 32);
+	$old = pg_event_tickets_key_seal($first, 'old-site-key');
+	$new = pg_event_tickets_key_seal($second, 'new-site-key');
+
+	pg_assert_same('make', pg_event_tickets_key_step('', array(), false, 'new-site-key'), 'none yet');
+	pg_assert_same('stay', pg_event_tickets_key_step($old, array(), true, 'old-site-key'), 'a key that opens never changes');
+	pg_assert_same('stay', pg_event_tickets_key_step($old, array(), false, 'new-site-key'), 'a plain save leaves one that does not');
+	pg_assert_same('make', pg_event_tickets_key_step($old, array(), true, 'new-site-key'), 'a restore, or the switch turned on again');
+
+	pg_assert_same('back', pg_event_tickets_key_step($new, array($old), true, 'old-site-key'), 'taken back before a new one is made');
+	pg_assert_same('back', pg_event_tickets_key_step($new, array($old), false, 'old-site-key'), 'by any save');
+	pg_assert_same($old, pg_event_tickets_key_kept(array($new, $old), 'old-site-key'), 'the one that opens, whatever was kept later');
+	pg_assert_same('', pg_event_tickets_key_kept(array($old, $new), 'third-key'));
+
+	$opened = pg_event_tickets_key_open(pg_event_tickets_key_kept(array($old), 'old-site-key'), 'old-site-key');
+	pg_assert_same(pg_event_ticket_code(501, 1, 'aabbccdd', $first), pg_event_ticket_code(501, 1, 'aabbccdd', $opened), 'a ticket given before shows its code again');
+
+	// The door asks the hash alone, so tickets given under either key pass.
+	$under_new = pg_event_ticket_code(502, 1, 'aabbccdd', $second);
+	pg_assert_same(pg_event_ticket_code_hash($under_new), pg_event_ticket_code_hash(strtolower($under_new)));
+}
+
+function test_event_tickets_an_unreadable_key_is_never_written_over()
+{
+	$module = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/event_tickets.php');
+	$make = substr($module, strpos($module, 'function pg_event_tickets_key_make('));
+	$make = substr($make, 0, strpos($make, "\n}\n"));
+
+	$kept = strpos($make, 'pg_config_text_claim(PG_EVENT_TICKETS_KEPT_KEYS');
+	$written = strpos($make, 'pg_config_text_claim(PG_EVENT_TICKETS_KEY_SETTING, $stored, $next)');
+	pg_assert_true(($kept !== false) && ($written !== false) && ($kept < $written), 'kept first, then one write on the value read');
+	pg_assert_false(strpos($make, 'pg_config_text_save(') !== false, 'no write without a condition');
+
+	$line = substr($module, strpos($module, 'function pg_event_tickets_complete_line('));
+	$line = substr($line, 0, strpos($line, "\n}\n"));
+	pg_assert_false(strpos($line, 'key_make') !== false, 'never during completion');
+	pg_assert_contains('pg_event_tickets_wait($order_id)', $line, 'the order waits');
+}
+
+function test_event_tickets_orders_that_wait_for_a_key()
+{
+	$states = array(1 => 'complete', 2 => 'cancelled', 4 => 'exported', 5 => 'complete');
+
+	pg_assert_same(array(array(1, 4), array(3)), pg_event_tickets_wait_sort(array(1, 2, 3, 4, 5), $states, 2), 'complete ones up to the limit; a cancelled one waits on, a deleted one goes');
+	pg_assert_true(pg_config_text_name_valid(PG_EVENT_TICKETS_WAIT . '4294967295'));
+	pg_assert_true(pg_config_text_name_valid(PG_EVENT_TICKETS_KEPT_KEYS . '1798470326_0123456789ab'));
+	pg_assert_true(isset(pg_ops_alert_codes()['tickets_wait']), 'the bell tells the staff');
+
+	$job = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/job.php');
+	pg_assert_contains('pg_event_tickets_waiting_run();', $job);
 }
 
 function test_event_tickets_deleted_with_the_order()

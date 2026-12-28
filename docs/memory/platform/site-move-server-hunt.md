@@ -19,6 +19,8 @@ description: Bug hunt of a whole site moved to another server, path and address 
 - The last screen names the scheduled task, which does not move (`pg_install_restore_scheduler_line()`).
 - Scheduled jobs said that recurring products work without the Recurring payments job; it renews the store's own subscriptions.
 
+- For the sandbox: quote every value given to curl in a script; a bare `*` becomes the folder's file names, and the request goes outside.
+
 ## What read clean?
 - A (PHP 8.6, MariaDB 10.11, https) to B (PHP 8.3, MySQL 8.0.46): root, a folder, http, https, www; with and without the key.
 - Two days late, two runs at once: a flow that waited a day made its task once; a due subscription whose card does not open was not charged and staff were told; a ticket was given for a new order.
