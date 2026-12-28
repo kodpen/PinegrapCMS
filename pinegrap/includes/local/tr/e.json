@@ -1966,6 +1966,7 @@
     "Every day 08:00–23:00": "Her gün 08:00–23:00",
     "Every day 10:00–20:00": "Her gün 10:00–20:00",
     "Every day at 09:00, look at the submitted forms. Tell me about those nobody opened for more than a day. Change nothing.": "Her gün saat 09:00'da gönderilen formlara bak. Bir günden uzun süredir kimsenin açmadıklarını bana haber ver. Hiçbir şeyi değiştirme.",
+    "Every day at 09:00, read the comments that came since the day before and propose an answer to each in the site's voice. A person decides whether it is published.": "Her gün 09:00'da, bir önceki günden beri gelen yorumları oku ve her birine sitenin diliyle bir yanıt öner. Yayınlanıp yayınlanmayacağına bir kişi karar verir.",
     "Every day at closing time, ask the team in their channel what is left for tomorrow.": "Her gün kapanış saatinde ekibe kanalında yarına ne kaldığını sor.",
     "Every day at this hour Claude writes three lines on what is waiting into the channel, and the dashboard's Assistant card shows them. Each summary is one of the routine's daily runs.": "Claude her gün bu saatte bekleyen işler hakkında kanala üç satır yazar; panodaki Asistan kartı bunları gösterir. Her özet, rutinin günlük çalıştırmalarından birini kullanır.",
     "Every day at {var:1}": "Her gün {var:1}",
