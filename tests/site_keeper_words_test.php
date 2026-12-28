@@ -166,6 +166,39 @@ function test_site_keeper_words_open_by_the_duty()
 	pg_assert_false(ws_keeper_words_open(array('can' => true, 'areas' => array('page_text' => 'apply')), 0), 'a page is named');
 }
 
+function test_site_keeper_words_keep_the_marks_inside_a_line()
+{
+	require_once PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_words.php';
+	$keep = function ($from, $to, $key = 'a:markdown') {
+		return ws_keeper_words_keep(array($key => $from), array($key => $to));
+	};
+
+	foreach (array(
+		array('Hello world', 'Hello **world**'),
+		array('Hello **world**', 'Hello world'),
+		array('Hello world', 'Hello _world_'),
+		array('Hello *world*', 'Hello **world**'),
+		array('Hello world', 'Hello ~~world~~'),
+		array('Hello world', 'Hello `world`'),
+		array('Hello **world**', 'Hello \**world**'),
+		array('a | b | c', 'a | b c'),
+		array("**a** b\nc", "a b\n**c**"),
+	) as $pair) {
+		pg_assert_false($keep($pair[0], $pair[1]), $pair[0] . ' => ' . $pair[1]);
+	}
+
+	foreach (array(
+		array('Teh **big** snake_case is 5*3', 'The **large** snake_case is 5*3'),
+		array('Set teh name', 'Set the user_name'),
+		array('Türkçe_ad teh', 'the'),
+		array('a | teh | c', 'a | the | c'),
+	) as $pair) {
+		pg_assert_true($keep($pair[0], $pair[1]), $pair[0] . ' => ' . $pair[1]);
+	}
+
+	pg_assert_true($keep('Hello world', 'Hello *world*', 'a:text'), 'in a text that is no Markdown a star is a sign like any other');
+}
+
 function test_site_keeper_words_keep_every_mark()
 {
 	$from = array('a:text' => 'See <a href="/team">our teem</a> {var:1} ^^phone^^ at www.a.example.', 'a:markdown' => "# Teh list\n\n- [one](/one)\n- two");

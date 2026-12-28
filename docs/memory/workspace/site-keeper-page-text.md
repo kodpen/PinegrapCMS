@@ -8,23 +8,23 @@ description: Page text in the Site keeper's permission: who may give it, what of
 
 ## How does the keeper write without a designer's right?
 - It gets no role. `ws_keeper_words_within()` (`site_keeper_words.php`) lets the pages the gate gives, for one call, and puts back what was let before however that call ends. `ws_assist_pt_allowed()` asks it for the keeper's viewer; every other right answers as before.
-- It stands around `propose_page_text`, the check of the answer (`ws_assist_changes_input()`), the write (`ws_keeper_apply()`) and a person's press on the keeper's card. A direct `propose_change` of the kind is not offered.
+- It stands around `propose_page_text`, the check of the answer (`ws_assist_changes_input()`), the write (`ws_keeper_apply()`) and a person's press on the keeper's card. A direct `propose_change` of it is not offered.
 - A run signs nobody in, so `pg_designer_page_access()` asks the keeper's own row for a page that is let; without that the save refuses every page.
 
 ## What may change?
-- Words that stand on the page already. `ws_keeper_words_keep()`: the same tags and attributes in the same order, what a script or a style holds, `{var:N}`, `{{…}}` and `^^…^^`, link targets and addresses; in a Markdown text the same lines. Else refused, never cleaned.
-- `ws_keeper_words_saved()` makes the page as the save will write it, puts the old words back and compares it with the page before: one difference refuses the write.
-- Only `text` fields: the save takes nothing else from who may not design pages, so a picture's description, a tooltip or a label is neither shown nor found (`ws_keeper_words_shown()`). On three shipped templates that left 1,786 of 1,943 texts (2026-12-28).
+- Words that stand on the page already. `ws_keeper_words_keep()`: the same tags and attributes in the same order, what a script or a style holds, `{var:N}`, `{{…}}` and `^^…^^`, link targets and addresses; in a Markdown text the same lines and marks in them (`**`, code, table cells). Else refused, never cleaned.
+- `ws_keeper_words_saved()` lays the old words into the page as it will be saved and compares it with the page before: one difference refuses the write.
+- Only `text` fields: the save takes nothing else from who may not design pages, so a picture's description, a tooltip or a label is neither shown nor found (`ws_keeper_words_shown()`). Shipped templates keep 1,786 of 1,943 texts (2026-12-28).
 
 ## Which pages?
-- Those the duty names. Never a page of the cart, the checkout or the payment, a legal page, or one a person named as never touched (`ws_keeper_words_never()`), also with a "Do not touch" line taken off. The home page's words may change, its design not.
+- Those the duty names. Never a page of the cart, the checkout or the payment, a legal page, or one a person named as never touched (`ws_keeper_words_never()`), also with a "Do not touch" line taken off. The home page's words may change, not its design.
 
 ## Where does it read the words?
 - `read_record` of a page gives them as stored (`words`, at most `WS_KEEPER_WORDS_READ` 60,000 characters, the rest counted in `words_note`), to a duty that holds the area at any level and to its rehearsal.
 
 ## What holds a write?
-- The second check, the trial week, the ceilings, two undone changes, Undo: as for any change. After words from outside it stays a proposal.
-- The page open in the Studio, or a text the Content rules leave to a person: "Not done: the words of the page were not changed" with the page and the reason, no card.
+- The second check, the trial week, the ceilings, two undone changes, Undo: as for any change. After outside words it stays a proposal.
+- The page open in the Studio, or a text the Content rules leave to a person: "Not done: the words of the page were not changed" with page and reason, no card.
 - The look after a publication (`site-keeper-look-after.md`) opens what was published, not a changed text.
 
 ## What does a "Not done" line say?

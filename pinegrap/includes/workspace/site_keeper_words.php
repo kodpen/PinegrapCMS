@@ -166,7 +166,7 @@ function ws_keeper_words_marks($text)
 /**
  * Whether only the words of these texts change: the same marks in the same
  * order, and in a Markdown text the same lines, as a new one is a block of
- * its own. Pure.
+ * its own, with the same bold, code and cell marks in them. Pure.
  *
  * @param array $from "<node id>:<field>" => text, the page's
  * @param array $to   the same keys => text
@@ -176,12 +176,30 @@ function ws_keeper_words_keep($from, $to)
 {
     foreach ((array) $to as $key => $text) {
         if (!array_key_exists($key, (array) $from) || (ws_keeper_words_marks($from[$key]) !== ws_keeper_words_marks($text))
-            || ((substr((string) $key, -9) === ':markdown') && (ws_keeper_words_lines($from[$key]) !== ws_keeper_words_lines($text)))) {
+            || ((substr((string) $key, -9) === ':markdown') && ((ws_keeper_words_lines($from[$key]) !== ws_keeper_words_lines($text)) || (ws_keeper_words_inline($from[$key]) !== ws_keeper_words_inline($text))))) {
             return false;
         }
     }
 
     return true;
+}
+
+/**
+ * The marks inside the lines of a Markdown text: bold, italic, struck out,
+ * code and the cells of a table, each with the backslash that takes its
+ * meaning away. An underscore inside a word (snake_case) is part of the word.
+ * Pure.
+ *
+ * @param string $text
+ * @return array[] a line each, its marks in their order
+ */
+function ws_keeper_words_inline($text)
+{
+    return array_map(function ($line) {
+        preg_match_all('/\\\\?(?:\*+|~+|`+|\||(?<![\p{L}\p{N}_])_+|_+(?![\p{L}\p{N}_]))/u', $line, $found);
+
+        return $found[0] ?? array();
+    }, explode("\n", str_replace("\r", '', (string) $text)));
 }
 
 /**
