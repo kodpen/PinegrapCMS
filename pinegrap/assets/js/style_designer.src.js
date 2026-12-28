@@ -17208,6 +17208,15 @@ const StyleDesigner = (function () {
     }
 
     // ── Record view: members' likes ───────────────────────────────────────
+    // Whether the widget's last day of likes is over, by this computer's day;
+    // the site goes by its own time zone (pg_record_likes_ended()).
+    function _sdRecordLikesEnded(cfg) {
+        var until = (cfg && typeof cfg.likes_until === 'string') ? cfg.likes_until : '';
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(until)) return false;
+        var now = new Date(), two = function (n) { return (n < 10 ? '0' : '') + n; };
+        return now.getFullYear() + '-' + two(now.getMonth() + 1) + '-' + two(now.getDate()) > until;
+    }
+
     // Why the site leaves out a like element of a form_item_view, or '': the
     // switch (pg_record_likes_switch()), a control that is neither a link nor
     // a button, one inside a form or a list of the record's
@@ -17223,6 +17232,7 @@ const StyleDesigner = (function () {
         if (!control && !count && b.eo_visible_if !== 'record_has_likes' && b.eo_visible_if !== 'record_liked_by_me') return '';
         if (!(cfg.likes === true || cfg.likes === '1' || cfg.likes === 1)) return _sdT('Off — Likes is off in the widget');
         if (!control) return '';
+        if (_sdRecordLikesEnded(cfg)) return _sdT('Off — voting has ended');
         var tag = (node.type === 'semantic') ? String(props.tag || '').toLowerCase() : '';
         if (tag !== 'a' && tag !== 'button' && !(node.type === 'component' && props.componentType === 'btn') &&
             !(node.type === 'content' && props.contentType === 'link')) {
@@ -48925,12 +48935,17 @@ const StyleDesigner = (function () {
                     // control and the count.
                     row(_sdT('Likes'),
                         '<label class="sd-prop-switch">' +
-                            '<input type="checkbox" class="sd-sw-inp" data-sw-id="' + sid + '" data-sw-cfg="likes" data-sw-cfg-kind="bool"' +
+                            '<input type="checkbox" class="sd-sw-inp" data-sw-id="' + sid + '" data-sw-cfg="likes" data-sw-cfg-kind="bool" data-sw-cfg-repaint="canvas"' +
                                 ((_cfg.likes === true || _cfg.likes === '1' || _cfg.likes === 1) ? ' checked' : '') + '>' +
                             '<span class="sd-sw-track"><span class="sd-sw-thumb"></span></span>' +
                         '</label>' +
-                        '<div style="font-size:.66rem;color:#888;margin-top:3px">' + esc(_sdT('Signed-in members like the record; a visitor is asked to sign in. Add the "{var}" part from the Components list to the layout.', _sdT('Like Button'))) + '</div>'
+                        '<div style="font-size:.66rem;color:#888;margin-top:3px">' + esc(_sdT('Signed-in members like the record; a visitor is asked to sign in. Click inside the layout and add the "{var}" part from the Components list.', _sdT('Like Button'))) + '</div>'
                     ) +
+                    // The last day of the likes (pg_record_likes_ended()).
+                    ((_cfg.likes === true || _cfg.likes === '1' || _cfg.likes === 1) ? row(_sdT('Likes until'),
+                        '<input type="date" class="form-control form-control-sm" data-sw-id="' + sid + '" data-sw-cfg="likes_until" data-sw-cfg-max="10" data-sw-cfg-repaint="canvas" aria-label="' + esc(_sdT('Likes until')) + '" value="' + esc(typeof _cfg.likes_until === 'string' ? _cfg.likes_until : '') + '">' +
+                        '<div style="font-size:.66rem;color:#888;margin-top:3px">' + esc(_sdT('The last day members can like a record or take a like back, in the site\'s time zone. After it the page says that voting has ended and the number stays. Empty: no end.')) + '</div>'
+                    ) : '') +
                     row(_sdT('Question for the AI assistants'),
                         '<input type="text" class="form-control form-control-sm" id="sd-sw-fiv-ai-prompt" data-sw-id="' + sid + '" value="' + esc(typeof _cfg.ai_prompt_text === 'string' ? _cfg.ai_prompt_text : '') + '" maxlength="500" placeholder="' + esc(_sdT('Summarize the main points of this article: {url}')) + '">' +
                         '<div style="font-size:.66rem;color:#888;margin-top:3px">' + esc(_sdT('The links bound to the ChatGPT, Claude, Perplexity and Google AI addresses open the assistant with this question typed in; {url} is the record\'s address. Empty: the software\'s wording, in the page\'s language.')) + '</div>'
@@ -52147,7 +52162,7 @@ const StyleDesigner = (function () {
                 // A switch can fade a control on the canvas (the address
                 // type radios), so the canvas repaints after it.
                 _patchSysCfg(sid, function (cfg) { cfg[key] = v; },
-                    (kind === 'choice') ? { afterSave: function () { renderProperties(); render(); } }
+                    (kind === 'choice' || (kind === 'bool' && this.dataset.swCfgRepaint === 'canvas')) ? { afterSave: function () { renderProperties(); render(); } }
                         : ((kind === 'bool') ? { afterSave: function () { render(); } }
                             : ((this.dataset.swCfgRepaint === 'canvas') ? { afterSave: function () { renderProperties(); render(); } }
                                 : (this.dataset.swCfgRepaint ? { afterSave: function () { renderProperties(); } } : undefined))));

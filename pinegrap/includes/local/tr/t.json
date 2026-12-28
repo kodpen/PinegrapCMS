@@ -6852,6 +6852,7 @@
     "The last day is before the first day.": "Son gün ilk günden önce.",
     "The last day is not valid.": "Son gün geçerli değil.",
     "The last day it counts. Empty: no end.": "Geçerli olduğu son gün. Boş bırakırsanız süresizdir.",
+    "The last day members can like a record or take a like back, in the site's time zone. After it the page says that voting has ended and the number stays. Empty: no end.": "Üyelerin bir kaydı beğenebileceği ya da beğenisini geri alabileceği son gün; sitenin saat dilimine göredir. Sonrasında sayfa oylamanın sona erdiğini söyler, sayı kalır. Boş: bitişi yoktur.",
     "The last day must be a date in the future, or left empty.": "Son gün ileri bir tarih olmalı ya da boş bırakılmalı.",
     "The last day of the link cannot be in the past.": "Bağlantının son günü geçmişte olamaz.",
     "The last day of the right of withdrawal is known": "Cayma hakkının son günü belli",
