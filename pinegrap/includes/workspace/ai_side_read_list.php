@@ -41,6 +41,9 @@ define('WS_SIDE_READ_ADDRESSES', 20);
 /** Characters of the ids told at the end of a list. */
 define('WS_SIDE_READ_IDS', 600);
 
+/** Characters of the rows without a note, by id and name, the request is told. */
+define('WS_SIDE_READ_UNNOTED', 1500);
+
 /** The fields one pass of a list reads; the others asked for are named. */
 define('WS_SIDE_READ_FIELDS', 12);
 
@@ -275,7 +278,8 @@ function ws_side_read_alone($read, $name, $args, $row, $record)
 
 /**
  * The ids of the rows of a list that were looked at, those that follow each
- * other as "120 to 81"; '' where its rows have none. Pure.
+ * other as "120 to 81"; '' where its rows have none. An order has its number
+ * beside its id, as the notes name it: a bare id reads as another order. Pure.
  *
  * @param array $list looked, ids
  * @return string
@@ -299,9 +303,14 @@ function ws_side_read_ids_told($list)
 
     $told = '';
     $left = count($ids);
+    $name = function ($id) use ($list) {
+        $is = (string) ($list['ids'][$id] ?? '');
+
+        return $id . ((ctype_digit($is) && ($is !== (string) $id)) ? ' (' . $is . ')' : '');
+    };
 
     foreach ($runs as $run) {
-        $part = (($told !== '') ? ', ' : '') . $run[0] . (($run[2] !== 0) ? ' to ' . $run[1] : '');
+        $part = (($told !== '') ? ', ' : '') . $name($run[0]) . (($run[2] !== 0) ? ' to ' . $name($run[1]) : '');
 
         if (mb_strlen($told . $part) > WS_SIDE_READ_IDS) {
             return $told . ' and ' . $left . ' more';
@@ -916,7 +925,8 @@ function ws_side_read_noted($read, &$aside, $args, $left, $until, $fresh = false
 
         // A later pass reads other fields: its note stands beside the earlier one.
         $had = ($aside['found'][$kind . ':' . $id] ?? array()) + array('pass' => $pass, 'before' => '', 'note' => '');
-        $before = ($had['pass'] === $pass) ? $had['before'] : (($had['note'] !== '') ? $had['note'] . '; ' : '');
+        // One opened whole has said more than the row its earlier note was made from.
+        $before = isset($aside['opened'][$kind . ':' . $id]) ? '' : (($had['pass'] === $pass) ? $had['before'] : (($had['note'] !== '') ? $had['note'] . '; ' : ''));
         $aside['found'][$kind . ':' . $id] = array('id' => $id, 'is' => (string) $shown[$id], 'note' => $before . mb_substr($note, 0, WS_SIDE_READ_NOTE), 'before' => $before, 'pass' => $pass)
             + (is_bool($one['yes'] ?? null) ? array('yes' => $one['yes']) : (isset($had['yes']) ? array('yes' => $had['yes']) : array()));
         $kept++;
@@ -986,7 +996,7 @@ function ws_side_read_list_done(&$aside)
 
     return array('done' => ws_side_read_looked(end($aside['lists'])))
         + (($ids !== '') ? array('ids_to_open_one' => $ids) : array())
-        + ((!empty($list['cut']) && (count($list['cut']) < $list['looked'])) ? array('ids_with_a_cut_text' => ws_side_read_ids_told(array('looked' => count($list['cut']), 'ids' => array_fill_keys($list['cut'], '')))) : array())
+        + ((!empty($list['cut']) && (count($list['cut']) < $list['looked'])) ? array('ids_with_a_cut_text' => ws_side_read_ids_told(array('looked' => count($list['cut']), 'ids' => array_intersect_key($list['ids'], array_flip($list['cut']))))) : array())
         + (!empty($list['over']) ? array('not_read_yet' => implode(', ', $list['over'])) : array())
         + array_filter(array('added_up_by_the_site' => ws_side_read_sums_told(array_slice($aside['lists'], -1))))
         + array('now' => 'Write the summary, unless the question needs another read; for fields of this list not read yet call it again with them.');
@@ -1052,6 +1062,48 @@ function ws_side_read_looked($list)
     return (($list['end'] === 'want') ? 'The ' . $list['want'] . ' ' . $of . ' asked for were looked at' : 'Only a part was looked at: ' . $rows . ' of ' . (($all > $to) ? $all . ' ' : 'more ') . $of)
         . (($list['end'] === 'broken') ? ', as the next could not be read (' . $list['why'] . ')' : '')
         . (($list['end'] === 'enough') ? ', as the rest could not change the answer' : '') . '.' . $read;
+}
+
+/**
+ * The rows that were looked at and have no note, by id and name. Pure.
+ *
+ * @param array $aside lists, with their ids, and found
+ * @return string[]
+ */
+function ws_side_read_unnoted($aside)
+{
+    $out = array();
+
+    foreach ((array) ($aside['lists'] ?? array()) as $list) {
+        foreach (($list['looked'] > 0) ? array_slice((array) ($list['ids'] ?? array()), -$list['looked'], null, true) : array() as $id => $is) {
+            if (!isset($aside['found'][$list['kind'] . ':' . $id])) {
+                $out[$list['kind'] . ':' . $id] = $id . ((((string) $is !== '') && ((string) $is !== (string) $id)) ? ' (' . $is . ')' : '');
+            }
+        }
+    }
+
+    return array_values($out);
+}
+
+/**
+ * Remembers a record of a list gone through that was opened whole: it is
+ * noted anew before anything else is read. Pure.
+ *
+ * @param array  $aside by reference: opened
+ * @param string $name  the tool
+ * @param array  $args  its arguments
+ */
+function ws_side_read_opened(&$aside, $name, $args)
+{
+    $id = is_scalar($args['id'] ?? null) ? (string) (int) $args['id'] : '';
+
+    foreach ((array) ($aside['lists'] ?? array()) as $list) {
+        $of = ($name === 'read_record') ? (string) ($list['type'] ?? '') : (string) $list['kind'];
+
+        if (($of !== '') && ($of === (string) ($args[($name === 'read_record') ? 'type' : 'kind'] ?? '')) && isset($list['ids'][$id])) {
+            $aside['opened'][$list['kind'] . ':' . $id] = true;
+        }
+    }
 }
 
 /**

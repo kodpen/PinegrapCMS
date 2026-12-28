@@ -53,6 +53,7 @@ function ws_ai_clean($text) { return $text; }
 function ws_ai_text_calls($text) { return array(); }
 function ws_ai_text_answer($text) { return $text; }
 function ws_model_echo($kind, $from) { return array(); }
+function ws_ai_answer_length($data) { return mb_strlen((string) json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)); }
 function ws_talk_work_tool($row, $name, $args, $result) { }
 function ws_ai_save($row, $state, $steps) { $GLOBALS['saved'] = json_decode(json_encode($state), true); }
 
