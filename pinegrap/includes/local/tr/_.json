@@ -3762,6 +3762,7 @@
     "{var:1}, opted in {var:2}": "{var:1}, izinli {var:2}",
     "{var:1}, paused.": "{var:1}, duraklatıldı.",
     "{var:1}, returning": "{var:1}, geri dönen",
+    "{var:1}, standing in for {var:2}": "{var:1} ({var:2} yerine)",
     "{var:1}, stock count not changed": "{var:1}, stok sayısı değişmedi",
     "{var:1}, stock not changed: it is counted in whole units": "{var:1}, stok değişmedi: stok tam birimle sayılır",
     "{var:1}, stock now {var:2}": "{var:1}, stok şimdi {var:2}",

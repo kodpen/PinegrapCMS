@@ -138,3 +138,61 @@ function ws_change_mail_reply_rows($fields, $items)
 
     return $out;
 }
+
+/**
+ * A proposed holder's item with the stand-in it would go to, for the card.
+ *
+ * @param array      $viewer the person who asked
+ * @param array|null $record the conversation
+ * @param array[]    $list   name, from, to
+ * @return array[]
+ */
+function ws_change_mail_state_fill($viewer, $record, $list)
+{
+    foreach (is_array($record) ? $list : array() as $i => $item) {
+        $goes = ($item['name'] === 'holder') ? ws_ai_mk_goes($viewer, $record, ws_ai_mk_holder($item['to'], (int) $viewer['id'])) : 0;
+
+        if ($goes > 0) {
+            $list[$i]['seen'] = array('goes' => $goes);
+        }
+    }
+
+    return $list;
+}
+
+/**
+ * The stand-in kept with a proposed holder, 0 for none. Pure.
+ *
+ * @param array[] $fields the change's fields
+ * @return int
+ */
+function ws_change_mail_state_goes($fields)
+{
+    foreach ((array) $fields as $item) {
+        if (($item['name'] ?? '') === 'holder') {
+            return (int) ($item['seen']['goes'] ?? 0);
+        }
+    }
+
+    return 0;
+}
+
+/**
+ * The card's holder row naming who gets the conversation.
+ *
+ * @param array[] $fields the change's fields
+ * @param array[] $items  the rows as they would be drawn
+ * @return array[]
+ */
+function ws_change_mail_state_rows($fields, $items)
+{
+    $goes = ws_change_mail_state_goes($fields);
+
+    foreach (($goes > 0) ? $items : array() as $i => $item) {
+        if (($item['name'] ?? '') === 'holder') {
+            $items[$i]['to'] = ws_ai_mk_goes_text((string) $item['to'], ws_person_name($goes));
+        }
+    }
+
+    return $items;
+}

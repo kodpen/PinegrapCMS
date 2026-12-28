@@ -4824,6 +4824,12 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
             $list = $filled['list'];
         }
 
+        // Who gets a conversation given to somebody who is away.
+        if ($type === 'mail_state') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_mail_card.php');
+            $list = ws_change_mail_state_fill($asker, $record, $list);
+        }
+
         // An invoice draft is laid out as its save will read it; what is
         // issued, or mailed to whom, is kept with the others.
         if ($type === 'erp_invoice') {
@@ -6153,6 +6159,11 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
         if ($sees && ($type === 'mail_reply')) {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_mail_card.php');
             $items = ws_change_mail_reply_rows($fields, $items);
+        }
+
+        if ($sees && ($type === 'mail_state')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_mail_card.php');
+            $items = ws_change_mail_state_rows($fields, $items);
         }
 
         // A quote's move, or what its e-mail says.

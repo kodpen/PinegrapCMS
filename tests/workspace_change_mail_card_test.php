@@ -110,3 +110,32 @@ function test_ws_ai_mk_reply_guessed()
 	pg_assert_false(ws_ai_mk_reply_guessed('note', 'conversation_id', 79, $state), 'nor is another kind');
 	pg_assert_contains('ws_ai_mk_reply_guessed($type, $field, $value, $state)', pg_test_function_source('ws_ai_propose_refusal'));
 }
+
+// Given to somebody who is away, a conversation goes to their stand-in: the
+// card says so before Apply, one or many.
+function test_ws_ai_mk_goes_text()
+{
+	pg_assert_same('Ayşe', ws_ai_mk_goes_text('Ayşe', ''), 'they hold it themselves');
+	$text = ws_ai_mk_goes_text('Ayşe', 'Mehmet');
+	pg_assert_contains('Ayşe', $text);
+	pg_assert_true(strpos($text, 'Mehmet') === 0, 'who gets it comes first');
+
+	$item = array('name' => 'holder', 'from' => 'none', 'to' => '801', 'seen' => array('goes' => 802));
+	pg_assert_same(802, ws_change_mail_state_goes(array($item)));
+	pg_assert_same(0, ws_change_mail_state_goes(array(array('seen' => array()) + $item)));
+	pg_assert_same(0, ws_change_mail_state_goes(array(array('name' => 'status', 'from' => 'open', 'to' => 'closed'))));
+}
+
+// A conversation of a list the stand-in holds already is left out as one
+// that holds the value; one that is refused is named.
+function test_ws_ai_mk_bulk_one_of_many()
+{
+	$record = array('__label' => 'Where is my order? · Ali');
+	$same = ws_mail_conversation_error_text('nothing');
+
+	pg_assert_same(null, ws_ai_mk_bulk_refused($record, $same), 'nothing to change is no refusal');
+	pg_assert_same('', ws_ai_mk_bulk_refused($record, ''));
+	pg_assert_same('Where is my order? · Ali: No.', ws_ai_mk_bulk_refused($record, 'No.'));
+	pg_assert_contains('ws_ai_mk_bulk_refused(', pg_test_function_source('ws_ai_mk_bulk_input'));
+	pg_assert_contains("ws_mail_conversation_error_text('nothing')", pg_test_function_source('ws_ai_mk_bulk_write'), 'nor when it is applied');
+}
