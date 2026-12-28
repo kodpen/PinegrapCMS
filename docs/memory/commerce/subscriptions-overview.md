@@ -8,7 +8,7 @@ module: subscriptions, subscription_renewal, subscription_card_saved
 - `subscriptions.md`: tables, driver operations, statuses, dates, the sealed card. `subscriptions-decisions.md`: why it is built so.
 
 ## How is a subscription sold?
-- Which completion makes the rows: `subscriptions-completion-paths.md`; a later start: `subscriptions-later-start.md`; what Number of Payments counts: `subscriptions-number-of-payments.md`.
+- Which completion makes the rows: `subscriptions-completion-paths.md`; a later start: `subscriptions-later-start.md`, begun before the order completed: `subscriptions-start-day-midnight.md`; what Number of Payments counts: `subscriptions-number-of-payments.md`.
 - Nothing is charged today: the contract `subscriptions-save-card.md`, the checkout `subscriptions-save-card-checkout.md`, the services `subscriptions-save-card-stripe.md` and `subscriptions-save-card-iyzico.md`; what the order keeps of the card `card-kept-by-order.md`.
 
 ## How do the services charge it?
