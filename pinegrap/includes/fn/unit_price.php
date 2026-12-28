@@ -178,6 +178,139 @@ function pg_unit_price_text($price, $unit)
 }
 
 /**
+ * Which of some products have a content. Products asked for before are not
+ * read again, so a list asks for all of its products first
+ * (pg_market_prices_read()) and each price then costs no query.
+ *
+ * @param array $ids product ids
+ * @return array id => what pg_unit_price() reads, for those with a content
+ */
+function pg_unit_price_products($ids)
+{
+    static $known = array();
+
+    $ids = array_values(array_unique(array_filter(array_map('intval', (array) $ids))));
+    $missing = array_diff($ids, array_keys($known));
+
+    if ($missing && pg_product_content_ready()) {
+        $known += array_fill_keys($missing, null);
+
+        foreach ((array) db_items("SELECT id, content_amount, content_unit, gift_card, selection_type
+            FROM products WHERE id IN (" . implode(', ', $missing) . ") AND content_amount IS NOT NULL") as $product) {
+            $known[(int) $product['id']] = $product;
+        }
+    }
+
+    return array_filter(array_intersect_key($known, array_flip($ids)));
+}
+
+/**
+ * The unit price of a price already in the currency it is shown in: that of
+ * a market, of an order (pg_order_display()), or one converted before.
+ *
+ * @param int   $shown   the price as it is printed, in hundredths
+ * @param array $product content_amount, content_unit, gift_card, selection_type
+ * @return string HTML ("$359.60 / kg"), '' for none
+ */
+function pg_unit_price_written($shown, $product)
+{
+    $parts = pg_visitor_currency_parts();
+    $code = ($parts['code'] !== '') ? $parts['code'] : (defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '');
+    $price = pg_unit_price($shown, $product, pg_currency_minor_step($code));
+
+    return ($price === null) ? ''
+        : pg_unit_price_text(pg_format_money($price / 100, $parts['symbol'], h($parts['suffix']), $parts['code']), trim((string) $product['content_unit']));
+}
+
+/**
+ * The unit price of a product at the price a page shows for it
+ * (pg_product_price_shown()): outside a market that figure is converted to
+ * the visitor's currency first, so the unit price is rounded once, from what
+ * is printed.
+ *
+ * @param int       $product_id
+ * @param int|float $minor      the price paid, never a struck or reference one
+ * @return string HTML, '' for none
+ */
+function pg_unit_price_of($product_id, $minor)
+{
+    $product = pg_unit_price_products(array($product_id))[(int) $product_id] ?? null;
+
+    if ($product === null) {
+        return '';
+    }
+
+    if (!pg_market_pricing()) {
+        $minor = round(pg_money_converted(pg_visitor_amount($minor / 100)) * 100);
+    }
+
+    return pg_unit_price_written((int) $minor, $product);
+}
+
+/**
+ * The line under a price. Its colour is the price's own, so it is read on
+ * any background; its size and weight are its own, so a price set as a
+ * heading does not make it one.
+ *
+ * @param string $text HTML (pg_unit_price_of())
+ * @return string HTML, '' for none
+ */
+function pg_unit_price_markup($text)
+{
+    return ($text === '') ? ''
+        : ' <small class="pg-unit-price" style="display: block; font-size: max(.8125rem, 13px); font-weight: 400; line-height: 1.4">' . $text . '</small>';
+}
+
+/**
+ * pg_unit_price_of() as the line under the price.
+ *
+ * @param int       $product_id
+ * @param int|float $minor
+ * @return string HTML, '' for none
+ */
+function pg_unit_price_html($product_id, $minor)
+{
+    return pg_unit_price_markup(pg_unit_price_of($product_id, $minor));
+}
+
+/**
+ * The lowest price of a group with one more product in it, or with the lowest
+ * of a group below it. Several products at that price with different unit
+ * prices, one without any among them, leave it unsaid. Pure.
+ *
+ * @param array|null $lowest price, text; null to start
+ * @param int|null   $price  null adds nothing
+ * @param string     $text   pg_unit_price_of() at that price
+ * @return array|null price, text
+ */
+function pg_unit_price_lowest($lowest, $price, $text)
+{
+    if (($price === null) || (($lowest !== null) && ($price > $lowest['price']))) {
+        return $lowest;
+    }
+
+    if (($lowest === null) || ($price < $lowest['price'])) {
+        return array('price' => $price, 'text' => $text);
+    }
+
+    return array('price' => $price, 'text' => ($text === $lowest['text']) ? $text : '');
+}
+
+/**
+ * The line under a product group's price: that of its cheapest product. Only
+ * for a variant set, whose products are one article in several sizes; a
+ * category's cheapest product says nothing of the others.
+ *
+ * @param array  $range        get_price_range()
+ * @param string $display_type product_groups.display_type
+ * @return string HTML, '' for none
+ */
+function pg_unit_price_range_html($range, $display_type)
+{
+    return ($display_type === 'select') ? pg_unit_price_markup($range['unit_price']['text'] ?? '') : '';
+}
+
+/**
  * What a product contains, in words: "Content: 250 g".
  *
  * @param array $product content_amount, content_unit

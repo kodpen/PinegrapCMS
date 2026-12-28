@@ -8437,7 +8437,8 @@ function _pg_sw_search_groups_read($group_ids)
 // The price of a product group's row as HTML, from its get_price_range().
 function _pg_sw_search_group_price($range)
 {
-    $tax_note = pg_tax_note_range_html($range);
+    // The groups found are variant sets.
+    $tax_note = pg_unit_price_range_html($range, 'select') . pg_tax_note_range_html($range);
     $range = pg_price_range_shown($range);
     if (empty($range['non_donation_products_exist'])) return '';
     $discounted = !empty($range['discounted_products_exist']);
