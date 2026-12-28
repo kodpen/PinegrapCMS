@@ -3467,7 +3467,7 @@
     "Nobody could be told: the people are no longer in the team.": "Niemand konnte benachrichtigt werden: Die Personen sind nicht mehr im Team.",
     "Nobody counted the cash today.": "Heute hat niemand die Kasse gezählt.",
     "Nobody decided in time on the change of the quote {{trigger.number}}: {{record}}": "Über die Änderung des Angebots {{trigger.number}} hat niemand rechtzeitig entschieden: {{record}}",
-    "Nobody decided in time whether to order more of {{record_title}}.": "Niemand hat rechtzeitig entschieden, ob mehr von {{record_title}} bestellt werden soll.",
+    "Nobody decided in time whether to order more of {{record_title}}.": "Niemand hat rechtzeitig über die Nachbestellung entschieden: {{record_title}}",
     "Nobody decided on the quote in time.": "Niemand hat rechtzeitig über das Angebot entschieden.",
     "Nobody decided on the return in time: {{record}}": "Über die Rücksendung wurde nicht rechtzeitig entschieden: {{record}}",
     "Nobody else can open it. Ask these people to look for the name, the address and the phone number in it themselves.": "Niemand sonst kann es öffnen. Bitten Sie diese Personen, selbst darin nach dem Namen, der Adresse und der Telefonnummer zu suchen.",

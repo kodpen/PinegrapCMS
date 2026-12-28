@@ -1549,7 +1549,7 @@
     "Follow up a hot contact": "Bei einem heißen Kontakt nachfassen",
     "Follow up a missed queue number": "Verpasster Wartenummer nachgehen",
     "Follow up an overdue invoice": "Bei einer überfälligen Rechnung nachfassen",
-    "Follow up the cancellation of {{record_title}}": "Bei der Stornierung von {{record_title}} nachfassen",
+    "Follow up the cancellation of {{record_title}}": "Bei der Stornierung nachfassen: {{record_title}}",
     "Follow up the export payments": "Bei den Exportzahlungen nachfassen",
     "Follow up the payments due": "Bei den fälligen Zahlungen nachfassen",
     "Follow up: {var:1}": "Nachfassen: {var:1}",
