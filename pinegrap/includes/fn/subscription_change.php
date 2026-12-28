@@ -656,10 +656,12 @@ function pg_subscription_change_mails()
  * the shop changed to goods that cost more. Its sentence goes to the end of
  * a text that does not name it, so no customer misses a rise.
  *
- * @param array $row the subscriptions row after the change, with vat_id
+ * @param array  $row   the subscriptions row after the change, with vat_id
+ * @param string $moved Y-m-d, the day told before when the shop took the
+ *                      customer's skip back
  * @return array fields of a campaign profile
  */
-function pg_subscription_change_mail_fields($row)
+function pg_subscription_change_mail_fields($row, $moved = '')
 {
     $told = pg_subscription_price_pending($row);
     $fields = pg_subscription_price_mail_fields($row, $told ? array('amount' => $told['amount'], 'detail' => $told['date']) : null);
@@ -671,18 +673,11 @@ function pg_subscription_change_mail_fields($row)
         )) . '. ' . pg_subscription_notice_reason_text($told['reason'] ?? '', $row['vat_id'] ?? ''));
     }
 
-    return $fields;
-}
+    if ((string) $moved !== '') {
+        $fields[2]['data'] = trim(pg_subscription_skip_moved_text($row, $moved) . ' ' . $fields[2]['data']);
+    }
 
-/**
- * Whether the shop sends a mail about a change.
- *
- * @return bool
- */
-function pg_subscription_change_mails()
-{
-    return (int) db_value("SELECT COUNT(*) FROM email_campaign_profiles
-        WHERE (enabled = 1) AND (action = 'subscription_updated') AND (action_item_id = 0)") > 0;
+    return $fields;
 }
 
 /**
