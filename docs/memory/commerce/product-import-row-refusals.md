@@ -12,6 +12,7 @@ description: Product import rows left out and why each list says so (too large, 
   - a name or short description longer than its varchar(100) column (`rows_text_too_long`, `pg_products_import_row_text_too_long()`, characters not bytes): cut to 100 it was stored under a name the file does not hold, so each re-import added the product again (#5308);
   - a tax rate cell that is no number or outside 0..100 (`rows_tax_rate_not_valid`, `pg_tax_rate_problem()`): `parse_tax_rate()` stored 100 for 150 (#5309);
   - an HS code or country of origin that cannot be stored (`rows_not_customs`);
+  - a content that is no amount with a unit (`rows_not_content`, `product-content-doors.md`);
   - a product in the Recycle Bin (`rows_binned`).
   - a yes/no cell that is neither (`rows_not_yes_no`), or a new code that is another product's barcode (`rows_code_is_barcode`): `product-file-every-week-hunt.md`;
   - a contact group a User-role user cannot reach (`rows_contact_group_denied`); a row without a code (`rows_no_name`): bug hunt #14076.
@@ -23,7 +24,7 @@ description: Product import rows left out and why each list says so (too large, 
 - Before (#4718, PR #4917) the import updated the binned product and counted it.
 
 ## How does an update find its product?
-- `UPDATE products … WHERE id = <the id the name lookup found>`; it used to be `WHERE name = …`, which would change every row holding that name.
+- `UPDATE products … WHERE id = <the id the name lookup found>`; it used to be `WHERE name = …`, which changed every row of that name.
 
 ## What guards it?
 - `tests/import_products_test.php` (price read, row prices, quantity refusal, the lists and messages, the bin check before Update Existing Products, the update by id), `tests/import_decimal_comma_test.php` (decimal problems).

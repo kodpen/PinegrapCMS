@@ -19,11 +19,11 @@ module: booking_manage
 - The facts carry Time zone and the times "Times are in {zone}." (#10399).
 - The POST checks the start is still offered, then `pg_booking_manage_move()`: under the staff lock (`pg_booking_lock_name()`) the overlap check without the own row, one UPDATE of start, end and slot `WHERE id AND status AND start_at AND staff_id`; 1062 is "just taken", 0 rows "changed meanwhile". Then `pg_booking_changed($id, 'rescheduled')` and back to the same link. Each form carries the start it showed (`at`): one drawn before a move answers "changed meanwhile", as does a hand-over.
 - After a move an e-mail is promised only when one was made (`pg_booking_message_mailed()`, #20220).
-- Cancel: `pg_booking_manage_cancel()`, one UPDATE (`status = 'cancelled', slot_at = NULL`) from the status read, then `pg_booking_changed($id, 'cancelled')`.
+- Cancel: `pg_booking_manage_cancel()`, one UPDATE (`status = 'cancelled', slot_at = NULL`) from the status read, then `pg_booking_changed($id, 'cancelled')` ([[booking-cancel-deposit-order]]).
 
 ## What does the account show?
 - my_account section `bookings` (designer section option, starter heading bound to flag `has_bookings`): `pg_booking_customer_rows(USER_ID)` (`bookings.user_id`, latest 50, holds out), `pg_booking_customer_split()` upcoming (requested/confirmed not ended, soonest first) and past (latest first), `pg_booking_customer_section_html()` (Bootstrap 5.3.8). An upcoming one links to its manage page and its .ics; the staff name is the contact's only. Not tied to the shop.
-- Holds given back are left out too, in the query and in the split: a cancelled row with `hold_until` > 0 is Back at the deposit's payment or a lapsed hold taken by another visitor, never a booking; it used to show as a cancelled booking (#10799).
+- Holds given back are left out too, in the query and in the split: a cancelled row with `hold_until` > 0 is Back at the deposit's payment or a lapsed hold taken by another visitor, never a booking (#10799).
 
 Test: `tests/booking_manage_test.php`.
 

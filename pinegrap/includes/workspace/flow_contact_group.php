@@ -194,8 +194,9 @@ function ws_step_contact_group_check($viewer, $config)
 
 /**
  * The contact of a run's record the flow's owner reaches: the run's
- * contact, an order's or a submitted form's contact, the contact of a
- * received e-mail's conversation. 0 for none or one out of reach.
+ * contact, an order's or a submitted form's contact, the person a booking
+ * was made by, the contact of a received e-mail's conversation. 0 for none
+ * or one out of reach.
  *
  * @param array $owner
  * @param array $run ws_flow_runs row
@@ -216,6 +217,9 @@ function ws_step_contact_group_run_contact($owner, $run)
             }
 
             return (int) db_value("SELECT contact_id FROM " . (($kind === 'order') ? 'orders' : 'forms') . " WHERE id = '" . (int) $id . "'");
+
+        case 'booking':
+            return ws_step_record_get_read($owner, 'booking', $id) ? ws_flow_leave_contact_of('booking', (int) $id) : 0;
 
         case 'mail':
             $row = db_item("SELECT contact_id, channel_id FROM ws_mail_conversations WHERE id = '" . (int) $id . "'");

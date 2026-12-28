@@ -135,7 +135,8 @@ function pg_shipment_pill_word(array $parcel)
  *   (pg_shipment_left_shop()), and none before. The orders' Shipped pill reads the same.
  * - Nothing recorded for the line: a new order's units are still here; of an
  *   order older than $waiting_days nobody knows. A line sold on pre-order
- *   counts from its own day, on an order no older than PG_PREORDER_ORDER_DAYS.
+ *   counts from its own day, or the later one its product was put off to, on
+ *   an order no older than PG_PREORDER_ORDER_DAYS.
  * - ship_date and delivery_date are not read: the checkout fills them in as
  *   an estimate.
  * - A unit refunded without a return never left while an unsent one is
@@ -155,7 +156,9 @@ function pg_shipment_pill_word(array $parcel)
  *                            before the address's first parcel left),
  *                            returned (units of refunded returns), recorded
  *                            (those of them without money),
- *                            preorder_date (Y-m-d) of a line sold on pre-order
+ *                            preorder_date (Y-m-d) of a line sold on pre-order,
+ *                            moved (its product's day lies within $waiting_days
+ *                            or ahead)
  * @param int   $now          unix time
  * @param int   $waiting_days how long an order with nothing recorded counts
  *                            as waiting
@@ -175,7 +178,7 @@ function pg_units_to_send(array $order, array $lines, $now, $waiting_days)
         $known = true;
         $day = (string) ($line['preorder_date'] ?? '');
         $old = ($placed < $since)
-            && (($day === '') || ($day < date('Y-m-d', $since)) || ($placed < (int) $now - PG_PREORDER_ORDER_DAYS * 86400));
+            && (($day === '') || (($day < date('Y-m-d', $since)) && empty($line['moved'])) || ($placed < (int) $now - PG_PREORDER_ORDER_DAYS * 86400));
 
         if ((string) ($order['type'] ?? '') === 'local') {
             $sent = $ordered;
@@ -417,7 +420,7 @@ function pg_orders_units_to_send(array $order_ids, $now = null)
         $refunds = pg_orders_units_refunded($chunk);
         $notes = pg_orders_refund_notes(array_keys(array_intersect_key($refunds, $tracked)));
 
-        foreach ((array) db_items("SELECT order_items.id, order_items.order_id, order_items.ship_to_id, order_items.quantity, order_items.shipped_quantity, order_items.show_shipped_quantity" . (pg_order_item_preorder_ready() ? ', order_items.preorder_date' : '') . "
+        foreach ((array) db_items("SELECT order_items.id, order_items.order_id, order_items.ship_to_id, order_items.quantity, order_items.shipped_quantity, order_items.show_shipped_quantity" . (pg_order_item_preorder_ready() ? ', order_items.preorder_date, ' . pg_preorder_line_moved_sql(date('Y-m-d', $now - PG_PICK_WAITING_DAYS * 86400)) . ' AS moved' : '') . "
             FROM order_items
             WHERE (order_items.order_id IN (" . $in . "))" . pg_order_item_active_sql() . "
             ORDER BY order_items.id") as $line) {

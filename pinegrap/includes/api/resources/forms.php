@@ -172,7 +172,8 @@ function api_form_present($row, $fields = null, $facts = null) {
 //   record_url_pattern  where a record of the form is read on the site, from
 //                       the first public page with a designed record view of
 //                       the form (pg_ap_record_page()), else the first public
-//                       classic form item view page; null when no public page
+//                       classic form item view page (its records are named
+//                       under the list that opens it); null when no public page
 //                       shows them.
 function api_form_facts($page_id, $page_folder, $page_style) {
 
@@ -212,7 +213,7 @@ function api_form_facts($page_id, $page_folder, $page_style) {
 
 	if ($record_page !== null) {
 
-		$pattern = api_form_record_url_pattern(URL_SCHEME . HOSTNAME_SETTING . PATH, $record_page['page_name'], $record_page['pretty']);
+		$pattern = api_form_record_url_pattern(URL_SCHEME . HOSTNAME_SETTING . PATH, $record_page[$record_page['pretty'] ? 'named_page' : 'page_name'], $record_page['pretty']);
 
 	}
 
@@ -228,6 +229,10 @@ function api_form_facts($page_id, $page_folder, $page_style) {
 // answers for them by their names (pretty): the first public page with a
 // designed record view of the form (pg_ap_record_page()), else the first
 // public classic form item view page. Null when no public page shows them.
+// named_page is the page the names stand under: a designed record page
+// answers for them itself, a classic one by the code alone, its names under
+// the classic list that opens it (api_form_classic_list_page()). With no such
+// list the records have no named address.
 // Asked once per form per request.
 function api_form_record_page($form_page_id) {
 
@@ -247,10 +252,13 @@ function api_form_record_page($form_page_id) {
 
 		}
 
+		$named = ($page === null) ? null : (string)($page['named_page'] ?? $page['page_name']);
+
 		$pages[$form_page_id] = ($page === null) ? null : array(
-			'page_id'   => (int)$page['page_id'],
-			'page_name' => (string)$page['page_name'],
-			'pretty'    => pg_sw_record_named_on_page((int)$page['page_id'], $form_page_id)
+			'page_id'    => (int)$page['page_id'],
+			'page_name'  => (string)$page['page_name'],
+			'named_page' => $named,
+			'pretty'     => ($named !== '') && pg_sw_record_named_on_page((int)$page['page_id'], $form_page_id)
 		);
 
 	}
@@ -279,27 +287,17 @@ function api_form_submission_url($row) {
 
 	}
 
-	return pg_sw_record_url($page['page_name'], $row['reference_code'], isset($row['address_name']) ? $row['address_name'] : '', $page['pretty'], URL_SCHEME . HOSTNAME_SETTING . PATH);
+	$address_name = isset($row['address_name']) ? trim((string)$row['address_name']) : '';
+
+	$named = $page['pretty'] && ($address_name !== '');
+
+	return pg_sw_record_url($page[$named ? 'named_page' : 'page_name'], $row['reference_code'], $address_name, $named, URL_SCHEME . HOSTNAME_SETTING . PATH);
 
 }
 
-// The first classic form item view page that shows a form's records to
-// everyone: in a public folder (not archived, not the drafts, not in the
-// bin) and not limited to the record's own submitter. The same rule
-// pg_ap_record_page() applies to a designed record view. Null when none.
-function api_form_classic_record_page($form_page_id) {
-
-	$binned = function_exists('pg_designer_not_binned_sql') ? pg_designer_not_binned_sql('page.page_folder') : '';
-
-	$pages = api_rows("SELECT DISTINCT page.page_id, page.page_name, page.page_folder
-		FROM form_item_view_pages
-		INNER JOIN page ON page.page_id = form_item_view_pages.page_id
-		INNER JOIN folder ON page.page_folder = folder.folder_id
-		WHERE form_item_view_pages.custom_form_page_id = '" . (int)$form_page_id . "'
-			AND form_item_view_pages.submitter_security = '0'
-			AND page.page_type = 'form item view'
-			AND folder.folder_archived = '0'" . $binned . "
-		ORDER BY page.page_id ASC");
+// The first of these pages every visitor may open: not a draft, in a public
+// folder. $pages: rows with page_id, page_name and page_folder. Null when none.
+function api_form_first_public_page($pages) {
 
 	foreach ($pages as $page) {
 
@@ -316,6 +314,51 @@ function api_form_classic_record_page($form_page_id) {
 	}
 
 	return null;
+
+}
+
+// The name of the first public classic list that opens a form's records on
+// this classic record page: /<list>/<record's name> is the address get_page.php
+// answers. '' when there is none.
+function api_form_classic_list_page($record_page_id, $form_page_id) {
+
+	$binned = function_exists('pg_designer_not_binned_sql') ? pg_designer_not_binned_sql('page.page_folder') : '';
+
+	$page = api_form_first_public_page(api_rows("SELECT page.page_id, page.page_name, page.page_folder
+		FROM form_list_view_pages
+		INNER JOIN page ON page.page_id = form_list_view_pages.page_id
+		INNER JOIN folder ON page.page_folder = folder.folder_id
+		WHERE form_list_view_pages.form_item_view_page_id = '" . (int)$record_page_id . "'
+			AND form_list_view_pages.custom_form_page_id = '" . (int)$form_page_id . "'
+			AND form_list_view_pages.collection = 'a'
+			AND page.page_type = 'form list view'
+			AND folder.folder_archived = '0'" . $binned . "
+		ORDER BY page.page_id ASC"));
+
+	return ($page === null) ? '' : $page['page_name'];
+
+}
+
+// The first classic form item view page that shows a form's records to
+// everyone: in a public folder (not archived, not the drafts, not in the
+// bin) and not limited to the record's own submitter. The same rule
+// pg_ap_record_page() applies to a designed record view. named_page: the list
+// its records' names stand under, '' for none. Null when no page fits.
+function api_form_classic_record_page($form_page_id) {
+
+	$binned = function_exists('pg_designer_not_binned_sql') ? pg_designer_not_binned_sql('page.page_folder') : '';
+
+	$page = api_form_first_public_page(api_rows("SELECT DISTINCT page.page_id, page.page_name, page.page_folder
+		FROM form_item_view_pages
+		INNER JOIN page ON page.page_id = form_item_view_pages.page_id
+		INNER JOIN folder ON page.page_folder = folder.folder_id
+		WHERE form_item_view_pages.custom_form_page_id = '" . (int)$form_page_id . "'
+			AND form_item_view_pages.submitter_security = '0'
+			AND page.page_type = 'form item view'
+			AND folder.folder_archived = '0'" . $binned . "
+		ORDER BY page.page_id ASC"));
+
+	return ($page === null) ? null : $page + array('named_page' => api_form_classic_list_page($page['page_id'], $form_page_id));
 
 }
 

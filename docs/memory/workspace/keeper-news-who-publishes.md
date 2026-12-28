@@ -18,7 +18,7 @@ description: Site keeper, the news duty: who publishes an article, where a withh
 - By the answer to the collection's Title field (`ws_assist_card_title_labels()`, `ws_assist_card_record_title()`), as far as the reader opens the record. Before, a new article went by its first answer, its section, and the publication by its reference code.
 
 ## Which runs does "In 7 days" count?
-- Those that ended and those that wait for a person with a proposal (`open` of `ws_keeper_figures()`); before, "0 runs" stood beside one waiting.
+- Those that began in them (`runs` of `ws_keeper_figures()`, `site-keeper-summary.md`), one that waits for a person among them; before, "0 runs" stood beside one waiting. Nothing is added to `runs`: for a day one waiting run read "2 runs".
 
 Tests: `tests/site_keeper_screen_test.php`, `tests/site_keeper_allow_test.php`, `tests/site_keeper_after_web_test.php`, `tests/site_keeper_running_test.php`, `tests/workspace_flow_assist_card_test.php`.
 

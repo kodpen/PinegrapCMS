@@ -20,7 +20,7 @@ module: unit_price, tax_note, market_prices, classic_catalog
 - `pg_unit_price_products($ids)`: id => that row, for the products with a content; one query for the ids not asked before.
 - `pg_unit_price_lowest($lowest, $price, $text)`: walks a set to its cheapest variant, `array('price', 'text')`; start with `null`.
 - `get_price_range()` answers `unit_price` (that pair or `null`); `pg_tax_note_range_box($box, $range, $display_type)` writes line and tax note into a range's box.
-- `pg_product_price_output(..., 'html')` and `get_price_info()` already carry the line: never add a second one beside them. Their `plain_text` form has none.
+- `pg_product_price_output(..., 'html')` and `get_price_info()` already carry the line: never add a second one beside them; a design that places `__unit_price` takes it out (`unit-price-cart-line.md`). Their `plain_text` form has none.
 
 ## What does a script get?
 - Finished markup, so nothing is rounded in the browser: `unit_price_note` in `pg_market_js_products()` (`frontend.src.js` and its hand-kept twin `frontend.min.js`); in the designed page's variants it is the start of `price_tax_note` (`pg_civ_variants.js`).
@@ -35,4 +35,4 @@ module: unit_price, tax_note, market_prices, classic_catalog
 
 Tests: `tests/unit_price_shop_window_test.php`, `tests/catalog_pages_read_once_test.php`.
 
-Related: docs/memory/commerce/product-content-unit-price.md, docs/memory/commerce/prices-with-tax-window.md, docs/memory/commerce/catalog-pages-query-count.md
+Related: docs/memory/commerce/product-content-unit-price.md, docs/memory/commerce/product-content-screen.md, docs/memory/commerce/prices-with-tax-window.md, docs/memory/commerce/catalog-pages-query-count.md

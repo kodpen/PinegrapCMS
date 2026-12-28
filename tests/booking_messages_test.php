@@ -427,7 +427,7 @@ function test_booking_messages_status_event()
 	pg_assert_same('', pg_booking_status_event('confirmed', 'confirmed'));
 	pg_assert_same('', pg_booking_status_event('held', 'confirmed'), 'pg_booking_confirm() announces a hold');
 
-	pg_assert_contains('pg_booking_agenda_move_announce($booking, $status, $booking_now);', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_booking.php'), 'the agenda calls it');
+	pg_assert_contains('pg_booking_agenda_move_announce($booking, $status, $booking_now,', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_booking.php'), 'the agenda calls it');
 }
 
 // The staff name of a booking's customer messages is the contact's name only:

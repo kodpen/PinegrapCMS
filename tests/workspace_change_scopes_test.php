@@ -64,6 +64,8 @@ function workspace_change_scopes_test_no_record()
 		'repeat_every', 'repeat_count', 'overdue_notify_days', 'payment_days', 'board_field.tasks',
 		// An item of the message or the task itself, a revision of the page.
 		'task_item.item', 'message_task.item', 'item_checked', 'item_cleared', 'revision',
+		// What a product contains, an amount with its unit.
+		'content.product',
 		// Words of the record's own.
 		'images', 'image_alts', 'address', 'keywords', 'search_keywords', 'answers', 'words', 'fields.form_new', 'cells', 'paragraphs', 'checklist', 'checklist_add',
 		'options.product_attribute', 'remove_options', 'option_colors', 'option_pictures', 'option_meanings', 'choices', 'lists', 'tracking_numbers', 'parcels', 'steps', 'role', 'code',

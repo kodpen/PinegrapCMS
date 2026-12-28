@@ -173,7 +173,7 @@ function db_items($sql)
 	$l = $GLOBALS['l'];
 	$rows = array();
 	if (strpos($sql, 'FROM erp_settlements e') !== false) {
-		foreach ($l['settlements'] as $id => $amount) { $rows[] = array('account_txn_id' => 70, 'invoice_id' => $id, 'amount' => $amount, 'full_number' => $l['invoices'][$id]['full_number']); }
+		foreach ($l['settlements'] as $id => $amount) { $rows[] = array('account_txn_id' => 70, 'invoice_id' => $id, 'opening_txn_id' => 0, 'amount' => $amount, 'full_number' => $l['invoices'][$id]['full_number']); }
 		return $rows;
 	}
 	if (preg_match('/FROM erp_invoices i\s+WHERE i\.id IN \(([\d,]+)\)/', $sql, $m)) {

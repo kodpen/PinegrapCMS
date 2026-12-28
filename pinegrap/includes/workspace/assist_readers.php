@@ -28,6 +28,13 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 define('WS_ASSIST_READ_JOBS', 50);
 
 /**
+ * The records of a tag looked at for one job, of those that may be handed
+ * over and of those left out each, and how many of them one query reads.
+ */
+define('WS_ASSIST_MEMORY_LOOKED_MAX', 10000);
+define('WS_ASSIST_MEMORY_PAGE', 2000);
+
+/**
  * The boxes a job's outputs reach: every one that reads a value of its box,
  * of a box that does, or of a variable one of them sets. Pure.
  *
@@ -306,15 +313,117 @@ function ws_assist_entries_read($entries, $places, $assistant)
 }
 
 /**
+ * The records of these memories that hold this very tag, by number: the
+ * general memory's first, then pinned, then the newest. The column's
+ * collation finds a tag that differs by its accents alone too, so rows are
+ * read by the page, without their texts, until enough hold the tag or
+ * WS_ASSIST_MEMORY_LOOKED_MAX were looked at.
+ *
+ * @param string $tag
+ * @param int[]  $channels 0 for the general memory
+ * @param int    $limit    of the records at most
+ * @return array ids, all (bool: no row was left unlooked at for the bound)
+ */
+function ws_assist_memory_tag_ids($tag, $channels, $limit)
+{
+    $ids = array();
+
+    if (!$channels || ($limit <= 0)) {
+        return array('ids' => $ids, 'all' => true);
+    }
+
+    for ($looked = 0; $looked < WS_ASSIST_MEMORY_LOOKED_MAX; $looked += WS_ASSIST_MEMORY_PAGE) {
+        // One row more than the page says whether another page follows.
+        $rows = (array) db_items("SELECT id, tags FROM ws_channel_memory WHERE " . ws_assist_memory_tag_sql($tag) . " AND " . ws_memory_shared_sql() . " AND channel_id IN (" . implode(', ', array_map('intval', $channels)) . ")
+            ORDER BY (channel_id = 0) DESC, pinned DESC, updated_at DESC, id DESC LIMIT " . $looked . ", " . (WS_ASSIST_MEMORY_PAGE + 1));
+
+        foreach (array_slice($rows, 0, WS_ASSIST_MEMORY_PAGE) as $row) {
+            if (in_array((string) $tag, ws_memory_tags((string) $row['tags']), true)) {
+                $ids[(int) $row['id']] = (int) $row['id'];
+
+                if (count($ids) >= $limit) {
+                    return array('ids' => array_values($ids), 'all' => true);
+                }
+            }
+        }
+
+        if (count($rows) <= WS_ASSIST_MEMORY_PAGE) {
+            return array('ids' => array_values($ids), 'all' => true);
+        }
+    }
+
+    return array('ids' => array_values($ids), 'all' => false);
+}
+
+/**
+ * The live records of a tag as the column's collation finds them. Whose they
+ * are the query says itself (ws_memory_shared_sql()).
+ *
+ * @param string $tag
+ * @return string SQL
+ */
+function ws_assist_memory_tag_sql($tag)
+{
+    return "FIND_IN_SET('" . e((string) $tag) . "', REPLACE(tags, ' ', '')) AND (expires_at = 0 OR expires_at > '" . time() . "')";
+}
+
+/**
+ * The records a job's memory by tag names. Who may open them is asked of
+ * each memory before its records are counted, the flow's person first and
+ * then the answer's readers, or the closed ones would take the places of
+ * those to hand over. What the person may not read is not told of.
+ *
+ * @param array  $actor
+ * @param string $tag
+ * @param array  $places    ws_assist_places_of()
+ * @param string $assistant
+ * @param bool   $given     false to ask only whether one is left out
+ * @return array ids (to hand over, WS_ASSIST_MEMORY_RECORDS_MAX at most), more
+ *               (bool: there are more of them), left (how many the person
+ *               reads and the readers may not), all (bool: every one was
+ *               looked at)
+ */
+function ws_assist_memory_tagged($actor, $tag, $places, $assistant, $given = true)
+{
+    $open = array();
+    $closed = array();
+    $ready = function_exists('ws_memory_ready') && ws_memory_ready();
+
+    foreach ($ready ? array_map('intval', (array) db_values("SELECT DISTINCT channel_id FROM ws_channel_memory WHERE " . ws_assist_memory_tag_sql($tag) . " AND " . ws_memory_shared_sql())) : array() as $channel_id) {
+        if (!ws_memory_can_read($actor, array('channel_id' => $channel_id))) {
+            continue;
+        }
+
+        if (ws_assist_record_kept_from($channel_id, $places, (string) $assistant) === '') {
+            $open[] = $channel_id;
+        } else {
+            $closed[] = $channel_id;
+        }
+    }
+
+    $hand = ws_assist_memory_tag_ids($tag, $open, $given ? WS_ASSIST_MEMORY_RECORDS_MAX + 1 : 0);
+    $kept = ws_assist_memory_tag_ids($tag, $closed, $given ? WS_ASSIST_MEMORY_LOOKED_MAX + 1 : 1);
+
+    return array(
+        'ids'  => array_slice($hand['ids'], 0, WS_ASSIST_MEMORY_RECORDS_MAX),
+        'more' => count($hand['ids']) > WS_ASSIST_MEMORY_RECORDS_MAX,
+        'left' => count($kept['ids']),
+        'all'  => $hand['all'] && $kept['all'],
+    );
+}
+
+/**
  * Keeps with a job whose memory it was given: 0 for the general one, else
  * the channel's id.
  *
  * @param int   $job_id
  * @param int[] $of
+ * @param bool  $none   keep it too that nothing was given: the job's record
+ *                      has a line of its memory, for what was left out
  */
-function ws_assist_memory_note($job_id, $of)
+function ws_assist_memory_note($job_id, $of, $none = false)
 {
-    if (!$of) {
+    if (!$of && !$none) {
         return;
     }
 
@@ -362,14 +471,14 @@ function ws_assist_memory_warnings($owner_id, $graph, $channel_id)
                 + array('field' => 'channel_id', 'held' => $held);
         }
 
-        $read = in_array($config['memory']['kind'], array('selected', 'one', 'tag'), true)
+        $tag = ($config['memory']['kind'] === 'tag');
+        $read = in_array($config['memory']['kind'], array('selected', 'one'), true)
             ? ws_assist_entries_read(ws_assist_memory_entries($owner, $config['memory']), $places, $config['assistant']) : array('left' => array());
 
-        if (!$read['left']) {
+        if (!$read['left'] && (!$tag || !ws_assist_memory_tagged($owner, (string) $config['memory']['tag'], $places, (string) $config['assistant'], false)['left'])) {
             continue;
         }
 
-        $tag = ($config['memory']['kind'] === 'tag');
         $text = $tag
             ? lang(array('string' => 'The box {var:1} does not hand its assistant every record of the tag: not everybody who reads what the job writes may open them, or the assistant is not let into their channel.', 'vars' => $name))
             : lang(array('string' => 'The box {var:1} does not hand its assistant the memory records {var:2}: not everybody who reads what the job writes may open them, or the assistant is not let into their channel.', 'vars' => array($name, '#' . implode(', #', array_keys($read['left'])))));

@@ -691,7 +691,7 @@ function api_bookings_move_write($row, $status, $reason, $scope) {
 	pg_booking_agenda_audit(($status === 'cancelled') ? 'cancel' : 'update', $row['id'], $row, (array)api_row("SELECT * FROM bookings WHERE id = '" . (int)$row['id'] . "'"));
 
 	// A cancel after the booking's end announces the event but mails nobody.
-	pg_booking_agenda_move_announce($row, $status, $now);
+	pg_booking_agenda_move_announce($row, $status, $now, array('user_id' => (int)api_current_app()['owner']['id']));
 
 	api_booking_answer($row['id'], $scope);
 
