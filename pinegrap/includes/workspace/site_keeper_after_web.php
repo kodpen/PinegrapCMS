@@ -177,6 +177,7 @@ function ws_keeper_after_web_done($job_id, $but = 0)
  */
 function ws_keeper_page_rows($id)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_apply.php');
     $row = (array) db_item("SELECT * FROM page WHERE page_id = '" . (int) $id . "'");
 
     foreach (array_keys($row) as $name) {
