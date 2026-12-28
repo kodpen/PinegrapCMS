@@ -5,7 +5,7 @@ description: A past conversation with an assistant goes on, with the same assist
 
 ## What does Continue write?
 - `ws_conversation_continue()` (`assistant_talk_continue.php`) puts the talk's conversation of now away as New conversation does, then `ws_talk_begin()` sets `ws_channels.era_continues` to the kept part and moves the floor, so an open screen sees that the talk is another one. The Compress mark goes back to 0.
-- The next New conversation writes the link to the row (`ws_talk_link()`: `continues_id`), with the name and the pin of the part before: a conversation keeps both while it goes on. Pressed with nothing written, New conversation lets the earlier one go again.
+- The next New conversation writes the link to the row (`ws_talk_link()`: `continues_id`), with the name (an empty one too) and the pin of the part before: a conversation keeps both. Pressed with nothing written, New conversation lets the earlier one go again.
 - Another assistant: the part is made in that assistant's talk, once the person said yes to whose service reads it (`ws_talk_continue_ask()`; until then nothing is written): Anthropic, "your Pinegrap AI service", or the model assistant's provider. Asked once for a conversation and an assistant, never at a line or when it goes on later.
 - A sentence more says when a private plan or the person's own memory was read in it, by the marks of its requests (`ws_ai_own_marks()`), not by searching text; read since that assistant's last part, it is asked again. A private note or channel leaves no such mark and is not named.
 - Pressed twice it is the same one. One that goes on elsewhere is not continued a second time from its middle.

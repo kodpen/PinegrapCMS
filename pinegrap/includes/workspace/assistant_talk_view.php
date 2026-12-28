@@ -80,13 +80,37 @@ function ws_talk_day_label($timestamp, $now)
 }
 
 /**
+ * What a line says of its file once that was deleted for good, as an
+ * exported channel says it: the file's name and that it was deleted. '' for
+ * a line without one. Pure.
+ *
+ * @param array $payload ws_message_payloads() row (file_gone)
+ * @return string plain text
+ */
+function ws_talk_file_gone($payload)
+{
+    $name = (string) ($payload['file_gone']['name'] ?? '');
+
+    if ($name === '') {
+        return '';
+    }
+
+    if (function_exists('ws_voice_is_recording') && ws_voice_is_recording($name)) {
+        $name = lang('Voice message');
+    }
+
+    return $name . ' — ' . lang('This file was deleted.');
+}
+
+/**
  * One line of a talk as a screen draws it, from its message payload: whose
  * it is, its markup, its day, the words of its place and where it was
  * asked (panel, studio, canvas, workspace, dashboard: a screen folds the
  * lines asked in another place than its own). A system line (a refusal
  * under the person's words) is drawn as a quiet line; a file the line
  * carries is named with its address, so a file sent with "+" shows in the
- * talk. Pure but for ws_talk_day_label().
+ * talk, and one deleted for good is named under the words. Pure but for
+ * ws_talk_day_label().
  *
  * @param array  $payload ws_message_payloads() row
  * @param string $place   ws_talk_place_label() of its asked place, '' for none
@@ -96,19 +120,21 @@ function ws_talk_day_label($timestamp, $now)
  * @return array id, mine, quiet, html, time, day, day_label, place, origin, file (name, url | null),
  *               parent, reactions (ws_reactions_map()'s groups), can_react, can_edit (the
  *               person's own line the server lets them edit; never an answer or a quiet
- *               line), raw (its words as written, for the edit box), edited, edited_time
+ *               line), raw (its words as written, for the edit box), edited, edited_time,
+ *               file_gone (ws_talk_file_gone(), which html holds too)
  */
 function ws_talk_line($payload, $place, $now, $origin = '', $parent = null)
 {
     $timestamp = (int) ($payload['timestamp'] ?? 0);
     $quiet = ((string) ($payload['kind'] ?? '') === 'system');
     $can_edit = !$quiet && !empty($payload['mine']) && !empty($payload['can_edit']);
+    $gone = ws_talk_file_gone($payload);
 
     return array(
         'id'        => (int) ($payload['id'] ?? 0),
         'mine'      => !empty($payload['mine']),
         'quiet'     => $quiet,
-        'html'      => (string) ($payload['html'] ?? ''),
+        'html'      => (string) ($payload['html'] ?? '') . (($gone !== '') ? '<p>' . h($gone) . '</p>' : ''),
         'time'      => (string) ($payload['time'] ?? ''),
         'day'       => date('Y-m-d', $timestamp),
         'day_label' => ws_talk_day_label($timestamp, $now),
@@ -122,6 +148,7 @@ function ws_talk_line($payload, $place, $now, $origin = '', $parent = null)
         'raw'       => $can_edit ? (string) ($payload['raw'] ?? '') : '',
         'edited'    => !empty($payload['edited']),
         'edited_time' => (string) ($payload['edited_time'] ?? ''),
+        'file_gone' => $gone,
     );
 }
 
@@ -265,7 +292,7 @@ function ws_talk_view_lines($viewer, $rows, $extras = true)
     $quotes = ws_talk_line_quotes($viewer, $rows);
 
     foreach (ws_message_payloads($viewer, $rows) as $payload) {
-        if (!empty($payload['deleted']) || ((trim((string) ($payload['html'] ?? '')) === '') && empty($payload['file']['name'])) || ws_talk_line_left_out($payload)) {
+        if (!empty($payload['deleted']) || ((trim((string) ($payload['html'] ?? '')) === '') && empty($payload['file']['name']) && (ws_talk_file_gone($payload) === '')) || ws_talk_line_left_out($payload)) {
             continue;
         }
 

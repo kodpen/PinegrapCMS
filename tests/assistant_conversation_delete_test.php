@@ -164,6 +164,36 @@ PHP
 	pg_assert_same(array(true, true), $run['taken']);
 }
 
+function test_assistant_conversation_delete_leaves_another_one_begun_since()
+{
+	$run = assistant_conversation_delete_test_run(<<<'PHP'
+$row = ws_conversations_answer($five, array())['data']['rows'][0];
+$asked = array('key' => $row['key'], 'begins' => $row['begins']);
+$out = array('row' => $asked, 'kept' => isset(ws_conversations_answer($five, array())['data']['rows'][1]['begins']), 'same' => isset(ws_conversation_delete($five, $asked)['data']['ask']));
+// Another window begins a new conversation, and its first line is written.
+$pdo->exec("UPDATE ws_channels SET era_floor = 62 WHERE id = 7; INSERT INTO ws_channel_eras (id, channel_id, title, first_message_id, last_message_id) VALUES (6, 7, 'What is new?', 31, 62); INSERT INTO ws_messages (id, channel_id, body) VALUES (400, 7, 'Of the other window')");
+ws_channel_floor_forget();
+$before = all_rows();
+foreach (array($asked, array('yes' => 1) + $asked, array('yes' => 1, 'key' => 'now', 'assistant' => 'ai', 'begins' => 31)) as $request) { $out['said'][] = ws_conversation_delete($five, $request)['message'] ?? 'deleted'; }
+$out['said'][] = ws_conversation_continue($five, array('assistant' => 'claude', 'sent' => 1) + $asked)['message'] ?? 'went on';
+$out['said'][] = ws_conversation_answer($five, $asked)['message'] ?? 'read';
+$out['untouched'] = $before === all_rows();
+$out['now'] = ws_conversation_delete($five, array('key' => 'now-7', 'begins' => 63, 'yes' => 1))['status'];
+echo json_encode($out);
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array('key' => 'now-7', 'begins' => 31), $run['row'], 'the row of now says where its conversation begins');
+	pg_assert_same(array(false, true), array($run['kept'], $run['same']));
+	pg_assert_same(array_fill(0, 5, 'A new conversation was started here since. Open Conversations again to find this one.'), $run['said']);
+	pg_assert_true($run['untouched'], 'the conversation of the other window stays');
+	pg_assert_same('success', $run['now']);
+}
+
 function test_assistant_conversation_delete_takes_what_hangs_on_its_lines()
 {
 	$run = assistant_conversation_delete_test_run(<<<'PHP'
@@ -218,6 +248,27 @@ PHP
 	pg_assert_same(array('a'), $run['pieces']);
 	pg_assert_same(array(7 => array(61 => 9), 8 => array(23 => 1)), $run['asks'], 'the lines the screen was asked on, of this talk alone');
 	pg_assert_same('This conversation is not there any more.', $run['again'], 'said twice it is gone once');
+}
+
+function test_assistant_conversation_delete_counts_no_file_that_is_gone()
+{
+	$run = assistant_conversation_delete_test_run(<<<'PHP'
+$line = function () use ($five) { return ws_conversation_delete($five, array('key' => '3'))['data']['ask']['line']; };
+$out = array($line());
+$pdo->exec('UPDATE ws_messages SET file_id = 15 WHERE id = 23');
+$out[] = $line();
+// Both are deleted for good by somebody else.
+$pdo->exec('DELETE FROM files WHERE id IN (13, 15)');
+$out[] = $line();
+echo json_encode(array_map(function ($line) { preg_match_all('/\d+ file[^,.]*/', $line, $found); return $found[0]; }, $out));
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array(array('1 file{suffix:1}'), array('1 file{suffix:1}', '1 file{suffix:1} used elsewhere'), array()), $run);
 }
 
 function test_assistant_conversation_delete_takes_all_parts_but_a_shared_one()
