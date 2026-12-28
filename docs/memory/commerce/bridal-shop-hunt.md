@@ -22,6 +22,6 @@ description: Bug hunt of a bridal shop from the first fitting to the wedding (20
 - Known limits, no faults: staff change no line of a placed order, so an alteration is an invoice of its own; no package of visits; no field for a price left after a booking's deposit; a form record an order made keeps the date typed at the order.
 
 ## What was not walked?
-- A refund of a deposit whose gift card was spent, two tax rates in one part-paid exchange, a real card payment, mail, carrier or e-document service.
+- A real card payment, mail, carrier or e-document service. A deposit refunded whose gift card was spent and two tax rates in one part-paid exchange ran clean later: `shop-walks-left-untried-hunt.md`.
 
 Related: docs/memory/commerce/venue-for-weddings-hunt.md, docs/memory/commerce/made-to-measure-furniture-hunt.md, docs/memory/commerce/rental-shop-hunt.md
