@@ -23,7 +23,7 @@ require_once(__DIR__ . '/helpers/php_run.php');
 
 function site_keeper_running_test_band($more = array(), $use = array())
 {
-	return ws_keeper_band_html($more + array('on' => true, 'name' => '<b>Writer</b>', 'trial' => '', 'waits' => false, 'offered' => true, 'stop' => '', 'day' => 'Up to 300 tokens a day.', 'people' => null,
+	return ws_keeper_band_html($more + array('on' => true, 'name' => '<b>Writer</b>', 'trial' => '', 'waits' => false, 'offered' => true, 'stop' => '', 'next' => null, 'day' => 'Up to 300 tokens a day.', 'people' => null,
 		'allowance' => $use + array('from' => 'setting', 'day' => 300, 'used' => 60, 'share' => 30)));
 }
 
@@ -76,6 +76,26 @@ function test_site_keeper_running_band_says_its_state()
 	pg_assert_contains('aria-valuenow="0"', site_keeper_running_test_band(array(), array('day' => 0, 'used' => 0)));
 }
 
+// The time comes from the engine's own rows; a duty a person or its failures
+// paused keeps its row there and still does not wake.
+function test_site_keeper_running_names_the_next_wake_of_what_can_wake()
+{
+	$wakes = array('a1' => 20000, 'b2' => 15000, 'c3' => 9000, 'gone' => 11000);
+	$duties = array(array('key' => 'a1'), array('key' => 'b2'), array('key' => 'c3'), array('key' => 'd4'));
+
+	pg_assert_same(array('b2' => 15000, 'a1' => 20000), ws_keeper_wakes_ahead($wakes, $duties, array(), 10000), 'the soonest first; one already due and one not allowed are left out');
+	pg_assert_same(array('a1' => 20000), ws_keeper_wakes_ahead($wakes, $duties, array('b2' => 1), 10000));
+	pg_assert_same(array(), ws_keeper_wakes_ahead(array(), $duties, array(), 10000));
+
+	$said = h(lang(array('string' => 'Next wake: {var:1}', 'vars' => pg_short_time_text(20000))));
+	pg_assert_contains($said, ws_keeper_duty_row_html(array('id' => 1), site_keeper_running_test_duty(), null, null, '', 20000, 10000));
+	pg_assert_same(false, strpos(ws_keeper_duty_row_html(array('id' => 1), site_keeper_running_test_duty(), null, null, '', 0, 10000), $said));
+
+	$band = site_keeper_running_test_band(array('next' => array('at' => 20000, 'name' => '<i>Watch</i>')));
+	pg_assert_contains($said . ' · &lt;i&gt;Watch&lt;/i&gt;', $band);
+	pg_assert_same(false, strpos(site_keeper_running_test_band(), 'ws-keeper-next'));
+}
+
 function test_site_keeper_running_an_old_figure_is_no_failed_reading()
 {
 	pg_assert_same('', ws_keeper_running_stop('', array('from' => 'licence')));
@@ -87,7 +107,7 @@ function test_site_keeper_running_an_old_figure_is_no_failed_reading()
 function test_site_keeper_running_row_says_what_paused_a_duty()
 {
 	$row = function ($paused, $last = null, $week = null, $duty = array()) {
-		return ws_keeper_duty_row_html(array('id' => 1), site_keeper_running_test_duty($duty), $last, $week, $paused, 10000);
+		return ws_keeper_duty_row_html(array('id' => 1), site_keeper_running_test_duty($duty), $last, $week, $paused, 0, 10000);
 	};
 	$new = $row('');
 
