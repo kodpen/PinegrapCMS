@@ -130,7 +130,7 @@ function test_site_keeper_apply_after_words_from_outside()
 {
 	$types = site_keeper_apply_test_types();
 	$waits = function ($change, $switch = false, $unseen = false) use ($types) {
-		return ws_keeper_outside_waits($change, true, $switch, $unseen, $types);
+		return ws_keeper_outside_waits(null, $change, true, $switch, $unseen, $types);
 	};
 
 	pg_assert_same(true, $waits(site_keeper_apply_test_change('page', array('title' => 'x'))), 'a text');
@@ -139,7 +139,7 @@ function test_site_keeper_apply_after_words_from_outside()
 	pg_assert_same(true, $waits(site_keeper_apply_test_change('note', array('title' => 'x'), 'delete')), 'but nothing that cannot be undone');
 	pg_assert_same(false, $waits(site_keeper_apply_test_change('product', array('price' => 1)), true), 'the switch a person turned on');
 	pg_assert_same(true, $waits(site_keeper_apply_test_change('product', array('price' => 1)), true, true), 'which reaches no assistant whose reads are not seen');
-	pg_assert_same(false, ws_keeper_outside_waits(site_keeper_apply_test_change('page', array('title' => 'x')), false, false, false, $types), 'a run that read none');
+	pg_assert_same(false, ws_keeper_outside_waits(null, site_keeper_apply_test_change('page', array('title' => 'x')), false, false, false, $types), 'a run that read none');
 }
 
 // The one list of the kinds (outside_texts.php) says which of them only the

@@ -70,7 +70,9 @@ function test_workspace_change_names_who_sees()
 	pg_assert_contains('ws_ai_agenda_booking_scope($viewer) === null', $sees, 'a new one: whoever reaches them all');
 
 	$map = pg_test_function_source('ws_changes_map');
-	pg_assert_contains('$sees = ws_change_sees($viewer, $type, $right, $row);', $map);
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_card_warning.php');
+	pg_assert_contains('$sees = ws_change_card_sees($viewer, $type, $right, $row);', $map);
+	pg_assert_contains('ws_change_sees($viewer, $type, $right, $row)', pg_test_function_source('ws_change_card_sees'));
 	pg_assert_contains("if (!\$sees) {\n            \$label = '';", $map, 'nor is the record\'s name the card\'s title');
 	pg_assert_contains("\$said = !\$sees && (\$record_html === '')", $map);
 }

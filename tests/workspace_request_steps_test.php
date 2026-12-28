@@ -806,6 +806,7 @@ function test_workspace_request_steps_a_proposal_follows_its_note()
 	$own = workspace_request_steps_functions('changes.php', array('ws_change_job_pictures', 'ws_changes_map', 'ws_change_field'));
 	$own .= workspace_request_steps_functions('change_names.php', array('ws_change_right_held', 'ws_change_sees', 'ws_change_asker_reads', 'ws_change_values_read', 'ws_change_deleted_kept', 'ws_change_reader_record', 'ws_change_reader_name',
 		'ws_change_right_narrowed', 'ws_change_channel_read', 'ws_change_place_gated', 'ws_change_record_gated', 'ws_change_asked_together', 'ws_change_kind_said', 'ws_change_reader_field'));
+	$own .= workspace_request_steps_functions('change_card_warning.php', array('ws_change_card_sees', 'ws_change_card_warning'));
 	$own .= workspace_request_steps_functions('api_resources.php', array('ws_api_change_present', 'ws_api_change_record_present', 'ws_api_change_task_id'));
 	$own .= workspace_request_steps_functions('ai_cards.php', array('ws_ai_card_read', 'ws_ai_card_told', 'ws_ai_card_change_whole'));
 	$own .= workspace_request_steps_functions('assistant_talk_told.php', array('ws_talk_card', 'ws_talk_cut'));

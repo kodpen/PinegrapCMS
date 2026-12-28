@@ -470,5 +470,5 @@ function test_change_form_complete_doors()
 	$changes = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/changes.php');
 	$check = substr($changes, strpos($changes, "\n        case 'form':"), 3500);
 	pg_assert_true(strpos($check, 'ws_change_form_complete_refusal(') !== false, 'asked when it is proposed and when it is applied');
-	pg_assert_true(strpos($changes, 'ws_change_form_complete_warning(') !== false, 'the card says it');
+	pg_assert_contains('ws_change_form_complete_warning(', pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/change_card_warning.php'), 'the card says it');
 }
