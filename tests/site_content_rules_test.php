@@ -570,7 +570,7 @@ function test_site_content_rules_the_card_says_why()
 	\PgTestRulesCard\S::$assistant = 'ai';
 	pg_assert_contains('the Site keeper\'s step “Permission”', $says('{"rules_wait":3}'), 'a duty has no box to open');
 	pg_assert_false(strpos($says('{"rules_wait":3}'), 'Permissions tab'), 'nor its tab');
-	pg_assert_contains('the job read mail, messages, notes or plans', $says('{"rules_wait":1}'));
+	pg_assert_contains('the job read or was handed mail, messages, notes, plans or private tasks', $says('{"rules_wait":1}'));
 	pg_assert_same('', $says('{"title":"x"}'), 'not marked');
 	pg_assert_same('', $says('{"rules_wait":1}', 'propose'), 'a box that proposes waits anyway');
 	pg_assert_same('', $says('{"rules_wait":2}', 'apply', 0), 'no job');
