@@ -41,3 +41,21 @@ function test_ws_file_card_unread_text_is_kept()
 		pg_assert_contains('ws_ai_wf_file_bytes(', pg_test_function_source($door), $door . '() asks');
 	}
 }
+
+// A text file changed from a card opens in the program it came from as it
+// did before, and a write that does not finish leaves the old file.
+function test_ws_file_card_keeps_the_encoding()
+{
+	pg_assert_same("a;\xFE\n", ws_ai_wf_file_bytes("b\n", "a;\u{015F}", 'windows-1254')['bytes'], 'a Turkish CSV stays in its code page');
+	pg_assert_same("\xEF\xBB\xBFa", ws_ai_wf_file_bytes('b', 'a', 'utf-8-bom')['bytes'], 'a byte order mark stays');
+	pg_assert_same("\xFF\xFEa\x00\n\x00", ws_ai_wf_file_bytes("b\n", 'a', 'utf-16le')['bytes'], 'UTF-16 stays UTF-16');
+
+	$lacks = ws_ai_wf_file_bytes('b', "\u{4E2D}", 'windows-1254');
+	pg_assert_same(false, $lacks['ok'], 'a letter the encoding lacks');
+	pg_assert_contains(lang('Some of the characters you wrote cannot be saved in this file\'s encoding. Remove them and save again.'), $lacks['error']);
+	pg_assert_same(false, ws_ai_wf_file_bytes('b', str_repeat('a', 300 * 1024), 'utf-16le')['ok'], 'the bytes written are measured');
+
+	$write = pg_test_function_source('ws_change_write_file');
+	pg_assert_contains('pg_file_write_whole($path, $made[\'bytes\'])', $write, 'written whole or not at all');
+	pg_assert_same(false, strpos($write, 'file_put_contents('), 'never in place');
+}

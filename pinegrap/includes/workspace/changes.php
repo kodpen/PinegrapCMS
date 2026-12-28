@@ -10033,7 +10033,7 @@ function ws_change_write_file($viewer, $action, $record, $values)
             return array('ok' => false, 'error' => $made['error'], 'id' => $id);
         }
 
-        if (@file_put_contents($path, $made['bytes'], LOCK_EX) === false) {
+        if (!pg_file_write_whole($path, $made['bytes'])) {
             return array('ok' => false, 'error' => lang('The file could not be saved.'), 'id' => $id);
         }
 
