@@ -818,6 +818,65 @@ function pg_cart_quote_error_shown($error, array $view)
 }
 
 /**
+ * Whether a quote's link filled this cart already: the quote remembers it, or
+ * this visit does. A quote remembers one cart alone, the last it filled, so a
+ * link opened in a second browser takes it away from the first. Pure.
+ *
+ * @param array $quote cart_quotes row
+ * @param int   $cart  the visit's cart, 0 for none
+ * @param array $kept  pg_cart_quote_visit_ids() of that cart
+ * @return bool
+ */
+function pg_cart_quote_filled_cart(array $quote, $cart, array $kept)
+{
+    return ((int) $cart > 0)
+        && (((int) ($quote['order_id'] ?? 0) === (int) $cart) || in_array((int) ($quote['id'] ?? 0), $kept, true));
+}
+
+/**
+ * The quotes whose links this visit put into a cart
+ * ($_SESSION['ecommerce']['cart_quotes']: order id => quote ids).
+ *
+ * @param int $order_id
+ * @return int[]
+ */
+function pg_cart_quote_visit_ids($order_id)
+{
+    $kept = $_SESSION['ecommerce']['cart_quotes'][(int) $order_id] ?? array();
+
+    return is_array($kept) ? array_values(array_map('intval', $kept)) : array();
+}
+
+/**
+ * Keeps in the visit that a quote's link filled a cart.
+ *
+ * @param int $order_id
+ * @param int $quote_id
+ * @return void
+ */
+function pg_cart_quote_visit_keep($order_id, $quote_id)
+{
+    if (((int) $order_id > 0) && ((int) $quote_id > 0)) {
+        $_SESSION['ecommerce']['cart_quotes'][(int) $order_id] = array_values(array_unique(array_merge(pg_cart_quote_visit_ids($order_id), array((int) $quote_id))));
+    }
+}
+
+/**
+ * The visit's cart turned out to be ordered: a payment service's message
+ * completed it, with no visit to read. The quotes the visit put into it are
+ * marked now. Called by init.php as the cart leaves the visit.
+ *
+ * @param int $order_id
+ * @return void
+ */
+function pg_cart_quote_visit_ordered($order_id)
+{
+    if (pg_cart_quote_visit_ids($order_id)) {
+        pg_cart_quote_order_completed($order_id);
+    }
+}
+
+/**
  * Puts an open quote's lines into the visitor's cart through
  * add_order_item(), then prices the cart and applies the offers as any
  * addition does. The quote remembers the cart (order_id) so its completion
@@ -854,7 +913,7 @@ function pg_cart_quote_apply($token)
     pg_cart_saved_before_write();
     $cart = (int) ($_SESSION['ecommerce']['order_id'] ?? 0);
 
-    $again = (($cart > 0) && ((int) $quote['order_id'] === $cart));
+    $again = pg_cart_quote_filled_cart($quote, $cart, pg_cart_quote_visit_ids($cart));
     $lines = pg_cart_quote_lines((int) $quote['id']);
     $plan = pg_cart_quote_plan($lines, pg_cart_quote_products($lines));
 
@@ -899,6 +958,8 @@ function pg_cart_quote_apply($token)
     db_q("UPDATE cart_quotes SET order_id = ?, updated_at = ? WHERE id = ? AND status = 'open'",
         array((string) (int) ($_SESSION['ecommerce']['order_id'] ?? 0), (string) time(), (string) (int) $quote['id'])) or output_error(lang('Query failed.'));
 
+    pg_cart_quote_visit_keep((int) ($_SESSION['ecommerce']['order_id'] ?? 0), (int) $quote['id']);
+
     // Only a quote still open remembers the cart (one cancelled meanwhile
     // does not), and a cart is announced once, when it first takes a line.
     $remembered = (mysqli_affected_rows(db::$con) > 0);
@@ -930,9 +991,13 @@ function pg_cart_quote_order_completed($order_id)
     // The order is complete by now: a failed write leaves the quote open
     // rather than stopping the rest of the completion. Each quote moves on
     // its own, so only one that moved is announced.
-    foreach ((array) db_values("SELECT id FROM cart_quotes WHERE order_id = '" . (int) $order_id . "' AND status = 'open'") as $quote_id) {
-        $moved = db_q("UPDATE cart_quotes SET status = 'ordered', updated_at = ? WHERE id = ? AND status = 'open'",
-            array((string) time(), (string) (int) $quote_id));
+    // A quote whose link was opened in another browser since remembers that
+    // cart; the visit still knows which quotes it put into this one.
+    $recorded = array_map('intval', (array) db_values("SELECT id FROM cart_quotes WHERE order_id = '" . (int) $order_id . "' AND status = 'open'"));
+
+    foreach (array_unique(array_merge($recorded, pg_cart_quote_visit_ids($order_id))) as $quote_id) {
+        $moved = db_q("UPDATE cart_quotes SET status = 'ordered', order_id = ?, updated_at = ? WHERE id = ? AND status = 'open'",
+            array((string) (int) $order_id, (string) time(), (string) (int) $quote_id));
 
         if (!$moved || (mysqli_affected_rows(db::$con) < 1)) {
             continue;
@@ -940,6 +1005,8 @@ function pg_cart_quote_order_completed($order_id)
 
         pg_cart_quote_announce('cart_quote.ordered', (int) $quote_id);
     }
+
+    unset($_SESSION['ecommerce']['cart_quotes'][(int) $order_id]);
 }
 
 /* ---------------------------------------------------------------------------

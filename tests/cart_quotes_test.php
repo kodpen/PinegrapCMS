@@ -497,3 +497,45 @@ function test_cart_quote_list_says_what_an_open_quote_can_no_longer_sell()
 	pg_assert_contains("'product_id' => (int) \$line['product_id']", pg_test_function_source('pg_cart_quote_panel_rows'), 'the rows name their products');
 	pg_assert_contains('pg_cart_quote_unorderable_text(', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_cart_quotes.php'), 'the list says it');
 }
+
+function test_cart_quote_filled_cart_is_known_to_the_visit_too()
+{
+	$quote = array('id' => '7', 'order_id' => '31');
+
+	pg_assert_true(pg_cart_quote_filled_cart($quote, 31, array()), 'the cart the quote remembers');
+	pg_assert_true(!pg_cart_quote_filled_cart($quote, 30, array()), 'a cart it never filled');
+	pg_assert_true(pg_cart_quote_filled_cart($quote, 30, array(7)), 'the first cart, after the link filled another browser\'s');
+	pg_assert_true(!pg_cart_quote_filled_cart(array('id' => '7', 'order_id' => '0'), 0, array()), 'no cart yet');
+}
+
+function test_cart_quote_visit_keeps_the_quotes_of_each_cart()
+{
+	$before = $_SESSION ?? null;
+	$_SESSION = array();
+
+	pg_assert_same(array(), pg_cart_quote_visit_ids(30));
+
+	pg_cart_quote_visit_keep(30, 7);
+	pg_cart_quote_visit_keep(30, 7);
+	pg_cart_quote_visit_keep(30, 9);
+	pg_cart_quote_visit_keep(0, 5);
+
+	pg_assert_same(array(7, 9), pg_cart_quote_visit_ids(30));
+	pg_assert_same(array(), pg_cart_quote_visit_ids(31));
+	pg_assert_same(array(), pg_cart_quote_visit_ids(0));
+
+	if ($before === null) {
+		unset($_SESSION);
+	} else {
+		$_SESSION = $before;
+	}
+}
+
+function test_cart_quote_visit_settles_an_order_a_payment_message_completed()
+{
+	$init = file_get_contents(PG_FUNCTIONS_DIR . '/init.php');
+	$leaves = strpos($init, "if (!\$order or \$order['status'] != 'incomplete')");
+
+	pg_assert_true($leaves !== false, 'init.php takes an ordered cart out of the visit');
+	pg_assert_true(strpos(substr($init, $leaves, 200), 'pg_cart_quote_visit_ordered(') !== false, 'after the visit\'s quotes are marked');
+}
