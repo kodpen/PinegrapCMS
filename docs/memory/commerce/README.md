@@ -38,6 +38,7 @@ Orders, cart, checkout, shipping, products and variants, express order.
 - `marketplace-order-*`: 6 files.
 - `order-cancel-*`: 17 files; start at `order-cancel-overview.md`.
 - `order-completion-*`: 13 files; start at `order-completion.md`.
+- `order-exchange-*`: 6 files.
 - `order-line-*`: 16 files; start at `order-line-overview.md`.
 - `order-report-*`: 9 files.
 - `order-returns-*`: 30 files; start at `order-returns.md`.

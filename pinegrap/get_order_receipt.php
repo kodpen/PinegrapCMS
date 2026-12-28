@@ -24,6 +24,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_past.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_page_facts.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_names.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_part_forms.php');
@@ -1475,7 +1476,7 @@ function get_order_receipt_content($properties) {
 
         return
             '<div class="software_order_receipt">
-                ' . pg_transfer_order_html($order_id) . pg_order_long_words_breakable($output) . $output_ad_event_id . '
+                ' . pg_order_exchange_mail_html($order_id) . pg_transfer_order_html($order_id) . pg_order_long_words_breakable($output) . $output_ad_event_id . '
             </div>';
 
     // Otherwise this is a custom layout.
@@ -2425,7 +2426,7 @@ function get_order_receipt_content($properties) {
 
         return
             '<div class="software_order_receipt">
-                ' . pg_transfer_order_html($order_id) . pg_order_long_words_breakable($content) . $output_ad_event_id . '
+                ' . pg_order_exchange_mail_html($order_id) . pg_transfer_order_html($order_id) . pg_order_long_words_breakable($content) . $output_ad_event_id . '
             </div>';
 
     }

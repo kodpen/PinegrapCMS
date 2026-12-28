@@ -23,7 +23,7 @@ module: transfer_buyer_account
 
 ## When does nothing change?
 - Without the ERP or a fitting account; cash on delivery (`pg_cod_event_on()`); an order on the customer's account; a booking's deposit, which is paid on arrival.
-- The box is gone, the name stays, once the order is paid, refunded in any part or cancelled: `pg_transfer_order_awaits()` is the one place that decides it. An order paid in part names the money still open.
+- The box is gone, the name stays, once the order is paid, refunded in any part or cancelled: `pg_transfer_order_awaits()` is the one place that decides it. An order paid in part names the money still open, an exchange order the difference its return left, without the days (`order-exchange-rest-told.md`).
 
 ## Why does the box's script listen for a captured click?
 - The classic sample site's theme checks the radio itself and clicks it with jQuery: no `change` comes, and jQuery stops the click before it reaches the form. A listener for `change` alone never showed the box there.
