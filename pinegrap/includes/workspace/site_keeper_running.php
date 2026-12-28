@@ -288,6 +288,13 @@ function ws_keeper_running_action($action, $viewer, $request, $now)
             $done = ws_keeper_report_save($viewer, array_filter(array_intersect_key($request, array('every' => 1, 'day' => 1, 'hour' => 1)), 'is_scalar'), $now);
             break;
 
+        case 'ws_site_keeper_test_mail':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_report.php');
+            $done = ws_keeper_report_test($viewer, ws_site_keeper(), $now);
+
+            // It changes nothing on the screen, so it is said where the person is.
+            return $done['ok'] ? ws_action_ok(array('said' => lang('The test mail is on its way.'))) : ws_action_error($done['error']);
+
         case 'ws_site_keeper_trial_end':
             $done = ws_keeper_trial_end($viewer, $now);
             break;

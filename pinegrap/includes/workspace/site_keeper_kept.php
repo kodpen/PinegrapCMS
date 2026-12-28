@@ -190,5 +190,6 @@ function ws_keeper_report_card_html($viewer, $keeper, $plan, $offered)
         . $select('every', lang('Summary by e-mail'), array('daily' => lang('Every day'), 'weekly' => lang('Every week')), $report['every'])
         . $select('day', lang('Weekday'), ws_recurrence_weekday_names(), $report['day'], $report['every'] === 'daily')
         . $select('hour', lang('Hour'), $hours, $report['hour'])
-        . '<button type="button" class="pg-button pg-button-quiet" data-ws-keeper-do="ws_site_keeper_report">' . h(lang('Save')) . '</button></div></section>';
+        . '<button type="button" class="pg-button pg-button-quiet" data-ws-keeper-do="ws_site_keeper_report">' . h(lang('Save')) . '</button></div>'
+        . ($to ? '<div><button type="button" class="pg-button pg-button-quiet" data-ws-keeper-do="ws_site_keeper_test_mail"><i class="bi bi-envelope" aria-hidden="true"></i>' . h(lang('Send a test mail')) . '</button></div>' : '') . '</section>';
 }

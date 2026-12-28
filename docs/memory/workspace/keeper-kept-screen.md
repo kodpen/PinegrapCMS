@@ -15,7 +15,8 @@ description: "Permission" and "Report" on the Site keeper's screen (site_keeper_
 
 ## What can be changed under "Report"?
 - Daily or weekly, the weekday, the hour (`ws_keeper_report_save()`). The addresses and the channel are the permission's: they are shown as `ws_keeper_report_to()` gives them, so one nobody allowed is not named, and "Change" leads to them.
+- "Send a test mail" (`ws_keeper_report_test()`): one mail to those addresses, marked as a test, one in five minutes whoever presses (`ws_site_keeper_test` in `config_text`), a refused one at once again. It leaves no stamp of a matter that was told. Its answer is said on the page, which is not loaded anew (`said` in the action's answer).
 
-Tests: `tests/site_keeper_kept_test.php`, `tests/site_keeper_running_test.php`.
+Tests: `tests/site_keeper_report_test.php`, `tests/site_keeper_kept_test.php`, `tests/site_keeper_running_test.php`.
 
 Related: docs/memory/workspace/keeper-running-screen.md, docs/memory/workspace/site-keeper-permission-kept.md, docs/memory/workspace/site-keeper-report.md

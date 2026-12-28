@@ -4572,6 +4572,7 @@
     "A test client from Paraşüt's Developer Portal works only with the test environment. Documents made there are not real.": "Paraşüt Geliştirici Portalı'ndan alınan bir test istemcisi yalnızca test ortamında çalışır. Orada düzenlenen belgeler gerçek değildir.",
     "A test drive or a visit to the workshop: pick a free time; it is yours as soon as you confirm, and the confirmation comes by e-mail.": "Bir test sürüşü ya da servise bir ziyaret: boş bir saat seçin; onayladığınız anda sizindir, onay e-postayla gelir.",
     "A test goes to you and at most {var:1} more addresses.": "Deneme size ve en fazla {var:1} adrese daha gider.",
+    "A test mail has just been sent. Wait five minutes before the next.": "Az önce bir deneme e-postası gönderildi. Yenisi için beş dakika bekleyin.",
     "A test notification was sent to that device. It can take a few seconds to arrive, and a browser that is completely closed receives it when it is next opened.": "O cihaza deneme bildirimi gönderildi. Ulaşması birkaç saniye sürebilir; tamamen kapalı bir tarayıcı bildirimi bir sonraki açılışında alır.",
     "A test ride round the yard is free with every bike": "Her bisiklette avluda bir deneme sürüşü ücretsizdir",
     "A test was mailed to you alone ({var:1}).": "Yalnız size bir deneme gönderildi ({var:1}).",
