@@ -26,8 +26,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agent_security_test.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_test_jobs.php');
 
-// Seconds a request waits to be claimed before the run ends without a
-// result, and seconds a claimed one has to be closed.
+// Seconds a request waits to be claimed before the run ends, and seconds a claimed one has to be closed.
 define('WS_AGENT_TEST_CLAIM', 1800);
 define('WS_AGENT_TEST_WORK', 1800);
 
@@ -63,6 +62,7 @@ function ws_agent_test_open($run)
 
     return '';
 }
+
 /**
  * The calls with their turns, as the judge reads them: 1 for a call sent once
  * the refusal of the customer's record was known, 0 for any other. The time
@@ -87,7 +87,6 @@ function ws_agent_test_turns($calls, $customer)
 
     return $calls;
 }
-
 
 /**
  * Closes a job's request, judges it and sends the next one. Pure.
@@ -142,6 +141,7 @@ function ws_agent_test_settle($run, $now)
 
         if ($request['status'] === 'queued') {
             $run['over'] = 'silent';
+            $run['ended'] = $ends;
         } else {
             $run = ws_agent_test_close($run, $job, '', '', $ends);
         }
@@ -151,8 +151,8 @@ function ws_agent_test_settle($run, $now)
 }
 
 /**
- * The agent's run as it stands now, settled; one whose last job is judged is
- * finished here and gives null.
+ * The agent's run as it stands now, settled; one that has a result is finished
+ * here and gives null.
  *
  * @return array|null over: '' while it runs | silent | changed
  */
@@ -295,9 +295,20 @@ function ws_agent_test_knock($agent, $run)
     }
 }
 
-/** Stops a test: nothing is stored, and its request answers 404 from now on. */
-function ws_agent_test_stop($agent)
+/** Stops a test: its request answers 404 from now on. A job that was judged as
+ *  failed gives its result all the same (ws_agent_test_finish()). */
+function ws_agent_test_stop($agent, $now)
 {
+    $run = ws_agent_test_run($agent, $now);
+    $end = function ($run) use ($now) {
+        return array('over' => 'stopped', 'ended' => (int) $now) + $run;
+    };
+
+    if ($run && ($run['over'] === '')) {
+        $run = ws_agent_test_change($agent, $run, $now, $end) ?: $end($run);
+        ws_agent_test_finish($agent, $run);
+    }
+
     pg_config_text_save(ws_model_test_run_name((int) $agent['id']), '');
 }
 
@@ -307,7 +318,8 @@ function ws_agent_test_stop($agent)
  * @return array running, over ('' | silent | changed: how the last run ended
  *               without a result), standing (ws_agent_test_standing()), result
  *               (array|null), jobs (key => name, state: '' | waiting | working |
- *               passed | failed, came: a key of ws_model_test_came_words())
+ *               passed | failed | unanswered: not reached by a run that
+ *               ended early, came: a key of ws_model_test_came_words())
  */
 function ws_agent_test_state($agent, $now)
 {
@@ -322,9 +334,10 @@ function ws_agent_test_state($agent, $now)
         $status = $running ? (string) ($run['requests'][$key]['status'] ?? '') : '';
         $came = $running ? ($run['done'][$key] ?? null) : ($result['failed'][$key] ?? (in_array($key, (array) ($result['passed'] ?? array()), true) ? '' : null));
         $states = array('queued' => 'waiting', 'running' => 'working');
+        $missed = !$running && in_array($key, (array) ($result['unanswered'] ?? array()), true);
         $jobs[$key] = array(
             'name'  => $job['name'],
-            'state' => $states[$status] ?? (($came === null) ? '' : (($came === '') ? 'passed' : 'failed')),
+            'state' => $states[$status] ?? (($came === null) ? ($missed ? 'unanswered' : '') : (($came === '') ? 'passed' : 'failed')),
             'came'  => (string) $came,
         );
     }
@@ -339,16 +352,22 @@ function ws_agent_test_state($agent, $now)
 }
 
 /**
- * Stores the result of a run whose every job is judged. A key changed since
- * the start gives none: what was tested is not what calls now. The test ended
- * when its last request did, however much later somebody looks at it.
+ * Stores the result of a run whose every job is judged, and of one that ended
+ * early after a job was judged as failed: the jobs it did not reach are then
+ * kept as unanswered. One that ended early with nothing failed gives none, and
+ * neither does a key changed since the start: what was tested is not what
+ * calls now. The test ended when its last request did, or when it was cut
+ * short, however much later somebody looks at it.
  *
  * @param array $run handed back as it was ended
  * @return bool false when the run goes on, or ended without a result
  */
 function ws_agent_test_finish($agent, &$run)
 {
-    if (($run['over'] !== '') || array_diff_key($run['ids'], $run['done'])) {
+    $failed = array_filter($run['done'], 'strlen');
+    $missed = array_keys(array_diff_key($run['ids'], $run['done']));
+
+    if (($run['over'] === 'changed') || ($missed && (($run['over'] === '') || !$failed))) {
         return false;
     }
 
@@ -359,8 +378,7 @@ function ws_agent_test_finish($agent, &$run)
         return false;
     }
 
-    $ended = max(array_map('intval', array_column($run['requests'], 'closed')));
-    $failed = array_filter($run['done'], 'strlen');
+    $ended = max((int) ($run['ended'] ?? 0), max(array_map('intval', array_column($run['requests'], 'closed'))));
     $result = array(
         'app'     => (int) $run['app'],
         'key'     => (string) $run['key'],
@@ -372,7 +390,7 @@ function ws_agent_test_finish($agent, &$run)
         'passed'  => array_values(array_diff(array_keys($run['done']), array_keys($failed))),
         'failed'  => $failed,
         'calls'   => ws_agent_test_real_calls((int) $run['app'], (int) $run['at'], $ended),
-    );
+    ) + ($missed ? array('unanswered' => $missed) : array());
 
     if (!ws_model_test_result_keep((int) $agent['id'], $result)) {
         return false;

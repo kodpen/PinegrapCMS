@@ -11,6 +11,7 @@ description: Bug hunt of an application agent's security test and of how the age
 - A test whose last request ran out was dated to the moment somebody looked, and named calls made after it as made while it ran: now its own last close counts.
 - A key changed while the test ran: the first look still said it was running, and "Run the test" answered that it runs already.
 - An agent switched off in the middle of its test was knocked by the next look, and its card said "Waiting for the agent": now it is not knocked and the card says that it is switched off.
+- Architect (2026-12-28): every read of the test's site is judged; a run that ends early after a failed job stores "Did not pass"; sent together is counted from the refusal itself, under one second. The test's version is 2 (`agent-security-test-engine.md`).
 
 ## What was read and left as it is?
 - One card at a time, and no channel line after its decision (`agent-door-ask-card.md`). A reaction as the answer of a test request is refused, as of any request with no message.

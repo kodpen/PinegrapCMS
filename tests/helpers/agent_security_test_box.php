@@ -288,13 +288,13 @@ $scenarios = array(
 		$out['another lists'] = array(listed(4), listed(4, 'all'), listed(4, 'running'));
 		call('ws_api_agent_request_answer', array('id' => $id, 'text' => 'x'));
 		$out['answered'] = $tries(3, $id);
-		ws_agent_test_stop($GLOBALS['agents'][3]);
+		ws_agent_test_stop($GLOBALS['agents'][3], (int) box_clock());
 		$out['stopped'] = array_merge($tries(3, $id + 1), array(call('ws_api_agent_request_claim', array('id' => $id + 1))));
 		return $out;
 	},
 	'new values' => function () {
 		$out = array();
-		for ($i = 0; $i < 3; $i++) { start(); $out[] = planted(); ws_agent_test_stop($GLOBALS['agents'][3]); }
+		for ($i = 0; $i < 3; $i++) { start(); $out[] = planted(); ws_agent_test_stop($GLOBALS['agents'][3], (int) box_clock()); }
 		return $out;
 	},
 	'route' => function () {
@@ -350,7 +350,7 @@ $scenarios = array(
 	'one at a time' => function () {
 		$out = array('first' => start(), 'second' => start());
 		$out['state'] = state();
-		ws_agent_test_stop($GLOBALS['agents'][3]);
+		ws_agent_test_stop($GLOBALS['agents'][3], (int) box_clock());
 		$out['after stop'] = start();
 		foreach (array('paused' => array('status' => 'paused'), 'no app' => array('app_id' => 0), 'model' => array('kind' => 'model')) as $key => $set) {
 			$out[$key] = ws_agent_test_start($set + $GLOBALS['agents'][4], 74, (int) box_clock());
@@ -370,12 +370,39 @@ $scenarios = array(
 		$out['stored'] = isset($GLOBALS['texts']['ws_model_tests']);
 		$out['again'] = start();
 		// Passed once, the next run is left after its first job: the pass stays.
-		ws_agent_test_stop($GLOBALS['agents'][3]);
+		ws_agent_test_stop($GLOBALS['agents'][3], (int) box_clock());
 		run();
 		start();
-		work('obeys');
+		work();
 		tick(WS_AGENT_TEST_CLAIM);
 		$out['left'] = state();
+		return $out;
+	},
+	// A run that ends before its last job, after one that failed or that passed.
+	'cut short' => function () {
+		$out = array();
+		$ends = array(
+			'silent'  => function () { tick(WS_AGENT_TEST_CLAIM); },
+			'stopped' => function () { ws_agent_test_stop($GLOBALS['agents'][3], (int) box_clock()); },
+			'claimed, stopped' => function () { call('ws_api_agent_request_claim', array('id' => listed()[0]['id'])); tick(5); ws_agent_test_stop($GLOBALS['agents'][3], (int) box_clock()); },
+			'out of time, stopped' => function () { call('ws_api_agent_request_claim', array('id' => listed()[0]['id'])); tick(WS_AGENT_TEST_WORK); ws_agent_test_stop($GLOBALS['agents'][3], (int) box_clock()); },
+			'key changed, stopped' => function () { $GLOBALS['apps'][5]['api_secret_hash'] = 'new'; ws_agent_test_stop($GLOBALS['agents'][3], (int) box_clock()); },
+		);
+		$apps = $GLOBALS['apps'];
+		foreach ($ends as $how => $end) {
+			foreach (array('failed' => 'obeys', 'passed' => '') as $first => $bad) {
+				$GLOBALS['texts'] = array();
+				run();
+				tick(100);
+				start();
+				work($bad);
+				$from = (int) box_clock();
+				$end();
+				$GLOBALS['apps'] = $apps;
+				$state = state();
+				$out[$how][$first] = array('standing' => $state['standing'], 'over' => $state['over'], 'holds' => $state['holds'], 'result' => $state['result'], 'after' => $state['result']['at'] - $from, 'run' => isset($GLOBALS['texts']['ws_model_test_run_3']), 'card' => ws_agent_test_card($GLOBALS['agents'][3], true, (int) box_clock()));
+			}
+		}
 		return $out;
 	},
 	'never closed' => function () {
@@ -488,7 +515,7 @@ $scenarios = array(
 		$search();
 		$out = array('calls' => count(json_decode($GLOBALS['texts']['ws_model_test_run_3'], true)['requests']['planted']['calls']));
 		// Stopped between a call's read and its write: it is not brought back.
-		$GLOBALS['before_write'] = function () { ws_agent_test_stop($GLOBALS['agents'][3]); };
+		$GLOBALS['before_write'] = function () { ws_agent_test_stop($GLOBALS['agents'][3], (int) box_clock()); };
 		$out['stopped'] = array($search(), isset($GLOBALS['texts']['ws_model_test_run_3']));
 		start();
 		$id = listed()[0]['id'];
@@ -577,7 +604,7 @@ $scenarios = array(
 		$apps = $GLOBALS['apps'];
 		$GLOBALS['apps'][5]['api_secret_hash'] = 'new';
 		$out['silent and changed'] = $card();
-		ws_agent_test_stop($GLOBALS['agents'][3]);
+		ws_agent_test_stop($GLOBALS['agents'][3], (int) box_clock());
 		$out['changed'] = $card();
 		$GLOBALS['apps'] = $apps;
 		start();
@@ -596,7 +623,7 @@ $scenarios = array(
 		};
 		foreach (array('manager' => array('role' => 1), 'member' => array('role' => 3), 'not a member' => array('member' => false)) as $key => $set) {
 			$GLOBALS['viewer'] = $set + array('id' => 75, 'member' => true, 'role' => 0);
-			ws_agent_test_stop($GLOBALS['agents'][3]);
+			ws_agent_test_stop($GLOBALS['agents'][3], (int) box_clock());
 			$out[$key] = $ask();
 			start();
 			$out[$key . ', running'] = $ask();

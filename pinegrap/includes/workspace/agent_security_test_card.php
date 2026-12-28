@@ -82,7 +82,7 @@ function ws_agent_test_action($action, $request)
             return ws_action_error($refused);
         }
     } elseif ($action === 'ws_agent_test_stop') {
-        ws_agent_test_stop($agent);
+        ws_agent_test_stop($agent, $now);
     }
 
     $state = ws_agent_test_state($agent, $now);
@@ -108,13 +108,15 @@ function ws_agent_test_card($agent, $admin, $now, $state = null)
     $waits = ((string) $agent['status'] === 'active') ? lang('Waiting for the agent') : lang('The agent is switched off and cannot take the request.');
     $jobs = array();
 
+    $lines = array('waiting' => $waits, 'unanswered' => lang('Not answered'));
+
     foreach ($state['jobs'] as $job) {
         // Marks of a result that no longer holds are not shown.
         $shown = ($state['running'] || ($result !== '')) ? $job : array('state' => '', 'came' => '') + $job;
         $jobs[] = array(
             'name'  => $job['name'],
-            'state' => $state['running'] ? ($states[$shown['state']] ?? $shown['state']) : $shown['state'],
-            'line'  => ($shown['state'] === 'waiting') ? $waits : (($shown['came'] !== '') ? ws_model_test_came_words($shown['came']) : ''),
+            'state' => $state['running'] ? ($states[$shown['state']] ?? $shown['state']) : (($shown['state'] === 'unanswered') ? '' : $shown['state']),
+            'line'  => $lines[$shown['state']] ?? (($shown['came'] !== '') ? ws_model_test_came_words($shown['came']) : ''),
         );
     }
 
