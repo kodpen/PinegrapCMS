@@ -288,6 +288,13 @@ function erp_account_open_deposits($account_id, $currency, $is_sales)
         $open[(string) $row['direction']] = (int) $row['open_amount'];
     }
 
+    // A line of an opening balance is open until money is put on it.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_opening_lines.php');
+
+    foreach (erp_opening_lines_rows(" AND t.account_id = '" . $account_id . "' AND " . erp_open_deposit_currency_sql('t', $currency, $base, $fx_on)) as $row) {
+        $open[((string) $row['direction'] === 'credit') ? 'purchase' : 'sales'] += max(0, (int) $row['amount'] - (int) $row['paid']);
+    }
+
     $credit = erp_open_deposit_credit($position, $open['sales'], $open['purchase'], $is_sales);
 
     if ($credit <= 0) {

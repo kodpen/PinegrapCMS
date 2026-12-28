@@ -322,8 +322,9 @@ function erp_invoice_refresh_paid($invoice_id)
     $invoice = db_item("SELECT grand_total, status, order_id, payment_date, is_internet_sale FROM erp_invoices
         WHERE id = '" . $invoice_id . "' LIMIT 1");
 
+    // Money on a line of an opening balance has no invoice to work out.
     if (!is_array($invoice)) {
-        return false;
+        return ($invoice_id === 0);
     }
 
     $paid = (int) db_value("SELECT " . pg_erp_settled_sql("e.invoice_id = '" . $invoice_id . "'"));
@@ -597,21 +598,31 @@ function erp_settle($data)
  * A new one is dated the receipt's day, or the first open day when that one is
  * closed: the receipt was filed as money no invoice had taken.
  *
- * Runs inside the caller's transaction, under the invoice's lock, and works
- * the invoice out again (erp_invoice_refresh_paid()).
+ * The money is on an invoice or on a line of the account's opening balance
+ * (opening_txn_id, erp_opening_lines.php), on exactly one of them; anything
+ * else is refused.
  *
- * @param array $data        invoice_id, account_txn_id, account_id, doc_date, created_by
+ * Runs inside the caller's transaction, under the invoice's lock, a line's
+ * under the account's, and works the invoice out again
+ * (erp_invoice_refresh_paid()).
+ *
+ * @param array $data        invoice_id or opening_txn_id, account_txn_id, account_id, doc_date, created_by
  * @param int   $amount      the invoice's currency
  * @param int   $amount_base
  * @return bool
  */
 function erp_settlement_write($data, $amount, $amount_base)
 {
-    $invoice_id = (int) $data['invoice_id'];
+    $invoice_id = (int) ($data['invoice_id'] ?? 0);
+    $opening_id = (int) ($data['opening_txn_id'] ?? 0);
     $txn_id = (int) $data['account_txn_id'];
 
+    if (($invoice_id > 0) === ($opening_id > 0)) {
+        return false;
+    }
+
     $rows = (array) db_items("SELECT * FROM erp_settlements
-        WHERE invoice_id = '" . $invoice_id . "' AND account_txn_id = '" . $txn_id . "'
+        WHERE " . (($opening_id > 0) ? "opening_txn_id = '" . $opening_id . "'" : "invoice_id = '" . $invoice_id . "'") . " AND account_txn_id = '" . $txn_id . "'
         ORDER BY doc_date ASC, id ASC");
     $last = end($rows);
     $change = (int) $amount - (int) array_sum(array_column($rows, 'amount'));
@@ -636,7 +647,8 @@ function erp_settlement_write($data, $amount, $amount_base)
     } else {
         $day = erp_fx_open_day((string) ($closed ? $last['doc_date'] : ($data['doc_date'] ?? date('Y-m-d'))));
         $written = erp_query("INSERT INTO erp_settlements SET
-            invoice_id = '" . $invoice_id . "',
+            invoice_id = '" . $invoice_id . "'," . (($opening_id > 0) ? "
+            opening_txn_id = '" . $opening_id . "'," : '') . "
             account_txn_id = '" . $txn_id . "',
             account_id = '" . (int) ($closed ? $last['account_id'] : ($data['account_id'] ?? 0)) . "',
             doc_date = '" . escape($day) . "',
@@ -1511,9 +1523,9 @@ function erp_invoice_receipt_count($invoice_id)
  */
 function erp_unsettle($settlement_id, $created_by = 0)
 {
-    $settlement = db_item("SELECT invoice_id, account_txn_id FROM erp_settlements WHERE id = '" . (int) $settlement_id . "' LIMIT 1");
+    $settlement = db_item("SELECT * FROM erp_settlements WHERE id = '" . (int) $settlement_id . "' LIMIT 1");
 
-    return is_array($settlement) && erp_settlement_write($settlement + array('created_by' => (int) $created_by), 0, 0);
+    return is_array($settlement) && erp_settlement_write(array('created_by' => (int) $created_by) + $settlement, 0, 0);
 }
 
 /**
@@ -1585,7 +1597,9 @@ function erp_invoice_settlements($invoice_id)
 }
 
 /**
- * The allocations made from one movement, with the invoice behind each one.
+ * The allocations made from one movement, with the invoice behind each one, or
+ * the line of the opening balance: its invoice_id is 0, its invoice_doc_type
+ * 'opening' and its figures are the line's, under the invoice's names.
  *
  * @param int  $account_txn_id
  * @param bool $undone also those taken back since they were filed, whose amount is 0
@@ -1593,11 +1607,19 @@ function erp_invoice_settlements($invoice_id)
  */
 function erp_txn_settlements($account_txn_id, $undone = false)
 {
-    return (array) db_items("SELECT s.*, i.full_number, i.status AS invoice_status, i.currency AS invoice_currency,
+    $rows = (array) db_items("SELECT s.*, i.full_number, i.status AS invoice_status, i.currency AS invoice_currency,
             i.grand_total, i.paid_total, i.doc_type AS invoice_doc_type
         FROM " . pg_erp_settlements_sql("e.account_txn_id = '" . (int) $account_txn_id . "'", $undone) . " s
         LEFT JOIN erp_invoices i ON s.invoice_id = i.id
         ORDER BY s.doc_date ASC, s.id ASC");
+
+    if (!array_filter(array_column($rows, 'opening_txn_id'))) {
+        return $rows;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_opening_lines.php');
+
+    return erp_opening_lines_named($rows);
 }
 
 /**
@@ -1613,7 +1635,7 @@ function erp_settlement_changes($where)
     $filed = array();
 
     foreach ((array) db_items("SELECT s.* FROM " . pg_erp_settlement_days_sql($where) . " s ORDER BY s.id ASC") as $row) {
-        $pair = $row['invoice_id'] . '-' . $row['account_txn_id'];
+        $pair = $row['invoice_id'] . '-' . $row['account_txn_id'] . '-' . $row['opening_txn_id'];
 
         if (isset($filed[$pair])) {
             $changes[$filed[$pair]][] = $row;
@@ -1734,6 +1756,12 @@ function erp_settlement_remove($settlement_id, $created_by = 0, $owner = array()
 
     if ((string) $settlement['source_type'] === 'gift_card') {
         return $fail(lang('A gift card allocation is removed with its invoice.'));
+    }
+
+    if ((int) ($settlement['opening_txn_id'] ?? 0) > 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_opening_lines.php');
+
+        return erp_opening_line_free($settlement, $created_by);
     }
 
     // A closed remainder is no money: its entry goes with the allocation.

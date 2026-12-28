@@ -2335,7 +2335,8 @@ function pg_order_quick_edit_columns()
  *
  * @param array $order      status, payment_method, paid_at, parasut_exported
  *                          and parasut_invoice_id of an order, proof_waits
- *                          (pg_order_proofs_waiting()), no_certificate
+ *                          (pg_order_proofs_waiting()), booking_gone
+ *                          (pg_booking_cancel_order_marks()), no_certificate
  *                          (pg_order_no_certificate_column())
  * @param bool  $paid_known whether orders.paid_at exists (the 2026.4.4
  *                          upgrade); without it nothing is known to be unpaid
@@ -2351,6 +2352,12 @@ function pg_order_list_status_html($order, $paid_known)
     if (in_array($status, array('incomplete', 'complete', 'exported', 'canceled', 'cancelled'), true)) {
         $pill = pg_order_status_pill($status);
         $html = pg_pill($pill[0], $pill[1]);
+    }
+
+    // Stands although the booking whose deposit it is was cancelled: the
+    // first after the status, as a narrow column cuts the last ones.
+    if (!empty($order['booking_gone'])) {
+        $html .= ' ' . pg_booking_cancel_order_mark_html();
     }
 
     // A bank transfer order whose money has not arrived is complete but not
@@ -2477,6 +2484,7 @@ function pg_order_quick_update($order_id, $field, $value)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs.php');
     $order['proof_waits'] = isset(pg_order_proofs_waiting(array($order_id))[$order_id]);
+    $order['booking_gone'] = isset(pg_booking_cancel_order_marks(array($order_id))[$order_id]);
 
     return array(
         'ok'    => true,
@@ -15396,6 +15404,9 @@ function get_protected_shipping_method_filter()
  *                                 'fee_record_deleted' TRUE beside it: the
  *                                 order is the unpaid fee of a form record
  *                                 its sender just deleted, and goes with it;
+ *                                 'booking_cancelled' TRUE beside it: the
+ *                                 same for the unpaid deposit order of a
+ *                                 booking that was just cancelled;
  *                                 'sent_stock_back' TRUE puts back the units
  *                                 that left the shop too, for goods that came
  *                                 back (a marketplace's own cancel does).
@@ -15517,11 +15528,11 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
     // ── What the customer may cancel (CUSTOMERS ONLY) ────────────────────
     // Staff are never blocked: an operator cancelling from the panel has
     // context the code does not (a customer phoned, the courier returned the
-    // parcel). A form record's own delete ends its unpaid fee whoever deletes
-    // it. The refusal comes before the refund is tried or anything is written.
+    // parcel). A form record's own delete ends its unpaid fee, and a booking's
+    // own cancel its unpaid deposit order, whoever does it. The refusal comes before the refund is tried or anything is written.
     $refund_unread = false;
 
-    if (!$is_admin && !(!empty($ask['fee_record_deleted']) && !empty($ask['unpaid_only']))) {
+    if (!$is_admin && !((!empty($ask['fee_record_deleted']) || !empty($ask['booking_cancelled'])) && !empty($ask['unpaid_only']))) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_order_cancel.php');
         $answer = pg_customer_order_cancel_answer($order_id);
 

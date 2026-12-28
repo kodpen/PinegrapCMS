@@ -410,6 +410,7 @@ function ws_keeper_plan_duty($plan, $key) { return null; }
 function ws_keeper_plan_cut($plan, $holder) { return $plan; }
 function ws_keeper_holder($viewer, $lists) { return array(); }
 function ws_keeper_duty($duty) { return $duty; }
+function ws_keeper_readers_whose($to, $kept) { return array_fill_keys($to, 0); }
 function ws_keeper_page_carried($allowed, $plan) { return $plan; }
 function ws_keeper_plan_cut_new($allowed, $plan, $holder) { return $plan; }
 function plan($key, $more = array()) { return $more + array('assistant' => 'ai', 'report_to' => array('o@example.com'), 'report_channel' => 5, 'duties' => array(array('key' => $key, 'can' => false, 'areas' => array(), 'tier3' => array(), 'alone' => array(), 'reads' => array(), 'web' => array(), 'publish' => false, 'report' => 'summary', 'after_web' => false, 'at_night' => false, 'outside_texts' => false, 'notes' => array(), 'web_search' => false, 'mcp' => array(), 'wakes' => array()))); }
@@ -479,7 +480,7 @@ function test_site_keeper_permission_is_written_once_and_whole()
 	pg_assert_same(array(true, null, 0), $out['proposed'], 'a proposal is kept and allows nothing');
 	pg_assert_same(false, $out['wrong']);
 	pg_assert_same(array('ok' => true, 'error' => '', 'stopped' => array()), $out['allow']);
-	pg_assert_same(array(array('a'), 'model:4', array('to' => array('o@example.com'), 'channel_id' => 5, 'weekly' => true), 1, 2001, 'set_up'), $out['row'], 'plan, assistant, report and who in one write; the report\'s own keys stay');
+	pg_assert_same(array(array('a'), 'model:4', array('to' => array('o@example.com'), 'channel_id' => 5, 'whose' => array('o@example.com' => 0), 'weekly' => true), 1, 2001, 'set_up'), $out['row'], 'plan, assistant, report and who in one write; the report\'s own keys stay');
 	// The report reads the addresses from the decoded row itself.
 	pg_assert_same(array(array(), array()), $out['none'], 'a mere proposal gives no address');
 	pg_assert_same(array(array('o@example.com'), array('o@example.com')), $out['straight'], 'allowed, they stand in the row where the reader finds them');

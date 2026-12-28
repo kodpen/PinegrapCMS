@@ -189,3 +189,21 @@ function test_order_refund_rights_note_markers()
 	$restore = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
 	pg_assert_contains('in_array((int) $expired_gift_card[\'id\'], $refunded_gift_cards, true)', $restore);
 }
+
+// The list cancels without the order's box, so what was already spent from
+// the cards the orders sold is said with the outcome, in one sentence.
+function test_order_refund_rights_used_cards_of_cancelled_orders()
+{
+	pg_assert_same('', pg_order_cancelled_cards_spent_text(array()), 'no card was used');
+
+	$text = pg_order_cancelled_cards_spent_text(array(
+		array('id' => 7, 'order_number' => '1004', 'spent' => '3668'),
+		array('id' => 4, 'order_number' => '1001', 'spent' => '5000'),
+	));
+	pg_assert_contains('#1004, #1001', $text, 'the orders by their numbers');
+	pg_assert_contains(pg_order_log_money(8668), $text, 'and the sum');
+
+	foreach (array('edit_orders.php' => '$bulk_cancelled_ids', 'cancel_order.php' => 'array($order_id)') as $file => $ids) {
+		pg_assert_contains('pg_order_cancelled_cards_spent(' . $ids . ')', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file);
+	}
+}

@@ -91,7 +91,10 @@ function erp_statement_pdf_words(array $row)
     $text = trim((string) ($row['description'] ?? ''));
 
     if ((string) ($row['kind'] ?? '') === 'opening') {
-        return array('number' => '', 'text' => lang('Opening balance'));
+        // A line of it is named by the old document, with its due date.
+        return ((string) ($row['opening_due_date'] ?? '') > '0000-00-00')
+            ? array('number' => (string) $row['opening_number'], 'text' => lang(array('string' => 'Opening balance, due {var:1}', 'vars' => erp_document_date((string) $row['opening_due_date']))))
+            : array('number' => '', 'text' => lang('Opening balance'));
     }
 
     if (in_array($type, array('invoice', 'return'), true)) {

@@ -59,6 +59,8 @@ function pg_email_address_sql($column, $address) { return $address; }
 function pg_user_enabled_sql() { return ''; }
 function ws_is_team_member($id) { return (int) $id === 7; }
 function db_values($sql) { return (strpos($sql, 'ada@') !== false) ? array('7') : ((strpos($sql, 'member@') !== false) ? array('8') : array()); }
+function ws_team_members() { return array(array('id' => 7, 'role' => $GLOBALS['role'] ?? 0)); }
+function pg_user_id_is_disabled($id) { return !empty($GLOBALS['closed']); }
 function pg_hosted() { return false; }
 function pg_base_move_sale_url() { return ''; }
 function create_notification($row) { $GLOBALS['bell'][] = $row; return 1; }
@@ -80,7 +82,7 @@ eval(str_replace('function ws_keeper_made_read(', 'function ws_keeper_made_read_
 eval(str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_report_made.php');", '', substr((string) file_get_contents($pg_dir . '/includes/workspace/site_keeper_report.php'), 5)));
 function ws_keeper_made_read($made, $keeper, $key) { return array_map(function ($one) { return array('state' => $one['state'], 'alone' => ($one['id'] !== 759), 'type' => $one['type'], 'id' => $one['id'], 'where' => 'Blog', 'url' => 'https://shop.example/blog/' . $one['id'], 'title' => 'Spring', 'unseen' => '', 'run' => 41, 'at' => 0, 'sources' => array('news.example.org')); }, $made); }
 $both = array('ada@shop.example', 'out@else.example');
-$keeper = array('id' => 3, 'living' => true, 'state' => 'set_up', 'allowed_at' => 1000, 'report' => array('to' => $both), 'permission' => array('v' => 1, 'allowed' => array('v' => 1, 'report_to' => $both, 'duties' => array())));
+$keeper = array('id' => 3, 'living' => true, 'state' => 'set_up', 'allowed_at' => 1000, 'report' => array('to' => $both, 'whose' => array('ada@shop.example' => 7, 'out@else.example' => 0)), 'permission' => array('v' => 1, 'allowed' => array('v' => 1, 'report_to' => $both, 'duties' => array())));
 $failed = function ($id) { return array('code' => 'payment_failed', 'type' => 'order', 'id' => $id); };
 $out = array();
 PHP
