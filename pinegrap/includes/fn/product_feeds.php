@@ -2230,21 +2230,7 @@ function pg_product_feed_formats_to_build($settings, $only = null)
 // its own schedule. True when the job is (now) in the list.
 function pg_product_feed_job_switch_on()
 {
-    if (!defined('JOB_DISPATCH_ENABLED') || !JOB_DISPATCH_ENABLED) {
-        return false;
-    }
-
-    $list = pg_cron_dispatch_list();
-
-    if (in_array('product_feed_job', $list, true)) {
-        return true;
-    }
-
-    $list[] = 'product_feed_job';
-
-    db("UPDATE config SET job_dispatch = '" . e(implode(',', $list)) . "'");
-
-    return true;
+    return pg_cron_job_join('product_feed_job', false);
 }
 
 // ---------------------------------------------------------------------------

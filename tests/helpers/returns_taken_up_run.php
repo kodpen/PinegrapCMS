@@ -66,6 +66,8 @@ function pg_announce($event, $payload) { db::$events[] = array($event, $payload[
 function pg_audit($action, $type, $id, $before, $after, $label = '') { db::$audit[] = array($type, $id, array_diff_assoc($before, $after), array_diff_assoc($after, $before)); }
 function mysqli_affected_rows($con) { return db::$changed; }
 function mysqli_insert_id($con) { return (int) $con->lastInsertId(); }
+function pg_cron_job_ran($job) { return false; }
+function pg_cron_job_join($job, $was_on) { return false; }
 function pg_schema_has($table, $column = '') { return ($table !== 'order_withdrawals') && ($column !== 'fit_quantity'); }
 function pg_product_form_pieces($type, $quantity, $highest) { return ($type === 'One Form per Quantity') ? (int) $quantity : 1; }
 
