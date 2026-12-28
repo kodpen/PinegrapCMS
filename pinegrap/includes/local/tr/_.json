@@ -2455,6 +2455,7 @@
     "{var:1} of 4 written; the rest are standard": "4 metinden {var:1} tanesi yazıldı; diğerleri standart",
     "{var:1} of it in shipping and charges": "{var:1} kadarı kargo ve ek ücretlerde",
     "{var:1} of it is still in Cost of goods sold, as no return invoice has taken it back.": "Bunun {var:1} tutarı hâlâ Satılan malın maliyeti içinde; henüz hiçbir iade faturası onu geri almadı.",
+    "{var:1} of it was paid back already, as the ERP records. Store credit gives only the rest.": "Bunun {var:1} kadarı ERP kaydına göre zaten geri ödendi. Mağaza kredisi yalnızca kalanı verir.",
     "{var:1} of step {var:2}": "{var:2}. adımdaki {var:1}",
     "{var:1} of tax taken out": "{var:1} vergi düşüldü",
     "{var:1} of the chosen problems were already closed and were left as they are.": "Seçilen sorunlardan {var:1} tanesi zaten kapalıydı, olduğu gibi bırakıldı.",

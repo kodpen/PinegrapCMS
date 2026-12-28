@@ -2552,7 +2552,12 @@ if (!$_POST) {
     $refund_amount_text   = $order_amount($refund_owed['total'] / 100);
 
     $refund_instructions = '';
-    if ($refund_owed['payment'] > 0 || $refund_owed['gift_card'] <= 0) {
+    // Payment money a till paid back already, which store credit leaves out.
+    $refund_credit_owed = pg_credit_refund_cancel_owed($head_order, $refund_owed);
+    if ($refund_credit_owed['sent'] > 0) {
+        $refund_instructions .= '<div class="small">' . lang(array('string' => '{var:1} of it was paid back already, as the ERP records. Store credit gives only the rest.', 'vars' => array($order_cents($refund_credit_owed['sent'])))) . '</div>';
+    }
+    if ($refund_credit_owed['payment'] > 0 || $refund_owed['total'] <= 0) {
         $refund_instructions .= '<div class="small">' . pg_order_refund_instruction($payment_method, pg_payment_provider_name($head_order)) . '</div>';
         $refund_taken_back = pg_order_refund_taken_back_text($payment_method);
         $refund_instructions .= ($refund_taken_back !== '') ? '<div class="small">' . h($refund_taken_back) . '</div>' : '';
@@ -2573,8 +2578,8 @@ if (!$_POST) {
         $refund_credit_text = '';
         // The card is kept in the base currency at the order's own rate; an
         // order in another currency without a known rate is not offered it.
-        $refund_credit_cents = pg_credit_refund_card_base((int) $refund_owed['total'], (int) $refund_owed['payment'], pg_credit_refund_bonus(), pg_order_card_rate_for((int) $id), pg_order_money_step((int) $id));
-        if (($status == 'cancelled') && ($refund_owed['total'] > 0) && ($refund_credit_cents !== null) && pg_credit_refund_possible($order_customer_id)) {
+        $refund_credit_cents = pg_credit_refund_card_base((int) $refund_credit_owed['total'], (int) $refund_credit_owed['payment'], pg_credit_refund_bonus(), pg_order_card_rate_for((int) $id), pg_order_money_step((int) $id));
+        if (($status == 'cancelled') && ($refund_credit_owed['total'] > 0) && ($refund_credit_cents !== null) && pg_credit_refund_possible($order_customer_id)) {
             $refund_credit_text = pg_order_log_money($refund_credit_cents);
         }
 

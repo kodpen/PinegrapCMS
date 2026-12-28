@@ -103,6 +103,10 @@ function ws_order_money_plan($action, $order, $facts, $values)
         return $no(pg_credit_refund_rate_error());
     }
 
+    if ((int) $facts['credit'] <= 0) {
+        return $no(pg_credit_refund_sent_text());
+    }
+
     if (isset($values['credit']) && ((int) $values['credit'] !== $facts['credit'])) {
         return $no(lang(array('string' => 'The store credit for this refund is {var:1} now, not the amount of this change, so nothing was given. Propose it again for the new amount.', 'vars' => array(ws_money_out($facts['credit'])))));
     }
@@ -167,11 +171,12 @@ function ws_order_money_facts($action, $order)
     $id = (int) $order['id'];
     $owed = pg_order_cancel_refund_owed($order);
     $attempt = pg_refund_attempt_open($id);
-    $elsewhere = pg_refund_elsewhere($id, (int) $owed['payment']);
+    $credit = pg_credit_refund_cancel_owed($order, $owed);
+    $elsewhere = pg_refund_elsewhere($id, (int) $credit['payment']);
 
     return array(
         'owed'      => (int) $owed['total'],
-        'credit'    => pg_credit_refund_card_base((int) $owed['total'], (int) $owed['payment'], pg_credit_refund_bonus(), pg_order_card_rate_for($id), pg_order_money_step($id)),
+        'credit'    => pg_credit_refund_card_base((int) $credit['total'], (int) $credit['payment'], pg_credit_refund_bonus(), pg_order_card_rate_for($id), pg_order_money_step($id)),
         'account'   => pg_credit_refund_possible(pg_order_rights_user_id($order)),
         'given'     => pg_credit_refund_card_id((string) ($order['refund_reference'] ?? '')) > 0,
         'held'      => ($attempt !== null) ? pg_refund_attempt_held_text($order, $attempt) : '',
