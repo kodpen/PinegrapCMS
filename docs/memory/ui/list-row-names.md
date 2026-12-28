@@ -15,6 +15,7 @@ module: seo, auth
 
 ## How is a folder's access level shown in the pages and files lists?
 - The folder cell's colour class (`.public`, `.private` …) was the only sign. `pg_folder_access_mark()` (`includes/fn/auth.php`) puts the file manager's icon for the level (`includes/panel/explorer.php`, aria-hidden) and a visually-hidden `get_access_control_type_name()` before the aria-hidden folder ligature.
+- The pages list shows the access that holds (`pg_page_list_folder_access()`, over `get_access_control_type()`): a folder made in the File Manager stores NULL ("as the folder above"), and read from the column its cell had no mark and logged "Using null as an array offset" on PHP 8.6 a row (#22963). No query a row: the folders are read once. The themes list asks the same; the design files list shows no access.
 
 ## Why do folder names, descriptions, labels and shipping names wrap?
 - They were cut in a 100px (folder, about 7 letters) or 200px box with `text-truncate`; the full text sat only in a td `title`, which `pgBindTitlePopovers()` turns into a hover popover on a cell that takes no focus, so keyboard, touch and zoomed users never read it (#3170).

@@ -3836,6 +3836,10 @@ function pg_folder_access_mark($access_control_type)
         'private' => 'bi-lock-fill',
     );
 
+    // A folder without a type of its own is stored with NULL, no array key
+    // from PHP 8.6 on.
+    $access_control_type = (string) $access_control_type;
+
     if (!isset($icons[$access_control_type])) {
         return '';
     }

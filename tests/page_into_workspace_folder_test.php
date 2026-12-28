@@ -3,7 +3,9 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Tests for what is asked of a page's folder: no door puts a page into the
- * Workspace's folder, with a folder's copy or move as with the page alone.
+ * Workspace's folder, with a folder's copy or move as with the page alone,
+ * and the Pages list shows the access that holds for a folder which takes
+ * it from the one above.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -81,4 +83,15 @@ function test_page_into_workspace_every_door_asks()
 	}
 
 	pg_assert_contains('pg_page_workspace_text()', page_into_workspace_source('includes/forms/page_form.php', 'pg_page_form_folder_errors'), 'one sentence');
+}
+
+// A folder with no access type of its own (NULL or '') shows the one that
+// holds for it; the folders are read once for all the rows.
+function test_page_list_shows_the_access_that_holds()
+{
+	$run = page_into_workspace_run();
+
+	pg_assert_same(array('' => '', 777 => '', 1 => 'public', 2 => 'public', 3 => 'private', 4 => 'private', 5 => 'private', 6 => 'membership', 91 => 'private'), $run['access']);
+	pg_assert_true($run['queries'] <= 1, 'no query a row');
+	pg_assert_same('', $run['null mark'], 'no access type, no mark and no deprecation');
 }

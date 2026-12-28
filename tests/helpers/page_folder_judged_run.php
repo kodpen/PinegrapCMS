@@ -3,8 +3,9 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Runs the questions asked of a page's folder over folders held in an array:
- * whether it lies in the Workspace's folder and whether a folder's move brings
- * pages there. Prints the outcomes as JSON after @@RESULT@@.
+ * whether it lies in the Workspace's folder, whether a folder's move brings
+ * pages there, and the access the Pages list shows for it. Counts the queries
+ * and prints the outcomes as JSON after @@RESULT@@.
  *
  * Not a test file: tests/page_into_workspace_folder_test.php runs it as a
  * process of its own, because it declares its own database helpers.
@@ -71,6 +72,7 @@ function db_value($sql)
 
 require_once(PG_FUNCTIONS_DIR . '/includes/authentication.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/auth.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_list.php');
 
 $result = array();
 
@@ -91,5 +93,19 @@ $result['brings'] = array(
 	'to a folder of the site' => pg_folder_brings_pages(10, 6),
 	'within the Workspace' => pg_folder_brings_pages(52, 50),
 );
+
+// The list's rows, each twice, with the queries they ask.
+$GLOBALS['run_queries'] = 0;
+$pages = array(array('page_folder' => null, 'folder_name' => null), array('page_folder' => '777', 'folder_name' => ''));
+foreach (array(1, 2, 3, 4, 5, 6, 91) as $id) {
+	$pages[] = array('page_folder' => (string) $id, 'folder_name' => 'F' . $id);
+}
+foreach (array_merge($pages, $pages) as $page) {
+	$access = pg_page_list_folder_access($page);
+	$result['access'][(string) $page['page_folder']] = $access;
+	pg_folder_list_name($page['folder_name'], $access);
+}
+$result['queries'] = $GLOBALS['run_queries'];
+$result['null mark'] = pg_folder_access_mark(null);
 
 echo '@@RESULT@@' . json_encode($result);
