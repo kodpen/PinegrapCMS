@@ -19,7 +19,8 @@ description: Pinegrap AI's read_report (agent-reach AR2): the reports and routes
 - A request asked where whoever answers may not be asked (`ws_ai_loop_channel_allowed()`) reads no report (`ws_report_ai_channel_passes()`); a note's request has no channel.
 
 ## What does read_report leave out?
-- Figures only (`ws_report_ai_figures()`): customer_value's top customers, aging's and profit's accounts, the dashboard's `top_overdue` accounts, the cash forecast's items, each not-found row's referrer, a list's cursor. Money is text with its currency (`assistant-money-told.md`). SEO findings' pages and products become known records (`ws_ai_seen_add()`), so a change may be proposed.
+- Figures only (`ws_report_ai_figures()`): customer_value's top customers, aging's and profit's accounts, the dashboard's `top_overdue` accounts, the cash forecast's items, each not-found row's referrer, a list's cursor. Money is text with its currency (`assistant-money-told.md`). SEO findings' pages and products become known records (`ws_ai_seen_add()`), so a change may be proposed; so do the not-found addresses, as `redirect:<id>`.
+- `search` finds an address of not_found: `assistant-old-address-redirect.md`.
 
 ## Tests?
 - `tests/workspace_ai_report_tools_test.php`; `tests/workspace_channel_tool_list_test.php` (no channel-tool entry names read_report).

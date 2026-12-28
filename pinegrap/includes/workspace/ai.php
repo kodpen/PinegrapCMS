@@ -4008,7 +4008,7 @@ function ws_ai_deliver($row, $text, $proposals)
     if (((int) ($row['assist_job_id'] ?? 0) > 0) && function_exists('ws_assist_deliver')) {
         $wrong = ws_ai_pages_check($row, $pages);
 
-        return ($wrong !== '') ? array('ok' => false, 'error' => 'pages: ' . $wrong) : ws_assist_deliver($row, $text, $checked['rows'], $channel, $pages);
+        return ($wrong !== '') ? array('ok' => false, 'error' => 'pages: ' . $wrong) : ws_assist_deliver($row, $text, array_merge($checked['rows'], ws_ai_flow_rows($proposals)), $channel, $pages);
     }
 
     // Page changes are checked the same way, before anything is written.
@@ -4240,19 +4240,9 @@ function ws_ai_propose_refusal($row, $state, $type, $action, $id, $field, $value
         $known = in_array($tag . ':' . $id, $seen, true) || (($type === 'user') && in_array('user:' . $id, $seen, true));
 
         if (($id <= 0) || !$known) {
-            if ($type === 'mail_state') {
-                return 'Do not guess ids. Call list_mail first, then call propose_change again with the id it gives.';
-            }
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_everyday_words.php');
 
-            if (isset(ws_ai_tw_scopes()[$type])) {
-                return 'Do not guess ids. Read the message first (read_channel, search_messages, or read_module decisions), then call propose_change again with its id.';
-            }
-
-            if ($type === 'own_plan') {
-                return 'Do not guess ids. Call read_my_plans first, then call propose_change again with the id it gives.';
-            }
-
-            return 'Do not guess ids. Call search_records first (for a product: type "product" and a word from its name), then call propose_change again with the id it gives.';
+            return ws_ai_kind_guessed($type, isset(ws_ai_kind_finders()[$type]) ? ws_ai_viewer((int) ($row['requested_by'] ?? 0)) : null);
         }
     }
 
@@ -4334,7 +4324,9 @@ function ws_ai_propose_change($row, &$state, $args)
 
     // A new record of this answer, by its name: its fields are set while it
     // is proposed, and deleting it takes it out of the answer.
-    $named = (($id <= 0) && ((int) ($row['assist_job_id'] ?? 0) === 0)) ? ws_ai_new_asked($args) : '';
+    // A job proposes one new record of a kind, but tasks and their notes.
+    $several = ((int) ($row['assist_job_id'] ?? 0) === 0) || in_array($type, array('task', 'task_note'), true);
+    $named = (($id <= 0) && $several) ? ws_ai_new_asked($args) : '';
 
     if (($named !== '') && ($action === 'delete')) {
         return ws_ai_new_take_out($state, $named);
@@ -4364,6 +4356,12 @@ function ws_ai_propose_change($row, &$state, $args)
     }
 
     $refused = in_array($action, $types[$type]['actions'], true) ? '' : 'A ' . $type . ' takes these actions: ' . implode(', ', $types[$type]['actions']) . '.';
+
+    // A kind that is only changed: where the record it means is found.
+    if (($refused !== '') && ($action === 'create')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_everyday_words.php');
+        $refused .= isset(ws_ai_kind_finders()[$type]) ? ws_ai_kind_way_out($type, ws_ai_viewer((int) ($row['requested_by'] ?? 0))) : '';
+    }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_change_kinds.php');
@@ -4415,11 +4413,11 @@ function ws_ai_propose_change($row, &$state, $args)
     $field = ws_ai_fields_lead($values, (array) ($types[$type]['required'] ?? array()));
     $value = $values[$field];
 
-    // Each new record of the answer has a key of its own. A job proposes one,
-    // and a person has one status and one set of quiet hours.
+    // Each new record of the answer has a key of its own; a person has one
+    // status and one set of quiet hours.
     $new = '';
 
-    if (($action === 'create') && ((int) ($row['assist_job_id'] ?? 0) === 0) && !in_array($type, array('own_status', 'own_quiet_hours'), true)) {
+    if (($action === 'create') && $several && !in_array($type, array('own_status', 'own_quiet_hours'), true)) {
         $picked = ws_ai_new_pick((array) ($state['proposals'] ?? array()), $type, $field, $value, $named, (array) ($types[$type]['required'] ?? array()), (string) ($state['new_last'][$type] ?? ''));
 
         if ($picked['error'] !== '') {
@@ -6894,20 +6892,12 @@ function ws_ai_tools($row)
     $tools = array_merge($tools, ws_runs_ai_tools($tool, ws_runs_ai_flows_offered($row, $asker), ws_runs_ai_waiting_offered($row, $asker)));
 
     if ($proposes) {
-        $tools[] = $tool('propose_task', 'Propose one task whole in one call, only when the request asks for tasks. It is shown under your answer and opened with one click.', array(
-            'title'       => array('type' => 'string'),
-            'description' => array('type' => 'string'),
-            'assignees'   => array('type' => 'array', 'items' => array('type' => 'integer'), 'description' => 'User ids from the list of people.'),
-            'due_date'    => array('type' => 'string', 'description' => 'YYYY-MM-DD'),
-            'priority'    => array('type' => 'string', 'enum' => array('low', 'normal', 'high', 'urgent')),
-        ) + ws_ai_task_whole_params() + ws_ai_new_params($talk), array('title'));
+        $tools[] = ws_ai_task_tool($tool, $talk);
 
         // A scheduled action, drafted from a sentence the way its form is
         // (scheduled_draft.php), waits under the answer to be saved.
         if (function_exists('ws_scheduled_draft_ai_offered') && ws_scheduled_draft_ai_offered($row, $asker)) {
-            $tools[] = $tool('propose_scheduled_action', 'Draft a scheduled action, only when the request asks for something to be done later on its own, again and again, or whenever something happens. It is drafted from the sentence as a flow and waits under your answer; the person who asked opens it on the Flows canvas and publishes it. Such a request reads like "every Monday at 9...", "when a task moves to Waiting..." or "remind the team tomorrow at 10": a scheduled action, not a task. Call it once for each action (at most ' . WS_SCHEDULED_DRAFT_PER_ANSWER . ') with the request as one complete sentence. Never write that it is scheduled or set up.', array(
-                'sentence' => array('type' => 'string', 'description' => 'What the scheduled action does, as one complete sentence in the language of the request: when it runs (a time and how often, or what happens) and what it does, with the channel, the people and the e-mail addresses the request names, and an amount with its currency exactly as the person wrote it.'),
-            ), array('sentence'));
+            $tools[] = ws_scheduled_draft_ai_tool($tool);
         }
 
         // A flow, drafted from the boxes the catalogue offers (flow_draft.php),
@@ -6973,10 +6963,7 @@ function ws_ai_tools($row)
             }
         }
 
-        $tools[] = $tool('add_task_note', 'Add a dated note to an existing task, only when the request asks in so many words for a note on that task.', array(
-            'task_id' => array('type' => 'integer'),
-            'text'    => array('type' => 'string'),
-        ), array('task_id', 'text'));
+        $tools[] = ws_ai_task_note_tool($tool);
     }
 
     if (!$note && !$task) {
@@ -7146,7 +7133,7 @@ function ws_ai_tool_groups()
         'module' => ws_ai_module_reads_group(),
         'report' => array(
             'tools' => array('read_report'),
-            'about' => 'read the figures of the site\'s reports (sales, visitors, sources...)',
+            'about' => 'read the figures of the site\'s reports (sales, visitors, sources, addresses not found...)',
             'words' => array('rapor', 'report', 'ziyaret', 'visit', 'trafik', 'traffic', 'satış', 'satis', 'sales', 'sold', 'sattı', 'ciro', 'revenue', 'gelir', 'kazan', 'kaç', 'how many', 'how much', 'toplam', 'total', 'ortalama', 'average', 'dönüşüm', 'donusum', 'conversion', 'kaynak', 'source', 'istatistik', 'statistic', 'analiz', 'analy', 'performans', 'performance', 'en çok', 'most', 'alacak', 'borç', 'aging', 'tıkla', 'click', 'arama', 'search term', 'hız', 'speed', 'vitals', 'sepet', 'cart'),
         ),
         'site' => ws_ai_reads_group(),
@@ -7299,7 +7286,7 @@ function ws_ai_load_tools_tool($left, $groups = null)
     $named = array();
 
     foreach ($left as $key => $names) {
-        $named[] = implode(', ', $names) . ' (' . $groups[$key]['about'] . ')';
+        $named[] = implode(', ', $names) . (($groups[$key]['about'] !== '') ? ' (' . $groups[$key]['about'] . ')' : '');
     }
 
     return array('type' => 'function', 'function' => array(
@@ -7769,7 +7756,9 @@ function ws_ai_tool_run($row, &$state, $name, $args)
             $query = trim(mb_substr((string) ($args['query'] ?? ''), 0, 100));
 
             if (($type !== 'all') && ($type !== 'user') && !isset($readable[$type])) {
-                return array('error' => 'Records of that kind cannot be read here.');
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_everyday_words.php');
+
+                return array('error' => ws_ai_kind_not_read($type, $asker));
             }
 
             if (($type === 'all') && (pg_search_text_length($query) < 2)) {
@@ -7884,7 +7873,9 @@ function ws_ai_tool_run($row, &$state, $name, $args)
             $type = strtolower(trim((string) ($args['type'] ?? '')));
 
             if (!isset($readable[$type])) {
-                return array('error' => 'Records of that kind cannot be read here.');
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_everyday_words.php');
+
+                return array('error' => ws_ai_kind_not_read($type, $asker));
             }
 
             // What an answer leaves out is named (ai_record_note.php).

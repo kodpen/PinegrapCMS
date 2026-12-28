@@ -4,7 +4,7 @@ description: A flow's assistant on a server that draws no canvas (no Imagick) or
 ---
 
 ## What is a job offered where the server draws nothing?
-- Free photos alone (`find_photos`), its description ending with the real reason: the drawing tools are left out, as nobody's browser stands behind a job. `ws_assist_making_tools()` asks `ws_assist_making_closed()`, which reads `pg_image_draw_can()` (once a request).
+- Free photos (`find_photos`) and documents (`write_document`, which draws nothing), the first's description ending with the real reason: the drawing tools are left out, as nobody's browser stands behind a job. `ws_assist_making_tools()` asks `ws_assist_making_closed()`, which reads `pg_image_draw_can()` (once a request).
 - Before (#22271) the job had every drawing tool and spent its run on refusals that advised another font: 342,173 tokens in one run, nothing made.
 - Reasons: no Imagick, an Imagick that draws wrongly, or drawing paused for up to a day after a drawing that did not finish. A drawing tool called all the same is answered with the reason and counts nothing.
 - `load_tools` names only tools the job really has (`ws_assist_reading_pick()`).
@@ -14,7 +14,7 @@ description: A flow's assistant on a server that draws no canvas (no Imagick) or
 - Words: the group `make` of `ws_assist_reading_groups()` without its photo words. Other wordings are covered by the tool's description.
 
 ## What does the Permissions tab say?
-- Under "Pictures and designs": "This server cannot make pictures or designs. The assistant can only use free photos.", or that it is paused and tries again within a day. Key `makes_closed` of `ws_assist_areas_offer()`; '' where the server draws. The level can still be chosen: the server may be mended later.
+- Under "Pictures and designs": "This server cannot make pictures or designs. The assistant can only use free photos and write documents.", or that it is paused and tries again within a day. Key `makes_closed` of `ws_assist_areas_offer()`; '' where the server draws. The level can still be chosen: the server may be mended later.
 
 ## What does a refusal name where the server draws some parts?
 - `ws_assist_making_undrawn()` names the layer (id, type, name, first words) and the part, found by planning one layer at a time with `pg_image_draw_plan()`.

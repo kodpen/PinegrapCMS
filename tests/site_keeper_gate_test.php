@@ -305,15 +305,15 @@ function test_site_keeper_gate_every_tool_is_held_or_not_given()
 	$source = pg_test_function_source('ws_assist_tool_run');
 	pg_assert_same(1, preg_match('/^    switch \(\$name\) \{$(.*)^    \}$/ms', $source, $switch));
 	preg_match_all('/case \'([a-z_]+)\':/', $switch[1], $cases);
-	$tools = array_unique(array_merge($cases[1], ws_assist_making_names(), array_keys(ws_assist_design_tool_kinds()), ws_assist_live_names()));
+	$tools = array_unique(array_merge($cases[1], ws_assist_making_names(), array_keys(ws_assist_design_tool_kinds()), ws_assist_live_names(), ws_assist_work_names()));
 	preg_match_all('/return (ws_assist_[a-z]+_run)\(/', substr($source, 0, strpos($source, 'switch ($name)')), $handed);
-	pg_assert_same(array('ws_assist_making_run', 'ws_assist_design_run', 'ws_assist_live_run'), $handed[1], 'who else runs tools: their names belong in the list above');
+	pg_assert_same(array('ws_assist_making_run', 'ws_assist_design_run', 'ws_assist_live_run', 'ws_assist_work_run'), $handed[1], 'who else runs tools: their names belong in the list above');
 	sort($tools);
 
 	// Each asks the gate itself, or ends in a tool that does; the last is
 	// held to the duty's own addresses and tools.
 	$held = array('draw_3d', 'draw_canvas', 'draw_picture', 'edit_canvas', 'find_photos', 'find_post_homes', 'mark_checks', 'propose_change', 'propose_form', 'propose_page', 'propose_page_text', 'propose_record',
-		'read_3d_guide', 'read_canvas', 'read_file', 'read_flow', 'read_flow_runs', 'read_module', 'read_outside_source', 'read_posts', 'read_record', 'read_report', 'read_site', 'read_watch', 'search_records', 'view_image', 'write_translation');
+		'read_3d_guide', 'read_canvas', 'read_file', 'read_flow', 'read_flow_runs', 'read_module', 'read_outside_source', 'read_posts', 'read_record', 'read_report', 'read_site', 'read_watch', 'search_records', 'view_image', 'write_translation', 'write_document', 'draft_post');
 	// A page's design asks the gate by its own area (ws_assist_design_run()).
 	$held = array_merge($held, array('read_page', 'find_components', 'find_collections', 'read_recipe', 'check_design', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css',
 		'page_rewrite', 'page_details', 'replace_text_many', 'place_component', 'bind_list', 'place_photo', 'draw_illustration', 'read_live_page', 'make_live_page', 'edit_live_page'));

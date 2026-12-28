@@ -213,7 +213,7 @@ function ws_assist_checks_card($card, $job, $items, $changes)
     $by_title = array();
 
     foreach ((array) $changes as $change) {
-        $by_change[(int) $change['id']] = ws_assist_item_type((string) $change['record_type']) . ':' . (int) $change['record_id'];
+        $by_change[(int) $change['id']] = ws_assist_change_item($change, $items);
     }
 
     foreach ((array) $items as $item) {

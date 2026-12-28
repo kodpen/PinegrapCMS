@@ -871,6 +871,19 @@ function ws_scheduled_draft_ai_offered($row, $asker)
 }
 
 /**
+ * The tool propose_scheduled_action.
+ *
+ * @param callable $tool (name, description, properties, required)
+ * @return array
+ */
+function ws_scheduled_draft_ai_tool($tool)
+{
+    return $tool('propose_scheduled_action', 'Draft a scheduled action, only when the request asks for something to be done later on its own, again and again, or whenever something happens. It is drafted from the sentence as a flow and waits under your answer; the person who asked opens it on the Flows canvas and publishes it. Such a request reads like "every Monday at 9...", "when a task moves to Waiting..." or "remind the team tomorrow at 10": a scheduled action, not a task. Call it once for each action (at most ' . WS_SCHEDULED_DRAFT_PER_ANSWER . ') with the request as one complete sentence. Never write that it is scheduled or set up.', array(
+        'sentence' => array('type' => 'string', 'description' => 'What the scheduled action does, as one complete sentence in the language of the request: when it runs (a time and how often, or what happens) and what it does, with the channel, the people and the e-mail addresses the request names, and an amount with its currency exactly as the person wrote it.'),
+    ), array('sentence'));
+}
+
+/**
  * The model asks for a scheduled action: the sentence waits for a call of
  * its own (ws_scheduled_draft_ai_step()), which the next step makes before
  * the conversation goes on. Nothing is drafted here.
@@ -895,7 +908,7 @@ function ws_scheduled_draft_ai_propose($row, &$state, $args)
     }
 
     // The draft takes a model call of its own, and the answer one more.
-    if ((int) ($row['ai_steps'] ?? 0) - (int) ($state['aside_turns'] ?? 0) > WS_AI_MAX_STEPS - 3) {
+    if ((int) ($row['ai_steps'] ?? 0) > ws_ai_request_turns($row, $state) - 3) {
         return array('error' => 'There is no time left to draft it. Answer that it can be built by hand as a flow on the Flows canvas.');
     }
 
