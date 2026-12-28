@@ -352,7 +352,7 @@ function api_app_drawer_view($parts) {
 
 		<div class="dialog-body tab-content">
 
-			' . api_app_drawer_overview_html($parts['fields_script']) . '
+			' . api_app_drawer_overview_html($parts['fields_script'], isset($parts['rate_note']) ? $parts['rate_note'] : '') . '
 
 			<div class="tab-pane fade" id="d_connect" role="tabpanel" aria-labelledby="d_connect_label">
 				<div class="pg-text-meta mb-2">' . lang('How will you connect?') . '</div>
@@ -427,7 +427,7 @@ function api_app_drawer_view($parts) {
 // The General tab: the facts (the figure cards' compact form), the details, the switch and the key, a
 // summary that leads to the other tabs with Advanced folded in it, and the
 // danger rows at the foot.
-function api_app_drawer_overview_html($fields_script) {
+function api_app_drawer_overview_html($fields_script, $rate_note = '') {
 
 	$fact = function ($id, $label) {
 		return '<div class="pg-card pg-figure"><div class="pg-figure-label">' . h($label) . '</div><b class="pg-figure-value text-wrap" id="' . $id . '"></b></div>';
@@ -501,7 +501,7 @@ function api_app_drawer_overview_html($fields_script) {
 						'tone' => 'pg-tone-gray',
 						'line' => lang('IP list, end date and rate limit'),
 						'pill' => null,
-						'html' => api_app_drawer_advanced_html($fields_script)
+						'html' => api_app_drawer_advanced_html($fields_script, $rate_note)
 					), false) . '
 				</div>
 
@@ -533,7 +533,7 @@ function api_app_drawer_overview_html($fields_script) {
 }
 
 // Advanced, folded in the summary: the IP list, the end date, the rate limit.
-function api_app_drawer_advanced_html($fields_script) {
+function api_app_drawer_advanced_html($fields_script, $rate_note = '') {
 
 	return '
 						<div class="form-field mb-5">
@@ -553,7 +553,7 @@ function api_app_drawer_advanced_html($fields_script) {
 							<div class="col-12 sm:col-6 form-field">
 								<label class="form-label pg-field-label" for="d_rate">' . lang('Requests per minute') . '</label>
 								<input type="number" class="form-control form-control-sm" name="rate_limit_per_min" id="d_rate" min="1" max="6000">
-								<div class="form-text">' . lang('When an application asks for more than this in one minute, the rest of that minute is refused and it is told how long to wait.') . '</div>
+								<div class="form-text">' . lang('When an application asks for more than this in one minute, the rest of that minute is refused and it is told how long to wait.') . '</div>' . $rate_note . '
 							</div>
 						</div>';
 
