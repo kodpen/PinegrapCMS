@@ -31,10 +31,10 @@ function _explorer_artifacts_run($ready, $rows, $answer)
 	return pg_test_php_run('define("PG_FUNCTIONS_DIR", $pg_dir);
 		$pdo = new PDO("sqlite::memory:");
 		$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-		$pdo->exec("CREATE TABLE files (id INTEGER)");
-		$pdo->exec("CREATE TABLE file_versions (file_id INTEGER, version_no INTEGER, format TEXT, source TEXT, artifact INTEGER)");
-		$pdo->exec("INSERT INTO files VALUES (1), (2), (3), (4), (5), (6)");
-		foreach (' . var_export($rows, true) . ' as $row) { $pdo->prepare("INSERT INTO file_versions VALUES (?, ?, ?, ?, ?)")->execute($row); }
+		$pdo->exec("CREATE TABLE files (id INTEGER, size INTEGER)");
+		$pdo->exec("CREATE TABLE file_versions (file_id INTEGER, version_no INTEGER, format TEXT, source TEXT, artifact INTEGER, size INTEGER)");
+		$pdo->exec("INSERT INTO files VALUES (1, 100), (2, 100), (3, 100), (4, 100), (5, 100), (6, 100)");
+		foreach (' . var_export($rows, true) . ' as $row) { $pdo->prepare("INSERT INTO file_versions VALUES (?, ?, ?, ?, ?, ?)")->execute(array_pad($row, 6, 100)); }
 		$queries = 0;
 		function pg_schema_has($table, $column) { return ' . var_export($ready, true) . ' && ($table . "." . $column === "file_versions.artifact"); }
 		function escape($value) { return str_replace("\'", "\'\'", (string) $value); }
@@ -95,6 +95,23 @@ function test_explorer_artifacts_newest_version_decides()
 		'one' => array(array('kind' => 'picture', 'versions' => 2), $none, $none, array('kind' => 'presentation', 'versions' => 3), $none, $none),
 		'queries' => 1,
 	), $found, 'the newest marked 1 is an artifact, a newer unmarked one ends it, 2 is no mark; one query for every file');
+}
+
+// Rotated, optimized or written over outside the canvas: the file no longer
+// holds its newest version and opens flat, so it is no artifact any more.
+function test_explorer_artifacts_a_file_changed_outside_is_none()
+{
+	$rows = array(array(1, 1, 'png', 'new', 1), array(2, 1, 'png', 'new', 1, 90), array(3, 1, 'png', 'new', 1, 90), array(3, 2, 'png', 'restore', 1));
+	$found = _explorer_artifacts_run(true, $rows, '
+		$ids = array();
+		foreach (db_items("SELECT files.id FROM files WHERE " . pg_artifacts_where_sql("files.id") . " ORDER BY files.id") as $row) { $ids[] = (int) $row["id"]; }
+		echo json_encode(array("ids" => $ids, "map" => array_keys(pg_artifacts_map()), "kinds" => array_keys(pg_artifact_kinds_of(array(1, 2, 3)))));');
+
+	if ($found === null) {
+		return;
+	}
+
+	pg_assert_same(array('ids' => array(1, 3), 'map' => array(1, 3), 'kinds' => array(1, 3)), $found, 'in the list, on a row and over the API alike; a version put back makes it one again');
 }
 
 // One kind of a list, and the kinds of the files of one page.

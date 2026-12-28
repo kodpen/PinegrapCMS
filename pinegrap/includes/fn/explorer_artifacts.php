@@ -63,10 +63,14 @@ function pg_artifact_kind($format, $source = '')
 // The rows of the versions that make their file an artifact: marked, and with
 // no newer version of the same file. Read through idx_artifact, each file's
 // newest looked up in idx_file_version; a MAX() over the table would sort it.
+// A file rotated, optimized or written over outside the canvas gets no
+// version: its size tells that it no longer holds the newest one, whose
+// layers the canvas then does not open.
 // Only 1 is the mark: a paused upgrade leaves 2 on rows it read as none.
 function pg_artifacts_from_sql()
 {
     return "FROM file_versions artifact_version
+        INNER JOIN files artifact_file ON artifact_file.id = artifact_version.file_id AND artifact_file.size = artifact_version.size
         WHERE artifact_version.artifact = 1
         AND NOT EXISTS (
             SELECT 1 FROM file_versions newer_version
