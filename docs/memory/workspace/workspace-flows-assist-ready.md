@@ -17,7 +17,7 @@ description: "Ready instructions" over the assist box's instruction and the nine
 - Category `assist` "Ready flows with an assistant" (`ws_flow_template_categories()`). None while `assist` is null: no jobs' tables, the site's jobs off or its highest level "Reads", a role the site leaves out, or no assistant the person may use (Pinegrap AI first).
 - `assist_blog_upkeep` Daily blog upkeep: working days 09:00, the first collection with review dates (`review_due`), Blog and collection records; a summary e-mail (a notify when the person has no address) on Made changes.
 - `assist_translations` Complete missing translations: Mondays 09:00, Pages with "Translation missing"; only while the site has a target language.
-- `assist_translate_announce` Translate and announce a new post: daily 10:00, a collection with "Changed since the last look" and "Translation missing"; on Made changes a post "New on the blog: …titles" to the channel.
+- `assist_translate_announce` Translate and announce a new post: daily 10:00, a collection with "New since the flow was published" and "Translation missing"; on Made changes "New on the blog: …titles" goes to the channel.
 - `assist_seo_weekly` Weekly SEO correction: Mondays 10:00, Pages with SEO problems, Page information.
 - `assist_comment_replies` Reply drafts for comments: hourly, Comments "Unanswered".
 - `assist_not_found` Addresses not found: Mondays 11:00, "Asked for at least N times", Redirects.
