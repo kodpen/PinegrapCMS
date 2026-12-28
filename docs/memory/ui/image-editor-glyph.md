@@ -12,7 +12,7 @@ module: image_editor
 
 ## What is a glyph layer?
 - `{ type: 'glyph', set: 'bi'|'emoji', code, color, x, y, w, h, rot, opacity }`: an icon's `code` is its code point, an emoji's the emoji itself. `M.glyphText(l)` gives the characters, `M.glyphSize(l)` the font size (the box's shorter side, so a stretched box keeps the glyph's shape).
-- The stage (`node`, SVG text, `dominant-baseline: central`) and the save (`paint`, `fillText`, `textBaseline: middle`) draw the same character in the middle of the box. Upright under a turn or flip (`UPRIGHT` in the model).
+- The stage (`node`, SVG text) and the save (`paint`, `fillText`) draw the same character in the middle of the box, on the letter line `X.letterDrop()` gives both (`image-editor-sticker.md`). Upright under a turn or flip (`UPRIGHT` in the model).
 - The server does not read layer types: a glyph reaches it only drawn into the overlay.
 
 ## How is a placed one changed?

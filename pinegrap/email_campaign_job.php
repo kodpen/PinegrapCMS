@@ -100,6 +100,9 @@ db(
             NOT " . pg_abandoned_order_lines_sql(pg_order_item_active_sql()) . "
         )");
 
+// So are those whose cart holds only places on a date called off, over or full.
+pg_abandoned_order_mails_close_lapsed();
+
 // A bulk campaign goes with the right of the person who scheduled it; without
 // it the campaign waits for a person. While a right cannot be read nothing is
 // sent, and the next run asks again.

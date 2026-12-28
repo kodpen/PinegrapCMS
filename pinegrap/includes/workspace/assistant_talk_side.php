@@ -276,5 +276,6 @@ function ws_talk_side_js_strings()
         // talk with the record's tag (assets/js/workspace_ref_drag.js).
         'as_ask'   => lang('Ask the assistant'),
         'as_drop'  => lang('Drop to talk about it'),
+        'as_left'  => lang('Left out: {var:1}. A box takes {var:2} records at a time.'),
     );
 }

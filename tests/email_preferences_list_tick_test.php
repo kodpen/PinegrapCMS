@@ -183,3 +183,35 @@ function test_every_door_takes_the_decision()
 		pg_assert_contains('pg_email_preferences_script(', $read($file), $file);
 	}
 }
+
+// A list without a text leaves no line of its own, in a tree that holds the
+// token with no condition too; anything else in the row stays.
+function test_list_without_a_text_leaves_no_line()
+{
+	require_once PG_FUNCTIONS_DIR . '/includes/fn/widgets_account.php';
+
+	$row = array('type' => 'root', 'children' => array(array('type' => 'semantic', 'props' => array('tag' => 'div'), 'children' => array(
+		array('type' => 'semantic', 'props' => array('text' => 'List name', '_bindings' => array('text' => '__group_name'))),
+		array('type' => 'content', 'props' => array('text' => 'List description', '_bindings' => array('text' => '__group_description'))),
+		array('type' => 'content', 'props' => array('text' => ' ^^__group_description^^ ')),
+		array('type' => 'content', 'props' => array('text' => 'About: ^^__group_description^^')),
+	))));
+
+	_pg_email_preferences_drop_text($row);
+
+	pg_assert_same(array('List name', 'About: ^^__group_description^^'), array_map(function ($node) {
+		return $node['props']['text'];
+	}, $row['children'][0]['children']));
+}
+
+function test_list_text_is_read_and_escaped_on_both_pages()
+{
+	$widget = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_account.php');
+
+	pg_assert_contains("'__group_description' => h(\$text)", $widget);
+	pg_assert_contains("array('group_has_description' => \$text !== '') + \$vis", $widget);
+
+	foreach (array('email_preferences', 'email_preferences_system') as $layout) {
+		pg_assert_contains("- <?=h(\$contact_group['description'])?>", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/templates/' . $layout . '.php'), $layout);
+	}
+}

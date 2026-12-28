@@ -134,6 +134,7 @@ function get_email_preferences($properties = array()) {
         "SELECT
             id,
             name,
+            description,
             email_subscription_type
         FROM contact_groups
         WHERE email_subscription = '1'
@@ -150,11 +151,10 @@ function get_email_preferences($properties = array()) {
             continue;
         }
 
-        // The pass over the finished page does not find the name as a text.
-        // The description is the site owner's own note, so the page shows
-        // none; a site's own layout may still ask for it.
+        // The layouts print the name and the description in one line, which
+        // the pass over the finished page does not find as a text.
         $contact_groups[$key]['name'] = pg_tr_data_text((string) $contact_group['name']);
-        $contact_groups[$key]['description'] = '';
+        $contact_groups[$key]['description'] = pg_tr_data_text(trim((string) $contact_group['description']));
 
         // Until the form is submitted, a list is ticked while its mail reaches
         // the person.

@@ -55,6 +55,8 @@ function site_keeper_look_after_run($world = array(), $mend = true, $again = fal
 			function ws_assist_log($id, $kind, $values) { S::$did[] = $values["state"]; }
 			function ws_keeper_look($change, $kind) { S::$did[] = "open"; $look = array_shift(S::$w["looks"]); if ($look === "throws") { throw new \Exception("x"); } return $look; }
 			function ws_keeper_look_hand($job, $change, $kind) { return S::$w["hand"]; }
+			function ws_keeper_look_hosts() { return \ws_keeper_look_hosts(); }
+			function ws_keeper_look_told_today($id, $why) { return !empty(S::$w["told"]); }
 			function ws_keeper_look_mends($job) { return S::$w["mends"]; }
 			function ws_keeper_look_back($job, $change, $kind) { S::$did[] = "undo"; return S::$w["back"]; }
 			function ws_keeper_look_tell($job, $change, $state, $faults) { S::$did[] = "tell"; }
@@ -97,7 +99,7 @@ function test_site_keeper_look_after_a_page_in_order_stays()
 	$run = site_keeper_look_after_run(array('looks' => array(site_keeper_look_after_found('fine'))));
 
 	pg_assert_same(false, $run['goes_on']);
-	pg_assert_same('open fine', $run['did']);
+	pg_assert_same('open fine tell', $run['did']);
 	pg_assert_same('', site_keeper_look_after_run(array('looks' => array(site_keeper_look_after_found('fine')), 'actor' => 3))['did']);
 }
 
@@ -118,7 +120,7 @@ function test_site_keeper_look_after_mends_once_and_takes_back()
 
 	site_keeper_look_after_run(array('looks' => array($broken)));
 	$mended = site_keeper_look_after_run(array('looks' => array(site_keeper_look_after_found('fine'))), true, true);
-	pg_assert_same('open fine', $mended['did'], 'mended: it stays');
+	pg_assert_same('open fine tell', $mended['did'], 'mended: it stays');
 }
 
 // A ceiling, a pause, a time-out, a run that failed, an outside agent: no
@@ -171,9 +173,9 @@ function test_site_keeper_look_after_undone_while_it_was_mended()
 
 function test_site_keeper_look_after_what_cannot_be_seen_is_left()
 {
-	pg_assert_same('open unseen', site_keeper_look_after_run(array('looks' => array(site_keeper_look_after_found('unseen', array(), 'shut'))))['did']);
+	pg_assert_same('open unseen tell', site_keeper_look_after_run(array('looks' => array(site_keeper_look_after_found('unseen', array(), 'shut'))))['did']);
 	$run = site_keeper_look_after_run(array('looks' => array('throws')));
-	pg_assert_same('open unseen', $run['did'], 'a look that failed ends nothing');
+	pg_assert_same('open unseen tell', $run['did'], 'a look that failed ends nothing');
 	pg_assert_same('unreachable', $run['looks'][95]['why']);
 }
 
@@ -220,11 +222,115 @@ function test_site_keeper_look_after_what_a_page_is_read_for()
 function test_site_keeper_look_after_an_answer_is_judged()
 {
 	foreach (array(200 => 'shown', 302 => 'moved', 401 => 'shut', 403 => 'shut', 404 => 'broken', 410 => 'broken', 500 => 'broken', 429 => 'busy', 503 => 'busy', 0 => 'unreachable') as $status => $verdict) {
-		pg_assert_same($verdict, ws_keeper_look_verdict(array('status' => $status, 'errno' => 0)), (string) $status);
+		pg_assert_same($verdict, ws_keeper_look_verdict(array('status' => $status, 'errno' => 0), true), (string) $status);
 	}
 
-	pg_assert_same('busy', ws_keeper_look_verdict(array('status' => 0, 'errno' => 28)), 'no answer in time');
-	pg_assert_same('shown', ws_keeper_look_verdict(array('status' => 0, 'errno' => 23, 'capped_status' => 200)), 'a page longer than is read');
+	pg_assert_same('busy', ws_keeper_look_verdict(array('status' => 0, 'errno' => 28), false), 'no answer in time');
+	pg_assert_same('shown', ws_keeper_look_verdict(array('status' => 0, 'errno' => 23, 'capped_status' => 200), true), 'a page longer than is read');
+}
+
+// What stands before the site, or another site under its name, answers without
+// the site's signature: it never says that a page is broken, or in order.
+function test_site_keeper_look_after_an_answer_the_site_did_not_give()
+{
+	foreach (array(200 => 'stranger', 404 => 'stranger', 410 => 'stranger', 500 => 'busy', 508 => 'busy', 520 => 'busy', 524 => 'busy', 503 => 'busy', 401 => 'door', 403 => 'door', 407 => 'door', 301 => 'moved') as $status => $verdict) {
+		pg_assert_same($verdict, ws_keeper_look_verdict(array('status' => $status, 'errno' => 0), false), (string) $status);
+	}
+
+	pg_assert_same(false, ws_keeper_look_picture_gone(array('status' => 404), false));
+	pg_assert_same(true, ws_keeper_look_picture_gone(array('status' => 404), true));
+
+	foreach (array('stranger', 'door', 'busy', 'keyless') as $why) {
+		pg_assert_same(true, (ws_keeper_look_why_said($why) !== '') && in_array($why, ws_keeper_look_hosts(), true), $why);
+	}
+}
+
+/**
+ * ws_keeper_look() as it stands in the source over a site of answers: address
+ * => the verdicts it gives, in order.
+ */
+function site_keeper_look_after_look($answers, $languages = array(), $key = 'key')
+{
+	if (!function_exists('PgKeeperLookOneTest\ws_keeper_look')) {
+		eval('namespace PgKeeperLookOneTest; class S { public static $answers; public static $asked; public static $languages; public static $key; } const URL_SCHEME = "https://"; const HOSTNAME_SETTING = "a.test"; const PATH = "/"; '
+			. str_replace(array("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_after_look.php');", "require_once(PG_FUNCTIONS_DIR . '/includes/fn/own_look.php');"), '', pg_test_function_source('ws_keeper_look')) . pg_test_function_source('ws_keeper_look_open_twice') . pg_test_function_source('ws_keeper_look_language_down') . '
+			function pg_maintenance_active() { return false; }
+			function pg_own_look_key() { return S::$key; }
+			function sleep($n) {}
+			function ws_keeper_look_address($change, $kind) { return array("url" => "https://a.test/one", "why" => ""); }
+			function ws_keeper_look_open($url) { S::$asked[] = $url; $of = S::$answers[$url] ?? array("shown"); $at = count(array_keys(S::$asked, $url)) - 1; $said = explode(" ", $of[min($at, count($of) - 1)]); return array("verdict" => $said[0], "status" => (int) ($said[1] ?? 200), "html" => $url, "url" => $url); }
+			function ws_keeper_look_read($html, $url) { return array("empty" => false, "pictures" => array(), "languages" => ($html === "https://a.test/") ? array("de" => "https://a.test/de/") : S::$languages); }
+			function ws_keeper_look_pictures($a, $b, $c) { return array(); }
+			function ws_keeper_look_fault($code, $about = "", $n = 1) { return \ws_keeper_look_fault($code, $about, $n); }
+			function ws_keeper_look_checked($a) { return array(); }
+			function ws_after_look_page($a, $b, $c) { return array("faults" => array()); }');
+	}
+
+	\PgKeeperLookOneTest\S::$answers = $answers;
+	\PgKeeperLookOneTest\S::$asked = array();
+	\PgKeeperLookOneTest\S::$key = $key;
+	\PgKeeperLookOneTest\S::$languages = $languages;
+	$look = \PgKeeperLookOneTest\ws_keeper_look(array('record_id' => 1), 'page');
+
+	return array($look['state'], $look['why'], array_column($look['faults'], 'about'), count(\PgKeeperLookOneTest\S::$asked));
+}
+
+function test_site_keeper_look_after_only_the_sites_own_word_breaks_a_page()
+{
+	$one = 'https://a.test/one';
+	$home = 'https://a.test/';
+	$de = 'https://a.test/de/one';
+
+	pg_assert_same(array('unseen', 'keyless', array(), 0), site_keeper_look_after_look(array($one => array('broken 404')), array(), ''), 'no key of its own: nothing is opened');
+	pg_assert_same(array('unseen', 'stranger', array(), 1), site_keeper_look_after_look(array($one => array('stranger 404'))));
+	pg_assert_same(array('unseen', 'busy', array(), 1), site_keeper_look_after_look(array($one => array('busy 524'))));
+	pg_assert_same(array('broken', '', array('404'), 2), site_keeper_look_after_look(array($one => array('broken 404'))));
+	pg_assert_same(array('unseen', 'unreachable', array(), 2), site_keeper_look_after_look(array($one => array('broken 404'), $home => array('stranger'))), 'the home page is a cache\'s');
+	pg_assert_same(array('unseen', 'busy', array(), 2), site_keeper_look_after_look(array($one => array('broken 500', 'busy'))), 'an error once, then no answer');
+
+	// The other languages: an error is asked for twice, and one without an answer ends the asking.
+	$languages = array('de' => $de, 'fr' => 'https://a.test/fr/one');
+	pg_assert_same(array('fine', '', array(), 4), site_keeper_look_after_look(array($de => array('broken 500', 'shown')), $languages));
+	pg_assert_same(array('fine', '', array(), 2), site_keeper_look_after_look(array($de => array('busy 524')), $languages));
+	pg_assert_same(array('fine', '', array(), 3), site_keeper_look_after_look(array($de => array('stranger 404')), $languages));
+	pg_assert_same(array('broken', '', array('de'), 5), site_keeper_look_after_look(array($de => array('broken 404')), $languages));
+}
+
+function test_site_keeper_look_after_a_site_that_does_not_answer_is_asked_once_a_run()
+{
+	$owed = array();
+
+	foreach (array(5, 6, 7) as $id) {
+		$owed[] = site_keeper_look_after_change('page_publish', array('published' => true), $id);
+	}
+
+	foreach (array('busy' => 1, 'unreachable' => 1, 'stranger' => 3, 'shut' => 3) as $why => $opened) {
+		$run = site_keeper_look_after_run(array('owed' => $owed, 'looks' => array_fill(0, 3, site_keeper_look_after_found('unseen', array(), $why))));
+		pg_assert_same($opened, substr_count($run['did'], 'open'), $why);
+		pg_assert_same(3, substr_count($run['did'], 'unseen'), $why);
+		pg_assert_same(array($why, $why, $why), array_column($run['looks'], 'why'));
+		pg_assert_same(false, strpos($run['did'], 'undo'));
+	}
+
+	$run = site_keeper_look_after_run(array('told' => true, 'looks' => array(site_keeper_look_after_found('unseen', array(), 'busy'))));
+	pg_assert_same(true, $run['looks'][95]['told']);
+	$run = site_keeper_look_after_run(array('told' => true, 'looks' => array(site_keeper_look_after_found('unseen', array(), 'hidden'))));
+	pg_assert_same(false, isset($run['looks'][95]['told']), 'what lies in the record is told each time');
+}
+
+function test_site_keeper_look_after_what_the_host_hinders_is_told_once_a_day()
+{
+	$look = function ($record, $why, $state = 'unseen') {
+		return array('state' => $state, 'why' => $why, 'type' => 'form', 'record' => $record, 'faults' => array());
+	};
+	$said = ws_keeper_look_said(array($look(5, 'busy'), $look(6, 'busy'), $look(7, 'hidden')));
+	pg_assert_same(2, count($said), 'one line for the host, whatever the number');
+	pg_assert_contains('<#form:7>', $said[0]);
+	pg_assert_contains('<#form:5>, <#form:6>', $said[1]);
+	pg_assert_contains(ws_keeper_look_why_said('busy'), $said[1]);
+
+	pg_assert_same(1, count(ws_keeper_look_said(array(array('told' => true) + $look(5, 'busy'), $look(7, 'hidden')))), 'said today already');
+	pg_assert_same(array('busy'), ws_keeper_look_host_whys(array(array($look(5, 'busy'), $look(6, 'shut')), array($look(8, 'moved', 'fine'), array('told' => true) + $look(9, 'door')))));
 }
 
 function test_site_keeper_look_after_the_present_checks()

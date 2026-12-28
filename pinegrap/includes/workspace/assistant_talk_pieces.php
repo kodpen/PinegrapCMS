@@ -81,6 +81,21 @@ function ws_talk_video_frames($ms)
 }
 
 /**
+ * How long a canvas's video lasts, 0 for one that shows nothing: a canvas
+ * where nothing moves and no sound is heard, as the editor's Save animation
+ * asks it. A sound the server cannot tell of may be heard. Pure.
+ *
+ * @param array $doc the canvas document, arrays
+ * @return float ms
+ */
+function ws_talk_video_total($doc)
+{
+    $total = pg_picture_motion_total($doc);
+
+    return (pg_picture_motion_moves($doc) || (pg_picture_tr_mix_plan($doc, $total) !== array())) ? $total : 0.0;
+}
+
+/**
  * The save a video is made with, as the Artifact Canvas's Save animation
  * keeps one (edge, fps, loop, dither, sound): the board's longest edge up
  * to 1280 pixels, smaller where its frames would pass the server's bound of
@@ -396,7 +411,7 @@ function ws_talk_piece_add($user_id, $piece)
  *
  * @param int    $user_id
  * @param array  $piece
- * @param string $tool  the work list's row: piece_drawn, piece_ended or piece_failed
+ * @param string $tool  the work list's row: piece_drawn, piece_ended, piece_refused, piece_shut or piece_failed
  * @param array  $extra what the request's work file keeps of it (videos)
  * @param string $said  a sentence kept for the run's cards on a task, in place
  *                      of the work list's row
@@ -566,10 +581,10 @@ function ws_talk_video_make($asker, $row, $args)
         return array('error' => 'file is not a canvas, or it was changed outside the Artifact Canvas. Nothing was made.');
     }
 
-    $frames = ws_talk_video_frames(pg_picture_motion_total($doc));
+    $frames = ws_talk_video_frames(ws_talk_video_total($doc));
 
     if ($frames['error'] === 'still') {
-        return array('error' => 'The canvas does not move: it has one scene and no animation, so a video of it shows nothing. Nothing was made.');
+        return array('error' => 'The canvas does not move: it has one scene, no animation, no clip and no sound, so a video of it shows nothing. Nothing was made.');
     }
 
     if ($frames['error'] === 'long') {
@@ -778,7 +793,7 @@ function ws_talk_piece_video_keep($user_id, $piece, $path)
     // The channel was closed, the asker left it or the answer was deleted
     // meanwhile: the piece ends here, and no tab is left to draw it again.
     if (!$task && !ws_ai_made_may_keep($user_id, $piece)) {
-        ws_talk_piece_close($user_id, $piece, 'piece_ended');
+        ws_talk_piece_close($user_id, $piece, 'piece_shut');
 
         return true;
     }
@@ -832,7 +847,7 @@ function ws_talk_pieces_since($pieces, $channel_id)
         return $pieces;
     }
 
-    $since = array_map('intval', (array) db_values("SELECT id FROM ws_ai_requests WHERE message_id > '" . $floor . "' AND id IN ("
+    $since = array_map('intval', (array) db_values("SELECT id FROM ws_ai_requests WHERE (message_id > '" . $floor . "' OR (note_id > 0 AND reply_message_id > '" . $floor . "')) AND id IN ("
         . implode(',', array_map('intval', array_column($pieces, 'request'))) . ")"));
 
     return array_filter($pieces, function ($piece) use ($since) {
@@ -1029,6 +1044,18 @@ function ws_talk_piece_open($user_id, $id)
 }
 
 /**
+ * Whether a piece is the picture of a canvas that is kept already, blank
+ * until it is drawn. Pure.
+ *
+ * @param array $piece
+ * @return bool
+ */
+function ws_talk_piece_of_canvas($piece)
+{
+    return ((string) ($piece['kind'] ?? '') === 'picture') && ((int) ($piece['file_id'] ?? 0) > 0);
+}
+
+/**
  * A picture a tab drew, taken as the Studio takes one
  * (pg_design_ai_picture_take()): the file's newest version still the one
  * asked for, still pending.
@@ -1080,7 +1107,7 @@ function ws_talk_piece_picture_take($user, $id, $picture)
     $channel = ws_channel((int) $piece['channel']);
 
     if (!$task && !ws_ai_made_may_keep((int) $user['id'], $piece)) {
-        ws_talk_piece_close((int) $user['id'], $piece, 'piece_ended');
+        ws_talk_piece_close((int) $user['id'], $piece, 'piece_shut');
 
         return array('ok' => false, 'error' => lang('You cannot post in that channel.'));
     }

@@ -281,7 +281,7 @@ return array(
     'contact_groups' => array(
         'newsletter' => array(
             'name'         => lang('Wedding Newsletter'),
-            'description'  => lang('The addresses left on the newsletter form of the wedding planner.'),
+            'description'  => lang('Our news by e-mail. You can leave this list at any time.'),
             'subscription' => true,
         ),
     ),

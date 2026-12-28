@@ -230,7 +230,7 @@ function pg_record_give_write(array $record, array $account)
     }
 
     // Its public threads were seen to at the send, when it had no account.
-    return pg_record_sender_follow($form_id, (int) $record['page_id']) ? 'given' : 'failed';
+    return (pg_record_likes_forget_own($form_id) && pg_record_sender_follow($form_id, (int) $record['page_id'])) ? 'given' : 'failed';
 }
 
 /**

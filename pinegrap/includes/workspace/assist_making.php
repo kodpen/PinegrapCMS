@@ -556,7 +556,7 @@ function ws_assist_making_run($row, &$state, $job, $name, $args)
     if (!empty($job['trial'])) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_trial.php');
 
-        return ws_assist_trial_held($job, $name, $args, $state);
+        return ws_assist_trial_made($state, $job, $name, $args) ?? ws_assist_trial_held($job, $name, $args, $state);
     }
 
     // A design changed is no new thing: only the tokens hold it.
@@ -645,6 +645,36 @@ function ws_assist_made_room($job, $config, $list)
     }
 
     return max(0, (int) ws_assist_job_settings($job)['made_max'] - $others);
+}
+
+/**
+ * "Made things a run" in a trial, which makes nothing: each new thing takes a
+ * place in the conversation, so the trial is stopped where a run would be.
+ * The same thing asked again takes none, nor does a change of one.
+ *
+ * @param array  $state by reference: trial_made, made_logged
+ * @param array  $job
+ * @param string $name  the tool
+ * @param array  $args
+ * @return array|null error, null while there is room
+ */
+function ws_assist_trial_made(&$state, $job, $name, $args)
+{
+    if (($name === 'edit_canvas') || (($name === 'draw_3d') && is_scalar($args['made'] ?? null) && (trim((string) $args['made']) !== ''))) {
+        return null;
+    }
+
+    $had = (array) ($state['trial_made'] ?? array());
+    $key = sha1($name . "\n" . json_encode($args));
+    $refusal = ws_assist_made_refusal(count($had), ws_assist_job_settings($job)['made_max'], false, 0, 0);
+
+    if (!isset($had[$key]) && ($refusal['why'] !== '')) {
+        return ws_assist_made_stop($state, $job, $refusal);
+    }
+
+    $state['trial_made'] = array($key => 1) + $had;
+
+    return null;
 }
 
 /**

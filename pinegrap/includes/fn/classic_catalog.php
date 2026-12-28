@@ -182,6 +182,69 @@ function pg_catalog_chosen_product_id(array $products, array $chosen)
 }
 
 /**
+ * The catalog page of a classic product page: the row of the page that names
+ * it as its detail page, or the same keys empty where none does. A site's own
+ * layout file prints its id too. Pure.
+ *
+ * @param mixed $row id, name, product_group_id; null or false without one
+ * @return array
+ */
+function pg_catalog_detail_shop_page($row)
+{
+    return (is_array($row) ? $row : array()) + array('id' => null, 'name' => null, 'product_group_id' => null);
+}
+
+/**
+ * The place and the default option of an attribute in a product group's own
+ * list. One the products carry and the group does not list comes after the
+ * others and has no default. Pure.
+ *
+ * @param array $listed the group's rows by attribute id
+ * @param int   $attribute_id
+ * @return array sort_order, default_option_id
+ */
+function pg_catalog_group_attribute(array $listed, $attribute_id)
+{
+    return array(
+        'sort_order'        => $listed[$attribute_id]['sort_order'] ?? 9999999,
+        'default_option_id' => $listed[$attribute_id]['default_option_id'] ?? 0,
+    );
+}
+
+/**
+ * A drawn product page without the search form of a catalog page it does not
+ * have: the form whose field would carry that page's id and is named "_query"
+ * without one. Plain string searches find the form's ends, as a pattern over
+ * a long page could reach the limit of the engine. Pure.
+ *
+ * @param string $html
+ * @return string
+ */
+function pg_catalog_detail_without_search($html)
+{
+    $from = 0;
+
+    while (preg_match('/\sname\s*=\s*["\']_query["\']/', $html, $field, PREG_OFFSET_CAPTURE, $from)) {
+        $at = $field[0][1];
+        $from = $at + strlen($field[0][0]);
+        $before = substr($html, 0, $at);
+        $open = strripos($before, '<form');
+        $close = stripos($html, '</form', $from);
+        $end = ($close !== false) ? strpos($html, '>', $close) : false;
+
+        // A field outside every form stays.
+        if (($open === false) || ($end === false) || (stripos($before, '</form', $open) !== false)) {
+            continue;
+        }
+
+        $html = substr($html, 0, $open) . substr($html, $end + 1);
+        $from = $open;
+    }
+
+    return $html;
+}
+
+/**
  * The product the options of a posted add to cart form stand for
  * (attribute_<id>=<option id>), read from the product set the form's page
  * shows. The page's script fills product_id from them; a browser without
