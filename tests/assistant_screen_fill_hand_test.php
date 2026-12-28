@@ -198,3 +198,33 @@ function test_assistant_screen_fill_hand_undo_off_the_screen()
 	pg_assert_same(array('old', 'b0'), $got['now']);
 	pg_assert_true(substr($got['card'], -strlen('STUCK gone')) === 'STUCK gone', 'only what is no longer on the page: ' . $got['card']);
 }
+
+// Undo works however many lines were sent since; one that can put nothing
+// back (another record is in the form) says so and still names what was
+// filled.
+function test_assistant_screen_fill_hand_undo_later()
+{
+	$got = assistant_screen_fill_hand_test_node('
+		const a = P.field("a", "old");
+		let item = P.fill(P.look(), [["a", "AI"]]);
+		await P.done(item);
+		for (let n = 0; n < 15; n++) { P.look(); }
+		const out = {card: await P.undo(item), now: a.value};
+		item = P.fill(P.look(), [["a", "AI"]]);
+		await P.done(item);
+		P.form.childNodes[0].value = "6";
+		out.other = await P.undo(item);
+		out.still = a.value;
+		out.said = item.said.map((one) => one.state);
+		return out;');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same('old', $got['now']);
+	pg_assert_same('FILLED 1a: old → AIUNDONE', $got['card']);
+	pg_assert_same('AI', $got['still']);
+	pg_assert_same('FILLED 1a: old → AIUNSAVED · UndoSTUCK a', $got['other']);
+	pg_assert_same(array('done', 'done'), $got['said']);
+}

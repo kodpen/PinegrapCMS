@@ -1738,7 +1738,8 @@
             Object.keys(now).forEach(function (key) {
                 look.els[key] = now[key].el;
             });
-            job.els = look.els;
+            // Undo needs it when the looks kept have long moved on.
+            job.look = look;
             job.before = before;
             job.after = snapshot(now);
             job.labels = {};
@@ -1811,7 +1812,7 @@
     // it changed that stand on a part the person has left since (a tab, a
     // folded part), which are still saved with the form.
     function filled(job) {
-        var now = known(job.column, job.els);
+        var now = known(job.column, job.look.els);
 
         Object.keys(job.refs).forEach(function (key) {
             if (!now[key] && job.refs[key].el.isConnected) {
@@ -1827,7 +1828,6 @@
     function undo(job) {
         var column = job.column;
         var refs = filled(job);
-        var look = looks[job.fill.look];
         var mine = job.rows.map(function (row) {
             return row.key;
         }).concat(job.also);
@@ -1835,8 +1835,10 @@
             return mine.indexOf(key) >= 0;
         });
 
-        if (refused(job.fill, look, refs)) {
-            job.state = "away";
+        job.stuck = [];
+        if (refused(job.fill, job.look, refs)) {
+            // The values stand where they were written.
+            job.stuck = keys;
             return Promise.resolve();
         }
 
