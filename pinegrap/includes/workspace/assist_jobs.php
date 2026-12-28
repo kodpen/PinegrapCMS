@@ -1572,8 +1572,9 @@ function ws_assist_started_record($context)
  * @param array $node   the box
  * @param array $actor  the run's actor (ws_change_viewer_for_id())
  * @param array $action ws_step_assist_apart()
+ * @param array $values ws_step_run_values(), those its instruction was filled with
  */
-function ws_assist_job_start($run, $step, $node, $actor, $action)
+function ws_assist_job_start($run, $step, $node, $actor, $action, $values)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_retry.php');
     $fail = function ($said, $refusal = '') use ($step) {
@@ -1680,8 +1681,7 @@ function ws_assist_job_start($run, $step, $node, $actor, $action)
     // Private material its brief carries, of what started the run or of a box
     // before it (content_rules.php).
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
-    $context = ws_flow_run_context($run);
-    $config += ws_content_rules_brief_private($context, $graph, (string) ($node['config']['instruction'] ?? ''), ws_step_run_values($run, $graph, $actor, $context, $step), (int) $run['id'])
+    $config += ws_content_rules_brief_private(ws_flow_run_context($run), $graph, (string) ($node['config']['instruction'] ?? ''), $values, (int) $run['id'])
         ? array('read_private' => 1) : array();
 
     // The Site keeper's run: its duty, the permission it began under, its wake.
