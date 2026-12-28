@@ -1568,8 +1568,19 @@ function ws_assist_job_start($run, $step, $node, $actor, $action)
         return;
     }
 
+    // What a person told the Site keeper stands in the place of its duty's
+    // text (site_keeper_person.php).
+    $asked = 0;
+
+    if (pg_user_id_is_keeper($actor['id'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_person.php');
+        $asked = (int) (ws_flow_run_context($run)['by_hand'] ?? 0);
+        $action = ws_keeper_box_told($action, ws_flow_run_context($run));
+    }
+
     // The settings as this run filled them, with the limits the job keeps.
     $config = ws_step_assist_normalize($action);
+    $config += array_filter(array('asked_by' => $asked));
     // What the instruction's values hold, and the record that started the
     // run by the run's own id, which no text has to name.
     $config += array('values' => (string) ($action['values'] ?? ''), 'started' => ws_assist_started_record(ws_flow_run_context($run)));
@@ -1905,6 +1916,24 @@ function ws_assist_queue_next($flow_id, $node_id)
 }
 
 /**
+ * What a job's request says beside its own columns: whom it counts on, where
+ * a person asked for a run of the Site keeper (site_keeper_person.php).
+ *
+ * @param array $job
+ * @return array columns, values: SQL that follows the others, '' for nothing
+ */
+function ws_assist_request_mark($job)
+{
+    if (!pg_user_id_is_keeper($job['actor_id'])) {
+        return array('', '');
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_person.php');
+
+    return array(', mcp_task_note', ", '" . e(ws_keeper_person_mark(ws_keeper_asked_by($job))) . "'");
+}
+
+/**
  * One request to the assistant for a job: asked by the run's actor in the
  * report channel, its text the instruction.
  *
@@ -1914,11 +1943,12 @@ function ws_assist_queue_next($flow_id, $node_id)
  */
 function ws_assist_request_add($job, $config)
 {
+    list($mark_column, $mark_value) = ws_assist_request_mark($job);
     list($pv_column, $pv_value) = pg_ai_prompt_version_insert();
 
-    db("INSERT INTO ws_ai_requests (channel_id, message_id, note_text, requested_by, status, agent, created_at, assist_job_id" . $pv_column . ")
+    db("INSERT INTO ws_ai_requests (channel_id, message_id, note_text, requested_by, status, agent, created_at, assist_job_id" . $pv_column . $mark_column . ")
         VALUES ('" . (int) $job['channel_id'] . "', '0', '" . e(mb_substr((string) $config['instruction'], 0, WS_ASSIST_INSTRUCTION_MAX)) . "', '" . (int) $job['actor_id'] . "',
-            'queued', '" . e((string) $config['assistant']) . "', '" . time() . "', '" . (int) $job['id'] . "'" . $pv_value . ")");
+            'queued', '" . e((string) $config['assistant']) . "', '" . time() . "', '" . (int) $job['id'] . "'" . $pv_value . $mark_value . ")");
     $id = (int) mysqli_insert_id(db::$con);
 
     ws_assist_fallback_schedule((int) $job['id']);

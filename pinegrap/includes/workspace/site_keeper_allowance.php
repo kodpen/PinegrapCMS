@@ -179,7 +179,12 @@ function ws_keeper_spent($assistant, $from)
     if ($agent) {
         foreach ((array) db_items("SELECT config FROM ws_assist_jobs WHERE actor_id = '" . PG_SITE_KEEPER_ID . "' AND assistant = '" . e((string) $assistant) . "'
             AND trial = 0 AND started_at >= '" . (int) $from . "'") as $job) {
-            $spent += (int) (json_decode((string) $job['config'], true)['token_budget'] ?? 0) ?: WS_KEEPER_DUTY_TOKENS;
+            $config = json_decode((string) $job['config'], true);
+
+            // One a person asked for counts on that person.
+            if (empty($config['asked_by'])) {
+                $spent += (int) ($config['token_budget'] ?? 0) ?: WS_KEEPER_DUTY_TOKENS;
+            }
         }
     }
 
@@ -189,7 +194,7 @@ function ws_keeper_spent($assistant, $from)
 
     return $spent + (int) db_value("SELECT COALESCE(SUM(tokens_in + tokens_out), 0) FROM ws_ai_requests USE INDEX (idx_status)
         WHERE status IN ('queued', 'sent', 'running', 'answered', 'failed', 'cancelled') AND created_at >= '" . (int) $from . "'
-            AND assist_job_id > 0 AND requested_by = '" . PG_SITE_KEEPER_ID . "' AND (" . ($agent ? '' : "agent = '" . e((string) $assistant) . "' OR ") . "note_text LIKE '" . e(WS_ASSIST_SECOND_MARK) . "%')");
+            AND assist_job_id > 0 AND requested_by = '" . PG_SITE_KEEPER_ID . "' AND (" . ($agent ? '' : "agent = '" . e((string) $assistant) . "' OR ") . "note_text LIKE '" . e(WS_ASSIST_SECOND_MARK) . "%') AND mcp_task_note NOT LIKE 'person:%'");
 }
 
 /**
@@ -311,9 +316,10 @@ function ws_keeper_start_code($keeper, $allowance, $estimate, $now)
  *
  * @param array|null $graph the flow's live version
  * @param int        $now
+ * @param bool       $person a person asked for it: the keeper's share does not hold it, and they read the answer
  * @return string
  */
-function ws_keeper_start_waits($graph, $now)
+function ws_keeper_start_waits($graph, $now, $person = false)
 {
     $keeper = ws_site_keeper();
 
@@ -352,8 +358,12 @@ function ws_keeper_start_waits($graph, $now)
     $allowance = ws_keeper_allowance($keeper, $now);
     $code = ws_keeper_start_code($keeper, $allowance, $estimate, $now);
 
-    if ($code === '') {
+    if (($code === '') || ($person && ($code === 'share_spent'))) {
         return '';
+    }
+
+    if ($person) {
+        return ws_keeper_stop_sentence($code);
     }
 
     // A faulty version is told once, the others once a day.
@@ -514,7 +524,9 @@ function ws_keeper_job_stop($job, $changes, $now, $log = true)
         } elseif ($full) {
             $values = $full;
         } elseif ($allowance['spent']) {
-            $values = array('why' => 'share');
+            // A run a person asked for stands on them, not on the share.
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_person.php');
+            $values = ws_keeper_asked_by($job) ? array() : array('why' => 'share');
         }
     }
 

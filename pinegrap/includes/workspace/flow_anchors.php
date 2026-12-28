@@ -1210,6 +1210,11 @@ function ws_flow_anchor_context($flow, $trigger, $fill)
     // Who pressed Run now (ws_flow_run_starter()).
     if (!empty($fill['by_hand']) && ((int) ($fill['by_user'] ?? 0) > 0)) {
         $context['by_hand'] = (int) $fill['by_user'];
+
+        // What a person told the Site keeper (site_keeper_person.php).
+        if ((string) ($fill['told'] ?? '') !== '') {
+            $context['told'] = (string) $fill['told'];
+        }
     }
 
     // A converted action's run: its steps write as the action, and the end
@@ -1341,7 +1346,7 @@ function ws_flow_anchor_start($viewer, $row, $fill)
     // for its next time, which is no failure.
     if (pg_user_id_is_keeper($flow['owner_id'])) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_week.php');
-        $waits = ws_keeper_wake_skipped($graph, $row, $fill, time()) ? lang('A person skipped this wake.') : ws_keeper_start_waits($graph, time());
+        $waits = ws_keeper_wake_skipped($graph, $row, $fill, time()) ? lang('A person skipped this wake.') : ws_keeper_start_waits($graph, time(), !empty($fill['by_hand']));
 
         // The duty that follows sources begins only when one has news.
         if ($waits === '') {

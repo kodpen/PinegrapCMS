@@ -261,9 +261,10 @@ function ws_keeper_report_site()
  * @param string  $title
  * @param array[] $parts each: title ('' for none), lines (string[]), maybe link (url, text) or links (several)
  * @param bool    $trial the trial week runs
+ * @param string  $seen  the mark of a mail that waits to be seen (site_keeper_seen.php)
  * @return string HTML
  */
-function ws_keeper_report_html($title, $parts, $trial)
+function ws_keeper_report_html($title, $parts, $trial, $seen = '')
 {
     $line = '<p style="font-size: 14px; line-height: 1.5; margin: 0 0 6px 0; overflow-wrap: anywhere;">';
     $html = '<p style="font-size: 18px; font-weight: bold; margin: 0 0 16px 0;">' . h($title) . '</p>';
@@ -285,7 +286,7 @@ function ws_keeper_report_html($title, $parts, $trial)
     }
 
     return '<div' . pg_guest_page_html_attrs() . ' style="font-family: Arial, Helvetica, sans-serif; max-width: 600px;">' . $html
-        . '<p style="font-size: 14px; margin: 18px 0 0 0;"><a href="' . h(ws_keeper_report_url()) . '" style="color: #2b7de9;">' . h(lang('Open the Site keeper in the panel')) . '</a></p>'
+        . '<p style="font-size: 14px; margin: 18px 0 0 0;"><a href="' . h(ws_keeper_report_url() . (($seen !== '') ? '?keeper_seen=' . rawurlencode($seen) : '')) . '" style="color: #2b7de9;">' . h(($seen !== '') ? lang('Seen: open the Site keeper in the panel') : lang('Open the Site keeper in the panel')) . '</a></p>'
         . '<p style="font-size: 12px; line-height: 1.5; color: #767676; margin: 18px 0 0 0;">'
         . h(lang('A reply to this e-mail is not an order: the Site keeper does not read it. What it does is changed in the panel, after signing in.')) . '</p></div>';
 }
@@ -312,10 +313,19 @@ function ws_keeper_report_send($keeper, $build, $only = '', $keep = false)
         }
     }
 
-    if (!$to) {
-        return array('sent' => false, 'why' => 'no_address');
-    }
+    return $to ? ws_keeper_report_deliver($to, $build, $keep) : array('sent' => false, 'why' => 'no_address');
+}
 
+/**
+ * Hands one mail over to these addresses, a mail a language.
+ *
+ * @param string[] $to
+ * @param callable $build returns array(subject, HTML)
+ * @param bool     $keep  as ws_keeper_report_send()
+ * @return array sent, why ('' | failed)
+ */
+function ws_keeper_report_deliver($to, $build, $keep = false)
+{
     $readers = array('pg_staff_lang' => array(), 'pg_site_lang' => array());
 
     foreach ($to as $address) {
@@ -584,6 +594,66 @@ function ws_keeper_report_duties($keeper)
 }
 
 /**
+ * The mail of a matter told at once, as ws_keeper_report_send() takes it.
+ *
+ * What was published is read as the mail is built, so its title is kept
+ * nowhere.
+ *
+ * @param array  $lines ws_keeper_report_lines(), with made (ws_keeper_made_split())
+ *                      and from (duty, run)
+ * @param string $duty  its name, '' for none
+ * @param bool   $trial
+ * @param string $seen  ws_keeper_report_html()
+ * @param array|null $keeper ws_site_keeper(), for what was published
+ * @return callable
+ */
+function ws_keeper_matter_mail($lines, $duty, $trial, $seen = '', $keeper = null)
+{
+    $orders = array();
+
+    foreach (array_merge($lines['saw'], $lines['did'], $lines['waits']) as $line) {
+        if ($line['type'] === 'order') {
+            $orders[(int) $line['id']] = (int) $line['id'];
+        }
+    }
+
+    $numbers = $orders ? array_column((array) db_items("SELECT id, order_number FROM orders WHERE id IN (" . implode(',', $orders) . ")"), 'order_number', 'id') : array();
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_report_made.php');
+    $made = ($keeper && !empty($lines['made'])) ? ws_keeper_made_read($lines['made'], $keeper, (string) ($lines['from']['duty'] ?? '')) : array();
+    $run = (int) ($lines['from']['run'] ?? 0);
+
+    return function () use ($lines, $numbers, $duty, $trial, $seen, $made, $run) {
+        $codes = ws_keeper_report_codes();
+        // Nothing a mail may say: what it saw stands in the panel alone.
+        $more = !$lines['saw'] && !$made;
+        $saw = $more ? array(lang('More is in the panel')) : ws_keeper_report_sentences($lines['saw'], $codes['saw'], $numbers);
+        $parts = array_merge($saw ? array(array('title' => lang('What it saw'), 'lines' => $saw)) : array(), ws_keeper_made_parts($made));
+
+        foreach (array('did' => lang('What it did'), 'waits' => lang('What waits for you')) as $part => $name) {
+            $said = ws_keeper_report_sentences($lines[$part], $codes[$part], $numbers);
+
+            if ($said) {
+                $parts[] = array('title' => $name, 'lines' => $said) + ((($part === 'waits') && ($run > 0)) ? array('link' => array('url' => ws_keeper_made_run_url($run), 'text' => lang('See this run in the panel'))) : array());
+            }
+        }
+
+        if ($duty !== '') {
+            $parts[] = array('title' => lang('Duty'), 'lines' => array($duty));
+        }
+
+        if (!$more && ($lines['left_out'] > 0)) {
+            $parts[] = array('title' => '', 'lines' => array(lang(array('string' => 'More is in the panel: {var:1}', 'vars' => pg_format_number($lines['left_out'], 0)))));
+        }
+
+        return array(
+            lang(array('string' => '{var:1}: {var:2}', 'vars' => array(ws_keeper_report_site(), $saw ? (($more && ($duty !== '')) ? $duty : reset($saw)) : ws_keeper_made_subject($made)))),
+            ws_keeper_report_html($saw ? lang('The Site keeper saw something unusual') : (in_array(false, array_column($made, 'alone'), true) ? lang('The Site keeper published something new') : lang('The Site keeper published by itself')), $parts, $trial, $seen),
+        );
+    };
+}
+
+/**
  * Tells the report addresses of something unusual at once, quiet hours or
  * not. What was seen is told once a day at most, by the operations alerts'
  * own rule and in their own record; only what was not told yet goes out.
@@ -685,49 +755,18 @@ function ws_keeper_tell_now($keeper, $matter, $trial_until, $now, $only = '')
         });
     }
 
-    $orders = array();
-
-    foreach (array_merge($lines['saw'], $lines['did'], $lines['waits']) as $line) {
-        if ($line['type'] === 'order') {
-            $orders[$line['id']] = $line['id'];
-        }
-    }
-
-    $numbers = $orders ? array_column((array) db_items("SELECT id, order_number FROM orders WHERE id IN (" . implode(',', $orders) . ")"), 'order_number', 'id') : array();
     $duty = ws_keeper_report_duties($keeper)[(string) ($matter['duty'] ?? '')] ?? '';
     $trial = ((int) $trial_until > (int) $now);
-    $run = (int) ($matter['run'] ?? 0);
-    $made = $made ? ws_keeper_made_read(array_values($made), $keeper, (string) ($matter['duty'] ?? '')) : array();
-
+    // Read anew at each sending: an article may be taken back in between.
+    $lines['made'] = array_values($made);
+    $lines['from'] = array('duty' => (string) ($matter['duty'] ?? ''), 'run' => (int) ($matter['run'] ?? 0));
     // Nobody tells of a publication twice: a refused mail is kept.
     $keep = $made && !$lines['saw'];
 
-    $done = ws_keeper_report_send($keeper, function () use ($lines, $numbers, $duty, $trial, $more, $made, $run) {
-        $codes = ws_keeper_report_codes();
-        $saw = $more ? array(lang('More is in the panel')) : ws_keeper_report_sentences($lines['saw'], $codes['saw'], $numbers);
-        $parts = array_merge($saw ? array(array('title' => lang('What it saw'), 'lines' => $saw)) : array(), ws_keeper_made_parts($made));
-
-        foreach (array('did' => lang('What it did'), 'waits' => lang('What waits for you')) as $part => $name) {
-            $said = ws_keeper_report_sentences($lines[$part], $codes[$part], $numbers);
-
-            if ($said) {
-                $parts[] = array('title' => $name, 'lines' => $said) + ((($part === 'waits') && ($run > 0)) ? array('link' => array('url' => ws_keeper_made_run_url($run), 'text' => lang('See this run in the panel'))) : array());
-            }
-        }
-
-        if ($duty !== '') {
-            $parts[] = array('title' => lang('Duty'), 'lines' => array($duty));
-        }
-
-        if (!$more && ($lines['left_out'] > 0)) {
-            $parts[] = array('title' => '', 'lines' => array(lang(array('string' => 'More is in the panel: {var:1}', 'vars' => pg_format_number($lines['left_out'], 0)))));
-        }
-
-        return array(
-            lang(array('string' => '{var:1}: {var:2}', 'vars' => array(ws_keeper_report_site(), $saw ? (($more && ($duty !== '')) ? $duty : reset($saw)) : ws_keeper_made_subject($made)))),
-            ws_keeper_report_html($saw ? lang('The Site keeper saw something unusual') : (in_array(false, array_column($made, 'alone'), true) ? lang('The Site keeper published something new') : lang('The Site keeper published by itself')), $parts, $trial),
-        );
-    }, $only, $keep);
+    // To the first of the list alone, and to the next one where nobody has
+    // seen it (ws_keeper_seen_look()).
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_seen.php');
+    $done = ((string) $only !== '') ? ws_keeper_report_send($keeper, ws_keeper_matter_mail($lines, $duty, $trial, '', $keeper), $only, $keep) : ws_keeper_seen_send($keeper, $lines, $duty, $trial, $now, $keep);
 
     if (!$done['sent'] && !($keep && ($done['why'] === 'failed'))) {
         foreach (array_keys($claimed) as $subject) {
