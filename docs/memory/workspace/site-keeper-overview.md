@@ -19,6 +19,7 @@ description: Start file of the site-keeper-* cluster: an assistant that keeps th
 
 ## Which file holds what?
 - The record, its states and who may change it, the row in Site Settings › Assistants and agents: `site-keeper-row.md`.
+- What it writes down for its next run: `site-keeper-notebook.md`; how that is kept clean, and the lesson from an Undo: `site-keeper-upkeep.md`.
 - Who acts in its runs, and whom a failure is told to: `site-keeper-actor.md`.
 - What a plan holds, its check, the cut to a person's rights, the estimate: `site-keeper-plan.md`.
 - How the assistant is asked for the plan, and what a changed plan asks again: `site-keeper-plan-question.md`.
