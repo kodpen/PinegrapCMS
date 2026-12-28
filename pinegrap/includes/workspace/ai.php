@@ -4430,6 +4430,8 @@ function ws_ai_propose_change($row, &$state, $args)
         return array('error' => 'fields is a JSON object of field => value.');
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_change_kinds.php');
+    list($type, $given) = ws_ai_change_kind_mapped($row, $type, $action, $given);
     $errors = array();
 
     if (!in_array($action, array('update', 'create', 'delete', 'add', 'remove', 'invoice', 'ship', 'reply', 'contact', 'edocument', 'waybill', 'unbill', 'return_inv', 'label', 'issue', 'accept', 'reject', 'reopen', 'email', 'payment', 'paid', 'credit', 'refund', 'remind'), true)) {
@@ -4478,7 +4480,6 @@ function ws_ai_propose_change($row, &$state, $args)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_change_kinds.php');
     // Asked before the action is refused: the tool names a kind not told by
     // its key alone, so its actions come with its rules, in one answer.
     $rules = ws_ai_change_kinds_gate($row, $state, array($type), $given);
@@ -4821,11 +4822,10 @@ function ws_ai_propose_bulk($row, &$state, $args)
         $bulk['rows'] = json_decode($bulk['rows'], true);
     }
 
-    $bulk['type'] = strtolower(trim((string) ($bulk['type'] ?? '')));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_change_kinds.php');
+    $bulk['type'] = ws_ai_change_kind_mapped($row, strtolower(trim((string) ($bulk['type'] ?? ''))), '', array())[0];
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
     $misread = ws_change_fields_misread(array(array('type' => $bulk['type'], 'action' => $bulk['action'] ?? '', 'bulk' => $bulk)));
-
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_change_kinds.php');
     $rules = ws_ai_change_kinds_gate($row, $state, array($bulk['type']), array_fill_keys((array) ($bulk['field'] ?? array()), 1) + (array) ($bulk['rows'][0] ?? array()), true);
 
     if ($rules !== null) {
@@ -5658,6 +5658,7 @@ function ws_ai_changes_guide($asker, $channel_id, $told = null, $alone = false, 
     $lines = array();
     $areas = array();
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_change_kinds.php');
 
     foreach (ws_change_types() as $key => $type) {
         if (!ws_change_allowed($asker, $key, ($key === 'channel') ? $channel_id : 0)) {
@@ -5675,7 +5676,7 @@ function ws_ai_changes_guide($asker, $channel_id, $told = null, $alone = false, 
         }
 
         if (($told !== null) && !in_array($key, $told, true)) {
-            if (!$alone) {
+            if (!$alone && !isset(ws_ai_change_kinds_job()[$key])) {
                 $areas[(string) ($type['area'] ?? '')][] = $key . (!empty($type['hint']) ? ' (' . $type['hint'] . ')' : '');
             }
 
@@ -5687,7 +5688,6 @@ function ws_ai_changes_guide($asker, $channel_id, $told = null, $alone = false, 
         $later = array();
 
         if ($brief && !empty($type['later'])) {
-            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_change_kinds.php');
             $later = ws_ai_change_later($type);
             unset($type['guide']);
         }
@@ -5777,7 +5777,6 @@ function ws_ai_changes_guide($asker, $channel_id, $told = null, $alone = false, 
 
     // The kinds told on demand: the keys of an area in one line.
     if ($areas) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_change_kinds.php');
         $lines = array_merge($lines, ws_ai_change_areas_lines($areas));
     }
 
