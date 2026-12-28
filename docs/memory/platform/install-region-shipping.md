@@ -11,7 +11,7 @@ module: install_region
 
 ## What do tr and default carry? (de, es, fr: `install-region-euro-countries.md`)
 - `default.php` (`english_default`'s rows): US Domestic (49 states), US Territories (13), International (205 countries, as the dump; neither US nor TR), seven methods, 14 excluded dates (Christmas 2019 and 2020).
-- Base rates in `default.php` (#22503): Parcel Post 8.00, UPS 5-Day Ground 12.00, UPS 2nd Day 22.00, in the order of their speed around Regular (10.00) and Express Delivery (20.00). Their weight rate stays beside it: a template's products have no weight points, so without a base rate the three shipped free.
+- Base rates in `default.php` (#22503): Parcel Post 8.00, UPS 5-Day Ground 12.00, UPS 2nd Day 22.00, by speed around Regular (10.00) and Express Delivery (20.00). Their weight rate stays beside it: a template's products have no weight points, so without a base rate the three shipped free.
 - FEDEX Overnight 35.00 and International 45.00, beside their 1.00 an item: at 1.00 alone the fastest was the cheapest and preselected. Architect (2026-12-28, message 11713): by speed and distance; ABC Kargo stays 0.00.
 - Regular and Express are Protected: only staff see them at the checkout.
 - The classic sample site's dump keeps its rows: its shipped products have weight points.
