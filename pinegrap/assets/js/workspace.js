@@ -15721,6 +15721,20 @@
 
             self.pane.classList.toggle('ws-pane-selecting', !!self.selecting);
 
+            // The messages chosen, for a drag of one of them into a writing
+            // box (workspace_ref_drag.js).
+            self.pane.pgRefPicked = function (node) {
+                var chosen = self.selectedMessages();
+                var id = parseInt(node.getAttribute('data-ws-message'), 10);
+
+                return !chosen.some(function (message) { return message.id === id; }) ? null : {
+                    refs: chosen.map(function (message) {
+                        return { token: '<#message:' + message.id + '>', label: t('mr_label', message.id), icon: 'bi-chat-quote' };
+                    }),
+                    count: chosen.length
+                };
+            };
+
             Array.prototype.forEach.call(self.pane.querySelectorAll('.ws-msg[data-ws-message]'), function (node) {
                 var message = self.findMessage(parseInt(node.getAttribute('data-ws-message'), 10));
                 var on = !!self.selecting && self.selectable(message);
