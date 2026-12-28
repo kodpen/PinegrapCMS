@@ -343,7 +343,8 @@ function test_site_keeper_permission_has_one_way_to_be_allowed()
 
 	sort($writes);
 	pg_assert_same(array('ws_keeper_permission', 'ws_keeper_permission_allow', 'ws_keeper_permission_narrow'), $writes, 'the reader, the allowing and the narrowing');
-	pg_assert_same(array('ws_keeper_permission_write'), $columns, 'one function writes the column');
+	sort($columns);
+	pg_assert_same(array('ws_keeper_permission_write', 'ws_keeper_removed_sweep'), $columns, 'one function writes the column, another empties it once the keeper is long removed');
 	pg_assert_contains('ws_keeper_proposal($keeper, $mark, $now)', pg_test_function_source_or_file('ws_keeper_permission_allow'), 'the allowing asks for the mark');
 }
 
