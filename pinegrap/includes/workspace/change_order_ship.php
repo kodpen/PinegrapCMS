@@ -262,11 +262,11 @@ function ws_order_ship_load()
  * The order's shipping addresses, oldest first.
  *
  * @param int $order_id
- * @return array[] id, first_name, last_name, company, city
+ * @return array[] id, first_name, last_name, company, city, country
  */
 function ws_order_ship_addresses($order_id)
 {
-    $rows = db_items("SELECT id, first_name, last_name, company, city FROM ship_tos
+    $rows = db_items("SELECT id, first_name, last_name, company, city, country FROM ship_tos
         WHERE order_id = '" . (int) $order_id . "' ORDER BY id");
 
     return is_array($rows) ? $rows : array();
@@ -410,7 +410,7 @@ function ws_order_ship_show($type, $name, $value)
     }
 
     if (($name === 'address_id') && ((int) $value > 0)) {
-        $address = db_item("SELECT id, first_name, last_name, company, city FROM ship_tos WHERE id = '" . (int) $value . "'");
+        $address = db_item("SELECT id, first_name, last_name, company, city, country FROM ship_tos WHERE id = '" . (int) $value . "'");
 
         return is_array($address) ? ws_order_ship_address_label($address, false) : (string) (int) $value;
     }
