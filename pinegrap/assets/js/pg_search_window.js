@@ -29,7 +29,7 @@
  * date, overdue, done, …}]}]}: note stands above the groups, empty replaces
  * the "nothing" words, marks is the list of words marked in the lines where
  * the source looked for more than query as one phrase, plain leaves the words unmarked, count false leaves a
- * group's number out. more draws a last line under the group; load() gives a
+ * group's number out. unwatched on an item keeps its words from a watched screen (data-pg-secret). more draws a last line under the group; load() gives a
  * Promise of {items, more}, the lines that follow and the next such line, or
  * none. later is a Promise of further groups, drawn under the others when
  * they come and left out when they fail. choose() gets the item as it came; the function it returns runs once
@@ -577,6 +577,10 @@
             }
 
             row.appendChild(face);
+            // Words an assistant that watches the screen is not told.
+            if (item.unwatched) {
+                row.setAttribute('data-pg-secret', '');
+            }
 
             var main = el('div', 'pg-search-window-main');
             var title = el('div', 'pg-search-window-title');
