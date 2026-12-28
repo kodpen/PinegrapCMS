@@ -17,8 +17,10 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agent_tiers.php');
+require_once(__DIR__ . '/helpers/source_reader.php');
 
-foreach (array('publish', 'plan', 'permission', 'allowance', 'apply') as $_site_keeper_publish_file) {
+foreach (array('publish', 'plan', 'permission', 'allowance', 'apply', 'report', 'tell', 'second', 'held') as $_site_keeper_publish_file) {
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_' . $_site_keeper_publish_file . '.php');
 }
 
@@ -87,4 +89,75 @@ function test_site_keeper_publish_what_paused_a_duty()
 	}, array('a', 'b', 'c', 'd')));
 	pg_assert_same(3, count(array_unique(array_map('ws_keeper_paused_said', array('person', 'undone', 'failed')))));
 	pg_assert_same('', ws_keeper_paused_said(''));
+}
+
+// Completing a record writes to people and has no Undo; a post the keeper published by itself has one press.
+function test_site_keeper_publish_one_press_takes_it_back()
+{
+	$change = array('id' => 5, 'record_type' => 'form', 'action' => 'update', 'record_id' => 9, 'requested_by' => (string) PG_SITE_KEEPER_ID, 'applied_by_kind' => 'assist', 'assist_job_id' => '7',
+		'status' => 'applied', 'decided_at' => '1000', 'fields' => '[{"name":"complete","from":false,"to":true}]');
+	pg_assert_same(array('action' => 'update', 'fields' => array(array('name' => 'complete', 'from' => true, 'to' => false))), ws_agent_undo_reverse($change));
+	pg_assert_same(true, ws_agent_undo_open($change, 1000), 'the card offers it');
+
+	foreach (array(
+		'a person\'s'                 => array('requested_by' => '12'),
+		'a person applied it'         => array('applied_by_kind' => 'user'),
+		'no run\'s'                   => array('assist_job_id' => '0'),
+		'its words changed with it'   => array('fields' => '[{"name":"complete","from":false,"to":true},{"name":"answers","from":{},"to":{}}]'),
+		'taken off the site'          => array('fields' => '[{"name":"complete","from":true,"to":false}]'),
+	) as $why => $more) {
+		pg_assert_same(null, ws_agent_undo_reverse($more + $change), $why);
+	}
+
+	$said = pg_test_function_source('ws_agent_undo_said');
+	pg_assert_true((strpos($said, 'ws_keeper_lesson(') !== false) && (strpos($said, 'ws_keeper_publication_undone($change, time())') !== false), 'the press leaves its lesson and pauses the duty');
+}
+
+/** ws_keeper_publication_told() with the run and the duty answered. */
+function site_keeper_publish_test_told($outside, $report, $change = array(), $state = 'live')
+{
+	if (!function_exists('PgKeeperPublishTold\ws_keeper_publication_told')) {
+		eval('namespace PgKeeperPublishTold; class S { public static $outside; public static $report; } ' . pg_test_function_source('ws_keeper_publication_told') . '
+			function ws_outside_words_read($job) { return S::$outside; }
+			function ws_keeper_job_duty($job) { return array("report" => S::$report); }
+			function ws_keeper_tell_duty($key, $matter, $now) { return array($key, $matter); }');
+	}
+
+	\PgKeeperPublishTold\S::$outside = $outside;
+	\PgKeeperPublishTold\S::$report = $report;
+
+	return \PgKeeperPublishTold\ws_keeper_publication_told(array('node_id' => 'd_blog'), $change + array('record_type' => 'form', 'record_id' => '9'), $state, 1000);
+}
+
+// An article written from the web is told at once whatever the summary says.
+function test_site_keeper_publish_told_at_once_after_the_web()
+{
+	$mail = array('blog', array('saw' => array(array('code' => 'article_live', 'type' => 'post', 'id' => 9))));
+
+	foreach (array('summary', 'at_once', 'daily', 'weekly', 'none', '', null) as $report) {
+		pg_assert_same($mail, site_keeper_publish_test_told(true, $report), 'after the web: ' . var_export($report, true));
+	}
+
+	pg_assert_same($mail, site_keeper_publish_test_told(false, 'at_once'));
+	pg_assert_same(array('sent' => false, 'why' => 'summary'), site_keeper_publish_test_told(false, 'summary'));
+	pg_assert_same(array('code' => 'article_back', 'type' => 'page', 'id' => 4), site_keeper_publish_test_told(true, 'summary', array('record_type' => 'page_publish', 'record_id' => '4'), 'back')[1]['saw'][0]);
+
+	$codes = ws_keeper_report_codes()['saw'];
+
+	foreach (array('live', 'back', 'left') as $state) {
+		pg_assert_true(isset($codes['article_' . $state]) && in_array('article_' . $state, ws_keeper_report_own(), true), 'the site says it, never the run: ' . $state);
+	}
+}
+
+// The quiet hours hold a draft's publication, as they hold a page's; an ordinary change of a record goes on.
+function test_site_keeper_publish_is_held_in_the_quiet_hours()
+{
+	$act = function ($type, $fields, $action = 'update') {
+		return ws_keeper_held_act(array('record_type' => $type, 'action' => $action, 'fields' => json_encode($fields)));
+	};
+
+	pg_assert_same('publish', $act('form', array(array('name' => 'complete', 'from' => false, 'to' => true))));
+	pg_assert_same('publish', $act('page_publish', array()));
+	pg_assert_same('', $act('form', array(array('name' => 'complete', 'from' => true, 'to' => false))), 'taken off the site');
+	pg_assert_same('', $act('form', array(array('name' => 'answers', 'from' => null, 'to' => array('title' => 'x')))));
 }

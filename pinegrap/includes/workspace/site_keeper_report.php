@@ -278,9 +278,10 @@ function ws_keeper_report_html($title, $parts, $trial)
  * @param array    $keeper ws_site_keeper()
  * @param callable $build  gives array(subject, HTML); run once a language
  * @param string   $only   one address of the list, '' for all of them
+ * @param bool     $keep   a mail the server refuses is kept on Communication > Sends
  * @return array sent, why ('' | no_address | not_allowed | failed)
  */
-function ws_keeper_report_send($keeper, $build, $only = '')
+function ws_keeper_report_send($keeper, $build, $only = '', $keep = false)
 {
     $to = ws_keeper_report_to($keeper);
 
@@ -323,8 +324,8 @@ function ws_keeper_report_send($keeper, $build, $only = '')
             'type'               => 'system',
             'queue'              => true,
             // The caller tells it again after an hour: a copy kept beside
-            // that would go twice.
-            'keep_refused'       => false,
+            // that would go twice. A publication is told by nobody again.
+            'keep_refused'       => (bool) $keep,
         );
 
         if (email($mail)) {
@@ -336,7 +337,7 @@ function ws_keeper_report_send($keeper, $build, $only = '')
 
     // Told to some, it is not told again: the others' mail is kept with its
     // Retry on Communication > Sends.
-    foreach ($sent ? $refused : array() as $mail) {
+    foreach (($sent && !$keep) ? $refused : array() as $mail) {
         $mail['keep_refused'] = 'handed';
         email($mail);
     }
@@ -671,7 +672,7 @@ function ws_keeper_tell_now($keeper, $matter, $trial_until, $now, $only = '')
             lang(array('string' => '{var:1}: {var:2}', 'vars' => array(ws_keeper_report_site(), ($more && ($duty !== '')) ? $duty : reset($saw)))),
             ws_keeper_report_html($title, $parts, $trial),
         );
-    }, $only);
+    }, $only, $published);
 
     if (!$done['sent']) {
         foreach (array_keys($claimed) as $subject) {
