@@ -26,7 +26,7 @@ module: product_attribute_kinds, product_attribute_kinds_write
 ## What is refused?
 - A use other than `choice` on what tells members of a variant set apart, and `view` taken away while products hold pictures by it (the sentence says how many): 409 `attribute_in_use`. Send those products without it first.
 - One option a product, while a product has two: 409.
-- `number` with a label that is no number, `yesno` with two options: 422. Only a label the call adds or renames is held, unless the kind is new. The import keeps any label.
+- `number` with a label that is no number, `yesno` with two options: 422, a 'No Thanks' option aside. Only an option added or renamed is held, unless the kind is new. The import keeps any label.
 - A view of another kind than `text` or `button` (`pg_product_attribute_role_kinds()`): 422.
 
 ## How is a label read as a number?
