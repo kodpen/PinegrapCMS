@@ -20,7 +20,7 @@ module: subscription_folder_access
 - Edit rights, the store-wide private folder, units returned or cancelled orders (they were taken back already).
 
 ## What does an ended subscription's line count for afterwards?
-- Nothing: `pg_subscription_folder_access_ended_lines()` leaves it out of what the buyer still holds (`pg_order_folder_access_bought_lines()`), of a restored order, and of a pre-order or an unpaid order that would open later.
+- Nothing, whenever it ended, unless every payment was made (that line goes on counting): `pg_subscription_folder_access_ended_lines()` leaves it out of what the buyer still holds (`pg_order_folder_access_bought_lines()`), of a restored order, and of a pre-order or an unpaid order that would open later.
 - An order that completes opens the folder again, as any purchase: a new subscription, or a late payment recorded as an order.
 
 ## What does the product screen say?
