@@ -9,7 +9,7 @@ description: A repeating calendar event moved to another day by a Workspace chan
 - When either write fails, both are taken back and the change is refused: "The event could not be saved."
 
 ## Does the person know before they approve?
-- Yes: while the card waits, its warning line says how many cancelled dates take place again (`ws_change_calendar_event_dates_warning()`). No line when the event has none, or when only the clock time changes.
+- Yes: while the card waits, its warning line says how many cancelled dates take place again (`ws_change_calendar_event_dates_warning()`). This part is left out when the event has none, or when only the clock time changes. Before it the line says that the event repeats and that the change applies to all its dates (`workspace-event-repeat-told.md`).
 
 ## Which ways of changing an event go through this writer?
 - An approved card, the record drawer, a bulk change, a scheduled change and a flow's change: all of them reach `ws_change_write()`. The Site API and its MCP tool have their own writer (`api/api-calendar-event-move.md`).
@@ -21,7 +21,7 @@ description: A repeating calendar event moved to another day by a Workspace chan
 - The card's button in a talk, a channel or a task, Undo this run and `POST /workspace/changes/{id}/undo` all end in `ws_agent_change_undo()`.
 
 ## Is it said when nobody approved the move?
-- Yes: the decision message of an applied move carries the same sentence as the waiting card, with the number the write really cleared.
+- Yes: the decision message of an applied move carries the sentence about cancelled dates, with the number the write really cleared.
 
 ## What did it fix?
 - Before, the move left the numbers alone (#19516): a weekly event with date 3 cancelled, moved a week on, lost another day and got the cancelled one back. Test: `tests/workspace_change_event_moved_test.php`.

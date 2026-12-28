@@ -7817,6 +7817,10 @@ function ws_ai_tool_run($row, &$state, $name, $args)
 
                 $present = ws_ai_money_record($tag[1], ws_ai_record_present($asker, $tag[1], (int) $tag[2]));
 
+                if (isset($present['repeats'])) {
+                    $found[$index]['repeats'] = $present['repeats'];
+                }
+
                 if (!empty($present['fields'])) {
                     $details = array();
 
@@ -8189,6 +8193,13 @@ function ws_ai_record_present($asker, $type, $id)
             }
 
             $out['fields'] = $fields;
+
+            // The start and the end of a repeating event are its first date's.
+            if ($change_type === 'calendar_event') {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/event_repeats.php');
+                $repeats = ws_event_repeats_told(array($record));
+                $out += $repeats ? array('repeats' => reset($repeats)) : array();
+            }
 
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_plain_fields.php');
             $out += ws_plain_fields_told($change_type, $record);
