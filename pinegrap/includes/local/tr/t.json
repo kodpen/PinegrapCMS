@@ -12869,6 +12869,7 @@
     "These go onto the cart": "Bunlar sepete eklenecek",
     "These goods count as kept by the shop, so they cannot be returned again.": "Bu ürünler mağazada kalmış sayılıyor, bu yüzden yeniden iade edilemez.",
     "These hold rows on this site: {var:1}": "Bu sitede satır içerenler: {var:1}",
+    "These hold whatever else is allowed. Turn one off only where this duty has to change it.": "Başka neye izin verilirse verilsin bunlar geçerlidir. Yalnızca bu görevin değiştirmesi gerekiyorsa birini kapatın.",
     "These image files can be embedded into any page or viewed in a slideshow using a photo gallery page.": "Bu görüntü dosyaları herhangi bir sayfaya gömülebilir veya bir fotoğraf galerisi sayfası kullanılarak bir slayt gösterisinde görüntülenebilir.",
     "These items were not imported:": "Bu öğeler içe aktarılmadı:",
     "These keys reach everything their permissions allow, also outside a request, as before the update. Each can be set to work for its requests alone, with one press in Site Settings. A script that uses such a key then needs an application of its own.": "Bu anahtarlar, güncellemeden önceki gibi, bir istek dışında da izinlerinin verdiği her şeye erişiyor. Her biri Site Ayarları'nda tek basışla yalnızca kendi istekleri için çalışacak şekilde ayarlanabilir. Böyle bir anahtarı kullanan betiğe o zaman ayrı bir uygulama gerekir.",

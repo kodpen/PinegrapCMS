@@ -152,6 +152,56 @@ function ws_keeper_allow_alone_html($duty)
 }
 
 /**
+ * The changes a duty names that a "Do not touch" line still holds back, by
+ * the line. Reads the catalogues.
+ *
+ * @param array $duty ws_keeper_duty()
+ * @return array key of ws_keeper_touch_topics() => names, as a person reads them
+ */
+function ws_keeper_allow_touch_held($duty)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_guards.php');
+    $out = array();
+
+    foreach ($duty['tier3'] as $name) {
+        $part = explode('.', $name, 3) + array('', '', '');
+        $line = ws_keeper_touch_of($part[0], $part[1], ($part[2] !== '') ? array($part[2]) : array(), '', array(), $duty['touch'], ws_change_types());
+
+        if ($line !== '') {
+            $out[$line][] = ws_keeper_named($name);
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * "Do not touch": what the duty leaves alone, a switch each, on unless a
+ * person turned it off for this duty. Open where a line holds back what the
+ * duty may change by its name.
+ *
+ * @param array $duty ws_keeper_duty()
+ * @return string HTML, '' for a duty that changes nothing
+ */
+function ws_keeper_allow_touch_html($duty)
+{
+    $lines = ws_keeper_touch_lines($duty);
+    $held = $lines ? ws_keeper_allow_touch_held($duty) : array();
+    $rows = '';
+    $on = 0;
+
+    foreach ($lines as $line) {
+        $on += $line['off'] ? 0 : 1;
+        $rows .= ws_keeper_allow_switch_html('ws-keeper-may-' . $duty['key'] . '-no-' . $line['key'], 'gray', 'bi-slash-circle', $line['label'],
+            isset($held[$line['key']]) ? lang(array('string' => 'It holds back what stands above: {var:1}. Off: this duty may change it.', 'vars' => implode(', ', $held[$line['key']]))) : lang('I leave these as they are. Off: this duty may change them.'),
+            !$line['off'], ' data-touch="' . h($line['key']) . '"', isset($held[$line['key']]));
+    }
+
+    return ($rows === '') ? '' : pg_sub_fold(lang('Do not touch'), lang(array('string' => '{var:1} of {var:2} on', 'vars' => array($on, count($lines)))),
+        '<p class="pg-text-2">' . h(lang('These hold whatever else is allowed. Turn one off only where this duty has to change it.')) . '</p><div class="pg-set-fold">' . $rows . '</div>', '', (bool) $held);
+}
+
+/**
  * What a duty is, as facts under their names: what it does, when it wakes,
  * what it reads and proposes, how it tells. Reads the catalogues.
  *
@@ -190,6 +240,9 @@ function ws_keeper_allow_facts_html($viewer, $duty, $acts)
         . (($acts !== null) ? $row(lang('What I also do after reading from outside'), implode('<br>', array_map(function ($entry) {
             return h(ws_keeper_alone_text($entry));
         }, $duty['alone']))) : '')
+        . $row(lang('What I do not touch'), h(implode(', ', array_column(array_filter(($acts === null) ? array() : ws_keeper_touch_lines($duty), function ($line) {
+            return !$line['off'];
+        }), 'label'))))
         . $row(lang('How I tell you'), h(($duty['report'] === 'at_once') ? lang('By e-mail at once') : lang('In the summary by e-mail')))
         . '</dl>';
 }
@@ -216,6 +269,7 @@ function ws_keeper_allow_duty_html($viewer, $duty, $assistant)
         . ws_keeper_allow_facts_html($viewer, $duty, ($changes === '') ? array() : null)
         . (($changes !== '') ? '<div class="pg-group-label ws-keeper-may-label">' . h(lang('What I do by myself')) . '</div><div class="pg-set-fold">' . $changes . '</div>' : '')
         . ws_keeper_allow_alone_html($duty)
+        . ws_keeper_allow_touch_html($duty)
         . (($notes) ? pg_sub_fold(lang('What was left out, and why'), (string) count($notes), '<ul class="mb-0 ps-5">' . implode('', array_map(function ($note) {
             return '<li>' . h($note) . '</li>';
         }, $notes)) . '</ul>') : '')

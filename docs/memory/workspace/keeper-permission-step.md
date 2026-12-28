@@ -24,6 +24,9 @@ description: The step "Permission" of the Site keeper (site_keeper_allow.php): w
 ## What if a duty is allowed and does not start?
 - `ws_keeper_allow()` answers `stopped`, duty key => why, and the step shows it. Before, the reason was dropped: the screen said "set up" while every duty's flow stayed a draft, as the assistant was not in the channel (sandbox, 2026-12-27).
 
+## Where is "Do not touch"?
+- A fold a duty with the four lines of `ws_keeper_touch_lines()`, each on until a person turns it off for that duty (`on.touch`); one turned on again goes as `off.touch`. A line that holds back a change the duty has by its name (`product.update.price`) says so, and the fold stands open (`ws_keeper_allow_touch_held()`). "Permission" on the running screen names what is not touched.
+
 ## Why did "Allow and start" say that the plan had changed, when nobody changed it?
 - A name cut at 80 characters kept the space it was cut at and lost it at the next reading, so the plan no longer had its mark and could never be allowed. `ws_scheduled_draft_line()` and `_text()` trim after the cut. Whatever a plan is read through has to give the same the second time.
 

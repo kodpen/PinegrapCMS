@@ -441,7 +441,14 @@
                     return;
                 }
 
-                off[key] = { areas: {}, tier3: [], alone: [] };
+                off[key] = { areas: {}, tier3: [], alone: [], touch: [] };
+
+                // One a person had taken off and turns on again.
+                card.querySelectorAll('[data-touch]:checked').forEach(function (box) {
+                    if (!box.defaultChecked) {
+                        off[key].touch.push(box.getAttribute('data-touch'));
+                    }
+                });
                 card.querySelectorAll('[data-off]:not(:checked)').forEach(function (box) {
                     var kind = box.getAttribute('data-off');
 
@@ -473,6 +480,26 @@
             });
 
             return chosen;
+        }
+
+        // What only a person gives: a duty's own switch, and the lines of "Do
+        // not touch" they turned off, by its key.
+        function given(cards) {
+            var on = { touch: {} };
+
+            cards.forEach(function (card, at) {
+                var key = card.getAttribute('data-ws-keeper-may');
+
+                if (card.querySelector('[data-on]:checked')) {
+                    on[at] = key;
+                }
+
+                on.touch[key] = Array.prototype.map.call(card.querySelectorAll('[data-touch]:not(:checked)'), function (box) {
+                    return box.getAttribute('data-touch');
+                });
+            });
+
+            return on;
         }
 
         plan.addEventListener('change', follow);
@@ -508,11 +535,7 @@
                 action: 'ws_site_keeper_allow',
                 mark: plan.getAttribute('data-mark'),
                 off: taken(),
-                on: left.filter(function (card) {
-                    return card.querySelector('[data-on]:checked');
-                }).map(function (card) {
-                    return card.getAttribute('data-ws-keeper-may');
-                }),
+                on: given(left),
                 pages: pages(),
                 trial: !!(trial && trial.checked),
                 report_to: document.getElementById('ws-keeper-report-to').value,
