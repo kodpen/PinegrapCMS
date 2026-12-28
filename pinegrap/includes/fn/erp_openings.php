@@ -347,16 +347,18 @@ function erp_openings_box_error($id, $error)
  * @param array  $error    erp_openings_read()'s error of the row, or empty
  * @param string $base
  * @param string $hint     The recorded rate, for the empty rate box
+ * @param string $label    The name with what tells it from another account of
+ *                         the same name (erp_account_labels()), '' for the name
  * @return string  HTML
  */
-function erp_openings_row($account, $typed, $error, $base, $hint)
+function erp_openings_row($account, $typed, $error, $base, $hint, $label = '')
 {
     $id = (int) $account['id'];
     $typed = is_array($typed) ? array_filter($typed, 'is_scalar') : array();
     $side = (string) ($typed['side'] ?? (((string) $account['kind'] === 'supplier') ? 'credit' : 'debit'));
     $currency = (string) $account['currency'];
     $foreign = ($currency !== '') && ($currency !== $base);
-    $title = (string) $account['title'];
+    $title = ((string) $label !== '') ? (string) $label : (string) $account['title'];
     $box = 'opening_' . $id;
     $field = (string) ($error['field'] ?? '');
     $wrong = erp_openings_box_error($box, (string) ($error['message'] ?? ''));
@@ -508,6 +510,7 @@ function erp_openings_screen($user)
     $accounts = (array) db_items("SELECT a.id, a.title, a.kind, a.tax_number, a.currency " . erp_openings_accounts_sql($search, $account_id) . "
         ORDER BY a.title ASC, a.id ASC LIMIT " . erp_openings_limit());
     $rows = '';
+    $labels = erp_account_labels(array_column($accounts, 'id'));
 
     foreach ($accounts as $account) {
         $id = (int) $account['id'];
@@ -518,7 +521,7 @@ function erp_openings_screen($user)
             $hint = is_array($known) ? erp_fx_rate_text($known['rate']) : lang('no rate recorded');
         }
 
-        $rows .= erp_openings_row($account, $posted[$id] ?? array(), $errors[$id] ?? array(), $base, $hint);
+        $rows .= erp_openings_row($account, $posted[$id] ?? array(), $errors[$id] ?? array(), $base, $hint, (string) ($labels[$id] ?? ''));
     }
 
     $date_wrong = $liveform->check_field_error('opening_date');
