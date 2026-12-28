@@ -22,7 +22,7 @@ description: What the Site keeper leaves alone whatever its permission says (sit
 - A change of a value needs none: it is refused as no change.
 
 ## What about an update?
-- `ws_keeper_updating()`: files are being replaced (the updater's claim, at most two minutes old) or the database waits for its upgrade. No duty starts, starts by event are kept, and a run at work is told to call no more tools.
+- `ws_keeper_updating()`: files are being replaced (the updater's claim, at most two minutes old) or the database waits for its upgrade. No duty starts, starts by event are kept, a run at work is told to call no more tools, and what the quiet hours hold stays held.
 - After it `ws_keeper_tools_look()` (every ten minutes, one row `ws_site_keeper_tools`) lays what each duty rests on against what it was: the kinds and actions of its areas, its tier 3 names, its kinds to read. A duty where one of them came or went is paused, named in a mail (`tool_changed`), and goes on by `ws_keeper_duty_resume()`. A new field is no other tool.
 
 Tests: `tests/site_keeper_guards_test.php`, `tests/site_keeper_gate_test.php`.

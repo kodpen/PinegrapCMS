@@ -42,6 +42,7 @@ function site_keeper_allowance_test_run($script)
 	}
 
 	$ran = pg_test_php_run('define("PG_TEST_RUNNER", 1); define("PG_FUNCTIONS_DIR", $pg_dir); require $pg_dir . "/../tests/helpers/sqlite.php"; require $pg_dir . "/../tests/helpers/function_text.php";' . "\n" . <<<'PHP'
+define('WS_ASSIST_SECOND_MARK', '[second pair of eyes]');
 foreach (array('URL_SCHEME' => 'https://', 'HOSTNAME_SETTING' => 'shop.example', 'PATH' => '/', 'SOFTWARE_DIRECTORY' => 'pinegrap', 'EMAIL_ADDRESS' => 'site@shop.example',
 	'ORGANIZATION_NAME' => 'Shop', 'TIMEZONE' => 'Europe/Berlin') as $name => $value) { define($name, $value); }
 date_default_timezone_set('Europe/Berlin');
@@ -51,7 +52,7 @@ $state_file = tempnam(sys_get_temp_dir(), 'pgkeep');
 register_shutdown_function(function () use ($state_file) { @unlink($state_file); });
 $pdo = pg_test_sqlite();
 $pdo->exec("CREATE TABLE ws_assist_jobs (id INTEGER PRIMARY KEY AUTOINCREMENT, run_id INTEGER DEFAULT 0, flow_id INTEGER DEFAULT 1, node_id TEXT, actor_id INTEGER, assistant TEXT, mode TEXT, status TEXT, config TEXT, log TEXT, trial INTEGER, tokens_in INTEGER, tokens_out INTEGER, started_at INTEGER, finished_at INTEGER)");
-$pdo->exec("CREATE TABLE ws_ai_requests (id INTEGER PRIMARY KEY AUTOINCREMENT, assist_job_id INTEGER, agent TEXT, status TEXT, requested_by INTEGER, message_id INTEGER, mcp_task_note TEXT, tokens_in INTEGER, tokens_out INTEGER, created_at INTEGER)");
+$pdo->exec("CREATE TABLE ws_ai_requests (id INTEGER PRIMARY KEY AUTOINCREMENT, assist_job_id INTEGER, agent TEXT, status TEXT, requested_by INTEGER, note_text TEXT DEFAULT '', message_id INTEGER, mcp_task_note TEXT, tokens_in INTEGER, tokens_out INTEGER, created_at INTEGER)");
 $pdo->exec("CREATE TABLE ws_assist_items (id INTEGER PRIMARY KEY AUTOINCREMENT, job_id INTEGER, record_type TEXT, record_id INTEGER, title TEXT, position INTEGER)");
 $pdo->exec("CREATE TABLE ws_ai_changes (id INTEGER PRIMARY KEY AUTOINCREMENT, assist_job_id INTEGER)");
 $pdo->exec("CREATE TABLE ws_site_keepers (id INTEGER, living INTEGER, state TEXT, assistant TEXT, permission TEXT, share INTEGER, report TEXT, allowed_by INTEGER, allowed_at INTEGER, created_by INTEGER, created_at INTEGER, updated_by INTEGER, updated_at INTEGER, ended_at INTEGER)");
@@ -239,13 +240,15 @@ function test_site_keeper_allowance_counts_an_agents_runs_by_the_estimate()
 		job($noon, 1, $as + array("config" => json_encode(array("token_budget" => 7000)))); job($noon, 1, $as); job($night - 1, 1, $as); job($noon, 1, $as + array("trial" => 1)); job($noon, 9, array("assistant" => "agent:5"));
 		keeper($as); $day = ws_keeper_allowance(ws_site_keeper(), $noon);
 		$out["day"] = array($day["from"], $day["day"], $day["used"]); $out["said"] = ws_keeper_day_said($day, "agent:4");
+		job($noon, 500, array("trial" => 1) + $as, array("agent" => "ai", "note_text" => WS_ASSIST_SECOND_MARK . " 9")); $out["checked"] = ws_keeper_spent("agent:4", $night) - $day["used"];
 		keeper(array("assistant" => "agent:9")); $out["gone"] = ws_keeper_allowance(ws_site_keeper(), $noon)["from"];');
 
 	if ($out === null) {
 		return;
 	}
 
-	pg_assert_same(array('setting', 300000, 27000), $out['day']);
+	pg_assert_same(500, $out['checked'], 'the second check of its changes runs on the site\'s own assistant and is counted');
+		pg_assert_same(array('setting', 300000, 27000), $out['day']);
 	pg_assert_contains('cannot count what the agent uses', $out['said']);
 	pg_assert_same('unread', $out['gone'], 'an agent that is gone starts nothing');
 }

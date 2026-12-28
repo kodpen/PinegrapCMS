@@ -20,4 +20,4 @@ module: order_completion
 
 ## What was left?
 - The language on stores without legal documents: fixed in #17085.
-- A recurring line starting the day after checkout, paid just before midnight: a message arriving after midnight counts it as charged today and refuses the order (subtotal mismatch). Rare; not changed.
+- A recurring line starting the day after checkout, paid just before midnight: fixed in #22536 (`subscriptions-start-day-midnight.md`).
