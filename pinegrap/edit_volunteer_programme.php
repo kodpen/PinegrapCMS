@@ -108,7 +108,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $vp_new_id = (($vp_new_name !== '') && (($vp_new_page === 0) || isset($vp_forms[$vp_new_page]))) ? pg_volunteer_programme_create($vp_new_name, $vp_new_page, (int) $user['id']) : 0;
 
         if ($vp_new_id === 0) {
-            (new liveform('view_volunteer_programmes'))->add_error(h(lang('Give the programme a name and choose its form from the list.')));
+            $vp_list_form = new liveform('view_volunteer_programmes');
+            $vp_list_form->add_error(h(lang('Give the programme a name and choose its form from the list.')));
+            $vp_list_form->assign_field_value('name', $vp_new_name);
+            $vp_list_form->assign_field_value('page_id', $vp_new_page);
             go($vp_list . '?add=1');
         }
 

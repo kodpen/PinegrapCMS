@@ -94,13 +94,19 @@ $programs_list = pg_list_table_printed(array(
 // The drawer that adds a programme: its name and its form only; it opens
 // as a draft. Opened by "Add programme", and with the screen after a
 // refused add (?add=1).
+$programs_add = array();
+
+foreach (array('name', 'page_id') as $field) {
+    $programs_add[$field] = isset($_GET['add']) ? (string) $liveform->get_field_value($field) : '';
+}
+
 $programs_form_options = '<option value="">' . h(lang('Choose a form')) . '</option>';
 
 $programs_forms = pg_application_program_forms($user, true);
 $programs_form_empty = pg_form_picker_empty_reason($user['role'], count($programs_forms));
 
 foreach ($programs_forms as $page_id => $form) {
-    $programs_form_options .= '<option value="' . (int) $page_id . '">' . h($form['name']) . '</option>';
+    $programs_form_options .= '<option value="' . (int) $page_id . '"' . (((int) $programs_add['page_id'] === (int) $page_id) ? ' selected' : '') . '>' . h($form['name']) . '</option>';
 }
 
 $programs_drawer = '
@@ -115,7 +121,7 @@ $programs_drawer = '
                 <button type="button" class="btn-close ms-auto" data-bs-dismiss="drawer" aria-label="' . h(lang('Close')) . '"></button>
             </div>
             <div class="drawer-body flex-grow-1 overflow-auto">' . (isset($_GET['add']) ? (string) $liveform->output_errors() : '') . '
-                <div class="form-field mb-5"><label class="form-label pg-field-label" for="aprog_add_name">' . h(lang('Name')) . '</label><input type="text" class="pg-input" id="aprog_add_name" name="name" maxlength="150" required></div>
+                <div class="form-field mb-5"><label class="form-label pg-field-label" for="aprog_add_name">' . h(lang('Name')) . '</label><input type="text" class="pg-input" id="aprog_add_name" name="name" maxlength="150" value="' . h($programs_add['name']) . '" required></div>
                 <div class="form-field mb-5"><label class="form-label pg-field-label" for="aprog_add_form">' . h(lang('Form')) . '</label><select class="pg-input" id="aprog_add_form" name="page_id" required>' . $programs_form_options . '</select><div class="form-text">' . h(($programs_form_empty !== '') ? $programs_form_empty : lang('Applications are the form\'s submissions.')) . '</div></div>
             </div>
             <div class="drawer-footer d-flex align-items-center gap-3"><span class="flex-grow-1"></span>

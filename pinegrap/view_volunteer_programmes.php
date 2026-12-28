@@ -80,10 +80,16 @@ $vp_list = pg_list_table_printed(array(
 $vp_drawer = '';
 
 if ($vp_staff) {
+    $vp_add = array();
+
+    foreach (array('name', 'page_id') as $field) {
+        $vp_add[$field] = isset($_GET['add']) ? (string) $liveform->get_field_value($field) : '';
+    }
+
     $vp_form_options = '<option value="0">' . h(lang('Choose later')) . '</option>';
 
     foreach (pg_application_program_forms($user) as $page_id => $form) {
-        $vp_form_options .= '<option value="' . (int) $page_id . '">' . h($form['name']) . '</option>';
+        $vp_form_options .= '<option value="' . (int) $page_id . '"' . (((int) $vp_add['page_id'] === (int) $page_id) ? ' selected' : '') . '>' . h($form['name']) . '</option>';
     }
 
     $vp_drawer = '
@@ -98,7 +104,7 @@ if ($vp_staff) {
                 <button type="button" class="btn-close ms-auto" data-bs-dismiss="drawer" aria-label="' . h(lang('Close')) . '"></button>
             </div>
             <div class="drawer-body flex-grow-1 overflow-auto">' . (isset($_GET['add']) ? (string) $liveform->output_errors() : '') . '
-                <div class="form-field mb-5"><label class="form-label pg-field-label" for="vp_add_name">' . h(lang('Name')) . '</label><input type="text" class="pg-input" id="vp_add_name" name="name" maxlength="150" required></div>
+                <div class="form-field mb-5"><label class="form-label pg-field-label" for="vp_add_name">' . h(lang('Name')) . '</label><input type="text" class="pg-input" id="vp_add_name" name="name" maxlength="150" value="' . h($vp_add['name']) . '" required></div>
                 <div class="form-field mb-5"><label class="form-label pg-field-label" for="vp_add_form">' . h(lang('Application form')) . '</label><select class="pg-input" id="vp_add_form" name="page_id" aria-describedby="vp_add_form_help">' . $vp_form_options . '</select><div class="pg-field-help" id="vp_add_form_help">' . h(lang('A custom form whose e-mail field makes a contact.')) . '</div></div>
             </div>
             <div class="drawer-footer d-flex align-items-center gap-3"><span class="flex-grow-1"></span>

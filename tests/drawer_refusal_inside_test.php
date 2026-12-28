@@ -81,3 +81,34 @@ function test_drawer_refusal_inside_shift_drawers()
 	$frame = pg_delivery_problem_drawer_frame('d', 'T', '', '<p>B</p>', '', array('messages' => '<p id="why">Reason</p>'));
 	pg_assert_contains('overflow-auto"><p id="why">Reason</p><p>B</p>', $frame);
 }
+
+// Spaces for a name or an address the server does not take pass the
+// browser's own check: the drawer comes back with what was typed.
+function test_drawer_refusal_inside_keeps_what_was_typed()
+{
+	$program = drawer_refusal_inside_source('edit_application_program.php');
+	$volunteers = drawer_refusal_inside_source('edit_volunteer_programme.php');
+
+	foreach (array(
+		array($program, '$ap_list_form', '$ap_new_name', '$ap_new_page', "go(\$ap_list . '?add=1');", 'view_application_programs.php', 'aprog', '$programs_add'),
+		array($volunteers, '$vp_list_form', '$vp_new_name', '$vp_new_page', "go(\$vp_list . '?add=1');", 'view_volunteer_programmes.php', 'vp', '$vp_add'),
+	) as $case) {
+		$refused = substr($case[0], 0, (int) strpos($case[0], $case[4]));
+		pg_assert_contains($case[1] . "->assign_field_value('name', " . $case[2] . ');', $refused);
+		pg_assert_contains($case[1] . "->assign_field_value('page_id', " . $case[3] . ');', $refused);
+
+		$list = drawer_refusal_inside_source($case[5]);
+		pg_assert_contains('id="' . $case[6] . '_add_name" name="name" maxlength="150" value="\' . h(' . $case[7] . '[\'name\']) . \'"', $list, 'the name, escaped');
+		pg_assert_contains("((int) " . $case[7] . "['page_id'] === (int) \$page_id) ? ' selected' : ''", $list, 'the form');
+	}
+
+	// The juror's pane is the one shown again, with its name, its address and
+	// the ticked categories.
+	foreach (array('reviewer_kind', 'reviewer_name', 'reviewer_email', 'reviewer_username') as $field) {
+		pg_assert_contains("'" . $field . "'", substr($program, (int) strpos($program, 'foreach (array(\'reviewer_kind\''), 200), $field);
+	}
+	pg_assert_contains('name="reviewer_name" maxlength="150" value="\' . h($ap_reviewer_typed[\'reviewer_name\']) . \'"', $program);
+	pg_assert_contains('name="reviewer_email" maxlength="190" value="\' . h($ap_reviewer_typed[\'reviewer_email\']) . \'"', $program);
+	pg_assert_contains('in_array((string) $value, $ap_reviewer_ticked, true) ? \' checked\' : \'\'', $program);
+	pg_assert_contains('$ap_juror_typed ? \' required\' : \' required disabled\'', $program);
+}
