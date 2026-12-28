@@ -361,6 +361,8 @@ function ws_ai_wk_cell_sent($column, $value)
     } elseif (($type === 'row') && preg_match('/^row id ([0-9]{1,10})$/i', $text, $parts)) {
         return $parts[1];
     } elseif (($type === 'number') && (strpos($text, ',') !== false)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_import.php');
+
         return ws_wtable_import_number($text) ?? $value;
     }
 

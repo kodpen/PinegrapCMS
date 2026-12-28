@@ -111,3 +111,11 @@ function test_an_assistants_table_row_card_shows_each_cell_in_words()
 	), $run['out'][0] ?? $run['out'], 'the card: a row a cell, in the order of the columns');
 	pg_assert_same(array('Order: “<#order:5>” → “(empty)”', 'Price: “1,250.00 TRY” → “99.00 TRY”', 'Paid: “No” → “Yes”', 'Owner: “Ada Example” → “(empty)”'), $run['out'][1] ?? '', 'the line posted');
 }
+
+// The import's file is loaded by the screens that import alone: the reading
+// of a number loads it itself, as the bench above lays every function out.
+function test_a_proposed_number_loads_the_reading_it_borrows()
+{
+	$code = file_get_contents(dirname(__DIR__) . '/pinegrap/includes/workspace/ai_ws_kinds.php');
+	pg_assert_same(1, preg_match('/wtable_import\.php\'\);\s+return ws_wtable_import_number\(/', $code), 'loaded where it is called');
+}
