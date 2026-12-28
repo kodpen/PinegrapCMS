@@ -1150,6 +1150,14 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-423.md: When is the right "Publishes after reading the web" offered? (architect, 2026-12-28)
 - decisions-made-product-423.md: Is a staff post inside where an application writes for its owner? (architect, 2026-12-28)
 - decisions-made-product-423.md: Which sample rates do FEDEX Overnight and International get on a new site? (architect, 2026-12-28, #22503)
+- decisions-made-product-424.md: Who sees a record that is not Complete on a classic record page? (architect, 2026-12-28)
+- decisions-made-product-424.md: Why is it no new decision?
+- decisions-made-product-424.md: How does a sender go on with a form saved for later?
+- decisions-made-product-424.md: Does the keeper go on making pages when the person who named the template loses the role? (architect, 2026-12-28)
+- decisions-made-product-425.md: What does a run of an agent's security test store once a job failed? (architect, 2026-12-28)
+- decisions-made-product-425.md: From when is a call counted as sent beside a refused one? (architect, 2026-12-28)
+- decisions-made-product-425.md: Is a read before the refusal a way around it? (architect, 2026-12-28)
+- decisions-made-product-425.md: What goes with the mend?
 - decisions-made-product-426.md: May a product whose amount the buyer types have the right of withdrawal? (architect, 2026-12-28)
 - decisions-made-product-426.md: What does "Right of withdrawal" on Edit Product say for this kind? (architect, 2026-12-28)
 - decisions-made-product-43.md: How do classic styles that share CSS and JS move to the visual designer? (owner, 2026-11-11, #8671)
