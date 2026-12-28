@@ -145,18 +145,29 @@ function ws_answer_several_text($options, $answer)
         return $text;
     }
 
-    // Between commas: the longest option that starts at each part.
-    $parts = array_map('trim', explode(',', (string) $answer));
+    // Between commas: the longest option that starts at each part. The spaces
+    // beside a comma tell nothing, so "1,5 kg" is found as it is written.
+    $close = function ($text) {
+        return mb_strtolower(trim((string) preg_replace('/\s*,\s*/', ',', (string) $text)), 'UTF-8');
+    };
+    $by_close = array();
+
+    foreach ($options as $option) {
+        $by_close += array($close($option) => (string) $option);
+    }
+
+    $parts = explode(',', $close($answer));
     $found = array();
 
     while ($parts) {
         for ($length = count($parts); $length > 1; $length--) {
-            if (isset($by_name[mb_strtolower(implode(', ', array_slice($parts, 0, $length)), 'UTF-8')])) {
+            if (isset($by_close[implode(',', array_slice($parts, 0, $length))])) {
                 break;
             }
         }
 
-        $found[] = implode(', ', array_splice($parts, 0, $length));
+        $part = implode(',', array_splice($parts, 0, $length));
+        $found[] = $by_close[$part] ?? $part;
     }
 
     return $read($found);

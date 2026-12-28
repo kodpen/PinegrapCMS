@@ -9,9 +9,10 @@ description: An assistant fills check boxes and pick lists that take several ans
 
 ## How are several answers carried?
 - In a change as one text, an option a line, in the form's order (`ws_answers_several()` in `ws_changes_input()`), so that the card, the comparison with the record and an Undo work as for a text. The site keeps a `form_data` row for each; the writers part the lines, and none left is one empty row, as the form writes it.
-- Given as a list, on lines, between "|", or between commas (an option that holds a comma itself is found whole). Another letter case is taken. One that is no option refuses the whole answer and names the options.
+- Given as a list, on lines, between "|", or between commas (an option that holds a comma itself, as "1,5 kg", is found whole). Another letter case is taken. One that is no option refuses the whole answer and names the options.
 - The answer given replaces the stored ones: it is the whole set, not an addition. The same set in another order is no change.
 - A card shows them in one line, with commas.
+- A required one left out of a new submission is refused with its choices named; the way over `complete: false` is told only for a single box.
 
 ## Does a duty of the Site keeper fill them?
 - Only a category of its article: any other such field is the site's to say, and its own list leaves it out before this one reads it.

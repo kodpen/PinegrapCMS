@@ -302,6 +302,13 @@ function test_workspace_answer_several_is_read_as_it_is_written()
 	pg_assert_same('Spicy, hot', ws_answer_several_text($options, 'Spicy, hot'), 'a comma of an option parts nothing');
 	pg_assert_same("Vegan\nSpicy, hot", ws_answer_several_text($options, 'spicy, hot, Vegan'), 'nor beside another');
 	pg_assert_same(null, ws_answer_several_text($options, 'Vegan, Spicy, cold'));
+
+	// A comma without a space after it, in an option and between two.
+	foreach (array('1,5 kg, 2 kg', '2 kg,1,5 kg', '1,5 KG , 2 kg') as $given) {
+		pg_assert_same("1,5 kg\n2 kg", ws_answer_several_text(array('1,5 kg', '2 kg', '5 kg'), $given), $given);
+	}
+
+	pg_assert_same("Vegan\nSpicy, hot", ws_answer_several_text($options, 'Vegan,Spicy,hot'));
 	pg_assert_same('', ws_answer_several_text($options, ''));
 	pg_assert_same('', ws_answer_several_text($options, array()));
 	pg_assert_same(null, ws_answer_several_text($options, 'Vegan | Salty'));
