@@ -428,6 +428,65 @@ function erp_purchase_order_save($data, $order_id, $user_id, $shown_hash = '')
 }
 
 /**
+ * Move the day the rest of the goods is expected, on an order that can no
+ * longer be edited because part of them has come in. Only the day is
+ * written; an open or sent order takes it too.
+ *
+ * @param int    $order_id
+ * @param string $expected_date YYYY-MM-DD, '' for none agreed
+ * @return array ['success' => bool, 'error' => string]
+ */
+function erp_purchase_order_expected_save($order_id, $expected_date)
+{
+    $expected_date = (string) $expected_date;
+
+    if (($expected_date !== '') && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $expected_date)) {
+        return array('success' => false, 'error' => lang('Please enter a valid date.'));
+    }
+
+    $expected_date = ($expected_date === '') ? '0000-00-00' : $expected_date;
+
+    if (!erp_tx_begin()) {
+        return array('success' => false, 'error' => erp_tx_error());
+    }
+
+    // Read under the lock: the last goods can come in, or the order be
+    // cancelled, while the form is open.
+    $order = db_item("SELECT id, status, issue_date, expected_date FROM erp_purchase_orders WHERE id = '" . (int) $order_id . "' LIMIT 1 FOR UPDATE");
+    $refusal = '';
+
+    if (!is_array($order)) {
+        $refusal = lang('The purchase order could not be found.');
+    } elseif (!in_array((string) $order['status'], array('open', 'sent', 'partial'), true)) {
+        $refusal = lang('The expected day is moved only while goods are still to come.');
+    } elseif (($expected_date !== '0000-00-00') && ($expected_date < (string) $order['issue_date'])) {
+        $refusal = lang('The goods cannot be expected before the order\'s date.');
+    }
+
+    if (($refusal !== '') || ((string) $order['expected_date'] === $expected_date)) {
+        erp_tx_rollback();
+        return array('success' => ($refusal === ''), 'error' => $refusal);
+    }
+
+    if (erp_query("UPDATE erp_purchase_orders SET expected_date = '" . escape($expected_date) . "', updated_at = UNIX_TIMESTAMP()
+        WHERE id = '" . (int) $order['id'] . "'") === false) {
+        $error = erp_db_error();
+        erp_tx_rollback();
+        return array('success' => false, 'error' => $error);
+    }
+
+    erp_event_purchase_order((int) $order['id'], 'erp.purchase_order.changed');
+
+    if (!erp_tx_commit()) {
+        $error = erp_db_error();
+        erp_tx_rollback();
+        return array('success' => false, 'error' => $error);
+    }
+
+    return array('success' => true, 'error' => '');
+}
+
+/**
  * Why the order cannot be moved to a status, or '' when it can: sent (it went
  * to the supplier), cancelled, or open again. The screen's buttons and the
  * API ask the same question before they move it.
