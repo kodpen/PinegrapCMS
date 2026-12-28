@@ -517,7 +517,7 @@ function ws_keeper_outside_words($text)
     return strtr((string) $text, array(
         'with keeper_note' => 'with POST /workspace/agent-keeper/notes',
         'with read_record' => 'by its own GET route',
-        ', or take one from read_site kind site_content' => ', or take one from GET /pages',
+        ' from read_site kind site_content or read_posts, where you have them' => ' from GET /site-content',
         'tool calls'       => 'calls',
         "from the tools' answers" => "from the site's answers",
         'The site stopped this run. Call no more tools.' => 'The site stopped this run. Make no more calls.',

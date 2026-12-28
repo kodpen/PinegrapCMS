@@ -343,7 +343,7 @@ function site_keeper_after_web_test_calls($script)
 		function ws_keeper_site_texts($ids, $titles = false) { $GLOBALS["asked"][] = $titles; return array_intersect_key($GLOBALS["texts"], array_flip($ids)); }
 		function ws_keeper_articles_read($job, $rows) { $GLOBALS["apart_rows"] = array_keys($rows); return array("facts" => "F"); }
 		function ws_keeper_post_title($id) { return "Lamp " . $id; }
-		function pg_site_content_folders() { return array(); } function pg_site_content_rows() { return array(); } function pg_site_content_open() { return array(array("url" => "/a")); } function pg_site_content_present($row) { return $row; }
+		function pg_site_content_folders() { return array(); } function pg_site_content_at($folders, $address, $end = false) { return $end ? array("url" => "/a") : null; } function pg_site_content_present($row) { return $row; }
 		function pg_site_content_narrow($rows) { $GLOBALS["narrow"] = $rows; }
 		function pg_ai_data_block($name, $text) { return $text; }
 		function ws_keeper_run_clean($job) { return empty(json_decode(db_value("SELECT config FROM ws_assist_jobs"), true)["outside_words"]); }

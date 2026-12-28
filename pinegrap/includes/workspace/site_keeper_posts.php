@@ -117,10 +117,10 @@ function ws_keeper_posts_brief($job, $duty, $now)
         }
 
         $end = ((string) $form['address_name'] !== '') ? '/' . $form['address_name'] : '=' . $form['reference_code'];
-        $rows = pg_site_content_open(pg_site_content_rows($folders, '(RIGHT(search_items.url, CHAR_LENGTH(?)) = ?)', array($end, $end), 'ORDER BY search_items.id DESC LIMIT 1', '', 300), $folders);
+        $found = pg_site_content_at($folders, $end, true, 300);
 
         // Not in the site's list: no visitor finds it, or it is not indexed yet.
-        if (!$rows) {
+        if (!$found) {
             continue;
         }
 
@@ -129,7 +129,7 @@ function ws_keeper_posts_brief($job, $duty, $now)
             + (int) db_value('SELECT COUNT(*) ' . $changes . " AND c.record_id <> '" . $id . "' AND INSTR(REPLACE(c.fields, '\\\\/', '/'), '" . e($end) . "') > 0");
 
         if ($linked === 0) {
-            $row = pg_site_content_present(reset($rows));
+            $row = pg_site_content_present($found);
             $unlinked[] = array('id' => $id, 'title' => (string) $row['title'], 'url' => (string) $row['url']);
         }
     }
