@@ -1,6 +1,6 @@
 ---
 name: page-messages-redraw-step
-description: Data step of 2026.11.0 that draws the pages with a Messages element on the page itself again: which pages, why, the place in config_text, what the operator reads, the command line's path
+description: Data step 11.0.455 that draws the pages with a Messages element on the page itself again: which pages, why, the place in config_text, what the operator reads, the command line's path
 module: page_messages_redraw
 ---
 

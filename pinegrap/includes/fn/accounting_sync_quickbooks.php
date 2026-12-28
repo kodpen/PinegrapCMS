@@ -67,6 +67,11 @@ define('PG_ACCOUNTING_SYNC_QUICKBOOKS_CHARGES', 'pg-charges');
 // on the Gift cards account.
 define('PG_ACCOUNTING_SYNC_QUICKBOOKS_GIFT_CARDS', 'pg-gift-cards');
 
+// The item of every line paid on the customer's behalf, on the account
+// chosen for them: the mark is the line's, so one product's lines can stand
+// on both accounts, and an item is on one.
+define('PG_ACCOUNTING_SYNC_QUICKBOOKS_ON_BEHALF', 'pg-on-behalf');
+
 /* ---------------------------------------------------------------------------
    Pure parts
    --------------------------------------------------------------------------- */
@@ -191,7 +196,7 @@ function pg_accounting_sync_quickbooks_item_name($sku, $product_id)
  * id, within 100 characters. Pure.
  *
  * @param string $name
- * @param int    $product_id 0 for the charges or gift card item
+ * @param int    $product_id 0 for an item of no product
  * @return string
  */
 function pg_accounting_sync_quickbooks_item_name_again($name, $product_id)
@@ -858,29 +863,30 @@ function pg_accounting_sync_quickbooks_item_named(array $context, $name, $descri
  * One item by its pairing, else by its name, else made, and paired.
  *
  * An item of a gift card product (or the gift card line's) is made on the
- * Gift cards account; one paired or found before is moved to it once, and
- * the move is kept as an item_account pairing naming the account.
+ * Gift cards account, the one of lines paid on the customer's behalf on
+ * theirs; one paired or found before is moved to it once, and the move is
+ * kept as an item_account pairing naming the account.
  *
  * A product's second item (PG_ACCOUNTING_ONE_PIECE) is named
  * after $name. One of that name tracked as stock is not taken: the item is
  * then looked for and made under its other name.
  *
  * @param array  $context
- * @param int    $product_id 0 for the charges item (or the gift card line's)
+ * @param int    $product_id 0 for an item of no product (charges, the gift card line's, on behalf)
  * @param string $name
  * @param string $description
  * @param string $key
- * @param string $local_table products, its second item's, or gift_cards for the gift card line's item
- * @param bool   $gift_card   the item is booked to the Gift cards account
+ * @param string $local_table products, its second item's, gift_cards for the gift card line's item, or on_behalf
+ * @param string $role        the account the item is booked to: income, gift_card or on_behalf
  * @return array ok, id, outcome
  */
-function pg_accounting_sync_quickbooks_item_for(array $context, $product_id, $name, $description, $key, $local_table = 'products', $gift_card = false)
+function pg_accounting_sync_quickbooks_item_for(array $context, $product_id, $name, $description, $key, $local_table = 'products', $role = 'income')
 {
-    $account = (string) $context['accounts'][$gift_card ? 'gift_card' : 'income']['id'];
+    $account = (string) $context['accounts'][$role]['id'];
     $pair = pg_accounting_sync_pair($context['target'], 'item', $local_table, (int) $product_id);
 
     if (is_array($pair) && pg_accounting_sync_quickbooks_id_valid($pair['remote_id'])) {
-        return $gift_card ? pg_accounting_sync_quickbooks_item_on_account($context, $local_table, (int) $product_id, (string) $pair['remote_id'], $key)
+        return ($role !== 'income') ? pg_accounting_sync_quickbooks_item_on_account($context, $role, $local_table, (int) $product_id, (string) $pair['remote_id'], $key)
             : array('ok' => true, 'id' => (string) $pair['remote_id'], 'outcome' => array());
     }
 
@@ -909,7 +915,7 @@ function pg_accounting_sync_quickbooks_item_for(array $context, $product_id, $na
     // The pairing keeps the item's id and, as its token, the name it has.
     pg_accounting_sync_pair_save($context['target'], 'item', $local_table, (int) $product_id, $id, $name);
 
-    if (!$gift_card) {
+    if ($role === 'income') {
         return array('ok' => true, 'id' => $id, 'outcome' => array());
     }
 
@@ -919,24 +925,25 @@ function pg_accounting_sync_quickbooks_item_for(array $context, $product_id, $na
         return array('ok' => true, 'id' => $id, 'outcome' => array());
     }
 
-    return pg_accounting_sync_quickbooks_item_on_account($context, $local_table, (int) $product_id, $id, $key);
+    return pg_accounting_sync_quickbooks_item_on_account($context, $role, $local_table, (int) $product_id, $id, $key);
 }
 
 /**
- * Moves a gift card item made before (on the income account) to the Gift
- * cards account, once for each account chosen: the item_account pairing
- * names the account it was moved to.
+ * Moves an item made before (on the income account, or on one chosen
+ * earlier) to the account of its role, once for each account chosen: the
+ * item_account pairing names the account it was moved to.
  *
  * @param array  $context
- * @param string $local_table products, its second item's, or gift_cards
+ * @param string $role        gift_card or on_behalf
+ * @param string $local_table products, its second item's, gift_cards or on_behalf
  * @param int    $product_id
  * @param string $item_id
  * @param string $key the item's requestid; the move adds the account to it
  * @return array ok, id, outcome
  */
-function pg_accounting_sync_quickbooks_item_on_account(array $context, $local_table, $product_id, $item_id, $key)
+function pg_accounting_sync_quickbooks_item_on_account(array $context, $role, $local_table, $product_id, $item_id, $key)
 {
-    $account = (string) $context['accounts']['gift_card']['id'];
+    $account = (string) $context['accounts'][$role]['id'];
     $moved = pg_accounting_sync_pair($context['target'], 'item', 'item_account_' . $local_table, (int) $product_id);
 
     if (is_array($moved) && ((string) $moved['remote_id'] === $account)) {
@@ -967,7 +974,8 @@ function pg_accounting_sync_quickbooks_item_on_account(array $context, $local_ta
  * The item of each line's product (product id => item id, 0 the charges
  * item for lines without a product or with one deleted since).
  *
- * The gift card line's item is keyed -1, a product's second item
+ * The gift card line's item is keyed -1, the item of lines paid on the
+ * customer's behalf -2, a product's second item
  * (pg_accounting_sync_quickbooks_one_piece()) "<product id>-sum".
  *
  * @param array $context
@@ -984,13 +992,30 @@ function pg_accounting_sync_quickbooks_items_for(array $context, array $lines, a
         if (!empty($line['gift_cards'])) {
             if (!isset($items[-1])) {
                 $item = pg_accounting_sync_quickbooks_item_for($context, 0, PG_ACCOUNTING_SYNC_QUICKBOOKS_GIFT_CARDS,
-                    lang('Paid by gift card'), pg_accounting_sync_key($row, 'item-gift-cards'), 'gift_cards', true);
+                    lang('Paid by gift card'), pg_accounting_sync_key($row, 'item-gift-cards'), 'gift_cards', 'gift_card');
 
                 if (!$item['ok']) {
                     return array('ok' => false, 'items' => array(), 'outcome' => $item['outcome']);
                 }
 
                 $items[-1] = $item['id'];
+            }
+
+            continue;
+        }
+
+        $role = pg_accounting_sync_line_role($line, $gift_card_products);
+
+        if ($role === 'on_behalf') {
+            if (!isset($items[-2])) {
+                $item = pg_accounting_sync_quickbooks_item_for($context, 0, PG_ACCOUNTING_SYNC_QUICKBOOKS_ON_BEHALF,
+                    lang('Paid on the customer\'s behalf'), pg_accounting_sync_key($row, 'item-on-behalf'), 'on_behalf', 'on_behalf');
+
+                if (!$item['ok']) {
+                    return array('ok' => false, 'items' => array(), 'outcome' => $item['outcome']);
+                }
+
+                $items[-2] = $item['id'];
             }
 
             continue;
@@ -1010,7 +1035,7 @@ function pg_accounting_sync_quickbooks_items_for(array $context, array $lines, a
             $description = (trim((string) $product['short_description']) !== '') ? $product['short_description'] : ($line['description'] ?? '');
             $item = pg_accounting_sync_quickbooks_item_for($context, $product_id,
                 pg_accounting_sync_quickbooks_item_name($product['name'], $product_id), $description, pg_accounting_sync_key($row, 'item-' . $which),
-                $one_piece ? PG_ACCOUNTING_ONE_PIECE : 'products', in_array($product_id, $gift_card_products, true));
+                $one_piece ? PG_ACCOUNTING_ONE_PIECE : 'products', $role);
         } else {
             $item = pg_accounting_sync_quickbooks_item_for($context, 0, PG_ACCOUNTING_SYNC_QUICKBOOKS_CHARGES,
                 lang('Shipping and other charges'), pg_accounting_sync_key($row, 'item-0'));
@@ -1085,6 +1110,13 @@ function pg_accounting_sync_quickbooks_send_document(array $context, array $row,
         return pg_accounting_sync_xero_refused(lang('The record has no lines to send.'));
     }
 
+    $gift_card_products = (array) ($document['gift_card_products'] ?? array());
+    $waits = pg_accounting_sync_on_behalf_waits($lines, $gift_card_products, $context['accounts'], 'QuickBooks');
+
+    if ($waits !== null) {
+        return $waits;
+    }
+
     // The tax is the site's lines'; the gift card line holds none.
     $taxed_lines = $lines;
 
@@ -1112,7 +1144,7 @@ function pg_accounting_sync_quickbooks_send_document(array $context, array $row,
         return $customer['outcome'];
     }
 
-    $items = pg_accounting_sync_quickbooks_items_for($context, $lines, $row, (array) ($document['gift_card_products'] ?? array()));
+    $items = pg_accounting_sync_quickbooks_items_for($context, $lines, $row, $gift_card_products);
 
     if (!$items['ok']) {
         return $items['outcome'];
@@ -1128,6 +1160,7 @@ function pg_accounting_sync_quickbooks_send_document(array $context, array $row,
 
     foreach ($lines as $line) {
         $which = !empty($line['gift_cards']) ? -1 : (int) ($line['product_id'] ?? 0) . (pg_accounting_sync_quickbooks_one_piece($line) ? '-sum' : '');
+        $which = (empty($line['gift_cards']) && (pg_accounting_sync_line_role($line, $gift_card_products) === 'on_behalf')) ? -2 : $which;
         $code = $context['us'] ? (((int) ($line['tax_total'] ?? 0) !== 0) ? 'TAX' : 'NON')
             : $codes[pg_accounting_sync_tax_local_id($line['tax_rate'] ?? 0)];
 
@@ -1204,6 +1237,8 @@ function pg_accounting_sync_quickbooks_sale(array $context, array $row)
     if (pg_accounting_sync_gift_card_account_needed($sale) && ($context['accounts']['gift_card']['id'] === '')) {
         return pg_accounting_sync_xero_not_ready(pg_accounting_sync_gift_card_account_missing('QuickBooks'));
     }
+
+    pg_accounting_sync_on_behalf_keep($context['target'], $sale['lines']);
 
     // The part gift cards paid is a negative line, so the receipt deposits
     // only the payment service's money (0 for an order paid wholly by card).
@@ -1396,17 +1431,19 @@ function pg_accounting_sync_quickbooks_refund(array $context, array $row)
     }
 
     $lines = array();
+    $order = pg_accounting_sync_order_as_booked($context['target'], $order);
     $parts = pg_accounting_sync_refund_shares($refund, $order);
 
-    if (in_array(true, array_column($parts, 'gift_card'), true) && ($context['accounts']['gift_card']['id'] === '')) {
+    if (in_array('gift_card', array_column($parts, 'role'), true) && ($context['accounts']['gift_card']['id'] === '')) {
         return pg_accounting_sync_xero_not_ready(pg_accounting_sync_gift_card_account_missing('QuickBooks'));
     }
 
     foreach ($parts as $part) {
         $lines[] = array(
             // A gift card product's part is its item's, on the Gift cards account.
-            'product_id'  => $part['gift_card'] ? (int) $order['gift_card_products'][0] : 0,
-            'sale_line'   => $part['gift_card'] ? pg_accounting_sync_quickbooks_sale_line($order['lines'], $order['gift_card_products'][0]) : null,
+            'product_id'  => ($part['role'] === 'gift_card') ? (int) $order['gift_card_products'][0] : 0,
+            'on_behalf'   => ($part['role'] === 'on_behalf') ? 1 : 0,
+            'sale_line'   => ($part['role'] === 'gift_card') ? pg_accounting_sync_quickbooks_sale_line($order['lines'], $order['gift_card_products'][0]) : null,
             'description' => lang(array('string' => 'Refund of order {var:1}', 'vars' => (string) $order['order']['order_number'])),
             'quantity'    => 1,
             'line_total'  => $part['amount'] - $part['tax'],

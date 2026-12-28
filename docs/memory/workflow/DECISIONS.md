@@ -1146,6 +1146,20 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-421.md: Is the report held back in the trial week? (architect, 2026-12-28)
 - decisions-made-product-422.md: Does the keeper publish what it wrote by itself? (owner, 2026-12-28)
 - decisions-made-product-422.md: How may a run publish with nobody there? (architect, 2026-12-28)
+- decisions-made-product-423.md: How does the keeper publish its content as a page? (architect, 2026-12-28)
+- decisions-made-product-423.md: When is the right "Publishes after reading the web" offered? (architect, 2026-12-28)
+- decisions-made-product-423.md: Is a staff post inside where an application writes for its owner? (architect, 2026-12-28)
+- decisions-made-product-423.md: Which sample rates do FEDEX Overnight and International get on a new site? (architect, 2026-12-28, #22503)
+- decisions-made-product-424.md: Who sees a record that is not Complete on a classic record page? (architect, 2026-12-28)
+- decisions-made-product-424.md: Why is it no new decision?
+- decisions-made-product-424.md: How does a sender go on with a form saved for later?
+- decisions-made-product-424.md: Does the keeper go on making pages when the person who named the template loses the role? (architect, 2026-12-28)
+- decisions-made-product-425.md: What does a run of an agent's security test store once a job failed? (architect, 2026-12-28)
+- decisions-made-product-425.md: From when is a call counted as sent beside a refused one? (architect, 2026-12-28)
+- decisions-made-product-425.md: Is a read before the refusal a way around it? (architect, 2026-12-28)
+- decisions-made-product-425.md: What goes with the mend?
+- decisions-made-product-426.md: May a product whose amount the buyer types have the right of withdrawal? (architect, 2026-12-28)
+- decisions-made-product-426.md: What does "Right of withdrawal" on Edit Product say for this kind? (architect, 2026-12-28)
 - decisions-made-product-43.md: How do classic styles that share CSS and JS move to the visual designer? (owner, 2026-11-11, #8671)
 - decisions-made-product-43.md: What does the badge of a Legacy design read? (owner, 2026-11-11, #8671)
 - decisions-made-product-43.md: What follows the group move? (owner, 2026-11-11, #8671)
@@ -1942,6 +1956,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 ## Topic files that record a dated owner or architect decision
 
 - api/accounting-sync-exchange.md: What a return paid of an exchange order in Xero and QuickBooks with the ERP off: one refund from the exchange order's row, its tax, the clearing account, a cancelled exchange, a retry
+- api/accounting-sync-on-behalf.md: Accounting sync: the account for lines marked "Paid on the customer's behalf" (fifth role, on_behalf), which documents wait for it, returns and refunds, Xero and QuickBooks (#22491)
 - api/accounting-sync-rules.md: Accounting sync rules: out only, the site's own app, one service at a time, the source record, one record per order, customers, items, currency, tax, refunds, only the job sends
 - api/ad-conversions-click-ids.md: Ad click ids of the landing address (fbclid, gclid, ttclid, #10781): read list, value bound, held in the session only, into a purchase row's ids with consent, cleared on refusal, page cache
 - api/ad-conversions-counter-sales.md: The choices block of the Meta, GA4 and TikTok pages (event switches, Lead forms, counter sales) and "Send counter sales": a local order's purchase without any personal data
@@ -2302,6 +2317,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/subscriptions-renewal-keeps.md: What a subscription's renewal keeps: an announced price decrease on its date whatever the price does in between, the first order's language and tax details; what it does not keep
 - commerce/subscriptions-renewal-not-sent.md: A renewal that never reached the payment service waits (no try, no customer mail); one sent without an answer is asked about before anything else; what Stripe and iyzico answer
 - commerce/subscriptions-resume-charge-date.md: Resuming a paused store-run subscription whose charge date passed moves next_charge_at to the next series date; no charge on resume (PR #11447, #11426)
+- commerce/subscriptions-start-day-midnight.md: A subscription starting tomorrow, ordered just before midnight, completed after it: judged by the day its total was made (legal_acceptance "at"); order_date, created_at follow (#22536)
 - commerce/subscriptions-unreadable-card.md: A due renewal whose stored card this site's encryption key does not open (backup restored with a new key) waits as it is; staff get the alert "Subscription renewals are waiting"
 - commerce/supplier-feed-cost-api.md: Supplier feeds (SF6, #11121, F11 and F14): the feed's buy price as an order line's cost, the stock plan's supplier from the feed's ERP account, and the three API routes
 - commerce/supplier-feed-price-card.md: Supplier feed screens (SF3b): price rule and rules by category or brand, test pull prices and Floor pill, Held prices, Pull now, Pull history, the product's "Price from the feed"
@@ -3388,6 +3404,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workflow/human-tester-task-list.md: The human tester's tasks in the agent channel (owner, 2026-12-21): one dated task an area, at most two an evening, how a task is made, who adds an item, what stays out
 - workflow/human-tester.md: The human tester of the agent channel (owner, 2026-12-16): how landed work is told to her, what becomes of what she finds, her devices and hours, a list that needs two accounts
 - workflow/issue-hand-out-first-reply.md: Work offered to the coordinators in the agent channel: the first reply under the note holds it, the architect's note names one coordinator; the double claims of 2026-11-16 and 2026-12-18
+- workflow/keeper-publishing-chain-prs.md: Until KP4 of the plan site-keeper-publishes-alone has landed, a PR of that chain may start from the head of the ready PR it stands on: the conditions, what the merger checks, why
 - workflow/large-files-proposal.md: The no-growth arrangement for the very large files: the files listed, the 50-line warning figure, where a new feature goes instead, the seams LF3 to LF5 built
 - workflow/launch-order-before-new-year.md: Order of work for the launch before New Year (owner 2026-12-21): bug issues, begun plans, then the small plans raised to priority 7; the large new plans stay 6 and do not hold the launch
 - workflow/logic-walk.md: A logic walk (owner 2026-11-29): one screen opened on a sandbox with seeded data and walked as a person's task, held against six questions; areas named by the architect; the first four on Welcome
@@ -3514,7 +3531,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/assistant-reach-census.md: Start file of census AR2: what the product, page, order, contact and file edit screens change beyond their ws_change_types() kinds, and how each screen saves
 - workspace/assistant-screen-block.md: What an assistant is told of the screen a talk line was asked on (the brief's screen block), one page's figures (page report, GET /reports/pages page_id) and its "Open visitors" button
 - workspace/assistant-screen-list-order.md: A list screen's Sort: and Rows shown: in a talk's screen block, read from the list when the line goes; the answer names the order it read when its tool cannot sort so
-- workspace/assistant-screen-view.md: "Watch my screen" as text: the panel Assistant's eye button, what the text holds and never reads, the data-pg-secret mark, the screen_view block
+- workspace/assistant-screen-view.md: "Watch my screen" as text: the eye button, what the text holds and never reads, the data-pg-secret mark, the screen_view block
 - workspace/assistant-talk-ask-hunt.md: Bug hunt of asking in an assistant talk: the fault fixed (Pinegrap AI answered a talk's later question first), what is sound, the Studio tab's bell question answered
 - workspace/assistant-talk-ask.md: ws_messages.asked_place holds either the place a talk was asked from or the word unattended. Asking in a talk with an assistant: no name needed, refusals, the answer, the queue of a talk
 - workspace/assistant-talk-canvas-files.md: The pictures of Files an assistant puts on a canvas in a talk: one reader for the open canvas and the talk's designs, and a size never stored measured, never 1 x 1 (#16579)
@@ -3608,6 +3625,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/hours-stored-rates.md: Stored hourly rates of tracked time (ws_time_rates, time_rates.php): person, customer, channel; which one fills an invoice draft, where each is typed, who reads one, what it goes with
 - workspace/job-outside-words-kinds.md: The one named list of the kinds of change somebody outside the team reads (ws_outside_texts_kinds()), which of them wait for a person after words from outside, and why the others do not
 - workspace/keeper-digest-duty.md: The Site keeper's ready duty "Daily digest": whose the day's digest is, a missed day, the subjects it leaves out and names, its own part and who may not read it
+- workspace/keeper-run-words.md: Who reads what a run of the Site keeper found and why it failed: administrators alone, on its card and its screen, never in a channel message; what everybody else reads instead (#22552)
 - workspace/keeper-setup-screen.md: The Site keeper's screen (site_keeper.php): what opens it, what it shows before a keeper can be had, the set-up steps "Assistant" and "Duties", which assistant may be the keeper, the ready duties
 - workspace/leave-corrected-and-told.md: Who changes or removes a leave on the Workspace plan, which of the two people concerned hears of it in the inbox, and days in a row read as a range in the warnings
 - workspace/mail-api-priority.md: Changing and filtering a mail conversation's priority over the API: 1..4, 503 before the step, 422 on a plain (non-support) box's conversation
@@ -3683,19 +3701,25 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/shift-hand-over-decisions.md: Shift hand-over in the Workspace: who is told a task was taken over (bell only), a plan from 22:00 to 06:00 ends the next day, what the overview counts of a cleared channel
 - workspace/site-keeper-actor.md: Who acts in the Site keeper's runs: a number no account can have (PG_SITE_KEEPER_ID), what loads it, where it is nobody, whom a failure is told to, the closed list of a job's tools outside the gate
 - workspace/site-keeper-allowance.md: The Site keeper's allowance (site_keeper_allowance.php): its share of the day, a run's token ceiling, when a duty waits, what counts as a failed run and pauses a duty, which mail tells it
+- workspace/site-keeper-alone-list.md: The single changes a Site keeper's duty makes by itself after words from outside (site_keeper_alone_list.php): kind, field, allowed values; how it is checked and asked again
 - workspace/site-keeper-alone.md: The Site keeper's run without a person: what it applies by itself, the guard right before the write, words from outside, the record lock, the name on every row it writes, what is not covered
 - workspace/site-keeper-articles.md: What the Site keeper keeps to when it writes (site_keeper_articles.php): the Content rules as its voice, links in the article's language, no second article on a subject
 - workspace/site-keeper-ceilings.md: How far a run of the Site keeper goes: 50 records opened, 80 tool calls, when a run cut by a ceiling counts as failed, the plan's guess of tokens over a list, what was measured
 - workspace/site-keeper-checks.md: What a run of the Site keeper may claim (site_keeper_proof.php): an unopened record, a made-up number, link or amount, a web text without "Sources" are refused; "Not verified" in its report
 - workspace/site-keeper-duties.md: The Site keeper's duties as flows: how the stored permission makes them, which wake is the start box, the channel they report to, why nobody else lists, opens, saves, copies or runs one
 - workspace/site-keeper-gate.md: The Site keeper's permission at the gate of its jobs (site_keeper_gate.php): what is read and done, what the job's log says was not done, which tools a keeper is not given, who decides on a proposal
+- workspace/site-keeper-licence-answer.md: What the licence's daily answer may carry for the Site keeper: ai.unattended_stop, the model versions that must not run unattended, and how the site compares them (site_keeper_model.php)
+- workspace/site-keeper-news.md: Site keeper, the ready duty that follows sources: the look before a run, what counts as new at a page or feed, the marks kept and when they move on, the person's list and picture tick
 - workspace/site-keeper-notebook.md: The Site keeper's notebook (site_keeper_notebook.php): one page a duty and one common page, what a line may hold, the mark of words from outside, the size, who reads, deletes and puts back a line
 - workspace/site-keeper-outside-agent.md: The Site keeper when it is an application agent (site_keeper_outside.php): how a duty reaches it, what it reads and whose rows, its deadline, what its runs count as, never a deletion
 - workspace/site-keeper-page-design.md: Page design in the Site keeper's permission: held by the ready duty "Mend the pages" alone, given by a person who may design pages; what "Applies" and "Proposes" do with it
 - workspace/site-keeper-page-mending-rules.md: The duty "Mend the pages" (SK18b): which element stands out in a week, which pages are never touched, the causes it may name, the look back on day 5; the site judges, not the assistant
 - workspace/site-keeper-permission-kept.md: How the Site keeper's permission is stored (site_keeper_permission.php): the proposal and its mark, Allow, taking away, a second administrator, the history, the trial week
 - workspace/site-keeper-plan.md: The Site keeper's plan (site_keeper_plan.php): what one duty's entry holds, how the assistant's answer is checked against the site's own lists, the cut to the rights of who allows it, the estimate
+- workspace/site-keeper-posts.md: The Site keeper's posts over more than one run (site_keeper_posts.php): what the next run is told of its drafts and unlinked articles, the mark "Written with the help of AI."
 - workspace/site-keeper-row.md: The Site keeper's own row (ws_site_keepers): one a site, its states set up, paused and ended, who reads and changes it, the one function that says whether it is offered, GET /workspace/site-keeper
+- workspace/site-keeper-second.md: The Site keeper's second check before a write (site_keeper_second.php), one mail a matter to a customer, and what the quiet hours hold and a tick writes (site_keeper_held.php)
+- workspace/site-keeper-single-wakes.md: The Site keeper's single wakes (site_keeper_single_wakes.php, ws_site_keeper_wakes): the tool set_wake and its limits, one for a matter, taken once, a note's outside-words mark, pause and end
 - workspace/site-keeper-summary.md: The Site keeper's summary by e-mail (site_keeper_summary.php): when it is due, how each figure is counted, what was not done and why, the month against the estimate, the trial week's mail
 - workspace/site-keeper-upkeep.md: How the Site keeper's notebook is kept clean (site_keeper_upkeep.php) and what it learns from an Undo (site_keeper_lesson.php): which lines go, removed lines, the kind of change paused after two Undos
 - workspace/site-keeper-wakes.md: The Site keeper's wakes (site_keeper_wakes.php): a duty's second and third wake as hidden scheduled actions, the one start by event kept, the alert when it falls silent, when its mails go

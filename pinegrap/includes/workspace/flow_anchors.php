@@ -1176,6 +1176,11 @@ function ws_flow_anchor_set_status($flow_id, $status)
  */
 function ws_flow_anchor_started_by($kind, $fill)
 {
+    // A single wake of a duty is a time, whatever its start box waits for.
+    if (strpos((string) ($fill['start_key'] ?? ''), 'wake:') === 0) {
+        return 'schedule';
+    }
+
     return (($kind === 'schedule') && ((string) ($fill['event'] ?? '') !== '')) ? 'event' : (string) $kind;
 }
 
@@ -1336,6 +1341,12 @@ function ws_flow_anchor_start($viewer, $row, $fill)
     if (pg_user_id_is_keeper($flow['owner_id'])) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allowance.php');
         $waits = ws_keeper_start_waits($graph, time());
+
+        // The duty that follows sources begins only when one has news.
+        if ($waits === '') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_news.php');
+            $waits = ws_keeper_news_waits((int) $flow['id'], $graph, $fill, time());
+        }
 
         if ($waits !== '') {
             return array('ok' => true, 'waits' => true, 'text' => $waits, 'message_id' => 0, 'run_id' => 0);

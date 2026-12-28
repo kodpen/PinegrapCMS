@@ -398,3 +398,23 @@ function test_workspace_channel_export_every_way_out_names_the_range_after_the_r
 		pg_assert_true(($read !== false) && ($named !== false) && ($read < $named), $path);
 	}
 }
+
+// A document lives on the answer's card alone: the export holds it, and the
+// pictures beside it.
+function test_workspace_channel_export_holds_what_an_answer_made()
+{
+	$picture = array('name' => 'sun [1].png', 'url' => '/sun.png', 'size' => '200 × 200', 'failed' => false);
+	$message = array('id' => 1, 'timestamp' => 1767225600, 'sender' => array('name' => 'Pinegrap AI'), 'html' => 'Here.', 'body' => 'Here.', 'made' => array(
+		'pictures'  => array($picture, array('name' => 'moon.png', 'size' => 'Not drawn: no panel tab was open.', 'failed' => true) + $picture),
+		'videos'    => array(array('name' => 'clip.mp4', 'url' => '/clip.mp4')),
+		'documents' => array(array('title' => 'Plan', 'text' => "# Autumn\n\nWarum nicht?", 'html' => '<h2>Autumn</h2>')),
+	));
+
+	pg_assert_same("Here.\n\n[sun (1).png](https://example.com/sun.png)\n\nmoon.png · Not drawn: no panel tab was open.\n\n[clip.mp4](https://example.com/clip.mp4)\n\n> **Plan**\n>\n> # Autumn\n>\n> Warum nicht?",
+		ws_channel_export_text($message, array(), 'https://example.com'));
+
+	$html = ws_channel_export_print_message($message, 'H:i');
+	pg_assert_contains('<a href="/sun.png">sun [1].png</a>', $html);
+	pg_assert_contains('Not drawn: no panel tab was open.', $html);
+	pg_assert_contains('Plan</div><div class="body ws-body"><h2>Autumn</h2>', $html);
+}

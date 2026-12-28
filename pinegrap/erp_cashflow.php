@@ -337,13 +337,10 @@ $period_text = prepare_form_data_for_output($options['from'], 'date', false) . '
 $output_group_filter = $output_select('group', 'group', $groups, (string) $options['group'], 'erp_cashflow_group');
 
 $period_options = array();
-$period_current = '';
 foreach ($quick_ranges as $key => $range) {
     $period_options[$key] = $range[0];
-    if (($options['from'] === $range[1]) && ($options['to'] === $range[2])) {
-        $period_current = $key;
-    }
 }
+$period_current = erp_cashflow_quick_range_shown($quick_ranges, $options['from'], $options['to'], $quick_key);
 if ($period_current === '') {
     $period_options = array('' => $period_text) + $period_options;
 }

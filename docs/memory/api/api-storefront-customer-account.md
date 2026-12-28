@@ -26,6 +26,7 @@ module: member_profile
 - `includes/fn/member_profile.php`: `pg_member_profile_check()` marks the form, `pg_member_profile_save()` writes the contact (or creates one for an account without) and the account's time zone, with the audit lines. `my_account_profile.php` and the API both call them; each keeps its own answer and log line.
 - Only the fields sent are changed. First and last name cannot be emptied. Nothing sent: 422 `validation_failed`.
 - `country` is a code of the shop's `countries`, as the website's list offers it. The tax fields follow the same rule as on the website's form.
+- `state` is kept as the code of a listed state, as in the address book (`api-storefront-customer-addresses-returns.md`).
 - The e-mail address is not changed here: that needs the confirmation round trip in a browser.
 
 ## Tests?

@@ -673,6 +673,8 @@ function ws_ai_quota_keep($response, $now)
 
     if ($licence_answer) {
         pg_ai_quota_save(pg_ai_quota_from($json, $now));
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_model.php');
+        ws_keeper_models_keep($json);
 
         // Whether the model reads pictures (ai_images.php).
         if (function_exists('ws_ai_vision_keep')) {
@@ -799,6 +801,12 @@ function ws_ai_tool_app()
  */
 function ws_ai_app($app_id = 0)
 {
+    // An outside assistant's job is held to the application that calls
+    // (assist_tools_api.php).
+    if (((int) $app_id === 0) && !empty(ws_ai_tool_caller()['job'])) {
+        return ws_ai_tool_caller()['app'];
+    }
+
     $app_id = ((int) $app_id > 0) ? (int) $app_id : ws_ai_config()['app_id'];
 
     return ($app_id > 0) ? ws_claude_app($app_id) : null;
@@ -1996,6 +2004,8 @@ function ws_ai_step($row)
         'stream'      => false,
     ), ws_ai_call_timeout());
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_model.php');
+    ws_keeper_model_answered($row, $response['json'] ?? null, time());
     $problem = ws_ai_response_problem($response);
 
     if (!empty($state['looked']) && ($problem === '')) {
@@ -4654,6 +4664,7 @@ function ws_ai_propose_change($row, &$state, $args)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_twins.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_chain.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_card_warning.php');
 
     // The rest of what was asked for together: a step of one chain, or a
     // task on a card of its own (ai_chain.php).
@@ -4682,7 +4693,8 @@ function ws_ai_propose_change($row, &$state, $args)
             . ws_ai_cover_told($type, $checked['ok'] ? $checked['rows'] : array())
             . (($new !== '') ? ws_ai_new_told_name($new) : '')
             . ((!$checked['ok'] && ($action === 'create')) ? ' Still missing for the new record' . ($missing ? ', give them in one call in fields: ' . implode(', ', $missing) . '.' : ': ' . preg_replace('/^changes\[0\]: /', '', $checked['error'])) : ''),
-    ) + ws_off_sale_told($checked['ok'] ? $checked['rows'] : array(), ws_ai_viewer((int) $row['requested_by']));
+    ) + ws_off_sale_told($checked['ok'] ? $checked['rows'] : array(), ws_ai_viewer((int) $row['requested_by']))
+        + ws_change_card_warns_answer($row, ($checked['ok'] && !$waits) ? $checked['rows'] : array(), ws_ai_viewer((int) $row['requested_by']));
 }
 
 /**
@@ -5268,7 +5280,15 @@ function ws_ai_channel_context($viewer, $channel, $limit = 40, $per = 800, $budg
         $tokens = array_merge($tokens, ws_tokens($row['body']));
     }
 
-    $refs = ws_refs_resolve($viewer, $tokens);
+    // What an assistant's answer among them made stands on its cards alone.
+    $made = array();
+
+    if (in_array('app', array_column($rows, 'sender_kind'), true)) {
+        ws_ai_cards_load();
+        $made = ws_ai_answers_made_told($viewer, $rows, $per, $rest !== null);
+    }
+
+    $refs = ws_refs_resolve($viewer, array_merge($tokens, ws_tokens(implode("\n", $made))));
 
     // A voice message is read with its transcript once written out.
     $heard = function_exists('ws_voice_transcripts') ? ws_voice_transcripts($rows) : array();
@@ -5327,7 +5347,8 @@ function ws_ai_channel_context($viewer, $channel, $limit = 40, $per = 800, $budg
 
         $text = ws_ai_text($viewer, (string) $row['body'], $refs, $per);
         $text = isset($heard[(int) $row['file_id']]) ? ws_voice_with_transcript($text, $heard[(int) $row['file_id']], $per) : $text;
-        $lines[(int) $row['id']] = $line . ' ' . ws_forward_told_beside($text, $forwarded[(int) $row['id']] ?? array(), $per);
+        $lines[(int) $row['id']] = $line . ' ' . ws_forward_told_beside($text, $forwarded[(int) $row['id']] ?? array(), $per)
+            . (isset($made[(int) $row['id']]) ? "\n" . ws_ai_text($viewer, $made[(int) $row['id']], $refs) : '');
     }
 
     // Within the budget: the newest messages that fit, the rest left to
@@ -6182,7 +6203,7 @@ function ws_ai_briefing($row, $asker, $agent = 'ai', $rules = false)
 
         $tries = (int) ($row['ai_attempts'] ?? 0);
         ws_ai_cards_load();
-        $present = ws_ai_task_present($asker, $task) + array_filter(array('files' => ws_ai_task_files_told($asker, $task)));
+        $present = ws_ai_task_present($asker, $task) + array_filter(array('files' => ws_ai_task_files_told($asker, $task), 'documents' => ws_ai_earlier_documents($row)));
 
         $parts[] = $context['delegated']
             ? 'The task, handed to you. The people on it stay responsible for it:'

@@ -18,6 +18,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
+
 /**
  * The right that opens every record read under a permission: a person who
  * holds it may read them all. A permission that is not here (pages and
@@ -51,7 +53,7 @@ function ws_assist_told_reads($name, $args, $kinds)
 
     switch ((string) $name) {
         case 'propose_change': case 'write_translation': case 'propose_page_text': case 'propose_form': case 'propose_record': case 'propose_page':
-        case 'mark_checks': case 'ask_question': case 'note_for_next_time': case 'keeper_note': case 'load_tools': case 'find_photos': case 'draw_picture': case 'draw_canvas':
+        case 'mark_checks': case 'ask_question': case 'note_for_next_time': case 'keeper_note': case 'set_wake': case 'load_tools': case 'find_photos': case 'draw_picture': case 'draw_canvas':
         case 'read_3d_guide': case 'draw_3d': case 'find_components': case 'read_recipe':
         case 'make_live_page': case 'write_document': case 'propose_task': case 'add_task_note': case 'propose_scheduled_action': case 'draft_post':
         case 'name_stuck_cause':
@@ -197,9 +199,35 @@ function ws_assist_told_lacks($viewer, $job)
 }
 
 /**
+ * Whether somebody is told a job of the Site keeper: an administrator, who
+ * allowed what it reads or could have, and nobody else, whatever records
+ * they may open. The keeper sees the tasks it made where they stand, its
+ * report channel, which an administrator may not be in: a job that read
+ * tasks is told to those who read that channel.
+ *
+ * @param array $viewer
+ * @param array $job    one of the keeper's: channel_id, config
+ * @return bool
+ */
+function ws_assist_told_keeper($viewer, $job)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper.php');
+
+    if (!ws_site_keeper_may($viewer)) {
+        return false;
+    }
+
+    $tasks = preg_grep('/^tasks?:/', array_map('strval', (array) (json_decode((string) ($job['config'] ?? ''), true)['read'] ?? array())));
+
+    return !$tasks || ws_can_read_channel($viewer, ws_channel((int) ($job['channel_id'] ?? 0)));
+}
+
+/**
  * Whether a job's own words are told to somebody: never to a person who
  * lacks a right it read by; else to whoever may open its run or decides on
- * it, and to whoever may read all it was given. The
+ * it, and to whoever may read all it was given. For a
+ * job of the Site keeper another rule stands in place of all this
+ * (ws_assist_told_keeper()). The
  * records it lists are asked beside this, as they always are
  * (ws_assist_records_open()).
  *
@@ -211,6 +239,10 @@ function ws_assist_told($viewer, $job)
 {
     if (!is_array($viewer) || ((int) ($viewer['id'] ?? 0) <= 0)) {
         return false;
+    }
+
+    if (pg_user_id_is_keeper($job['actor_id'] ?? 0)) {
+        return ws_assist_told_keeper($viewer, $job);
     }
 
     $run = ws_flow_run((int) ($job['run_id'] ?? 0));
@@ -253,6 +285,13 @@ function ws_assist_told($viewer, $job)
  */
 function ws_assist_told_channel($job)
 {
+    // The Site keeper's words stand on its card and its screen, asked anew at
+    // each reading: a message stays for whoever joins the channel later, for
+    // its search and for the assistants that read it.
+    if (pg_user_id_is_keeper($job['actor_id'] ?? 0)) {
+        return false;
+    }
+
     $channel = ws_channel((int) $job['channel_id']);
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_open.php');
@@ -268,6 +307,20 @@ function ws_assist_told_channel($job)
     }
 
     return true;
+}
+
+/**
+ * What stands in place of a job's own words for whoever is not told them.
+ * Pure but for lang().
+ *
+ * @param array $job   actor_id
+ * @param bool  $admin the reader opens the Site keeper's screen themselves
+ * @return string
+ */
+function ws_assist_told_held($job, $admin = false)
+{
+    return (pg_user_id_is_keeper($job['actor_id'] ?? 0) && !$admin) ? lang('It wrote down what it found. The administrators read it on the Site keeper\'s screen.')
+        : lang('It read records you may not open, so what it wrote is not shown.');
 }
 
 /**
