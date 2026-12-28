@@ -15,7 +15,7 @@ description: Pinegrap AI and numbers a person sees: an order's number never insi
 ## What is put right in an answer that still has such a tag?
 - `ws_answer_order_numbers_said()` (`includes/workspace/order_number_tags.php`), before the answer is stored: a tag of an order the asker cannot open or that does not exist, whose number is the number of exactly one order of the card made with this answer, gets that order's id.
 - The orders a side read of the same request looked at are taken in the same way (`ws_answer_aside_numbers_said()`, from `orders` in `$state['asides_done']`), before the answer is handed over (#22412).
-- A tag that opens an order is never touched: it may be the right one. So a number that is also the id of another order the asker may open is kept out by the sentence alone.
+- A tag that opens an order stays, as it may be the right one, but for one certain case after a side read: its own number stands right behind it, `<#order:1746> (1746)`, that number is one looked-at order's, and 1746 was not read as an id (`ws_answer_number_twice_said()`, #22571). With 500 records in `seen` nothing is certain and it stays. The rest is kept out by the sentence and the side read's tags alone.
 - A later answer without a card or a side read of its own is left as it is.
 
 ## How is a task searched for by its number?

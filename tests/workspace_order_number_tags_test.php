@@ -89,3 +89,66 @@ echo json_encode(ws_answer_aside_numbers_said(array("requested_by" => "7"), ' . 
 		pg_assert_contains('ws_answer_aside_numbers_said($row, $state, $text)', pg_test_function_source($function));
 	}
 }
+
+// An answer after a side read looked at order 1048 (number 1746) and 1041
+// (1739); $orders: the asker may open these, with the number of each.
+function pg_test_order_number_twice($text, $more = array(), $orders = array(1048 => '1746', 1041 => '1739', 1746 => ''))
+{
+	$state = $more + array('seen' => array('order:1048', 'order:1041'), 'asides_done' => array(array('orders' => array(1048 => '1746', 1041 => '1739'))));
+
+	return pg_test_php_run('
+define("PG_FUNCTIONS_DIR", $pg_dir);
+function ws_ai_viewer($id) { return array("id" => $id); }
+function ws_order_ref_label($row) { return ($row["order_number"] !== "") ? "Order #" . $row["order_number"] : "Cart 1746"; }
+function ws_refs_resolve($asker, $tokens) {
+	$orders = ' . var_export($orders, true) . ';
+	$out = array();
+	foreach ($tokens as $token) {
+		if (isset($orders[$token["id"]])) { $out["order:" . $token["id"]] = array("known" => true, "label" => ws_order_ref_label(array("order_number" => $orders[$token["id"]]))); }
+	}
+	return $out;
+}
+require $pg_dir . "/includes/workspace/order_number_tags.php";
+echo json_encode(ws_answer_aside_numbers_said(array("requested_by" => 7), ' . var_export($state, true) . ', ' . var_export($text, true) . '));');
+}
+
+// The id 1746 is a cart nobody read: the number behind the tag says which
+// order was meant.
+function test_a_tag_with_its_own_number_behind_it_opens_that_order()
+{
+	pg_assert_same('Over: <#order:1048> (1746), 700 $', pg_test_order_number_twice('Over: <#order:1746> (1746), 700 $'));
+	pg_assert_same('**<#order:1048>** (#1746)', pg_test_order_number_twice('**<#order:1746>** (#1746)'));
+	pg_assert_same("<#order:1048> (1746)\n<#order:1048> (1746)\n<#order:1041> (1739)", pg_test_order_number_twice("<#order:1746> (1746)\n<#order:1746> (1746)\n<#order:1041> (1739)"));
+	pg_assert_same('<#order:1048> (1746)', pg_test_order_number_twice('<#order:1746> (1746)', array(), array(1048 => '1746')), 'a tag that opens nothing, as before');
+}
+
+function test_a_tag_that_opens_an_order_stays_where_it_is_not_certain()
+{
+	$same = function ($text, $why, $more = array(), $orders = null) {
+		pg_assert_same($text, ($orders === null) ? pg_test_order_number_twice($text, $more) : pg_test_order_number_twice($text, $more, $orders), $why);
+	};
+	$twice = '<#order:1746> (1746)';
+
+	$same('<#order:1746>, 700 $', 'no number behind it');
+	$same('<#order:1746> (1739)', 'another number behind it');
+	$same('<#order:1746> (17461)', 'a longer number');
+	$same('<#order:1746> (1746 $)', 'an amount');
+	$same("<#order:1746>\n(1746)", 'on another line');
+	$same('<#invoice:1746> (1746), <#erp_quote:1746> (1746)', 'an invoice and a quote');
+	$same($twice, 'the record was read by the request too', array('seen' => array('order:1048', 'order:1746')));
+	$same($twice, 'it was looked at, without a trace of its tag', array('asides_done' => array(array('orders' => array(1048 => '1746', 1746 => '1800')))));
+	$same($twice, 'what was read first is no longer known', array('seen' => array_map(function ($id) { return 'product:' . $id; }, range(1, 500))));
+	$same($twice, 'two orders of one number', array('asides_done' => array(array('orders' => array(1048 => '1746')), array('orders' => array(1050 => '1746')))), array(1048 => '1746', 1050 => '1746', 1746 => ''));
+	$same($twice, 'the order meant may not be opened', array(), array(1746 => ''));
+	$same($twice, 'its id is its number as well', array(), array(1048 => '1746', 1746 => '1746'));
+	$same($twice, 'no order was read aside', array('asides_done' => array(array('question' => 'a'))));
+
+	// Read by its id and deleted meanwhile: it is the one that was meant.
+	$same('<#order:1746>, <#order:1746> (1746)', 'a record that was read and is gone', array('seen' => array('order:1746')), array(1048 => '1746'));
+}
+
+// Once is all: the answer put right is read again where it is sent back.
+function test_a_number_put_right_stays_as_it_is_the_second_time()
+{
+	pg_assert_same('<#order:1048> (1746)', pg_test_order_number_twice('<#order:1048> (1746)'));
+}
