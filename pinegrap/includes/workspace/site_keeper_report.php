@@ -226,7 +226,7 @@ function ws_keeper_held_until($act, $now)
  */
 function ws_keeper_report_url()
 {
-    return URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/settings_workspace_assistants.php';
+    return URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/site_keeper.php';
 }
 
 /**
@@ -244,7 +244,7 @@ function ws_keeper_report_site()
  * light and on a dark ground. Pure but for lang().
  *
  * @param string  $title
- * @param array[] $parts each: title ('' for none), lines (string[]), maybe link (url, text)
+ * @param array[] $parts each: title ('' for none), lines (string[]), maybe link (url, text) or links (several)
  * @param bool    $trial the trial week runs
  * @return string HTML
  */
@@ -264,8 +264,8 @@ function ws_keeper_report_html($title, $parts, $trial)
             $html .= $line . h($text) . '</p>';
         }
 
-        if (isset($part['link'])) {
-            $html .= $line . '<a href="' . h($part['link']['url']) . '" style="color: #2b7de9;">' . h($part['link']['text']) . '</a></p>';
+        foreach ($part['links'] ?? (isset($part['link']) ? array($part['link']) : array()) as $link) {
+            $html .= $line . '<a href="' . h($link['url']) . '" style="color: #2b7de9;">' . h($link['text']) . '</a></p>';
         }
     }
 
@@ -594,9 +594,11 @@ function ws_keeper_tell_now($keeper, $matter, $trial_until, $now, $only = '')
 
     $lines = ws_keeper_report_lines($matter);
 
-    $more = !$lines['saw'] && !empty($matter['tell']);
+    // What it published has parts of its own, with its address on the site.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_report_made.php');
+    list($made, $lines['did']) = ws_keeper_made_split($lines['did']);
 
-    if (!$lines['saw'] && !$more) {
+    if (!$lines['saw'] && !$made && empty($matter['tell'])) {
         return array('sent' => false, 'why' => 'empty');
     }
 
@@ -605,6 +607,19 @@ function ws_keeper_tell_now($keeper, $matter, $trial_until, $now, $only = '')
     };
     $claimed = array();
     $told = array();
+
+    // Each publication by itself: the second article of a day is told too.
+    foreach ($made as $at => $line) {
+        $subject = md5($keeper['id'] . ':published:' . $record($line));
+
+        if (pg_ops_alert_claim('site_keeper', $subject, $now)) {
+            $claimed[$subject] = ':0';
+        } else {
+            unset($made[$at]);
+        }
+    }
+
+    $more = !$lines['saw'] && !$made && !empty($matter['tell']);
     $subject = md5($keeper['id'] . ':more:' . (string) ($matter['duty'] ?? ''));
 
     if ($more && pg_ops_alert_claim('site_keeper', $subject, $now)) {
@@ -646,16 +661,12 @@ function ws_keeper_tell_now($keeper, $matter, $trial_until, $now, $only = '')
     $numbers = $orders ? array_column((array) db_items("SELECT id, order_number FROM orders WHERE id IN (" . implode(',', $orders) . ")"), 'order_number', 'id') : array();
     $duty = ws_keeper_report_duties($keeper)[(string) ($matter['duty'] ?? '')] ?? '';
     $trial = ((int) $trial_until > (int) $now);
+    $made = $made ? ws_keeper_made_read(array_values($made), $keeper, (string) ($matter['duty'] ?? '')) : array();
 
-    $published = !array_filter($lines['saw'], function ($line) {
-        return strpos($line['code'], 'article_') !== 0;
-    }) && !$more;
-
-    $done = ws_keeper_report_send($keeper, function () use ($lines, $numbers, $duty, $trial, $more, $published) {
-        $title = $published ? lang('The Site keeper published by itself') : lang('The Site keeper saw something unusual');
+    $done = ws_keeper_report_send($keeper, function () use ($lines, $numbers, $duty, $trial, $more, $made) {
         $codes = ws_keeper_report_codes();
         $saw = $more ? array(lang('More is in the panel')) : ws_keeper_report_sentences($lines['saw'], $codes['saw'], $numbers);
-        $parts = array(array('title' => lang('What it saw'), 'lines' => $saw));
+        $parts = array_merge($saw ? array(array('title' => lang('What it saw'), 'lines' => $saw)) : array(), ws_keeper_made_parts($made));
 
         foreach (array('did' => lang('What it did'), 'waits' => lang('What waits for you')) as $part => $name) {
             $said = ws_keeper_report_sentences($lines[$part], $codes[$part], $numbers);
@@ -674,8 +685,8 @@ function ws_keeper_tell_now($keeper, $matter, $trial_until, $now, $only = '')
         }
 
         return array(
-            lang(array('string' => '{var:1}: {var:2}', 'vars' => array(ws_keeper_report_site(), ($more && ($duty !== '')) ? $duty : reset($saw)))),
-            ws_keeper_report_html($title, $parts, $trial),
+            lang(array('string' => '{var:1}: {var:2}', 'vars' => array(ws_keeper_report_site(), $saw ? (($more && ($duty !== '')) ? $duty : reset($saw)) : ws_keeper_made_subject($made)))),
+            ws_keeper_report_html($saw ? lang('The Site keeper saw something unusual') : lang('The Site keeper published something new'), $parts, $trial),
         );
     }, $only, $published);
 

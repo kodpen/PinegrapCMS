@@ -74,7 +74,11 @@ function ws_scheduled_draft_int($value) { return is_numeric($value) ? (int) $val
 function ws_scheduled_draft_addresses($list) { return array_values(array_unique(array_filter((array) $list, function ($a) { return is_string($a) && filter_var($a, FILTER_VALIDATE_EMAIL); }))); }
 require $pg_dir . '/includes/fn/quiet_hours.php';
 eval(str_replace("PG_FUNCTIONS_DIR . '/data/temp/ops_alerts_state.json'", '$GLOBALS["state_file"]', substr((string) file_get_contents($pg_dir . '/includes/fn/ops_alerts.php'), 5)));
-foreach (array('site_keeper', 'site_keeper_plan', 'site_keeper_report') as $file) { require $pg_dir . '/includes/workspace/' . $file . '.php'; }
+foreach (array('site_keeper', 'site_keeper_plan') as $file) { require $pg_dir . '/includes/workspace/' . $file . '.php'; }
+// A publication's record is a stand-in; the parts made of it are the real ones.
+eval(str_replace('function ws_keeper_made_read(', 'function ws_keeper_made_read_real(', substr((string) file_get_contents($pg_dir . '/includes/workspace/site_keeper_report_made.php'), 5)));
+eval(str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_report_made.php');", '', substr((string) file_get_contents($pg_dir . '/includes/workspace/site_keeper_report.php'), 5)));
+function ws_keeper_made_read($made, $keeper, $key) { return array_map(function ($one) { return array('type' => $one['type'], 'id' => $one['id'], 'where' => 'Blog', 'url' => 'https://shop.example/blog/' . $one['id'], 'run' => 41, 'at' => 0, 'sources' => array('news.example.org')); }, $made); }
 $both = array('ada@shop.example', 'out@else.example');
 $keeper = array('id' => 3, 'living' => true, 'state' => 'set_up', 'allowed_at' => 1000, 'report' => array('to' => $both), 'permission' => array('v' => 1, 'allowed' => array('v' => 1, 'report_to' => $both, 'duties' => array())));
 $failed = function ($id) { return array('code' => 'payment_failed', 'type' => 'order', 'id' => $id); };
@@ -116,7 +120,7 @@ function test_site_keeper_report_goes_to_each_reader()
 	}
 
 	pg_assert_same(1, substr_count($body, 'href='));
-	pg_assert_contains('href="https://shop.example/pinegrap/settings_workspace_assistants.php"', $body);
+	pg_assert_contains('href="https://shop.example/pinegrap/site_keeper.php"', $body);
 	pg_assert_false(strpos($body, '<form') !== false);
 }
 
@@ -135,6 +139,42 @@ function test_site_keeper_report_is_headed_by_what_it_is_for()
 	if ($out !== null) {
 		pg_assert_same(array('alert' => array('The Site keeper saw something unusual', 1), 'published' => array('The Site keeper published by itself', 1)), $out);
 	}
+}
+
+// An ordinary publication: the subject says it, the mail leads to the article
+// and to its run, and nothing unusual is claimed.
+function test_site_keeper_report_of_a_publication()
+{
+	$out = site_keeper_report_test_run('
+		$published = array(array("code" => "published", "type" => "form", "id" => 756));
+		$out["done"] = ws_keeper_tell_now($keeper, array("tell" => true, "did" => $published), 0, $noon)["why"];
+		$out["mail"] = $mails[0]; $mails = array();
+		$out["again"] = ws_keeper_tell_now($keeper, array("did" => $published), 0, $noon + 60)["why"];
+		$published[] = array("code" => "published", "type" => "form", "id" => 757);
+		$out["second"] = ws_keeper_tell_now($keeper, array("did" => $published), 0, $noon + 60)["why"];
+		$out["both"] = $mails[0]["body"]; $mails = array();
+		$published[] = array("code" => "published", "type" => "form", "id" => 758);
+		ws_keeper_tell_now($keeper, array("saw" => array($failed(41)), "did" => $published), 0, $noon + 60);
+		$out["seen"] = $mails[0];');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same('', $out['done']);
+	pg_assert_same('Shop: Published in “Blog”', $out['mail']['subject']);
+	pg_assert_contains('href="https://shop.example/blog/756"', $out['mail']['body']);
+	pg_assert_contains('site_keeper.php?run=41', $out['mail']['body']);
+
+	foreach (array('Form submission 756', 'something unusual', 'What it saw', 'More is in the panel') as $words) {
+		pg_assert_same(false, strpos($out['mail']['body'], $words), $words);
+	}
+
+	pg_assert_same(array('told', ''), array($out['again'], $out['second']), 'an article once, the second of the day too');
+	pg_assert_same(array(0, 1), array(substr_count($out['both'], 'blog/756'), substr_count($out['both'], 'blog/757')));
+	pg_assert_contains('The payment of an order failed', $out['seen']['subject'], 'the unusual goes first');
+	pg_assert_contains('something unusual', $out['seen']['body']);
+	pg_assert_contains('href="https://shop.example/blog/758"', $out['seen']['body']);
 }
 
 // Nothing but the site's codes, kinds and numbers reaches a mail.

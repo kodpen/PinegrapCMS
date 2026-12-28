@@ -4016,6 +4016,7 @@
     "Published by itself. Undo on its card takes it back and pauses the duty": "Kendi başına yayımladı. Kartındaki Geri al yazıyı siteden kaldırır ve görevi duraklatır",
     "Published by itself; something on it is broken for a visitor": "Kendi başına yayımladı; ziyaretçiye bozuk görünen bir yeri var",
     "Published comments": "Yayınlanmış yorumlar",
+    "Published in “{var:1}”": "“{var:1}” içinde yayınlandı",
     "Published just now": "Az önce yayınlandı",
     "Published last week": "Geçen hafta yayımlandı",
     "Published on the site": "Yayımlandı",
