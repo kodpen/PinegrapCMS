@@ -397,3 +397,25 @@ return array($marks(30, true), $marks(31, true), $marks(30, false), $marks(32, t
 		pg_assert_same(array(array('mail'), array(), array(), array()), $ran['out']);
 	}
 }
+
+// A record that changed under the step is shown as it is now, and a tick the
+// step needs is asked for again beside it.
+function test_workspace_change_chain_apply_a_stale_step_asks_its_choices_again()
+{
+	$ran = workspace_change_chain_apply_test_run('
+propose(array(array("type" => "order", "id" => 7, "fields" => array("place" => "Hall")), $visit));
+$GLOBALS["cards"] = function ($ids) {
+	return array($ids[0] => array_map(function ($row) {
+		return array("id" => (int) $row["id"], "type" => $row["record_type"], "type_label" => "Order", "action" => $row["action"], "action_label" => "", "record_html" => "A", "record_label" => "", "fields" => array(), "reason" => "", "warning" => "", "hidden" => false, "error" => $row["error"]);
+	}, db_items("SELECT * FROM ws_ai_changes ORDER BY id")));
+};
+$card = function () { return array_column(ws_change_chain_card(array("id" => 1, "role" => 0), 1)["steps"][0]["choices"], "key"); };
+$before = $card();
+alter(7, "place", "Yard");
+press(1, "step", 1, array("sure"));
+return array(steps()[1], $before, $card());');
+
+	if ($ran !== null) {
+		pg_assert_same(array('stale', array('tell', 'sure'), array('tell', 'sure')), $ran['out']);
+	}
+}

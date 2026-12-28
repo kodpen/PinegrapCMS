@@ -332,13 +332,12 @@ function ws_change_chain_card($viewer, $chain_id, $entries = null)
 
         $position = (int) $row['chain_position'];
         $meta = ws_change_chain_meta($row);
-        $pending = ($row['status'] === 'pending');
         $token = $made[$position] ?? '';
         $choices = array();
 
         // What the person sets at the press, with its facts: how many are
         // told, how much goes to whom.
-        if ($asker && ($pending || ($row['status'] === 'failed')) && !$entry['hidden']) {
+        if ($asker && in_array($row['status'], array('pending', 'failed', 'stale'), true) && !$entry['hidden']) {
             $declared = ws_change_choices_load($types[$entry['type']] ?? array());
 
             foreach ($declared ? ws_change_choices_of_change($declared, $row) : array() as $name => $choice) {
