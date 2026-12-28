@@ -1,0 +1,77 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for what the assistant does alike in every window it is asked in
+ * (includes/workspace/assistant_windows.php): what a talk, a channel, a task
+ * and a note tell of a thing that is being made or waits for a press.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+if (!defined('PG_API_PANEL')) {
+	define('PG_API_PANEL', true);
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_windows.php');
+require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/function_text.php');
+
+ws_ai_cards_load();
+
+/**
+ * A function copied under a prefix, with what it asks of the site answered
+ * by the test. Defined once.
+ *
+ * @param string   $prefix
+ * @param string[] $names   the functions under test
+ * @param string[] $answers name => body
+ */
+function assistant_windows_same_copy($prefix, $names, $answers)
+{
+	if (function_exists($prefix . $names[0])) {
+		return;
+	}
+
+	$copied = array();
+
+	foreach ($names as $name) {
+		$copied[$name] = pg_test_function_source($name);
+	}
+
+	$code = '';
+
+	foreach ($answers as $name => $body) {
+		$code .= 'function ' . $prefix . $name . '() { ' . $body . " }\n";
+	}
+
+	eval(preg_replace('/(?<![A-Za-z0-9_\'"$>])(' . implode('|', array_merge($names, array_keys($answers))) . ')\(/', $prefix . '$1(', $code . implode("\n", $copied)));
+}
+
+// A note's request has no message of its own: what it makes is told of in the
+// talk's work list by the line it stands under, also after New conversation.
+function test_assistant_windows_same_note_pieces_after_new_conversation()
+{
+	assistant_windows_same_copy('awsa_', array('ws_talk_pieces_since'), array(
+		'ws_channel_floor' => 'return 9;',
+		'db_values'        => '$GLOBALS["awsa"] = func_get_arg(0); return array("5");',
+		'e'                => 'return func_get_arg(0);',
+	));
+
+	$pieces = array(array('id' => 'a1', 'request' => 5), array('id' => 'b2', 'request' => 4));
+	$told = awsa_ws_talk_pieces_since($pieces, 1);
+
+	pg_assert_same(array('a1'), array_column($told, 'id'));
+	pg_assert_contains("message_id > '9'", $GLOBALS['awsa']);
+	pg_assert_contains("(note_id > 0 AND reply_message_id > '9')", $GLOBALS['awsa']);
+}

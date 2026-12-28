@@ -35,3 +35,4 @@ description: What an assistant draws when asked in a note (picture, canvas, vide
 Code: `includes/workspace/assistant_note_cards.php`, loaded by `ws_ai_cards_load()`. Tests: `tests/assistant_note_cards_test.php`.
 
 Related: assistant-task-note-proposals.md, assistant-task-made-cards.md, assistant-background-pieces.md, ../plans/assistant-windows-same-tools.md
+- After New conversation the talk's work list tells of a note's piece by `reply_message_id` (`ws_talk_pieces_since()`).

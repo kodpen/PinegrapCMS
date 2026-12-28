@@ -832,7 +832,7 @@ function ws_talk_pieces_since($pieces, $channel_id)
         return $pieces;
     }
 
-    $since = array_map('intval', (array) db_values("SELECT id FROM ws_ai_requests WHERE message_id > '" . $floor . "' AND id IN ("
+    $since = array_map('intval', (array) db_values("SELECT id FROM ws_ai_requests WHERE (message_id > '" . $floor . "' OR (note_id > 0 AND reply_message_id > '" . $floor . "')) AND id IN ("
         . implode(',', array_map('intval', array_column($pieces, 'request'))) . ")"));
 
     return array_filter($pieces, function ($piece) use ($since) {
