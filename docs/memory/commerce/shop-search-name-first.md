@@ -20,8 +20,11 @@ module: site_search_order
 
 ## Where is it not?
 - `get_catalog_search_results()` keeps its order: the site search (Search Results widget, classic Search Results page) reads it too and has its own setting.
-- `GET /products?search=` asks `pg_product_search_sql()` and keeps the API's own order.
-- The Catalog widget looks a word up in the source texts alone, so on a translated page a word of the translation finds nothing there (the classic page does find it).
+- On a translated page the Catalog widget also finds the words the page shows: [[shop-search-translated-page]].
+
+## In which order does `GET /products?search=` answer?
+- Without `sort`, best match first (#19932): the product a code names, the text in the ID / SKU or name, the text in another code, its words alone (`pg_product_search_rank_sql()`), then by id. With `sort` the walk is the one named.
+- Its cursor starts with `m.` and holds rank and id (`api_list_by_match()`, `includes/api/list_order.php`); under another sort it is 400 `invalid_cursor`. An unmarked cursor, handed out before, goes on oldest first.
 
 ## What does it cost?
 - Sandbox, 50,000 products all found, 12 a page, whole page over HTTP, before and after: one word 0.80 and 0.64 s, page 20 0.78 and 0.70 s, two words 2.35 and 1.17 s, on a translated page 1.35 and 1.41 s. Classic page (prints all): 7.7 and 7.8 s.
