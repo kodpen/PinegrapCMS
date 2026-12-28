@@ -10,6 +10,8 @@ description: How a side read's notes reach the answer: the conversation begins a
 ## Who counts "how many"?
 - The site (`ws_side_read_counted()`): each note carries `yes` (one of those the question asks for) or no. The number of notes is not the number asked for: 101 notes were told as 101 products, 8 of them being the opposite.
 - `rest` of `note_found` says what every row not noted is, in words: `in_the_answer` or `not_in_the_answer`. As true or false it was given the wrong way round in 2 of 6 questions over 125 products, 50 rows marked yes while the remark said that none is (#22413). For "which never mention it" the reader notes the few exceptions, and the site counts and lists the others.
+- A `rest` of `in_the_answer` that would mark more than half of the rows on the table is asked about before it is written (`ws_side_read_rest_doubted()`): the reader gets up to three of those rows, not the whole table, and gives `rest` once more. Confirmed, it is not asked again in that side read; taken back, the next such part is asked about too.
+- Without an answer to that the rows stay unmarked. It takes one call, so it is left out with fewer than 3 left (#22622: 122 of 136 products marked as the answer, where 4 were).
 - A `rest` that a model wrote at the end of `remarks`, behind a closing tag of its own, counts (`ws_side_read_remark()`); the markup is taken off. In the middle of the remarks it is a quotation and says nothing.
 - A row marked by `rest` reads "looked at, no", and their number is told: a bare "no" was taken for a row never read.
 - Rows looked at and not noted are counted and named to the request, 1,500 characters at most: without that "87 were never read" was told of rows that had been.
