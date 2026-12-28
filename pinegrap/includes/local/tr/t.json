@@ -4435,6 +4435,7 @@
     "The connection could not be saved.": "Bağlantı kaydedilemedi.",
     "The connection could not be tested. Please try again.": "Bağlantı test edilemedi. Lütfen tekrar deneyin.",
     "The connection could not be verified. Please start it again.": "Bağlantı doğrulanamadı. Lütfen yeniden başlatın.",
+    "The connection dropped, so the last entry may already be in the cart. Scan nothing more: the cart is loaded again as soon as the site answers.": "Bağlantı koptu; son girdiğiniz ürün sepete eklenmiş olabilir. Şimdilik başka ürün okutmayın: site yanıt verir vermez sepet yeniden yüklenir.",
     "The connection dropped. The cart was reloaded; check it and try again.": "Bağlantı koptu. Sepet yeniden yüklendi; kontrol edip tekrar deneyin.",
     "The connection dropped: the upload goes on when it is back.": "Bağlantı koptu: bağlantı gelince yükleme sürecek.",
     "The connection failed. Reload the page to carry on.": "Bağlantı kurulamadı. Sürdürmek için sayfayı yenileyin.",
