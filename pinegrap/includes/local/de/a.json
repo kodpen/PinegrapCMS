@@ -5315,6 +5315,7 @@
     "About your withdrawal": "Zu Ihrem Widerruf",
     "About your withdrawal from order #{var:1}": "Zu Ihrem Widerruf der Bestellung #{var:1}",
     "About {var:1} minutes": "Etwa {var:1} Minuten",
+    "About {var:1} runs and {var:2} tokens a month.": "Etwa {var:1} Läufe und {var:2} Token im Monat.",
     "About {var:1} today": "Heute etwa {var:1}",
     "About {var} years": "Etwa {var} Jahre",
     "About: this list": "Betrifft: diese Liste",

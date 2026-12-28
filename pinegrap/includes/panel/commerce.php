@@ -669,6 +669,9 @@ function pg_panel_get_product($request, $action)
     // with them.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_links.php');
     $product['price_tax_note']           = pg_unit_price_html($_pg_pid, $_pg_shown['price']) . pg_tax_note_html($_pg_pid) . pg_withdrawal_exempt_note_html($_pg_pid);
+    $_pg_unit_price             = pg_unit_price_tokens($_pg_pid, $_pg_shown['price']);
+    $product['unit_price']      = $_pg_unit_price['__unit_price'];
+    $product['content']         = $_pg_unit_price['__content'];
     $product['image_url']       = $_pg_main !== '' ? pg_file_page_address($_pg_main) : '';
     $product['address_name']    = $_pg_addr;
     $product['gallery']         = $_pg_gallery;

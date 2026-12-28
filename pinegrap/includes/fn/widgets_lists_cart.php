@@ -56,12 +56,14 @@ function pg_sw_list_cart_rows($items, $offers = array(), $periods = array())
     foreach ((array)$items as $item) {
         if (!is_array($item)) continue;
         $g = function ($k) use ($item) { return isset($item[$k]) ? (string)$item[$k] : ''; };
+        $unit_price = trim($text(strip_tags($g('unit_price_note'))));
         $row = array(
             '__item_id'                => (string)(int)$g('item_id'),
             '__item_name'              => $g('name'),
             '__item_short_description' => pg_product_store_name($g('short_description'), $g('name')),
             '__item_qty'               => (string)(int)$g('qty'),
-            '__item_price'             => $text($g('unit_price')) . (($g('unit_tax_note') === '') ? '' : ' ' . lang('Tax included'))
+            '__item_price'             => $text($g('unit_price')) . (($unit_price === '') ? '' : ' (' . $unit_price . ')')
+                . (($g('unit_tax_note') === '') ? '' : ' ' . lang('Tax included'))
                 . (($g('no_withdrawal_note') === '') ? '' : ' · ' . lang('No right of withdrawal')),
             '__item_total'             => $text($g('line_total')),
             '__item_image'             => $g('image'),
@@ -298,6 +300,7 @@ function pg_sw_list_cart_read($order_id, $fmt_money)
          ORDER BY oi.ship_to_id ASC, oi.id ASC"
     );
     if (!$rows) return array();
+    pg_unit_price_products(array_column($rows, 'product_id'));
     // No picture whose file was deleted, asked once for the cart.
     return pg_sw_list_cart_read_items(pg_shop_rows_pictures($rows, 'product_id'), $fmt_money,
         pg_sw_catalog_detail_page_name(0),
@@ -328,6 +331,7 @@ function pg_sw_list_cart_read_items($rows, $fmt_money, $detail, $base, $soft, $s
             'short_description' => (string)$r['short_description'],
             'qty'               => $qty,
             'unit_price'        => $fmt_money($unit),
+            'unit_price_note'   => pg_unit_price_html((int)($r['product_id'] ?? 0), $unit),
             'line_total'        => $fmt_money($unit * $qty),
             'image'             => pg_product_picture_url($r['image_name'], $base),
             'url'               => pg_sw_order_item_url($r['address_name'], !empty($r['product_enabled']), $detail, $base),

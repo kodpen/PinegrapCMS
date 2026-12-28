@@ -106,6 +106,7 @@ function privacy_erase_test_scope()
 		'bounce_keys'      => array('ali@example.com'),
 		'booking_ids'      => array(9),
 		'booking_sms_ids'  => array(13),
+		'mail_ids'         => array(14),
 	);
 }
 
@@ -386,7 +387,7 @@ function test_privacy_erase_find_columns_are_pinned()
 			'contact_scores' => array('contact_id' => 'contact_ids'),
 			'lead_browsers' => array('contact_id' => 'contact_ids'),
 			'email_recipients' => array('contact_id' => 'contact_ids', 'email_address' => 'emails'),
-			'mail_outbox' => array('recipient' => 'emails'),
+			'mail_outbox' => array('recipient' => 'emails', 'id' => 'mail_ids'),
 			'mail_bounces' => array('address' => 'bounce_keys'),
 			'sms_outbox' => array('recipient' => 'phones', 'id' => 'booking_sms_ids'),
 			'whatsapp_outbox' => array('recipient' => 'phones', 'contact_id' => 'contact_ids'),
