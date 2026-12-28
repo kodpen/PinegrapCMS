@@ -17,4 +17,4 @@ description: Start here for ERP bank statements: from the uploaded file to a rec
 - What the file leaves open (a date's order, the decimal mark, the side of the money) is asked, never assumed.
 
 ## What has a hunt read already?
-- [[erp-bank-statements-hunt]].
+- [[erp-bank-statements-hunt]]; files of several countries: [[erp-bank-statements-hunt-files]].

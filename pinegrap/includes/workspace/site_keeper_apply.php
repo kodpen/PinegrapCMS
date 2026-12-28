@@ -321,11 +321,14 @@ function ws_keeper_held_more($job, $change, $duty, $now, $last)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_own_draft.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_before.php');
-
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_publish.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second.php');
     $why = ws_keeper_own_held($job, $change) ?: ws_keeper_before_held($change);
 
-    return (($why === '') && ws_keeper_change_publishes($change)) ? ws_keeper_publish_held((string) $job['node_id'], $duty, $now, (int) $change['id']) : $why;
+    $why = (($why === '') && ws_keeper_change_publishes($change) && (ws_keeper_publish_held((string) $job['node_id'], $duty, $now, (int) $change['id']) === 'day')) ? 'day' : $why;
+
+    // The second check comes before the quiet hours, so that nothing is left to ask when they end.
+    return $why ?: ws_keeper_held_why($job, $change, ws_change_types(), $now);
 }
 
 /**
@@ -336,17 +339,18 @@ function ws_keeper_held_more($job, $change, $duty, $now, $last)
  * @param array $change ws_ai_changes row
  * @param int   $now
  * @param bool  $last   right before the write, the change taken already
- * @return string '' | proposes (the duty only proposes this) | stopped | assistant | trial | permission | words | open | made | unread | changed | replaced | own | embed | links | twin | quiet | day
+ * @return string '' | proposes (the duty only proposes this) | stopped | assistant | trial | permission | words | open | made | unread | changed | replaced | own | embed | links | twin | day | mailed | second_waits | unchecked | second | quiet (ws_keeper_held_why())
  */
 function ws_keeper_apply_why($job, $change, $now, $last = false)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second.php');
     $keeper = ws_site_keeper();
     $kept = ws_assist_job((int) $job['id']);
 
     // The job as it is now: a person or the end of its run may have ended it.
     $duty = ws_keeper_duty_of($keeper, $job);
 
-    if (!$duty || !$kept || ((string) $kept['status'] !== 'running')
+    if (!$duty || !$kept || !in_array((string) $kept['status'], (ws_keeper_held_now() === (int) $change['id']) ? array('running', 'waiting') : array('running'), true)
         || !ws_flow_run_open((string) db_value("SELECT status FROM ws_flow_runs WHERE id = '" . (int) $job['run_id'] . "'"))) {
         return 'stopped';
     }
@@ -404,7 +408,7 @@ function ws_keeper_apply_why($job, $change, $now, $last = false)
  * A reason as the card and the job's journal say it. Pure but for lang().
  *
  * @param string $why ws_keeper_apply_why()
- * @return string '' for a change the duty only proposes
+ * @return string '' for a change the duty only proposes, or that waits for the second check
  */
 function ws_keeper_why_said($why)
 {
@@ -422,8 +426,11 @@ function ws_keeper_why_said($why)
         'embed'      => lang('The article holds a script, a form or an embedded page.'),
         'twin'       => lang('The site has another article on this subject by now.'),
         'links'      => lang('A link in this article leads to nothing a visitor finds any more.'),
-        'quiet'      => lang('The site publishes nothing in its quiet hours.'),
         'day'        => lang('This duty has published as many today as it may by itself.'),
+        'mailed'     => lang('The Site keeper wrote to this customer about the same thing before.'),
+        'second'     => lang('Held by the second check.'),
+        'unchecked'  => lang('No other assistant on this site can check it, so it waits for a person.'),
+        'quiet'      => lang('The quiet hours hold it; it is written when they end.'),
         'made'       => lang('Another run of the Site keeper has just made the same record.'),
     );
 
@@ -505,6 +512,11 @@ function ws_keeper_apply($job, $actor, $change, $item)
         $error = (string) $done['error'];
     } elseif ($error !== '') {
         ws_keeper_leave($change, $error);
+
+        // Kept with its time; the first tick after it takes it from there.
+        if ($why === 'quiet') {
+            ws_keeper_hold((int) $change['id'], ws_keeper_held_until(ws_keeper_held_act($change), time()));
+        }
     }
 
     if ($error !== '') {

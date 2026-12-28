@@ -12,6 +12,10 @@ description: Which canvas controls run as on the page (_SD_CANVAS_CONTROLS) and 
 - A button's text is drawn as `.sd-virtual-text`, and its click listener stopped every click ("don't let the wrapper select the parent button"). Bootstrap's Popover and Tooltip listen on the element itself, not by delegation, so the Popover button never opened.
 - Now the element wrapper counts a click inside `_SD_CANVAS_CONTROLS` as interactive (it selects without stopping the click), the shared component wrapper leaves it alone, and the label lets it go on with `e._sdHandled = true` so the wrappers around do not select the parent instead. A plain button's label still keeps its click; double-click still edits the text in place.
 
+## What does a click on the words of a `<label>` do?
+- It goes on to the label's control, which stays inside `.sd-wrap` with the toolbar. `_sdLabelClickKeep()` (capture listener of the canvas) stops the browser's second click when the first labelable thing in the label is a toolbar button: it pressed "Duplicate" (#22480). A label with a control of its own (`_SD_LABEL_CONTROLS`) still switches it.
+- The wrapper marks the click `e._sdPicked`, so the widget's wrapper (`buildSharedRefEl()`) leaves the chosen part alone.
+
 ## Why does the theme toggle skip `.sd-tb` when it looks for its icon?
 - On the canvas the toggle's icon is wrapped with the editor's toolbar, whose drag handle is a `.bi` and comes first. `button.querySelector('i, .bi')` found the handle: the toggle drew the sun on the handle and kept the moon. `bindToggle()` takes the first `i` / `.bi` outside `.sd-tb`; a published page has no `.sd-tb`, so nothing changes there.
 

@@ -8,6 +8,7 @@ module: store_credit
 - `submit_order()` calls `pg_order_gift_card_use_lock()` on the order's `applied_gift_cards` rows after a repeated card is dropped (`pg_gift_card_applied_repeats()`) and before the loop that reads each card's balance into `old_balance`.
 - `pg_gift_card_use_lock_names()` (pure): `pg_gift_card_use_<id>` for each card of this system, `pg_store_credit_use_<user_id>` for each customer whose store credit (a card with a `user_id`) the order spends, sorted. A Givex card takes none: its balance is at the service.
 - `GET_LOCK(name, 10)`, held until the request ends, so through the payment and `pg_order_complete()` (the redemption, `redeem-partly-spent-card.md`). A second checkout with the same card or the same customer's credit waits, then reads the balance the first one left.
+- The storefront API's confirm takes the same locks before it reads the checkout (`api-storefront-confirm.md`).
 
 ## What if a lock is not got?
 - Not got in ten seconds: the notice "Another order is using the same gift card or store credit right now. Please submit the order again in a moment." and the shopper is sent back before the payment; nothing is charged.

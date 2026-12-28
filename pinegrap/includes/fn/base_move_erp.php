@@ -86,6 +86,8 @@ function pg_base_move_erp_tables()
         'erp_product_costs' => array('key' => 'product_id', 'unit' => array('avg_cost', 'last_cost'), 'fine' => $fine(array('avg_cost', 'last_cost'))),
         'erp_stock_moves' => array('unit' => array('cost_total', 'unit_cost'), 'fine' => $fine(array('unit_cost')),
             'millionths' => pg_schema_has('erp_stock_moves', 'average_before_fine') ? array('average_before_fine') : array()),
+        // What went into a make and what came out of it (erp_makes).
+        'erp_make_items' => array('unit' => array('cost_total')),
         // What the parts of a set cost when it was sold. Their unit_price,
         // and the kept_amount of a returned set's part
         // (order_return_item_parts), are in the order's own currency as its
@@ -660,6 +662,7 @@ function pg_base_move_erp_names()
         'erp_product_costs' => lang('Product costs'),
         'order_item_components' => lang('Product costs'),
         'erp_stock_moves' => lang('Stock moves'),
+        'erp_make_items' => lang('Goods made and used'),
         'erp_reconciliation_log' => lang('Reconciliation letters'),
         'erp_accounts' => lang('Accounts'),
     );

@@ -318,6 +318,82 @@ function pg_order_lines_charged(array $lines, $today, $clearcommerce)
 }
 
 /**
+ * The moment an order's own payment counts for: when its total was made, if a
+ * recurring line starts on a day between that and the completion, so the total
+ * did not hold it; else the completion. The order's date is written with it,
+ * and everything that asks later whether the order charged a line compares the
+ * line's start with that date. Pure.
+ *
+ * @param int   $total_at when the total was made, 0 when nothing says so
+ * @param array $lines    pg_order_lines_sql() rows
+ * @param int   $now
+ * @return int unix time
+ */
+function pg_order_charged_at($total_at, array $lines, $now)
+{
+    $total_at = (int) $total_at;
+    $now = (int) $now;
+
+    if (($total_at <= 0) || ($total_at >= $now)) {
+        return $now;
+    }
+
+    foreach ($lines as $line) {
+        $starts = (string) ($line['recurring_start_date'] ?? '');
+
+        if (!empty($line['recurring']) && ($starts > date('Y-m-d', $total_at)) && ($starts <= date('Y-m-d', $now))) {
+            return $total_at;
+        }
+    }
+
+    return $now;
+}
+
+/**
+ * When the total was made that a payment of an incomplete order was started
+ * for: the store's own time in orders.legal_acceptance, which the checkout
+ * writes together with the payment's reference
+ * (pg_order_payment_started_query()). Pure.
+ *
+ * @param array  $order     the orders row: status, transaction_id, legal_acceptance
+ * @param string $reference the payment asked about (pg_payment_return_reference())
+ * @return int unix time, 0 for a payment the order does not hold or one sent
+ *             away before the time was kept
+ */
+function pg_order_payment_total_at($order, $reference)
+{
+    $held = pg_payment_reference_key($order['transaction_id'] ?? '');
+
+    if (!is_array($order) || ((string) ($order['status'] ?? '') !== 'incomplete') || ($held === '') || ($held !== pg_payment_reference_key($reference))) {
+        return 0;
+    }
+
+    return pg_order_legal_acceptance_read($order['legal_acceptance'] ?? null, '', 0)['at'];
+}
+
+/**
+ * pg_order_payment_total_at() of the payment a visitor comes back from.
+ *
+ * @param int    $order_id
+ * @param string $mode   the request's mode parameter
+ * @param mixed  $states $_SESSION['ecommerce']['payment_state']
+ * @param mixed  $return $_POST
+ * @return int unix time, 0 for a request that is no driver's return too
+ */
+function pg_order_return_total_at($order_id, $mode, $states, $return)
+{
+    $key = array_search((string) $mode, pg_payment_return_modes(), true);
+
+    if (($key === false) || ((int) $order_id <= 0) || !pg_schema_has('orders', 'legal_acceptance')) {
+        return 0;
+    }
+
+    return pg_order_payment_total_at(
+        db_item("SELECT status, transaction_id, legal_acceptance FROM orders WHERE id = '" . (int) $order_id . "'"),
+        pg_payment_return_reference($key, is_array($states) ? ($states[$key] ?? array()) : array(), $return));
+}
+
+/**
  * The orders row with the payment id a completion records: the payment the
  * message reports, when it names one, else the id the order kept from the
  * redirect. PayPal's capture message matches the PayPal order id the order
@@ -648,14 +724,16 @@ function pg_order_complete_from_payment($order_id, $status, array $paid = array(
             $lines[] = $row;
         }
 
-        $charged = pg_order_lines_charged($lines, date('Y-m-d'), (ECOMMERCE_CREDIT_DEBIT_CARD == true) && (ECOMMERCE_PAYMENT_GATEWAY == 'ClearCommerce'));
+        // Judged on the day the total was made: a recurring line that starts
+        // between the visitor's leaving and this message was not in it.
+        $now = time();
+        $legal = pg_order_legal_acceptance_read($legal_column ? $order['legal_acceptance'] : null, (string) $order['ip_text'], $now, pg_tr_served_languages());
+        $charged_at = pg_order_charged_at($legal['at'], $lines, $now);
+        $charged = pg_order_lines_charged($lines, date('Y-m-d', $charged_at), (ECOMMERCE_CREDIT_DEBIT_CARD == true) && (ECOMMERCE_PAYMENT_GATEWAY == 'ClearCommerce'));
 
         if (($lines === array()) || ($charged['subtotal'] !== (int) $order['subtotal'])) {
             return array('status' => 'refused', 'reason' => pg_log_lang(array('string' => 'the order\'s items changed after the visitor was sent to pay')));
         }
-
-        $now = time();
-        $legal = pg_order_legal_acceptance_read($legal_column ? $order['legal_acceptance'] : null, (string) $order['ip_text'], $now, pg_tr_served_languages());
 
         // Read in the language the visitor checked out in: the subject of a
         // store without a checkout page is lang() text, and the receipt is
@@ -740,7 +818,7 @@ function pg_order_complete_from_payment($order_id, $status, array $paid = array(
 
         $order_number = pg_order_complete(
             $order_id,
-            array_merge(pg_order_payment_completion_values($order, $status, $now, ($user_id > 0) ? $user_id : '', $commission, $key_code, $page_column), $paid_totals, pg_order_payment_card_type($order['payment_method'], $order['card_type'], $paid['card_brand'] ?? ''), pg_order_payment_card_digits($order['payment_method'], $order['card_number'], $paid), ($driver === null) ? array() : pg_payment_provider_values($driver)),
+            array_merge(pg_order_payment_completion_values($order, $status, $now, ($user_id > 0) ? $user_id : '', $commission, $key_code, $page_column), array('order_date' => $charged_at), $paid_totals, pg_order_payment_card_type($order['payment_method'], $order['card_type'], $paid['card_brand'] ?? ''), pg_order_payment_card_digits($order['payment_method'], $order['card_number'], $paid), ($driver === null) ? array() : pg_payment_provider_values($driver)),
             $legal['types'],
             array(
                 'lines' => $lines,
@@ -1959,14 +2037,7 @@ function pg_order_complete_lines($order_id, array $lines, array $order)
     // back orders (another order took the last ones while this one was
     // paid), or that reserved more places than its date had left: one bell
     // line for the order. So does a ticket kind sold past its most per date.
-    $places_short = pg_reservation_spots_short($place_takes);
-
-    if ($place_takes && ($places_short['asked'] === 0)) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
-        $places_short = pg_event_kinds_short($order_id);
-    }
-
-    pg_stock_oversold_warn($order_id, $actor, (string) ($order['order_number'] ?? ''), $places_short);
+    pg_stock_oversold_warn($order_id, $actor, (string) ($order['order_number'] ?? ''), pg_order_complete_places_short($order_id, $lines, $place_takes));
 
     // A ticket kind or a pre-order that is full now, an offer that ended
     // with its last use: pages the page cache keeps say otherwise.
@@ -2885,6 +2956,33 @@ function pg_order_complete_line_stock(array $line, $actor, $location_id = 0, $re
         null,
         $source,
         $take['location']);
+}
+
+/**
+ * The places an order reserved beyond what its dates had left, else the
+ * ticket kinds it took past their most per date. A most per date binds also
+ * where the event does not limit its places, so it is asked for every
+ * reservation, not only for those that took places.
+ *
+ * @param int   $order_id
+ * @param array $lines       the completion's lines, with calendar_event_id and reservations
+ * @param array $place_takes pg_order_complete_line_reservation() of the lines
+ * @return array asked, had: 0 and 0 for none
+ */
+function pg_order_complete_places_short($order_id, array $lines, array $place_takes)
+{
+    $short = pg_reservation_spots_short($place_takes);
+    $reserved = array_filter($lines, function ($line) {
+        return ((int) ($line['calendar_event_id'] ?? 0) > 0) && ((int) ($line['reservations'] ?? 0) === 1);
+    });
+
+    if (!$reserved || ($short['asked'] > 0)) {
+        return $short;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
+
+    return pg_event_kinds_short($order_id);
 }
 
 /**

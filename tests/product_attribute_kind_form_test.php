@@ -244,6 +244,8 @@ function test_product_attribute_kind_form_script_names_no_value()
 		pg_assert_contains($part, $init);
 	}
 
+	pg_assert_contains("text(title.replace(/[\\s:]+$/, '') + ':')", $init, 'a label saved as "Color:" has one colon');
+
 	foreach (array_diff(array_merge(pg_product_attribute_kinds(), pg_product_attribute_roles(), pg_product_attribute_view_lists()), array('color', 'text', 'button')) as $value) {
 		pg_assert_false((bool) preg_match('/[\'"]' . $value . '[\'"]/', $init), $value . ' is not written in the script');
 	}

@@ -8,21 +8,21 @@ description: What a duty of the Site keeper puts on the site by itself (site_kee
 - A publication (`ws_keeper_publication()`) is `complete` turned on in a record of a form, a new record made live, or `page_publish`.
 
 ## And in the quiet hours?
-- Nothing. The hours are the site's (`ws_keeper_held_until('publish')`).
+- Nothing. The hours are the site's. A publication asked for in them is kept and written once when they end, every check asked again then, the day counted on the day it is written (`ws_keeper_held_act()`, `ws_keeper_hold()`, `site-keeper-second.md`). The second check is asked before, as nobody is left to ask when they end.
 - Architect (2026-12-28): the ceiling is the duty's own figure, a sober default the person changes; publishing in the quiet hours is the duty's own choice.
 - The figure is a person's: `ws_keeper_plan_over()` keeps what stood and takes none from the assistant's plan.
 
 ## What happens to an article that has to wait?
-- The call is refused (`ws_keeper_publish_refused()`, log `why` `keeper_day` or `keeper_quiet`) and no proposal is kept, so the next run is told of the draft again (`site-keeper-posts.md`). Such a refusal does not count to the five that fail a run.
+- The call is refused (`ws_keeper_publish_refused()`, log `why` `keeper_day`) and no proposal is kept, so the next run is told of the draft again (`site-keeper-posts.md`). Such a refusal does not count to the five that fail a run.
 - After words from outside the proposal stays on its card, as a later run cannot take that draft for its own. In the trial week nothing is held here: a person decides anyway.
-- Right before the write both are asked once more (`ws_keeper_held_more()`, codes `day` and `quiet`).
+- Right before the write the figure is asked once more (`ws_keeper_held_more()`, code `day`); one over it then stays on its card for a person.
 
 ## What does taking one back do?
 - `ws_keeper_publication_undone($change, $now)` pauses the duty until a person presses "Go on"; the other duties go on. `ws_agent_undo_said()` calls it after a person's Undo, beside the lesson. Whoever takes one back another way calls it too.
 - The mark is `undone` in the duties' marks (`ws_keeper_stops()`); `ws_keeper_paused_by()` tells person, undone and failed apart, `ws_keeper_paused_said()` in words.
 
 ## Tried?
-- On a sandbox (confirmed 1, 2026-12-28): the first of a day went live, the second waited, with three a day it went; in the quiet hours it waited; an Undo paused the duty and "Go on" started it.
+- On a sandbox (confirmed 1, 2026-12-28): the first of a day went live, the second waited, with three a day it went; one asked for in the quiet hours was written once after them, one touched meanwhile was not; an Undo paused the duty and "Go on" started it.
 
 Tests: `tests/site_keeper_publish_test.php`.
 

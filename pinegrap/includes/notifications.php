@@ -969,6 +969,8 @@ function pg_notification_display($notification, $reader_role = null)
 		'fold'        => '',
 		// A missed call's Call back address (ws_call_notice_back_url()).
 		'call_back'   => '',
+		// The text is kept from "Watch my screen" (ws_unwatched_channel()).
+		'unwatched'   => false,
 		'button'      => '',
 		// The bell's short title and the channel under it (ws_bell_title());
 		// the push banner keeps the whole sentence in title.
@@ -1135,12 +1137,27 @@ function pg_notification_display($notification, $reader_role = null)
 
 	} elseif ($action == 'order_proof') {
 
-		// title is the order number (pg_order_proof_notify_staff()).
+		// title is the order number and order_total the buyer's answer
+		// (approved, changes; pg_order_proof_notify_answer()), '' for a proof
+		// that is to be sent (pg_order_proof_notify_staff()).
 		$number = h($notification['title']);
-		$display['title']   = lang('A proof is to be sent');
+		switch ((string) ($notification['order_total'] ?? '')) {
+			case 'approved':
+				$display['title'] = lang('Proof approved');
+				$display['short'] = lang(array('string' => 'Proof approved #{var:1}', 'vars' => array($number)));
+				$display['brief'] = lang('The buyer approved the proof of an item.');
+				break;
+			case 'changes':
+				$display['title'] = lang('Changes asked for in the proof');
+				$display['short'] = lang(array('string' => 'Proof to change #{var:1}', 'vars' => array($number)));
+				$display['brief'] = lang('The buyer asked for changes in a proof. Send a new version.');
+				break;
+			default:
+				$display['title'] = lang('A proof is to be sent');
+				$display['short'] = lang(array('string' => 'Proof to send #{var:1}', 'vars' => array($number)));
+				$display['brief'] = lang('The buyer has to approve a proof before the order is made.');
+		}
 		$display['details'] = lang('Order Number') . ': #' . $number;
-		$display['short']   = lang(array('string' => 'Proof to send #{var:1}', 'vars' => array($number)));
-		$display['brief']   = lang('The buyer has to approve a proof before the order is made.');
 		$display['url']     = 'view_order.php?id=' . (int) $notification['order_id'];
 		$display['icon']    = 'assets/images/notification-order.png';
 		$display['badge']   = 'assets/images/notification-order-badge.png';
@@ -1260,6 +1277,7 @@ function pg_notification_display($notification, $reader_role = null)
 				$display['glyph']       = (string) ($described['icon'] ?? '');
 				$display['join']        = (string) ($described['join'] ?? '');
 				$display['call_back']   = (string) ($described['call_back'] ?? '');
+				$display['unwatched']   = !empty($described['unwatched']);
 				$display['button']      = (string) ($described['button'] ?? '');
 				$display['fold']        = (string) ($described['fold'] ?? '');
 				$display['short']       = pg_notification_title_name((string) ($described['short'] ?? ''), (string) ($described['who'] ?? ''));

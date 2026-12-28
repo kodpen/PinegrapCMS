@@ -294,12 +294,17 @@ function ws_ai_note_made_rule($name)
 function ws_ai_note_drawn_parts($row)
 {
     $drawn = ws_ai_note_drawn($row);
+    $documents = ws_ai_earlier_documents($row);
 
-    return $drawn ? array(
+    return array_merge($drawn ? array(
         'Made from this note before, for the same person (file is its id, message_id what reads and changes it):',
         pg_ai_data_block('made', (string) json_encode($drawn, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)),
         '',
-    ) : array();
+    ) : array(), $documents ? array(
+        'Documents you wrote from this note before, for the same person, the newest first:',
+        pg_ai_data_block('documents', (string) json_encode($documents, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)),
+        '',
+    ) : array());
 }
 
 /**

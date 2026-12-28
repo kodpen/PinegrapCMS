@@ -13,7 +13,7 @@ description: Tried on a sandbox: what the box "Complete with an assistant" does 
 
 ## Does "Applies" write and undo?
 - Yes: the `ws_ai_changes` row reads `applied_by_kind = 'assist'`, and "Undo this run" put the value back.
-- The job's summary may say the opposite: a short answer that says it changed something is replaced by the sentence for a proposal (`ws_ai_proposed_words()`), though the change was applied.
+- The job's summary is the site's own line, "Applied 1 change."; the assistant's words stand apart in `answer` (`workspace-flows-assist-words.md`).
 
 ## Whose tokens are spent?
 - The licence's daily counter rose by what the jobs used; "Use by person" stayed at 0 requests and 0 tokens (`ws_assistant_use_sql()`).

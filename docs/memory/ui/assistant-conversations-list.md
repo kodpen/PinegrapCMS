@@ -5,7 +5,7 @@ description: The list Conversations in every place that shows a person's talk wi
 
 ## What is it?
 - New conversation leaves an empty talk; the ones before stand in the list "Conversations" (owner, 2026-12-26, `plans/assistant-conversations.md`), which takes the talk's body in the same window, never a modal.
-- One script draws it, `assets/js/pg_assistant_conversations.js`, in the bundles `pg_assistant` and `style_designer_ai`: the panel's column (the Workspace's too), the Artifact Canvas's tab and the Studio's Assistant tab. Its look is `backend_assistant_conversations.src.css`; the Studio gives the look's colours its `--sd-*` values (`style_designer.css`). The dashboard's card opens the column.
+- One script draws it, `assets/js/pg_assistant_conversations.js`, in the bundles `pg_assistant` and `style_designer_ai`: the panel's column (the Workspace's too), the Artifact Canvas's tab and the Studio's Assistant tab. Its look is `backend_assistant_conversations.src.css`; the Studio gives the look's colours its `--sd-*` values (`style_designer.css`). 
 - Search, Pin, "Save as note": `assistant-conversations-search.md`. Continue: `workspace/assistant-conversation-continued.md`. Delete: `workspace/assistant-conversation-deleted.md`.
 
 ## Where is it opened?
@@ -13,7 +13,7 @@ description: The list Conversations in every place that shows a person's talk wi
 - `pgAssistantConversations.attach()`; the talk calls `detach()` before it draws again, so another assistant's talk leaves no list behind.
 
 ## What does the list show?
-- The conversations of now with the badge "Now", that of the talk behind the list first (a click goes back to it; another assistant's opens to read), then Pinned, Today, Yesterday, Last 7 days and months, by the day of the last line. 30 a page, "Show earlier"; the focus goes on to the first new row.
+- The conversations of now with the badge "Now", that of the talk behind the list first (a click goes back to it; another assistant's opens to read), then Pinned, Today, Yesterday, Last 7 days and months, by the day of the last line. 30 a page, "Show earlier"; the focus goes on to the first new row. A page asked for still comes in while a conversation is read.
 - A row: the assistant's picture with its name, the conversation's name, place · lines · time (today) or day. Every word and heading is the server's (`ws_conversation_shown()`).
 - An empty conversation has no row: New conversation with nothing written makes none.
 
@@ -23,7 +23,7 @@ description: The list Conversations in every place that shows a person's talk wi
 - In the Studio every link opens a tab of its own: the page being edited stays.
 
 ## What is a name?
-- Rename in place: Enter or leaving the field saves, Escape does not, emptied the first words name it again. One line, 80 characters, kept as written and drawn as text. An unchanged field saves nothing: the shown words may hold a record's name.
+- Rename in place: Enter or leaving the field saves, Escape does not; emptied, every part loses its name and the first words show. One line, 80 characters, drawn as text. An unchanged field saves nothing. Rename or Pin on one gone on with since is refused.
 
 ## Who can read it?
 - Its person, signed in to the panel. An administrator, an application's key, the Site API and MCP get "This conversation is not there any more.", the same words as for one that is gone; a test holds that no other file calls the readers.
@@ -33,6 +33,6 @@ description: The list Conversations in every place that shows a person's talk wi
 - With a phone's keyboard open the name field is scrolled into sight (visual viewport).
 
 ## What does it cost?
-- Sandbox, 1,003 conversations (2026-12-26): a page about 8 ms over an empty panel request, the 20th as the first, 8 KB; reading 30 lines about 30 ms, 10 KB. Nothing is asked before the list is opened.
+- Sandbox, 1,003 conversations (2026-12-26): a page about 8 ms over an empty panel request, the 20th as the first, 8 KB; reading 30 lines about 30 ms, 10 KB. 
 
 Tests: `tests/assistant_conversations_test.php`. Related: docs/memory/ui/assistant-conversations-search.md, docs/memory/workspace/assistant-conversations-readers.md, docs/memory/ui/assistant-new-conversation-windows.md, docs/memory/designer/assistant-page-conversation.md

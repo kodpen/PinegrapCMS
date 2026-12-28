@@ -256,6 +256,27 @@ function pg_order_follow_columns(array $first, $kind, $code, $now)
 }
 
 /**
+ * Whether an order that follows another is sold tax-exempt: as the first one
+ * was, unless each line it stands for was taxed beside exempt ones. Pure.
+ *
+ * @param array $first    pg_order_follow_first()'s
+ * @param int[] $item_ids lines of the first order
+ * @return int 0 or 1
+ */
+function pg_order_follow_tax_exempt(array $first, array $item_ids)
+{
+    foreach ($item_ids as $item_id) {
+        $sold = pg_tax_exempt_line_order($first['order'], $first['lines'][(int) $item_id]['tax_total'] ?? 0);
+
+        if (!empty($sold['tax_exempt'])) {
+            return 1;
+        }
+    }
+
+    return 0;
+}
+
+/**
  * Writes the order, incomplete, with its recipients, its lines at the prices
  * given and the answers of their product forms.
  *
@@ -280,6 +301,7 @@ function pg_order_follow_write(array $first, $kind, array $lines, $now, array $a
     }
 
     $columns = pg_order_follow_columns($first, $kind, generate_order_reference_code(), $now);
+    $columns['tax_exempt'] = pg_order_follow_tax_exempt($first, array_column($lines, 'item'));
 
     if (!pg_order_follow_insert('orders', $columns)) {
         return 0;
@@ -301,6 +323,9 @@ function pg_order_follow_write(array $first, $kind, array $lines, $now, array $a
             return 0;
         }
 
+        // The exemption and the member state are the line's own: one taxed
+        // beside exempt lines stays taxed where it went.
+        $sold = pg_tax_exempt_line_order($order, $item['tax_total']);
         $old_ship_to_id = isset($first['recipients'][(int) $item['ship_to_id']]) ? (int) $item['ship_to_id'] : 0;
         $address = (array) ($addresses[$old_ship_to_id] ?? array());
         $answers_of = 0;
@@ -336,14 +361,14 @@ function pg_order_follow_write(array $first, $kind, array $lines, $now, array $a
         }
 
         if (pg_schema_has('order_items', 'tax_country')) {
-            $row['tax_country'] = pg_subscription_renewal_tax_country($order, $ship_to_id, $place[0], (string) pg_erp_store_country(), pg_tax_switched_on(), $date);
+            $row['tax_country'] = pg_subscription_renewal_tax_country($sold, $ship_to_id, $place[0], (string) pg_erp_store_country(), pg_tax_switched_on(), $date);
         }
 
         // And why it is charged none, as today's product and address have it.
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_reason.php');
 
         if (pg_order_tax_reason_ready()) {
-            $row['tax_reason'] = pg_order_tax_reason_renewal($order, (int) $line['product_id'], $ship_to_id, $place, $line['rate'], $date);
+            $row['tax_reason'] = pg_order_tax_reason_renewal($sold, (int) $line['product_id'], $ship_to_id, $place, $line['rate'], $date);
         }
 
         if ((($old_ship_to_id > 0) && ($ship_to_id === 0)) || !pg_order_follow_insert('order_items', $row)) {

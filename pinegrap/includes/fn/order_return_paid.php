@@ -110,21 +110,90 @@ function pg_order_money_asked_sql($table = 'orders', $ready = null)
 }
 
 /**
+ * Whether every unit of an order's active lines was given back, by returns
+ * or by refunds of its lines, as SQL: 1 or 0, NULL for an order without a
+ * line.
+ *
+ * @param string $order_id SQL of the order's id
+ * @return string '' when nothing records what was given back
+ */
+function pg_order_goods_back_sql($order_id)
+{
+    $back = pg_order_line_given_back_sql('l');
+
+    return ($back === '') ? '' : "(SELECT MIN(CASE WHEN " . $back . " >= l.quantity THEN 1 ELSE 0 END)
+        FROM order_items AS l WHERE (l.order_id = " . $order_id . ")" . pg_order_item_active_sql('l') . ")";
+}
+
+/**
+ * The unpaid rest (orders.gift_card_short) an order still asks its buyer
+ * for: the difference of an exchange, or what gift cards left short. An
+ * order whose every line was given back asks for none, while the column
+ * keeps the rest: 0 there says that it was paid (pg_order_money_asked()).
+ * With a part of the lines back the whole rest is asked for.
+ *
+ * @param array $order orders row with its id and gift_card_short; one
+ *                     without its id is taken as not given back
+ * @return int minor units, never below 0
+ */
+function pg_order_short_asked(array $order)
+{
+    $short = max(0, (int) ($order['gift_card_short'] ?? 0));
+    $order_id = (int) ($order['id'] ?? 0);
+
+    if (($short <= 0) || ($order_id <= 0)) {
+        return $short;
+    }
+
+    $back = pg_order_goods_back_sql("'" . $order_id . "'");
+
+    return (($back !== '') && ((int) db_value('SELECT ' . $back) === 1)) ? 0 : $short;
+}
+
+/**
+ * pg_order_short_asked() as SQL over an orders row. The lines are read for
+ * an order with a rest alone.
+ *
+ * @param string $table the table's name or alias in the query
+ * @return string
+ */
+function pg_order_short_asked_sql($table = 'orders')
+{
+    $back = pg_order_goods_back_sql($table . '.id');
+
+    return ($back === '') ? $table . '.gift_card_short'
+        : "(CASE WHEN " . $table . ".gift_card_short = 0 THEN 0 WHEN " . $back . " = 1 THEN 0 ELSE " . $table . ".gift_card_short END)";
+}
+
+/**
  * What an order brought in, the amount every sum of revenue counts: its
  * total, less what a return paid of it, which the first order counted
  * already. What a buyer still owes of it counts, as an order to be paid by
- * transfer does. Refunds are not in it: a reader takes them off apart.
+ * transfer does, until the order asks for it no more
+ * (pg_order_short_asked()); what gift cards left short was never in the
+ * total. Refunds are not in it: a reader takes them off apart.
  *
  * A new sum of an order's total goes through these three
  * (tests/order_revenue_test.php refuses one that does not).
  *
- * @param array $order orders row with total, return_paid and follows_kind;
- *                     the last two are read by its id when it lacks them
+ * @param array $order orders row with its id, total, return_paid,
+ *                     follows_kind and gift_card_short; the last three are
+ *                     read by the id when it lacks them
  * @return int minor units of the order's currency
  */
 function pg_order_revenue(array $order)
 {
-    return (int) round((float) ($order['total'] ?? 0)) - pg_order_return_paid($order);
+    $total = (int) round((float) ($order['total'] ?? 0));
+    $paid = pg_order_return_paid($order);
+
+    // A return pays a part of every exchange order, so the others are done.
+    if ($paid <= 0) {
+        return $total;
+    }
+
+    $rest = array_intersect_key(pg_order_return_paid_row($order), array('gift_card_short' => 0));
+
+    return $total - $paid - max(0, (int) $rest['gift_card_short']) + pg_order_short_asked($rest + $order);
 }
 
 /**
@@ -141,7 +210,7 @@ function pg_order_revenue_sql($table = 'orders', $ready = null)
     }
 
     return "(CASE WHEN " . $table . ".follows_kind = 'exchange'
-        THEN CAST(" . $table . ".total AS SIGNED) - CAST(" . $table . ".return_paid AS SIGNED)
+        THEN CAST(" . $table . ".total AS SIGNED) - CAST(" . $table . ".return_paid AS SIGNED) - CAST(" . $table . ".gift_card_short AS SIGNED) + CAST(" . pg_order_short_asked_sql($table) . " AS SIGNED)
         ELSE " . $table . ".total END)";
 }
 
@@ -159,31 +228,39 @@ function pg_order_revenue_base_sql($table = 'orders')
 /**
  * What a return holds paid of an exchange order, as SQL over its row. One
  * that was cancelled frees it, but for what was given back of it by hand
- * while it stood.
+ * while it stood and for what its own returns still pay other orders with:
+ * the goods of an exchange can be exchanged again.
  *
  * @param string $table the exchange order's alias
+ * @param int    $deep  how many further exchanges of its goods are followed
  * @return string
  */
-function pg_order_return_paid_now_sql($table)
+function pg_order_return_paid_now_sql($table, $deep = 2)
 {
-    return "(CASE
+    $away = ($deep > 0) ? pg_order_exchanged_away_sql($table . '.id', $deep - 1) . ' + ' : '';
+
+    return "CASE
+            WHEN " . $table . ".status = 'cancelled' THEN LEAST(GREATEST(" . $away . "CAST(" . $table . ".refunded_amount AS SIGNED) - CAST(" . $table . ".total AS SIGNED)
+                + CAST(" . $table . ".return_paid AS SIGNED) + CAST(" . $table . ".gift_card_short AS SIGNED), 0), CAST(" . $table . ".return_paid AS SIGNED))
             WHEN " . $table . ".status = 'incomplete' THEN 0
-            WHEN " . $table . ".status = 'cancelled' THEN LEAST(CAST(" . $table . ".return_paid AS SIGNED),
-                GREATEST(0, CAST(" . $table . ".refunded_amount AS SIGNED) - CAST(" . $table . ".total AS SIGNED) + CAST(" . $table . ".return_paid AS SIGNED) + CAST(" . $table . ".gift_card_short AS SIGNED)))
-            ELSE CAST(" . $table . ".return_paid AS SIGNED) END)";
+            ELSE CAST(" . $table . ".return_paid AS SIGNED) END";
 }
 
 /**
  * The part of an order's money its returns paid other orders with, as SQL.
  *
  * @param string $order_id SQL of the first order's id
+ * @param int    $deep     pg_order_return_paid_now_sql()
  * @return string
  */
-function pg_order_exchanged_away_sql($order_id = 'orders.id')
+function pg_order_exchanged_away_sql($order_id = 'orders.id', $deep = 2)
 {
-    return "(SELECT COALESCE(SUM(" . pg_order_return_paid_now_sql('follower') . "), 0)
-        FROM orders follower
-        WHERE (follower.follows_order_id = " . $order_id . ") AND (follower.follows_kind = 'exchange'))";
+    // An alias of its own on every level: the inner query names the outer row.
+    $follower = 'follower_' . (int) $deep;
+
+    return "(SELECT COALESCE(SUM(" . pg_order_return_paid_now_sql($follower, $deep) . "), 0)
+        FROM orders " . $follower . "
+        WHERE (" . $follower . ".follows_order_id = " . $order_id . ") AND (" . $follower . ".follows_kind = 'exchange'))";
 }
 
 /**
@@ -383,7 +460,8 @@ function pg_order_short_text(array $order, $text, $amount = null)
 
 /**
  * The return a cancelled exchange order set free: it still names the order,
- * and can be refunded or exchanged again.
+ * and can be refunded or exchanged again. None while all it paid is held, by
+ * what was given back of the order or by an exchange of the order's goods.
  *
  * @param int $order_id
  * @return int the return's id, 0 when there is none
@@ -395,7 +473,8 @@ function pg_order_freed_return($order_id)
     }
 
     return (int) db_value("SELECT r.id FROM order_returns r INNER JOIN orders o ON o.id = r.exchange_order_id
-        WHERE (o.id = '" . (int) $order_id . "') AND (o.status = 'cancelled') AND (o.follows_kind = 'exchange') LIMIT 1");
+        WHERE (o.id = '" . (int) $order_id . "') AND (o.status = 'cancelled') AND (o.follows_kind = 'exchange')
+            AND ((o.return_paid = 0) OR (" . pg_order_return_paid_now_sql('o') . " < o.return_paid)) LIMIT 1");
 }
 
 /**

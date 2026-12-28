@@ -371,19 +371,19 @@ function erp_openings_row($account, $typed, $error, $base, $hint)
                             <div class="row g-3 align-items-center">
                                 <div class="col-12 md:col text-break"><a class="pg-link-body-emphasis" href="edit_erp_account.php?id=' . $id . '">' . h($title) . '</a>'
         . ((trim((string) $account['tax_number']) !== '') ? '<div class="pg-text-meta">' . h($account['tax_number']) . '</div>' : '') . '</div>
-                                <div class="col-5 md:col-3">
+                                <div class="col-12 sm:col-5 md:col-3">
                                     <select class="form-control" name="openings[' . $id . '][side]" aria-label="' . h(lang(array('string' => 'Who owes: {var:1}', 'vars' => $title))) . '">
                                         <option value="debit"' . (($side !== 'credit') ? ' selected' : '') . '>' . lang('owes you') . '</option>
                                         <option value="credit"' . (($side === 'credit') ? ' selected' : '') . '>' . lang('you owe') . '</option>
                                     </select>
                                 </div>
-                                <div class="col-7 md:col-3">
+                                <div class="col-12 sm:col-7 md:col-3">
                                     <label class="form-control form-adorn form-adorn-end' . $amount['class'] . '">
                                         <span class="form-adorn-text" aria-hidden="true">' . h(($currency !== '') ? $currency : $base) . '</span>
                                         <input type="text" class="form-ghost text-end" name="openings[' . $id . '][amount]" value="' . h($typed['amount'] ?? '') . '" maxlength="' . erp_account_amount_box_width() . '" inputmode="decimal" autocomplete="off" aria-label="' . h(lang(array('string' => 'Amount: {var:1}', 'vars' => $title))) . '"' . $amount['attributes'] . ' />
                                     </label>
                                 </div>' . ($foreign ? '
-                                <div class="col-7 offset-5 md:col-3 md:offset-9">
+                                <div class="col-12 sm:col-7 sm:offset-5 md:col-3 md:offset-9">
                                     <label class="form-control form-adorn' . $rate['class'] . '">
                                         <span class="form-adorn-text" aria-hidden="true">' . lang('Rate') . '</span>
                                         <input type="text" class="form-ghost text-end" name="openings[' . $id . '][rate]" value="' . h($typed['rate'] ?? '') . '" maxlength="20" inputmode="decimal" autocomplete="off" placeholder="' . h($hint) . '" aria-label="' . h(lang(array('string' => 'Exchange rate: {var:1}', 'vars' => $title))) . '"' . $rate['attributes'] . ' />
@@ -551,9 +551,23 @@ function erp_openings_screen($user)
 }
 
 /**
+ * Whether a product has goods from a make that was not undone: its average
+ * holds their cost, though a make sets no last_move_id.
+ *
+ * @param string $product_id  SQL: the column or the number of the product
+ * @return string  SQL condition
+ */
+function erp_openings_made_sql($product_id)
+{
+    return "EXISTS (SELECT 1 FROM erp_stock_moves made
+        WHERE made.product_id = " . $product_id . " AND made.kind = 'make_in'
+          AND NOT EXISTS (SELECT 1 FROM erp_stock_moves undoing WHERE undoing.reverses_id = made.id))";
+}
+
+/**
  * The FROM and WHERE of the products whose stock has no purchase behind it:
- * they track stock, wait in no Recycle Bin and no purchase invoice has set
- * their last cost. A bundle's cost is its parts', so it is not asked for one:
+ * they track stock, wait in no Recycle Bin, no purchase invoice has set
+ * their last cost and no make brought them in. A bundle's cost is its parts', so it is not asked for one:
  * its row stays only while a cost typed before can be taken away.
  *
  * @param string $search  Part of the name or of a code (pg_product_search_sql())
@@ -563,7 +577,7 @@ function erp_openings_costs_sql($search = '')
 {
     return "FROM products p
         LEFT JOIN erp_product_costs c ON c.product_id = p.id
-        WHERE p.inventory = '1' AND COALESCE(c.last_move_id, 0) = 0" . pg_catalog_bin_live_sql('p')
+        WHERE p.inventory = '1' AND COALESCE(c.last_move_id, 0) = 0 AND NOT " . erp_openings_made_sql('p.id') . pg_catalog_bin_live_sql('p')
         . (pg_bundles_ready() ? ' AND (p.bundle = 0 OR COALESCE(' . pg_stock_cost_sql('avg_cost', 'c') . ', 0) > 0)' : '')
         . (((string) $search !== '') ? ' AND ' . pg_product_search_sql($search, 'p') : '');
 }
@@ -633,8 +647,9 @@ function erp_openings_costs_read($posted, array $products)
 
 /**
  * Write the opening costs. A row whose last_move_id is not 0 has been costed
- * by a purchase since the form was opened and is left as it is; the first
- * purchase after an opening cost is averaged with it (erp_stock_record()).
+ * by a purchase since the form was opened and is left as it is, as one a make
+ * has costed is; the first purchase after an opening cost is averaged with it
+ * (erp_stock_record()).
  *
  * @param array $costs  product id => exact price
  * @return bool
@@ -648,6 +663,14 @@ function erp_openings_costs_save(array $costs)
     $fine = pg_stock_cost_fine();
 
     foreach ($costs as $product_id => $cost) {
+        // A cost row is locked by the make that writes it, so the row is
+        // locked before the makes are asked for.
+        db_item("SELECT product_id FROM erp_product_costs WHERE product_id = '" . (int) $product_id . "' FOR UPDATE");
+
+        if ((int) db_value("SELECT " . erp_openings_made_sql("'" . (int) $product_id . "'")) === 1) {
+            continue;
+        }
+
         $pair = erp_price_pair($cost);
         $saved = ((string) $cost !== '0')
             ? erp_query("INSERT INTO erp_product_costs (product_id, avg_cost, " . ($fine ? 'avg_cost_fine, ' : '') . "updated_at)

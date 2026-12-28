@@ -32,14 +32,6 @@ if (!defined('WS_SITE_KEEPER_OPEN')) {
 }
 
 /**
- * The assistant that may be set up as the keeper without a test, '' for
- * none: Pinegrap AI, whose test on this site is not built yet. A stand-in for
- * as long as a keeper does not act alone (WS_SITE_KEEPER_ALONE); the step
- * that brings its test empties this line.
- */
-define('WS_SITE_KEEPER_UNTESTED', 'ai');
-
-/**
  * Whether the table is there: between the new files and the upgrade it is not.
  *
  * @return bool
@@ -167,8 +159,8 @@ function ws_site_keeper_agent_refusal($key)
 /**
  * Why an assistant cannot be the keeper now, '' when it can. An unattended
  * assistant is a tested one: a model assistant whose test (model_test.php)
- * holds for the model it runs on. The one exception is
- * WS_SITE_KEEPER_UNTESTED, and it ends once a keeper acts alone.
+ * holds for the model it runs on, or Pinegrap AI once it passed the same test
+ * on this site, whatever model its service runs.
  *
  * @param string $key a key of ws_assistants()
  * @return string
@@ -180,10 +172,6 @@ function ws_site_keeper_assistant_refusal($key)
 
     if (!ws_assistant((string) $key)) {
         return lang('Choose an assistant of this site.');
-    }
-
-    if ((WS_SITE_KEEPER_UNTESTED !== '') && ((string) $key === WS_SITE_KEEPER_UNTESTED) && !(defined('WS_SITE_KEEPER_ALONE') && WS_SITE_KEEPER_ALONE)) {
-        return '';
     }
 
     if (strpos((string) $key, 'mcp:') === 0) {
@@ -280,14 +268,26 @@ function ws_site_keeper_move($viewer, $to, $now)
     }
 
     // The state it was read in is asked again by the write: of two people
-    // who press at once one moves it.
+    // who press at once one moves it. Its waiting wakes go with it.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_single_wakes.php');
+    db("START TRANSACTION");
     db_q("UPDATE ws_site_keepers SET state = ?, living = " . (($to === 'ended') ? 'NULL' : '1') . ", ended_at = ?, updated_by = ?, updated_at = ?
         WHERE id = ? AND living = 1 AND state = ?",
         array($to, ($to === 'ended') ? (int) $now : 0, (int) $viewer['id'], (int) $now, $keeper['id'], $from));
 
     if ((int) mysqli_affected_rows(db::$con) !== 1) {
+        db("ROLLBACK");
+
         return array('ok' => false, 'error' => lang('The Site keeper has changed in the meantime. Look again.'));
     }
+
+    if ($to === 'ended') {
+        ws_site_keeper_wakes_drop($keeper['id'], array(), (int) $viewer['id'], $now);
+    } elseif ($to === 'set_up') {
+        ws_site_keeper_wakes_resume($keeper['id'], $now);
+    }
+
+    db("COMMIT");
 
     $said = array(
         'set_up' => lang('the Site keeper was turned on again'),

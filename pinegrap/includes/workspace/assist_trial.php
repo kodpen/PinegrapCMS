@@ -68,6 +68,7 @@ function ws_assist_trial_tool_kinds()
         'read_report'         => 'read',
         'read_site'           => 'read',
         'read_watch'          => 'read',
+        'read_stuck_pages'    => 'read',
         'find_post_homes'     => 'read',
         'read_posts'          => 'read',
         'read_flow'           => 'read',
@@ -97,6 +98,8 @@ function ws_assist_trial_tool_kinds()
         'edit_live_page'      => 'send',
         'note_for_next_time'  => 'send',
         'keeper_note'         => 'send',
+        'name_stuck_cause'    => 'send',
+        'set_wake'            => 'send',
         'write_document'      => 'send',
         'draft_post'          => 'send',
         'propose_scheduled_action' => 'send',
@@ -345,6 +348,11 @@ function ws_assist_trial_rows($items, $changes, $lines, $item_type, $reader = nu
 
         if ((string) ($line['kind'] ?? '') === 'would') {
             $makes[in_array((int) ($line['item'] ?? 0), $listed, true) ? (int) $line['item'] : 0][] = (array) $line['values'];
+
+            // One change over many records is one of each it reaches.
+            foreach ((array) ($line['values']['ids'] ?? array()) as $id) {
+                $by_record[(string) $line['values']['record_type'] . ':' . (int) $id][] = array(0, 1);
+            }
         }
     }
 
@@ -400,7 +408,8 @@ function ws_assist_trial_rows($items, $changes, $lines, $item_type, $reader = nu
  *
  * @param string $name
  * @param array  $args
- * @return array|null thing (ws_assist_made_thing()), name ('' for none), changed
+ * @return array|null thing (ws_assist_made_thing()), name ('' for none), changed;
+ *                    of a bulk change record_type and ids, those that exist
  */
 function ws_assist_trial_would($name, $args)
 {
@@ -425,7 +434,9 @@ function ws_assist_trial_would($name, $args)
     list($thing, $key, $changed) = $tools[$name];
     $said = is_scalar($args[$key] ?? null) ? trim((string) preg_replace('/\s+/u', ' ', (string) $args[$key])) : '';
 
-    return array('thing' => $thing, 'name' => mb_substr($said, 0, 120), 'changed' => $changed);
+    $ids = ($thing === 'bulk') ? array_values(array_filter(array_map('intval', array_slice((array) ($args['ids'] ?? array()), 0, 200)))) : array();
+
+    return array('thing' => $thing, 'name' => mb_substr($said, 0, 120), 'changed' => $changed) + ($ids ? array('record_type' => (string) $args['type'], 'ids' => $ids) : array());
 }
 
 /**

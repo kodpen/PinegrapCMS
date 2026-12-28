@@ -237,7 +237,7 @@ function test_submit_steps_a_pages_own_code_finds_its_variables()
 		'billing_first_name', 'billing_last_name', 'billing_company', 'billing_address_1', 'billing_address_2', 'billing_city', 'billing_state',
 		'billing_zip_code', 'billing_country', 'billing_phone_number', 'billing_fax_number', 'billing_email_address', 'custom_field_1', 'custom_field_2',
 		'po_number', 'offline_payment_allowed', 'reference_code', 'order_affiliate_code', 'special_offer_code', 'vat_notice', 'include_tax', 'products',
-		'nonrecurring_products', 'recurring_products', 'recurring_transaction', 'product', 'subtotal', 'tax', 'transaction_id', 'authorization_code',
+		'nonrecurring_products', 'recurring_products', 'recurring_transaction', 'total_at', 'total_day', 'product', 'subtotal', 'tax', 'transaction_id', 'authorization_code',
 		'payment_status', 'payment_installment', 'installment_charge', 'commission', 'charged_lines', 'money_step', 'donation_items', 'quantity',
 		'total_price', 'total_tax', 'discount', 'original_tax', 'shipping_costs', 'shipping', 'settled', 'ship_to_id', 'ship_to_cost', 'total',
 		'gift_card_discount', 'total_without_surcharge', 'surcharge', 'nonrecurring_transaction', 'express_refusal', 'terms_page_name',

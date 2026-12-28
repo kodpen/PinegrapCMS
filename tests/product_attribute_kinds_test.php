@@ -246,9 +246,33 @@ function test_product_attribute_kinds_options_a_kind_cannot_have()
 	pg_assert_true($refusal('yesno', array('Yes', 'No')) !== '');
 	pg_assert_same('', $refusal('yesno', array(array('label' => 'Yes', 'touched' => false), array('label' => 'Hayır', 'touched' => false)), false), 'a change of something else');
 
+	// Where a product has none of it, the shopper picks 'No Thanks'.
+	$none = array('label' => 'No Thanks', 'no_value' => '1', 'touched' => true);
+	pg_assert_same('', $refusal('yesno', array('Yes', $none)), 'a yes and the one that says none');
+	pg_assert_true($refusal('yesno', array('Yes', array('no_value' => '') + $none)) !== '');
+	pg_assert_same('', $refusal('number', array('38', $none)), 'it is held to be no number');
+
 	foreach (array('text', 'color', 'swatch', 'button') as $kind) {
 		pg_assert_same('', $refusal($kind, array('Red', '1.500')), $kind);
 	}
+}
+
+function test_product_attribute_kinds_option_touched()
+{
+	$stored = array('id' => '4', 'label' => 'No', 'no_value' => '1');
+
+	pg_assert_true(pg_product_attribute_option_touched(null, array('label' => 'No')), 'a new one');
+	pg_assert_false(pg_product_attribute_option_touched($stored, array('label' => 'No', 'no_value' => '1')));
+	pg_assert_true(pg_product_attribute_option_touched($stored, array('label' => 'None', 'no_value' => '1')));
+	pg_assert_true(pg_product_attribute_option_touched($stored, array('label' => 'No', 'no_value' => '')), 'an answer now');
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_write.php');
+	$current = array(array('id' => '3', 'label' => 'Yes', 'no_value' => '0'), $stored);
+	$plan = array('update' => array(array('id' => 3, 'label' => 'With', 'no_value' => false)), 'insert' => array(), 'remove' => array());
+	$options = pg_product_attribute_plan_options($current, $plan);
+
+	pg_assert_same(array(true, false), array_column($options, 'touched'));
+	pg_assert_same('', pg_product_attribute_options_refusal('yesno', $options, false), 'the yes of an imported pair is renamed');
 }
 
 function test_product_attribute_kinds_colour()

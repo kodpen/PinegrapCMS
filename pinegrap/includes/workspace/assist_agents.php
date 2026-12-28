@@ -362,7 +362,7 @@ function ws_assist_agent_brief($agent, $row, $rules = false)
  */
 function ws_assist_agent_api_answer($agent, $viewer, $row, $params)
 {
-    $refused = ws_assist_claude_answer_refusal($params);
+    $refused = ws_assist_claude_answer_refusal($params, $row);
 
     if ($refused['field'] !== '') {
         api_fail_validation($refused['error'], $refused['field']);
@@ -372,11 +372,23 @@ function ws_assist_agent_api_answer($agent, $viewer, $row, $params)
         api_fail(409, 'closed', lang('The job is no longer open.'));
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_outside.php');
+    ws_keeper_outside_stop($row, null, true);
+
     api_dry_run_stop('answered', 'workspace_agent_request', array('id' => (int) $row['id'], 'origin' => 'job', 'job_id' => (int) $row['assist_job_id']));
 
     // Closed meanwhile (a retried call, a second run, the job's end):
     // nothing was written.
-    if (!ws_assist_claude_answer($row, ws_tokens_normalise(trim((string) $params['text'])))) {
+    // The Site keeper's words rest on what its run read, whoever wrote them.
+    $text = ws_tokens_normalise(trim((string) $params['text']));
+
+    if (pg_user_id_is_keeper($row['requested_by'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_context.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_proof.php');
+        $text = ws_keeper_words_said($row, $text);
+    }
+
+    if (!ws_assist_claude_answer($row, $text)) {
         api_fail(409, 'closed', lang('This request is already closed.'));
     }
 

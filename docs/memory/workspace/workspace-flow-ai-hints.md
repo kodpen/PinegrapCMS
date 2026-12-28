@@ -19,7 +19,7 @@ description: What Pinegrap AI is told beyond the box catalogue when it drafts a 
 - Not refused: `ws_flow_ai_node()` still takes any subject word; `ws_flow_problems()` reports it.
 
 ## What does a retry carry?
-- `ws_flow_ai_problem_hints($graph, $catalogue)` (pure): the subject's kinds when one was invented, the rule's shape when a condition has none, the box-choice text for a second start box or an arrow into one, each box's own outcomes when an arrow leaves it on another, `retry_after` when a box still retries with no minutes. `ws_flow_ai_propose()` appends them to the first try's problems.
+- `ws_flow_ai_problem_hints($graph, $catalogue)` (pure): the subject's kinds when one was invented, the rule's shape when a condition has none, the box-choice text for a second start box or an arrow into one, each box's own outcomes when an arrow leaves it on another, `retry_after` when a box still retries with no minutes. `ws_flow_draft_event_hint()` adds the nearest events to a start whose event the site does not have (#22472). `ws_flow_ai_propose()` appends them to the first try's problems.
 
 ## Tests
 - tests/workspace_flow_draft_test.php: `test_ws_flow_ai_catalogue_hints`, `test_ws_flow_ai_problem_hints`, `test_ws_flow_ai_graph_reads_retry_and_next`, `test_ws_flow_ai_graph_reads_a_question`, the wiring of `ws_flow_ai_catalogue()`.

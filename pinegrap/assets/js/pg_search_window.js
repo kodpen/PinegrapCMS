@@ -29,7 +29,7 @@
  * date, overdue, done, …}]}]}: note stands above the groups, empty replaces
  * the "nothing" words, marks is the list of words marked in the lines where
  * the source looked for more than query as one phrase, plain leaves the words unmarked, count false leaves a
- * group's number out. more draws a last line under the group; load() gives a
+ * group's number out. unwatched on an item keeps its words from a watched screen (data-pg-secret). more draws a last line under the group; load() gives a
  * Promise of {items, more}, the lines that follow and the next such line, or
  * none. later is a Promise of further groups, drawn under the others when
  * they come and left out when they fail. choose() gets the item as it came; the function it returns runs once
@@ -188,6 +188,9 @@
             shown: null,
             active: -1,
             serial: 0,
+            // The serial of the last search for words, which reading more of
+            // a group does not move on.
+            words: 0,
             timer: null,
             // The serial of the search whose answer is still awaited, 0 for
             // none, and the timer that shows the waiting sign for it.
@@ -336,7 +339,7 @@
 
         function search() {
             var typed = ui.input.value.trim();
-            var mine = ++state.serial;
+            var mine = state.words = ++state.serial;
 
             clearTimeout(state.timer);
             state.timer = null;
@@ -373,7 +376,7 @@
         // the active line stays the one it was.
         function join(data, mine) {
             data.later.then(function (groups) {
-                if ((mine === state.serial) && groups.length) {
+                if ((mine === state.words) && groups.length) {
                     data.groups = data.groups.concat(groups);
                     redraw(data, state.active);
                 }
@@ -577,6 +580,10 @@
             }
 
             row.appendChild(face);
+            // Words an assistant that watches the screen is not told.
+            if (item.unwatched) {
+                row.setAttribute('data-pg-secret', '');
+            }
 
             var main = el('div', 'pg-search-window-main');
             var title = el('div', 'pg-search-window-title');

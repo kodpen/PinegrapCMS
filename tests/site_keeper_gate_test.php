@@ -296,6 +296,9 @@ function test_site_keeper_gate_says_why_by_name()
 	$line = ws_assist_record_sentence(array('kind' => 'not_done', 'values' => array('why' => 'outside', 'names' => array('products'))), $context);
 	pg_assert_same(array(lang('Not done: outside the permission'), array(ws_assist_areas()['products']['label'])), array($line['text'], $line['detail']), 'the job\'s record says it in words');
 	pg_assert_same(lang('Not done: words from outside were read'), ws_assist_record_sentence(array('kind' => 'not_done', 'values' => array('why' => 'words', 'names' => array())), $context)['text']);
+	$at = mktime(8, 30, 0, 3, 11, 2026);
+	$line = ws_assist_record_sentence(array('kind' => 'wake_set', 'values' => array('at' => $at, 'note' => 'Has order 7 shipped?')), $context);
+	pg_assert_same(array(lang('Set a single wake'), array(pg_short_time_text($at), '"Has order 7 shipped?"')), array($line['text'], $line['detail']), 'in the site\'s date and clock');
 	pg_assert_same(lang('Not done: people undid this kind of change twice'), ws_assist_record_sentence(array('kind' => 'not_done', 'values' => array('why' => 'undone', 'names' => array())), $context)['text']);
 	pg_assert_same(lang('Not done: the site\'s settings'), ws_assist_record_sentence(array('kind' => 'not_done', 'values' => array('why' => 'site', 'names' => array())), $context)['text']);
 }
@@ -314,7 +317,7 @@ function test_site_keeper_gate_every_tool_is_held_or_not_given()
 	// Each asks the gate itself, or ends in a tool that does; the last is
 	// held to the duty's own addresses and tools.
 	$held = array('draw_3d', 'draw_canvas', 'draw_picture', 'edit_canvas', 'find_photos', 'find_post_homes', 'mark_checks', 'propose_change', 'propose_form', 'propose_page', 'propose_page_text', 'propose_record',
-		'read_3d_guide', 'read_canvas', 'read_file', 'read_flow', 'read_flow_runs', 'read_module', 'read_outside_source', 'read_posts', 'read_record', 'read_report', 'read_site', 'read_watch', 'search_records', 'view_image', 'write_translation', 'write_document');
+		'read_3d_guide', 'read_canvas', 'read_file', 'read_flow', 'read_flow_runs', 'read_module', 'read_outside_source', 'read_posts', 'read_record', 'read_report', 'read_site', 'read_stuck_pages', 'read_watch', 'search_records', 'view_image', 'write_translation', 'write_document');
 	// A page's design asks the gate by its own area (ws_assist_design_run()).
 	$held = array_merge($held, array('read_page', 'find_components', 'find_collections', 'read_recipe', 'check_design', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css',
 		'page_rewrite', 'page_details', 'replace_text_many', 'place_component', 'bind_list', 'place_photo', 'draw_illustration', 'read_live_page', 'make_live_page', 'edit_live_page'));
@@ -322,7 +325,7 @@ function test_site_keeper_gate_every_tool_is_held_or_not_given()
 	$held[] = 'load_tools';
 	// Of the keeper alone: each changes no record of the site and refuses by
 	// its own checks.
-	$own = array('keeper_note');
+	$own = array('keeper_note', 'name_stuck_cause', 'set_wake');
 	$held = array_merge($held, $own);
 	$not = array_keys(ws_keeper_tools_not());
 

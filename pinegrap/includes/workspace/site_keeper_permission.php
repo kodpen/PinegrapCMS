@@ -460,9 +460,22 @@ function ws_keeper_permission_write($keeper, $permission, $more, $by, $now, $rep
         $read = array($read[0] . " AND COALESCE(report, '') = ?", array_merge($read[1], array($stood)));
     }
 
-    return db_q("UPDATE ws_site_keepers SET " . $names . " WHERE id = ? AND living = 1 AND state = ? AND assistant = ? AND share = ? AND " . $read[0],
+    // The waiting wakes of a duty that is no longer allowed go with it.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_single_wakes.php');
+    db("START TRANSACTION");
+    $written = db_q("UPDATE ws_site_keepers SET " . $names . " WHERE id = ? AND living = 1 AND state = ? AND assistant = ? AND share = ? AND " . $read[0],
         array_merge(array_values($set), array($keeper['id'], $keeper['state'], $keeper['assistant'], $keeper['share']), $read[1]))
         && ((int) mysqli_affected_rows(db::$con) === 1);
+
+    if ($written) {
+        ws_site_keeper_wakes_drop($keeper['id'], array_column(array_filter((array) ($permission['allowed']['duties'] ?? array()), function ($duty) {
+            return !empty($duty['can']);
+        }), 'key'), $by, $now);
+    }
+
+    db($written ? "COMMIT" : "ROLLBACK");
+
+    return $written;
 }
 
 /**

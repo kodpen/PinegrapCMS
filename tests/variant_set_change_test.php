@@ -215,6 +215,21 @@ function test_variant_set_change_shares_what_the_variants_have_alike()
 	pg_assert_contains(lang('Tax Rate'), $shared['unlike']);
 }
 
+// A new colour of a 250 g pack holds 250 g; beside 250 g and 1 kg nobody
+// can say what a new one holds, so it starts without a content.
+function test_variant_set_change_shares_the_content()
+{
+	$row = array('price' => '5', 'content_amount' => '250.0000', 'content_unit' => 'g');
+	$shared = pg_variant_change_shared(array($row, array('price' => '6') + $row));
+
+	pg_assert_same(array('content_amount' => '250.0000', 'content_unit' => 'g'), array_intersect_key($shared['common'], array('content_amount' => 1, 'content_unit' => 1)));
+
+	$shared = pg_variant_change_shared(array($row, array('content_unit' => 'ml') + $row));
+
+	pg_assert_false(isset($shared['common']['content_amount']) || isset($shared['common']['content_unit']), 'an amount never goes without its unit');
+	pg_assert_same(array(lang('Content')), $shared['unlike']);
+}
+
 // The columns a new variant takes are those the product screen gives every
 // variant of a set, but for what is the variant's own or the set's form.
 function test_variant_set_change_shares_the_screens_columns()

@@ -425,7 +425,7 @@ function test_workspace_task_fields_routes_and_write_path()
 	$tasks = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/tasks.php');
 
 	pg_assert_true(strpos($tasks, '$fields = ws_task_fields_check($target, $data[\'fields\']);') !== false, 'values are checked on the task\'s own update check');
-	pg_assert_true(strpos($tasks, 'ws_task_fields_write(ws_task($task[\'id\']), $clean[\'fields\']);') !== false, 'and written by ws_task_update()');
+	pg_assert_true(strpos($tasks, 'ws_task_fields_write(ws_task($task[\'id\']), $clean[\'fields\'], array_keys((array) $data[\'fields\']));') !== false, 'and written by ws_task_update()');
 }
 
 // A status choice dropped from the window's "Choices" while tasks still hold
@@ -578,4 +578,51 @@ function test_workspace_task_fields_typing_survives_a_save()
 	pg_assert_true(strpos($text, 'field.value = (typed && (typed.key === rowKey(row))) ? typed.value : row.form;') !== false, 'the new box holds what was typed');
 	pg_assert_true(strpos($fields, 'typed: typed') !== false, 'the task page carries it');
 	pg_assert_true(strpos($read, "window.PGWsTaskFields.typedBox('tf-' + row.id)") !== false, 'New task carries it');
+}
+
+// Two people write different fields of one task at the same moment: a write
+// lays only the fields it names over what the task holds by then.
+function test_workspace_task_fields_write_keeps_the_other_persons_value()
+{
+	$fields = ws_task_fields_test_fields();
+	$over = ws_task_field_values_over($fields, array('1' => 'Theirs', '7' => true), array('2' => 4, '7' => true), array(2));
+
+	pg_assert_same(array('1' => 'Theirs', '2' => 4, '7' => true), $over, 'the value written meanwhile stays');
+	pg_assert_same(array('1' => 'Theirs'), ws_task_field_values_over($fields, array('1' => 'Theirs', '7' => true), array('1' => 'Mine'), array('7')), 'a named field with no value is cleared, a field not named is left');
+	pg_assert_same(array(), ws_task_field_values_over($fields, array(), array('99' => 'x'), array(99)), 'a field the channel no longer has takes nothing');
+
+	$write = pg_test_function_source('ws_task_fields_write');
+
+	pg_assert_contains("CAST(COALESCE(fields, '') AS BINARY) = CAST(? AS BINARY)", $write, 'the row takes them only while its text is the one read');
+	pg_assert_contains('$before = ws_task($task_id);', $write, 'and is read again when it is not');
+}
+
+// A text with a line break, written over the API: the box shows it without
+// the break, and leaving the box untouched saved that reading over it.
+function test_workspace_task_fields_box_left_untouched_saves_nothing()
+{
+	$fields = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_task_fields.js');
+
+	pg_assert_contains('var shown = field.value;', $fields, 'what the box makes of the stored value is read back');
+	pg_assert_contains('if (sent || (field.value === shown) || (value === String(row.form))) {', $fields, 'a box still showing it saves nothing');
+	pg_assert_contains("(event.key === 'Escape') && (field.value !== shown)", $fields, 'and Esc takes it for unchanged');
+}
+
+// The same whole number written again: checked it is 5.0, stored it reads 5.
+function test_workspace_task_fields_same_figure_is_no_change()
+{
+	pg_assert_same(array(), ws_task_field_values_changed(array('2' => 5, '7' => true), array('2' => 5.0, '7' => true)), 'the same figure is no change');
+	pg_assert_same(array(1, 2, 7), ws_task_field_values_changed(array('1' => 'a', '2' => 5), array('1' => 'A', '2' => 5.5, '7' => true)), 'a letter, a fraction and a new value are');
+	pg_assert_same(array(2), ws_task_field_values_changed(array('2' => 0), array()), 'a cleared 0 is');
+}
+
+// "Filter" near the window's foot: the box was placed for the list of the
+// fields alone, and the longer list of a field's people ran out of the window.
+function test_workspace_task_fields_filter_box_is_placed_for_the_values()
+{
+	$fields = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_task_fields.js');
+	$draw = substr($fields, strpos($fields, 'valuesOf(field).forEach(function (item) {'), 700);
+
+	pg_assert_contains("            });\n            place();\n", $draw, 'the box is placed again once the values are drawn');
+	pg_assert_contains("var box = list.hidden ? null : node.closest('.ws-ctx');", $fields, 'while its list is open');
 }

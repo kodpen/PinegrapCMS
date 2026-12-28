@@ -61,6 +61,14 @@ function api_booking_room_present($row, $position) {
 
 }
 
+// What a changed room or device is answered with: warnings only when bookings
+// are left in one taken out of use.
+function api_booking_room_changed_schema() {
+
+	return api_booking_room_schema() + array('warnings' => 'string[]');
+
+}
+
 // What api_booking_room_present() returns.
 function api_booking_room_schema() {
 
@@ -654,7 +662,19 @@ function api_booking_room_save($prepared, $now) {
 
 }
 
-function api_booking_room_written($id, $sentence, $status_code) {
+// What the change leaves standing in a room or device taken out of use: the
+// sentence Site Settings says after its save, none for a new one or one that
+// is free then. $rooms are the rows before the write.
+function api_booking_room_left($prepared, $rooms, $now) {
+
+	return (($prepared['id'] > 0) && $prepared['row'])
+		? pg_booking_resources_left_warnings($rooms, array($prepared['id'] => $prepared['row']), $now)
+		: array();
+
+}
+
+// $warnings is answered only when there is one.
+function api_booking_room_written($id, $sentence, $status_code, $warnings = array()) {
 
 	if ($id <= 0) {
 
@@ -666,7 +686,7 @@ function api_booking_room_written($id, $sentence, $status_code) {
 
 	log_activity(lang(array('string' => $sentence, 'vars' => $room['name'])), (string)api_current_app()['owner']['username']);
 
-	api_ok($room, $status_code);
+	api_ok($room + ($warnings ? array('warnings' => $warnings) : array()), $status_code);
 
 }
 
@@ -698,15 +718,21 @@ function api_booking_rooms_update($params) {
 
 	$prepared = api_booking_room_prepare($params, $id, $rooms, date('Y-m-d'));
 
-	api_dry_run_stop('updated', 'booking_resource', array('id' => $id));
+	$now = time();
 
-	api_booking_room_written(api_booking_room_save($prepared, time()), 'Room or device ({var:1}) was changed.', 200);
+	$warnings = api_booking_room_left($prepared, $rooms, $now);
+
+	api_dry_run_stop('updated', 'booking_resource', array('id' => $id) + ($warnings ? array('warnings' => $warnings) : array()));
+
+	api_booking_room_written(api_booking_room_save($prepared, $now), 'Room or device ({var:1}) was changed.', 200, $warnings);
 
 }
 
-// A service's needs as sent, checked with the screen's own check. Answers
-// needs: the lists to write, null when they are what the service has.
-function api_booking_needs_prepare($needs, $service_id, $service_ids) {
+// A service's needs as sent, checked with the screen's own check: one no
+// staff member takes keeps a need, or nobody would offer it. $services is
+// pg_booking_agenda_services(). Answers needs: the lists to write, null when
+// they are what the service has.
+function api_booking_needs_prepare($needs, $service_id, $services) {
 
 	$posted = array('seen' => 1);
 
@@ -718,11 +744,19 @@ function api_booking_needs_prepare($needs, $service_id, $service_ids) {
 
 	}
 
-	$checked = pg_booking_needs_checked(array($service_id => $posted), $service_ids, pg_booking_service_needs(array($service_id)), pg_booking_resources());
+	$stored = pg_booking_service_needs(array($service_id));
+
+	$checked = pg_booking_needs_checked(array($service_id => $posted), array_keys($services), $stored, pg_booking_resources());
 
 	foreach ($checked['errors'] as $refused) {
 
 		api_fail_validation(pg_booking_need_refusal_text($refused[2], $refused[3]), 'needs');
+
+	}
+
+	if (pg_booking_unstaffed($services[$service_id] ?? array()) && pg_booking_needs_missing(array($service_id), $checked['needs'], $stored)) {
+
+		api_fail_validation(pg_booking_need_refusal_text('alone'), 'needs');
 
 	}
 
@@ -744,7 +778,7 @@ function api_booking_services_needs($params) {
 
 	}
 
-	$prepared = api_booking_needs_prepare($params['needs'], $id, array_keys($services));
+	$prepared = api_booking_needs_prepare($params['needs'], $id, $services);
 
 	api_dry_run_stop('updated', 'booking_service', array('id' => $id));
 
