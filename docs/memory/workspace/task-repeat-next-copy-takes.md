@@ -1,6 +1,6 @@
 ---
 name: task-repeat-next-copy-takes
-description: Repeating task: the next copy is made from the newest one, so a change made for one visit goes on to the later ones; the repeat box says so (#22800)
+description: Repeating task: the next copy is made from the newest one, so a change made for one visit goes on to the later ones; the task page says so under its chips and in the repeat box (#22800)
 ---
 
 ## What does the next copy take?
@@ -11,7 +11,7 @@ description: Repeating task: the next copy is made from the newest one, so a cha
 
 ## What did a person not know? (#22800)
 - A stand-in put on one visit, or "bring the ladder this time" in its description, stayed on every later copy, and nothing said so.
-- The repeat box, in the task drawer and on the task page, now says: "The next copy takes this one's people and description, files in the description included; notes stay with this copy."
+- A quiet line under the task's chips (`nextTakes()` in `workspace_task_read.js`), where people and the description are changed, and the repeat box (`takes()` in `workspace_recurrence.js`) now say: "The next copy takes this one's people and description, files in the description included; notes stay with this copy."
 
 ## When is it said?
 - Only where it is true and of use: a saved repeat still running, its newest copy, a next copy to come, and a person who may change the task.
@@ -21,4 +21,4 @@ description: Repeating task: the next copy is made from the newest one, so a cha
 ## Is there a choice of "this copy only"?
 - Architect (2026-12-28): no. Asking "This copy only" or "This and the following" needs a column; the owner is asked after 2026.11.0 and nothing is built towards it before.
 
-Tests: `tests/workspace_repeat_next_takes_test.php`.
+Test: `test_workspace_repeat_words_next_copy_takes` in `tests/workspace_repeat_words_test.php`.

@@ -1872,6 +1872,7 @@ function ws_recurrence_js_strings()
         'repeat_overlap'        => ws_js_template('This task runs {var:1} days, longer than the time between copies. No copy is handed out within the days of the one before, so the dates in between are passed over. To repeat for a period instead, put its last day in Repeat ends.', 1),
         'repeat_due_filled'     => ws_js_template('A repeat counts from the due date, so it was set to {var:1}.', 1),
         'repeat_follows_date'   => lang('Moving the due date moves the copies after it as well.'),
+        'repeat_next_takes'     => lang('The next copy takes this one\'s people and description, files in the description included; notes stay with this copy.'),
         'repeat_older_copy'     => ws_js_template('This is an earlier copy. The repeat is changed on the newest one, {var:1}.', 1),
         'repeat_open_latest'    => ws_js_template('Open {var:1}', 1),
         'repeat_late'           => lang('This copy is overdue. The next copies wait for it: none is handed out while it is open, so a date that comes before it is done is passed over.'),

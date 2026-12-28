@@ -2773,8 +2773,8 @@ function ws_api_routes()
             'dry_run' => true,
             'returns'     => 'WorkspaceRecurrence',
             'summary'     => 'Make a task repeat, change or stop its repeat',
-            'description' => 'A copy of the task is handed out to the same people for every date of the rule, whether or not the one before is finished. The rule counts from the task\'s due date (today when it has none); each copy opens as many days before its due date as the task starts before it (opens_date). frequency none stops the copies. The series ends by itself after end_date.',
-            'details'     => 'warnings says what the day a task with no date takes does to the people\'s days, as POST /workspace/tasks answers it; a clash with somebody\'s leave is refused with 422 on assignees unless force is sent by an owner who may override.',
+            'description' => 'A copy of the task is handed out for the dates of the rule, made from the newest copy: its people and description go on to the next. The rule counts from the task\'s due date (today when it has none); each copy opens as many days before its due date as the task starts before it (opens_date). frequency none stops the copies. The series ends by itself after end_date.',
+            'details'     => 'A date that comes while the newest copy is still open is passed over. What is changed on the newest copy for one time goes on to the later ones; notes are not copied. warnings says what the day a task with no date takes does to the people\'s days, as POST /workspace/tasks answers it; a clash with somebody\'s leave is refused with 422 on assignees unless force is sent by an owner who may override.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'frequency', 'in' => 'body', 'type' => 'enum', 'values' => array('daily', 'weekly', 'monthly', 'yearly', 'none'), 'required' => true),
