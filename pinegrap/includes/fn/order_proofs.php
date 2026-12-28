@@ -912,6 +912,9 @@ function pg_order_proof_link_token(array $line, $key)
         return '';
     }
 
+    // get_file.php asks this without functions.php.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy.php');
+
     return hash_hmac('sha256', "order-line-proof\n" . (int) $line['order_id'] . "\n" . (int) $line['id'] . "\n" . (string) ($line['reference_code'] ?? '')
         . (pg_privacy_order_erased($line) ? "\nerased" : ''), (string) $key);
 }
