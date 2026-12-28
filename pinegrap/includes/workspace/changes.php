@@ -6448,6 +6448,15 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
         $can_undo = !empty($can_post[$place]) && $sees && ws_agent_undo_open($row, time(), $types)
             && (ws_agent_undo_reverse($row, $types) !== null) && ws_change_allowed($viewer, $type, (int) $row['record_id']);
 
+        // The undo of a new page would be refused: the reason stands under
+        // the change in place of the button.
+        $undo_held = $can_undo ? ws_assist_pn_undo_held($row) : '';
+
+        if ($undo_held !== '') {
+            $can_undo = false;
+            $chosen[] = $undo_held;
+        }
+
         if (((int) $row['record_id'] > 0) && !(($action === 'delete') && ($row['status'] === 'applied'))) {
             if ($types[$type]['tag'] !== '') {
                 $record_html = ws_render_inline('<#' . $types[$type]['tag'] . ':' . (int) $row['record_id'] . '>', $refs);
