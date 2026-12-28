@@ -314,13 +314,35 @@ function pg_subscription_operator_action($user, $id, $action, $io = null, $shown
  * first order's line (the product's code, which outlives a deleted product),
  * else the product's own code; '' when nothing is left. Every place that shows
  * a subscription's product reads it here. An SQL expression over the aliases
- * p (products) and oi (order_items), both LEFT JOINed.
+ * p (products) and oi (order_items), both LEFT JOINed. With $own the
+ * alias s (subscriptions) stands beside them, and a subscription changed to
+ * another product is named by that one.
+ *
+ * @param bool $own false for an order's line that is no subscription yet
+ * @return string
+ */
+function pg_subscription_product_name_sql($own = true)
+{
+    $name = "COALESCE(NULLIF(" . pg_order_line_title_sql('oi', 'p') . ", ''), NULLIF(oi.product_name, ''), p.name, '')";
+
+    return ($own && pg_subscription_line_ready())
+        ? "CASE WHEN " . pg_subscription_line_other_product_sql() . " THEN COALESCE(NULLIF(p.short_description, ''), p.name, '') ELSE " . $name . " END"
+        : $name;
+}
+
+/**
+ * The code of a subscription's product: the one the first order's line keeps,
+ * or of the product it was changed to. SQL over the aliases s, oi and p.
  *
  * @return string
  */
-function pg_subscription_product_name_sql()
+function pg_subscription_product_code_sql()
 {
-    return "COALESCE(NULLIF(" . pg_order_line_title_sql('oi', 'p') . ", ''), NULLIF(oi.product_name, ''), p.name, '')";
+    $code = "COALESCE(NULLIF(oi.product_name, ''), p.name, '')";
+
+    return pg_subscription_line_ready()
+        ? "CASE WHEN " . pg_subscription_line_other_product_sql() . " THEN COALESCE(p.name, '') ELSE " . $code . " END"
+        : $code;
 }
 
 /**
@@ -349,7 +371,7 @@ function pg_subscription_operator_select_sql()
             s.next_charge_at, s.retry_count, s.card_last4, s.created_at, s.updated_at, s.cancelled_at, s.ended_at,
             " . pg_subscription_skip_facts_sql() . ",
             " . pg_subscription_product_name_sql() . " AS product_name,
-            COALESCE(NULLIF(oi.product_name, ''), p.name, '') AS product_code,
+            " . pg_subscription_product_code_sql() . " AS product_code,
             o.billing_first_name, o.billing_last_name, o.billing_country,
             COALESCE(o.order_number, '') AS order_number,
             COALESCE(o.id, 0) AS order_row,

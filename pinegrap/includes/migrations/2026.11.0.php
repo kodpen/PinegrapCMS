@@ -436,6 +436,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_ws_profile_past();        // 11.0.447
 	upgrade_2026_11_0_page_trouble_kinds();     // 11.0.448
 	upgrade_2026_11_0_booking_service_place();  // 11.0.449
+	upgrade_2026_11_0_subscription_line();      // 11.0.N
 
 }
 
@@ -4221,6 +4222,8 @@ function upgrade_2026_11_0_subscriptions() {
 		cancelled_at    INT UNSIGNED NOT NULL DEFAULT 0,
 		ended_at        INT UNSIGNED NOT NULL DEFAULT 0,
 		address_book_id INT UNSIGNED NULL DEFAULT NULL,
+		quantity        INT UNSIGNED NULL DEFAULT NULL,
+		line_answers    MEDIUMTEXT NULL DEFAULT NULL,
 		PRIMARY KEY (id),
 		KEY idx_user (user_id),
 		KEY idx_status_next_charge (status, next_charge_at),
@@ -16220,5 +16223,19 @@ function upgrade_2026_11_0_booking_service_place() {
 	install_add_column('booking_services', 'place', "VARCHAR(255) NOT NULL DEFAULT ''");
 
 	install_note(lang('Bookings: a service can be given its own place in Settings, Bookings. Its bookings name it in the e-mails, on the booking page and in the calendar file; a service without one names the organization address, as before.'));
+
+}
+
+// 11.0.N - The line of its own a subscription is renewed by once it is
+// changed (includes/fn/subscription_line.php): subscriptions.quantity, and
+// subscriptions.line_answers, the product form's answers as JSON. NULL is no
+// change: the first order's line holds, as for every row before this step.
+// The product is subscriptions.product_id.
+function upgrade_2026_11_0_subscription_line() {
+
+	install_add_column('subscriptions', 'quantity', "INT UNSIGNED NULL DEFAULT NULL");
+	install_add_column('subscriptions', 'line_answers', "MEDIUMTEXT NULL DEFAULT NULL");
+
+	install_note(lang('A subscription has room for a quantity and form answers of its own. The subscriptions already there keep those of their first order.'), 'work');
 
 }

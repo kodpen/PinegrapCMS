@@ -885,7 +885,7 @@ function api_customer_subscriptions_select_sql() {
 	return "SELECT s.id, s.user_id, s.product_id, s.order_id, o.order_number, s.driver, s.status, s.period, s.amount, s.currency,
 			s.next_charge_at, s.retry_count, s.card_last4, s.created_at, s.updated_at, s.cancelled_at, s.ended_at,
 			" . pg_subscription_skip_facts_sql() . ",
-			COALESCE(oi.product_name, p.name, '') AS product_name,
+			" . pg_subscription_product_code_sql() . " AS product_name,
 			COALESCE(u.user_contact, 0) AS customer_id,
 			TRIM(CONCAT(COALESCE(o.billing_first_name, ''), ' ', COALESCE(o.billing_last_name, ''))) AS customer_name,
 			" . pg_subscription_customer_email_sql() . " AS customer_email

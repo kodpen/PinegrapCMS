@@ -1134,6 +1134,8 @@ function pg_privacy_erase_tables()
             'user_id'    => 0,
             // The entry goes with the address book.
             'address_book_id' => null,
+            // The person's own words, as the answers of their orders.
+            'line_answers' => null,
         )),
         // The site log's lines written with a line of the trails about the
         // person (includes/fn/privacy_copied_texts.php). Before those trails,
