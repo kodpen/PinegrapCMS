@@ -28,7 +28,7 @@ description: Start file of the site-keeper-* cluster: an assistant that keeps th
 - What a run applies by itself, the guard before it, the name on it: `site-keeper-alone.md`; after outside words: `site-keeper-alone-list.md`, `site-keeper-after-web.md`; proposals: `site-keeper-waiting.md`.
 - The duties as flows and the report channel: `site-keeper-duties.md`; their wakes, and the alert of a silent keeper: `site-keeper-wakes.md`.
 - The second check, quiet hours: `site-keeper-second.md`; a faulty model version: `site-keeper-licence-answer.md`.
-- What it may spend, what cuts a run or pauses a duty: `site-keeper-allowance.md`.
+- Spending, what cuts a run or pauses a duty: `site-keeper-allowance.md`.
 - The mail at once: `site-keeper-report.md`; the summary by mail: `site-keeper-summary.md`.
 - The duty "Daily digest": `keeper-digest-duty.md`; "Watch security": `keeper-security-duty.md`.
 - What a run reads: `site-keeper-reads.md`; its ceilings: `site-keeper-ceilings.md`.
