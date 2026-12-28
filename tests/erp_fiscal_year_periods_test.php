@@ -154,6 +154,24 @@ function test_erp_fiscal_year_periods_cash_flow_ranges()
 	pg_assert_same(array('2026-04-06', '2026-04-06'), array_slice(erp_cashflow_quick_ranges('2026-04-06', 406)['this_year'], 1), 'the day itself');
 }
 
+// In the first month of the year "This month" and "This year" are the same
+// days: the select shows the one that was picked.
+function test_erp_fiscal_year_periods_cash_flow_range_shown()
+{
+	$january = erp_cashflow_quick_ranges('2027-01-15', 101);
+	pg_assert_same('this_month', erp_cashflow_quick_range_shown($january, '2027-01-01', '2027-01-15', 'this_month'), 'picked: This month');
+	pg_assert_same('this_year', erp_cashflow_quick_range_shown($january, '2027-01-01', '2027-01-15', 'this_year'), 'picked: This year');
+	pg_assert_same('this_month', erp_cashflow_quick_range_shown($january, '2027-01-01', '2027-01-15', ''), 'the screen as it opens, this month so far');
+	pg_assert_same('last_year', erp_cashflow_quick_range_shown($january, '2026-01-01', '2026-12-31', 'this_month'), 'other days than the picked range has');
+	pg_assert_same('', erp_cashflow_quick_range_shown($january, '2027-01-02', '2027-01-15', ''), 'two dates that are no quick range');
+
+	$april = erp_cashflow_quick_ranges('2027-04-30', 401);
+	pg_assert_same('this_month', erp_cashflow_quick_range_shown($april, '2027-04-01', '2027-04-30', 'this_month'), 'a year from 1 April');
+
+	$february = erp_cashflow_quick_ranges('2027-02-15', 101);
+	pg_assert_same('this_year', erp_cashflow_quick_range_shown($february, '2027-01-01', '2027-02-15', ''), 'the second month: the dates alone tell');
+}
+
 function test_erp_fiscal_year_periods_a_whole_year_is_named()
 {
 	$said = function ($name) {
