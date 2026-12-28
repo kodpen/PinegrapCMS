@@ -6,8 +6,8 @@
  * same are told apart in a drop-down, and a variant set with every variant
  * off sale is treated as a product off sale. Also the product the options of
  * a posted add to cart form stand for, of a classic and of a designed page.
- * And how many matches of a search those pages print. Loaded by the pages
- * that use it.
+ * And how many matches of a search those pages print, and the number the
+ * product page's quantity box starts with. Loaded by the pages that use it.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -547,4 +547,25 @@ function pg_catalog_address_gone($page_type, $page_id)
     $group = db_item("SELECT id, enabled FROM product_groups WHERE address_name = '" . e(mb_substr($_GET['page'], $slash + 1)) . "'");
 
     return pg_catalog_group_refusal($group ?: null, $group ? (int) $group['id'] : 0, true) !== '';
+}
+
+/**
+ * The number the quantity box of the classic product page starts with: the
+ * Default Quantity of the product, or the one all products of a group agree
+ * on, as they share one box; else 1. A donation has no box. Pure.
+ *
+ * @param array $products rows with selection_type, default_quantity
+ * @return int
+ */
+function pg_catalog_quantity_start(array $products)
+{
+    $starts = array();
+
+    foreach ($products as $product) {
+        if (($product['selection_type'] ?? '') !== 'donation') {
+            $starts[pg_product_default_quantity($product['default_quantity'] ?? null)] = true;
+        }
+    }
+
+    return (count($starts) === 1) ? (int) key($starts) : 1;
 }
