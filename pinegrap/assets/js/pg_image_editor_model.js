@@ -377,8 +377,13 @@
         this.key = null;
     }
 
+    // Whether a change with this key goes into the step before it.
+    History.prototype.continues = function (key) {
+        return !!key && (key === this.key) && (this.past.length > 0);
+    };
+
     History.prototype.push = function (snapshot, key) {
-        if (key && (key === this.key) && this.past.length) {
+        if (this.continues(key)) {
             this.future = [];
             return false;
         }

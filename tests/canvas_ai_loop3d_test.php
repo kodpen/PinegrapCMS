@@ -371,9 +371,9 @@ var out = {}, shown = function () { return e.doc.layers.map(function (l) { retur
 e.assistDrawn = null; e.assistLine = function () { return { scope: 'canvas', sel: [], scene: '', layers: {} }; };
 e.assistScene = function () { return { id: '', layers: {} }; };
 e.layerName = function () { return 'x'; };
-var gone = { op: 'remove', layer: 'l1' }, name = { op: 'name', layer: 'l2', name: 'Photo' };
+var gone = { op: 'remove', layer: 'l1' }, name = { op: 'name', layer: 'l2', name: 'Photo' }, last = { op: 'name', layer: 'l2', name: 'Basket' };
 out.start = shown();
-[[gone, step('n1')], [step('n1'), gone], [name, gone, name, step('n1'), name], [gone], [step('n1')]].forEach(function (ops, i) {
+[[gone, step('n1')], [step('n1'), gone], [name, gone, name, step('n1'), last], [gone], [step('n1')]].forEach(function (ops, i) {
 	var job = e.assistRun(ops), after = shown(), past = e.history.past.length, steps = [];
 	while (e.history.canUndo()) { e.undo(); steps.push(shown()); }
 	out[i] = [job.rows.every(function (r) { return r.ok; }), job.n, past, after, steps];

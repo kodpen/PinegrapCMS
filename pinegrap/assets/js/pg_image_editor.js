@@ -2042,12 +2042,21 @@
     Editor.prototype.change = function (mutate, key, viewOnly) {
         var before = M.clone(this.doc);
 
-        this.history.push(before, key);
         mutate(this.doc);
         // A crop of a picture placed on its canvas keeps the canvas.
         M.keepCanvas(before, this.doc);
         // Followers of a moved target go with it; a deleted target's let go.
         M.attachKeep(before, this.doc, this.attachFit.bind(this));
+
+        // A step that would undo nothing is not kept (the colour input's
+        // closing change after its live ones, the same swatch pressed
+        // again); it still ends the step before it.
+        if (!this.history.continues(key) && M.sameDocument(before, this.doc)) {
+            this.history.key = null;
+        } else {
+            this.history.push(before, key);
+        }
+
         // A change that brings the opening document back (a filter put
         // back, a slider back at 0) leaves nothing to save.
         this.settleDirty();
