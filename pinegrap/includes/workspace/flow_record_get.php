@@ -799,7 +799,8 @@ function ws_flow_form_answer_rows($form_id)
 /**
  * An answer as the text it fills in: a date as Y-m-d, a date and time as
  * Y-m-d H:i, a time as H:i, a formatted text as plain text with the whole
- * address of each link, several choices as "A, B".
+ * address of each link, several choices as "A, B". Words given before the
+ * field became a date or a time stay as they are.
  *
  * @param array    $field  ws_flow_form_answer_fields()
  * @param string[] $values its stored values
@@ -815,9 +816,13 @@ function ws_flow_form_answer_text($field, $values)
         $value = trim(str_replace("\r\n", "\n", (string) $value));
 
         if (in_array($field['type'], array('date', 'date and time'), true)) {
-            $value = (strpos($value, '0000-00-00') === 0) ? '' : substr($value, 0, ($field['type'] === 'date') ? 10 : 16);
+            $value = (strpos($value, '0000-00-00') === 0) ? '' : $value;
+
+            if (preg_match('/^\d{4}-\d{2}-\d{2}(?: \d{2}:\d{2}(?::\d{2})?)?$/D', $value)) {
+                $value = substr($value, 0, ($field['type'] === 'date') ? 10 : 16);
+            }
         } elseif ($field['type'] === 'time') {
-            $value = substr($value, 0, 5);
+            $value = preg_match('/^\d{2}:\d{2}:\d{2}$/D', $value) ? substr($value, 0, 5) : $value;
         } elseif (!empty($field['html'])) {
             $value = pg_form_rich_answer_text($value);
         }

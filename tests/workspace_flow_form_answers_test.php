@@ -320,3 +320,19 @@ function test_workspace_flow_form_answers_other_is_one_item()
 
 	pg_assert_same(array('Tea, black', 'Other: milk, warm'), ws_flow_form_answer_cell($column, $fields[16], 'Tea, black, Other: milk, warm', array_merge(array('Black tea'), $fields[16]['earlier'])));
 }
+
+// Words given before a text box became a date or a time are not cut to a
+// date's length.
+function test_workspace_flow_form_answers_older_than_the_type()
+{
+	$text = function ($type, $value) {
+		return ws_flow_form_answer_text(array('type' => $type, 'html' => false), array($value));
+	};
+
+	pg_assert_same('as soon as possible', $text('date', 'as soon as possible'));
+	pg_assert_same('2026-10-29 or later', $text('date', '2026-10-29 or later'));
+	pg_assert_same('the first week of November', $text('date and time', 'the first week of November'));
+	pg_assert_same('5:05 PM', $text('time', '5:05 PM'));
+	pg_assert_same('2026-10-29', $text('date', '2026-10-29 14:30:00'), 'once a date and time');
+	pg_assert_same('09:05', $text('time', '09:05:00'));
+}
