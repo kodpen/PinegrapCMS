@@ -23,14 +23,15 @@ module: page_trouble
 - A plain text gives its words only when it looks like a link (pointer or underline).
 
 ## What does a dead click leave out?
-- Labels, `summary`, fields, players, canvas, custom elements, maps, `onclick`, a jQuery handler (also one handed down from the document), widget roles, `data-bs-toggle`, selected text, a click within 300 ms of a scroll or of leaving a field, an empty place.
-- Any change of the page within the second is an answer; an attribute written with the value it had is none (a template's menu wrote `aria-expanded="false"` at every tap, and no dead click counted on a phone).
+- Labels, `summary`, fields, players, canvas, custom elements, maps, `onclick`, a jQuery handler (also one handed down from the document), widget roles, `data-bs-toggle`, a click within 300 ms of a scroll or of leaving a field, an empty place.
+- Any change of the page within the second is an answer; an attribute written with the value it had is none (a menu wrote `aria-expanded="false"` at every tap).
+- Text selected by dragging or keyboard, or before the first click. A mouse's second click selects a word, the third a paragraph: the first stays dead, on a heading as on a text (#22363). Three are `rage` only where the text looks like a link; else the visitor may be copying it.
 
 ## What can still be counted wrongly?
-- Dead: a handler added with `addEventListener()` that changes nothing in the page (a sound, a request answered later than a second, an animation without a style change). Not counted though dead: a page that moves all the time (a countdown).
-- Rage: a button meant to be clicked fast, such as a plus with no field beside it. The minus and plus of `.pg-qty-stepper` and `[data-bs-slide]` are left out.
+- Dead: a handler added with `addEventListener()` that changes nothing in the page (a sound, a request answered later than a second, an animation without a style change). A double click to copy a word. Not counted though dead: a page that moves all the time (a countdown).
+- Rage: a button meant to be clicked fast, such as a plus with no field beside it (`.pg-qty-stepper`, `[data-bs-slide]` are left out). Not counted: three mouse clicks on a text unlike a link (dead).
 - Left: a form a script sends without `submit` or `form.submit()`. Only forms with method post count, so a search or filter never does.
 
 ## Where is it shown?
 - The Visitors section (`ui/visitors-clicks-section.md`), the Studio's layer (`page-clicks-designer-layer.md`), `GET /reports/page-clicks` (`trouble`).
-- `tests/page_trouble_test.php`. A browser test must be started with `--user-agent=`: a request sent as the page goes carries the browser's own headless name and is refused as a crawler.
+- `tests/page_trouble_test.php`; a real mouse: `node tests/js/page_trouble_clicks.js`. A browser test on a site needs `--user-agent=`: the request sent as the page goes carries the headless name, refused as a crawler.
