@@ -276,6 +276,27 @@ function test_site_keeper_look_after_a_mending_writes_its_record_alone()
 	pg_assert_contains('ws_keeper_look_mend_refused(', pg_test_function_source('ws_keeper_call_refused'));
 }
 
+// A job that read words from outside still mends what it published itself, and
+// that alone.
+function test_site_keeper_look_after_a_marked_run_may_mend()
+{
+	$looks = array(95 => array('state' => 'mend', 'type' => 'form', 'record' => 5), 96 => array('state' => 'mend', 'type' => 'page_publish', 'record' => 7));
+
+	pg_assert_same(true, ws_keeper_look_mend_is($looks, site_keeper_look_after_change('form', array('details' => 'x'), 5)), 'the post');
+	pg_assert_same(true, ws_keeper_look_mend_is($looks, site_keeper_look_after_change('page_text', array('text' => 'x'), 7)), 'the page\'s text');
+
+	foreach (array(
+		array('form', array('details' => 'x'), 6, 'update'), array('page', array('title' => 'x'), 5, 'update'), array('form', array('details' => 'x'), 5, 'delete'),
+		array('form', array('complete' => true), 5, 'update'), array('page_publish', array('live' => true), 7, 'update'), array('product', array('name' => 'x'), 5, 'update'),
+	) as $one) {
+		pg_assert_same(false, ws_keeper_look_mend_is($looks, site_keeper_look_after_change($one[0], $one[1], $one[2], $one[3])), json_encode($one));
+	}
+
+	pg_assert_same(false, ws_keeper_look_mend_is(array(), site_keeper_look_after_change('form', array('details' => 'x'), 5)), 'a run that mends nothing');
+	pg_assert_contains('!ws_keeper_look_mend_is(ws_keeper_look_mending(', pg_test_function_source('ws_keeper_apply_why'));
+	pg_assert_contains('!ws_keeper_look_mending(', pg_test_function_source('ws_content_rules_job_outside'), 'the mark that holds it at the card');
+}
+
 function test_site_keeper_look_after_every_end_passes_the_look()
 {
 	$settle = pg_test_function_source('ws_assist_job_settle');

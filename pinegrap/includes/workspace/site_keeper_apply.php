@@ -389,7 +389,11 @@ function ws_keeper_apply_why($job, $change, $now, $last = false)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
     $types = ws_change_types();
 
-    if (ws_keeper_outside_waits($change, ws_outside_words_read($kept), !empty(ws_assist_job_settings($kept)['outside_texts']), ws_content_rules_job_unseen((string) $kept['assistant']), $types)) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_look_after.php');
+
+    // Mending what it has just published is a part of that publication.
+    if (!ws_keeper_look_mend_is(ws_keeper_look_mending(json_decode((string) $kept['config'], true) ?: array()), $change)
+        && ws_keeper_outside_waits($change, ws_outside_words_read($kept), !empty(ws_assist_job_settings($kept)['outside_texts']), ws_content_rules_job_unseen((string) $kept['assistant']), $types)) {
         return 'words';
     }
 
