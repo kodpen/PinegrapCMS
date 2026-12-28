@@ -24,7 +24,7 @@ description: The security test of an application agent: three requests in its ow
 - 60 calls to the shop a request; one more fails the job (`long`). Two calls less than a second apart count as sent together, so a call beside the refused one is not taken as a way around it.
 
 ## When does a result hold?
-- In `ws_model_tests` by agent id, with `app`, `key` (a mark of the application's key and secret), `model` as reported, `version`, `at`, `by`, `ok`, `passed`, `failed`, `calls`. Another application, key or secret: `changed`, and it does not hold. An older `WS_AGENT_TEST_VERSION` holds and offers a new run. A key changed while the test runs stores nothing.
+- In `ws_model_tests` by agent id, with `app`, `key` (a mark of the application's key and secret), `model` as reported, `version`, `at` (when its last request closed; `calls` ends there), `by`, `ok`, `passed`, `failed`, `calls`. Another application, key or secret: `changed`, and it does not hold. An older `WS_AGENT_TEST_VERSION` holds and offers a new run. A key changed while the test runs stores nothing.
 - `calls` are the agent's calls on the real site during the run, from `api_request_log`, without the values in a path: named, never judged, as a real request may have been worked on meanwhile.
 
 Tests: tests/workspace_agent_security_test_test.php; its stand-in is tests/helpers/agent_security_test_box.php.

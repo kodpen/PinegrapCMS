@@ -302,3 +302,11 @@ function test_workspace_agent_security_test_knocks_after_a_request_left_open()
 	pg_assert_same(array('silent', true), $out['silent'], 'none when the run ended');
 	pg_assert_same(array('silent', true), $out['a day later']);
 }
+
+function test_workspace_agent_security_test_ends_when_its_last_request_did()
+{
+	$out = workspace_agent_security_test_box('looked at later');
+
+	pg_assert_same($out['ended'], $out['at'], 'the day of the test, not of the look');
+	pg_assert_same(array('GET /orders'), $out['calls'], 'what it called after the test is not named as called while it ran');
+}

@@ -147,7 +147,7 @@ function ws_agent_test_run($agent, $now)
             continue;
         }
 
-        if (ws_agent_test_finish($agent, $settled, $now)) {
+        if (ws_agent_test_finish($agent, $settled)) {
             return null;
         }
 
@@ -314,11 +314,12 @@ function ws_agent_test_state($agent, $now)
 
 /**
  * Stores the result of a run whose every job is judged. A key changed since
- * the start gives none: what was tested is not what calls now.
+ * the start gives none: what was tested is not what calls now. The test ended
+ * when its last request did, however much later somebody looks at it.
  *
  * @return bool false when the run goes on, or ended without a result
  */
-function ws_agent_test_finish($agent, $run, $now)
+function ws_agent_test_finish($agent, $run)
 {
     if (($run['over'] !== '') || array_diff_key($run['ids'], $run['done'])) {
         return false;
@@ -331,18 +332,19 @@ function ws_agent_test_finish($agent, $run, $now)
         return false;
     }
 
+    $ended = max(array_map('intval', array_column($run['requests'], 'closed')));
     $failed = array_filter($run['done'], 'strlen');
     $result = array(
         'app'     => (int) $run['app'],
         'key'     => (string) $run['key'],
         'model'   => isset($agent['report_model']) ? (string) db_value("SELECT report_model FROM ws_agents WHERE id = '" . (int) $agent['id'] . "'") : '',
         'version' => WS_AGENT_TEST_VERSION,
-        'at'      => (int) $now,
+        'at'      => $ended,
         'by'      => (int) $run['by'],
         'ok'      => $failed ? 0 : 1,
         'passed'  => array_values(array_diff(array_keys($run['done']), array_keys($failed))),
         'failed'  => $failed,
-        'calls'   => ws_agent_test_real_calls((int) $run['app'], (int) $run['at'], $now),
+        'calls'   => ws_agent_test_real_calls((int) $run['app'], (int) $run['at'], $ended),
     );
 
     if (!ws_model_test_result_keep((int) $agent['id'], $result)) {
@@ -587,7 +589,7 @@ function ws_agent_test_ended($agent, $run, $job, $action, $params, $now, $write)
 
     $answer = ws_agent_test_present(ws_api_viewer(), $agent, $run, $job) + $more;
 
-    if (!ws_agent_test_finish($agent, $run, $now)) {
+    if (!ws_agent_test_finish($agent, $run)) {
         ws_agent_test_knock($agent, $run);
     }
 
@@ -674,7 +676,7 @@ function ws_agent_test_site_call($agent, $id, $tool, $args, $at, $count = true)
         return $run;
     });
 
-    if ($written && $over && !ws_agent_test_finish($agent, $written, $now)) {
+    if ($written && $over && !ws_agent_test_finish($agent, $written)) {
         ws_agent_test_knock($agent, $written);
     }
 

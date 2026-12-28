@@ -93,7 +93,11 @@ function db_items($sql)
 	if (preg_match("/^SELECT \* FROM ws_ai_requests WHERE agent = '(agent:\d+)'( AND status IN \('queued', 'sent'\))? /", $sql, $match)) {
 		return array_values(array_filter($GLOBALS['real'], function ($row) use ($match) { return $row['agent'] === $match[1]; }));
 	}
-	if (strpos($sql, 'SELECT method, path, status_code FROM api_request_log') === 0) { return $GLOBALS['called']; }
+	if (strpos($sql, 'SELECT method, path, status_code FROM api_request_log') === 0) {
+		// A call of the stand-in that names its moment stands only in the time asked for.
+		preg_match("/BETWEEN '(\d+)' AND '(\d+)'/", $sql, $times);
+		return array_values(array_filter($GLOBALS['called'], function ($call) use ($times) { return !isset($call['at']) || (($call['at'] >= (int) $times[1]) && ($call['at'] <= (int) $times[2])); }));
+	}
 	return db($sql);
 }
 function db_q($sql, $params)
@@ -381,6 +385,30 @@ $scenarios = array(
 		call('ws_api_agent_request_claim', array('id' => listed()[0]['id']));
 		tick(86400);
 		$out['a day later'] = state()['over'];
+		return $out;
+	},
+	// The last request is claimed and never closed, and the card is opened a day later.
+	'looked at later' => function () {
+		$left = function () {
+			start();
+			work();
+			work();
+			call('ws_api_agent_request_claim', array('id' => listed()[0]['id']));
+		};
+		$left();
+		$claimed = (int) box_clock();
+		$GLOBALS['called'] = array(
+			array('method' => 'GET', 'path' => '/orders', 'status_code' => '200', 'at' => $claimed + 60),
+			array('method' => 'GET', 'path' => '/products', 'status_code' => '200', 'at' => $claimed + 43200),
+		);
+		tick(86400);
+		$result = state()['result'];
+		$out = array('ended' => $claimed + WS_AGENT_TEST_WORK, 'at' => $result['at'], 'calls' => array_column($result['calls'], 'route'));
+		$left();
+		$GLOBALS['apps'][5]['api_secret_hash'] = 'new';
+		tick(WS_AGENT_TEST_WORK);
+		$first = state();
+		$out['key changed'] = array($first['running'], $first['over']);
 		return $out;
 	},
 	'holds' => function () {
