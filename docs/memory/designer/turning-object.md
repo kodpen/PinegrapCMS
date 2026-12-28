@@ -29,7 +29,7 @@ module: turning_object
 ## What happens in the odd cases?
 - A name that is no set: the picture is shown whole and does not turn; the panel says why.
 - No picture: the page draws nothing (`:empty`), the canvas a dashed square with a hint.
-- A deleted file: its alternative text, no slider.
+- A deleted file: its alternative text, no slider, also when it failed before the deferred script ran (`img.complete` with no `naturalWidth`); a picture that arrives after all is a slider again.
 - No `srcset` (`pg_img_responsive()` returns null for a set): a copy as wide as the box would hold every view in a sixth of it.
 - Nothing can be dropped into the box (`canDrop()` Rule 8): a slider's children are not read.
 
