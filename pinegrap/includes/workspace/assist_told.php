@@ -355,6 +355,10 @@ function ws_assist_told_kind_said($kind)
 
         case 'provider':
             return lang('The assistant\'s service did not answer.');
+
+        // Kept for a run of the Site keeper (ws_keeper_server_cut()).
+        case 'server':
+            return lang('The server ended the site\'s work before the assistant could answer. The host\'s time limit for PHP is the thing to raise.');
     }
 
     return lang('The assistant could not do the job.');

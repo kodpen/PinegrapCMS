@@ -13,7 +13,7 @@ description: When a run of the Site keeper posts its work card (site_keeper_run_
 ## When is the card posted?
 - Late, never taken away again: a card that is posted at the start and removed has rung already. `ws_keeper_card_post()` posts it once: before the run's first changes are stored (each change names its card's message), when the job waits for a decision, at its end, at a stop and at a start that failed. Until then the run shows in "Latest runs" alone.
 - That the assistant may write in the report channel is still asked at the start, and a no fails the job there.
-- As before, at the start: a trial, a flow of a person, and an assistant outside the site (Claude, an agent), whose answer has no such field and whose proposals come while it works.
+- At the start: a run a person asked for ("Run now", "Tell the keeper"; `asked_by` in the job's config), as somebody waits for its answer, also for "nothing found"; a trial, a flow of a person, and an assistant outside the site (Claude, an agent), whose answer has no such field and whose proposals come while it works.
 
 ## What was tried?
 - Sandbox, stand-in provider, moved clock (confirmed 1, 2026-12-28): six duties that found nothing left no message, the same with `found` true one card each, a proposal on its card, a failed run its card.

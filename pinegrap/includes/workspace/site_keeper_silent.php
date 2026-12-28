@@ -60,7 +60,7 @@ function ws_keeper_unanswered($job)
         return false;
     }
 
-    if ((string) (json_decode((string) ($job['config'] ?? ''), true)['failed_by'] ?? '') === 'provider') {
+    if (in_array((string) (json_decode((string) ($job['config'] ?? ''), true)['failed_by'] ?? ''), array('provider', 'server'), true)) {
         return true;
     }
 
@@ -76,6 +76,35 @@ function ws_keeper_unanswered($job)
     $error = $model ? db_value("SELECT door_error FROM ws_agents WHERE id = '" . $model . "' AND door_failures > 0") : null;
 
     return is_string($error) && !ws_keeper_service_answered($error);
+}
+
+/**
+ * Did the server end the work inside each call of the assistant? A call is
+ * counted before it is made and a failed one leaves its hold, so a call that
+ * was counted and left none never came back: the web server or PHP stopped
+ * the process. (from ws_assist_request_failed())
+ *
+ * @param array  $row    ws_ai_requests
+ * @param array  $job    ws_assist_jobs, with the tokens of this request
+ * @param string $reason the sentence the request failed with
+ * @param bool   $late   the run's time ran out
+ * @return bool
+ */
+function ws_keeper_server_cut($row, $job, $reason, $late)
+{
+    if (!pg_user_id_is_keeper($job['actor_id'] ?? 0) || ((int) ($row['ai_attempts'] ?? 0) < 1)) {
+        return false;
+    }
+
+    $model = ws_model_agent_id_of((string) $row['agent']);
+    $agent = $model ? db_item("SELECT name, door_failures FROM ws_agents WHERE id = '" . $model . "'") : null;
+
+    if ($model ? (!$agent || ((int) $agent['door_failures'] > 0)) : (((string) $row['agent'] !== 'ai') || ((int) (ws_ai_config(true)['hold_until'] ?? 0) > 0))) {
+        return false;
+    }
+
+    return in_array((string) $reason, array(ws_ai_loop_sentence('unreachable'), lang(array('string' => '{var:1} did not answer in time.', 'vars' => $agent ? (string) $agent['name'] : 'Pinegrap AI')), lang('Pinegrap AI did not answer in time.')), true)
+        || ($late && ((int) $job['tokens_in'] + (int) $job['tokens_out'] === 0));
 }
 
 /**
@@ -99,7 +128,7 @@ function ws_keeper_silent_again($job, $step, $text, $data, $now)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_report.php');
     ws_assist_config_change((int) $job['id'], function ($config) {
-        return array('failed_by' => 'provider') + $config;
+        return array('failed_by' => (($config['failed_by'] ?? '') === 'server') ? 'server' : 'provider') + $config;
     });
     $at = (int) $now + WS_KEEPER_SILENT_AFTER * 60;
     $day = function ($time) {
@@ -160,7 +189,8 @@ function ws_keeper_silent_run($keeper, $job_id, $now)
     $next = ws_keeper_silent_after($mark, $silent, (int) ($job['started_at'] ?? 0) ?: (int) $now, $now);
 
     if ($next['tell']) {
-        $told = ws_keeper_stop_tell($keeper, 'assistant_silent', (string) $next['mark']['since'], '', $now);
+        $server = (json_decode((string) $job['config'], true)['failed_by'] ?? '') === 'server';
+        $told = ws_keeper_stop_tell($keeper, $server ? 'server_cut' : 'assistant_silent', (string) $next['mark']['since'], '', $now);
         $next['mark']['told'] = ($told['sent'] || ($told['why'] === 'told')) ? 1 : 0;
     }
 

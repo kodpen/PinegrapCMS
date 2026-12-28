@@ -3155,7 +3155,15 @@ function ws_assist_request_failed($row, $reason)
         $cut = 'steps';
     }
 
+    $late = in_array('stopped', array_column(ws_assist_log_lines((string) $job['log']), 'kind'), true);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_silent.php');
+    $server = !$spent && in_array($cut, array('', 'time'), true) && ws_keeper_server_cut($row, (array) ws_assist_job((int) $job['id']), (string) $reason, $late || ($cut === 'time'));
     $reason = ($cut !== '') ? ws_keeper_cut_said(ws_keeper_job_cut($job['id'])) : (string) $reason;
+
+    if ($server) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_told.php');
+        $reason = ws_assist_told_kind_said('server');
+    }
 
     // A list keeps a record's reason on its item; the job's error is the
     // last request's once every record failed.
@@ -3169,8 +3177,7 @@ function ws_assist_request_failed($row, $reason)
 
     // The kind of the failure, for whoever is not told the reason itself.
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_told.php');
-    $late = in_array('stopped', array_column(ws_assist_log_lines((string) $job['log']), 'kind'), true);
-    $failed_by = ws_assist_told_kind($reason, $spent || $late, array(ws_ai_loop_sentence('unreachable'), lang('Pinegrap AI did not answer in time.'), ws_ai_premium_sentence()),
+    $failed_by = $server ? 'server' : ws_assist_told_kind($reason, $spent || $late, array(ws_ai_loop_sentence('unreachable'), lang('Pinegrap AI did not answer in time.'), ws_ai_premium_sentence()),
         array(lang('The record is gone, or the person who runs the flow may not read it.'), lang('Site Settings do not let this record be sent to an outside assistant.'),
             lang('Not everyone who reads this channel may see the record, so the job did not read it. The flow can report in the record\'s own channel or to a person.')));
     ws_assist_config_change((int) $job['id'], function ($config) use ($failed_by) {
