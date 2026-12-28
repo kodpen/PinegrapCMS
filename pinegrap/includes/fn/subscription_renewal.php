@@ -2552,6 +2552,8 @@ function pg_subscription_mail_send($id, $event_id, $event, $status_before, $stat
             // Beside its date stands what is charged on it, a told increase
             // included.
             if ($action === 'subscription_updated') {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_change.php');
+
                 $shown = array('amount' => pg_subscription_change_due($row)) + $row;
             }
 

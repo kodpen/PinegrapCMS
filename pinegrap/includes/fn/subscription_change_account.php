@@ -22,6 +22,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_change.php');
+
 /**
  * The page that shows a subscription's change form, at the form.
  *

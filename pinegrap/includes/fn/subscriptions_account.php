@@ -445,6 +445,8 @@ function pg_subscription_customer_rows($user_id)
         return array();
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_change.php');
+
     $select = "SELECT s.id, s.user_id, s.product_id, s.driver, s.status, s.period, s.amount, s.currency,
             s.next_charge_at, s.retry_count, s.card_last4, s.created_at, s.cancelled_at, s.ended_at,
             " . pg_subscription_skip_facts_sql() . ",
@@ -586,6 +588,8 @@ function pg_subscription_customer_event_label($kind)
  */
 function pg_subscription_customer_view_rows($rows, $action_url, $send_to, $token)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_change_account.php');
+
     $date_format = pg_sw_default_date_format('date');
     $view = array();
 

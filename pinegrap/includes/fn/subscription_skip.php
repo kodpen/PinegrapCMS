@@ -276,6 +276,8 @@ function pg_subscription_skip_back_shop_question($row, $date)
     $told = lang('The customer is not e-mailed.');
 
     if (pg_subscription_skip_is_customers($row)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_change.php');
+
         $told = pg_subscription_change_mails() ? lang('The customer is e-mailed.')
             : lang('No e-mail tells the customer, as no campaign profile with the action Subscription Changed is on: please tell them yourself.');
     }

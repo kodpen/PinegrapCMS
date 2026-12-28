@@ -60,6 +60,8 @@ if ((string) ($_POST['action'] ?? '') === 'address') {
 }
 
 if ((string) ($_POST['action'] ?? '') === 'change') {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_change_account.php');
+
     $subscription_change = pg_subscription_change_customer($subscription_user_id, (int) ($_POST['id'] ?? 0), $_POST);
 
     include_once('liveform.class.php');
