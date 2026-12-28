@@ -330,6 +330,7 @@
     "Base currency ({var:1})": "Moneda base ({var:1})",
     "Base currency code": "Código de la moneda base",
     "Base price": "Precio base",
+    "Base price (with tax)": "Precio base (con impuesto)",
     "Base size": "Tamaño base",
     "Base unit": "Unidad base",
     "Based": "Sede",
