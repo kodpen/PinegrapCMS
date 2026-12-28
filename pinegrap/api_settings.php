@@ -1618,7 +1618,7 @@ foreach ($apps as $app) {
 		'description' => $app['description'],
 		'key'         => $app['api_key'],
 		'hint'        => $app['api_secret_hint'],
-		'owner'       => $app['owner_username'],
+		'owner'       => ($app['owner_username'] === null) ? lang('Deleted account') : $app['owner_username'],
 		'created'     => get_absolute_time(array('timestamp' => (int)$app['created_timestamp'], 'type' => 'date', 'format' => 'plain_text')),
 		'status'      => $app['status'],
 		'ip'          => $app['ip_allowlist'],

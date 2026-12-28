@@ -181,3 +181,9 @@ function test_api_settings_errors_only_says_that_none_failed()
 	pg_assert_contains("lang('No failed request recorded.')", $source, 'its own sentence');
 	pg_assert_contains('(errorsOnly && current && current.log.length)', $source, 'only while there are other calls');
 }
+
+// The Owner fact was empty once the account was deleted.
+function test_api_settings_a_deleted_owner_is_named()
+{
+	pg_assert_contains("'owner'       => (\$app['owner_username'] === null) ? lang('Deleted account') : \$app['owner_username'],", api_settings_layout_source(), 'the fact says so');
+}
