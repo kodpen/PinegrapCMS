@@ -7,7 +7,7 @@ module: record_likes
 ## Where is it stored?
 - Table `record_likes` (form_id = `forms.id`, user_id, created_timestamp; primary key record + member, `idx_user`): `upgrade_2026_11_0_record_likes()`; `pg_record_likes_ready()` asks for it.
 - The like belongs to the record, not to a page: two pages that show it give one number.
-- The number is counted from the rows (`pg_record_like_count()`); no column keeps it (`workflow/decisions-made-schema-136.md`). A list of 10,000 records ordered by a counting subquery, 399,277 likes in the table: 30 ms on MariaDB 10.11 (2026-12-28); MySQL 8 not measured.
+- The number is counted from the rows (`pg_record_like_count()`); no column keeps it (schema decisions, part 137). A list of 10,000 records ordered by a counting subquery, 399,277 likes in the table: 30 ms on MariaDB 10.11 (2026-12-28); MySQL 8 not measured.
 - Likes from the Fediverse (`ap_reactions`) are a number of their own, never added.
 
 ## Who may like which record?

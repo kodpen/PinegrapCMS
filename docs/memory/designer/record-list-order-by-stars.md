@@ -25,7 +25,7 @@ module: comments, widgets, place_list, designer_ai_bind
 - The RSS feed of a list goes by date, whatever the list's order.
 
 ## What is left of #19378?
-- A like of a record itself: `record-likes.md` (the server part); ordering a list by it follows with the lists step of plan `record-likes`.
+- A like of a record itself needs a table.
 
 Tests: `tests/record_rating_order_test.php`.
 
