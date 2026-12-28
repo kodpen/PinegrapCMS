@@ -56,6 +56,13 @@ define('WS_SEARCH_AI_RECORDS_MAX', 20);
 define('WS_SEARCH_AI_RECORDS_SCAN', 600);
 
 /**
+ * The most repeating calendar events whose dates a filtered search works
+ * out; the ones that began last are taken, and past it the answer says that
+ * there may be more.
+ */
+define('WS_SEARCH_AI_REPEATING_MAX', 1000);
+
+/**
  * The names of the search tools of this module.
  *
  * @return string[]
@@ -213,7 +220,7 @@ function ws_search_ai_filters_words($types)
     $types = (array) $types;
     $words = array(
         'task'    => 'a task by assignee, status and its due date (from, to)',
-        'dated'   => 'a calendar event or plan item by its date (from, to)',
+        'dated'   => 'a calendar event (a repeating one by any of its dates) or plan item by its date (from, to)',
         'order'   => 'an order by status, the days it was placed (from, to) and its total (min_total, max_total), sorted by date or total (the biggest orders: sort total_desc)',
         'product' => 'a product by stock_below and enabled, sorted by name, stock or price (low stock: stock_below, read lowest first)',
         'contact' => 'a customer (contact) by the orders placed (from, to), sorted by total spent or number of orders, each with both',
@@ -857,9 +864,9 @@ function ws_search_ai_limit_sql($limit, $offset = 0)
 }
 
 /**
- * The SQL that finds calendar events (calendar_events) or plan items
- * (ws_events) on a range of days, by a word of their name. Pure but for
- * escaping.
+ * The SQL that finds calendar events of one date (calendar_events; the
+ * repeating ones: ws_search_ai_repeating_sql()) or plan items (ws_events) on
+ * a range of days, by a word of their name. Pure but for escaping.
  *
  * @param string $type   calendar_event or plan
  * @param string $query
@@ -878,6 +885,8 @@ function ws_search_ai_dated_sql($type, $query, $filter, $limit, $offset = 0)
     $times = ws_search_ai_range_times((string) ($filter['from'] ?? ''), (string) ($filter['to'] ?? ''));
 
     if ($type === 'calendar_event') {
+        $where = array('NOT ' . ws_search_ai_repeats_sql());
+
         if ($query !== '') {
             $where[] = "(name LIKE '%" . $like . "%' OR location LIKE '%" . $like . "%')";
         }
@@ -892,7 +901,7 @@ function ws_search_ai_dated_sql($type, $query, $filter, $limit, $offset = 0)
             $where[] = "start_time < '" . date('Y-m-d H:i:s', $times['end']) . "'";
         }
 
-        return "SELECT id FROM calendar_events WHERE " . implode(' AND ', $where) . " ORDER BY start_time, id LIMIT " . ws_search_ai_limit_sql($limit, $offset);
+        return "SELECT id, start_time FROM calendar_events WHERE " . implode(' AND ', $where) . " ORDER BY start_time, id LIMIT " . ws_search_ai_limit_sql($limit, $offset);
     }
 
     if ($query !== '') {
@@ -926,6 +935,124 @@ function ws_search_ai_dated_sql($type, $query, $filter, $limit, $offset = 0)
     }
 
     return "SELECT id, starts_at, ends_at, " . (!empty($filter['yearly']) ? 'yearly' : '0 AS yearly') . " FROM ws_events WHERE " . implode(' AND ', $where) . " ORDER BY starts_at, id LIMIT " . ws_search_ai_limit_sql($limit, $offset);
+}
+
+/**
+ * The SQL condition of a calendar event that has more than one date. Pure.
+ *
+ * @return string
+ */
+function ws_search_ai_repeats_sql()
+{
+    return "(recurrence = 1 AND recurrence_number > 0 AND recurrence_type <> '')";
+}
+
+/**
+ * The SQL that finds the repeating calendar events that can reach a range of
+ * days, by a word of their name or place: begun before it ends, and with
+ * their latest possible end on or after its start. That end is never too
+ * early (a daily repeat on some days of the week takes a week for that many
+ * repeats, a monthly one may fall later in its month), so which dates there
+ * are is left to the calendar's own walk (ws_search_ai_events_placed()). A
+ * count that is not walked reaches no further than the first date. Pure but
+ * for escaping.
+ *
+ * @param string $query
+ * @param array  $filter from, to (days)
+ * @param int    $limit
+ * @return string
+ */
+function ws_search_ai_repeating_sql($query, $filter, $limit)
+{
+    $where = array('1 = 1', ws_search_ai_repeats_sql());
+    $query = trim((string) $query);
+    $times = ws_search_ai_range_times((string) ($filter['from'] ?? ''), (string) ($filter['to'] ?? ''));
+    $weekdays = array('recurrence_day_sun', 'recurrence_day_mon', 'recurrence_day_tue', 'recurrence_day_wed', 'recurrence_day_thu', 'recurrence_day_fri', 'recurrence_day_sat');
+
+    if ($query !== '') {
+        $like = e(escape_like($query));
+        $where[] = "(name LIKE '%" . $like . "%' OR location LIKE '%" . $like . "%')";
+    }
+
+    if ($times['end'] > 0) {
+        $where[] = "start_time < '" . date('Y-m-d H:i:s', $times['end']) . "'";
+    }
+
+    if ($times['start'] > 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_days.php');
+        $ends = 'GREATEST(start_time, end_time)';
+        $where[] = "CASE WHEN recurrence_number > " . PG_CALENDAR_EVENT_DAYS_WALKED . " THEN " . $ends . "
+            WHEN recurrence_type = 'day' THEN DATE_ADD(" . $ends . ", INTERVAL CEIL(recurrence_number / GREATEST(1, " . implode(' + ', $weekdays) . ")) * 7 DAY)
+            WHEN recurrence_type = 'week' THEN DATE_ADD(" . $ends . ", INTERVAL recurrence_number * 7 DAY)
+            WHEN recurrence_type = 'month' THEN DATE_ADD(" . $ends . ", INTERVAL recurrence_number + 1 MONTH)
+            ELSE DATE_ADD(" . $ends . ", INTERVAL recurrence_number * 12 + 1 MONTH) END >= '" . date('Y-m-d H:i:s', $times['start']) . "'";
+    }
+
+    return "SELECT id, start_time, end_time, all_day, recurrence, recurrence_number, recurrence_type, recurrence_month_type, " . implode(', ', $weekdays) . "
+        FROM calendar_events WHERE " . implode(' AND ', $where) . " ORDER BY start_time DESC, id DESC LIMIT " . ws_search_ai_limit_sql($limit);
+}
+
+/**
+ * Calendar events by the day and hour each is on the range, a repeating one
+ * by its first date there. Pure but for the clock's time zone.
+ *
+ * @param array[] $single    id, start_time: on the range already
+ *                           (ws_search_ai_dated_sql())
+ * @param array[] $repeating the rows of ws_search_ai_repeating_sql()
+ * @param array[] $removed   an event's id => the numbers of its removed dates
+ * @param array   $times     ws_search_ai_range_times()
+ * @return array ids (int[], each once) and on_range (an event's id => the
+ *               sentence of its dates there, the repeating ones only)
+ */
+function ws_search_ai_events_placed($single, $repeating, $removed, $times)
+{
+    $placed = array();
+    $on_range = array();
+
+    foreach ((array) $single as $row) {
+        $placed[(int) $row['id']] = (string) $row['start_time'];
+    }
+
+    foreach ((array) $repeating as $row) {
+        $id = (int) $row['id'];
+        $days = pg_calendar_event_days_between($row, $removed[$id] ?? array(), (int) $times['start'], (int) $times['end']);
+
+        if ($days) {
+            $placed[$id] = reset($days)[0] . substr((string) $row['start_time'], 10);
+            $on_range[$id] = pg_calendar_event_days_between_told($days, (int) $row['recurrence_number'] <= PG_CALENDAR_EVENT_DAYS_WALKED);
+        }
+    }
+
+    $ids = array_keys($placed);
+
+    usort($ids, function ($a, $b) use ($placed) {
+        return strcmp($placed[$a], $placed[$b]) ?: ($a - $b);
+    });
+
+    return array('ids' => $ids, 'on_range' => $on_range);
+}
+
+/**
+ * The calendar events on a range of days, in the order of their dates there.
+ *
+ * @param string $query
+ * @param array  $filter from, to (days)
+ * @return array ws_search_ai_events_placed() with cut: more repeating events
+ *               can reach the range than were looked at
+ */
+function ws_search_ai_event_days($query, $filter)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/event_repeats.php');
+
+    // As many of one date as the search reads in all: whichever come first
+    // among both kinds are among them.
+    $single = (array) db_items(ws_search_ai_dated_sql('calendar_event', $query, $filter, WS_SEARCH_AI_RECORDS_SCAN));
+    $repeating = (array) db_items(ws_search_ai_repeating_sql($query, $filter, WS_SEARCH_AI_REPEATING_MAX + 1));
+    $cut = (count($repeating) > WS_SEARCH_AI_REPEATING_MAX);
+    $repeating = array_slice($repeating, 0, WS_SEARCH_AI_REPEATING_MAX);
+
+    return ws_search_ai_events_placed($single, $repeating, ws_event_repeats_removed(array_column($repeating, 'id')),
+        ws_search_ai_range_times((string) $filter['from'], (string) $filter['to'])) + array('cut' => $cut);
 }
 
 /**
@@ -1040,6 +1167,7 @@ function ws_search_ai_records($asker, &$state, $type, $query, $args)
     $page = WS_SEARCH_AI_RECORDS_MAX * 3;
     $found = array();
     $whole = false;
+    $events = ($type === 'calendar_event') ? ws_search_ai_event_days($query, $filter) : array('ids' => array(), 'on_range' => array(), 'cut' => false);
 
     // A page at a time, past the records the person may not see, until the
     // answer is full or WS_SEARCH_AI_RECORDS_SCAN rows were read.
@@ -1048,16 +1176,16 @@ function ws_search_ai_records($asker, &$state, $type, $query, $args)
             ? (array) db_values(ws_search_ai_task_sql($query, $filter, $page, $offset))
             : (($type === 'plan')
                 ? (array) db_items(ws_search_ai_dated_sql($type, $query, $filter, $page, $offset))
-                : (array) db_values(ws_search_ai_dated_sql($type, $query, $filter, $page, $offset)));
+                : array_slice($events['ids'], $offset, $page));
         $ids = ($type === 'plan') ? ws_search_ai_plan_ids($rows, ws_search_ai_range_times($filter['from'], $filter['to'])) : $rows;
 
-        foreach (ws_search_ai_records_seen($asker, $type, $ids, WS_SEARCH_AI_RECORDS_MAX - count($found)) as $item) {
+        foreach (ws_search_ai_records_seen($asker, $type, $ids, WS_SEARCH_AI_RECORDS_MAX - count($found), $events['on_range']) as $item) {
             $found[] = $item;
             ws_ai_seen_add($state, $item['tag']);
         }
 
         if (count($rows) < $page) {
-            $whole = (count($found) < WS_SEARCH_AI_RECORDS_MAX);
+            $whole = (count($found) < WS_SEARCH_AI_RECORDS_MAX) && !$events['cut'];
             break;
         }
     }
@@ -1078,10 +1206,13 @@ function ws_search_ai_records($asker, &$state, $type, $query, $args)
  * @param string $type
  * @param int[]  $ids
  * @param int    $limit
+ * @param array  $on_range an event's id => the sentence of its dates on the
+ *                         days asked for (ws_search_ai_events_placed())
  * @return array[] tag, name, about; a task's status and due; repeats, the
- *                 dates of a calendar event that has more than one
+ *                 dates of a calendar event that has more than one, and
+ *                 on_range, those of them on the days asked for
  */
-function ws_search_ai_records_seen($asker, $type, $ids, $limit)
+function ws_search_ai_records_seen($asker, $type, $ids, $limit, $on_range = array())
 {
     $tokens = array();
     $seen = array();
@@ -1126,6 +1257,10 @@ function ws_search_ai_records_seen($asker, $type, $ids, $limit)
 
         if (isset($repeats[(int) $token['id']])) {
             $item['repeats'] = $repeats[(int) $token['id']];
+        }
+
+        if (isset($on_range[(int) $token['id']])) {
+            $item['on_range'] = $on_range[(int) $token['id']];
         }
 
         $seen[] = $item;

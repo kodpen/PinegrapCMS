@@ -33,10 +33,16 @@ define('PG_MEMORY_SECRET_SECONDS', 1.0);
 function pg_memory_secret_counts($rows)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/memory_secrets.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
 
     $counts = array('general' => 0, 'channel' => 0, 'person' => 0);
 
     foreach ((array) $rows as $row) {
+        // The Site keeper's notebook is nobody's memory.
+        if (pg_user_id_is_keeper($row['user_id'])) {
+            continue;
+        }
+
         $kind = ((int) $row['user_id'] > 0) ? 'person' : (((int) $row['channel_id'] > 0) ? 'channel' : 'general');
 
         if (ws_memory_secret_fault($row, $kind === 'person') !== null) {

@@ -79,7 +79,7 @@ function ws_assist_reading_rows()
         )),
         // Only the kinds the box names (watch_reads.php).
         'read_watch'             => $of(array(
-            'own:watch'      => array('site_alerts', 'firewall_counts', 'backup_state', 'missing_pages', 'scheduled_jobs'),
+            'own:watch'      => array('site_alerts', 'firewall_counts', 'backup_state', 'missing_pages', 'scheduled_jobs', 'sign_in_counts', 'file_integrity', 'update_state'),
         )),
     );
 }
@@ -154,7 +154,7 @@ function ws_assist_reading_groups()
     return array(
         'module' => array(
             'tools' => array('read_module'),
-            'about' => 'accounting, calendars, bookings, submissions, translations, campaigns, plans',
+            'about' => 'accounting, calendars, bookings, submissions, translations, campaigns',
             'words' => array('cari hesap', 'fatura', 'invoice', 'muhasebe', 'accounting', 'gider', 'expense', 'takvim', 'calendar', 'randevu', 'booking', 'appointment',
                 'kampanya', 'campaign', 'gönüllü', 'volunteer', 'sözlük', 'glossary'),
         ),
@@ -227,6 +227,12 @@ function ws_assist_reading_groups()
             'about' => '',
             'words' => array('görev aç', 'görev oluştur', 'görev ekle', 'görev ver', 'göreve not', 'open a task', 'create a task', 'add a task', 'a task for', 'tasks for', 'note on the task'),
         ),
+        // assist_bulk.php
+        'bulk' => array(
+            'tools' => array('propose_bulk_change'),
+            'about' => '',
+            'words' => array('toplu', 'hepsinin', 'hepsini', 'tüm ürün', 'bütün ürün', 'tüm görev', 'tüm sayfa', 'in bulk', 'all products', 'every product', 'all tasks', 'all pages', 'all of them'),
+        ),
         'schedule' => array(
             'tools' => array('propose_scheduled_action'),
             'about' => '',
@@ -246,7 +252,7 @@ function ws_assist_reading_groups()
         'live_page' => array(
             'tools' => ws_assist_live_names(),
             'named' => array('make_live_page'),
-            'about' => 'a page to use',
+            'about' => '',
             'words' => array('canlı sayfa', 'live page', 'interaktif', 'interactive', 'hesaplayıcı', 'calculator', 'dashboard'),
         ),
         // assist_drawing.php, given only where the site draws in 3D.

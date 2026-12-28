@@ -1248,7 +1248,15 @@
             value.value = row.value || '';
         }
 
-        value.classList.toggle('d-none', BARE.indexOf(row.op) !== -1);
+        var cell = value;
+
+        // An amount with the shop's currency beside it, as on the canvas.
+        if (field.money && state.quick.currency && window.PGWsFlow && window.PGWsFlow.currencyBeside) {
+            value.step = 'any';
+            cell = window.PGWsFlow.currencyBeside(value, state.quick.currency);
+        }
+
+        cell.classList.toggle('d-none', BARE.indexOf(row.op) !== -1);
 
         pick.addEventListener('change', function () {
             var chosen = fieldOf(start, pick.value);
@@ -1269,7 +1277,7 @@
         op.addEventListener('change', function () {
             row.op = op.value;
             updateNext();
-            value.classList.toggle('d-none', BARE.indexOf(row.op) !== -1);
+            cell.classList.toggle('d-none', BARE.indexOf(row.op) !== -1);
         });
         value.addEventListener(field.values ? 'change' : 'input', function () {
             row.value = value.value;
@@ -1291,7 +1299,7 @@
 
         line.appendChild(pick);
         line.appendChild(op);
-        line.appendChild(value);
+        line.appendChild(cell);
         line.appendChild(remove);
 
         return line;

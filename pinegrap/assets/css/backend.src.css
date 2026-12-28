@@ -38912,7 +38912,7 @@ html.ws-flow-layer-on body {
   gap: 8px;
   align-items: center;
 }
-.wsf-quick-when-row .wsf-quick-when-value.d-none + .pg-icon-button {
+.wsf-quick-when-row > .d-none + .pg-icon-button {
   grid-column: 4;
 }
 /* The second stage: the steps chosen in a row, the recipes and the kinds
@@ -49081,6 +49081,57 @@ body.workspace.workspace_site_keeper .ws-shell-main {
   display: grid;
   gap: 16px;
 }
+/* Once it runs: the band and the duties, one under the other. */
+.ws-keeper-running {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  max-width: 1040px;
+  margin: 0 auto;
+}
+/* The line acts speak in is always there for a screen reader; empty it takes
+   no room. */
+.ws-keeper-running > [data-ws-keeper-says]:empty {
+  position: absolute;
+}
+@media (max-width: 575.98px) {
+  .ws-keeper-duty-row > :last-child {
+    grid-column: 1 / -1;
+  }
+}
+.ws-keeper-duty-row .pg-list-row-title {
+  flex-shrink: 1;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.ws-keeper-may-head > h2,
+.ws-keeper-band-name {
+  flex: 1;
+  min-width: 0;
+}
+.ws-keeper-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ws-keeper-use {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin-bottom: 6px;
+  font-size: var(--pg-text-2);
+}
+.ws-keeper-share-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.ws-keeper-share-row > .pg-input {
+  width: 6rem;
+}
 .ws-keeper-foot {
   display: flex;
   justify-content: space-between;
@@ -52181,6 +52232,7 @@ main#content.pg-install {
   overflow: hidden;
 }
 .ws-btl-grid {
+  position: relative;
   display: grid;
   grid-template-columns: 280px minmax(0, 1fr);
 }
@@ -52338,6 +52390,26 @@ main#content.pg-install {
 .ws-btl-lane-group {
   height: 36px;
   background: var(--pg-bg-1);
+}
+/* A row held to be moved up or down, and the line where it lands. */
+.ws-btl-row.is-held,
+.ws-btl-lane.is-held {
+  position: relative;
+  z-index: 6;
+  background: var(--pg-card-bg);
+  box-shadow: var(--pg-shadow-float);
+  cursor: grabbing;
+  user-select: none;
+}
+.ws-btl-drop {
+  position: absolute;
+  right: 0;
+  left: 0;
+  z-index: 8;
+  height: 2px;
+  margin-top: -1px;
+  background: var(--pg-primary);
+  pointer-events: none;
 }
 .ws-btl-weekend {
   position: absolute;
