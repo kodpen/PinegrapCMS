@@ -13,6 +13,8 @@ description: Bug hunt over plans/assistant-answers-true.md (AT1-AT9): what an as
 - A card on a deleted record of a kind without a tag was named "#18"; now "Deleted record", as a tag says it (`ws_ai_store_name_of()`).
 - A step that did not run was told later as "stale" alone, without the reason on the card: `assistant-talk-cards-read.md`.
 - A report's button opened its screen on that screen's own days, not on those of the answer: `ui/assistant-panel-cards.md`.
+- A page read as a visitor never told what a field holds, so a filled search box was "empty" (#22694). `pg_visitor_field_holds()` tells text, search and long text and the chosen option; any other kind and a secret "holds a value, not read". What is secret: the watched screen's rule, `PG_VISITOR_FIELD_SECRET` = `SECRET_NAME` of `pg_assistant_watch.js` (a test compares them).
+- Of 20 products switched off, all in the 100 rows on the screen, 15 were said to be on it: the watched screen's text reads 50 rows of a table and said only "Rows not read: 50" at its end. Now the table's line says how many are read, and the end that the rest stand on the screen too.
 
 ## What read clean? (tried in a sandbox)
 - Undo field by field, 20 kinds: put back; refused after another edit of the same field; another field's later edit kept. Only spaces and line ends at the end of a text are not put back.
