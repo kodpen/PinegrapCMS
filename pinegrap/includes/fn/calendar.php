@@ -2783,34 +2783,33 @@ function get_calendar_event_options($properties)
         }
     }
     // Get calendar events in order to prepare options.
-    $calendar_events = db_items("SELECT
-
-            id,
-
-            name,
-
-            short_description
-
+    $calendar_events = db_items("SELECT id, name, short_description, start_time, all_day
         FROM calendar_events
-
         $sql_reservations
+        ORDER BY name ASC, start_time ASC, id ASC");
+    $offered = array();
 
-        ORDER BY name ASC");
-    // Loop through the events in order to prepare options.
     foreach ($calendar_events as $calendar_event) {
         // If this user has access to this calendar event, then include it.
         if (validate_calendar_event_access($calendar_event['id']) == true) {
-            $output_label = h($calendar_event['name']);
             // If there is a short description and it is not the same as the name, then add it to the label.
             if (($calendar_event['short_description'] != '') && ($calendar_event['short_description'] != $calendar_event['name'])) {
-                $output_label .= ' - ' . h($calendar_event['short_description']);
+                $calendar_event['name'] .= ' - ' . $calendar_event['short_description'];
             }
-            $calendar_event_options[] = array(
-                'label' => $output_label,
-                'value' => $calendar_event['id']
-            );
+
+            $offered[(int) $calendar_event['id']] = $calendar_event;
         }
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_names.php');
+
+    foreach (pg_calendar_event_names_apart($offered) as $id => $label) {
+        $calendar_event_options[] = array(
+            'label' => h($label),
+            'value' => (string) $id
+        );
+    }
+
     return $calendar_event_options;
 }
 
