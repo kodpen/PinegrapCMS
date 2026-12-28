@@ -10,7 +10,7 @@ description: Steps AP1-AP9 of the plan assistants-pane: the five groups, the one
 - AP4 (M) after AP2: the row "Permissions" with the access tiles of `assistants-pane-permissions.md`, read from the scopes of today by one pure function with tests. Screen check.
 - AP5 (M) after AP4: the permission window. Its four stops write through the writers of today; a widened permission is saved the way Application Access's Permissions tab saves one; "Works only on what it is asked" under that one name on both screens. Screen check.
 - AP6 (S) after AP5: the row "Do not touch". The site's list moves here; a flow box's and a keeper duty's own lists show under it and can only add. Screen check.
-- AP7 (S) after AP1: the group "Runs by itself". The keeper's row in its three states; Daily digest names who writes it; Claude's row loses the digest's second showing. Screen check.
+- AP7 (S) after AP1: the group "Runs by itself". The keeper's row in its three states; Claude's drawer loses the digest's second showing, the Daily digest row says it once. Screen check.
 - AP8 (S) (`includes/dashboard/v2/page_greeting.php`): the keeper's strip at the foot of the greeting card. Screen check, and the dashboard's speed as its last check.
 - AP9 (S) after all: the close-out. What was built goes to `ui/` and `workspace/`, the decisions stay in their part, this plan's files are deleted.
 

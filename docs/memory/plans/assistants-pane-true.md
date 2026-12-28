@@ -8,6 +8,7 @@ description: Plan assistants-pane, what must be true: lines a test can count in 
 - No row named Claude, Pinegrap AI, Workspace agents or Changes without asking.
 - One purpose line; at most one line of help in a row's head.
 - The dialog's Save is the one filled button of the pane.
+- The pane's first request holds no drawer and no closed row's body; its count of queries does not grow with the agents' open requests.
 
 ## What must be true of the list?
 - One button that adds, "+ Add"; no second add button anywhere in the pane.

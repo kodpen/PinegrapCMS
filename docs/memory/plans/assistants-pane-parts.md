@@ -7,7 +7,7 @@ description: Plan assistants-pane, the map: every part the pane Assistants and a
 - Nothing inside them changes; a key is its card's id without `pgset-` (`ws_assistants_fold_order()`).
 - `ws-content-rules` Content rules: second group, third row.
 - `ws-keeper` Site keeper: third group, first row; shown or hidden as `site-keeper-row.md` says, not by this plan.
-- `ws-digest` Daily digest: third group, second row; gains one line naming who writes today's digest (`keeper-digest-duty.md`).
+- `ws-digest` Daily digest: third group, second row; who writes the day stays as `keeper-digest-duty.md` says.
 - `ws-assist` Assistant jobs in flows: third group, third row; its "Do not touch" value row goes (below).
 - `ws-mcp` MCP servers, `ws-voice` Voice, `ws-canvas-templates` Canvas templates: fourth group, in this order.
 - `ws-use` Use by person: fifth group, alone.
