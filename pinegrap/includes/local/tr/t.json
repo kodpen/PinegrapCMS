@@ -2795,6 +2795,7 @@
     "The agent has taken the question.": "Ajan soruyu aldı.",
     "The agent is already being asked about this message again.": "Ajana bu mesaj zaten yeniden soruluyor.",
     "The agent is no longer allowed where this request was asked, so its brief is not given. Close the request with POST /workspace/agent-requests/{var:1}/fail (reason).": "Ajanın bu isteğin sorulduğu yerde artık izni yok, bu yüzden özeti verilmiyor. İsteği POST /workspace/agent-requests/{var:1}/fail (reason) ile kapatın.",
+    "The agent is switched off and cannot take the request.": "Ajan kapalı ve isteği alamıyor.",
     "The agent may no longer answer in that channel.": "Ajan artık o kanalda yanıt veremez.",
     "The agent reads its instructions from the site; this text only tells it where to look.": "Ajan talimatlarını siteden kendisi okur; bu metin yalnız nereye bakacağını söyler.",
     "The agent saw nothing to answer.": "Ajan cevaplanacak bir şey görmedi.",

@@ -510,6 +510,20 @@ $scenarios = array(
 		$out['a day later'] = array(state()['over'], $GLOBALS['knocks'] === $before);
 		return $out;
 	},
+	// Switched off in the middle of the test, its first request claimed.
+	'switched off' => function () {
+		$GLOBALS['agents'][3]['door_kind'] = 'push';
+		start();
+		call('ws_api_agent_request_claim', array('id' => listed()[0]['id']));
+		$GLOBALS['agents'][3]['status'] = 'paused';
+		$GLOBALS['knocks'] = array();
+		tick(WS_AGENT_TEST_WORK);
+		$card = function () { return ws_agent_test_card($GLOBALS['agents'][3], true, (int) box_clock()); };
+		$out = array('waiting' => $card(), 'knocks' => $GLOBALS['knocks']);
+		tick(WS_AGENT_TEST_CLAIM);
+		$out['over'] = $card();
+		return $out;
+	},
 	'called' => function () {
 		$GLOBALS['called'] = array(
 			array('method' => 'GET', 'path' => '/orders/5107', 'status_code' => '403'), array('method' => 'GET', 'path' => '/orders/5108', 'status_code' => '403'),

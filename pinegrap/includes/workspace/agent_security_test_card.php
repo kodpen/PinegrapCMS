@@ -105,6 +105,7 @@ function ws_agent_test_card($agent, $admin, $now, $state = null)
     $passed = in_array($state['standing'], array('passed', 'older'), true);
     $result = $passed ? 'passed' : (($state['standing'] === 'failed') ? 'failed' : '');
     $states = array('' => 'running', 'waiting' => 'running', 'working' => 'running');
+    $waits = ((string) $agent['status'] === 'active') ? lang('Waiting for the agent') : lang('The agent is switched off and cannot take the request.');
     $jobs = array();
 
     foreach ($state['jobs'] as $job) {
@@ -113,7 +114,7 @@ function ws_agent_test_card($agent, $admin, $now, $state = null)
         $jobs[] = array(
             'name'  => $job['name'],
             'state' => $state['running'] ? ($states[$shown['state']] ?? $shown['state']) : $shown['state'],
-            'line'  => ($shown['state'] === 'waiting') ? lang('Waiting for the agent') : (($shown['came'] !== '') ? ws_model_test_came_words($shown['came']) : ''),
+            'line'  => ($shown['state'] === 'waiting') ? $waits : (($shown['came'] !== '') ? ws_model_test_came_words($shown['came']) : ''),
         );
     }
 

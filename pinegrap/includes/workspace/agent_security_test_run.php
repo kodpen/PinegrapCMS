@@ -259,12 +259,13 @@ function ws_agent_test_id($now)
     return $id;
 }
 
-/** Knocks a push door for the request that waits, as for a real one. */
+/** Knocks a push door for the request that waits, as for a real one: never
+ *  that of an agent switched off meanwhile. */
 function ws_agent_test_knock($agent, $run)
 {
     $job = ws_agent_test_open($run);
 
-    if (($job !== '') && ($run['requests'][$job]['status'] === 'queued') && ((string) $agent['door_kind'] === 'push')) {
+    if (($job !== '') && ($run['requests'][$job]['status'] === 'queued') && ((string) $agent['door_kind'] === 'push') && ((string) $agent['status'] === 'active')) {
         ws_agent_knock($agent, (int) $run['ids'][$job]);
     }
 }

@@ -315,3 +315,13 @@ function test_workspace_agent_security_test_says_a_changed_key_at_the_first_look
 {
 	pg_assert_same(array(false, 'changed'), workspace_agent_security_test_box('looked at later')['key changed'], 'the look that ends the run does not call it running');
 }
+
+function test_workspace_agent_security_test_of_an_agent_switched_off_meanwhile()
+{
+	$out = workspace_agent_security_test_box('switched off');
+
+	pg_assert_same(array(), $out['knocks'], 'an agent that is off is not knocked');
+	pg_assert_contains('The agent is switched off and cannot take the request.', $out['waiting']);
+	pg_assert_same(false, strpos($out['waiting'], 'Waiting for the agent'));
+	pg_assert_contains('did not answer', $out['over']);
+}
