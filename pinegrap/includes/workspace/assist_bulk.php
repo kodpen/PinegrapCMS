@@ -208,13 +208,6 @@ function ws_assist_bulk_run($row, &$state, $job, $args)
             . ' cannot be ' . (($action === 'create') ? 'made as asked' : 'changed this way') . ' in this job. Nothing was proposed: name the others with ids or values, or leave it.');
     }
 
-    // A trial proposes none and says so (assist_trial.php).
-    if (!empty($job['trial'])) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_trial.php');
-
-        return ws_assist_trial_held($job, 'propose_bulk_change', $args);
-    }
-
     $most = (int) ($state['changes_max'] ?? WS_ASSIST_CHANGES_DEFAULT);
     $left = max(0, $most - ws_ai_changes_count(ws_assist_design_counted($state)));
 
@@ -226,6 +219,13 @@ function ws_assist_bulk_run($row, &$state, $job, $args)
 
         return array('error' => 'It reaches ' . count($rows) . ' records and this job may still change ' . $left . ' of its ' . $most . '. Nothing was proposed. '
             . (($left > 0) ? 'Name at most ' . $left . ' of them and say in your answer which are left.' : 'Propose nothing more; call answer.'));
+    }
+
+    // A trial proposes none and says so (assist_trial.php).
+    if (!empty($job['trial'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_trial.php');
+
+        return ws_assist_trial_held($job, 'propose_bulk_change', array('action' => $action, 'records' => count($rows)), $state);
     }
 
     // The records looked at now are the ones a yes changes.

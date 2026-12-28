@@ -20,8 +20,9 @@
  * step), never pending, so nothing waits for it, nothing applies it at
  * once, and ws_change_apply_check() refuses it on every path by its job
  * (ws_assist_trial_refusal()). The drawer shows it as "Trial". A tool that sends or writes on its own (a
- * question to a person, a working note) is answered by
- * ws_assist_trial_held() at its own case: counted in the log, not sent.
+ * question to a person, a working note, a picture, a live page, a document) is
+ * answered by ws_assist_trial_held() at its own case: counted in the log, not
+ * sent or made.
  * ws_assist_trial_tool_kinds() names every tool, and the test walks
  * ws_assist_tools() against it, so a later tool cannot slip past.
  *
@@ -210,9 +211,9 @@ function ws_assist_trial_estimate($jobs, $records)
 
 /**
  * The arrow a real run would leave by after the trial: its proposals once
- * approved make changes. Pure.
+ * approved make changes, and so does what it would make. Pure.
  *
- * @param array $counts  proposed, questions
+ * @param array $counts  proposed (with what it would make), questions
  * @param bool  $failed
  * @param bool  $stopped a limit stopped it
  * @return string changed|question|partial|failed|nothing
@@ -306,8 +307,9 @@ function ws_assist_trial_refused($lines)
 
 /**
  * A row for each record of the trial, in order: what it would do. ok (it
- * would propose; change is the first proposal's id), question, failed,
- * skip (nothing to do, or not changed since the last look), working.
+ * would propose or make; change is the first proposal's id), question, failed,
+ * skip (nothing to do, or not changed since the last look), working. What it
+ * would make for no record of the list has a row of its own.
  * Pure but for lang().
  *
  * @param array[]  $items     ws_assist_items (id, position, record_type, record_id, title, status, note)
@@ -321,6 +323,8 @@ function ws_assist_trial_rows($items, $changes, $lines, $item_type, $reader = nu
 {
     $by_record = array();
     $asked = array();
+    $makes = array();
+    $listed = array_map('intval', array_column((array) $items, 'id'));
 
     foreach ((array) $changes as $change) {
         // A proposal of several fields counts each.
@@ -337,6 +341,10 @@ function ws_assist_trial_rows($items, $changes, $lines, $item_type, $reader = nu
         if (((string) ($line['kind'] ?? '') === 'proposed') && isset($line['values']['design'])) {
             $by_record[(string) $line['values']['record_type'] . ':' . (int) $line['values']['record_id']][] = array(0, 1);
         }
+
+        if ((string) ($line['kind'] ?? '') === 'would') {
+            $makes[in_array((int) ($line['item'] ?? 0), $listed, true) ? (int) $line['item'] : 0][] = (array) $line['values'];
+        }
     }
 
     $rows = array();
@@ -348,11 +356,16 @@ function ws_assist_trial_rows($items, $changes, $lines, $item_type, $reader = nu
         $told = ($reader === null) || ws_assist_record_open($reader, (string) $item['record_type'], (int) $item['record_id']);
         $note = $told ? trim((string) ($item['note'] ?? '')) : '';
         $row = array('title' => (string) $item['title'], 'state' => 'skip', 'text' => '', 'change' => 0);
+        $would = implode(' ', array_map(function ($values) use ($told) {
+            return ws_assist_trial_would_text($values, $told);
+        }, $makes[(int) $item['id']] ?? array()));
 
         if (!empty($proposals)) {
             $count = array_sum(array_column($proposals, 1));
             $row = array('state' => 'ok', 'change' => $proposals[0][0],
-                'text' => lang(array('string' => 'It would propose {var:1} change{suffix:1}.', 'vars' => $count, 'suffix' => ($count === 1) ? '' : 's'))) + $row;
+                'text' => trim(lang(array('string' => 'It would propose {var:1} change{suffix:1}.', 'vars' => $count, 'suffix' => ($count === 1) ? '' : 's')) . ' ' . $would)) + $row;
+        } elseif ($would !== '') {
+            $row = array('state' => 'ok', 'text' => $would) + $row;
         } elseif (isset($asked[(int) $item['id']])) {
             $row = array('state' => 'question', 'text' => $told ? lang(array('string' => 'It would ask: "{var:1}"', 'vars' => $asked[(int) $item['id']])) : lang('Has a question')) + $row;
         } elseif ($status === 'failed') {
@@ -370,7 +383,69 @@ function ws_assist_trial_rows($items, $changes, $lines, $item_type, $reader = nu
         $rows[] = $row;
     }
 
+    // Named by the job's own words, which may speak of any record it read.
+    $told = ($reader === null) || (!empty($reader['told']) && ws_assist_records_open($reader, array_merge((array) $items, (array) $changes)));
+
+    foreach ($makes[0] ?? array() as $values) {
+        $rows[] = array('title' => ws_assist_made_thing((string) $values['thing']), 'state' => 'ok', 'text' => ws_assist_trial_would_text($values, $told), 'change' => 0);
+    }
+
     return $rows;
+}
+
+/**
+ * What a tool that makes something would have made or changed; null for one
+ * that makes nothing. Pure.
+ *
+ * @param string $name
+ * @param array  $args
+ * @return array|null thing (ws_assist_made_thing()), name ('' for none), changed
+ */
+function ws_assist_trial_would($name, $args)
+{
+    // The tool's thing, the argument its name is in, and whether it changes one.
+    $tools = array(
+        'draw_picture'   => array('picture', 'name', 0),
+        'draw_canvas'    => array('design', 'name', 0),
+        'edit_canvas'    => array('design', '', 1),
+        'draw_3d'        => array('design', 'name', 0),
+        'make_live_page' => array('page', 'name', 0),
+        'edit_live_page' => array('page', '', 1),
+        'write_document' => array('document', 'title', 0),
+        'draft_post'     => array('post', '', 0),
+        'propose_scheduled_action' => array('schedule', 'sentence', 0),
+        'propose_bulk_change' => array('bulk', 'records', (($args['action'] ?? 'update') === 'create') ? 0 : 1),
+    );
+
+    if (!isset($tools[$name])) {
+        return null;
+    }
+
+    list($thing, $key, $changed) = $tools[$name];
+    $said = is_scalar($args[$key] ?? null) ? trim((string) preg_replace('/\s+/u', ' ', (string) $args[$key])) : '';
+
+    return array('thing' => $thing, 'name' => mb_substr($said, 0, 120), 'changed' => $changed);
+}
+
+/**
+ * "Would make: Live page “Sales”". Pure but for lang().
+ *
+ * @param array $values ws_assist_trial_would()
+ * @param bool  $told   the reader is told its name
+ * @return string
+ */
+function ws_assist_trial_would_text($values, $told)
+{
+    $name = (string) ($values['name'] ?? '');
+    $what = ws_assist_made_thing((string) ($values['thing'] ?? ''));
+
+    if (((string) ($values['thing'] ?? '') === 'bulk') && ((int) $name > 0)) {
+        $what = lang(array('string' => '{var:1} record{suffix:1}', 'vars' => (int) $name, 'suffix' => ((int) $name === 1) ? '' : 's'));
+    } elseif ($told && ($name !== '')) {
+        $what .= ' “' . $name . '”';
+    }
+
+    return empty($values['changed']) ? lang(array('string' => 'Would make: {var:1}', 'vars' => $what)) : lang(array('string' => 'Would change: {var:1}', 'vars' => $what));
 }
 
 /**
@@ -508,15 +583,24 @@ function ws_assist_trial_keep($row, $job, $change)
  * A tool that sends or writes on its own, in a trial's job (from its case
  * of ws_assist_tool_run()): a question is checked and counted in the log
  * as asked, but no person is asked and the job does not wait; a working
- * note is not kept.
+ * note is not kept; what would be made is counted in the log and not made.
  *
  * @param array  $job
- * @param string $name ask_question | note_for_next_time
+ * @param string $name
  * @param array  $args
+ * @param array  $state the conversation, whose record in hand (item) it is for
  * @return array what the model is told
  */
-function ws_assist_trial_held($job, $name, $args)
+function ws_assist_trial_held($job, $name, $args, $state = array())
 {
+    $would = ws_assist_trial_would($name, (array) $args);
+
+    if ($would !== null) {
+        ws_assist_log((int) $job['id'], 'would', $would, (int) ($state['item'] ?? 0));
+
+        return array('ok' => true, 'note' => 'This is a trial: it is noted as made and nothing is kept. Do not make it again; go on as in a real run, then call answer.');
+    }
+
     if ($name !== 'ask_question') {
         return array('ok' => true, 'note' => 'This is a trial: nothing is kept. Go on.');
     }
@@ -877,13 +961,15 @@ function ws_assist_trial_read($viewer, $flow, $job_id)
     $reader = ws_assist_record_reader($viewer, $job, true);
     $reader['sees'] = ws_assist_record_kinds($viewer);
     $reader['closed'] = ws_assist_card_closed($viewer, $job, array_merge($items, $changes));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_told.php');
+    $reader['told'] = ws_assist_told($viewer, $job);
     $rows = ws_assist_trial_rows($items, $changes, $lines, $item_type, $reader);
     $questions = count(array_filter($rows, function ($row) {
         return $row['state'] === 'question';
     }));
     $stopped = in_array('stopped', array_column($lines, 'kind'), true);
     $leaves = ws_assist_trial_leaves(array('proposed' => count($changes) + count(array_filter($lines, function ($line) {
-        return ((string) $line['kind'] === 'proposed') && isset($line['values']['design']);
+        return ((string) $line['kind'] === 'would') || (((string) $line['kind'] === 'proposed') && isset($line['values']['design']));
     })), 'questions' => $questions), (string) $job['status'] === 'failed', $stopped);
     $node = (string) ($config['trial_node'] ?? '');
     $sends = array();
