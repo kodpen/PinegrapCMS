@@ -520,6 +520,11 @@ if ((($_GET['submit_data'] ?? '') == 'Export Contacts') || pg_list_excel_asked()
         exit;
     }
 
+    // Thousands of contacts take longer than a request is given; stopped half
+    // way, the screen would say nothing of what was done.
+    pg_time_limit(0);
+    pg_ignore_user_abort(true);
+
     // get all contacts that need to be deleted
     $query =
         "SELECT contacts.id
@@ -621,6 +626,11 @@ if ((($_GET['submit_data'] ?? '') == 'Export Contacts') || pg_list_excel_asked()
         header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/view_contacts.php?filter=' . urlencode($filter));
         exit;
     }
+
+    // Thousands of contacts take longer than a request is given; stopped half
+    // way, the screen would say nothing of what was done.
+    pg_time_limit(0);
+    pg_ignore_user_abort(true);
 
     $contacts_to_merge = array();
     

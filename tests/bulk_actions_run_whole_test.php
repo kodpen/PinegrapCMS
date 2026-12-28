@@ -36,3 +36,15 @@ function test_bulk_orders_run_whole()
 {
 	pg_test_bulk_runs_whole('view_orders.php', "isset(\$_POST['cancel_question'])", "require(PG_FUNCTIONS_DIR . '/' . \$bulk_file);");
 }
+
+function test_bulk_contacts_run_whole()
+{
+	pg_test_bulk_runs_whole('edit_contacts.php', '$bulk_gone_text = ', "switch (\$_POST['action'] ?? '') {");
+	pg_test_bulk_runs_whole('view_contacts.php', "== 'Delete Contacts')) {", 'DELETE FROM contacts WHERE id = ?');
+	pg_test_bulk_runs_whole('view_contacts.php', "== 'Merge Contacts') {", 'merge_contacts($contacts_to_merge');
+}
+
+function test_bulk_products_run_whole()
+{
+	pg_test_bulk_runs_whole('edit_products.php', '$bulk_gone_text = ', 'pg_products_mass_price_value(');
+}
