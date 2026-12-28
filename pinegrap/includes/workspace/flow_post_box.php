@@ -42,6 +42,9 @@ define('WS_STEP_POST_BOX_TOKENS', 8000);
 /** Seconds after which a post the site refused is asked for again. */
 define('WS_STEP_POST_BOX_AGAIN', 60);
 
+/** The forms "Where" offers at most; a model's own list is shorter. */
+define('WS_STEP_POST_BOX_HOMES', 60);
+
 /**
  * The settings, as the box keeps them. The switch is on only as true, 1 or
  * "1": any other word leaves it off. Pure.
@@ -226,7 +229,7 @@ function ws_step_post_box_form($viewer)
             'name' => (string) $home['name'],
             'note' => ((string) $home['page'] === 'none') ? ws_step_post_box_live_problem($home) : '',
         );
-    }, ws_ai_posts_with_body(ws_ai_posts_writable($viewer)['homes']))));
+    }, ws_ai_posts_with_body(ws_ai_posts_writable($viewer, WS_STEP_POST_BOX_HOMES)['homes']))));
 }
 
 /**
@@ -241,7 +244,7 @@ function ws_step_post_box_why($viewer)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_posts.php');
 
-    return ws_step_post_box_empty($ready, $ready ? ws_ai_posts_writable($viewer) : array());
+    return ws_step_post_box_empty($ready, $ready ? ws_ai_posts_writable($viewer, WS_STEP_POST_BOX_HOMES) : array());
 }
 
 /**
@@ -333,6 +336,24 @@ function ws_step_post_box_may_publish($viewer, $home)
 }
 
 /**
+ * The homes the box is checked against: the chosen one read by itself,
+ * wherever it stands on the site's list; the list when none was chosen, and
+ * when the chosen one is not found, so the reason can be told.
+ *
+ * @param array $viewer
+ * @param int   $home   the box's setting, 0 for none
+ * @return array ws_ai_posts_all_homes()
+ */
+function ws_step_post_box_homes($viewer, $home)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_posts.php');
+
+    $all = ws_ai_posts_all_homes($viewer, true, WS_STEP_POST_BOX_HOMES, (int) $home);
+
+    return (((int) $home !== 0) && empty($all['homes'])) ? ws_ai_posts_all_homes($viewer, true, WS_STEP_POST_BOX_HOMES, 0) : $all;
+}
+
+/**
  * Checks the box with somebody's rights, as it is published, as it runs and
  * again right before the post is written.
  *
@@ -356,8 +377,7 @@ function ws_step_post_box_check($viewer, $config)
         return $refuse(lang('Pinegrap AI is not set up on this site.'));
     }
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_posts.php');
-    $all = ws_ai_posts_all_homes($viewer, true);
+    $all = ws_step_post_box_homes($viewer, $config['home']);
     $found = ws_step_post_box_home($all, $config, function ($home) use ($viewer) {
         return ws_step_post_box_may_publish($viewer, $home);
     });
