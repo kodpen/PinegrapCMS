@@ -102826,6 +102826,52 @@ const StyleDesigner = (function () {
         else _pgTabGroupRemove(key);
     }
 
+    // Who may open the pages of a folder, as the folder list of Page
+    // Settings says it (data-access); '' for a folder the list lacks.
+    function _pgFolderAccess(id) {
+        var sel = document.getElementById('pg_page_folder');
+        var opts = sel ? sel.options : [];
+        for (var i = 0; i < opts.length; i++) {
+            if ((parseInt(opts[i].value, 10) || 0) === id) return opts[i].getAttribute('data-access') || '';
+        }
+        return '';
+    }
+
+    // Whether visitors can open the form of a collection's own page: the
+    // page is on the site and its folder lets everybody in, at once or once
+    // they register.
+    function _pgCollFormOpen(p, access) {
+        if (!p.formSettings || parseInt(p.formSettings.collection, 10) !== 1 || p.page_draft) return false;
+        return access === 'public' || access === 'guest' || access === 'registration';
+    }
+
+    // The page put in the collections' private folder, as a choice made in
+    // Page Settings: Save writes it. `done(ok)` once the folder is known.
+    function _pgCollFormClose(key, done) {
+        _pgApiPost('collection_pages', { op: 'folder' }).then(function (res) {
+            var p = _pgPageByKey(key), sel = document.getElementById('pg_page_folder');
+            if (!res || res.status !== 'success' || !p || !sel) throw new Error((res && res.message) || '');
+            var id = parseInt(res.folder_id, 10) || 0;
+            // A folder made just now is not in the list yet.
+            if (!_pgFolderAccess(id)) {
+                var o = document.createElement('option');
+                o.value = String(id);
+                o.textContent = String(res.name || '');
+                o.setAttribute('data-access', 'private');
+                sel.appendChild(o);
+            }
+            p.page_folder = id;
+            if (key === _activeKey) { sel.value = String(id); _sdSettingsAccess(); }
+            _pgTabsRender();
+            _pgTabsRefreshDirty();
+            sdToast(esc(_sdT('Once saved, the page moves to the folder {folder} and visitors cannot open it.').replace('{folder}', function () { return String(res.name || ''); })), 'info');
+            done(true);
+        }).catch(function (e) {
+            sdToast(esc((e && e.message) || _sdT('Something went wrong. Please try again.')), 'warning');
+            done(false);
+        });
+    }
+
     // What the "New post" window (the part 'newrecord') works through:
     // its group of the "Content" tab, the reads and the create
     // (designer/record_new_*), and the fields the record page prints.
@@ -102883,7 +102929,8 @@ const StyleDesigner = (function () {
                         group: (p.tabGroup && _pgTabGroups[p.tabGroup]) ? p.tabGroup : '',
                         dirty: !!_pgPageDirty(p), draft: !!(_pgDraftsReady() && p.page_draft),
                         holder: locked ? '' : _pgTabHolder(p), badge: _pgContentChangeBadge(p, true),
-                        coll: !!(p.formSettings && parseInt(p.formSettings.collection, 10) === 1)
+                        coll: !!(p.formSettings && parseInt(p.formSettings.collection, 10) === 1),
+                        openForm: _pgCollFormOpen(p, _pgFolderAccess(p.page_folder))
                     };
                 });
             },
@@ -102911,6 +102958,8 @@ const StyleDesigner = (function () {
             canAdd: function () { return !!document.getElementById('sd-tab-new-page') && !_sdIsContentLevel(); },
             canRename: function () { return !_sdComponentOnly(); },
             canMove: _pgTabLayoutEditable,
+            canCloseForm: function () { return !_sdComponentOnly() && !_sdIsContentLevel() && _collab.mayEdit !== false; },
+            closeForm: _pgCollFormClose,
             // "New collection with pages": the window's second view.
             collection: function (win, back) {
                 _sdPartCall('collection', 'open', [win, _pgCollectionHost(back)]).catch(_sdPartFailed);
