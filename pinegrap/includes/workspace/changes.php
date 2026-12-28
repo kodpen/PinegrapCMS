@@ -6386,6 +6386,10 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
         $out = ws_order_money_told($rows, $out);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_gone.php');
+
+    $out = ws_change_gone_told(ws_change_gone_ids($rows, $types), $out);
+
     // The steps of a chain: no card of one change decides about them.
     if (array_filter(array_column($rows, 'chain_id'))) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_card.php');

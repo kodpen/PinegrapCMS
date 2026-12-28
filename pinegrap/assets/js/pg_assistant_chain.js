@@ -55,10 +55,15 @@
         return step.state === "waiting" || step.state === "failed";
     }
 
+    // Left out by the person, or its record is gone.
+    function isOut(one, step) {
+        return step.gone || !!one.off[step.position];
+    }
+
     // The steps the press applies: waiting and ticked.
     function ticked(one) {
         return one.data.chain.steps.filter(function (step) {
-            return open(step) && !one.off[step.position];
+            return open(step) && !isOut(one, step);
         });
     }
 
@@ -84,7 +89,7 @@
             if (one.at === step.position) {
                 return {key: "running", text: words.running};
             }
-            if (one.off[step.position] || chain.state === "stopped") {
+            if (isOut(one, step) || chain.state === "stopped") {
                 return {key: "left", text: words.left};
             }
 
@@ -227,8 +232,8 @@
             var locked = needed(one, step);
 
             box.type = "checkbox";
-            box.checked = !one.off[step.position];
-            box.disabled = one.running || locked;
+            box.checked = !isOut(one, step);
+            box.disabled = one.running || locked || !!step.gone;
             box.title = locked ? words.needed : "";
             box.setAttribute("autocomplete", "off");
             box.setAttribute("aria-label", words.include.replace("{n}", step.position) + (locked ? ". " + words.needed : ""));
@@ -599,7 +604,7 @@
                 return;
             }
             var out = (what === "step") ? one.data.chain.steps.filter(function (step) {
-                return step.state === "waiting" && one.off[step.position];
+                return step.state === "waiting" && isOut(one, step);
             }).map(function (step) { return step.position; }).reverse() : [];
 
             start(one);
