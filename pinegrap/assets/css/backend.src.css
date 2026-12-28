@@ -50900,6 +50900,22 @@ button.pg-var-chip:focus-visible {
   flex-wrap: wrap;
   gap: 8px;
 }
+/* What an update changed: the notes of its steps under their version. */
+.pg-install-told-list {
+  max-height: 20rem;
+  margin-top: 8px;
+  padding-right: 8px;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  color: var(--pg-fg-2);
+  font-size: var(--pg-text-2);
+}
+.pg-install-told-list > ul {
+  display: grid;
+  gap: 6px;
+  margin: 4px 0 16px;
+  padding-left: 20px;
+}
 .pg-install-backups > .pg-source.pg-install-backup {
   align-items: center;
   margin: 0;

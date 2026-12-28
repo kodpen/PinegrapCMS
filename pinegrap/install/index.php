@@ -376,6 +376,7 @@ require_once(dirname(__FILE__) . '/../includes/install/design.php');
 require_once(dirname(__FILE__) . '/../includes/install/summary.php');
 require_once(dirname(__FILE__) . '/../includes/install/run.php');
 require_once(dirname(__FILE__) . '/../includes/install/states.php');
+require_once(dirname(__FILE__) . '/../includes/install/told.php');
 
 // The firewall's functions, which the sign-in throttle counts with: the unlock form below
 // goes through pg_login_throttle_guard() and pg_login_record_failure() like the sign-in
@@ -3597,10 +3598,19 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 					success += holder.outerHTML;
 				}
 				pg_install_stream_complete(success);
+				pg_upgrade_told(answer);
 				return;
 			}
 			pg_upgrade_current = answer.next || "";
 			pg_upgrade_step();
+		}
+
+		// What the steps said to people, put into the result that already stands with its way on:
+		// what is left to do under the Result line, what changed under the buttons.
+		function pg_upgrade_told(answer) {
+			var block = $("#pg_run_result .pg-install-result").first();
+			if (answer.todo) { block.children(".pg-result, #pg_install_undone").first().after(answer.todo); }
+			if (answer.changes) { block.children(".pg-install-result-actions").first().after(answer.changes); }
 		}
 
 		// No answer, or one that is not JSON: the request died on the way, or the web server
@@ -4775,6 +4785,9 @@ else {
 
 		}
 
+		// This request ran every version, so its own notes are the whole.
+		$install_told_shown = pg_install_told_shown(pg_install_told_join(null, install_told()), $upgrade_result['undone']);
+
 		// What an installation that was cut still owes runs once its versions are done. An
 		// upgrade without a screen leaves the design template to a door that has one.
 		$install_owed_answer = pg_install_owed_finish($install_streaming == true);
@@ -4815,7 +4828,7 @@ else {
 
 			print '
 			<div id="pg_stream_result">
-				' . str_replace(array('{from}', '{to}', '{count}'), array(h($database_version), h($software_version), h(lang(array('string' => '{var:1} versions were applied', 'vars' => $upgrade_applied_count)))), pg_install_ui_upgrade_done($upgrade_result['undone'])) . '
+				' . str_replace(array('{from}', '{to}', '{count}'), array(h($database_version), h($software_version), h(lang(array('string' => '{var:1} versions were applied', 'vars' => $upgrade_applied_count)))), pg_install_ui_upgrade_done($upgrade_result['undone'], $install_told_shown)) . '
 				' . $output_install_owed_apply . '
 			</div>
 			<script>pg_install_stream_complete();</script>' . get_footer();
@@ -4833,7 +4846,7 @@ else {
 
 			if (($automated_upgrade_via == 'session') && ($upgrade_result['undone'])) {
 
-				print get_header() . pg_install_ui_page($software_version, pg_install_ui_upgraded($database_version, $software_version, $upgrade_result['undone'])) . get_footer();
+				print get_header() . pg_install_ui_page($software_version, pg_install_ui_upgraded($database_version, $software_version, $upgrade_result['undone'], $install_told_shown)) . get_footer();
 
 			} else if ($automated_upgrade_via == 'session') {
 
@@ -4860,7 +4873,7 @@ else {
 		}
 		else {
 
-			print get_header() . pg_install_ui_page($software_version, pg_install_ui_upgraded($database_version, $software_version, $upgrade_result['undone'])) . get_footer();
+			print get_header() . pg_install_ui_page($software_version, pg_install_ui_upgraded($database_version, $software_version, $upgrade_result['undone'], $install_told_shown)) . get_footer();
 
 			
 
@@ -7645,9 +7658,18 @@ function output_install_upgrade_step($versions) {
 
 	$software_version = $versions[$software_version_key]['number'];
 
+	// Before the start is kept: whether an update begins with this request.
+	$told_first = version_compare($database_version, $software_version, '<')
+		&& (pg_upgrade_start_from(is_file(pg_upgrade_start_path()) ? file_get_contents(pg_upgrade_start_path()) : '', $database_version, $software_version) === '');
+
 	$start_kept = pg_upgrade_start_keep($database_version, $software_version, pg_upgrade_start_path());
 
 	$result = install_run_upgrades($versions, $database_version_key, array('one' => true));
+
+	// A request the lock turned away has said nothing and leaves the kept notes to the other.
+	$told = $result['locked'] ? array() : pg_install_told_keep(install_told(), $told_first, pg_install_told_path());
+
+	$told_shown = ($result['done'] == true) ? pg_install_told_shown($told, $result['undone']) : null;
 
 	// where the database is now, and how much is left
 	$version_now = $database_version;
@@ -7696,7 +7718,10 @@ function output_install_upgrade_step($versions) {
 		'remaining' => $remaining,
 		'owed' => ($owed === null) ? array() : $owed['lines'],
 		'design_key' => ($owed === null) ? '' : $owed['design_key'],
-		'undone' => (($result['done'] == true) && ($result['undone'])) ? pg_install_ui_upgrade_done($result['undone']) : ''
+		'undone' => (($result['done'] == true) && ($result['undone'])) ? pg_install_ui_upgrade_done($result['undone']) : '',
+		// drawn into the result once it stands
+		'todo' => $told_shown ? pg_install_ui_told_todo($told_shown) : '',
+		'changes' => $told_shown ? pg_install_ui_told_changes($told_shown) : ''
 	));
 
 	exit();
