@@ -813,6 +813,8 @@ function ws_assist_outside_run($job, &$state, $args)
 
         ws_assist_log((int) $job['id'], 'source_read', array('source' => 'web', 'name' => $name, 'bytes' => $read['bytes'], 'cut' => $read['cut']), $item);
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_source_picture.php');
+
         return ws_assist_outside_data('web', $read['url'], $read['text'], $read['cut']) + ws_source_pictures_told($job, $read);
     }
 
