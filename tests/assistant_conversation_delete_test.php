@@ -562,7 +562,7 @@ $add(5, 5, 'pending', '', array('channel_id' => 30, 'user_id' => 0));
 $add(6, 6, 'pending', 'mine', null);
 $add(7, 5, 'applied', 'mine', null, 'order');
 $add(8, 5, 'applying', 'mine', null);
-$left = function () { return array(db_values("SELECT id FROM ws_ai_changes WHERE fields LIKE '%OWN-WORDS%' OR snapshot LIKE '%OWN-WORDS%' ORDER BY id"), db_values('SELECT status FROM ws_ai_changes ORDER BY id')); };
+$left = function () { return array(array_map('intval', db_values("SELECT id FROM ws_ai_changes WHERE fields LIKE '%OWN-WORDS%' OR snapshot LIKE '%OWN-WORDS%' ORDER BY id")), db_values('SELECT status FROM ws_ai_changes ORDER BY id')); };
 pg_privacy_own_talks_erase(array(5), true);
 pg_privacy_own_talks_erasure(array(5), false);
 $out = array('before' => $left());
