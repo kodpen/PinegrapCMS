@@ -294,6 +294,7 @@ function test_site_keeper_look_after_a_marked_run_may_mend()
 
 	pg_assert_same(false, ws_keeper_look_mend_is(array(), site_keeper_look_after_change('form', array('details' => 'x'), 5)), 'a run that mends nothing');
 	pg_assert_contains('!ws_keeper_look_mend_is(ws_keeper_look_mending(', pg_test_function_source('ws_keeper_apply_why'));
+	pg_assert_contains('&& ws_keeper_outside_waits($duty, $change,', pg_test_function_source('ws_keeper_apply_why'), 'the duty goes first, then the change');
 	pg_assert_contains('!ws_keeper_look_mending(', pg_test_function_source('ws_content_rules_job_outside'), 'the mark that holds it at the card');
 }
 
