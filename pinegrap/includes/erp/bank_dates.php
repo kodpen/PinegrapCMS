@@ -139,5 +139,5 @@ function erp_bank_date_worded($text)
     $month = $names[trim(erp_bank_heading_fold($word))] ?? 0;
     $year = (strlen($year) === 2) ? 2000 + (int) $year : (int) $year;
 
-    return (($month > 0) && checkdate($month, (int) $day, $year)) ? sprintf('%04d-%02d-%02d', $year, $month, $day) : '';
+    return (($month > 0) && checkdate($month, (int) $day, $year) && erp_bank_year_fits($year)) ? sprintf('%04d-%02d-%02d', $year, $month, $day) : '';
 }

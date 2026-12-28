@@ -704,7 +704,8 @@ function erp_bank_cell_is_lettered($cell)
  * erp_bank_date_worded()). A day-first date is read month-first when the
  * bank writes them that way (US banks), and 26/09/23 year-first when it
  * writes those. A year of four digits in front is followed by the month,
- * unless the bank is said to write the day there.
+ * unless the bank is said to write the day there. A year no bank can mean is
+ * one of another calendar (erp_bank_year_fits()): no date.
  *
  * @param string $text
  * @param string $order  dmy | mdy | ymd (a two-digit year in front) | ydm (2026.23.09)
@@ -719,7 +720,7 @@ function erp_bank_date($text, $order = 'dmy')
             $m = array($m[0], $m[1], $m[3], $m[2]);
         }
 
-        return checkdate((int) $m[2], (int) $m[3], (int) $m[1]) ? sprintf('%04d-%02d-%02d', $m[1], $m[2], $m[3]) : '';
+        return (checkdate((int) $m[2], (int) $m[3], (int) $m[1]) && erp_bank_year_fits($m[1])) ? sprintf('%04d-%02d-%02d', $m[1], $m[2], $m[3]) : '';
     }
 
     if (preg_match('/^(\d{1,2})[-.\/](\d{1,2})[-.\/](\d{4}|\d{2}(?!\d))/', $text, $m)) {
@@ -731,7 +732,7 @@ function erp_bank_date($text, $order = 'dmy')
         $day = ($order === 'mdy') ? (int) $m[2] : (int) $m[1];
         $month = ($order === 'mdy') ? (int) $m[1] : (int) $m[2];
 
-        return checkdate($month, $day, $year) ? sprintf('%04d-%02d-%02d', $year, $month, $day) : '';
+        return (checkdate($month, $day, $year) && erp_bank_year_fits($year)) ? sprintf('%04d-%02d-%02d', $year, $month, $day) : '';
     }
 
     // Eight digits, or a number and a name in either order.
@@ -739,6 +740,44 @@ function erp_bank_date($text, $order = 'dmy')
         require_once(__DIR__ . '/bank_dates.php');
 
         return erp_bank_date_worded($text);
+    }
+
+    return '';
+}
+
+/**
+ * Whether a year of four digits can be a statement's. 1405 and 1446 are years
+ * of the Iranian and the Islamic calendar, 2569 one of the Buddhist: stored as
+ * they stand, the line would lie centuries away. They are not converted: the
+ * months of the first two are not ours, and nothing in the file says which.
+ *
+ * @param int|string $year
+ * @return bool
+ */
+function erp_bank_year_fits($year)
+{
+    return ((int) $year >= 1970) && ((int) $year <= 2100);
+}
+
+/**
+ * The year of the first cell that is a date of another calendar, for a file
+ * without a line that can be read: also a year of three digits in front, as
+ * 115/09/23 in Taiwan.
+ *
+ * @param array $read  erp_bank_read_file()'s result
+ * @return string  '' when there is none
+ */
+function erp_bank_other_calendar($read)
+{
+    foreach ((array) ($read['rows'] ?? array()) as $cells) {
+        foreach ((array) $cells as $cell) {
+            if ((preg_match('/^(\d{3,4})[-.\/](\d{1,2})[-.\/]\d{1,2}(?:\s|$)/', trim((string) $cell), $m) === 1)
+                || (preg_match('/^\d{1,2}[-.\/](?:\d{1,2}[-.\/]|\D{0,3}\pL+\D{0,3})(\d{4})(?:\s|$)/u', trim((string) $cell), $m) === 1)) {
+                if (!erp_bank_year_fits($m[1])) {
+                    return $m[1];
+                }
+            }
+        }
     }
 
     return '';
@@ -987,6 +1026,15 @@ function erp_bank_statement_upload($cash_account_id, $path, $file_name, $user_id
     // A file with nothing a bank writes (a text file, a contact list) stayed
     // in the list for good as "Columns to choose".
     if (!erp_bank_read_has_movement($read)) {
+        $year = erp_bank_other_calendar($read);
+
+        if ($year !== '') {
+            return array('success' => false, 'id' => 0, 'error' => lang(array(
+                'string' => 'The dates of this file are of another calendar (year {var:1}). Download the statement again with dates such as {var:2}, and take that file in.',
+                'vars' => array($year, date('Y-m-d')),
+            )));
+        }
+
         return array('success' => false, 'id' => 0, 'error' => lang('The file holds no line with a date and an amount. Take in the statement the bank gave you.'));
     }
 

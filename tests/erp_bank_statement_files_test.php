@@ -177,3 +177,19 @@ function test_erp_bank_files_amounts_of_another_currency()
 
 	pg_assert_same(2, substr_count((string) file_get_contents(PG_FUNCTIONS_DIR . '/erp_bank_statement.php'), "\$rows, \$card, (string) \$statement['till_currency'])"), 'the preview and the taking in');
 }
+
+function test_erp_bank_files_years_of_another_calendar()
+{
+	foreach (array('23/09/2569', '1405/07/01', '1446-03-20', '23 Sep 2569', '23.09.0026') as $day) {
+		pg_assert_same('', erp_bank_date($day), $day);
+		pg_assert_same(false, erp_bank_cell_is_date($day), $day);
+	}
+
+	pg_assert_same(array('2026-09-23', '2099-12-31', '1999-01-02'), array(erp_bank_date('23/09/2026'), erp_bank_date('31.12.99'), erp_bank_date('1999-01-02')));
+
+	$read = array('rows' => array(array('Date', 'Description', 'Amount'), array('23/09/2569', 'Rent', '-800.00')));
+	pg_assert_same('2569', erp_bank_other_calendar($read));
+	pg_assert_same('115', erp_bank_other_calendar(array('rows' => array(array('115/09/23', 'Rent', '-800.00')))));
+	pg_assert_same('', erp_bank_other_calendar(array('rows' => array(array('23/09/2026', 'Order 1405/07/01', '-800.00'), array('12/2569', '', '')))));
+	pg_assert_contains('erp_bank_other_calendar($read)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/bank_import.php'));
+}
