@@ -9,7 +9,8 @@ module: privacy
 
 ## What did it fix?
 - The erasure missed the store's `subscriptions`: an active subscription kept its sealed card, its last four digits and the account id after the person was erased, and the renewal job went on charging the card. Entry `subscriptions` (by `user_ids` or `order_ids`, before `orders` and `user`) runs `_pg_privacy_erase_apply_subscriptions()`.
-- The step, per row under the renewal lock `pg_subscription_renewal_<id>` (10 s): asks the driver's `subscription_cancel` to forget the card once per driver and card (`pg_privacy_erase_subscription_cards()`, pure), a failure only logged; sets `status` ended, `next_charge_at` 0, `ended_at` once; event `status_ended` "Personal data erased". No `pg_subscription_set_status()`: it mails the person being erased.
+- The step, per row under the renewal lock `pg_subscription_renewal_<id>` (10 s): asks the driver's `subscription_cancel` to forget the card once per driver and card (`pg_privacy_erase_subscription_card()`, pure; the opened card is compared), a failure only logged; sets `status` ended, `next_charge_at` 0, `ended_at` once; event `status_ended` "Personal data erased". No `pg_subscription_set_status()`: it mails the person being erased.
+- The row is read inside the lock: a renewal that held it may have replaced the card. The sealed text of one card differs per row, so comparing it asked iyzico twice and logged a card as not forgotten that was (PR #22469).
 - Then `card_ref`, `card_last4` and `user_id` are cleared; the row stays with the orders it made. Inventory line "Subscriptions charged from a stored card" (contract, until erased).
 - The export had no section: `subscriptions` "Subscriptions", after `gift_cards`, read by `pg_privacy_export_subscriptions_sql()` (pure; named columns, never `card_ref`).
 - Tests: `tests/privacy_erase_subscriptions_test.php`; pins in `privacy_erase_test.php`, `privacy_export_test.php`.

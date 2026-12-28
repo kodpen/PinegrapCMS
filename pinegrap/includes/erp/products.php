@@ -195,25 +195,16 @@ function erp_account_zone_rate($account_id)
 /**
  * The tax zone rate of a sale made at the store, the way the checkout would
  * tax a buyer standing at the counter: the store's country and its state
- * (erp_store_tax_state()). false when the store is in no zone,
+ * (pg_shop_zone_rate()). false when the store is in no zone,
  * which is what get_default_tax_rate() answers too.
  *
  * @return string|false
  */
 function erp_store_zone_rate()
 {
-    static $rate = null;
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_shop_rate.php');
 
-    if ($rate === null) {
-        $rate = false;
-        $country = erp_default_country_code();
-
-        if (($country !== '') && function_exists('get_tax_rate_for_address')) {
-            $rate = get_tax_rate_for_address($country, erp_store_tax_state());
-        }
-    }
-
-    return $rate;
+    return pg_shop_zone_rate();
 }
 
 /**
@@ -629,8 +620,9 @@ function erp_product_line_rate($row, $account_id = 0)
 }
 
 /**
- * What erp_product_line_rate() reads of several products. A product deleted
- * or in the Recycle Bin is left out.
+ * What erp_product_line_rate() reads of several products, and whether they are
+ * paid on the customer's behalf. A product deleted or in the Recycle Bin is
+ * left out.
  *
  * @param int[] $ids
  * @return array  product id => row
@@ -644,7 +636,7 @@ function erp_product_rate_rows(array $ids)
         return $out;
     }
 
-    foreach ((array) db_items("SELECT p.id, p.tax_rate FROM products p
+    foreach ((array) db_items("SELECT p.id, p.tax_rate" . (erp_on_behalf_ready('products') ? ', p.on_behalf' : '') . " FROM products p
         WHERE p.id IN ('" . implode("','", $ids) . "')" . pg_catalog_bin_live_sql('p')) as $row) {
         $out[(int) $row['id']] = $row;
     }

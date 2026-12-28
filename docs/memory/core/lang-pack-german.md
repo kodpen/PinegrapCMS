@@ -19,6 +19,9 @@ module: software_languages
 - A sentence that names a button or setting quotes the German label the panel already shows (search the pack for the English label first), in „…“.
 - A wrong or too long wording is changed with `tr_add.php --lang=de --replace` in a small PR; a button that breaks is fixed in the wording, never in the screen's code.
 
+## Which word was chosen where the steps had two?
+- Packing slip=Packzettel; Lieferschein is only the delivery note and the waybill. A care plan sold for a house, a website or an app=Wartungsplan ("Home Care Plan"=Wartungsplan fürs Haus); Pflegeplan is a person's nursing care. `tests/lang_pack_german_words_test.php` holds both.
+
 ## Why does a German count never keep {suffix:N}?
 - `{suffix:N}` is filled with the English plural ending (`s`), so a German wording keeping it printed "4 Produkts", "6 Bereichs" (seen on the dashboard in DE9). The 136 wordings that kept it now drop it and show the German plural in brackets: `Produkt(e)`, `Seite(n)`, `Bestellung(en)`, `Link(s)`; after vor/nach/um the dative `Tag(en)`; `Datensatz/-sätze`, `Wort/Wörter`.
 - A new German wording never keeps `{suffix:N}`; `--check` does not flag it, since dropping is allowed and keeping is not a broken key.

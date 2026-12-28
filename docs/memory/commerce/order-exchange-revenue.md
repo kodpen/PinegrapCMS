@@ -22,6 +22,7 @@ module: order_return_paid, order_exchange_lines
 
 ## What do the Order Report and the sales API show?
 - Order Report: column and card "Paid by a return" between shipping and Total, only when a row has one, with a note under the table; subtotal, discount, tax, shipping and it still add up to Total. Net sales leaves out the goods taken back.
+- A piece taken back leaves Net sales by what it brought: price less its tax, times what the order discount left. Under prices with tax the whole gross discount came off the net price, so 100.00 net less 10 % left 88.00, not 90.00, and 2.00 stayed as sales (#22446).
 - `GET /reports/sales`: `return_paid`, `returned_goods`; `total` and `net_sales` are after them.
 
 ## What stays apart?

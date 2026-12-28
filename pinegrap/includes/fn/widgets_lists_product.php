@@ -436,7 +436,8 @@ function pg_sw_list_active_filter_row($label, $url)
 // option id) as rows, in that order: the attribute's label and the
 // option's from $available (attribute id => attr_label, options of
 // option_id and option_label), "Attribute" and "#<option id>" for one
-// not read; $url_without(attribute id) gives the address without it.
+// not read; $url_without(attribute id) gives the address without it. Both
+// come in the page's language, as the joined line has no translation.
 function pg_sw_list_active_filter_rows($active, $available, $url_without)
 {
     $out = array();
@@ -447,17 +448,16 @@ function pg_sw_list_active_filter_rows($active, $available, $url_without)
             $out[] = pg_sw_list_active_filter_row($attr['chip'], call_user_func($url_without, $aid));
             continue;
         }
-        $label = $attr ? $attr['attr_label'] : lang('Attribute');
+        $label = $attr ? pg_product_attribute_title_alone($attr['attr_label']) : lang('Attribute');
         $opt   = '';
         foreach ($attr ? $attr['options'] : array() as $o) {
             if ((int)$o['option_id'] === (int)$oid) {
-                $opt = $o['option_label'];
+                $opt = pg_tr_data_text($o['option_label'], 'text', 'option');
                 break;
             }
         }
         if ($opt === '') $opt = '#' . $oid;
-        // The label may close with a colon of its own ("Color:").
-        $out[] = pg_sw_list_active_filter_row(rtrim($label, ': ') . ': ' . $opt, call_user_func($url_without, $aid));
+        $out[] = pg_sw_list_active_filter_row($label . ': ' . $opt, call_user_func($url_without, $aid));
     }
     return $out;
 }

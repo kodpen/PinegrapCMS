@@ -146,6 +146,7 @@
 - approval-guests-wait-send.md: An approval request an application makes to people outside the team is sent when a person of the staff presses Send; the card, the states of an e-mail, the API's fields, the bell (#21615)
 - approval-line-who-decided.md: The inbox and bell line of an approval request: what a reader who answered already sees, and the sentence naming who decided a closed one (#21088)
 - approvals-hunt.md: Bug hunt of Workspace approval requests (2026-12-19, #16624): a deadline past the column, Take back after the deadline, a deleted request message
+- assist-diff-record-picture.md: "See the difference" of a flow's job shows the picture a record's upload field gets, whichever kind it is - a site's file, a canvas, a made picture, a photo - by the reader's right on it
 - assist-form-new-hunt.md: Second bug hunt of the assistant job's "Creating forms and fields" area (form_new, propose_form, the new form's drawer): what was read, fixed and left
 - assist-job-api-hunt.md: Bug hunt of an assistant job on the external API and the MCP server (api_assist_jobs.php): two faults fixed, what read clean, what was left [decision: decisions-made-workspace-86.md]
 - assist-new-hunt.md: Bug hunt of the assistant job's New page, new record and new form areas (assist_page_new, assist_record_new, assist_form_new): what was read, fixed in #14327 and left
@@ -184,6 +185,7 @@
 - assistant-chain-hint-turns.md: The hint that single cards belong in one chain is given however many calls the reading took: the calls it adds (chain_turns), where it is given, what is kept when no chain comes
 - assistant-chain-invoice.md: The invoice kind an assistant proposes (draft, issue, e-document, e-mail): its rights, what each action runs, what is refused, what the card says before the press
 - assistant-chain-many-orders.md: One job for many orders (invoice, delivery note, label, shipped) as one card of rows: limits, what it says first, a run cut off, one row corrected, functions to reuse
+- assistant-chain-money-hunt.md: Bug hunt of the assistant's changes that move money (payment, refund, return invoice, booking deposit, payment reminder): what was fixed, what read clean, what is left
 - assistant-chain-order-can-now.md: What can_now of an order tells an assistant beside its steps: after_cancelled (unbill or return_inv), warning, note and why_not, the shop's own gaps on an invoice, no e-document provider
 - assistant-chain-order-documents.md: An order's documents proposed by an assistant (order actions invoice, edocument, waybill, unbill, return_inv): rights, what each runs, what is refused, found documents, lifts, what the card says
 - assistant-chain-order-label-restock.md: An order's shipping label (order action label), the stock of a cancelled order (restock, restock_sent) and Paraşüt's own invoice and waybill proposed by an assistant: rights, cost, unclear carrier
@@ -226,6 +228,7 @@
 - assistant-contact-values.md: Which contact values (e-mail, telephone, address, tax number, bank account) an assistant is told where others or a guest read its answer: proposals, briefs, every reading tool; the one list [decision: here]
 - assistant-context-figure.md: The Context figure of a talk: what the next step sends against the assistant's window, the conversation's own limit beside it, why it is an estimate, what the ring names, what it costs
 - assistant-conversation-continued.md: A past conversation with an assistant goes on, with the same assistant or another: what Continue writes, what is told and read of the parts before, what stays closed, what counts as read
+- assistant-conversation-deleted-requests.md: Which proposals and tool-call inputs a deleted conversation takes with it, and why a lot with no request looks nothing up by the request's number: 0 is a real request_id
 - assistant-conversation-deleted.md: A person deletes a conversation with an assistant for good (Delete, /delete, Delete all conversations): what goes, what stays, which tables name a line, and why in that order. [decision: here]
 - assistant-conversations-readers.md: The readers of a person's conversations with their assistants over all their talks: the list and its pages, the parts as spans, the name, the one of now, whose it is
 - assistant-design-3d-drawings.md: 3D drawings on the canvases of a talk and a channel: draw_canvas with drawing, edit_canvas with drawing3d, on and redraw, what a person set by hand, limits, pixels as files
@@ -233,11 +236,13 @@
 - assistant-design-card.md: A design the assistant draws in a talk (AC9): the canvas tools in a talk, its hidden line, the design's card, Download of a design, a video and a document [decision: here]
 - assistant-disabled-writer.md: An assistant's answer, digest, suggestion or work card is not written in the name of a disabled account, and no assistant reads through one: who stands in instead, what says why nothing was written
 - assistant-done-claim.md: When Pinegrap AI's answer is refused as a claim of a change it never made (ws_ai_claims_done()): what the request asked for decides; what a refusal tells the model
+- assistant-draft-card-amounts.md: The amounts a drafted flow's card names, each with its currency, its "Converted" row, the note under them, and how the canvas says it after "Open as a flow" (#22401)
 - assistant-draft-currency.md: A sum named in another currency in a flow or scheduled action an assistant drafts: which boxes hold an amount, in which unit, how it is converted and held
 - assistant-everyday-words.md: Which everyday Turkish and English words bring tool groups and the rules of a kind of change to Pinegrap AI's first step, which must not match, and the fields a request starts without
 - assistant-feedback-draft.md: "Feedback to Kodpen": draft_feedback puts an editable Send feedback draft under an answer of a person's talk; only the person's press sends it, through feedback_send
 - assistant-files-cards-hunt.md: Bug hunt of the files an assistant reads and the cards of its talk (ai_files.php, ai_cards.php, api_claude_talk.php, #17686), 2026-12-22: eight faults fixed, what read clean, what was left
 - assistant-give-up-explanation.md: An assistant's explanation of why it gave a request up (fail) reaches the person whole; only the column ws_ai_requests.error is cut, at a word's end (#21929)
+- assistant-hundredfold-refused.md: A flow's condition a hundred times the sum the person named ("40000" for "400 TL"), or a sum sent converted already, is refused; how a refusal names the unit of each setting
 - assistant-hundredth-refused.md: A proposed amount that is a hundredth of the sum the person wrote (400 for "400 TL", 31 for "fiyatı 31 yap") is refused: what counts as a sum, what passes, one currency, a job
 - assistant-invoice-read-order-waits.md: An assistant's read of a sales invoice (read_module, read_record, a job, Claude) says when its order waits for the payment (order_waiting), so no till is asked for (#22300, #22406)
 - assistant-job-goes-on.md: A job that goes on by itself after "Apply all" or "For this job" under a leave: when, what stops it and the sentence it says, why two tabs start one round, "Go on" without a leave
@@ -248,10 +253,12 @@
 - assistant-looks-at-canvas.md: After draw_canvas and edit_canvas an assistant gets the picture and a check of the drawing as text, and mends it within two rounds a request; the count's file; the API's warnings
 - assistant-looks-in-the-past.md: An assistant finds what was said in the person's earlier conversations: search_past_talks, Claude's /talk/past, when it is offered, of which conversations it gives a word, the marks it takes over [decision: decisions-made-schema-132.md]
 - assistant-memory-digest.md: What an assistant is given of the three memories with a request: the one builder, which window gets which memory, the pinned general texts and their budget, the tool read_memory and Claude's route
+- assistant-memory-hunt.md: Bug hunt of the assistants' three kinds of memory (a person's own, a channel's, the general one): the faults fixed (#22467), what read clean, what was left
 - assistant-memory-outside.md: Words from outside the team and an assistant's memory: when a request counts as knowing them, why a channel's memory then asks, and when a flow job given a record or a note counts as knowing them too
 - assistant-memory-overview.md: The three kinds of lasting memory for assistants and MCP agents (a channel's, a person's, the general one), start here: why, the rules, which file holds what, ME1 to ME10 with PRs [decision: decisions-made-product-405.md, decisions-made-schema-129.md]
 - assistant-memory-switch-off.md: "Use my memory" off and an assistant is asked to keep something: what is refused, what it is told, when the general memory still gets its card, off or no memory at all
-- assistant-memory-writes.md: How an assistant writes the three memories: remember, correct_memory, forget_memory, what goes at once and what a card asks, the line with Undo, what the card keeps, the Site Log line [decision: decisions-made-product-406.md]
+- assistant-memory-undo.md: What Undo brings back of a memory record an assistant wrote, corrected or removed, what the change record keeps for it and when its words go
+- assistant-memory-writes.md: How an assistant writes the three memories: remember, correct_memory, forget_memory, what goes at once and what a card asks, the line with Undo, the Site Log line [decision: decisions-made-product-406.md]
 - assistant-menu-drawn-nowhere.md: Whether a classic menu is drawn on any page (pg_menu_use()), what an assistant is told of one that is not, the shared component whose link holds the asked word, when a card for its item is refused
 - assistant-money-told.md: How an amount reaches Pinegrap AI and the model assistants: text as the site shows it with its currency, the hundredths beside it under _minor where a change takes it, and what the Site API keeps
 - assistant-my-memory.md: "My memory" in the head of every assistant window, the switch "Use my memory" on the Memory screen's tab Mine, "Paused", the address of a record, how an open Memory screen follows an assistant
@@ -267,6 +274,7 @@
 - assistant-own-plans.md: "Read my plans": Pinegrap AI reads a person's own plans only in their own talk while their switch is on; the switch, the request's mark, read_my_plans, what keeps a plan's words out of channels [decision: here]
 - assistant-page-proposal-place.md: A page change asked for on a task or in a note: the page tools run there, the proposal stands in the asker's own talk, one link line leads to it; whose right, what ends it
 - assistant-past-address-mask.md: Contact values in the asker's own talk read from a channel: with a guest the note and the postal address mask (ws_contact_values_address), without one the leave to write them [decision: here]
+- assistant-past-talks-hunt.md: Bug hunt of a person's past conversations with the assistants (list, search, continue, note, delete, export, two windows), 2026-12-28, six faults fixed, what was read clean and what was left (#22451)
 - assistant-permission-card.md: The card "Permission needed" under an assistant's answer: when a tool's stop raises it, who sees "Give the permission", what the yes writes, the request asked again once, each stale press [decision: decisions-made-product-390.md]
 - assistant-permission-tools.md: Every tool that stops for a permission its application lacks raises the card "Permission needed" (a test walks the register); what a flow's boxes need, asked before propose_flow draws
 - assistant-picture-card.md: A picture an assistant draws in a talk (AC3): the talk's private folder, its card, Claude's picture route, a record carrying it copied to a public folder on apply [decision: here]
@@ -614,6 +622,7 @@
 - flow-message-ceiling.md: A flow writes at most 1,200 channel messages in an hour (#21125): counted for the flow, the run stops whole, its other boxes are held and go on with Try again; how the hour is counted [decision: here]
 - flow-owner-takeover.md: Take over on the Flows list: who may take the flow of an owner who is gone, what is closed, whose runs stay hidden, why Resume is refused, owner_gone in the API [decision: decisions-made-product-297.md]
 - flow-quick-setup-hunt.md: Bug hunt of Flows quick setup's server side (includes/workspace/flow_quick.php): what was fixed, what read clean, what was left open
+- flow-ready-setups-hunt.md: Bug hunt of the ready setups of Flows quick setup and the flow templates added since 19 December: made, switched on and run on a sandbox; what was fixed, what read clean, what was left
 - flow-records-hunt.md: Bug hunt of 2026-12-08 on the flow boxes that read site records (list_records, record_get): what was read, the live-date fault fixed, what read clean
 - flow-schedule-box-day-hunt.md: Bug hunt of the Workspace (round 7): a new At a time box on the flow canvas and a strip note take today's day on the person's own clock, not in UTC; what read clean
 - flow-send-start-boxes-hunt.md: Bug hunt of the boxes a flow starts and reaches people with (2026-12-22): start keys, mention, join, sending hours, no-order start; what was fixed, what read clean, what was left [decision: decisions-made-product-281.md]
@@ -640,10 +649,12 @@
 - job-outside-words-mark.md: The mark of an assistant's job that knows words from outside the team (outside_words.php): what sets it, what counts as inside, who asks it; such a job never publishes by itself
 - job-outside-words-switch.md: After words from outside, what a job writes or publishes for people outside the team waits for a person unless the box's own switch (outside_texts) lets it; what the switch is and who turns it on
 - keeper-digest-duty.md: The Site keeper's ready duty "Daily digest": whose the day's digest is, a missed day, the subjects it leaves out and names, its own part and who may not read it [decision: here]
+- keeper-kept-screen.md: "Permission" and "Report" on the Site keeper's screen (site_keeper_kept.php): what is allowed and by whom, its history, "Remove the keeper", when the summary goes and who gets it
 - keeper-permission-step.md: The step "Permission" of the Site keeper (site_keeper_allow.php): what a duty's card says, which act has a switch, what "Allow and start" sends and refuses, a duty that does not start
 - keeper-running-screen.md: The Site keeper's screen once something is allowed (site_keeper_running.php): the status band, "Duties", a person's pause of one duty, what is seen where the keeper is not offered any more
 - keeper-security-duty.md: The Site keeper's ready duty "Watch security": the read_watch kinds sign_in_counts, file_integrity and update_state, what each tells and counts, what is never told, which scope it asks
 - keeper-setup-screen.md: The Site keeper's screen (site_keeper.php): what opens it, what it shows before a keeper can be had, the set-up steps "Assistant" and "Duties", which assistant may be the keeper, the ready duties [decision: here]
+- keeper-test-pinegrap-ai.md: The security test with Pinegrap AI as the model, once at the Site keeper's set-up: how it goes through the model assistants' test, what is kept without a version, the allowance, what a failure means
 - kind-tags.md: A tag of a change's kind (<#product_attribute:5>) said in words, and an assistant's tag written with &lt; or without its brackets read as a tag: where, whose names, what a new kind needs
 - law-office-hours-hunt.md: Bug hunt of a law office's quarter (2026-12-25, #20680): private matter, name check, deadlines, billed hours, a returned invoice, erasure
 - leave-bookings-other-ways.md: What /away, a holiday added in the settings, the API, a Pinegrap AI card and Edit User say when a leave or a switched-off account leaves bookings ahead
@@ -829,6 +840,7 @@
 - personal-calendar-census-tables.md: PC1 proposal (2026-11-14), shaped by the architect and approved by the owner (decisions-made-schema-18): the tables and columns a person's private plans need, each with its reason and step [decision: here]
 - personal-calendar-census-words.md: PC1 census (2026-11-14): words taken beside "plan" (Plan item, Planning Board, /workspace/plan, "#plan") and the names proposed for a private plan [decision: here]
 - personal-plan-days-shown.md: My calendar's days in words: a plan of several days (length line, no time on later days, one list row), the rule's step, the range's title per language, the bar's title line
+- personal-plan-month-end-cut.md: My calendar, "This and the following" on 28 February or 30 April of a plan on the 31st (#22494): why the later times go to the 28th, and why repeat_of cannot say the day [decision: decisions-made-product-418.md]
 - personal-plan-repeat-hunt.md: Bug hunt of repeating plans on My calendar (2026-12-19): skipped times came back after a series moved; what read clean [decision: here]
 - personal-plan-steps-hunt.md: Bug hunts of a personal plan's roadmap steps, customer and team templates (2026-12-08; 2026-12-22, #17578): steps lost on an early Save, in two tabs or with a repeat; what read clean
 - pinegrap-ai-agenda-writes.md: PP4c writes: a comment deleted, a form submission made or deleted, kinds calendar and booking (ai_agenda_kinds.php); rights, ids, the leave
@@ -915,7 +927,8 @@
 - site-keeper-allowance.md: The Site keeper's allowance (site_keeper_allowance.php): its share of the day, a run's token ceiling, when a duty waits, what counts as a failed run and pauses a duty, which mail tells it [decision: here]
 - site-keeper-alone.md: The Site keeper's run without a person: what it applies by itself, the guard right before the write, words from outside, the record lock, the name on every row it writes, what is not covered [decision: here]
 - site-keeper-ceilings.md: How far a run of the Site keeper goes: 50 records opened, 80 tool calls, when a run cut by a ceiling counts as failed, the plan's guess of tokens over a list, what was measured [decision: here]
-- site-keeper-checks.md: What a run of the Site keeper may claim (site_keeper_proof.php): an unopened record, a made-up link or amount, a web text without "Sources" are refused; "Not verified" in its report [decision: here]
+- site-keeper-checks-numbers.md: Which numbers and plain-text addresses of a Site keeper's text are asked about (order #777777, /no-such-page) and which stay free (3 steps, a year, 24/7), in which languages
+- site-keeper-checks.md: What a run of the Site keeper may claim (site_keeper_proof.php): an unopened record, a made-up number, link or amount, a web text without "Sources" are refused; "Not verified" in its report [decision: here]
 - site-keeper-duties.md: The Site keeper's duties as flows: how the stored permission makes them, which wake is the start box, the channel they report to, why nobody else lists, opens, saves, copies or runs one [decision: here]
 - site-keeper-gate.md: The Site keeper's permission at the gate of its jobs (site_keeper_gate.php): what is read and done, what the job's log says was not done, which tools a keeper is not given, who decides on a proposal [decision: here]
 - site-keeper-notebook.md: The Site keeper's notebook (site_keeper_notebook.php): one page a duty and one common page, what a line may hold, the mark of words from outside, the size, who reads, deletes and puts back a line [decision: here]
@@ -956,6 +969,7 @@
 - task-bin-screens.md: The screens of the Workspace task bin (PR #17274): Delete in the task menu, the confirm, the Undo toast, the Deleted tasks view of the Tasks screen and a channel's list, Restore and Delete for good [decision: decisions-made-workspace-88.md]
 - task-bin.md: The bin of Workspace tasks (11.0.338, PR #17253): ws_tasks.deleted_at, the one gate ws_task_live_sql() every reader adds, who may delete, what a deleted task stops, the sweep, the census test [decision: decisions-made-workspace-88.md]
 - task-delegation-hunt.md: Hunt of the area task-delegation (bug-hunt-areas-13, 2026-11-29, PR #12500): includes/workspace/delegation.php and its API doors; what it fixed, what read clean
+- task-fields-cards-hunt.md: The bug hunt of a channel's task fields on cards, rows and in the Board's filter (2026-12-28, #22492): what was fixed, what read clean, what was left
 - task-files-approval-hunt.md: Bug hunt of a task's files, cover picture and Customer approval form (2026-12-22, #17579): the eight faults fixed, the approval form's draft, what read clean, what was left
 - task-from-message.md: "Make a task of it" on a channel message: how New task's title and description are filled, the tags' names, somebody else's message read back from what is drawn (fromDrawn()), raw only to the author
 - task-handover-away.md: Who may hand a task to, or leave it with, somebody who is away (leave) on its days, however it is moved: the one function ws_task_handover(), which department counts, which moves ask nothing [decision: here]
@@ -1742,7 +1756,7 @@
 - workspace-personal-plan-export.md: A contact's data export lists the person's own plans naming them only when shared with the whole team (PC6b, owner 3361): title, days, owner, roadmap steps [decision: decisions-made-workspace-28.md]
 - workspace-personal-plan-mail.md: Add to my calendar on a mail (PC7): the button, the filled New plan drawer, one plan a person, the invitation column 11.0.204 and its card states [decision: here]
 - workspace-personal-plan-repeat-edges.md: Repeating plans on My calendar: a reminder each time, clock changes, a series with no time left (#13673), skipped days when a series moves or changes its rule
-- workspace-personal-plan-repeat.md: Repeating plans on My calendar (#9565, #9611): the Repeat field, step 11.0.209, times worked out on read, This one / This and the following; reminders in the edges file [decision: here]
+- workspace-personal-plan-repeat.md: Repeating plans on My calendar (#9565, #9611): the Repeat field, step 11.0.209, times worked out on read, This one / This and the following; reminders in the edges file [decision: decisions-made-product-418.md]
 - workspace-personal-plan-roadmap.md: The roadmap of a person's own plan (PC5): dated steps in ws_personal_plan_steps, the bar and its progress, "Make a task" and a step that follows its task
 - workspace-personal-plan-sharing.md: Who can see a person's plan (PC4): Only me, chosen team members, the whole team; what the others see and may not do
 - workspace-personal-plans-api.md: A person's own plans in the external API and MCP (PC8): /workspace/personal-plans, scope workspace:personal_plans, only the person's own device or OAuth connection, own plans only [decision: decisions-made-product-276.md]

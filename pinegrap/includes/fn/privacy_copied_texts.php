@@ -587,8 +587,9 @@ function pg_privacy_import_reports(array $scope, array $names, $name)
         $report = json_decode((string) db_value("SELECT report FROM imports WHERE id = '" . (int) $id . "'"), true);
         $changed = false;
 
-        // The lines of the run, and those of the check before it.
-        foreach (array(array('lines'), array('dry', 'lines')) as $path) {
+        // The lines of the run, and those of the check before it: its first
+        // items and the names of what it cannot place.
+        foreach (array(array('lines'), array('dry', 'lines'), array('dry', 'unplaced', 'lines')) as $path) {
             $lines = is_array($report) ? $report : array();
 
             foreach ($path as $step) {
@@ -601,7 +602,9 @@ function pg_privacy_import_reports(array $scope, array $names, $name)
                 if (($new !== null) && ($new !== $line)) {
                     $lines[$index] = $new;
                     $changed = true;
-                    $report = array_replace_recursive($report, (count($path) === 1) ? array('lines' => $lines) : array('dry' => array('lines' => $lines)));
+                    $report = array_replace_recursive($report, array_reduce(array_reverse($path), function ($inner, $step) {
+                        return array($step => $inner);
+                    }, $lines));
                 }
             }
         }

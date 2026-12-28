@@ -174,6 +174,20 @@ function pg_order_proof_state_label($state)
     return $labels[(string) $state] ?? '';
 }
 
+/**
+ * The same as an order's screens and pages write it: a line that would wait
+ * reads as closed on a cancelled order, and once it was given back whole, as
+ * nobody sends or answers a proof of it any more.
+ *
+ * @param string $state
+ * @param bool   $open pg_order_proof_order_open(), and the line not given back
+ * @return string '' for a line without a proof
+ */
+function pg_order_proof_state_shown($state, $open)
+{
+    return (!$open && in_array((string) $state, array('to_send', 'sent'), true)) ? lang('Closed') : pg_order_proof_state_label($state);
+}
+
 /* ---------------------------------------------------------------------------
    Reading
    --------------------------------------------------------------------------- */
@@ -221,6 +235,32 @@ function pg_order_proof_line_done_sql($line, $orders)
     }
 
     return "(" . implode(' OR ', $done) . ")";
+}
+
+/**
+ * The condition a line meets once every unit of it was refunded, or came back
+ * and was refunded: its proofs are closed. Goods sent, or given back in part,
+ * keep theirs open, as a reprint may need one.
+ *
+ * @param string $line the alias of the order_items row in the query
+ * @return string
+ */
+function pg_order_proof_line_given_back_sql($line)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_list.php');
+
+    $back = array();
+
+    foreach (array(
+        pg_schema_has('order_refunds', 'notes') ? pg_order_line_refunded_sql($line) : '',
+        pg_returns_ready() ? pg_order_line_returned_sql($line) : '',
+    ) as $units) {
+        if ($units !== '') {
+            $back[] = $line . ".quantity <= " . $units;
+        }
+    }
+
+    return $back ? "((" . $line . ".quantity > 0) AND (" . implode(' OR ', $back) . "))" : '(1 = 0)';
 }
 
 /**
@@ -295,8 +335,8 @@ function pg_order_proof_address_waits_sql()
  *
  * @param array|int $order_ids
  * @return array order id => waits (bool) and lines: order item id => state,
- *               waits, marked, ship_to_id, proofs (order_item_proofs rows,
- *               newest first)
+ *               waits, given_back (whole, so its proofs are closed), marked,
+ *               ship_to_id, proofs (order_item_proofs rows, newest first)
  */
 function pg_order_proofs_of_orders($order_ids)
 {
@@ -322,7 +362,8 @@ function pg_order_proofs_of_orders($order_ids)
             order_items.order_id,
             order_items.ship_to_id,
             order_items.proof_required,
-            " . pg_order_proof_line_waits_sql('order_items') . " AS waits
+            " . pg_order_proof_line_waits_sql('order_items') . " AS waits,
+            " . pg_order_proof_line_given_back_sql('order_items') . " AS given_back
         FROM order_items
         INNER JOIN orders ON orders.id = order_items.order_id
         WHERE
@@ -345,7 +386,7 @@ function pg_order_proofs_of_orders($order_ids)
         }
 
         $orders[$order_id]['waits'] = $orders[$order_id]['waits'] || $waits;
-        $orders[$order_id]['lines'][$id] = array('state' => $state, 'waits' => $waits, 'marked' => $marked, 'ship_to_id' => (int) $line['ship_to_id'], 'proofs' => $line_proofs);
+        $orders[$order_id]['lines'][$id] = array('state' => $state, 'waits' => $waits, 'given_back' => ((int) $line['given_back'] === 1), 'marked' => $marked, 'ship_to_id' => (int) $line['ship_to_id'], 'proofs' => $line_proofs);
     }
 
     return $orders;
@@ -368,7 +409,8 @@ function pg_order_proofs_waiting($order_ids)
  * An order line as the writers and the link below ask for it.
  *
  * @param int $order_item_id
- * @return array|null id, order_id, order_status, order_number, reference_code
+ * @return array|null id, order_id, order_status, order_number, reference_code,
+ *                    given_back (1 when it was given back whole)
  */
 function pg_order_proof_line($order_item_id)
 {
@@ -384,7 +426,8 @@ function pg_order_proof_line($order_item_id)
             orders.order_number,
             orders.reference_code,
             orders.billing_email_address,
-            orders.billing_first_name
+            orders.billing_first_name,
+            " . pg_order_proof_line_given_back_sql('order_items') . " AS given_back
         FROM order_items
         INNER JOIN orders ON orders.id = order_items.order_id
         WHERE (order_items.id = '" . (int) $order_item_id . "')" . pg_order_item_active_sql());
@@ -449,6 +492,7 @@ function pg_order_proof_refusal($code)
         'gone' => lang('The order line could not be found.'),
         'cart' => lang('A proof can be sent once the order is placed.'),
         'cancelled' => lang('The order is cancelled, so its proofs are closed.'),
+        'given_back' => lang('This item was refunded in full, so its proofs are closed.'),
         'file' => lang('Choose the file of the proof.'),
         'long' => lang(array('string' => 'Write at most {var:1} characters.', 'vars' => array(PG_ORDER_PROOF_TEXT_MAX))),
         'name' => lang('Write your name.'),
@@ -499,6 +543,10 @@ function pg_order_proof_send_problem($line, $file_id, $note)
         return 'cancelled';
     }
 
+    if (!empty($line['given_back'])) {
+        return 'given_back';
+    }
+
     if ((int) $file_id <= 0) {
         return 'file';
     }
@@ -528,6 +576,10 @@ function pg_order_proof_answer_problem($line, array $proof, $answer, $user_id, $
 
     if (!pg_order_proof_order_open($line['order_status'])) {
         return 'cancelled';
+    }
+
+    if (!empty($line['given_back'])) {
+        return 'given_back';
     }
 
     if (!in_array($answer, array('approved', 'changes'), true)) {
@@ -868,6 +920,43 @@ function pg_order_proof_files_delete($where)
 }
 
 /**
+ * The title of an order's bell rows: its number, else its id.
+ *
+ * @param int $order_id
+ * @return string
+ */
+function pg_order_proof_bell_title($order_id)
+{
+    $number = (string) db_value("SELECT order_number FROM orders WHERE id = '" . (int) $order_id . "'");
+
+    return (($number !== '') && ($number !== '0')) ? $number : (string) (int) $order_id;
+}
+
+/**
+ * The bell row of a buyer's answer, for those the row of a placed order rings
+ * for (below). order_total holds which answer it was, as for a return. Whoever
+ * takes the buyer's answer calls it, once an answer.
+ *
+ * @param array $proof order_item_proofs row after the answer
+ * @return int|false the notification id, false for none
+ */
+function pg_order_proof_notify_answer(array $proof)
+{
+    if (!in_array((string) $proof['status'], array('approved', 'changes'), true)) {
+        return false;
+    }
+
+    return create_notification(array(
+        'action' => 'order_proof',
+        'type' => 'info',
+        'title' => pg_order_proof_bell_title($proof['order_id']),
+        'order_id' => (int) $proof['order_id'],
+        'order_total' => (string) $proof['status'],
+        'user' => 'system',
+    ));
+}
+
+/**
  * The bell row of an order that was placed with a marked line: a proof is to
  * be sent. One an order, whatever the number of its lines; none for an order
  * nothing of which waits.
@@ -881,12 +970,10 @@ function pg_order_proof_notify_staff($order_id)
         return false;
     }
 
-    $number = (string) db_value("SELECT order_number FROM orders WHERE id = '" . (int) $order_id . "'");
-
     return create_notification(array(
         'action' => 'order_proof',
         'type' => 'info',
-        'title' => (($number !== '') && ($number !== '0')) ? $number : (string) (int) $order_id,
+        'title' => pg_order_proof_bell_title($order_id),
         'order_id' => (int) $order_id,
         'user' => 'system',
     ));
@@ -911,6 +998,9 @@ function pg_order_proof_link_token(array $line, $key)
     if (((int) ($line['id'] ?? 0) <= 0) || ((int) ($line['order_id'] ?? 0) <= 0) || ((string) $key === '')) {
         return '';
     }
+
+    // get_file.php asks this without functions.php.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy.php');
 
     return hash_hmac('sha256', "order-line-proof\n" . (int) $line['order_id'] . "\n" . (int) $line['id'] . "\n" . (string) ($line['reference_code'] ?? '')
         . (pg_privacy_order_erased($line) ? "\nerased" : ''), (string) $key);

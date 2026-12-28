@@ -5220,6 +5220,9 @@ function check_name_availability($properties)
     if (function_exists('pg_tr_is_reserved_name') && pg_tr_is_reserved_name($name)) {
         return false;
     }
+    // A caller that asked the tables for many names at once
+    // (pg_import_redirect_check_ahead()) needs only the rest.
+    $in_tables = empty($properties['not_in_tables']);
     $sql_ignore = "";
     // If an ignore item was passed, and that ignore item is a page,
     // then prepare SQL to ignore that item.
@@ -5227,7 +5230,7 @@ function check_name_availability($properties)
         $sql_ignore = " AND (page_id != '" . escape($ignore_item_id) . "')";
     }
     // If a page exists for that name, then return false.
-    if (db_value("SELECT COUNT(*) FROM page WHERE (page_name = '" . escape($name) . "')$sql_ignore") > 0) {
+    if ($in_tables && db_value("SELECT COUNT(*) FROM page WHERE (page_name = '" . escape($name) . "')$sql_ignore") > 0) {
         return false;
     }
     $sql_ignore = "";
@@ -5237,7 +5240,7 @@ function check_name_availability($properties)
         $sql_ignore = " AND (id != '" . escape($ignore_item_id) . "')";
     }
     // If a file exists for that name, then return false.
-    if (db_value("SELECT COUNT(*) FROM files WHERE (name = '" . escape($name) . "')$sql_ignore") > 0) {
+    if ($in_tables && db_value("SELECT COUNT(*) FROM files WHERE (name = '" . escape($name) . "')$sql_ignore") > 0) {
         return false;
     }
     $sql_ignore = "";
@@ -5250,7 +5253,7 @@ function check_name_availability($properties)
         $sql_ignore .= pg_short_link_not_redirect_to_page_sql($properties['ignore_redirects_to_page']);
     }
     // If a short link exists for that name, then return false.
-    if (db_value("SELECT COUNT(*) FROM short_links WHERE (name = '" . escape($name) . "')$sql_ignore") > 0) {
+    if ($in_tables && db_value("SELECT COUNT(*) FROM short_links WHERE (name = '" . escape($name) . "')$sql_ignore") > 0) {
         return false;
     }
     // If a file or directory exists according to PHP, then return false.

@@ -53,6 +53,7 @@ function pg_catalog_group_closed($id) { return in_array((int) $id, $GLOBALS['clo
 function pg_transliterate_to_ascii($text) { return $text; }
 function pg_catalog_closed_products($ids) { return array(); }
 function pg_product_attribute_title($label, $name) { return ((string) $label !== '') ? $label : $name; }
+function pg_product_attribute_title_alone($title) { return rtrim($title, ': '); }
 function pg_product_attribute_settings() { return $GLOBALS['settings']; }
 function pg_product_attribute_role_ids($role) { return array_keys(array_filter($GLOBALS['settings'], function ($one) use ($role) { return $one['role'] === $role; })); }
 function pg_product_attribute_open_pictures($rows, $open) { return $rows; }

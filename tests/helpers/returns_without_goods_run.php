@@ -123,6 +123,11 @@ function pg_return_exchange_settled($return)
 	return false;
 }
 
+function pg_return_exchange_reopened($return)
+{
+	return $return;
+}
+
 function pg_return_exchange_rows($returns)
 {
 	return $returns;

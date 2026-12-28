@@ -274,6 +274,7 @@ function ws_assist_record_sentence($line, $context)
                 $about = array(
                     'record' => $title($values['record_type'] ?? '', $values['record_id'] ?? 0),
                     'link'   => (string) ($values['what'] ?? ''),
+                    'number' => lang('a figure that stands in nothing it read'),
                     'amount' => lang('a figure that stands in nothing it read'),
                     'source' => lang('a text from the web without its source'),
                     'found'  => lang('an address from a search that is not said to be unchecked'),

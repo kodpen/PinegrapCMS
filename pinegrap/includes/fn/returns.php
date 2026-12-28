@@ -2789,6 +2789,11 @@ function pg_return_customer_view($order_id, $format_date = null, $today = '')
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_tickets.php');
         $return['items'] = pg_return_tickets_lines(pg_return_pieces_lines($return['items']), 0, false);
 
+        if (((string) $return['status'] === 'refunded') && ((int) ($return['exchange_order_id'] ?? 0) > 0)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_exchange_order.php');
+            $return = pg_return_exchange_reopened($return);
+        }
+
         // "Money refunded" would be told to someone who never paid.
         if (pg_return_without_money($return, $order)) {
             $return['status'] = 'closed';
@@ -3736,15 +3741,16 @@ function pg_return_filter_statuses($filter)
  * holds.
  *
  * @param array $counts status => number of returns
+ * @param int   $owing  how many of the refunded ones owe money again, open too
  * @return array value => label
  */
-function pg_return_filter_options($counts)
+function pg_return_filter_options($counts, $owing = 0)
 {
     $count = function ($status) use ($counts) {
         return (is_array($counts) && isset($counts[$status])) ? (int) $counts[$status] : 0;
     };
 
-    $open = 0;
+    $open = max(0, (int) $owing);
 
     foreach (pg_return_open_statuses() as $status) {
         $open += $count($status);
@@ -3808,9 +3814,11 @@ function pg_return_customer_name($order)
  *
  * @param string[] $statuses
  * @param int      $limit
+ * @param int[]    $owing    returns shown whatever their status
+ *                           (pg_return_exchange_owing_ids())
  * @return array[] order_returns rows plus order_number, customer, email, items
  */
-function pg_returns_panel_rows($statuses, $limit = PG_RETURN_PANEL_LIMIT)
+function pg_returns_panel_rows($statuses, $limit = PG_RETURN_PANEL_LIMIT, $owing = array())
 {
     $statuses = array_values(array_filter(array_map('pg_return_status', (array) $statuses)));
 
@@ -3837,7 +3845,7 @@ function pg_returns_panel_rows($statuses, $limit = PG_RETURN_PANEL_LIMIT)
             orders.billing_email_address
         FROM order_returns
         LEFT JOIN orders ON orders.id = order_returns.order_id
-        WHERE order_returns.status IN (" . implode(', ', $in) . ")
+        WHERE order_returns.status IN (" . implode(', ', $in) . ")" . ($owing ? ' OR order_returns.id IN (' . implode(',', array_map('intval', $owing)) . ')' : '') . "
         ORDER BY order_returns.requested_at DESC, order_returns.id DESC
         LIMIT " . max(1, (int) $limit));
 
@@ -3905,7 +3913,7 @@ function pg_return_time_text($stamp)
  * is no longer complete or exported is never refunded (its money goes back
  * with the cancellation, pg_return_refund_order_open()), so nothing falls
  * due for it; neither does it for an order that took no money, nor for a
- * return whose whole worth paid its exchange order.
+ * return whose whole worth paid its exchange order, while that stands.
  *
  * A return opened from a statement of withdrawal has the statement's day from
  * its start (pg_withdrawal_money_due()). Until the goods are back or sent the
@@ -3922,6 +3930,11 @@ function pg_return_time_text($stamp)
  */
 function pg_return_refund_due($return, $order_status = null, $order_money = null)
 {
+    if (((string) $return['status'] === 'refunded') && ((int) ($return['exchange_order_id'] ?? 0) > 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_exchange_order.php');
+        $return = pg_return_exchange_reopened($return);
+    }
+
     $waits = pg_return_refund_waits($return);
     $waived = !$waits && ((string) $return['status'] === 'approved') && pg_return_without_goods($return);
 
@@ -7736,11 +7749,13 @@ function pg_return_remind_refunds($today = '')
 
     // The order's status too: a return of a cancelled order is never refunded,
     // so no reminder rings for it. Nor for one that took no money.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_exchange_order.php');
+    $owing = pg_return_exchange_owing_ids();
     $rows = db_items(
         "SELECT order_returns.*, orders.status AS order_status, (orders.total + orders.gift_card_discount) AS order_money
         FROM order_returns
         LEFT JOIN orders ON orders.id = order_returns.order_id
-        WHERE order_returns.status IN ('approved', 'shipped', 'received')");
+        WHERE order_returns.status IN ('approved', 'shipped', 'received')" . ($owing ? ' OR order_returns.id IN (' . implode(',', $owing) . ')' : ''));
 
     foreach (pg_return_rows_exchanged(pg_return_rows_stated(pg_return_rows_waived($rows))) as $row) {
         if (pg_return_refund_waits($row)) {

@@ -199,6 +199,7 @@ function test_widget_parts_filter_chips_match_the_old_markup()
 	$css = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/pg_carousel_layout.css');
 	pg_assert_contains('.pg-sw-attr-active-filters > .badge{font-weight:normal}', $css, 'the weight');
 	pg_assert_contains('.pg-sw-attr-active-filters > .badge > .bi-x-lg{font-size:.7em}', $css, 'the cross');
+	pg_assert_contains('.pg-sw-attr-active-filters > .badge,.pg-sw-active-filters > .badge{max-width:100%;white-space:normal;overflow-wrap:anywhere', $css, 'a long option wraps on a phone');
 }
 
 // The pushed chip row is left out once the design places the chips, as a

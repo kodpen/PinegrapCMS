@@ -12,6 +12,7 @@ module: privacy_own_memory
 
 ## What happens to it with the account?
 - An account's deletion and an erasure delete it for good (`pg_user_doors_close_queries()`; entry `ws_channel_memory` of `pg_privacy_erase_tables()`, "Own assistant memory" in the dry run), as own notes.
+- An erasure also empties the change records (`ws_ai_changes`, kind `memory_record`) of what an assistant wrote or proposed for it, and dismisses the ones that wait (`_pg_privacy_own_memory_changes_empty()`, `privacy_own_talks.php`). A plain deletion touches no change record (`own-talks-of-an-account.md`): the decided ones are emptied after 7 days.
 - Taking a person out of the Workspace team (`ws_profiles.excluded`) or changing their role deletes nothing, as for notes: the gate lets nobody read it meanwhile, and coming back brings it back.
 - The switch `ws_profiles.assistant_memory` goes with the profile's row at both. The export lists no choice of the profile, so not this one.
 

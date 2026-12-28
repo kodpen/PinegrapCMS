@@ -23,7 +23,7 @@ require_once(__DIR__ . '/workspace_flow_templates_usable_test.php');
 
 function flow_ways_test_keys()
 {
-	return array('win_back', 'product_launch', 'first_week', 'assistant_daily', 'return_two_ways', 'application_scored', 'shipment_problem', 'shift_open',
+	return array('win_back_steps', 'product_launch', 'first_week', 'assistant_daily', 'return_two_ways', 'application_scored', 'shipment_problem', 'shift_open',
 		'before_event', 'credit_ending', 'after_course', 'quote_two_ways', 'weekly_round');
 }
 
@@ -82,8 +82,8 @@ function test_flow_ways_every_graph_passes_the_flow_check()
 
 function test_flow_ways_ladder_leaves_on_an_order()
 {
-	$ladder = flow_ways_test_marked()['win_back'];
-	$plain = flow_ways_test_marked(array('sms' => false))['win_back'];
+	$ladder = flow_ways_test_marked()['win_back_steps'];
+	$plain = flow_ways_test_marked(array('sms' => false))['win_back_steps'];
 
 	pg_assert_same(array(array('event' => 'order.created')), $ladder['graph']['leave']);
 	pg_assert_same(array(), ws_flow_leave_problems($ladder['graph']), 'the rule may stand on this start');
@@ -142,8 +142,8 @@ function test_flow_ways_purpose_of_each_message()
 
 	ksort($purposes);
 	pg_assert_same(array('after_course.done' => 'info', 'after_course.next' => 'marketing', 'application_scored.thank' => 'info', 'before_event.mail' => 'info',
-		'credit_ending.mail' => 'info', 'quote_two_ways.no' => 'info', 'return_two_ways.no' => 'info', 'return_two_ways.yes' => 'info', 'weekly_round.mail' => 'info', 'win_back.first' => 'marketing', 'win_back.second' => 'marketing',
-		'win_back.sms' => 'marketing'), $purposes);
+		'credit_ending.mail' => 'info', 'quote_two_ways.no' => 'info', 'return_two_ways.no' => 'info', 'return_two_ways.yes' => 'info', 'weekly_round.mail' => 'info', 'win_back_steps.first' => 'marketing', 'win_back_steps.second' => 'marketing',
+		'win_back_steps.sms' => 'marketing'), $purposes);
 }
 
 // The site in Turkish, the person in English: the customer's e-mail and the
@@ -155,8 +155,8 @@ function test_flow_ways_languages()
 
 	pg_assert_contains('Merhaba,', $return['yes']['config']['body']);
 	pg_assert_contains('Receive the return', $return['take']['config']['title']);
-	pg_assert_contains('Merhaba,', flow_ways_test_boxes($templates['win_back'])['sms']['config']['text']);
-	pg_assert_contains('Call {{trigger.name}}', flow_ways_test_boxes($templates['win_back'])['call']['config']['title']);
+	pg_assert_contains('Merhaba,', flow_ways_test_boxes($templates['win_back_steps'])['sms']['config']['text']);
+	pg_assert_contains('Call {{trigger.name}}', flow_ways_test_boxes($templates['win_back_steps'])['call']['config']['title']);
 	pg_assert_contains('{{node.ask.answer|', $return['no']['config']['body'], 'a refusal without a reason keeps its fallback');
 }
 
@@ -210,11 +210,11 @@ function test_flow_ways_assistant_never_above_proposes()
 
 function test_flow_ways_what_a_site_lacks()
 {
-	pg_assert_contains('contact group filled by hand', flow_ways_test_marked(array('hand_groups' => false))['win_back']['unusable_reason']);
-	pg_assert_false(isset(flow_ways_test_marked(array('no_order' => false))['win_back']), 'no right for the start');
+	pg_assert_contains('contact group filled by hand', flow_ways_test_marked(array('hand_groups' => false))['win_back_steps']['unusable_reason']);
+	pg_assert_false(isset(flow_ways_test_marked(array('no_order' => false))['win_back_steps']), 'no right for the start');
 
 	// The store is off: dimmed, though nobody may use the start then.
-	$off = flow_ways_test_marked(array('no_order' => false, 'hand_groups' => false), array('modules' => array('store' => false, 'erp' => true)))['win_back'];
+	$off = flow_ways_test_marked(array('no_order' => false, 'hand_groups' => false), array('modules' => array('store' => false, 'erp' => true)))['win_back_steps'];
 	pg_assert_contains('online store', $off['unusable_reason']);
 	pg_assert_false(isset($off['lack']), 'the code stays on the server');
 }
