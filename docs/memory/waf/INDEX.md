@@ -9,6 +9,7 @@
 - db-guard-hunt.md: Bug hunt of includes/db_guard.php (2026-12-19): what was fixed (log race, outage length, stuck file, cron, API and MCP answers, mysqli text on the page), what read clean, what was left [decision: decisions-made-product-292.md]
 - developer-lock-hunt.md: Bug hunt of the developer PIN lock (2026-12-09): a User role editor shut out of the locked home page, a blank PIN's dead form; what read clean, what is left
 - email-a-friend-hunt.md: The bug hunt of Email a Friend (2026-12-06, PR #14015): five faults fixed in email_a_friend.php and its screen, what was read clean and what was left
+- firewall-december-hunt.md: Bug hunt of the firewall after December 2026's changes - honest requests, new doors, the log and its switches: fixed (row cap, reference, masked links, JSON refusal), read clean, left as issues [decision: decisions-made-waf-3.md]
 - form-captcha-providers.md: Turnstile and hCaptcha beside the built-in maths question - where the keys live, render and server check, fail closed, staff-only exemption, CSP and the cookie notice.
 - form-captcha-settings.md: Choosing the CAPTCHA provider and its keys - the Forms and spam card, the provider's page of Connections, the siteverify check before saving, test keys refused.
 - form-limit-mail-held.md: A form submission whose typed e-mail address has used up its day (cfr) is stored and told to staff, and nothing goes to the address: what is held, fee forms, the staff note, flows (#19138)
