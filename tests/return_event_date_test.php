@@ -49,6 +49,18 @@ function test_return_event_date_in_the_list_and_the_mail()
 	pg_assert_same(array(), pg_return_pieces_told(array('event' => '')), 'no event: as before');
 }
 
+// Two nights of one stay came back in one return, and the customer read two equal lines.
+function test_return_event_date_on_the_customers_order()
+{
+	$shown = pg_return_present(array('id' => 4, 'status' => 'refunded', 'requested_at' => 0, 'reason' => '', 'carrier' => '', 'carrier_code' => '', 'tracking_number' => '', 'customer_note' => '', 'decision_note' => '', 'items' => array(
+		array('name' => 'One night', 'quantity' => 1, 'pieces' => array(1)) + return_event_date_test_line(30),
+		array('name' => 'One night', 'quantity' => 1, 'pieces' => array(1)) + return_event_date_test_line(31),
+	)), true, null);
+
+	pg_assert_contains('December 30', implode(' ', pg_return_pieces_told($shown['lines'][0])));
+	pg_assert_contains('December 31', implode(' ', pg_return_pieces_told($shown['lines'][1])));
+}
+
 // The date is read for every screen that reads the tickets, and once more in
 // the language the mail is written in.
 function test_return_event_date_is_read()
