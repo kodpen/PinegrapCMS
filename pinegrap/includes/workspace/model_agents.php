@@ -1690,6 +1690,56 @@ function ws_model_hold($agent, $error)
 }
 
 /**
+ * Does a save end a model assistant's hold? Its failures were met with the
+ * provider, model, address and key it had; with another of them its waiting
+ * requests are tried at once. Pure.
+ *
+ * @param array|null  $current    ws_agent_shape(), null for a new assistant
+ * @param array       $values     provider, model, door_url as they are saved
+ * @param string|null $key_sealed the key written, null when kept
+ * @return bool
+ */
+function ws_model_hold_clears($current, $values, $key_sealed)
+{
+    if (!$current || ((string) ($current['kind'] ?? '') !== 'model')) {
+        return false;
+    }
+
+    foreach (array('provider', 'model', 'door_url') as $field) {
+        if (trim((string) ($current[$field] ?? '')) !== trim((string) ($values[$field] ?? ''))) {
+            return true;
+        }
+    }
+
+    return $key_sealed !== null;
+}
+
+/**
+ * The held assistants a provider's connection gives the key: those of the
+ * provider without a key of their own. Pure.
+ *
+ * @param string $provider
+ * @return string SQL condition on ws_agents
+ */
+function ws_model_connection_held_where($provider)
+{
+    return "kind = 'model' AND provider = '" . e((string) $provider) . "' AND door_failures > 0 AND (key_sealed IS NULL OR key_sealed NOT LIKE '%:%')";
+}
+
+/**
+ * A new key was saved for a provider's connection: the assistants that call
+ * with it do not wait out the failures of the one before.
+ *
+ * @param string $provider
+ */
+function ws_model_connection_put_right($provider)
+{
+    if (ws_agents_ready()) {
+        db("UPDATE ws_agents SET door_failures = 0, door_error = '' WHERE " . ws_model_connection_held_where($provider));
+    }
+}
+
+/**
  * What ws_model_agent_lack() reads of many assistants, read once: a key a
  * provider's connection holds and every application's status, so a list
  * costs no query for each assistant.

@@ -866,6 +866,30 @@ function test_workspace_model_request_waiting_out_a_hold_is_not_stale()
 	pg_assert_contains('ws_model_request_stale($row, $agent, $now)', workspace_model_agents_test_source('ws_model_watchdog'), 'the watchdog asks it');
 }
 
+// A wrong key put right on the assistant's card, or a new one saved on
+// Connections: its requests waited out the old key's hold, up to an hour.
+function test_workspace_model_hold_ends_with_what_was_put_right()
+{
+	$current = array('id' => 7, 'kind' => 'model', 'provider' => 'openai', 'model' => 'gpt-test', 'door_url' => '');
+	$same = array('name' => 'Another name', 'provider' => 'openai', 'model' => 'gpt-test', 'door_url' => '');
+
+	pg_assert_false(ws_model_hold_clears($current, $same, null), 'a new name changes nothing of the call');
+	pg_assert_true(ws_model_hold_clears($current, $same, 'iv:sealed'), 'a new key');
+	pg_assert_true(ws_model_hold_clears($current, $same, ''), 'its own key given up for the connection\'s');
+	pg_assert_true(ws_model_hold_clears($current, array('model' => 'gpt-other') + $same, null), 'another model');
+	pg_assert_true(ws_model_hold_clears($current, array('provider' => 'gemini') + $same, null), 'another provider');
+	pg_assert_true(ws_model_hold_clears(array('door_url' => 'http://localhost/v1', 'provider' => 'custom') + $current, array('door_url' => 'http://localhost:11434/v1', 'provider' => 'custom') + $same, null), 'another address');
+	pg_assert_false(ws_model_hold_clears(array('kind' => 'app') + $current, array('model' => 'x') + $same, 'iv:sealed'), 'an application agent has its own rule');
+	pg_assert_false(ws_model_hold_clears(null, $same, 'iv:sealed'), 'a new assistant has none');
+	pg_assert_contains('ws_model_hold_clears($current, $values, $key_sealed)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/agents.php'), 'the save asks it');
+
+	pg_assert_same("kind = 'model' AND provider = 'openai' AND door_failures > 0 AND (key_sealed IS NULL OR key_sealed NOT LIKE '%:%')", ws_model_connection_held_where('openai'), 'the connection\'s key: those without a key of their own');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/connections.php');
+	pg_assert_same(1, substr_count($source, 'ws_model_connection_put_right($ai_provider)'), 'Connections lets them go on');
+	pg_assert_contains('key_sealed = NULL, door_failures = 0, door_error = \'\'', $source, 'as the assistant that takes the connection\'s key');
+}
+
 function test_workspace_model_run_as_puts_back_after_a_throw()
 {
 	ws_model_running(null);
