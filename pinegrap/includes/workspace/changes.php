@@ -9799,9 +9799,11 @@ function ws_change_write_form($viewer, $action, $record, $values)
 
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_publish.php');
 
+        $alone = ws_keeper_publishes_silently((int) $viewer['id'], $id);
+
         // As the submission screen's button and the list complete it.
         $refusal = pg_submitted_form_complete($record, (int) $viewer['id'], 'workspace',
-            array('given' => ws_change_form_given($record, $values), 'write' => $write, 'leave' => $leave, 'silent' => ws_keeper_publishes_silently((int) $viewer['id'], $id)));
+            array('given' => ws_change_form_given($record, $values), 'write' => $write, 'leave' => $leave, 'silent' => $alone));
 
         if ($refusal !== '') {
             return array('ok' => false, 'error' => $refusal);
@@ -9809,7 +9811,7 @@ function ws_change_write_form($viewer, $action, $record, $values)
 
         pg_tr_records_saved((int) $record['page_id'], (int) $viewer['id']);
         // No Undo opens it again: what it sent is out.
-        $notice = implode("\n", array_filter(array(pg_user_id_is_keeper($viewer['id']) ? lang('Undo on its card takes the post off the site and pauses the duty.') : lang('To open the submission again, use Convert Incomplete on its own screen.'), $notice)));
+        $notice = implode("\n", array_filter(array($alone ? lang('Undo on its card takes the post off the site and pauses the duty.') : lang('To open the submission again, use Convert Incomplete on its own screen.'), $notice)));
     } else {
         // The item as it was, for its revision (collection items only;
         // includes/fn/record_revisions.php).
