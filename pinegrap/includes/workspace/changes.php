@@ -2902,6 +2902,7 @@ function ws_change_record($type, $id, $changed = false)
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_plain_fields.php');
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_fields.php');
         $options = ws_answer_options((int) $row['page_id']);
+        $pointing = pg_coll_field_kinds((int) $row['page_id']);
 
         foreach ((array) db_items("SELECT ff.id, ff.name, ff.type, ff.multiple, ff.label, ff.wysiwyg, ff.office_use_only, fd.data, fd.type AS data_type
             FROM form_fields ff
@@ -2913,6 +2914,7 @@ function ws_change_record($type, $id, $changed = false)
                 $row['__answer_kinds'][$answer['name']] = array('id' => (int) $answer['id'], 'type' => (string) $answer['type'],
                     'label' => (string) $answer['label'], 'staff' => ((int) $answer['office_use_only'] === 1),
                     'choice' => ws_answer_is_choice($answer), 'options' => $options[(int) $answer['id']] ?? null,
+                    'points' => ws_answer_points($answer + ($pointing[(int) $answer['id']] ?? array())),
                     'rich' => ws_plain_field_answer_rich($answer, (string) $answer['data_type']));
             }
         }
@@ -4623,6 +4625,13 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
                 return $refuse($sent['error']);
             }
 
+            // The record, product or page a field points at, by name or code.
+            $sent = ws_answers_pointed($asker, $sent['answers'], (int) ($record['page_id'] ?? ($fields['form_id'] ?? ($fields['form'] ?? 0))), $type === 'record_new');
+
+            if ($sent['error'] !== '') {
+                return $refuse($sent['error']);
+            }
+
             $fields['answers'] = $sent['answers'];
         }
 
@@ -5676,9 +5685,12 @@ function ws_change_show($type, $name, $value, $limit = 300, $record_id = 0)
 
         case 'answers':
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_plain_fields.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_fields.php');
             $pairs = array();
+            $pointed = ws_answers_pointed_names($value);
 
             foreach ((array) $value as $name => $answer) {
+                $answer = is_scalar($answer) ? ($pointed[(string) $answer] ?? $answer) : $answer;
                 $pairs[] = $name . ': ' . ((trim((string) $answer) === '') ? '—' : ws_plain_field_words($answer));
             }
 

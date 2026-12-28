@@ -122,6 +122,10 @@ function ws_ai_posts_home_present($form, $kind, $page, $fields)
             $one['required'] = true;
         }
 
+        if (!empty($field['kind_target'])) {
+            $one['takes'] = 'the name or the code of one record, product or page it points at';
+        }
+
         if (!empty($field['options'])) {
             $one['options'] = array();
 
@@ -886,6 +890,32 @@ function ws_ai_posts_keep($row, $post)
 }
 
 /**
+ * ws_ai_posts_draft_input() with the records, products and pages the fields
+ * point at turned from their names into the codes the form keeps.
+ *
+ * @param array $caller ws_ai_posts_caller()
+ * @param array $home   home, __fields
+ * @param mixed $values name => value
+ * @param bool  $live
+ * @return array|string the request, or why there is none
+ */
+function ws_ai_posts_input($caller, $home, $values, $live = false)
+{
+    if (is_array($values) && array_intersect_key($values, array_filter(array_column((array) $home['__fields'], 'kind_target', 'name')))) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_fields.php');
+        $pointed = ws_answers_pointed($caller['owner'], $values, (int) $home['home']);
+
+        if ($pointed['error'] !== '') {
+            return 'values: ' . $pointed['error'];
+        }
+
+        $values = $pointed['answers'];
+    }
+
+    return ws_ai_posts_draft_input((int) $home['home'], $values, $home['__fields'], $live);
+}
+
+/**
  * Writes a new post in one home as a draft, through forms.submission_create
  * as the caller: the one writer of every home that is a form
  * (ws_ai_posts_save()). With $live the record is complete and published.
@@ -900,7 +930,7 @@ function ws_ai_posts_write($caller, $home, $values, $live = false)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/forms.php');
 
-    $input = ws_ai_posts_draft_input((int) $home['home'], $values, $home['__fields'], $live);
+    $input = ws_ai_posts_input($caller, $home, $values, $live);
 
     if (is_string($input)) {
         return array('error' => $input, 'why' => $input, 'unsure' => false);
@@ -960,7 +990,7 @@ function ws_ai_posts_check($viewer, $caller, $home, $values)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/forms.php');
 
-    $input = ws_ai_posts_draft_input((int) $home['home'], $values, $home['__fields']);
+    $input = ws_ai_posts_input($caller, $home, $values);
 
     if (is_string($input)) {
         return $input;
