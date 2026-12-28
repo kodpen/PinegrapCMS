@@ -139,3 +139,23 @@ function test_ws_ai_mk_bulk_one_of_many()
 	pg_assert_contains('ws_ai_mk_bulk_refused(', pg_test_function_source('ws_ai_mk_bulk_input'));
 	pg_assert_contains("ws_mail_conversation_error_text('nothing')", pg_test_function_source('ws_ai_mk_bulk_write'), 'nor when it is applied');
 }
+
+// "Answer it and close it" is two cards of one answer: the first, applied,
+// sets the conversation to waiting, and the second still closes it.
+function test_ws_change_mail_state_answered_here()
+{
+	$item = array('name' => 'status', 'from' => 'open', 'to' => 'closed');
+	$waiting = array('id' => 78, 'status' => 'waiting');
+	$sent = array(workspace_change_mail_card_test_items());
+	$draft = workspace_change_mail_card_test_items();
+	$draft[2]['to'] = false;
+
+	pg_assert_true(ws_change_mail_state_answered_by($item, $waiting, $sent));
+	pg_assert_false(ws_change_mail_state_answered_by($item, $waiting, array()), 'a colleague set it to waiting');
+	pg_assert_false(ws_change_mail_state_answered_by($item, $waiting, array($draft)), 'nothing was sent');
+	pg_assert_false(ws_change_mail_state_answered_by($item, array('id' => 79) + $waiting, $sent), 'another conversation');
+	pg_assert_false(ws_change_mail_state_answered_by($item, array('status' => 'closed') + $waiting, $sent), 'closed since');
+	pg_assert_false(ws_change_mail_state_answered_by(array('to' => 'open') + $item, $waiting, $sent), 'only a close');
+	pg_assert_false(ws_change_mail_state_answered_by(array('name' => 'holder') + $item, $waiting, $sent));
+	pg_assert_contains('ws_change_mail_state_answered_here($change, $item, $record)', pg_test_function_source('ws_change_apply_record_check'));
+}

@@ -6725,6 +6725,12 @@ function ws_change_apply_record_check($viewer, $change)
         $moved = (($action === 'update') || ($action === 'delete')) && ($field[3] !== '')
             && ($now !== $was) && empty($item['held']);
 
+        // The answer of the same request set the conversation to waiting.
+        if ($moved && ($type === 'mail_state')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_mail_card.php');
+            $moved = !ws_change_mail_state_answered_here($change, $item, $record);
+        }
+
         // A tick's number names another item by now, or the task left the
         // status it had: neither shows in the field's own value.
         if (($action === 'update') && ws_change_item_moved($type, $item, $record)) {

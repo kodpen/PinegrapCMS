@@ -196,3 +196,55 @@ function ws_change_mail_state_rows($fields, $items)
 
     return $items;
 }
+
+/**
+ * Whether a conversation proposed to be closed is set to waiting by an
+ * answer of the same request, applied before it: "answer it and close it" is
+ * two cards, and the answer's own move does not stop the close. Pure.
+ *
+ * @param array   $item   the proposed field: name, from, to
+ * @param array   $record the conversation now
+ * @param array[] $sent   the fields of the request's applied answers
+ * @return bool
+ */
+function ws_change_mail_state_answered_by($item, $record, $sent)
+{
+    if (($item['name'] !== 'status') || ($item['to'] !== 'closed') || ((string) ($record['status'] ?? '') !== 'waiting')) {
+        return false;
+    }
+
+    foreach ($sent as $fields) {
+        $values = array_column((array) $fields, 'to', 'name');
+
+        if (!empty($values['send']) && ((int) ($values['conversation_id'] ?? 0) === (int) $record['id'])) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * ws_change_mail_state_answered_by() with the answers applied from the
+ * message this change was proposed under.
+ *
+ * @param array $change ws_ai_changes row
+ * @param array $item
+ * @param array $record
+ * @return bool
+ */
+function ws_change_mail_state_answered_here($change, $item, $record)
+{
+    if (((int) ($change['message_id'] ?? 0) <= 0) || !is_array($record)) {
+        return false;
+    }
+
+    $sent = array();
+
+    foreach ((array) db_items("SELECT fields FROM ws_ai_changes WHERE message_id = '" . (int) $change['message_id'] . "'
+        AND record_type = 'mail_reply' AND status = 'applied'") as $row) {
+        $sent[] = json_decode((string) $row['fields'], true);
+    }
+
+    return ws_change_mail_state_answered_by($item, $record, $sent);
+}
