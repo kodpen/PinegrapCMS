@@ -84,6 +84,38 @@ function test_return_exchange_card_sums_to_the_cent()
 	pg_assert_same(array(2200, 2950, 750), array($shipped['goods'], $shipped['total'], $shipped['due']));
 }
 
+// Three of five at 281.59 with 8.25%: the return invoice of the order comes to
+// 914.46, the order's own share to 914.47. An equal exchange follows the
+// invoice, or the buyer owes a cent for the same goods in another size.
+function test_return_exchange_card_equal_exchange_leaves_no_cent_open()
+{
+	$sums = function ($worth, $price, $quantity, $back, $tax, array $sale = array(), $difference = 0) {
+		$line = array('price' => $price, 'quantity' => $quantity, 'tax_total' => $tax, 'tax_rate' => 8.25, 'donation' => false);
+
+		return pg_return_exchange_order_sums(array(
+			'lines'   => array(11 => array('quantity' => $back, 'exchanges' => array(2 => array('difference' => $difference, 'rate' => 8.25)))),
+			'sale'    => $sale + array('lines' => array(11 => $line), 'discount' => 0, 'tax' => $tax, 'include' => 0, 'step' => 1),
+			'plan'    => array('estimate' => $worth),
+			'earlier' => array(),
+			'worth'   => $worth,
+		), array(11 => 2), 0);
+	};
+
+	$less = $sums(91446, 28159, 5, 3, 11616);
+	pg_assert_same(array(91446, 0, 0, 6969, 6969), array($less['total'], $less['due'], $less['back'], $less['tax'], $less['lines'][11]['tax_total']));
+
+	$more = $sums(9888, 4567, 3, 2, 1130);
+	pg_assert_same(array(9888, 0, 0), array($more['total'], $more['due'], $more['back']));
+
+	// Prices that hold the tax: the discount takes it.
+	$held = $sums(8219, 4567, 3, 2, 1044, array('include' => 1, 'discount' => 1370, 'tax' => 940));
+	pg_assert_same(array(8219, 0, 0, 915), array($held['total'], $held['due'], $held['back'], $held['discount']));
+
+	// A dearer one, or a figure that is more than rounding away, is left.
+	pg_assert_same(100, $sums(9888, 4567, 3, 2, 1130, array(), 500)['due'] > 1000 ? 100 : 0);
+	pg_assert_same(87, $sums(9800, 4567, 3, 2, 1130)['due']);
+}
+
 function test_return_exchange_card_seen_changes_with_the_sums()
 {
 	$read = return_exchange_card_read();
