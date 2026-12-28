@@ -1,7 +1,7 @@
 ---
 name: mail-queue-hourly-job
 description: An e-mail waits in the queue only when a job is known to come again soon (its last four runs); the room of one request; 'queue' => 'wait'
-module: mail_queue, mail, cron
+module: mail_queue
 ---
 
 ## When does a `'queue' => true` e-mail wait for the job?
@@ -16,12 +16,12 @@ module: mail_queue, mail, cron
 - Issue #23020: only "did a job run in the last 15 minutes" was asked. With a job once an hour, an order placed ten minutes after it had its e-mails wait fifty minutes.
 
 ## What if a request has many e-mails, or the mail server does not answer?
-- While a job runs but not soon, one request sends at most five e-mails and spends at most ten seconds on them (`pg_mail_now_room()`); the rest wait for the job. A silent server takes 15 seconds (`pg_smtp_tls_waits()`), so it is tried once, not once a message.
+- While a job runs but not soon, one request sends at most five e-mails and spends at most ten seconds on them (`pg_mail_now_room()`); the rest wait for the job. A server that takes the connection and never greets is left after 10 seconds (`pg_smtp_tls_connect_short()`) and tried once, not once a message: four e-mails took 15 seconds in all, a probe of the port included.
 - One that did not leave for a reason that may pass goes to the queue and the caller hears true; a permanent refusal follows `mail-refused-kept.md`.
 - With no job in the last 15 minutes nothing changed: every e-mail of the request is sent in it.
 
 ## Which caller must never send in the request?
-- One that plans hundreds of rows because a job runs: it passes `'queue' => 'wait'`, which waits for any job that ran in the last 15 minutes (`stock_notify.php`: a sale's checkout must send no back-in-stock notices).
+- One that plans hundreds of rows because a job runs: it passes `'queue' => 'wait'`, which waits for any job that ran in the last 15 minutes (`stock_notify.php`: a sale's checkout must send no back-in-stock notice).
 - `pg_mail_job_alive()` still means "a job ran in the last 15 minutes" and is what such a plan asks. `pg_mail_waits_for_job()` answers for one message.
 - Whether the last `email()` was queued or sent: `pg_mail_last_queued()` (`withdrawal_receipt.php`).
 
