@@ -952,10 +952,7 @@ function ws_assist_card_answer_html($question)
  */
 function ws_assist_card_row_html($row, $pill)
 {
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_card_warning.php');
-
     $side = $pill($row['pill']);
-    $asks = isset($row['asks']) ? ws_change_asks_attribute($row['asks']) : '';
 
     foreach ($row['buttons'] as $button) {
         if ($button === 'diff') {
@@ -974,6 +971,9 @@ function ws_assist_card_row_html($row, $pill)
                 . '<i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>' . h(lang('Undo')) . '</button>';
             continue;
         }
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_card_warning.php');
+        $asks = isset($row['asks']) ? ws_change_asks_attribute($row['asks']) : '';
 
         if ($button === 'for_good') {
             $side .= '<button type="button" class="pg-button pg-button-quiet pg-button-sm" data-ws-assist="for-good" data-change="' . (int) $row['change'] . '"' . $asks . ' title="' . h($row['for_good']['help']) . '">'
