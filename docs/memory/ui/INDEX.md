@@ -234,7 +234,7 @@
 - contact-group-rules.md: Rule editor of a contact group filled by rules (Edit Contact Group, pg_audience_editor.js): switch, rows, pickers, live count, Refresh now, the save, list columns, contact card chips
 - contact-group-shared-form.md: The contact group create and edit screens share includes/forms/contact_group_form.php: what it holds, what stays in the screens, one required message, the list sorted on shown values
 - contact-groups-counted-together.md: Contacts and Create Campaign count the contacts of all their groups in one grouped read: what each count holds, its speed with 60 groups and with 30,000 contacts
-- contact-list-duplicates-view.md: Contacts list, All Duplicate Contacts: addresses compared without case, the groups' order, the user's copy first, and the view refused to the user role by the screen and the list source alike
+- contact-list-duplicates-view.md: All Duplicate Contacts: addresses compared without case, the groups' order, the user's copy first, 2,000 rows a page, the view refused to the user role
 - contact-list-filters.md: Contacts list (contact_list.php): offered groups only, [None] from [All], range to today and never 1970, the empty table's doors, box search, typed date, period links, export guard
 - contact-list-names.md: Contacts list (view_contacts.php): one Website filter, labels on their own field, group counts in the panel's number format, the editor link and Opt-In mark names, silent icon words
 - contact-list-phone-heading.md: Contacts on a phone: the card's heading beside the picture (name, company, e-mail address, phone number, "No name") and the letters of the picture of a contact without a name
@@ -487,7 +487,7 @@
 - features-modules-hunt.md: Hunt of Site Settings › Features, the Modules board (2026-12-08): the Tickets row said On while no ticket could be given; what read clean
 - feedback-survey-hunt.md: Bug hunt of the survey editor and its list (edit_feedback_survey.php, messages_surveys.php, feedback_surveys.php, 2026-12-18): a form survey's choice field tied to its form, what read clean
 - field-caption-links.md: Captions tied to their fields on the code-field screens, Generate Layout, Create File and the order tracking numbers; why chips need a label, not an aria-label
-- field-form-checks.md: What the form field screens refuse on save (type, number boxes, blank choices) and which pages the form view and field screens open for
+- field-form-checks.md: What the form field screens refuse on save (type, a required field without choices, number boxes, blank choices) and which pages the form view and field screens open for
 - field-help-describedby.md: pgBindFieldHelp() in backend.src.js ties a panel field's .form-text help to the field with aria-describedby at runtime: which field, what is skipped, when it runs, what is left
 - field-shared-form.md: The form field create and edit screens share includes/forms/field_form.php
 - figure-value-long-amount.md: A figure card's long amount on a phone (Orders' figure strip, the Order Report): the value takes a smaller size where it does not fit its box, a short one keeps its size (#19371)
@@ -667,9 +667,10 @@
 - image-editor-layers.md: The Artifact Canvas's layers and the Select tool: the layer box model, selection and handles, snapping, align, distribute, order, the layers list, keys, pasting a picture, and the overlay a save draws [decision: decisions-made-product-30.md, decisions-made-product-419.md]
 - image-editor-layouts-relaid.md: Artifact Canvas layout grids laid again after a turn, in a small group or with a locked frame: layoutInner() un-turns, layoutHeld() holds Gap and Margin, layoutPicked() refuses a locked frame
 - image-editor-layouts.md: Artifact Canvas layout grids (ML13): the Layouts chip, the grids file, a laid group of photo frames, its layout field, Gap, Corners, Margin, Change layout, resize
-- image-editor-locked-panel.md: A locked layer in the Artifact Canvas's side panel: the lock guards its look, controls off with a line and Unlock, several layers of which some are locked, the one place that asks (#22507) [decision: decisions-made-product-419.md]
+- image-editor-locked-panel.md: A locked layer in the Artifact Canvas's side panel: the lock guards its look, controls off with a line and Unlock, several layers of which some are locked, the one place that asks (#22507) [decision: decisions-made-product-419.md, decisions-made-product-460.md]
 - image-editor-looks-canvas-colour.md: A Look on an Artifact Canvas whose ground is see-through: the canvas's own colour takes the look's ground colour, lookShine(), a text's contrast on the mixed ground
 - image-editor-looks-in-motion.md: Artifact Canvas: shadow, texture and opacity of a layer that moves, is drawn on, typed or see-through, the same on the stage and in a frame, GIF or video; who draws what
+- image-editor-looks-locked.md: A Look on an Artifact Canvas with locked layers: they keep their colours and font, what they still count for, the line that says how many were left, the one place that asks (#22808) [decision: decisions-made-product-443.md, decisions-made-product-460.md]
 - image-editor-looks.md: The Artifact Canvas's Looks part (ML16): tiles of a palette and a font pair in the Canvas tool's panel, M.lookApply() mapping colours by area and role, the 4.5:1 fallback, fonts, Shuffle
 - image-editor-menu.md: The Artifact Canvas's context menu: where it opens (right click, long press, Shift+F10, menu key), which items M.menuList() gives, the keys and focus, the long-press traps it fixes [decision: here]
 - image-editor-mix.md: An animation's sound in its MP4 or WebM (V7, #8484): the mix plan, OfflineAudioContext, AAC or Opus via AudioEncoder, the muxers' second track, the dialog's note, Sound field and steps
@@ -739,7 +740,7 @@
 - image-editor-text-highlight-button.md: The Artifact Canvas Text panel's Highlight part: the kinds and colour for the next mark, the button's two acts (Highlight, Remove highlight), the caret after a press, the keyboard's way to it
 - image-editor-text-highlight.md: Text highlight on the Artifact Canvas (ML11): the marks field, marksRects() from the layout's character edges, marksAfterEdit() while typing, the seeded brushPath(), right-to-left lines
 - image-editor-text-kerning-weights.md: Where a letter stands on a text layer with letter spacing (its pair's kerning kept), and the one list of font weights (300 to 900, 500 and 800 included) the editor and the server read
-- image-editor-text-layout-looks-hunt.md: The hunt of the Artifact Canvas looks of words and layout (Curve, fills, Echo, Splice, Highlight, By letter, Layouts, Devices, Copy style, Looks): fixed, read clean, left [decision: decisions-made-product-443.md]
+- image-editor-text-layout-looks-hunt.md: The hunt of the Artifact Canvas looks of words and layout (Curve, fills, Echo, Splice, Highlight, By letter, Layouts, Devices, Copy style, Looks): fixed, read clean, left
 - image-editor-text-letters.md: Letters of a canvas text drawn one by one (curve, spacing, typing, by letter): textLetters(), textPlaces(), textTurned(), joined Arabic, right-to-left order, the canvas's language
 - image-editor-text-one-weight.md: Which weight a text layer of the Artifact Canvas is drawn in when its font has no bold face (Poster, a Google font with one weight): never a bold the browser makes up (#21768)
 - image-editor-text-styles.md: The Artifact Canvas's text styles and font pairs at the top of the Text panel (AC5): the three Add buttons, the twelve pairs file, their sizes, the group a pair makes, the textstyles part
@@ -1075,6 +1076,7 @@
 - page-form-reads-once.md: Create Page and Edit Page draw the settings of every page type: the calendars' ticks and the contact group lists are read once, not twice a calendar and three times a group
 - page-form-refused-save.md: Create Page and Edit Page come back with what was typed when a save is refused: the stored post, the redraw helpers in includes/forms/page_form.php, what is not redrawn
 - page-form-refused-switches.md: After a refused save of Create or Edit Page the switches kept outside the type's table come back as set: Waits for a reply, WhatsApp, calendars, form list views, old address (#18006)
+- page-into-workspace-folder.md: No door files a page under the Workspace folder: Move, Paste, Duplicate, folder copies and moves in the File Manager and the API's folder_id / parent_id refuse it as Add Page does
 - page-list-hunt.md: Bug hunt of the Pages list screen (2026-12-19, view_pages.php, includes/fn/page_list.php): two faults fixed, what read clean on the sandbox, what was left
 - page-list-large-site.md: The Pages list on a site with 50,000 pages and two years of visits: how the visits behind Impact are read, the figures on MariaDB and MySQL, what takes the time that is left
 - page-list-paging.md: The pages list (view_pages.php) on the list table driver (paged since #6114, issues #6076 #6088): views, source, bulk actions by selection, folder access in SQL, inherited styles

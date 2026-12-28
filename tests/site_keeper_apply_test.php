@@ -74,11 +74,12 @@ function site_keeper_apply_test_why($change, $world = array())
 			function ws_keeper_record_open($change, $types) { return S::$w["open"]; }
 			function ws_keeper_made_already($job, $change) { return S::$w["made"]; }
 			function ws_keeper_held_why($job, $change, $types, $now) { return S::$w["held"]; }
+			function ws_keeper_dismissed_holds($change) { return S::$w["no"]; }
 			function ws_keeper_restore_waits($job, $change) { return S::$w["large"]; }
 			function ws_keeper_record_marks($type, $id, $types) { return S::$w["now"]; }');
 	}
 
-	\PgKeeperApplyTest\S::$w = $world + array('refused' => '', 'trial' => 0, 'level' => 'apply', 'status' => 'running', 'run' => 'waiting', 'outside' => false, 'switch' => false, 'open' => false, 'made' => false, 'large' => false, 'held' => '', 'unheard' => false, 'web' => false,
+	\PgKeeperApplyTest\S::$w = $world + array('refused' => '', 'trial' => 0, 'level' => 'apply', 'status' => 'running', 'run' => 'waiting', 'outside' => false, 'switch' => false, 'open' => false, 'made' => false, 'large' => false, 'held' => '', 'unheard' => false, 'web' => false, 'no' => false,
 		'duty' => array('key' => 'a'), 'wrote' => array(), 'now' => array('title' => 'm1', 'price' => 'm2'), 'read' => array('page:5' => array('title' => 'm1'), 'product:5' => array('price' => 'm2')));
 
 	return \PgKeeperApplyTest\ws_keeper_apply_why(array('id' => 7, 'run_id' => 3), $change, 1000);
@@ -93,6 +94,7 @@ function test_site_keeper_apply_what_stops_a_change()
 	foreach (array(
 		'stopped'    => array('duty' => null),
 		'permission' => array('level' => 'read'),
+		'dismissed'  => array('no' => true),
 		'proposes'   => array('level' => 'propose'),
 		'assistant'  => array('refused' => 'no test'),
 		'trial'      => array('trial' => 1001),
@@ -132,11 +134,11 @@ function test_site_keeper_apply_the_right_after_the_web_passes_the_words_alone()
 
 function test_site_keeper_apply_every_reason_has_its_words()
 {
-	preg_match_all('/(?:\\? |return |: )\'([a-z]+)\'/', pg_test_function_source('ws_keeper_apply_why') . pg_test_function_source('ws_keeper_record_moved') . pg_test_function_source('ws_keeper_held_more') . pg_test_function_source('ws_keeper_own_held') . pg_test_function_source('ws_keeper_before_held') . pg_test_function_source('ws_keeper_held_why'), $found);
-	$codes = array_diff(array_unique($found[1]), array('proposes', 'second_waits'));
+	preg_match_all('/(?:\\? |return |: )\'([a-z]+)\'/', pg_test_function_source('ws_keeper_apply_why') . pg_test_function_source('ws_keeper_record_moved') . pg_test_function_source('ws_keeper_held_more') . pg_test_function_source('ws_keeper_own_held') . pg_test_function_source('ws_keeper_before_held') . pg_test_function_source('ws_keeper_held_why') . pg_test_function_source('ws_keeper_facts_why'), $found);
+	$codes = array_diff(array_unique($found[1]), array('proposes', 'publish', 'second_waits', 'agent', 'apart', 'sources')); // the last three: site_keeper_second_facts_test.php
 	sort($codes);
 
-	pg_assert_same(array('address', 'assistant', 'broken', 'changed', 'day', 'embed', 'large', 'links', 'made', 'mailed', 'open', 'own', 'permission', 'quiet', 'repeated', 'replaced', 'second', 'stopped', 'trial', 'twin', 'unchecked', 'unread', 'unseen', 'words'), $codes);
+	pg_assert_same(array('address', 'assistant', 'broken', 'changed', 'day', 'dismissed', 'embed', 'large', 'links', 'made', 'mailed', 'open', 'own', 'permission', 'quiet', 'repeated', 'replaced', 'second', 'stopped', 'trial', 'twin', 'unchecked', 'unread', 'unseen', 'words'), $codes);
 
 	foreach ($codes as $code) {
 		pg_assert_true(ws_keeper_why_said($code) !== '', $code);

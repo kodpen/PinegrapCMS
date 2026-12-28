@@ -357,21 +357,34 @@ function pg_return_piece_label(array $line, $piece)
  * What a returned line says of its pieces: the ones that come back, or the
  * answers of the one form they share; for tickets both. Nothing when it was
  * not said. First the event date the line reserved
- * (pg_return_event_lines()), last the variant wished for instead, where there
- * is one. Pure.
+ * (pg_return_event_lines()), last the parts of a set the buyer kept and the
+ * variant wished for instead, where there are any. Pure.
  *
  * @param array $line forms, texts, tickets, shared, pieces (the ones that
- *                    come back), exchange (pg_return_items_of()), event
+ *                    come back), exchange (pg_return_items_of()), event, kept
+ *                    and kept_whole (pg_return_rows_parts())
  * @return string[] plain text
  */
 function pg_return_pieces_told(array $line)
 {
-    $wish = ((string) ($line['exchange'] ?? '') !== '')
-        ? array(lang(array('string' => 'Wants instead: {var:1}', 'vars' => array((string) $line['exchange'])))) : array();
+    $last = array();
+
+    if (!empty($line['kept'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_kept.php');
+        $kept = array(pg_return_kept_list($line['kept']));
+        $last[] = !empty($line['kept_whole'])
+            ? lang(array('string' => 'Nothing of it came back. Kept by the buyer: {var:1}', 'vars' => $kept))
+            : lang(array('string' => 'Kept by the buyer: {var:1}', 'vars' => $kept));
+    }
+
+    if ((string) ($line['exchange'] ?? '') !== '') {
+        $last[] = lang(array('string' => 'Wants instead: {var:1}', 'vars' => array((string) $line['exchange'])));
+    }
+
     $event = array_filter(array((string) ($line['event'] ?? '')), 'strlen');
 
     if (((int) ($line['forms'] ?? 0) === 1) && empty($line['tickets'])) {
-        return array_merge(array_values($event), array_values(array_filter(array((string) ($line['texts'][1] ?? '')), 'strlen')), $wish);
+        return array_merge(array_values($event), array_values(array_filter(array((string) ($line['texts'][1] ?? '')), 'strlen')), $last);
     }
 
     $told = array_merge($event, array_filter(array((string) ($line['shared'] ?? '')), 'strlen'));
@@ -380,7 +393,7 @@ function pg_return_pieces_told(array $line)
         $told[] = pg_return_piece_label($line, $piece);
     }
 
-    return array_merge($told, $wish);
+    return array_merge($told, $last);
 }
 
 /**

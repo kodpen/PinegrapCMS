@@ -53,7 +53,7 @@ $pdo->exec("CREATE TABLE aclfolder (aclfolder_user INTEGER, aclfolder_folder INT
 $pdo->exec("INSERT INTO aclfolder VALUES (1, 7, 1, '2030-01-01'), (2, 7, 1, '2026-12-01'), (5, 7, 1, '2031-01-01')");
 $pdo->exec("CREATE TABLE products (id INTEGER, short_description TEXT, grant_private_access TEXT, private_folder INTEGER)");
 $pdo->exec("INSERT INTO products VALUES (1, 'Archive', '1', 7), (2, 'Drawings', '1', 8)");
-$pdo->exec("CREATE TABLE order_items (id INTEGER, order_id INTEGER, product_id INTEGER)");
+$pdo->exec("CREATE TABLE order_items (id INTEGER, order_id INTEGER, product_id INTEGER, quantity INTEGER)");
 $pdo->exec("CREATE TABLE orders (id INTEGER, order_number TEXT, user_id INTEGER, contact_id INTEGER, type TEXT, status TEXT, order_date INTEGER, billing_email_address TEXT, follows_kind TEXT DEFAULT '')");
 $sales = array(
 	102 => array(1, 20, 'local', 'complete'),
@@ -68,13 +68,16 @@ $sales = array(
 );
 foreach ($sales as $id => $sale) {
 	$pdo->prepare("INSERT INTO orders VALUES (?, ?, ?, ?, ?, ?, ?, 'ada@shop.example', '')")->execute(array($id, 'N' . $id, $sale[0], $sale[1], $sale[2], $sale[3], strtotime('2026-01-01') + $id));
-	$pdo->prepare("INSERT INTO order_items VALUES (?, ?, ?)")->execute(array($id, $id, ($id === 109) ? 2 : 1));
+	$pdo->prepare("INSERT INTO order_items VALUES (?, ?, ?, 1)")->execute(array($id, $id, ($id === 109) ? 2 : 1));
 }
 function db_items($sql) { global $pdo; return $pdo->query(str_replace('<=>', 'IS', $sql))->fetchAll(PDO::FETCH_ASSOC); }
 function db_item($sql) { $rows = db_items($sql); return $rows ? $rows[0] : null; }
 function db_value($sql) { $row = db_item($sql); return $row ? reset($row) : ''; }
 // This shop sells nothing on pre-order: its order lines have no such columns and no title.
 function pg_schema_has($table, $column = '') { return !in_array($column, array('preorder', 'preorder_date', 'access_from', 'product_title'), true); }
+// What was refunded: order id => (order item id => quantity).
+$refunded = array();
+function pg_credit_points_order_refunded($order_id) { global $refunded; return array('returned' => $refunded[$order_id] ?? array(), 'notes' => array()); }
 function pg_page_type_live_row($type) { return array('page_id' => 1); }
 function get_page_type_url($type) { return '/my-order'; }
 function prepare_form_data_for_output($data) { return $data; }
@@ -117,6 +120,13 @@ function test_counter_sale_buyer_access_is_listed_for_the_buyer()
 			$out[$who] = pg_order_access_bought($user_id, "2026-12-24");
 		}
 		echo json_encode($out);');
+}
+
+function test_counter_sale_buyer_access_leaves_the_list_once_refunded()
+{
+	_csba_same(array(), '
+		$refunded = array(102 => array(102 => 1));
+		echo json_encode(pg_order_access_bought(2, "2026-12-24"));');
 }
 
 // The newest order that sold it, in a page's request and in a file's, where

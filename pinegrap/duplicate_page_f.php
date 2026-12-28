@@ -223,12 +223,15 @@ function duplicate_page($request) {
     // site past the draft's approval, experiment and bundle holds. A page
     // copied into the Drafts folder is a new version or a variant here, whose
     // caller writes its page_drafts row; the File Manager's paste refuses it.
+    // Under the Workspace's folder no page is made.
     require_once(PG_FUNCTIONS_DIR . '/includes/explorer/handle_items.php');
 
     $target_folder_id = (int) ($request['folder']['id'] ?? $page_folder);
 
-    if (pg_explorer_copy_page_refusal($page_folder, $target_folder_id, pg_page_draft_folder_id(false)) === 'draft') {
-        return error_response(pg_explorer_page_refusal_message('draft', $page_name));
+    $refusal = pg_explorer_copy_page_refusal($page_folder, $target_folder_id, pg_page_draft_folder_id(false), pg_page_folder_in_workspace($target_folder_id));
+
+    if (($refusal === 'draft') || ($refusal === 'workspace')) {
+        return error_response(pg_explorer_page_refusal_message($refusal, $page_name));
     }
 
     // if the user does not have access to create this type of page, then set the page type to standard

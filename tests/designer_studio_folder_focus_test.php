@@ -59,6 +59,7 @@ function _test_studio_focus_preview($folder, $body)
 		_test_studio_focus_function('_sdPreviewDocHtml') . _test_studio_focus_function('_sdPathFill') . _test_studio_focus_function('_sdSitePath')
 		. 'var canvasDarkTheme = false, location = { protocol: "https:", host: "example.test" }, window = { OUTPUT_PATH: ' . json_encode($folder) . ' };'
 		. 'function esc(s) { return String(s); } function _sdT(s) { return s; }'
+		. 'var _SD_OFFCANVAS_RESP = { pattern: /(?!)/, css: "" };'
 		. 'function _sdSetLookAttr(h) { return h; } function _sdThemeWornLook() { return ""; }'
 		. 'function _sdMetaTagsEffective() { return []; } function _sdMetaTagAttr() { return "name"; }'
 		. 'function _readAssetsFromFields() { return { cssFiles: [], jsFiles: [], gfFonts: [] }; }'

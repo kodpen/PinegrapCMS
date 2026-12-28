@@ -81,6 +81,7 @@ function test_classic_list_every_reader_asks_the_rule()
 		'get_form_view_directory_screen_content.php' => 1,
 		'get_page.php' => 2,
 		'get_sitemap_info.php' => 1,
+		'site_content.php' => 1,
 		'update_search_index.php' => 1,
 	);
 	$found = array();

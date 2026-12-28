@@ -90,6 +90,7 @@ function ws_ai_loop_sentence($which) { return "sentence " . $which; }
 function ws_request_step_ends($row) { return false; }
 function ws_request_still_runs($row) { return true; }
 function ws_content_rules_private_read($id, $read) { return false; }
+function ws_content_rules_told($row, &$state) { return null; }
 function ws_content_rules_hold(&$state, $name, $args, $step, $most) { return ""; }
 function ws_content_rules_answer_read($row, &$state, $name, $args, $result) {}
 function ws_ai_model() { return "stand-in"; }

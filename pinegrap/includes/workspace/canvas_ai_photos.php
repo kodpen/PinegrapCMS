@@ -544,10 +544,11 @@ function ws_canvas_ai_photo_search_refusal($error)
  * (ws_canvas_photo_queries()); q tells which words found the photos, for the
  * next page.
  *
- * @param array $args source, q, page
+ * @param array         $args source, q, page
+ * @param callable|null $told what is told of a record; ws_canvas_photo_answer()'s when left out
  * @return array source, q, page, more, photos; or error (and code: invalid, busy, down)
  */
-function ws_canvas_ai_photo_search($args)
+function ws_canvas_ai_photo_search($args, $told = null)
 {
     if (!ws_canvas_ai_photo_load()) {
         return array('error' => 'Free photos cannot be searched here.', 'code' => 'down');
@@ -577,7 +578,7 @@ function ws_canvas_ai_photo_search($args)
     $photos = array();
 
     foreach ($found['photos'] as $record) {
-        $photos[] = ws_canvas_photo_answer($checked['source'], $record);
+        $photos[] = $told ? call_user_func($told, $record) : ws_canvas_photo_answer($checked['source'], $record);
     }
 
     return array('source' => $checked['source'], 'q' => $found['q'], 'page' => $checked['page'], 'more' => (bool) $found['more'], 'photos' => $photos);

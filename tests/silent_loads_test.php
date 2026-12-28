@@ -83,3 +83,11 @@ function test_silent_loads_scan_offers_what_the_person_may_open()
 {
 	pg_assert_same(array(true, false), silent_loads_test_run('scan'));
 }
+
+// The Studio's look at a request already answered: its cards are still being
+// stored, so it waits. It was shown finished, without them.
+function test_silent_loads_studio_waits_for_the_cards()
+{
+	pg_assert_same(array('running', true), silent_loads_test_run('studio', (string) time()), 'the cards are being stored');
+	pg_assert_same(array('answered', false), silent_loads_test_run('studio', (string) (time() - 3600)), 'a mark left by a call that broke off');
+}

@@ -290,7 +290,7 @@ function test_page_type_pane_pages_carry_their_type()
 	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js'));
 	$script = <<<'JS'
 var opened = null, seen = [];
-function _pgAiMarksInit() {} function _sdTreeObjects() {} function _normalizeToggleableShowState() {}
+function _pgAiMarksInit() {} function _backfillIds() {} function _sdTreeObjects() {} function _normalizeToggleableShowState() {}
 function reindex() { return 0; } function createDefaultTree() { return {}; }
 function _pgTabsPersistActive() {} function _pgTabsInsertAfterActive(p) { opened = p; } function _pgTabsSwitch() {}
 function _sdT(s) { return s; } function esc(s) { return s; } function sdToast() {}

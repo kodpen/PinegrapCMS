@@ -139,6 +139,7 @@ pg_test_functions_define(array(
 	'includes/workspace/agent_queue.php'                 => array('ws_agent_brief'),
 	'includes/workspace/agent_wait.php'                  => array('ws_agent_waited_present', 'ws_agent_waited_start'),
 	'includes/workspace/agents.php'                      => array('ws_channel_agent_row'),
+	'includes/workspace/ai_files.php'                    => array('ws_ai_answer_length'),
 	'includes/workspace/ai.php'                          => array('ws_ai_briefing', 'ws_ai_channel_context', 'ws_ai_heard_text', 'ws_ai_loop_channel_told', 'ws_ai_test_site', 'ws_message_outside'),
 	'includes/workspace/assistant_talk_canvas.php'       => array('ws_talk_canvas_of'),
 	'includes/workspace/assistant_talk_canvas_notes.php' => array('ws_talk_canvas_notes_beside'),
@@ -187,6 +188,18 @@ function forward_told_run($ask)
 
 	$read('context', function () use ($viewer, $channel) {
 		return ws_ai_channel_context($viewer, $channel);
+	});
+	// The channels whose copies stand in what is told: of the whole read, and of
+	// the newest message alone, as a channel's short budget leaves the others out.
+	$read('context_from', function () use ($viewer, $channel) {
+		$whole = $rest = $decisions = array();
+		$short = array(9);
+		ws_ai_channel_context($viewer, $channel, 40, 800, 0, '', null, $whole);
+		ws_ai_channel_context($viewer, array('id' => 1, 'summary' => '', 'name' => 'sales') + $channel, 1, 400, 1000, '', null, $short);
+		ws_ai_channel_context($viewer, $channel, 40, 800, 0, '', '', $rest);
+		ws_ai_channel_context($viewer, $channel, 40, 800, 0, '', 'tasks', $decisions);
+
+		return array('whole' => $whole, 'short' => $short, 'rest' => $rest, 'tasks' => $decisions);
 	});
 	$read('recap', function () use ($viewer, $channel) {
 		return implode("\n", ws_recap_transcript($viewer, $channel, 0, 40, 20000));

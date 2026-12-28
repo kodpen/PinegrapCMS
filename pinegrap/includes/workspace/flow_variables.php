@@ -17,6 +17,10 @@
  * who may change the flow corrects a value, and each correction is a line of
  * the Site Log.
  *
+ * A text a run writes from private material keeps that mark with it, for the
+ * content rules (ws_flow_variable_private()): the row's num_value, which a
+ * text does not use, is 1. A number holds no words and is never marked.
+ *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
  * @copyright   2017–2026 Kodpen
@@ -435,6 +439,18 @@ function ws_flow_variable_read($flow_id, $name)
 }
 
 /**
+ * Whether a variable's stored value is a text a run wrote from private
+ * material (content_rules.php). Pure.
+ *
+ * @param array|null $row ws_flow_variables row
+ * @return bool
+ */
+function ws_flow_variable_private($row)
+{
+    return is_array($row) && ((string) ($row['kind'] ?? '') === 'text') && ((float) ($row['num_value'] ?? 0) > 0);
+}
+
+/**
  * Writes the variables a version just published declares
  * (ws_flow_variables_plan()): new ones at their start value, one whose kind
  * changed started again, one no longer declared deleted; the value of one
@@ -475,16 +491,17 @@ function ws_flow_variables_declare($flow_id, $graph)
 
 /**
  * Sets a flow's variable to a value of its kind, as a run's box or a
- * person's correction does.
+ * person's correction does. A text's private mark is written with it.
  *
  * @param int    $flow_id
  * @param string $name
  * @param mixed  $value
  * @param int    $by  the person, 0 for a run
  * @param int    $run the run, 0 for a person
+ * @param bool   $private the text comes from private material
  * @return array ok, error, row (as stored after the write)
  */
-function ws_flow_variable_set($flow_id, $name, $value, $by = 0, $run = 0)
+function ws_flow_variable_set($flow_id, $name, $value, $by = 0, $run = 0, $private = false)
 {
     $row = ws_flow_variable_row($flow_id, $name);
 
@@ -499,7 +516,7 @@ function ws_flow_variable_set($flow_id, $name, $value, $by = 0, $run = 0)
         return array('ok' => false, 'error' => 'bad_value', 'row' => $row);
     }
 
-    $written = db_q("UPDATE ws_flow_variables SET " . (($kind === 'number') ? 'num_value' : 'text_value') . " = ?, changed_at = ?, changed_by = ?, changed_run = ? WHERE flow_id = ? AND name = ? AND kind = ?",
+    $written = db_q("UPDATE ws_flow_variables SET " . (($kind === 'number') ? 'num_value' : 'num_value = ' . ($private ? 1 : 0) . ', text_value') . " = ?, changed_at = ?, changed_by = ?, changed_run = ? WHERE flow_id = ? AND name = ? AND kind = ?",
         array($value, time(), (int) $by, (int) $run, (int) $flow_id, (string) $name, $kind));
 
     return $written ? array('ok' => true, 'error' => '', 'row' => ws_flow_variable_row($flow_id, $name)) : array('ok' => false, 'error' => 'not_written', 'row' => $row);

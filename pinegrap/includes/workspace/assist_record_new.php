@@ -447,7 +447,8 @@ function ws_assist_rn_kinds($types)
 
 /**
  * May an assistant fill this field of a new record? The window of "New post"
- * draws no control for a time, or a date and time.
+ * draws no control for a time, a date and time, or a field that points at a
+ * record, a product or a page.
  *
  * @param array $field pg_rec_new_fields() row
  * @return bool
@@ -456,13 +457,14 @@ function ws_assist_rn_fills($field)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_fields.php');
 
-    return ((string) $field['control'] !== '') || ws_answer_is_date($field['type'] ?? '');
+    return ((string) $field['control'] !== '') || ws_answer_is_date($field['type'] ?? '') || ws_answer_points($field);
 }
 
 /**
  * The fields of a collection a new record's answers may fill, in the
  * form's order: those "New post" asks with a control (text, formatted
- * text, number, date, a choice of one answer), a time, a date and time.
+ * text, number, date, a choice of one answer), a time, a date and time, and
+ * the record, product or page a field points at.
  *
  * @param int $form the form's page id
  * @return array name => field (pg_rec_new_fields())
@@ -823,7 +825,7 @@ function ws_assist_rn_tool($changes, $which = 'record')
         'parameters'  => array('type' => 'object', 'properties' => (object) array(
             'type'    => array('type' => 'string', 'enum' => array_keys($kinds)),
             'form'    => array('type' => 'integer', 'description' => 'For record_new: the collection\'s form page id.'),
-            'answers' => array('type' => 'object', 'additionalProperties' => array('type' => 'string'), 'description' => 'For record_new: field name => answer.'),
+            'answers' => array('type' => 'object', 'additionalProperties' => array('type' => 'string'), 'description' => 'For record_new: field name => answer. A field that points at another record takes its name or reference code.'),
             'another' => array('type' => 'boolean', 'description' => 'record_new: true for one more record beside the one proposed, which stays; false puts this one in its place.'),
             'files'   => array('type' => 'object', 'description' => 'For record_new: upload field name => the id of a file already on the site, not an address or a name, or a picture made in this job (m1) or a photo {source, id}.'),
             'fields'  => array('type' => 'object', 'additionalProperties' => array('type' => 'string'), 'description' => 'For product_new: field => value; name (its Product ID / SKU, a code) is required, product_name is its Product Name, which customers see; images is a JSON list of file names already on the site, the main picture first; zone_ids is a JSON list of shipping zone ids, every zone when left out; options is a JSON list of {"attribute_id": n, "option_id": n}, one per attribute, or a row for each option of an attribute a product can have several of; market_prices is a JSON object of market id: minor units; compare_at_price is the "was" price in minor units; address is the last part of the page address. enabled: true only when the instruction asks for the product on sale: such a proposal always waits for a person.'),
@@ -1069,6 +1071,13 @@ function ws_assist_rn_tool_run($row, &$state, $name, $args)
 
     if ($new) {
         ws_assist_rn_left_keep((int) $job['id'], ws_assist_rn_left_key($ready['calls'][1]['value'] ?? array()), array_keys($ready['left']));
+    }
+
+    if (!empty($state['site_fields'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_article_fields.php');
+        ws_keeper_article_left_log($job, $state['site_fields']);
+        $out['note'] = trim('The site sets these itself, so your values were left out: ' . implode(', ', $state['site_fields']) . '. Do not say that you set them. ' . (string) ($out['note'] ?? ''));
+        unset($state['site_fields']);
     }
 
     if ($ready['left']) {

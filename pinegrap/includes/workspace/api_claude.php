@@ -1752,6 +1752,7 @@ function ws_api_claude_record_present($read)
         'can_now' => isset($read['can_now']) ? (object) $read['can_now'] : null,
         'order_number' => isset($read['order_number']) ? (string) $read['order_number'] : null,
         'amounts' => isset($read['amounts']) ? (object) $read['amounts'] : null,
+        'ship_by' => isset($read['ship_by']) ? (string) $read['ship_by'] : null,
         'repeats' => isset($read['repeats']) ? (string) $read['repeats'] : null,
         'note'   => (string) ($read['note'] ?? ''),
     );
@@ -1777,6 +1778,7 @@ function ws_api_claude_record_schema()
         // Of an order alone (ws_ai_record_order_told()); a cart has no number.
         'order_number' => 'string?',
         'amounts' => 'object?',
+        'ship_by' => 'string?',
         // Of a calendar event that repeats alone: its rule and its dates.
         'repeats' => 'string?',
         'note'   => 'string',

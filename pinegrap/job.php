@@ -708,7 +708,7 @@ if (
     // order counts its days from the restore, and a booking's deposit is paid
     // on arrival. An order invoiced outside Pinegrap has an invoice, as one
     // invoiced here does.
-    $cancel_facts = array('restores' => pg_audit_ready(), 'bookings' => pg_booking_deposit_ready(), 'outside' => pg_schema_has('orders', 'erp_invoiced_outside'), 'limit' => $cancel_limit);
+    $cancel_facts = array('restores' => pg_audit_ready(), 'bookings' => pg_booking_deposit_ready(), 'tickets' => pg_event_tickets_ready(), 'checkins' => pg_event_ticket_checkins_ready(), 'outside' => pg_schema_has('orders', 'erp_invoiced_outside'), 'limit' => $cancel_limit);
     $unpaid_orders = db_items(pg_offline_payment_cancel_sql($cancel_before_timestamp, pg_schema_has('orders', 'erp_on_account'), 50, pg_cod_event_on(), $cancel_facts));
 
     // Built again for the buyer's e-mail, in the order's language.
@@ -2244,9 +2244,9 @@ if (
     }
 
     // The first web address of new messages (includes/workspace/link_preview.php),
-    // a few a tick under the hourly cap; one small read when none waits. It
-    // needs nothing outside the part.
-    if (ws_enabled() && function_exists('ws_link_preview_due') && ws_link_preview_due()) {
+    // a few a tick under the hourly cap; one small read when none waits.
+    if (ws_enabled() && ws_link_preview_due()) {
+        require_once(dirname(__FILE__) . '/includes/workspace/bootstrap.php');
         ws_link_preview_run();
     }
 
@@ -2295,6 +2295,23 @@ if (ws_enabled() && pg_schema_has('ws_site_keepers') && db_value("SELECT id FROM
     require_once(dirname(__FILE__) . '/includes/workspace/bootstrap.php');
     require_once(dirname(__FILE__) . '/includes/workspace/site_keeper_look_after.php');
     ws_keeper_look_sweep(time());
+}
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
+
+pg_job_part('assistant_requests');
+try {
+// The requests of the site's own assistants nobody's screen carries on, a job
+// of a flow or of the Site keeper above all (includes/workspace/assist_carry.php):
+// at the very end of this tick, after the job it hands out. Left to the
+// Workspace's own scheduled job they stood until its turn came, and on a site
+// whose list does not name that job for good. Then what else only that job
+// did and a job cut off half-way waits for.
+if (defined('WORKSPACE_ENABLED') && WORKSPACE_ENABLED && pg_schema_has('ws_ai_requests')) {
+    require_once(dirname(__FILE__) . '/includes/workspace/assist_carry.php');
+    ws_requests_carry_later();
+    ws_carry_upkeep(time());
 }
 } catch (Throwable $pg_job_thrown) {
     pg_job_part_failed($pg_job_thrown);

@@ -154,11 +154,13 @@ function ws_keeper_made_title_read($type, $id)
  *               keeper published it by itself and a visitor can open it now),
  *               url ('' where a visitor cannot), run (0 for none), at,
  *               sources, unseen (why it could not be looked at, '' else),
- *               alone (no person approved it)
+ *               alone (no person approved it), photos (free ones on it that
+ *               nobody looked at, ws_keeper_photos_of())
  */
 function ws_keeper_made_item($change, $listed)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_look_after.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_photo.php');
     $kind = ws_keeper_look_kind($change);
     $type = ($kind === 'post') ? 'form' : 'page';
     $id = (int) $change['record_id'];
@@ -177,6 +179,7 @@ function ws_keeper_made_item($change, $listed)
         'sources' => ws_keeper_made_sources($config['read_addresses'] ?? null, $listed),
         'unseen'  => (($look['state'] ?? '') === 'unseen') ? (string) ($look['why'] ?? '') : '',
         'alone'   => ((string) $change['applied_by_kind'] === 'assist'),
+        'photos'  => (($url !== '') && ((string) $change['applied_by_kind'] === 'assist')) ? ws_keeper_photos_of($type, $id) : array(),
     );
 }
 
@@ -372,6 +375,12 @@ function ws_keeper_made_parts($items)
             $lines[] = lang('Sources') . ': ' . implode(', ', $one['sources']);
         }
 
+        $photos = array_slice($one['photos'] ?? array(), 0, 3);
+
+        if ($photos) {
+            $lines[] = (count($photos) === 1) ? lang('Its picture is a free photo no person has looked at yet. See whether it suits the site:') : lang('Its pictures are free photos no person has looked at yet. See whether they suit the site:');
+        }
+
         if ($one['url'] !== '') {
             $links[] = array('url' => $one['url'], 'text' => ($one['type'] === 'page') ? lang('Open the page on the site') : lang('Open the article on the site'));
         }
@@ -380,7 +389,7 @@ function ws_keeper_made_parts($items)
             $links[] = array('url' => ws_keeper_made_run_url($one['run']), 'text' => ($one['state'] === 'back') ? lang('See this run in the panel') : lang('See this run or undo it in the panel'));
         }
 
-        $parts[] = array('title' => ws_keeper_made_title($one), 'lines' => $lines, 'links' => $links);
+        $parts[] = array('title' => ws_keeper_made_title($one), 'lines' => $lines, 'links' => $links) + ($photos ? array('pictures' => $photos) : array());
     }
 
     return $parts;

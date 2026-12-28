@@ -3029,6 +3029,8 @@ function ws_flow_run_touch($run_id)
  * next try or for what that one asked. The tries before stay named with it.
  * A box let go because its run ended is held instead when the run stopped at
  * a box (flow_message_ceiling.php): Try again on that box goes on with it.
+ * A box that fails in a run about somebody who is gone ends the run as left
+ * (flow_run_gone.php).
  *
  * @param array  $step    ws_flow_run_steps row
  * @param string $from    the state it was in (running, waiting)
@@ -3047,6 +3049,15 @@ function ws_flow_step_settle($step, $from, $status, $outcome, $text, $data = arr
             ws_flow_step_hold($step, $from);
 
             return false;
+        }
+    }
+
+    if ($status === 'failed') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_run_gone.php');
+        $run = ws_flow_run((int) $step['run_id']);
+
+        if (is_array($run) && ws_flow_run_leave_gone($run)) {
+            return true;
         }
     }
 
@@ -3557,7 +3568,8 @@ function ws_flow_steps_recheck($looks, $deadline)
  * Carries out one box this request claimed, by its kind. A box of a run
  * cancelled meanwhile is let go; a run of a flow deleted meanwhile, which
  * nobody could see or cancel any more, is cancelled with its open boxes
- * before it opens anything; every box counts against the run's limit.
+ * before it opens anything; one about somebody who is gone ends as left
+ * (flow_run_gone.php); every box counts against the run's limit.
  *
  * @param array $step ws_flow_run_steps row, now running
  */
@@ -3575,6 +3587,12 @@ function ws_flow_step_run($step)
 
     if ($flow && ((string) $flow['status'] === 'binned')) {
         ws_flow_runs_cancel_ids(array((int) $run['id']), lang('Cancelled: the flow was deleted.'));
+        return;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_run_gone.php');
+
+    if (ws_flow_run_leave_gone($run)) {
         return;
     }
 

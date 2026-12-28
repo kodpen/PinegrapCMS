@@ -25038,16 +25038,18 @@ a.ws-chip-message:hover,
 }
 .ws-preview dl {
   display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
+  grid-template-columns: fit-content(40%) minmax(0, 1fr);
   gap: .15rem .75rem;
   margin: .35rem 0;
 }
 .ws-preview dt {
   font-weight: 600;
+  overflow-wrap: anywhere;
   color: var(--pg-fg-2);
 }
 .ws-preview dd {
   margin: 0;
+  overflow-wrap: anywhere;
 }
 /* The /create row card: a text column's box is one line high at rest and
    grows with its lines up to eight where the browser can, scrolling past
@@ -35471,6 +35473,11 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
     font-size: .95rem;
     line-height: 1.6;
 }
+/* The empty note says all it can do: its words run on over the lines,
+   where a one-line box cuts them. */
+.ws-rich.ws-nb-text.is-empty::before {
+  white-space: normal;
+}
 .ws-nb-claude {
     display: flex;
     align-items: center;
@@ -37434,13 +37441,17 @@ a.ws-form-card-head:hover span {
     font-weight: 400;
     color: var(--pg-fg-2);
 }
+/* A long label wraps within two fifths of the card, so the values of every
+   field keep the rest. */
 .ws-form-card-fields {
     display: grid;
-    grid-template-columns: minmax(6rem, max-content) 1fr;
+    grid-template-columns: fit-content(40%) minmax(0, 1fr);
     gap: .15rem .75rem;
     margin: 0;
 }
 .ws-form-card-fields dt {
+    min-width: 6rem;
+    overflow-wrap: anywhere;
     font-weight: 400;
     color: var(--pg-fg-2);
 }
@@ -50956,6 +50967,10 @@ button.pg-var-chip:focus-visible {
 .pg-install-body {
   display: grid;
   gap: 16px;
+}
+/* The settings' question on the Summary step keeps the installer's label size. */
+.pg-install-body legend.form-label {
+  font-size: var(--pg-text-2);
 }
 .pg-install-grid {
   display: grid;

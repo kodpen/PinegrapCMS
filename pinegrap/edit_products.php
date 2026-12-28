@@ -56,6 +56,11 @@ if (!$_POST) {
         $liveform->add_warning(h($bulk_gone_text));
     }
 
+    // Thousands of products take longer than a request is given: stopped half
+    // way, a price change would run twice on the first ones when repeated.
+    pg_time_limit(0);
+    pg_ignore_user_abort(true);
+
     // The shared readers of the price amount and the stock quantity.
     require_once(PG_FUNCTIONS_DIR . '/includes/explorer/handle_products_bulk.php');
 

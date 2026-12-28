@@ -19,6 +19,7 @@ module: install_first_day
 
 ## What does the Summary name?
 - Language, country with its currency and time zone, database, administrator and design; for a backup "Restored backup" with its folder instead of the design.
+- Under the rows a new site is asked for the problem report (`problem-report-at-install.md`).
 
 ## What else changed?
 - The screen's frame and its steps since ND4: `install-screen-frame.md`.

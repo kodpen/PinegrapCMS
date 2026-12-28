@@ -25,6 +25,18 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 define('WS_KEEPER_ASK_NAMES_MAX', 200);
 
 /**
+ * The forms whose records a widget includes in the translation.
+ *
+ * @return int[] the forms' page ids
+ */
+function ws_keeper_translated_forms()
+{
+    pg_tr_load();
+
+    return array_map('intval', pg_tr_record_forms());
+}
+
+/**
  * What a plan may choose from on this site, for one person and one
  * assistant: the areas with the highest level each may have, the tier 3
  * names, the kinds outside the areas, the events, the values an area or an
@@ -34,7 +46,7 @@ define('WS_KEEPER_ASK_NAMES_MAX', 200);
  * @param array      $viewer
  * @param string     $assistant ai or model:<id>
  * @param array|null $model     the model assistant's row, null for Pinegrap AI
- * @return array areas, tier3, tier3_site, after_web, alone, reads, events, forms, folders, languages, channels, mcp, search,
+ * @return array areas, tier3, tier3_site, after_web, alone, reads, events, forms, translated, folders, languages, channels, mcp, search,
  *               counts, run
  */
 function ws_keeper_lists($viewer, $assistant, $model)
@@ -121,6 +133,8 @@ function ws_keeper_lists($viewer, $assistant, $model)
         'reads'      => $reads,
         'events'     => $form['events'],
         'forms'      => $forms,
+        // The forms whose records a widget includes in the translation.
+        'translated' => ws_assist_tr_languages() ? ws_keeper_translated_forms() : array(),
         'folders'    => array_column(ws_assist_folders_offered($viewer), 'label', 'id'),
         'languages'  => array_column(ws_assist_tr_languages_offered(), 'label', 'code'),
         'channels'   => $form['channels'],
@@ -314,6 +328,12 @@ function ws_keeper_plan_cut_new($allowed, $plan, $holder)
                     return $entry['name'] !== $name;
                 }));
             }
+        }
+
+        // Who may not connect a service ticks none; a tick that stood stays.
+        foreach (array_diff($duty['services'], (array) ($holder['mcp'] ?? array()), $was ? $was['services'] : array()) as $id) {
+            $duty['services'] = array_values(array_diff($duty['services'], array($id)));
+            $duty['notes'][] = array('code' => 'right', 'about' => array_column($duty['mcp'], 'name', 'id')[$id]);
         }
 
         // What this person turned on reaches no further than their own rights.

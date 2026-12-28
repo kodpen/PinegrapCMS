@@ -373,6 +373,82 @@ function pg_return_kept_names(array $product_ids, $order_id)
 }
 
 /**
+ * The kept parts of a line as every text names them: the return invoice, the
+ * e-mails and My Account. Pure.
+ *
+ * @param array $parts list of units, name
+ * @return string "1 × Mug, 2 × Tea", '' for none; plain text
+ */
+function pg_return_kept_list(array $parts)
+{
+    return implode(', ', array_map(function ($part) {
+        return (int) $part['units'] . ' × ' . (string) $part['name'];
+    }, $parts));
+}
+
+/**
+ * Returns whose lines say what came back of a set. One read for the parts of
+ * any number of returns, and one for the names of a return with a kept part.
+ *
+ * @param array $returns rows with id, order_id and items (order_item_id)
+ * @return array the same rows, keys kept; a set staff have said something of
+ *               has parts (list of pg_return_stock_part_rows()), and where
+ *               the buyer kept some of it kept (list of product_id, units,
+ *               name) and kept_whole (nothing of it came back)
+ */
+function pg_return_rows_parts(array $returns)
+{
+    $rows = $returns ? pg_return_stock_part_rows(array_column($returns, 'id')) : array();
+
+    foreach ($returns as $key => $return) {
+        $of_return = $rows[(int) $return['id']] ?? array();
+        $kept = array();
+
+        foreach ($of_return as $item_id => $parts) {
+            $kept[$item_id] = array_filter($parts, function ($part) {
+                return $part['kept_quantity'] > 0;
+            });
+        }
+
+        $kept = array_filter($kept);
+        $names = $kept ? pg_return_kept_names(array_merge(...array_map('array_keys', array_values($kept))), $return['order_id']) : array();
+
+        foreach ($of_return ? (array) ($return['items'] ?? array()) : array() as $index => $item) {
+            $id = (int) $item['order_item_id'];
+
+            if (isset($of_return[$id])) {
+                $returns[$key]['items'][$index]['parts'] = array_values($of_return[$id]);
+            }
+
+            if (isset($kept[$id])) {
+                $returns[$key]['items'][$index]['kept_whole'] = pg_return_kept_whole($of_return[$id]);
+                $returns[$key]['items'][$index]['kept'] = array_values(array_map(function ($part) use ($names) {
+                    return array('product_id' => $part['product_id'], 'units' => $part['kept_quantity'], 'name' => $names[$part['product_id']]);
+                }, $kept[$id]));
+            }
+        }
+    }
+
+    return $returns;
+}
+
+/**
+ * A line's kept parts named in the language held at the moment, as its own
+ * name is (pg_tr_data_text()).
+ *
+ * @param array $line a line of pg_return_rows_parts()
+ * @return array the same line
+ */
+function pg_return_kept_translated(array $line)
+{
+    foreach ($line['kept'] ?? array() as $index => $part) {
+        $line['kept'][$index]['name'] = (string) pg_tr_data_text((string) $part['name']);
+    }
+
+    return $line;
+}
+
+/**
  * The share of each returned line the buyer kept, by value: 1 for a line of
  * which nothing came back.
  *

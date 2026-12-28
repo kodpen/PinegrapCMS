@@ -31,4 +31,4 @@ description: Which published posts of the site are no reading from outside for t
 
 Tests: `tests/site_keeper_site_text_test.php`, `tests/site_content_test.php`.
 
-Related: docs/memory/workspace/site-keeper-own-draft.md, docs/memory/workspace/site-content-reading.md, docs/memory/workspace/site-keeper-articles.md
+Related: docs/memory/workspace/site-keeper-reads-posts.md, docs/memory/workspace/site-keeper-own-draft.md, docs/memory/workspace/site-content-reading.md, docs/memory/workspace/site-keeper-articles.md

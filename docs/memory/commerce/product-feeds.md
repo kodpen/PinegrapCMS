@@ -8,7 +8,7 @@ description: Product feed builder (includes/fn/product_feeds.php, PR #561): whic
 - Tests: tests/product_feeds_test.php.
 
 ## Which products go in?
-- Enabled products in a group the shop's catalogs show: `pg_product_feed_catalog_roots()` takes the group of each legacy catalog page and each Catalog widget (0 = the top-level group) whose page is in a public folder, and `pg_product_feed_group_index()` walks enabled groups under them. Templates keep dues, exam, event and membership groups under the top group; without this scope they would be listed.
+- Enabled products in a group the shop's catalogs show: `pg_product_feed_catalog_roots()` takes the group of each legacy catalog page and each Catalog widget (0 = the top-level group) whose page is in a public folder, and `pg_product_feed_group_index()` walks enabled groups under them. Templates keep dues, exam, event and membership groups under the top group.
 - Left out, with a reason count in `skipped`: `no_address` (no address_name), `donation`, `recurring`, `no_price` (price ≤ 0), `not_in_catalog`, `excluded_group` (any of its groups under `excluded_group_ids`).
 - Whole-feed errors: `ecommerce_off`, `no_catalog`, `no_detail_page`, `detail_page_not_public`, `no_seller_name` (OpenAI), `no_market`, `unknown_format`.
 
@@ -24,8 +24,8 @@ description: Product feed builder (includes/fn/product_feeds.php, PR #561): whic
 - Before #747 the run read the requester's session: a manager's `?o=CODE` published the coded price until the next build.
 
 ## What differs per format?
-- OpenAI: needs title, brand, a JPEG/PNG image, price; `is_eligible_search` true and `is_eligible_checkout` always false until the storefront API exists; seller URL/privacy/terms only when given.
-- Google: brand optional; WebP/GIF images allowed; back order is `in_stock` (as in RSS); a pre-order: `book-launch-hunt.md`; `identifier_exists` "no" without GTIN and MPN; `product_type` = category trail.
+- OpenAI: title, brand, a JPEG/PNG image, price; `is_eligible_search` true and `is_eligible_checkout` always false until the storefront API exists; seller URL/privacy/terms only when given.
+- Google: brand optional; WebP/GIF images allowed; back order is `in_stock` (as in RSS); a pre-order: `book-launch-hunt.md`; `identifier_exists` "no" without GTIN and MPN; `product_type` = category trail; `unit-price-feeds.md`.
 
 ## How are files written?
-- JSONL: one object per line, unescaped Unicode and slashes, invalid UTF-8 substituted. CSV by hand (RFC 4180 quoting, no fputcsv escape rules); TSV with tabs and line breaks turned into spaces. Lists comma-joined with `%2C` inside URLs; `variant_dict` cast to an object so numeric labels stay an object. Only filled columns are written; an empty feed keeps the header.
+- JSONL: an object a line, unescaped Unicode and slashes, invalid UTF-8 substituted. CSV by hand (RFC 4180 quoting, no fputcsv escape rules); TSV with tabs and line breaks turned into spaces. Lists comma-joined with `%2C` inside URLs; `variant_dict` cast to an object so numeric labels stay an object. Only filled columns are written; an empty feed keeps the header.

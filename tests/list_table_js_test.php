@@ -272,6 +272,17 @@ JS
 	pg_assert_same(true, $result['condition'], 'the whole condition, exceptions or not');
 }
 
+function test_list_table_js_title_counts_the_rows_outside_a_page()
+{
+	$result = list_table_js_test_node('console.log(JSON.stringify([T.headTotal(2000, 2000, 4999), T.headTotal(12, 2000, 4999), T.headTotal(12, 12, 0)]));');
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array(6999, 12, 12), $result, 'the whole view, what a search found, a list printed whole');
+}
+
 function test_list_table_js_rows_drawn_before_their_count()
 {
 	$result = list_table_js_test_node(<<<'JS'

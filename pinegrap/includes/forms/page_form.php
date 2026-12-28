@@ -5233,7 +5233,7 @@ function pg_page_form_folder_errors($posted, $current = null)
     }
 
     if ($verdict === 'workspace') {
-        return array('folder' => lang('A page cannot be placed in the Workspace folder. Please select another folder.'));
+        return array('folder' => pg_page_workspace_text());
     }
 
     // Pages enter the Drafts folder only through the Page Design Studio,

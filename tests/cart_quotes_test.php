@@ -497,3 +497,96 @@ function test_cart_quote_list_says_what_an_open_quote_can_no_longer_sell()
 	pg_assert_contains("'product_id' => (int) \$line['product_id']", pg_test_function_source('pg_cart_quote_panel_rows'), 'the rows name their products');
 	pg_assert_contains('pg_cart_quote_unorderable_text(', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_cart_quotes.php'), 'the list says it');
 }
+
+function test_cart_quote_filled_cart_is_known_to_the_visit_too()
+{
+	$quote = array('id' => '7', 'order_id' => '31');
+
+	pg_assert_true(pg_cart_quote_filled_cart($quote, 31, array()), 'the cart the quote remembers');
+	pg_assert_true(!pg_cart_quote_filled_cart($quote, 30, array()), 'a cart it never filled');
+	pg_assert_true(pg_cart_quote_filled_cart($quote, 30, array(7)), 'the first cart, after the link filled another browser\'s');
+	pg_assert_true(!pg_cart_quote_filled_cart(array('id' => '7', 'order_id' => '0'), 0, array()), 'no cart yet');
+}
+
+function test_cart_quote_visit_keeps_the_quotes_of_each_cart()
+{
+	$before = $_SESSION ?? null;
+	$_SESSION = array();
+
+	pg_assert_same(array(), pg_cart_quote_visit_ids(30));
+
+	pg_cart_quote_visit_keep(30, 7);
+	pg_cart_quote_visit_keep(30, 7);
+	pg_cart_quote_visit_keep(30, 9);
+	pg_cart_quote_visit_keep(0, 5);
+
+	pg_assert_same(array(7, 9), pg_cart_quote_visit_ids(30));
+	pg_assert_same(array(), pg_cart_quote_visit_ids(31));
+	pg_assert_same(array(), pg_cart_quote_visit_ids(0));
+
+	if ($before === null) {
+		unset($_SESSION);
+	} else {
+		$_SESSION = $before;
+	}
+}
+
+function test_cart_quote_visit_settles_an_order_a_payment_message_completed()
+{
+	$init = file_get_contents(PG_FUNCTIONS_DIR . '/init.php');
+	$leaves = strpos($init, "if (!\$order or \$order['status'] != 'incomplete')");
+
+	pg_assert_true($leaves !== false, 'init.php takes an ordered cart out of the visit');
+	pg_assert_true(strpos(substr($init, $leaves, 200), 'pg_cart_quote_visit_ordered(') !== false, 'after the visit\'s quotes are marked');
+}
+
+function test_cart_quote_is_ordered_only_with_one_of_its_products()
+{
+	$lines = array(array('product_id' => '43', 'quantity' => '1'), array('product_id' => '45', 'quantity' => '2'));
+
+	pg_assert_true(pg_cart_quote_bought($lines, array('45', '70')), 'one of them among others');
+	pg_assert_true(!pg_cart_quote_bought($lines, array('70')), 'only something else');
+	pg_assert_true(!pg_cart_quote_bought($lines, array()), 'an order with no line');
+	pg_assert_contains('pg_cart_quote_bought(', pg_test_function_source('pg_cart_quote_order_completed'), 'the completion asks');
+}
+
+function test_cart_quote_says_a_quantity_it_cuts()
+{
+	$lines = array(array('product_id' => 42, 'quantity' => 5), array('product_id' => 45, 'quantity' => 1));
+	$few = cart_quotes_test_product(array('inventory' => '1', 'inventory_quantity' => '3', 'name' => 'CGB', 'short_description' => 'Basket'));
+	$any = cart_quotes_test_product(array('name' => '543', 'short_description' => 'Case'));
+	$plan = pg_cart_quote_plan($lines, array(42 => $few, 45 => $any));
+
+	pg_assert_same(array(42 => 5), $plan['cut'], 'the line and what was asked');
+	pg_assert_same(array(), pg_cart_quote_plan($lines, array(42 => $any, 45 => $any))['cut'], 'none cut');
+	pg_assert_same('Basket: only 3 of 5 pieces can be ordered now.', pg_cart_quote_unorderable_text($lines, array(42 => $few, 45 => $any)), 'the list');
+	pg_assert_same('1 of 2 products cannot be ordered now. Basket: only 3 of 5 pieces can be ordered now.', pg_cart_quote_unorderable_text($lines, array(42 => $few)), 'beside one left out');
+	pg_assert_same('Only 3 of 5 pieces can be ordered now.', pg_cart_quote_cut_text(3, 5), 'the link page, beside the name');
+	pg_assert_contains('pg_cart_quote_cut_text(', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/cart_quote.php'), 'the page says it');
+}
+
+function test_cart_quote_says_when_its_order_no_longer_stands()
+{
+	pg_assert_same('This cart quote has already been ordered.', pg_cart_quote_ordered_text(array('order_cancelled' => false)));
+	pg_assert_contains('was cancelled', pg_cart_quote_ordered_text(array('order_cancelled' => true)), 'the link page');
+	pg_assert_same('', pg_cart_quote_order_gone_text('complete'));
+	pg_assert_same('', pg_cart_quote_order_gone_text('exported'));
+	pg_assert_same('The order was cancelled.', pg_cart_quote_order_gone_text('cancelled'));
+	pg_assert_same('The order was deleted.', pg_cart_quote_order_gone_text(null));
+
+	pg_assert_contains('pg_cart_quote_ordered_text(', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/cart_quote.php'), 'the page asks');
+	pg_assert_contains('pg_cart_quote_order_gone_text(', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_cart_quotes.php'), 'the list asks');
+}
+
+function test_cart_quote_link_is_shown_with_a_copy_button()
+{
+	$url = 'https://shop.example/cart_quote.php?t=' . str_repeat('a', 43);
+	$html = pg_cart_quote_link_html($url);
+
+	pg_assert_contains('data-pg-copy-source="cart_quote_link" data-pg-copy-field', $html, 'the button copies the box');
+	pg_assert_same(1, substr_count($html, $url), 'the address stands in the box marked as a secret alone');
+
+	foreach (array('add_cart_quote.php', 'view_cart_quotes.php') as $file) {
+		pg_assert_contains('pg_cart_quote_link_html(', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file), $file);
+	}
+}

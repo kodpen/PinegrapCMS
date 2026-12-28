@@ -466,21 +466,77 @@ function test_assistant_screen_reader_icon_with_a_label()
 	pg_assert_same(array('yes' => 'Yes', 'none' => 'A'), $got);
 }
 
-// A long table says which rows are read, and that the rest stand on the screen too.
+// A table of $count rows for assistant_screen_reader_test_read(); $row is
+// JavaScript that answers row i: array(attributes, cells).
+function assistant_screen_reader_test_table($count, $row)
+{
+	return '(function () { var rows = []; for (var i = 1; i <= ' . (int) $count . '; i++) { var of = ' . $row . '; var made = el("tr", of[0], of[1].map(function (cell) { return el("td", cell[0], [cell[1]]); })); made.cells = made.childNodes; rows.push(made); }'
+		. ' var table = el("table", {}, rows); table.rows = table.childNodes; return table; })()';
+}
+
+// A long table gives its first 50 rows in full and the others by the
+// record's id and name, wherever the list's name column stands.
 function test_assistant_screen_reader_long_table()
 {
-	$got = assistant_screen_reader_test_read('(function () { var rows = []; for (var i = 1; i <= 100; i++) { var made = el("tr", {}, [el("td", {}, ["Mug " + i])]); made.cells = made.childNodes; rows.push(made); }'
-		. ' var table = el("table", {}, rows); table.rows = table.childNodes; return table; })()');
+	$got = assistant_screen_reader_test_read(assistant_screen_reader_test_table(100, '[{"data-pg-id": 200 + i, "data-pg-ref-label": "SKU" + i}, [[{"data-pg-col": "id"}, "SKU" + i], [{"data-pg-col": "image"}, "No image"], [{"data-pg-col": "seo"}, "19"], [{"data-pg-col": "short_description"}, "Mug " + i], [{"data-pg-col": "price"}, "$5"]]]'));
 
 	if ($got === null) {
 		pg_assert_true(true, 'node is not available');
 		return;
 	}
 
-	pg_assert_same('Table (100 rows shown, the first 50 read here)', $got[1]);
-	pg_assert_same('Row: Mug 50', $got[51]);
-	pg_assert_same('Rows not read: 50 more rows stand on the screen below these, so a record missing above may still be on it', $got[52]);
-	pg_assert_same(53, count($got));
+	pg_assert_same('Table (100 rows shown, the first 50 in full here, the others by id and name alone)', $got[1]);
+	pg_assert_same('Row: SKU50 | No image | 19 | Mug 50 | $5', $got[51]);
+	pg_assert_same('Row by name: 251 | SKU51 | Mug 51', $got[52]);
+	pg_assert_same('Row by name: 300 | SKU100 | Mug 100', $got[101]);
+	pg_assert_same(102, count($got), 'no row is left out');
+}
+
+// A secret cell says nothing in a short line either, though the row's label
+// holds it; a label drawn in no name column is added; a table without the
+// list's marks tells its first two cells.
+function test_assistant_screen_reader_long_table_names()
+{
+	$read = function ($row) {
+		$got = assistant_screen_reader_test_read(assistant_screen_reader_test_table(51, $row));
+
+		return ($got === null) ? null : ($got[52] ?? $got);
+	};
+	$secret = $read('[{"data-pg-id": i, "data-pg-ref-label": "KEY-77"}, [[{"data-pg-col": "code", "data-pg-secret": ""}, "KEY-77"], [{"data-pg-col": "name"}, "Ada"]]]');
+
+	if ($secret === null) {
+		pg_assert_true(true, 'node is not available');
+		return;
+	}
+
+	pg_assert_same('Row by name: 51 | (not read) | Ada', $secret);
+	pg_assert_same('Row by name: 51 | Contact form | REF51', $read('[{"data-pg-id": i, "data-pg-ref-label": "REF" + i}, [[{"data-pg-col": "custom_form"}, "Contact form"], [{"data-pg-col": "reference_code"}, "REF" + i], [{"data-pg-col": "status"}, "Complete"]]]'));
+	pg_assert_same('Row by name: 51 | Ada', $read('[{"data-pg-id": i, "data-pg-ref-label": "Not drawn"}, [[{"data-pg-col": "name"}, "Ada"], [{"data-pg-col": "role"}, "User"]]]'));
+	pg_assert_same('Row by name: Mug 51 | 7', $read('[{}, [[{}, "Mug " + i], [{}, "7"], [{}, "$5"]]]'));
+}
+
+// The short lines take the room the rest of the screen leaves; the rows
+// without room are counted, and nothing else goes for them.
+function test_assistant_screen_reader_long_table_room()
+{
+	$row = '[{"data-pg-id": i}, [[{"data-pg-col": "name"}, "Mug " + i + " " + "x".repeat(40)], [{}, "y".repeat(110)]]]';
+	$got = assistant_screen_reader_test_read(assistant_screen_reader_test_table(3000, $row) . ', el("p", {}, ["Total $900"]), el("button", {}, ["Save"])');
+
+	if ($got === null) {
+		pg_assert_true(true, 'node is not available');
+		return;
+	}
+
+	$named = count(preg_grep('/^Row by name: /', $got));
+
+	pg_assert_true($named > 20, 'some rows by name: ' . $named);
+	pg_assert_same(50, count(preg_grep('/^Row: /', $got)));
+	pg_assert_same(array('Rows not read: ' . (2950 - $named) . ' more rows stand on the screen below these, so a record missing above may still be on it'), array_values(preg_grep('/^Rows not read: /', $got)));
+	pg_assert_same(array('Text: Total $900', 'Button: Save'), array_slice($got, -2), 'the screen below the table is told');
+	pg_assert_true(mb_strlen(implode("\n", $got)) <= 12000 - 16);
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_screen_view.php');
+	pg_assert_same(implode("\n", $got), ws_talk_screen_view_clean(implode("\n", $got)), 'the server leaves nothing out');
 }
 
 // A button drawn twice for two widths is told once; two equal rows of a

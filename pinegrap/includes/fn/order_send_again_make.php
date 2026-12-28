@@ -109,12 +109,13 @@ function pg_order_send_again_write($order_id, array $checked, array $changed, ar
  *               and only the check was asked for), order_id (0 when none was
  *               made), before (an order made since the form was opened, 0),
  *               mailed (bool), lines (checked: product_id, quantity),
- *               address_changed (bool)
+ *               address_changed (bool), short (of an order that was made: the
+ *               products the stock did not cover, pg_order_send_again_short())
  */
 function pg_order_send_again_make(array $order, array $sent, $only_check = false)
 {
     $order_id = (int) $order['id'];
-    $out = array('errors' => array(), 'code' => '', 'order_id' => 0, 'before' => 0, 'mailed' => false, 'lines' => array(), 'address_changed' => false);
+    $out = array('errors' => array(), 'code' => '', 'order_id' => 0, 'before' => 0, 'mailed' => false, 'lines' => array(), 'address_changed' => false, 'short' => array());
 
     if (!pg_order_send_again_lock($order_id, true)) {
         $out['code'] = 'busy';
@@ -167,8 +168,12 @@ function pg_order_send_again_make(array $order, array $sent, $only_check = false
 
         $out['address_changed'] = (bool) $address['changed'];
 
+        $wanted = array();
+
         foreach ($checked['lines'] as $line) {
-            $out['lines'][] = array('product_id' => (int) $deliveries[$checked['ship_to_id']]['lines'][$line['order_item_id']]['product_id'], 'quantity' => $line['quantity']);
+            $item = $deliveries[$checked['ship_to_id']]['lines'][$line['order_item_id']];
+            $out['lines'][] = array('product_id' => (int) $item['product_id'], 'quantity' => $line['quantity']);
+            $wanted[] = array('quantity' => $line['quantity'], 'parts' => $item['stock_parts'] ?? array());
         }
 
         if ($only_check) {
@@ -187,6 +192,7 @@ function pg_order_send_again_make(array $order, array $sent, $only_check = false
         }
 
         $out['order_id'] = $new_id;
+        $out['short'] = pg_order_send_again_short($wanted);
     } finally {
         pg_order_send_again_lock($order_id, false);
     }
