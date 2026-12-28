@@ -337,13 +337,8 @@ function local_sale_zone_rate()
 
     if ($zone_rate === null) {
         // The store's zone, its state included where the zones are drawn by
-        // state; the country's zone when the ERP is off. The ERP is asked
-        // first so every request of a sale answers the same way.
-        if (local_sale_erp_on() && function_exists('erp_store_zone_rate')) {
-            $zone_rate = erp_store_zone_rate();
-        } else {
-            $zone_rate = function_exists('get_default_tax_rate') ? get_default_tax_rate() : false;
-        }
+        // state, whether the ERP is on or off.
+        $zone_rate = get_default_tax_rate();
     }
 
     return $zone_rate;
