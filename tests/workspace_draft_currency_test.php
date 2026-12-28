@@ -177,11 +177,47 @@ function test_draft_currency_hundredth()
 		$ask = function ($price) use ($one) {
 			return draft_currency_test_run(array('do' => 'flow', 'one' => $one, 'request' => 'Her sabah fiyatı 31 dolar yap', 'args' => array('boxes' => array(array('id' => 'set', 'kind' => 'change', 'settings' => array('record' => 'product', 'action' => 'update', 'id' => 3, 'fields' => array('price' => $price)))))));
 		};
-		pg_assert_contains('a hundredth of it', $ask(31)['answer']['error'] ?? '');
+		pg_assert_contains('send 3100', $ask(31)['answer']['error'] ?? '');
 		pg_assert_same(3100, $ask(3100)['draft']['data']['graph']['nodes'][0]['config']['fields']['price'] ?? null);
 	}
 
 	// A code the call was not offered is left alone in a shop with one.
 	$run = draft_currency_test_run(array('do' => 'flow', 'one' => true, 'request' => 'x', 'args' => array('currency' => 'TRY', 'boxes' => array(draft_currency_test_sales('100')))));
 	pg_assert_same('100', $run['draft']['data']['graph']['nodes'][0]['config']['rule']['value'] ?? null);
+}
+
+/** "400 TL" in a flow of a shop in dollars: a price in hundredths, a condition in whole units. */
+function test_draft_currency_hundredth_units()
+{
+	$price = function ($value, $id = 'set') {
+		return array('id' => $id, 'kind' => 'change', 'settings' => array('record' => 'product', 'action' => 'update', 'id' => 3, 'fields' => array('price' => $value)));
+	};
+	$ask = function ($request, $boxes, $currency = 'TRY') {
+		$run = draft_currency_test_run(array('do' => 'flow', 'request' => $request, 'args' => array('currency' => $currency, 'boxes' => $boxes)));
+
+		return isset($run['answer']['error']) ? $run['answer']['error'] : array_column($run['draft']['data']['graph']['nodes'], 'config', 'id');
+	};
+	$morning = 'PG-TEST-MUG ürününün fiyatını 5 Ocak 2027 sabah 9\'da 400 TL yapan bir akış hazırla.';
+
+	foreach (array(400, '400') as $value) {
+		pg_assert_contains('send 40000', (string) json_encode($ask($morning, array($price($value)))), 'the value to send is named');
+	}
+
+	pg_assert_contains('40000', (string) json_encode($ask($morning, array($price(400)), '')), 'without the currency too');
+	pg_assert_same(775, $ask($morning, array($price(40000)))['set']['fields']['price'] ?? null, 'the right one is converted');
+
+	$over = 'Sipariş toplamı 5.000 TL yi geçerse fiyatı 400 TL yap';
+	pg_assert_contains('set.price', (string) json_encode($ask($over, array(draft_currency_test_sales('5000'), $price(400)))));
+	$made = $ask($over, array(draft_currency_test_sales('5000'), $price(40000)));
+	pg_assert_same(array('96.89', 775), array($made['check']['rule']['value'] ?? null, $made['set']['fields']['price'] ?? null), 'a condition in whole units passes');
+	pg_assert_same(1400, $ask('fiyatı 14 dolar yap', array($price(1400)), '')['set']['fields']['price'] ?? null);
+
+	// A sum another box holds rightly says nothing for this one.
+	pg_assert_contains('send 40000', (string) json_encode($ask('Satış 400 TL yi geçerse fiyatı 400 TL yap', array(draft_currency_test_sales('400'), $price(400)))));
+	pg_assert_contains('send 40000', (string) json_encode($ask('Sabah 400 TL yap, akşam 400 TL yap', array($price(40000), $price(400, 'evening')))));
+
+	// A setting in whole units is told in them.
+	$told = (string) json_encode($ask('Satış 400 TL yi geçerse yaz', array(draft_currency_test_sales('4'))));
+	pg_assert_contains('whole units: send 400.', $told);
+	pg_assert_true(strpos($told, '40000') === false);
 }

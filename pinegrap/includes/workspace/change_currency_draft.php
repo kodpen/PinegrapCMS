@@ -94,7 +94,7 @@ function ws_change_currency_boxes($boxes, $sent, $graph = array())
                 return $value;
             }
 
-            $out['amounts'][] = array('minor' => abs($minor), 'own' => $base, 'said' => $code, 'converts' => true, 'field' => $id, 'mend' => ws_change_currency_box_mend());
+            $out['amounts'][] = array('minor' => abs($minor), 'own' => $base, 'said' => $code, 'converts' => true, 'field' => $id, 'box' => $id, 'whole' => $scale === 100, 'mend' => ws_change_currency_box_mend());
 
             if (($code === '') || ($code === $base)) {
                 return $value;
@@ -115,7 +115,7 @@ function ws_change_currency_boxes($boxes, $sent, $graph = array())
         // Fields a change card has as well: read and converted as there.
         $fields = function ($type, $action, $record_id, $fields, $id_of) use ($id, $code, &$out) {
             foreach (ws_change_currency_amounts(array(array('type' => $type, 'action' => $action, 'id' => $record_id, 'fields' => $fields, 'currency' => $code))) as $amount) {
-                $out['amounts'][] = array('field' => $id . '.' . $amount['field'], 'mend' => $amount['converts'] ? ws_change_currency_box_mend() : '') + $amount;
+                $out['amounts'][] = array('field' => $id . '.' . $amount['field'], 'box' => $id, 'mend' => $amount['converts'] ? ws_change_currency_box_mend() : '') + $amount;
             }
 
             $record = ($id_of && is_scalar($record_id) && ctype_digit((string) $record_id) && ((int) $record_id > 0)) ? ws_change_record($type, (int) $record_id) : null;
@@ -361,7 +361,7 @@ function ws_change_currency_metric($condition, $sent, $metrics)
     $base = pg_shop_currency_code();
     $minor = (int) $condition['value'];
     $code = !ws_change_currency_many() ? '' : (string) (ws_change_currency_said(is_scalar($sent) ? $sent : '', array('value'))['value'] ?? '');
-    $out['amounts'][] = array('minor' => abs($minor), 'own' => $base, 'said' => $code, 'converts' => true, 'field' => (string) $condition['metric'],
+    $out['amounts'][] = array('minor' => abs($minor), 'own' => $base, 'said' => $code, 'converts' => true, 'field' => (string) $condition['metric'], 'whole' => true,
         'mend' => ' Call propose_scheduled_action again with the figure and its currency in the sentence exactly as the person wrote them; the site converts it. Where it is not clear which currency they mean, ask them and propose nothing yet.');
 
     if (($code === '') || ($code === $base)) {

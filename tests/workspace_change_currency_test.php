@@ -258,10 +258,10 @@ function test_change_currency_hundredth()
 	pg_assert_same('', $ask('fiyatı 400 TL yap, dolar olarak', 400, $many, 'USD'));
 
 	// A box of a drafted flow has its own unit.
-	$box = ws_change_currency_unsaid(array(array('minor' => 400, 'own' => 'USD', 'said' => '', 'converts' => true, 'field' => 'check', 'mend' => ' Box words.')), 'satış 400 doları geçerse', function () {
+	$box = ws_change_currency_unsaid(array(array('minor' => 400, 'own' => 'USD', 'said' => '', 'converts' => true, 'field' => 'check', 'whole' => true, 'mend' => ' Box words.')), 'satış 400 doları geçerse', function () {
 		return array();
 	}, $one);
-	pg_assert_contains('in the unit the setting takes', $box);
+	pg_assert_contains('whole units: send 400.', $box);
 	pg_assert_true(strpos($box, 'send 40000') === false, 'a setting in whole units takes no hundredths');
 }
 

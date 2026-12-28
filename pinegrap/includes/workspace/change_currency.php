@@ -850,8 +850,8 @@ function ws_change_currency_plain($text)
 
 /**
  * The sum of the person's line an amount is a hundredth of, null for none:
- * the amount itself is nowhere in the line, and no other amount of the call
- * is that sum. Pure.
+ * the amount itself is nowhere in the line, and no other amount of the same
+ * change, or of the same box of a flow, is that sum. Pure.
  *
  * @param array   $amount  one of $amounts
  * @param array[] $amounts ws_change_currency_amounts()
@@ -863,6 +863,9 @@ function ws_change_currency_plain($text)
 function ws_change_currency_hundredth($amount, $amounts, $code, $named, $plain)
 {
     $minor = (int) $amount['minor'];
+    $beside = array_column(array_filter($amounts, function ($other) use ($amount) {
+        return ($other['box'] ?? '') === ($amount['box'] ?? '');
+    }), 'minor');
 
     if ($plain['shares'] || $plain['spelled'] || in_array($minor, array_merge($plain['small'], ...array_column($named['figures'], 'minors')), true)) {
         return null;
@@ -870,7 +873,7 @@ function ws_change_currency_hundredth($amount, $amounts, $code, $named, $plain)
 
     foreach (array_merge($named['figures'], $plain['sums']) as $figure) {
         if (in_array($minor * 100, $figure['minors'], true) && (($code === '') || !isset($figure['codes']) || in_array($code, $figure['codes'], true))
-            && !array_intersect($figure['minors'], array_column($amounts, 'minor'))) {
+            && !array_intersect($figure['minors'], $beside)) {
             return $figure;
         }
     }
@@ -984,7 +987,9 @@ function ws_change_currency_amounts($changes)
  * shop with one currency only the last is asked. Pure.
  *
  * @param array[]  $amounts    ws_change_currency_amounts(); mend: what to do
- *                              instead, where the call is no change card's
+ *                              instead, where the call is no change card's;
+ *                              box: the box of a flow it stands in; whole:
+ *                              its setting takes whole units, no hundredths
  * @param string   $request    the person's line
  * @param callable $before     gives their earlier lines, the newest first:
  *                             asked only when the line names no currency
@@ -1029,8 +1034,10 @@ function ws_change_currency_unsaid($amounts, $request, $before, $currencies)
         $sum = ($wrote === '') ? ws_change_currency_hundredth($amount, $amounts, $code, $named, $plain) : null;
 
         if ($sum !== null) {
-            return $amount['field'] . ': the person wrote "' . $sum['text'] . '", and this call sets a hundredth of it.' . (!empty($amount['mend'])
-                ? ' Give the figure as they wrote it, in the unit the setting takes.'
+            return $amount['field'] . ': the person wrote "' . $sum['text'] . '", and this call sets a hundredth of it.' . (!empty($amount['whole'])
+                ? ' This setting takes whole units: send ' . implode(' or ', array_map(function ($minor) {
+                    return $minor / 100;
+                }, $sum['minors'])) . '.'
                 : ' An amount is a whole number of hundredths, in every currency: send ' . implode(' or ', $sum['minors']) . '.')
                 . ' If they do mean the smaller sum, ask them to write it.';
         }
@@ -1045,7 +1052,7 @@ function ws_change_currency_unsaid($amounts, $request, $before, $currencies)
 
         foreach (($amount['said'] === '') ? $codes : array() as $said) {
             if (!in_array($amount['own'], $said, true)) {
-                $sum = ($amount['converts'] && empty($amount['mend'])) ? ws_change_currency_hundredth($amount, $amounts, '', $named, $plain) : null;
+                $sum = ($amount['converts'] && empty($amount['whole'])) ? ws_change_currency_hundredth($amount, $amounts, '', $named, $plain) : null;
 
                 return $amount['field'] . ': amounts here are in ' . $amount['own'] . ', and the person named ' . implode(' or ', $said) . '. Say in currency which one this figure is in.' . $mend
                     . (($sum !== null) ? ' As hundredths "' . $sum['text'] . '" is ' . implode(' or ', $sum['minors']) . '.' : '');

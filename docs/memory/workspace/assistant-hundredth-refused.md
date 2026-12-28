@@ -5,7 +5,7 @@ module: order_currency
 ---
 
 ## What is refused?
-- An amount whose hundredfold is a sum of the person's line, while the amount itself is nowhere in it. The refusal names the value: `the person wrote "400 TL" … send 40000`. In a drafted flow's box it says to give the figure in the setting's own unit.
+- An amount whose hundredfold is a sum of the person's line, while the amount itself is nowhere in it. The refusal names the value: `the person wrote "400 TL" … send 40000`. A flow's condition takes whole units and is told `send 400`, a "Change a record" box hundredths and is told `send 40000` (#22401: "400 TL" became $0.08 in a drafted flow).
 - `ws_change_currency_hundredth()`, asked by `ws_change_currency_unsaid()` for every door of `assistant-card-currency.md`. Before, 31 for "31 dolar" was a card of $0.31, and a flow's box at "Applies" wrote it at once (#22318, #22350).
 
 ## In which shops?
@@ -19,7 +19,7 @@ module: order_currency
 ## What passes although a hundredfold stands in the line?
 - The line holds the small figure too, in any form: "4 TL", "0,31", "31 sent", "400 dolarlık ürünü 4 yap", in words ("dört lira").
 - 1 or 99 per cent, or a total over 100 pieces: the hundredth is what was asked.
-- The person's sum is set by another amount of the same call: the small one came along from the record.
+- The person's sum is set by another amount of the same change, or of the same box of a flow: the small one came along from the record.
 - An amount the call says is in another currency than the figure's.
 
 ## Can a rightful amount still be refused?
@@ -27,7 +27,7 @@ module: order_currency
 
 ## What is not caught?
 - A bare figure with no price word before it ("31 olsun", "sell it for 31", "make it 31"), and a sum named only in an earlier line ("evet").
-- A sum that is wrong by another factor, and a wrong one beside the right one in the same call.
+- A sum that is wrong by another factor, and a wrong one beside the right one in the same change or box.
 
 ## What is a flow's job held against?
 - Its instruction as filled (`$state['request']`, `ws_assist_start()`), and the answer or reply it goes on from (`note_text` of its request).
