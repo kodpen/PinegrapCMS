@@ -600,6 +600,50 @@ function pg_session_store_failed()
 }
 
 /**
+ * The name a visitor's page is kept under by its scripts: a keyed digest of
+ * the signed-in account, never its number; '' signed out or on a site without
+ * a key of its own. The page gets it with a script's first answer and never in
+ * its HTML, so a page from the page cache carries none.
+ *
+ * @param int         $user_id
+ * @param string|null $key     pg_encryption_key_own() when null
+ * @return string 64 hex or ''
+ */
+function pg_page_person($user_id, $key = null)
+{
+    $key = ($key === null) ? pg_encryption_key_own() : (string) $key;
+
+    return (((int) $user_id > 0) && ($key !== '')) ? hash_hmac('sha256', 'page-person:' . (int) $user_id, $key) : '';
+}
+
+/**
+ * Whether a script asks for a form token from a page of another account than
+ * the one signed in now. The name is only compared, never read as who acts;
+ * a page that names nobody, and a visitor signed out meanwhile, pass.
+ *
+ * @param mixed       $given   the name as sent
+ * @param int         $user_id the signed-in account, 0 for none
+ * @param string|null $key     pg_encryption_key_own() when null
+ * @return bool
+ */
+function pg_page_person_other($given, $user_id, $key = null)
+{
+    $person = pg_page_person($user_id, $key);
+
+    return is_string($given) && ($given !== '') && ($person !== '') && !hash_equals($person, $given);
+}
+
+/**
+ * The sentence for a request of a page another account opened. Plain text.
+ *
+ * @return string
+ */
+function pg_page_person_message()
+{
+    return lang('This page was opened by another account than the one signed in now, so this was not done. What you typed stays on this page: sign in with the account that opened it in a new tab, come back here and try again.');
+}
+
+/**
  * The sentence for a request refused because its token does not match the
  * session: that the server could not keep the session, where that is so; that
  * cookies are needed where the browser sent none, since a reload changes
