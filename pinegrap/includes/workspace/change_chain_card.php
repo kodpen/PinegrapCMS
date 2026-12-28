@@ -47,6 +47,8 @@ function ws_change_chain_made($row)
     // makes a record of another kind (a quote its invoice) holds its own
     // record's number, which names some other record of that kind.
     if ((string) (ws_change_types()[(string) $row['record_type']]['makes'][(string) $row['action']] ?? '') !== '') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_apply.php');
+
         return ws_change_chain_already($row);
     }
 
