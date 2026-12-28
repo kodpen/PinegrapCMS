@@ -137,6 +137,7 @@ function ws_keeper_history_text($viewer, $item, $went)
         case 'scope':
             return lang(array('string' => '{var:1}: in fewer places than before', 'vars' => ws_keeper_named($item['about'])));
 
+        case 'service':
         case 'template':
             $text = ws_keeper_difference_text($viewer, $item);
             break;
@@ -146,7 +147,6 @@ function ws_keeper_history_text($viewer, $item, $went)
             break;
 
         case 'alone':
-        case 'service':
             $text = ws_keeper_difference_text($viewer, $item);
             break;
 

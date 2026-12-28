@@ -382,7 +382,7 @@ function ws_keeper_difference_text($viewer, $item, $assistant = '')
         return lang(array('string' => 'By itself also after reading from outside: {var:1}', 'vars' => ws_keeper_alone_text($item['about'])));
     }
 
-    $about = is_array($item['about']) ? ws_keeper_wake_text($viewer, $item['about']) : (in_array($item['code'], array('address', 'web', 'mcp', 'service', 'assistant'), true) ? $item['about'] : ws_keeper_named($item['about']));
+    $about = is_array($item['about']) ? ws_keeper_wake_text($viewer, $item['about']) : (in_array($item['code'], array('address', 'web', 'mcp', 'assistant'), true) ? $item['about'] : ws_keeper_named($item['about']));
 
     switch ($item['code']) {
         case 'assistant':
@@ -442,7 +442,7 @@ function ws_keeper_difference_text($viewer, $item, $assistant = '')
             return lang(array('string' => 'A new source: {var:1}', 'vars' => $about));
 
         case 'service':
-            return lang(array('string' => 'It may send what it knows to: {var:1}', 'vars' => $about));
+            return lang(array('string' => 'It may send what it knows to: {var:1}', 'vars' => (string) $item['about']));
 
         case 'pictures':
             return lang(array('string' => 'It may use the pictures of: {var:1}', 'vars' => ws_assist_outside_address_label($about)));

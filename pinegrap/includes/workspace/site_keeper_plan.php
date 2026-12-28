@@ -532,6 +532,7 @@ function ws_keeper_allows($duty, $type, $action, $fields = array(), $types = nul
 
 /**
  * Does an entry allow a tool of an MCP server as the server describes it now?
+ * Only a server a person ticked for the duty (site_keeper_services.php).
  * A tool that came later, or whose definition changed since a person allowed
  * it, is outside the permission. Pure.
  *
