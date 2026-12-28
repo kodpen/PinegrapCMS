@@ -1161,6 +1161,7 @@ function api_openapi_objects()
         'BookingSlot'  => 'api_booking_slot_schema',
         'BookingTaken' => 'api_booking_taken_schema',
         'BookingResource' => 'api_booking_room_schema',
+        'BookingResourceChanged' => 'api_booking_room_changed_schema',
         'BookingResourceClosedDay' => 'api_booking_room_closed_day_schema',
         'BookingResourceHours' => 'api_booking_room_hours_schema',
         'BookingResourceDay' => 'api_booking_room_day_schema',
