@@ -116,3 +116,33 @@ function test_designer_widget_part_click_in_a_label_keeps_the_part()
 	$choice = strpos($click, 'selectedNode = node;');
 	pg_assert_true($guard !== false && $choice !== false && $guard < $choice, 'the widget\'s wrapper leaves that choice alone');
 }
+
+// The editor opens a dropdown itself and stops the click on the canvas
+// window, before any element's own handler: the picture and the name in the
+// toggle, and a toggle that is a link, are chosen there.
+function test_designer_widget_part_in_a_dropdown_toggle_is_chosen()
+{
+	$guard = _test_part_style_cut("_cvWin.addEventListener('click', function (e) {", "}, true);");
+	pg_assert_contains('_sdDdPick(e);', $guard, 'the click that opens the menu also chooses');
+	$got = _test_part_style_node(
+		_test_part_style_cut('        function _sdDdPick(e) {', "\n        }\n")
+		. <<<'JS'
+var selectedNode, selectedNodes, drawn;
+var nodes = { name: { type: 'semantic', props: {} }, lock: { type: 'semantic', props: { _locked: true } }, top: { type: 'root', props: {} } };
+function _sdFindNodeForEl(id) { return nodes[id] || null; }
+function expandAncestorsAnywhere() {}
+function renderSelectionOnly() { drawn++; }
+function run(id, extra) {
+	selectedNode = null; selectedNodes = [1, 2]; drawn = 0;
+	_sdDdPick(Object.assign({ target: { closest: function () { return id ? { getAttribute: function () { return id; } } : null; } } }, extra));
+	return [selectedNode === nodes[id] && !!id, selectedNodes.length, drawn];
+}
+console.log(JSON.stringify([run('name'), run('lock'), run('top'), run(''), run('name', { ctrlKey: true })]));
+JS
+	);
+	if ($got === null) {
+		return;
+	}
+	$left = array(false, 2, 0);
+	pg_assert_same(array(array(true, 0, 1), $left, $left, $left, $left), $got, 'the clicked part alone is chosen; a locked part, the root and a click with Ctrl change nothing');
+}

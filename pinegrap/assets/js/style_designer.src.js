@@ -11391,6 +11391,20 @@ const StyleDesigner = (function () {
             canvasDoc.querySelectorAll('.dropdown-menu.show').forEach(function (m) { m.classList.remove('show'); });
             canvasDoc.querySelectorAll('[data-bs-toggle="dropdown"][aria-expanded="true"]').forEach(function (b) { b.setAttribute('aria-expanded', 'false'); });
         }
+        // The click stops here, so the wrapper's own handler never chooses
+        // what was clicked: a toggle's picture or name, or a toggle that is
+        // a link. A <button> itself was chosen on mousedown already.
+        function _sdDdPick(e) {
+            if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+            var wrap = e.target.closest('[data-sd-id]');
+            var node = wrap ? _sdFindNodeForEl(wrap.getAttribute('data-sd-id'), wrap) : null;
+            if (!node || node.type === 'root' || node.props._locked) return;
+            if (selectedNode === node && selectedNodes.length <= 1) return;
+            selectedNode = node;
+            selectedNodes = [];
+            expandAncestorsAnywhere(node);
+            renderSelectionOnly();
+        }
         // A text written in place inside a dropdown keeps its keys. Left to
         // the document, Bootstrap's handler cancels the key first (the caret
         // does not move) and then throws "Cannot read properties of
@@ -11417,6 +11431,7 @@ const StyleDesigner = (function () {
                 if (!tog || !canvasDoc || tog.ownerDocument !== canvasDoc) return;
                 e.preventDefault();
                 e.stopPropagation();
+                _sdDdPick(e);
                 var menu = _sdDdScopeMenu(tog);
                 if (!menu) return;
                 var wasOpen = menu.classList.contains('show');
