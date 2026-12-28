@@ -506,6 +506,45 @@ PHP
 	pg_assert_same(array('', 'told'), $run['summaries'], 'so is the summary of a page proposal');
 }
 
+// What an assistant wrote or wanted to write into the person's own memory is
+// kept in the change records too: an erasure takes the words from there.
+function test_assistant_conversation_delete_erasure_takes_own_memory_words()
+{
+	$run = assistant_conversation_delete_test_account(<<<'PHP'
+$pdo->exec("DELETE FROM ws_ai_changes; ALTER TABLE ws_ai_changes ADD COLUMN requested_by INT DEFAULT 5; ALTER TABLE ws_ai_changes ADD COLUMN action TEXT DEFAULT 'create'; ALTER TABLE ws_ai_changes ADD COLUMN fields TEXT DEFAULT '[]'; ALTER TABLE ws_ai_changes ADD COLUMN snapshot TEXT; ALTER TABLE ws_ai_changes ADD COLUMN decided_by INT DEFAULT 0; ALTER TABLE ws_ai_changes ADD COLUMN error TEXT DEFAULT ''");
+$add = function ($id, $by, $status, $memory, $snapshot, $type = 'memory_record') use ($pdo) {
+	$fields = array(array('name' => 'title', 'from' => '', 'to' => 'OWN-WORDS'));
+	if ($memory !== '') { $fields[] = array('name' => 'memory', 'from' => '', 'to' => $memory); }
+	$pdo->prepare('INSERT INTO ws_ai_changes (id, request_id, channel_id, message_id, requested_by, status, record_type, fields, snapshot) VALUES (?, 5, 30, 300, ?, ?, ?, ?, ?)')->execute(array($id, $by, $status, $type, json_encode($fields), $snapshot ? json_encode($snapshot) : null));
+};
+$add(1, 5, 'applied', 'mine', null);
+$add(2, 5, 'pending', 'mine', null);
+$add(3, 5, 'applied', '', array('channel_id' => 0, 'user_id' => 5, 'text' => 'OWN-WORDS'));
+$add(4, 5, 'applied', 'general', null);
+$add(5, 5, 'pending', '', array('channel_id' => 30, 'user_id' => 0));
+$add(6, 6, 'pending', 'mine', null);
+$add(7, 5, 'applied', 'mine', null, 'order');
+$add(8, 5, 'applying', 'mine', null);
+$left = function () { return array(db_values("SELECT id FROM ws_ai_changes WHERE fields LIKE '%OWN-WORDS%' OR snapshot LIKE '%OWN-WORDS%' ORDER BY id"), db_values('SELECT status FROM ws_ai_changes ORDER BY id')); };
+pg_privacy_own_talks_erase(array(5), true);
+pg_privacy_own_talks_erasure(array(5), false);
+$out = array('before' => $left());
+pg_privacy_own_talks_erasure(array(0, 5), true);
+$out['after'] = $left();
+echo json_encode($out);
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	$status = array('applied', 'pending', 'applied', 'applied', 'pending', 'pending', 'applied', 'applying');
+	pg_assert_same(array(array(1, 2, 3, 4, 5, 6, 7, 8), $status), $run['before'], 'a deletion and a dry run touch no change record');
+	$status[1] = 'dismissed';
+	pg_assert_same(array(array(4, 5, 6, 7, 8), $status), $run['after'], 'a shared memory\'s, another person\'s, another record\'s and one being written stay');
+}
+
 function test_assistant_conversation_delete_sweeps_only_accounts_that_are_gone()
 {
 	$run = assistant_conversation_delete_test_account(<<<'PHP'
