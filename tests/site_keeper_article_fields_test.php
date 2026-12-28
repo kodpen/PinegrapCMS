@@ -104,6 +104,18 @@ function test_site_keeper_article_fields_files_that_are_its_picture()
 		ws_keeper_article_files(array('cover' => 4, 'signed_photo' => 3, 'paper' => 2, 'no_field' => 5), site_keeper_article_fields_test_of()));
 }
 
+function test_site_keeper_article_fields_required_that_nobody_fills()
+{
+	$fields = array_map(function ($field) {
+		return $field + array('required' => 1, 'label' => ($field['name'] === 'correction') ? 'Correction:' : '');
+	}, site_keeper_article_fields_test_form());
+	$filters = array(array('field' => 'state', 'operator' => 'is equal to', 'value' => 'Live'), array('field' => 'goes_live', 'operator' => 'is less than or equal to', 'value' => '', 'dynamic_value' => 'current date and time'));
+
+	pg_assert_same(array('signed_photo', 'Correction', 'address', 'paper'), ws_keeper_article_unfilled($fields, site_keeper_article_fields_test_of(), array('spot' => 'Standard'), $filters),
+		'not the writer\'s, no starting value, not the name under it, and not what the publication sets');
+	pg_assert_same(array(), ws_keeper_article_unfilled(site_keeper_article_fields_test_form(), site_keeper_article_fields_test_of(), array(), array()), 'nothing is required');
+}
+
 function test_site_keeper_article_fields_every_way_an_article_is_written()
 {
 	$read = function ($file) {

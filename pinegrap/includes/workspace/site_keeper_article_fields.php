@@ -87,7 +87,7 @@ function ws_keeper_article_roles($fields, $author)
  *
  * @param int  $form   the form's page id
  * @param bool $closed ws_keeper_article_closed()
- * @return array|null writes, byline, names
+ * @return array|null writes, byline, names, unfilled
  */
 function ws_keeper_article_form($form, $closed)
 {
@@ -104,7 +104,7 @@ function ws_keeper_article_form($form, $closed)
         $known[$form] = null;
 
         if ($collection) {
-            $fields = (array) db_items("SELECT id, name, type, wysiwyg, rss_field FROM form_fields WHERE page_id = '" . $form . "' AND type <> 'information' ORDER BY sort_order, id");
+            $fields = (array) db_items("SELECT id, name, label, type, wysiwyg, rss_field, required FROM form_fields WHERE page_id = '" . $form . "' AND type <> 'information' ORDER BY sort_order, id");
             $roles = api_form_field_roles($fields, $collection['share_image_field_id'], $collection['filters']);
 
             foreach ($fields as $at => $field) {
@@ -113,12 +113,76 @@ function ws_keeper_article_form($form, $closed)
 
             $author = pg_blogposting_author_setting_ready() ? pg_blogposting_author_choice(db_value("SELECT schema_author FROM custom_form_pages WHERE page_id = '" . $form . "'"))['field_id'] : 0;
             $known[$form] = ws_keeper_article_roles($fields, (int) $author) + array('names' => array_values(array_filter(array_map('strval', array_column($fields, 'name')), 'strlen')));
+            $known[$form]['unfilled'] = ws_keeper_article_unfilled($fields, $known[$form], ws_keeper_article_starts($form), $collection['filters']);
         }
     }
 
     $kinds = $known[$form]['writes'] ?? array();
 
     return ($known[$form] && ($closed || (in_array('title', $kinds, true) && in_array('text', $kinds, true)))) ? $known[$form] : null;
+}
+
+/**
+ * The fields a form requires that nobody fills in an article of a duty: not
+ * its writer's, without a starting value, and neither the name under it nor
+ * what its publication sets. Pure.
+ *
+ * @param array[]  $fields  id, name, label, type, required, role
+ * @param array    $of      ws_keeper_article_roles()
+ * @param string[] $starts  ws_keeper_article_starts()
+ * @param array    $filters the article page's live filters
+ * @return string[] their labels
+ */
+function ws_keeper_article_unfilled($fields, $of, $starts, $filters)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_fields.php');
+    $kinds = array();
+    $out = array();
+
+    foreach ((array) $fields as $field) {
+        $kinds[(string) $field['name']] = array('type' => (string) $field['type'], 'choice' => in_array($field['type'], array('pick list', 'radio button'), true));
+    }
+
+    $asks = ws_publish_asks($filters, $kinds);
+
+    foreach ((array) $fields as $field) {
+        $name = (string) $field['name'];
+
+        if (!empty($field['required']) && !isset($of['writes'][$name]) && ($name !== $of['byline']) && ((string) ($starts[$name] ?? '') === '') && !isset($asks['live'][$name]) && !isset($asks['dates'][$name])) {
+            $out[] = (trim((string) ($field['label'] ?? '')) !== '') ? rtrim(trim((string) $field['label']), ':') : $name;
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * What a person is told before a duty starts: the collections it writes in
+ * that require a field it may not fill, so that no new article of its goes
+ * there.
+ *
+ * @param array $duty ws_keeper_duty()
+ * @return string[] one sentence a collection
+ */
+function ws_keeper_article_unfilled_lines($duty)
+{
+    $forms = array();
+    $out = array();
+
+    foreach ((array) ($duty['scope'] ?? array()) as $area => $scope) {
+        $forms = ((($duty['areas'][$area] ?? 'read') !== 'read') && is_array($scope['forms'] ?? null)) ? array_merge($forms, $scope['forms']) : $forms;
+    }
+
+    foreach (array_unique(array_map('intval', $forms)) as $form) {
+        $unfilled = ws_keeper_article_form($form, !empty($duty['after_web']))['unfilled'] ?? array();
+
+        if ($unfilled) {
+            $name = trim((string) db_value("SELECT form_name FROM custom_form_pages WHERE page_id = '" . $form . "'"));
+            $out[] = lang(array('string' => '{var:1} requires fields that I may not fill: {var:2}. I can add no new article there until each has a starting value or is no longer required.', 'vars' => array(($name !== '') ? $name : '#' . $form, implode(', ', $unfilled))));
+        }
+    }
+
+    return $out;
 }
 
 /**

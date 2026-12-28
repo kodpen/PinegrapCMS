@@ -11,7 +11,7 @@ description: The closed list of what the Site keeper's assistant fills in an art
 - A new article: the form's starting value (a headline place, breaking news, the Status), the site's name (`ORGANIZATION_NAME`) under it, no date; its publication fills the Status and the moment (`ws_publish_lay()`).
 - A changed article keeps what it has. A change that held nothing else is not kept; a chain one step of which is left empty goes as a whole.
 - A duty has no setting of its own for these: one whose words ask for a headline place does not get it.
-- A form that requires another field with no starting value takes no article of a duty: the form's own check refuses it.
+- A form that requires another field with no starting value takes no article of a duty: the form's own check refuses it. The step "What may it do?" names the form and the fields before the duty starts (`ws_keeper_article_unfilled_lines()`).
 
 ## How are the fields known?
 - `ws_keeper_article_roles()`: title, summary, category and cover by their role (`api_form_field_roles()`) or name; the text is every formatted text, else the first text area; a picture is an upload named as one; `tags` and `topics` are categories. A caption and a credit are not on the list: the source of a picture is written into the text by code.

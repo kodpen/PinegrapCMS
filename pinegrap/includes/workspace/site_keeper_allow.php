@@ -324,6 +324,8 @@ function ws_keeper_allow_duty_html($viewer, $duty, $assistant)
     $name = ($duty['name'] !== '') ? $duty['name'] : mb_substr($duty['text'], 0, 80);
     $changes = ws_keeper_allow_changes_html($duty);
     $held = ws_keeper_allow_held($duty['notes']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_article_fields.php');
+    $unfilled = ws_keeper_article_unfilled_lines($duty);
     $notes = array_filter(array_merge($duty['cannot'], array_map('ws_keeper_note_text', array_udiff($duty['notes'], $held, function ($a, $b) {
         return strcmp(serialize($a), serialize($b));
     }))), 'strlen');
@@ -338,6 +340,7 @@ function ws_keeper_allow_duty_html($viewer, $duty, $assistant)
         . ws_keeper_allow_touch_html($duty)
         . ws_keeper_allow_publishing_html($duty)
         . ($held ? '<div class="alert theme-warning small py-3 mb-0" data-ws-keeper-held>' . implode('<br>', array_map('h', array_map('ws_keeper_note_text', $held))) . '</div>' : '')
+        . ($unfilled ? '<div class="alert theme-warning small py-3 mb-0">' . implode('<br>', array_map('h', $unfilled)) . '</div>' : '')
         . (($notes) ? pg_sub_fold(lang('What was left out, and why'), (string) count($notes), '<ul class="mb-0 ps-5">' . implode('', array_map(function ($note) {
             return '<li>' . h($note) . '</li>';
         }, $notes)) . '</ul>') : '')
