@@ -16,7 +16,7 @@ description: Daily refund reminder of customer returns (return_reminder_job.php)
 - A database that recorded 2026.11.0 before the step has no columns: the job rings nothing until `config.version` is set back and the upgrade rerun (release/release-status.md).
 
 ## How does the job get scheduled?
-- `pg_return_move()` to `shipped`/`received` calls `pg_return_reminder_job_switch_on()`: appends the job to `config.job_dispatch` when the general job dispatches (the product feed pattern).
+- `pg_return_move()` to `shipped`/`received` calls `pg_return_reminder_job_switch_on()`: appends the job to `config.job_dispatch` when the general job dispatches (the product feed pattern). Where it does not, no task runs the job; while a return is shipped or received the Returns screen then says that nobody is reminded, with a link to the job's row ([[scheduled-job-unkept-note]], #22700).
 
 ## Tests?
 - `tests/returns_test.php`: `test_returns_reminder_stage()`, `test_returns_reminder_stamp_column()`. The job itself needs a database: the sandbox run above.

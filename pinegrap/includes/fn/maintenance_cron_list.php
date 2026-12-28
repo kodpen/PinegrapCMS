@@ -139,16 +139,30 @@ function pg_maintenance_cron_row_id($name)
 }
 
 /**
- * One sentence for a screen whose figures a job works out, when nothing runs
- * that job: a site that starts each job from the server gets no task for a
+ * One sentence for a screen whose figures a job works out, or whose refunds a
+ * job reminds staff of, when nothing runs that job: a site that starts each job from the server gets no task for a
  * job a new version brings. '' while the job runs. Pure.
  *
  * @param array  $standing pg_cron_job_standing()
  * @param string $label    the job's name in pg_cron_jobs()
+ * @param bool   $refunds  what stays away: the reminders of refunds, else figures
  * @return string
  */
-function pg_maintenance_cron_unkept_note(array $standing, $label)
+function pg_maintenance_cron_unkept_note(array $standing, $label, $refunds = false)
 {
+    if ($refunds) {
+        switch ($standing['state']) {
+            case 'off':
+                return lang(array('string' => 'Nobody is reminded before a refund falls due: the scheduled job "{var:1}" is switched off.', 'vars' => $label));
+            case 'general':
+                return lang('Nobody is reminded before a refund falls due: the general job is not running.');
+            case 'task':
+                return lang(array('string' => 'Nobody is reminded before a refund falls due: no server task runs the scheduled job "{var:1}".', 'vars' => $label));
+        }
+
+        return '';
+    }
+
     switch ($standing['state']) {
         case 'off':
             return lang(array('string' => 'Nothing is worked out here: the scheduled job "{var:1}" is switched off.', 'vars' => $label));
@@ -187,7 +201,7 @@ function pg_maintenance_cron_unkept_html($note, $url)
 function pg_maintenance_cron_unkept_now($name, $role)
 {
     $jobs = pg_cron_jobs();
-    $note = isset($jobs[$name]) ? pg_maintenance_cron_unkept_note(pg_cron_job_standing_now($name), $jobs[$name]['label']) : '';
+    $note = isset($jobs[$name]) ? pg_maintenance_cron_unkept_note(pg_cron_job_standing_now($name), $jobs[$name]['label'], $name === 'return_reminder_job') : '';
 
     return pg_maintenance_cron_unkept_html($note, (($note !== '') && ((int) $role < 3)) ? pg_settings_link('maintenance', pg_maintenance_cron_row_id($name)) : '');
 }

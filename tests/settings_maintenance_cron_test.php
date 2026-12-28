@@ -231,6 +231,9 @@ function test_settings_maintenance_cron_unkept_note()
 	pg_assert_same('Nothing is worked out here: the scheduled job "Order profit" is switched off.', pg_maintenance_cron_unkept_note(array('state' => 'off', 'last' => 0), 'Order profit'));
 	pg_assert_same('Nothing is worked out here: the general job is not running.', pg_maintenance_cron_unkept_note(array('state' => 'general', 'last' => 0), 'Order profit'));
 
+	pg_assert_same('Nobody is reminded before a refund falls due: no server task runs the scheduled job "Refund reminders".', pg_maintenance_cron_unkept_note(array('state' => 'task', 'last' => 0), 'Refund reminders', true));
+	pg_assert_same('', pg_maintenance_cron_unkept_note(array('state' => 'ok', 'last' => 5), 'Refund reminders', true));
+
 	$html = pg_maintenance_cron_unkept_html('No "task"', '?pane=maintenance&x=1');
 
 	pg_assert_contains('No &quot;task&quot; <a href="?pane=maintenance&amp;x=1">Scheduled jobs</a>', $html, 'the way to the switch');
@@ -240,7 +243,7 @@ function test_settings_maintenance_cron_unkept_note()
 
 function test_settings_maintenance_cron_unkept_screens()
 {
-	foreach (array('erp_stock_plan.php' => 'erp_stock_plan_job', 'erp_profitability.php' => 'erp_order_profit_job') as $screen => $job) {
+	foreach (array('erp_stock_plan.php' => 'erp_stock_plan_job', 'erp_profitability.php' => 'erp_order_profit_job', 'view_returns.php' => 'return_reminder_job') as $screen => $job) {
 		pg_assert_contains("pg_maintenance_cron_unkept_now('" . $job . "'", (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $screen), $screen . ' asks whether its job runs');
 	}
 }
