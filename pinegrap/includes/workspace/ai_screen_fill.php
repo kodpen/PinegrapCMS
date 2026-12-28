@@ -416,7 +416,61 @@ function ws_ai_fill_look_of($request_id)
 {
     $look = (((int) $request_id > 0) || (ws_ai_outside_user($request_id) > 0)) ? (ws_ai_fill_file($request_id)['screen_form'] ?? null) : null;
 
-    return (is_array($look) && is_array($look['fields'] ?? null) && !ws_ai_fill_screen_closed($look['screen'] ?? '')) ? $look : null;
+    if (!is_array($look) || !is_array($look['fields'] ?? null) || ws_ai_fill_screen_closed($look['screen'] ?? '')) {
+        return null;
+    }
+
+    $asked = array_unique(ws_ai_fill_form_fields($look));
+
+    if ($asked) {
+        $single = array_map('intval', (array) db_values("SELECT form_fields.id FROM form_fields INNER JOIN form_field_options ON form_field_options.form_field_id = form_fields.id
+            WHERE form_fields.id IN (" . implode(', ', $asked) . ") AND form_fields.type = 'check box' GROUP BY form_fields.id HAVING COUNT(*) = 1"));
+        $look = ws_ai_fill_statements_mark($look, $single);
+    }
+
+    return $look;
+}
+
+/**
+ * The check boxes of a look that are fields of a site's form: the screens a
+ * record's or an order's answers are written on name them by the field's id.
+ * Pure.
+ *
+ * @param array $look ws_ai_fill_look_clean()
+ * @return int[] key => form_fields.id
+ */
+function ws_ai_fill_form_fields($look)
+{
+    $names = array('add_submitted_form.php' => '', 'edit_submitted_form.php' => '', 'edit_order_answers.php' => 'answer_');
+    $screen = (string) ($look['screen'] ?? '');
+    $ids = array();
+
+    foreach (isset($names[$screen]) ? $look['fields'] : array() as $key => $field) {
+        if (($field['type'] === 'checkbox') && preg_match('/^' . $names[$screen] . '([1-9]\d{0,9})(\[\]|~|=|$)/', (string) $key, $match)) {
+            $ids[$key] = (int) $match[1];
+        }
+    }
+
+    return $ids;
+}
+
+/**
+ * Marks the boxes only a person ticks: a check box with one option is a
+ * person's consent or statement ("I wrote this article myself"). Pure.
+ *
+ * @param array $look   ws_ai_fill_look_clean()
+ * @param int[] $single the check box fields with one option
+ * @return array the look, such a field with "statement"
+ */
+function ws_ai_fill_statements_mark($look, $single)
+{
+    foreach (ws_ai_fill_form_fields($look) as $key => $id) {
+        if (in_array($id, $single, true)) {
+            $look['fields'][$key]['statement'] = true;
+        }
+    }
+
+    return $look;
 }
 
 /**
@@ -930,6 +984,12 @@ function ws_ai_fill_check($look, $given)
         if (!$field) {
             $name = ($asked !== '') ? $asked : ws_ai_fill_words($one['key'], 60);
             $out['refused'][$name] = ws_ai_fill_unknown($look, $name);
+            continue;
+        }
+
+        // Neither ticked nor cleared: it stays as the person left it.
+        if (!empty($field['statement'])) {
+            $out['refused'][$asked] = 'is a statement only the person ticks for themselves; it stays as it is. Tell them that "' . $field['label'] . '" is theirs to tick';
             continue;
         }
 

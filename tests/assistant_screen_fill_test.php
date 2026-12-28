@@ -224,3 +224,28 @@ function test_assistant_screen_fill_values_under_node()
 	pg_assert_same(array(null, '2026-12-24', null, '2026-12-24 09:05', '2026-12-24 00:00', null, '09:05', null), $got['iso']);
 	pg_assert_same(array(true, true, false, false, true), $got['closed']);
 }
+
+// A box a person makes a statement with is neither ticked nor cleared; a
+// box of several choices and the panel's own switches are filled as before.
+function test_assistant_screen_fill_leaves_a_statement_to_the_person()
+{
+	$box = function ($key, $label) { return array('key' => $key, 'label' => $label, 'type' => 'checkbox'); };
+	$look = function ($screen, $fields) {
+		return ws_ai_fill_look_clean(json_encode(array('look' => 'abcdef-1', 'screen' => $screen, 'title' => 'T', 'fields' => $fields)));
+	};
+	$record = $look('edit_submitted_form.php', array($box('12[]=yes', 'I wrote this article myself'), $box('13[]=vegan', 'Vegan'), $box('14', 'Alone'), $box('complete', 'Complete'), array('key' => '15', 'label' => 'Title', 'type' => 'text')));
+
+	pg_assert_same(array('12[]=yes' => 12, '13[]=vegan' => 13, '14' => 14), ws_ai_fill_form_fields($record));
+	pg_assert_same(array('answer_9[]=1' => 9), ws_ai_fill_form_fields($look('edit_order_answers.php', array($box('answer_9[]=1', 'I agree')))));
+	pg_assert_same(array(), ws_ai_fill_form_fields($look('edit_page.php', array($box('12[]=yes', 'x')))), 'another screen\'s numbers are no form fields');
+
+	$got = ws_ai_fill_check(ws_ai_fill_statements_mark($record, array(12, 14)), array(
+		array('key' => '12[]=yes', 'value' => true), array('key' => '14', 'value' => false), array('key' => '13[]=vegan', 'value' => true),
+		array('key' => 'complete', 'value' => true), array('key' => '15', 'value' => 'New')));
+
+	pg_assert_same(array('13[]=vegan', 'complete', 15), array_keys($got['fields']));
+	pg_assert_same(array('12[]=yes', 14), array_keys($got['refused']));
+	pg_assert_contains('I wrote this article myself', $got['refused']['12[]=yes']);
+	pg_assert_same('', $got['error']);
+	pg_assert_contains('only the person ticks', ws_ai_fill_check(ws_ai_fill_statements_mark($record, array(12)), array(array('key' => '12[]=yes', 'value' => true)))['error'], 'alone, nothing is written');
+}

@@ -11,7 +11,7 @@ module: submitted_form_list_edit
 ## Which box is it?
 - `pg_submitted_form_statements()` says it: a required check box with one option. A yes/no fact and one of several choices are no statement; a required choice of several is asked for as any field. The ready templates hold no optional box with one option.
 - In a change no check box is filled (`ws_answer_fills()`); `draft_post` and its API route refuse a box with one option, required or not (`ws_ai_posts_box_refusal()`). A person's flow box "Write a post" writes what the person set.
-- `fill_screen` can still tick one on a form a person has open and saves themselves.
+- `fill_screen` neither ticks nor clears one on a record's or an order's answers (`ws_ai_fill_look_of()` marks it, `ws_ai_fill_check()` refuses it, for every road that fills); the model names it as the person's to tick. A box of the panel itself, a contact's opt-in among them, is filled as before.
 
 ## Who is still asked for it?
 - The page, the panel's Convert Complete and Status, the API, a flow's change box, a scheduled action, what a person types, and a new submission an assistant makes complete: its refusal tells the way on, to add it with `complete: false` and complete it afterwards.
