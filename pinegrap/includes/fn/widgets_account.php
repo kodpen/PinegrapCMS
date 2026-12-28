@@ -2250,12 +2250,13 @@ function _pg_my_account_extras($logged_in, $cfg = array(), $tree = array())
     }
     if (($viewer['id'] > 0) && pg_shop_part_open('subscriptions')) {
         // The actions post back to the page the member is on; ?change_address=
-        // opens the address form of one of the member's own rows.
+        // opens the address form of one of the member's own rows,
+        // ?change_subscription= the one of its product and quantity.
         $here = pg_safe_redirect_path(isset($_SERVER['REQUEST_URI']) ? strtok((string)$_SERVER['REQUEST_URI'], '?') : '', defined('PATH') ? PATH : '/');
         $out['subscriptions'] = pg_subscription_customer_view_rows(
-            pg_subscription_address_account_rows(pg_subscription_customer_rows($viewer['id']), $here,
+            pg_subscription_change_account_rows(pg_subscription_address_account_rows(pg_subscription_customer_rows($viewer['id']), $here,
                 ($links['__address_book_url'] !== '') ? $links['__address_book_url'] : pg_tr_script_url(_pg_acct_software_path() . '/update_address_book.php'),
-                (isset($_GET['change_address']) && is_scalar($_GET['change_address'])) ? (int)$_GET['change_address'] : 0),
+                (isset($_GET['change_address']) && is_scalar($_GET['change_address'])) ? (int)$_GET['change_address'] : 0), $_GET),
             _pg_acct_software_path() . '/subscription_action.php',
             $here,
             isset($_SESSION['software']['token']) ? (string)$_SESSION['software']['token'] : '');

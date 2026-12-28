@@ -430,6 +430,7 @@ function pg_subscription_customer_rows($user_id)
     $select = "SELECT s.id, s.user_id, s.product_id, s.driver, s.status, s.period, s.amount, s.currency,
             s.next_charge_at, s.retry_count, s.card_last4, s.created_at, s.cancelled_at, s.ended_at,
             " . pg_subscription_skip_facts_sql() . ",
+            " . (pg_subscription_line_ready() ? pg_subscription_change_facts_sql() . ', ' : '') . "
             " . pg_subscription_product_name_sql() . " AS product_name
         FROM subscriptions AS s
         LEFT JOIN order_items AS oi ON oi.id = s.order_item_id
@@ -523,6 +524,8 @@ function pg_subscription_customer_event_label($kind)
             return lang('New card saved');
         case 'card_move_dropped':
             return lang('New card not used');
+        case 'changed':
+            return lang('Subscription changed');
         case 'skipped':
             return lang('Delivery skipped');
         case 'skip_taken_back':
@@ -590,7 +593,8 @@ function pg_subscription_customer_view_rows($rows, $action_url, $send_to, $token
             'address_note' => (string) ($row['delivery']['address_note'] ?? ''),
             'confirm_url'  => pg_subscription_customer_confirm_url($row, array('kind' => $row['renewal_kind'], 'detail' => $row['renewal_detail'])),
             'actions_html' => pg_subscription_customer_actions_html($row, $action_url, $send_to, $token)
-                . pg_subscription_address_account_html($row['delivery'] ?? array(), $id, (string) $row['product_name'], $action_url, $send_to, $token),
+                . pg_subscription_address_account_html($row['delivery'] ?? array(), $id, (string) $row['product_name'], $action_url, $send_to, $token)
+                . pg_subscription_change_account_html($row['change'] ?? array(), $id, (string) $row['product_name'], $action_url, $send_to, $token),
         );
 
         if (($next > 0) && $running) {

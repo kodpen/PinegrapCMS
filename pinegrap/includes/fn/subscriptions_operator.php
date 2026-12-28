@@ -638,6 +638,13 @@ function pg_subscription_operator_event_detail($kind, $detail, $date = null)
         };
     }
 
+    $change = pg_subscription_change_detail_parts($kind, $detail);
+
+    if ($change !== null) {
+        return pg_subscription_operator_event_detail('', $change['who'], $date) . '. '
+            . (($change['lines'] !== '') ? pg_subscription_change_lines_text($change['lines']) : lang('The form answers were changed.'));
+    }
+
     $skip = pg_subscription_skip_detail_parts($kind, $detail);
 
     if ($skip !== null) {

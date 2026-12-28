@@ -2294,6 +2294,7 @@
     "Please choose a file.": "Lütfen bir dosya seçin.",
     "Please choose a parent menu item of this menu.": "Lütfen bu menüden bir üst menü öğesi seçin.",
     "Please choose a payment method.": "Lütfen bir ödeme yöntemi seçin.",
+    "Please choose a quantity from {var:1} to {var:2}.": "Lütfen {var:1} ile {var:2} arasında bir adet seçin.",
     "Please choose a region type to create": "Lütfen oluşturmak için bir bölge türü seçin",
     "Please choose a score.": "Lütfen bir puan seçin.",
     "Please choose a star rating.": "Lütfen bir yıldız puanı seçin.",
