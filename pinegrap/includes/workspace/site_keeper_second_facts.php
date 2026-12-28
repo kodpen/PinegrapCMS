@@ -141,7 +141,9 @@ function ws_keeper_facts_writers($records)
         }
     }
 
-    $jobs = array();
+    // A text nobody can name the writer of has no quotes to hand over.
+    $jobs = isset($ids['drawn']) ? array(0 => array('assistant' => null, 'config' => null)) : array();
+    unset($ids['drawn']);
 
     foreach ($ids as $kinds => $of) {
         foreach ((array) db_items("SELECT DISTINCT c.assist_job_id AS id, j.assistant, j.config FROM ws_ai_changes c LEFT JOIN ws_assist_jobs j ON j.id = c.assist_job_id
@@ -154,7 +156,70 @@ function ws_keeper_facts_writers($records)
 }
 
 /**
- * The records a job opened, less those it had opened when its check was given
+ * How the text of an article or a page reaches a run by each reading tool:
+ * '' where the record it opens is counted (ws_keeper_opened_by()), 'rows' where
+ * every record its answer names is, 'drawn' where nobody can say whose texts
+ * stand in the answer, else why nothing is. A new tool is added here. Pure.
+ *
+ * @return array tool => string, or kinds => string with '' for the others
+ */
+function ws_keeper_facts_ways()
+{
+    $none = 'no text of an article or a page';
+
+    return array(
+        'read_record'            => '',
+        'read_page'              => '',
+        'read_page_as_visitor'   => 'drawn',
+        'read_module'            => array('form_submissions' => 'rows', 'submission_replies' => 'rows', 'submission_revisions' => 'rows'),
+        'read_site'              => array('site_content' => 'titles and descriptions, to write no second article on a subject'),
+        'search_records'         => 'names of records',
+        'read_posts'             => 'titles, to write no second article on a subject',
+        'find_post_homes'        => 'titles, to write no second article on a subject',
+        'read_outside_source'    => 'its facts are kept with their quotes',
+        'read_file'              => $none,
+        'view_image'             => $none,
+        'read_stuck_pages'       => $none,
+        'read_flow'              => $none,
+        'read_flow_runs'         => $none,
+        'read_report'            => $none,
+        'read_watch'             => $none,
+        'list_mail'              => 'not given to a keeper',
+        'read_mail_conversation' => 'not given to a keeper',
+        'search_messages'        => 'not given to a keeper',
+    );
+}
+
+/**
+ * Whose texts an answer showed beside the record it opened. Pure.
+ *
+ * @param string $name   the tool
+ * @param array  $args
+ * @param array  $result
+ * @return string[] "kind:id"; "drawn:1" where nobody can say
+ */
+function ws_keeper_facts_shown($name, $args, $result)
+{
+    $way = ws_keeper_facts_ways()[(string) $name] ?? '';
+    $kind = is_scalar($args['kind'] ?? null) ? strtolower(trim((string) $args['kind'])) : '';
+    $way = is_array($way) ? ($way[$kind] ?? '') : $way;
+
+    if ($way === 'drawn') {
+        return ((string) ($result['text'] ?? '') !== '') ? array('drawn:1') : array();
+    }
+
+    if ($way !== 'rows') {
+        return array();
+    }
+
+    preg_match_all('/<#((?:form|page):\d+)>/', (string) json_encode($result, JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR), $found);
+    $id = is_scalar($args['id'] ?? null) ? (int) $args['id'] : 0;
+
+    return array_values(array_unique(array_merge($found[1], ($id > 0) ? array('form:' . $id) : array())));
+}
+
+/**
+ * The records a job opened or was shown, less those it had opened when its check was given
  * no facts, as there were none behind them. What it opened later counts, and
  * so does one whose text is another since.
  *
@@ -164,9 +229,11 @@ function ws_keeper_facts_writers($records)
 function ws_keeper_facts_opened($config)
 {
     $clean = (array) ($config['second_clean'] ?? array());
-    $opened = array_merge(array_map('strval', (array) ($config['keeper']['opened'] ?? array())), array_map(function ($id) {
+    // Beside facts of its own the check asks a quote of what other articles say.
+    $from = array_merge((array) ($config['own_web'] ?? array()), empty($config['read_facts']) ? (array) ($config['articles_from'] ?? array()) : array());
+    $opened = array_merge(array_map('strval', array_merge((array) ($config['keeper']['opened'] ?? array()), (array) ($config['keeper']['shown'] ?? array()))), array_map(function ($id) {
         return 'form:' . (int) $id;
-    }, (array) ($config['own_web'] ?? array())));
+    }, $from));
 
     return array_values(array_filter(array_unique($opened), function ($record) use ($clean) {
         return !isset($clean[$record]) || ($clean[$record] !== ws_keeper_facts_record_mark($record));

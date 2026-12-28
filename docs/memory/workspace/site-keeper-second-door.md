@@ -15,6 +15,12 @@ description: A yes of the Site keeper's second check opens a publication only wi
 - From an opened record's writer the way goes on to what that one opened, until a job with facts of its own (the check then asks a quote of every claim). Records a job had opened when its check was given no facts (`second_clean` in its config, each with the mark of its text) are not followed again; what it opened after that check, or a text changed since, is. After 60 jobs the facts count as missing.
 - One of them without its facts, or gone: reason `sources`. One done by an assistant that works outside: reason `agent`. So a duty that opens an article written before facts were kept waits for a person.
 
+## Which ways of reading count?
+- `ws_keeper_facts_ways()` names every reading tool of a job: the record it opens is counted, every record its rows name (whole answers of a form), or nobody can say whose texts were shown (a page as a visitor sees it: the publication waits). A test fails for a new tool without its line.
+- The articles whose facts were told to write no second one (`articles_from`) count while the run has no facts of its own.
+- Left out on purpose: titles and short descriptions, which are told so that no second article is written on a subject. A run may take a figure out of one, and the check does not see from where. Notebook lines from after an outside reading come without their words.
+- Such readings take the right to publish alone from a run already, unless a person allowed its duty texts from outside.
+
 ## Tried?
 - On a sandbox with stand-in answers (confirmed 1, 2026-12-28): written by run 1 and published by run 2, with an edit of another page beside it; a new article from an opened draft; one run that writes and publishes; facts read after the check was asked. A text changed while its checked publication waits for the quiet hours: where the same run wrote it, only the mark stops it; an earlier run's draft is refused by the permission before (`ws_keeper_own_draft()`).
 
