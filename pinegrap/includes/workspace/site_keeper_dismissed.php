@@ -30,20 +30,27 @@ define('WS_KEEPER_DISMISSED_BACK', 200);
  * ws_assist_decide_set_aside()): a keeper's run learns of it.
  *
  * @param int   $by  the person
- * @param int[] $ids ws_ai_changes
+ * @param int[] $ids ws_ai_changes; a page design's is negative (assist_design.php)
  * @param int   $now
  */
 function ws_keeper_dismissed_told($by, $ids, $now)
 {
-    $ids = array_filter(array_map('intval', (array) $ids), function ($id) {
-        return $id > 0;
-    });
-
-    if (((int) $by <= 0) || pg_user_id_is_keeper($by) || !$ids) {
+    if (((int) $by <= 0) || pg_user_id_is_keeper($by)) {
         return;
     }
 
-    foreach ((array) db_items("SELECT * FROM ws_ai_changes WHERE id IN (" . implode(',', $ids) . ") AND requested_by = '" . PG_SITE_KEEPER_ID . "'
+    $ids = array_map('intval', (array) $ids);
+    $designs = array_filter($ids, function ($id) {
+        return $id < 0;
+    });
+    $ids = array_diff($ids, $designs, array(0));
+
+    foreach ($designs ? (array) db_items("SELECT p.page_id AS record_id, r.assist_job_id FROM design_proposals p JOIN ws_ai_requests r ON r.id = p.request_id
+        WHERE p.id IN (" . implode(',', array_map('abs', $designs)) . ") AND p.status = 'dismissed' AND p.decided_by = '" . (int) $by . "' ORDER BY p.id") : array() as $design) {
+        ws_keeper_lesson(array('id' => (int) $by), $design + array('record_type' => 'page_design', 'action' => 'update'), $now, true);
+    }
+
+    foreach (!$ids ? array() : (array) db_items("SELECT * FROM ws_ai_changes WHERE id IN (" . implode(',', $ids) . ") AND requested_by = '" . PG_SITE_KEEPER_ID . "'
         AND status = 'dismissed' AND decided_by = '" . (int) $by . "' ORDER BY id") as $change) {
         ws_keeper_lesson(array('id' => (int) $by), $change, $now, true);
     }
@@ -71,9 +78,11 @@ function ws_keeper_dismissed_stand($lines)
 
 /**
  * What a change writes, as it is compared: its fields, or '' for a deletion
- * as a whole. Pure.
+ * as a whole. Of a field that holds a whole set (a form's answers, prices by
+ * market) each entry that differs stands for itself, without those the site
+ * filled in at a publication. Pure.
  *
- * @param array $change action, fields
+ * @param array $change action, fields (the list, or its JSON)
  * @return array name => value as text
  */
 function ws_keeper_dismissed_values($change)
@@ -82,9 +91,39 @@ function ws_keeper_dismissed_values($change)
         return array('' => '');
     }
 
-    return array_map(function ($to) {
-        return is_scalar($to) ? trim((string) $to) : (string) json_encode($to);
-    }, array_column((array) json_decode((string) $change['fields'], true), 'to', 'name'));
+    $text = function ($value) {
+        return is_scalar($value) ? trim((string) $value) : (string) json_encode($value);
+    };
+    $out = array();
+
+    foreach (ws_keeper_dismissed_fields($change) as $field) {
+        $name = (string) ($field['name'] ?? '');
+
+        if (!ws_keeper_dismissed_is_set($field)) {
+            $out[$name] = $text($field['to'] ?? null);
+            continue;
+        }
+
+        foreach (array_diff_key($field['to'], array_flip(array_map('strval', (array) ($field['filled'] ?? array())))) as $key => $value) {
+            if (!array_key_exists($key, $field['from']) || ($text($value) !== $text($field['from'][$key]))) {
+                $out[$name . ':' . $key] = $text($value);
+            }
+        }
+    }
+
+    return $out;
+}
+
+/** The fields of a change, given as their list or its JSON. Pure. */
+function ws_keeper_dismissed_fields($change)
+{
+    return (array) (is_array($change['fields']) ? $change['fields'] : json_decode((string) $change['fields'], true));
+}
+
+/** Whether a field holds a set by name, before and after. Pure. */
+function ws_keeper_dismissed_is_set($field)
+{
+    return is_array($field['from'] ?? null) && is_array($field['to'] ?? null) && (array_values($field['to']) !== $field['to']);
 }
 
 /**
@@ -151,9 +190,10 @@ function ws_keeper_dismissed_holds($change)
 
 /**
  * The fields of a change without those that would bring back a value a person
- * turned down. Pure.
+ * turned down; an entry of a set stays as it is. None where nothing is left
+ * but what the site fills in. Pure.
  *
- * @param array $change  action, fields
+ * @param array $change  action, fields (the list, or its JSON)
  * @param array $refused ws_keeper_dismissed_there()
  * @return array[] fields
  */
@@ -165,12 +205,29 @@ function ws_keeper_dismissed_left($change, $refused)
     };
 
     if ((string) $change['action'] === 'delete') {
-        return $again('') ? array() : (array) json_decode((string) $change['fields'], true);
+        return $again('') ? array() : ws_keeper_dismissed_fields($change);
     }
 
-    return array_values(array_filter((array) json_decode((string) $change['fields'], true), function ($field) use ($again) {
-        return !$again((string) ($field['name'] ?? ''));
-    }));
+    $left = array();
+
+    foreach (ws_keeper_dismissed_fields($change) as $field) {
+        $name = (string) ($field['name'] ?? '');
+
+        if (ws_keeper_dismissed_is_set($field)) {
+            foreach (array_keys($field['to']) as $key) {
+                if ($again($name . ':' . $key)) {
+                    $was = array_key_exists($key, $field['from']) ? array($key => $field['from'][$key]) : array();
+                    $field['to'] = $was ? array_replace($field['to'], $was) : array_diff_key($field['to'], array($key => true));
+                }
+            }
+        } elseif ($again($name)) {
+            continue;
+        }
+
+        $left[] = $field;
+    }
+
+    return ws_keeper_dismissed_values(array('fields' => $left) + $change) ? $left : array();
 }
 
 /**
@@ -203,17 +260,40 @@ function ws_keeper_dismissed_row($row)
         return $row;
     }
 
-    $left = array_flip(array_column(ws_keeper_dismissed_left($change, $refused), 'name'));
-
     if ($change['action'] === 'delete') {
-        return ws_keeper_dismissed_left($change, $refused) ? $row : null;
+        return isset($refused['']) ? null : $row;
     }
 
-    $row['fields'] = array_values(array_filter((array) $row['fields'], function ($field) use ($left) {
-        return isset($left[(string) ($field['name'] ?? '')]);
-    }));
+    $row['fields'] = ws_keeper_dismissed_left(array('fields' => (array) $row['fields']) + $change, $refused);
 
     return $row['fields'] ? $row : null;
+}
+
+/**
+ * What a person turned down of the keeper's designs of a page since they last
+ * applied one there.
+ *
+ * @param int $page_id
+ * @return string[] their operations (design_proposals.ops), none where no "no" stands
+ */
+function ws_keeper_dismissed_designs($page_id)
+{
+    $stand = ws_keeper_dismissed_stand(ws_keeper_lines(ws_site_keeper()));
+    $out = array();
+
+    foreach (!$stand ? array() : (array) db_items("SELECT p.status, p.ops, r.assist_job_id FROM design_proposals p JOIN ws_ai_requests r ON r.id = p.request_id JOIN ws_assist_jobs j ON j.id = r.assist_job_id
+        WHERE p.page_id = '" . (int) $page_id . "' AND j.actor_id = '" . PG_SITE_KEEPER_ID . "' AND p.status IN ('applied', 'dismissed') AND p.decided_by > 0 AND p.decided_by <> '" . PG_SITE_KEEPER_ID . "'
+        ORDER BY p.decided_at DESC, p.id DESC LIMIT " . WS_KEEPER_DISMISSED_BACK) as $row) {
+        if ((string) $row['status'] === 'applied') {
+            break;
+        }
+
+        if (isset($stand[(int) $row['assist_job_id'] . ':page_design.update'])) {
+            $out[] = (string) $row['ops'];
+        }
+    }
+
+    return $out;
 }
 
 /**

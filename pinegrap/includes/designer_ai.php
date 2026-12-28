@@ -5647,6 +5647,13 @@ function pg_design_ai_dismiss($user, $id)
         return array('ok' => false, 'error' => lang('This proposal is closed.'), 'proposal' => null);
     }
 
+    // The Site keeper learns from a person's "no"; one that no longer fits the
+    // page is only cleared away.
+    if (((string) $row['status'] === 'pending') && (pg_design_ai_job_id($row) > 0) && pg_design_ai_workspace()) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_dismissed.php');
+        ws_keeper_dismissed_told((int) $user['id'], array(-(int) $row['id']), time());
+    }
+
     pg_design_ai_job_told($row);
 
     return array('ok' => true, 'error' => '', 'proposal' => pg_design_ai_proposal_present(pg_design_ai_proposal($row['id'])));

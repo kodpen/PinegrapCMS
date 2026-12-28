@@ -119,11 +119,69 @@ function test_site_keeper_dismissed_the_subject_of_an_article_holds()
 	pg_assert_same('', $ask('Orchids in winter'));
 }
 
+// A form's answers are one field: a "no" to one of them holds that one alone.
+function test_site_keeper_dismissed_one_answer_holds_that_answer()
+{
+	$row = function ($to, $filled = array(), $more = array()) {
+		$from = array('title' => 'Old', 'teaser' => 'Same', 'published' => '');
+
+		return array('action' => 'update', 'record_type' => 'form', 'record_id' => 5, 'status' => 'dismissed', 'assist_job_id' => 1,
+			'fields' => array_merge($more, array(array('name' => 'answers', 'from' => $from, 'to' => array_replace($from, $to)) + ($filled ? array('filled' => $filled) : array()))));
+	};
+	$no = $row(array('title' => 'New', 'published' => '2026-12-01'), array('published'));
+	$refused = ws_keeper_dismissed_of('update', array(array('fields' => json_encode($no['fields'])) + $no), array('1:form.update' => true));
+
+	pg_assert_same(array('answers:title' => array('New')), $refused, 'what stayed and what the site filled in is no part of it');
+	pg_assert_same(array(), array_intersect_key(ws_keeper_dismissed_values($row(array('teaser' => 'Other'))), $refused), 'another answer is free');
+	pg_assert_same(array('answers:title'), array_keys(array_intersect_key(ws_keeper_dismissed_values($row(array('title' => 'Third'))), $refused)));
+
+	$left = ws_keeper_dismissed_left($row(array('title' => 'New', 'teaser' => 'Other')), $refused);
+	pg_assert_same(array('title' => 'Old', 'teaser' => 'Other', 'published' => ''), $left[0]['to'], 'the one turned down stays as it is');
+	pg_assert_same(array(), ws_keeper_dismissed_left($row(array('title' => 'New', 'published' => '2026-12-09'), array('published')), $refused), 'a date of its own is no reason to ask again');
+
+	$complete = array(array('name' => 'complete', 'from' => 0, 'to' => 1));
+	pg_assert_same(array('complete', 'answers'), array_column(ws_keeper_dismissed_left($row(array('published' => '2026-12-09'), array('published'), $complete), $refused), 'name'), 'a publication goes with its date');
+	pg_assert_same(array(), ws_keeper_dismissed_left($row(array('published' => '2026-12-09'), array('published'), $complete), array('complete' => array('1'))));
+}
+
+// A page's design stands in a table of its own.
+function test_site_keeper_dismissed_a_design_holds_its_page()
+{
+	$out = site_keeper_notebook_run('
+		eval(preg_replace("/^\\s*require_once\\(.*$/m", "", substr((string) file_get_contents($pg_dir . "/includes/workspace/site_keeper_dismissed.php"), 5)));
+		$pdo->exec("CREATE TABLE ws_ai_requests (id INTEGER, assist_job_id INTEGER)");
+		$pdo->exec("CREATE TABLE design_proposals (id INTEGER, request_id INTEGER, page_id INTEGER, ops TEXT, status TEXT, decided_by INTEGER, decided_at INTEGER)");
+		$put = function ($id, $job, $status, $by, $ops, $page = 7) use ($pdo) {
+			$pdo->prepare("INSERT INTO ws_ai_requests VALUES (?, ?)")->execute(array($id, $job));
+			$pdo->prepare("INSERT INTO design_proposals VALUES (?, ?, ?, ?, ?, ?, ?)")->execute(array($id, $id, $page, $ops, $status, $by, 2000 + $id)); };
+		$told = function ($by, $id) { ws_keeper_dismissed_told($by, array(-$id), 2000); };
+		$one = job("blog"); $two = job("blog"); $flow = job("blog", array(), array("actor_id" => 1));
+		$put(1, $one, "dismissed", 0, "A"); $told(1, 1); $put(2, $flow, "dismissed", 1, "F"); $told(1, 2);
+		$out["none"] = array(page("blog"), ws_keeper_dismissed_designs(7));
+		$put(3, $one, "dismissed", 1, "B"); $told(1, 3); $put(4, $two, "dismissed", 1, "C"); $told(1, 4);
+		$out["held"] = array(page("blog"), array_unique(array_column(ws_keeper_lines(ws_site_keeper(), "blog"), "record")), ws_keeper_dismissed_designs(7), ws_keeper_dismissed_designs(8));
+		$put(5, $two, "applied", PG_SITE_KEEPER_ID, "D"); $out["alone"] = count(ws_keeper_dismissed_designs(7));
+		$put(6, $two, "applied", 1, "E"); $out["applied"] = ws_keeper_dismissed_designs(7);
+		$put(7, $two, "dismissed", 1, "G"); $out["again"] = ws_keeper_dismissed_designs(7);
+		foreach (ws_keeper_lines(ws_site_keeper(), "blog") as $line) { ws_keeper_notebook_delete($admin, $line["id"]); } $out["deleted"] = ws_keeper_dismissed_designs(7);');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(array(), array()), $out['none'], 'nobody\'s, and the design of a flow\'s own job');
+	pg_assert_same(array(array('Turned down by a person before: Page design · Update', 'Turned down by a person before: Page design · Update'), array('page:7'), array('C', 'B'), array()), $out['held']);
+	pg_assert_same(2, $out['alone'], 'what the keeper wrote itself frees nothing');
+	pg_assert_same(array(), $out['applied']);
+	pg_assert_same(array('G'), $out['again']);
+	pg_assert_same(array(), $out['deleted']);
+}
+
 // Each way a person sets a proposal aside reaches it, and the run asks it.
 function test_site_keeper_dismissed_is_reached()
 {
 	$files = array('changes.php' => 'ws_keeper_dismissed_told(', 'assist_deciders.php' => 'ws_keeper_dismissed_told(', 'site_keeper_waiting.php' => 'ws_keeper_dismissed_row(', 'site_keeper_apply.php' => 'ws_keeper_dismissed_holds(',
-		'site_keeper_gate.php' => 'ws_keeper_dismissed_twin_refused(');
+		'site_keeper_gate.php' => 'ws_keeper_dismissed_twin_refused(', 'site_keeper_mend.php' => 'ws_keeper_dismissed_designs(', 'assist_design.php' => 'ws_keeper_dismissed_designs(', '../designer_ai.php' => 'ws_keeper_dismissed_told(');
 
 	foreach ($files as $file => $call) {
 		$text = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file);

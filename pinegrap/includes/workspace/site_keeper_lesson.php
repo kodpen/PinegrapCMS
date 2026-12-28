@@ -114,7 +114,8 @@ function ws_keeper_lesson($viewer, $change, $now, $no = false)
         }
     }
 
-    $record = $change['record_type'] . ':' . (int) $change['record_id'];
+    // A page's design is no record of its own.
+    $record = (($change['record_type'] === 'page_design') ? 'page' : $change['record_type']) . ':' . (int) $change['record_id'];
 
     return ws_keeper_line_write(array(
         'page'    => $duty,
@@ -140,7 +141,7 @@ function ws_keeper_lesson_label($about)
     $part = explode('.', (string) $about) + array('', '');
     $actions = array('create' => lang('Create'), 'update' => lang('Update'), 'delete' => lang('Delete'));
 
-    return (ws_change_types()[$part[0]]['label'] ?? $part[0]) . ' · ' . ($actions[$part[1]] ?? $part[1]);
+    return (($part[0] === 'page_design') ? lang('Page design') : (ws_change_types()[$part[0]]['label'] ?? $part[0])) . ' · ' . ($actions[$part[1]] ?? $part[1]);
 }
 
 /**
