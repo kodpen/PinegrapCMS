@@ -101,7 +101,54 @@ function erp_stock_kinds()
         'purchase_return' => lang('Return to supplier'),
         'sales_return' => lang('Sales return'),
         'cancel' => lang('Cancellation'),
+        'make_out' => lang('Used in a make'),
+        'make_in' => lang('Came out of a make'),
+        'make_undo' => lang('Make undone'),
     );
+}
+
+/**
+ * Whether a move changes the average cost: one that brings goods in at a cost
+ * of their own, or takes such goods out again. A make's goods come in as a
+ * purchase's do; what goes into a make leaves at the average, as a sale does,
+ * and comes back at the cost it left with. Pure.
+ *
+ * @param array $move  as erp_stock_record() takes it
+ * @return bool
+ */
+function erp_stock_moves_average($move)
+{
+    switch ((string) $move['kind']) {
+        case 'make_in':
+            return true;
+        case 'make_out':
+            return false;
+        case 'make_undo':
+            return ((string) $move['direction'] === 'out');
+    }
+
+    return !empty($move['purchase_side']);
+}
+
+/**
+ * The moves of a purchase or a make among a product's: it, its returns and
+ * what undoes them. A make's rows (erp_make_items) and an invoice's lines are
+ * numbered apart, so a make's move is known by its own id and never by the
+ * number of its line. Reads the aliases m (erp_stock_moves) and i
+ * (erp_invoice_items on m.line_id).
+ *
+ * @param array $source  erp_stock_purchase_of()
+ * @return string  SQL condition
+ */
+function erp_stock_own_sql($source)
+{
+    if ((string) $source['kind'] === 'make_in') {
+        return "(m.id = '" . (int) $source['id'] . "' OR m.reverses_id = '" . (int) $source['id'] . "')";
+    }
+
+    $line_id = (int) $source['line_id'];
+
+    return "(m.kind NOT IN ('make_out', 'make_in', 'make_undo') AND (m.line_id = '" . $line_id . "' OR (i.parent_line_id IS NOT NULL AND i.parent_line_id = '" . $line_id . "')))";
 }
 
 /**
@@ -225,7 +272,8 @@ function erp_stock_cost_text($row, $column)
  * the roundings of the product's sales before it left open. 10,000 screws at
  * 0.0085 cost 85.00 whether they leave in one sale or one by one, where each
  * sale rounded on its own would take 0.01 and 100.00 in all. A sale's cost is
- * never more than one hundredth from its own exact figure.
+ * never more than one hundredth from its own exact figure. What goes into a
+ * make leaves at the average too and is counted among the sales here.
  *
  * @param int       $product_id
  * @param int|float $average   millionths
@@ -245,8 +293,8 @@ function erp_stock_sale_cost($product_id, $average, $quantity)
         FROM erp_stock_moves m
         LEFT JOIN erp_stock_moves undone ON undone.id = m.reverses_id
         WHERE m.product_id = '" . (int) $product_id . "'
-          AND (m.kind IN ('sale', 'sales_return')
-            OR (m.kind = 'cancel' AND undone.kind IN ('sale', 'sales_return')))
+          AND (m.kind IN ('sale', 'sales_return', 'make_out')
+            OR (m.kind IN ('cancel', 'make_undo') AND undone.kind IN ('sale', 'sales_return', 'make_out')))
         ORDER BY m.id DESC
         LIMIT " . (int) ERP_STOCK_REST_MOVES . ") sold");
 
@@ -258,8 +306,9 @@ function erp_stock_sale_cost($product_id, $average, $quantity)
 }
 
 /**
- * The units of a product that were bought and are not sold yet, by the
- * documents: its purchase moves, less what orders and typed invoices sold.
+ * The units of a product that were bought or made and are not sold yet, by the
+ * documents: its purchase moves and those of its makes, what went into one
+ * among them, less what orders and typed invoices sold.
  * An invoice raised from an order says what the order says, so only the order
  * is read. A unit that came back, or was refunded before it left, is not
  * sold. Never below 0: a shop that only passes orders on has none.
@@ -276,8 +325,8 @@ function erp_stock_unsold_units($product_id)
     $bought = (float) db_value("SELECT " . $signed . " FROM erp_stock_moves m
         LEFT JOIN erp_stock_moves undone ON undone.id = m.reverses_id
         WHERE m.product_id = '" . $id . "'
-          AND (m.kind IN ('purchase', 'purchase_return')
-            OR (m.kind = 'cancel' AND undone.kind IN ('purchase', 'purchase_return')))");
+          AND (m.kind IN ('purchase', 'purchase_return', 'make_out', 'make_in')
+            OR (m.kind IN ('cancel', 'make_undo') AND undone.kind IN ('purchase', 'purchase_return', 'make_out', 'make_in')))");
 
     if ($bought <= 0) {
         return 0.0;
@@ -401,8 +450,8 @@ function erp_stock_price_hint($product_id)
 }
 
 /**
- * The purchases of a product that still hold goods: not cancelled, and not
- * given back whole. Returns still standing are taken off their quantity.
+ * The purchases and makes of a product that still hold goods: not undone, and
+ * not given back whole. Returns still standing are taken off their quantity.
  *
  * @param int $product_id
  * @return array  move id => array(unit_cost in millionths, left), oldest first
@@ -419,8 +468,8 @@ function erp_stock_standing_purchases($product_id)
             INNER JOIN erp_invoice_items i ON i.id = b.line_id
             WHERE b.product_id = '" . $id . "' AND b.kind = 'purchase_return'
               AND NOT EXISTS (SELECT 1 FROM erp_stock_moves r WHERE r.reverses_id = b.id)
-            GROUP BY i.parent_line_id) back ON back.parent_line_id = m.line_id
-        WHERE m.product_id = '" . $id . "' AND m.kind = 'purchase'
+            GROUP BY i.parent_line_id) back ON back.parent_line_id = m.line_id AND m.kind = 'purchase'
+        WHERE m.product_id = '" . $id . "' AND m.kind IN ('purchase', 'make_in')
           AND NOT EXISTS (SELECT 1 FROM erp_stock_moves r WHERE r.reverses_id = m.id)
         ORDER BY m.id ASC") as $row) {
         // A bundle's part of a third comes back in ten-thousandths.
@@ -435,30 +484,36 @@ function erp_stock_standing_purchases($product_id)
 /**
  * The purchase a move takes goods out of, or puts them back into: the one of
  * the returned line for a return and its cancellation, the cancelled one
- * itself otherwise.
+ * itself otherwise. A make that is undone stands here as a purchase does.
  *
  * @param array $move  as erp_stock_record() takes it
  * @param bool  $in
- * @return array|null  id, line_id, quantity, cost_total, stock_wanted, created_at
- *                     and unit_cost, in millionths
+ * @return array|null  id, kind, line_id, quantity, cost_total, stock_wanted,
+ *                     created_at and unit_cost, in millionths
  */
 function erp_stock_purchase_of($move, $in)
 {
-    $line_id = (int) $move['line_id'];
+    if ((string) $move['kind'] === 'make_undo') {
+        $where = "id = '" . (int) $move['reverses_id'] . "' AND kind = 'make_in'";
+    } else {
+        $line_id = (int) $move['line_id'];
 
-    if (((string) $move['kind'] === 'purchase_return') || $in) {
-        $line_id = (int) db_value("SELECT parent_line_id FROM erp_invoice_items WHERE id = '" . $line_id . "' LIMIT 1");
+        if (((string) $move['kind'] === 'purchase_return') || $in) {
+            $line_id = (int) db_value("SELECT parent_line_id FROM erp_invoice_items WHERE id = '" . $line_id . "' LIMIT 1");
+        }
+
+        $where = "kind = 'purchase' AND line_id = '" . $line_id . "'";
     }
 
-    $row = db_item("SELECT id, line_id, quantity, cost_total, stock_wanted, created_at, " . pg_stock_cost_columns('unit_cost') . " FROM erp_stock_moves
-        WHERE kind = 'purchase' AND line_id = '" . $line_id . "' AND product_id = '" . (int) $move['product_id'] . "' LIMIT 1");
+    $row = db_item("SELECT id, kind, line_id, quantity, cost_total, stock_wanted, created_at, " . pg_stock_cost_columns('unit_cost') . " FROM erp_stock_moves
+        WHERE " . $where . " AND product_id = '" . (int) $move['product_id'] . "' LIMIT 1");
 
     return is_array($row) ? array('unit_cost' => erp_stock_cost_millionths($row, 'unit_cost')) + $row : null;
 }
 
 /**
- * Whether another purchase of the product, or a return of one, has moved the
- * average since this purchase did.
+ * Whether another purchase or make of the product, or a return of one, has
+ * moved the average since this one did.
  *
  * @param array $purchase    erp_stock_purchase_of()
  * @param int   $product_id
@@ -470,9 +525,8 @@ function erp_stock_average_moved_since($purchase, $product_id)
         LEFT JOIN erp_stock_moves undone ON undone.id = m.reverses_id
         LEFT JOIN erp_invoice_items i ON i.id = m.line_id
         WHERE m.product_id = '" . (int) $product_id . "' AND m.id > '" . (int) $purchase['id'] . "'
-          AND (m.kind IN ('purchase', 'purchase_return') OR undone.kind IN ('purchase', 'purchase_return'))
-          AND m.line_id <> '" . (int) $purchase['line_id'] . "'
-          AND (i.parent_line_id IS NULL OR i.parent_line_id <> '" . (int) $purchase['line_id'] . "')") > 0);
+          AND (m.kind IN ('purchase', 'purchase_return', 'make_in') OR undone.kind IN ('purchase', 'purchase_return', 'make_in'))
+          AND NOT " . erp_stock_own_sql($purchase)) > 0);
 }
 
 /**
@@ -488,15 +542,13 @@ function erp_stock_average_moved_since($purchase, $product_id)
  */
 function erp_stock_purchase_uncounted($purchase, $product_id, $move_id)
 {
-    $line_id = (int) $purchase['line_id'];
     $row = db_item("SELECT
             COALESCE(SUM(CASE WHEN m.stock_wanted = 1 OR m.id = '" . (int) $move_id . "' THEN 0
                 WHEN m.direction = 'in' THEN m.quantity ELSE -m.quantity END), 0) AS units,
             COALESCE(MAX(CASE WHEN ABS(m.quantity - ROUND(m.quantity)) >= 0.00005 THEN 1 ELSE 0 END), 0) AS parts
         FROM erp_stock_moves m
         LEFT JOIN erp_invoice_items i ON i.id = m.line_id
-        WHERE m.product_id = '" . (int) $product_id . "'
-          AND (m.line_id = '" . $line_id . "' OR i.parent_line_id = '" . $line_id . "')");
+        WHERE m.product_id = '" . (int) $product_id . "' AND " . erp_stock_own_sql($purchase));
 
     return array('units' => round((float) ($row['units'] ?? 0), 4), 'parts' => ((int) ($row['parts'] ?? 0) === 1));
 }
@@ -600,9 +652,9 @@ function erp_stock_average_without_parts($average, $units, $quantity, $cost, $un
 
 /**
  * Whether the stock count of a product may have changed since a purchase by
- * anything but a purchase: a sale on an order or a typed invoice, a stock
- * count, any change the stock history holds, or a figure other than the one
- * the last purchase left. A figure written by hand before that purchase, on a
+ * anything but a purchase or a make of it: a sale on an order or a typed
+ * invoice, goods used in a make, a stock count, any change the stock history
+ * holds, or a figure other than the one the last purchase left. A figure written by hand before that purchase, on a
  * store without stock locations, leaves no trace.
  *
  * @param array $purchase  erp_stock_purchase_of()
@@ -620,7 +672,7 @@ function erp_stock_count_touched_since($purchase, $product)
     if ($found("SELECT m.id FROM erp_stock_moves m
             LEFT JOIN erp_stock_moves undone ON undone.id = m.reverses_id
             WHERE m.product_id = '" . $id . "' AND m.id > '" . (int) $purchase['id'] . "' AND m.stock_wanted = 1
-              AND (m.kind IN ('sale', 'sales_return') OR undone.kind IN ('sale', 'sales_return') OR m.stock_applied <> 1)")
+              AND (m.kind IN ('sale', 'sales_return', 'make_out') OR undone.kind IN ('sale', 'sales_return', 'make_out') OR m.stock_applied <> 1)")
         || $found("SELECT c.id FROM erp_stock_counts c INNER JOIN erp_stock_count_items i ON i.count_id = c.id
             WHERE i.product_id = '" . $id . "' AND c.status = 'applied' AND c.applied_at >= '" . $since . "'")
         || $found("SELECT o.id FROM order_items l INNER JOIN orders o ON o.id = l.order_id
@@ -641,7 +693,7 @@ function erp_stock_count_touched_since($purchase, $product)
 }
 
 /**
- * The purchase-side moves of a product since a purchase, oldest first.
+ * The moves of a product's purchases and makes since one of them, oldest first.
  *
  * @param array $purchase    erp_stock_purchase_of()
  * @param int   $product_id
@@ -651,16 +703,14 @@ function erp_stock_count_touched_since($purchase, $product)
  */
 function erp_stock_purchase_side_since($purchase, $product_id, $move_id)
 {
-    $line_id = (int) $purchase['line_id'];
-
     return (array) db_items("SELECT m.id, m.kind, m.reverses_id, m.quantity, m.cost_total, m.stock_wanted, m.direction,
             undone.kind AS undone_kind, undone.created_at AS undone_at,
-            CASE WHEN m.line_id = '" . $line_id . "' OR i.parent_line_id = '" . $line_id . "' THEN 1 ELSE 0 END AS own
+            CASE WHEN " . erp_stock_own_sql($purchase) . " THEN 1 ELSE 0 END AS own
         FROM erp_stock_moves m
         LEFT JOIN erp_stock_moves undone ON undone.id = m.reverses_id
         LEFT JOIN erp_invoice_items i ON i.id = m.line_id
         WHERE m.product_id = '" . (int) $product_id . "' AND m.id > '" . (int) $purchase['id'] . "' AND m.id <> '" . (int) $move_id . "'
-          AND (m.kind IN ('purchase', 'purchase_return') OR undone.kind IN ('purchase', 'purchase_return'))
+          AND (m.kind IN ('purchase', 'purchase_return', 'make_in') OR undone.kind IN ('purchase', 'purchase_return', 'make_in'))
         ORDER BY m.id ASC");
 }
 
@@ -700,12 +750,12 @@ function erp_stock_average_replayed($average, $count, $purchase, array $since, $
             }
 
             $held += $sign * (float) $move['quantity'];
-        } elseif ((string) $move['kind'] === 'purchase') {
+        } elseif (in_array((string) $move['kind'], array('purchase', 'make_in'), true)) {
             $later[] = $move;
         } elseif ($last && ((int) $move['reverses_id'] === (int) $last['id'])) {
             // Undone while it was the last one: the average went back.
             array_pop($later);
-        } elseif (((string) $move['undone_kind'] === 'purchase') && !erp_stock_whole($move['quantity'])) {
+        } elseif (in_array((string) $move['undone_kind'], array('purchase', 'make_in'), true) && !erp_stock_whole($move['quantity'])) {
             // One in parts was worked out of the average as if it had never
             // been, wherever it stood; an older one is no longer in it.
             $later = array_filter($later, function ($bought) use ($move) {
@@ -788,8 +838,8 @@ function erp_stock_average_replayed($average, $count, $purchase, array $since, $
 /**
  * The average a product had before a return to the supplier, and the units it
  * ran over, for the cancellation of that return: both stand on the return's
- * move. Only where no other purchase, return of one or cancellation of either
- * stands between the two: one that was undone in between does not. A sale
+ * move. Only where no other purchase, make, return of one or cancellation of
+ * any stands between the two: one that was undone in between does not. A sale
  * and a stock count never move the average and are not asked. Of two returns
  * cancelled in either order the last cancellation finds the average
  * from before both.
@@ -816,7 +866,7 @@ function erp_stock_average_before($product_id, $return_id, $move_id)
             FROM erp_stock_moves m
             LEFT JOIN erp_stock_moves undone ON undone.id = m.reverses_id
             WHERE m.product_id = '" . (int) $product_id . "' AND m.id >= '" . $from . "' AND m.id < '" . (int) $move_id . "'
-              AND (m.kind IN ('purchase', 'purchase_return') OR undone.kind IN ('purchase', 'purchase_return'))
+              AND (m.kind IN ('purchase', 'purchase_return', 'make_in') OR undone.kind IN ('purchase', 'purchase_return', 'make_in'))
             ORDER BY m.id DESC") as $row) {
             if ((int) $row['reverses_id'] > 0) {
                 $undone[(int) $row['reverses_id']] = true;
@@ -849,6 +899,12 @@ function erp_stock_average_before($product_id, $return_id, $move_id)
  * A second write of the same line under the same kind is not an error and
  * changes nothing: the move is already there.
  *
+ * A make is written as make_out for what went in (cost_total null: it leaves
+ * at the average, which does not move), make_in for what came out with its
+ * share of the sum of those, and make_undo with reverses_id for either.
+ * line_id is the row in erp_make_items and invoice_id 0; whether such a move
+ * changes the average is known from its kind, not from purchase_side.
+ *
  * @param array $move  product_id, invoice_id, line_id, kind, direction (in|out),
  *                     quantity, cost_total (base kurus; null for a sale, which
  *                     leaves at the average), stock_wanted, reverses_id,
@@ -873,7 +929,7 @@ function erp_stock_record($move)
     }
 
     $in = ((string) $move['direction'] === 'in');
-    $purchase_side = !empty($move['purchase_side']);
+    $purchase_side = erp_stock_moves_average($move);
 
     // Only the purchase side keeps a cost row; a sale reads the average and
     // leaves it, so a product sold but never bought gets no row of zeros.
@@ -951,11 +1007,11 @@ function erp_stock_record($move)
         return true;
     }
 
-    $purchase = ((string) $move['kind'] !== 'purchase') ? erp_stock_purchase_of($move, $in) : null;
+    $purchase = !in_array((string) $move['kind'], array('purchase', 'make_in'), true) ? erp_stock_purchase_of($move, $in) : null;
     $standing = ($purchase !== null) ? erp_stock_standing_purchases($product_id) : array();
 
-    // The last purchase of the product is cancelled, or given back whole: the
-    // row goes, so the screens say that no cost is known and Opening costs
+    // The last purchase or make of the product is undone, or given back whole:
+    // the row goes, so the screens say that no cost is known and Opening costs
     // takes one, whether or not the goods were in the count.
     if (($purchase !== null) && !$in
         && erp_stock_cost_was_the_purchase($cost['avg_cost'], $purchase['unit_cost'], count($standing))) {
@@ -1545,7 +1601,8 @@ function erp_stock_post_return($return_id, $created_by = 0, array $kept = array(
  */
 function erp_stock_post_cancel($invoice_id, $created_by = 0)
 {
-    if (!erp_stock_ready()) {
+    // The moves of a make name no invoice.
+    if (!erp_stock_ready() || ((int) $invoice_id <= 0)) {
         return true;
     }
 
@@ -1636,9 +1693,10 @@ function erp_stock_undo_delta($delta, array $counted)
 
 /**
  * What the moves a pending move undoes did to the count, for
- * erp_stock_undo_delta(): a cancellation undoes the move it turns round; a
- * customer's return undoes the sale of its line, less what the line's other
- * returns, and their cancellations, already moved. Empty for any other move.
+ * erp_stock_undo_delta(): a cancellation undoes the move it turns round, as
+ * the undoing of a make does; a customer's return undoes the sale of its line,
+ * less what the line's other returns, and their cancellations, already moved.
+ * Empty for any other move.
  *
  * @param array $move  erp_stock_moves row
  * @return array
@@ -1649,7 +1707,7 @@ function erp_stock_undone_counts($move)
         . (pg_schema_has('erp_stock_moves', 'stock_changed') ? ', m.stock_changed' : '');
     $undone = array();
 
-    if ((string) $move['kind'] === 'cancel') {
+    if (in_array((string) $move['kind'], array('cancel', 'make_undo'), true)) {
         $undone = (array) db_items("SELECT " . $columns . " FROM erp_stock_moves m WHERE m.id = '" . (int) $move['reverses_id'] . "'");
     } elseif ((string) $move['kind'] === 'sales_return') {
         $parent_line = (int) db_value("SELECT parent_line_id FROM erp_invoice_items WHERE id = '" . (int) $move['line_id'] . "'");

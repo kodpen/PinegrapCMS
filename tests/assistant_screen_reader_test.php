@@ -44,7 +44,7 @@ function assistant_screen_reader_test_node($script)
 	$page = <<<'JS'
 global.document = {addEventListener: function () {}};
 global.window = {getComputedStyle: function (node) {
-	return {display: node.attributes.gone ? "none" : "block", visibility: node.attributes.unseen ? "hidden" : "visible"};
+	return {display: node.attributes.gone ? "none" : (/^(span|a|b|small|time)$/i.test(node.tagName) ? "inline" : "block"), visibility: node.attributes.unseen ? "hidden" : "visible"};
 }};
 function el(tag, attributes, children) {
 	var node = {nodeType: 1, tagName: tag.toUpperCase(), attributes: attributes || {}, childNodes: [], parentElement: null};
@@ -370,4 +370,114 @@ function test_assistant_screen_reader_card_titles()
 		'Field: Enabled = on',
 		'Heading: Key (not read)',
 	), $got);
+}
+
+// What is drawn as plain text is told where it stands: a figure and its
+// name, an empty state, a field's error, a paragraph with its link, a
+// dialog's question; a chart by its label. What another line says already
+// is not said twice.
+function test_assistant_screen_reader_plain_text()
+{
+	$got = assistant_screen_reader_test_read('el("dl", {}, [el("dt", {}, ["Total sales"]), el("dd", {}, [el("b", {}, ["$1,250"]), " today"])]),'
+		. 'el("p", {"class": "pg-empty"}, ["No orders between these dates"]),'
+		. 'el("label", {}, ["Name of nothing"]),'
+		. 'el("div", {}, [el("input", {type: "text", "aria-label": "Price", value: "abc"}), el("div", {"class": "invalid-feedback"}, ["Enter a number."])]),'
+		. 'el("p", {}, ["See ", el("a", {href: "/x"}, ["the help"]), " first."]),'
+		. 'el("p", {}, [el("a", {href: "/y"}, ["Only a link"]), " · ", el("span", {}, [el("a", {href: "/z"}, ["Another"])])]),'
+		. 'el("button", {}, [el("span", {}, ["Save"])]),'
+		. 'el("div", {role: "alert"}, [el("p", {}, ["Saved."])]),'
+		. 'el("h2", {}, [el("span", {}, ["Orders"])]),'
+		. 'el("div", {role: "img", "aria-label": "Sales, 7 days: 3, 5, 0"}, [el("div", {}, ["3"])]),'
+		. 'el("span", {"class": "material-icons"}, ["expand_more"]),'
+		. 'el("p", {}, ["Key: ", el("span", {"data-pg-secret": ""}, ["MADE-UP-9"])]),'
+		. 'el("p", {gone: 1}, ["Not drawn"])');
+
+	if ($got === null) {
+		pg_assert_true(true, 'node is not available');
+		return;
+	}
+
+	pg_assert_same(array(
+		'Screen: Create Product',
+		'Text: Total sales',
+		'Text: $1,250 today',
+		'Text: No orders between these dates',
+		'Text: Name of nothing',
+		'Field: Price = abc',
+		'Text: Enter a number.',
+		'Text: See the help first.',
+		'Link: the help',
+		'Link: Only a link',
+		'Link: Another',
+		'Button: Save',
+		'Notice: Saved.',
+		'Heading: Orders',
+		'Picture: Sales, 7 days: 3, 5, 0',
+		'Text: Key: (not read)',
+	), $got);
+}
+
+// On a screen too long to be told whole, the longest texts go, after the
+// help lines and before anything else; a figure stays.
+function test_assistant_screen_reader_text_never_pushes_out()
+{
+	$got = assistant_screen_reader_test_node('function x(n) { return new Array(n + 1).join("x"); }'
+		. 'console.log(JSON.stringify(T.fitHelp(["Field: A = " + x(11300), "Text: " + x(700), "Help: " + x(60), "Text: Total $5", "Button: Save"]).map(function (line) { return line.slice(0, 14); })));');
+
+	if ($got === null) {
+		pg_assert_true(true, 'node is not available');
+		return;
+	}
+
+	pg_assert_same(array('Field: A = xxx', 'Text: Total $5', 'Button: Save'), $got);
+}
+
+// A text a field is named or explained by is told with the field; one
+// without an id is told though the screen has such fields.
+function test_assistant_screen_reader_text_said_with_its_field()
+{
+	$got = assistant_screen_reader_test_read('el("div", {id: "n"}, ["Price without tax"]), el("div", {id: "h", "class": "form-text"}, ["In dollars."]), el("p", {}, ["Not saved yet"])]);'
+		. 'var field = el("input", {type: "text", "aria-labelledby": "n", "aria-describedby": "h", value: "5"});'
+		. 'main.childNodes.push(field); field.parentElement = main; main.querySelectorAll = function () { return [field]; };'
+		. 'document.getElementById = function (id) { return main.childNodes.filter(function (node) { return node.id === id; })[0] || null; }; void([');
+
+	if ($got === null) {
+		pg_assert_true(true, 'node is not available');
+		return;
+	}
+
+	pg_assert_same(array('Screen: Create Product', 'Text: Not saved yet', 'Field: Price without tax = 5', 'Help: In dollars.'), $got);
+}
+
+// A yes or no drawn as an icon is said by the icon's label; an icon without
+// one is no word.
+function test_assistant_screen_reader_icon_with_a_label()
+{
+	$got = assistant_screen_reader_test_node('console.log(JSON.stringify({'
+		. 'yes: T.words(el("td", {}, [el("i", {role: "img", "aria-label": "Yes", "class": "material-icons"}, ["task_alt"])])),'
+		. 'none: T.words(el("td", {}, [el("i", {role: "img"}, []), "A"]))'
+		. '}));');
+
+	if ($got === null) {
+		pg_assert_true(true, 'node is not available');
+		return;
+	}
+
+	pg_assert_same(array('yes' => 'Yes', 'none' => 'A'), $got);
+}
+
+// A button drawn twice for two widths is told once; two equal rows of a
+// table are two rows.
+function test_assistant_screen_reader_equal_rows()
+{
+	$got = assistant_screen_reader_test_read('el("button", {}, ["Save"]), el("button", {}, ["Save"]),'
+		. '(function () { var row = function () { var made = el("tr", {}, [el("td", {}, ["Mug"]), el("td", {}, ["2"])]); made.cells = made.childNodes; return made; };'
+		. ' var table = el("table", {}, [row(), row()]); table.rows = table.childNodes; return table; })()');
+
+	if ($got === null) {
+		pg_assert_true(true, 'node is not available');
+		return;
+	}
+
+	pg_assert_same(array('Screen: Create Product', 'Button: Save', 'Table (2 rows shown)', 'Row: Mug | 2', 'Row: Mug | 2'), $got);
 }

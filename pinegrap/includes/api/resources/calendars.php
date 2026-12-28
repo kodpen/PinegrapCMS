@@ -18,11 +18,10 @@
 // event's own screen, and are left as they are by a write here.
 //
 // A repeating event is one row with a rule, and it is answered that way: once,
-// with its first start and end and the rule that repeats it. The occurrences are
-// not expanded here. The calendar widget expands them against a date range it
-// is drawing, and an API that did the same would either cap the range
-// arbitrarily or hand back an unbounded list; the rule is the honest answer and
-// every calendar library on the other side knows how to read one.
+// with its first start and end and the rule that repeats it, which every
+// calendar library on the other side knows how to read. Its dates are worked
+// out only against a window a client names (from and to of the list,
+// includes/api/calendar_window.php), whose length is bounded.
 //
 // The times are the site's own wall-clock times, as the event screen stores
 // them, written with the site's offset so a reader in another timezone places
@@ -270,6 +269,13 @@ function api_calendar_event_present($row, $extras = array(), $full = false) {
 
 	}
 
+	// Only on a list asked for with a window.
+	if (isset($extras['in_window'][$id])) {
+
+		$out['in_window'] = $extras['in_window'][$id];
+
+	}
+
 	// Only on the answer to a change that asked for them to be told.
 	if (isset($extras['reserved_told'])) {
 
@@ -432,6 +438,17 @@ function api_calendar_events_list_for($owner, $params) {
 
 	}
 
+	// What is on in a window of days, a repeating event by each of its dates.
+	require_once(dirname(__DIR__) . '/calendar_window.php');
+
+	$window = api_calendar_window($params);
+
+	if ($window !== null) {
+
+		api_calendar_window_list($where, $window, $params);
+
+	}
+
 	// Paged in date order, the order a calendar is read in. The cursor holds
 	// the start of the last event handed out and its id, which breaks the tie
 	// between events that start at the same moment.
@@ -550,8 +567,8 @@ function api_calendar_events_get_for($owner, $params) {
 }
 
 // What api_calendar_event_present() returns, declared for the OpenAPI document.
-// description is added by the single-event endpoint only, reserved_told by a
-// change sent with notify_reserved, reserved_places by a change that moves it.
+// description is added by the single-event endpoint only, in_window by a list
+// asked for with from or to, reserved_told by a change sent with notify_reserved, reserved_places by a change that moves it.
 function api_calendar_event_schema() {
 
 	return array(
@@ -586,6 +603,7 @@ function api_calendar_event_schema() {
 		'updated_at'        => 'datetime?',
 		'updated_at_unix'   => 'integer',
 		'description'       => 'string',
+		'in_window'         => 'CalendarInWindow',
 		'reserved_told'     => 'CalendarReservedTold',
 		'reserved_places'   => 'integer?'
 	);
@@ -666,6 +684,22 @@ function api_calendar_recurrence_schema() {
 		'days'     => 'string[]?',
 		'month_by' => 'string?',
 		'summary'  => 'string'
+	);
+
+}
+
+// The dates of an event in the window a list was asked for with
+// (api_calendar_window_told()).
+function api_calendar_in_window_schema() {
+
+	return array(
+		'count'   => 'integer?',
+		'dates'   => array(array(
+			'number' => 'integer',
+			'start'  => 'datetime',
+			'end'    => 'datetime?'
+		)),
+		'summary' => 'string?'
 	);
 
 }

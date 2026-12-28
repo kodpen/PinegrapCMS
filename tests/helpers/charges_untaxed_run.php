@@ -29,6 +29,12 @@ define('ECOMMERCE', true);
 define('ECOMMERCE_TAX', (bool) $shop['tax']);
 define('BASE_CURRENCY_CODE', $shop['currency']);
 
+if (!empty($shop['certificates'])) {
+	// The tax-exempt box is for customers with a certificate, and the buyer has none.
+	define('ECOMMERCE_TAX_EXEMPT', true);
+	$kept_texts['ecommerce_tax_exempt_needs_certificate'] = '1';
+}
+
 function e($value) { return (string) $value; }
 function h($value) { return (string) $value; }
 function lang($text) { return is_array($text) ? $text['string'] : $text; }
@@ -76,7 +82,7 @@ foreach (array('ecommerce', 'tax_eu_rates', 'order_currency', 'order_discount_do
 	require_once PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php';
 }
 
-$_SESSION = array('ecommerce' => array('order_id' => 1, 'order_discount' => $shop['discount']));
+$_SESSION = array('ecommerce' => array('order_id' => empty($shop['certificates']) ? 1 : 0, 'order_discount' => $shop['discount']));
 
 if ($shop['form']) {
 	pg_order_tax_addresses($shop['form']);

@@ -101,7 +101,7 @@ function ws_ai_module_reads_catalogue()
 
         // ── Calendars and bookings ──
         'calendars'             => $kind('calendars', 'calendars.list', '', 'calendars:read', array(), 'the site\'s calendars'),
-        'calendar_events'       => $kind('calendars', 'calendars.events', 'calendars.event_get', 'calendars:read', $dated('calendar_id', 'starts_after', 'starts_before', array('search' => 'search')), 'calendar events (of_id: a calendar)'),
+        'calendar_events'       => $kind('calendars', 'calendars.events', 'calendars.event_get', 'calendars:read', $dated('calendar_id', 'from', 'to', array('search' => 'search')), 'calendar events (of_id: a calendar; from/to: those on in these days, repeats included)'),
         'calendar_locations'    => $kind('calendars', 'calendars.locations', 'calendars.location_get', 'calendars:read', array(), 'event locations'),
         'event_reservations'    => $kind('calendars', 'calendars.event_reservations', '', 'calendars:read', array('of' => '{id}'), 'an event\'s reservations (of_id: the event)'),
         'bookings'              => $kind('bookings', 'bookings.list', 'bookings.get', 'bookings:read', array('of' => 'resource_id', 'status' => 'status', 'from' => 'from', 'to' => 'to'), 'appointments booked, each with the rooms and devices it took (of_id: a room or device; a name with customer_sees false is not for the customer)'),
@@ -412,6 +412,29 @@ function ws_ai_module_reads_answer($body)
 }
 
 /**
+ * Calendar events as the model reads them: the dates in the days asked for
+ * as the one sentence search_records gives (on_range), in place of the list
+ * of them, which would leave no room for the other events. Pure.
+ *
+ * @param array $body the route's answer
+ * @return array
+ */
+function ws_ai_module_reads_on_range($body)
+{
+    foreach ((array) ($body['data'] ?? array()) as $index => $event) {
+        if (!is_array($event) || !isset($event['in_window'])) {
+            continue;
+        }
+
+        $said = (string) ($event['in_window']['summary'] ?? '');
+        unset($event['in_window']);
+        $body['data'][$index] = $event + (($said !== '') ? array('on_range' => $said) : array());
+    }
+
+    return $body;
+}
+
+/**
  * The days of the plan a read covers: from (today when none) and to (from
  * plus WS_AI_MODULE_READS_PLAN_DAYS when none), at most
  * WS_AI_MODULE_READS_PLAN_DAYS_MAX days. Pure.
@@ -663,6 +686,11 @@ function ws_ai_module_reads_read($row, $asker, $args)
     $run = function ($query) use ($route, $effective, $key, $readable, $sums, $orders) {
         $done = ws_ai_money_run(ws_report_ai_route_run($route, $query, $effective), $key, $sums);
         $done['body'] = ws_ai_record_numbered($done['body'], $readable);
+
+        // The dates of a repeating event in the days asked for, in words.
+        if (($key === 'calendar_events') && ((int) $done['status'] === 200) && is_array($done['body'])) {
+            $done['body'] = ws_ai_module_reads_on_range($done['body']);
+        }
 
         // Whose payment an invoice's is, where the reader may act on it.
         if (($key === 'invoices') && !$sums && ((int) $done['status'] === 200) && is_array($done['body'])) {

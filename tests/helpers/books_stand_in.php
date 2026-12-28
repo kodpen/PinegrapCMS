@@ -26,6 +26,9 @@ class books_stand_in
 	public $calls = array();
 	public $lists = array();
 
+	// The items of a QuickBooks company: id => name, account.
+	public $items = array();
+
 	// The answer to the nth next write of this kind is lost on the way.
 	public $lost = '';
 	public $lost_after = 0;
@@ -57,6 +60,18 @@ class books_stand_in
 		}
 
 		return $money;
+	}
+
+	/** What the lines of the live documents came to on an account, tax left out for QuickBooks. */
+	public function booked($account)
+	{
+		$booked = 0;
+
+		foreach ($this->records as $record) {
+			$booked += $record['live'] ? $record['side'] * ($record['accounts'][$account] ?? 0) : 0;
+		}
+
+		return $booked;
 	}
 
 	/** Answers as pg_connect_api() does. */
@@ -136,6 +151,11 @@ class books_stand_in
 				: array('error' => '') + $this->answer(array('Fault' => array('Error' => array(array('Message' => 'Object Not Found', 'code' => '610')))), 400);
 		}
 
+		if (($path[0] === 'item') && isset($this->items[$path[1] ?? ''])) {
+			return $this->answer(array('Item' => array('Id' => $path[1], 'SyncToken' => '0', 'Name' => $this->items[$path[1]]['name'],
+				'IncomeAccountRef' => array('value' => $this->items[$path[1]]['account']))));
+		}
+
 		return $this->answer(isset($query['query']) ? array('QueryResponse' => array()) : array($path[0] => array()));
 	}
 
@@ -209,6 +229,7 @@ class books_stand_in
 			$record['total'] += $amount;
 			$record['tax'] += $tax;
 			$record['lines'][$line['TaxType']] = ($record['lines'][$line['TaxType']] ?? 0) + $amount;
+			$record['accounts'][$line['AccountID']] = ($record['accounts'][$line['AccountID']] ?? 0) + $amount;
 			$record['text'] = $line['Description'];
 		}
 
@@ -227,20 +248,30 @@ class books_stand_in
 			return $this->answer(array('RefundReceipt' => array('Id' => $body['Id'])));
 		}
 
-		$names = array('customer' => 'Customer', 'item' => 'Item', 'salesreceipt' => 'SalesReceipt', 'refundreceipt' => 'RefundReceipt');
+		$names = array('customer' => 'Customer', 'item' => 'Item', 'salesreceipt' => 'SalesReceipt', 'refundreceipt' => 'RefundReceipt',
+			'invoice' => 'Invoice', 'creditmemo' => 'CreditMemo');
 
-		if (($entity === 'customer') || ($entity === 'item')) {
+		if ($entity === 'item') {
+			$id = (string) ($body['Id'] ?? 70 + count($this->items));
+			$this->items[$id] = array('name' => $body['Name'] ?? $this->items[$id]['name'], 'account' => $body['IncomeAccountRef']['value']);
+
+			return $this->answer(array('Item' => array('Id' => $id, 'SyncToken' => '0', 'Name' => $this->items[$id]['name'])));
+		}
+
+		if ($entity === 'customer') {
 			return $this->answer(array($names[$entity] => array('Id' => '7', 'SyncToken' => '0', 'Name' => 'x')));
 		}
 
 		$tax = (int) round(($body['TxnTaxDetail']['TotalTax'] ?? 0) * 100);
-		$record = array('type' => $names[$entity], 'total' => $tax, 'tax' => $tax, 'side' => ($entity === 'salesreceipt') ? 1 : -1,
-			'account' => $body['DepositToAccountRef']['value'], 'lines' => array());
+		$record = array('type' => $names[$entity], 'total' => $tax, 'tax' => $tax, 'side' => in_array($entity, array('salesreceipt', 'invoice'), true) ? 1 : -1,
+			'account' => $body['DepositToAccountRef']['value'] ?? '', 'lines' => array());
 
 		foreach ($body['Line'] as $line) {
 			$code = $line['SalesItemLineDetail']['TaxCodeRef']['value'];
 			$record['total'] += (int) round($line['Amount'] * 100);
 			$record['lines'][$code] = ($record['lines'][$code] ?? 0) + (int) round($line['Amount'] * 100);
+			$account = $this->items[$line['SalesItemLineDetail']['ItemRef']['value']]['account'];
+			$record['accounts'][$account] = ($record['accounts'][$account] ?? 0) + (int) round($line['Amount'] * 100);
 			$record['text'] = $line['Description'];
 		}
 

@@ -662,6 +662,20 @@ function ws_inbox_place($channel, $parent)
 }
 
 /**
+ * Whether the words of a channel are kept from a watched screen wherever
+ * they are drawn: a direct message, the words of somebody who did not turn
+ * "Watch my screen" on. The part that draws them is marked data-pg-secret.
+ * Pure.
+ *
+ * @param array|null $channel the channel's row
+ * @return bool
+ */
+function ws_unwatched_channel($channel)
+{
+    return is_array($channel) && ((string) ($channel['kind'] ?? '') === 'direct');
+}
+
+/**
  * One inbox row as a sentence, a place to go and a picture.
  *
  * @param array $viewer
@@ -2242,6 +2256,8 @@ function ws_bell_describe($inbox_id, $user_id)
         'place' => $short['place'],
         'who'   => (string) ($described['who'] ?? ''),
         'body'  => $described['body'],
+        // The body is kept from "Watch my screen".
+        'unwatched' => ws_unwatched_channel(((int) $row['channel_id'] > 0) ? ws_channel($row['channel_id']) : null),
         'url'   => $described['url'],
         'kind'  => $kind,
         'icon'  => (string) ($described['icon'] ?? ''),

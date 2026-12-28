@@ -722,8 +722,16 @@ function api_app_new_connect_html($made, $site_address, $guide, $others) {
 		$other_names[] = $other['title'];
 	}
 
+	// What was refused after the application was made (escaped sentences).
+	$problems = '';
+
+	foreach ($made['problems'] as $problem) {
+		$problems .= '
+				<div class="alert theme-warning py-3 px-5 small mb-5" role="alert"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>' . $problem . '</div>';
+	}
+
 	return '
-			<div id="n_step_3" data-step="3">' . $top . '
+			<div id="n_step_3" data-step="3">' . $problems . $top . '
 				<div class="mt-5">' . $body . '</div>'
 				. (($other_rows !== '') ? '
 				<details class="pg-start-advanced mt-5" id="n_other_guides">
@@ -744,7 +752,7 @@ function api_app_connect_step($made, $site_address, $guides, $cards) {
 		return null;
 	}
 
-	$made = array_merge(array('name' => '', 'key' => '', 'secret' => '', 'kind' => 'server', 'token' => '', 'start' => '', 'rotated' => false, 'automation' => false), $made);
+	$made = array_merge(array('name' => '', 'key' => '', 'secret' => '', 'kind' => 'server', 'token' => '', 'start' => '', 'rotated' => false, 'automation' => false, 'problems' => array()), $made);
 
 	$made['secret'] = (string)$made['secret'];
 

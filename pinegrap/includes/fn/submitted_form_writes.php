@@ -701,6 +701,9 @@ function pg_submitted_form_delete($form_id, array $fee_ask = array())
     // Its answers to "Was this helpful?" (includes/fn/kb_votes.php).
     pg_kb_vote_delete_records(array($form_id));
 
+    // The likes members gave it (includes/fn/record_likes.php).
+    pg_record_likes_forget_records(array($form_id));
+
     // Identifiers only, as form.submitted: the answers are gone, and they
     // were never posted to a receiver.
     if ($record) {

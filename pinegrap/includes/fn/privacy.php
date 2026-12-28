@@ -1503,6 +1503,7 @@ function pg_privacy_erase_tables()
         // The comments the person liked count one like fewer
         // (_pg_privacy_erase_apply_comment_likes()).
         'comment_likes'                => array('find' => $user, 'action' => 'delete', 'fields' => array()),
+        'record_likes'                 => array('find' => $user, 'action' => 'delete', 'fields' => array()),
         // The person is no longer named on a Data table's site access.
         'ws_wtable_site_people'        => array('find' => $user, 'action' => 'delete', 'fields' => array()),
         // The mail signature, the meeting address, the working hours.
@@ -1865,6 +1866,7 @@ function pg_privacy_erase_labels()
         'watchers'                     => lang('Watched items'),
         'wishlist_items'               => lang('Favourites'),
         'comment_likes'                => lang('Comment likes'),
+        'record_likes'                 => lang('Record likes'),
         'ws_wtable_site_people'        => lang('Named on a data table\'s site access'),
         'ws_profiles'                  => lang('Workspace profile'),
         'ws_time_rates'                => lang('Hourly rates'),
@@ -3606,8 +3608,8 @@ function _pg_privacy_erase_apply_form_data($where, array $fields, array $scope, 
 /**
  * A submission takes what names it, as when it is deleted on its screen
  * (pg_submitted_form_delete()): the comments on it with their attachments,
- * watchers and counters, its bell rows, its view rows and its answers to
- * "Was this helpful?". No foreign key ties them to forms.
+ * watchers and counters, its bell rows, its view rows, its answers to "Was
+ * this helpful?" and its likes. No foreign key ties them to forms.
  */
 function _pg_privacy_erase_apply_forms($where, array $fields, array $scope, $name)
 {
@@ -3618,6 +3620,7 @@ function _pg_privacy_erase_apply_forms($where, array $fields, array $scope, $nam
     if ($form_ids) {
         pg_notification_delete_for_record('form_id', $form_ids);
         pg_kb_vote_delete_records($form_ids);
+        pg_record_likes_forget_records($form_ids);
         pg_submitted_form_mails_drop($form_ids);
     }
 

@@ -15,6 +15,7 @@ description: Which day is the site's and which the reader's in the Workspace, an
 - `ws_task_reader_today()`: the signed-in person's day; the site's without a zone, for a key and in cron.
 - `ws_task_today_of($user_id)`: anyone's day. A bell line or push is written in a colleague's request, so the signed-in day would be wrong there.
 - `ws_task_reader_hour()`: the hour for a greeting.
+- A channel's Board tab takes the day as an option (`workspace-channel-board-today.md`).
 - `ws_task_brief_reader($task)`: a task answered to a panel. Plain `ws_task_brief()` reads the site's day unless the row holds `_ws_today`.
 - Script: `CFG.today` is the site's, `CFG.reader_today` the reader's; both follow the clock on a page left open.
 

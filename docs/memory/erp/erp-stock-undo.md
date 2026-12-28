@@ -6,6 +6,7 @@ module: stock_locations
 
 ## What does a cancellation or a return give back?
 - What the sale really took (`erp_stock_undo_delta()`, `includes/erp/stock.php`, #18845): a sale of 3 with 1 at the default location takes 1, and its cancellation gives 1. Before, it gave 3: two pieces that never existed went on sale.
+- The undoing of a make follows the same rule (`erp-make-ledger.md`).
 - A customer's return gives at most what its line still has out, after the line's other returns and their cancellations. A cancelled return takes out what the return gave.
 - The cost on the move is the invoice's, unchanged.
 

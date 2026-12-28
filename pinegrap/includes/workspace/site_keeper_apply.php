@@ -319,7 +319,9 @@ function ws_keeper_made_already($job, $change)
  */
 function ws_keeper_held_more($job, $change, $duty, $now, $last)
 {
-    return '';
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second.php');
+
+    return ws_keeper_held_why($job, $change, ws_change_types(), $now);
 }
 
 /**
@@ -330,17 +332,18 @@ function ws_keeper_held_more($job, $change, $duty, $now, $last)
  * @param array $change ws_ai_changes row
  * @param int   $now
  * @param bool  $last   right before the write, the change taken already
- * @return string '' | proposes (the duty only proposes this) | stopped | assistant | trial | permission | words | open | made | unread | changed | replaced
+ * @return string '' | proposes (the duty only proposes this) | stopped | assistant | trial | permission | words | open | made | unread | changed | replaced | mailed | second_waits | unchecked | second | quiet (ws_keeper_held_why())
  */
 function ws_keeper_apply_why($job, $change, $now, $last = false)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second.php');
     $keeper = ws_site_keeper();
     $kept = ws_assist_job((int) $job['id']);
 
     // The job as it is now: a person or the end of its run may have ended it.
     $duty = ws_keeper_duty_of($keeper, $job);
 
-    if (!$duty || !$kept || ((string) $kept['status'] !== 'running')
+    if (!$duty || !$kept || !in_array((string) $kept['status'], (ws_keeper_held_now() === (int) $change['id']) ? array('running', 'waiting') : array('running'), true)
         || !ws_flow_run_open((string) db_value("SELECT status FROM ws_flow_runs WHERE id = '" . (int) $job['run_id'] . "'"))) {
         return 'stopped';
     }
@@ -398,7 +401,7 @@ function ws_keeper_apply_why($job, $change, $now, $last = false)
  * A reason as the card and the job's journal say it. Pure but for lang().
  *
  * @param string $why ws_keeper_apply_why()
- * @return string '' for a change the duty only proposes
+ * @return string '' for a change the duty only proposes, or that waits for the second check
  */
 function ws_keeper_why_said($why)
 {
@@ -412,6 +415,10 @@ function ws_keeper_why_said($why)
         'changed'    => lang('Somebody changed the record after the job read it.'),
         'replaced'   => lang('A person changed what the Site keeper wrote here before, so it only proposes.'),
         'open'       => lang('Somebody has this page open in the editor.'),
+        'mailed'     => lang('The Site keeper wrote to this customer about the same thing before.'),
+        'second'     => lang('Held by the second check.'),
+        'unchecked'  => lang('No other assistant on this site can check it, so it waits for a person.'),
+        'quiet'      => lang('The quiet hours hold it; it is written when they end.'),
         'made'       => lang('Another run of the Site keeper has just made the same record.'),
     );
 
@@ -493,6 +500,11 @@ function ws_keeper_apply($job, $actor, $change, $item)
         $error = (string) $done['error'];
     } elseif ($error !== '') {
         ws_keeper_leave($change, $error);
+
+        // Kept with its time; the first tick after it takes it from there.
+        if ($why === 'quiet') {
+            ws_keeper_hold((int) $change['id'], ws_keeper_held_until(ws_keeper_held_act($change), time()));
+        }
     }
 
     if ($error !== '') {

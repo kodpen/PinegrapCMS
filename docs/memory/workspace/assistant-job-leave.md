@@ -18,6 +18,7 @@ description: A talk's leave for one job: what a job is ("Go on"), the card that 
 ## What does each choice do?
 - `api.php assistant_talk_leave` (assistant, request_id, choice) → `ws_talk_leave_decide()`: only the person's own job's first request.
 - "For this job": the leave is kept; every waiting change of the job that may be applied is applied now, and each later request's changes as its answer is stored (`ws_talk_job_answered()` from `ws_ai_step()` and Claude's answer route).
+- A line of the person still unread ends the leave before the next change (`ws_talk_added_unread()`); the rest stay on their cards.
 - "This time": the first waiting change it may apply; nothing kept, the card asks again.
 - "No": kept as no; the card goes, every change stays a proposal.
 - "Take it back" on the quiet line "Leave given for this job": `back_at` set; from the next change on nothing is applied; what was applied keeps its Undo. Then "Leave taken back for this job".
