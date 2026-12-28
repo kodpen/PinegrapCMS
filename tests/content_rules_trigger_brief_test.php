@@ -4,8 +4,9 @@
  *
  * Tests for what the start of a flow hands a job on a site with content rules
  * (includes/workspace/content_rules.php): a message's text, a channel's name,
- * a task's words and a mail count as the call that would have read them, only
- * where the job's brief carries them, and the canvas names such a box.
+ * a task's words and a mail count as the call that would have read them, and
+ * so does the result of a marked job of the same run, only where the job's
+ * brief carries them, and the canvas names such a box.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -35,12 +36,13 @@ function pg_test_trigger_brief_make()
 	}
 
 	$own = '
-		class S { public static $values = array(); }
+		class S { public static $marked = array(); }
 		function lang($text) { return is_array($text) ? strtr($text["string"], array("{var:1}" => $text["vars"][0])) : $text; }
 		function ws_content_rules() { return "Write short."; }
 		function ws_assist_site_settings() { return array("ceiling" => "apply"); }
 		function function_exists($name) { return true; }
-		function ws_step_trigger_values_for($owner, $context) { return S::$values; }
+		function ws_message($id) { return $id ? array("id" => $id, "channel_id" => $id) : null; }
+		function e($text) { return $text; }
 		function ws_channel($id) {
 			$kinds = array(1 => "public", 2 => "private", 3 => "direct", 6 => "thread", 7 => "thread");
 			return isset($kinds[$id]) ? array("id" => $id, "kind" => $kinds[$id]) : null;
@@ -50,6 +52,14 @@ function pg_test_trigger_brief_make()
 		function ws_channel_is_assistant_talk($channel) { return false; }
 		function db_items($sql) {
 			$rows = array();
+			if (strpos($sql, "FROM ws_assist_jobs WHERE run_id = \'70\'") !== false) {
+				foreach (S::$marked as $node => $mark) {
+					if (strpos($sql, "\'" . $node . "\'") !== false) {
+						$rows[] = array("config" => $mark ? "{\"read_private\":1}" : "{}");
+					}
+				}
+				return $rows;
+			}
 			preg_match("/FROM ws_tasks WHERE id IN \\\\(([0-9, ]+)\\\\)/", $sql, $match);
 			foreach (array_map("intval", explode(",", $match[1])) as $id) {
 				$rows[] = array("id" => $id, "channel_id" => ($id === 9) ? 0 : $id);
@@ -57,7 +67,7 @@ function pg_test_trigger_brief_make()
 			return $rows;
 		}
 	';
-	$names = array('ws_content_rules_trigger_private', 'ws_content_rules_flow_warnings');
+	$names = array('ws_content_rules_brief_private', 'ws_content_rules_flow_warnings');
 	eval('namespace PgTestTriggerBrief;' . $own . implode("\n", pg_test_functions_followed($names, $own)));
 	$made = true;
 }
@@ -69,15 +79,16 @@ function pg_test_trigger_brief_make()
  * @param array   $context     ws_flow_run_context()
  * @param array[] $nodes       other boxes of the graph
  * @param array   $values      what the start gives, when not a word a field
+ * @param array[] $given       what the boxes before gave, by their id
  * @return bool
  */
-function pg_test_trigger_brief_counts($instruction, $context, $nodes = array(), $values = null)
+function pg_test_trigger_brief_counts($instruction, $context, $nodes = array(), $values = null, $given = array())
 {
 	pg_test_trigger_brief_make();
-	\PgTestTriggerBrief\S::$values = $values ?? array_fill_keys(array('text', 'channel_name', 'author_name', 'author_id', 'channel_id', 'title', 'status',
+	$start = $values ?? array_fill_keys(array('text', 'channel_name', 'author_name', 'author_id', 'channel_id', 'title', 'status',
 		'stage_name', 'task_field_4', 'subject', 'customer', 'record_id', 'record_title', 'cell_1', 'guest', 'name'), 'word');
 
-	return \PgTestTriggerBrief\ws_content_rules_trigger_private(array('id' => 5), $context, array('nodes' => $nodes), $instruction);
+	return \PgTestTriggerBrief\ws_content_rules_brief_private($context, array('nodes' => $nodes), $instruction, array(WS_STEP_TRIGGER => $start) + $given, 70);
 }
 
 function pg_test_trigger_brief_mention($channel)
@@ -145,12 +156,52 @@ function test_content_rules_trigger_brief_only_what_the_brief_carries()
 	pg_assert_false(pg_test_trigger_brief_counts('{{var.other}}', $context, array($set)), 'another variable');
 }
 
+// The mark follows the words through the boxes of one run.
+function test_content_rules_trigger_brief_a_result_counts_by_what_its_box_read()
+{
+	pg_test_trigger_brief_make();
+	$quiet = array('trigger' => 'manual');
+	$box = function ($id, $kind, $config = array()) {
+		return array('id' => $id, 'kind' => $kind, 'config' => $config);
+	};
+	$job = $box('j', 'assist', array('instruction' => 'Read the notes.'));
+	$gave = array('j' => array('text' => 'Looked at 2 records.', 'summary' => 'word', 'answer' => 'word', 'questions' => '', 'count' => '2', 'outcome' => 'done'));
+
+	foreach (array(1 => true, 0 => false) as $mark => $counts) {
+		\PgTestTriggerBrief\S::$marked = array('j' => $mark, 'other' => 1);
+
+		foreach (array('summary', 'answer', 'text') as $field) {
+			pg_assert_same($counts, pg_test_trigger_brief_counts('About {{node.j.' . $field . '}}', $quiet, array($job), null, $gave), $field . ', mark ' . $mark);
+		}
+
+		pg_assert_same($counts, pg_test_trigger_brief_counts('{{node.a.answer}}', $quiet, array($job, $box('a', 'ai', array('prompt' => 'Shorten', 'text' => '{{node.j.summary}}'))), null, $gave + array('a' => array('answer' => 'word'))), 'through Pinegrap AI, mark ' . $mark);
+		pg_assert_same($counts, pg_test_trigger_brief_counts('{{node.l.item}}', $quiet, array($job, $box('l', 'for_each', array('list' => '{{node.j.answer}}'))), null, $gave + array('l' => array('item' => 'word'))), 'an item of a loop over it, mark ' . $mark);
+		pg_assert_same($counts, pg_test_trigger_brief_counts('{{var.last}}', $quiet, array($job, $box('s', 'set_variable', array('name' => 'last', 'value' => '{{node.j.answer}}'))), null, $gave), 'kept in a variable, mark ' . $mark);
+	}
+
+	\PgTestTriggerBrief\S::$marked = array('j' => 1);
+	pg_assert_false(pg_test_trigger_brief_counts('Go.', $quiet, array($job), null, $gave), 'the instruction carries nothing of it');
+	pg_assert_false(pg_test_trigger_brief_counts('{{node.j.count}} {{node.j.outcome}}', $quiet, array($job), null, $gave), 'a number and an outcome');
+	pg_assert_false(pg_test_trigger_brief_counts('{{node.j.questions}}', $quiet, array($job), null, $gave), 'it came empty');
+	pg_assert_false(pg_test_trigger_brief_counts('{{node.m.text}}', $quiet, array($job, $box('m', 'email', array('body' => '{{node.j.answer}}'))), null, $gave + array('m' => array('text' => 'Sent.'))), 'a sentence that says what a box did');
+	pg_assert_false(pg_test_trigger_brief_counts('{{node.r.field_a}}', $quiet, array($job, $box('r', 'record_get', array('id' => '{{node.j.answer}}'))), null, $gave + array('r' => array('field_a' => 'word'))), 'a record read from the site');
+
+	pg_assert_false(pg_test_trigger_brief_counts('{{node.a.answer}}', $quiet, array($job, $box('a', 'ai', array('mode' => 'classify', 'text' => '{{node.j.answer}}'))), null, $gave + array('a' => array('answer' => 'word'))), 'a class the box lists');
+
+	$ai = $box('a', 'ai', array('prompt' => 'Shorten', 'text' => '{{trigger.text}}'));
+	foreach (array(1 => false, 2 => true) as $channel => $counts) {
+		pg_assert_same($counts, pg_test_trigger_brief_counts('{{node.a.answer}}', pg_test_trigger_brief_mention($channel), array($ai), null, array('a' => array('answer' => 'word'))), 'the start through Pinegrap AI, channel ' . $channel);
+		pg_assert_same($counts, pg_test_trigger_brief_counts('{{node.g.answer}}', $quiet, array($box('g', 'agent', array('prompt' => 'What now?'))), null, array('g' => array('answer' => 'word', 'message_id' => $channel))), 'an agent\'s answer, channel ' . $channel);
+		pg_assert_same($counts, pg_test_trigger_brief_counts('{{node.g.answer}}', $quiet, array($box('g', 'approval', array('title' => 'Go?', 'answer' => 'text'))), null, array('g' => array('answer' => 'word', 'message_id' => $channel))), 'an approval\'s answer, channel ' . $channel);
+	}
+}
+
 // The mark goes into the job's settings as it is written.
 function test_content_rules_trigger_brief_the_job_is_written_with_it()
 {
 	$start = pg_test_function_source('ws_assist_job_start');
 	pg_assert_contains("array('read_private' => 1)", $start);
-	pg_assert_true(strpos($start, 'ws_content_rules_trigger_private(') < strpos($start, 'INSERT INTO ws_assist_jobs'));
+	pg_assert_true(strpos($start, 'ws_content_rules_brief_private(') < strpos($start, 'INSERT INTO ws_assist_jobs'));
 }
 
 function test_content_rules_trigger_brief_the_canvas_names_the_box()
@@ -168,7 +219,7 @@ function test_content_rules_trigger_brief_the_canvas_names_the_box()
 	$task = function ($channel) {
 		return array('kind' => 'event', 'config' => array('event' => 'workspace.task.completed', 'channel_id' => $channel));
 	};
-	$handed = 'what starts the flow hands it';
+	$handed = 'what starts the flow or a box before it hands it';
 
 	pg_assert_contains($handed, $said($mention(2), '{{trigger.text}}'));
 	pg_assert_same('', $said($mention(1), '{{trigger.text}}'), 'an open channel');
@@ -179,4 +230,19 @@ function test_content_rules_trigger_brief_the_canvas_names_the_box()
 	pg_assert_same('', $said($task(1), '{{trigger.title}}'));
 	pg_assert_contains($handed, $said(array('kind' => 'event', 'config' => array('event' => 'workspace.mail.received')), '{{trigger.subject}}'));
 	pg_assert_same('', $said(array('kind' => 'manual', 'config' => array()), '{{trigger.text}}'));
+
+	// The second of two boxes, by what the first may read.
+	$second = function ($assistant, $level, $instruction) {
+		$box = function ($id, $instruction, $assistant, $areas) {
+			return array('id' => $id, 'kind' => 'assist', 'config' => array('assistant' => $assistant, 'instruction' => $instruction, 'areas' => $areas));
+		};
+		$told = \PgTestTriggerBrief\ws_content_rules_flow_warnings(array('nodes' => array(array('id' => 'a', 'kind' => 'manual', 'config' => array()),
+			$box('b', 'Read.', $assistant, array('records' => 'read', 'workspace' => $level)), $box('c', $instruction, 'ai', array('records' => 'apply', 'workspace' => 'off'))), 'edges' => array()));
+
+		return implode(' ', array_column($told, 'text'));
+	};
+	pg_assert_contains($handed, $second('ai', 'read', '{{node.b.summary}}'));
+	pg_assert_same('', $second('ai', 'off', '{{node.b.summary}}'), 'the first reads no Workspace');
+	pg_assert_same('', $second('mcp:3', 'read', '{{node.b.summary}}'), 'an MCP agent reads nothing here');
+	pg_assert_same('', $second('ai', 'read', 'Write a page.'), 'its result is not carried');
 }

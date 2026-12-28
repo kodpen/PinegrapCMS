@@ -18,8 +18,9 @@ description: Values in the instruction of "Complete with an assistant" and in th
 - `state.seen` at the start (`ws_assist_start()`): the records the author's instruction names, those a person's answer or reply names, a list's record in hand, and the record that started the run by the id its event carries (`config.started`, `ws_assist_started_record()`).
 - One that only a value or a memory entry names is read with a tool first; read, it counts.
 
-## When does a value of the start make the job's texts wait?
-- Architect (2026-12-28): on a site with content rules, what a flow's start hands a job counts as the call that would have read it (`ws_content_rules_trigger_private()`, asked in `ws_assist_job_start()`).
+## When does a value in the brief make the job's texts wait?
+- Architect (2026-12-28): on a site with content rules, what a flow's start hands a job counts as the call that would have read it (`ws_content_rules_brief_private()`, asked in `ws_assist_job_start()`).
+- Architect (2026-12-28): the mark follows the words. A marked job's result marks the next job of the run whose instruction carries it, straight or through "Ask Pinegrap AI", a loop, a value box or a variable set in the same run. An agent's answer and an approval's count by the channel they were given in. Not an outcome, a count or a class.
 - A message's text (a mention, a guest's message) and a channel's name: by the channel, not of an open one. A task's title, column names and own fields: by the task's channel, or none. A mail's subject and customer: always. Not a number, a state or who wrote it alone, a row or a record.
 - Only when the brief carries it: the instruction names the value, or a value box or variable filled from it, and it is not empty. A value box that gives a number carries no words.
 

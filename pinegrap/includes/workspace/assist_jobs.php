@@ -1677,9 +1677,12 @@ function ws_assist_job_start($run, $step, $node, $actor, $action)
     // Those of the try before were a listed web page's alone, or not.
     $config += (!empty($config['outside_words']) && (empty($tried['outside_words']) || !empty($tried['outside_else']))) ? array('outside_else' => 1) : array();
 
-    // Private material what started the run hands it (content_rules.php).
+    // Private material its brief carries, of what started the run or of a box
+    // before it (content_rules.php).
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
-    $config += ws_content_rules_trigger_private($actor, ws_flow_run_context($run), $graph, (string) ($node['config']['instruction'] ?? '')) ? array('read_private' => 1) : array();
+    $context = ws_flow_run_context($run);
+    $config += ws_content_rules_brief_private($context, $graph, (string) ($node['config']['instruction'] ?? ''), ws_step_run_values($run, $graph, $actor, $context, $step), (int) $run['id'])
+        ? array('read_private' => 1) : array();
 
     // The Site keeper's run: its duty, the permission it began under, its wake.
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_run.php');
