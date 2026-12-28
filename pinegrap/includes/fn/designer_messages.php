@@ -36,23 +36,17 @@ function pg_messages_look_normalize($look)
 }
 
 /**
- * The look, the dismiss button and the style of a Messages node's props.
+ * The look and the dismiss button of a Messages node's props.
  *
- * @param array  $props the node's props
- * @param string $style the node's own CSS declarations, unescaped
- * @return array('look' => string, 'dismiss' => bool), and 'style' when it has one
+ * @return array('look' => string, 'dismiss' => bool)
  */
-function pg_messages_settings($props, $style = '')
+function pg_messages_settings($props)
 {
     $props = is_array($props) ? $props : array();
-    $settings = array(
+    return array(
         'look'    => pg_messages_look_normalize(isset($props['alertLook']) ? $props['alertLook'] : ''),
         'dismiss' => !empty($props['dismissButton']),
     );
-    if ((string)$style !== '') {
-        $settings['style'] = (string)$style;
-    }
-    return $settings;
 }
 
 /**
@@ -63,7 +57,8 @@ function pg_messages_settings($props, $style = '')
  * either of them: no character of theirs can end the comment. Twin of the
  * `messages` entry's toHTML() in the designer, byte for byte.
  *
- * @param array  $settings pg_messages_settings()
+ * @param array  $settings pg_messages_settings(), and `style`: the node's
+ *                         own style, unescaped
  * @param string $class    the node's CSS class
  * @return string
  */
@@ -128,7 +123,8 @@ function pg_messages_marker_settings($marker)
  *
  * @param string $kind        'error', 'notice' or 'warning'
  * @param string $lines_html  the message lines, already made safe
- * @param array  $settings    pg_messages_settings(); its style is escaped here
+ * @param array  $settings    pg_messages_settings(), and `style`: the node's
+ *                            own style (escaped here), after the look's
  * @param string $extra_class the node's CSS class (escaped here)
  * @param bool   $heading     false: an error box without its heading
  * @return string
@@ -159,11 +155,10 @@ function pg_messages_alert_html($kind, $lines_html, $settings = array(), $extra_
         $look_class = ' py-2 small';
     }
     $extra = ((string)$extra_class !== '') ? ' ' . h($extra_class) : '';
-    // The node's own style comes after the look's and wins on a repeat.
-    $style = $look_style . (isset($settings['style']) ? (string)$settings['style'] : '');
-    $style_attr = ($style !== '') ? ' style="' . h($style) . '"' : '';
+    $look_style .= isset($settings['style']) ? (string)$settings['style'] : '';
+    if ($look_style !== '') $look_style = ' style="' . h($look_style) . '"';
 
-    return '<div class="software_' . $kind . ' alert alert-' . $colour . ' alert-dismissible show' . $look_class . $extra . '"' . $style_attr . ' role="alert">'
+    return '<div class="software_' . $kind . ' alert alert-' . $colour . ' alert-dismissible show' . $look_class . $extra . '"' . $look_style . ' role="alert">'
         . '<button type="button"' . ($dismiss ? '' : ' style="display:none;"') . ' class="' . $close_class . '" data-bs-dismiss="alert" aria-label="' . h(lang('Close')) . '"></button>'
         . (($kind === 'error' && $heading) ? '<h5 class="alert-heading description">' . lang('An error occurred') . ':</h5>' : '')
         . $lines_html

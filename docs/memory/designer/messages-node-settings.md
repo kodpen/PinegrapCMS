@@ -15,7 +15,7 @@ module: designer_messages
 ## Where is the markup written?
 - `pg_messages_form_alerts($lf_data, $settings, $extra_class)` builds one liveform index's boxes: errors, notices, warnings; a field marked without a sentence still shows the error heading; one sentence is read once (#14624).
 - Each box is `pg_messages_alert_html($kind, $lines_html, $settings, $extra_class)` in `includes/fn/designer_messages.php`, for both paths: a widget's node (`_render_tree_node()`, case `messages`, settings from `pg_messages_settings($props)`) and the page-level placeholder (`get_page_content.php`).
-- The node's style (Style tab, sizing, font: `_compose_inline_style()`) rides in the settings as `style` and is escaped in `pg_messages_alert_html()`, for both paths.
+- The node's style (Style tab, sizing, font: `_compose_inline_css()`) rides in the settings as `style` and is escaped in `pg_messages_alert_html()`, for both paths.
 
 ## What does a saved page body keep?
 - The messages depend on the request, so the body keeps a placeholder, written by `pg_messages_marker()` while `generate_style_code_from_tree()` writes the page (JS twin: `toHTML()` of the `messages` entry, for the HTML view).
