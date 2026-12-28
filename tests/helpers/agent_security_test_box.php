@@ -150,6 +150,7 @@ function ws_viewer($user) { return $GLOBALS['viewer']; }
 function ws_action_ok($data = array()) { return array('status' => 'success', 'data' => $data); }
 function ws_action_error($message) { return array('status' => 'error', 'message' => $message); }
 function ws_day_label($date, $with_year = false) { return $date; }
+function ws_agent_door_error_clears($current, $values, $door) { return false; }
 function ws_agent_save($viewer, $values, $current, $key, $door)
 {
 	$id = $current ? (int) $current['id'] : 9;
