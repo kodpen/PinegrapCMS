@@ -34,6 +34,7 @@ function workspace_task_bin_census_allowed()
 		'includes/fn/ws_task_bin.php::ws_task_bin_count'                 => 'the count on "Deleted tasks" counts the bin itself',
 		'includes/fn/privacy_mail_conversations.php::pg_privacy_mail_conversations_kept' => 'the dry run counts the tasks that stay when a conversation goes, and a binned one stays too',
 		'includes/workspace/assistant_conversation_delete.php::ws_conversation_delete_lines' => 'a task in the bin takes the checklist over too before its line is deleted, as it can come back',
+		'includes/workspace/recurrence.php::ws_recurrence_spawn'         => 'a photo in a note of a binned copy stays with that copy too, so its notes are read as well',
 		'includes/workspace/api_task_bin.php::ws_api_tasks_binned_list'  => 'GET /workspace/tasks?deleted=1 lists the bin itself',
 		'includes/workspace/claude.php::ws_claude_draft_orphan_task'     => 'finds the task a stuck draft already made, binned or not, so it is never made twice',
 		'includes/workspace/flow_runs.php::ws_flow_step_task_find'       => 'a retried flow step finds the task it made, binned or not, so it is never made twice',
