@@ -1371,10 +1371,9 @@ function _pg_privacy_request_gather_notes(array $gathered)
 
     if (!empty($gathered['coming'])) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_public_addresses.php');
-        $labels = pg_privacy_coming_labels();
 
         foreach ($gathered['coming'] as $row) {
-            $lines[] = lang(array('string' => 'Still to come: {var:1}', 'vars' => array($row['text'] . ' · ' . pg_format_number((int) $row['count'], 0) . ' · ' . $labels[$row['kind']])));
+            $lines[] = lang(array('string' => 'Still to come: {var:1}', 'vars' => array($row['text'] . ' · ' . pg_format_number((int) $row['count'], 0) . ' · ' . pg_privacy_coming_label($row['kind']))));
         }
 
         $lines[] = pg_privacy_coming_words();
