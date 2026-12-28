@@ -237,6 +237,31 @@ function ws_keeper_replaced($change, $wrote, $now)
 }
 
 /**
+ * Did the site take the keeper's last write of one of these fields back
+ * itself, as a visitor met it broken (site_keeper_look_after.php)? Pure.
+ *
+ * @param array   $change ws_ai_changes row
+ * @param array[] $wrote  the keeper's written changes of the record, newest first (fields, status, undone_by)
+ * @return bool
+ */
+function ws_keeper_taken_back($change, $wrote)
+{
+    foreach (ws_assist_change_fields($change) as $name) {
+        foreach ((array) $wrote as $row) {
+            if (in_array($name, ws_assist_change_fields($row), true)) {
+                if (((string) ($row['status'] ?? '') === 'undone') && pg_user_id_is_keeper($row['undone_by'] ?? 0)) {
+                    return true;
+                }
+
+                break;
+            }
+        }
+    }
+
+    return false;
+}
+
+/**
  * Has somebody the page of a change open in the editor now?
  *
  * @param array $change
@@ -347,7 +372,7 @@ function ws_keeper_held_more($job, $change, $duty, $now, $last)
  * @param array $change ws_ai_changes row
  * @param int   $now
  * @param bool  $last   right before the write, the change taken already
- * @return string '' | proposes (the duty only proposes this) | stopped | assistant | trial | permission | words | open | made | unread | changed | replaced | own | embed | links | twin | day | mailed | second_waits | unchecked | second | quiet (ws_keeper_held_why())
+ * @return string '' | proposes (the duty only proposes this) | stopped | assistant | trial | permission | words | open | made | unread | changed | broken | replaced | own | embed | links | twin | day | mailed | second_waits | unchecked | second | quiet (ws_keeper_held_why())
  */
 function ws_keeper_apply_why($job, $change, $now, $last = false)
 {
@@ -382,7 +407,11 @@ function ws_keeper_apply_why($job, $change, $now, $last = false)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
     $types = ws_change_types();
 
-    if (ws_keeper_outside_waits($duty, $change, ws_outside_words_read($kept), !empty(ws_assist_job_settings($kept)['outside_texts']), ws_content_rules_job_unseen((string) $kept['assistant']), $types)) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_look_after.php');
+
+    // Mending what it has just published is a part of that publication.
+    if (!ws_keeper_look_mend_is(ws_keeper_look_mending(json_decode((string) $kept['config'], true) ?: array()), $change)
+        && ws_keeper_outside_waits($duty, $change, ws_outside_words_read($kept), !empty(ws_assist_job_settings($kept)['outside_texts']), ws_content_rules_job_unseen((string) $kept['assistant']), $types)) {
         return 'words';
     }
 
@@ -408,8 +437,14 @@ function ws_keeper_apply_why($job, $change, $now, $last = false)
         return $moved;
     }
 
-    return ws_keeper_replaced($change, (array) db_items("SELECT fields, snapshot FROM ws_ai_changes WHERE record_type = '" . e($type) . "' AND record_id = '" . $id . "'
-        AND requested_by = '" . PG_SITE_KEEPER_ID . "' AND id <> '" . (int) $change['id'] . "' AND status IN ('applied', 'undone') ORDER BY id DESC LIMIT 200"), $marks) ? 'replaced' : ws_keeper_held_more($kept, $change, $duty, $now, $last);
+    $wrote = (array) db_items("SELECT fields, snapshot, status, undone_by FROM ws_ai_changes WHERE record_type = '" . e($type) . "' AND record_id = '" . $id . "'
+        AND requested_by = '" . PG_SITE_KEEPER_ID . "' AND id <> '" . (int) $change['id'] . "' AND status IN ('applied', 'undone') ORDER BY id DESC LIMIT 200");
+
+    if (ws_keeper_taken_back($change, $wrote)) {
+        return 'broken';
+    }
+
+    return ws_keeper_replaced($change, $wrote, $marks) ? 'replaced' : ws_keeper_held_more($kept, $change, $duty, $now, $last);
 }
 
 /**
@@ -429,6 +464,7 @@ function ws_keeper_why_said($why)
         'unread'     => lang('The job did not open this record before it proposed the change.'),
         'changed'    => lang('Somebody changed the record after the job read it.'),
         'replaced'   => lang('A person changed what the Site keeper wrote here before, so it only proposes.'),
+        'broken'     => lang('It was broken when the Site keeper last published it, so a person publishes it now.'),
         'open'       => lang('Somebody has this page open in the editor.'),
         'own'        => lang('Only a draft that is still as the Site keeper wrote it goes on the site by itself.'),
         'embed'      => lang('The article holds a script, a form or an embedded page.'),

@@ -1998,6 +1998,14 @@ function ws_assist_start($row, $asker, $logs = true)
     // A run of the Site keeper starts empty: its wake's brief below is all.
     $memory = $keeper ? array('text' => '', 'ids' => array(), 'cut' => false, 'rule' => '', 'left' => 0, 'held' => '') : ws_assist_memory_given($row, $job, $asker);
     $instruction = (string) ($config['instruction'] ?? '');
+    $mends = array();
+
+    // A run that mends what it published is told that alone.
+    if ($keeper) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_look_after.php');
+        $mends = ws_keeper_look_mending($config);
+        $instruction = $mends ? ws_keeper_look_mend_brief($mends) : $instruction;
+    }
 
     $proposed = ws_assist_proposed_count((int) $job['id']);
     $changes_max = ws_assist_changes_cap((int) ($config['changes_max'] ?? WS_ASSIST_CHANGES_DEFAULT), $proposed);
@@ -2025,7 +2033,7 @@ function ws_assist_start($row, $asker, $logs = true)
     $keeper_told = array();
 
     // What earlier runs left for a person, beside the wake's own brief.
-    if ($keeper) {
+    if ($keeper && !$mends) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_waiting.php');
         $brief .= ws_keeper_wake_brief($job, $keeper_told) . ws_keeper_waiting_brief(ws_keeper_waiting(), (string) $job['node_id'], ws_keeper_waiting_max(pg_config_text(WS_KEEPER_WAITING_ROW)));
     }
@@ -2114,6 +2122,7 @@ function ws_assist_start($row, $asker, $logs = true)
 
     if ($keeper) {
         $state['keeper_told'] = $keeper_told;
+        $state['keeper_mends'] = $mends;
     }
 
     if ($rules) {
@@ -2528,7 +2537,7 @@ function ws_assist_tool_run($row, &$state, $name, $args)
 
             return $read;
 
-        case 'read_file': case 'view_image': case 'read_module': case 'read_report': case 'read_site': case 'read_watch': case 'read_stuck_pages': case 'find_post_homes': case 'read_posts':
+        case 'read_file': case 'view_image': case 'read_module': case 'read_report': case 'read_site': case 'read_watch': case 'read_stuck_pages': case 'find_post_homes': case 'read_posts': case 'read_page_as_visitor':
         case 'read_flow': case 'read_flow_runs': case 'list_mail': case 'read_mail_conversation': case 'search_messages':
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_reading.php');
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_content.php');
@@ -2996,6 +3005,17 @@ function ws_assist_job_settle($job_id)
 
     if (db_value("SELECT id FROM ws_ai_requests WHERE assist_job_id = '" . (int) $job['id'] . "' AND status IN ('queued', 'sent', 'running') LIMIT 1")) {
         return false;
+    }
+
+    // What the Site keeper's run published is opened as a visitor first.
+    if (pg_user_id_is_keeper($job['actor_id'] ?? 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_look_after.php');
+
+        if (ws_keeper_look_after($job)) {
+            return false;
+        }
+
+        $job = ws_assist_job($job_id);
     }
 
     // The job's own request decides whether it failed; an answer or a reply
