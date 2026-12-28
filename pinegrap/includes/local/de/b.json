@@ -1250,6 +1250,7 @@
     "Bookcase": "Bücherregal",
     "Booked": "Gebucht",
     "Booked In": "Eingeplant",
+    "Booked at a rate of 1. The recorded rate of its day is {var:1}: if the amount is in {var:2}, change it and leave the rate empty.": "Mit dem Kurs 1 gebucht. Der gespeicherte Kurs des Tages ist {var:1}: Lautet der Betrag auf {var:2}, ändern Sie ihn und lassen Sie den Kurs leer.",
     "Booked by": "Gebucht von",
     "Booked by the hour, one hour at least": "Stundenweise gebucht, mindestens eine Stunde",
     "Booked by the hour, screen and coffee included": "Stundenweise gebucht, Bildschirm und Kaffee inklusive",

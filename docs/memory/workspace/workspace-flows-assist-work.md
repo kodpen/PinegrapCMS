@@ -24,4 +24,7 @@ description: Tasks with their parts, task notes, scheduled actions and drafted p
 ## What does a trial do?
 - A task and a note are kept as trial proposals; the other tools do nothing and say so.
 
+## How do the boxes after it read what it made?
+- In items, titles and report: new records and bulk changes share an item of record 0: `ws_assist_work_items_each()` gives a row each, named, with the record made (one not made: its kind alone).
+
 Related: docs/memory/workspace/workspace-flows-assist-areas.md, docs/memory/workspace/workspace-flows-assist-made.md, docs/memory/workspace/workspace-scheduled-draft-ai.md, docs/memory/workspace/workspace-ai-post-tools.md

@@ -60,6 +60,10 @@
     // The options told of all a shop's attributes together.
     var OPTIONS = 2000;
     var ROWS = 6;
+    // The characters of a row's name beside a repeated label, and how many
+    // parts within parts are named.
+    var PLACE = 40;
+    var DEEP = 3;
     // The screen is at rest once its fields have stood still for STILL and
     // no request of the page runs; read every EVERY, waited for at most
     // REST, milliseconds. A list still short of a wanted choice is given LIST.
@@ -464,6 +468,217 @@
         return watch().told.label(el).replace(/\s*\*$/, "");
     }
 
+    // ------------------------------------------------------------- places
+
+    // What a part of the page is called by, before the first field in it.
+    var CALLED = "legend, caption, summary, h1, h2, h3, h4, h5, h6, .h1, .h2, .h3, .h4, .h5, .h6";
+    var CONTROLS = "input, select, textarea";
+
+    function partWords(node) {
+        return (node && !node.closest("[data-pg-secret]") && watch().told.shown(node)) ? watch().told.words(node, PLACE, true) : "";
+    }
+
+    // The smallest element that holds them all.
+    function around(els) {
+        var node = els[0];
+
+        while (node.parentElement && !els.every(function (el) {
+            return node.contains(el);
+        })) {
+            node = node.parentElement;
+        }
+
+        return node;
+    }
+
+    // The part's own name on the screen, '' for none. els: the fields of one
+    // label in it; title: that label, which names nothing here.
+    function partName(part, els, title) {
+        var by = document.getElementById(part.getAttribute("aria-labelledby") || "");
+        var inner = (els.length > 1) ? around(els) : null;
+        var found = [partWords(by), part.closest("[data-pg-secret]") ? "" : watch().told.clean(part.getAttribute("aria-label") || "", PLACE)];
+
+        function named(text) {
+            return !!text && (fold(text) !== fold(title));
+        }
+
+        if (part.tagName === "TR") {
+            // A row's header, else its first cell of plain words before the
+            // field; a sum or a price there is no name.
+            var cells = Array.prototype.slice.call(part.children);
+            var end = cells.findIndex(function (cell) {
+                return cell.contains(els[0]);
+            });
+
+            cells.slice(0, Math.max(0, end)).filter(function (cell) {
+                return !cell.querySelector(CONTROLS);
+            }).sort(function (a, b) {
+                return (b.tagName === "TH") - (a.tagName === "TH");
+            }).forEach(function (cell, index) {
+                var said = partWords(cell);
+
+                if ((/\p{L}/u.test(said) && !/^\d[\d.,\s]*\p{L}{1,3}$/u.test(said)) || ((index === 0) && /^[1-9]\d{0,4}\.?$/.test(said))) {
+                    found.push(said);
+                }
+            });
+        } else {
+            // A heading of its own, not of a smaller part in it.
+            Array.prototype.some.call(part.querySelectorAll(CALLED + ", " + CONTROLS), function (node) {
+                if (node.matches(CONTROLS)) {
+                    return node === els[0];
+                }
+                if (!inner || !Array.prototype.some.call(inner.children, function (child) {
+                    return child.contains(node) && els.some(function (el) {
+                        return child.contains(el);
+                    });
+                })) {
+                    found.push(partWords(node));
+                }
+
+                return node.contains(els[0]);
+            });
+        }
+        // A heading that stands right before it.
+        if (part.previousElementSibling && part.previousElementSibling.matches(CALLED)) {
+            found.push(partWords(part.previousElementSibling));
+        }
+
+        return found.filter(named)[0] || "";
+    }
+
+    // The parts' numbers: their place among the rows like them, one without
+    // the field (a shut row) counted too; null for parts that are no rows.
+    function partPlaces(parts) {
+        var first = parts[0];
+
+        if (!parts.every(function (part) {
+            return (part.tagName === first.tagName) && (part.className === first.className || (/^(TR|LI)$/.test(part.tagName) && (part.parentElement === first.parentElement)));
+        })) {
+            return null;
+        }
+
+        var rows = Array.prototype.filter.call(first.parentElement.children, function (node) {
+            return (parts.indexOf(node) >= 0) || ((node.tagName === first.tagName) && !!node.querySelector(CONTROLS) && watch().told.shown(node));
+        });
+
+        return parts.map(function (part) {
+            return rows.indexOf(part) + 1;
+        });
+    }
+
+    function sole(list) {
+        return list.every(function (one, index) {
+            return list.indexOf(one) === index;
+        });
+    }
+
+    // Where each field stands whose label others of the screen have too:
+    // key => names (text) and places (numbers) of the parts it stands in,
+    // the outer one first. Read from what the screen shows, never from what
+    // is typed. refs: scan()'s.
+    function placesOf(refs) {
+        var groups = {};
+        var out = {};
+
+        Object.keys(refs).forEach(function (key) {
+            var title = labelOf(refs[key].el, refs[key].type);
+            var name = "=" + fold(title);
+
+            groups[name] = groups[name] || {title: title, keys: []};
+            groups[name].keys.push(key);
+        });
+        Object.keys(groups).forEach(function (name) {
+            var group = groups[name];
+            var paths = {};
+            var numbered = {};
+
+            function part(keys) {
+                if (keys.length < 2) {
+                    return;
+                }
+
+                var top = around(keys.map(function (key) {
+                    return refs[key].el;
+                }));
+                var parts = [];
+                var held = [];
+
+                keys.forEach(function (key) {
+                    var node = refs[key].el;
+
+                    while (node.parentElement && (node.parentElement !== top) && (node !== top)) {
+                        node = node.parentElement;
+                    }
+
+                    var at = parts.indexOf(node);
+
+                    if (at < 0) {
+                        at = parts.push(node) - 1;
+                        held.push([]);
+                    }
+                    held[at].push(key);
+                });
+                if (parts.length < 2) {
+                    return;
+                }
+
+                var places = partPlaces(parts);
+                var names = parts.map(function (node, index) {
+                    var said = partName(node, held[index].map(function (key) {
+                        return refs[key].el;
+                    }), group.title);
+
+                    return /^[1-9]\d{0,4}\.?$/.test(said) ? parseInt(said, 10) : said;
+                });
+                var known = names.map(function (one) {
+                    return fold(one);
+                });
+                var called = names.map(function (one, index) {
+                    return ((one !== "") && (known.indexOf(known[index]) === known.lastIndexOf(known[index]))) ? one : (places ? places[index] : "");
+                });
+
+                // A row's own number and another one's place are the same.
+                if (places && !sole(called)) {
+                    called = places;
+                }
+                held.forEach(function (own, index) {
+                    own.forEach(function (key) {
+                        paths[key] = (paths[key] || []).concat((called[index] === "") ? [] : [called[index]]);
+                        numbered[key] = (numbered[key] || []).concat([(called[index] === "") ? index + 1 : called[index]]);
+                    });
+                    part(own);
+                });
+            }
+
+            function sayable(all) {
+                return sole(group.keys.map(function (key) {
+                    return JSON.stringify((all[key] || []).slice(-DEEP));
+                }));
+            }
+
+            if (group.keys.length < 2) {
+                return;
+            }
+            part(group.keys);
+            group.keys.forEach(function (key, index) {
+                var path = (sayable(paths) ? paths : (sayable(numbered) ? numbered : {}))[key] || (sayable(paths) ? [] : [index + 1]);
+
+                if (path.length) {
+                    out[key] = path.slice(-DEEP);
+                }
+            });
+        });
+
+        return out;
+    }
+
+    // A label with its row, as ws_ai_fill_label() makes it: "Qty (Row 2)".
+    function placed(label, row, words) {
+        return (row && row.length) ? label + " (" + row.map(function (one) {
+            return (typeof one === "number") ? String(words.row || "{n}").replace("{n}", one) : one;
+        }).join(", ") + ")" : label;
+    }
+
     // The screen's fields now: key => {el, els (a radio group), type, after
     // (behind(), for one that is not out)}. A key is the field's name; check
     // boxes of one name add their value, and other repeats a number.
@@ -497,18 +712,18 @@
                 if (!name) {
                     return;
                 }
-                if (type === "radio") {
-                    if (found[name] && (found[name].type === "radio") && (found[name].el.form === el.form)) {
-                        found[name].els.push(el);
-                        return;
-                    }
-                } else if ((type === "checkbox") && /\[\]$/.test(name)) {
+                if ((type === "checkbox") && /\[\]$/.test(name)) {
                     name += "=" + el.value;
                 }
 
                 var key = name;
 
                 for (var n = 2; found[key]; n++) {
+                    // The buttons of one name in one form are one group.
+                    if ((type === "radio") && (found[key].type === "radio") && (found[key].el.form === el.form)) {
+                        found[key].els.push(el);
+                        return;
+                    }
                     key = name + "~" + n;
                 }
                 found[key] = {el: el, els: [el], type: type, after: after};
@@ -738,13 +953,15 @@
         if ((el.maxLength > 0) && (value.length > el.maxLength)) {
             return "long";
         }
-        if (value === "") {
-            return "";
-        }
 
         var copy = el.cloneNode(false);
 
         copy.value = value;
+        if (value === "") {
+            // A colour or a slider is never empty: the browser puts black or
+            // the middle there.
+            return (copy.value === "") ? "" : "value";
+        }
         if ((copy.value !== value) && !((el.type === "number") && (copy.value !== "") && (parseFloat(copy.value) === parseFloat(value))) && (copy.value !== value.toLowerCase())) {
             return "value";
         }
@@ -1508,7 +1725,7 @@
         }
 
         var id = page + "-" + (++count);
-        var look = {address: address(), screen: column.getAttribute("data-pg-assistant-screen") || "", keys: keys, was: {}, records: {}, els: {}};
+        var look = {address: address(), screen: column.getAttribute("data-pg-assistant-screen") || "", keys: keys, was: {}, records: {}, els: {}, rows: placesOf(refs)};
         var fields = keys.map(function (key) {
             var ref = refs[key];
             var editor = (ref.type === "rich") ? watch().editor(ref.el) : null;
@@ -1518,6 +1735,9 @@
             var out = {key: key, label: labelOf(ref.el, ref.type), type: ref.type};
             var screen = screenOf(ref.el);
 
+            if (look.rows[key]) {
+                out.row = look.rows[key];
+            }
             // An editor still starting writes its text its own way later:
             // no telling then whether the person changed it.
             look.was[key] = (editor && (editor.status !== "ready")) ? undefined : raw(ref);
@@ -1592,7 +1812,7 @@
     // look its value was given on held it.
     function lookOf(fill) {
         var last = looks[fill.look];
-        var out = last ? {address: last.address, screen: last.screen, keys: last.keys.slice(), was: Object.assign({}, last.was), records: Object.assign({}, last.records), els: Object.assign({}, last.els)} : null;
+        var out = last ? {address: last.address, screen: last.screen, keys: last.keys.slice(), rows: last.rows, was: Object.assign({}, last.was), records: Object.assign({}, last.records), els: Object.assign({}, last.els)} : null;
 
         fill.fields.forEach(function (one) {
             var own = (one.look && (one.look !== fill.look)) ? looks[one.look] : null;
@@ -1811,8 +2031,10 @@
             job.also = Object.keys(before).filter(function (key) {
                 return now[key] && !theirs[key] && !got.hasOwnProperty(key) && !same(before[key], job.after[key]);
             });
+            var rows = job.also.length ? Object.assign(placesOf(now), look.rows) : {};
+
             job.also.forEach(function (key) {
-                job.labels[key] = labelOf(now[key].el, now[key].type);
+                job.labels[key] = placed(labelOf(now[key].el, now[key].type), rows[key], fill.words);
             });
             job.refs = {};
             Object.keys(got).concat(job.also).forEach(function (key) {
@@ -2195,6 +2417,15 @@
         job.send({action: "assistant_talk_filled", request: job.fill.request, report: JSON.stringify({state: job.state, rows: job.rows, left: job.left})});
     }
 
+    // The card of a fill as the server keeps it: no Undo.
+    function reported(job, fill) {
+        job.fill = fill;
+        job.state = fill.result.state;
+        job.rows = fill.result.rows || [];
+        job.left = fill.result.left || [];
+        job.old = true;
+    }
+
     // Under an answer: its card, null for an answer that fills nothing. The
     // first drawing writes the values, one fill after another. ended is told
     // the state each writing or undoing came to.
@@ -2208,10 +2439,7 @@
         if (!job) {
             job = {fill: fill, column: column, send: send, ended: ended, state: "", rows: [], left: [], also: [], labels: {}, marks: {}};
             if (fill.result) {
-                job.state = fill.result.state;
-                job.rows = fill.result.rows || [];
-                job.left = fill.result.left || [];
-                job.old = true;
+                reported(job, fill);
             } else if (!looks[fill.look]) {
                 job.state = "away";
                 if (ended) {
@@ -2233,6 +2461,9 @@
                 });
             }
             jobs[item.id] = job;
+        } else if (fill.result && (job.old || (job.state === "away") || (job.state === "closed"))) {
+            // Written by another tab of the talk, which has reported since.
+            reported(job, fill);
         }
         job.node = draw(job);
 

@@ -1554,7 +1554,7 @@ function api_design_proposals_apply($params) {
 			break;
 
 		case 'proposal_not_words':
-			api_fail(409, 'proposal_not_words', lang('This proposal changes more than words, so a designer applies it in the Visual Page Editor.'));
+			api_fail(409, 'proposal_not_words', lang('This proposal changes more than words, so a designer applies it in the Page Design Studio.'));
 			break;
 
 	}
@@ -1570,7 +1570,7 @@ function api_design_proposals_apply($params) {
 	// layout, which a designer applies.
 	if ($tree && !pg_design_ai_ops_keep_markup($tree, $row['ops'])) {
 
-		api_fail(409, 'proposal_not_words', lang('This proposal changes more than words, so a designer applies it in the Visual Page Editor.'));
+		api_fail(409, 'proposal_not_words', lang('This proposal changes more than words, so a designer applies it in the Page Design Studio.'));
 
 	}
 

@@ -1417,6 +1417,39 @@ function ws_recurrence_copy_parts($template, $labels, $fields, $description, $ch
 }
 
 /**
+ * The records a copy of a repeating task is tagged with, as tokens: the
+ * newest copy's, less its people, and less the files only a note tags. A
+ * file sent with a note (the photos after the work) belongs to the copy it
+ * was written on; a file of the task's own text goes along. Pure.
+ *
+ * @param array[]  $refs        the newest copy's ws_refs rows: ref_type, ref_id
+ * @param string   $description the copy's description
+ * @param string[] $notes       the texts of the series' notes
+ * @return string[]
+ */
+function ws_recurrence_copy_refs($refs, $description, $notes)
+{
+    $noted = implode("\n", (array) $notes);
+    $kept = array();
+
+    foreach ((array) $refs as $ref) {
+        if (in_array($ref['ref_type'], array('user', 'dept'), true)) {
+            continue;
+        }
+
+        $token = '<#' . $ref['ref_type'] . ':' . (int) $ref['ref_id'] . '>';
+
+        if (($ref['ref_type'] === 'file') && (strpos($noted, $token) !== false) && (strpos((string) $description, $token) === false)) {
+            continue;
+        }
+
+        $kept[] = $token;
+    }
+
+    return $kept;
+}
+
+/**
  * Why a repeat runs in another name than its setter's, as the sentence the
  * first copy's note says: they left the team, they no longer write in the
  * task's channel, or they may no longer give work to anybody on it.
@@ -1468,19 +1501,23 @@ function ws_recurrence_spawn($series, $date)
     $copy = ws_recurrence_copy_dates($date, $lead, (int) $template['department_id']);
     $start = ((string) ($template['start_date'] ?? '') !== '') ? $copy['start'] : null;
 
-    $refs = array();
-
-    foreach ((array) db_items("SELECT ref_type, ref_id FROM ws_refs WHERE source_type = 'task' AND source_id = '" . (int) $template['id'] . "'") as $ref) {
-        if (!in_array($ref['ref_type'], array('user', 'dept'), true)) {
-            $refs[] = '<#' . $ref['ref_type'] . ':' . (int) $ref['ref_id'] . '>';
-        }
-    }
-
     // Always the channel of the newest copy, an archived one too
     // (ws_recurrence_actor() may write in it).
     $channel_id = (int) $template['channel_id'];
 
     $description = ws_recurrence_description($template);
+
+    // The notes of every copy, a deleted note's too: its files stand on the
+    // task all the same. The task may be in the bin, its notes still count.
+    $notes = ws_task_work_ready() ? (array) db_values("SELECT n.body FROM ws_task_notes n
+        JOIN ws_tasks nt ON nt.id = n.task_id
+        WHERE nt.recurrence_id = '" . (int) $series['id'] . "' AND n.body LIKE '%<#file:%'") : array();
+
+    $refs = ws_recurrence_copy_refs(
+        (array) db_items("SELECT ref_type, ref_id FROM ws_refs WHERE source_type = 'task' AND source_id = '" . (int) $template['id'] . "'"),
+        $description,
+        $notes
+    );
 
     $result = ws_task_create($actor, array(
         'title'            => (string) $template['title'],
@@ -1872,6 +1909,7 @@ function ws_recurrence_js_strings()
         'repeat_overlap'        => ws_js_template('This task runs {var:1} days, longer than the time between copies. No copy is handed out within the days of the one before, so the dates in between are passed over. To repeat for a period instead, put its last day in Repeat ends.', 1),
         'repeat_due_filled'     => ws_js_template('A repeat counts from the due date, so it was set to {var:1}.', 1),
         'repeat_follows_date'   => lang('Moving the due date moves the copies after it as well.'),
+        'repeat_next_takes'     => lang('The next copy takes this one\'s people and description, files in the description included; notes stay with this copy.'),
         'repeat_older_copy'     => ws_js_template('This is an earlier copy. The repeat is changed on the newest one, {var:1}.', 1),
         'repeat_open_latest'    => ws_js_template('Open {var:1}', 1),
         'repeat_late'           => lang('This copy is overdue. The next copies wait for it: none is handed out while it is open, so a date that comes before it is done is passed over.'),

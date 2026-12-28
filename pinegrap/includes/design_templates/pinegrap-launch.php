@@ -257,7 +257,7 @@ return array(
     'contact_groups' => array(
         'launch_list' => array(
             'name'         => lang('Launch List'),
-            'description'  => lang('The addresses left on the launch list form of the phone launch site.'),
+            'description'  => lang('Our news by e-mail. You can leave this list at any time.'),
             'subscription' => true,
         ),
     ),

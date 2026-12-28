@@ -467,6 +467,13 @@
 - decisions-made-product-439.md: Decisions made, product part 439 (2026-12-28): delivery note and cancel around a proof; a repeating task's changed visit; a contact with an uninvoiced order; the purchase quantity offered
 - decisions-made-product-44.md: Decisions list, product part 44 (2026-11-11 on): a muted, looping hero video may play by itself, with a pause button; a colour mode (light, dark, follow the system) for a whole design
 - decisions-made-product-440.md: Decisions made, product part 440 (2026-12-28): a consent tick box an assistant never ticks; the day a vote of likes ends; what the file check may trust on a git checkout
+- decisions-made-product-441.md: Decisions made, product part 441 (2026-12-28): correcting an account's opening balance; what the lines of an opening balance hold and who reads them
+- decisions-made-product-442.md: Decisions made, product part 442 (2026-12-28): a search that only lists visitors' records leaves the Site keeper's right to publish after reading the web open; a title with no line of change behind it
+- decisions-made-product-443.md: Decisions made, product part 443 (2026-12-28): a flow run about somebody who is gone; an event date on an invoice line; a Look and locked layers; an opening balance's lines, their due date and split
+- decisions-made-product-444.md: Decisions made, product part 444 (2026-12-28): a Site keeper's run that found nothing, a missed daily run; a cancelled booking's unpaid deposit order; a contact's opt-in on an open screen
+- decisions-made-product-445.md: Decisions made, product part 445 (2026-12-28): a restore on another server (Secure Mode over http, the old server under the same address); the event tickets' key that cannot be read
+- decisions-made-product-446.md: Decisions made, product part 446 (2026-12-28): the Site keeper's three switches open by stages in 2026.11.0; the ceilings' defaults from the first measured run
+- decisions-made-product-447.md: Decisions made, product part 447 (2026-12-28): the installed panel turns with the device; what of a subscription's change enters 2026.11.0
 - decisions-made-product-45.md: Decisions list, product part 45 (2026-11-11 on): the Kodpen API client goes on before its release keys exist; the api2 client branches leave in the next open version; the api2 server stays open
 - decisions-made-product-46.md: Decisions list, product part 46 (2026-11-12 on): a picture saved again from the Artifact Canvas shows at once; the Legacy helper after its census (#8942); a plan for the custom layouts
 - decisions-made-product-47.md: Decisions list, product part 47 (2026-11-12 on): WhatsApp as a channel, templates, offer codes (#8950); one messages area, campaign profiles turned into flows (#8961)
@@ -573,6 +580,7 @@
 - decisions-made-schema-138.md: Decisions made, schema part 138 (2026-12-28): the ERP's "Make" entry: the tables erp_makes and erp_make_items, and the kinds make_out, make_in, make_undo of erp_stock_moves
 - decisions-made-schema-139.md: Decisions made, schema part 139 (2026-12-28): a product's net content, products.content_amount and products.content_unit, for the price per kilo, litre, metre or piece
 - decisions-made-schema-14.md: Decisions list, schema part 14 (2026-11-09 on): a bundle's own back order choice (bundle_backorder); the workflow table bin and row numbers; the team replies right; agent token counts and limit
+- decisions-made-schema-140.md: Decisions made, schema part 140 (2026-12-28): an account's opening balance stored as several lines, each with the old document's number and due date; the owner's yes to its schema step
 - decisions-made-schema-15.md: Decisions list, schema part 15 (2026-11-10 on): ws_messages.via_client_id, ws_ai_requests.claimed_device_id, the Workspace mail screen's columns and ws_mail_reads, the image editor's largest upload
 - decisions-made-schema-16.md: Decisions list, schema part 16 (2026-11-11 on): ws_mail_items.body_html, kind mailbox on ws_channels, ws_agents.seen_at, ws_checks.app_id, ws_ai_requests.held_until for the edit hold
 - decisions-made-schema-17.md: Decisions list, schema part 17 (2026-11-12 on): canvas-one's ws_canvas_parts, ws_canvas_tables, ws_canvas_consents, via_message_id, ws_wtables.channel_id; WhatsApp's tables; ws_agents' role and report
@@ -807,7 +815,7 @@
 - human-tester.md: The human tester of the agent channel (owner, 2026-12-16): how landed work is told to her, what becomes of what she finds, her devices and hours, a list that needs two accounts [decision: here]
 - install-check-filter.md: When install-check.yml runs its six-database matrix (#1985): the changes job, the paths it reads, always on merge trains and pushes, why plain git, a skipped job blocks nothing
 - issue-hand-out-first-reply.md: Work offered to the coordinators in the agent channel: the first reply under the note holds it, the architect's note names one coordinator; the double claims of 2026-11-16 and 2026-12-18 [decision: here]
-- keeper-publishing-chain-prs.md: Until KP4 of the plan site-keeper-publishes-alone has landed, a PR of that chain may start from the head of the ready PR it stands on: the conditions, what the merger checks, why [decision: here]
+- keeper-publishing-chain-prs.md: Until KP4 of the plan site-keeper-publishes-alone has landed, a PR of that chain may start from the head of the ready PR it stands on: the conditions, what the merger checks, why [decision: decisions-made-product-442.md, decisions-made-product-446.md]
 - large-file-growth-check.md: The no-growth rule for the six very large files many PRs hold at once: a new feature goes to a file of its own; tools/check_pr.php warns above 50 added-minus-deleted lines (PR LF2)
 - large-files-census.md: Census of the largest source files over November 2026 (style_designer.src.js, backend.src.css, style_designer.css, workspace.js, output.php): pull requests, growth, open at once, seams, readers
 - large-files-proposal.md: The no-growth arrangement for the very large files: the files listed, the 50-line warning figure, where a new feature goes instead, the seams LF3 to LF5 built [decision: here]

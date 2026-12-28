@@ -262,7 +262,8 @@ function pg_install_ui_rollback_run($args)
 // The upgrade state. $args: from, to, count (versions applied), versions
 // and checks (rows of pg_install_ui_upgrade_row()), backup (true when the
 // server can write one), touches (a version changes the database), changes
-// (rows of what is new), rollback (markup), radios (the hidden install_type
+// (rows of what is new), note (the old dashboard's note this upgrade
+// removes, plain text or ''), rollback (markup), radios (the hidden install_type
 // fields), software (this package's version).
 function pg_install_ui_upgrade($args, $hidden)
 {
@@ -278,6 +279,16 @@ function pg_install_ui_upgrade($args, $hidden)
     $notice = empty($args['touches'])
         ? pg_install_ui_notice('primary', 'bi-info-circle', h(lang('This upgrade does not change your database. Your pages, files and settings stay exactly as they are.')))
         : pg_install_ui_notice('warning', 'bi-exclamation-triangle', h(lang('This version touches your database. It is recommended that you make a backup from the Backups area of the File Manager before you upgrade.')));
+
+    $note = '';
+
+    if (isset($args['note']) && ((string) $args['note'] !== '')) {
+        $note = '<div class="pg-install-group">'
+            . '<label class="pg-group-label" for="pg_upgrade_note">' . h(lang('Your dashboard notes')) . '</label>'
+            . '<textarea class="pg-input" id="pg_upgrade_note" rows="8" readonly aria-describedby="pg_upgrade_note_help">' . h($args['note']) . '</textarea>'
+            . '<p class="pg-field-help" id="pg_upgrade_note_help">' . h(lang('The upgrade removes these notes. Copy what you want to keep before you start.')) . '</p>'
+            . '</div>';
+    }
 
     $changes = '';
 
@@ -298,6 +309,7 @@ function pg_install_ui_upgrade($args, $hidden)
         . '<ul class="pg-install-check-list">' . $args['checks'] . '</ul>'
         . $backup
         . '</div>'
+        . $note
         . $notice
         . $changes
         . $args['radios'];

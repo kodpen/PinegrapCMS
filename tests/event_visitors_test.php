@@ -80,7 +80,37 @@ function pg_test_last(array $list)
 
 function test_event_visitors_csv_names_are_text()
 {
-	pg_assert_same(array('\'=SUM(A1) "x"', 'Adult', 3, 1, 2), pg_event_visitors_csv_row(array('event' => '=SUM(A1) "x"', 'kind' => 'Adult', 'sold' => 3, 'refunded' => 1, 'people' => 2)), 'no formula, and quotes left to the writer');
+	pg_assert_same(array('\'=SUM(A1) "x"', 'Adult', 3, 1, 2), pg_event_visitors_csv_row(array('event' => 'plain', 'event_label' => '=SUM(A1) "x"', 'kind' => 'Adult', 'sold' => 3, 'refunded' => 1, 'people' => 2)), 'no formula, and quotes left to the writer');
+}
+
+function test_event_visitors_tells_events_of_one_name_apart()
+{
+	$event = function ($name, $start) {
+		return array('name' => $name, 'start_time' => $start);
+	};
+	$hour = function ($event) {
+		return substr($event['start_time'], 11, 5);
+	};
+	$date = function ($event) {
+		return substr($event['start_time'], 0, 10);
+	};
+
+	pg_assert_same(array(1 => 'Aurora, 16:00', 2 => 'Aurora, 20:30', 3 => 'Cobalt'), pg_event_visitors_labels(array(
+		1 => $event('Aurora', '2026-12-28 16:00:00'),
+		2 => $event('Aurora', '2026-12-28 20:30:00'),
+		3 => $event('Cobalt', '2026-12-28 20:30:00'),
+	), $hour, $date), 'a film shown twice a day; a name that stands alone is left');
+	pg_assert_same(array(1 => 'Aurora, 16:00, 2026-12-28', 4 => 'Aurora, 16:00, 2027-01-04', 5 => 'Aurora, 20:30', 7 => 'Yoga, 09:00, 2027-01-04 (#7)', 9 => 'Yoga, 09:00, 2027-01-04 (#9)'), pg_event_visitors_labels(array(
+		1 => $event('Aurora', '2026-12-28 16:00:00'),
+		4 => $event('Aurora', '2027-01-04 16:00:00'),
+		5 => $event('Aurora', '2026-12-28 20:30:00'),
+		7 => $event('Yoga', '2027-01-04 09:00:00'),
+		9 => $event('Yoga', '2027-01-04 09:00:00'),
+	), $hour, $date), 'the first date, then the number, where the hour is the same');
+	pg_assert_same(array(), pg_event_visitors_labels(array(), $hour, $date));
+
+	$api = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/event_tickets.php');
+	pg_assert_contains("'event_name' => \$line['event'],", $api, 'the API gives the event\'s own name beside its id');
 }
 
 function test_event_visitors_api_route()

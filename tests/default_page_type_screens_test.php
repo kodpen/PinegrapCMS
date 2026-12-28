@@ -161,7 +161,7 @@ function test_default_email_preferences_in_the_look()
 	$html = default_page_type_screens_test_run(
 		"echo pg_email_preferences_default_form(array(\n"
 		. "\t'messages' => '', 'attributes' => 'action=\"/pinegrap/email_preferences.php\" method=\"post\"',\n"
-		. "\t'contact_groups' => array(array('id' => 4, 'name' => 'Offers', 'description' => 'Once a month')),\n"
+		. "\t'contact_groups' => array(array('id' => 4, 'name' => 'Offers', 'description' => 'Once a month <b>'), array('id' => 5, 'name' => 'News', 'description' => '')),\n"
 		. "\t'sms_opt_in' => false, 'my_account_url' => '/my-account', 'system' => '<input type=\"hidden\" name=\"id\" value=\"x\">'));");
 
 	if ($html === null) {
@@ -169,6 +169,9 @@ function test_default_email_preferences_in_the_look()
 	}
 
 	default_page_type_screens_test_in_look($html, 'email preferences');
+
+	pg_assert_contains('<span class="d-block pg-text-meta">Once a month &lt;b&gt;</span>', $html, "a list's text, escaped");
+	pg_assert_same(1, substr_count($html, 'pg-text-meta">'), 'no line for a list without a text');
 
 	foreach (array('name="email_address"', 'name="opt_in"', 'name="contact_group_4"', 'name="submit" value="Update"',
 		'name="id" value="x"', 'class="contact_groups mb-5"', 'href="/my-account" class="pg-button pg-button-quiet cancel_button"') as $needle) {
