@@ -142,6 +142,14 @@ function api_order_payment_decide($row, $params, $currency) {
 
 	$awaited = api_order_payment_awaited($row);
 
+	// A rest the order asks for no more was not paid (pg_order_short_asked()).
+	if (((string)($params['part'] ?? '') === 'gift_card_short') && ((int)($row['gift_card_short'] ?? 0) > 0)
+		&& (($awaited === null) || ($awaited['part'] !== 'gift_card_short'))) {
+
+		return $refuse(409, 'not_awaiting_payment', lang('This order is not awaiting payment.'));
+
+	}
+
 	if ($awaited === null) {
 
 		// Paid already, or nothing was to be paid. Anything else is an order

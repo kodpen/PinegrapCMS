@@ -1127,11 +1127,12 @@ function erp_overdue_orders($rows)
 
 /**
  * The documents the customer still has to pay: those without an order whose
- * payment came in (pure).
+ * payment came in.
  *
  * A card payment and Payment Received write orders.paid_at and leave the
  * invoice open until staff record the receipt, so the customer was reminded
- * of money they had sent. A part the gift cards left unpaid is still owed.
+ * of money they had sent. A part the gift cards left unpaid is still owed
+ * while the order asks for it (pg_order_short_asked()).
  *
  * @param array $rows    documents with order_id (0 for none)
  * @param array $orders  erp_overdue_orders()
@@ -1139,10 +1140,11 @@ function erp_overdue_orders($rows)
  */
 function erp_overdue_unpaid_documents($rows, $orders)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
     $paid = array();
 
     foreach ((array) $orders as $order) {
-        if (((int) $order['paid_at'] > 0) && ((int) ($order['gift_card_short'] ?? 0) <= 0)) {
+        if (((int) $order['paid_at'] > 0) && (pg_order_short_asked($order) <= 0)) {
             $paid[(int) $order['id']] = true;
         }
     }

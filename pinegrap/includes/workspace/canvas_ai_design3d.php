@@ -56,11 +56,13 @@ if (!defined('WS_CANVAS_DESIGN3D_WAIT')) {
  * recipe. Pure.
  *
  * @param mixed $field the layer's drawing3d, or items and free alone
+ * @param bool  $plain whether the drawing can be shown moving
+ *                     (pg_drawing_3d_loop_plain())
  * @return array things (list of id, box, words), more (things not named),
- *               free (side => percent), loop (awaited or made),
- *               places_are
+ *               free (side => percent), loop (awaited, on the canvas, or
+ *               made: finished and not shown there), places_are
  */
-function ws_canvas_design3d_told($field)
+function ws_canvas_design3d_told($field, $plain = true)
 {
     $field = json_decode((string) json_encode($field), true);
     $things = array();
@@ -90,9 +92,12 @@ function ws_canvas_design3d_told($field)
 
     $loop = $field['loop'] ?? null;
 
-    // Of a loop: whether it is made or still to come.
+    // Of a loop: still to come, playing on the canvas, or made and not shown
+    // there. The open canvas tells the word itself.
     if (is_array($loop)) {
-        $loop = (($loop['of'] ?? '') !== ($field['id'] ?? null)) ? null : (isset($loop['want']) ? 'awaited' : (isset($loop['made']) ? 'made' : null));
+        $made = is_array($loop['made'] ?? null) ? $loop['made'] : array();
+        $shown = $plain && (empty($made['clear']) || !empty($made['film']));
+        $loop = (($loop['of'] ?? '') !== ($field['id'] ?? null)) ? null : (isset($loop['want']) ? 'awaited' : (isset($loop['made']) ? ($shown ? 'on the canvas' : 'made') : null));
     }
 
     return array('things' => $things) + ($more ? array('more' => $more) : array()) + ($free ? array('free' => $free) : array()) + (is_string($loop) ? array('loop' => $loop) : array())
@@ -999,7 +1004,7 @@ function ws_canvas_design3d_pixels($doc, array $context = array(), $seconds = WS
             continue;
         }
 
-        $picture = pg_drawing_3d_picture(substr($address, 10), $context);
+        $picture = pg_drawing_3d_picture(substr($address, 10), $context, 10);
 
         if ($picture['result'] !== 'ok') {
             return null;

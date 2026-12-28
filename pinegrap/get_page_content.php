@@ -5266,7 +5266,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
 
                         if ($cm_bs) {
                             $output_comment_form .=
-                                '<form' . $enctype . ' action="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/add_comment.php" method="post" onsubmit="this.querySelector(\'.add_comment_button\').disabled = true; return true" class="add_comment_form card card-body mb-4"' . $output_values_mark . '>
+                                '<form' . $enctype . ' action="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/add_comment.php" method="post" class="add_comment_form card card-body mb-4"' . $output_values_mark . '>
                                     ' . get_token_field() . '
                                     ' . $liveform->output_field(array('type'=>'hidden', 'name'=>'send_to', 'value'=>get_request_uri())) . '
                                     ' . $liveform->output_field(array('type'=>'hidden', 'name'=>'page_id', 'value'=>$system_region_properties['page_id'])) . '
@@ -5291,7 +5291,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                                 <script>software.init_add_comment({comment_label: \'' . escape_javascript($comment_label_lowercase) . '\'})</script>';
                         } else {
                             $output_comment_form .= 
-                                '<form' . $enctype . ' action="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/add_comment.php" method="post" onsubmit="this.querySelector(\'.add_comment_button\').disabled = true; return true" class="add_comment_form"' . $output_values_mark . '>
+                                '<form' . $enctype . ' action="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/add_comment.php" method="post" class="add_comment_form"' . $output_values_mark . '>
                                     ' . get_token_field() . '
                                     ' . $liveform->output_field(array('type'=>'hidden', 'name'=>'send_to', 'value'=>get_request_uri())) . '
                                     ' . $liveform->output_field(array('type'=>'hidden', 'name'=>'page_id', 'value'=>$system_region_properties['page_id'])) . '

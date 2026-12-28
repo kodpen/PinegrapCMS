@@ -20,7 +20,7 @@ description: The Site keeper's permission at the gate of its jobs (site_keeper_g
 - One line for each reason a job: "Not done: outside the permission" with the names that lack (areas, kinds, changes; never a record), "Not done: the site's settings", or "Not done: words from outside were read" for publishing, which no permission lets through then (`outside_words.php`). Kind `not_done`, `ws_keeper_not_done()`.
 
 ## Which tools is a keeper not given?
-- `ws_keeper_tools_not()`, each with its reason: `ask_question`, `read_memory`, `note_for_next_time`, `search_messages`, `list_mail`, `read_mail_conversation`; and `read_module` of the memory.
+- `ws_keeper_tools_not()`, each with its reason (`draft_post`: it writes past the guard); and `read_module` of the memory.
 - `test_site_keeper_gate_every_tool_is_held_or_not_given()` is red for a new tool of a job until it is placed: held by the gate, or here.
 - `ws_assist_tool_run()` asks `ws_keeper_call_refused()` once before any tool runs: a new check of a call as a whole goes in there.
 - A page's design (`assist_design.php`) is held by its own area `page_design`, which only the ready duty "Mend the pages" holds: `site-keeper-page-design.md`.
@@ -29,9 +29,8 @@ description: The Site keeper's permission at the gate of its jobs (site_keeper_g
 ## Who decides on a proposal?
 - Architect (2026-12-27): an administrator who reads the report channel, may open the record and may change it (`ws_keeper_decides()`); one press.
 
-## What is not open?
-- A job of the keeper taken by an outside application over the API: `ws_assist_api_as_person()` finds no account for its number and refuses every read. An outside agent has no permission yet either (`site-keeper-plan-question.md`).
-- The first point of the step that brings an outside agent (SK15 of `plans/site-keeper-steps.md`): that function takes the keeper's own row (`ws_assist_actor_row()`), held to the duty's reads and to what the application's owner may open; `api_load_owner()` stays as it is, as signing in uses it; no deletion for an outside agent.
+## What of a job an outside application takes?
+- An application agent's: `site-keeper-outside-agent.md`. One of Claude or of an MCP server is refused every read (`ws_assist_api_as_person()` finds no account for the keeper's number).
 
 Tests: `tests/site_keeper_gate_test.php`. Tried on a sandbox with a job row made by hand (confirmed 1, 2026-12-27).
 

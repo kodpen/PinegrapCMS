@@ -55,17 +55,23 @@
             show(to);
         });
 
-        box.tabIndex = 0;
-        box.setAttribute('role', 'slider');
+        // A picture that is gone leaves its words, and nothing to turn. One
+        // may have failed before this script ran.
+        function there() {
+            box.tabIndex = 0;
+            box.setAttribute('role', 'slider');
+        }
+        function gone() {
+            box.removeAttribute('role');
+            box.removeAttribute('tabindex');
+        }
+        if (!img.complete || img.naturalWidth) there();
+        img.addEventListener('load', there);
+        img.addEventListener('error', gone);
         box.setAttribute('aria-label', img.alt);
         box.setAttribute('aria-valuemin', 1);
         box.setAttribute('aria-valuemax', n);
         show(0);
-        // A picture that is gone leaves its words, and nothing to turn.
-        img.addEventListener('error', function () {
-            box.removeAttribute('role');
-            box.removeAttribute('tabindex');
-        });
 
         // Once around, 3 seconds, when the box comes into view.
         if (!box.hasAttribute('data-pg-turn-once') || !window.IntersectionObserver || matchMedia('(prefers-reduced-motion: reduce)').matches) return;

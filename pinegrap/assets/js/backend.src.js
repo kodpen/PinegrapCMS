@@ -7058,7 +7058,7 @@ function init_product_attribute_options(properties) {
         var box = $('#product_attribute_sample').empty();
 
         if (title) {
-            box.append($('<strong>').text(title + ':'));
+            box.append($('<strong>').text(title.replace(/[\s:]+$/, '') + ':'));
         }
 
         $('.option', form).each(function () {

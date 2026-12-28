@@ -50,7 +50,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function pg_subscription_customer_action_status($action)
 {
-    $statuses = array('pause' => 'paused', 'resume' => 'active', 'cancel' => 'cancelled', 'update_card' => '');
+    $statuses = array('pause' => 'paused', 'resume' => 'active', 'cancel' => 'cancelled', 'skip' => '', 'unskip' => '', 'update_card' => '');
 
     return isset($statuses[(string) $action]) ? $statuses[(string) $action] : null;
 }
@@ -65,7 +65,7 @@ function pg_subscription_customer_actions($row)
 {
     $status = (string) ($row['status'] ?? '');
     $by_status = array(
-        'active'   => array('pause', 'cancel', 'update_card'),
+        'active'   => array('pause', 'skip', 'unskip', 'cancel', 'update_card'),
         'past_due' => array('cancel', 'update_card'),
         'paused'   => array('resume', 'cancel', 'update_card'),
     );
@@ -85,6 +85,14 @@ function pg_subscription_customer_actions($row)
         $to = pg_subscription_customer_action_status($action);
 
         if (($action === 'pause') && $held) {
+            continue;
+        }
+
+        if (($action === 'skip') && (pg_subscription_skip_refusal($row) !== '')) {
+            continue;
+        }
+
+        if (($action === 'unskip') && !pg_subscription_skip_can_take_back($row)) {
             continue;
         }
 
@@ -173,8 +181,9 @@ function pg_subscription_customer_io()
 {
     return array(
         'read' => function ($id) {
-            return db_item("SELECT * FROM subscriptions WHERE id = '" . e((int) $id) . "'");
+            return db_item(pg_subscription_with_skip_facts_sql($id));
         },
+        'move' => 'pg_subscription_skip_move',
         // Why a card page cannot be asked for (pg_subscription_renewal_wait_reason()).
         'unreadable' => 'pg_subscription_renewal_card_unreadable',
         'keys_missing' => 'pg_subscription_renewal_keys_missing',
@@ -211,14 +220,15 @@ function pg_subscription_customer_io()
  *
  * @param int    $user_id    the signed-in customer
  * @param int    $id         the subscription
- * @param string $action     pause, resume, cancel or update_card
+ * @param string $action     pause, resume, skip, unskip, cancel or update_card
  * @param string $return_url where the payment service's card page sends the
  *                           customer back (absolute)
  * @param array|null $io     stand-ins for tests; null for the database
+ * @param mixed  $shown      the day a skip's or a take back's form was about
  * @return array result: done, not_found, refused, or for the card page what
  *               pg_subscription_card_open() answers; url: the card page
  */
-function pg_subscription_customer_action($user_id, $id, $action, $return_url, $io = null)
+function pg_subscription_customer_action($user_id, $id, $action, $return_url, $io = null, $shown = null)
 {
     if ($io === null) {
         if (!pg_subscriptions_ready()) {
@@ -237,6 +247,10 @@ function pg_subscription_customer_action($user_id, $id, $action, $return_url, $i
 
     $action = (string) $action;
 
+    if (!pg_subscription_skip_shown_fits($row, $action, $shown)) {
+        return array('result' => 'refused', 'url' => '');
+    }
+
     if ($action === 'update_card') {
         return pg_subscription_card_open($row, $return_url, $io);
     }
@@ -249,13 +263,14 @@ function pg_subscription_customer_action($user_id, $id, $action, $return_url, $i
 }
 
 /**
- * Makes a pause, resume or cancel on a row already checked against its
+ * Makes a pause, resume, skip, unskip or cancel on a row already checked against its
  * status: the customer's own action and the operator's
  * (includes/fn/subscriptions_operator.php) both end here, so both write the
- * same status_<to> event and send the same mail.
+ * same status_<to> event and send the same mail. A skip leaves the status
+ * and moves the next charge (pg_subscription_skip()), as does its take back.
  *
  * @param array  $row    the subscriptions row as read
- * @param string $action pause, resume or cancel
+ * @param string $action pause, resume, skip, unskip or cancel
  * @param string $detail who moved it, for the history
  * @param array  $io     pg_subscription_customer_io() or stand-ins
  * @return bool false when the move was not written
@@ -264,7 +279,7 @@ function pg_subscription_store_move($row, $action, $detail, $io)
 {
     $to = pg_subscription_customer_action_status($action);
 
-    if (($to === null) || ($to === '')) {
+    if (($to === null) || (($to === '') && !in_array($action, array('skip', 'unskip'), true))) {
         return false;
     }
 
@@ -277,6 +292,26 @@ function pg_subscription_store_move($row, $action, $detail, $io)
     }
 
     try {
+        if ($action === 'skip') {
+            return pg_subscription_skip($row, (string) $detail, $io);
+        }
+
+        if ($action === 'unskip') {
+            return pg_subscription_skip_take_back($row, (string) $detail, $io);
+        }
+
+        // The renewal that held the lock may have replaced the card or left
+        // the row held without changing its status: the move is checked, and
+        // the card forgotten, on the row as it stands now.
+        $now = $io['read']((int) $row['id']);
+
+        if (!is_array($now) || ((string) $now['status'] !== (string) $row['status'])
+            || !in_array((string) $action, pg_subscription_customer_actions($now), true)) {
+            return false;
+        }
+
+        $row = $now;
+
         // The status the row was read with is the condition of the write: a
         // renewal or another move made meanwhile wins and this one is refused.
         if (!$io['set_status']((int) $row['id'], $to, (string) $detail, (string) $row['status'])) {
@@ -284,7 +319,8 @@ function pg_subscription_store_move($row, $action, $detail, $io)
         }
 
         // Nothing is charged again: the stored card is forgotten at the
-        // service unless another running subscription is charged to it. A failure there leaves the cancel standing.
+        // service unless another running subscription is charged to it. A
+        // failure there leaves the cancel standing.
         if (($action === 'cancel') && !$io['card_shared']($row)) {
             $answer = $io['call']((string) $row['driver'], 'subscription_cancel', pg_subscription_driver_row($row));
 
@@ -392,6 +428,7 @@ function pg_subscription_customer_rows($user_id)
 
     $select = "SELECT s.id, s.user_id, s.product_id, s.driver, s.status, s.period, s.amount, s.currency,
             s.next_charge_at, s.retry_count, s.card_last4, s.created_at, s.cancelled_at, s.ended_at,
+            " . pg_subscription_skip_facts_sql() . ",
             " . pg_subscription_product_name_sql() . " AS product_name
         FROM subscriptions AS s
         LEFT JOIN order_items AS oi ON oi.id = s.order_item_id
@@ -485,6 +522,10 @@ function pg_subscription_customer_event_label($kind)
             return lang('New card saved');
         case 'card_move_dropped':
             return lang('New card not used');
+        case 'skipped':
+            return lang('Delivery skipped');
+        case 'skip_taken_back':
+            return lang('Skip taken back');
         case 'price_notice':
             return lang('Price change notice');
         case 'vat_check':
@@ -586,7 +627,7 @@ function pg_subscription_customer_view_rows($rows, $action_url, $send_to, $token
 
 /**
  * A row's action forms (subscription_action.php, the form token): pause,
- * resume and update card as one button each, cancel asked twice; the
+ * resume and update card as one button each, the others asked twice; the
  * section puts them in a row of buttons. '' when the row offers none.
  *
  * @param array  $row        a pg_subscription_customer_rows() row
@@ -630,6 +671,20 @@ function pg_subscription_customer_actions_html($row, $action_url, $send_to, $tok
                     ? lang('No further charges will be made. The subscription runs until the end of the period already paid.')
                     : lang('No further charges will be made and the subscription ends.')) . ' ' . h(lang('This cannot be undone.')) . '</p>'
                 . '<button type="submit" class="btn btn-sm btn-danger">' . h(lang('Yes, cancel')) . '</button>'
+                . '</form></details>';
+        } elseif (($action === 'skip') || ($action === 'unskip')) {
+            // Opened first as well: it says which day is meant, and sends it.
+            $skip = ($action === 'skip');
+            $date = function ($time) {
+                return _pg_sw_short_date($time, pg_sw_default_date_format('date'));
+            };
+            $html .= '<details class="pg-sw-subscription-' . $action . '"><summary class="btn btn-sm btn-outline-secondary">' . h($skip ? lang('Skip next delivery') : lang('Take back the skip')) . '</summary>'
+                . '<form method="post" action="' . h($action_url) . '" class="mt-2">' . $fields
+                . '<input type="hidden" name="day" value="' . h(pg_subscription_skip_shown_day($row, $action)) . '">'
+                . '<p class="small mb-2">' . h($skip
+                    ? pg_subscription_skip_question($row, $date) . ' ' . lang('It can be taken back until the day before.')
+                    : pg_subscription_skip_back_question($row, $date)) . '</p>'
+                . '<button type="submit" class="btn btn-sm btn-secondary">' . h($skip ? lang('Yes, skip it') : lang('Yes, take it back')) . '</button>'
                 . '</form></details>';
         } else {
             $html .= '<form method="post" action="' . h($action_url) . '">' . $fields

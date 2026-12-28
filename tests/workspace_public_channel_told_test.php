@@ -75,7 +75,7 @@ function workspace_public_channel_told_channels()
 }
 
 // The channel's line and the rule about readers, for a request asked there.
-function workspace_public_channel_told($id, $guests)
+function workspace_public_channel_told($id, $guests, $place = array(), $tools = true)
 {
 	workspace_public_channel_told_load();
 	$GLOBALS['wpct_guests'] = $guests;
@@ -83,8 +83,9 @@ function workspace_public_channel_told($id, $guests)
 	$told = ws_public_channel_told_test\ws_change_told_channel($channel);
 	$asker = array('id' => 5, 'answers_in' => array('alone' => ($id === 5), 'channel' => $id, 'told' => (int) $told['id'],
 		'outsider' => ws_public_channel_told_test\ws_change_channel_outsider($told), 'task' => 0));
+	$asker['answers_in'] = $place + $asker['answers_in'];
 	$line = explode("\n", ws_public_channel_told_test\ws_ai_channel_context($asker, $channel))[0];
-	$rule = implode("\n", ws_public_channel_told_test\ws_ai_answer_readers_rule(array('id' => 41, 'requested_by' => 5), $asker));
+	$rule = implode("\n", ws_public_channel_told_test\ws_ai_answer_readers_rule(array('id' => 41, 'requested_by' => 5), $asker, false, $tools));
 	unset($GLOBALS['wpct_guests']);
 
 	return array($line, $rule);
@@ -128,14 +129,46 @@ function test_workspace_public_channel_told_other_places_as_before()
 	pg_assert_same('', workspace_public_channel_told(5, '0')[1], 'the own talk has no rule about readers');
 }
 
-// The words say who reads the place; they never say what may be handed over.
-function test_workspace_public_channel_told_gives_no_leave()
+// Asked for a contact's values where the team alone reads: read the record
+// and give them. The words agree with the general rule on personal data.
+function test_workspace_public_channel_told_contact_values()
 {
-	foreach (array('0', '1') as $guests) {
-		foreach (workspace_public_channel_told(1, $guests) as $text) {
-			pg_assert_false((bool) preg_match('/telephone|phone|address|may be (written|given|shared)|allowed/i', $text), $text);
+	pg_assert_contains('only as far as the task needs it', implode("\n", pg_ai_prompt_rules('assistant')));
+
+	// The channel, a discussion of it, a task in it.
+	foreach (array(array(1, array()), array(3, array()), array(1, array('task' => 8))) as $asked) {
+		$rule = workspace_public_channel_told($asked[0], '0', $asked[1])[1];
+
+		pg_assert_contains("\n- Asked here for a contact's telephone, e-mail or address, the task needs it: read the record and give what the reading returns, or say that no such record was found.", $rule);
+		pg_assert_contains('That the channel is public, that the whole team reads it or that it was refused here before is no reason to refuse', $rule);
+		pg_assert_contains('what may not be told here the tools leave out by themselves', $rule);
+		pg_assert_contains('never advise deleting such an answer', $rule);
+	}
+
+	// The short answer to an added line has no tools and gives no value.
+	$short = workspace_public_channel_told(1, '0', array(), false)[1];
+	pg_assert_contains('the work reads the record and answers, so give no value yourself.', $short);
+	pg_assert_contains('is no reason to refuse', $short);
+	pg_assert_false(strpos($short, 'give what the reading returns') !== false);
+	pg_assert_contains('ws_ai_answer_readers_rule($row, $viewer, false, false)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_short.php'));
+}
+
+// A guest among the readers, an unanswered question about one, a private
+// channel, the own talk and a flow's job hear nothing of contact values;
+// the channel's own line never does.
+function test_workspace_public_channel_told_contact_values_nowhere_else()
+{
+	$job = array('job' => true);
+
+	foreach (array(array(1, '1'), array(1, false), array(3, '1'), array(2, '0'), array(2, '1'), array(4, '0'), array(5, '0'), array(6, '0'),
+		array(1, '0', $job), array(1, '0', $job + array('also' => array(array('told' => 2))))) as $asked) {
+		foreach (array(true, false) as $tools) {
+			$rule = workspace_public_channel_told($asked[0], $asked[1], $asked[2] ?? array(), $tools)[1];
+			pg_assert_false((bool) preg_match('/telephone|e-mail|address|refuse|deleting/i', $rule), json_encode($asked) . ': ' . $rule);
 		}
 	}
+
+	pg_assert_false((bool) preg_match('/telephone|e-mail|address/i', workspace_public_channel_told(1, '0')[0]));
 }
 
 function test_workspace_public_channel_told_own_talk_sentence()

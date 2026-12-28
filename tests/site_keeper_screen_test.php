@@ -87,6 +87,10 @@ function test_site_keeper_screen_ready_duties_hold_a_time_and_no_right_of_their_
 	}
 
 	pg_assert_contains('Change no order.', $ready['orders']['text']);
+
+	foreach (array('security alerts', 'firewall', 'refused sign-ins', 'file integrity check', 'software update') as $looked) {
+		pg_assert_contains($looked, $ready['watch_security']['text'], 'what the security watch looks at');
+	}
 }
 
 function site_keeper_screen_test_assistants()
@@ -119,6 +123,26 @@ function test_site_keeper_screen_offers_only_an_assistant_that_can_be_the_keeper
 	$none = ws_keeper_setup_assistants_html(array_slice(site_keeper_screen_test_assistants(), 2, 1), '');
 	pg_assert_same(false, strpos($none, 'type="radio"'));
 	pg_assert_contains('settings_workspace_assistants.php', $none, 'and says where assistants are set up');
+}
+
+// Pinegrap AI before its test: what a run spends is told in its row, before
+// the button that starts it, and the button opens its card.
+function test_site_keeper_screen_tests_pinegrap_ai_from_its_row()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_test_run.php');
+	$row = array('test' => ws_model_test_house(), 'refused' => 'Not passed', 'cost' => ws_model_test_house_cost()) + site_keeper_screen_test_assistants()[0];
+	$html = ws_keeper_setup_assistants_html(array($row), 'ai');
+
+	pg_assert_same(false, strpos($html, 'type="radio"'), 'it cannot be chosen');
+	pg_assert_true(strpos($html, h(ws_model_test_house_cost())) < strpos($html, 'data-ws-keeper-test="0"'));
+	pg_assert_contains('aria-controls="ws-keeper-test-0"', $html);
+	pg_assert_contains('id="ws-keeper-test-0"', $html);
+	pg_assert_contains('data-ws-model-test="0"', $html);
+
+	// One that is switched off has no test to run.
+	$off = ws_keeper_setup_assistants_html(array(array('test' => null) + $row), 'ai');
+	pg_assert_same(false, strpos($off, 'data-ws-keeper-test'));
+	pg_assert_same(false, strpos($off, h(ws_model_test_house_cost())));
 }
 
 function test_site_keeper_screen_fills_the_duties_from_the_plan()

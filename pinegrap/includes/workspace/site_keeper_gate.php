@@ -266,6 +266,8 @@ function ws_keeper_tools_not()
         'propose_task'           => 'gives somebody work: a keeper\'s plan cannot name it yet',
         'add_task_note'          => 'writes to the people of a task: a keeper\'s plan cannot name it yet',
         'propose_scheduled_action' => 'asks a person to open it: a keeper\'s plan cannot name it yet',
+        'propose_bulk_change'    => 'its values pass no check of what the run read (ws_keeper_unread_refused())',
+        'draft_post'             => 'writes at once, past the keeper\'s own guard: a post is proposed with propose_page or propose_record',
     );
 }
 
@@ -304,6 +306,13 @@ function ws_keeper_call_refused($job, &$state, $name, $args)
 
     if (ws_keeper_reading_not($name)) {
         return 'There is no tool named ' . $name . ' in this job. Go on without it; nobody can be asked.';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_articles.php');
+    $twin = ws_keeper_twin_refused($job, $name, $args);
+
+    if ($twin !== '') {
+        return $twin;
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_proof.php');

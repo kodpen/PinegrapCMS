@@ -91,11 +91,31 @@
         return drawing3dLayers(doc).reduce(function (sum, l) { return sum + weight(l.drawing3d); }, weight(field)) <= DRAWING3D_ROOM;
     }
 
-    // The drawings of doc before a change, for drawing3dKeep().
-    function drawing3dSeen(doc) {
-        var seen = {};
+    // The page that is open, by its id; a document without pages is what its
+    // first page becomes (M.sceneStart()).
+    function pageOf(doc) {
+        return doc.scene || 's1';
+    }
 
-        drawing3dLayers(doc).forEach(function (l) { seen[l.id] = { src: l.src, id: l.drawing3d.id }; });
+    // fn(layer, key) for every layer of doc that satisfies test. Each page
+    // counts its layers from the start, so key holds the page as well.
+    function eachPlaced(doc, test, fn) {
+        [{ id: pageOf(doc), layers: doc.layers || [] }].concat(Array.isArray(doc.scenes) ? doc.scenes : []).forEach(function (s) {
+            if (s && Array.isArray(s.layers)) {
+                s.layers.filter(function (l) { return !!l && test(l); }).forEach(function (l) { fn(l, s.id + ' ' + l.id); });
+            }
+        });
+    }
+
+    // The drawings of doc before a change, for drawing3dKeep(): at, by where
+    // they stand, and pairs, every drawing with the pixels it had.
+    function drawing3dSeen(doc) {
+        var seen = { at: {}, pairs: {} };
+
+        eachPlaced(doc, drawing3dOn, function (l, key) {
+            seen.at[key] = { src: l.src, id: l.drawing3d.id };
+            seen.pairs[l.drawing3d.id + ' ' + l.src] = true;
+        });
 
         return seen;
     }
@@ -105,15 +125,21 @@
     // emptied) lets its recipe go and is an ordinary picture. A copy keeps
     // it while the document has room for it.
     function drawing3dKeep(seen, doc) {
-        layersOf(doc, function (l) { return !!l.drawing3d; }).forEach(function (l) {
-            var was = seen[l.id];
+        var added = [];
 
-            if (!drawing3dOn(l) || (was && (was.id === l.drawing3d.id) && (was.src !== l.src))) {
+        eachPlaced(doc, function (l) { return !!l.drawing3d; }, function (l, key) {
+            var was = seen.at[key];
+
+            // A page left alone by a deletion has another key, and its
+            // drawing's pixels are among the pairs.
+            if (!drawing3dOn(l) || (was && (was.id === l.drawing3d.id) && (was.src !== l.src) && !seen.pairs[was.id + ' ' + l.src])) {
                 delete l.drawing3d;
+            } else if (!was) {
+                added.push(l);
             }
         });
 
-        drawing3dLayers(doc).filter(function (l) { return !seen[l.id]; }).reverse().forEach(function (l) {
+        added.reverse().forEach(function (l) {
             var field = l.drawing3d;
 
             delete l.drawing3d;
@@ -817,7 +843,7 @@
 
             // Drawn while another layer was at hand: it has been left.
             if (!st.shown || (st.shown.id !== id)) {
-                self.drawing3dLeave(id);
+                self.drawing3dLeave(X.find(self.doc, id));
             }
 
             return true;
@@ -827,10 +853,11 @@
         return job.promise;
     };
 
-    // The drawing of layer id is left: its full size is ordered, unless a
-    // draft is still being drawn for it or its last try ended without one.
-    Editor.prototype.drawing3dLeave = function (id) {
-        var l = this.layer(id), draft = drawing3dOn(l) ? this.drawing3dJob(l) : null;
+    // The drawing of layer l, on whichever page, is left: its full size is
+    // ordered, unless a draft is still being drawn for it or its last try
+    // ended without one.
+    Editor.prototype.drawing3dLeave = function (l) {
+        var draft = drawing3dOn(l) ? this.drawing3dJob(l) : null;
 
         if (drawing3dOn(l) && !(draft && (draft.state === 'running'))) {
             this.drawing3dFinal(l);
@@ -1003,12 +1030,16 @@
         picked = (((this.tool === 'select') || (this.tool === 'drawing3d')) && !this.layersOpen) ? this.selected() : [];
         open = ((picked.length === 1) && drawing3dOn(picked[0])) ? picked[0].id : '';
         was = st.shown;
-        st.shown = open ? { id: open, sheet: !!this.sheetOpen } : null;
+        st.shown = open ? { id: open, page: pageOf(this.doc), sheet: !!this.sheetOpen } : null;
 
-        if (was && ((was.id !== open) || (was.sheet && !this.sheetOpen))) {
+        if (was && ((was.id !== open) || (was.page !== pageOf(this.doc)) || (was.sheet && !this.sheetOpen))) {
             pause(0).then(function () {
                 if (!self.finished) {
-                    self.drawing3dLeave(was.id);
+                    eachPlaced(self.doc, drawing3dOn, function (l, key) {
+                        if (key === was.page + ' ' + was.id) {
+                            self.drawing3dLeave(l);
+                        }
+                    });
                 }
             });
         }
@@ -1909,9 +1940,10 @@
         (X.config().drawing3d ? out.layers : []).forEach(function (told) {
             var d = drawing3dOn(layers[told.id]) ? layers[told.id].drawing3d : null, one = d ? { scene: (d.loop && d.loop.move) ? M.drawing3dLoopScene(d) : d.scene, items: d.items || {}, free: d.free || {}, beside: d.beside || {} } : null;
 
-            // Of a loop: whether it is made or still to come.
+            // Of a loop: still to come, playing on the canvas, or made and
+            // not shown there.
             if (d && d.loop && (d.loop.of === d.id) && (d.loop.want || d.loop.made)) {
-                one.loop = d.loop.want ? 'awaited' : 'made';
+                one.loop = d.loop.want ? 'awaited' : (doc.layers.some(function (v) { return v.loop3d === told.id; }) ? 'on the canvas' : 'made');
             }
 
             if (one && ((room -= weight(one)) >= 0)) {

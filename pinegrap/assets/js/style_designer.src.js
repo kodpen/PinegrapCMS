@@ -8807,7 +8807,7 @@ const StyleDesigner = (function () {
                 if (kind) return _sdBreadcrumbSample(doc, kind);
                 var d = doc.createElement('nav');
                 // sd-editor-ph: editor chrome, left out of the canvas audit.
-                d.className = 'pg-canvas-placeholder sd-editor-ph ' + (p.cssClass || '');
+                d.className = 'pg-canvas-placeholder sd-editor-ph';
                 d.style.cssText = 'border:1px dashed #6366f1;border-radius:4px;padding:8px 12px;'
                                 + 'background:rgba(99,102,241,.06);color:#6366f1;font-size:.8rem;line-height:1.4';
                 d.innerHTML = '<i class="bi bi-signpost-split me-1"></i>'
@@ -8867,7 +8867,7 @@ const StyleDesigner = (function () {
                     // sd-editor-ph: a sample, left out of the canvas audit.
                     s.className = 'sd-editor-ph';
                     s.setAttribute('inert', '');
-                    s.innerHTML = _sdVariantAttrStyles() + _sdVariantAttrHtml(_sdVariantAttrCfg(p), SD_VARIANT_ATTR_SAMPLE, SD_VARIANT_ATTR_PICKED, _sdVariantAttrLooks())
+                    s.innerHTML = _sdVariantAttrStyles() + _sdVariantAttrHtml(_sdVariantAttrOwnCfg(p), SD_VARIANT_ATTR_SAMPLE, SD_VARIANT_ATTR_PICKED, _sdVariantAttrLooks())
                         + '<div class="small text-body-secondary fst-italic">' + esc(_sdT('The backend fills one copy for each attribute (Color, Size, …)')) + '</div>';
                     return s;
                 }
@@ -8890,7 +8890,7 @@ const StyleDesigner = (function () {
                 return d;
             },
             toHTML: function (p, pad) {
-                var cfg = _sdVariantAttrCfg(p);
+                var cfg = _sdVariantAttrOwnCfg(p);
                 var b64 = btoa(unescape(encodeURIComponent(JSON.stringify(cfg))));
                 return pad + '<!--pg-variant-attr:' + b64 + '-->\n';
             }
@@ -11318,6 +11318,7 @@ const StyleDesigner = (function () {
             // control itself, inside a wrapping label, keeps its own action.
             var _cLab = (t && t.closest) ? t.closest('label') : null;
             if (_cLab && t !== _cLab.control && _sdLabelOpensChooser(_cLab)) e.preventDefault();
+            _sdLabelClickKeep(_cLab, e);
             if (t && t.tagName) {
                 var ttn = t.tagName.toLowerCase();
                 // Form controls — bail early; never touch their native click behavior except for
@@ -11397,6 +11398,20 @@ const StyleDesigner = (function () {
             canvasDoc.querySelectorAll('.dropdown-menu.show').forEach(function (m) { m.classList.remove('show'); });
             canvasDoc.querySelectorAll('[data-bs-toggle="dropdown"][aria-expanded="true"]').forEach(function (b) { b.setAttribute('aria-expanded', 'false'); });
         }
+        // The click stops here, so the wrapper's own handler never chooses
+        // what was clicked: a toggle's picture or name, or a toggle that is
+        // a link. A <button> itself was chosen on mousedown already.
+        function _sdDdPick(e) {
+            if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+            var wrap = e.target.closest('[data-sd-id]');
+            var node = wrap ? _sdFindNodeForEl(wrap.getAttribute('data-sd-id'), wrap) : null;
+            if (!node || node.type === 'root' || node.props._locked) return;
+            if (selectedNode === node && selectedNodes.length <= 1) return;
+            selectedNode = node;
+            selectedNodes = [];
+            expandAncestorsAnywhere(node);
+            renderSelectionOnly();
+        }
         // A text written in place inside a dropdown keeps its keys. Left to
         // the document, Bootstrap's handler cancels the key first (the caret
         // does not move) and then throws "Cannot read properties of
@@ -11423,6 +11438,7 @@ const StyleDesigner = (function () {
                 if (!tog || !canvasDoc || tog.ownerDocument !== canvasDoc) return;
                 e.preventDefault();
                 e.stopPropagation();
+                _sdDdPick(e);
                 var menu = _sdDdScopeMenu(tog);
                 if (!menu) return;
                 var wasOpen = menu.classList.contains('show');
@@ -12193,7 +12209,7 @@ const StyleDesigner = (function () {
             var isNavTabs = (node.props.tag === 'ul' || node.props.tag === 'nav') &&
                 (tCls.indexOf('nav-tabs') !== -1 || tCls.indexOf('nav-pills') !== -1 || tCls.indexOf('nav-underline') !== -1);
             var isTabContent = node.props.tag === 'div' && tCls.indexOf('tab-content') !== -1;
-            var tPar = findParent(node, tree);
+            var tPar = _sdParentNode(node);
             if (isNavTabs) {
                 navNode = node;
                 if (tPar && tPar.children) {
@@ -12265,7 +12281,7 @@ const StyleDesigner = (function () {
 
         } else if (type === 'carousel-slide') {
             // The indicators are a sibling of the Slides node in the carousel.
-            var _carouselParent = findParent(node, tree);
+            var _carouselParent = _sdParentNode(node);
             var _indNode = null, _carId = '';
             if (_carouselParent) {
                 (_carouselParent.children || []).forEach(function(c) {
@@ -12311,7 +12327,7 @@ const StyleDesigner = (function () {
             if (selectedNode) {
                 var _encCell = getEnclosingCells([selectedNode]);
                 if (_encCell.length > 0) {
-                    var _cellParent = findParent(_encCell[0], tree);
+                    var _cellParent = _sdParentNode(_encCell[0]);
                     if (_cellParent && _cellParent.children) {
                         _colIdx = _cellParent.children.indexOf(_encCell[0]);
                     }
@@ -12347,7 +12363,8 @@ const StyleDesigner = (function () {
 
         if (newNode) {
             selectedNode = newNode;
-            expandAncestors(newNode, tree);
+            _sdOwnerDirty(newNode);
+            expandAncestorsAnywhere(newNode);
             render();
             updateCtxBar();
         }
@@ -12429,7 +12446,7 @@ const StyleDesigner = (function () {
 
     /* @pg-site-output */
     function wrapNode(node, wrapTag, wrapCls) {
-        var par = findParent(node, tree);
+        var par = _sdParentNode(node);
         if (!par) return;
         var idx = par.children.indexOf(node);
         if (idx === -1) return;
@@ -12438,7 +12455,7 @@ const StyleDesigner = (function () {
     }
 
     function unwrapNode(node) {
-        var par = findParent(node, tree);
+        var par = _sdParentNode(node);
         if (!par) return;
         var idx = par.children.indexOf(node);
         if (idx === -1) return;
@@ -12480,7 +12497,7 @@ const StyleDesigner = (function () {
         if (!nodes || nodes.length < 2) return { ok: false, dir: null };
         if (!nodes.every(function(n) { return n.type === 'semantic' && (n.props.tag === 'td' || n.props.tag === 'th'); })) return { ok: false, dir: null };
         var infos = nodes.map(function(n) {
-            var tr = findParent(n, tree);
+            var tr = _sdParentNode(n);
             if (!tr || !tr.props || tr.props.tag !== 'tr') return null;
             var idx = tr.children ? tr.children.indexOf(n) : -1;
             return idx === -1 ? null : { node: n, tr: tr, colIdx: idx };
@@ -12495,8 +12512,8 @@ const StyleDesigner = (function () {
         }
         // Same column → rowspan
         if (infos.every(function(c) { return c.colIdx === infos[0].colIdx; })) {
-            var rPar = findParent(infos[0].tr, tree);
-            if (!rPar || !infos.every(function(c) { return findParent(c.tr, tree) === rPar; })) return { ok: false, dir: null };
+            var rPar = _sdParentNode(infos[0].tr);
+            if (!rPar || !infos.every(function(c) { return _sdParentNode(c.tr) === rPar; })) return { ok: false, dir: null };
             var rowIdxs = infos.map(function(c) { return rPar.children.indexOf(c.tr); }).sort(function(a,b){ return a-b; });
             var rok = true;
             for (var j = 1; j < rowIdxs.length; j++) { if (rowIdxs[j] !== rowIdxs[j-1]+1) { rok=false; break; } }
@@ -12531,13 +12548,14 @@ const StyleDesigner = (function () {
             }
             selectedNode = firstCell; selectedNodes = [];
         }
+        _sdOwnerDirty(selectedNode);
         render(); renderProperties();
     }
 
     /* @pg-site-output */
     function splitCell(node) {
         if (!node || !node.props) return;
-        var tr = findParent(node, tree);
+        var tr = _sdParentNode(node);
         if (!tr || !tr.props || tr.props.tag !== 'tr') return;
         var colspan = _cellAttr(node, 'colspan'), rowspan = _cellAttr(node, 'rowspan');
         if (colspan <= 1 && rowspan <= 1) return;
@@ -12549,7 +12567,7 @@ const StyleDesigner = (function () {
             for (var ci = 1; ci < colspan; ci++) tr.children.splice(colIdx + ci, 0, createNode('semantic', { tag: cellTag }, []));
         }
         if (rowspan > 1) {
-            var rPar = findParent(tr, tree);
+            var rPar = _sdParentNode(tr);
             if (rPar) {
                 var trIdx = rPar.children.indexOf(tr);
                 for (var ri2 = 1; ri2 < rowspan; ri2++) {
@@ -12559,6 +12577,7 @@ const StyleDesigner = (function () {
             }
         }
         selectedNode = node; selectedNodes = [];
+        _sdOwnerDirty(node);
         render(); renderProperties();
     }
 
@@ -16659,6 +16678,8 @@ const StyleDesigner = (function () {
                     return;
                 }
             }
+            // An element inside was chosen by this click.
+            if (e._sdPicked) return;
             if (_tgt && _tgt.closest && _tgt.closest(_SD_CANVAS_CONTROLS)) {
                 return;
             }
@@ -18468,6 +18489,34 @@ const StyleDesigner = (function () {
         }
     }
 
+    // Whether the site prints no element of its own for a node, so that a
+    // class or a style on it reaches nothing: a loop area is its records
+    // alone, and the server puts its own markup in the place of a Breadcrumb
+    // and an Applied Offers node (_render_tree_node(), _render_content_html()).
+    // The canvas does not draw such a look and the panel does not offer it.
+    function _sdNoOwnBox(node) {
+        if (!node) return false;
+        if (node.type === 'loop_area' || node.type === 'recipient_loop_area') return true;
+        var ct = (node.type === 'content' && node.props) ? node.props.contentType : '';
+        return ct === 'breadcrumb' || ct === 'applied_offers';
+    }
+
+    // A Variant Attribute draws one box for every attribute: each carries the
+    // node's class and style (_sdVariantAttrOwnCfg()), the element around them
+    // is the canvas's own.
+    function _sdLookInMarkup(node) {
+        return node.type === 'content' && node.props.contentType === 'variant_attr';
+    }
+
+    // The line the panel shows in the place of the look's settings.
+    function _sdNoOwnBoxNote(node) {
+        if (!_sdNoOwnBox(node)) return '';
+        var own = node.type === 'content';
+        return '<div class="sd-mc-note"><span class="bi bi-palette" aria-hidden="true"></span><span>' +
+            esc(own ? _sdT('The site draws this part itself, so it takes no style of its own. Convert it to design elements to style it.')
+                : _sdT('The site draws no box for this area, so it takes no style of its own. Style the elements inside it.')) + '</span></div>';
+    }
+
     // The canvas side of a node's own attributes (buildNodeEl()): its id,
     // title, Attributes-panel entries, tooltip, classes and style on the
     // element buildInnerElement() drew, as addGlobalAttrs() writes them in
@@ -19143,7 +19192,7 @@ const StyleDesigner = (function () {
         var innerEl = _selfWrap ? wrapper : buildInnerElement(doc, node);
         if (innerEl) {
             if (_sdTextInnerHost(node)) innerEl.setAttribute('data-sd-inner-host', '');
-            _sdApplyNodeAttrs(innerEl, node);
+            if (!_sdNoOwnBox(node) && !_sdLookInMarkup(node)) _sdApplyNodeAttrs(innerEl, node);
             // A column's inner holder: see-through when it carries nothing of
             // its own (its children are then laid out by the column, and an
             // h-100 card fills it); otherwise it fills the column's height.
@@ -19549,10 +19598,10 @@ const StyleDesigner = (function () {
             // ── Shift+Click: range select between siblings ──
             if (e.shiftKey && selectedNode && selectedNode !== node) {
                 e.stopPropagation();
-                var _rangeParent = findParent(selectedNode, tree);
-                var _nodeParent  = findParent(node, tree);
-                if (_rangeParent && _nodeParent && _rangeParent._id === _nodeParent._id) {
-                    var _siblings = _rangeParent.children;
+                var _rangeParent = _sdAnyParent(selectedNode);
+                var _nodeParent  = _sdAnyParent(node);
+                if (_rangeParent && _nodeParent && _rangeParent.parent === _nodeParent.parent) {
+                    var _siblings = _rangeParent.parent.children;
                     var _ia = _siblings.indexOf(selectedNode);
                     var _ib = _siblings.indexOf(node);
                     var _from = Math.min(_ia, _ib), _to = Math.max(_ia, _ib);
@@ -19568,6 +19617,10 @@ const StyleDesigner = (function () {
 
             // ── Plain click: clear multi-select, single-select ──
             selectedNodes = [];
+            // The wrapper of the widget or component around it leaves this
+            // choice alone (buildSharedRefEl()): a click on the words inside
+            // a <label> goes on up, for the label's control.
+            e._sdPicked = true;
 
             // Bootstrap interactive elements need native event propagation to reach BS delegation on document.
             // Radio/checkbox/label[for] also skip canvas rebuild so checked state is not reset by render().
@@ -19758,6 +19811,23 @@ const StyleDesigner = (function () {
         var c = label && label.control;
         if (!c || String(c.tagName || '').toLowerCase() !== 'input') return false;
         return _SD_CHOOSER_INPUTS[String(c.type || '').toLowerCase()] === 1;
+    }
+
+    // A label without `for` gives a click on its words to the first control
+    // inside it. On the canvas that is the first button of a wrapped child's
+    // own toolbar, "Duplicate": a click on a field's label copied its words.
+    // The click goes to the label's own control instead, as on the page, or
+    // nowhere when it holds none.
+    var _SD_LABEL_CONTROLS = 'button, input:not([type="hidden"]), meter, output, progress, select, textarea';
+    function _sdLabelClickKeep(label, e) {
+        var t = e.target;
+        var c = label && label.control;
+        if (!c || !c.closest || !c.closest('.sd-tb') || (t.closest && t.closest('.sd-tb button'))) return;
+        var own = Array.prototype.filter.call(label.querySelectorAll(_SD_LABEL_CONTROLS), function (el) { return !el.closest('.sd-tb'); })[0] || null;
+        // A click on the control itself is no click on the label.
+        if (own && own.contains(t)) return;
+        e.preventDefault();
+        if (own && !t.closest('.sd-tb') && !_sdLabelOpensChooser({ control: own })) own.click();
     }
 
     // The "double-click to edit" hint of an element edited in place, '' for
@@ -37246,6 +37316,11 @@ const StyleDesigner = (function () {
             panel.innerHTML = _sdBpNoneHtml();
             return;
         }
+        // Nothing written here would reach the site.
+        if (_sdNoOwnBox(selectedNode)) {
+            panel.innerHTML = '<div class="p-2">' + _sdNoOwnBoxNote(selectedNode) + '</div>';
+            return;
+        }
 
         var findInp = document.getElementById('sd-styles-find');
         var q = (findInp && findInp.value || '').toLowerCase().trim();
@@ -38059,6 +38134,12 @@ const StyleDesigner = (function () {
 
         if (!selectedNode) {
             panel.innerHTML = _sdBpNoneHtml();
+            return;
+        }
+
+        // The site prints neither a class nor an attribute for it.
+        if (_sdNoOwnBox(selectedNode)) {
+            panel.innerHTML = '<div class="p-2">' + _sdNoOwnBoxNote(selectedNode) + '</div>';
             return;
         }
 
@@ -43861,7 +43942,9 @@ const StyleDesigner = (function () {
             var plain = nodes.filter(function (n) { return !ofText(n); })[0];
             textHtml = propsTextOptions(plain ? _sdMcProxy(nodes, plain) : proxy);
         }
-        var keyed = _sdSectTakeKeyed(textHtml + rowCss(proxy));
+        // An element without a box of its own takes no look (_sdNoOwnBox()).
+        var noBox = nodes.filter(_sdNoOwnBox)[0];
+        var keyed = _sdSectTakeKeyed(noBox ? _sdNoOwnBoxNote(noBox) : textHtml + rowCss(proxy));
         selectedNode = prev;
         _sdSectBuild = null;
         var plan = _sdOptPlan(_sdMcPieces(alike, [
@@ -46384,7 +46467,7 @@ const StyleDesigner = (function () {
         // Each section goes to its tab by its key (_sdOptPlan()). Only the
         // open tab is drawn; the others are held back, counted. The search
         // and a jump to a control draw every tab.
-        var _keyed = _sdSectTakeKeyed(_sdSectKey(_sdTrSection(selectedNode), 'tr') + optHtml + rowCss(selectedNode));
+        var _keyed = _sdSectTakeKeyed(_sdSectKey(_sdTrSection(selectedNode), 'tr') + optHtml + (_sdNoOwnBoxNote(selectedNode) || rowCss(selectedNode)));
         var _build = _sdSectBuild;
         _sdSectBuild = null;
         _sdPanelLazy = _build.lazy || {};
@@ -47558,7 +47641,7 @@ const StyleDesigner = (function () {
             ? '<div style="font-size:.75rem;color:#b45309;background:rgba(245,158,11,.1);' +
               'padding:8px 10px 8px 12px;border-radius:4px;line-height:1.45;border:1px solid rgba(245,158,11,.35);margin-bottom:6px">' +
                   '<strong><span class="bi bi-eye-slash me-1"></span>' + esc(_sdT('Hidden on the canvas')) + '</strong><br>' +
-                  '<span style="color:#555;font-size:.72rem">' + _laHiddenReason + '</span>' +
+                  '<span style="color:var(--sd-text-muted);font-size:.72rem">' + _laHiddenReason + '</span>' +
               '</div>'
             : '';
 
@@ -47567,7 +47650,7 @@ const StyleDesigner = (function () {
             : '<div style="font-size:.75rem;color:#6366f1;background:rgba(99,102,241,.08);' +
               'padding:8px 10px 8px 12px;border-radius:4px;line-height:1.45;border:1px solid rgba(99,102,241,.35)">' +
                   '<strong><span class="bi bi-arrow-repeat me-1" aria-hidden="true"></span>' + esc(_sdT('This area is repeated for every form record.')) + '</strong><br>' +
-                  '<span style="color:#555;font-size:.72rem">' +
+                  '<span style="color:var(--sd-text-muted);font-size:.72rem">' +
                       _sdT('The design inside it is repeated for every submitted record. Elements bound in Bind Data show that record\'s values.') +
                   '</span>' +
               '</div>';
@@ -47575,7 +47658,7 @@ const StyleDesigner = (function () {
         return sect('bi-arrow-repeat', _sdT('Loop Area'),
             _hiddenNote +
             _mainNote +
-            '<div style="font-size:.7rem;color:#888;line-height:1.4;padding:6px 0 0">' +
+            '<div style="font-size:.7rem;color:var(--sd-text-muted);line-height:1.4;padding:6px 0 0">' +
                 '<span class="bi bi-info-circle me-1"></span>' +
                 _sdT('The widget\'s other settings (form choice, records per page, search and so on) are managed in the right-hand panel when the parent <strong>System Widget</strong> is selected.') +
             '</div>'
@@ -47598,7 +47681,7 @@ const StyleDesigner = (function () {
             '<div style="font-size:.75rem;color:#0d9488;background:rgba(13,148,136,.08);' +
               'padding:8px 10px 8px 12px;border-radius:4px;line-height:1.45;border:1px solid rgba(13,148,136,.35)">' +
                 '<strong><span class="bi bi-people me-1"></span>' + esc(_sdT('This area is shown again for every recipient.')) + '</strong><br>' +
-                '<span style="color:#555;font-size:.72rem">' +
+                '<span style="color:var(--sd-text-muted);font-size:.72rem">' +
                     _sdT('The design inside it is repeated for every recipient. Bind the form inputs to the shipping address fields (first name, last name and so on); each recipient gets its own copy of them.') + ' ' +
                     esc(_sdT('For text, bind an element to "{var:1}", "{var:2}" or "{var:3}".', [_swBindLabel('express_order', '__recipient_name'), _swBindLabel('express_order', '__recipient_index'), _swBindLabel('express_order', '__recipient_id')])) +
                 '</span>' +
@@ -56688,6 +56771,19 @@ const StyleDesigner = (function () {
         };
     }
 
+    // The settings with the node's own look: the Display & Sizing classes
+    // after its class, and `style` when it has one. The box around every
+    // attribute takes both. Twin of _pg_variant_attr_marker().
+    function _sdVariantAttrOwnCfg(p) {
+        var cfg = _sdVariantAttrCfg(p);
+        var node = { type: 'content', props: p };
+        var extra = getNodeExtraClasses(node);
+        if (extra) cfg.cssClass = _sdUniqueClasses(cfg.cssClass + ' ' + extra);
+        var style = _sdNodeStyle(p, '', getNodeExtraStyle(node));
+        if (style) cfg.style = style;
+        return cfg;
+    }
+
     // The attributes the canvas draws a Variant Attribute node with: a
     // product in a variant group of colours and sizes, its first variant
     // picked.
@@ -56768,7 +56864,7 @@ const StyleDesigner = (function () {
                 });
                 return s + '</select>';
             };
-            out += '<div class="pg-civ-variant-attr-wrap ' + esc(rootCls) + '" data-pg-civ-attr-wrap="' + aid + '">';
+            out += '<div class="pg-civ-variant-attr-wrap ' + esc(rootCls) + '" data-pg-civ-attr-wrap="' + aid + '"' + (cfg.style ? ' style="' + esc(_sdSitePath(cfg.style)) + '"' : '') + '>';
             // _civ_variant_attr_by_kind()
             if (style === 'select' && looks && looks[aid]) {
                 var look = looks[aid], chosen = '', items = '';
@@ -64695,6 +64791,25 @@ const StyleDesigner = (function () {
         return _findParentInShared(node);
     }
 
+    // Only the parent node of it, or null.
+    function _sdParentNode(node) {
+        var at = _sdAnyParent(node);
+        return at ? at.parent : null;
+    }
+
+    // The node `id` of the tree that holds `node`: the page's, or the
+    // widget's or component's around it (their ids can repeat).
+    function _sdNodeBeside(node, id) {
+        var sid = _resolveSharedSid(node);
+        return findNodeById(id, sid ? _sharedCache[sid].tree : tree);
+    }
+
+    // The widget or component that holds `node` has something to save.
+    function _sdOwnerDirty(node) {
+        var sid = _resolveSharedSid(node);
+        if (sid) _sharedDirty[sid] = true;
+    }
+
     // Where a palette item added without a drag (a double-click, the command
     // palette) goes, for the drop payload `payload`: { parent, sibling,
     // after, sid } — the insertCtx shape _swInsertRef() takes — or null when
@@ -71562,7 +71677,7 @@ const StyleDesigner = (function () {
                 }
                 // Radio: deactivate siblings of the same type in the same parent
                 if (this.checked && radioType) {
-                    var par = findParent(tgt, tree);
+                    var par = _sdParentNode(tgt);
                     if (par && par.children) {
                         par.children.forEach(function(sib) {
                             if (sib._id === tgt._id) return;
@@ -71589,20 +71704,21 @@ const StyleDesigner = (function () {
             cb.addEventListener('change', function() {
                 if (!selectedNode) return;
                 var tableId = this.getAttribute('data-table-responsive');
-                var tableNode = findNodeById(tableId, tree);
+                var tableNode = _sdNodeBeside(selectedNode, tableId);
                 if (!tableNode) return;
                 saveState();
                 if (this.checked) {
                     wrapNode(tableNode, 'div', 'table-responsive');
                 } else {
                     // Parent must be the table-responsive wrapper
-                    var wPar = findParent(tableNode, tree);
+                    var wPar = _sdParentNode(tableNode);
                     if (wPar && wPar.type === 'semantic' && wPar.props.tag === 'div' &&
                         (wPar.props.cssClass || '').split(/\s+/).indexOf('table-responsive') !== -1) {
                         unwrapNode(wPar);
                     }
                 }
                 selectedNode = tableNode;
+                _sdOwnerDirty(tableNode);
                 render(); renderProperties();
             });
         });
@@ -71611,7 +71727,7 @@ const StyleDesigner = (function () {
         document.querySelectorAll('#sd-properties [data-split-cell]').forEach(function(btn) {
             btn.addEventListener('click', function() {
                 var cellId = this.getAttribute('data-split-cell');
-                var n = findNodeById(cellId, tree);
+                var n = _sdNodeBeside(selectedNode, cellId);
                 if (n) splitCell(n);
             });
         });
@@ -72107,7 +72223,7 @@ const StyleDesigner = (function () {
         var node = (selectedNode && selectedNodes.length <= 1) ? selectedNode : null;
         var show = !!(node && node.props && node.type !== 'root' && canvasDoc && canvasDoc.body && canvasIframe &&
             _collab.mayEdit && !_sdProto.open && !dragData && !_sdGuidesOff() &&
-            !_sdPanelLockReason([node]) && _sdCanvasInnerOf(node));
+            !_sdNoOwnBox(node) && !_sdLookInMarkup(node) && !_sdPanelLockReason([node]) && _sdCanvasInnerOf(node));
         return show ? node : null;
     }
 

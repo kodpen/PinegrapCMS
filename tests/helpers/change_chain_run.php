@@ -31,6 +31,7 @@ define('DB_DATABASE', 'test');
 define('DB_HOST', 'here');
 require_once(__DIR__ . '/sqlite.php');
 require_once(__DIR__ . '/function_text.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
 
 class db { public static $con = null; }
 
@@ -358,6 +359,7 @@ function ws_after_look_lines($entry) { return array_column($entry['found'], 'kin
 define('WS_AFTER_LOOK_KEPT', 12);
 define('WS_AFTER_LOOK_ROUNDS', 2);
 
+function ws_token_types_pattern() { return 'user|contact|form|order|task|product'; }
 function ws_tokens($text)
 {
 	preg_match_all('/<#([a-z_]+):(\d+)>/', $text, $all, PREG_SET_ORDER);
@@ -376,7 +378,7 @@ define('WS_MESSAGE_MAX', 5000);
 // answered above. Without names the whole file is taken.
 function take($file, $names = null, $script = '')
 {
-	$named = array('includes/workspace/agent_tiers.php' => array(), 'includes/workspace/assist_diff.php' => array());
+	$named = array('includes/workspace/agent_tiers.php' => array(), 'includes/workspace/assist_diff.php' => array(), 'includes/workspace/kind_tags.php' => array(), 'includes/workspace/answer_inner.php' => array());
 
 	foreach (glob(PG_FUNCTIONS_DIR . '/includes/workspace/change*.php') as $path) {
 		$named['includes/workspace/' . basename($path)] = array();

@@ -48,6 +48,7 @@ function test_workspace_assist_told_reads()
 	pg_assert_same(array('page:7'), ws_assist_told_reads('page_set', array('page_id' => '7'), array()), 'a change answers with the page too');
 	pg_assert_same(array('other'), ws_assist_told_reads('find_collections', array(), array()));
 	pg_assert_same(array(), ws_assist_told_reads('draw_3d', array(), array()));
+	pg_assert_same(array('products:read'), ws_assist_told_reads('propose_bulk_change', array('type' => 'product'), array()));
 	pg_assert_same(array(), ws_assist_told_reads('draft_post', array(), array()));
 }
 
@@ -177,6 +178,7 @@ function test_workspace_assist_told_notes_kept_with_the_box()
 			function ws_assist_config_change($id, $change) { S::$jobs[$id]["config"] = json_encode($change(json_decode(S::$jobs[$id]["config"], true))); return true; }
 			function db_items() { return array_values(array_filter(S::$jobs, function ($job) { return strpos($job["config"], "kept_notes") !== false; })); }
 			function e($text) { return $text; }
+			function db_value() { return 1; }
 			function ws_outside_words_mark($job) { ws_assist_config_change($job["id"], function ($config) { return array("outside_words" => 1) + $config; }); }
 		';
 		eval('namespace PgTestAssistKept;' . $own . implode("\n", pg_test_functions_followed(array('ws_assist_notes_write', 'ws_assist_notes_with', 'ws_assist_told_keep', 'ws_assist_read_open', 'ws_assist_record_kept_from', 'ws_assist_memory_note'), $own)));

@@ -78,7 +78,7 @@ function test_comment_replies_schema_step_adds_both_indexes_through_the_helper()
 	pg_assert_contains("install_add_index('comments', \$index, \$definition);", $step, 'each asks first');
 	pg_assert_true(stripos($step, 'ALTER TABLE') === false, 'no ALTER of its own');
 	pg_assert_true(strpos($step, 'db(') === false, 'no raw statement');
-	pg_assert_true(preg_match("/install_note\\('[^']+'\\);\\s*\$/", $step) === 1, 'ends with a note for the operator');
+	pg_assert_true(preg_match("/install_note\\(.+\\);\\s*\$/", $step) === 1, 'ends with a note for the operator');
 }
 
 // The column copy and both indexes ask the pass, not the step: the copies

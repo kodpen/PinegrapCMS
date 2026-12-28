@@ -235,6 +235,7 @@ function ws_flow_draft_proposal_row($asker_id, $change, $channel_id)
     };
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency_draft.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_draft_amounts.php');
     $sums = ws_change_currency_flow_change($change);
     $input = ws_flow_draft_proposal_input($sums['change']);
 
@@ -299,6 +300,8 @@ function ws_flow_draft_proposal_row($asker_id, $change, $channel_id)
             'data'       => array('name' => $checked['sets']['name'], 'channel_id' => $home, 'graph' => $checked['graph']),
             'notes'      => array_merge(ws_flow_empty_notes($viewer, $checked['graph']), $input['notes'], ws_step_post_box_draft_notes($checked['graph'])),
             'channel_id' => $home,
+            // What the site converted, for the card's own row.
+            'converted'  => ws_flow_draft_converted(is_array($change) ? ($change['reason'] ?? '') : '', is_array($sums['change']) ? ($sums['change']['reason'] ?? '') : ''),
         ),
     ));
 }
@@ -348,13 +351,11 @@ function ws_flow_draft_outline($viewer, $graph, $patch = null)
         $lines[] = array('name' => 'more', 'label' => '', 'text' => (($more === 1) ? lang('and 1 more box') : lang(array('string' => 'and {var:1} more boxes', 'vars' => $more))));
     }
 
-    $problems = array();
+    // A flow that is changed is published by its owner, who may be somebody
+    // else: its starts are asked without rights.
+    $problems = ws_flow_draft_problem_texts($graph, ($patch === null) ? $viewer : null, ($patch !== null) ? array_column((array) $patch, 'id') : null);
 
-    foreach (array_slice(ws_flow_problems($graph), 0, WS_FLOW_DRAFT_CARD_PROBLEMS) as $problem) {
-        $problems[] = (string) $problem['text'];
-    }
-
-    return array('lines' => $lines, 'problems' => $problems);
+    return array('lines' => $lines, 'problems' => array_slice($problems, 0, WS_FLOW_DRAFT_CARD_PROBLEMS));
 }
 
 /**
@@ -425,15 +426,25 @@ function ws_flow_draft_change_entry($viewer, $row, $people, $can_post, $proposer
         $label = ws_change_kind_said(lang('Flow') . ' #' . ws_flow_draft_about($draft), isset($draft['base']) ? 'update' : 'create', (string) $row['status']);
     }
 
+    $beside = $notes;
+
     if ($may) {
-        $outline = ws_flow_draft_outline($viewer, ws_flow_graph_normalize($data['graph'] ?? array()), isset($draft['base']) ? (array) ($draft['patch'] ?? array()) : null);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_draft_amounts.php');
+        $graph = ws_flow_graph_normalize($data['graph'] ?? array());
+        $converted = (string) ($draft['converted'] ?? '');
+        $outline = ws_flow_draft_outline($viewer, $graph, isset($draft['base']) ? (array) ($draft['patch'] ?? array()) : null);
+        // The amounts come first: the card in the panel folds its later rows.
+        $items = ws_flow_draft_amount_rows($graph, isset($draft['base']) ? (array) ($draft['touched'] ?? array()) : null, $converted);
+        $beside = ws_flow_draft_notes_beside($notes, $converted);
 
         foreach ($outline['lines'] as $line) {
             $items[] = array('name' => $line['name'], 'label' => $line['label'], 'from' => '', 'to' => $line['text'], 'html' => '');
         }
 
         if (!empty($outline['problems'])) {
-            $notes[] = lang(array('string' => 'Before it is published: {var:1}', 'vars' => implode(' ', $outline['problems'])));
+            $problem = lang(array('string' => 'Before it is published: {var:1}', 'vars' => implode(' ', $outline['problems'])));
+            $notes[] = $problem;
+            $beside[] = $problem;
         }
     }
 
@@ -448,7 +459,7 @@ function ws_flow_draft_change_entry($viewer, $row, $people, $can_post, $proposer
         'fields'       => $items,
         'count'        => count($items),
         'hidden'       => $closed,
-        'reason'       => ($sees && $pending) ? implode(' ', $notes) : '',
+        'reason'       => ($sees && $pending) ? implode(' ', $beside) : '',
         'warning'      => '',
         'status'       => (string) $row['status'],
         'error'        => ($sees || ((string) $row['error'] === '')) ? (string) $row['error'] : lang('It could not be applied.'),
@@ -2468,17 +2479,43 @@ function ws_flow_patch_lines($ops, $graph)
 }
 
 /**
- * What stops a drafted flow from being published, as the model is told it
- * (the problems of ws_flow_problems(), warnings left out).
+ * What stops a drafted flow from being published: its starts as Publish
+ * checks them (flow_draft_start.php), then the problems of ws_flow_problems(),
+ * warnings left out. A box is told of once.
  *
- * @param array $graph
+ * @param array         $graph
+ * @param array|null    $viewer  who publishes it, null to ask nobody's rights
+ * @param string[]|null $touched the boxes a change adds or sets, null for all
  * @return string[]
  */
-function ws_flow_ai_problem_texts($graph)
+function ws_flow_draft_problem_texts($graph, $viewer = null, $touched = null)
 {
-    return array_map(function ($problem) {
-        return (string) $problem['text'];
-    }, array_slice(ws_flow_problems($graph), 0, 8));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_draft_start.php');
+    $problems = ws_flow_problems($graph);
+
+    return array_merge(
+        ws_flow_draft_start_problems($viewer, $graph, $touched, array_filter(array_map('strval', array_column($problems, 'node')), 'strlen')),
+        array_map('strval', array_column($problems, 'text'))
+    );
+}
+
+/**
+ * What stops a drafted flow from being published, as the model is told it.
+ * The rights asked are those of who drafts it, where they publish it too.
+ *
+ * @param array         $graph
+ * @param array|null    $viewer  who asked for it, null to ask nobody's rights
+ * @param array|null    $flow    the flow it changes, null for a new one
+ * @param string[]|null $touched the boxes the change adds or sets, null for all
+ * @return string[]
+ */
+function ws_flow_ai_problem_texts($graph, $viewer = null, $flow = null, $touched = null)
+{
+    if (($viewer !== null) && ($flow !== null) && !ws_flow_share_manager($viewer, $flow)) {
+        $viewer = null;
+    }
+
+    return array_slice(ws_flow_draft_problem_texts($graph, $viewer, $touched), 0, 8);
 }
 
 /**
@@ -2492,9 +2529,10 @@ function ws_flow_ai_problem_texts($graph)
  * @param array         $graph     the draft, as ws_flow_draft_proposal_row() keeps it
  * @param array[]|null  $catalogue ws_flow_ai_catalogue_hints(); null reads the site's
  * @param string[]|null $problems  ws_flow_ai_problem_texts(); null checks the graph
+ * @param array|null    $viewer    who it is drafted for, with whose rights its start is checked
  * @return string
  */
-function ws_flow_draft_answer_refusal($graph, $catalogue = null, $problems = null)
+function ws_flow_draft_answer_refusal($graph, $catalogue = null, $problems = null, $viewer = null)
 {
     $graph = ws_flow_graph_normalize($graph);
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_permission_needs.php');
@@ -2507,13 +2545,14 @@ function ws_flow_draft_answer_refusal($graph, $catalogue = null, $problems = nul
         return $stop;
     }
 
-    $problems = ($problems !== null) ? array_values((array) $problems) : ws_flow_ai_problem_texts($graph);
+    $problems = ($problems !== null) ? array_values((array) $problems) : ws_flow_ai_problem_texts($graph, $viewer);
 
     if (empty($problems)) {
         return '';
     }
 
-    $hints = ws_flow_ai_problem_hints($graph, ($catalogue !== null) ? $catalogue : ws_flow_ai_catalogue());
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_draft_start.php');
+    $hints = array_filter(array_merge(array(ws_flow_draft_event_hint($graph, $viewer)), ws_flow_ai_problem_hints($graph, ($catalogue !== null) ? $catalogue : ws_flow_ai_catalogue())), 'strlen');
 
     return lang(array('string' => 'This flow could not be published like this: {var:1} Fix it and send the answer again with all of it, or leave the flow out and say why.', 'vars' => implode(' ', array_merge($problems, $hints))));
 }
@@ -2546,6 +2585,8 @@ function ws_flow_ai_propose($row, &$state, $args)
 
     // An amount against the currency the person named it in.
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency_draft.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_draft_amounts.php');
+    $sent = $args['reason'] ?? '';
     $sums = ws_change_currency_flow_args($row, $asker, (string) ($state['request'] ?? ''), $args);
 
     if ($sums['error'] !== '') {
@@ -2609,13 +2650,15 @@ function ws_flow_ai_propose($row, &$state, $args)
         $graph = $made['graph'];
     }
 
-    $problems = ws_flow_ai_problem_texts($graph);
+    $problems = ws_flow_ai_problem_texts($graph, $asker, $flow, ($patch !== null) ? $patch['touched'] : null);
 
     // What a template leaves to choose is the person's to fill in, no fault.
     if (!empty($problems) && ($ready === null) && ((int) ($state['flow_tries'] ?? 0) < 1)) {
         $state['flow_tries'] = (int) ($state['flow_tries'] ?? 0) + 1;
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_draft_start.php');
+        $near = array_filter(array(ws_flow_draft_event_hint($graph, $asker, ($patch !== null) ? $patch['touched'] : null)), 'strlen');
 
-        return array('error' => 'Not drafted yet; it could not be published like this: ' . implode(' ', array_merge($problems, ws_flow_ai_problem_hints($graph, $catalogue))) . ' Fix that and call propose_flow again with all of it.');
+        return array('error' => 'Not drafted yet; it could not be published like this: ' . implode(' ', array_merge($problems, $near, ws_flow_ai_problem_hints($graph, $catalogue))) . ' Fix that and call propose_flow again with all of it.');
     }
 
     if ($ready !== null) {
@@ -2646,6 +2689,12 @@ function ws_flow_ai_propose($row, &$state, $args)
             'patch'      => $patch['ops'],
             'touched'    => $patch['touched'],
         ));
+    }
+
+    $converted = ws_flow_draft_converted($sent, $args['reason'] ?? '');
+
+    if ($converted !== '') {
+        $kept['snapshot']['converted'] = $converted;
     }
 
     $state['proposals']['flows'][] = $kept;

@@ -333,3 +333,11 @@ function test_storefront_key_is_asked_before_the_replay()
 	$one = api_idempotency_scoped_key(array('id' => 7), 'k', 'cart:1');
 	pg_assert_true(($one !== 'k') && ($one !== api_idempotency_scoped_key(array('id' => 7), 'k', 'cart:2')));
 }
+
+// The site puts one sentence under the other with tags; a message has none.
+function test_storefront_plain_text_keeps_sentences_apart()
+{
+	pg_assert_same('Gone. Sorry, less.', api_storefront_plain('Gone.<br><br />Sorry, <strong>less</strong>.'));
+	pg_assert_same('One. Two. Three', api_storefront_plain('<ul class="x"><li>One.</li>' . "\n" . '<li>Two.</li></ul><p>Three</p>'));
+	pg_assert_same('A & B < 3, brand', api_storefront_plain(' A &amp; B &lt; 3, br<i>an</i>d '), 'a word is not cut');
+}

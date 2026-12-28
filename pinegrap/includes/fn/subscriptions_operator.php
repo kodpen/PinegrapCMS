@@ -8,6 +8,7 @@
  *
  *   pause    an active row
  *   resume   a paused row
+ *   skip     the next delivery of an active row (subscription_skip.php)
  *   cancel   an active, past_due or paused row, at the end of the period
  *            already paid
  *
@@ -89,6 +90,14 @@ function pg_subscription_operator_refusal($row, $action)
     }
 
     $status = (string) ($row['status'] ?? '');
+
+    if ($action === 'skip') {
+        return pg_subscription_skip_refusal_text(pg_subscription_skip_refusal($row));
+    }
+
+    if ($action === 'unskip') {
+        return lang('There is no skipped delivery whose day is still ahead, so nothing can be taken back.');
+    }
 
     if (!in_array($action, array('pause', 'resume', 'cancel'), true)) {
         return lang('Only pause, resume and cancel at the end of the period are possible here.');
@@ -263,12 +272,12 @@ function pg_subscription_operator_period_label($period)
  *
  * @param array      $user   validate_user()'s answer: named in the event
  * @param int        $id     the subscription
- * @param string     $action pause, resume or cancel
+ * @param string     $action pause, resume, skip or cancel
  * @param array|null $io     stand-ins for tests; null for the database
  * @return array result: done, not_found or refused; reason: the words for a
  *               refusal
  */
-function pg_subscription_operator_action($user, $id, $action, $io = null)
+function pg_subscription_operator_action($user, $id, $action, $io = null, $shown = null)
 {
     if ($io === null) {
         if (!pg_subscriptions_ready()) {
@@ -286,7 +295,8 @@ function pg_subscription_operator_action($user, $id, $action, $io = null)
         return array('result' => ($row === null) ? 'not_found' : 'refused', 'reason' => $reason);
     }
 
-    if (!pg_subscription_store_move($row, (string) $action, pg_subscription_operator_detail($user), $io)) {
+    if (!pg_subscription_skip_shown_fits($row, $action, $shown)
+        || !pg_subscription_store_move($row, (string) $action, pg_subscription_operator_detail($user), $io)) {
         return array('result' => 'refused', 'reason' => lang('The subscription changed meanwhile. Look at it again and retry.'));
     }
 
@@ -337,6 +347,7 @@ function pg_subscription_operator_select_sql()
 {
     return "SELECT s.id, s.user_id, s.product_id, s.order_id, s.driver, s.status, s.period, s.amount, s.currency,
             s.next_charge_at, s.retry_count, s.card_last4, s.created_at, s.updated_at, s.cancelled_at, s.ended_at,
+            " . pg_subscription_skip_facts_sql() . ",
             " . pg_subscription_product_name_sql() . " AS product_name,
             COALESCE(NULLIF(oi.product_name, ''), p.name, '') AS product_code,
             o.billing_first_name, o.billing_last_name, o.billing_country,
@@ -372,8 +383,9 @@ function pg_subscription_operator_order_sql()
  * The next charge the row page shows (0 = none): a running row's next charge,
  * or the end of the paid period of a cancelled row; a row cancelled while past
  * due is never charged again and ends on the next renewal run. A paused row
- * whose day has passed has none until it is resumed, and one cancelled after
- * that day has no paid period left.
+ * whose time has passed, even today, has none until it is resumed: a resume
+ * then moves it a period on (pg_subscription_transition_fields()). One
+ * cancelled after its day has no paid period left.
  *
  * @param array    $row
  * @param int|null $now null is the current time
@@ -382,15 +394,17 @@ function pg_subscription_operator_order_sql()
 function pg_subscription_operator_next_charge($row, $now = null)
 {
     $status = (string) ($row['status'] ?? '');
+    $next = (int) ($row['next_charge_at'] ?? 0);
+    $now = ($now === null) ? time() : (int) $now;
 
-    if (in_array($status, array('paused', 'cancelled'), true)
-        && (date('Y-m-d', (int) ($row['next_charge_at'] ?? 0)) < date('Y-m-d', ($now === null) ? time() : (int) $now))) {
+    if ((($status === 'paused') && ($next <= $now))
+        || (($status === 'cancelled') && (date('Y-m-d', $next) < date('Y-m-d', $now)))) {
         return 0;
     }
 
     if (in_array($status, array('active', 'past_due', 'paused'), true)
         || (($status === 'cancelled') && ((int) ($row['retry_count'] ?? 0) === 0))) {
-        return (int) ($row['next_charge_at'] ?? 0);
+        return $next;
     }
 
     return 0;
@@ -579,7 +593,7 @@ function pg_subscription_operator_event_label($kind)
  * An event's stored detail as the history shows it: the operator's
  * "operator: <name> (#<id>)" as "Staff: <name>", the customer's "customer"
  * as "Customer", a price notice's Y-m-d date in the panel's date format with
- * its reason, and a VAT id check in words;
+ * its reason, a VAT id check in words, and a skip's date before who made it;
  * any other text as stored. The stored value stays what it is.
  *
  * @param string        $kind   subscription_events.kind
@@ -596,15 +610,21 @@ function pg_subscription_operator_event_detail($kind, $detail, $date = null)
         return lang('Customer');
     }
 
-    if (preg_match('/^operator: (.*) \(#\d+\)(?:; (\S+))?$/su', $detail, $match) === 1) {
-        return lang(array('string' => 'Staff: {var:1}', 'vars' => array($match[1])))
-            . (isset($match[2]) ? '. ' . lang(array('string' => 'Payment: {var:1}', 'vars' => array($match[2]))) : '');
-    }
-
     if ($date === null) {
         $date = function ($timestamp) {
             return (string) get_absolute_time(array('timestamp' => $timestamp, 'type' => 'date', 'format' => 'plain_text'));
         };
+    }
+
+    $skip = pg_subscription_skip_detail_parts($kind, $detail);
+
+    if ($skip !== null) {
+        return call_user_func($date, (int) strtotime($skip['date'])) . '. ' . pg_subscription_operator_event_detail('', $skip['who'], $date);
+    }
+
+    if (preg_match('/^operator: (.*) \(#\d+\)(?:; (\S+))?$/su', $detail, $match) === 1) {
+        return lang(array('string' => 'Staff: {var:1}', 'vars' => array($match[1])))
+            . (isset($match[2]) ? '. ' . lang(array('string' => 'Payment: {var:1}', 'vars' => array($match[2]))) : '');
     }
 
     $move = pg_subscription_card_move_detail($kind, $detail);

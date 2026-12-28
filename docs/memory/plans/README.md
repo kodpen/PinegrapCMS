@@ -21,8 +21,7 @@ Unfinished and shelved plans: remaining work, decisions made, open questions, wh
 - `automation-platforms-*`: 6 files; start at `automation-platforms.md`.
 - `integrations-census-*`: 12 files; start at `integrations-census.md`.
 - `pinegrap-ai-*`: 15 files.
-- `product-attribute-*`: 6 files.
-- `site-keeper-*`: 23 files; start at `site-keeper.md`.
+- `site-keeper-*`: 24 files; start at `site-keeper.md`.
 - `storefront-api-*`: 10 files.
 
 ## Files

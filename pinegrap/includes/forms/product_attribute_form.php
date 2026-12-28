@@ -378,6 +378,20 @@ function pg_product_attribute_form_several($liveform, $stored, $losing = array()
 }
 
 /**
+ * What Save asks when options that products have were removed: only a
+ * shopper's choice takes the products out of reach of their set's page.
+ *
+ * @param string $role the attribute's use as stored
+ * @return string {count} stands for the number of products
+ */
+function pg_product_attribute_form_removed_text($role)
+{
+    return ($role === PG_ATTRIBUTE_ROLE_CHOICE)
+        ? lang(array('string' => 'WARNING: The options you removed are on {var:1} product(s). They lose the option but stay on sale, and can no longer be chosen on the page of their variant set. Turn off the ones you no longer sell.', 'vars' => array('{count}')))
+        : lang(array('string' => 'WARNING: The options you removed are on {var:1} product(s). They lose the option and stay on sale.', 'vars' => array('{count}')));
+}
+
+/**
  * The form column (Name and label card, Options card
  * with the option list script) and the status column: a sticky Summary of
  * the option count and, on the edit screen, how many products and product
@@ -496,7 +510,7 @@ function pg_product_attribute_form_cards($liveform, $usage = null, $option_produ
                                                 "Move Up":"' . lang('Move Up') . '",
                                                 "Move Down":"' . lang('Move Down') . '",
                                                 "Remove":"' . lang('Remove') . '",
-                                                "Removed": ' . json_encode(lang(array('string' => 'WARNING: The options you removed are on {var:1} product(s). They lose the option but stay on sale, and can no longer be chosen on the page of their variant set. Turn off the ones you no longer sell.', 'vars' => array('{count}'))), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) . '
+                                                "Removed": ' . json_encode(pg_product_attribute_form_removed_text(pg_product_attribute_setting($id)['role']), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) . '
                                             }
                                         });
                                     </script>
@@ -548,18 +562,18 @@ function pg_product_attribute_form_layout($cards, $buttons)
 
 /**
  * The options a save of the form leaves, each with whether it is new or
- * renamed, as pg_product_attribute_options_refusal() takes them. Pure.
+ * changed, as pg_product_attribute_options_refusal() takes them. Pure.
  *
  * @param array $options pg_product_attribute_form_clean_options()
- * @param array $stored  the attribute's options now (id, label)
+ * @param array $stored  the attribute's options now (id, label, no_value)
  * @return array $options, each with touched
  */
 function pg_product_attribute_form_final_options($options, $stored)
 {
-    $labels = array_column((array) $stored, 'label', 'id');
+    $stored = array_column((array) $stored, null, 'id');
 
-    return array_map(function ($option) use ($labels) {
-        return $option + array('touched' => !isset($labels[(int) $option['id']]) || ((string) $labels[(int) $option['id']] !== (string) $option['label']));
+    return array_map(function ($option) use ($stored) {
+        return $option + array('touched' => pg_product_attribute_option_touched($stored[(int) $option['id']] ?? null, $option));
     }, (array) $options);
 }
 
@@ -613,7 +627,7 @@ function pg_product_attribute_form_check($liveform, $id)
     $meaning = $sent['meaning'] ?? $before['meaning'];
     $allowed = pg_product_attribute_meaning_value_ready() ? pg_product_attribute_meaning_allowed($meaning) : array();
     $options = pg_product_attribute_form_clean_options(json_decode((string) $liveform->get_field_value('options'), true), $allowed ? array_merge($columns, array('meaning_value')) : $columns);
-    $stored = ($id === null) ? array() : db_items("SELECT id, label" . ($columns ? ", image_name" : "") . " FROM product_attribute_options WHERE product_attribute_id = '" . (int) $id . "'");
+    $stored = ($id === null) ? array() : db_items("SELECT id, label, no_value" . ($columns ? ", image_name" : "") . " FROM product_attribute_options WHERE product_attribute_id = '" . (int) $id . "'");
     $refusal = '';
 
     foreach ($options as $index => $option) {

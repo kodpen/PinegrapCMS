@@ -87,7 +87,7 @@ function erp_bank_month_names()
 }
 
 /**
- * A date written as 20260923 or with a month's name, and nothing after it
+ * A date written as 20260923, as 2026年9月23日 or with a month's name, and nothing after it
  * but a time: a text that only starts with one ("12 Mart 2026 rent") is a
  * description, and a long number that starts with one is a reference.
  *
@@ -102,6 +102,11 @@ function erp_bank_date_worded($text)
 
     if (preg_match('/^((?:19|20)\d{2})(\d{2})(\d{2})' . $time, $text, $m) === 1) {
         return checkdate((int) $m[2], (int) $m[3], (int) $m[1]) ? $m[1] . '-' . $m[2] . '-' . $m[3] : '';
+    }
+
+    // 2026年9月23日 and 2026년 9월 23일: year, month and day by their signs.
+    if (preg_match('/^((?:19|20)\d{2})\s*[年년]\s*(\d{1,2})\s*[月월]\s*(\d{1,2})\s*[日일]' . $time, $text, $m) === 1) {
+        return checkdate((int) $m[2], (int) $m[3], (int) $m[1]) ? sprintf('%04d-%02d-%02d', $m[1], $m[2], $m[3]) : '';
     }
 
     // The whole cell is short; a long text is spared the word lists.
@@ -139,5 +144,5 @@ function erp_bank_date_worded($text)
     $month = $names[trim(erp_bank_heading_fold($word))] ?? 0;
     $year = (strlen($year) === 2) ? 2000 + (int) $year : (int) $year;
 
-    return (($month > 0) && checkdate($month, (int) $day, $year)) ? sprintf('%04d-%02d-%02d', $year, $month, $day) : '';
+    return (($month > 0) && checkdate($month, (int) $day, $year) && erp_bank_year_fits($year)) ? sprintf('%04d-%02d-%02d', $year, $month, $day) : '';
 }

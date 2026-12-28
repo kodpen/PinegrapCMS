@@ -60,6 +60,7 @@ function ws_content_look_home($home, $values)
         return ws_content_look_post($values, array());
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/report_ai.php');
     ws_report_ai_api_load();
     require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/forms.php');
 

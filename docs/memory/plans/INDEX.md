@@ -91,6 +91,7 @@
 - design-template-own-looks.md: Plan (owner 2026-11-07): block families in their own source files (B0), Launch as an Apple-like product page (L1-L3), then a polishing round for every template
 - erp-edocument-leftovers.md: Open ERP work (e-document phase 3): Paraşüt send path, queue worker, İşbaşı live key, code lists, e-waybill, accountant sign-off; owner works on it locally
 - erp-fiscal-year-start.md: Plan (owner 2026-12-24, poll 445): the ERP's fiscal year starts on a day and month the firm sets, 1 January by default; reports, letters and yearly numbers follow it; steps FY1-FY4
+- erp-make-entry.md: Plan (owner 2026-12-28, polls 614 and 617, #20547): a "Make" entry in the ERP without a recipe: goods used leave at their average cost, goods made enter with that sum shared; steps MK1-MK6
 - erp-parasut-open-work.md: Paraşüt work left after the staging round of 2026-11-27 and its six fixes: what staging could not try, the decisions #2440-#2442, the queue worker, incoming e-invoices; where to start
 - features-merged-2.md: Plan (owner 2026-12-22), second file of the merging steps: the log screens share period, search, figures, clear button and failure notice; one read and one card of a person; LG, PN steps
 - features-merged-3.md: Plan (owner 2026-12-22), third file of the merging steps: calendars share the repeat rule, the .ics text, the weeks of a month and one grid; the panel's site calendar on that grid; CL steps
@@ -126,9 +127,6 @@
 - integrations-census-today-2.md: Census (2026-11-17) of the outside services the product connects to today, the rest: mail, SMS, chat, accounts, files, analytics, maps, AI, and what the market's lists hold that is absent here
 - integrations-census-today.md: Census (2026-11-17) of the outside services the product connects to today, the selling side: how they were counted, payments, shipping, marketplaces, e-documents, how a new one is added
 - integrations-census.md: Start file of the integrations census (2026-11-17, the owner's request in the agent channel): what was asked, the parts, the decisions that bind, the summary, what is still to decide
-- load-by-entry-point-site-api-room.md: The Site API's load before the release (architect, 2026-12-27): the next cut keeps its ceiling at 136 MB so the trains have room; what a PR does meanwhile
-- load-by-entry-point-widgets.md: Steps LW1-LW4 of plans/load-by-entry-point.md (owner 2026-12-26, before the release): the widget files leave the general load and are loaded by the door that draws or saves a widget
-- load-by-entry-point.md: Plan (architect, 2026-12-25): what only the general job, the Site API, the panel or one module needs leaves the load of the others; steps LE1-LE7, the widget files LW1-LW4
 - market-table-stakes.md: Plan (owner 2026-11-17): what the Turkish market's lists expect and the product lacks: a Google XML product feed now (TS1); the price sites, Craftgate and the integrators after 2026.11.0
 - marketplace-trendyol-hepsiburada.md: Plan (approved 2026-10-19): Trendyol (V2) and Hepsiburada on the n11 layer
 - merge-candidates-census.md: Plan (owner 2026-12-22): six censuses of features built twice: the two searches, log screens, submissions and Data tables, two calendars, the person card, tasks; MC1-MC6, memory only
@@ -157,8 +155,9 @@
 - product-attribute-kinds-shop.md: What the shop's pages do in the plan product-attribute-kinds: selectors by kind on the product page, dots on a list's cards and filter, the view switch, what leaves the shop
 - product-attribute-kinds-steps.md: Steps AK1-AK11 of the plan product-attribute-kinds: the model, the attribute form, the two product pages, the list, Edit Product, the view switch, what leaves the shop, pictures
 - product-attribute-kinds.md: Plan (owner 2026-12-25): product attributes get a kind (colour, swatch, buttons), a use (choice, quality, a way to look at the product) and a meaning; pictures get an order and an alt text
-- product-attribute-several-options.md: Plan (owner 2026-12-24, poll 442): an attribute marked "A product can have several of these" (a part that fits thirty machines, #19415), kept out of every selector; steps MO1-MO4
+- product-unit-price.md: Plan (owner 2026-12-28, poll 614, #19491): a product's content amount and unit, and the price per kilo, litre, metre or piece beside its price; steps UP1-UP7
 - qr-reader-own.md: Plan (owner 2026-12-24, poll 433): a QR reader of our own in JavaScript, no library, first for the event door on iPhone Safari, made so other screens can use it; steps QR1-QR4
+- record-likes.md: Plan (owner 2026-12-28, polls 614 and 615, #19378): a signed-in member likes a record once; the count on the record page and in lists, a list ordered by likes; steps RL1-RL4
 - release-signing-keys-second-signature.md: Plan release-signing-keys: why a release carries a second, post-quantum signature (SLH-DSA-SHA2-192s, checked in plain PHP) beside the curve; what PHP can verify, the size
 - release-signing-keys.md: Plan (owner 2026-12-16): a release is verified with two signatures, ECDSA P-384 and SLH-DSA-SHA2-192s; the software's side, steps RK1-RK5, what the owner's side gives
 - release-trial.md: Plan (owner 2026-12-25, poll 538): the trial before the release: the update run twice beside a new install, the open version's features walked by area; what a fault becomes
@@ -186,6 +185,7 @@
 - site-keeper-page-mending.md: Site keeper, the duty that mends pages: rage clicks, dead clicks and abandoned forms read from the site's own counts, the fix made in the Studio, measured the week after; what must be counted first
 - site-keeper-permission.md: Site keeper, the one permission: the keeper reads its duties, lists the rights each needs, a person allows once; what is outside is not done and never asked at a run
 - site-keeper-plan-shape.md: Steps SK3 and SK3b of plans/site-keeper.md: the shape of the keeper's plan, which is the permission's shape; reads and tier 3 kinds by name; a deletion; the read-only parts the keeper watches
+- site-keeper-publishes-alone.md: Plan (owner 2026-12-28): the Site keeper publishes what it wrote by itself in 2026.11.0, after reading the web too, with pictures, sources and its own check; the rules and steps KP1-KP6
 - site-keeper-ready-duties.md: Site keeper, the ready duties a person picks at set-up: what each does at a wake, its default rhythm and level, and what it never does; every figure a default the person changes
 - site-keeper-record.md: Steps SK1 and SK1b of plans/site-keeper.md: the table ws_site_keepers, the keeper's own actor as a number no user can have, who reads and changes it, when its row is shown, the channel it reports in
 - site-keeper-research.md: Site keeper, what other products give such an agent (web research, 2026-12-27): what was taken into the plan and in which step, what was left out and why, the sources
@@ -207,6 +207,7 @@
 - storefront-api-routes-checkout.md: Storefront API design note: checkout routes (create from cart, totals, payment intent through the payment driver layer, confirm), the totals functions they call, guest checkout
 - storefront-api-routes-customer.md: Storefront API design note: customer routes (sign-in, sign-up, refresh, sign-out, password reset, profile, orders, addresses, returns) with scopes, limits and the website code each one calls
 - subscription-address.md: Plan (owner 2026-12-23): a subscription keeps a delivery address the customer and the shop choose from the address book, renewals go to it, receipts to the current e-mail; steps SA1-SA3
+- subscription-skip-change.md: Plan (owner 2026-12-28, polls 614 and 616, #20546): a subscriber skips the next delivery and changes product, quantity and form answers from the next charge on; steps SS1-SS7
 - tax-exemption-certificates.md: Plan (owner 2026-12-24, poll 475): a tax exemption is a certificate on the contact card by country and state with a last day; checkout, counter, orders and subscriptions follow it; steps TE1-TE6
 - template-second-round-steps-2.md: Steps TF2 to TF16 of plans/template-second-round.md: the 2026.11.0 features each group of shipped templates still lacks, each after its theme step
 - template-second-round-steps.md: Steps of plans/template-second-round.md: TS1 the look's key and the test, TS2 to TS15 the theme pass by groups of templates, TF1 sample events; what every step keeps

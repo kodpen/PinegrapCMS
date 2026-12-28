@@ -23,7 +23,7 @@ module: site_log_merged, site_log_list, seo
 - `pg_perf_report()`'s order and ties, a search that finds nothing.
 
 ## What was left, and why?
-- A Show Error Logs or advanced filter switch returns the list to Last 30 Days; older behaviour, not from the rewrite.
+- The Show Error Logs switch and the delete buttons returned the list to Last 30 Days until #22475: their forms now post to the address of the period (`pg_site_log_list_address()`) and the redirect keeps it.
 - An error entry's id shifts when its file is rotated or its start leaves the range between picking and exporting; the ids are made per request.
 
 Related: docs/memory/ui/site-log-merged-batches.md, docs/memory/ui/site-log-paging.md, docs/memory/ui/performance-log-screen.md, docs/memory/ui/list-table-driver-hunt.md

@@ -487,3 +487,18 @@ function erp_on_behalf_category($category_id)
 
     return (int) db_value("SELECT on_behalf FROM erp_expense_categories WHERE id = '" . (int) $category_id . "'") === 1;
 }
+
+/**
+ * Whether an expense's tax is taken back, as a workbook says it. Pure.
+ *
+ * @param array $expense  erp_expenses row
+ * @return string
+ */
+function erp_on_behalf_tax_back_words($expense)
+{
+    if ((int) ($expense['tax_deductible'] ?? 0) === 1) {
+        return lang('Yes');
+    }
+
+    return erp_on_behalf_marked($expense) ? lang('No, paid on the customer\'s behalf') : lang('No');
+}

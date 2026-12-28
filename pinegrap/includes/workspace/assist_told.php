@@ -54,10 +54,19 @@ function ws_assist_told_reads($name, $args, $kinds)
         case 'mark_checks': case 'ask_question': case 'note_for_next_time': case 'keeper_note': case 'load_tools': case 'find_photos': case 'draw_picture': case 'draw_canvas':
         case 'read_3d_guide': case 'draw_3d': case 'find_components': case 'read_recipe':
         case 'make_live_page': case 'write_document': case 'propose_task': case 'add_task_note': case 'propose_scheduled_action': case 'draft_post':
+        case 'name_stuck_cause':
             return array();
+
+        // Worked out from the counts the Visitors screens show.
+        case 'read_stuck_pages':
+            return array('visitors:read');
 
         case 'read_record':
             return array($word('type') . ':' . (int) ($args['id'] ?? 0));
+
+        // It answers with the first of the records it reaches.
+        case 'propose_bulk_change':
+            return array((string) ws_ai_type_scope($word('type')));
 
         case 'search_records':
             return array_values(array_unique(array_map('ws_ai_type_scope', ($word('type') === 'all') ? array_map('strval', $kinds) : array($word('type')))));

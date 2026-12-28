@@ -20,13 +20,56 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
- * What a job says now of its changes. Words written with every change
- * applied stay beside the count; words written while one still waited are
- * out of date once it is decided, so they stand apart under it. Pure but
- * for lang().
+ * A job's conversation as it starts, the shared rule on proposing in the
+ * job's own words: its permissions may apply a change, so no person is said
+ * to decide on it. A review by the second pair of eyes proposes nothing and
+ * is left as it is.
+ *
+ * @param array $row   ws_ai_requests
+ * @param array $start ws_assist_start()
+ * @return array
+ */
+function ws_assist_words_started($row, $start)
+{
+    if (is_string($start['state']['messages'][0]['content'] ?? null) && !ws_assist_second_is($row)) {
+        $start['state']['messages'][0]['content'] = strtr($start['state']['messages'][0]['content'], array_combine(pg_ai_prompt_rules('assistant'), pg_ai_prompt_rules('job')));
+    }
+
+    return $start;
+}
+
+/**
+ * What a job is told of a change it proposed that its permissions let it
+ * apply by itself; '' where a person applies it, and outside a job. Whether
+ * it was applied is known only after the answer, and the site writes it
+ * (ws_assist_words_now()).
+ *
+ * @param array    $row    ws_ai_requests
+ * @param string   $type
+ * @param string   $action
+ * @param int      $id     0 for a new record
+ * @param string[] $fields the names of the fields the whole change writes
+ * @return string
+ */
+function ws_assist_words_note($row, $type, $action, $id, $fields)
+{
+    $job = ((int) ($row['assist_job_id'] ?? 0) > 0) ? ws_assist_job((int) $row['assist_job_id']) : null;
+
+    return ($job && (ws_assist_gate($job, $type, $action, (int) $id, array_map('strval', $fields)) === 'apply'))
+        ? 'Kept for this job, not done yet: the site writes beside your answer what becomes of it. '
+        : '';
+}
+
+/**
+ * What a job says now of its changes. Words written by an assistant that
+ * was told of every change that it is applied stay beside the count. Any
+ * others were written before that was known, whether a person or the job
+ * applied the changes, and may say that they wait: they stand apart under
+ * the count, whatever they say. Pure but for lang().
  *
  * @param array $said   text, total, applied (the changes as the words were
- *                      written), claims (the words say it is done)
+ *                      written), claims (the words say it is done), told
+ *                      (the assistant knew what became of its changes)
  * @param array $counts ws_assist_counts() of the changes now
  * @return array text (the whole), short (the sentence alone, '' where the
  *               text's own first sentences serve)
@@ -47,7 +90,7 @@ function ws_assist_words_now($said, $counts)
         return array('text' => ws_assist_answer_words($text, $total, $applied, $claims || ((int) $said['total'] === 0)), 'short' => '');
     }
 
-    if (($applied === $total) && ((int) $said['total'] > 0) && ((int) $said['applied'] === (int) $said['total'])) {
+    if (($applied === $total) && !empty($said['told']) && ((int) $said['total'] > 0) && ((int) $said['applied'] === (int) $said['total'])) {
         return array('text' => ws_assist_answer_words($text, $total, $applied, $claims), 'short' => '');
     }
 
@@ -119,8 +162,10 @@ function ws_assist_words_counts($job, $request = 0)
  *
  * @param array  $row  ws_ai_requests
  * @param string $text the answer, the asker's tag taken off
+ * @param bool   $told the assistant was told what became of its changes
+ *                     before it wrote (the job's changes route)
  */
-function ws_assist_words_kept($row, $text)
+function ws_assist_words_kept($row, $text, $told = false)
 {
     $job = ws_assist_job((int) $row['assist_job_id']);
 
@@ -142,6 +187,7 @@ function ws_assist_words_kept($row, $text)
         'total'   => (int) $counts['proposed'],
         'applied' => (int) $counts['applied'],
         'claims'  => ((int) $counts['proposed'] > 0) && ws_ai_claims_done((string) $text, array('proposals' => array('changes' => array(1)))),
+        'told'    => (bool) $told,
         'request' => $request,
         'short'   => '',
     );

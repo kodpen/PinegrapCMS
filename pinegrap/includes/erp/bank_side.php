@@ -635,3 +635,67 @@ function erp_bank_sign_guess($rows, $mapping, $card = false)
 
     return (count($found) === 1) ? $found[0] : '';
 }
+
+/**
+ * Which sign of a money-out and a money-in column stands for money taken
+ * back. A bank that writes a payment without a minus puts one before the
+ * payment it takes back, and the other way round; a column of one sign takes
+ * nothing back. The sign fewer amounts have is the one taken back, a minus
+ * where both are as many, unless the running balance follows another reading.
+ *
+ * @param array $rows     without the heading row
+ * @param array $mapping  with 'debit', 'credit' and their letters
+ * @param bool  $card
+ * @return array  debit | credit => minus | plus, '' for a column that takes nothing back
+ */
+function erp_bank_pair_back($rows, $mapping, $card = false)
+{
+    $back = array('debit' => '', 'credit' => '');
+
+    if ((int) ($mapping['amount'] ?? -1) >= 0) {
+        return $back;
+    }
+
+    $tries = array(array());
+
+    foreach (array_keys($back) as $name) {
+        $column = (int) ($mapping[$name] ?? -1);
+        $found = array('minus' => 0, 'plus' => 0);
+
+        foreach (($column >= 0) ? $rows : array() as $cells) {
+            $cell = (string) (((array) $cells)[$column] ?? '');
+            $sum = erp_bank_amount($cell, (string) ($mapping['decimal'] ?? ''));
+
+            // A letter beside the amount says its side by itself.
+            if ($sum && (erp_bank_letter_side($cell, (array) ($mapping['letters'] ?? array())) === '')) {
+                $found[($sum < 0) ? 'minus' : 'plus']++;
+            }
+        }
+
+        $signs = array('');
+
+        if (($found['minus'] > 0) && ($found['plus'] > 0)) {
+            $signs = ($found['minus'] <= $found['plus']) ? array('minus', 'plus', '') : array('plus', 'minus', '');
+        }
+
+        $more = array();
+
+        foreach ($tries as $try) {
+            foreach ($signs as $sign) {
+                $more[] = $try + array($name => $sign);
+            }
+        }
+
+        $tries = $more;
+    }
+
+    foreach ((count($tries) > 1) ? $tries : array() as $try) {
+        $check = erp_bank_balance_check($rows, array('back' => $try) + $mapping, $card);
+
+        if (($check === null) || ($check['line'] === null)) {
+            return $try;
+        }
+    }
+
+    return $tries[0];
+}

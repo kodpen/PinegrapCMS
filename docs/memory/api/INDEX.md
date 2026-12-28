@@ -4,7 +4,7 @@
 
 - accounting-sync-erp-receipt.md: Accounting sync, ERP on: a receipt settling several invoices, QuickBooks' one Payment with a line per invoice, Xero's Payment per settlement, where their ids are kept, the void (#16955)
 - accounting-sync-exchange.md: What a return paid of an exchange order in Xero and QuickBooks with the ERP off: one refund from the exchange order's row, its tax, the clearing account, a cancelled exchange, a retry [decision: here]
-- accounting-sync-gift-cards.md: Accounting sync, ERP off: the Gift cards account (fourth role), a gift card product's line, Xero's two payments, QuickBooks' negative line, what waits, what was not tried live (#16200)
+- accounting-sync-gift-cards.md: Accounting sync, ERP off: the Gift cards account (fourth role), a gift card product's line, Xero's two payments, QuickBooks' negative line, what waits, what was not tried live (#16200) [decision: decisions-made-product-418.md]
 - accounting-sync-log.md: A failed accounting sync send (AS5): Events card with Try again on Xero's Connections page, the line on View Order and the ERP invoice, the daily alert, the reauth hold
 - accounting-sync-queue.md: Accounting sync queue and pairing (table accounting_sync, 11.0.284): what writes a row, the general job's pass, the driver's answer, retries, the key against a second sale, what is not sent
 - accounting-sync-rules.md: Accounting sync rules: out only, the site's own app, one service at a time, the source record, one record per order, customers, items, currency, tax, refunds, only the job sends [decision: decisions-made-product-250.md, decisions-made-schema-54.md]
@@ -50,6 +50,7 @@
 - api-booking-resources.md: Rooms and devices over the Site API and MCP: the routes, a room's day, what a service needs, what a booking took, whose rights count, which checks and words the writes share with Settings, no delete [decision: here]
 - api-bookings.md: Bookings API (BK8): list, get, free slots, staff-made create, status, move and cancel through the agenda's write path, bookings:* for roles 0-2 and role-3 staff (own rows), events
 - api-calendar-event-move.md: External API POST /calendars/events/{id}: what moving an event (start, end, all_day) does to its cancelled repeats and its room bookings
+- api-calendar-events-window.md: GET /calendars/events with from and to finds a repeating event on each of its days in the window, with in_window on every event; the limits, the order and cursor, how read_module uses it
 - api-calendar-locations-reservations.md: /calendars/locations CRUD (fn/calendar_writes.php, role 3 refused), GET /calendars/events/{id}/reservations, the calendar_event.reserved webhook
 - api-calendar-reserved-places.md: External API, reserved_places: how many places of a calendar event are reserved, answered by its deletes and by a change that moves it, dry runs too
 - api-calendar-writes.md: Calendar create, rename, delete over the API (calendars:write) through fn/calendar_writes.php shared with the screens; role-3 rules, name_taken, calendar_has_events
@@ -231,7 +232,9 @@
 - api-store-zone-writes.md: Shipping zone and tax zone writes (store:write): shared write functions the zone screens call too, partial updates, country and state input, zone.* and tax_zone.* events
 - api-storefront-cart-shipping.md: Shipping a cart over the storefront API: the methods for an address (GET /storefront/cart/shipping-methods), the choice (POST /storefront/cart/shipping), the requested arrival date, several recipients
 - api-storefront-cart.md: The cart over the storefront API (/storefront/cart, lines, coupon): the guest's cart token, whose cart a call opens, a guest's cart joined to a customer, refusals, totals
-- api-storefront-checkout-totals.md: What a storefront API checkout will charge (totals beside cart_totals) and the ways to pay it lists: which functions make the figures, tax number and VAT check, store credit, minimum order, documents
+- api-storefront-checkout-hunt.md: Bug hunt of a checkout over the storefront API (2026-12-28), from the first line to the placed order: what was fixed, what read clean, what was left
+- api-storefront-checkout-tax.md: Tax number, VAT id and tax exemption certificate at a storefront API checkout: when the EU's service is asked, when an exemption is taken off and what the shopper is told
+- api-storefront-checkout-totals.md: What a storefront API checkout will charge (totals beside cart_totals) and the ways to pay it lists: which functions make the figures, store credit, gift cards, minimum order, documents
 - api-storefront-checkout.md: The checkout over the storefront API (/storefront/checkout): what it takes beside the cart, whose checkout a call opens, what missing lists, why its amounts are named cart_totals
 - api-storefront-confirm.md: POST /storefront/checkout/confirm: places an order paid offline or with nothing due; what it asks in which order, what refuses it, what differs from the website's page, two calls at once [decision: here]
 - api-storefront-coupon-limit.md: How often codes that open nothing may be tried at a storefront API cart's coupon: by application and address, and a ceiling of the application alone; what counts, how the ceiling was measured [decision: here]
@@ -282,6 +285,7 @@
 - application-access-new-sheet.md: Application Access's New application window: a dialog of 760 px in three steps, the starting point cards of api_app_templates(), what each ticks, the create branch's checks [decision: decisions-made-panel-12.md]
 - application-access-overview.md: Application Access (api_settings.php) as a whole after its redraw: who may reach the site, the decisions that bind it, its parts by label, which file holds what, how a part is added [decision: decisions-made-panel-28.md, decisions-made-product-207.md, decisions-made-product-88.md]
 - application-access-permission-picker.md: Application Access permission picker as rails: a None / Read / Write rail an area, its rows on opening, "Custom", search, None, All read, All write, "What this application can do"
+- application-access-redraw-hunt.md: Second bug hunt of Application Access, after its redraw into windows (2026-12-28): what was opened, which faults were fixed, what read clean
 - application-access-row-state.md: The state an Application Access row shows (Active, Disabled, Expired, Not in use, Owner unavailable): api_app_state(), its order, the Summary, a key's owner [decision: here]
 - application-access-window.md: An application of Application Access opens in a window (a dialog of 980 px, a full sheet on a phone): its tabs, the unsaved mark, the one question on closing, a save that changes nothing
 - automation-contract.md: pg_automation_contract(), the triggers, actions and searches an automation platform app is written from; its scopes, the test that holds it, what was left out

@@ -264,3 +264,21 @@ function test_site_log_screen_has_two_date_fields()
 	pg_assert_contains("lang('Enter a valid date.')", $source);
 	pg_assert_same(0, preg_match('/(start|stop)_(month|day|year)/', $source), 'no select of the six is left, nor a link that writes them');
 }
+
+// The switch and the delete buttons post to the address of the period on
+// screen and lead back to it; a rolling period stays the bare address.
+function test_site_log_list_address_keeps_the_period()
+{
+	$now = mktime(12, 0, 0, 12, 28, 2026);
+	$at = function ($request, $focus = '') use ($now) {
+		return pg_site_log_list_address($request, pg_site_log_list_period($request, null, $now), $focus);
+	};
+
+	pg_assert_same('view_log.php', $at(array()), 'no period asked for');
+	pg_assert_same('view_log.php?focus=error_log_toggle', $at(array(), 'error_log_toggle'));
+	pg_assert_same('view_log.php?from=2026-12-01&to=2026-12-05', $at(array('from' => '2026-12-01', 'to' => '2026-12-05')));
+	pg_assert_same('view_log.php?from=2026-12-01&to=2026-12-05&focus=error_log_toggle', $at(array('from' => '2026-12-05', 'to' => '2026-12-01'), 'error_log_toggle'), 'turned round as the screen does');
+	pg_assert_same('view_log.php?view=all', $at(array('view' => 'all')), 'View All reaches back however far');
+	pg_assert_same('view_log.php?from=2026-11-29&to=2026-12-28', $at(array('from' => '"><b>')), 'a date that could not be read');
+	pg_assert_same('view_log.php?view=all', $at(array('view' => 'all', 'from' => '2026-12-01')), 'as the screen reads it');
+}

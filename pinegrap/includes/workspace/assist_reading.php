@@ -44,6 +44,8 @@ function ws_assist_reading_rows()
     return array(
         'read_file'              => 'files',
         'view_image'             => 'files',
+        // The duty "Mend the pages" alone (page_mending.php).
+        'read_stuck_pages'       => 'page_design',
         'find_post_homes'        => 'records',
         'read_posts'             => 'records',
         'read_flow'              => 'workspace',
@@ -79,7 +81,7 @@ function ws_assist_reading_rows()
         )),
         // Only the kinds the box names (watch_reads.php).
         'read_watch'             => $of(array(
-            'own:watch'      => array('site_alerts', 'firewall_counts', 'backup_state', 'missing_pages', 'scheduled_jobs'),
+            'own:watch'      => array('site_alerts', 'firewall_counts', 'backup_state', 'missing_pages', 'scheduled_jobs', 'sign_in_counts', 'file_integrity', 'update_state'),
         )),
     );
 }
@@ -154,7 +156,7 @@ function ws_assist_reading_groups()
     return array(
         'module' => array(
             'tools' => array('read_module'),
-            'about' => 'accounting, calendars, bookings, submissions, translations, campaigns, plans',
+            'about' => 'accounting, calendars, bookings, submissions, translations, campaigns',
             'words' => array('cari hesap', 'fatura', 'invoice', 'muhasebe', 'accounting', 'gider', 'expense', 'takvim', 'calendar', 'randevu', 'booking', 'appointment',
                 'kampanya', 'campaign', 'gönüllü', 'volunteer', 'sözlük', 'glossary'),
         ),
@@ -173,6 +175,11 @@ function ws_assist_reading_groups()
             'tools' => array('read_watch'),
             'about' => 'the site\'s health',
             'words' => array('uyarı', 'alert', 'güvenlik duvar', 'firewall', 'yedek', 'backup', 'bulunamayan sayfa', 'missing page', 'zamanlanmış', 'scheduled', 'siteyi izle', 'watch the site'),
+        ),
+        'stuck' => array(
+            'tools' => array('read_stuck_pages'),
+            'about' => 'where visitors get stuck',
+            'words' => array('takıldı', 'takılı', 'get stuck', 'sayfaları onar', 'mend the pages'),
         ),
         'mail' => array(
             'tools' => array('list_mail', 'read_mail_conversation'),
@@ -227,6 +234,12 @@ function ws_assist_reading_groups()
             'about' => '',
             'words' => array('görev aç', 'görev oluştur', 'görev ekle', 'görev ver', 'göreve not', 'open a task', 'create a task', 'add a task', 'a task for', 'tasks for', 'note on the task'),
         ),
+        // assist_bulk.php
+        'bulk' => array(
+            'tools' => array('propose_bulk_change'),
+            'about' => '',
+            'words' => array('toplu', 'hepsinin', 'hepsini', 'tüm ürün', 'bütün ürün', 'tüm görev', 'tüm sayfa', 'in bulk', 'all products', 'every product', 'all tasks', 'all pages', 'all of them'),
+        ),
         'schedule' => array(
             'tools' => array('propose_scheduled_action'),
             'about' => '',
@@ -246,7 +259,7 @@ function ws_assist_reading_groups()
         'live_page' => array(
             'tools' => ws_assist_live_names(),
             'named' => array('make_live_page'),
-            'about' => 'a page to use',
+            'about' => '',
             'words' => array('canlı sayfa', 'live page', 'interaktif', 'interactive', 'hesaplayıcı', 'calculator', 'dashboard'),
         ),
         // assist_drawing.php, given only where the site draws in 3D.
@@ -317,6 +330,7 @@ function ws_assist_reading_tools($row, $job, $actor)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/watch_reads.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/page_mending.php');
 
     $tool = function ($name, $description, $properties, $required) {
         return array('type' => 'function', 'function' => array(
@@ -338,6 +352,7 @@ function ws_assist_reading_tools($row, $job, $actor)
         ws_report_ai_tools($tool, ws_assist_reading_kinds($job, 'read_report', ws_report_ai_offered($asked, $actor))),
         ws_ai_reads_tools($tool, ws_assist_reading_kinds($job, 'read_site', ws_ai_reads_offered($asked, $actor))),
         ws_watch_tools($tool, ws_assist_reading_kinds($job, 'read_watch', ws_watch_offered($job, ws_assist_job_settings($job)['reads'] ?? array(), $actor))),
+        ws_mend_tools($tool, ws_mend_job_duty($job)),
         ws_ai_posts_tools($tool, $asked, $actor),
         ws_mail_ai_offered($asked, $actor) ? ws_mail_ai_tools($tool) : array(),
         ws_search_ai_offered($asked, $actor) ? ws_search_ai_tools($tool) : array(),
@@ -478,6 +493,11 @@ function ws_assist_reading_run($row, &$state, $job, $name, $args)
         case 'read_watch':
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/watch_reads.php');
             $read = ws_watch_read($actor, ws_watch_offered($job, ws_assist_job_settings($job)['reads'] ?? array(), $actor), $args);
+            break;
+
+        case 'read_stuck_pages':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/page_mending.php');
+            $read = (ws_mend_job_duty($job) !== null) ? ws_mend_tool_read($job, date('Y-m-d')) : array('error' => 'There is no tool named ' . $name . ' in this job.');
             break;
 
         case 'find_post_homes':

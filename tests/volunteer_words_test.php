@@ -38,6 +38,22 @@ function test_volunteer_words_have_their_own_keys_in_turkish()
 	pg_assert_same('Gönüllü Ol', $map['Volunteer'] ?? null, 'the call to join');
 }
 
+// A pack without the two keys shows the plain word, and "Volunteer" is the
+// call to join there too.
+function test_volunteer_words_have_their_own_keys_in_every_pack()
+{
+	foreach (array(
+		'de' => array('Rolle', 'Ehrenamtliche Person'),
+		'es' => array('Rol', 'Voluntario'),
+		'fr' => array('Rôle', 'Bénévole'),
+	) as $language => $words) {
+		$map = pg_test_language_map($language);
+
+		pg_assert_same($words[0], $map['Role (of a volunteer)'] ?? null, $language . ': a volunteer\'s role');
+		pg_assert_same($words[1], $map['Volunteer (a person)'] ?? null, $language . ': a volunteer');
+	}
+}
+
 function test_volunteer_screens_read_their_own_keys()
 {
 	$role = volunteer_words_read('Role (of a volunteer)', 'Role');

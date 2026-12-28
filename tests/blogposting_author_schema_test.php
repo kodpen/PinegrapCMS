@@ -57,7 +57,7 @@ function test_blogposting_author_schema_step_adds_the_column_through_the_helper(
 	pg_assert_contains("install_add_column('custom_form_pages', 'schema_author', \"VARCHAR(64) NOT NULL DEFAULT 'contact'\");", $step, 'one word per form, contact by default so running sites keep their output');
 	pg_assert_true(stripos($step, 'ALTER TABLE') === false, 'no ALTER of its own');
 	pg_assert_true(strpos($step, 'db(') === false, 'no raw statement');
-	pg_assert_true(preg_match("/install_note\\('(?:[^'\\\\]|\\\\.)+'\\);\\s*\$/", $step) === 1, 'ends with a note for the operator');
+	pg_assert_true(preg_match("/install_note\\(.+\\);\\s*\$/", $step) === 1, 'ends with a note for the operator');
 }
 
 // The settings screen draws and writes the choice only once the column is

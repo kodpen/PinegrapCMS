@@ -107,7 +107,8 @@ function test_canvas_ai_loop3d_draft()
 		$still = $draw(array('as' => 'ground', 'scene' => str_replace('lilac', 'mint', CANVAS_AI_LOOP3D_SCENE)));
 		pg_assert_false(isset($still['loop']), 'a move alone orders no loop');
 		$clear = $draw(array('as' => 'thing', 'scene' => CANVAS_AI_LOOP3D_CLEAR, 'seconds' => 8));
-		pg_assert_contains('no ground: the canvas keeps the still', $clear['loop'] ?? json_encode($clear));
+		pg_assert_contains('plays on the canvas', $clear['loop'] ?? json_encode($clear));
+		pg_assert_contains('a file beside the canvas too', $clear['loop']);
 
 		$drawn = ws_canvas_ai_drawings_drawn(ws_talk_work_file($row['id']), $context);
 		$loop = $drawn['d1']['field']['loop'];
@@ -174,11 +175,12 @@ function test_canvas_ai_loop3d_design()
 		pg_assert_same(array($layers[0]->id, true, '/Cover-loop.mp4', 1600, 800, 90), array($layers[1]->loop3d, $layers[1]->locked, $layers[1]->src, (int) $layers[1]->w, (int) $layers[1]->h, $layers[1]->fileId));
 		pg_assert_same(array(2, 3000), array($canvas['version'], $canvas['doc']->motion->duration));
 		pg_assert_false(isset($layers[0]->drawing3d->loop->want));
-		pg_assert_same('made', ws_canvas_design3d_told($layers[0]->drawing3d)['loop']);
+		pg_assert_same('on the canvas', ws_canvas_design3d_told($layers[0]->drawing3d)['loop']);
 	});
 }
 
-// Without a ground: the still stays, the WebP and its still lie beside it.
+// Without a ground: the WebP plays over the drawing, and it and its still lie
+// beside the design.
 function test_canvas_ai_loop3d_design_clear()
 {
 	canvas_ai_loop3d_test_request(function ($row, $draw, $context) {
@@ -186,8 +188,12 @@ function test_canvas_ai_loop3d_design_clear()
 		$canvas = array('doc' => $doc, 'version' => 1);
 		$ran = canvas_ai_loop3d_test_wait($row, $loops['ids'], $canvas, $context);
 		pg_assert_same(array(array('webp', 'Cover', 9, CANVAS_AI_LOOP3D_USER, true)), $ran['puts']);
-		pg_assert_same(false, in_array('video', array_column($canvas['doc']->layers, 'type'), true));
-		$made = $canvas['doc']->layers[0]->drawing3d->loop->made;
+		$film = $canvas['doc']->layers[1];
+		pg_assert_same(array($canvas['doc']->layers[0]->id, 'video', true, true, '/Cover-loop.webp', 90), array($film->loop3d, $film->type, $film->locked, $film->picture, $film->src, $film->fileId));
+		$field = $canvas['doc']->layers[0]->drawing3d;
+		$made = $field->loop->made;
+		pg_assert_same('on the canvas', ws_canvas_design3d_told($field)['loop']);
+		pg_assert_same('made', ws_canvas_design3d_told($field, false)['loop'], 'faded, it is the file alone');
 		pg_assert_same(array(true, 90, 'Cover-loop.webp'), array($made->clear, $made->fileId, $made->name));
 		pg_assert_same(array(), pg_drawing_3d_loops_waiting($canvas['doc']), 'a save of the canvas lays no second one');
 	});
@@ -326,13 +332,15 @@ function test_canvas_ai_loop3d_layer_twin()
 {
 	$cases = array(array(), array('anim' => array('in' => array('kind' => 'fade'))), array('w' => 80, 'h' => 80), array('opacity' => 0.5), array('type' => 'frame'), array('shadow' => array('blur' => 2)), array('mirror' => 'h'));
 	$r = drawing_3d_loop_test_node('var out = [], cases = ' . json_encode($cases) . ';' . <<<'JS'
-cases.forEach(function (more) {
+var made = { id: ID, seconds: 6, width: 1280, height: 672 }, file = { fileId: 90, name: 'C-loop.mp4', url: '/C-loop.mp4' };
+// With a ground; without one before a save, after it, and as made earlier.
+[file, { clear: true, film: true }, Object.assign({ clear: true, film: true }, file), Object.assign({ clear: true }, file)].forEach(function (kind) { cases.forEach(function (more) {
 	var l = base('l1', more), page = { layers: [l, M.clone(photo), { id: 'l1-loop', type: 'text' }] };
-	l.drawing3d.loop = { of: 'd1', seconds: 6, made: { id: ID, seconds: 6, width: 1280, height: 672, fileId: 90, name: 'C-loop.mp4', url: '/C-loop.mp4' } };
+	l.drawing3d.loop = { of: 'd1', seconds: 6, made: Object.assign({}, made, kind) };
 	var was = M.clone(page);
 	M.drawing3dLoopSync(page, null);
 	out.push([was, page]);
-});
+}); });
 tell(out);
 JS
 	);
@@ -359,7 +367,8 @@ JS
 		pg_assert_same($plain($case[1]), $plain(json_decode(json_encode($page), true)), 'case ' . $n);
 	}
 
-	pg_assert_same(array(true, true, true, false, false, true, false), $laid);
+	$each = array(true, true, true, false, false, true, false);
+	pg_assert_same(array_merge($each, $each, $each, array_fill(0, 7, false)), $laid);
 }
 
 // "Undo" once after an assistant's new drawing in the old one's place: the
@@ -371,9 +380,9 @@ var out = {}, shown = function () { return e.doc.layers.map(function (l) { retur
 e.assistDrawn = null; e.assistLine = function () { return { scope: 'canvas', sel: [], scene: '', layers: {} }; };
 e.assistScene = function () { return { id: '', layers: {} }; };
 e.layerName = function () { return 'x'; };
-var gone = { op: 'remove', layer: 'l1' }, name = { op: 'name', layer: 'l2', name: 'Photo' };
+var gone = { op: 'remove', layer: 'l1' }, name = { op: 'name', layer: 'l2', name: 'Photo' }, last = { op: 'name', layer: 'l2', name: 'Basket' };
 out.start = shown();
-[[gone, step('n1')], [step('n1'), gone], [name, gone, name, step('n1'), name], [gone], [step('n1')]].forEach(function (ops, i) {
+[[gone, step('n1')], [step('n1'), gone], [name, gone, name, step('n1'), last], [gone], [step('n1')]].forEach(function (ops, i) {
 	var job = e.assistRun(ops), after = shown(), past = e.history.past.length, steps = [];
 	while (e.history.canUndo()) { e.undo(); steps.push(shown()); }
 	out[i] = [job.rows.every(function (r) { return r.ok; }), job.n, past, after, steps];

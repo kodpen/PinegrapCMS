@@ -37,14 +37,14 @@ function _storefront_confirm_run()
 function test_storefront_confirm_asks_the_website_checks_and_places_once()
 {
 	$run = _storefront_confirm_run();
-	$checks = array('shipping', 'state', 'base', 'tax rule', 'lines', 'uses', 'hold');
+	$checks = array('shipping', 'cards', 'state', 'base', 'tax rule', 'lines', 'uses', 'hold');
 
 	pg_assert_same(array('201 1001 awaiting_payment Offline Payment', array_merge($checks, array('contact, null', 'sealed', 'placed 100 Offline Payment preinfo,contract '))), $run['placed'], 'nobody was asked about marketing');
-	pg_assert_same(array('state without credit', 'contact, true', 'placed 100 Offline Payment preinfo,contract,kvkk '), array($run['answered'][1][1], $run['answered'][1][7], $run['answered'][1][9]), 'what was answered, and only the shop\'s documents');
+	pg_assert_same(array('state without credit', 'contact, true', 'placed 100 Offline Payment preinfo,contract,kvkk '), array($run['answered'][1][2], $run['answered'][1][8], $run['answered'][1][10]), 'what was answered, and only the shop\'s documents');
 	pg_assert_same('201 1001 nothing_due -', $run['nothing due'][0], 'no method is kept');
 	pg_assert_same('201 1001 awaiting_payment -', $run['card fell short'][0], 'a gift card that no longer covers it');
-	pg_assert_same('placed 100 Offline Payment  ', $run['no documents'][1][9], 'a shop without documents');
-	pg_assert_same(array('rehearsed placed', array_slice($checks, 0, 6)), $run['rehearsed'], 'a rehearsal holds no stock and writes no contact');
+	pg_assert_same('placed 100 Offline Payment  ', $run['no documents'][1][10], 'a shop without documents');
+	pg_assert_same(array('rehearsed placed', array_slice($checks, 0, 7)), $run['rehearsed'], 'a rehearsal holds no stock and writes no contact');
 }
 
 function test_storefront_confirm_refuses_and_leaves_the_order_open()
@@ -58,6 +58,7 @@ function test_storefront_confirm_refuses_and_leaves_the_order_open()
 		'higher'         => '409 total_changed total total 101',
 		'lower'          => '409 total_changed total total 99',
 		'shipping'       => '409 checkout_incomplete shipping_method_id total 100',
+		'card in use'    => '409 order_refused total 100',
 		'no method'      => '422 method',
 		'other method'   => '409 payment_method_unavailable method',
 		'service method' => '409 payment_method_unavailable method',
@@ -81,6 +82,7 @@ function test_storefront_confirm_refuses_and_leaves_the_order_open()
 		pg_assert_same(array('priced', 'state'), array_slice($run['refused'][$case][1], -2), $case);
 	}
 
+	pg_assert_same(array('cards', 'state'), array_slice($run['placed'][1], 1, 2), 'the cards are held before their balance is read');
 	pg_assert_same('409 order_refused', $run['blocked'], 'an address the shop has blocked');
 }
 

@@ -6,6 +6,7 @@ module: designer_messages
 
 ## What can a user change on a Messages node?
 - Since #9723 (plan step CB5): Alert look (Standard, Line on the left, Filled, Compact) and Dismiss button, in the node's settings panel, beside its CSS class.
+- In a widget the node's own style (colour, spacing, font) goes on every box after the look's own, through `$settings['style']` from `_compose_inline_css()` (#22480). The page-level placeholder carries neither the class nor the style: an open `bug` issue.
 - Line on the left adds `border-0 border-start border-4 border-<colour>`; Filled `text-bg-<colour>` (and `btn-close-white` on red and green, and links in the box's text colour through `--bs-link-color-rgb`, #14624); Compact `py-2 small`. The colour follows the kind: error danger, notice success, warning warning.
 - Dismiss button shows the close button every box always carried hidden (`style="display:none;"`).
 
