@@ -149,6 +149,7 @@ function ws_ai_http($method, $path, $sent, $timeout)
 }
 take("ai", array("ws_ai_finish_answer", "ws_ai_propose_change", "ws_ai_propose_task", "ws_ai_request_turns", "ws_ai_step", "ws_ai_final", "ws_ai_turn_order", "ws_ai_holds_answer", "ws_ai_quota_step_end", "ws_ai_quota_close", "ws_ai_written_answer"));
 take("task_whole", array("ws_ai_task_whole_parts", "ws_ai_task_whole_fields", "ws_ai_task_whole_propose", "ws_task_whole_refs"));
+take("assistant_talk_added", array("ws_talk_added_answer_hold", "ws_talk_added_answer_whole", "ws_talk_added_answer_tool"));
 take("ai_change_fields");
 take("ai_standing", array("ws_ai_standing_id"));
 take("ai_change_kinds", array("ws_ai_change_kinds_gate"));
