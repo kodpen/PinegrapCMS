@@ -93,6 +93,13 @@ function ws_flow_ready_for($viewer, $kind)
 		$entry('thanks', 'event:order.created', '', true), $entry('erp', 'event:order.created', 'USD', false));
 }
 
+
+function ws_talk_work_tool($row, $name, $args, $result)
+{
+	global $out;
+	$out['rows'][] = array($name, isset($result['error']) ? 'error' : (!empty($result['drafted']) ? 'drafted' : ''));
+}
+
 function ws_change_currency_metric_guide($metrics) { return ''; }
 function ws_change_currency_held($row, $request, $amounts) { return ''; }
 function ws_ai_viewer($id) { return array('id' => $id); }
