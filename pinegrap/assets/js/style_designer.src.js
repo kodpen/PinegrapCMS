@@ -18146,12 +18146,12 @@ const StyleDesigner = (function () {
         // A second upcoming booking still to be confirmed; a past one.
         'account.upcoming_bookings': [
             { __booking_id: '2', __booking_service: _sdT('Colour'), __booking_status: 'requested', __booking_status_label: _sdT('Requested'),
-              __booking_tone: 'warning', __booking_details: '27.10.2026 14:00 – 15:30', __booking_manage_url: '#',
+              __booking_tone: 'warning', __booking_details: '27.10.2026 14:00 – 15:30 (Europe/Istanbul)', __booking_manage_url: '#',
               __booking_manage_label: _sdT('View booking'), __booking_ics_url: '#' }
         ],
         'account.past_bookings': [
             { __booking_id: '3', __booking_service: _sdT('Colour'), __booking_status: 'cancelled', __booking_status_label: _sdT('Cancelled'),
-              __booking_tone: 'secondary', __booking_details: '01.09.2026 14:00 – 15:30', __booking_manage_url: '',
+              __booking_tone: 'secondary', __booking_details: '01.09.2026 14:00 – 15:30 (Europe/Istanbul)', __booking_manage_url: '',
               __booking_manage_label: '', __booking_ics_url: '' }
         ],
         // A paused subscription beside the active one; a used store credit
@@ -57625,7 +57625,7 @@ const StyleDesigner = (function () {
         if (section === 'booking_staff') return buttons([w.anyone, _sdT('Jordan Lee'), _sdT('Michael Brooks')]);
         if (section === 'booking_times') return buttons(w.slots);
         if (section === 'booking_calendar') return _sdBookingCalendarHtml();
-        if (section === 'booking_summary') return esc(_sdBookingFill(w.held, { time: day + ' ' + w.slots[2], minutes: w.hold }));
+        if (section === 'booking_summary') return esc(_sdBookingFill(w.held, { time: day + ' ' + w.slots[2] + ' (' + w.zone + ')', minutes: w.hold }));
         if (section === 'booking_done') return esc(w.done);
         if (section === 'booking_status') {
             return esc(_sdBookingFill(w.times, { day: day }) + '. ' + _sdBookingFill(w.zoneNote, { zone: w.zone }));
@@ -81003,7 +81003,7 @@ const StyleDesigner = (function () {
         __booking_status:       'confirmed',
         __booking_status_label: _sdT('Confirmed'),
         __booking_tone:         'success',
-        __booking_details:      '20.10.2026 10:00 – 10:45 · ' + _sdT('Sam Carter'),
+        __booking_details:      '20.10.2026 10:00 – 10:45 (Europe/Istanbul) · ' + _sdT('Sam Carter'),
         __booking_manage_url:   '#',
         __booking_manage_label: _sdT('Change or cancel'),
         __booking_ics_url:      '#',
@@ -81238,7 +81238,7 @@ const StyleDesigner = (function () {
         'shipping.items': { __item_restriction: _sdT('This item cannot be delivered to the specified shipping address. Please remove it from your order to continue.'), __item_remove_url: '#' },
         'account.past_bookings': {
             __booking_id: '4', __booking_service: _sdT('Haircut'), __booking_status: 'done', __booking_status_label: _sdT('Done'),
-            __booking_tone: 'secondary', __booking_details: '22.09.2026 10:00 – 10:45 · ' + _sdT('Sam Carter'), __booking_manage_url: '',
+            __booking_tone: 'secondary', __booking_details: '22.09.2026 10:00 – 10:45 (Europe/Istanbul) · ' + _sdT('Sam Carter'), __booking_manage_url: '',
             __booking_manage_label: '', __booking_ics_url: ''
         }
     };
