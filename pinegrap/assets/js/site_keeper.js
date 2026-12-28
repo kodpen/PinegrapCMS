@@ -285,7 +285,16 @@
     }
 
     function full() {
-        root.querySelector('[data-ws-keeper-own]').disabled = (boxes().length >= Number(list.getAttribute('data-max')));
+        var ready = boxes().map(function (box) {
+            return box.getAttribute('data-ready');
+        });
+
+        root.querySelector('[data-ws-keeper-own]').disabled = (ready.length >= Number(list.getAttribute('data-max')));
+
+        // What a duty may not read is said once it is picked.
+        root.querySelectorAll('[data-ws-keeper-lacks]').forEach(function (one) {
+            one.hidden = ready.indexOf(one.getAttribute('data-ws-keeper-lacks')) === -1;
+        });
     }
 
     function add(ready, label, text) {

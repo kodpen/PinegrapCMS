@@ -62,3 +62,48 @@ function ws_keeper_ready_duties()
         ),
     );
 }
+
+/**
+ * What the ready watch duties look at, by the kinds of ws_watch_kinds().
+ * Pure.
+ *
+ * @return array ready duty => kinds
+ */
+function ws_keeper_ready_watches()
+{
+    return array(
+        'watch_site'     => array('site_alerts', 'backup_state', 'scheduled_jobs', 'missing_pages'),
+        'watch_security' => array('site_alerts', 'firewall_counts', 'sign_in_counts', 'file_integrity', 'update_state'),
+    );
+}
+
+/**
+ * What the ready watch duties would be refused, as the application they read
+ * with lacks the permission a kind asks. Pure but for lang().
+ *
+ * @param string[] $scopes the application's, with the reads its writes include
+ * @param array    $groups api_scope_groups()
+ * @return array ready duty => reads (names), permissions (as Application
+ *               Access calls them); none for a duty that lacks nothing
+ */
+function ws_keeper_ready_lacking($scopes, $groups)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/watch_reads.php');
+    $labels = array_column($groups, 'label', 'read');
+    $out = array();
+
+    foreach (ws_keeper_ready_watches() as $duty => $kinds) {
+        foreach ($kinds as $kind) {
+            $scope = ws_watch_kinds()[$kind]['scope'];
+
+            if (!in_array($scope, $scopes, true)) {
+                $out[$duty]['reads'][] = ws_watch_labels()[$kind];
+                $out[$duty]['permissions'][$scope] = isset($labels[$scope]) ? lang($labels[$scope]) : $scope;
+            }
+        }
+    }
+
+    return array_map(function ($one) {
+        return array('reads' => $one['reads'], 'permissions' => array_values($one['permissions']));
+    }, $out);
+}

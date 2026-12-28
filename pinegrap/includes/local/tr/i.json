@@ -1814,6 +1814,7 @@
     "It cannot be put into a cart now: it holds {var:1}, which is sold only with a date of the event {var:2}.": "Şu anda sepete konamaz: içinde yalnız {var:2} etkinliğinin bir tarihiyle satılan {var:1} var.",
     "It cannot be told whether PHP {version} has the PHP2Shell security fixes (in {fixed} and later).": "PHP {version} sürümünün PHP2Shell güvenlik düzeltmelerini içerip içermediği anlaşılamıyor ({fixed} ve sonrasında var).",
     "It cannot do any of these duties": "Bu görevlerin hiçbirini yapamıyor",
+    "It cannot read these yet: {var:1}. The application “{var:2}” lacks the permission{suffix:1}: {var:3}.": "Şunları henüz okuyamıyor: {var:1}. “{var:2}” uygulamasında eksik yetki: {var:3}.",
     "It cannot sign in anywhere and needs no secret: Pinegrap AI runs inside this site.": "Hiçbir yerde oturum açamaz ve gizli anahtara ihtiyaç duymaz: Pinegrap AI bu sitenin içinde çalışır.",
     "It cannot take that step from where it is now.": "Şu anki durumundan bu adıma geçemez.",
     "It cannot work on tasks and notes, answer comments, watch the site's own alerts or delete anything.": "Görevler ve notlar üzerinde çalışamaz, yorum yanıtlayamaz, sitenin kendi uyarılarını izleyemez, hiçbir şeyi silemez.",

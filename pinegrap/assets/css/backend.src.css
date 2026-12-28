@@ -48988,6 +48988,13 @@ body.workspace.workspace_site_keeper .ws-shell-main {
   grid-template-columns: minmax(0, 1fr);
   gap: 16px;
 }
+.ws-keeper-lacks {
+  display: grid;
+  gap: 8px;
+}
+.ws-keeper-lacks:not(:has(> :not([hidden]))) {
+  position: absolute;
+}
 .ws-keeper-duties:empty {
   display: none;
 }
