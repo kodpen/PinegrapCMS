@@ -199,6 +199,7 @@
 - assistant-chain-order-documents.md: An order's documents proposed by an assistant (order actions invoice, edocument, waybill, unbill, return_inv): rights, what each runs, what is refused, found documents, lifts, what the card says
 - assistant-chain-order-label-restock.md: An order's shipping label (order action label), the stock of a cancelled order (restock, restock_sent) and Paraşüt's own invoice and waybill proposed by an assistant: rights, cost, unclear carrier
 - assistant-chain-order-money.md: An order marked as paid (paid) or its refund given as store credit (credit) by an assistant: rights, the amount on the card and at the press, what counts as done, mails
+- assistant-chain-order-part-paid.md: A part payment on an order that waits for its payment, proposed by an assistant (order, action paid, with an amount): which function writes it, what is asked, what is refused, what the card says [decision: here]
 - assistant-chain-order-refund.md: Money of an order refunded through its payment service by an assistant's change (refund): amounts on the card, the press, an unclear or refused answer, the ERP's lines, what it cancels
 - assistant-chain-overdue-reminder.md: A payment reminder to one ERP account from a Workspace card (erp_account, action remind): which invoices it names, who is refused, the one-a-day limit, what stops the press
 - assistant-chain-overdue-reminders-many.md: Payment reminders to many ERP accounts as one card of rows (erp_account, operation run, value remind): who is found, who is left out, what the confirm counts, limits, a run cut off
@@ -262,7 +263,7 @@
 - assistant-hundredth-refused.md: A proposed amount that is a hundredth of the sum the person wrote (400 for "400 TL", 31 for "fiyatı 31 yap") is refused: what counts as a sum, what passes, one currency, a job
 - assistant-hundredth-said.md: The line "You wrote 400 TL; this sets ₺4.00" on a proposed change's card where the check for a hundredth cannot tell which sum is meant, and the same told to the model
 - assistant-hundredth-words.md: Which words and dates beside a sum count as a figure in the check for a hundredth ("on" as ten or as the English preposition, "bir güncelleme", "at 9", "5 January"), and what each lets pass
-- assistant-invoice-read-order-waits.md: An assistant reading a sales invoice, or told a talk that named one, learns that its order waits for the payment (order_waiting), so no till is asked for (#22300, #22406, #22498)
+- assistant-invoice-read-order-waits.md: An assistant reading a sales invoice, or told a talk that named one, learns that its order waits for the payment (order_waiting), so the whole asks for no till (#22300, #22406, #22498)
 - assistant-job-goes-on.md: A job that goes on by itself after "Apply all" or "For this job" under a leave: when, what stops it and the sentence it says, why two tabs start one round, "Go on" without a leave
 - assistant-job-leave-kept.md: Where the leave of an assistant's job is kept (the request's work file, its keys), who writes it, how a change applied under it is marked and undone
 - assistant-job-leave.md: A talk's leave for one job: what a job is ("Go on"), the card that asks, each choice, what always asks, where it is kept, applied_by_kind assist with no job [decision: decisions-made-product-390.md]
@@ -305,6 +306,7 @@
 - assistant-plan-items-for-people.md: The assistant plans for people, a department or the whole company, with a video call and a visit's customer (AA7); an item without an end takes an hour; what the card shows, refuses and undoes
 - assistant-plan-writes.md: Pinegrap AI proposes a plan item changed or deleted, and the asker's own status and quiet hours only in their own talk (PP5g plans part); checks, permissions, what is left out
 - assistant-plans-think-hunt.md: Bug hunt of "Read my plans" and "Think deeply" (#17607): plan words leaving by a later line or a task note, lists cut unsaid, the pill in Claude's talk; what read clean
+- assistant-points-at-a-record.md: An assistant fills a field that points at another record, product or page (an artwork's artist, an episode's podcast) by name or code; the card says the name
 - assistant-post-change.md: How Pinegrap AI changes a stored blog post (#21849): the tag and kind of change on each post read, who is offered it, tags on read_site and read_module rows, why a read row counts as seen
 - assistant-post-dates.md: Which blog post is the last one for an assistant (#21874): read_posts orders by the date the site's own list is ordered by, not by the record's id; live, scheduled and draft marks, the query's cost
 - assistant-posts-campaigns-hunt.md: Bug hunt of Pinegrap AI's post, campaign, contact group, task and note writes (PR #17551): what was fixed, what read clean, what is left for changes.php (#17558, #17559)
@@ -1009,6 +1011,7 @@
 - site-keeper-days-hunt.md: Bug hunt of the Site keeper from its set-up to its removal, without publishing (2026-12-28): what was fixed, what was walked and held, how to move a sandbox's clock for it, what was not tried [decision: decisions-made-product-433.md]
 - site-keeper-duties.md: The Site keeper's duties as flows: how the stored permission makes them, which wake is the start box, the channel they report to, why nobody else lists, opens, saves, copies or runs one [decision: here]
 - site-keeper-gate.md: The Site keeper's permission at the gate of its jobs (site_keeper_gate.php): what is read and done, what the job's log says was not done, which tools a keeper is not given, who decides on a proposal [decision: decisions-made-product-432.md, decisions-made-product-436.md]
+- site-keeper-goes-on.md: A Site keeper's run has 40 turns of the model, a cut run says which ceiling cut it, the next run goes on in the list where it stopped, and a duty cut twice at the same place is named [decision: here]
 - site-keeper-guards.md: What the Site keeper leaves alone whatever its permission says (site_keeper_guards.php): the "Do not touch" lines, a record that waits for an approval, a locked layer; an act done once, an update
 - site-keeper-hand-over.md: What the Site keeper cannot solve becomes a task (site_keeper_hand_over.php): the tool hand_over, one open task a matter, whom it is given to, what its text never holds, when no task is made
 - site-keeper-licence-answer.md: What the licence's daily answer may carry for the Site keeper: ai.unattended_stop, the model versions that must not run unattended, and how the site compares them (site_keeper_model.php) [decision: here]
@@ -1028,6 +1031,7 @@
 - site-keeper-page-mending-run.md: A run of the duty "Mend the pages": what read_stuck_pages tells, why only words of the page's own design, how a cause is named, where "Not verified" is kept
 - site-keeper-page-template.md: The Site keeper makes a new page as a copy of one template page a person names (site_keeper_page.php): which page may be one, one a run, the save, Undo [decision: here]
 - site-keeper-permission-kept.md: How the Site keeper's permission is stored (site_keeper_permission.php): the proposal and its mark, Allow, taking away, a second administrator, the history, the trial week [decision: decisions-made-product-436.md]
+- site-keeper-person.md: What a person asks of the Site keeper (site_keeper_person.php): "Run now" on a duty and "Tell the keeper", whom the tokens count on, what refuses it [decision: here]
 - site-keeper-plan-question.md: How the Site keeper's assistant is asked for its plan (site_keeper_plan_ask.php), who answers, what the question may hold, and what a changed plan asks a person again (site_keeper_plan_difference.php)
 - site-keeper-plan.md: The Site keeper's plan (site_keeper_plan.php): what one duty's entry holds, how the assistant's answer is checked against the site's own lists, the cut to the rights of who allows it, the estimate [decision: here]
 - site-keeper-posts.md: The Site keeper's posts over more than one run (site_keeper_posts.php): what the next run is told of its drafts and unlinked articles, the mark "Written with the help of AI."
@@ -1043,6 +1047,7 @@
 - site-keeper-row.md: The Site keeper's own row (ws_site_keepers): one a site, its states set up, paused and ended, who reads and changes it, the one function that says whether it is offered, GET /workspace/site-keeper [decision: here]
 - site-keeper-run-card.md: When a run of the Site keeper posts its work card (site_keeper_run_card.php): late, once there is something on it; none for a run that changed, proposed and found nothing
 - site-keeper-second.md: The Site keeper's second check before a write (site_keeper_second.php), one mail a matter to a customer, and what the quiet hours hold and a tick writes (site_keeper_held.php) [decision: here]
+- site-keeper-seen.md: "Seen" on the Site keeper's urgent mails (site_keeper_seen.php), the next address, the administrators, "Away until"; and the heartbeat to the licence service (site_keeper_heartbeat.php) [decision: here]
 - site-keeper-shown.md: The Site keeper is given a form record visitors read (an article, a post) whole, and cannot change a field it is not given; what the second check is not shown (site_keeper_shown.php)
 - site-keeper-single-wakes.md: The Site keeper's single wakes (site_keeper_single_wakes.php, ws_site_keeper_wakes): the tool set_wake and its limits, one for a matter, taken once, a note's outside-words mark, pause and end [decision: here]
 - site-keeper-site-text.md: Which published posts of the site are no reading from outside for the Site keeper (site_keeper_site_text.php), how that is proved, and the narrowed content list [decision: decisions-made-product-451.md]

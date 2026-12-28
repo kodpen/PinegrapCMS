@@ -501,6 +501,7 @@
 - repair-workshop-hunt.md: Bug hunt (2026-12-23, PR #19116) of a repair workshop, from the request to the repair under guarantee; two search faults fixed (Accounts, Invoices), what read clean, what was left
 - self-storage-year-hunt.md: Bug hunt of a self-storage firm's year (2026-12-25): 180 units let by the month, card and transfer, a move, a January rise, late payers, leavers, a firm, an heir; fixed, read clean, left
 - service-contract-year-hunt.md: Bug hunt of a yearly service contract from its sales quote to its renewal (2026-12-23): signature, twelve repeating invoices, a price rise, an added service, an unpaid month, the end and the renewal
+- solar-firm-hunt.md: Bug hunt (2026-12-28, #22982) of a firm that sells and fits solar panels on house roofs, from the enquiry with a roof photo to the yearly service visit: no fault found, what was tried, what was left
 - translation-agency-hunt.md: Bug hunt of a translation agency with freelancers (2026-12-25, #20461), from the quote for 8,430 words to the freelancers' bills and the month's figures: fixed, read clean, left [decision: decisions-made-product-359.md]
 - translation-bureau-hunt.md: Bug hunt of a translation bureau's two months, books in lira and quotes in euro, from the request form in three languages to the month's reports: walked, fixed, clean, left
 - year-end-books-hunt.md: Bug hunt (2026-12-28, #22906) of one shop's December and first January days, every new part used together: which figures must agree, how, what was found, what is a difference by design

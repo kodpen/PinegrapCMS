@@ -481,6 +481,7 @@
 - decisions-made-product-451.md: Decisions made, product part 451 (2026-12-28), the Site keeper: which posts are the site's own, translations after publishing, a cover by language, a page changed by itself is told, the orders watch
 - decisions-made-product-452.md: Decisions made, product part 452 (2026-12-28): the owner's yes to the new arrangement of Site Settings, Assistants and agents, its permission window and the Site keeper's strip on the dashboard
 - decisions-made-product-46.md: Decisions list, product part 46 (2026-11-12 on): a picture saved again from the Artifact Canvas shows at once; the Legacy helper after its census (#8942); a plan for the custom layouts
+- decisions-made-product-460.md: Decisions made, product part 460 (2026-12-28): a locked layer of the Artifact Canvas keeps its colours and font when a Look is applied, and the line after it says how many were left
 - decisions-made-product-47.md: Decisions list, product part 47 (2026-11-12 on): WhatsApp as a channel, templates, offer codes (#8950); one messages area, campaign profiles turned into flows (#8961)
 - decisions-made-product-48.md: Decisions list, product part 48 (2026-11-12 on): Legacy to Bootstrap helper (#8967), the picker's list of everything (#9070), designer canvas samples (#9076), WhatsApp marketing consent (#9087)
 - decisions-made-product-49.md: Decisions list, product part 49 (2026-11-13 on): a customer's WhatsApp message and SMS land in a channel and are answered as an e-mail is (#9151); the image editor's phone rows approved (#8863)
