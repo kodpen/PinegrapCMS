@@ -422,3 +422,23 @@ function test_page_cache_forms_script_a_button_named_submit()
 
 	pg_assert_same(array('sent' => array(array('cart', 'submit', 'T')), 'back' => true, 'tab' => true, 'other' => 2, 'held' => array(2, 2)), $r);
 }
+
+// The view of a kept page is counted by a call of its own, which starts the
+// session of a first visit too. The values wait for its answer: whichever
+// answered last would be the visit's session, and the token the other's.
+function test_page_cache_forms_script_waits_for_the_page_view()
+{
+	$view = 'var viewed = []; window.pgPageView = { then: function (f) { viewed.push(f); } }; function seen() { viewed.splice(0).forEach(function (f) { f(); }); }';
+	$r = page_cache_forms_script_run("
+		press(cart, part(cart)); r.asked = calls.length;
+		seen(); r.seen = calls.length; pass(3000); r.once = calls.length;
+		last().answer(200, { token: 'T' }); pass(0); r.sent = sent.slice();
+		pass(600000); touch(cart); r.never = calls.length; pass(2999); r.waits = calls.length; pass(1); r.gaveUp = calls.length; seen(); r.late = calls.length;", $view);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same(array('asked' => 0, 'seen' => 1, 'once' => 1, 'sent' => array(array('cart', 'submit', 'T')),
+		'never' => 1, 'waits' => 1, 'gaveUp' => 2, 'late' => 2), $r);
+}
