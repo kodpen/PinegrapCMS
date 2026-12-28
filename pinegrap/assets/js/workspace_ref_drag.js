@@ -232,6 +232,14 @@
         var words = event.target.closest(WORDS + ', ' + FIELDS);
 
         row.draggable = rowDrags(canDrag(), boxes().length, !!(words && row.contains(words)));
+
+        // A picture in the row (a product's, a person's face) would drag as
+        // a file of its own: the row, or the link around it, drags instead.
+        var picture = row.draggable ? event.target.closest('img') : null;
+
+        if (picture && row.contains(picture)) {
+            picture.draggable = false;
+        }
     }, true);
 
     // "Ask the assistant" of a panel list's row menu: the column opens with
@@ -257,20 +265,16 @@
         }
     });
 
-    // Whether a link or a picture dragged inside a row stands for the row's
-    // record: the link that opens it (its name), any other to the same
-    // address, and a picture in no link. The browser drags those on their
-    // own, and a drop gave the address of the record's screen. A link
-    // elsewhere, a field's words and what a message's words hold do not.
+    // Whether a link dragged inside a row stands for the row's record: the
+    // link that opens it (its name) or any other to the same address. The
+    // browser drags a link on its own, and a drop gave the address of the
+    // record's screen. A link elsewhere and one among a message's words do
+    // not stand for it.
     function standsForRow(node, row) {
-        if (node.closest('button, ' + FIELDS + ', ' + WORDS)) {
-            return false;
-        }
-
-        var link = node.closest('a');
+        var link = node.closest(FIELDS + ', img, ' + WORDS) ? null : node.closest('a');
         var opens = link ? row.querySelector('a[data-pg-open]') : null;
 
-        return !link || (!!opens && (opens.href === link.href));
+        return !!opens && (opens.href === link.href);
     }
 
     document.addEventListener('dragstart', function (event) {

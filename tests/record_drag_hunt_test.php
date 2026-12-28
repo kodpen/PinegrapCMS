@@ -224,12 +224,10 @@ function test_record_drag_hunt_the_name_carries_the_record()
 		row.opens = name;
 		out.row = drag(row);
 		out.name = drag(name);
-		out.picture = drag(node(['img'], name));
 		out.again = drag(again);
-		out.face = drag(node(['img'], row));
 		out.mail = drag(mail);
 		out.field = drag(node(['input'], row));
-		out.words = drag(node(['img'], node(['.ws-msg-body'], row)));
+		out.words = drag(node(['a'], node(['.ws-msg-body'], row)));
 	");
 
 	if ($answer === null) {
@@ -238,12 +236,10 @@ function test_record_drag_hunt_the_name_carries_the_record()
 
 	pg_assert_same(array('<#contact:5>', 'copy'), $answer['row'] ?? null, 'the row');
 	pg_assert_same(array('<#contact:5>', 'uninitialized'), $answer['name'] ?? null, 'its name, whose link still drags as one');
-	pg_assert_same('<#contact:5>', $answer['picture'][0] ?? null, 'the picture in that link');
 	pg_assert_same('<#contact:5>', $answer['again'][0] ?? null, 'another link to the same record');
-	pg_assert_same('<#contact:5>', $answer['face'][0] ?? null, 'a picture that opens nothing');
 	pg_assert_same('', $answer['mail'][0] ?? null, 'a link elsewhere');
 	pg_assert_same('', $answer['field'][0] ?? null, 'a field\'s words');
-	pg_assert_same('', $answer['words'][0] ?? null, 'a picture among a message\'s words');
+	pg_assert_same('', $answer['words'][0] ?? null, 'a link among a message\'s words');
 }
 
 // A press in a field of the row (quick edit) selects its text: the row does
@@ -261,6 +257,12 @@ function test_record_drag_hunt_a_field_in_the_row_selects()
 			fire('mousedown', { target: pressed });
 			return row.draggable;
 		});
+		var face = node(['img'], row);
+		fire('mousedown', { target: face });
+		out.face = [row.draggable, face.draggable];
+		var shown = node(['img'], node(['.ws-msg-body'], row));
+		fire('mousedown', { target: shown });
+		out.shown = [row.draggable, shown.draggable];
 	");
 
 	if ($answer === null) {
@@ -268,6 +270,8 @@ function test_record_drag_hunt_a_field_in_the_row_selects()
 	}
 
 	pg_assert_same(array(false, true, false, false, false), $answer['drags'] ?? null, 'a cell drags the row, a field does not');
+	pg_assert_same(array(true, false), $answer['face'] ?? null, 'a picture leaves the drag to its row');
+	pg_assert_same(array(false, true), $answer['shown'] ?? null, 'one among a message\'s words keeps its own');
 }
 
 // A tag that would pass the field's limit is not put in, and that is said.
