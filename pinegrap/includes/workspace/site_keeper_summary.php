@@ -185,6 +185,7 @@ function ws_keeper_summary_parts($figures, $names, $month, $guesses = array(), $
         }
 
         if (!empty($did['published'])) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_report_made.php');
             $lines = array_merge($lines, ws_keeper_made_said($did['published']));
         }
 

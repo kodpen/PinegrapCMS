@@ -17,16 +17,31 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
-foreach (array('URL_SCHEME' => 'https://', 'HOSTNAME_SETTING' => 'example.test', 'PATH' => '/', 'SOFTWARE_DIRECTORY' => 'pinegrap', 'TIME_FORMAT' => 'twenty_four_hours', 'DATE_FORMAT' => 'day_month') as $pg_test_name => $pg_test_value) {
-	if (!defined($pg_test_name)) {
-		define($pg_test_name, $pg_test_value);
-	}
-}
-
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_report.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_report_made.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_look_after.php');
+require_once(__DIR__ . '/helpers/source_reader.php');
+
+/**
+ * Calls a function that writes the mail, with the site's address and its
+ * clock as constants of the test's own.
+ *
+ * @param string $name
+ * @param mixed  ...$args
+ * @return mixed
+ */
+function site_keeper_report_made_test_call($name, ...$args)
+{
+	if (!function_exists('PgKeeperMadeTest\\ws_keeper_made_parts')) {
+		eval('namespace PgKeeperMadeTest; const URL_SCHEME = "https://"; const HOSTNAME_SETTING = "example.test"; const PATH = "/"; const SOFTWARE_DIRECTORY = "pinegrap";
+			function get_absolute_time($asked) { return date("Y-m-d H:i T", $asked["timestamp"]) . " " . $asked["timezone_type"]; }
+			function pg_guest_page_html_attrs() { return ""; } '
+			. implode(' ', array_map('pg_test_function_source', array('ws_keeper_made_run_url', 'ws_keeper_made_title', 'ws_keeper_made_parts', 'ws_keeper_report_url', 'ws_keeper_report_html'))));
+	}
+
+	return call_user_func_array('PgKeeperMadeTest\\' . $name, $args);
+}
 
 function site_keeper_report_made_test_item($more = array())
 {
@@ -45,20 +60,20 @@ function test_site_keeper_report_made_sources_are_the_lists_own()
 
 function test_site_keeper_report_made_says_what_happened()
 {
-	$parts = ws_keeper_made_parts(array(site_keeper_report_made_test_item()));
+	$parts = site_keeper_report_made_test_call('ws_keeper_made_parts', array(site_keeper_report_made_test_item()));
 
 	pg_assert_same(1, count($parts));
 	pg_assert_contains('Blog', $parts[0]['title']);
 	pg_assert_contains('news.example.org, example.com/feed', implode("\n", $parts[0]['lines']));
-	pg_assert_same(array('https://a.test/blog/first', ws_keeper_made_run_url(41)), array_column($parts[0]['links'], 'url'));
+	pg_assert_same(array('https://a.test/blog/first', site_keeper_report_made_test_call('ws_keeper_made_run_url', 41)), array_column($parts[0]['links'], 'url'));
 	pg_assert_contains('/site_keeper.php?run=41', $parts[0]['links'][1]['url']);
 
 	// Not on the site any more, or with no run known: no link to nowhere.
-	$parts = ws_keeper_made_parts(array(site_keeper_report_made_test_item(array('url' => '', 'run' => 0, 'sources' => array()))));
+	$parts = site_keeper_report_made_test_call('ws_keeper_made_parts', array(site_keeper_report_made_test_item(array('url' => '', 'run' => 0, 'sources' => array()))));
 	pg_assert_same(array(), $parts[0]['links']);
 	pg_assert_same(1, count($parts[0]['lines']), 'the time alone');
 
-	pg_assert_same(ws_keeper_made_parts(array(site_keeper_report_made_test_item()))[0]['title'], ws_keeper_made_subject(array(site_keeper_report_made_test_item())));
+	pg_assert_same(site_keeper_report_made_test_call('ws_keeper_made_parts', array(site_keeper_report_made_test_item()))[0]['title'], ws_keeper_made_subject(array(site_keeper_report_made_test_item())));
 	pg_assert_contains('2', ws_keeper_made_subject(array(site_keeper_report_made_test_item(), site_keeper_report_made_test_item(array('id' => 6)))));
 	pg_assert_same('', ws_keeper_made_subject(array()));
 }
@@ -106,7 +121,7 @@ function test_site_keeper_report_made_quotes_the_title_of_what_is_public()
 	pg_assert_contains('“Spring & <b>sale</b>”', $quoted);
 	pg_assert_same($quoted, ws_keeper_made_subject(array($one)));
 
-	$html = ws_keeper_report_html('T', ws_keeper_made_parts(array(array('url' => 'https://a.test/x"y') + $one)), false);
+	$html = site_keeper_report_made_test_call('ws_keeper_report_html', 'T', site_keeper_report_made_test_call('ws_keeper_made_parts', array(array('url' => 'https://a.test/x"y') + $one)), false);
 	pg_assert_contains('Spring &amp; &lt;b&gt;sale', $html);
 	pg_assert_same(false, strpos($html, '<b>'));
 	pg_assert_same(false, strpos($html, 'x"y'));
@@ -122,7 +137,7 @@ function test_site_keeper_report_made_quotes_the_title_of_what_is_public()
 
 function test_site_keeper_report_made_says_what_could_not_be_checked()
 {
-	$lines = function ($why) { return implode("\n", ws_keeper_made_parts(array(site_keeper_report_made_test_item(array('unseen' => $why))))[0]['lines']); };
+	$lines = function ($why) { return implode("\n", site_keeper_report_made_test_call('ws_keeper_made_parts', array(site_keeper_report_made_test_item(array('unseen' => $why))))[0]['lines']); };
 
 	pg_assert_contains(ws_keeper_look_why_said('door'), $lines('door'));
 	pg_assert_same(false, strpos($lines(''), ws_keeper_look_why_said('door')));
