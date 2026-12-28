@@ -4,7 +4,7 @@ description: Hunt (2026-12-28, #22680) of what the shop PRs of 2026.11.0 said th
 ---
 
 ## What was gathered?
-- The "not verified" lines of the PRs merged since 2026-12-14: 3,647 on shop and money. 804 need a real provider or device, 880 more no shop trial (versions, looks, memory). Of the other 1,963 the 345 most harmful were read, and tried by scenario, not line by line.
+- The "not verified" lines of the PRs merged since 2026-12-14: 3,647 on shop and money. 804 need a real provider or device, 880 more no shop trial (versions, looks, memory). Of the other 1,963 the 345 most harmful were read, and scenarios drawn from them tried, not every line.
 - One sandbox: PHP 8.6, MariaDB 10.11, ERP on, dollar base, markets in euro and yen, a local stand-in for Stripe.
 
 ## What was fixed?
