@@ -438,6 +438,8 @@
 - decisions-made-product-412.md: Decisions made, product part 412 (2026-12-27): the AI Chat is removed from the panel and the Workspace; the release does not wait for iyzico on a booking's deposit and a form's fee
 - decisions-made-product-413.md: Decisions made, product part 413 (2026-12-27): the site does not follow the model behind Pinegrap AI; its security test is run once, at set-up
 - decisions-made-product-414.md: Decisions made, product part 414 (2026-12-27): the Site keeper changes no order by itself; "Follow the orders" watches, tells and hands over
+- decisions-made-product-415.md: Decisions made, product part 415 (2026-12-28): a subscription skipped and changed, record likes now, a price per kilo and a Make entry start; one invoice for several orders after the cut
+- decisions-made-product-416.md: Decisions made, product part 416 (2026-12-28): five finds of the hunts ruled: a proof of a line given back, the bell of a proof answer, a withdrawal at a restore, an unpaid rest, tax by state
 - decisions-made-product-42.md: Decisions list, product part 42 (2026-11-10 on): one modern picker for a file or a page (no "Choose from File Manager" button), its screens, archived pages; the image editor's clip timeline and length
 - decisions-made-product-43.md: Decisions list, product part 43 (2026-11-11 on): classic styles sharing a CSS/JS set move as one "Legacy" design, its badge "Legacy" / "Eski", what follows the move (#8671)
 - decisions-made-product-44.md: Decisions list, product part 44 (2026-11-11 on): a muted, looping hero video may play by itself, with a pause button; a colour mode (light, dark, follow the system) for a whole design
@@ -542,6 +544,8 @@
 - decisions-made-schema-133.md: Decisions made, schema part 133 (2026-12-27): the Site keeper's tables, ws_site_keepers and ws_site_keeper_wakes, and what gets no table or column
 - decisions-made-schema-134.md: Decisions made, schema part 134 (2026-12-27): the Site keeper's three click counts are three new values of page_click_daily.kind, no table of their own
 - decisions-made-schema-135.md: Decisions made, schema part 135 (2026-12-28): a booking service gets an optional place, booking_services.place; a booking names it, else the organization address
+- decisions-made-schema-136.md: Decisions made, schema part 136 (2026-12-28): a subscription's own line, subscriptions.quantity and subscriptions.line_answers; the e-mail action subscription_updated
+- decisions-made-schema-137.md: Decisions made, schema part 137 (2026-12-28): a member's like on a record, the table record_likes (form_id, user_id), counted and not kept
 - decisions-made-schema-14.md: Decisions list, schema part 14 (2026-11-09 on): a bundle's own back order choice (bundle_backorder); the workflow table bin and row numbers; the team replies right; agent token counts and limit
 - decisions-made-schema-15.md: Decisions list, schema part 15 (2026-11-10 on): ws_messages.via_client_id, ws_ai_requests.claimed_device_id, the Workspace mail screen's columns and ws_mail_reads, the image editor's largest upload
 - decisions-made-schema-16.md: Decisions list, schema part 16 (2026-11-11 on): ws_mail_items.body_html, kind mailbox on ws_channels, ws_agents.seen_at, ws_checks.app_id, ws_ai_requests.held_until for the edit hold
