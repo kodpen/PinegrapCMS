@@ -467,7 +467,8 @@ function pg_privacy_names_left_html(array $left, array $scope, $role, array $not
 
     // Before it runs also what cannot be shown any more afterwards.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_vat_ids.php');
-    $unshown = $done ? '' : pg_privacy_vat_unshown_html($scope);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_open_books.php');
+    $unshown = $done ? '' : pg_privacy_vat_unshown_html($scope) . pg_privacy_open_books_html($scope);
 
     if (!$said) {
         return $unshown;

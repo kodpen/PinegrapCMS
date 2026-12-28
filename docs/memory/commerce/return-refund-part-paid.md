@@ -27,6 +27,12 @@ module: returns
 ## What do the order's screens say after such a refund?
 - Money went back only beyond the goods kept, so nothing is still to be paid: `pg_order_part_payment()` gives `left` 0. View Order and the orders list still read "Partially paid", and no sum is asked for on the panel, in print or on My Account.
 
-Tests: `tests/return_refund_part_paid_test.php`.
+## Can goods of a partly paid order be exchanged?
+- Yes, once more was received than the goods kept come to: only that part pays the new order (`orders.return_paid`), the rest is asked for on it. 2,000.00 with 1,700.00 received, 500.00 exchanged: 200.00 pays, 300.00 is left.
+- Such a return is finished with the exchange, though it paid less than the goods are worth (`pg_return_exchange_settled()`): what was never received is not owed back. Before, it stayed open with nothing left to do.
+- Received up to what is kept (1,500.00 or less there): refused, and the card names both amounts. Before, it said that the return had no money left to give.
+- Until the return invoice is issued the first order still asks for its 300.00 beside the new order's: issue the return invoice first.
+
+Tests: `tests/return_refund_part_paid_test.php`, `tests/return_exchange_card_test.php`.
 
 Related: docs/memory/commerce/counter-sale-returns.md, docs/memory/commerce/gift-card-part-owed.md, docs/memory/erp/erp-order-part-payment.md

@@ -128,7 +128,7 @@ function ws_keeper_runs_none_html()
  */
 function ws_keeper_run_woke($wake)
 {
-    $said = array('at' => lang('Woken at its time'), 'event' => lang('Woken by an event on the site'));
+    $said = array('at' => lang('Woken at its time'), 'event' => lang('Woken by an event on the site'), 'wake' => lang('Woken by a wake it had set itself'));
 
     return $said[explode(':', (string) $wake, 2)[0]] ?? '';
 }
@@ -148,7 +148,7 @@ function ws_keeper_run_record($viewer, $job)
 
     $id = (int) $job['id'];
     $items = ws_assist_api_items_as_read($viewer, (array) db_items("SELECT * FROM ws_assist_items WHERE job_id = '" . $id . "' ORDER BY position, id"));
-    $changes = array_merge((array) db_items("SELECT id, assist_job_id, record_type, record_id, status FROM ws_ai_changes WHERE assist_job_id = '" . $id . "' ORDER BY id"), ws_assist_design_rows(array($id)));
+    $changes = ws_assist_changes_weighed(array_merge((array) db_items("SELECT id, assist_job_id, record_type, record_id, status FROM ws_ai_changes WHERE assist_job_id = '" . $id . "' ORDER BY id"), ws_assist_design_rows(array($id))));
     $reader = ws_assist_record_reader($viewer, $job, true);
     $reader['sees'] = ws_assist_record_kinds($viewer);
     $reader['closed'] = ws_assist_card_closed($viewer, $job, array_merge($items, $changes));
@@ -189,6 +189,25 @@ function ws_keeper_run_undone($viewer, $keeper, $job_id)
 }
 
 /**
+ * Did the run ask for something its permission does not hold? Words taken
+ * out of its report and a change that rested on nothing it read are refused
+ * too, and a wider permission would not help them. Pure.
+ *
+ * @param array $lines ws_assist_log_lines()
+ * @return bool
+ */
+function ws_keeper_run_wanted_more($lines)
+{
+    foreach ($lines as $line) {
+        if (((string) $line['kind'] === 'refused') && !in_array((string) ($line['values']['why'] ?? ''), array('unsaid', 'unread'), true)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
  * A run as it opens.
  *
  * @param array $viewer
@@ -205,7 +224,7 @@ function ws_keeper_run_html($viewer, $keeper, $job, $offered)
     $summary = $shown['told'] ? trim((string) $job['summary']) : '';
     $id = 'ws-keeper-why-' . (int) $job['id'];
     $kicker = implode(' · ', array_filter(array(ws_keeper_run_woke((string) ($config['keeper_run']['wake'] ?? '')), lang(array('string' => 'Run number {var:1}', 'vars' => (int) $job['run_id']))), 'strlen'));
-    $refused = in_array('refused', array_column($shown['record']['lines'], 'kind'), true);
+    $refused = ws_keeper_run_wanted_more(ws_assist_log_lines((string) $job['log']));
 
     return (isset($cut['looked']) ? '<div class="alert theme-warning small py-3 mb-0">' . h($shown['told'] ? ws_keeper_cut_said($cut) : ws_assist_card_stop_reason(array(array('kind' => 'stopped', 'values' => $cut)))) . '</div>' : '')
         . (($summary !== '') ? '<div><div class="pg-group-label mb-3">' . h(lang('What it wrote at its end')) . '</div><div class="ws-keeper-run-words">' . nl2br(h($summary)) . '</div>'

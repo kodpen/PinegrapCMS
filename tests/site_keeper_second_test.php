@@ -103,7 +103,7 @@ function site_keeper_second_test_why($world, $id = 9)
 	\PgKeeperSecondTest\S::$w = $world + array('mailed' => false, 'needed' => true, 'checker' => 'ai', 'seen' => array('ok' => true), 'stopped' => '', 'until' => 0, 'night' => null, 'act' => array('page_publish', 'update'));
 	$job = array('assistant' => 'ai', 'config' => json_encode(array('second_seen' => array(9 => \PgKeeperSecondTest\S::$w['seen']))));
 
-	return \PgKeeperSecondTest\ws_keeper_held_why($job, array('id' => $id) + site_keeper_second_test_change(\PgKeeperSecondTest\S::$w['act'][0], array('publish' => 1, 'complete' => true), \PgKeeperSecondTest\S::$w['act'][1]), array(), 1000);
+	return \PgKeeperSecondTest\ws_keeper_held_why($job, array('id' => $id) + site_keeper_second_test_change(\PgKeeperSecondTest\S::$w['act'][0], (array('form' => array('complete' => true), 'order' => array())[\PgKeeperSecondTest\S::$w['act'][0]] ?? array('publish' => 1, 'complete' => true)), \PgKeeperSecondTest\S::$w['act'][1]), array(), 1000);
 }
 
 function test_site_keeper_second_fails_closed()
@@ -158,8 +158,8 @@ function test_site_keeper_second_what_the_quiet_hours_hold()
 {
 	$act = function ($type, $action = 'update', $fields = array('title' => 'x')) { return ws_keeper_held_act(site_keeper_second_test_change($type, $fields, $action)); };
 
-	pg_assert_same(array('publish', 'publish', 'publish', '', '', 'customer_mail', ''), array($act('page_publish'), $act('record_new', 'create'), $act('page_new', 'create', array('publish' => 1)),
-		$act('page_new', 'create', array('publish' => 0)), $act('page_text'), $act('order', 'ship'), $act('stock')));
+	pg_assert_same(array('publish', '', '', '', '', 'customer_mail', ''), array($act('page_publish'), $act('record_new', 'create'), $act('page_new', 'create', array('publish' => 1)),
+		$act('page_new', 'create', array('publish' => 0)), $act('page_text'), $act('order', 'ship'), $act('stock')), 'a new page is a draft whatever it asks: its publication is a change of its own');
 
 	// No area of a duty holds an act that mails a customer; the step that
 	// brings one looks at this rule first.
@@ -176,10 +176,14 @@ function test_site_keeper_second_a_duty_may_publish_in_the_quiet_hours()
 		return site_keeper_second_test_why(array('until' => 2000, 'act' => array($type, $action), 'night' => $duty, 'seen' => $seen));
 	};
 
-	foreach (array(array('page_publish', 'update'), array('form', 'update'), array('record_new', 'create'), array('page_new', 'create')) as $act) {
+	foreach (array(array('page_publish', 'update'), array('form', 'update')) as $act) {
 		pg_assert_same('quiet', $why($act[0], $act[1], array('at_night' => false)), $act[0] . ' waits');
 		pg_assert_same('quiet', $why($act[0], $act[1], null), $act[0] . ' of a duty that is gone');
 		pg_assert_same('', $why($act[0], $act[1], array('at_night' => true)), $act[0] . ' by the right');
+	}
+
+	foreach (array('record_new', 'page_new') as $draft) {
+		pg_assert_same('', $why($draft, 'create', null), $draft . ' is a draft and never waits');
 	}
 
 	pg_assert_same('quiet', $why('order', 'ship', array('at_night' => true)), 'never a mail to a customer');
@@ -238,9 +242,10 @@ function ws_ai_viewer() { return array('id' => 900); }
 function ws_assist_item_type($type) { return $type; }
 function ws_assist_apply_at_once($job, $actor, $change) { $GLOBALS['written'][] = array((int) $change['id'], ws_keeper_held_now()); $GLOBALS['as'][] = $GLOBALS['hand'] ?? 'none'; if ($GLOBALS['fail']) { throw new RuntimeException('x'); } return true; }
 function ws_assist_job_settle($id) { $GLOBALS['settled'][] = $id; }
+$updating = false; function ws_keeper_updating() { return $GLOBALS['updating']; }
 foreach (array('ws_keeper_mails_customer', 'ws_keeper_mailed_already') as $name) { eval(pg_test_function_text('includes/workspace/site_keeper_second.php', $name)); }
 eval(preg_replace('/^require_once\(.*$/m', '', substr((string) file_get_contents($pg_dir . '/includes/workspace/site_keeper_model.php'), 5)));
-eval(str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_apply.php');", '', substr((string) file_get_contents($pg_dir . '/includes/workspace/site_keeper_held.php'), 5)));
+eval(str_replace(array("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_apply.php');", "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_guards.php');"), '', substr((string) file_get_contents($pg_dir . '/includes/workspace/site_keeper_held.php'), 5)));
 $out = array();
 PHP
 		. "\n" . $script . "\n" . 'echo json_encode($out);');
@@ -272,12 +277,12 @@ function test_site_keeper_second_held_changes_are_written_once()
 {
 	$out = site_keeper_second_test_run('
 		foreach (array(1, 2, 3) as $id) { change($id, array("status" => ($id === 3) ? "rejected" : "pending")); ws_keeper_hold($id, ($id === 2) ? 200 : 100); }
-		$out[] = array(ws_keeper_held_apply(99), $written); $out[] = array(ws_keeper_held_apply(100), $written, array_keys(ws_keeper_held()["held"]), $settled, ws_keeper_held_now());
+		$updating = true; $out[] = array(ws_keeper_held_apply(100), $written, count(ws_keeper_held()["held"])); $updating = false; $out[] = array(ws_keeper_held_apply(99), $written); $out[] = array(ws_keeper_held_apply(100), $written, array_keys(ws_keeper_held()["held"]), $settled, ws_keeper_held_now());
 		$out[] = ws_keeper_held_apply(100); $status = "done"; $out[] = array(ws_keeper_held_apply(200), ws_keeper_held()["held"]);
 		change(4); ws_keeper_hold(4, 1); $status = "waiting"; $fail = true; try { ws_keeper_held_apply(5); } catch (RuntimeException $e) {} $out[] = array(ws_keeper_held_now(), ws_keeper_held()["held"]);');
 
 	if ($out !== null) {
-		pg_assert_same(array(array(0, array()), array(1, array(array(1, 1)), array(2), array(1), 0), 0, array(0, array()), array(0, array())), $out);
+		pg_assert_same(array(array(0, array(), 3), array(0, array()), array(1, array(array(1, 1)), array(2), array(1), 0), 0, array(0, array()), array(0, array())), $out);
 	}
 }
 

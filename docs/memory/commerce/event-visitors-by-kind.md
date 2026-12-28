@@ -5,7 +5,7 @@ module: event_visitors
 ---
 
 ## What does Visitors by kind show?
-- `event_visitors.php` (Calendars menu, while Tickets is on): a month, all events or one, a row a kind with "Pieces sold", "Refunded", "People checked in". "Export" gives the same by event and kind as CSV. Before, the door's list gave one date at a time and no kind.
+- `event_visitors.php` (Calendars menu, while Tickets is on): a month, all events or one, a row a kind with "Pieces sold", "Refunded", "People checked in". "Export" gives the same by event and kind as CSV. The door's list gives one date at a time.
 - The API and MCP: `GET /calendars/visitors` (`month`, `event_id`; scope `orders:read`, as an event's tickets). One function reads both: `pg_event_visitors_read()`.
 
 ## Which month does a piece count in?
@@ -22,6 +22,10 @@ module: event_visitors
 
 ## How many queries?
 - One each for the events, the sold pieces, the check-ins and the kinds, whatever the number of events; an order with a refund by lines adds the read of its note.
+
+## How are two events of one name told apart?
+- `pg_event_visitors_labels()`: a name that repeats gets the hour the event starts at, then its first date where the hour is the same, then its number; one that stands alone stays as it is. In the event picker and the CSV; the API keeps `event_name` plain beside `event_id`.
+- A repeating event has one hour a day, so a film shown twice a day is two events with one name; before (#22781) the picker and the CSV showed two equal rows.
 
 Tests: `tests/event_visitors_test.php`.
 

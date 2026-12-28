@@ -99,30 +99,33 @@ function ws_keeper_screen_html($viewer, $step, $run = 0)
     $said = ($proposed && ($proposed['at'] >= (int) ($question['created_at'] ?? 0))) ? '' : $said;
     $facts += (ws_keeper_question_waits($question, time()) || ($said !== '')) ? array('asked' => ($said === '')) : array();
     $view = ws_keeper_screen_view($facts, $keeper, $step);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_left.php');
+    // What a removed one left is read anywhere, but for the set-up's steps.
+    $left = in_array($view, array('closed', 'offer', 'empty', 'allowed'), true) ? ws_keeper_left_html(ws_keeper_removed_list($viewer, time())) : '';
 
     switch ($view) {
         case 'update':
             return ws_keeper_screen_note_html('bi-database', h(lang('The database has to be updated first.')));
 
         case 'closed':
-            return ws_keeper_screen_note_html('bi-house-check', h(lang('The Site keeper is not open on this site yet.')));
+            return ws_keeper_screen_note_html('bi-house-check', h(lang('The Site keeper is not open on this site yet.'))) . $left;
 
         case 'offer':
-            return ws_keeper_screen_note_html('bi-house-check', ws_site_keeper_sentence_html(false));
+            return ws_keeper_screen_note_html('bi-house-check', ws_site_keeper_sentence_html(false)) . $left;
 
         case 'waiting':
             return ws_keeper_screen_waiting_html($question);
 
         case 'empty':
             return ws_keeper_screen_note_html('bi-house-check', ws_site_keeper_sentence_html(true) . ' ' . h(lang('It does only what you allowed, and you can stop it at any time.')),
-                '<a class="pg-button pg-button-fill" href="site_keeper.php?step=1">' . h(lang('Set up the site keeper')) . '</a>');
+                '<a class="pg-button pg-button-fill" href="site_keeper.php?step=1">' . h(lang('Set up the site keeper')) . '</a>') . $left;
 
         case 'allowed':
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_running.php');
 
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_worth.php');
 
-            return ws_keeper_worth_around(ws_keeper_running_html($viewer, $keeper, time(), $run), ws_keeper_worth_nothing($keeper, PG_SITE_KEEPER_ID, time()));
+            return ws_keeper_worth_around(ws_keeper_running_html($viewer, $keeper, time(), $run), ws_keeper_worth_nothing($keeper, PG_SITE_KEEPER_ID, time())) . $left;
     }
 
     return pg_fields_script() . ws_keeper_setup_html($viewer, $keeper, (int) $view, isset($facts['asked']) ? $question : null, $said);
@@ -169,7 +172,7 @@ function ws_keeper_screen_waiting_html($question)
 function ws_keeper_screen_actions()
 {
     return array('ws_site_keeper_ask', 'ws_site_keeper_assistants', 'ws_site_keeper_allow', 'ws_site_keeper_question',
-        'ws_site_keeper_state', 'ws_site_keeper_trial_end', 'ws_site_keeper_share', 'ws_site_keeper_duty_pause', 'ws_site_keeper_duty_resume', 'ws_site_keeper_duty_remove', 'ws_site_keeper_remove', 'ws_site_keeper_report', 'ws_site_keeper_test_mail', 'ws_site_keeper_note_delete', 'ws_site_keeper_note_back', 'ws_site_keeper_runs', 'ws_site_keeper_run', 'ws_site_keeper_run_undo', 'ws_site_keeper_run_why');
+        'ws_site_keeper_state', 'ws_site_keeper_trial_end', 'ws_site_keeper_share', 'ws_site_keeper_duty_pause', 'ws_site_keeper_duty_resume', 'ws_site_keeper_duty_remove', 'ws_site_keeper_remove', 'ws_site_keeper_report', 'ws_site_keeper_test_mail', 'ws_site_keeper_note_delete', 'ws_site_keeper_note_back', 'ws_site_keeper_runs', 'ws_site_keeper_run', 'ws_site_keeper_run_undo', 'ws_site_keeper_run_why', 'ws_site_keeper_wake_remove', 'ws_site_keeper_left', 'ws_site_keeper_left_runs', 'ws_site_keeper_left_file', 'ws_site_keeper_left_keep');
 }
 
 /**
@@ -252,6 +255,15 @@ function ws_keeper_screen_ask($viewer, $address, $request, $now)
 
     if ($refused !== '') {
         return ws_action_error($refused);
+    }
+
+    // An address nobody can read is told of, never left out in silence.
+    foreach (is_array($request['duties'] ?? null) ? $request['duties'] : array() as $duty) {
+        foreach ((is_array($duty) && is_array($duty['sources'] ?? null)) ? $duty['sources'] : array() as $url) {
+            if (ws_assist_outside_address($url) === '') {
+                return ws_action_error(lang(array('string' => '“{var:1}” is no web address. Write it as https://example.com/news.', 'vars' => is_string($url) ? mb_substr($url, 0, 100) : '')));
+            }
+        }
     }
 
     // Both empty is none; not sent is not changed.

@@ -137,7 +137,7 @@ function ws_ai_request_row($id) { return db_item("SELECT * FROM ws_ai_requests W
 function ws_ai_loop_sentence($which) { return 'sentence ' . $which; }
 function ws_ai_start($row) { return array('ok' => true, 'error' => '', 'state' => array('messages' => array(array('role' => 'user', 'content' => 'Ask')))); }
 function ws_ai_model() { return 'stand-in'; }
-function ws_ai_tools_offered($row, $state) { return array(); }
+if (!function_exists('ws_ai_tools_offered')) { function ws_ai_tools_offered($row, $state) { return array(); } }
 function ws_ai_step_room($state, $tools) { return 100; }
 function ws_ai_answer_rest_told($tools) { return $tools; }
 function ws_ai_answer_shaped($name, $args, $data) { return $data; }
@@ -189,6 +189,10 @@ function ws_ai_permission_tool_run($row, &$state, $name, $args)
 		outside($GLOBALS['after_tool'][$n] ?? '');
 		return array('start' => $n);
 	}
+	if ($name === 'page_set') {
+		$state['proposals']['pages'][] = array('page_id' => 7);
+		return array('changed' => 1);
+	}
 	$asker = ws_ai_viewer((int) $row['requested_by']);
 	$note = ws_note(20);
 	$GLOBALS['log'][] = $name . ' ' . $n . ':' . ($asker ? 'person' : '') . (($asker && ws_can_read_channel($asker, ws_channel(10))) ? ' channel' : '')
@@ -230,12 +234,13 @@ function ws_flow_step_reads($step, $as)
 }
 function ws_flow_step_run($step) { ws_flow_step_reads($step, 'box'); }
 function ws_flow_step_recheck($step) { ws_flow_step_reads($step, 'look'); return true; }
-function ws_ai_finish_answer($row, $state, $text, $steps, $content = '', $id = '', $said = null)
+// Unless the scenario brings the real one (workspace_request_steps_pair_run()).
+if (!function_exists('ws_ai_finish_answer')) { function ws_ai_finish_answer($row, $state, $text, $steps, $content = '', $id = '', $said = null)
 {
 	$GLOBALS['log'][] = 'answered';
 	db("UPDATE ws_ai_requests SET status = 'answered' WHERE id = " . $row['id'] . " AND status = 'running'");
 	return 'done';
-}
+} }
 function ws_model_test_passed($assistant, $part = '') { return (int) db_value("SELECT COUNT(*) FROM ws_model_tests" . (($assistant !== '') ? " WHERE assistant = '" . e($assistant) . "'" : '')) > 0; }
 function ws_ai_test_site($row = array(), $set = null) { return false; }
 function ws_model_agent_row($id) { return db_item("SELECT * FROM ws_agents WHERE id = " . (int) $id); }
@@ -824,6 +829,7 @@ function ws_change_types() { return array('note' => array('label' => 'Note', 'ri
 function ws_change_new_cards($rows) { return array('rows' => $rows, 'named' => array()); }
 function ws_ai_mk_is($spec) { return false; }
 function ws_ai_money_card($type, $fields) { return $fields; }
+function ws_ai_money_card_value($value) { $value = is_array($value) ? ($value["to"] ?? $value) : $value; return is_scalar($value) ? (string) $value : (string) json_encode($value); }
 function ws_ai_bk_scopes() { return array(); }
 function ws_ai_dk_card($row) { return array('rows' => array(), 'action' => '', 'note' => ''); }
 function ws_ai_bk_card($row) { return array('rows' => array(), 'warning' => ''); }
@@ -845,6 +851,8 @@ function ws_ai_tw_warning() { return ''; }
 function ws_ai_setting_renamed() { return ''; }
 function ws_change_decision_numbered() { return true; }
 function ws_change_cards_told($rows, $out) { return $out; }
+function ws_change_gone_told($gone, $out) { return $out; }
+function ws_change_binned_told($said, $out) { return $out; }
 function ws_after_look_told($viewer_id, $rows, $out) { return $out; }
 function ws_api_change_fields_present($row, $action, $entry) { return $entry['fields']; }
 function ws_note_lock_name($viewer, $note) { return $note['title']; }
@@ -855,7 +863,7 @@ function ws_ai_card_view($handle, $kind, $title, $state, $text, $rows) { return 
 foreach ($called as $name) { if (!function_exists($name) && !preg_match('/^function ' . $name . '\(/m', $own)) { eval('function ' . $name . '() { return null; }'); } }
 eval($own);
 outside('INSERT INTO ws_note_shares (note_id, user_id) VALUES (20, 5)');
-outside("CREATE TABLE ws_ai_changes (id INT, request_id INT DEFAULT 0, channel_id INT DEFAULT 11, message_id INT DEFAULT 61, requested_by INT, record_type TEXT DEFAULT 'note', action TEXT DEFAULT 'update', record_id INT, fields TEXT, reason TEXT DEFAULT 'Reasonwords', snapshot TEXT DEFAULT '', status TEXT DEFAULT 'failed', error TEXT DEFAULT 'Refusalwords', decided_by INT DEFAULT 0, decided_at INT DEFAULT 0, decision_message_id INT DEFAULT 0, created_at INT DEFAULT 0, task_id INT DEFAULT 0, assist_job_id INT DEFAULT 0)");
+outside("CREATE TABLE ws_ai_changes (id INT, undone_at INT DEFAULT 0, request_id INT DEFAULT 0, channel_id INT DEFAULT 11, message_id INT DEFAULT 61, requested_by INT, record_type TEXT DEFAULT 'note', action TEXT DEFAULT 'update', record_id INT, fields TEXT, reason TEXT DEFAULT 'Reasonwords', chain_position INT DEFAULT 0, snapshot TEXT DEFAULT '', status TEXT DEFAULT 'failed', error TEXT DEFAULT 'Refusalwords', decided_by INT DEFAULT 0, decided_at INT DEFAULT 0, decision_message_id INT DEFAULT 0, created_at INT DEFAULT 0, task_id INT DEFAULT 0, assist_job_id INT DEFAULT 0)");
 outside('INSERT INTO ws_ai_changes (id, requested_by, record_id, fields) VALUES (1, 5, 20, \'[{"name":"title","from":"Oldwords","to":"Newwords"}]\'), (2, 5, 0, \'[{"name":"title","from":null,"to":"Madewords"}]\')');
 $read = function () {
 	$out = array();
@@ -1213,4 +1221,181 @@ PHP
 	pg_assert_contains('Answer in Turkish.', $run['told'][1]);
 	pg_assert_same(1, substr_count($run['told'][1], 'The prices go in.'), 'the short answer is told once');
 	pg_assert_false(strpos($run['told'][0], '<<<answered at once>>>') === false, 'as data');
+}
+
+/**
+ * The lines above in the Studio's Assistant tab, with the answer written by
+ * the loop's own functions: what the person reads is in $delivered.
+ *
+ * @param string $scenario
+ * @return array|null
+ */
+function workspace_request_steps_pair_run($scenario)
+{
+	$sources = '';
+
+	foreach (array('ws_ai_finish_answer', 'ws_ai_final', 'ws_ai_proposed_words', 'ws_ai_claims_done', 'ws_ai_quota_close') as $name) {
+		$sources .= pg_test_function_source($name, 'includes/workspace/ai.php') . "\n";
+	}
+
+	return workspace_request_steps_added_run($sources . <<<'PHP'
+$delivered = array();
+function ws_ai_deliver($row, $text, $proposals)
+{
+	$GLOBALS['delivered'][] = $text;
+	db("UPDATE ws_ai_requests SET status = 'answered' WHERE id = " . $row['id']);
+	return array('ok' => true);
+}
+function ws_ai_new_settle($row, $state) { return array('proposals' => (array) ($state['proposals'] ?? array()), 'left' => array()); }
+function ws_ai_new_settles($row) { return false; }
+function ws_ai_new_final_told($settled, $refused) { return ''; }
+function ws_ai_new_agreed($row, $state, $text, $said = null, $settled = null) { return array('text' => $text, 'proposals' => (array) ($state['proposals'] ?? array())); }
+function ws_ai_strip_text_calls($text) { return $text; }
+function ws_ai_written_answer($state) { return ''; }
+function ws_ai_proposed_line($state) { return 'The change waits below.'; }
+function ws_ai_asks_for_task($state) { return false; }
+function ws_ai_only_drafts($state) { return false; }
+// The answer tool of the Studio, as ws_ai_tools() makes it.
+function ws_ai_tools_offered($row, $state) { return array(array('type' => 'function', 'function' => array('name' => 'answer', 'description' => 'Say what you propose.', 'parameters' => array('type' => 'object', 'properties' => (object) array('text' => array('type' => 'string', 'description' => 'One or two plain sentences on what the proposal changes.')), 'required' => array('text'))))); }
+function studio($asked) { db("UPDATE ws_ai_requests SET ai_state = '" . e(json_encode(array('messages' => array(array('role' => 'user', 'content' => $asked)), 'request' => $asked, 'design' => 1, 'design_page' => 7))) . "', mcp_server_id = 0 WHERE id = 1"); }
+function says($text, $more = array()) { return array('finish' => 'stop', 'calls' => array(array('answer', json_encode(array('text' => $text) + $more)))); }
+function change($text = '', $more = array()) { return array('finish' => 'stop', 'calls' => array_merge(array(array('page_set', '{}')), ($text !== '') ? array(array('answer', json_encode(array('text' => $text) + $more))) : array())); }
+function to_the_end() { for ($i = 0; ($i < 12) && (step() === 'step'); $i++) {} }
+function answer_tool($n) { return json_encode($GLOBALS['payloads'][$n]['tools'][0]['function']); }
+PHP
+	. "\n" . $scenario);
+}
+
+// Asked in the Studio, answered, sent back as it proposes nothing, and a
+// second question comes: what was written for the first is still read.
+function test_workspace_request_steps_two_questions_of_the_studio_are_both_answered()
+{
+	$run = workspace_request_steps_pair_run(<<<'PHP'
+$out = array();
+$first = 'The page has a header, a gallery and a contact form.';
+$tell = function ($second, $more = '') use (&$out, &$delivered, $first) {
+	global $model, $calls, $payloads, $pdo;
+	$pdo->beginTransaction();
+	$delivered = array(); $payloads = array(); $calls = 0;
+	studio('Tell the sections of this page.');
+	$model = array_merge(array(says($first)), $second);
+	step();
+	line(63, 'How many buttons are on this page?'); hold(array(63));
+	if ($more !== '') { step(); line(64, $more); hold(array(64)); }
+	to_the_end();
+	$out[] = array('said' => $delivered, 'told' => told(2), 'tool' => array(answer_tool(1), answer_tool(2)), 'calls' => $calls, 'marks' => entries());
+	array_map('unlink', glob($GLOBALS['dir'] . '/*'));
+	$pdo->rollBack();
+};
+$tell(array(says('Three buttons.', array('before' => 'keep'))));
+$tell(array(says('Three buttons.')));
+$tell(array('Three buttons.'));
+$tell(array(says('A header, a gallery and a contact form are on the page; it has three buttons.', array('before' => 'keep'))));
+$tell(array(says('Header, gallery, contact form, in short. Three buttons.', array('before' => 'replaced'))));
+$tell(array(change(), says('The heading is larger now.', array('before' => 'keep'))));
+$tell(array(array('read'), says('Three buttons, two links.', array('before' => 'keep'))), 'And how many links?');
+echo json_encode($out);
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	$first = 'The page has a header, a gallery and a contact form.';
+
+	foreach (array(0 => 'kept as the tool says', 1 => 'kept where it says nothing', 2 => 'kept before words without the tool') as $n => $about) {
+		pg_assert_same(array($first . "\n\nThree buttons."), $run[$n]['said'], $about);
+		pg_assert_same(2, $run[$n]['calls'], 'no call more than before');
+	}
+
+	pg_assert_same(array('A header, a gallery and a contact form are on the page; it has three buttons.'), $run[3]['said'], 'not twice where the new words say it');
+	pg_assert_same(array('Header, gallery, contact form, in short. Three buttons.'), $run[4]['said'], 'left out where the assistant says the new words take their place');
+	pg_assert_contains($first, $run[5]['said'][0], 'beside a change asked for by the line');
+	pg_assert_contains('The heading is larger now.', $run[5]['said'][0]);
+	pg_assert_same(array($first . "\n\nThree buttons, two links."), $run[6]['said'], 'after two lines');
+	pg_assert_same(array('63' => 'taken', '64' => 'taken'), $run[6]['marks']);
+
+	pg_assert_contains('Nothing was proposed', $run[0]['told'], 'the answer was sent back');
+	pg_assert_contains('asked before still has to be answered', $run[0]['told']);
+	pg_assert_same(false, strpos($run[0]['tool'][0], '"before"'), 'the tool is as it was where no line came');
+	pg_assert_contains('One or two plain sentences', $run[0]['tool'][0]);
+	pg_assert_contains('"required":["text","before"]', $run[0]['tool'][1]);
+	pg_assert_same(false, strpos($run[0]['tool'][1], 'One or two plain sentences on what'), 'room for every question');
+}
+
+// A change first, a question second: the short answer that says the change is
+// done is put right without losing what it says of the question.
+function test_workspace_request_steps_a_question_after_a_change_keeps_its_answer()
+{
+	$run = workspace_request_steps_pair_run(<<<'PHP'
+$out = array();
+foreach (array(true, false) as $with) {
+	$pdo->beginTransaction();
+	$delivered = array(); $calls = 0;
+	studio('Make the heading larger.');
+	$model = array(change(), says('I changed the heading. Three buttons are on the page.'));
+	step();
+	if ($with) { line(63, 'How many buttons are on this page?'); hold(array(63)); }
+	to_the_end();
+	$out[] = array('said' => $delivered, 'told' => told(2), 'tool' => answer_tool(2));
+	array_map('unlink', glob($dir . '/*'));
+	$pdo->rollBack();
+}
+// Sent back for saying that it is done, with nothing proposed: not kept.
+studio('Make the heading larger.');
+$delivered = array(); $calls = 0;
+$model = array(says('I changed the heading.'), change('The heading is larger. Three buttons.'));
+step();
+line(63, 'How many buttons are on this page?'); hold(array(63));
+to_the_end();
+$out[] = array('said' => $delivered, 'told' => told(2), 'tool' => answer_tool(2));
+echo json_encode($out);
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_contains('Three buttons are on the page.', $run[0]['said'][0]);
+	pg_assert_contains('Nothing is changed until you press', $run[0]['said'][0], 'and the change is said to wait');
+	pg_assert_same(array('The change waits below.'), $run[1]['said'], 'without a line as before');
+	pg_assert_same(false, strpos($run[0]['tool'], '"before"'), 'nothing was held back');
+	pg_assert_contains('every question', $run[0]['tool']);
+	pg_assert_same(false, strpos($run[2]['said'][0], 'I changed the heading.'), 'words that were not true are not kept');
+	pg_assert_contains('Nothing was proposed', $run[2]['told'], 'the change is still asked for');
+	pg_assert_contains('Three buttons.', $run[2]['said'][0]);
+}
+
+// The last step takes no line in: the line is left to be asked on its own,
+// and what was held back is in the answer it writes in words.
+function test_workspace_request_steps_a_line_in_the_last_step_leaves_the_first_answer()
+{
+	$run = workspace_request_steps_pair_run(<<<'PHP'
+studio('Tell the sections of this page.');
+$model = array(says('A header, a gallery and a contact form.'), array('read'), array('read'), array('read'), array('read'), array('read'), array('read'), 'Three buttons.');
+step();
+line(63, 'How many buttons are on this page?'); hold(array(63));
+for ($i = 0; $i < 6; $i++) { step(); }
+line(64, 'And how many links?'); hold(array(64));
+$before = $calls;
+to_the_end();
+$out = array('before' => $before, 'said' => $delivered, 'marks' => entries());
+// The allowance ends while the words are held back: they are the answer.
+$pdo->exec("UPDATE ws_ai_requests SET status = 'running' WHERE id = 1");
+$delivered = array();
+foreach (array(array('answer_held' => 'Held.'), array('answer_before' => 'Before.')) as $state) { ws_ai_quota_close(array('ai_state' => json_encode($state)) + db_item("SELECT * FROM ws_ai_requests WHERE id = 1"), 'Spent.'); }
+echo json_encode($out + array('spent' => $delivered));
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(7, $run['before'], 'one step is left');
+	pg_assert_same(array("A header, a gallery and a contact form.\n\nThree buttons."), $run['said']);
+	pg_assert_same(array('63' => 'taken', '64' => ''), $run['marks'], 'the last line waits to be asked on its own');
+	pg_assert_same(array('Held.', 'Before.'), $run['spent']);
 }

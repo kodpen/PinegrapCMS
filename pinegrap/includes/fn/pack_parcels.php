@@ -397,7 +397,7 @@ function pg_pack_parcels($ship_to_id)
         }
     }
 
-    foreach (pg_pick_pack_bundle_components(array_keys($lines)) as $id => $components) {
+    foreach (pg_pick_pack_goods(pg_pick_pack_bundle_components(array_keys($lines))) as $id => $components) {
         $parts[$id] = array();
 
         foreach ($components as $part) {

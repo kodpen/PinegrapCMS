@@ -445,3 +445,111 @@ JS
 	pg_assert_same(1, $out['later']);
 	pg_assert_same(1, $out['over']);
 }
+
+// A step whose record is gone is off and is left out by the press; the
+// others are still applied.
+function test_assistant_chain_card_a_step_whose_record_is_gone()
+{
+	$out = assistant_chain_card_test_page(array(pg_test_chain_card(array(), 'waiting', array(2 => array('gone' => true, 'warning' => 'The record is gone.')))), <<<'JS'
+var node = window.pgAssistantChain.card(cards[0], given);
+out.words = words(node);
+out.ticks = ticks(node).map(function (one) { return [!!one.checked, !!one.disabled]; });
+out.text = node.textContent;
+JS
+	);
+
+	if ($out !== null) {
+		pg_assert_same(array('Apply 1 step', 'Dismiss'), $out['words']);
+		pg_assert_same(array(array(true, false), array(false, true)), $out['ticks']);
+		pg_assert_contains('The record is gone.', $out['text']);
+	}
+}
+
+// The press starts at the first step that can still run; with none left only
+// Dismiss is offered.
+function test_assistant_chain_card_stands_at_the_first_step_that_can_run()
+{
+	$ran = assistant_chain_card_test_scene('
+propose(array(array("type" => "order", "id" => 7, "fields" => array("title" => "B")), array("type" => "visit", "action" => "create", "fields" => array("title" => "V", "order" => 7))));
+$cards = $GLOBALS["cards"];
+$told = function ($gone) use ($cards) {
+	return ws_change_chain_card($GLOBALS["reader"], 1, array_map(function ($entry) use ($gone) {
+		return in_array($entry["id"], $gone, true) ? array("record_gone" => true, "chain" => array_diff_key($entry["chain"], array("may" => 1))) + $entry : $entry;
+	}, $cards(array(9))[9]));
+};
+return array($told(array(1)), $told(array(1, 2)));');
+
+	if ($ran !== null) {
+		list($one, $both) = $ran['out'];
+		pg_assert_same(array(true, array(true, false)), array($one['can_apply'], array_column($one['steps'], 'gone')));
+		pg_assert_same('The record is gone.', $one['steps'][0]['warning']);
+		pg_assert_same(array(false, true), array($both['can_apply'], $both['can_leave']));
+	}
+}
+
+// A tick the step needs answers its own sentence: beside another one it is
+// asked again. A switch stays as it was set.
+function test_assistant_chain_card_asks_a_tick_again_beside_other_words()
+{
+	$choices = function ($off) {
+		return array(1 => array('choices' => array(
+			array('key' => 'sure', 'form' => 'tick', 'label' => 'I counted it', 'off' => $off, 'on' => 'n'),
+			array('key' => 'tell', 'form' => 'switch', 'label' => 'Tell them', 'off' => $off, 'on' => 'n'),
+		)));
+	};
+	$out = assistant_chain_card_test_page(array(
+		pg_test_chain_card(array(), 'waiting', $choices('3 go back')),
+		pg_test_chain_card(array(), 'waiting', $choices('3 go back')),
+		pg_test_chain_card(array(), 'waiting', $choices('5 go back')),
+	), <<<'JS'
+var boxes = function (node) { return node.all().filter(function (one) { return one.className === "pg-switch" || one.required; }); };
+var on = function (node) { return boxes(node).map(function (one) { return one.checked; }); };
+var node = window.pgAssistantChain.card(cards[0], given);
+boxes(node).forEach(function (box) { set(box, true); });
+node.isConnected = false;
+node = window.pgAssistantChain.card(cards[1], given);
+out.same = on(node);
+node.isConnected = false;
+node = window.pgAssistantChain.card(cards[2], given);
+out.other = on(node);
+press(node, "Apply 2 steps");
+await settle();
+out.held = [asked, sent.length];
+JS
+	);
+
+	if ($out !== null) {
+		pg_assert_same(array(true, true), $out['same'], 'drawn again as it was');
+		pg_assert_same(array(false, true), $out['other']);
+		pg_assert_same(array(array('missing'), 0), $out['held']);
+	}
+}
+
+// The same card in the column and in the talk: what is set in one is set in
+// the other, and either can be pressed.
+function test_assistant_chain_card_in_two_places_is_set_in_both()
+{
+	$card = pg_test_chain_card(array(), 'waiting', array(1 => array('choices' => array(
+		array('key' => 'sure', 'form' => 'tick', 'label' => 'I counted it', 'off' => 'o', 'on' => 'n'),
+		array('key' => 'mail', 'form' => 'text', 'label' => 'To', 'off' => '', 'on' => 'Sent to', 'value' => 'a@example.com'),
+	))));
+	$out = assistant_chain_card_test_page(array($card, $card), <<<'JS'
+var boxes = function (node) { return node.all().filter(function (one) { return one.required; }); };
+var first = window.pgAssistantChain.card(cards[0], given);
+var second = window.pgAssistantChain.card(cards[1], given);
+set(boxes(first)[0], true);
+boxes(first)[1].value = "b@example.com";
+boxes(first)[1].on.input({});
+out.second = [boxes(second)[0].checked, boxes(second)[1].value];
+answers = [function () { return null; }];
+press(first, "Apply 2 steps");
+await settle();
+out.sent = [asked, sent];
+JS
+	);
+
+	if ($out !== null) {
+		pg_assert_same(array(true, 'b@example.com'), $out['second']);
+		pg_assert_same(array(array(), array(array('step', 1, 'sure,mail=b@example.com'))), $out['sent']);
+	}
+}

@@ -773,6 +773,7 @@ function ws_assist_fn_tool_run($row, &$state, $args)
     // A turn of a list works on its record in hand; the new form is the
     // turn's own while it is proposed.
     $record = $state['record'] ?? null;
+    $earlier = $state;
     $out = null;
 
     foreach ($calls as $call) {
@@ -787,6 +788,8 @@ function ws_assist_fn_tool_run($row, &$state, $args)
         }
 
         if (!empty($out['error'])) {
+            ws_assist_proposed_back($state, $earlier);
+
             return $out;
         }
     }
@@ -920,7 +923,8 @@ function ws_assist_fn_diff_html($data, $change, $url)
     $foot = '';
 
     if (!empty($data['may_apply'])) {
-        $foot .= '<button type="button" class="pg-button pg-button-fill" data-ws-diff="apply"><i class="bi bi-check2" aria-hidden="true"></i>' . h(lang('Approve and make')) . '</button>';
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_card_warning.php');
+        $foot .= '<button type="button" class="pg-button pg-button-fill" data-ws-diff="apply"' . ws_change_asks_attribute($data['asks'] ?? '') . '><i class="bi bi-check2" aria-hidden="true"></i>' . h(lang('Approve and make')) . '</button>';
     }
 
     if ($edit) {

@@ -47,7 +47,9 @@ function ws_keeper_held_act($change)
         return ws_keeper_change_publishes($change) ? 'publish' : '';
     }
 
-    return (in_array($type, array('page_publish', 'record_new'), true) || (($type === 'page_new') && !empty(array_column((array) json_decode((string) $change['fields'], true), 'to', 'name')['publish']))) ? 'publish' : '';
+    // A new record and a new page are always drafts (ws_change_write_record_new(),
+    // ws_change_write_page_new()): the page's publication is a change of its own.
+    return ($type === 'page_publish') ? 'publish' : '';
 }
 
 /**
@@ -131,6 +133,15 @@ function ws_keeper_held_apply($now)
         return $until <= (int) $now;
     }));
     $written = 0;
+
+    // Not while the software is replaced: they stay held for a later tick.
+    if ($due) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_guards.php');
+
+        if (ws_keeper_updating($now)) {
+            return 0;
+        }
+    }
 
     foreach (array_slice($due, 0, WS_KEEPER_HELD_BATCH) as $id) {
         $mine = false;

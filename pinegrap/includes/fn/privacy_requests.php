@@ -625,7 +625,8 @@ function pg_privacy_request_answer_state($work)
  *                 ticked) | refused (the
  *                 erasure or the export was refused) | request (the person
  *                 has another open request that is not an erasure request:
- *                 it is answered first) | file
+ *                 it is answered first) | link (a download link not used
+ *                 yet) | invoice (an order of theirs waits for its invoice) | file
  *                 (the export could not be written) | busy (another erasure
  *                 runs) | unfinished (sections of the erasure are left) |
  *                 answer (the person is erased, the answer could not be
@@ -704,6 +705,10 @@ function pg_privacy_request_send(array $request, $text, array $operator, $refuse
 
         if ($dry['status'] === 'link') {
             return 'link';
+        }
+
+        if ($dry['status'] === 'invoice') {
+            return 'invoice';
         }
 
         if ($dry['status'] === 'choose') {
@@ -990,9 +995,22 @@ function pg_privacy_request_gather_mode($kind)
 }
 
 /**
+ * The tables an erasure keeps because other people read or use the row, not
+ * because a law asks for it: the answer to the person says so. Pure.
+ *
+ * @return string[] keys of pg_privacy_erase_tables()
+ */
+function pg_privacy_request_shared_tables()
+{
+    return array('comments', 'prototype_comments', 'prototype_verdicts', 'prototype_link_approvers',
+        'ws_events', 'ws_own_lines', 'ws_channels', 'ws_guests', 'ws_personal_plans');
+}
+
+/**
  * The gather step's lists by their names: for the export the sections with
  * rows (found), in the pack's order; for the erase dry run the tables
- * deleted and those kept with their personal fields replaced. Two keys of
+ * deleted, those a law keeps and those other people use (shared), both with
+ * their personal fields replaced. Two keys of
  * the same name add up. The request being answered is anonymised by its
  * own erasure and is left out of the erase lists ($own rows of
  * privacy_requests): counted, every erasure answer said "We have erased your
@@ -1002,7 +1020,7 @@ function pg_privacy_request_gather_mode($kind)
  * @param string $mode  export | erase
  * @param array  $raw   counts (section => rows) | tables (pg_privacy_erase_run())
  * @param int    $own   rows of privacy_requests that are the request answered
- * @return array  found | deleted, kept, answered: name => rows
+ * @return array  found | deleted, kept, shared, answered: name => rows
  */
 function pg_privacy_request_gather_lists($mode, array $raw, $own = 0)
 {
@@ -1012,7 +1030,7 @@ function pg_privacy_request_gather_lists($mode, array $raw, $own = 0)
 
     if ($mode === 'erase') {
         $labels = pg_privacy_erase_labels();
-        $lists = array('deleted' => array(), 'kept' => array(), 'answered' => array());
+        $lists = array('deleted' => array(), 'kept' => array(), 'shared' => array(), 'answered' => array());
 
         foreach ((isset($raw['tables']) && is_array($raw['tables'])) ? $raw['tables'] : array() as $key => $table) {
             // A copy of the name the software made and cleaned is no record
@@ -1028,7 +1046,8 @@ function pg_privacy_request_gather_lists($mode, array $raw, $own = 0)
             if (($rows > 0) && ($key !== 'shared_rows')) {
                 // A submission other people answered stays for them, not
                 // because a law keeps it.
-                $list = ($key === 'kept_forms') ? 'answered' : ((($table['action'] ?? '') === 'delete') ? 'deleted' : 'kept');
+                $list = ($key === 'kept_forms') ? 'answered' : ((($table['action'] ?? '') === 'delete') ? 'deleted'
+                    : (in_array($key, pg_privacy_request_shared_tables(), true) ? 'shared' : 'kept'));
                 $add($lists[$list], (string) ($labels[$key] ?? $key), $rows);
             }
         }
@@ -1071,7 +1090,7 @@ function pg_privacy_request_input(array $request, array $choice = array())
  * @param array $choice    who is meant when several people share the
  *                         address: people, address_only
  * @return array  mode, status (ok | not_found | empty | refused | self |
- *                choose | request | link), people (pg_privacy_people(), none
+ *                choose | request | link | invoice), people (pg_privacy_people(), none
  *                when the address is not shared), choice, left (records left
  *                out as they name nobody), lists (pg_privacy_request_gather_lists()),
  *                raw and own (what the lists were made of: the answer names
@@ -1080,7 +1099,8 @@ function pg_privacy_request_input(array $request, array $choice = array())
  *                an erasure, pg_privacy_names_left_html()), gifts (for an
  *                erasure, pg_privacy_gift_html()),
  *                requests (the other open requests, for an erasure), links
- *                (the requests whose live link holds it), work (for an
+ *                (the requests whose live link holds it), to_invoice (the
+ *                orders that hold it), work (for an
  *                erasure, pg_privacy_erase_work()): the lists then hold what
  *                an unfinished erasure has done, too
  */
@@ -1105,9 +1125,10 @@ function pg_privacy_request_gather(array $request, array $operator, array $choic
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_gift_recipients.php');
 
         return array('work' => $dry['work'], 'people' => $dry['found']['people'] ?? array(), 'choice' => $choice, 'left' => (int) ($dry['left'] ?? 0), 'mode' => $mode, 'status' => $dry['status'], 'lists' => pg_privacy_request_gather_lists($mode, $dry, 1), 'raw' => array('tables' => $dry['tables'] ?? array()), 'own' => 1, 'requests' => isset($dry['requests']) ? $dry['requests'] : array(), 'links' => isset($dry['links']) ? $dry['links'] : array(),
+            'to_invoice' => $dry['to_invoice'] ?? array(),
             'threads' => $dry['threads'], 'bookings' => $dry['bookings'], 'coming' => $dry['coming'], 'unsure_forms' => $dry['unsure_forms'],
             'gifts' => !empty($dry['gifts']) ? pg_privacy_gift_html($dry['gifts'], 'tick') : '',
-            'names_left' => (!empty($dry['names_left']) || !empty($dry['scope']['vat_unshown']) || !empty($dry['scope']['ws_conversations'])) ? pg_privacy_names_left_html($dry['names_left'], $dry['scope'], (int) ($operator['role'] ?? 3), array(), false) : '',
+            'names_left' => (!empty($dry['names_left']) || !empty($dry['scope']['vat_unshown']) || !empty($dry['scope']['to_invoice']) || !empty($dry['scope']['held_deposits']) || !empty($dry['scope']['ws_conversations'])) ? pg_privacy_names_left_html($dry['names_left'], $dry['scope'], (int) ($operator['role'] ?? 3), array(), false) : '',
             'ws_places' => isset($dry['ws_places']) ? pg_privacy_ws_places_html($dry['ws_places']) : '');
     }
 
@@ -1149,7 +1170,7 @@ function pg_privacy_request_gather_line($gathered)
     $records = 0;
     $sections = 0;
 
-    foreach (array('found', 'deleted', 'kept', 'answered') as $list) {
+    foreach (array('found', 'deleted', 'kept', 'shared', 'answered') as $list) {
         foreach ((array) ($gathered['lists'][$list] ?? array()) as $rows) {
             $records += (int) $rows;
             $sections++;
@@ -1250,6 +1271,7 @@ function pg_privacy_request_answer_text($kind, $name, $site, array $lists)
     $found = (array) ($lists['found'] ?? array());
     $deleted = (array) ($lists['deleted'] ?? array());
     $kept = (array) ($lists['kept'] ?? array());
+    $shared = (array) ($lists['shared'] ?? array());
     $answered = (array) ($lists['answered'] ?? array());
     $parts = array(($name !== '') ? lang(array('string' => 'Hello {var:1},', 'vars' => array($name))) : lang('Hello,'));
 
@@ -1265,7 +1287,7 @@ function pg_privacy_request_answer_text($kind, $name, $site, array $lists)
             break;
 
         case 'erasure':
-            if (!$deleted && !$kept && !$answered) {
+            if (!$deleted && !$kept && !$shared && !$answered) {
                 $parts[] = lang('You asked us to erase your personal data. We keep no personal data about you, so there was nothing to erase.');
                 break;
             }
@@ -1275,6 +1297,11 @@ function pg_privacy_request_answer_text($kind, $name, $site, array $lists)
             if ($kept) {
                 $parts[] = lang('The law obliges us to keep these records; your name and contact details in them have been replaced:');
                 $parts[] = $lines($kept);
+            }
+
+            if ($shared) {
+                $parts[] = lang('These records stay because other people read or use them; your name and contact details in them have been replaced:');
+                $parts[] = $lines($shared);
             }
 
             if ($answered) {
@@ -1632,14 +1659,19 @@ function pg_privacy_request_answer_pane(array $request, $gathered, $draft = '')
         // "Withdraw the link"; this request can still be refused.
         $gather = '<div class="alert theme-warning small py-3 mb-0">' . h(lang('The person has not downloaded the copy of their data sent to them yet. Erasing waits until it is downloaded, the link ends or the link is withdrawn.'))
             . pg_privacy_request_link_links((array) ($gathered['links'] ?? array()), time()) . '</div>';
+    } elseif ($gathered['status'] === 'invoice') {
+        // The order is invoiced or cancelled first; this request can still
+        // be refused.
+        $gather = '<div class="alert theme-warning small py-3 mb-0">' . h(pg_privacy_erase_invoice_text((array) ($gathered['to_invoice'] ?? array()))) . '</div>';
     } elseif (isset($problems[$gathered['status']])) {
         $gather = '<div class="alert theme-warning small py-3 mb-0">' . h($problems[$gathered['status']]) . '</div>';
     } elseif ($erase) {
         $gather = (!empty($lists['deleted']) ? '<h6 class="pg-title-status">' . h(lang('What is erased')) . '</h6>' . _pg_privacy_request_gather_kv($lists['deleted']) : '')
             . (!empty($lists['kept']) ? '<h6 class="pg-title-status">' . h(lang('What the law keeps, with the personal fields replaced')) . '</h6>' . _pg_privacy_request_gather_kv($lists['kept']) : '')
+            . (!empty($lists['shared']) ? '<h6 class="pg-title-status">' . h(lang('What stays for other people, with the personal fields replaced')) . '</h6>' . _pg_privacy_request_gather_kv($lists['shared']) : '')
             . (!empty($lists['answered']) ? '<h6 class="pg-title-status">' . h(lang('What stays with other people\'s answers, without the person\'s name, texts and files')) . '</h6>' . _pg_privacy_request_gather_kv($lists['answered']) : '')
             . _pg_privacy_request_gather_notes($gathered)
-            . ((empty($lists['deleted']) && empty($lists['kept']) && empty($lists['answered'])) ? '<p class="pg-text-2 mb-0">' . h(lang('Nothing of this person was found.')) . '</p>' : '');
+            . ((empty($lists['deleted']) && empty($lists['kept']) && empty($lists['shared']) && empty($lists['answered'])) ? '<p class="pg-text-2 mb-0">' . h(lang('Nothing of this person was found.')) . '</p>' : '');
     } else {
         $ids = ((int) $request['contact_id'] > 0) ? 'contact_id=' . (int) $request['contact_id'] : (((int) $request['user_id'] > 0) ? 'user_id=' . (int) $request['user_id'] : '');
         $gather = (!empty($lists['found']) ? _pg_privacy_request_gather_kv($lists['found']) : '<p class="pg-text-2">' . h(lang('Nothing of this person was found.')) . '</p>')
@@ -2081,7 +2113,7 @@ function pg_privacy_request_drawer(array $request, array $labels, $now, $tab = '
     $answer = ($tab === 'answer');
     $steps = pg_privacy_request_answer_steps($request, $gathered);
     $erase = ($request['kind'] === 'erasure');
-    $held = is_array($gathered) && in_array($gathered['status'] ?? '', array('request', 'link'), true);
+    $held = is_array($gathered) && in_array($gathered['status'] ?? '', array('request', 'link', 'invoice'), true);
     $begun = $erase && ($work !== null);
     $unanswered = $begun && ($work->request === $id) && pg_privacy_erase_answer_left($work);
     $unreached = $unanswered
@@ -2096,7 +2128,8 @@ function pg_privacy_request_drawer(array $request, array $labels, $now, $tab = '
             . '<span class="flex-grow-1"></span>'
             . '<button type="button" class="pg-button pg-button-quiet" data-bs-dismiss="drawer">' . h(lang('Cancel')) . '</button>'
             . '<button type="submit" name="action" value="save" class="pg-button pg-button-fill" data-privacy-foot="request"' . ($answer ? ' hidden' : '') . '>' . h(lang('Save')) . '</button>'
-            // While another open request or a live link holds the erasure,
+            // While another open request, a live link or an order without its
+            // invoice holds the erasure,
             // "Erase and send" is not offered: Refuse stays on the Request tab.
             . ($held ? '' : '<button type="submit" name="action" value="send" class="pg-button ' . ($erase ? 'pg-button-danger' : 'pg-button-fill') . '" data-privacy-foot="answer"'
                 . ($erase ? ' data-confirm-content="' . h($warns) . '"' : '')

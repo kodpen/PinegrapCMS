@@ -167,6 +167,7 @@ foreach (array('pg_design_ai_user_may', 'pg_design_ai_is_design_request', 'pg_de
 }
 
 define('PG_DESIGN_AI_SITE', '*site');
+define('WS_AI_TASK_NOTES', 10);
 define('PATH', '/');
 define('SOFTWARE_DIRECTORY', 'pinegrap');
 
@@ -238,6 +239,16 @@ function ws_ai_test_site()
 
 function ws_ai_cards_load()
 {
+}
+
+function ws_ai_answers_cards_told($by, $ids)
+{
+	return array();
+}
+
+function ws_talk_cut($text, $max, $flat = false)
+{
+	return $text;
 }
 
 function ws_ai_channel_context()

@@ -134,17 +134,7 @@ function pg_return_exchange_order_make_locked($return_id, $posted, $seen, $only_
         return $answer('sums', $only_sums ? '' : pg_return_exchange_sums_moved_text(), array('sums' => $sums));
     }
 
-    $lines = array();
-
-    foreach (array_filter($choice) as $id => $product_id) {
-        $lines[] = $sums['lines'][$id] + array(
-            'item'         => $id,
-            'product_id'   => $product_id,
-            'product_name' => $read['lines'][$id]['exchanges'][$product_id]['name'],
-        );
-    }
-
-    $order_id = pg_order_follow_write($first, 'exchange', $lines, $now);
+    $order_id = pg_order_follow_write($first, 'exchange', pg_return_exchange_press_lines($read, $choice, $sums['lines']), $now);
 
     if ($order_id <= 0) {
         return $answer('failed', lang('The exchange order could not be written.'));
@@ -201,6 +191,36 @@ function pg_return_exchange_order_make_locked($return_id, $posted, $seen, $only_
     }
 
     return array('ok' => true, 'error' => '', 'code' => '', 'order_id' => $order_id, 'order_number' => $number, 'sums' => $sums);
+}
+
+/**
+ * The lines of the exchange order for pg_order_follow_write(). The answers of
+ * the pieces that come back go along: a shirt printed with the third name is
+ * exchanged for one with the third name. Pure.
+ *
+ * @param array $read   pg_return_exchange_order_read()'s
+ * @param array $choice order item id => product id, 0 for money back
+ * @param array $sums   lines of pg_return_exchange_order_sums()
+ * @return array
+ */
+function pg_return_exchange_press_lines(array $read, array $choice, array $sums)
+{
+    $lines = array();
+
+    foreach (array_filter($choice) as $id => $product_id) {
+        $line = $read['lines'][$id];
+        // Fewer said than come back: those, and the first of the others.
+        $pieces = array_unique(array_merge($line['pieces'], range(1, max(1, (int) $line['quantity']))));
+
+        $lines[] = $sums[$id] + array(
+            'item'         => $id,
+            'product_id'   => $product_id,
+            'product_name' => $line['exchanges'][$product_id]['name'],
+            'pieces'       => array_slice($pieces, 0, max(1, (int) $line['quantity'])),
+        );
+    }
+
+    return $lines;
 }
 
 /**

@@ -86,7 +86,7 @@ function ws_flow_quick_areas()
         'products'      => $area(lang('Products and stock'), 'bi-box-seam', 'site', array('event:stock.low', 'event:inventory.changed')),
         'reviews'       => $area(lang('Reviews'), 'bi-star-half', 'site', array('event:product.review.created', 'event:feedback.received', 'event:feedback.detractor')),
         'subscriptions' => $area(lang('Subscriptions'), 'bi-arrow-repeat', 'site', array('event:subscription.renewed', 'event:subscription.failed',
-            'event:subscription.cancelled')),
+            'event:subscription.cancelled', 'event:subscription.skipped')),
         'invoices'      => $area(lang('Invoices'), 'bi-receipt', 'site', array('event:erp.invoice.created', 'event:erp.invoice.paid',
             'event:erp.invoice.overdue', 'event:erp.invoice.edoc_changed', 'event:erp.receipt.created', 'event:erp.edoc.received')),
         'content'       => $area(lang('Content and campaigns'), 'bi-megaphone', 'site', array('event:page.created', 'event:page.updated', 'event:content.review_due',
@@ -448,11 +448,11 @@ function ws_flow_quick_unusable_reason($code)
 }
 
 /**
- * The e-mails a flow started by one event writes to the record's person,
+ * The e-mails a flow started by one event (or start box) writes to the record's person,
  * each with what leads into it (pure).
  *
  * @param array  $graph a normalized graph
- * @param string $event
+ * @param string $event the event, or the kind of a start box of its own (no_order)
  * @return array[] purpose, first (right after the start), days (waited in
  *                 whole days just before it, 0 for none), after (the box
  *                 before that Wait box is such an e-mail right after the
@@ -467,7 +467,7 @@ function ws_flow_quick_person_mails($graph, $event)
     foreach ((array) ($graph['nodes'] ?? array()) as $node) {
         $nodes[(string) $node['id']] = $node;
 
-        if (((string) $node['kind'] === 'event') && ((string) ($node['config']['event'] ?? '') === (string) $event)) {
+        if (((string) $node['kind'] === (string) $event) || (((string) $node['kind'] === 'event') && ((string) ($node['config']['event'] ?? '') === (string) $event))) {
             $start = (string) $node['id'];
         }
     }
@@ -542,7 +542,7 @@ function ws_flow_quick_after_order_days($graph)
  */
 function ws_flow_quick_overlaps($recipes, $flows, $graphs)
 {
-    $notes = array('thank_order' => '', 'ask_review' => '');
+    $notes = array('thank_order' => '', 'ask_review' => '', 'win_back' => '');
 
     foreach ((array) $flows as $flow) {
         $graph = $graphs[(int) $flow['id']] ?? null;
@@ -561,6 +561,12 @@ function ws_flow_quick_overlaps($recipes, $flows, $graphs)
 
         if (($days > 0) && ($notes['ask_review'] === '')) {
             $notes['ask_review'] = lang(array('string' => 'Your flow “{var:1}” already writes to the customer again {var:2} day{suffix:2} after the order. If that e-mail asks for a review, pause the flow first, or the customer is asked twice.', 'vars' => array($flow['name'], $days), 'suffix' => array('', ((int) $days === 1) ? '' : 's')));
+        }
+
+        foreach (ws_flow_quick_person_mails($graph, 'no_order') as $mail) {
+            if (($mail['purpose'] === 'marketing') && ($notes['win_back'] === '')) {
+                $notes['win_back'] = lang(array('string' => 'Your flow “{var:1}” already writes to customers who stopped ordering. With this one the customer gets both e-mails.', 'vars' => array($flow['name'])));
+            }
         }
 
         foreach (ws_flow_quick_person_mails($graph, 'order.delivered') as $mail) {
@@ -1297,8 +1303,8 @@ function ws_flow_quick_for($viewer, $scheduled = null, $lists = null)
     $catalogue = ws_flow_quick_catalogue($fill);
 
     // Only live flows write to anybody; a person without the e-mail box has
-    // neither recipe to be warned about.
-    if (array_intersect(array('thank_order', 'ask_review'), array_column(array_filter($catalogue['recipes'], function ($recipe) {
+    // none of these recipes to be warned about.
+    if (array_intersect(array('thank_order', 'ask_review', 'win_back'), array_column(array_filter($catalogue['recipes'], function ($recipe) {
         return $recipe['usable'];
     }), 'key'))) {
         $flows = array_values(array_filter(ws_flows_with_converted($viewer, ws_flows_list($viewer)), function ($flow) {

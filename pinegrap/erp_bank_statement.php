@@ -39,7 +39,7 @@ $card = ((string) $statement['till_kind'] === 'credit_card');
 $currency = (string) $statement['till_currency'];
 // The lines the choices are asked for: without the ones of another currency.
 $own_body = function ($rows, $mapping) use ($currency) {
-    return erp_bank_own_rows(erp_bank_body($rows, $mapping), $mapping, $currency)['rows'];
+    return erp_bank_own_body($rows, $mapping, $currency)['rows'];
 };
 $preview_html = function ($mapping, $rows, $ask_sign = false) use ($statement, $card, $currency, $own_body) {
     // The currency stands once, in the title: four columns fit a phone then.
@@ -76,10 +76,12 @@ $preview_html = function ($mapping, $rows, $ask_sign = false) use ($statement, $
 
     // A column of currencies nobody chose is said, not passed over.
     foreach (($check['mapping']['currency'] < 0) ? erp_bank_guess($rows, $card, $currency)['currency_seen'] : array() as $column) {
-        $tried = array('currency' => $column, 'currencies' => array()) + $check['mapping'];
+        $tried = array('currency' => $column, 'currencies' => array(), 'named' => array()) + $check['mapping'];
         // With the signs nobody was asked for.
         $named = erp_bank_own_rows(erp_bank_body($rows, $tried), $tried, $currency)['others']
-            + array_column(erp_bank_currency_values(erp_bank_body($rows, $tried), $tried, $currency), 'lines', 'label');
+            + array_column(array_filter(erp_bank_currency_values(erp_bank_body($rows, $tried), $tried, $currency), function ($value) {
+                return $value['place'] === 'column';
+            }), 'lines', 'label');
 
         if ($named) {
             $html .= '<div class="alert theme-warning small mb-3" data-erp-bank-currency-unread>' . h(lang(array(
@@ -109,7 +111,7 @@ $preview_html = function ($mapping, $rows, $ask_sign = false) use ($statement, $
 // the amounts, and what a minus beside one means where the file does not say.
 $sides_html = function ($mapping, $rows, $marks = null, $wrong = array()) use ($card, $currency, $own_body) {
     $body = $own_body($rows, $mapping);
-    $currencies = erp_bank_currency_values(erp_bank_body($rows, $mapping), $mapping, $currency);
+    $currencies = erp_bank_currency_asked($rows, $mapping, $currency);
 
     if (!erp_bank_currency_fits($currencies)) {
         $currencies = array();
@@ -176,7 +178,7 @@ $sides_html = function ($mapping, $rows, $marks = null, $wrong = array()) use ($
 
     // A sign or a name of several currencies: only the person knows.
     foreach ($currencies as $key => $value) {
-        $asked .= $select(erp_bank_currency_field($mapping['currency'], $key), lang(array('string' => '{var:1} · {var:2} line(s)', 'vars' => array(erp_bank_direction_label($value['label']), $value['lines']))),
+        $asked .= $select(erp_bank_currency_field(($value['place'] === 'column') ? $mapping['currency'] : -1, $key), lang(array('string' => '{var:1} · {var:2} line(s)', 'vars' => array(erp_bank_direction_label($value['label']), $value['lines']))),
             array('own' => h(lang(array('string' => '{var:1}, as the bank account', 'vars' => $currency))), 'other' => lang('Another currency, left out')), (string) ($mapping['currencies'][$key] ?? ''), false);
     }
 
@@ -200,7 +202,7 @@ if ($_POST) {
     // not given: (int) read an array line, account, invoice or category as
     // record 1 and recorded the line there, an array column as column 1.
     pg_request_single_values(array_merge(array('erp_action', 'header', 'date_order', 'decimal', 'col_date', 'col_description', 'col_amount', 'col_debit', 'col_credit',
-        'col_direction', 'col_balance', 'col_currency', 'others_seen', 'amount_sign', 'sign_mark', 'minus', 'side_marks', 'separator', 'line_id', 'account_id', 'invoice_id', 'category_id'), preg_grep('/^side_/', array_map('strval', array_keys($_POST)))));
+        'col_direction', 'col_balance', 'col_currency', 'others_seen', 'amount_sign', 'sign_mark', 'minus', 'side_marks', 'separator', 'line_id', 'account_id', 'invoice_id', 'category_id', 'exchange_rate'), preg_grep('/^side_/', array_map('strval', array_keys($_POST)))));
 
     // The columns the form holds, as erp_bank_statement_build() takes them. A
     // date order, a decimal mark or a side not chosen stays '' (erp_bank_mapping_check()),
@@ -226,9 +228,10 @@ if ($_POST) {
             // The split shown on the screen, not one posted with the columns.
             'separator' => erp_bank_csv_separator_key(erp_bank_statement_mapping($statement)['separator'] ?? 'auto'),
         );
+        $mapping['named'] = erp_bank_statement_named($statement['raw_rows'], $mapping['separator']);
 
-        foreach (array_keys(erp_bank_currency_values(erp_bank_body($rows, $mapping), $mapping, $currency)) as $key) {
-            $answer = $_POST[erp_bank_currency_field($mapping['currency'], $key)] ?? '';
+        foreach (erp_bank_currency_asked($rows, $mapping, $currency) as $key => $value) {
+            $answer = $_POST[erp_bank_currency_field(($value['place'] === 'column') ? $mapping['currency'] : -1, $key)] ?? '';
 
             if (in_array($answer, array('own', 'other'), true)) {
                 $mapping['currencies'][$key] = $answer;
@@ -406,11 +409,21 @@ if ($_POST) {
             'account_id' => (int) ($_POST['account_id'] ?? 0),
             'invoice_id' => (int) ($_POST['invoice_id'] ?? 0),
             'category_id' => (int) ($_POST['category_id'] ?? 0),
+            'exchange_rate' => trim((string) ($_POST['exchange_rate'] ?? '')),
         ), (int) $user['id']);
 
         if (!$done['success']) {
             $liveform->mark_error('_error', h($done['error']));
             go($self . '&line=' . $line_id . '#line-' . $line_id);
+        }
+
+        if (($action === 'record') && ((int) ($_POST['invoice_id'] ?? 0) === 0)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_openings.php');
+            $line_day = (string) db_value("SELECT doc_date FROM erp_bank_statement_lines WHERE id = '" . $line_id . "' LIMIT 1");
+
+            if (($opening_warning = erp_opening_twice_warning((int) ($_POST['account_id'] ?? 0), $line_day, 'money')) !== '') {
+                $liveform->add_warning(h($opening_warning));
+            }
         }
 
         go($self . '#line-' . $line_id);
@@ -512,6 +525,7 @@ if ((string) $statement['status'] === 'mapping') {
     $rows = erp_bank_statement_rows($statement['raw_rows'], $separator_key);
     // The columns come chosen: the bank account's remembered ones, or a guess
     // from the headings and the values. Nothing of it is stored here.
+    $mapping['named'] = erp_bank_statement_named($statement['raw_rows'], $separator_key);
     $mapping = erp_bank_screen_mapping($mapping, $rows, $card, $currency);
     $width = 0;
     foreach (array_slice($rows, 0, 12) as $cells) {
@@ -610,6 +624,8 @@ if ((string) $statement['status'] === 'mapping') {
 
     if ($mapping['refit']) {
         $intro = lang('What was chosen for the last statement of this bank account does not follow the running balance of this file. Look at the choices again before you take the lines in.');
+    } elseif ($mapping['reread']) {
+        $intro = lang('The headings of this file name the columns otherwise than the last statement of this bank account, so they were read anew. Look at the choices before you take the lines in.');
     } elseif ($mapping['remembered']) {
         $intro = lang('These are the columns the last statement of this bank account was taken in with. Look at the lines below before you take them in.');
     } elseif ($mapping['guessed']) {
@@ -636,6 +652,7 @@ if ((string) $statement['status'] === 'mapping') {
     $shown['minus'] = (string) $chosen('minus', 'minus');
     $shown['directions'] = $mapping['directions'];
     $shown['currencies'] = $mapping['currencies'];
+    $shown['named'] = $mapping['named'];
     $shown['letters'] = $mapping['letters'];
     $side_marks = array_merge(array_map(function ($key) use ($shown) {
         return erp_bank_direction_field($shown['direction'], $key);
@@ -645,8 +662,8 @@ if ((string) $statement['status'] === 'mapping') {
     $side_errors = array();
 
     if ($posted) {
-        foreach (array_keys(erp_bank_currency_values(erp_bank_body($rows, $shown), $shown, $currency)) as $key) {
-            $field = erp_bank_currency_field($shown['currency'], $key);
+        foreach (erp_bank_currency_asked($rows, $shown, $currency) as $key => $value) {
+            $field = erp_bank_currency_field(($value['place'] === 'column') ? $shown['currency'] : -1, $key);
 
             if ($liveform->field_in_session($field)) {
                 $shown['currencies'][$key] = (string) $liveform->get_field_value($field);
@@ -841,6 +858,10 @@ if ((string) $statement['status'] === 'mapping') {
             // A line dated inside the locked books cannot be recorded (it posts
             // with its own date): the reason replaces the Record steps.
             $line_locked = erp_lock_refusal((string) $line['doc_date']);
+            // Asked beside each Record button where no rate is recorded.
+            $rate_box = (($line_locked === '') && erp_bank_line_needs_rate((string) $statement['till_currency'], (string) $line['doc_date']))
+                ? '<input type="text" class="form-control form-control-sm text-end" name="exchange_rate" style="max-width:9rem" maxlength="20" inputmode="decimal" autocomplete="off" required aria-label="' . h(lang('Exchange Rate')) . '" placeholder="' . h(lang('Exchange Rate')) . '" />'
+                : '';
             $suggestion = $suggestions[(int) $line['id']] ?? array('account_id' => 0);
 
             // Matching writes nothing in the books, so the lock does not
@@ -854,7 +875,7 @@ if ((string) $statement['status'] === 'mapping') {
             } elseif ($suggestion['account_id'] > 0) {
                 $suggested++;
                 $title = (string) ($suggestion_labels[(int) $suggestion['account_id']] ?? '');
-                $action .= $post_form($hidden . '<input type="hidden" name="erp_action" value="record" /><input type="hidden" name="account_id" value="' . (int) $suggestion['account_id'] . '" /><input type="hidden" name="invoice_id" value="' . (int) $suggestion['invoice_id'] . '" />',
+                $action .= $post_form($hidden . '<input type="hidden" name="erp_action" value="record" /><input type="hidden" name="account_id" value="' . (int) $suggestion['account_id'] . '" /><input type="hidden" name="invoice_id" value="' . (int) $suggestion['invoice_id'] . '" />' . $rate_box,
                     '<i class="bi bi-check2 me-1" aria-hidden="true"></i>' . h(lang(array('string' => 'Record for {var:1}', 'vars' => $title))), 'btn-outline theme-success text-wrap text-start')
                     . '<div class="pg-text-2 text-wrap" style="max-width:24rem">' . h($suggestion['why']) . '</div>';
             }
@@ -869,7 +890,7 @@ if ((string) $statement['status'] === 'mapping') {
                     }
                 }
 
-                $action .= '<div class="mt-1">' . $post_form($hidden . '<input type="hidden" name="erp_action" value="record" /><select class="form-control form-control-sm" data-pg-combobox id="erp_bank_line_account_id" name="account_id" style="max-width:16rem" required aria-label="' . h(lang('Account')) . '"><option value="">' . lang('Choose an account') . '</option>' . $all_accounts . '</select>',
+                $action .= '<div class="mt-1">' . $post_form($hidden . '<input type="hidden" name="erp_action" value="record" /><select class="form-control form-control-sm" data-pg-combobox id="erp_bank_line_account_id" name="account_id" style="max-width:16rem" required aria-label="' . h(lang('Account')) . '"><option value="">' . lang('Choose an account') . '</option>' . $all_accounts . '</select>' . $rate_box,
                     $in ? lang('Record as a collection') : lang('Record as a payment'), 'pg-button pg-button-sm pg-button-fill')
                     . erp_account_quick_link('#erp_bank_line_account_id', $in ? 'customer' : 'supplier') . '</div>';
                 $output_bank_quick = erp_account_quick_modal();
@@ -881,7 +902,7 @@ if ((string) $statement['status'] === 'mapping') {
                             $categories .= '<option value="' . (int) $category['id'] . '">' . h((string) $category['name']) . '</option>';
                         }
                     }
-                    $action .= '<div class="mt-1">' . $post_form($hidden . '<input type="hidden" name="erp_action" value="expense" /><select class="form-control form-control-sm" name="category_id" style="max-width:16rem" required aria-label="' . h(lang('Expense category')) . '"><option value="">' . lang('Expense category') . '</option>' . $categories . '</select>',
+                    $action .= '<div class="mt-1">' . $post_form($hidden . '<input type="hidden" name="erp_action" value="expense" /><select class="form-control form-control-sm" name="category_id" style="max-width:16rem" required aria-label="' . h(lang('Expense category')) . '"><option value="">' . lang('Expense category') . '</option>' . $categories . '</select>' . $rate_box,
                         lang('Record as an expense'), 'pg-button pg-button-sm pg-button-quiet') . '</div>';
                 }
             } else {

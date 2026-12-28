@@ -27,6 +27,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_actor.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_permission.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_duties.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_guards.php');
 
 /**
  * Whether a keeper writes by itself what its permission allows. While this
@@ -171,6 +172,32 @@ function ws_keeper_gate_allows($duty, $type, $action, $fields, $area = null, $ty
 }
 
 /**
+ * Is a change the publication of a record that the job's duty made itself, in
+ * a collection its permission names? The person's own yes stands for the
+ * site's "Jobs that cannot be undone" then, for this one change and no other:
+ * the status alone, of a draft that is as its run left it.
+ *
+ * @param array      $job    ws_assist_jobs row
+ * @param array|null $duty   ws_keeper_job_duty()
+ * @param string     $type
+ * @param string     $action
+ * @param int        $id
+ * @param string[]   $fields
+ * @return bool
+ */
+function ws_keeper_publishes_own($job, $duty, $type, $action, $id, $fields)
+{
+    if (((string) $type . '.' . $action !== 'form.update') || (array_values((array) $fields) !== array('complete')) || ((int) $id <= 0)
+        || !ws_keeper_job_is($job) || !ws_keeper_publish_placed($duty)) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_own_draft.php');
+
+    return ws_keeper_own_draft((int) $id, (string) ($job['node_id'] ?? ''));
+}
+
+/**
  * Why something was not done, by names alone: outside the permission with
  * what it lacks, or the site's settings. Pure but for the catalogue.
  *
@@ -228,7 +255,8 @@ function ws_keeper_not_done($duty, $type, $action, $fields, $inside = true, $typ
 function ws_keeper_tell_not_done($job, $type, $action, $record_id, $fields)
 {
     $fields = array_map('strval', (array) $fields);
-    $duty = ws_keeper_job_duty($job);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_rehearsal.php');
+    $duty = ws_keeper_job_duty($job) ?: ws_keeper_rehearsed($job);
     $inside = ((string) $action === 'read') || !$duty || ws_assist_scope_reaches($duty['scope'], $type, $action, (int) $record_id, $fields);
     $told = ws_keeper_not_done($duty, $type, $action, $fields, $inside);
 
@@ -242,6 +270,19 @@ function ws_keeper_tell_not_done($job, $type, $action, $record_id, $fields)
     if (($told['why'] === 'site') && $duty && ((string) $action !== 'read')) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_lesson.php');
         $told['why'] = ws_keeper_paused($duty['key'], $type, $action) ? 'undone' : $told['why'];
+    }
+
+    // Allowed by its words, and behind one of the lines all the same.
+    $behind = ($told['why'] === 'outside') ? '' : ws_keeper_leaves_alone($duty, $type, $action, (int) $record_id, $fields);
+
+    if ($behind !== '') {
+        $told = array('why' => ($behind === 'approval') ? 'approval' : 'touch', 'names' => array($behind));
+    }
+
+    // A page read_page still opens: the line goes once it did (site_keeper_mend.php).
+    if (((string) $action === 'read') && ((string) $type === 'page') && ((int) $record_id > 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
+        $told += ws_assist_design_reads($job, (int) $record_id) ? array('other' => 'page:' . (int) $record_id) : array();
     }
 
     foreach (ws_assist_log_lines((string) db_value("SELECT log FROM ws_assist_jobs WHERE id = '" . (int) $job['id'] . "'")) as $line) {
@@ -303,6 +344,16 @@ function ws_keeper_reading_not($tool, $kind = '')
  */
 function ws_keeper_call_refused($job, &$state, $name, $args)
 {
+    // While it mends what it published, it writes that record alone.
+    if (!empty($state['keeper_mends'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_look_after.php');
+        $refused = ws_keeper_look_mend_refused($state['keeper_mends'], $name, (array) $args);
+
+        if ($refused !== '') {
+            return $refused;
+        }
+    }
+
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allowance.php');
 
     // Paused, or its run cut, since the turn began.
@@ -310,8 +361,23 @@ function ws_keeper_call_refused($job, &$state, $name, $args)
         return 'The site stopped this run. Call no more tools.';
     }
 
+    if (ws_keeper_updating(time())) {
+        return 'The site is being updated. Call no more tools.';
+    }
+
+    if (((string) $name === 'edit_canvas') && ws_keeper_unlocks($args['operations'] ?? null)) {
+        return 'A person locked that layer, so this job does not open it. Leave it as it is and say "Not done: locked".';
+    }
+
     if (ws_keeper_reading_not($name)) {
         return 'There is no tool named ' . $name . ' in this job. Go on without it; nobody can be asked.';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_twins.php');
+    $own = ws_keeper_own_twin_refused($job, $name, $args);
+
+    if ($own !== '') {
+        return $own;
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_articles.php');

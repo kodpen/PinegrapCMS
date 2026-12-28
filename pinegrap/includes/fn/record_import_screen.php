@@ -186,6 +186,21 @@ function pg_record_import_screen_post($user, $liveform)
 }
 
 /**
+ * Whether the posted file corrects existing records: asked for, or the restore
+ * file of a correction, which the screen says to import "as it is". Read as
+ * new records, it would copy every record it is to put back.
+ *
+ * @param mixed  $choice  the posted file_does
+ * @param int    $page_id
+ * @param string $path
+ * @return bool
+ */
+function pg_record_import_screen_corrects($choice, $page_id, $path)
+{
+    return ($choice === 'correct') || (pg_record_import_known($page_id, $path) !== '');
+}
+
+/**
  * The preview of the posted file, or why there is none.
  *
  * @param array    $user

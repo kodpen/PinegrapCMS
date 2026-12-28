@@ -1312,7 +1312,8 @@ function pg_check_in_detail_join(array $parts)
  * The words an answer is shown with: a title, a line under it and a tone.
  *
  * @param string     $answer pg_check_in_answer()
- * @param array|null $ticket the row with guest_name
+ * @param array|null $ticket the row with guest_name, and its kind where the
+ *                           event sells several (pg_check_in_with_kinds())
  * @param string     $for    for another event: the event or product the
  *                           ticket is for
  * @return array pill, title, detail, tone; an answer that names the guest
@@ -1321,7 +1322,7 @@ function pg_check_in_detail_join(array $parts)
 function pg_check_in_answer_text($answer, $ticket, $for = '')
 {
     $name = is_array($ticket) ? (string) ($ticket['guest_name'] ?? '') : '';
-    $of = is_array($ticket) ? pg_check_in_ticket_of($ticket) : '';
+    $of = is_array($ticket) ? pg_check_in_detail_join(array($ticket['kind'] ?? '', pg_check_in_ticket_of($ticket))) : '';
     $order = is_array($ticket) ? lang(array('string' => 'Order #{var:1}', 'vars' => array((string) ($ticket['order_number'] ?? '')))) : '';
 
     $awaiting = pg_check_in_awaiting_text($ticket);

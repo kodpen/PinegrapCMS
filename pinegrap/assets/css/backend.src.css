@@ -48988,6 +48988,15 @@ body.workspace.workspace_site_keeper .ws-shell-main {
   flex-wrap: wrap;
   gap: 8px;
 }
+.ws-keeper-chips > [data-ws-keeper-again] {
+  max-width: 100%;
+  height: auto;
+  min-height: 28px;
+  padding-block: 4px;
+  line-height: 1.35;
+  text-align: start;
+  white-space: normal;
+}
 .ws-keeper-duties {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -49014,6 +49023,34 @@ body.workspace.workspace_site_keeper .ws-shell-main {
   width: 100%;
   min-height: 5rem;
   max-height: 20rem;
+}
+.ws-keeper-ending {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 8px;
+  margin-top: 12px;
+}
+/* The addresses a duty follows: an address with its remove button, and under
+   it whether its pictures may be used. */
+.ws-keeper-sources {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin-top: 12px;
+}
+.ws-keeper-source {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 8px;
+}
+.ws-keeper-source-tick {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.875rem;
 }
 .ws-keeper-times {
   display: grid;
@@ -49101,6 +49138,28 @@ body.workspace.workspace_site_keeper .ws-shell-main {
   max-width: 1040px;
   margin: 0 auto;
 }
+/* A removed keeper stands under whatever the screen shows. */
+.ws-keeper-left {
+  max-width: 1040px;
+  margin: 16px auto 0;
+}
+.ws-keeper-left [data-ws-keeper-left-body] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+@media (max-width: 575.98px) {
+  [data-ws-keeper-left-list] .pg-sub-fold-head {
+    flex-wrap: wrap;
+  }
+  [data-ws-keeper-left-list] .pg-sub-fold-state {
+    flex-basis: 60%;
+    white-space: normal;
+  }
+}
+.ws-keeper-left [data-ws-keeper-left-says]:empty {
+  position: absolute;
+}
 /* The line acts speak in is always there for a screen reader; empty it takes
    no room. */
 .ws-keeper-running > [data-ws-keeper-says]:empty {
@@ -49111,6 +49170,7 @@ body.workspace.workspace_site_keeper .ws-shell-main {
     grid-column: 1 / -1;
   }
 }
+.ws-keeper-left .pg-list-row-title,
 .ws-keeper-duty-row .pg-list-row-title {
   flex-shrink: 1;
   white-space: normal;

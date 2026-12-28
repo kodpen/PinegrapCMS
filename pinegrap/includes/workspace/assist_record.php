@@ -62,6 +62,7 @@ function ws_assist_record_tile($kind, $values)
         'refused'     => array('bi-shield-x', 'rose'),
         'not_done'    => array('bi-shield-x', 'amber'),
         'cause'       => array('bi-hand-index', ''),
+        'mend_looked' => array('bi-clock-history', ''),
         'question'    => array('bi-question-lg', 'violet'),
         'answered'    => array('bi-reply', ''),
         'waiting'     => array('bi-hourglass-split', ''),
@@ -79,6 +80,8 @@ function ws_assist_record_tile($kind, $values)
         'handed'      => array('bi-person-check', 'violet'),
         'restore'     => array('bi-shield-check', ''),
         'wake_set'    => array('bi-alarm', ''),
+        'box_left'    => array('bi-square', 'amber'),
+        'shown_set'   => array('bi-calendar-check', ''),
         'rule_offered' => array('bi-lightbulb', 'amber'),
         'rule_added'  => array('bi-bookmark-plus', 'teal'),
         'passed'      => array('bi-arrow-left-right', 'amber'),
@@ -91,8 +94,10 @@ function ws_assist_record_tile($kind, $values)
         $tile = array('bi-arrows-collapse', '');
     } elseif (($kind === 'second') && empty($values['ok'])) {
         $tile = array('bi-eye-slash', 'rose');
-    } elseif (($kind === 'decided') && ((string) ($values['status'] ?? '') === 'applied')) {
+    } elseif (($kind === 'decided') && ((string) ($values['status'] ?? '') === 'applied') && empty($values['nothing'])) {
         $tile = array('bi-check2-all', 'teal');
+    } elseif ($kind === 'visited') {
+        $tile = array('bi-globe2', array('fine' => 'teal', 'back' => 'rose', 'left' => 'rose')[(string) ($values['state'] ?? '')] ?? 'amber');
     }
 
     return array('icon' => $tile[0], 'tone' => $tile[1]);
@@ -205,6 +210,12 @@ function ws_assist_record_sentence($line, $context)
 
             return array('text' => lang('Looked up'), 'detail' => ws_assist_reading_detail($values, (string) (($context['names'] ?? array())[(int) ($values['by'] ?? 0)] ?? '')));
 
+        // What the Site keeper published, opened as a visitor.
+        case 'visited':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_look_after.php');
+
+            return ws_keeper_look_record_sentence($values, $title($values['record_type'] ?? '', $values['record_id'] ?? 0));
+
         // A picture or a design (assist_making.php): its name stays with the
         // card, which asks the reader's right on the file.
         case 'made':
@@ -243,6 +254,12 @@ function ws_assist_record_sentence($line, $context)
 
             return array('text' => lang('The proposal was edited'), 'detail' => $detail);
 
+        case 'mend_looked':
+            $results = array('helped' => lang('The mend helped'), 'not_helped' => empty($values['back']) ? lang('The mend did not help; the page was saved since and stays') : lang('The mend did not help; the page was put back'),
+                'person' => lang('A person took the mend back'));
+
+            return array('text' => $results[(string) ($values['result'] ?? '')] ?? lang('Too few page views to say whether the mend helped'), 'detail' => array((string) ($values['page'] ?? '')));
+
         // The duty "Mend the pages": what was seen at an element (page_mending.php).
         case 'cause':
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/page_mending.php');
@@ -255,6 +272,13 @@ function ws_assist_record_sentence($line, $context)
 
         // The Site keeper's job: what its permission does not name, by name.
         case 'not_done':
+            if ((string) ($values['why'] ?? '') === 'design') {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_mend.php');
+
+                return array('text' => lang('Not done: the page was not changed'), 'detail' => array_values(array_filter(array((string) ($values['page'] ?? ''),
+                    ws_keeper_mend_said((string) ($values['reason'] ?? '')), (string) ($values['more'] ?? '')), 'strlen')));
+            }
+
             if ((string) ($values['why'] ?? '') === 'words') {
                 return array('text' => lang('Not done: words from outside were read'), 'detail' => array());
             }
@@ -280,6 +304,16 @@ function ws_assist_record_sentence($line, $context)
                 return array('text' => lang('Not done: too many proposals of this duty wait for a person'), 'detail' => array());
             }
 
+            if ((string) ($values['why'] ?? '') === 'approval') {
+                return array('text' => lang('Not done: it waits for an approval'), 'detail' => array());
+            }
+
+            if ((string) ($values['why'] ?? '') === 'touch') {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_guards.php');
+
+                return array('text' => lang('Not done: on the "Do not touch" list'), 'detail' => array_values(array_intersect_key(ws_keeper_touch_topics(), array_flip(array_map('strval', (array) ($values['names'] ?? array()))))));
+            }
+
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan.php');
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan_difference.php');
 
@@ -293,6 +327,11 @@ function ws_assist_record_sentence($line, $context)
                 return array('text' => lang('Refused: the site has an article on this subject'), 'detail' => array((string) ($values['what'] ?? '')));
             }
 
+            // On a subject it wrote on before (site_keeper_twins.php).
+            if ((string) ($values['why'] ?? '') === 'own_twin') {
+                return array('text' => lang('Refused: it wrote on this subject before, and that one waits'), 'detail' => array_filter(array((string) ($values['what'] ?? '')), 'strlen'));
+            }
+
             // A claim of the Site keeper that rests on nothing its run read.
             if (in_array((string) ($values['why'] ?? ''), array('unread', 'unsaid'), true)) {
                 $about = array(
@@ -303,6 +342,7 @@ function ws_assist_record_sentence($line, $context)
                     'unlisted' => lang('a link to no content a visitor finds') . ': ' . (string) ($values['what'] ?? ''),
                     'language' => lang('a link to content in another language') . ': ' . (string) ($values['what'] ?? ''),
                     'amount' => lang('a figure that stands in nothing it read'),
+                    'field'  => lang('a field it is not given') . ': ' . (string) ($values['what'] ?? ''),
                     'source' => lang('a text from the web without its source'),
                     'found'  => lang('an address from a search that is not said to be unchecked'),
                 );
@@ -405,7 +445,7 @@ function ws_assist_record_sentence($line, $context)
             $change = isset($values['design']) ? array((string) $values['record_type'], (int) $values['record_id']) : $change;
             $detail[] = !empty($change) ? $title($change[0], $change[1]) : lang('A record');
             $detail[] = isset($values['design']) ? lang('Page design') : lang(array('string' => 'change #{var:1}', 'vars' => (int) ($values['change'] ?? 0)));
-            $text = ($status === 'applied') ? lang('The change was applied') : (in_array($status, array('dismissed', 'rejected'), true) ? lang('The change was dismissed') : lang('Change not applied'));
+            $text = !empty($values['nothing']) ? lang('Nothing was changed.') : (($status === 'applied') ? lang('The change was applied') : (in_array($status, array('dismissed', 'rejected'), true) ? lang('The change was dismissed') : lang('Change not applied')));
 
             return array('text' => $text, 'detail' => $detail);
 
@@ -439,7 +479,24 @@ function ws_assist_record_sentence($line, $context)
                 $detail[] = $why[(string) $values['why']];
             }
 
-            return array('text' => lang('Not applied at once, left as a proposal'), 'detail' => $detail);
+            // A draft whose publication was refused leaves no proposal.
+            return array('text' => ((string) ($values['why'] ?? '') === 'draft') ? lang('Not published') : lang('Not applied at once, left as a proposal'), 'detail' => $detail);
+
+        // The Status and the date a publication got (ws_publish_change()).
+        case 'shown_set':
+            $detail[] = $title($values['record_type'] ?? '', $values['record_id'] ?? 0);
+
+            foreach ((array) ($values['set'] ?? array()) as $name => $set) {
+                $detail[] = $name . ': ' . $set;
+            }
+
+            return array('text' => lang('Filled at the publication, so that the page shows it'), 'detail' => $detail);
+
+        // A required statement of a person a submission was completed without.
+        case 'box_left':
+            $detail[] = $title($values['record_type'] ?? '', $values['record_id'] ?? 0);
+
+            return array('text' => lang(array('string' => 'Left empty, as only a person ticks it for themselves: {var:1}', 'vars' => (string) ($values['box'] ?? ''))), 'detail' => $detail);
 
         case 'undone':
             $name = (string) (($context['names'] ?? array())[(int) ($values['by'] ?? 0)] ?? '');
@@ -785,7 +842,8 @@ function ws_assist_record_data($job, $items, $changes, $reader, $now)
 {
     $items = array_values((array) $items);
     $counts = ws_assist_counts($items, $changes);
-    $lines = ws_assist_log_lines((string) ($job['log'] ?? ''));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_mend.php');
+    $lines = array_values(ws_keeper_lines_read_after_all(ws_assist_log_lines((string) ($job['log'] ?? ''))));
     $state = ws_assist_card_state($job, count($items));
     $by_id = array();
     $by_change = array();
@@ -950,7 +1008,7 @@ function ws_assist_records_of_run($viewer, $run, $graph)
             $items[(int) $item['job_id']][] = $item;
         }
 
-        foreach ((array) db_items("SELECT id, assist_job_id, record_type, record_id, status FROM ws_ai_changes WHERE assist_job_id IN (" . implode(',', $ids) . ") ORDER BY id") as $change) {
+        foreach (ws_assist_changes_weighed((array) db_items("SELECT id, assist_job_id, record_type, record_id, status FROM ws_ai_changes WHERE assist_job_id IN (" . implode(',', $ids) . ") ORDER BY id")) as $change) {
             $changes[(int) $change['assist_job_id']][] = $change;
         }
 

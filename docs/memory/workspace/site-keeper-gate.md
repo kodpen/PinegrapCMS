@@ -9,19 +9,21 @@ description: The Site keeper's permission at the gate of its jobs (site_keeper_g
 
 ## What does it add to the box's gate?
 - A kind outside the areas is read only by its name: by id, in a search and in the list of kinds the job is told.
-- A change that stands by its name (`ws_keeper_by_name()`) needs it. Named, it is asked of nobody, also where it is asked of a person every time (`ws_change_keeper_writes()` in `ws_change_apply()`).
+- A change that stands by its name (`ws_keeper_by_name()`) needs it. Named, it is asked of nobody (`ws_change_keeper_writes()`).
 - An MCP tool passes only while its definition is the one that was allowed.
 
 ## Why is a held change not a card?
 - Architect (2026-12-27): a keeper asks nobody. What the permission allows at once and the site's settings hold back is not done (`ws_keeper_gate_level()`). A card stands only where the plan says "Proposes", and while `WS_SITE_KEEPER_ALONE` is false.
-- The site's settings lower and never raise. One exception: the switch for what cannot be undone does not hold the one article or page of `after_web` (`site-keeper-after-web.md`).
+- The site's settings lower and never raise.
+- Architect (2026-12-28), one exception: a person's yes to publishing, with its collection named, stands for the site's "Jobs that cannot be undone". `ws_keeper_publishes_own()`: `complete` alone, of a draft the duty made (`ws_keeper_own_draft()`). A page's publication is no tier 3.
+- "Publishes after reading the web" is such a yes too, for the run's one new article or page (`ws_keeper_after_web_publishes()`); the plan does not drop it for the switch. Every other change of tier 3 stays behind it.
 
 ## What does the job's log say?
 - One line for each reason a job: "Not done: outside the permission" with the names that lack (areas, kinds, changes; never a record), "Not done: the site's settings", or "Not done: words from outside were read" for publishing, which no permission lets through then (`outside_words.php`). Kind `not_done`, `ws_keeper_not_done()`.
 
 ## Which tools is a keeper not given?
 - `ws_keeper_tools_not()`, each with its reason (`draft_post`: it writes past the guard); and `read_module` of the memory.
-- `test_site_keeper_gate_every_tool_is_held_or_not_given()` is red for a new tool of a job until it is placed: held by the gate, or here.
+- A test is red for a new tool of a job until it is placed: held by the gate, or here.
 - `ws_assist_tool_run()` asks `ws_keeper_call_refused()` once before any tool runs: a new check of a call as a whole goes in there.
 - A page's design (`assist_design.php`) is held by its own area `page_design`, which only the ready duty "Mend the pages" holds: `site-keeper-page-design.md`.
 - A reading in no area (`own:` in `ws_assist_reading_rows()`: orders, bookings, accounting, campaigns, the store's settings) is off, also for a duty whose `reads` names such a record: `read_site` of orders holds gift cards and commissions too. The record itself is read by `search_records` and `read_record`. What the site watches (`own:watch`) is told to the gate by its kind (`ws_assist_reading_watched()`) and open where `reads` names it.

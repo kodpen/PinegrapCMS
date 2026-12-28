@@ -159,7 +159,8 @@ function pg_sheet_file_kind($path, $kind)
 /**
  * The rows of one sheet, one at a time: the key is the row number (1 for
  * the first), the value the row's cells from column A, a gap as null. Rows
- * with no cell are not given.
+ * with no cell are not given. A number whose format shows a currency has it
+ * under 'currency', as the format writes it (pg_sheet_format_currency()).
  *
  * $error is set when the walk ends: '' when the whole sheet was read;
  * 'read' when the file could not be read (rows already given may be cut
@@ -346,6 +347,47 @@ function pg_sheet_zero_digits($code)
 }
 
 /**
+ * The currency a number format shows beside the number: the text of
+ * [$€-407] or [$USD], a quoted or an escaped text ("TL", \€), or a currency
+ * sign written as it is. A krone, a leu and the like are told by the country
+ * their format is of.
+ *
+ * Quoted text is given back whatever it says ("kg"): the caller judges it.
+ *
+ * @param string $code the number format code (Excel's)
+ * @return string  '' for a format that shows none, or more than one
+ */
+function pg_sheet_format_currency($code)
+{
+    static $countries = array('41D' => 'SEK', '414' => 'NOK', '814' => 'NOK', '406' => 'DKK', '40F' => 'ISK', '418' => 'RON', '405' => 'CZK', '40E' => 'HUF', '415' => 'PLN');
+
+    $code = (string) $code;
+    $found = array();
+
+    // A format without a digit is a text's or a date's.
+    if (preg_match('/[0#?]/', $code) !== 1) {
+        return '';
+    }
+
+    preg_match_all('/\[\$([^\]-]*)(?:-([0-9A-Fa-f]+))?\]|"([^"]*)"|\\\\(\p{Sc})|(\p{Sc})/u', $code, $matches, PREG_SET_ORDER);
+
+    foreach ($matches as $match) {
+        $text = trim($match[1] . ($match[3] ?? '') . ($match[4] ?? '') . ($match[5] ?? ''));
+        $country = strtoupper(ltrim((string) ($match[2] ?? ''), '0'));
+
+        if ((preg_match('/^\p{L}+\.?$/u', $text) === 1) && isset($countries[$country])) {
+            $text = $countries[$country];
+        }
+
+        if (preg_match('/[\p{L}\p{Sc}]/u', $text) === 1) {
+            $found[$text] = true;
+        }
+    }
+
+    return (count($found) === 1) ? (string) key($found) : '';
+}
+
+/**
  * A whole-number cell as the text its format of zeros shows: the digits
  * padded with leading zeros to $digits (pg_sheet_zero_digits()); a number
  * already that long, any other cell and any other value as they are. The
@@ -413,7 +455,8 @@ function pg_sheet_xlsx_rows($path, $sheet, &$error)
     }
 
     $date_styles = ($refused === '') ? pg_office_xlsx_date_styles($zip, $refused) : array();
-    $zero_styles = ($refused === '') ? pg_sheet_xlsx_zero_styles($zip, pg_sheet_xlsx_part($zip, 'styles', 'xl/styles.xml')) : array();
+    $currency_styles = array();
+    $zero_styles = ($refused === '') ? pg_sheet_xlsx_zero_styles($zip, pg_sheet_xlsx_part($zip, 'styles', 'xl/styles.xml'), $currency_styles) : array();
     $workbook = pg_sheet_xlsx_workbook($zip);
     $workbook_xml = (string) pg_zip_entry_contents($zip, $workbook['part'], PG_OFFICE_MAX_DOM, $unread);
     $date1904 = pg_office_xlsx_date1904($workbook_xml);
@@ -504,6 +547,10 @@ function pg_sheet_xlsx_rows($path, $sheet, &$error)
                 $cell = pg_sheet_zero_pad($cell, $zero_styles[$style]);
             }
 
+            if (isset($currency_styles[$style]) && ($cell !== null) && ($cell['t'] === 'n')) {
+                $cell['currency'] = $currency_styles[$style];
+            }
+
             if ($cell === null) {
                 continue;
             }
@@ -550,9 +597,10 @@ function pg_sheet_xlsx_rows($path, $sheet, &$error)
  * @param string     $part the styles part (pg_sheet_xlsx_part())
  * @return array
  */
-function pg_sheet_xlsx_zero_styles($zip, $part = 'xl/styles.xml')
+function pg_sheet_xlsx_zero_styles($zip, $part = 'xl/styles.xml', &$currencies = array())
 {
     pg_office_load();
+    $currencies = array();
 
     if ((string) $part === '') {
         return array();
@@ -566,6 +614,7 @@ function pg_sheet_xlsx_zero_styles($zip, $part = 'xl/styles.xml')
     }
 
     $formats = array();
+    $signs = array();
 
     foreach ($styles->getElementsByTagName('numFmt') as $format) {
         $digits = pg_sheet_zero_digits((string) $format->getAttribute('formatCode'));
@@ -573,9 +622,15 @@ function pg_sheet_xlsx_zero_styles($zip, $part = 'xl/styles.xml')
         if ($digits > 0) {
             $formats[(int) $format->getAttribute('numFmtId')] = $digits;
         }
+
+        $sign = pg_sheet_format_currency((string) $format->getAttribute('formatCode'));
+
+        if ($sign !== '') {
+            $signs[(int) $format->getAttribute('numFmtId')] = $sign;
+        }
     }
 
-    if (empty($formats)) {
+    if (empty($formats) && empty($signs)) {
         return $zeros;
     }
 
@@ -588,6 +643,10 @@ function pg_sheet_xlsx_zero_styles($zip, $part = 'xl/styles.xml')
 
             if (isset($formats[$format_id])) {
                 $zeros[$index] = $formats[$format_id];
+            }
+
+            if (isset($signs[$format_id])) {
+                $currencies[$index] = $signs[$format_id];
             }
 
             $index++;
@@ -1136,6 +1195,7 @@ function pg_sheet_ods_cell($reader)
     $time = $reader->getAttributeNs('time-value', $office_ns);
     $boolean = $reader->getAttributeNs('boolean-value', $office_ns);
     $string = $reader->getAttributeNs('string-value', $office_ns);
+    $currency_code = $reader->getAttributeNs('currency', $office_ns);
     // LibreOffice marks a formula's error result in its own namespace; the
     // cell is otherwise a string showing #DIV/0!.
     $error = ($reader->getAttributeNs('value-type', 'urn:org:documentfoundation:names:experimental:calc:xmlns:calcext:1.0') === 'error');
@@ -1203,7 +1263,9 @@ function pg_sheet_ods_cell($reader)
         case 'percentage':
         case 'currency':
             if (($value !== null) && is_numeric(trim($value))) {
-                return array('t' => 'n', 'v' => pg_sheet_number_text(trim($value)));
+                $currency = ($type === 'currency') ? trim((string) $currency_code) : '';
+
+                return array('t' => 'n', 'v' => pg_sheet_number_text(trim($value))) + (($currency !== '') ? array('currency' => $currency) : array());
             }
             break;
 

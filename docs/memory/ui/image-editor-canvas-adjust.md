@@ -16,12 +16,12 @@ module: image_editor
 
 ## How is it drawn?
 - One set of numbers, `M.layerColor(l)`: Adjust's `colorMatrix()` of the layer's `colorValues()`, null for none or for a layer that is no picture or filled frame.
-- Stage: `layerNode()` puts the type's drawing in a group with its own SVG filter (`feColorMatrix`, `feComponentTransfer` gamma, `color-interpolation-filters="sRGB"`).
+- Stage: `coloured()` puts an SVG filter (`feColorMatrix`, `feComponentTransfer` gamma, `color-interpolation-filters="sRGB"`) on the `<image>` of the type's node alone, so an inner light or a device's body keeps its colours, as in the save (#22782: a duotone tinted the light on the canvas).
 - Filter tiles: drawn from the layer's loaded picture. A picture no paint has asked for yet (a reopened canvas) is asked for once (`picture()`), and on arrival only the panel is drawn again (`renderPanel()`, not the stage), while the same layer is picked in Adjust under Filters; a failed load leaves the tiles plain and asks no more (#16617: the tiles stayed empty grey boxes on a reopened canvas).
 - Save, animation, export: the image and frame types' `paint()` draw a copy of the picture coloured with `applyColor()` at its own size (at most 16 MP), kept for the next paint (eight copies); a picture that cannot be read back (another site's) paints plain.
 
 ## Where is the code?
-- `assets/js/pg_image_editor_layeradjust.js` (part `layeradjust`, bundled after `layercrop`): wraps `layerNode`, both types' `paint`, `adjustTarget()`, `filterThumbs()`, `hasColor()` and `Editor.panels.adjust`; `Editor.pointers.adjust` for the press. Labels `pg_image_editor_strings_layeradjust()`.
+- `assets/js/pg_image_editor_layeradjust.js` (part `layeradjust`, bundled after `layercrop`): wraps both types' `node` and `paint`, `adjustTarget()`, `filterThumbs()`, `hasColor()` and `Editor.panels.adjust`; `Editor.pointers.adjust` for the press. Labels `pg_image_editor_strings_layeradjust()`.
 - Model, after the canvas crop's section: `layerAdjustable()`, `layerColor()`; `photo` and `canvas` profiles both list `adjust`. In `_adjust.js` Reset clears `adjustTarget()`'s numbers and a helper drops a picture's empty fields.
 
 ## Where is it tested?

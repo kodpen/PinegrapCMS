@@ -353,8 +353,12 @@
         turn = this.assistPicTurn = (this.assistPicTurn || 0) + 1;
         scene = this.assistSceneMark();
 
-        this.assistPictureBase().then(function (base) {
-            var lent = self.animBase;
+        Promise.all([this.assistPictureBase(), this.layersLoaded(view, function () {
+            if (turn === self.assistPicTurn) {
+                self.assistPictureSoon();
+            }
+        })]).then(function (got) {
+            var base = got[0], lent = self.animBase;
 
             // A newer drawing, or the export dialog (which owns animBase)
             // open: this one stops.

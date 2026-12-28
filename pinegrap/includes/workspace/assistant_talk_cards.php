@@ -214,14 +214,30 @@ function ws_talk_work_line($name, $args, $result, $now)
     $report = (($name === 'read_report') && $ok && is_scalar($args['report'] ?? null)) ? (string) $args['report'] : '';
     $line = array('tool' => $name, 'ok' => $ok, 'report' => $report, 'at' => (int) $now);
 
-    // The page report keeps the page and the days its route read, for the
-    // link button that opens them (ws_talk_report_link()).
-    if ($report === 'page') {
+    // A report keeps the days its route read (from, to), the page report its
+    // page and aging whose invoices (side), for the link button that opens them
+    // (ws_talk_report_link()).
+    if ($report !== '') {
         $figures = (array) ($result['figures'] ?? array());
-        $day = '/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/';
-        $line['page'] = (int) ($figures['page_id'] ?? 0);
-        $line['from'] = preg_match($day, (string) ($figures['from'] ?? '')) ? (string) $figures['from'] : '';
-        $line['to'] = preg_match($day, (string) ($figures['to'] ?? '')) ? (string) $figures['to'] : '';
+        $day = function ($value) {
+            return (is_string($value) && preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}(?=T|\z)/', $value, $match)) ? $match[0] : '';
+        };
+        $told = explode(' to ', is_string($result['period'] ?? null) ? $result['period'] : '');
+        $days = array(
+            'from' => $day($figures['from'] ?? '') ?: ((count($told) === 2) ? $day($told[0]) : ''),
+            'to'   => $day($figures['to'] ?? ($figures['as_of'] ?? '')) ?: ((count($told) === 2) ? $day($told[1]) : ''),
+        );
+
+        if ($report === 'page') {
+            $line['page'] = (int) ($figures['page_id'] ?? 0);
+            $line += $days;
+        } else {
+            $line += array_filter($days, 'strlen');
+        }
+
+        if (($report === 'aging') && (($figures['direction'] ?? '') === 'purchase')) {
+            $line['side'] = 'purchase';
+        }
     }
 
     // The page read as a visitor is named in its row.
@@ -390,6 +406,12 @@ function ws_talk_work_label($tool, $of = '', $ok = true)
         return lang('Not kept: the request was stopped or the right to it was taken back.');
     }
 
+    // The channel was closed to its asker while a tab drew it
+    // (ws_ai_made_may_keep()).
+    if (in_array($tool, array('piece_shut_video', 'piece_shut_picture'), true)) {
+        return lang('Not kept: the channel was archived, or the person who asked can no longer write in it.');
+    }
+
     if (in_array($tool, array('piece_failed_video', 'piece_failed_picture'), true)) {
         return lang('Not drawn: the panel tab could not draw it.');
     }
@@ -502,26 +524,43 @@ function ws_talk_report_screens()
 }
 
 /**
- * Where a report's link button opens: its screen, and for the page report
- * the Visitors overview on the days read with that page's clicks and
- * scrolling chosen (includes/visitors/clicks.php). Pure.
+ * Where a report's link button opens: its screen on the days that were read,
+ * in the words of that screen's address, so that it shows the answer's
+ * figures; for the page report with that page's clicks and scrolling chosen
+ * (includes/visitors/clicks.php). A screen whose address takes no days
+ * (Search Console, the not found log) opens as it is. Pure.
  *
  * @param array        $screen ws_talk_report_screens() entry
- * @param string|array $read   a report key, or its work row (report, page, from, to)
+ * @param string|array $read   a report key, or its work row (report, page, from, to, side)
  * @return string the file and its query
  */
 function ws_talk_report_link($screen, $read)
 {
     $file = (string) $screen['file'];
 
-    if (!is_array($read) || ((string) ($read['report'] ?? '') !== 'page') || ((int) ($read['page'] ?? 0) <= 0)) {
+    if (!is_array($read)) {
         return $file;
     }
 
+    $from = (string) ($read['from'] ?? '');
+    $to = (string) ($read['to'] ?? '');
     $query = array();
 
-    if (((string) ($read['from'] ?? '') !== '') && ((string) ($read['to'] ?? '') !== '')) {
-        $query = array('p' => 'custom', 'from' => (string) $read['from'], 'to' => (string) $read['to']);
+    if (($file === 'erp_aging.php') && ($to !== '')) {
+        $query = array('direction' => (($read['side'] ?? '') === 'purchase') ? 'purchase' : 'sales', 'as_of' => $to);
+    } elseif (($from !== '') && ($to !== '')) {
+        if ($file === 'visitors.php') {
+            $query = array('p' => 'custom', 'from' => $from, 'to' => $to);
+        } elseif (in_array($file, array('erp_vat_report.php', 'erp_profit.php'), true)) {
+            $query = array('range' => 'dates', 'from' => $from, 'to' => $to);
+        } elseif ($file === 'view_order_report.php') {
+            list($query['start_year'], $query['start_month'], $query['start_day']) = explode('-', $from);
+            list($query['stop_year'], $query['stop_month'], $query['stop_day']) = explode('-', $to);
+        }
+    }
+
+    if (((string) ($read['report'] ?? '') !== 'page') || ((int) ($read['page'] ?? 0) <= 0)) {
+        return $file . ($query ? '?' . http_build_query($query, '', '&') : '');
     }
 
     $query['clicks_page'] = (string) (int) $read['page'];
@@ -847,7 +886,7 @@ function ws_talk_change_card($change, $icon)
         $note = trim((string) ($change['note'] ?? '') . ' ' . (string) $bulk['said']);
 
         foreach ($rows as $index => $row) {
-            $rows[$index] += array_intersect_key($fields[$index], array('row' => 1, 'state' => 1, 'mark' => 1, 'why' => 1));
+            $rows[$index] += array_intersect_key($fields[$index], array('row' => 1, 'state' => 1, 'mark' => 1, 'why' => 1, 'asks' => 1));
         }
 
         $more = max(0, (int) $bulk['total'] - count($rows));
@@ -872,23 +911,7 @@ function ws_talk_change_card($change, $icon)
         $note = lang(array('string' => 'Runs with your own account on @{var:1}.', 'vars' => (string) ($change['account']['alias'] ?? '')));
     }
 
-    // Apply asks once more, as a channel's card does: with the card's own
-    // warning, or naming how many records a bulk change reaches.
-    $confirm = (string) ($change['warning'] ?? '');
-
-    if ($work) {
-        $confirm = (string) $bulk['confirm'];
-    } elseif ($bulk) {
-        $confirm = lang(array(
-            'string' => !empty($bulk['delete'])
-                ? 'This deletes {var:1} record{suffix:1} at once. Records with a Recycle Bin go there; the others are deleted for good. Go on?'
-                : (!empty($bulk['create']) ? 'This makes {var:1} new record{suffix:1} at once. Go on?' : 'This changes {var:1} record{suffix:1} at once. Go on?'),
-            'vars'   => (int) ($bulk['total'] ?? 0),
-            'suffix' => ((int) ($bulk['total'] ?? 0) === 1) ? '' : 's',
-        ));
-        // What it empties for good is said first.
-        $confirm = trim((string) ($bulk['empties'] ?? '') . ' ' . $confirm);
-    }
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_card_warning.php');
 
     return array(
         'id'          => (int) ($change['id'] ?? 0),
@@ -938,7 +961,8 @@ function ws_talk_change_card($change, $icon)
         // A bulk change and an MCP call are each decided on their own card,
         // never by "Apply all".
         'alone'       => !empty($change['alone']) || $bulk || $mcp,
-        'confirm'     => ($status === 'pending') ? $confirm : '',
+        // Asked before Apply, as a channel's card asks.
+        'confirm'     => ws_change_press_asks($change),
         // The two answers of a change that is asked every time, in place of
         // Apply and Dismiss.
         'yes'         => (string) ($change['words']['apply'] ?? ''),
@@ -967,9 +991,9 @@ function ws_talk_change_card($change, $icon)
         'flow_link'   => (($status === 'applied') && ($flow_id > 0)) ? lang('Open the flow') : '',
         'no_right'    => !empty($change['no_right']) ? lang('You may not change a record of this kind, so this cannot be applied.') : '',
         // Why an MCP call cannot run yet ("Connect your own account to @x
-        // to run it: the call runs with it."), or that a step of a chain is
-        // applied with the others.
-        'blocked'     => (($status === 'pending') && ($mcp || !empty($change['chain']))) ? (string) ($change['blocked'] ?? '') : '',
+        // to run it: the call runs with it."), that a step of a chain is
+        // applied with the others, or that the record is gone.
+        'blocked'     => (($status === 'pending') && ($mcp || !empty($change['chain']) || !empty($change['record_gone']))) ? (string) ($change['blocked'] ?? '') : '',
         'elsewhere'   => (!$here && !$draft && ($status === 'pending')) ? lang('Decide it in the Workspace.') : '',
         'compare'     => ($here && !$bulk && !$mcp && (($action !== 'create') || $cut) && !empty($compare) && empty($change['hidden'])) ? $compare : array(),
         // A card of a kind with rows: every row under "Compare".
@@ -1201,11 +1225,14 @@ function ws_talk_extras($viewer, $rows, $changes, $lines)
         $voices = ws_voice_talk_cards($made);
     }
 
-    // The requests with a piece still to be drawn: the open talk reads their
-    // answers again when it is (pg_assistant_talk.js).
+    // The requests with a piece still to be drawn, and a note's still at
+    // work: the open talk reads their answers again when it is done
+    // (pg_assistant_talk.js).
     $drawing = array_column(array_filter(ws_talk_pieces_read((int) $viewer['id']), function ($piece) {
         return (string) ($piece['state'] ?? '') === 'waiting';
-    }), 'request', 'request');
+    }), 'request', 'request') + array_column(array_filter($rows_of, function ($request) {
+        return ((int) $request['note_id'] > 0) && in_array((string) $request['status'], array('queued', 'sent', 'running'), true);
+    }), 'id', 'id');
     $refs = ws_refs_resolve($viewer, call_user_func_array('array_merge', array_merge(array(array()), array_values($tokens))));
     $icons = empty($changes) ? array() : ws_talk_change_icons($viewer);
     $screens = ws_talk_report_screens();
@@ -1521,10 +1548,14 @@ function ws_talk_answer_all_cards($viewer, $message_id)
  */
 function ws_talk_cards_refused($cards, $refused)
 {
+    // Where a record in the Recycle Bin is, the card says as it is now.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_binned.php');
+    $refused = array_diff(array_filter((array) $refused, 'is_string'), array_column(ws_change_bin_tables(), 'says'));
+
     foreach ((array) $cards as $index => $card) {
         $id = $card['id'] ?? null;
 
-        if (is_int($id) && isset($refused[$id]) && is_string($refused[$id]) && ((string) ($card['status'] ?? '') === 'pending')) {
+        if (is_int($id) && isset($refused[$id]) && ((string) ($card['status'] ?? '') === 'pending')) {
             $cards[$index]['trouble'] = $refused[$id];
         }
     }

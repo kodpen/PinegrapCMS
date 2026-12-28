@@ -100,7 +100,7 @@ function test_erp_bank_statement_suggestions_leave_out_what_the_books_have()
 		return array(1 => 202);
 	};
 
-	pg_assert_same(array(2), array_keys(erp_bank_statement_suggestions($lines, $suggest, $locked, $pairs)), 'a line the books have is suggested for no account, and holds no invoice back');
+	pg_assert_same(array(2), array_keys(erp_bank_statement_suggestions($lines, $suggest, $locked, $pairs, function () { return array(); })), 'a line the books have is suggested for no account, and holds no invoice back');
 }
 
 function test_erp_bank_statement_screen_matches_later()

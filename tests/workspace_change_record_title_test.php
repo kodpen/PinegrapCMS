@@ -111,6 +111,8 @@ foreach (array('ws_change_points_to', 'ws_ai_tw_warning', 'ws_ai_nk_message_warn
 function ws_change_reader_name($viewer, $type, $id) { return ($type === 'booking') ? '#' . $id . ' · Massage' : ''; }
 function ws_change_form_complete_warning($action) { return 'warned ' . $action; }
 function ws_change_cards_told($rows, $out) { return $out; }
+function ws_change_gone_told($gone, $out) { return $out; }
+function ws_change_binned_told($said, $out) { return $out; }
 function ws_after_look_told($user_id, $rows, $out) { return $out; }
 foreach ($called as $name) { if (!function_exists($name) && !preg_match('/^function ' . $name . '\(/m', $own)) { eval('function ' . $name . '() { return null; }'); } }
 eval($own);

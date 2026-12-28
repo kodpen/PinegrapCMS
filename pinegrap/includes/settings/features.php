@@ -556,7 +556,7 @@ if (function_exists('pg_site_push_ready') && pg_site_push_ready()) {
                                     <input type="hidden" name="site_push_card" value="1"/>
                                     <div class="row gy-12">
                                         <div class="col-12">
-                                            <div class="form-text mt-0">' . h(lang('A visitor presses the Notify Me block of the visual editor and gets your news as a notification in the browser, on a phone or a computer, without an account or an email address. The block shows only where the browser can subscribe. Messages are sent from Communication, Channels. Off: the block shows nothing and no new subscription is taken.')) . '</div>
+                                            <div class="form-text mt-0">' . h(lang('A visitor presses the Notify Me block of the Page Design Studio and gets your news as a notification in the browser, on a phone or a computer, without an account or an email address. The block shows only where the browser can subscribe. Messages are sent from Communication, Channels. Off: the block shows nothing and no new subscription is taken.')) . '</div>
                                         </div>
                                         <div class="col-12">
                                             <div class="d-flex align-items-center gap-3">

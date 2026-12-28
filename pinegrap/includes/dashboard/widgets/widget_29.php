@@ -150,7 +150,7 @@ function pg_dashboard_agenda_event_row($event, $kinds, $all_day, $first, $last)
     $meta = (string) ($kinds[$event['kind']] ?? $kinds['other']);
 
     if ($last > $first) {
-        $meta .= ' · ' . lang(array('string' => 'until {var:1}', 'vars' => ws_day_label($last)));
+        $meta .= ' · ' . lang(array('string' => 'until {var:1}', 'vars' => ws_day_label_told($last)));
     }
 
     return pg_widget_row(array(

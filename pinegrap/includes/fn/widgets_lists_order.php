@@ -359,7 +359,9 @@ function pg_sw_order_recipient_days($ship_to, $address)
 
 // When the order view's "Payment Received" step happened, a unix time, 0
 // for no such step. $order: payment_method, transaction_id, paid_at,
-// gift_card_short, status and order_date (a unix time). paid_at wins; an
+// gift_card_short, follows_kind, status and order_date (a unix time). An
+// exchange whose difference is not paid has no such step, although its
+// paid_at is the day it was made. Else paid_at wins; an
 // order from before the column ($paid_at_ready false) has a transaction
 // reference stand in for it at the order's date. A payment that may still
 // pend, or a part the gift cards left unpaid, is no payment while paid_at
@@ -368,6 +370,7 @@ function pg_sw_order_recipient_days($ship_to, $address)
 // nobody knows of (pg_transfer_payment_unknown()) is no step either.
 function pg_sw_order_paid_step_ts(array $order, $paid_at_ready)
 {
+    if (pg_order_exchange_unpaid($order)) return 0;
     $paid = (int)($order['paid_at'] ?? 0);
     if ($paid > 0) return $paid;
     $created = (int)($order['order_date'] ?? 0);
@@ -900,16 +903,16 @@ function pg_sw_list_order_return_form_rows($deliveries, $sent = array())
     $rule = true;
     $deliveries = is_array($deliveries) ? $deliveries : array();
     $sent_id = (is_array($sent) && isset($sent['ship_to_id'])) ? (int)$sent['ship_to_id'] : 0;
-    $reasons = pg_return_reasons();
     $several = (count($deliveries) > 1);
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_sent.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_exempt.php');
     foreach ($deliveries as $delivery) {
         if (!is_array($delivery)) continue;
         $id = (int)$delivery['ship_to_id'];
         $mine = ($sent_id > 0 && $sent_id === $id);
         $chosen = $mine ? (string)$sent['reason'] : '';
         $options = '<option value="">' . h(lang('Choose a reason')) . '</option>';
-        foreach ($reasons as $code => $label) {
+        foreach (pg_return_exempt_reasons((array)$delivery['lines']) as $code => $label) {
             $options .= '<option value="' . h($code) . '"' . (($chosen !== '' && (string)$code === $chosen) ? ' selected' : '') . '>' . h($label) . '</option>';
         }
         $lines = array();
@@ -931,8 +934,8 @@ function pg_sw_list_order_return_form_rows($deliveries, $sent = array())
                 '__return_item_qty'       => $box['value'],
                 '__return_item_qty_invalid' => $box['invalid'] ? 'is-invalid' : '',
                 // The system's own ticks (pg_sw_order_return_pieces_wire()),
-                // after how many were sent.
-                '__return_item_pieces_html' => pg_return_sent_html($line, 'small text-muted') . pg_return_pieces_form_html($line, $mine ? ($sent['pieces'][(int)$line['id']] ?? array()) : array()),
+                // after how many were sent and why it has no right of withdrawal.
+                '__return_item_pieces_html' => pg_return_sent_html($line, 'small text-muted') . pg_return_exempt_html($line, 'small text-muted') . pg_return_pieces_form_html($line, $mine ? ($sent['pieces'][(int)$line['id']] ?? array()) : array()),
             );
             // Money back or another variant stands under the ticks.
             $lines[count($lines) - 1]['__return_item_pieces_html'] .= $wish;

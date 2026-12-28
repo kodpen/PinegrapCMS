@@ -1088,10 +1088,10 @@ function get_order_receipt_in_plain_text_content($order_id)
         if (pg_order_paid_with_method($payment_method, $card_type)) {
             $output_credit_debit_card_information = "\n" . lang('Paid with') . ': ' . $card_type;
         } elseif ($payment_method == 'Credit/Debit Card') {
+            // A renewal's order keeps neither: the card was given at the first order.
             $output_credit_debit_card_information =
-                "\n" .
-                lang('Card Type') . ': ' . $card_type . "\n" .
-                lang('Card Number') . ': ' . $card_number;
+                (((string) $card_type !== '') ? "\n" . lang('Card Type') . ': ' . $card_type : '')
+                . (((string) $card_number !== '') ? "\n" . lang('Card Number') . ': ' . $card_number : '');
         }
 
         $output_payment_information .=
@@ -1100,6 +1100,14 @@ function get_order_receipt_in_plain_text_content($order_id)
             lang('Payment Method') . ': ' . $output_payment_method .
             $output_credit_debit_card_information .
             (($payment_confirming_note !== '') ? "\n" . $payment_confirming_note : '');
+    }
+
+    // What an exchange left to pay.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_names.php');
+    $output_exchange_due = implode("\n", pg_order_exchange_mail_lines($order_id));
+
+    if ($output_exchange_due !== '') {
+        $output_exchange_due .= "\n\n";
     }
 
     // Where the money of a bank transfer still awaited goes.
@@ -1137,6 +1145,7 @@ function get_order_receipt_in_plain_text_content($order_id)
         lang('Total') . ': ' . prepare_price_for_output($grand_total * 100, FALSE, $discounted_price = '', 'plain_text', $show_code = TRUE, $show_html_entity_symbol = FALSE) . $output_unconverted_total . "\n" .
         "\n" .
         $output_multicurrency_disclaimer .
+        $output_exchange_due .
         $output_recurring_charges .
         $output_applied_offers .
         lang('Billing Information') . ':' . "\n" .

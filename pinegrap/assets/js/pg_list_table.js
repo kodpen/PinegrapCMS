@@ -991,6 +991,32 @@
 
         root.pgListTable = this;
 
+        var list = this;
+
+        // The records picked, for a drag of one of their rows into a writing
+        // box (workspace_ref_drag.js): the rows on the page in their order.
+        // One the page does not hold is in the count alone.
+        root.pgRefPicked = function (row) {
+            var picked = list.selection;
+
+            if (!picked.has(row.getAttribute('data-pg-id'))) {
+                return null;
+            }
+
+            return {
+                refs: Array.prototype.filter.call(list.tbody.rows, function (each) {
+                    return each.hasAttribute('data-pg-ref') && picked.has(each.getAttribute('data-pg-id'));
+                }).map(function (each) {
+                    return {
+                        token: each.getAttribute('data-pg-ref'),
+                        label: each.getAttribute('data-pg-ref-label') || '',
+                        icon: each.getAttribute('data-pg-ref-icon') || ''
+                    };
+                }),
+                count: picked.count(list.total)
+            };
+        };
+
         // Quick edit mode (pg_list_table_edit.js, bundled after this file).
         if (this.quickInit) {
             this.quickInit();

@@ -75,14 +75,14 @@ function test_site_keeper_wake_tool_keeps_no_person_and_no_secret()
 	$out = site_keeper_wake_tool_test_run(<<<'PHP'
 $job = job('orders', array('opened' => array('order:7')));
 foreach (array('name' => array('note' => 'Ask Ayşe Yılmaz again'), 'name in the matter' => array('matter' => 'Ayşe Yılmaz'), 'address' => array('note' => 'Write to jo.doe@shop-mail.de'), 'the duty' => array('note' => 'Look at the new orders every morning and tell me which ones are late.')) as $why => $set) {
-	$said = set($job, $set); $out[$why] = isset($said['error']) && (strpos($said['error'], 'Refused: ') === 0);
+	$said = set($job, $set); $out[$why] = (strpos($said['error'] ?? '', 'Refused: ') === 0) ? $said['field'] : '';
 }
 $out['wakes'] = wakes(); $out['number'] = isset(set($job, array('note' => 'Has order 7 shipped?'))['ok']);
 PHP
 	);
 
 	if ($out !== null) {
-		pg_assert_same(array('name' => true, 'name in the matter' => true, 'address' => true, 'the duty' => true, 'wakes' => array(), 'number' => true), $out);
+		pg_assert_same(array('name' => 'note', 'name in the matter' => 'matter', 'address' => 'note', 'the duty' => 'note', 'wakes' => array(), 'number' => true), $out);
 	}
 }
 

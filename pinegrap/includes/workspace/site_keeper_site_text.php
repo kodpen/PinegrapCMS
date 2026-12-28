@@ -26,9 +26,6 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
-// An application's last call is noted at most this much later than it was made.
-define('WS_KEEPER_APP_LAG', 120);
-
 // Told with a narrowed list, so that a post missing in it is not taken for one that is not there.
 define('WS_KEEPER_SITE_LISTED', 'Only the pages and posts written by the site\'s own people are listed. The site may have others.');
 
@@ -52,6 +49,11 @@ function ws_keeper_site_text_holds($facts)
 
     if (!is_array($record) || ((int) $record['complete'] !== 1) || !$ours($record['user_id']) || !$ours($record['last_modified_user_id'])
         || (((int) $record['form_editor_user_id'] > 0) && !$ours($record['form_editor_user_id'])) || ((int) $facts['foreign'] > 0)) {
+        return false;
+    }
+
+    // The keeper's name proves nothing without a change of its own.
+    if (!$facts['entries'] && array_filter(array($record['user_id'], $record['last_modified_user_id'], $record['form_editor_user_id']), 'pg_user_id_is_keeper')) {
         return false;
     }
 
@@ -85,9 +87,9 @@ function ws_keeper_site_text_holds($facts)
         return true;
     }
 
-    // An application writes in its owner's name and leaves no mark of its own.
+    // An application writes in its owner's name; before its saves left a line, nothing told them apart.
     foreach ((array) $facts['apps'] as $span) {
-        if (($span[0] <= (int) $record['last_modified_timestamp']) && ($span[1] + WS_KEEPER_APP_LAG >= (int) $record['submitted_timestamp'])) {
+        if (($span[0] <= (int) $record['last_modified_timestamp']) && ($span[1] >= (int) $record['submitted_timestamp'])) {
             return false;
         }
     }
@@ -97,31 +99,25 @@ function ws_keeper_site_text_holds($facts)
 
 /**
  * The times in which an application or an assistant could have written to the
- * site: those of now and, from the audit trail, those deleted since.
+ * site and left no line of it: from the first day of any until every such
+ * save leaves one (pg_form_app_saves_since()). Those deleted since are read
+ * from the audit trail.
  *
+ * @param int $now
  * @return array[] from, to
  */
-function ws_keeper_app_spans()
+function ws_keeper_app_spans($now)
 {
-    $spans = array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_app_saves.php');
+    $days = array_merge(
+        (array) db_values("SELECT created_timestamp FROM api_apps"),
+        pg_schema_has('api_devices', 'created_timestamp') ? (array) db_values("SELECT created_timestamp FROM api_devices") : array(),
+        array_map(function ($line) {
+            return ((array) json_decode((string) $line, true))['created_timestamp'] ?? 0;
+        }, pg_audit_ready() ? (array) db_values("SELECT before_json FROM audit_log WHERE entity_type IN ('api_app', 'api_device', 'oauth_client') AND action IN ('delete', 'revoke')") : array())
+    );
 
-    // The site's own assistants write through an application inside the site,
-    // in a person's name, and no call is noted: so any counts from its first
-    // day on, as the one they use can be changed.
-    foreach ((array) db_values("SELECT created_timestamp FROM api_apps") as $from) {
-        $spans[] = array((int) $from, PHP_INT_MAX - WS_KEEPER_APP_LAG);
-    }
-
-    foreach (pg_schema_has('api_devices', 'last_used_timestamp') ? (array) db_items("SELECT created_timestamp, last_used_timestamp FROM api_devices WHERE last_used_timestamp > 0") : array() as $row) {
-        $spans[] = array((int) $row['created_timestamp'], (int) $row['last_used_timestamp']);
-    }
-
-    foreach (pg_audit_ready() ? (array) db_items("SELECT created_at, before_json FROM audit_log WHERE entity_type IN ('api_app', 'api_device', 'oauth_client') AND action IN ('delete', 'revoke')") : array() as $row) {
-        $was = (array) json_decode((string) $row['before_json'], true);
-        $spans[] = array((int) ($was['created_timestamp'] ?? 0), (int) $row['created_at']);
-    }
-
-    return $spans;
+    return $days ? array(array(min(array_map('intval', $days)), pg_form_app_saves_since($now))) : array();
 }
 
 /**
@@ -145,7 +141,7 @@ function ws_keeper_site_texts($ids, $titles = false)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_own_draft.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_apply.php');
     $in = implode(',', $ids);
-    $records = (array) db_items("SELECT id, complete, user_id, last_modified_user_id, form_editor_user_id, ip_address, contact_id, order_id, made_by_order_item_id,
+    $records = (array) db_items("SELECT id, page_id, complete, user_id, last_modified_user_id, form_editor_user_id, ip_address, contact_id, order_id, made_by_order_item_id,
         http_referer, tracking_code, submitted_timestamp, last_modified_timestamp FROM forms WHERE id IN (" . $in . ")");
     $people = array_unique(array_map('intval', array_merge(array_column($records, 'user_id'), array_column($records, 'last_modified_user_id'), array_column($records, 'form_editor_user_id'))));
     $staff = $people ? array_fill_keys(array_map('intval', (array) db_values("SELECT user_id FROM user WHERE user_role < 3 AND user_id IN (" . implode(',', $people) . ")")), true) : array();
@@ -171,16 +167,20 @@ function ws_keeper_site_texts($ids, $titles = false)
 
     $foreign = array();
     $asked = array_merge(
-        pg_audit_ready() ? (array) db_values("SELECT entity_id FROM audit_log WHERE entity_type = 'submitted_form' AND entity_id IN (" . $in . ") AND (action = 'given' OR source = 'api')") : array(),
+        pg_audit_ready() ? (array) db_values("SELECT entity_id FROM audit_log WHERE entity_type = 'submitted_form' AND entity_id IN (" . $in . ") AND (action IN ('given', 'saved_by_app') OR source = 'api')") : array(),
         pg_schema_has('record_revisions', 'source') ? (array) db_values("SELECT form_id FROM record_revisions WHERE form_id IN (" . $in . ")
             AND (source = 'api' OR (user_id <> '" . PG_SITE_KEEPER_ID . "' AND user_id NOT IN (SELECT user_id FROM user WHERE user_role < 3)))") : array()
     );
+
+    // One the site importer brought.
+    $asked = array_merge($asked, pg_schema_has('import_items', 'kind') ? (array) db_values("SELECT item_id FROM import_items WHERE kind = 'record' AND item_id IN (" . $in . ")") : array());
 
     foreach ($asked as $id) {
         $foreign[(int) $id] = 1;
     }
 
-    $apps = ws_keeper_app_spans();
+    $apps = ws_keeper_app_spans(time());
+    $lists = pg_form_import_spans(array_column($records, 'page_id'));
     $out = array();
 
     foreach ($records as $record) {
@@ -188,7 +188,7 @@ function ws_keeper_site_texts($ids, $titles = false)
         $record['complete'] = isset($made[$id]) ? 1 : $record['complete'];
 
         if (ws_keeper_site_text_holds(array('record' => $record, 'staff' => $staff, 'entries' => $entries[$id] ?? array(), 'foreign' => $foreign[$id] ?? 0,
-            'rows' => isset($entries[$id]) ? ws_keeper_own_rows($id) : array(), 'apps' => $apps, 'since' => $keeper['created_at']))) {
+            'rows' => isset($entries[$id]) ? ws_keeper_own_rows($id) : array(), 'apps' => array_merge($apps, $lists[(int) $record['page_id']] ?? array()), 'since' => $keeper['created_at']))) {
             $out[$id] = true;
         }
     }

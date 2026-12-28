@@ -58,7 +58,11 @@ function test_workspace_flow_assist_words_of_an_assistant_that_was_told()
 	pg_assert_same('Applied 1 change. I changed the price.', $run['told']['text']);
 	pg_assert_same('Applied 1 change. I changed the price.', $run['told']['card']);
 	pg_assert_same('Applied 2 changes.', $run['told_then_applied']['card'], 'not of one a person applied since');
-	pg_assert_contains(', (bool) $logged);', pg_test_function_source('ws_assist_answered'));
+	$answered = pg_test_function_source('ws_assist_answered');
+	pg_assert_contains(', $told);', $answered);
+	// The changes route tells what became of a change; one proposed with a tool
+	// of the job is decided after the answer, whoever wrote it.
+	pg_assert_true((strpos($answered, '$told = ((int) $logged > 0);') < strpos($answered, '$told = false;')) && (strpos($answered, '$told = false;') < strpos($answered, 'ws_assist_apply_at_once(')));
 }
 
 // The shared rule on proposing names no person who decides in a job's text.

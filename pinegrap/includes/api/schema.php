@@ -293,7 +293,7 @@ function api_schema() {
 				array('name' => 'vat_exemption_code','in' => 'body', 'type' => 'string', 'nullable' => true, 'max_length' => 10, 'description' => 'Why it is sold without VAT, for e-documents; null or empty: none.'),
 				array('name' => 'access_when_paid',  'in' => 'body', 'type' => 'bool',   'description' => 'The membership days and folder access it sells open when the order is paid. On by default.'),
 				array('name' => 'proof_required',    'in' => 'body', 'type' => 'bool',   'description' => 'Made to order: an order of it waits until the buyer approves a proof. Off by default.'),
-				array('name' => 'withdrawal_exempt', 'in' => 'body', 'type' => 'string', 'nullable' => true, 'max_length' => 16, 'description' => 'Why the buyer has no right of withdrawal: made_to_order, perishable, sealed_hygiene, sealed_media, mixed, dated, digital, service_done, urgent_repair, periodical, market_price, later_drinks or auction. null or empty: the buyer has it, as for every new product.'),
+				array('name' => 'withdrawal_exempt', 'in' => 'body', 'type' => 'string', 'nullable' => true, 'max_length' => 16, 'description' => 'Why the buyer has no right of withdrawal: made_to_order, perishable, sealed_hygiene, sealed_media, mixed, dated, digital, service_done, urgent_repair, periodical, market_price, later_drinks or auction. null or empty: the buyer has it, but for a donation or a payment on an account (selection_type donation), which is not withdrawn from. On that kind alone purchase says that it is a purchase and the buyer has the right.'),
 				array('name' => 'market_prices',     'in' => 'body', 'type' => 'object', 'description' => 'Market id (GET /store/markets) to a price in minor units of the market\'s currency; null, empty or 0 removes it.')
 			)
 		),
@@ -424,7 +424,7 @@ function api_schema() {
 				array('name' => 'vat_exemption_code','in' => 'body', 'type' => 'string', 'nullable' => true, 'max_length' => 10, 'description' => 'Why it is sold without VAT, for e-documents; null or empty: none.'),
 				array('name' => 'access_when_paid',  'in' => 'body', 'type' => 'bool',   'description' => 'The membership days and folder access it sells open when the order is paid, and their days count from then; false: with the order. 503 service_unavailable before the database update that adds it.'),
 				array('name' => 'proof_required',    'in' => 'body', 'type' => 'bool',   'description' => 'Made to order: an order of it waits until the buyer approves a proof. Off by default.'),
-				array('name' => 'withdrawal_exempt', 'in' => 'body', 'type' => 'string', 'nullable' => true, 'max_length' => 16, 'description' => 'Why the buyer has no right of withdrawal: made_to_order, perishable, sealed_hygiene, sealed_media, mixed, dated, digital, service_done, urgent_repair, periodical, market_price, later_drinks or auction. null or empty: the buyer has it, as for every new product.'),
+				array('name' => 'withdrawal_exempt', 'in' => 'body', 'type' => 'string', 'nullable' => true, 'max_length' => 16, 'description' => 'Why the buyer has no right of withdrawal: made_to_order, perishable, sealed_hygiene, sealed_media, mixed, dated, digital, service_done, urgent_repair, periodical, market_price, later_drinks or auction. null or empty: the buyer has it, but for a donation or a payment on an account (selection_type donation), which is not withdrawn from. On that kind alone purchase says that it is a purchase and the buyer has the right.'),
 				array('name' => 'market_prices',     'in' => 'body', 'type' => 'object', 'description' => 'Market id (GET /store/markets) to a price in minor units of the market\'s currency; null, empty or 0 removes it.')
 			)
 		),
@@ -1562,7 +1562,7 @@ function api_schema() {
 				array('name' => 'reason',     'in' => 'body', 'type' => 'enum', 'values' => array_keys(pg_return_reasons()), 'required' => true, 'description' => 'Why the goods go back.'),
 				array('name' => 'note',       'in' => 'body', 'type' => 'string', 'max_length' => 2000, 'description' => 'The customer\'s words. Required with reason other.'),
 				array('name' => 'notify',     'in' => 'body', 'type' => 'bool', 'description' => 'true sends the customer the "we received your return request" mail My Account sends. Left out it does not.'),
-				array('name' => 'customer_rules', 'in' => 'body', 'type' => 'bool', 'description' => 'true holds the request to the customer\'s rules, as My Account does: the goods have left, a delivery date is known, the return period is open, and no more of a line goes back than was sent, less what a refund of the order\'s lines gave back. For an app acting for the customer. Left out, the request is recorded as staff record it.')
+				array('name' => 'customer_rules', 'in' => 'body', 'type' => 'bool', 'description' => 'true holds the request to the customer\'s rules, as My Account does: the goods have left, a delivery date is known, the return period is open, and no more of a line goes back than was sent, less what a refund of the order\'s lines gave back, and a product without the right of withdrawal comes back only as damaged, faulty, wrong_item or not_as_described. For an app acting for the customer. Left out, the request is recorded as staff record it.')
 			)
 		),
 
@@ -2130,7 +2130,8 @@ function api_schema() {
 			'dry_run' => true,
 			'returns' => array('id' => 'integer', 'deleted' => 'boolean'),
 			'summary' => 'Delete a customer',
-			'description' => 'Removes the address-book record with its contact groups, opt-in rows and tax exemption certificates, as the contact screen does - for an erasure request received outside the panel. It cannot be undone. Orders keep their own copy of the billing and shipping details. A contact that is a user account\'s own is refused (409 customer_has_account), and so is one linked to an ERP account (409 customer_has_erp_account). Sends customer.deleted. POST /customers/{id}/delete does the same for servers that refuse DELETE.',
+			'description' => 'Removes the address-book record with its contact groups, opt-in rows and tax exemption certificates, as the contact screen does - for an erasure request received outside the panel. It cannot be undone. Orders keep their own copy of the billing and shipping details. Refused with 409: a user account\'s own contact (customer_has_account), one linked to an ERP account (customer_has_erp_account), one whose finished order has no invoice yet (customer_has_order_to_invoice).',
+			'details' => 'An order without an invoice holds its contact only while accounting is on; invoice or cancel the order first. Sends customer.deleted. POST /customers/{id}/delete does the same for servers that refuse DELETE.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
 			)
@@ -4724,7 +4725,7 @@ function api_schema() {
 			'returns' => array('list' => 'Subscription'),
 			'summary' => 'A customer\'s subscriptions',
 			'description' => 'The subscriptions the store charges for the site accounts linked to this customer record, newest first: product, amount in minor units and currency, period, status (active, past_due, paused, cancelled, ended), next charge and actions, the moves the customer could make now. next_charge_at charges amount, or new_amount when new_amount_date is not after it. order_number, card_last4, customer_name, customer_email and delivery_address are null without orders:read. Cursor paged. A user-role owner reaches only its contact groups\' customers, 404 for the rest.',
-			'details' => 'order_id is the order that started it, order_number the number people see. For a cancelled subscription next_charge_at is the day it runs until; it is null for an ended one, one cancelled with a payment due, and while a renewal payment is being settled. new_amount is a price change the customer was told of and that is not charged yet: the amount of one period, in minor units of currency, from new_amount_date on (a day in the site\'s time zone). new_amount_reason is vat_id_not_confirmed when VIES no longer confirms the buyer\'s VAT id, so VAT is charged, vat_id_confirmed when it does again, tax_exemption_ended when the customer has no tax exemption certificate that is valid on that day, so tax is charged, tax_exemption_valid when there is one again, null for a changed price or tax rate. All three are null when none is announced and for a cancelled or ended subscription; for a paused one new_amount is what is charged if it is resumed. actions are the moves the Subscriptions section of My Account offers. card_last4, customer_name, customer_email and delivery_address are payment and order data; customer_email is the account\'s current address, where the receipts go. delivery_address is where the next renewal goes: source chosen (an entry of the customer\'s address book, its address_book_id) or first_order, fell_back when the entry chosen before is gone; null when nothing is sent. Subscriptions of the older card gateways\' recurring profiles are not listed. A site without subscriptions answers an empty list. Changes are announced as subscription.renewed, subscription.failed, subscription.cancelled, subscription.paused and subscription.resumed.',
+			'details' => 'order_id is the order that started it, order_number the number people see. For a cancelled subscription next_charge_at is the day it runs until; it is null for an ended one, one cancelled with a payment due, and while a renewal payment is being settled. new_amount is a price change the customer was told of and that is not charged yet: the amount of one period, in minor units of currency, from new_amount_date on (a day in the site\'s time zone). new_amount_reason is vat_id_not_confirmed when VIES no longer confirms the buyer\'s VAT id, so VAT is charged, vat_id_confirmed when it does again, tax_exemption_ended when the customer has no tax exemption certificate that is valid on that day, so tax is charged, tax_exemption_valid when there is one again, null for a changed price or tax rate. All three are null when none is announced and for a cancelled or ended subscription; for a paused one new_amount is what is charged if it is resumed. actions are the moves the Subscriptions section of My Account offers. card_last4, customer_name, customer_email and delivery_address are payment and order data; customer_email is the account\'s current address, where the receipts go. delivery_address is where the next renewal goes: source chosen (an entry of the customer\'s address book, its address_book_id) or first_order, fell_back when the entry chosen before is gone; null when nothing is sent. Subscriptions of the older card gateways\' recurring profiles are not listed. A site without subscriptions answers an empty list. skipped_date is the day of a delivery left out, until the next charge. Changes are announced as subscription.renewed, subscription.failed, subscription.cancelled, subscription.paused, subscription.resumed, subscription.skipped and subscription.skip_taken_back.',
 			'params'  => array(
 				array('name' => 'id',     'in' => 'path',  'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'limit',  'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 50),
@@ -4833,6 +4834,43 @@ function api_schema() {
 			'params'  => array(
 				array('name' => 'id',              'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'subscription_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
+			)
+		),
+
+		array(
+			'id'      => 'customers.subscriptions.skip',
+			'method'  => 'POST',
+			'path'    => '/customers/{id}/subscriptions/{subscription_id}/skip',
+			'scope'   => 'customers:write',
+			'handler' => 'api_customers_subscriptions_skip',
+			'dry_run' => true,
+			'returns' => 'Subscription',
+			'summary' => 'Skip a subscription\'s next delivery',
+			'description' => 'The next charge moves to the next date of its series; nothing is charged and no order is made for the period left out. Only for an active subscription something is delivered for, before the day of the charge, and one delivery at a time: again after the next charge. actions holds skip while it is possible. dry_run answers the new next_charge_at. 409 subscription_move_refused with the reason; 404 for a subscription that is not this customer\'s. Announced as subscription.skipped.',
+			'details' => 'The move is the one the customer makes in My Account, written to the subscription\'s history under this application\'s name. A set number of payments stays, so the end moves by one period; a price change already told for the date left out is charged at the next charge. No e-mail is sent. POST …/unskip takes it back.',
+			'params'  => array(
+				array('name' => 'id',              'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'subscription_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'date',            'in' => 'body', 'type' => 'string', 'max_length' => 10, 'description' => 'YYYY-MM-DD: the day of next_charge_at as you read it, in the site\'s time zone. With another day than the subscription has now nothing is skipped: 409. Left out, the next delivery is skipped whichever it is.')
+			)
+		),
+
+		array(
+			'id'      => 'customers.subscriptions.unskip',
+			'method'  => 'POST',
+			'path'    => '/customers/{id}/subscriptions/{subscription_id}/unskip',
+			'scope'   => 'customers:write',
+			'moves_money' => true,
+			'handler' => 'api_customers_subscriptions_unskip',
+			'dry_run' => true,
+			'returns' => 'Subscription',
+			'summary' => 'Take back a skipped delivery',
+			'description' => 'The delivery of skipped_date is made after all and charged on that day again. Only while that day is still ahead and nothing was charged since. actions holds unskip while it is possible. dry_run answers the new next_charge_at. 409 subscription_move_refused with the reason; 404 for a subscription that is not this customer\'s. Announced as subscription.skip_taken_back.',
+			'details' => 'The move is the one the customer makes in My Account, written to the subscription\'s history under this application\'s name. No e-mail is sent. The delivery may then be skipped again.',
+			'params'  => array(
+				array('name' => 'id',              'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'subscription_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'date',            'in' => 'body', 'type' => 'string', 'max_length' => 10, 'description' => 'YYYY-MM-DD: skipped_date as you read it. With another day than the subscription has now nothing is taken back: 409.')
 			)
 		),
 
@@ -5694,7 +5732,7 @@ function api_schema() {
 			'returns' => 'FormSubmission',
 			'summary' => 'One submission',
 			'description' => 'With its values, whether it was sent or only saved. The value of a rows field carries codes and rows: each row\'s id, reference code and values in order (a file of a row is read on the row\'s own record, a submission of the child form). preview_url opens the record: preview_kind page is its public page (live), panel the panel\'s record screen, staff sign-in. The form is part of the address: a submission made on another form is answered 404, and so is one made on a form in a folder the owner may not edit.',
-			'details' => 'made_by_order_id, made_by_order_number (the number people see) and made_by_order_item_id name the order, and its line, whose product made the submission when the order completed (GET /orders/{id}): null for one no order made, one made before the site kept it, one whose order was deleted, and for a caller without orders:read. order_number is another order, the one that pays the form\'s fee. ticket_state says that the order behind the submission was cancelled (order_cancelled) or its place given back (given_back, or partly_given_back with ticket_units_back of ticket_units): whoever lists attendees leaves order_cancelled and given_back out. Null for a ticket that stands and for a submission no order made.',
+			'details' => 'made_by_order_id, made_by_order_number (the number people see) and made_by_order_item_id name the order, and its line, whose product made the submission when the order completed (GET /orders/{id}): null for one no order made, one made before the site kept it, one whose order was deleted, and for a caller without orders:read. order_number is another order, the one that pays the form\'s fee. ticket_state says that the order behind the submission was cancelled (order_cancelled) or its place given back (given_back, or partly_given_back with ticket_units_back of ticket_units): whoever lists attendees leaves order_cancelled and given_back out. Null for a ticket that stands and for a submission no order made. like_count is how many members like the record on the site.',
 			'params'  => array(
 				array('name' => 'id',            'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The form id, which is the page id.'),
 				array('name' => 'submission_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)

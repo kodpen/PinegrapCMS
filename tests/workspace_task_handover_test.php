@@ -107,6 +107,7 @@ function workspace_task_handover_test_not_here()
 		'ws_scheduled_task'   => array('job', 'a scheduled task'),
 		'ws_recurrence_spawn' => array('job', 'the next copy of a repeating task'),
 		'ws_keeper_hand_over_run' => array('job', 'a matter of the Site keeper\'s run, without a day'),
+		'ws_keeper_mend_back' => array('job', 'a page the Site keeper could not mend, without a day'),
 
 		// Left out on purpose.
 		'ws_template_apply'                => array('left out', 'a template makes many at once; its result says how many fall on days their person is away'),

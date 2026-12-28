@@ -9,8 +9,9 @@ description: The Site keeper's second check before a write (site_keeper_second.p
 
 ## What does the check see?
 - It is a review of the box's "Second pair of eyes" (`workspace-flows-assist-second.md`): the same request, verdict lines and card, with a hand-over of its own (`ws_keeper_second_text()`).
-- The duty's text, the change field by field (kind, before, after), the kinds and numbers of the records the run opened. Not the assistant's reason, not a visitor's words (the "before" of a comment or a submission), and no tool that reads.
+- The duty's text, the change field by field (kind, before, after), the kinds and numbers of the records the run opened. Not the assistant's reason, not a visitor's words (the "before" of a comment or a submission), and no tool that reads. A customer's data is "changed" without its text, and waits for a person (`site-keeper-shown.md`).
 - The site's Content rules (`ws_content_rules()`), which are the keeper's voice: one text and no second one.
+- Of a publication the stored article (`ws_keeper_second_article()`), while the record holds what the keeper wrote: "complete: true" alone told nothing and was held.
 - A change of more than 40,000 characters is not shown in part: it is held.
 
 ## What if it says no, or nothing?

@@ -924,6 +924,16 @@ function ws_keeper_unread_refused($job, $state, $name, $args)
 
     foreach ($changes as $change) {
         $change += array('id' => 0);
+        // Words the run is not given would be replaced unread.
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_shown.php');
+        $hidden = ws_keeper_change_not_given($change['type'], $change['action'], (int) $change['id'], (array) $change['fields'], false, (string) ($job['node_id'] ?? ''));
+
+        if ($hidden) {
+            ws_keeper_unread_log($job, array('about' => 'field', 'what' => $hidden[0]), $change['type']);
+
+            return 'Refused: "' . mb_substr($hidden[0], 0, 100) . '" is not given to you, so you would replace words you did not read. A person changes it: leave it out, or hand the matter over.';
+        }
+
         $unread = ws_keeper_change_unread($job, (array) ($state['keeper_told'] ?? array()), $opened, $change);
 
         if ($unread) {
@@ -960,7 +970,7 @@ function ws_keeper_unread_log($job, $unread, $type, $said = false)
     $record = explode(':', ($unread['about'] === 'record') ? $unread['what'] : '') + array('', 0);
 
     ws_assist_log((int) $job['id'], 'refused', array('why' => $said ? 'unsaid' : 'unread', 'about' => $unread['about'], 'record_type' => ($record[0] !== '') ? $record[0] : (string) $type,
-        'record_id' => (int) $record[1]) + (in_array($unread['about'], array('link', 'unlisted', 'language'), true) ? array('what' => mb_substr($unread['what'], 0, 120)) : array()));
+        'record_id' => (int) $record[1]) + (in_array($unread['about'], array('link', 'unlisted', 'language', 'field'), true) ? array('what' => mb_substr($unread['what'], 0, 120)) : array()));
 }
 
 /**
@@ -1040,6 +1050,14 @@ function ws_keeper_words_said($row, $text)
 {
     // The second check answers by the numbers of the changes it was given.
     if (ws_assist_second_is($row)) {
+        return (string) $text;
+    }
+
+    // Nor are the site's own words on why it cut the run the assistant's.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allowance.php');
+    $cut = ws_keeper_job_cut((int) $row['assist_job_id']);
+
+    if (isset($cut['looked']) && (trim((string) $text) === ws_ai_clean(ws_keeper_cut_said($cut)))) {
         return (string) $text;
     }
 

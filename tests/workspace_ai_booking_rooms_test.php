@@ -183,3 +183,19 @@ function test_workspace_ai_booking_rooms_closed_one_names_its_bookings()
 	pg_assert_true(strpos($write, 'ws_ai_br_left(') < strpos($write, 'api_booking_room_save('), 'counted against the room as it was');
 	pg_assert_contains("'told' => array(\$left)", $write);
 }
+
+// A card waits over midnight: the days that went by are no change of the room.
+function test_workspace_ai_booking_rooms_card_of_the_day_before()
+{
+	$stored = array('2027-03-01' => array(), '2027-03-02' => array(), '2027-03-03' => array(), '2027-03-09' => array(array('09:00', '12:00'), array('13:00', '24:00')));
+	$was = ws_ai_br_day_lines($stored, '2027-03-01');
+
+	foreach (array('2027-03-01', '2027-03-02', '2027-03-03', '2027-03-05', '2027-03-10') as $today) {
+		pg_assert_same(ws_ai_br_day_lines($stored, $today), ws_ai_br_days_since($was, $today), $today);
+	}
+
+	unset($stored['2027-03-03']);
+	pg_assert_true(ws_ai_br_days_since($was, '2027-03-02') !== ws_ai_br_day_lines($stored, '2027-03-02'), 'a day given back is a change');
+	pg_assert_same(array('soon'), ws_ai_br_days_since(array('soon'), '2027-03-02'), 'no day at all');
+	pg_assert_contains('ws_ai_br_days_since(', pg_test_function_source('ws_change_apply_record_check'));
+}

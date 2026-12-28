@@ -91,14 +91,16 @@ function ws_keeper_after_web_areas($duty)
 
 /**
  * Did the job read nothing from outside but sources of its duty, each by the
- * call without tools, and the titles of its own articles? Pure.
+ * call without tools, and the titles of its own articles? A draft an earlier
+ * run of the duty wrote from such sources counts as one
+ * (ws_keeper_own_opened()). Pure.
  *
  * @param array $config the job's config as it is kept now
  * @return bool
  */
 function ws_keeper_after_web_listed($config)
 {
-    return empty($config['web_search']) && empty($config['read_whole']) && empty($config['outside_else']) && (empty($config['outside_words']) || !empty($config['read_apart']) || !empty($config['outside_own']));
+    return empty($config['web_search']) && empty($config['read_whole']) && empty($config['outside_else']) && (empty($config['outside_words']) || !empty($config['read_apart']) || !empty($config['own_web']) || !empty($config['outside_own']));
 }
 
 /**
@@ -357,12 +359,15 @@ function ws_keeper_after_web_done($job_id, $but = 0)
 {
     $out = array();
     $kinds = ws_keeper_after_web_kinds();
+    // A page asks for its publication while its making is still being written.
+    $making = ws_assist_pn_making();
 
     foreach (((int) $job_id <= 0) ? array() : (array) db_items("SELECT id, record_type, record_id FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job_id . "' AND id <> '" . (int) $but . "' AND status IN ('applying', 'applied', 'undone')
         AND ((record_type IN ('" . implode("','", array_keys($kinds)) . "') AND action = 'create') OR (record_type = 'page_publish') OR (record_type = 'form' AND fields LIKE '%\"complete\"%')) ORDER BY id") as $row) {
         $made = isset($kinds[(string) $row['record_type']]);
         $tag = $made ? $kinds[(string) $row['record_type']]['tag'] : (((string) $row['record_type'] === 'form') ? 'form' : 'page');
-        $key = $tag . ':' . (((int) $row['record_id'] > 0) ? (int) $row['record_id'] : 'new' . (int) $row['id']);
+        $id = (int) $row['record_id'] ?: (($making['change'] === (int) $row['id']) ? $making['page'] : 0);
+        $key = $tag . ':' . (($id > 0) ? $id : 'new' . (int) $row['id']);
         $out[$key] = $made || !empty($out[$key]);
     }
 
@@ -415,7 +420,7 @@ function ws_keeper_after_web_draft($job, $id)
 
 /**
  * Is a record the one new thing of this run, in a place the right names: it
- * made it, or it is a page's draft of an earlier run of the duty?
+ * made it, or it is a draft of an earlier run of the duty?
  *
  * @param array  $duty
  * @param array  $job
@@ -429,10 +434,11 @@ function ws_keeper_after_web_own($duty, $job, $tag, $id, $earlier = false)
 {
     $done = ws_keeper_after_web_done((int) ($job['id'] ?? 0));
     $key = $tag . ':' . (int) $id;
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_own_draft.php');
     $kind = array_column(ws_keeper_after_web_kinds(), null, 'tag')[(string) $tag] ?? null;
 
     if (!$kind || ((int) $id <= 0) || array_diff_key($done, array($key => 1)) || !in_array($kind['area'], ws_keeper_after_web_areas($duty), true)
-        || (empty($done[$key]) && (!$earlier || ($tag !== 'page') || !ws_keeper_after_web_draft($job, $id)))) {
+        || (empty($done[$key]) && (!$earlier || !(($tag === 'page') ? ws_keeper_after_web_draft($job, $id) : ws_keeper_own_web_draft($duty, $job, $id))))) {
         return false;
     }
 
@@ -635,6 +641,40 @@ function ws_keeper_after_web_lets($job, $change)
 }
 
 /**
+ * Why a draft was not put on the site, as a person reads it: the refusal
+ * without the name of the call's part it stands for. Pure but for lang().
+ *
+ * @param string $error of ws_changes_input()
+ * @return string
+ */
+function ws_keeper_after_web_stays_said($error)
+{
+    $error = trim(preg_replace('/^changes\[\d+\]:\s*/', '', (string) $error));
+
+    return ($error === '') ? lang('It stays a draft and is not on the site.') : lang(array('string' => 'It stays a draft and is not on the site: {var:1}', 'vars' => $error));
+}
+
+/**
+ * Keeps why the run's new record stayed a draft, on the row of its card and
+ * in the job's record: the draft itself was written, so nothing else shows
+ * that its publication was refused.
+ *
+ * @param array  $job
+ * @param array  $change the new record's, applied
+ * @param int    $id     the record
+ * @param string $error  of ws_changes_input()
+ * @param int    $item
+ */
+function ws_keeper_after_web_stays($job, $change, $id, $error, $item)
+{
+    $said = mb_substr(ws_keeper_after_web_stays_said($error), 0, 250);
+
+    db_q("UPDATE ws_ai_changes SET error = ? WHERE id = ? AND status = 'applied'", array($said, (int) $change['id']));
+    ws_message_touch((int) $change['message_id']);
+    ws_assist_log((int) $job['id'], 'not_applied', array('change' => (int) $change['id'], 'record_type' => 'form', 'record_id' => (int) $id, 'error' => $said, 'why' => 'draft'), $item);
+}
+
+/**
  * Publishes what a run just made: the publication is stored as a change of
  * its own under the same request and goes through the same guard. A page's
  * is stored by its writer where the run asked for it
@@ -666,6 +706,8 @@ function ws_keeper_after_web_follow($job, $actor, $change, $item)
         if (!empty($checked['ok']) && !empty($checked['rows'])) {
             ws_changes_store($request, (int) $change['message_id'], $checked['rows']);
             $row = db_item($waiting);
+        } elseif (empty($checked['ok']) && empty($checked['same'])) {
+            ws_keeper_after_web_stays($job, $change, $id, (string) ($checked['error'] ?? ''), $item);
         }
     }
 
