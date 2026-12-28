@@ -245,5 +245,7 @@ function test_workspace_answer_points_is_told_by_write_a_post()
 
 	pg_assert_contains('name or the code', ws_ai_posts_home_present($home, 'collection', 'studio', array($field + array('kind_target' => array('form_id' => 4))))['fields'][0]['takes']);
 	pg_assert_same(false, isset(ws_ai_posts_home_present($home, 'collection', 'studio', array($field))['fields'][0]['takes']));
-	pg_assert_contains('ws_answers_pointed($values, $home)', pg_test_function_source('ws_ai_posts_draft_input'));
+	pg_assert_contains('ws_answers_pointed($values, (int) $home[\'home\'])', pg_test_function_source('ws_ai_posts_input'));
+	pg_assert_contains('ws_ai_posts_input($home, $values, $live)', pg_test_function_source('ws_ai_posts_write'));
+	pg_assert_contains('ws_ai_posts_input($home, $values)', pg_test_function_source('ws_ai_posts_check'));
 }
