@@ -657,11 +657,11 @@ function ws_keeper_tell_now($keeper, $matter, $trial_until, $now, $only = '')
         $saw = $more ? array(lang('More is in the panel')) : ws_keeper_report_sentences($lines['saw'], $codes['saw'], $numbers);
         $parts = array(array('title' => lang('What it saw'), 'lines' => $saw));
 
-        foreach (array('did' => lang('What it did'), 'waits' => lang('What waits for you')) as $part => $title) {
+        foreach (array('did' => lang('What it did'), 'waits' => lang('What waits for you')) as $part => $name) {
             $said = ws_keeper_report_sentences($lines[$part], $codes[$part], $numbers);
 
             if ($said) {
-                $parts[] = array('title' => $title, 'lines' => $said);
+                $parts[] = array('title' => $name, 'lines' => $said);
             }
         }
 
