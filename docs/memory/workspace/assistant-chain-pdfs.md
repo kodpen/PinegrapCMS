@@ -17,7 +17,7 @@ description: "The PDFs of the documents a chain of changes made: the PDF link on
 - Only a reader who may open the document, and who may read the step's own record: a hidden step carries neither link nor note.
 
 ## Who gets the tick "Put the PDFs in this channel"?
-- The person who asked, in a channel, while the chain is open and has a step that makes such a document. It is off by default. Not in a task, nor in a talk with an assistant.
+- The person who asked, in a channel, while the chain is open and has a step that makes such a document: an order's, a return's invoice or label, an invoice issued or sent as an e-document on its own record (#22547). It is off by default. Not in a task, nor in a talk with an assistant.
 - Its line says who will be able to open the files: every member, the whole team in an open channel, the guests too when the channel has any.
 - There is no tick where the person may not write, an archived channel among them. A channel closed after the tick was kept is refused at the posting, with its reason.
 

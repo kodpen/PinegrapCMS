@@ -300,6 +300,37 @@ return array(count(ws_change_chain_read(1, 1)), $offer());');
 	pg_assert_same(array(2, null), $ran['out']);
 }
 
+// A return's label and an invoice issued on its own record are documents too:
+// what is linked and posted is offered.
+function test_assistant_chain_files_offer_of_a_return_and_an_invoice()
+{
+	$ran = assistant_chain_files_test_scene('
+$kind = function ($label, $tag, $actions, $made) { return array("label" => $label, "tag" => $tag, "actions" => $actions, "names" => array("title"), "fields" => array("title" => array("text", 50, "Title", "title")),
+	"check" => function () { return ""; }, "write" => function ($record) use ($made) { return array("ok" => true, "error" => "", "id" => (int) $record["id"], "made" => $made); }); };
+$GLOBALS["kinds"] += array("return" => $kind("Return", "", array("update", "label"), array("type" => "label", "id" => 30)), "erp_invoice" => $kind("Invoice", "invoice", array("update", "issue", "edocument", "email"), array("type" => "invoice", "id" => 90)));
+db("INSERT INTO records (id, kind, title) VALUES (11, \'return\', \'R\'), (90, \'erp_invoice\', \'I\')");
+$out = array();
+foreach (array(array("return", 11, "label"), array("erp_invoice", 90, "issue"), array("erp_invoice", 90, "edocument"), array("erp_invoice", 90, "email")) as $one) {
+	$asked = propose(array(array("type" => $one[0], "id" => $one[1], "fields" => array("title" => "B" . $one[2])), array("type" => $one[0], "id" => $one[1], "action" => $one[2])));
+	$first = (int) db_value("SELECT MAX(chain_id) FROM ws_ai_changes");
+	$rows = ws_change_chain_read($first, 1);
+	$has = function ($holds) use ($me, $rows) { return ws_change_chain_files_offer($me + $holds, $rows, ws_channel(3)) !== null; };
+	$out[$one[0] . "." . $one[2]] = array(is_array($asked), $has(array("erp" => true)), $has(array("ecommerce" => true)));
+}
+return $out;');
+
+	if ($ran === null) {
+		return;
+	}
+
+	pg_assert_same(array(
+		'return.label'          => array(true, false, true),
+		'erp_invoice.issue'     => array(true, true, false),
+		'erp_invoice.edocument' => array(true, true, false),
+		'erp_invoice.email'     => array(true, false, false),
+	), $ran['out'], json_encode($ran));
+}
+
 // The card draws the link, the sentence and the tick, and sends the tick.
 function test_assistant_chain_files_on_the_card()
 {
