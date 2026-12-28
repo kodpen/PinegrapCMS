@@ -1680,6 +1680,32 @@
         });
     });
 
+    // Files alone: words copied from a document bring a picture of
+    // themselves along, and stay words.
+    function carriesFiles(data) {
+        var types = Array.prototype.slice.call((data && data.types) || []);
+
+        return (types.indexOf('Files') !== -1) && (types.indexOf('text/plain') === -1);
+    }
+
+    // A guest adds no files. The browser would open a dropped one in place
+    // of the conversation, and a pasted picture would vanish without a word.
+    function refuseFiles(event) {
+        if (!carriesFiles(event.dataTransfer || event.clipboardData)) {
+            return;
+        }
+
+        event.preventDefault();
+
+        if (event.type !== 'dragover') {
+            toast(t('no_files'));
+        }
+    }
+
+    ['dragover', 'drop', 'paste'].forEach(function (type) {
+        document.addEventListener(type, refuseFiles);
+    });
+
     if (touchScreen()) {
         text.setAttribute('enterkeyhint', 'enter');
     } else {

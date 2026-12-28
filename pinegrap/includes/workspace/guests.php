@@ -3099,6 +3099,7 @@ function ws_guest_page_strings()
         'switch_open'  => lang('Open this conversation'),
         'switch_stay'  => lang('Stay in the previous one'),
         'error'        => lang('Something went wrong. Please try again.'),
+        'no_files'     => lang('Files cannot be added here. Send the file to the team another way, for example by e-mail.'),
         'try_again'    => lang('Try again'),
         'earlier'      => lang('Earlier messages'),
         'offline'      => lang('The connection was lost. Trying again…'),

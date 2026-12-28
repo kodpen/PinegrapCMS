@@ -187,3 +187,31 @@ JS
 
 	pg_assert_same(array(array(100), 3, 2, 3, 2, 3, 2, 10, 0), $answer);
 }
+
+// A file dropped on the page opened in its place and took the conversation
+// away; a pasted picture did nothing. Pasted words go on as before.
+function test_a_dropped_or_pasted_file_is_answered_with_a_line()
+{
+	$answer = workspace_guest_project_hunt_test_run(array('carriesFiles', 'refuseFiles'), <<<'JS'
+var said = [], stopped = 0;
+function t(key) { return key; }
+function toast(words) { said.push(words); }
+function event(type, types) { var data = types ? { types: types } : null;
+    return { type: type, dataTransfer: type === 'paste' ? undefined : data, clipboardData: type === 'paste' ? data : undefined, preventDefault: function () { stopped++; } }; }
+JS
+		, <<<'JS'
+var out = [];
+[event('dragover', ['Files']), event('drop', ['Files']), event('paste', ['Files']), event('paste', ['text/plain', 'Files']),
+    event('drop', ['text/plain']), event('paste', ['text/plain']), event('paste', null)].forEach(function (one) {
+    stopped = 0; said = []; refuseFiles(one); out.push([stopped, said.length]);
+});
+console.log(JSON.stringify(out));
+JS
+	);
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same(array(array(1, 0), array(1, 1), array(1, 1), array(0, 0), array(0, 0), array(0, 0), array(0, 0)), $answer);
+}
