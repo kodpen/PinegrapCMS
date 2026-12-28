@@ -153,8 +153,51 @@ function ws_plain_field_untagged($viewer, $text, $html = false)
 }
 
 /**
+ * Whether a field's text holds reference tags a card draws by name: a text
+ * of the Workspace's own that is no name of the record and no checklist item.
+ *
+ * @param string $type
+ * @param string $name
+ * @param array  $field ws_change_field()
+ * @return bool
+ */
+function ws_plain_field_draws_tags($type, $name, $field)
+{
+    return in_array($field[0], array('text', 'long'), true) && (ws_plain_field_sort($type, $name) === 'tags') && !ws_change_is_item($type, $name)
+        && (ws_change_name_value(ws_change_types()[$type] ?? array(), $field, '') === null);
+}
+
+/**
+ * Such a text with its tags as the names its reader sees, as a message reads
+ * them: a tag beside its record's name goes, a record they may not open or
+ * that is gone is its kind or "Deleted record". The names are escaped, as the
+ * card reads the words out of markup (ws_change_text_pair()).
+ *
+ * @param mixed $text
+ * @param array $refs ws_refs_resolve() of the card's reader
+ * @return mixed
+ */
+function ws_plain_field_named($text, $refs)
+{
+    if (!is_string($text)) {
+        return $text;
+    }
+
+    $text = ws_loose_tags_read($text, function () use ($refs) {
+        return ws_loose_tag_labels($refs);
+    }, true);
+
+    return (string) preg_replace_callback('/<[@#](' . ws_token_types_pattern() . '):([0-9]{1,10})>/', function ($found) use ($refs) {
+        $ref = $refs[$found[1] . ':' . (int) $found[2]] ?? array();
+
+        return h((string) ($ref['plain'] ?? ($ref['label'] ?? '')));
+    }, $text);
+}
+
+/**
  * The value of a field as a change keeps it: its texts without reference
- * tags, where the field does not draw them.
+ * tags, where the field does not draw them; a tag written loosely as the tag
+ * it stands for (ws_loose_tags_read()), so that the record it names is read.
  *
  * @param array  $viewer
  * @param string $type
@@ -169,11 +212,11 @@ function ws_plain_field_worded($viewer, $type, $name, $field, $value, $rich = ar
     $sort = ws_plain_field_sort($type, $name);
 
     if ($sort === 'tags') {
-        return $value;
+        return (is_string($value) && ($field[0] === 'long')) ? ws_loose_tags_read($value) : $value;
     }
 
     if (in_array($field[0], array('text', 'long'), true)) {
-        return is_string($value) ? ws_plain_field_untagged($viewer, $value, $sort === 'html') : $value;
+        return is_string($value) ? ws_plain_field_untagged($viewer, ($sort === 'html') ? $value : ws_loose_tags_read($value), $sort === 'html') : $value;
     }
 
     if (($field[0] === 'answers') && is_array($value)) {
@@ -205,7 +248,7 @@ function ws_plain_field_worded($viewer, $type, $name, $field, $value, $rich = ar
  */
 function ws_plain_fields_worded($asker, $type, $record, $fields, $allowed)
 {
-    if (in_array((string) $type, ws_plain_field_tag_kinds(), true) || !preg_match('/<[@#][a-z_]+:/', (string) json_encode($fields, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR))) {
+    if (!preg_match('/[@#][a-z_]+:[0-9]/', (string) json_encode($fields, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR))) {
         return $fields;
     }
 

@@ -528,9 +528,22 @@ if ($import === null) {
         // can be left out follows the row.
         $by_rows = pg_import_rows_by_kind($mapping_rows, (int) ($dry['page_comments'] ?? 0));
 
+        // What goes with a row left out says so here, as the row is changed.
+        $left_out = '';
+
+        foreach ($by_rows as $kind => $row) {
+            $new = (int) ($dry['counts'][$kind]['made'] ?? 0);
+            $moves = ($row['moves'] === null) ? $new : min($new, $row['moves']);
+
+            if ($moves > 0) {
+                $left_out .= '<p class="small fg-secondary"' . $by_row($row, '', ($writer_kinds[$kind] ?? $kind) . ' (' . pg_format_number($moves, 0) . '): ' . $row['left_out']) . '</p>';
+            }
+        }
+
         // The dry run tallies what the writer will refuse under failed.
-        $side .= $summary . $card(lang('What the file holds'), $counts_table($dry['counts'] ?? array(), array('made' => lang('New'), 'skipped' => lang('Imported already'), 'failed' => lang('Will be skipped')), $by_rows)
-            . (!empty($dry['page_refusal']) ? '<p>' . h(lang(array('string' => 'The pages in the file will be skipped: {var:1}', 'vars' => array((string) $dry['page_refusal'])))) . '</p>' : '')
+        $side .= $summary . $card(lang('What the file holds'), $counts_table($dry['counts'] ?? array(), array('made' => lang('New'), 'skipped' => lang('Already here'), 'failed' => lang('Cannot be placed')), $by_rows)
+            . $left_out
+            . (!empty($dry['redirects']) ? '<p class="small fg-secondary">' . h(lang('The addresses the items had on the old site are redirected too. Those redirects are counted in the report.')) . '</p>' : '')
             . (!empty($dry['tax_exempt']) ? '<p>' . h(lang(array('string' => 'Customers the file marks tax exempt: {var:1}', 'vars' => array(pg_format_number((int) $dry['tax_exempt'], 0))))) . '</p>
             <p class="small fg-secondary">' . h(pg_import_tax_exempt_sentence()) . '</p>' : '')
             . (empty($dry['complete']) ? '<p class="small fg-secondary mb-0">' . h(lang('The file is large; only its first part was counted. The import reads all of it.')) . '</p>' : '')
@@ -606,6 +619,34 @@ if ($import === null) {
         $main .= $card(lang('Where it goes'), ($mapping !== '' ? '<div class="row">' . $mapping . '
             </div>' : '<p class="mb-0">' . h(lang('Nothing to choose for this kind of export.')) . '</p>'));
 
+        // What the run will not write, by reason, with the names.
+        $unplaced = '';
+
+        foreach (pg_import_unplaced_rows($dry['unplaced'] ?? array()) as $row) {
+            $unplaced .= '<tr>
+                <td>' . h($writer_kinds[$row['kind']] ?? $row['kind']) . '</td>
+                <td class="text-end">' . h(pg_format_number($row['count'], 0)) . '</td>
+                <td class="text-break">' . h($row['reason']) . '<ul class="list-unstyled small fg-secondary mt-2 mb-0">';
+
+            foreach ($row['names'] as $name) {
+                $unplaced .= '<li>' . h($name) . '</li>';
+            }
+
+            $unplaced .= (($row['more'] > 0) ? '<li>' . h(lang(array('string' => 'and {var:1} more.', 'vars' => array(pg_format_number($row['more'], 0))))) . '</li>' : '') . '</ul></td>
+            </tr>';
+        }
+
+        if ($unplaced !== '') {
+            $more = (int) ($dry['unplaced']['more'] ?? 0);
+            $main .= $card(lang('Cannot be placed'), '<p>' . h(lang('The import leaves these out. Everything else is imported.')) . '</p>
+                <div class="table-responsive"><table class="table"><thead><tr>
+                <th scope="col">' . h(lang('Kind')) . '</th>
+                <th scope="col" class="text-end">' . h(lang('Count')) . '</th>
+                <th scope="col">' . h(lang('Why')) . '</th>
+            </tr></thead><tbody>' . $unplaced . '</tbody></table></div>'
+                . (($more > 0) ? '<p class="mb-0">' . h(lang(array('string' => 'and {var:1} more.', 'vars' => array(pg_format_number($more, 0))))) . '</p>' : ''));
+        }
+
         $sample = '';
 
         foreach ((array) ($dry['lines'] ?? array()) as $line) {
@@ -649,7 +690,7 @@ if ($import === null) {
         // The groups of the check, with what failed beside them.
         $groups = pg_import_result_groups($import['counts']);
         $report = $card(lang('Report'), ($groups !== null)
-            ? $counts_table($groups, array('made' => lang('Made'), 'seen' => lang('Imported already'), 'skipped' => lang('Skipped'), 'failed' => lang('Failed')))
+            ? $counts_table($groups, array('made' => lang('Made'), 'seen' => lang('Already here'), 'skipped' => lang('Skipped'), 'failed' => lang('Failed')))
             : $counts_table($import['counts'], array('made' => lang('Made'), 'skipped' => lang('Skipped'), 'failed' => lang('Failed'))));
 
         $redirects = (int) ($import['counts']['redirect']['made'] ?? 0);

@@ -14,7 +14,7 @@ module: core
 
 ## What runs with nothing kept?
 - A function that writes stock, money, a code's use, a gift card or a held seat is, whole, one `return pg_db_not_keeping(function () { … });`, whoever calls it. What was kept is dropped, also after it.
-- An order completes outside the kept reads: `pg_order_complete_from_payment()`, `pg_order_under_payment()`. Then `pg_stock_hold_release()`, `pg_credit_checkout_sync()`, `pg_cart_link_reset_billing()`, `pg_cart_take_ended_gift_cards()`, `pg_base_move_order_cards_rate()`, `pg_base_move_catalogue_cart()`, `_eo_hosted_card_html()`.
+- An order completes outside the kept reads: `pg_order_complete_from_payment()`, `pg_order_under_payment()`. Then `pg_stock_hold_release()`, `pg_credit_checkout_sync()`, `pg_order_gift_cards_refresh()`, `pg_cart_link_reset_billing()`, `pg_cart_take_ended_gift_cards()`, `pg_base_move_order_cards_rate()`, `pg_base_move_catalogue_cart()`, `_eo_hosted_card_html()`.
 - Kept on purpose: the cart's own prices, taxes, offers and shipping. They are the drawing, and the checkout works them out again.
 - Read-ahead for the lines goes after such a call, or each line asks again. The nine cost a page of 40 lines 6 to 18 queries.
 

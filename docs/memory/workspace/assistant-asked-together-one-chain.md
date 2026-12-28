@@ -9,7 +9,7 @@ description: Changes asked for in one sentence on one record and what hangs on i
 
 ## Where is the model told so?
 - In the first lines of `propose_change`, in its `chain` parameter and in one line of the system text (which stands just under its 6,000 bytes).
-- In the answer of a change kept on its own (`ws_ai_chain_told()` in `ai_chain.php`): send the rest with this one as a chain; a task about the record is a step of it, with the record's tag in its description or `refs`, as a chain refuses a step that names no common record. The answer of `propose_task` says the same (`ws_ai_chain_task_told()`).
+- In the answer of a change kept on its own (`ws_ai_chain_told()` in `ai_chain.php`): send the rest with this one as a chain; a task about the record is a step of it, with the record's tag in its `refs` alone (#22476), as a chain refuses a step that names no common record. The answer of `propose_task` says the same (`ws_ai_chain_task_told()`).
 - Not told: a flow's job, a kind or an action that is never a step (`ws_change_chain_kept_out()`), a site whose database has no `chain_id`. There the older line about propose_task stands.
 
 ## What happens to the single cards proposed before the chain?

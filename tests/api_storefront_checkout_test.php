@@ -93,6 +93,18 @@ function test_storefront_checkout_writes_what_it_is_sent()
 	pg_assert_same(array('1', 'EUR'), $run['market'][2], 'an address moves the cart to no other market');
 }
 
+// A state the shop does not know would be taxed and shipped as the whole
+// country is.
+function test_storefront_checkout_takes_a_state_of_the_country()
+{
+	$run = _storefront_checkout_run();
+
+	pg_assert_same(array('422 state', false), array_slice($run['state_unknown'], 0, 2));
+	pg_assert_same('TX', $run['state_named'][2][1], 'a name is kept as its code');
+	pg_assert_same('CA', $run['state_coded'][2][1]);
+	pg_assert_same('Bayern', $run['state_unlisted'][2][1], 'a country whose states the shop does not list');
+}
+
 function test_storefront_checkout_exemption_is_for_its_country()
 {
 	$run = _storefront_checkout_run();
@@ -213,6 +225,30 @@ function test_storefront_checkout_tax_number_is_checked_before_it_is_written()
 	pg_assert_same(array('1234567891', '', '', '0'), $run['tax_new_number'][2], 'the office was the other number\'s');
 	pg_assert_same(array('422 tax_number', false, array('', '', '', '0')), $run['vat_unknown']);
 	pg_assert_same(array(array('rehearsed updated', false, array('', '', '', '0')), 0), $run['vat_rehearsed'], 'a rehearsal asks no service');
+}
+
+// As submit_order() does before the payment: a number the EU's service gave
+// up, or a certificate that ran out, sells nothing without tax.
+function test_storefront_checkout_asks_again_what_an_exemption_stands_on()
+{
+	$taken = _storefront_checkout_run()['tax_taken'];
+	$all = array('vat', 'settle', 'open', 'taxed');
+
+	pg_assert_same(array($all, array()), $taken['holds']);
+	pg_assert_same(array(array('vat', 'open', 'taxed'), array('warning vat_id V < 1')), $taken['vat'], 'the sentence is plain text already');
+	pg_assert_same(array($all, array('warning tax_exempt C')), $taken['certificate']);
+	pg_assert_same(array(array('settle', 'open', 'taxed'), array()), $taken['rehearsed'], 'a rehearsal asks no service');
+}
+
+// The website keeps for the visit that the box was left empty. A call that
+// changes the address asks nobody, so its answer must not be taxed by it: the
+// next call would answer without tax.
+function test_storefront_checkout_address_turns_no_certificate_off()
+{
+	$run = _storefront_checkout_run();
+
+	pg_assert_same(null, $run['mark_moved'], 'the customer said nothing');
+	pg_assert_same(array('by' => 'hand'), $run['mark_said'], 'what was said stays');
 }
 
 function test_storefront_checkout_reverse_charge_stands_on_its_number()

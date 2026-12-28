@@ -19,6 +19,12 @@ description: How an assistant's side read goes through a long list so that every
 ## Why are the cut texts not read whole by the site?
 - Measured on 2026-12-27, 125 products of which 30 have a text of 1,200 characters (scripted model, characters sent divided by 3.3): the sentence costs 38,300 tokens for the whole side read against 38,200 without it, opening the 30 one by one 85,000.
 
+## And a row only the cut part decides?
+- While cut rows lie on the table `note_found` has `open`: the ids are marked neither yes nor no, also by `rest`. After the last rows the site shows them again with their texts whole (`ws_side_read_hand_whole()`), 30 rows a list and 12,000 characters a text at most, and their new notes take the place of the earlier ones (#22479).
+- Shown only while 2 calls are left. Those not shown, or not readable by their id, stay in the list's `unread`: counted and named to the request as "not judged", never as a no. One the reader opens by its id later leaves it.
+- Before, the reader had no `read_record` while it took notes, was not told how to open a row, and guessed from the first words.
+- Scripted model with short tool texts, characters sent divided by 3.3, 125 products of which 30 have 1,200 characters (2026-12-28): none open 13,500 tokens, 5 open 17,600, 30 open 26,900, the 30 by `read_record` in one turn 32,800.
+
 ## Why was it changed?
 - #21774 (PR #21787): 123 products filled the room with fields the question did not need, the reader's own notes lost the first 80, and the request opened a second side read of the same ones.
 
