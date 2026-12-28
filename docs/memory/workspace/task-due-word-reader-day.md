@@ -4,7 +4,7 @@ description: Whose day "Today", "Tomorrow" and "(overdue)" of a task's due day a
 ---
 
 ## By whose day does a mentioned task say it is due?
-- By the reader's, as My Tasks (`ws_task_reader_today()`): the hover text of a task's tag, the card of a lone tag, the # list, the search's records, an approval's record. All are drawn from `ws_refs_resolve()`.
+- By the reader's, as My Tasks (`ws_task_reader_today()`): the hover text of a task's tag, the card of a lone tag, the # list, the search's records, an approval's record. All are drawn from `ws_refs_resolve()`; the search's own task lines (`ws_palette_tasks()`, which `GET /workspace/search` calls too) ask the same helper.
 - `ws_refs_task_day($viewer)` (`includes/workspace/refs.php`) decides: the reader's day only when the tag is drawn for the person signed in to the panel. Before #22645 every tag said it by the site's day, so a task under Today in My Tasks was "(overdue)" on hover for a person whose zone is behind the site's.
 
 ## Who keeps the site's day there?
