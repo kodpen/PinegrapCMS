@@ -2579,9 +2579,23 @@ function ws_guest_file_send($context, $message_id, $made_id = 0)
     header('Content-Disposition: ' . ($type['inline'] ? 'inline' : 'attachment') . '; filename="' . $ascii . '"; filename*=UTF-8\'\'' . rawurlencode($name));
     pg_send_nosniff();
     header('Cache-Control: private, max-age=3600');
-    header('Content-Length: ' . filesize($path));
 
-    readfile($path);
+    // A player asks for a sound or a video in parts, and an iPhone plays
+    // nothing that is not answered so (includes/http_range.php).
+    $answer = pg_http_file_answer((string) ($_SERVER['HTTP_RANGE'] ?? ''), (string) ($_SERVER['HTTP_IF_RANGE'] ?? ''), array(), (int) filesize($path));
+
+    http_response_code($answer['status']);
+
+    foreach ($answer['headers'] as $header) {
+        header($header);
+    }
+
+    // The page goes on asking for news while a long film is on its way.
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        session_write_close();
+    }
+
+    pg_http_send_file_part($path, $answer['first'], $answer['length']);
     exit;
 }
 

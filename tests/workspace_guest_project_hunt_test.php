@@ -84,3 +84,23 @@ JS
 		array('asked'), array('applied', 'ok'), array('polling'),
 	), $answer);
 }
+
+function test_pg_http_file_answer_sends_the_part_a_player_asks_for()
+{
+	// Safari asks for two bytes first and plays nothing that is not a 206.
+	pg_assert_same(array('status' => 206, 'headers' => array('Accept-Ranges: bytes', 'Content-Range: bytes 0-1/1000', 'Content-Length: 2'), 'first' => 0, 'length' => 2),
+		pg_http_file_answer('bytes=0-1', '', array(), 1000));
+	pg_assert_same(array('status' => 200, 'headers' => array('Accept-Ranges: bytes', 'Content-Length: 1000'), 'first' => 0, 'length' => 1000),
+		pg_http_file_answer('', '', array(), 1000));
+	pg_assert_same(array('status' => 416, 'headers' => array('Accept-Ranges: bytes', 'Content-Range: bytes */1000', 'Content-Length: 0'), 'first' => 0, 'length' => 0),
+		pg_http_file_answer('bytes=1000-', '', array(), 1000));
+}
+
+function test_the_guests_files_answer_a_range()
+{
+	$body = pg_test_function_source('ws_guest_file_send');
+
+	pg_assert_contains('pg_http_file_answer(', $body);
+	pg_assert_contains('pg_http_send_file_part(', $body);
+	pg_assert_true(strpos($body, 'readfile(') === false);
+}
