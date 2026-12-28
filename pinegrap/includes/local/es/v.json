@@ -620,6 +620,7 @@
     "Visitors by landing page": "Visitantes por página de entrada",
     "Visitors by source": "Visitantes por fuente",
     "Visitors by {var:1}": "Visitantes por {var:1}",
+    "Visitors can switch between monthly and weekly; Day with times and the upcoming view are fixed.": "Los visitantes pueden alternar entre mensual y semanal; Día con horarios y la vista de próximos son fijas.",
     "Visitors cannot open the pages; administrators can.": "Los visitantes no pueden abrir las páginas; los administradores, sí.",
     "Visitors cannot open this file; choose a picture everyone may see.": "Los visitantes no pueden abrir este archivo; elija una imagen que todos puedan ver.",
     "Visitors cannot reserve a place until then.": "Los visitantes no pueden reservar plaza hasta entonces.",
