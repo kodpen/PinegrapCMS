@@ -332,7 +332,7 @@ function test_site_keeper_after_web_stands_the_duties_own_order_of_calls()
 {
 	$out = site_keeper_after_web_test_calls('
 		$call("read_outside_source", array("source" => "list")); $out["listed"] = json_decode(db_value("SELECT config FROM ws_assist_jobs"), true);
-		$source(); $call("find_post_homes", array("about" => "Lamps")); $out["homes"] = $open();
+		$source(); $call("find_post_homes", array("about" => "Lamps")); $out["homes"] = $open(); $out["said"] = array(ws_keeper_after_web_said($duty), ws_keeper_after_web_said(array("after_web" => false) + $duty));
 		$found = $call("search_records", array("type" => "form", "query" => "lamp 5")); $out["found"] = $found["articles"]; $out["others"] = $found["others"]; $out["none"] = $call("search_records", array("type" => "form", "query" => "chair"))["articles"];
 		$out["posts"] = $call("read_posts", array("home" => 12))["articles"]; $call("read_site", array("kind" => "site_content")); $out["narrow"] = $narrow; $out["node"] = array_values(array_unique($asked));
 		$out["article"] = $open(); $did("record_new", "create", 50); $out["publish"] = $holds("form", "update", 50, array("complete" => true));');
@@ -344,6 +344,9 @@ function test_site_keeper_after_web_stands_the_duties_own_order_of_calls()
 	pg_assert_same(array('outside_words' => 1, 'outside_own' => 1), $out['listed'], 'known as words, so no other right acts on them');
 	pg_assert_same(array(true, true, true), array($out['homes'], $out['article'], $out['publish']));
 	pg_assert_same("1970-01-02 Lamp 51 | /a\n1970-01-02 Lamp 50 | /a", $out['found'], 'title, address and day; not the one of another hand, nor another form\'s');
+	pg_assert_contains('Draw its cover with draw_picture. Looking for photos', $out['said'][0]);
+	pg_assert_same('', $out['said'][1]);
+	pg_assert_contains('ws_keeper_after_web_said($duty)', pg_test_function_source('ws_keeper_wake_brief'));
 	pg_assert_same(array(53), $out['others'], 'another hand\'s is a number');
 	pg_assert_same(array('', $out['found']), array($out['none'], $out['posts']));
 	pg_assert_same(array('read_outside_source', 'find_post_homes', 'read_site', 'search_records', 'read_posts'), ws_keeper_after_web_named());
@@ -365,6 +368,7 @@ function test_site_keeper_after_web_each_other_reading_closes_it()
 		'a server'               => array('read_outside_source', array('source' => 'mcp')),
 		'a visitor\'s report'    => array('read_watch', array('kind' => 'site_alerts', 'id' => 4)),
 		'a picture'              => array('view_image', array('id' => 4)),
+		'a look for photos'      => array('find_photos', array('query' => 'lamp')),
 		'a file'                 => array('read_file', array('id' => 4)),
 		'a tool of tomorrow'     => array('read_something', array()),
 	);

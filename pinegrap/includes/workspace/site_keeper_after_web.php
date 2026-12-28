@@ -125,6 +125,19 @@ function ws_keeper_after_web_reads($job, $name, $args)
 }
 
 /**
+ * What a run of a duty with the right is told, so that it does not lose it
+ * without knowing.
+ *
+ * @param array|null $duty
+ * @return string '' for a duty without it
+ */
+function ws_keeper_after_web_said($duty)
+{
+    return (empty($duty['after_web']) || !ws_keeper_after_web_apart($duty)) ? '' : "\n\n" . 'You may publish one new article in this run by yourself. Draw its cover with draw_picture. Looking for photos, or opening the text of an article, a comment or any other record people wrote, ends that right for this run: '
+        . 'write and publish the new article first, and do such things after it.';
+}
+
+/**
  * The tools a run may call without closing the right, each for the calls its
  * own function names: a listed source and the list of them
  * (ws_keeper_after_web_reads()), the homes of posts and what the site says

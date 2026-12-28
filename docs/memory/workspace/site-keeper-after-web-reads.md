@@ -13,6 +13,9 @@ description: Which reads leave the Site keeper's right "Publishes after reading 
 - `search_records` of type form and `read_posts` of a home the permission names: the site answers itself with title, address and day (`ws_keeper_after_web_articles()`), as marked data, a title cut at 100 characters.
 - `read_site` `site_content`, narrowed to titles and addresses (`ws_keeper_site_titles()`).
 
+## Is the run told?
+- `ws_keeper_after_web_said()`: the cover is drawn, and looking for photos (`find_photos`, a stranger's captions) or opening a text ends the right for the run, so the new article comes first.
+
 ## Whose titles are told?
 - Those of published records that only staff or the keeper wrote, by the proof of `site-keeper-site-text.md`, and the keeper's own drafts by its journal (`ws_keeper_site_texts($ids, true)`).
 - Being live proves nothing: a visitor's record of a public form is complete as it is sent. A record of any other hand comes as its number alone, so that one of them in a home does not close the right for every run.
