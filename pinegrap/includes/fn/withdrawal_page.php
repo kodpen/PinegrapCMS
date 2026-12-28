@@ -405,7 +405,7 @@ function pg_withdrawal_receipt_html(array $rows, $email, $sent)
             : lang(array('string' => 'Your statement reached us. This confirmation is on its way to {var:1}. If it does not arrive, print this page.', 'vars' => array($email)))) . '</p>
 <div class="pg-withdraw-card">' . pg_withdrawal_rows_html($rows) . '</div>
 <p>' . h(lang('We will write to you about what happens next.')) . '</p>
-<div class="pg-withdraw-buttons"><button type="button" onclick="window.print()">' . h(lang('Print')) . '</button></div>';
+<div class="pg-withdraw-buttons pg-withdraw-print"><button type="button" onclick="window.print()">' . h(lang('Print')) . '</button></div>';
 }
 
 /**
@@ -460,6 +460,7 @@ dd { margin: 0 0 .75rem; }
 .pg-withdraw-buttons .pg-withdraw-back { color: var(--act); background: transparent; border-color: transparent; font-weight: 400; text-decoration: underline; }
 @media print { :root { --ink: #000; --soft: #000; --paper: #fff; --good: #000; --good-bg: #fff; } .pg-withdraw-buttons { display: none; } }
 </style>
+<noscript><style>.pg-withdraw-print { display: none; }</style></noscript>
 </head>
 <body>
 <main>

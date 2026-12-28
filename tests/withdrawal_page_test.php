@@ -206,6 +206,14 @@ function test_withdrawal_labels_are_the_directives()
 	}
 }
 
+function test_withdrawal_page_print_button_needs_scripts()
+{
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_page.php');
+
+	pg_assert_contains('<noscript><style>.pg-withdraw-print { display: none; }</style></noscript>', $source, 'without scripts the button would do nothing');
+	pg_assert_contains('<div class="pg-withdraw-buttons pg-withdraw-print"><button type="button" onclick="window.print()">', $source);
+}
+
 function test_withdrawal_page_is_registered()
 {
 	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/withdraw.php');
