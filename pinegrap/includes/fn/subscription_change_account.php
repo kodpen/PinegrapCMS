@@ -134,8 +134,38 @@ function pg_subscription_change_form($id, $product_id, $quantity)
     $form['blocks'] = pg_subscription_change_blocks($row, $product, $quantity);
     $form['saves'] = !$same || $form['blocks'];
     list($form['summary'], $form['lines']) = pg_subscription_change_words($row, $form['products'][$product_id], $quantity, $quote, $same);
+    $form['leaves'] = pg_subscription_change_leaves_text($row, $product_id);
+
+    if ($form['leaves'] !== '') {
+        $form['lines'][] = $form['leaves'];
+    }
 
     return $form;
+}
+
+/**
+ * That the product renewed now could not be chosen again after a change: a
+ * set, which is never offered, or one that is off sale or sold out. Asked of
+ * what would be offered after it.
+ *
+ * @param array $row
+ * @param int   $product_id the product changed to
+ * @return string plain text, '' when the way back is open
+ */
+function pg_subscription_change_leaves_text($row, $product_id)
+{
+    $now = (int) $row['change_product_id'];
+
+    if (((int) $product_id === $now) || isset(pg_subscription_change_products(array('change_product_id' => (int) $product_id) + $row, $now)[$now])) {
+        return '';
+    }
+
+    $product = db_item("SELECT name, short_description FROM products WHERE id = '" . $now . "'");
+
+    return $product ? lang(array(
+        'string' => '{var:1} is not offered at present: after this change it cannot be chosen again.',
+        'vars'   => array(pg_product_store_name($product['short_description'], $product['name'])),
+    )) : '';
 }
 
 /**
