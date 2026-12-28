@@ -6149,6 +6149,12 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
             $items = ws_change_form_reply_rows($fields);
         }
 
+        // An e-mail answer names its conversation and who reads it.
+        if ($sees && ($type === 'mail_reply')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_mail_card.php');
+            $items = ws_change_mail_reply_rows($fields, $items);
+        }
+
         // A quote's move, or what its e-mail says.
         $moves = ($type === 'erp_quote') && !in_array($action, array('create', 'invoice'), true);
 

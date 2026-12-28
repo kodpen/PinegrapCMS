@@ -107,3 +107,34 @@ function ws_change_mail_reply_moved_text($seen, $to, $newer)
         ? lang('The customer wrote again after this answer was proposed, so it was not sent. Read the new e-mail and ask for the answer again.')
         : lang('This conversation was answered after this answer was proposed, so it was not sent.');
 }
+
+/**
+ * The card's rows of an answer: the conversation by its name and mailbox in
+ * place of its number, whom it goes to and who does not get it. One proposed
+ * without them keeps its rows. Pure but for lang().
+ *
+ * @param array[] $fields the proposal's items
+ * @param array[] $items  the card's rows
+ * @return array[]
+ */
+function ws_change_mail_reply_rows($fields, $items)
+{
+    $seen = (array) (array_column($fields, 'seen', 'name')['conversation_id'] ?? array());
+    $out = array();
+
+    foreach ($items as $row) {
+        if ((($row['name'] ?? '') !== 'conversation_id') || !isset($seen['to'])) {
+            $out[] = $row;
+            continue;
+        }
+
+        $out[] = array('to' => (string) $seen['label'] . (((string) $seen['box'] !== '') ? ' · ' . $seen['box'] : ''), 'html' => '') + $row;
+        $out[] = array('name' => 'reply_to', 'label' => lang('To'), 'from' => '', 'to' => (string) $seen['to'], 'html' => '');
+
+        if (!empty($seen['others'])) {
+            $out[] = array('name' => 'reply_left_out', 'label' => lang('Not copied in'), 'from' => '', 'to' => implode(', ', (array) $seen['others']), 'html' => '');
+        }
+    }
+
+    return $out;
+}

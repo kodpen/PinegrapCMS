@@ -69,3 +69,28 @@ function test_ws_change_mail_reply_wired()
 	pg_assert_contains('ws_mail_auto_reply_sql()', $moved, 'nor is the automatic one');
 	pg_assert_contains("=== 'no_customer'", pg_test_function_source('ws_change_mail_reply_fill'), 'no draft where no e-mail can go');
 }
+
+// The card names the conversation and its mailbox, who the answer goes to
+// and who read the last e-mail but does not get this one.
+function test_ws_change_mail_reply_rows()
+{
+	$fields = workspace_change_mail_card_test_items();
+	$drawn = array();
+
+	foreach ($fields as $field) {
+		$drawn[] = array('name' => $field['name'], 'label' => $field['name'], 'from' => '', 'to' => (string) $field['to'], 'html' => '');
+	}
+
+	$rows = array_column(ws_change_mail_reply_rows($fields, $drawn), null, 'name');
+	pg_assert_same('Where is my order? · Ali · Support', $rows['conversation_id']['to'], 'not its number');
+	pg_assert_same('ali@customer.example', $rows['reply_to']['to']);
+	pg_assert_same('partner@customer.example', $rows['reply_left_out']['to']);
+	pg_assert_same('Tomorrow.', $rows['text']['to']);
+
+	$alone = array_column(ws_change_mail_reply_rows(workspace_change_mail_card_test_items(array('others' => array())), $drawn), null, 'name');
+	pg_assert_false(isset($alone['reply_left_out']), 'nobody is left out');
+
+	// One proposed before the rows were kept is drawn as it was.
+	unset($fields[0]['seen']);
+	pg_assert_same($drawn, ws_change_mail_reply_rows($fields, $drawn));
+}
