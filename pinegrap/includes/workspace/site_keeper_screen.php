@@ -151,8 +151,9 @@ function ws_keeper_screen_action($action, $request)
     }
 
     // Those of the running keeper ask what they need themselves: a pause and
-    // a right taken away ask nothing of the offer.
-    if (ws_site_keeper_ready() && !in_array($action, array('ws_site_keeper_ask', 'ws_site_keeper_assistants', 'ws_site_keeper_allow'), true)) {
+    // a right taken away ask nothing of the offer. The question to the
+    // administrators belongs to the set-up, so it is not theirs.
+    if (ws_site_keeper_ready() && !in_array($action, array('ws_site_keeper_ask', 'ws_site_keeper_assistants', 'ws_site_keeper_allow', 'ws_site_keeper_question'), true)) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_running.php');
 
         return ws_keeper_running_action($action, $viewer, is_array($request) ? $request : array(), time());
