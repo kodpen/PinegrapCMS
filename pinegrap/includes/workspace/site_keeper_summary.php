@@ -222,7 +222,7 @@ function ws_keeper_summary_parts($figures, $names, $month, $guesses = array(), $
         $did = $figures[$key] ?? null;
         $lines = array();
 
-        if (($did === null) || (($did['runs'] < 1) && ($did['ended'] < 1) && empty($did['published']))) {
+        if (($did === null) || (($did['runs'] < 1) && ($did['ended'] < 1) && empty($did['published']) && empty($did['pages']))) {
             $lines[] = lang('Did not run');
         } elseif (($did['runs'] > 0) || ($did['ended'] > 0)) {
             $lines[] = $figure(lang('Runs'), $did['runs']) . ' · ' . $figure(lang('Changes'), $did['changes']) . ' · ' . $figure(lang('Tokens'), $did['tokens']);
@@ -231,6 +231,11 @@ function ws_keeper_summary_parts($figures, $names, $month, $guesses = array(), $
         if (!empty($did['published'])) {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_report_made.php');
             $lines = array_merge($lines, ws_keeper_made_said($did['published']));
+        }
+
+        if (!empty($did['pages'])) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_pages_changed.php');
+            $lines[] = ws_keeper_pages_said($did['pages'], $did['called'] ?? array());
         }
 
         $average = (($did !== null) && ($did['ended'] > 0)) ? (int) round($did['tokens'] / $did['ended']) : 0;
@@ -391,6 +396,8 @@ function ws_keeper_summary_send($keeper, $actor, $trial_until, $now)
     $figures = ws_keeper_made_into($figures, $from, $now);
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_goes_on.php');
     $figures = ws_keeper_stuck_into($figures, ws_keeper_cut_twice($actor, $now));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_pages_changed.php');
+    $figures = ws_keeper_pages_into($figures, $from, $now);
     $names = ws_keeper_report_names($keeper, $figures);
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_worth.php');
     $figures = ws_keeper_worth_into($figures, ws_keeper_worth($keeper, $actor, $report, ws_keeper_zone(), $from, $now));

@@ -42,7 +42,7 @@ function site_keeper_look_after_change($type, $to, $id = 5, $action = 'update')
 function site_keeper_look_after_run($world = array(), $mend = true, $again = false)
 {
 	if (!function_exists('PgKeeperLookTest\ws_keeper_look_after')) {
-		eval('namespace PgKeeperLookTest; class S { public static $w; public static $config; public static $did; public static $states; } '
+		eval('namespace PgKeeperLookTest; class S { public static $w; public static $config; public static $did; public static $states; public static $pages = 0; } '
 			. pg_test_function_source('ws_keeper_look_after') . pg_test_function_source('ws_keeper_look_close') . pg_test_function_source('ws_keeper_look_take') . pg_test_function_source('ws_keeper_look_keep') . '
 			function ws_keeper_job_is($job) { return $job["actor_id"] === PG_SITE_KEEPER_ID; }
 			function ws_keeper_look_kind($change) { return \ws_keeper_look_kind($change); }
@@ -63,6 +63,7 @@ function site_keeper_look_after_run($world = array(), $mend = true, $again = fal
 			function ws_assist_request_add($job, $config) { S::$did[] = "ask"; S::$w["asked"] = $config["instruction"]; return 1; }
 			function ws_assist_kick_later() {}
 			function ws_assist_words_renew($id) {}
+			function ws_keeper_pages_told($job, $now) { S::$pages++; }
 			function error_log($text) {}
 			function db_value($sql) { return json_encode(S::$config); }');
 	}
@@ -75,9 +76,10 @@ function site_keeper_look_after_run($world = array(), $mend = true, $again = fal
 	}
 
 	\PgKeeperLookTest\S::$did = \PgKeeperLookTest\S::$states = array();
+	\PgKeeperLookTest\S::$pages = 0;
 	$goes_on = \PgKeeperLookTest\ws_keeper_look_after(array('id' => 7, 'actor_id' => $world['actor'] ?? PG_SITE_KEEPER_ID, 'trial' => 0), $mend);
 
-	return array('goes_on' => $goes_on, 'did' => implode(' ', \PgKeeperLookTest\S::$did), 'looks' => \PgKeeperLookTest\S::$config['keeper_looks'] ?? array(), 'asked' => \PgKeeperLookTest\S::$w['asked'] ?? '', 'states' => \PgKeeperLookTest\S::$states);
+	return array('goes_on' => $goes_on, 'did' => implode(' ', \PgKeeperLookTest\S::$did), 'looks' => \PgKeeperLookTest\S::$config['keeper_looks'] ?? array(), 'asked' => \PgKeeperLookTest\S::$w['asked'] ?? '', 'states' => \PgKeeperLookTest\S::$states, 'pages' => \PgKeeperLookTest\S::$pages);
 }
 
 function site_keeper_look_after_found($state, $faults = array(), $why = '')
@@ -110,12 +112,14 @@ function test_site_keeper_look_after_mends_once_and_takes_back()
 
 	pg_assert_same(true, $first['goes_on'], 'the run goes on to mend');
 	pg_assert_same('open mend ask', $first['did'], 'nothing is taken back yet');
+	pg_assert_same(0, $first['pages'], 'nor are its pages told');
 	pg_assert_contains('/files/a.jpg', $first['asked']);
 	pg_assert_contains('<#page:5>', $first['asked']);
 
 	$second = site_keeper_look_after_run(array('looks' => array($broken)), true, true);
 	pg_assert_same(false, $second['goes_on']);
 	pg_assert_same('open undo back tell', $second['did'], 'broken still: taken back, never mended twice');
+	pg_assert_same(1, $second['pages'], 'the run has come to rest');
 	pg_assert_same('', site_keeper_look_after_run(array(), true, true)['did'], 'and that is the end of it');
 
 	site_keeper_look_after_run(array('looks' => array($broken)));

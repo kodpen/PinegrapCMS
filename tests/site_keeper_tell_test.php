@@ -65,6 +65,7 @@ function site_keeper_tell_test_told($args, $world = array())
 			function pg_ops_alert_recent($days) { return array(); }
 			function e($text) { return $text; }
 			function ws_keeper_look_owed($job) { return S::$w["owed"]; }
+			function ws_keeper_pages_changed($id) { return S::$w["pages"]; }
 			function db_value($sql) { return (strpos($sql, "SELECT log") === 0) ? (S::$w["log"] ?? "") : S::$w["checks"]; }
 			function ws_assist_log_lines($text) { return \ws_assist_log_lines($text); }
 			function ws_assist_config_change($id, $change) { S::$w["config"] = $change(S::$w["config"] ?? array()); }
@@ -72,7 +73,7 @@ function site_keeper_tell_test_told($args, $world = array())
 			function ws_keeper_tell_duty($key, $matter, $now) { return array($key, $matter); }');
 	}
 
-	\PgKeeperTellTest\S::$w = $world + array('check' => false, 'checks' => 0, 'duty' => array('key' => 'a', 'report' => 'at_once'), 'changes' => array(), 'owed' => array());
+	\PgKeeperTellTest\S::$w = $world + array('check' => false, 'checks' => 0, 'duty' => array('key' => 'a', 'report' => 'at_once'), 'changes' => array(), 'owed' => array(), 'pages' => array());
 
 	return \PgKeeperTellTest\ws_keeper_answer_told(array('requested_by' => $world['by'] ?? 900, 'assist_job_id' => 1), array('answer_args' => $args), 1000);
 }
@@ -116,6 +117,10 @@ function test_site_keeper_tell_leaves_an_unlooked_article_to_its_look()
 
 	list(, $matter) = site_keeper_tell_test_told(array('tell' => true), $world);
 	pg_assert_same(false, $matter['tell'], 'its yes is about the article');
+
+	// A page it changed by itself is told by the end of the run, not twice.
+	list(, $matter) = site_keeper_tell_test_told(array('tell' => true), array('changes' => array($change(1, 'page_text', 5), $change(2, 'product', 6)), 'owed' => array(), 'pages' => array(array('page_id' => 5))));
+	pg_assert_same(array(false, array(6)), array($matter['tell'], array_column($matter['did'], 'id')));
 	list(, $matter) = site_keeper_tell_test_told(array('tell' => true), array('owed' => array()) + $world);
 	pg_assert_same(true, $matter['tell']);
 }

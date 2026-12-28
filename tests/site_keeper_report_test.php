@@ -66,7 +66,8 @@ function pg_base_move_sale_url() { return ''; }
 function create_notification($row) { $GLOBALS['bell'][] = $row; return 1; }
 function log_activity($line, $who = '') { $GLOBALS['log'][] = $line; }
 function db_value($sql) { return 0; }
-function db_items($sql) { $GLOBALS['asked'][] = $sql; return $GLOBALS['rows']; }
+function db_items($sql) { $GLOBALS['asked'][] = $sql; return (strpos($sql, 'FROM page p') !== false) ? array(array('page_id' => 14, 'page_name' => 'about-us')) : $GLOBALS['rows']; }
+function pg_public_folder_ids() { return array(5); }
 function pg_config_text($name) { return $GLOBALS['config'][$name] ?? ''; }
 function &pg_config_texts_kept() { static $kept = array(); return $kept; }
 function pg_config_text_claim($name, $was, $value) { if (pg_config_text($name) !== $was) { return false; } $GLOBALS['config'][$name] = $value; return true; }
@@ -184,6 +185,31 @@ function test_site_keeper_report_of_a_publication()
 	pg_assert_contains('something unusual', $out['seen']['body']);
 	pg_assert_contains('href="https://shop.example/blog/758"', $out['seen']['body']);
 	pg_assert_contains('site_keeper.php?run=41', $out['waits'], 'what waits leads to its run');
+}
+
+// Pages it changed by itself, without a line the run gave: one part, by name
+// where the address may be said.
+function test_site_keeper_report_of_changed_pages()
+{
+	$out = site_keeper_report_test_run('
+		$out["done"] = ws_keeper_tell_now($keeper, array("pages" => array(12, 14), "run" => 41), 0, $noon)["why"];
+		$out["mail"] = $mails[0]; $mails = array();
+		$out["next"] = ws_keeper_tell_now($keeper, array("pages" => array(12), "run" => 42), 0, $noon + 60)["why"];
+		$out["one"] = $mails[0]["subject"]; $mails = array();
+		$mail_works = false; $out["failed"] = ws_keeper_tell_now($keeper, array("pages" => array(12), "run" => 43), 0, $noon + 60)["why"];
+		$out["kept"] = $refused_last["keep_refused"] ?? true;
+		$out["none"] = ws_keeper_tell_now($keeper, array("pages" => array(0)), 0, $noon + 60)["why"];');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('', '', 'failed', 'empty'), array($out['done'], $out['next'], $out['failed'], $out['none']), 'the next run of the day is told too');
+	pg_assert_same(array('Shop: Pages changed: 2', 'Shop: Page 12 was changed'), array($out['mail']['subject'], $out['one']));
+	pg_assert_contains('Page 12, about-us', $out['mail']['body']);
+	pg_assert_contains('site_keeper.php?run=41', $out['mail']['body']);
+	pg_assert_contains('changed the site by itself', $out['mail']['body']);
+	pg_assert_same(false, strpos($out['mail']['body'], 'something unusual'));
 }
 
 // The look after a publication and the run's own mail tell an article once,
