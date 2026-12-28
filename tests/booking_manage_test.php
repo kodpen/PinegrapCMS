@@ -91,9 +91,56 @@ function test_booking_customer_split_leaves_out_given_back_holds()
 	pg_assert_same(array(), $split['upcoming']);
 	pg_assert_same(array(2), array_column($split['past'], 'id'), 'a booking cancelled by someone stays; given-back holds are left out');
 
-	$reflection = new ReflectionFunction('pg_booking_customer_rows');
-	$source = implode('', array_slice(file($reflection->getFileName()), $reflection->getStartLine() - 1, $reflection->getEndLine() - $reflection->getStartLine() + 1));
-	pg_assert_contains("bookings.hold_until = 0", $source, 'the latest 50 are counted without the given-back holds');
+	foreach (array('upcoming', 'past') as $part) {
+		pg_assert_contains('bookings.hold_until = 0', pg_booking_customer_part_sql(7, $part, $now), $part . ': read without the given-back holds');
+	}
+}
+
+// A company that books its cars' washes for the weeks ahead has more than
+// fifty bookings to come: the nearest ones, which it may still change or
+// cancel, were the ones the newest fifty by start left out.
+function test_booking_manage_lists_every_booking_ahead()
+{
+	if (!class_exists('PDO') || !in_array('sqlite', PDO::getAvailableDrivers(), true)) {
+		pg_assert_true(true, 'no pdo_sqlite on this runner');
+		return;
+	}
+
+	$now = 1800000000;
+	$db = new PDO('sqlite::memory:');
+	$db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+	$db->exec('CREATE TABLE bookings (id INTEGER PRIMARY KEY, user_id INT, status TEXT, hold_until INT, start_at INT, end_at INT)');
+	$add = $db->prepare('INSERT INTO bookings (user_id, status, hold_until, start_at, end_at) VALUES (?, ?, ?, ?, ?)');
+
+	// 1-70 ahead; 71-130 washed; then one under way, a cancelled one far
+	// ahead, a hold, a hold given back and another customer's.
+	for ($i = 1; $i <= 70; $i++) {
+		$add->execute(array(7, ($i % 2) ? 'confirmed' : 'requested', 0, $now + $i * 86400, $now + $i * 86400 + 1800));
+	}
+
+	for ($i = 1; $i <= 60; $i++) {
+		$add->execute(array(7, ($i % 2) ? 'done' : 'confirmed', 0, $now - $i * 86400, $now - $i * 86400 + 1800));
+	}
+
+	$add->execute(array(7, 'confirmed', 0, $now - 600, $now + 600));
+	$add->execute(array(7, 'cancelled', 0, $now + 99 * 86400, $now + 99 * 86400 + 1800));
+	$add->execute(array(7, 'held', $now + 600, $now + 98 * 86400, $now + 98 * 86400 + 1800));
+	$add->execute(array(7, 'cancelled', $now - 60, $now + 97 * 86400, $now + 97 * 86400 + 1800));
+	$add->execute(array(8, 'confirmed', 0, $now + 86400, $now + 88200));
+
+	$rows = array();
+
+	foreach (array('upcoming', 'past') as $part) {
+		$rows[$part] = $db->query('SELECT bookings.* FROM bookings ' . pg_booking_customer_part_sql(7, $part, $now))->fetchAll(PDO::FETCH_ASSOC);
+	}
+
+	$ids = array_map('intval', array_column($rows['upcoming'], 'id'));
+	sort($ids);
+	pg_assert_same(array_merge(range(1, 70), array(131)), $ids, 'every booking to come, and the one under way');
+	pg_assert_same(array_merge(array(132), range(71, 119)), array_map('intval', array_column($rows['past'], 'id')), 'of the others the newest fifty');
+
+	$split = pg_booking_customer_split(array_merge($rows['upcoming'], $rows['past']), $now);
+	pg_assert_same(array(71, 50), array(count($split['upcoming']), count($split['past'])), 'the two reads and the split agree');
 }
 
 function test_booking_manage_months()
