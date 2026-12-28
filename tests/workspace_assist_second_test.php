@@ -220,3 +220,52 @@ function test_workspace_assist_second_did_job_card()
 	pg_assert_same(1, $out['foot']['approve'], 'Approve all counts it');
 	pg_assert_true(strpos($out['rows'][0]['line'], 'Second pair of eyes') === false, 'no review is shown as looking');
 }
+
+/**
+ * What ws_assist_second_keep() applies, with whose rights, for a job of an
+ * assistant while assistant 9 checks.
+ */
+function workspace_assist_second_test_applied($assistant, $actor = 5, $ok = true)
+{
+	if (!function_exists('PgAssistSecondKeep\ws_assist_second_keep')) {
+		eval('namespace PgAssistSecondKeep; class S { public static $job; public static $applied = array(); } '
+			. pg_test_function_source('ws_assist_second_keep') . pg_test_function_source('ws_assist_second_keep_own') . '
+			function ws_assist_job($id) { return S::$job; }
+			function ws_assist_second_name($agent) { return "Nine"; }
+			function ws_assist_config_change($id, $change) { }
+			function ws_assist_job_tokens_set($id) { return "x = 1"; }
+			function db($sql) { }
+			function e($text) { return $text; }
+			function db_value($sql) { return 0; }
+			function db_item($sql) { return array("id" => 3, "record_type" => "product", "action" => "update", "record_id" => 8); }
+			function ws_ai_viewer($id) { return array("id" => $id); }
+			function ws_assist_item_type($type) { return $type; }
+			function ws_assist_log($id, $kind, $values, $item) { }
+			function ws_message_touch($id) { }
+			function ws_assist_job_settle($id) { }
+			function ws_model_agent_row($id) { return ($id === 4) ? array("id" => 4, "app_id" => 40) : null; }
+			function ws_assist_apply_at_once($job, $actor, $change, $item) { S::$applied[] = \ws_model_running(); return true; }');
+	}
+
+	\PgAssistSecondKeep\S::$job = array('id' => 7, 'assistant' => $assistant, 'actor_id' => $actor, 'message_id' => 0);
+	\PgAssistSecondKeep\S::$applied = array();
+	$checker = array('id' => 9, 'app_id' => 90);
+
+	return ws_model_run_as($checker, function () use ($ok, $checker) {
+		\PgAssistSecondKeep\ws_assist_second_keep(array('assist_job_id' => 7, 'agent' => 'model:9'), array(3 => array('ok' => $ok, 'reason' => '')));
+
+		return array(\PgAssistSecondKeep\S::$applied, ws_model_running() === $checker);
+	});
+}
+
+// What a second assistant checked is applied with the rights of the job's own.
+function test_workspace_assist_second_applies_as_the_jobs_own_assistant()
+{
+	$own = array('id' => 4, 'app_id' => 40);
+
+	pg_assert_same(array(array($own), true), workspace_assist_second_test_applied('model:4'), 'and the one that checks goes on after it');
+	pg_assert_same(array(array($own), true), workspace_assist_second_test_applied('model:4', PG_SITE_KEEPER_ID), 'a job of the Site keeper');
+	pg_assert_same(array(array(null), true), workspace_assist_second_test_applied('ai'), 'Pinegrap AI\'s own');
+	pg_assert_same(array(array(), true), workspace_assist_second_test_applied('model:5'), 'an assistant that is gone: it stays a proposal');
+	pg_assert_same(array(array(), true), workspace_assist_second_test_applied('model:4', 5, false), 'not suitable');
+}
