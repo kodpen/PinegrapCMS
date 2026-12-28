@@ -4260,6 +4260,7 @@
     "The collection is not changed. Only its two pages are made.": "Koleksiyon değiştirilmez. Yalnızca iki sayfası yapılır.",
     "The collection the rows are kept in has no field a row can fill here.": "Satırların tutulduğu koleksiyonda bir satırın burada doldurabileceği alan yok.",
     "The collection the rows were kept in is gone.": "Satırların tutulduğu koleksiyon artık yok.",
+    "The collection was not made: its page could not be put in a private folder.": "Koleksiyon oluşturulmadı: sayfası özel bir klasöre konulamadı.",
     "The collection “{name}”": "“{name}” koleksiyonu",
     "The colours are measured from your pictures. You can change every one later in Settings, Theme, Variables.": "Renkler resimlerinizden ölçüldü. Her birini sonra Ayarlar, Tema, Değişkenler'de değiştirebilirsiniz.",
     "The colours, the flowers you love, the tables and the feeling you want.": "Renkler, sevdiğiniz çiçekler, masalar ve yaratmak istediğiniz his.",
