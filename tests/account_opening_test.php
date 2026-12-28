@@ -140,6 +140,38 @@ function test_account_opening_order_mail_says_what_the_receipt_leaves_out()
 	pg_assert_contains('M-45', $new['mails'][0][2]);
 }
 
+/**
+ * The e-mail after a guest's order for a year, for an address whose account
+ * nobody proved: the account's own days, and what the order's contact has.
+ */
+function _account_opening_member_mail($account_days, $bought_days)
+{
+	$day = function ($days) {
+		return date('Y-m-d', strtotime('+' . $days . ' days'));
+	};
+	$out = (string) shell_exec(implode(' ', array_map('escapeshellarg', array(PHP_BINARY, __DIR__ . '/helpers/account_opening_member_mail_run.php', $day($account_days), $day($bought_days)))));
+	$answer = json_decode($out, true);
+	pg_assert_true(is_array($answer), substr($out, 0, 400));
+
+	return $answer;
+}
+
+function test_account_opening_order_mail_counts_the_bought_days_once()
+{
+	// The account's own membership ends after the bought year, and before a
+	// second one: nothing waits, so the buyer reads the member number.
+	$told = _account_opening_member_mail(490, 365);
+	pg_assert_contains('Member ID: M-7', $told['body']);
+	pg_assert_same(false, strpos($told['body'], 'is not open yet'));
+	pg_assert_same(false, $told['page_waits']);
+
+	// The account's ends before the bought year: it waits, in both.
+	$told = _account_opening_member_mail(100, 365);
+	pg_assert_contains('is not open yet', $told['body']);
+	pg_assert_same(true, $told['page_waits']);
+	pg_assert_same(true, $told['receipt_waits']);
+}
+
 function test_account_opening_checkout_that_changes_nothing()
 {
 	$off = _account_opening_run(array('door' => 'order', 'hidden' => false));

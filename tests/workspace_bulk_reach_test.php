@@ -104,6 +104,20 @@ function test_bulk_reach_refuses_to_empty()
 	pg_assert_same(array(array('id' => 4, 'fields' => array('due_date' => ''))), $ran['task'][1]['rows']);
 }
 
+function test_bulk_reach_named_records_are_never_all()
+{
+	$ran = pg_test_bulk_reach_ran();
+
+	foreach ($ran['scope'] as $name => $answers) {
+		foreach ($answers as $at => $answer) {
+			pg_assert_contains('names some records', (string) $answer, $name . ' (' . $at . '): refused, never every product');
+		}
+	}
+
+	pg_assert_contains('scope is one of all, group, search, ids', (string) $ran['scope kept'][0], 'a scope there is not');
+	pg_assert_same(array(1, 3, 3, 1), array_slice($ran['scope kept'], 1), 'a scope with its records, all with nothing named, none said, and values by id');
+}
+
 function test_bulk_reach_outcome_of_new_records()
 {
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_reach.php');
@@ -121,4 +135,27 @@ function test_bulk_reach_is_asked_where_the_assistant_works()
 	pg_assert_contains("(\$key === 'value') && in_array(\$args['operation'] ?? '', array('', 'set'), true)", $ai, 'an empty value reaches the check');
 	pg_assert_contains("'only_these'", $ai);
 	pg_assert_contains('change.bulk.progress.outcome', (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js'));
+}
+
+// The tasks of a department are counted, not the tasks looked through.
+function test_bulk_reach_filter_by_department()
+{
+	$ran = pg_test_bulk_reach_ran();
+
+	pg_assert_same(array('error' => '', 'ids' => range(611, 620)), $ran['department'], 'found behind another department\'s many tasks');
+	pg_assert_same('No record matches. Say so in the answer instead of proposing it.', $ran['no department']['error']);
+	pg_assert_true($ran['whole department'] > 200, 'more than one card takes is still seen as more');
+}
+
+// What came to match after the card was made.
+function test_bulk_reach_more_match_at_apply()
+{
+	$late = pg_test_bulk_reach_ran()['late'];
+
+	pg_assert_same(array('matched' => 30, 'ok' => true, 'error' => ''), $late['update'], 'an update takes what it reaches now');
+	pg_assert_false($late['update over']['ok'], 'over the limit is refused, not cut to the first thousand');
+	pg_assert_contains('This reaches 1030 records', $late['update over']['error']);
+	pg_assert_false($late['delete']['ok'], 'nobody agreed to delete the new ones');
+	pg_assert_contains('32 records match now; the card said ' . $late['delete']['matched'], $late['delete']['error']);
+	pg_assert_true($late['delete less']['ok'], 'fewer than were agreed to');
 }

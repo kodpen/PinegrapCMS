@@ -1362,6 +1362,24 @@ class liveform {
         }
     }
 
+    // The form's entry without the messages the page's own Messages element
+    // has printed in this request (pg_messages_not_shown()): a visitor reads
+    // each once. An e-mail or a background draw prints the entry as it is.
+    private function entry_to_print()
+    {
+        $entry = $_SESSION['software']['liveforms'][$this->form][$this->index] ?? array();
+
+        if (!is_array($entry)) {
+            return array();
+        }
+
+        if (!function_exists('pg_messages_not_shown') || pg_sw_messages_held_back()) {
+            return $entry;
+        }
+
+        return pg_messages_not_shown($this->form, $this->index, $entry);
+    }
+
     function output_errors()
     {
         if (isset($_SESSION['software']['liveforms'][$this->form][$this->index]) && $_SESSION['software']['liveforms'][$this->form][$this->index]) {
@@ -1369,7 +1387,7 @@ class liveform {
             $error_heading = FALSE;
             $error_messages = array();
 
-            foreach ($_SESSION['software']['liveforms'][$this->form][$this->index] as $field) {
+            foreach ($this->entry_to_print() as $field) {
                 // if there is an error then remember that and determine if there is an error message to store
                 if (isset($field['error']) && $field['error'] == TRUE) {
                     $error_exists = TRUE;
@@ -1419,7 +1437,10 @@ class liveform {
                 }
                 
                 $output = self::alert_box('software_error', 'danger', $output_error_messages, $panel);
+            }
 
+            // The fields' own marks do not depend on who printed the sentence.
+            if ($this->check_form_errors()) {
                 // expose per-field error messages so the JS auto-injector can render
                 // inline <div class="invalid-feedback"> next to .is-invalid inputs.
                 $field_errors_for_js = array_filter($this->field_error_texts(), 'strlen');
@@ -1583,16 +1604,17 @@ class liveform {
     function output_notices()
     {
         $output = '';
+        $notices = $this->entry_to_print()['notices'] ?? array();
         $panel = self::panel_output();
         $notice_icon = self::alert_icon('bi-check-circle-fill', $panel);
 
         // if there is at least one notice, then output message
-        if (isset($_SESSION['software']['liveforms'][$this->form][$this->index]['notices']) && $_SESSION['software']['liveforms'][$this->form][$this->index]['notices']) {
+        if ($notices) {
             $output_notices = '';
 
             // if there is 1 notice, then output description and notice
-            if (count($_SESSION['software']['liveforms'][$this->form][$this->index]['notices']) == 1) {
-                $output_notices = '<h5 class="alert-heading description">' . $notice_icon . lang('Notice') . ':</h5> <p class="notice mb-0">' . $_SESSION['software']['liveforms'][$this->form][$this->index]['notices'][0] . '</p>';
+            if (count($notices) == 1) {
+                $output_notices = '<h5 class="alert-heading description">' . $notice_icon . lang('Notice') . ':</h5> <p class="notice mb-0">' . $notices[0] . '</p>';
 
             // else there is more than 1 notice, so output description and list of notices
             } else {
@@ -1600,7 +1622,7 @@ class liveform {
                     '<h5 class="alert-heading description">' . $notice_icon . lang('Notices') . ':</h5>';
 
                 // loop through the notices in order to output them
-                foreach ($_SESSION['software']['liveforms'][$this->form][$this->index]['notices'] as $notice) {
+                foreach ($notices as $notice) {
                     $output_notices .= '<p class="notice mb-0">' . $notice . '</p>';
                 }
             }
@@ -1631,6 +1653,7 @@ class liveform {
     function get_warnings()
     {
         $output = '';
+        $warnings = $this->entry_to_print()['warnings'] ?? array();
         $panel = self::panel_output();
 
         // The panel colours the text through theme-warning; site output takes
@@ -1645,12 +1668,12 @@ class liveform {
         }
 
         // If there is at least one warning, then output message.
-        if (isset($_SESSION['software']['liveforms'][$this->form][$this->index]['warnings']) && $_SESSION['software']['liveforms'][$this->form][$this->index]['warnings']) {
+        if ($warnings) {
             $output_warnings = '';
 
             // if there is 1 warning, then output description and warning
-            if (count($_SESSION['software']['liveforms'][$this->form][$this->index]['warnings']) == 1) {
-                $output_warnings = '<h5 class="alert-heading description">' . $warning_icon . lang('Warning') . ':</h5> <p class="warning"' . $warning_style . '>' . $_SESSION['software']['liveforms'][$this->form][$this->index]['warnings'][0] . '</p>';
+            if (count($warnings) == 1) {
+                $output_warnings = '<h5 class="alert-heading description">' . $warning_icon . lang('Warning') . ':</h5> <p class="warning"' . $warning_style . '>' . $warnings[0] . '</p>';
 
             // else there is more than 1 warning, so output description and list of warnings
             } else {
@@ -1658,7 +1681,7 @@ class liveform {
                     '<h5 class="alert-heading description">' . $warning_icon . lang('Warnings') . ':</h5>';
 
                 // loop through the warnings in order to output them
-                foreach ($_SESSION['software']['liveforms'][$this->form][$this->index]['warnings'] as $warning) {
+                foreach ($warnings as $warning) {
                     $output_warnings .= '<p class="warning"' . $warning_style . '>' . $warning . '</p>';
                 }
             }

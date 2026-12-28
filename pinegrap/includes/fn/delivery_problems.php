@@ -834,7 +834,8 @@ function pg_delivery_problem_list_cells(array $row, array $filters, $now)
  * @param string $foot
  * @param array  $opts  open (bool), form ('' = its own form posting to $action), action,
  *                      fit (bool: the phone sheet as tall as its content),
- *                      tall (bool: the phone sheet 88% of the screen, its body scrolling)
+ *                      tall (bool: the phone sheet 88% of the screen, its body scrolling),
+ *                      messages (markup printed at the top of the body)
  * @return string
  */
 function pg_delivery_problem_drawer_frame($id, $title, $head, $body, $foot, array $opts = array())
@@ -847,7 +848,7 @@ function pg_delivery_problem_drawer_frame($id, $title, $head, $body, $foot, arra
             . '</div>'
             . '<button type="button" class="btn-close ms-auto" data-bs-dismiss="drawer" aria-label="' . h(lang('Close')) . '"></button>'
         . '</div>'
-        . '<div class="drawer-body flex-grow-1 overflow-auto">' . $body . '</div>'
+        . '<div class="drawer-body flex-grow-1 overflow-auto">' . ($opts['messages'] ?? '') . $body . '</div>'
         . '<div class="drawer-footer d-flex align-items-center gap-3">' . $foot . '</div>';
 
     // A short drawer sizes its phone sheet to its content, up to 88% of the
@@ -941,9 +942,10 @@ function pg_delivery_problem_close_fields($id, $form = '')
  * @param array      $filters the list's filters, kept after a save
  * @param array|null $summary pg_delivery_tower_summary()
  * @param int        $now
+ * @param string     $messages the screen's messages (markup), at the top
  * @return string
  */
-function pg_delivery_problem_drawer(array $problem, array $filters, $summary, $now)
+function pg_delivery_problem_drawer(array $problem, array $filters, $summary, $now, $messages = '')
 {
     $id = (int) $problem['id'];
     $closed = ((int) $problem['closed_at'] > 0);
@@ -1020,7 +1022,7 @@ function pg_delivery_problem_drawer(array $problem, array $filters, $summary, $n
 
     $head = pg_delivery_problem_kind_pill((int) $problem['kind'], $closed) . ' <span class="pg-tabular">' . h(pg_delivery_problem_days_text(pg_delivery_problem_days($problem, $now))) . '</span>';
 
-    return pg_delivery_problem_drawer_frame('delivery_problem', $number, $head, $body, $foot, array('open' => true, 'tall' => true));
+    return pg_delivery_problem_drawer_frame('delivery_problem', $number, $head, $body, $foot, array('open' => true, 'tall' => true, 'messages' => $messages));
 }
 
 /**

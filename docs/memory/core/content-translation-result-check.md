@@ -9,7 +9,8 @@ It also refuses as `empty` an answer that shows nothing where its source shows w
 Every writer calls it after `pg_tr_sanitize_incoming()`: `pg_tr_accept_result()` (Google, Pinegrap AI, Claude, browser engines), the Translations screen's save (`translations_action.php`), the external API write (`translate_api_write_one()`), the CSV import (`pg_tr_csv_import()`) and the assistant's writer (`ws_assist_tr_text_error()`).
 
 ## When is it marked suspicious?
-A length out of proportion (shorter than a fifth or longer than five times the source, sources over 3 characters), or an answer that is the source word for word while the source had something to translate. "Something to translate" is a run of `pg_tr_runs_split()` with the language's keep terms (`pg_tr_keep_terms($language)`, glossary rows marked "keep as it is"). A suspicious translation shows in the Suspicious filter and is left out of the default "Approve all".
+A length out of proportion (shorter than a fifth or longer than five times the source, sources over 3 characters), or an answer that is the source word for word while the source had something to translate. "Something to translate" is a run of `pg_tr_runs_split()` with the language's keep terms (`pg_tr_keep_terms($language)`, glossary rows marked "keep as it is").
+Pinegrap AI and the browser's language model also mark an answer that looks like the neighbour's translation (`content-translation-neighbour-answer.md`). A suspicious translation shows in the Suspicious filter and is left out of the default "Approve all".
 
 ## What does the blank rule still let through?
 Punctuation only, an emoji, words with a wide space between them, and a blank or invisible source kept blank. Before #16822 only the assistant's writer refused a blank answer (#16789); engine jobs and the API saved it as `machine` and the live page showed the text blank.

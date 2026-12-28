@@ -265,7 +265,7 @@ function ws_site_keeper_duties_sync($now)
                 ws_flow_pause_write($flows['by_key'][$key], PG_SITE_KEEPER_ID);
             }
 
-            $out['duties'][$key] = isset($stops['by'][$key]) ? lang('A person paused this duty.') : lang('This duty failed several times in a row and is paused.');
+            $out['duties'][$key] = ws_keeper_paused_said(ws_keeper_paused_by($stops, $key));
             unset($flows['by_key'][$key]);
         } elseif ($duty) {
             $out['duties'][$key] = ws_site_keeper_duty_write($viewer, $duty, $flows['by_key'][$key] ?? null, $now);

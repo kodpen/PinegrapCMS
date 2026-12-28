@@ -417,11 +417,16 @@ function ws_change_card_told($type, $action, $list, $record_id = 0, $others = fa
             $row['from'] = $shown['from'];
         }
 
+        if (in_array($type, array('mail_reply', 'mail_state'), true)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_mail_card.php');
+            $shown['to'] = ws_change_mail_told($type, $item, $shown['to'], $others);
+        }
+
         $row['to'] = empty($item['new'])
             ? $shown['to']
             : 'new:' . implode(', new:', (array) $item['new']);
 
-        if ($others && ws_contact_value_told($type, $name, array($row['from'] ?? '', $row['to']))) {
+        if ($others && ((($type === 'mail_reply') && ($row['to'] === '')) || ws_contact_value_told($type, $name, array($row['from'] ?? '', $row['to'])))) {
             unset($row['from'], $row['to']);
         }
 
@@ -665,7 +670,7 @@ function ws_change_card_told_note($card = array(), $held = false)
     if (in_array('reply_to', ws_change_card_told_names($card, true), true)) {
         $says = ' The mail goes to the address under ' . lang('To') . ': name that one and no other address, even where the record shows another.';
     } elseif (in_array('reply_to', $without, true)) {
-        $says = ' Say that the mail goes to the address of the submission and that the card shows it under ' . lang('To') . '.';
+        $says = ' Say that the mail goes to the person who wrote and that the card shows it under ' . lang('To') . '.';
     }
 
     if (in_array('currency', ws_change_card_told_names($card, true), true)) {

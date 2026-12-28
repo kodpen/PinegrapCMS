@@ -226,30 +226,34 @@ function pg_ai_chat_answer($json)
 
 /**
  * Translates a set of strings with Pinegrap AI, in small batches, each with
- * its context. A batch whose answer cannot be read is retried once without
- * the context; what still fails is left out and $error says why.
+ * its context. A batch whose answer cannot be read, and a text whose answer
+ * looks like its neighbour's, is retried once without the context; what still
+ * fails is left out and $error says why.
  *
  * @param array  $strings  translation_strings rows
  * @param string $source
  * @param string $target
  * @param string $error    out
+ * @param array  $doubtful out: string_id => true for the answers that still
+ *                         look like another text's after the second try
  * @return array string_id => translated text
  */
-function pg_tr_ai_translate($strings, $source, $target, &$error)
+function pg_tr_ai_translate($strings, $source, $target, &$error, &$doubtful = null)
 {
     $error = '';
+    $doubtful = array();
     $out = array();
     $instructions = pg_tr_ai_instructions($source, $target);
     $batch = array();
     $chars = 0;
 
-    $flush = function () use (&$batch, &$chars, &$out, &$error, $instructions, $target) {
+    $flush = function () use (&$batch, &$chars, &$out, &$error, &$doubtful, $instructions, $target) {
         if (!$batch) {
             return true;
         }
 
         $items = pg_tr_package_items($batch, $target);
-        $result = pg_tr_ai_batch($instructions, $items);
+        $result = pg_tr_ai_batch($instructions, $items, $out);
 
         if (!$result['ok'] && ($result['error'] !== '')) {
             $error = $result['error'];
@@ -260,6 +264,10 @@ function pg_tr_ai_translate($strings, $source, $target, &$error)
 
         foreach ($result['answers'] as $id => $text) {
             $out[(int) $id] = $text;
+        }
+
+        foreach ($result['doubtful'] as $id => $yes) {
+            $doubtful[(int) $id] = true;
         }
 
         $batch = array();
@@ -307,85 +315,115 @@ function pg_tr_ai_max_tokens($items)
 }
 
 /**
- * One batch: the call, the answer read as JSON, a second try with the bare
- * texts when the first answer was not an object.
+ * Whether an answer looks like another text's: the neighbour's
+ * (pg_tr_answer_is_beside()), or out of all proportion to its source. The
+ * source given back is not: "Blog" is "Blog". Pure.
  *
- * @return array('ok' => bool, 'answers' => array id => text, 'error' => string)
+ * @param array  $item    package item
+ * @param string $text    the answer
+ * @param array  $answers string_id => the answers of the same run
+ * @return bool
  */
-function pg_tr_ai_batch($instructions, $items)
+function pg_tr_ai_answer_doubtful($item, $text, $answers)
 {
-    $flags = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE;
-    $ids = array();
+    if (pg_tr_answer_is_beside($item, $text, $answers)) {
+        return true;
+    }
+
+    $check = pg_tr_result_check($item['text'], $text, $item['format']);
+
+    return $check['suspicious'] && (mb_strtolower(trim($text)) !== mb_strtolower(trim((string) $item['text'])));
+}
+
+/**
+ * One batch: the call and the answer read as JSON. A second call, the last
+ * one, is made with the bare texts when the first answer was not an object
+ * (all of them), or for the answers that look like another text's
+ * (pg_tr_ai_answer_doubtful()). What is no better then is kept and named in
+ * 'doubtful', so that it is written marked suspicious.
+ *
+ * @param string        $instructions
+ * @param array         $items   package items
+ * @param array         $earlier string_id => answers of the run's batches before
+ * @param callable|null $chat    asks the model, as pg_ai_chat() does
+ * @return array('ok' => bool, 'answers' => array id => text, 'doubtful' => array id => true, 'error' => string)
+ */
+function pg_tr_ai_batch($instructions, $items, $earlier = array(), $chat = null)
+{
+    $chat = $chat ? $chat : 'pg_ai_chat';
+    $by_id = array();
 
     foreach ($items as $item) {
-        $ids[(string) $item['string_id']] = true;
+        $by_id[(string) $item['string_id']] = $item;
     }
 
-    $payload = array();
+    $ask = function ($asked, $bare) use ($chat, $instructions) {
+        $payload = array();
 
-    foreach ($items as $item) {
-        $entry = array('id' => (string) $item['string_id'], 'text' => $item['text'], 'format' => $item['format']);
-
-        if ($item['where']['owner'] !== '') {
-            $entry['where'] = array_filter($item['where'], function ($v) { return $v !== ''; });
+        foreach ($asked as $item) {
+            $payload[] = pg_tr_ai_entry($item, $bare);
         }
 
-        if ($item['previous']) {
-            $entry['previous'] = $item['previous'];
+        $messages = array(
+            array('role' => 'system', 'content' => $instructions),
+            array('role' => 'user', 'content' => json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)),
+        );
+        $options = array('max_tokens' => pg_tr_ai_max_tokens($asked));
+
+        if ($bare) {
+            $messages[] = array('role' => 'user', 'content' => 'Answer with the JSON object only.');
+            $options['temperature'] = 0.1;
         }
 
-        if ($item['glossary']) {
-            $entry['glossary'] = $item['glossary'];
-        }
+        $reply = call_user_func($chat, $messages, $options);
+        $reply['answers'] = $reply['ok'] ? pg_tr_ai_parse_answer($reply['text']) : null;
 
-        $payload[] = $entry;
-    }
+        return $reply;
+    };
 
-    $messages = array(
-        array('role' => 'system', 'content' => $instructions),
-        array('role' => 'user', 'content' => json_encode($payload, $flags)),
-    );
+    $reply = $ask($by_id, false);
+    $bare = false;
 
-    $reply = pg_ai_chat($messages, array('max_tokens' => pg_tr_ai_max_tokens($items)));
-
-    if (!$reply['ok']) {
-        return array('ok' => false, 'answers' => array(), 'error' => $reply['error']);
-    }
-
-    $answers = pg_tr_ai_parse_answer($reply['text']);
-
-    if ($answers === null) {
+    if ($reply['ok'] && ($reply['answers'] === null)) {
         // Once more, with the texts alone: context is what a small model
         // most often trips over.
-        $bare = array();
-
-        foreach ($items as $item) {
-            $bare[] = array('id' => (string) $item['string_id'], 'text' => $item['text'], 'format' => $item['format']);
-        }
-
-        $messages[1]['content'] = json_encode($bare, $flags);
-        $messages[] = array('role' => 'user', 'content' => 'Answer with the JSON object only.');
-
-        $reply = pg_ai_chat($messages, array('max_tokens' => pg_tr_ai_max_tokens($items), 'temperature' => 0.1));
-
-        if (!$reply['ok']) {
-            return array('ok' => false, 'answers' => array(), 'error' => $reply['error']);
-        }
-
-        $answers = pg_tr_ai_parse_answer($reply['text']);
+        $reply = $ask($by_id, true);
+        $bare = true;
     }
 
-    if ($answers === null) {
-        return array('ok' => true, 'answers' => array(), 'error' => '');
+    if (!$reply['ok']) {
+        return array('ok' => false, 'answers' => array(), 'doubtful' => array(), 'error' => $reply['error']);
     }
 
-    $kept = array();
+    $kept = array_intersect_key((array) $reply['answers'], $by_id);
+    $doubtful = array();
 
-    foreach ($answers as $id => $text) {
-        if (isset($ids[(string) $id])) {
-            $kept[(string) $id] = $text;
+    foreach ($kept as $id => $text) {
+        if (pg_tr_ai_answer_doubtful($by_id[$id], $text, $kept + $earlier)) {
+            $doubtful[$id] = true;
         }
     }
 
-    return array('ok' => true, 'answers' => $kept, 'error' => '');
+    if ($doubtful && !$bare) {
+        $reply = $ask(array_intersect_key($by_id, $doubtful), true);
+
+        // A second answer that could not be written leaves the first one.
+        foreach (array_intersect_key((array) $reply['answers'], $doubtful) as $id => $text) {
+            $check = pg_tr_result_check($by_id[$id]['text'], pg_tr_sanitize_incoming($text, $by_id[$id]['format']), $by_id[$id]['format']);
+
+            if ($check['ok']) {
+                $kept[$id] = $text;
+                unset($doubtful[$id]);
+            }
+        }
+
+        // Read again once all of them are in: a neighbour's may have changed.
+        foreach (array_diff_key(array_intersect_key($by_id, $kept), $doubtful) as $id => $item) {
+            if (isset($reply['answers'][$id]) && pg_tr_ai_answer_doubtful($item, $kept[$id], $kept + $earlier)) {
+                $doubtful[$id] = true;
+            }
+        }
+    }
+
+    return array('ok' => true, 'answers' => $kept, 'doubtful' => $doubtful, 'error' => '');
 }

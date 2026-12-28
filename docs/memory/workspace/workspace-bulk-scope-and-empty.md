@@ -9,6 +9,10 @@ description: An assistant's bulk change reaches all that match, not the ten ids 
 - Meant exactly those: `only_these` true. The card then says "only 10 of the 377 that match" (`spec.of`; an application's own `of` is not taken).
 - Nothing is refused where the site cannot know: another request, a pasted list, ids that are not the whole page.
 
+## What if the scope is left out, or names nothing there is? (#22605)
+- `ws_bulk_scope_refusal()` (`bulk_reach.php`) refuses a change or a delete that gives `ids`, `search`, `group_id`, `filter`, `values` or `rows` with no `scope`, or with `scope: all`, and a scope that is not one of the four. Nothing named and no scope is still all; operation `values` names its records itself.
+- Before: `ids` without `scope: ids` was read as all, so "raise these four by 10%" raised every product of the shop.
+
 ## What if no scope holds the condition (a country, a date)?
 - The guide and the refusal tell the model to say first that not all can be reached. No scope filters by a field's value; tasks have `filter`, and orders one of status, days and paid (`assistant-chain-many-orders.md`).
 

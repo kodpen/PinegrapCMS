@@ -313,3 +313,40 @@ function pg_settings_fields_write(array $values, $user_id)
 
     return array('ok' => true, 'error' => '', 'said' => array_merge($said['notices'], $said['warnings']));
 }
+
+/**
+ * Refusals of a pane's number boxes. The save writes a figure held to its
+ * limits, so one past them would be stored as the limit nobody typed and
+ * reported as saved. A box left empty or not posted is the save's to decide.
+ * Pure.
+ *
+ * @param array $post  $_POST
+ * @param array $rules field => (label, least, most[, true for an amount,
+ *                     whose fraction the save rounds])
+ * @return array field => refusal
+ */
+function pg_settings_figure_refusals($post, $rules)
+{
+    $refused = array();
+
+    foreach ($rules as $field => $rule) {
+        $typed = (isset($post[$field]) && is_scalar($post[$field])) ? trim((string) $post[$field]) : '';
+
+        if ($typed === '') {
+            continue;
+        }
+
+        if (!empty($rule[3])) {
+            $figure = str_replace(',', '.', $typed);
+            $fits = preg_match('/^[0-9]+(\.[0-9]+)?$/D', $figure) && ((float) $figure >= $rule[1]) && ((float) $figure <= $rule[2]);
+        } else {
+            $fits = preg_match('/^[0-9]+$/D', $typed) && ((float) $typed >= $rule[1]) && ((float) $typed <= $rule[2]);
+        }
+
+        if (!$fits) {
+            $refused[$field] = lang(array('string' => '{var:1} must be a whole number from {var:2} to {var:3}.', 'vars' => array($rule[0], $rule[1], $rule[2])));
+        }
+    }
+
+    return $refused;
+}
