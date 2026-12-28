@@ -4560,6 +4560,23 @@ function pg_update_build_read($path = null, $code_version = null)
 }
 
 /**
+ * The build file for the version it names itself, whatever version the code
+ * is: once a later version's files are in place the file still tells which
+ * build they replaced.
+ *
+ * @param string|null $path pg_update_build_path() when null
+ * @return array version, build, git_ref
+ */
+function pg_update_build_recorded($path = null)
+{
+    $path = ($path === null) ? pg_update_build_path() : (string) $path;
+    $json = is_file($path) ? (string) @file_get_contents($path) : '';
+    $data = json_decode($json, true);
+
+    return pg_update_build_parse($json, (is_array($data) && isset($data['version']) && is_string($data['version'])) ? $data['version'] : '');
+}
+
+/**
  * Records a beta build: written to a temporary file next to it and renamed,
  * so a reader never meets half a file.
  *
@@ -4804,10 +4821,36 @@ function pg_vendor_update_rerun($pin, $installed_version, $installed_build)
 }
 
 /**
- * After the files of a pin are in place: for another build of the running
- * version, or a repair at it, config.version goes back to the versions.php
- * entry before it, so the upgrade screen runs that version's steps again;
- * then the build file is written, or deleted for a stable package.
+ * The version whose upgrade steps have to run again once a pin is installed,
+ * '' for none: the running one (pg_vendor_update_rerun()), or the version of
+ * the recorded beta build a later version replaces. Steps may have joined
+ * that version after the build was made; config.version names it already, so
+ * an upgrade from there would leave them out for good.
+ *
+ * @param array  $pin
+ * @param string $installed_version VERSION
+ * @param string $installed_build   pg_update_build_read()['build']
+ * @param array  $recorded          pg_update_build_recorded()
+ * @param string $database_version  config.version
+ * @return string
+ */
+function pg_vendor_update_rerun_version($pin, $installed_version, $installed_build, $recorded, $database_version)
+{
+    // Read from the file, not from VERSION: a replace step that goes on
+    // after a cut call may already run the new files.
+    if (($recorded['build'] !== '') && ($recorded['version'] === (string) $database_version)
+        && version_compare($recorded['version'], (string) $pin['version'], '<')) {
+        return $recorded['version'];
+    }
+
+    return pg_vendor_update_rerun($pin, $installed_version, $installed_build) ? (string) $pin['version'] : '';
+}
+
+/**
+ * After the files of a pin are in place: where a version's upgrade steps have
+ * to run again (pg_vendor_update_rerun_version()), config.version goes back
+ * to the versions.php entry before it, so the upgrade screen runs them; then
+ * the build file is written, or deleted for a stable package.
  *
  * @param array  $pin
  * @param string $installed_build the build before the files were replaced
@@ -4815,8 +4858,11 @@ function pg_vendor_update_rerun($pin, $installed_version, $installed_build)
  */
 function pg_vendor_update_record_build($pin, $installed_build)
 {
-    if (pg_vendor_update_rerun($pin, defined('VERSION') ? (string) VERSION : '', $installed_build)) {
-        $previous = pg_upgrade_previous_version((string) $pin['version']);
+    $rerun = pg_vendor_update_rerun_version($pin, defined('VERSION') ? (string) VERSION : '', $installed_build,
+        pg_update_build_recorded(), (string) db_value("SELECT version FROM config LIMIT 1"));
+
+    if ($rerun !== '') {
+        $previous = pg_upgrade_previous_version($rerun);
         $written = ($previous !== '') && (mysqli_query(db::$con, "UPDATE config SET version = '" . e($previous) . "'") !== false);
 
         // The write is read back: without it the upgrade would not run the
@@ -5503,7 +5549,8 @@ function pg_update_backup_records_path()
 }
 
 /**
- * The record: archive name => array('sha256', 'version', 'created', 'files',
+ * The record: archive name => array('sha256', 'version', 'build' - the beta
+ * build the files were, '' for none -, 'created', 'files',
  * 'added', 'package' - the SHA-256 of the package it was taken before,
  * 'replaced' - when that package's files were in place, 0 while not).
  * Entries that are not well formed are left out.
@@ -5525,6 +5572,7 @@ function pg_update_backup_records()
             $records[$name] = array(
                 'sha256'  => (string) $record['sha256'],
                 'version' => isset($record['version']) ? (string) $record['version'] : '',
+                'build'   => (isset($record['build']) && pg_update_build_value_ok($record['build'], 'build')) ? $record['build'] : '',
                 'created' => isset($record['created']) ? (int) $record['created'] : 0,
                 'files'   => isset($record['files']) ? (int) $record['files'] : 0,
                 'added'   => isset($record['added']) ? (int) $record['added'] : 0,
@@ -5731,6 +5779,7 @@ function pg_update_backup_list()
         $list[] = array(
             'name'     => $name,
             'version'  => $recorded ? $records[$name]['version'] : $parts[1],
+            'build'    => $recorded ? $records[$name]['build'] : '',
             'created'  => $recorded ? $records[$name]['created'] : (int) @filemtime($directory . '/' . $name),
             'size'     => (float) @filesize($directory . '/' . $name),
             'files'    => $recorded ? $records[$name]['files'] : 0,
@@ -5758,9 +5807,10 @@ function pg_update_backup_list()
  *
  * One archive newer than the database is offered too: one taken before a
  * reinstall of the running version (a repair, another beta build, the stable
- * release over a beta), which set config.version back one entry so that
- * version's steps run again (pg_vendor_update_record_build()). Its version is
- * the code's and the database stands at the entry before it
+ * release over a beta) or before a later version over a beta build, which set
+ * config.version back so that version's steps run again
+ * (pg_vendor_update_record_build()). The database stands at the entry before
+ * its version
  * (pg_update_rollback_same_version()); the rollback then writes the
  * archive's version back.
  *
@@ -5785,7 +5835,7 @@ function pg_update_rollback_offers($list, $database_version, $code_version = '',
         }
 
         if (version_compare($row['version'], $database_version, '>')
-            && !pg_update_rollback_same_version($database_version, $row['version'], $code_version, $versions)) {
+            && !pg_update_rollback_same_version($database_version, $row['version'], $code_version, $versions, isset($row['build']) ? $row['build'] : '')) {
             continue;
         }
 
@@ -6275,6 +6325,7 @@ function pg_update_backup_create($package, $run = '', $seconds = 0)
     $records[$state['name']] = array(
         'sha256'  => (string) hash_file('sha256', $directory . '/' . $state['name']),
         'version' => $state['version'],
+        'build'   => pg_update_build_read()['build'],
         'created' => $state['created'],
         'files'   => count($state['sources']),
         'added'   => count($state['added']),
@@ -6507,25 +6558,29 @@ function pg_update_backup_pack($work, array $state)
 }
 
 /**
- * Whether an archive is the one taken before a reinstall of the running
- * version whose rerun of the version's steps stopped: the archive's version
- * is the code's, and config.version is the versions.php entry before it,
- * where pg_vendor_update_record_build() set it.
+ * Whether an archive is the one taken before an update that set
+ * config.version back so a version's steps run again, and stopped there: a
+ * reinstall of the running version (the archive's version is the code's), or
+ * a later version over a beta build (the archive holds that build, older than
+ * the code). config.version is then the versions.php entry before the
+ * archive's version, where pg_vendor_update_record_build() set it.
  *
  * @param mixed      $database_version config.version
  * @param string     $files_version    the archive's version
  * @param string     $code_version     pg_code_version()
  * @param array|null $versions         pg_upgrade_versions_list() when null
+ * @param string     $files_build      the beta build the archive holds, '' for none
  * @return bool
  */
-function pg_update_rollback_same_version($database_version, $files_version, $code_version, $versions = null)
+function pg_update_rollback_same_version($database_version, $files_version, $code_version, $versions = null, $files_build = '')
 {
     if (!is_string($database_version) || ($database_version === '') || ((string) $code_version === '')
-        || ((string) $files_version !== (string) $code_version)) {
+        || (((string) $files_version !== (string) $code_version)
+            && (((string) $files_build === '') || version_compare((string) $files_version, (string) $code_version, '>')))) {
         return false;
     }
 
-    return pg_upgrade_previous_version((string) $code_version, $versions) === $database_version;
+    return pg_upgrade_previous_version((string) $files_version, $versions) === $database_version;
 }
 
 /**
@@ -6533,24 +6588,25 @@ function pg_update_rollback_same_version($database_version, $files_version, $cod
  * config.version: when the database names a later version (an upgrade that
  * stopped part-way leaves the database between the old files and the new
  * ones, and the old code would then run under a later number), or when the
- * archive was taken before a reinstall of the running version whose rerun
- * stopped (pg_update_rollback_same_version()): the files are that version's
- * again and the database had run its steps before the reinstall.
+ * archive was taken before an update that set config.version back and stopped
+ * (pg_update_rollback_same_version()): the files are that version's again and
+ * the database had run its steps before the update.
  *
  * @param mixed      $database_version config.version, read from the table
  * @param string     $files_version    the archive's version
  * @param string     $code_version     pg_code_version(); '' for none
  * @param array|null $versions         pg_upgrade_versions_list() when null
+ * @param string     $files_build      the beta build the archive holds, '' for none
  * @return bool
  */
-function pg_update_rollback_version_reset($database_version, $files_version, $code_version = '', $versions = null)
+function pg_update_rollback_version_reset($database_version, $files_version, $code_version = '', $versions = null, $files_build = '')
 {
     if (!is_string($database_version) || (preg_match('/^\d{4}(\.\d+)*$/', $database_version) !== 1)) {
         return false;
     }
 
     return version_compare($database_version, (string) $files_version, '>')
-        || pg_update_rollback_same_version($database_version, $files_version, $code_version, $versions);
+        || pg_update_rollback_same_version($database_version, $files_version, $code_version, $versions, $files_build);
 }
 
 /**
@@ -6803,7 +6859,7 @@ function pg_update_rollback($name, array $options = array())
     // where a rollback after a failed upgrade runs, defines VERSION as true.
     // After a reinstall of the running version whose rerun stopped, the
     // database is one entry behind and gets the archive's version back.
-    if (pg_update_rollback_version_reset((string) db_value("SELECT version FROM config LIMIT 1"), $result['version'], $code_version)) {
+    if (pg_update_rollback_version_reset((string) db_value("SELECT version FROM config LIMIT 1"), $result['version'], $code_version, null, isset($manifest['build']) ? (string) $manifest['build'] : '')) {
         db("UPDATE config SET version = '" . e($result['version']) . "'");
     }
 

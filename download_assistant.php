@@ -2040,6 +2040,17 @@ if (($action === 'install') || ($action === 'update')) {
     log_activity(lang('Software Updated Successfully'), $_SESSION['sessionusername']);
     $liveform_welcome->add_notice(lang('Software Updated Successfully'));
 
+    // As after an update from the panel: over a recorded beta build its
+    // version's upgrade steps run again, and the site no longer names it.
+    if (($signature['verdict'] === 'verified') && function_exists('pg_vendor_update_rerun_version')) {
+        $build_error = pg_vendor_update_record_build(
+            array('version' => $signature['version'], 'channel' => 'stable', 'build' => ''), pg_update_build_read()['build']);
+
+        if ($build_error !== '') {
+            da_message($build_error);
+        }
+    }
+
     db("UPDATE config SET software_update_available = 0");
 
     header('Location: ' . PATH . SOFTWARE_DIRECTORY . '/install/index.php?automated_upgrade=true');
