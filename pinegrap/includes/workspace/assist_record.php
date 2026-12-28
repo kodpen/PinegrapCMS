@@ -25,6 +25,19 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
+ * What a job made, by its kind in the log. Pure but for lang().
+ *
+ * @param string $thing
+ * @return string
+ */
+function ws_assist_made_thing($thing)
+{
+    $things = array('design' => lang('Design'), 'page' => lang('Live page'), 'document' => lang('Document'), 'post' => lang('Draft post'), 'schedule' => lang('Scheduled action'), 'bulk' => lang('Records'));
+
+    return $things[(string) $thing] ?? lang('Picture');
+}
+
+/**
  * The tile of a log line: its icon and tone. A refusal is rose, a question
  * violet, a proposal amber, an applied change teal. Pure.
  *
@@ -41,6 +54,7 @@ function ws_assist_record_tile($kind, $values)
         'record_read' => array('bi-journal-text', ''),
         'looked'      => array('bi-search', ''),
         'made'        => array('bi-image', 'teal'),
+        'would'       => array('bi-image', 'amber'),
         'skipped'     => array('bi-skip-forward', ''),
         'proposed'    => array('bi-pencil', 'amber'),
         'rule'        => array('bi-bookmark-check', ''),
@@ -191,11 +205,16 @@ function ws_assist_record_sentence($line, $context)
         // A picture or a design (assist_making.php): its name stays with the
         // card, which asks the reader's right on the file.
         case 'made':
-            $things = array('design' => lang('Design'), 'page' => lang('Live page'), 'document' => lang('Document'), 'post' => lang('Draft post'));
-            $detail[] = $things[(string) ($values['thing'] ?? '')] ?? lang('Picture');
+            $detail[] = ws_assist_made_thing((string) ($values['thing'] ?? ''));
             $detail[] = (string) ($values['id'] ?? '');
 
             return array('text' => $place . (empty($values['changed']) ? lang('Made') : lang('Made thing changed')), 'detail' => $detail);
+
+        // What a trial held back (assist_trial.php); its row says the name.
+        case 'would':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_trial.php');
+
+            return array('text' => $place . ws_assist_trial_would_text($values, false), 'detail' => array());
 
         case 'skipped':
             return array('text' => $place . lang('Skipped'), 'detail' => array(lang('not changed since the last look')));

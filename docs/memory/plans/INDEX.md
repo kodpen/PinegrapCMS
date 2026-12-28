@@ -157,7 +157,6 @@
 - product-attribute-kinds-shop.md: What the shop's pages do in the plan product-attribute-kinds: selectors by kind on the product page, dots on a list's cards and filter, the view switch, what leaves the shop
 - product-attribute-kinds-steps.md: Steps AK1-AK11 of the plan product-attribute-kinds: the model, the attribute form, the two product pages, the list, Edit Product, the view switch, what leaves the shop, pictures
 - product-attribute-kinds.md: Plan (owner 2026-12-25): product attributes get a kind (colour, swatch, buttons), a use (choice, quality, a way to look at the product) and a meaning; pictures get an order and an alt text
-- product-attribute-several-options.md: Plan (owner 2026-12-24, poll 442): an attribute marked "A product can have several of these" (a part that fits thirty machines, #19415), kept out of every selector; steps MO1-MO4
 - qr-reader-own.md: Plan (owner 2026-12-24, poll 433): a QR reader of our own in JavaScript, no library, first for the event door on iPhone Safari, made so other screens can use it; steps QR1-QR4
 - release-signing-keys-second-signature.md: Plan release-signing-keys: why a release carries a second, post-quantum signature (SLH-DSA-SHA2-192s, checked in plain PHP) beside the curve; what PHP can verify, the size
 - release-signing-keys.md: Plan (owner 2026-12-16): a release is verified with two signatures, ECDSA P-384 and SLH-DSA-SHA2-192s; the software's side, steps RK1-RK5, what the owner's side gives

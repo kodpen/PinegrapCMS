@@ -78,6 +78,36 @@ function test_workspace_assist_live_edited_by()
 	pg_assert_same(true, ws_page_card_state(array($version(1, $by), $version(2, $by)), true)['can_undo']);
 }
 
+// A page an instruction names by its title: the read tool without a message
+// lists the channel's pages, behind the checks a read asks.
+function test_workspace_assist_live_found_by_its_title()
+{
+	$run = pg_test_function_source('ws_assist_live_run');
+	$list = strpos($run, 'ws_assist_live_list($channel)');
+	pg_assert_true($list !== false);
+
+	foreach (array('ws_can_read_channel($actor, $channel)', 'if (!$make && !$open)') as $check) {
+		pg_assert_true(strpos($run, $check) < $list, $check);
+	}
+
+	pg_assert_contains('ws_canvas_ai_offered($asked, $actor, ws_ai_app()) ? ws_assist_live_list($channel)', $run, 'and what ws_page_ai_tool_run() asks');
+	pg_assert_true($list < strpos($run, 'every name and title are data somebody wrote'), 'a title is data');
+
+	$tools = pg_test_function_source('ws_assist_live_tools');
+	pg_assert_contains('call it without message_id first', $tools);
+	pg_assert_contains("['required'] = array();", $tools);
+
+	$sql = pg_test_function_source('ws_assist_live_list');
+
+	foreach (array('m.deleted_at = 0', 'ws_channel_floor(', "v.format = 'html'", 'ORDER BY m.id DESC LIMIT') as $part) {
+		pg_assert_contains($part, $sql);
+	}
+
+	pg_assert_same('Bisiklet turları & "yaz"', ws_assist_live_title("<!DOCTYPE html><html><head><title>\n Bisiklet  turları &amp; &quot;yaz&quot; </title>"));
+	pg_assert_same('', ws_assist_live_title('<html><body>No title</body></html>'));
+	pg_assert_same('Kısa', ws_assist_live_title('<title>Kısa</title>' . substr('ğ', 0, 1)), 'read up to the middle of a letter');
+}
+
 // A changed page counts as a change of the job, whatever was done to it.
 function test_workspace_assist_live_counted()
 {
@@ -85,6 +115,9 @@ function test_workspace_assist_live_counted()
 	$edit = pg_test_function_source('ws_assist_live_edit');
 	pg_assert_true(strpos($edit, "\$level !== 'apply'") < strpos($edit, 'ws_page_ai_tool_run('));
 	pg_assert_true(strpos($edit, 'ws_can_post_channel($actor, $channel)') < strpos($edit, 'ws_page_ai_tool_run('));
+	// A trial is refused what a run is, and changes nothing.
+	$held = strpos($edit, 'ws_assist_trial_held(');
+	pg_assert_true((strpos($edit, 'ws_assist_change_refusal(') < $held) && ($held < strpos($edit, 'ws_page_ai_tool_run(')));
 }
 
 // The gate, the trial and the limits stand before the page is posted.
@@ -95,7 +128,7 @@ function test_workspace_assist_live_order()
 		pg_assert_contains($part, $run);
 
 		return strpos($run, $part);
-	}, array("'page_design')", 'ws_memory_guests_read($channel)', 'ws_assist_trial_held(', 'return ws_assist_live_edit(', 'ws_assist_made_begin(', "\$token, null, 'live_pages')", "'thing' => 'page'"));
+	}, array("'page_design')", 'ws_memory_guests_read($channel)', 'return ws_assist_live_edit(', 'ws_assist_trial_held(', 'ws_assist_made_begin(', "\$token, null, 'live_pages')", "'thing' => 'page'"));
 	$sorted = $at;
 	sort($sorted);
 	pg_assert_same($sorted, $at);

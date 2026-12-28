@@ -10,6 +10,10 @@ description: Live pages of a flow's assistant job: made under its work card, rea
 - At "Proposes" another's page stays; the model is told to post a changed copy. A live page has no store for a change that waits, and no such proposal with a button is made until somebody misses it.
 - No Designer role is needed: a live page is no page of the site.
 
+## How is a page found by its title?
+- `read_live_page` without `message_id` lists the report channel's 20 newest live pages: name, the document's `<title>`, message, day (`ws_assist_live_list()`), behind every check a read asks. Names and titles are told as data. Before (#22410) a job searched for a channel of that name and failed.
+- It is said in the tool, not in the first message: a job that reads no live page is told no channel and no page.
+
 ## By whose right?
 - The person the flow runs for reads the channel, and for a change writes in it. With a second pair of eyes nobody else's page is changed.
 - "Edited by" reads `@ai · <flow>`: the version's maker carries `flow` (`ws_page_version_doc()`), so a reader sees it was a job. "Undo" stays every writer's of the channel.

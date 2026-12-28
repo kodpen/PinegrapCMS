@@ -59,6 +59,10 @@ function ws_assist_told_reads($name, $args, $kinds)
         case 'read_record':
             return array($word('type') . ':' . (int) ($args['id'] ?? 0));
 
+        // It answers with the first of the records it reaches.
+        case 'propose_bulk_change':
+            return array((string) ws_ai_type_scope($word('type')));
+
         case 'search_records':
             return array_values(array_unique(array_map('ws_ai_type_scope', ($word('type') === 'all') ? array_map('strval', $kinds) : array($word('type')))));
 

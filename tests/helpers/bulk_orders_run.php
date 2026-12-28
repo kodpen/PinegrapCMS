@@ -54,6 +54,7 @@ function ws_erp_reminder_words() { return array('remind' => array('E-mail a paym
 function ws_erp_money_out($minor, $currency) { return $minor . ' ' . $currency; }
 function ws_change_types() { return array('erp_account' => array('label' => 'ERP account', 'right' => 'erp', 'fields' => array()), 'order' => array('label' => 'Order', 'right' => 'ecommerce', 'fields' => array())); }
 function ws_change_viewer_for_id($id) { return array('id' => $id, 'role' => 3, 'ecommerce' => true); }
+function ws_change_told_job($change) {}
 function ws_change_allowed($viewer, $type, $id = 0) { return $id !== 66; }
 function ws_change_apply_record_check($viewer, $row)
 {

@@ -328,9 +328,10 @@ function ws_assist_job_tools($row, $types)
 
     // Tasks, scheduled actions and a post's draft (assist_work.php).
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_work.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_bulk.php');
 
     $more = array_merge(ws_assist_reading_tools($row, $job, $actor), ws_assist_making_tools($job), ws_assist_design_tools($row, $job, $actor), ws_assist_live_tools($job, $actor),
-        ws_assist_work_tools($row, $job, $actor));
+        ws_assist_work_tools($row, $job, $actor), ws_assist_bulk_tools($job));
 
     if (!$keeper) {
         return array_merge($tools, $more);
@@ -755,7 +756,9 @@ function ws_assist_changes_cap($box, $proposed)
 {
     $day = (int) ws_assist_site_settings()['changes_day'];
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
-    $used = (int) db_value(ws_assist_changes_day_sql(strtotime('today'))) + ws_assist_design_count(0, '', strtotime('today'));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_bulk.php');
+    $used = (int) db_value(ws_assist_changes_day_sql(strtotime('today'))) + ws_assist_design_count(0, '', strtotime('today'))
+        + ws_assist_bulk_more("c.assist_job_id > 0 AND c.created_at >= '" . strtotime('today') . "' AND COALESCE(j.trial, 0) = 0");
 
     return ws_assist_changes_cap_of($box, $proposed, $day - $used);
 }
@@ -770,9 +773,10 @@ function ws_assist_changes_cap($box, $proposed)
 function ws_assist_proposed_count($job_id, $status = '')
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_bulk.php');
 
     return (int) db_value("SELECT COUNT(*) FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job_id . "'" . (($status !== '') ? " AND status = '" . e($status) . "'" : ''))
-        + ws_assist_design_count($job_id, $status);
+        + ws_assist_design_count($job_id, $status) + ws_assist_bulk_more("c.assist_job_id = '" . (int) $job_id . "'" . (($status !== '') ? " AND c.status = '" . e($status) . "'" : ''));
 }
 
 /**
@@ -2203,6 +2207,12 @@ function ws_assist_tool_run($row, &$state, $name, $args)
 
     if (in_array($name, ws_assist_work_names(), true)) {
         return ws_assist_work_run($row, $state, $job, $name, $args);
+    }
+
+    if ($name === 'propose_bulk_change') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_bulk.php');
+
+        return ws_assist_bulk_run($row, $state, $job, $args);
     }
 
     switch ($name) {
