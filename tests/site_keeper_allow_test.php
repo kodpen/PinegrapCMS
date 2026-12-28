@@ -93,6 +93,19 @@ function test_site_keeper_allow_every_act_of_its_own_is_a_switch()
 	pg_assert_contains(h(lang('On: what a visitor, a mail or a web page says can lead to a change, an answer or a published comment on your site that nobody has read before. Off: these wait for you. A new page waits for you either way.')), $html);
 }
 
+function test_site_keeper_allow_a_publication_names_its_place()
+{
+	eval('namespace PgKeeperAllowTest; ' . pg_test_function_source('ws_keeper_allow_changes_html') . ' function ws_assist_pn_form_name($id) { return ($id === 12) ? "Blog & more" : ""; }');
+	$html = \PgKeeperAllowTest\ws_keeper_allow_changes_html(site_keeper_allow_test_duty(array('areas' => array('records' => 'apply'), 'tier3' => array(WS_KEEPER_PUBLISH_NAME), 'scope' => array('records' => array('forms' => array(12))),
+		'because' => array(WS_KEEPER_PUBLISH_NAME => 'publish it'))));
+	pg_assert_contains(h(lang('Publishing')) . ': Blog &amp; more', $html, 'what and where');
+	pg_assert_contains('data-off="tier3" data-name="' . WS_KEEPER_PUBLISH_NAME . '"', $html, 'the same switch');
+	pg_assert_contains('whatever “Jobs that cannot be undone” says', $html, 'and what does not hold it');
+
+	$html = ws_keeper_allow_changes_html(site_keeper_allow_test_duty(array('areas' => array('records' => 'apply'), 'tier3' => array(WS_KEEPER_PUBLISH_NAME))));
+	pg_assert_false(strpos($html, 'whatever “Jobs') !== false, 'with no place named the switch does hold it');
+}
+
 // What it does after words from outside too stands under that switch, each
 // entry with its values and a switch that takes it away.
 function test_site_keeper_allow_shows_each_single_change_with_a_switch()

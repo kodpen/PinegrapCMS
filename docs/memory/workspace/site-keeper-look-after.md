@@ -13,7 +13,7 @@ description: After a run of the Site keeper published a post or a page, the site
 - Architect (2026-12-28): mending the article just published and taking it back are part of that publication, so a run that read words from outside may do both (`ws_keeper_look_mend_is()`).
 - There is no look before: a page drawn for the run holds other people's words too, and a run that read them publishes nothing. It reads its draft as a record.
 - Broken still, it is taken back by the change's Undo: a draft again, nothing lost. The run's report says what a visitor met there. A later run does not publish it again by itself (`broken` in `ws_keeper_apply_why()`); a person does.
-- `ws_keeper_look_tell()` is the empty, one place for a mail at once. The site's own take-back leaves no lesson (`ws_keeper_lesson()` keeps a person's alone); a post is opened again by `ws_keeper_look_back()`.
+- `ws_keeper_look_tell()` is the one place that mails of a publication, one in order too (`site-keeper-publish.md`). The site's own take-back leaves no lesson (`ws_keeper_lesson()` keeps a person's alone); a post is opened again by `ws_keeper_look_back()`.
 
 ## What if the run cannot mend?
 - Decided by code, with no assistant: ceiling, day's share, pause, a failed or cancelled run, a list, an outside agent. It is looked at and taken back at once.

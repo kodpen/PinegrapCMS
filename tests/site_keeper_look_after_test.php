@@ -99,7 +99,7 @@ function test_site_keeper_look_after_a_page_in_order_stays()
 	$run = site_keeper_look_after_run(array('looks' => array(site_keeper_look_after_found('fine'))));
 
 	pg_assert_same(false, $run['goes_on']);
-	pg_assert_same('open fine', $run['did']);
+	pg_assert_same('open fine tell', $run['did']);
 	pg_assert_same('', site_keeper_look_after_run(array('looks' => array(site_keeper_look_after_found('fine')), 'actor' => 3))['did']);
 }
 
@@ -120,7 +120,7 @@ function test_site_keeper_look_after_mends_once_and_takes_back()
 
 	site_keeper_look_after_run(array('looks' => array($broken)));
 	$mended = site_keeper_look_after_run(array('looks' => array(site_keeper_look_after_found('fine'))), true, true);
-	pg_assert_same('open fine', $mended['did'], 'mended: it stays');
+	pg_assert_same('open fine tell', $mended['did'], 'mended: it stays');
 }
 
 // A ceiling, a pause, a time-out, a run that failed, an outside agent: no
@@ -173,9 +173,9 @@ function test_site_keeper_look_after_undone_while_it_was_mended()
 
 function test_site_keeper_look_after_what_cannot_be_seen_is_left()
 {
-	pg_assert_same('open unseen', site_keeper_look_after_run(array('looks' => array(site_keeper_look_after_found('unseen', array(), 'shut'))))['did']);
+	pg_assert_same('open unseen tell', site_keeper_look_after_run(array('looks' => array(site_keeper_look_after_found('unseen', array(), 'shut'))))['did']);
 	$run = site_keeper_look_after_run(array('looks' => array('throws')));
-	pg_assert_same('open unseen', $run['did'], 'a look that failed ends nothing');
+	pg_assert_same('open unseen tell', $run['did'], 'a look that failed ends nothing');
 	pg_assert_same('unreachable', $run['looks'][95]['why']);
 }
 

@@ -957,6 +957,12 @@ function ws_assist_scope_reaches($scope, $type, $action, $id, $fields = array(),
     } elseif (isset($narrowed['folder'])) {
         $folder = db_value("SELECT page_folder FROM page WHERE page_id = '" . (int) $id . "'");
         $record['folder'] = ($folder === null || $folder === false) ? -1 : (int) $folder;
+
+        // A draft lies in the drafts' folder; its publication is judged by the folder it goes to.
+        if (((string) $type === 'page_publish') && ($record['folder'] >= 0)) {
+            $record['folder'] = (int) pg_page_judged_folder((int) $id, $record['folder']);
+        }
+
         $record['folders'] = ws_assist_folder_tree((int) $narrowed['folder']);
     }
 

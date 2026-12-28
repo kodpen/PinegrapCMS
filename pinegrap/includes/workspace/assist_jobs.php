@@ -179,6 +179,8 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_form_complete.php');
+    $keeper = ws_keeper_job_is($job);
+    $duty = $keeper ? ws_keeper_job_duty($job) : null;
 
     if ($designs) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_mend.php');
@@ -195,7 +197,7 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
         'action'       => $change ? $action : 'read',
         'tier'         => $change ? ws_assist_change_tier($type, $action, array_map('strval', (array) $fields), $types) : WS_TIER_READ,
         'tier3_box'    => !empty($config['tier3']),
-        'tier3_site'   => !empty($site['tier3']),
+        'tier3_site'   => !empty($site['tier3']) || ($keeper && $change && ws_keeper_publishes_own($job, $duty, $type, $action, $id, array_map('strval', (array) $fields))),
         'hours_open'   => !$change || ws_step_assist_hours_open($config['hours'], time()),
         // Line seven: publishing and "May publish", which reaches the drafts
         // the job made itself (assist_page_new.php).
@@ -215,14 +217,13 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
 
     // The Site keeper's job: no more than its permission names. What is asked
     // of a person every time is done at once where it is named there.
-    $keeper = ws_keeper_job_is($job);
-    $duty = $keeper ? ws_keeper_job_duty($job) : null;
     $publishes = $duty && $change && ws_keeper_after_web_publishes($duty, $job, $type, $action, $id, (array) $fields);
 
-    // Its own new article or page, by the right that names the place.
+    // Its own new article or page, by the right that names the place: the
+    // person's own yes, which the site's switch does not hold.
     if ($publishes) {
         $duty['tier3'][] = 'form.update.complete';
-        $facts = array('inside' => true, 'may_publish' => true, 'tier3_box' => true) + $facts;
+        $facts = array('inside' => true, 'may_publish' => true, 'tier3_box' => true, 'tier3_site' => true) + $facts;
     }
 
     // A page's draft of this duty, of an earlier run too while nobody touched

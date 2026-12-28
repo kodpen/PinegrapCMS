@@ -219,6 +219,8 @@
     "I propose it below. Nothing is changed until you press Apply under it.": "Aşağıda öneriyorum. Altındaki Uygula'ya basılana kadar hiçbir şey değişmez.",
     "I propose it below. Nothing is changed until you press “{var:1}” under it.": "Aşağıda öneriyorum. Altındaki “{var:1}” düğmesine basılana kadar hiçbir şey değişmez.",
     "I propose the steps below. Nothing is changed until they are applied.": "Adımları aşağıda öneriyorum. Uygulanana kadar hiçbir şey değişmez.",
+    "I publish the page I made without asking you, and visitors see it at once, whatever “Jobs that cannot be undone” says in Site Settings. Off: it stays a draft.": "Yaptığım sayfayı size sormadan yayımlarım, ziyaretçiler hemen görür; Site Ayarları'ndaki “Geri alınamayan işler” ne derse desin böyledir. Kapalı: taslak olarak kalır.",
+    "I publish what I wrote myself without asking you, and visitors see it at once, whatever “Jobs that cannot be undone” says in Site Settings. While that is on, I may do it with other records there too. Off: it stays a draft.": "Kendi yazdığımı size sormadan yayımlarım, ziyaretçiler hemen görür; Site Ayarları'ndaki “Geri alınamayan işler” ne derse desin böyledir. O açıkken bunu oradaki başka kayıtlarda da yapabilirim. Kapalı: taslak olarak kalır.",
     "I publish without asking you, and visitors see it at once. Off: it stays a draft.": "Size sormadan yayınlarım, ziyaretçiler hemen görür. Kapalı: taslak olarak kalır.",
     "I put off learning shortcuts for a long time. These five changed how fast I take notes:": "Kısayolları öğrenmeyi uzun süre erteledim. Şu beşi not alma hızımı değiştirdi:",
     "I read every request myself and answer within two working days.": "Her talebi kendim okur, iki iş günü içinde yanıtlarım.",

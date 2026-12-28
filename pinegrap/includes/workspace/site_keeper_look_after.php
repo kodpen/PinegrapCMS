@@ -809,16 +809,19 @@ function ws_keeper_look_back($job, $change, $kind)
 }
 
 /**
- * The one place that tells people at once that a publication was taken back
- * or stands broken; the run's report says it in either case.
+ * The one place that tells people at once of a publication: that it stands,
+ * was taken back or stands broken (ws_keeper_publication_told()); the run's
+ * report says it in any case.
  *
  * @param array  $job
  * @param array  $change
- * @param string $state  back | left
+ * @param string $state  live | back | left
  * @param array  $faults
  */
 function ws_keeper_look_tell($job, $change, $state, $faults)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_publish.php');
+    ws_keeper_publication_told($job, $change, $state, time());
 }
 
 /**
@@ -890,6 +893,7 @@ function ws_keeper_look_after($job, $mend = true)
             }
 
             ws_keeper_look_keep($job, $change, $entry, $look['state'], $look, $look['why']);
+            ws_keeper_look_tell($job, $change, 'live', array());
             continue;
         }
 

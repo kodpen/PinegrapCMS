@@ -91,14 +91,16 @@ function ws_keeper_after_web_areas($duty)
 
 /**
  * Did the job read nothing from outside but sources of its duty, each by the
- * call without tools, and the titles of its own articles? Pure.
+ * call without tools, and the titles of its own articles? A draft an earlier
+ * run of the duty wrote from such sources counts as one
+ * (ws_keeper_own_opened()). Pure.
  *
  * @param array $config the job's config as it is kept now
  * @return bool
  */
 function ws_keeper_after_web_listed($config)
 {
-    return empty($config['web_search']) && empty($config['read_whole']) && empty($config['outside_else']) && (empty($config['outside_words']) || !empty($config['read_apart']) || !empty($config['outside_own']));
+    return empty($config['web_search']) && empty($config['read_whole']) && empty($config['outside_else']) && (empty($config['outside_words']) || !empty($config['read_apart']) || !empty($config['own_web']) || !empty($config['outside_own']));
 }
 
 /**
@@ -339,12 +341,15 @@ function ws_keeper_after_web_done($job_id, $but = 0)
 {
     $out = array();
     $kinds = ws_keeper_after_web_kinds();
+    // A page asks for its publication while its making is still being written.
+    $making = ws_assist_pn_making();
 
     foreach (((int) $job_id <= 0) ? array() : (array) db_items("SELECT id, record_type, record_id FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job_id . "' AND id <> '" . (int) $but . "' AND status IN ('applying', 'applied', 'undone')
         AND ((record_type IN ('" . implode("','", array_keys($kinds)) . "') AND action = 'create') OR (record_type = 'page_publish') OR (record_type = 'form' AND fields LIKE '%\"complete\"%')) ORDER BY id") as $row) {
         $made = isset($kinds[(string) $row['record_type']]);
         $tag = $made ? $kinds[(string) $row['record_type']]['tag'] : (((string) $row['record_type'] === 'form') ? 'form' : 'page');
-        $key = $tag . ':' . (((int) $row['record_id'] > 0) ? (int) $row['record_id'] : 'new' . (int) $row['id']);
+        $id = (int) $row['record_id'] ?: (($making['change'] === (int) $row['id']) ? $making['page'] : 0);
+        $key = $tag . ':' . (($id > 0) ? $id : 'new' . (int) $row['id']);
         $out[$key] = $made || !empty($out[$key]);
     }
 
@@ -397,7 +402,7 @@ function ws_keeper_after_web_draft($job, $id)
 
 /**
  * Is a record the one new thing of this run, in a place the right names: it
- * made it, or it is a page's draft of an earlier run of the duty?
+ * made it, or it is a draft of an earlier run of the duty?
  *
  * @param array  $duty
  * @param array  $job
@@ -411,10 +416,11 @@ function ws_keeper_after_web_own($duty, $job, $tag, $id, $earlier = false)
 {
     $done = ws_keeper_after_web_done((int) ($job['id'] ?? 0));
     $key = $tag . ':' . (int) $id;
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_own_draft.php');
     $kind = array_column(ws_keeper_after_web_kinds(), null, 'tag')[(string) $tag] ?? null;
 
     if (!$kind || ((int) $id <= 0) || array_diff_key($done, array($key => 1)) || !in_array($kind['area'], ws_keeper_after_web_areas($duty), true)
-        || (empty($done[$key]) && (!$earlier || ($tag !== 'page') || !ws_keeper_after_web_draft($job, $id)))) {
+        || (empty($done[$key]) && (!$earlier || !(($tag === 'page') ? ws_keeper_after_web_draft($job, $id) : ws_keeper_own_web_draft($duty, $job, $id))))) {
         return false;
     }
 

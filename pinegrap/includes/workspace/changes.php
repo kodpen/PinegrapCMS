@@ -6552,6 +6552,13 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
             $at = count($out[(int) $row[$by]]) - 1;
             $out[(int) $row[$by]][$at] = ws_memory_record_entry($row, $out[(int) $row[$by]][$at]);
         }
+
+        // A post the Site keeper puts on the site, in the words of a post.
+        if ($sees && ($type === 'form') && pg_user_id_is_keeper($row['requested_by'])) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_publish.php');
+            $at = count($out[(int) $row[$by]]) - 1;
+            $out[(int) $row[$by]][$at] = ws_keeper_publication_entry($row, $out[(int) $row[$by]][$at]);
+        }
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_after_look.php');
@@ -7417,6 +7424,13 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
     $named = ws_change_decision_named($viewer, $type, is_array($record) ? $record : $values, $channel, array('action' => $action, 'id' => $record_id, 'values' => $values));
     $decision = ws_change_decision_text($types, $type, $action, $fields, $values, $record, $record_id, $done, $label, $named, ws_ai_pk_own_talk($channel, (int) $viewer['id']), $site);
     $body = $decision['body'];
+
+    // A post the Site keeper put on the site by itself, not a submission's status.
+    if (($type === 'form') && $named && pg_user_id_is_keeper($viewer['id'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_publish.php');
+        $body = (ws_keeper_change_publishes($change) && (array_keys($values) === array('complete')))
+            ? lang(array('string' => '{var:1} was published on the site.', 'vars' => '<#form:' . $record_id . '>')) : $body;
+    }
 
     // What goes beside the change is about the record as well; who applied it
     // is told it either way.
@@ -10017,11 +10031,14 @@ function ws_change_write_form($viewer, $action, $record, $values)
     if (ws_change_form_completes($record, $values)) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list_edit.php');
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_publish.php');
+
         $left = ws_change_form_left($record, $values);
+        $alone = ws_keeper_publishes_silently((int) $viewer['id'], $id);
 
         // As the submission screen's button and the list complete it.
         $refusal = pg_submitted_form_complete($record, (int) $viewer['id'], 'workspace',
-            array('given' => ws_change_form_given($record, $values), 'write' => $write, 'leave' => $leave, 'left' => $left));
+            array('given' => ws_change_form_given($record, $values), 'write' => $write, 'leave' => $leave, 'left' => $left, 'silent' => $alone));
 
         if ($refusal !== '') {
             return array('ok' => false, 'error' => $refusal);
@@ -10029,7 +10046,7 @@ function ws_change_write_form($viewer, $action, $record, $values)
 
         pg_tr_records_saved((int) $record['page_id'], (int) $viewer['id']);
         // No Undo opens it again: what it sent is out.
-        $notice = implode("\n", array_filter(array(lang('To open the submission again, use Convert Incomplete on its own screen.'), $notice)));
+        $notice = implode("\n", array_filter(array($alone ? lang('Undo on its card takes the post off the site and pauses the duty.') : lang('To open the submission again, use Convert Incomplete on its own screen.'), $notice)));
     } else {
         // The item as it was, for its revision (collection items only;
         // includes/fn/record_revisions.php).

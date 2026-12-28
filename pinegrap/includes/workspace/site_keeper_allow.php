@@ -116,18 +116,30 @@ function ws_keeper_allow_changes_html($duty)
 
     if ($duty['publish']) {
         $rows .= ws_keeper_allow_switch_html($id . 'publish', 'amber', 'bi-globe', ws_keeper_named('publish'),
-            $quoted('publish', lang('I publish without asking you, and visitors see it at once. Off: it stays a draft.')), true, ' data-off="publish"', true);
+            $quoted('publish', lang('I publish the page I made without asking you, and visitors see it at once, whatever “Jobs that cannot be undone” says in Site Settings. Off: it stays a draft.')), true, ' data-off="publish"', true);
     }
 
     foreach ($duty['tier3'] as $at => $name) {
         $delete = (explode('.', $name)[1] ?? '') === 'delete';
+
+        // The person's own yes to a publication, which that switch does not hold.
+        if (($name === WS_KEEPER_PUBLISH_NAME) && ws_keeper_publish_placed($duty)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_page_new.php');
+            $places = array_map(function ($form) {
+                return ws_assist_pn_form_name($form);
+            }, $duty['scope'][ws_assist_area_of('form', 'update')]['forms']);
+            $rows .= ws_keeper_allow_switch_html($id . 't' . $at, 'amber', 'bi-globe', ws_keeper_named('publish') . ': ' . implode(', ', array_filter($places, 'strlen')),
+                $quoted($name, lang('I publish what I wrote myself without asking you, and visitors see it at once, whatever “Jobs that cannot be undone” says in Site Settings. While that is on, I may do it with other records there too. Off: it stays a draft.')), true, ' data-off="tier3" data-name="' . h($name) . '"', true);
+            continue;
+        }
+
         $rows .= ws_keeper_allow_switch_html($id . 't' . $at, 'amber', $delete ? 'bi-trash' : 'bi-exclamation-triangle', ws_keeper_named($name),
             $quoted($name, $delete ? lang('I delete without asking you; what I delete goes to the Recycle Bin.') : lang('I make this change without asking you. It weighs more than others.')), true, ' data-off="tier3" data-name="' . h($name) . '"', true);
     }
 
     if ($duty['after_web']) {
         $rows .= ws_keeper_allow_switch_html($id . 'after-web', 'amber', 'bi-newspaper', ws_keeper_named('after_web'),
-            $quoted('after_web', lang('After reading the web addresses above I put one new article or page a run on the site, with nobody reading it before. I change nothing else then. Off: it waits for you.')), true, ' data-off="after_web"', true);
+            $quoted('after_web', lang('After reading the web addresses above I put one new article or page a run on the site, with nobody reading it before, whatever “Jobs that cannot be undone” says in Site Settings. I change nothing else then. Off: it waits for you.')), true, ' data-off="after_web"', true);
     }
 
     if ($duty['at_night']) {
@@ -138,6 +150,33 @@ function ws_keeper_allow_changes_html($duty)
     $person = ws_keeper_person_switch($duty);
 
     return $rows . ($person ? ws_keeper_allow_switch_html($id . 'outside', 'amber', 'bi-chat-left-quote', $person['label'], $person['help'], $person['on'], ' data-on="' . h($person['key']) . '"', true) : '');
+}
+
+/**
+ * What stands under the switches of a duty that writes: how many it publishes
+ * by itself in a day and, on a site where an application or an assistant can
+ * write posts, why some of them wait for a person.
+ *
+ * @param array $duty ws_keeper_duty()
+ * @return string HTML
+ */
+function ws_keeper_allow_publishing_html($duty)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_publish.php');
+    $id = 'ws-keeper-day-' . $duty['key'];
+    $html = '';
+
+    if (ws_keeper_duty_publishes($duty)) {
+        $html .= '<div class="ws-keeper-share"><label class="pg-field-label" for="' . h($id) . '">' . h(lang('How many I publish by myself in a day')) . '</label>'
+            . '<div class="ws-keeper-share-row"><input type="number" class="pg-input" id="' . h($id) . '" min="1" max="' . WS_KEEPER_PUBLISH_DAY_MAX . '" step="1" inputmode="numeric" value="' . (int) $duty['publish_day'] . '" aria-describedby="' . h($id) . '-line" data-ws-keeper-day></div>'
+            . '<p class="pg-field-help mb-0" id="' . h($id) . '-line">' . h(lang('An article over this number waits as a draft until the next day.')) . '</p></div>';
+    }
+
+    if (in_array($duty['areas']['records'] ?? 'off', array('propose', 'apply'), true) && ((int) db_value('SELECT COUNT(*) FROM api_apps') > 0)) {
+        $html .= '<p class="pg-text-meta mb-0">' . h(lang('Applications and assistants can write posts on this site. After I read a post that one of them may have written, what I publish waits for you, unless I have the right to publish after reading the web.')) . '</p>';
+    }
+
+    return $html;
 }
 
 /**
@@ -297,6 +336,7 @@ function ws_keeper_allow_duty_html($viewer, $duty, $assistant)
         . (($changes !== '') ? '<div class="pg-group-label ws-keeper-may-label">' . h(lang('What I do by myself')) . '</div><div class="pg-set-fold">' . $changes . '</div>' : '')
         . ws_keeper_allow_alone_html($duty)
         . ws_keeper_allow_touch_html($duty)
+        . ws_keeper_allow_publishing_html($duty)
         . ($held ? '<div class="alert theme-warning small py-3 mb-0" data-ws-keeper-held>' . implode('<br>', array_map('h', array_map('ws_keeper_note_text', $held))) . '</div>' : '')
         . (($notes) ? pg_sub_fold(lang('What was left out, and why'), (string) count($notes), '<ul class="mb-0 ps-5">' . implode('', array_map(function ($note) {
             return '<li>' . h($note) . '</li>';
