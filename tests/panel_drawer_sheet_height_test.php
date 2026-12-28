@@ -31,3 +31,16 @@ function test_panel_drawer_sheet_height_programme_add_drawer()
 
 	pg_assert_contains('id="aprog_add" aria-labelledby="aprog_add_title" style="width:min(480px,100%);--pg-drawer-height:88vh"', $src, 'the Add programme drawer is a tall sheet on a phone');
 }
+
+// Every drawer of a programme's screen turns into a sheet on a phone: Add
+// reviewer, the note of Settle and Let it in, and the decision e-mails.
+function test_panel_drawer_sheet_height_programme_screen()
+{
+	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_application_program.php');
+	preg_match_all('~<dialog class="drawer drawer-end"[^>]*>~', $src, $drawers);
+	pg_assert_same(3, count($drawers[0]));
+
+	foreach ($drawers[0] as $drawer) {
+		pg_assert_contains('--pg-drawer-height:', $drawer, 'a sheet of 30% of the screen shows a field or none');
+	}
+}

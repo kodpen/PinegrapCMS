@@ -1110,8 +1110,8 @@ function erp_overdue_notify_customers($rows, $now)
  * them. None on a site without orders.paid_at.
  *
  * @param array $rows  documents with order_id
- * @return array  orders rows: id, paid_at, type and gift_card_short when they
- *                exist
+ * @return array  orders rows: id, paid_at, type, gift_card_short and
+ *                follows_kind when they exist
  */
 function erp_overdue_orders($rows)
 {
@@ -1121,7 +1121,7 @@ function erp_overdue_orders($rows)
         return array();
     }
 
-    return (array) db_items("SELECT id, paid_at" . (pg_schema_has('orders', 'type') ? ", type" : "") . (pg_schema_has('orders', 'gift_card_short') ? ", gift_card_short" : "") . "
+    return (array) db_items("SELECT id, paid_at" . (pg_schema_has('orders', 'type') ? ", type" : "") . (pg_schema_has('orders', 'gift_card_short') ? ", gift_card_short" : "") . (pg_schema_has('orders', 'follows_kind') ? ", follows_kind" : "") . "
         FROM orders WHERE id IN (" . implode(',', $ids) . ")");
 }
 
@@ -1132,7 +1132,9 @@ function erp_overdue_orders($rows)
  * A card payment and Payment Received write orders.paid_at and leave the
  * invoice open until staff record the receipt, so the customer was reminded
  * of money they had sent. A part the gift cards left unpaid is still owed
- * while the order asks for it (pg_order_short_asked()).
+ * while the order asks for it (pg_order_short_asked()). Of an exchange order
+ * only that is owed: the invoice is open by the return's part too until the
+ * return invoice is issued.
  *
  * @param array $rows    documents with order_id (0 for none)
  * @param array $orders  erp_overdue_orders()
@@ -1142,16 +1144,60 @@ function erp_overdue_unpaid_documents($rows, $orders)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
     $paid = array();
+    $rest = array();
 
     foreach ((array) $orders as $order) {
-        if (((int) $order['paid_at'] > 0) && (pg_order_short_asked($order) <= 0)) {
+        if ((int) $order['paid_at'] <= 0) {
+            continue;
+        }
+
+        $asked = pg_order_short_asked($order);
+
+        if ($asked <= 0) {
             $paid[(int) $order['id']] = true;
+        } elseif (pg_order_short_reason($order) === 'exchange') {
+            $rest[(int) $order['id']] = $asked;
         }
     }
 
-    return array_values(array_filter((array) $rows, function ($row) use ($paid) {
-        return !isset($paid[(int) ($row['order_id'] ?? 0)]);
-    }));
+    $unpaid = array();
+
+    foreach ((array) $rows as $row) {
+        $order_id = (int) ($row['order_id'] ?? 0);
+
+        if (!isset($paid[$order_id])) {
+            $unpaid[] = isset($rest[$order_id]) ? erp_overdue_document_at_most($row, $rest[$order_id]) : $row;
+        }
+    }
+
+    return $unpaid;
+}
+
+/**
+ * A document whose open amounts are at most what its customer owes of it.
+ * Pure.
+ *
+ * @param array $row  open, open_base and money_left, each when it is there
+ * @param int   $most minor units of the document's currency
+ * @return array
+ */
+function erp_overdue_document_at_most($row, $most)
+{
+    $open = (int) ($row['open'] ?? 0);
+
+    if (isset($row['money_left'])) {
+        $row['money_left'] = min((int) $row['money_left'], (int) $most);
+    }
+
+    if ($open > $most) {
+        $row['open'] = (int) $most;
+
+        if (isset($row['open_base'])) {
+            $row['open_base'] = (int) round((int) $row['open_base'] * ($most / $open));
+        }
+    }
+
+    return $row;
 }
 
 /**

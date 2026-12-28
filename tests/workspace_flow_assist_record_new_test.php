@@ -327,7 +327,8 @@ function test_workspace_flow_assist_record_new_refused_proposal_is_not_kept()
 {
 	$run = pg_test_function_source('ws_assist_rn_tool_run');
 
-	pg_assert_true(strpos($run, 'ws_assist_rn_refusal(') < strpos($run, "ws_assist_tool_run(\$row, \$state, 'propose_change'"), 'the whole of it is checked before a field is proposed');
+	pg_assert_true(strpos($run, 'ws_assist_rn_ready(') < strpos($run, "ws_assist_tool_run(\$row, \$state, 'propose_change'"), 'the whole of it is checked before a field is proposed');
+	pg_assert_contains('ws_assist_rn_refusal(', pg_test_function_source('ws_assist_rn_ready'));
 }
 
 function test_workspace_flow_assist_record_new_product_drawer_pictures()

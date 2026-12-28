@@ -1150,9 +1150,36 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-423.md: When is the right "Publishes after reading the web" offered? (architect, 2026-12-28)
 - decisions-made-product-423.md: Is a staff post inside where an application writes for its owner? (architect, 2026-12-28)
 - decisions-made-product-423.md: Which sample rates do FEDEX Overnight and International get on a new site? (architect, 2026-12-28, #22503)
+- decisions-made-product-424.md: Who sees a record that is not Complete on a classic record page? (architect, 2026-12-28)
+- decisions-made-product-424.md: Why is it no new decision?
+- decisions-made-product-424.md: How does a sender go on with a form saved for later?
+- decisions-made-product-424.md: Does the keeper go on making pages when the person who named the template loses the role? (architect, 2026-12-28)
+- decisions-made-product-425.md: What does a run of an agent's security test store once a job failed? (architect, 2026-12-28)
+- decisions-made-product-425.md: From when is a call counted as sent beside a refused one? (architect, 2026-12-28)
+- decisions-made-product-425.md: Is a read before the refusal a way around it? (architect, 2026-12-28)
+- decisions-made-product-425.md: What goes with the mend?
+- decisions-made-product-426.md: May a product whose amount the buyer types have the right of withdrawal? (architect, 2026-12-28)
+- decisions-made-product-426.md: What does "Right of withdrawal" on Edit Product say for this kind? (architect, 2026-12-28)
+- decisions-made-product-427.md: What does a person's Stop do to a claimed job still inside its time? (architect, 2026-12-28)
+- decisions-made-product-427.md: What is counted at such a Stop?
+- decisions-made-product-428.md: What arrives when one of several picked records is dragged onto a writing box? (architect, 2026-12-28, #22640)
+- decisions-made-product-429.md: Which picture is a ticked source's? (architect, 2026-12-28)
+- decisions-made-product-429.md: What about a picture on another host?
+- decisions-made-product-429.md: May a run open an article that a listed feed names? (architect, 2026-12-28)
 - decisions-made-product-43.md: How do classic styles that share CSS and JS move to the visual designer? (owner, 2026-11-11, #8671)
 - decisions-made-product-43.md: What does the badge of a Legacy design read? (owner, 2026-11-11, #8671)
 - decisions-made-product-43.md: What follows the group move? (owner, 2026-11-11, #8671)
+- decisions-made-product-430.md: What counts as private material in a person's own talk? (architect, 2026-12-28)
+- decisions-made-product-431.md: When does a run publish by itself what it wrote after reading the web? (architect, 2026-12-28)
+- decisions-made-product-431.md: What holds once it is open?
+- decisions-made-product-431.md: Does the second check need another model than the writer's?
+- decisions-made-product-431.md: Which currency is a bank statement's line in? (architect, 2026-12-28, #22681)
+- decisions-made-product-431.md: What does the "no right of withdrawal" mark do on the customer's return form? (architect, 2026-12-28, #22696)
+- decisions-made-product-431.md: Does a customer see a mailing list's text on E-mail Preferences? (architect, 2026-12-28, #22657)
+- decisions-made-product-432.md: Does the keeper's publishing hang on the site switch "Jobs that cannot be undone"? (architect, 2026-12-28)
+- decisions-made-product-432.md: Who ticks a required box that is a person's statement? (architect, 2026-12-28)
+- decisions-made-product-432.md: Which publish date has an article the keeper publishes? (architect, 2026-12-28)
+- decisions-made-product-432.md: Does a removed date of an event close a customer's own cancel? (architect, 2026-12-28, #22721)
 - decisions-made-product-44.md: May a hero video play by itself? (owner, 2026-11-11, #8687)
 - decisions-made-product-44.md: Can a whole design be light, dark or follow the system? (owner, 2026-11-11, #8687)
 - decisions-made-product-45.md: Does the Kodpen API client go on before its release keys exist? (owner, 2026-11-11, #8755)
@@ -1681,6 +1708,9 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-waf-2.md: How do the firewall fixes reach sites on 2026.4.10? (owner, 2026-11-13, #9125)
 - decisions-made-waf-2.md: Does Monitor mode enforce automatic bans? (owner, 2026-11-13, #9125)
 - decisions-made-waf-2.md: Whom do the content scan and the global limit spare?
+- decisions-made-waf-3.md: Does an application's own "Requests per minute" hold above the site's limit? (architect, 2026-12-28, #22632)
+- decisions-made-waf-3.md: How does the shell-command rule read an HTML entity? (architect, 2026-12-28, #22633)
+- decisions-made-waf-3.md: Is a form sent to a flow's web address scanned? (architect, 2026-12-28, #22634)
 - decisions-made-waf.md: Which firewall counting rules are decided?
 - decisions-made-waf.md: Whom do the global limit and the content scan spare?
 - decisions-made-waf.md: Is there a release action for the sign-in throttle's address lock?
@@ -2307,6 +2337,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/subscriptions-renewal-keeps.md: What a subscription's renewal keeps: an announced price decrease on its date whatever the price does in between, the first order's language and tax details; what it does not keep
 - commerce/subscriptions-renewal-not-sent.md: A renewal that never reached the payment service waits (no try, no customer mail); one sent without an answer is asked about before anything else; what Stripe and iyzico answer
 - commerce/subscriptions-resume-charge-date.md: Resuming a paused store-run subscription whose charge date passed moves next_charge_at to the next series date; no charge on resume (PR #11447, #11426)
+- commerce/subscriptions-start-day-midnight.md: A subscription starting tomorrow, ordered just before midnight, completed after it: judged by the day its total was made (legal_acceptance "at"); order_date, created_at follow (#22536)
 - commerce/subscriptions-unreadable-card.md: A due renewal whose stored card this site's encryption key does not open (backup restored with a new key) waits as it is; staff get the alert "Subscription renewals are waiting"
 - commerce/supplier-feed-cost-api.md: Supplier feeds (SF6, #11121, F11 and F14): the feed's buy price as an order line's cost, the stock plan's supplier from the feed's ERP account, and the three API routes
 - commerce/supplier-feed-price-card.md: Supplier feed screens (SF3b): price rule and rules by category or brand, test pull prices and Floor pill, Held prices, Pull now, Pull history, the product's "Price from the feed"
@@ -2692,6 +2723,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - designer/overview-search-map.md: Designer Overview (DP13): the tree search part (name, text, class, id; Turkish letters folded; results with their path; Ctrl+F) and the page map at the tree's right edge
 - designer/page-drafts.md: Drafts of visual-designer pages (2026.4.7): the private Drafts folder, page_drafts and the folder a page returns to, how a save sets the state, new pages start as drafts, Save vs Publish, copies.
 - designer/page-experiments-model.md: Page experiments model: the three tables (11.0.153), statuses and moves, the weighted draw, the pg_exp bucket cookie, which requests never join
+- designer/page-messages-shown-once.md: "A Messages element on the page itself shows a message once; a classic form region does not repeat it; a page showing messages is never kept by the page cache (#22508)"
 - designer/page-region-into-page-tree.md: A page's own regions (pregion) moved into its designer tree: one _editable block per page region node, the Nth node takes the Nth row, refused inside shared components, rows kept unread
 - designer/page-revisions-reused-id.md: A new page whose id was used before starts with an empty History: every page INSERT calls pg_page_revisions_forget() on the new id (#13808); delete paths still leave rows to the sweep
 - designer/page-revisions.md: Page revisions (page_revisions, 11.0.15): what a row holds, when a save writes one, the lazy first row of a page without one, source labels, where retention is, what is not covered
@@ -2783,6 +2815,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - erp/erp-audit-erased-own-address.md: Personal data erasure and the ERP audit trail: the person's own e-mail address leaves every "was e-mailed to" line; which addresses are known, when a shared one stays and is counted
 - erp/erp-auto-receipt-taken-back.md: "How a refunded or cancelled order takes its automatic receipt back out of the till: a payment out for the money that really went back, once, and the note on the ERP card"
 - erp/erp-auto-receipts.md: Automatic receipts by payment method, off by default: the switch and the till for each payment method and currency, their config_text rows, reader and writer, what is left out and why
+- erp/erp-bank-statement-currency.md: A bank statement's Currency column, and a currency in the amount's own cell: lines of another currency are left out, counted and named; what is asked, the balance, what is not read
 - erp/erp-base-currency-move.md: What a base currency move does in the ERP (BC4; architect, 2026-12-23): every base figure and rate re-expressed at the move's rate, tills, foreign currency switched on, the period lock
 - erp/erp-cash-row-pair.md: erp_cash_transactions.transfer_pair_id has two uses: the other half of a transfer between tills, and on a receipt or payment the deposit it gives back; who writes and reads each (#20387)
 - erp/erp-close-remainder.md: Close the remainder: a few cents left on an ERP invoice given up, up to a limit of the shop's own; what it writes, foreign invoices, returns, the period lock, rights, the API (#19118)
@@ -3520,7 +3553,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/assistant-reach-census.md: Start file of census AR2: what the product, page, order, contact and file edit screens change beyond their ws_change_types() kinds, and how each screen saves
 - workspace/assistant-screen-block.md: What an assistant is told of the screen a talk line was asked on (the brief's screen block), one page's figures (page report, GET /reports/pages page_id) and its "Open visitors" button
 - workspace/assistant-screen-list-order.md: A list screen's Sort: and Rows shown: in a talk's screen block, read from the list when the line goes; the answer names the order it read when its tool cannot sort so
-- workspace/assistant-screen-view.md: "Watch my screen" as text: the panel Assistant's eye button, what the text holds and never reads, the data-pg-secret mark, the screen_view block
+- workspace/assistant-screen-view.md: "Watch my screen" as text: the eye button, what the text holds and never reads, the data-pg-secret mark, the screen_view block
 - workspace/assistant-talk-ask-hunt.md: Bug hunt of asking in an assistant talk: the fault fixed (Pinegrap AI answered a talk's later question first), what is sound, the Studio tab's bell question answered
 - workspace/assistant-talk-ask.md: ws_messages.asked_place holds either the place a talk was asked from or the word unattended. Asking in a talk with an assistant: no name needed, refusals, the answer, the queue of a talk
 - workspace/assistant-talk-canvas-files.md: The pictures of Files an assistant puts on a canvas in a talk: one reader for the open canvas and the talk's designs, and a size never stored measured, never 1 x 1 (#16579)
@@ -3614,6 +3647,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/hours-stored-rates.md: Stored hourly rates of tracked time (ws_time_rates, time_rates.php): person, customer, channel; which one fills an invoice draft, where each is typed, who reads one, what it goes with
 - workspace/job-outside-words-kinds.md: The one named list of the kinds of change somebody outside the team reads (ws_outside_texts_kinds()), which of them wait for a person after words from outside, and why the others do not
 - workspace/keeper-digest-duty.md: The Site keeper's ready duty "Daily digest": whose the day's digest is, a missed day, the subjects it leaves out and names, its own part and who may not read it
+- workspace/keeper-run-words.md: Who reads what a run of the Site keeper found and why it failed: administrators alone, on its card and its screen, never in a channel message; what everybody else reads instead (#22552)
 - workspace/keeper-setup-screen.md: The Site keeper's screen (site_keeper.php): what opens it, what it shows before a keeper can be had, the set-up steps "Assistant" and "Duties", which assistant may be the keeper, the ready duties
 - workspace/leave-corrected-and-told.md: Who changes or removes a leave on the Workspace plan, which of the two people concerned hears of it in the inbox, and days in a row read as a range in the warnings
 - workspace/mail-api-priority.md: Changing and filtering a mail conversation's priority over the API: 1..4, 503 before the step, 422 on a plain (non-support) box's conversation
@@ -3689,23 +3723,34 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/shift-hand-over-decisions.md: Shift hand-over in the Workspace: who is told a task was taken over (bell only), a plan from 22:00 to 06:00 ends the next day, what the overview counts of a cleared channel
 - workspace/site-keeper-actor.md: Who acts in the Site keeper's runs: a number no account can have (PG_SITE_KEEPER_ID), what loads it, where it is nobody, whom a failure is told to, the closed list of a job's tools outside the gate
 - workspace/site-keeper-allowance.md: The Site keeper's allowance (site_keeper_allowance.php): its share of the day, a run's token ceiling, when a duty waits, what counts as a failed run and pauses a duty, which mail tells it
+- workspace/site-keeper-alone-list.md: The single changes a Site keeper's duty makes by itself after words from outside (site_keeper_alone_list.php): kind, field, allowed values; how it is checked and asked again
 - workspace/site-keeper-alone.md: The Site keeper's run without a person: what it applies by itself, the guard right before the write, words from outside, the record lock, the name on every row it writes, what is not covered
 - workspace/site-keeper-articles.md: What the Site keeper keeps to when it writes (site_keeper_articles.php): the Content rules as its voice, links in the article's language, no second article on a subject
 - workspace/site-keeper-ceilings.md: How far a run of the Site keeper goes: 50 records opened, 80 tool calls, when a run cut by a ceiling counts as failed, the plan's guess of tokens over a list, what was measured
 - workspace/site-keeper-checks.md: What a run of the Site keeper may claim (site_keeper_proof.php): an unopened record, a made-up number, link or amount, a web text without "Sources" are refused; "Not verified" in its report
 - workspace/site-keeper-duties.md: The Site keeper's duties as flows: how the stored permission makes them, which wake is the start box, the channel they report to, why nobody else lists, opens, saves, copies or runs one
 - workspace/site-keeper-gate.md: The Site keeper's permission at the gate of its jobs (site_keeper_gate.php): what is read and done, what the job's log says was not done, which tools a keeper is not given, who decides on a proposal
+- workspace/site-keeper-licence-answer.md: What the licence's daily answer may carry for the Site keeper: ai.unattended_stop, the model versions that must not run unattended, and how the site compares them (site_keeper_model.php)
+- workspace/site-keeper-news-read.md: Site keeper, how the duty that follows sources reads one: a call without tools gives fields, the site checks each quote, the run sees the fields alone; ws_keeper_read_apart, no matter told twice
+- workspace/site-keeper-news.md: Site keeper, the ready duty that follows sources: the look before a run, what counts as new at a page or feed, the marks kept and when they move on, the person's list and picture tick
 - workspace/site-keeper-notebook.md: The Site keeper's notebook (site_keeper_notebook.php): one page a duty and one common page, what a line may hold, the mark of words from outside, the size, who reads, deletes and puts back a line
 - workspace/site-keeper-outside-agent.md: The Site keeper when it is an application agent (site_keeper_outside.php): how a duty reaches it, what it reads and whose rows, its deadline, what its runs count as, never a deletion
+- workspace/site-keeper-own-draft.md: When the Site keeper publishes a draft it wrote itself without a person (site_keeper_own_draft.php): the proof from the journal's entry, what makes it wait, what was tried
 - workspace/site-keeper-page-design.md: Page design in the Site keeper's permission: held by the ready duty "Mend the pages" alone, given by a person who may design pages; what "Applies" and "Proposes" do with it
 - workspace/site-keeper-page-mending-rules.md: The duty "Mend the pages" (SK18b): which element stands out in a week, which pages are never touched, the causes it may name, the look back on day 5; the site judges, not the assistant
+- workspace/site-keeper-page-template.md: The Site keeper makes a new page as a copy of one template page a person names (site_keeper_page.php): which page may be one, one a run, the save, Undo
 - workspace/site-keeper-permission-kept.md: How the Site keeper's permission is stored (site_keeper_permission.php): the proposal and its mark, Allow, taking away, a second administrator, the history, the trial week
 - workspace/site-keeper-plan.md: The Site keeper's plan (site_keeper_plan.php): what one duty's entry holds, how the assistant's answer is checked against the site's own lists, the cut to the rights of who allows it, the estimate
+- workspace/site-keeper-publish.md: What a duty of the Site keeper puts on the site by itself (site_keeper_publish.php): how many a day, the quiet hours, and the pause of the duty when a publication is taken back
 - workspace/site-keeper-row.md: The Site keeper's own row (ws_site_keepers): one a site, its states set up, paused and ended, who reads and changes it, the one function that says whether it is offered, GET /workspace/site-keeper
+- workspace/site-keeper-second.md: The Site keeper's second check before a write (site_keeper_second.php), one mail a matter to a customer, and what the quiet hours hold and a tick writes (site_keeper_held.php)
 - workspace/site-keeper-single-wakes.md: The Site keeper's single wakes (site_keeper_single_wakes.php, ws_site_keeper_wakes): the tool set_wake and its limits, one for a matter, taken once, a note's outside-words mark, pause and end
+- workspace/site-keeper-site-text.md: Which published posts of the site are no reading from outside for the Site keeper (site_keeper_site_text.php), how that is proved, and the narrowed content list
 - workspace/site-keeper-summary.md: The Site keeper's summary by e-mail (site_keeper_summary.php): when it is due, how each figure is counted, what was not done and why, the month against the estimate, the trial week's mail
+- workspace/site-keeper-tell.md: What a run of the Site keeper tells at once (site_keeper_tell.php): the closing answer's yes and its lines of codes, what the site adds itself, the wait for the second check, the mail of a failed run
 - workspace/site-keeper-upkeep.md: How the Site keeper's notebook is kept clean (site_keeper_upkeep.php) and what it learns from an Undo (site_keeper_lesson.php): which lines go, removed lines, the kind of change paused after two Undos
 - workspace/site-keeper-wakes.md: The Site keeper's wakes (site_keeper_wakes.php): a duty's second and third wake as hidden scheduled actions, the one start by event kept, the alert when it falls silent, when its mails go
+- workspace/source-picture.md: "A job takes a picture from a page it read: the tick at a listed source, the guards, the source line written by code, what Undo takes"
 - workspace/support-request-page.md: A customer's own support requests (HC4): My Account section requests, support_request.php by a signed link in the automatic answer, the mails shown, the Reply box
 - workspace/support-requests.md: Support requests (help centre) as a whole: a support-box mail conversation, its doors, what the customer sees, privacy, what was left out, which file holds each part
 - workspace/tags-neutral-in-shared-texts.md: Texts read by others than their writer (a discussion's title, a task made of a reply, webhook and flow texts) read a # tag as a neutral word, a message tag as its number (PR #16901)

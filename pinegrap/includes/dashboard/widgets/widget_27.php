@@ -28,9 +28,9 @@ function pg_dashboard_widget_27($request, $user)
 
     // The tasks assigned to the reader, the way the task list orders them:
     // by due date, undated last, the pressing first within a day. One read
-    // fills all three lanes.
-    $tasks = ws_tasks_list($rights, array('scope' => 'mine', 'status' => 'open', 'limit' => 60));
-    $today = date('Y-m-d');
+    // fills all three lanes, by the reader's day as My Tasks counts it.
+    $today = ws_task_reader_today();
+    $tasks = ws_tasks_list($rights, array('scope' => 'mine', 'status' => 'open', 'limit' => 60, 'today' => $today));
 
     $late = array();
     $due_today = array();

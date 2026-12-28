@@ -21,7 +21,7 @@
  *                  that do not match the size. The call never throws and
  *                  never gives a doubtful text.
  *   { text,        The text, never empty.
- *     version,     1 to 13.
+ *     version,     1 to 40.
  *     level,       'L', 'M', 'Q' or 'H'.
  *     mask,        0 to 7.
  *     mirrored,    true when the picture shows the code as in a mirror.
@@ -30,12 +30,11 @@
  *                  [{ x, y }, ...]: top left, top right, bottom right, bottom
  *                  left of the code itself, however it is turned.
  *
- * What it reads: versions 1 to 13 (13 is the largest a European payment code
- * may have) at every level, turned any way, mirrored, seen from the side,
+ * What it reads: versions 1 to 40 at every level, turned any way, mirrored, seen from the side,
  * under uneven light. Numeric, alphanumeric and byte text; bytes are UTF-8,
  * or ISO 8859-1 where the code itself says so.
  *
- * What is left out and gives null: larger versions, Micro QR, Kanji mode,
+ * What is left out and gives null: Micro QR, Kanji mode,
  * other character sets, bytes that are not valid UTF-8, one part of a text
  * spread over several codes, GS1 (FNC1) codes. One code a picture: of
  * several, the first that is read.
@@ -51,7 +50,7 @@
 (function (root) {
     'use strict';
 
-    var MAX_VERSION = 13;
+    var MAX_VERSION = 40;
     var MAX_SIDE = 1400;
     var MAX_PIXELS = 16000000;
     // How many marks, and how many threes of them, are looked at.
@@ -74,7 +73,34 @@
         [[18, 4], [26, 5], [24, 8], [28, 8]],
         [[20, 4], [30, 5], [28, 8], [24, 11]],
         [[24, 4], [22, 8], [26, 10], [28, 11]],
-        [[26, 4], [22, 9], [24, 12], [22, 16]]
+        [[26, 4], [22, 9], [24, 12], [22, 16]],
+        [[30, 4], [24, 9], [20, 16], [24, 16]],
+        [[22, 6], [24, 10], [30, 12], [24, 18]],
+        [[24, 6], [28, 10], [24, 17], [30, 16]],
+        [[28, 6], [28, 11], [28, 16], [28, 19]],
+        [[30, 6], [26, 13], [28, 18], [28, 21]],
+        [[28, 7], [26, 14], [26, 21], [26, 25]],
+        [[28, 8], [26, 16], [30, 20], [28, 25]],
+        [[28, 8], [26, 17], [28, 23], [30, 25]],
+        [[28, 9], [28, 17], [30, 23], [24, 34]],
+        [[30, 9], [28, 18], [30, 25], [30, 30]],
+        [[30, 10], [28, 20], [30, 27], [30, 32]],
+        [[26, 12], [28, 21], [30, 29], [30, 35]],
+        [[28, 12], [28, 23], [28, 34], [30, 37]],
+        [[30, 12], [28, 25], [30, 34], [30, 40]],
+        [[30, 13], [28, 26], [30, 35], [30, 42]],
+        [[30, 14], [28, 28], [30, 38], [30, 45]],
+        [[30, 15], [28, 29], [30, 40], [30, 48]],
+        [[30, 16], [28, 31], [30, 43], [30, 51]],
+        [[30, 17], [28, 33], [30, 45], [30, 54]],
+        [[30, 18], [28, 35], [30, 48], [30, 57]],
+        [[30, 19], [28, 37], [30, 51], [30, 60]],
+        [[30, 19], [28, 38], [30, 53], [30, 63]],
+        [[30, 20], [28, 40], [30, 56], [30, 66]],
+        [[30, 21], [28, 43], [30, 59], [30, 70]],
+        [[30, 22], [28, 45], [30, 62], [30, 74]],
+        [[30, 24], [28, 47], [30, 65], [30, 77]],
+        [[30, 25], [28, 49], [30, 68], [30, 81]]
     ];
     var LEVELS = ['L', 'M', 'Q', 'H'];
     // The two level bits of the format information, as an index of LEVELS.
@@ -231,9 +257,17 @@
             return [];
         }
 
-        var end = (4 * version) + 10;
+        // Evenly spread from the far end by an even step; what is left over
+        // lies between the first two.
+        var count = Math.floor(version / 7) + 2;
+        var step = (version === 32) ? 26 : (Math.ceil(((4 * version) + 4) / ((2 * count) - 2)) * 2);
+        var places = [6];
 
-        return (version < 7) ? [6, end] : [6, (end + 6) / 2, end];
+        for (var i = count - 2; i >= 0; i--) {
+            places.push((4 * version) + 10 - (i * step));
+        }
+
+        return places;
     }
 
     // Which modules carry no data, and the alignment marks, nearest the top
@@ -482,7 +516,8 @@
         var text = '';
         var bytes = [];
         var latin = false;
-        var wide = (version >= 10);
+        // The bits of a run's length grow with the version, in three classes.
+        var wide = (version >= 27) ? 2 : ((version >= 10) ? 1 : 0);
 
         function left() {
             return total - at;
@@ -544,7 +579,7 @@
                 return null;
             }
 
-            var countBits = (mode === 1) ? (wide ? 12 : 10) : ((mode === 2) ? (wide ? 11 : 9) : (wide ? 16 : 8));
+            var countBits = (mode === 1) ? (10 + (wide * 2)) : ((mode === 2) ? (9 + (wide * 2)) : (wide ? 16 : 8));
 
             if (left() < countBits) {
                 return null;
@@ -1569,9 +1604,11 @@
     /* ---- The whole picture ---- */
 
     // One look at the picture: marks found with a square of this radius
-    // around each pixel as the measure of dark and light.
+    // around each pixel as the measure of dark and light. A code whose text is
+    // left out (null) is given only when no other one is read.
     function look(picture, sums, radius) {
         var ink = inkPixels(picture, sums, radius);
+        var without = null;
 
         // Dark on light first, then light on dark.
         for (var sign = 1; sign >= -1; sign -= 2) {
@@ -1584,12 +1621,16 @@
                 if (found) {
                     found.inverted = (sign < 0);
 
-                    return found;
+                    if (found.text !== null) {
+                        return found;
+                    }
+
+                    without = without || found;
                 }
             }
         }
 
-        return null;
+        return without;
     }
 
     function answer(found, factor) {

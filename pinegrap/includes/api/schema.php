@@ -8376,9 +8376,9 @@ function api_schema() {
 			'scope'   => 'bookings:write',
 			'handler' => 'api_booking_rooms_update',
 			'dry_run' => true,
-			'returns' => 'BookingResource',
+			'returns' => 'BookingResourceChanged',
 			'summary' => 'Change a room or device',
-			'description' => 'Only the fields sent change. There is no delete: enabled false takes it out of use, and a service whose need has no other resource on then has no free time. Bookings already made keep it. For an owner who may open Site Settings.',
+			'description' => 'Only the fields sent change. There is no delete: enabled false takes it out of use, and a service whose need has no other resource on then has no free time. Bookings already made keep it: warnings then says how many stand at a time it can no longer be used, dry run included. For an owner who may open Site Settings.',
 			'details' => 'As its drawer in Site Settings, Bookings, with the same checks. Days out of use keep new bookings away; the bookings on those days stay. An owner with the user role is answered 403 forbidden.',
 			'params'  => array(
 				array('name' => 'id',              'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
@@ -8652,6 +8652,7 @@ function api_error_catalogue() {
 		'cart_token_expired'       => array(401, 'The cart token is older than thirty days. Start a new cart with POST /storefront/cart.'),
 
 		'insufficient_scope'       => array(403, 'The application does not hold the permission this endpoint needs.'),
+		'firewall_refused'         => array(403, 'The site\'s firewall refused the call before the API read it. The message says why; give the site owner the code in reference to look it up.'),
 		'memory_no_person'         => array(403, 'The application answers whoever writes to it, as an assistant\'s or an agent\'s does, so no person\'s own memory belongs to it. Use the general or a channel\'s memory.'),
 		'memory_paused'            => array(403, 'The person has paused their own memory: it is neither read nor written until they turn it on again. Work without it, and do not keep the same facts elsewhere.'),
 		'job_token_invalid'        => array(403, 'X-Pinegrap-Job (MCP argument job) holds no token made for this assistant job and this application.'),

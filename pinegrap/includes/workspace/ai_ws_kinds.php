@@ -225,7 +225,7 @@ function ws_ai_wk_kinds()
                 'send'            => array('bool', 0, lang('Send now'), ''),
             ),
             'tier3'    => array('send'),
-            'guide'    => 'An answer to a conversation read_mail_conversation gave (conversation_id), kept as a draft for the person to send; send true sends it in their name when they apply it, which is asked every time and cannot be taken back',
+            'guide'    => 'An answer to a conversation read_mail_conversation gave (conversation_id), kept as a draft for the person to send. It goes to the customer alone, nobody in copy; send true sends it in their name when they apply it, which is asked every time and cannot be taken back',
         );
     }
 

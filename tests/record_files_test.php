@@ -772,7 +772,7 @@ function test_record_files_layout_prints()
 // visitor over the view's facts.
 function test_record_files_classic_view_shows()
 {
-	$list = array('layout' => '<h1>^^title^^</h1><img src="^^cover^^">', 'folder_public' => true, 'viewer_filter' => 0, 'shows' => true, 'item' => null);
+	$list = array('layout' => '<h1>^^title^^</h1><img src="^^cover^^">', 'folder_public' => true, 'viewer_filter' => 0, 'shows' => true, 'item' => null, 'complete' => true);
 	pg_assert_true(pg_record_file_classic_view_shows($list, 'cover'), 'a public list printing the field');
 	pg_assert_false(pg_record_file_classic_view_shows($list, 'photo'), 'not printed, no item view');
 	pg_assert_true(pg_record_file_classic_view_shows($list, 'photo', true), 'the media field');
@@ -1153,7 +1153,7 @@ function test_record_files_classic_filter_viewer()
 // is shown.
 function test_record_files_classic_list_shows_the_record()
 {
-	$list = array('layout' => '^^cover^^', 'folder_public' => true, 'viewer_filter' => 0, 'shows' => false, 'item' => null);
+	$list = array('layout' => '^^cover^^', 'folder_public' => true, 'viewer_filter' => 0, 'shows' => false, 'item' => null, 'complete' => true);
 	$item = array('layout' => '^^cover^^', 'folder_public' => true, 'submitter_security' => 0);
 	pg_assert_false(pg_record_file_classic_view_shows($list, 'cover'));
 	pg_assert_false(pg_record_file_classic_view_shows($list, 'cover', true), 'the media field too');

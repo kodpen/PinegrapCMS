@@ -1176,7 +1176,8 @@
     Editor.prototype.onPaste = function (e) {
         var self = this, data = e.clipboardData, files = [], items, choice, i;
 
-        if (!this.ready || this.saving || this.confirmBox || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName || '') || e.target.isContentEditable) {
+        if (!this.ready || this.saving || this.confirmBox || (e.target.tagName === 'SELECT')
+            || M.typesIn({ tag: e.target.tagName, type: e.target.type, editable: e.target.isContentEditable })) {
             return;
         }
 

@@ -148,7 +148,8 @@ function test_new_product_on_sale_is_said_in_plain_words()
 	pg_assert_false(ws_pr_goes_on_sale('product', 'update', array('enabled' => true)), 'a product already made has its own row');
 	pg_assert_false(ws_pr_goes_on_sale('page', 'create', array('enabled' => true)));
 
-	pg_assert_contains('ws_pr_goes_on_sale($type, $action, $values)', pg_test_function_source('ws_changes_map'), 'the card asks it');
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_card_warning.php');
+	pg_assert_contains('ws_pr_goes_on_sale($type, $action, $values)', pg_test_function_source('ws_change_card_warning'), 'the card asks it');
 
 	$spec = array('type' => 'product', 'action' => 'create', 'field' => '', 'fields' => array(), 'only_empty' => '', 'rows' => array(array('name' => 'A', 'enabled' => true), array('name' => 'B', 'enabled' => false), array('name' => 'C')));
 	$said = ws_bulk_summary($spec, 3);

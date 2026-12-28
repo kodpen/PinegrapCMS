@@ -228,3 +228,133 @@ function test_workspace_question_cards_open_as_a_sheet_on_a_phone()
 	pg_assert_same(1, substr_count($js, "\n        answerQuestion: function ("), 'one answer');
 	pg_assert_contains('self.closeQuestionSheet(', workspace_question_cards_test_method('drawCenter'));
 }
+
+// Runs methods of the stack under node on a view with no page behind it: $script
+// prints its result as JSON. null where node is not there.
+function workspace_question_cards_test_run($names, $script)
+{
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+	$file = ($code === 0) ? @tempnam(sys_get_temp_dir(), 'pgwsqv') : false;
+
+	if ($file === false) {
+		return null;
+	}
+
+	$methods = array();
+
+	foreach ($names as $name) {
+		$method = rtrim(workspace_question_cards_test_method($name), ',');
+		pg_assert_true($method !== '', $name . '() is there');
+		$methods[] = $method;
+	}
+
+	file_put_contents($file, "var questionDrafts = {}, questionsBusy = {};\nfunction t(key) { return Array.prototype.slice.call(arguments).join(' '); }\n"
+		. "var view = {\n" . implode(",\n", $methods) . "\n};\n"
+		. "view.channel = {id: 4}; view.sayQuestions = function () {}; view.findMessage = function () { return null; };\n"
+		. "function draft(id, words, channel) { questionDrafts[id] = {ticks: [], words: words, channelId: channel || 4, item: {poll_id: id, message_id: id * 10}}; }\n"
+		. "function item(id) { return {poll_id: id, message_id: id * 10}; }\n" . $script);
+	$out = array();
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	@unlink($file);
+	pg_assert_same(0, $code, 'the script runs: ' . implode("\n", array_slice($out, 0, 8)));
+
+	return json_decode(implode("\n", $out), true);
+}
+
+// Words half written in a question that left stand in the line until the
+// reader takes them or closes it: another word about a question does not take
+// their place.
+function test_workspace_question_cards_keep_the_words_of_each_question_that_left()
+{
+	$result = workspace_question_cards_test_run(array('questionDropped', 'noteQuestions'), <<<'JS'
+var out = {};
+draft(1, 'Ship on Monday');
+draft(2, 'Ask Ayla first');
+view.questionDropped(item(1), true);
+view.questionDropped(item(2), false);
+out.two = view.questionNotes[4].words;
+view.noteQuestions(null);
+out.answered = view.questionNotes[4] && view.questionNotes[4].words;
+view.noteQuestions({pollId: 3, text: 'refused', words: ''});
+out.refused = [view.questionNotes[4].text, view.questionNotes[4].words];
+view.noteQuestions(null, true);
+out.closed = view.questionNotes[4];
+view.noteQuestions({pollId: 3, text: 'refused', words: ''});
+view.noteQuestions(null);
+out.plain = view.questionNotes[4];
+console.log(JSON.stringify(out));
+JS
+	);
+
+	if (!is_array($result)) {
+		return;
+	}
+
+	pg_assert_same("Ship on Monday\nAsk Ayla first", $result['two'], 'two questions left in one look');
+	pg_assert_same("Ship on Monday\nAsk Ayla first", $result['answered'], 'an answer to a third question takes nothing away');
+	pg_assert_same(array('refused', "Ship on Monday\nAsk Ayla first"), $result['refused'], 'nor does a refusal');
+	pg_assert_same(null, $result['closed'], 'closed, or taken, by the reader');
+	pg_assert_same(null, $result['plain'], 'a word without the reader\'s words goes by itself');
+
+	$note = workspace_question_cards_test_method('questionNoteNode');
+	pg_assert_same(2, substr_count($note, 'self.noteQuestions(null, true);'), 'the line\'s two buttons');
+}
+
+// Drafts are kept from one channel to another; a question answered or taken
+// back while the reader was in the other one says so and gives the words back.
+function test_workspace_question_cards_give_the_words_back_when_the_channel_opens()
+{
+	$result = workspace_question_cards_test_run(array('questionsOpened', 'questionDropped', 'noteQuestions'), <<<'JS'
+var out = {};
+view.questions = {items: [item(2)], total: 1};
+draft(1, 'Ship on Monday');
+draft(2, 'Ask Ayla first');
+draft(3, 'Of another channel', 9);
+view.questionsOpened();
+out.note = view.questionNotes[4];
+out.drafts = Object.keys(questionDrafts);
+view.questionNotes = {};
+draft(1, 'Past the thirty shown');
+view.questions = {items: [item(2)], total: 40};
+view.questionsOpened();
+out.more = view.questionNotes[4] || null;
+view.questions = null;
+view.questionsOpened();
+console.log(JSON.stringify(out));
+JS
+	);
+
+	if (is_array($result)) {
+		pg_assert_same('Ship on Monday', $result['note']['words']);
+		pg_assert_same(array('2', '3'), $result['drafts'], 'the open one and the other channel\'s stay');
+		pg_assert_same(null, $result['more'], 'it may be past those the stack holds');
+	}
+
+	$js = workspace_question_cards_test_source();
+	pg_assert_contains("self.takeQuestions(data.question_stack || null);\n                self.questionsOpened();", $js);
+	pg_assert_contains('draft.channelId = self.channel.id;', workspace_question_cards_test_method('questionCardNode'));
+}
+
+// A card that comes by itself under the pointer, or changes its words there,
+// takes no press for a moment: nobody answers what they could not read.
+function test_workspace_question_cards_come_quiet_with_new_words()
+{
+	$result = workspace_question_cards_test_run(array('questionIsNew'), <<<'JS'
+function asks(id, mark) { return {poll_id: id, message: {poll: {words_mark: mark}}}; }
+view.stack = {asks: ''};
+var out = [];
+[asks(1, 'a'), asks(1, 'a'), asks(1, 'b'), null, asks(1, 'b'), asks(2, 'c'), asks(2, 'c')].forEach(function (one) {
+    out.push(view.questionIsNew(one));
+});
+console.log(JSON.stringify(out));
+JS
+	);
+
+	if (is_array($result)) {
+		pg_assert_same(array(true, false, true, false, true, true, false), $result, 'the first, reworded, folded, opened again, the next');
+	}
+
+	pg_assert_contains('if (fresh || motion) {', workspace_question_cards_test_method('drawQuestions'));
+}

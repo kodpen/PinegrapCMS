@@ -1,0 +1,199 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Workspace - what a duty of the Site keeper puts on the site by itself: how
+ * many a day, that none goes in the site's quiet hours, and what follows when one
+ * is taken back. The day's number is the duty's own figure in the permission
+ * (publish_day), a person's to change.
+ *
+ * Asked as the run calls, so that nothing is left behind and the next run
+ * finds its draft again, and once more right before the write
+ * (ws_keeper_held_more()).
+ *
+ * A caller loads this file itself, after bootstrap.php.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+/**
+ * Does a change put a post or a page on the site? Pure.
+ *
+ * @param string $type
+ * @param string $action
+ * @param array  $values field => value
+ * @return bool
+ */
+function ws_keeper_publication($type, $action, $values)
+{
+    if ((string) $type === 'page_publish') {
+        return true;
+    }
+
+    return in_array($type . '.' . $action, array('form.update', 'record_new.create'), true) && !in_array($values['complete'] ?? false, array(false, 0, '0', '', 'false'), true);
+}
+
+/**
+ * ws_keeper_publication() of a kept change. Pure.
+ *
+ * @param array $change ws_ai_changes row
+ * @return bool
+ */
+function ws_keeper_change_publishes($change)
+{
+    $fields = json_decode((string) ($change['fields'] ?? ''), true);
+
+    return ws_keeper_publication((string) $change['record_type'], (string) $change['action'], array_column(is_array($fields) ? $fields : array(), 'to', 'name'));
+}
+
+/**
+ * How many a duty has put on the site by itself since the site's day began;
+ * one taken back since still counts.
+ *
+ * @param string $node_id the duty's box, d_<key>
+ * @param int    $now
+ * @param int    $but     a change that is being written, not counted
+ * @return int
+ */
+function ws_keeper_published_today($node_id, $now, $but = 0)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_report.php');
+    $day = (new DateTime('@' . (int) $now))->setTimezone(new DateTimeZone(ws_keeper_zone()))->setTime(0, 0)->getTimestamp();
+
+    return count(array_filter((array) db_items("SELECT c.record_type, c.action, c.fields FROM ws_ai_changes c INNER JOIN ws_assist_jobs j ON j.id = c.assist_job_id
+        WHERE j.actor_id = '" . PG_SITE_KEEPER_ID . "' AND j.node_id = '" . e((string) $node_id) . "' AND c.applied_by_kind = 'assist' AND c.status IN ('applying', 'applied', 'undone')
+        AND c.decided_at >= '" . $day . "' AND c.id <> '" . (int) $but . "' AND c.record_type IN ('form', 'record_new', 'page_publish')"), 'ws_keeper_change_publishes'));
+}
+
+/**
+ * Why a duty publishes nothing by itself now. Pure.
+ *
+ * @param array $duty        ws_keeper_duty()
+ * @param int   $today       ws_keeper_published_today()
+ * @param int   $quiet_until the end of the quiet hours that run now, 0 for none
+ * @return string '' | quiet | day
+ */
+function ws_keeper_publish_why($duty, $today, $quiet_until)
+{
+    if ((int) $quiet_until > 0) {
+        return 'quiet';
+    }
+
+    return ((int) $today >= (int) $duty['publish_day']) ? 'day' : '';
+}
+
+/**
+ * ws_keeper_publish_why(), everything read anew.
+ *
+ * @param string $node_id
+ * @param array  $duty
+ * @param int    $now
+ * @param int    $but a change that is being written
+ * @return string '' | quiet | day
+ */
+function ws_keeper_publish_held($node_id, $duty, $now, $but = 0)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_report.php');
+
+    return ws_keeper_publish_why($duty, ws_keeper_published_today($node_id, $now, $but), ws_keeper_held_until('publish', $now));
+}
+
+/**
+ * The refusal of a call that would publish by itself while the duty may not,
+ * with its line in the run's log. No proposal is kept, so the next run is told
+ * of the draft again (ws_keeper_posts_brief()). What a person decides anyway
+ * is not held.
+ *
+ * @param array  $job
+ * @param string $name
+ * @param array  $args
+ * @param int    $now
+ * @return string '' or what the assistant is told
+ */
+function ws_keeper_publish_refused($job, $name, $args, $now)
+{
+    if (((string) $name !== 'propose_change') || !is_scalar($args['type'] ?? null)) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_change_fields.php');
+    $type = strtolower(trim((string) $args['type']));
+    $action = is_scalar($args['action'] ?? null) ? strtolower(trim((string) $args['action'])) : 'update';
+    $id = is_scalar($args['id'] ?? null) ? (int) $args['id'] : 0;
+    $values = (array) ws_ai_fields_sent($args);
+    $duty = ws_keeper_publication($type, $action, $values) ? ws_keeper_job_duty($job) : null;
+
+    if (!$duty || (ws_assist_gate($job, $type, $action, $id, array_map('strval', array_keys($values))) !== 'apply')
+        || (ws_keeper_permission(ws_site_keeper())['trial_until'] > (int) $now)) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
+
+    // No later run could take this draft for its own, so its card stays.
+    if (ws_outside_words_read($job)) {
+        return '';
+    }
+
+    $why = ws_keeper_publish_held((string) $job['node_id'], $duty, $now);
+
+    // In the quiet hours it is kept and written when they end (ws_keeper_hold()).
+    if ($why !== 'day') {
+        return '';
+    }
+
+    ws_assist_log((int) $job['id'], 'refused', array('tool' => (string) $name, 'record_type' => $type, 'action' => $action, 'record_id' => $id, 'why' => 'keeper_' . $why));
+
+    return 'Not published: this duty has published as many today as it may. The draft stays as it is and a later run publishes it. Do not call this again in this run; say in your answer that it waits.';
+}
+
+/**
+ * A publication of the keeper's was taken back: its duty pauses until a person
+ * lets it go on. Called after the change was undone, by whoever did it.
+ *
+ * @param array $change ws_ai_changes row
+ * @param int   $now
+ * @return bool whether the duty was paused by this
+ */
+function ws_keeper_publication_undone($change, $now)
+{
+    $job = ((int) ($change['assist_job_id'] ?? 0) > 0) ? ws_assist_job((int) $change['assist_job_id']) : null;
+
+    if (!$job || !ws_keeper_change_publishes($change)) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_lesson.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allowance.php');
+    $keeper = ws_site_keeper();
+    $key = ws_keeper_lesson_duty($keeper, $job);
+
+    if ($key === '') {
+        return false;
+    }
+
+    $marks = ws_keeper_stops_change($keeper['id'], function ($stops) use ($key, $change, $now) {
+        if (!isset($stops['paused'][$key])) {
+            $stops['paused'][$key] = (int) $now;
+            $stops['undone'][$key] = (int) $change['id'];
+        }
+
+        return $stops;
+    });
+
+    if (!$marks || isset($marks['before']['paused'][$key])) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_duties.php');
+    ws_site_keeper_duties_sync($now);
+
+    return true;
+}

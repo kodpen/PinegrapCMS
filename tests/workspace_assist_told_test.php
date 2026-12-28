@@ -93,7 +93,9 @@ function test_workspace_assist_told_by_run_and_channel()
 {
 	if (!function_exists('PgTestAssistTold\\ws_assist_told')) {
 		$own = '
-			class S { public static $run = "", $decides = 0, $outsider = false; }
+			class S { public static $run = "", $decides = 0, $outsider = false, $keeper = 77; }
+			function pg_user_id_is_keeper($id) { return (int) $id === S::$keeper; }
+			function ws_site_keeper_may($viewer) { return ($viewer["role"] ?? 3) === 0; }
 			function ws_flow_run($id) { return array("id" => $id); }
 			function ws_flow($id) { return array("id" => $id, "owner_id" => $id); }
 			function ws_flow_run_access($viewer) { return ($viewer["id"] === 9) ? S::$run : ""; }
@@ -128,11 +130,34 @@ function test_workspace_assist_told_by_run_and_channel()
 	pg_assert_false(\PgTestAssistTold\ws_assist_told($nine, array('actor_id' => 9) + $other), 'a flow that went to somebody else');
 	\PgTestAssistTold\S::$decides = 0;
 
+	// A run of the Site keeper, which has no flow of anybody.
+	$keeper = array('actor_id' => 77);
+	$admin = array('id' => 4, 'role' => 0);
+	pg_assert_true(\PgTestAssistTold\ws_assist_told($admin, $keeper + $other), 'the administrators, whatever the watchers gave it');
+	pg_assert_true(\PgTestAssistTold\ws_assist_told($admin, $keeper + _assist_told_job(array('task:6', 'tasks:read')) + $job));
+	pg_assert_false(\PgTestAssistTold\ws_assist_told(array('reads' => false) + $admin, $keeper + _assist_told_job(array('other', 'task:6')) + $job), 'its tasks stand in a channel they are not in');
+	pg_assert_false(\PgTestAssistTold\ws_assist_told(array('reads' => false) + $admin, $keeper + _assist_told_job(array('tasks:read')) + $job));
+	pg_assert_true(\PgTestAssistTold\ws_assist_told(array('reads' => false) + $admin, $keeper + $other), 'no task, no channel to ask');
+	pg_assert_false(\PgTestAssistTold\ws_assist_told($nine, $keeper + $other));
+	pg_assert_false(\PgTestAssistTold\ws_assist_told(array('id' => 9, 'role' => 1, 'ecommerce' => true), $keeper + $orders), 'one who could open all it read is no administrator');
+	\PgTestAssistTold\S::$run = 'edit';
+	pg_assert_false(\PgTestAssistTold\ws_assist_told($nine, $keeper + $other), 'nor does a run of anybody count here');
+	\PgTestAssistTold\S::$run = '';
+	pg_assert_false(\PgTestAssistTold\ws_assist_told($admin, $other), 'a job of a person is as before');
+
 	pg_assert_true(\PgTestAssistTold\ws_assist_told_channel($orders), 'the one without the right does not read the channel');
 	pg_assert_false(\PgTestAssistTold\ws_assist_told_channel($other));
+	pg_assert_false(\PgTestAssistTold\ws_assist_told_channel($keeper + $orders), 'the Site keeper\'s words are never a message, whoever reads the channel today');
 	\PgTestAssistTold\S::$outsider = true;
 	pg_assert_false(\PgTestAssistTold\ws_assist_told_channel($orders), 'a guest reads there too');
 	\PgTestAssistTold\S::$outsider = false;
+}
+
+// A job's words are read on its card, which asks who reads. The search of
+// the messages asks who reads the channel alone, so it reads no job.
+function test_workspace_assist_told_search_reads_no_job()
+{
+	pg_assert_same(false, strpos(pg_test_function_text('includes/workspace/messages.php', 'ws_message_search'), 'ws_assist_jobs'));
 }
 
 function test_workspace_assist_told_card_and_reason()
@@ -147,6 +172,17 @@ function test_workspace_assist_told_card_and_reason()
 	pg_assert_same('The job reached a limit.', $line($job, false));
 	pg_assert_same('Words of a record.', $line($done, true));
 	pg_assert_same('It read records you may not open, so what it wrote is not shown.', $line($done, false));
+
+	// Words that are held back are no run that had nothing to look at.
+	$found = array('status' => 'done', 'outcome' => 'nothing') + $job;
+	$keeper = array('actor_id' => PG_SITE_KEEPER_ID);
+	pg_assert_same('Words of a record.', $line($found, true));
+	pg_assert_same('It read records you may not open, so what it wrote is not shown.', $line($found, false));
+	pg_assert_same('There was nothing to look at in this run.', $line(array('summary' => '') + $found, false));
+	pg_assert_same('It wrote down what it found. The administrators read it on the Site keeper\'s screen.', $line($keeper + $found, false));
+	pg_assert_same('The job reached a limit. The administrators read more on the Site keeper\'s screen.', $line($keeper + $job, false));
+	pg_assert_same('Words of a record.', $line($keeper + $job, true));
+	pg_assert_same('It read records you may not open, so what it wrote is not shown.', ws_assist_told_held($keeper, true), 'an administrator who is not in its report channel');
 
 	pg_assert_same('limit', ws_assist_told_kind('x', true, array('x'), array()));
 	pg_assert_same('provider', ws_assist_told_kind('x', false, array('x'), array('y')));

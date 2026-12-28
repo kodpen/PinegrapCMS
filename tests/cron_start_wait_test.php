@@ -66,3 +66,15 @@ function test_cron_start_wait_applies()
 	pg_assert_false(pg_cron_start_wait_applies('fpm-fcgi', array(), false), 'web run');
 	pg_assert_false(pg_cron_start_wait_applies('apache2handler', null, false), 'web run, no argv');
 }
+
+// Where the site's configuration names the runner's limit, the wait takes at
+// most a tenth of it, so a short limit does not end before the job begins.
+function test_cron_start_wait_max()
+{
+	pg_assert_same(40, pg_cron_start_wait_max(''), 'no configuration');
+	pg_assert_same(40, pg_cron_start_wait_max("<?php\n// define('JOB_TIME_LIMIT', 30);\n"), 'commented out');
+	pg_assert_same(40, pg_cron_start_wait_max("<?php\ndefine('JOB_TIME_LIMIT', 0);\n"), 'zero is no limit');
+	pg_assert_same(3, pg_cron_start_wait_max("<?php\ndefine('JOB_TIME_LIMIT', 30);\n"), 'short limit');
+	pg_assert_same(12, pg_cron_start_wait_max("<?php\r\n  define( \"JOB_TIME_LIMIT\" , '120' );\r\n"), 'other quotes and spaces');
+	pg_assert_same(40, pg_cron_start_wait_max("<?php\ndefine('JOB_TIME_LIMIT', 3600);\n"), 'long limit');
+}

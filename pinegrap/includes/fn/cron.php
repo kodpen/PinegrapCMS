@@ -168,6 +168,37 @@ function pg_cron_time_limit_choice($setting, $php_limit)
 }
 
 /**
+ * The moment a process's time limit counts from. Pure.
+ *
+ * JOB_TIME_LIMIT is a runner's limit: it counts from the start of the
+ * process, so the start wait of a command-line run
+ * (includes/cron_start_wait.php) is inside it. Without the setting the job's
+ * own start counts: PHP's limit does not count time spent asleep.
+ *
+ * @param mixed      $setting JOB_TIME_LIMIT, null when not defined.
+ * @param float|null $process When PHP started the process, null if unknown.
+ * @param float|null $waited  When the start wait ended (PG_CRON_STARTED),
+ *                            null when none was kept.
+ * @param float|null $given   The start the caller names, null for none.
+ * @param float      $now     microtime(true).
+ * @return float
+ */
+function pg_cron_clock_start($setting, $process, $waited, $given, $now)
+{
+    if ((((int) $setting) > 0) && ($process !== null)) {
+        return (float) $process;
+    }
+
+    foreach (array($given, $waited, $process) as $started) {
+        if ($started !== null) {
+            return (float) $started;
+        }
+    }
+
+    return (float) $now;
+}
+
+/**
  * Note when the process started and how long it may run. Called by job.php
  * at its top; a job script run alone uses the request's start time.
  *
@@ -180,19 +211,17 @@ function pg_cron_clock($started = null)
 
     if (($started !== null) || ($clock === null)) {
 
-        if ($started === null) {
-            // A command-line run notes its start after its start wait
-            // (includes/cron_start_wait.php), which counts in no budget.
-            if (defined('PG_CRON_STARTED')) {
-                $started = (float) PG_CRON_STARTED;
-            } else {
-                $started = isset($_SERVER['REQUEST_TIME_FLOAT']) ? (float) $_SERVER['REQUEST_TIME_FLOAT'] : microtime(true);
-            }
-        }
+        $setting = defined('JOB_TIME_LIMIT') ? JOB_TIME_LIMIT : null;
 
         $clock = array(
-            'started' => (float) $started,
-            'limit'   => pg_cron_time_limit_choice(defined('JOB_TIME_LIMIT') ? JOB_TIME_LIMIT : null, ini_get('max_execution_time')),
+            'started' => pg_cron_clock_start(
+                $setting,
+                isset($_SERVER['REQUEST_TIME_FLOAT']) ? (float) $_SERVER['REQUEST_TIME_FLOAT'] : null,
+                defined('PG_CRON_STARTED') ? (float) PG_CRON_STARTED : null,
+                $started,
+                microtime(true)
+            ),
+            'limit'   => pg_cron_time_limit_choice($setting, ini_get('max_execution_time')),
         );
     }
 
@@ -1207,6 +1236,74 @@ function pg_cron_dispatch_names($enabled, $stored)
     }
 
     return $names;
+}
+
+/**
+ * The stored job list with a feature's job added, null when there is nothing
+ * to write: the job is in it, or the feature was on before, so a job missing
+ * from the list is one a person switched off. Pure.
+ *
+ * @param string $stored job_dispatch, comma separated
+ * @param string $job
+ * @param bool   $was_on the feature was on before this save
+ * @return string|null
+ */
+function pg_cron_list_with_job($stored, $job, $was_on)
+{
+    $list = pg_cron_dispatch_names(true, $stored);
+
+    if ($was_on || in_array($job, $list, true)) {
+        return null;
+    }
+
+    $list[] = $job;
+
+    return implode(',', $list);
+}
+
+/**
+ * Adds a feature's job to the ones the general job runs when the feature is
+ * switched on. A site that schedules each job on its own keeps its own
+ * schedule, and a job switched off under Scheduled jobs stays off while its
+ * feature stays on. Every switch that brings a job goes through here. The
+ * list is read as it is now: one save may switch two features on.
+ *
+ * @param string $job    a name of pg_cron_jobs()
+ * @param bool   $was_on the feature was on before this save
+ * @return bool the job is (now) in the list
+ */
+function pg_cron_job_join($job, $was_on)
+{
+    if (!pg_schema_has('config', 'job_dispatch')) {
+        return false;
+    }
+
+    $row = db_item("SELECT job_dispatch_enabled, job_dispatch FROM config LIMIT 1");
+
+    if (!is_array($row) || ((int) ($row['job_dispatch_enabled'] ?? 0) !== 1)) {
+        return false;
+    }
+
+    $list = pg_cron_list_with_job((string) $row['job_dispatch'], $job, $was_on);
+
+    if ($list === null) {
+        return in_array($job, pg_cron_dispatch_names(true, (string) $row['job_dispatch']), true);
+    }
+
+    return db("UPDATE config SET job_dispatch = '" . e($list) . "'") !== false;
+}
+
+/**
+ * Whether a scheduled job has run on this site.
+ *
+ * @param string $job a name of pg_cron_jobs()
+ * @return bool
+ */
+function pg_cron_job_ran($job)
+{
+    $runs = pg_cron_last_runs();
+
+    return is_array($runs) && !empty($runs[$job]);
 }
 
 /**

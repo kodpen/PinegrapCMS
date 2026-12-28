@@ -1,0 +1,472 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Workspace - the Site keeper's ready duty that follows sources: before a run
+ * of it starts, the site itself looks at the addresses a person listed and
+ * starts the run only when one of them has something new, so an empty wake
+ * asks no model and spends nothing. Of each address the site keeps short
+ * marks of what stood there (a feed's entries, a page's lines), a row of
+ * config_text a duty. New marks are kept as seen only once the run they
+ * started ended well: what a failed run did not tell comes again.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_feed.php');
+
+/** The row of config_text of one duty: its key follows. */
+define('WS_KEEPER_NEWS_ROW', 'ws_site_keeper_news_');
+
+/** Seconds after which a look asks no further address: it runs inside the site's general job. */
+define('WS_KEEPER_NEWS_TIME', 20);
+
+/** Marks kept of an address, how many of what stands there now are laid against them, and a mark's length. */
+define('WS_KEEPER_NEWS_MARKS', 400);
+define('WS_KEEPER_NEWS_LOOKED', 300);
+define('WS_KEEPER_NEWS_MARK', 6);
+
+/** An entry this much older than the look before is no news: it slid back into its feed. */
+define('WS_KEEPER_NEWS_OLD', 2 * 86400);
+
+/**
+ * A mark: the first characters of a hash, short as a row holds thousands.
+ * Pure.
+ *
+ * @param string $text
+ * @return string
+ */
+function ws_keeper_news_mark($text)
+{
+    return substr(strtr(base64_encode(md5((string) $text, true)), '+/', '-_'), 0, WS_KEEPER_NEWS_MARK);
+}
+
+/**
+ * The mark of a feed's entry: its address, or its id where it has none, and
+ * its time. Pure.
+ *
+ * @param array $entry of ws_keeper_feed_entries()
+ * @return string
+ */
+function ws_keeper_news_entry_mark($entry)
+{
+    return ws_keeper_news_mark((($entry['url'] !== '') ? $entry['url'] : $entry['id']) . ' ' . $entry['at']);
+}
+
+/**
+ * A page's line as it is compared, '' for one that says nothing: a clock is
+ * left out, a short line's figures too ("5 minutes ago", "31 readers"), and
+ * what then has hardly a letter is a menu or a counter. Pure.
+ *
+ * @param string $line
+ * @return string
+ */
+function ws_keeper_news_line($line)
+{
+    $line = (string) preg_replace('/\b\d{1,2}:\d{2}(?::\d{2})?\b/', '', mb_strtolower((string) $line, 'UTF-8'));
+    $line = trim((string) preg_replace('/\s+/u', ' ', (mb_strlen($line) < 40) ? (string) preg_replace('/\d+/', '', $line) : $line));
+
+    return ((int) preg_match_all('/\pL/u', $line) < 8) ? '' : $line;
+}
+
+/**
+ * The marks of what stands at an address now: a feed's entries by address and
+ * time, so a corrected title is no news, else the page's lines. Pure.
+ *
+ * @param string $text
+ * @param int    $since when the address was read before, 0 for never
+ * @return string[]
+ */
+function ws_keeper_news_marks($text, $since)
+{
+    $entries = ws_keeper_feed_entries($text);
+    $marks = array();
+
+    if ($entries !== null) {
+        foreach ($entries as $entry) {
+            if (($since <= 0) || ($entry['at'] <= 0) || ($entry['at'] >= $since - WS_KEEPER_NEWS_OLD)) {
+                $marks[ws_keeper_news_entry_mark($entry)] = 1;
+            }
+        }
+
+        // As the keys of an array a mark of digits would be a number.
+        return array_map('strval', array_keys($marks));
+    }
+
+    foreach (explode("\n", (string) $text) as $line) {
+        $line = ws_keeper_news_line($line);
+
+        if ($line !== '') {
+            $marks[ws_keeper_news_mark($line)] = 1;
+        }
+
+        if (count($marks) >= WS_KEEPER_NEWS_MARKS) {
+            break;
+        }
+    }
+
+    return array_map('strval', array_keys($marks));
+}
+
+/**
+ * What is kept of a duty, read from its row. Pure.
+ *
+ * @param string $stored
+ * @return array first, looked, found, began (unix; the look that started a run, 0 for none), sources (address =>
+ *               at, known (it was read once), bad (why it could not be read), marks, wait: marks
+ *               that wait for the run's end)
+ */
+function ws_keeper_news_kept($stored)
+{
+    $set = json_decode((string) $stored, true);
+    $set = is_array($set) ? $set : array();
+    $out = array('first' => (int) ($set['first'] ?? 0), 'looked' => (int) ($set['looked'] ?? 0), 'found' => (int) ($set['found'] ?? 0), 'began' => (int) ($set['began'] ?? 0), 'sources' => array());
+    $split = function ($marks) {
+        return (is_string($marks) && ($marks !== '')) ? str_split($marks, WS_KEEPER_NEWS_MARK) : array();
+    };
+
+    foreach (is_array($set['sources'] ?? null) ? $set['sources'] : array() as $url => $one) {
+        $out['sources'][(string) $url] = array('at' => (int) ($one['at'] ?? 0), 'known' => !empty($one['known']), 'bad' => (string) ($one['bad'] ?? ''), 'marks' => $split($one['marks'] ?? ''), 'wait' => $split($one['wait'] ?? ''));
+    }
+
+    return $out;
+}
+
+/**
+ * What is kept of a duty, as its row holds it. Pure.
+ *
+ * @param array $kept ws_keeper_news_kept()
+ * @return string
+ */
+function ws_keeper_news_pack($kept)
+{
+    foreach ($kept['sources'] as $url => $one) {
+        $kept['sources'][$url]['marks'] = implode('', $one['marks']);
+        $kept['sources'][$url]['wait'] = implode('', $one['wait']);
+    }
+
+    return (string) json_encode($kept, JSON_UNESCAPED_SLASHES);
+}
+
+/**
+ * One look at the listed addresses. The first look at an address only keeps
+ * what stands there; later ones count what is new. Those looked at longest
+ * ago come first, and the look ends when its time is over. Pure but for
+ * $read and $spent.
+ *
+ * @param array    $kept   ws_keeper_news_kept()
+ * @param string[] $urls   the addresses a person listed
+ * @param string   $before how the run of the look before ended: open | well | badly | none (it wrote none)
+ * @param int      $now
+ * @param callable $read   ws_assist_outside_fetch() of an address
+ * @param callable $spent  the seconds this look took so far
+ * @param string[] $unread addresses that run could not read: their news comes again
+ * @param string[] $told   addresses of entries that run wrote of before it failed
+ * @return array kept, new (address => how many new things)
+ */
+function ws_keeper_news_look($kept, $urls, $before, $now, $read, $spent, $unread = array(), $told = array())
+{
+    $kept += ws_keeper_news_kept('');
+
+    if ($before === 'open') {
+        return array('kept' => $kept, 'new' => array());
+    }
+
+    $sources = array();
+
+    foreach ($urls as $url) {
+        $one = $kept['sources'][$url] ?? array('at' => 0, 'known' => false, 'bad' => '', 'marks' => array(), 'wait' => array());
+        $one['marks'] = (($before === 'well') && !in_array($url, $unread, true)) ? ws_keeper_news_joined($one['wait'], $one['marks']) : $one['marks'];
+        $one['wait'] = array();
+        $sources[$url] = $one;
+    }
+
+    // Of two addresses looked at together the one listed first goes first.
+    $order = array_keys($sources);
+    $place = array_flip($order);
+    usort($order, function ($a, $b) use ($sources, $place) {
+        return ($sources[$a]['at'] - $sources[$b]['at']) ?: ($place[$a] - $place[$b]);
+    });
+    $new = array();
+
+    foreach ($order as $url) {
+        if ($spent() >= WS_KEEPER_NEWS_TIME) {
+            break;
+        }
+
+        $answer = $read($url);
+        $one = $sources[$url];
+        $marks = $answer['ok'] ? ws_keeper_news_marks($answer['text'], $one['known'] ? $one['at'] : 0) : array();
+        $one['marks'] = $told ? ws_keeper_news_joined(ws_keeper_news_told_marks($answer['ok'] ? $answer['text'] : '', $told), $one['marks']) : $one['marks'];
+        $one['at'] = (int) $now;
+        $one['bad'] = $answer['ok'] ? ((empty($marks) && (ws_keeper_feed_entries($answer['text']) === null)) ? 'empty' : '') : (string) $answer['refused'];
+
+        if ($answer['ok'] && !$one['known']) {
+            $one['marks'] = $marks;
+            $one['known'] = ($one['bad'] === '');
+        } else {
+            $one['wait'] = array_values(array_diff(array_slice($marks, 0, WS_KEEPER_NEWS_LOOKED), $one['marks']));
+            $one['marks'] = ws_keeper_news_joined(array_values(array_intersect($marks, $one['marks'])), $one['marks']);
+        }
+
+        $sources[$url] = $one;
+
+        if ($one['wait']) {
+            $new[$url] = count($one['wait']);
+        }
+    }
+
+    return array('kept' => array('first' => $kept['first'] ?: (int) $now, 'looked' => (int) $now, 'found' => $new ? (int) $now : $kept['found'], 'began' => $new ? (int) $now : 0, 'sources' => $sources), 'new' => $new);
+}
+
+/**
+ * Marks with the newer ones first, as many as are kept: one that left the
+ * page stays for a while, so what a page shows in turn is new once. Pure.
+ *
+ * @param string[] $newer
+ * @param string[] $older
+ * @return string[]
+ */
+function ws_keeper_news_joined($newer, $older)
+{
+    return array_slice(array_values(array_unique(array_merge($newer, $older))), 0, WS_KEEPER_NEWS_MARKS);
+}
+
+// ----------------------------------------------------------------------------
+// The duty
+// ----------------------------------------------------------------------------
+
+/**
+ * Why a start of the duty that follows sources writes no run now, '' for
+ * one that begins and for every other duty. Only a start at a time looks: a
+ * single wake, an event and a person's press begin at once.
+ *
+ * @param int   $flow_id
+ * @param array $graph
+ * @param array $fill    of ws_flow_anchor_start()
+ * @param int   $now
+ * @return string
+ */
+function ws_keeper_news_waits($flow_id, $graph, $fill, $now)
+{
+    if (!empty($fill['by_hand']) || ((string) ($fill['event'] ?? '') !== '') || ((string) ($fill['start_key'] ?? '') !== '')) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_wakes.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_permission.php');
+    $key = ws_site_keeper_duty_of($graph);
+    $duty = ($key !== '') ? ws_keeper_plan_duty(ws_keeper_permission(ws_site_keeper())['allowed'], $key) : null;
+
+    if (!$duty || ($duty['ready'] !== WS_KEEPER_NEWS)) {
+        return '';
+    }
+
+    if (empty($duty['web'])) {
+        return lang('It has no address to follow.');
+    }
+
+    $name = WS_KEEPER_NEWS_ROW . $key;
+    $stored = pg_config_text($name);
+    $kept = ws_keeper_news_kept($stored);
+    list($before, $unread, $told) = ws_keeper_news_run($flow_id, $kept['began'], $now);
+
+    if ($before === 'open') {
+        return lang('The run before is still at work.');
+    }
+
+    $began = microtime(true);
+    $look = ws_keeper_news_look($kept, $duty['web'], $before, $now, function ($url) use ($duty) {
+        return ws_assist_outside_fetch($url, $duty['web']);
+    }, function () use ($began) {
+        return microtime(true) - $began;
+    }, $unread, $told);
+
+    // Of two looks at the same moment one goes on.
+    if (!pg_config_text_claim($name, $stored, ws_keeper_news_pack($look['kept']))) {
+        return lang('Its sources were just looked at.');
+    }
+
+    return $look['new'] ? '' : lang('Nothing new at the addresses it follows.');
+}
+
+/**
+ * How the run ended that the look before started.
+ *
+ * @param int $flow_id
+ * @param int $began   when that look was, 0 when it started none
+ * @param int $now
+ * @return array open | well | badly | none, the addresses it could not read, and those a run that
+ *               ended badly wrote of already
+ */
+function ws_keeper_news_run($flow_id, $began, $now)
+{
+    if (ws_site_keeper_works($flow_id, $now)) {
+        return array('open', array(), array());
+    }
+
+    $job = ($began > 0) ? db_item("SELECT id, status, outcome, log, config FROM ws_assist_jobs WHERE flow_id = '" . (int) $flow_id . "' AND actor_id = '" . PG_SITE_KEEPER_ID . "' AND created_at >= '" . (int) $began . "' ORDER BY id LIMIT 1") : null;
+
+    if (!is_array($job)) {
+        return array('none', array(), array());
+    }
+
+    // One that waits has told its news: what is left is a person's decision.
+    $ended = in_array((string) $job['status'], array('done', 'waiting'), true) && ((string) $job['outcome'] !== 'failed');
+
+    $well = $ended && (strpos((string) $job['log'], '"kind":"stopped"') === false);
+
+    return array($well ? 'well' : 'badly', (array) (json_decode((string) $job['config'], true)['news_unread'] ?? array()), $well ? array() : ws_keeper_news_told(ws_keeper_news_texts("assist_job_id = '" . (int) $job['id'] . "'")));
+}
+
+/**
+ * The texts of what a duty's runs made or proposed, as one text each; what
+ * was dismissed, undone or not written is left out.
+ *
+ * @param string $where of ws_ai_changes
+ * @return array[] each the values of one new record
+ */
+function ws_keeper_news_texts($where)
+{
+    $out = array();
+
+    foreach ((array) db_items("SELECT fields FROM ws_ai_changes WHERE " . $where . " AND requested_by = '" . PG_SITE_KEEPER_ID . "' AND action = 'create' AND status IN ('pending', 'applying', 'applied') ORDER BY id DESC LIMIT 20") as $row) {
+        $texts = array();
+
+        // A change keeps each field as name, from, to; a collection's answers are one of them.
+        foreach ((array) json_decode((string) $row['fields'], true) as $field) {
+            $value = is_array($field) ? ($field['to'] ?? null) : null;
+
+            foreach (is_array($value) ? $value : array((string) ($field['name'] ?? '') => $value) as $name => $text) {
+                if (is_string($text) && (trim($text) !== '')) {
+                    $texts[(string) $name] = $text;
+                }
+            }
+        }
+
+        $out[] = $texts;
+    }
+
+    return $out;
+}
+
+/**
+ * The web addresses in those texts, as sources are written. Pure.
+ *
+ * @param array[] $texts ws_keeper_news_texts()
+ * @return string[]
+ */
+function ws_keeper_news_told($texts)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_proof.php');
+    $out = array();
+
+    foreach ($texts as $one) {
+        $out = array_merge($out, array_map('ws_assist_outside_address', ws_keeper_links_in(implode("\n", $one))));
+    }
+
+    return array_values(array_unique(array_filter($out, 'strlen')));
+}
+
+/**
+ * The marks of a feed's entries that stand at one of the addresses. Pure.
+ *
+ * @param string   $text
+ * @param string[] $told
+ * @return string[]
+ */
+function ws_keeper_news_told_marks($text, $told)
+{
+    return array_map('ws_keeper_news_entry_mark', array_filter((array) ws_keeper_feed_entries($text), function ($entry) use ($told) {
+        return ($entry['url'] !== '') && in_array($entry['url'], $told, true);
+    }));
+}
+
+/**
+ * Removes what is kept of duties that are gone.
+ *
+ * @param string[] $keys the duties there are
+ */
+function ws_keeper_news_tidy($keys)
+{
+    if (!pg_schema_has('config_text')) {
+        return;
+    }
+
+    $names = array_map(function ($key) {
+        return WS_KEEPER_NEWS_ROW . $key;
+    }, array_values($keys));
+
+    db_q("DELETE FROM config_text WHERE SUBSTR(name, 1, " . strlen(WS_KEEPER_NEWS_ROW) . ") = ?" . ($names ? ' AND name NOT IN (' . implode(', ', array_fill(0, count($names), '?')) . ')' : ''),
+        array_merge(array(WS_KEEPER_NEWS_ROW), $names));
+}
+
+/**
+ * The duty's lines on the keeper's screen: when the site looked last, when
+ * it last found something, and the addresses it could not read. Pure but
+ * for lang().
+ *
+ * @param array    $kept ws_keeper_news_kept()
+ * @param string[] $urls the addresses it follows
+ * @param int      $now
+ * @return string[]
+ */
+function ws_keeper_news_said($kept, $urls, $now)
+{
+    if ($kept['looked'] <= 0) {
+        return array(lang('At its next wake it looks at its sources for the first time, and from then on it tells what is new.'));
+    }
+
+    $looked = lang(array('string' => 'Looked at its sources: {var:1}', 'vars' => ws_seen_ago_words($kept['looked'], $now)));
+    $lines = array($looked . (($kept['found'] > 0) ? ' · ' . lang(array('string' => 'last found something new: {var:1}', 'vars' => ws_seen_ago_words($kept['found'], $now))) : ''));
+
+    if ($kept['found'] <= 0) {
+        $lines[] = lang(array('string' => 'First look on {var:1}. It tells what is new from then on; nothing new so far.', 'vars' => pg_short_time_text($kept['first'])));
+    }
+
+    $why = array('failed' => lang('not reached'), 'status' => lang('answers with an error'), 'type' => lang('is no text'), 'empty' => lang('shows no text without a browser'),
+        'redirect_out' => lang('moved to another address'), 'redirect_bad' => lang('moved to another address'));
+
+    foreach ($urls as $url) {
+        $bad = (string) ($kept['sources'][$url]['bad'] ?? '');
+
+        if ($bad !== '') {
+            $lines[] = lang(array('string' => 'Could not be read: {var:1} ({var:2})', 'vars' => array(ws_assist_outside_address_label($url), $why[$bad] ?? lang('may not be read'))));
+        }
+    }
+
+    return $lines;
+}
+
+/**
+ * May a picture of this address be used: does it lie on the host and port of
+ * an address whose pictures a person ticked, whatever its path? One kept on
+ * another host, as many papers do, is no picture of the address. Whether the
+ * page that shows it was read from there is asked apart
+ * (ws_source_picture_page_may()). Pure.
+ *
+ * @param array|null $duty ws_keeper_duty()
+ * @param string     $url
+ * @return bool
+ */
+function ws_keeper_news_pictures_may($duty, $url)
+{
+    $ticked = array();
+
+    foreach (is_array($duty) ? (array) ($duty['pictures'] ?? array()) : array() as $address) {
+        // Without its path and query: the site's own first page.
+        if (preg_match('#^https?://[^/?\#]+#i', (string) $address, $host)) {
+            $ticked[] = $host[0] . '/';
+        }
+    }
+
+    return $ticked && (ws_assist_outside_address_match($url, $ticked) !== '');
+}

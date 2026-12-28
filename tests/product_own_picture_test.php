@@ -94,7 +94,7 @@ function product_own_picture_test_shop()
 	foreach (array(
 		'pg_product_placeholder_folder_sql', 'pg_product_placeholder_names_sql',
 		'pg_product_picture_is_address', 'pg_product_picture_address_sql', 'pg_product_picture_here_sql',
-		'pg_product_pictures_with_file', 'pg_product_pictures_open',
+		'pg_product_pictures_with_file', 'pg_product_pictures_open', 'pg_product_pictures_given',
 		'pg_product_own_picture_file_sql', 'pg_product_own_picture_ids_sql', 'pg_product_no_picture_sql',
 		'pg_product_on_sale_no_picture_where', 'pg_product_picture_gone_name_sql', 'pg_product_picture_missing_sql',
 		'pg_products_picture_missing', 'pg_product_pictures_read', 'pg_product_pictures_missing',
@@ -280,6 +280,17 @@ function test_product_pictures_open_is_stricter()
 	pg_assert_same(
 		array('front.jpg' => true, 'ürün_çanta.jpg' => true),
 		call_user_func($shop . 'pg_product_pictures_open', array('Front.jpg', 'Ürün_çanta.jpg', 'dealer.jpg', 'binned.jpg', 'in-binned-folder.jpg', 'deleted.jpg', '')));
+}
+
+// What leaves the site as a picture of the product: a file everyone can open
+// that is no placeholder.
+function test_product_pictures_given_leave_the_placeholders_out()
+{
+	$shop = product_own_picture_test_shop();
+	$names = array('tile.png', 'TILE.png', 'Front.jpg', 'Ürün_çanta.jpg', 'dealer.jpg', 'binned.jpg', 'deleted.jpg', '');
+
+	pg_assert_true(isset(call_user_func($shop . 'pg_product_pictures_open', $names)['tile.png']), 'the placeholder is a file everyone can open');
+	pg_assert_same(array('front.jpg' => true, 'ürün_çanta.jpg' => true), call_user_func($shop . 'pg_product_pictures_given', $names));
 }
 
 function test_product_no_picture_warning_says_what_is_wrong()

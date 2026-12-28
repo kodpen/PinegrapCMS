@@ -4,8 +4,9 @@
  *
  * An order and the order that follows it (an exchange, goods sent again) name
  * each other: the lines staff read on View Order, the same lines on the
- * buyer's order page, and what a return that paid an exchange order tells the
- * buyer.
+ * buyer's order page, what the buyer of an exchange still has to pay, on the
+ * page and in the order's e-mail, and what a return that paid an exchange
+ * order tells the buyer.
  *
  * Loaded where it is needed (require_once), not by functions.php.
  *
@@ -172,9 +173,109 @@ function pg_order_follow_buyer_name(array $order, $viewer_id)
 }
 
 /**
+ * What the buyer of an exchange order that costs more than its return still
+ * has to pay, while the order asks for it. A row is read by its id, so any
+ * reader of an order may ask. An order of the same price, a cheaper one, one
+ * paid in full, cancelled or whose goods came back has none.
+ *
+ * @param int $order_id
+ * @return array|null order (its row), paid (what the return paid) and left,
+ *                    minor units of the order's currency
+ */
+function pg_order_exchange_due($order_id)
+{
+    if (((int) $order_id <= 0) || !pg_order_send_again_ready() || !pg_order_gift_card_short_ready()) {
+        return null;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+    $order = db_item("SELECT id, order_number, status, user_id, type, contact_id, follows_order_id, follows_kind, gift_card_short"
+        . (pg_order_return_paid_ready() ? ', return_paid' : '') . (pg_order_charged_ready() ? ', charged_currency' : '') . "
+        FROM orders WHERE id = '" . (int) $order_id . "'");
+
+    if (!is_array($order) || !$order || (pg_order_short_reason($order) !== 'exchange') || !pg_order_gift_card_short_waits($order)) {
+        return null;
+    }
+
+    return array(
+        'order' => $order,
+        'paid'  => pg_order_return_paid($order),
+        'left'  => pg_order_short_asked($order),
+    );
+}
+
+/**
+ * pg_order_exchange_due() in words, for the notice above the order and the
+ * order's e-mail. Pure but for lang().
+ *
+ * @param array|null $due
+ * @return string[] plain text
+ */
+function pg_order_exchange_due_lines($due)
+{
+    if ($due === null) {
+        return array();
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+    $lines = ($due['paid'] > 0) ? array(lang('Paid by a return') . ': ' . pg_order_money($due['order'], $due['paid'])) : array();
+    $lines[] = pg_order_short_text($due['order'], 'label', $due['left']);
+
+    return $lines;
+}
+
+/**
+ * What the receipt e-mail of an exchange order says of the money still to
+ * pay: the order it is the exchange of, by its number alone, what the return
+ * paid and the rest. A guest has no order page, so the e-mail says it all.
+ *
+ * @param int $order_id
+ * @return string[] plain text, empty when nothing is open
+ */
+function pg_order_exchange_mail_lines($order_id)
+{
+    $due = pg_order_exchange_due($order_id);
+
+    if ($due === null) {
+        return array();
+    }
+
+    $order = $due['order'];
+    $first = ((int) $order['follows_order_id'] > 0)
+        ? db_item("SELECT id, order_number, user_id, type, contact_id FROM orders WHERE id = '" . (int) $order['follows_order_id'] . "'")
+        : null;
+    // A first order that went to another account is not told, as on the page.
+    $named = is_array($first) && $first && (pg_order_rights_user_id($first) === pg_order_rights_user_id($order));
+
+    return array_merge(
+        $named ? pg_order_follow_lines($order, $first, array(), function ($other) {
+            return '#' . pg_order_log_number($other);
+        }) : array(),
+        pg_order_exchange_due_lines($due));
+}
+
+/**
+ * pg_order_exchange_mail_lines() above an order in its HTML e-mail and on the
+ * receipt page. Drawn beside the layout, so one saved earlier has it.
+ *
+ * @param int $order_id
+ * @return string HTML, '' when nothing is open
+ */
+function pg_order_exchange_mail_html($order_id)
+{
+    $lines = pg_order_exchange_mail_lines($order_id);
+
+    return $lines
+        ? '<div class="alert alert-info pg-order-follow" style="margin-bottom: 15px">' . implode('<br>', array_map('h', $lines)) . '</div>' /* @pg-site-output */
+        : '';
+}
+
+/**
  * The notice above an order on the buyer's order page that names the order it
  * follows and the orders that follow it. Staff's reason for sending goods
  * again stays with staff, and an order that was cancelled replaced nothing.
+ * What an exchange left to pay stands under the names
+ * (pg_order_exchange_due()).
  * The caller has checked that the viewer owns the order.
  *
  * @param array $order     orders row; follows_order_id and follows_kind are
@@ -205,6 +306,10 @@ function pg_order_follow_buyer_html(array $order, $viewer_id, array $more = arra
 
         return ($follower && ((string) $other['status'] === 'cancelled')) ? '' : pg_order_follow_buyer_name($other, $viewer_id);
     });
+
+    if ($order['follows_kind'] === 'exchange') {
+        $lines = array_merge($lines, array_map('h', pg_order_exchange_due_lines(pg_order_exchange_due((int) $order['id']))));
+    }
 
     $lines = array_merge($lines, $more);
 
