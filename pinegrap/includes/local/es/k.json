@@ -443,6 +443,7 @@
     "kilowatt hour": "kilovatio hora",
     "kind": "tipo",
     "kind:id, such as contact:12": "tipo:id, por ejemplo contact:12",
+    "kind:id, such as {var:1}": "kind:id, como {var:1}",
     "kindergarten": "jardín de infancia",
     "kit, boots, shin pads, what to bring": "equipamiento, botas, espinilleras, qué llevar",
     "kit-shop": "tienda-de-equipamiento",
