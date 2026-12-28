@@ -25,5 +25,7 @@ module: submitted_form_list_edit
 - Once, by the box's label, when the record is completed: in the job's record (line `box_left`), for a change without a job in its decision. A box the person had ticked is not named.
 - The Site keeper's mail at once names the record by kind and number, not the label (`box_left`, `ws_keeper_tell_changes()`).
 
+- The look after a publication (`ws_after_look_post()`) does not count it as an empty required field; it took the article back and paused the duty.
+
 ## What do readers of the box see?
 - No answer is stored, so a list, a record page and an export show it empty, and a flow's condition or table cell reads it as not given.

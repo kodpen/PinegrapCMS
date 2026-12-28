@@ -184,13 +184,14 @@ function test_workspace_publish_gives_the_record_what_the_page_asks()
 	$laid = ws_publish_lay(array($complete), $stored, $asks, $now, 'Europe/Istanbul');
 	pg_assert_same(array('status' => 'Live', 'publish_date' => '2026-12-29 00:30'), $laid['set']);
 	pg_assert_same($complete, $laid['fields'][0]);
-	pg_assert_same(array('name' => 'answers', 'from' => $stored, 'to' => array('Title' => 'A', 'status' => 'Live', 'publish_date' => '2026-12-29 00:30', 'Body' => 'b')), $laid['fields'][1]);
+	pg_assert_same(array('name' => 'answers', 'from' => $stored, 'to' => array('Title' => 'A', 'status' => 'Live', 'publish_date' => '2026-12-29 00:30', 'Body' => 'b'), 'filled' => array('status', 'publish_date')), $laid['fields'][1]);
 	pg_assert_same('2026-12-29', ws_publish_lay(array($complete), $stored, array('live' => array(), 'dates' => array('publish_date' => 'date')), $now, 'Europe/Istanbul')['set']['publish_date']);
 
 	// Beside answers of its own, a card older than these fields among them.
 	$laid = ws_publish_lay(array($complete, array('name' => 'answers', 'from' => array('Title' => 'A', 'Body' => 'b'), 'to' => array('Title' => 'New', 'Body' => 'b'))), $stored, $asks, $now, 'UTC');
 	pg_assert_same(array('Title' => 'A', 'Body' => 'b', 'status' => 'Draft', 'publish_date' => ''), $laid['fields'][1]['from']);
 	pg_assert_same(array('Title' => 'New', 'Body' => 'b', 'status' => 'Live', 'publish_date' => '2026-12-28 21:30'), $laid['fields'][1]['to']);
+	pg_assert_same(array('status', 'publish_date'), $laid['fields'][1]['filled'], 'not the title, which the change wrote itself');
 	// What an Undo lays against the record finds it as it was written.
 	pg_assert_same($laid['fields'][1]['to'], ws_answers_now(array('Title' => 'New', 'status' => 'Live', 'publish_date' => '2026-12-28 21:30', 'Body' => 'b'), $laid['fields'][1]['to']));
 }

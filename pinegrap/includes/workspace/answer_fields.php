@@ -347,7 +347,8 @@ function ws_publish_asks($filters, $kinds)
  * @param array  $asks   ws_publish_asks()
  * @param int    $now
  * @param string $zone   the site's time zone
- * @return array fields, set (field name => what was written)
+ * @return array fields, the "answers" with "filled", the names this filled;
+ *               set (field name => what was written)
  */
 function ws_publish_lay($fields, $stored, $asks, $now, $zone)
 {
@@ -373,11 +374,12 @@ function ws_publish_lay($fields, $stored, $asks, $now, $zone)
     }
 
     if ($at === false) {
-        $fields[] = array('name' => 'answers', 'from' => $stored, 'to' => array_replace($stored, $set));
+        $fields[] = array('name' => 'answers', 'from' => $stored, 'to' => array_replace($stored, $set), 'filled' => array_keys($set));
     } else {
         // What it writes stands in "from" too, for an Undo.
         $fields[$at]['from'] = (array) $fields[$at]['from'] + array_intersect_key($stored, $set);
         $fields[$at]['to'] = array_replace($to, $set);
+        $fields[$at]['filled'] = array_keys($set);
     }
 
     return array('fields' => $fields, 'set' => $set);
