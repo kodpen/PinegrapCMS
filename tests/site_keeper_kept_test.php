@@ -1,0 +1,112 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * "Permission" and "Report" of the Site keeper's screen (includes/workspace/
+ * site_keeper_kept.php): that every act a duty does by itself is named, that
+ * each change of the permission is told as what came or what went, and that
+ * an address outside the permission is not shown as one that gets mails.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/delegation.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_running.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_kept.php');
+
+function site_keeper_kept_test_duty($more = array())
+{
+	return ws_keeper_duty($more + array('key' => 'a1', 'text' => 'Look', 'name' => '<i>Watch</i>', 'can' => true, 'wakes' => array(array('type' => 'at', 'repeat' => 'daily', 'every' => 1, 'time' => '09:00'))));
+}
+
+function test_site_keeper_kept_names_every_act_of_its_own()
+{
+	$duty = site_keeper_kept_test_duty(array('areas' => array('products' => 'apply', 'comments' => 'propose', 'files' => 'read'), 'publish' => true, 'tier3' => array('product.delete'), 'outside_texts' => true));
+	$acts = ws_keeper_kept_acts($duty);
+
+	pg_assert_same(array('products', 'publish', 'product.delete', 'outside_texts'), $acts);
+	pg_assert_same(array(), ws_keeper_kept_acts(site_keeper_kept_test_duty(array('areas' => array('comments' => 'propose')))));
+
+	$html = ws_keeper_allow_facts_html(array('id' => 1), $duty, $acts);
+
+	foreach ($acts as $act) {
+		pg_assert_contains(h(ws_keeper_named($act)), $html);
+	}
+}
+
+function test_site_keeper_kept_history_tells_what_came_and_what_went()
+{
+	$viewer = array('id' => 1);
+	$say = function ($code, $about = '', $to = '', $went = true) use ($viewer) {
+		return ws_keeper_history_text($viewer, array('code' => $code, 'about' => $about, 'to' => $to), $went);
+	};
+	$gone = function ($what) {
+		return lang(array('string' => 'Taken away: {var:1}', 'vars' => $what));
+	};
+
+	pg_assert_same(lang('A duty was taken away'), $say('duty'));
+	pg_assert_same($gone(ws_keeper_named('publish')), $say('publish'));
+	pg_assert_same($gone(ws_keeper_named('outside_texts')), $say('outside_texts'));
+	pg_assert_same($gone('a@example.test'), $say('address', 'a@example.test'));
+	pg_assert_same($gone(ws_keeper_named('products') . ': ' . lang('Applies')), $say('level', 'products', 'apply'));
+	pg_assert_same($gone(ws_keeper_named('product.delete')), $say('tier3', 'product.delete'));
+	pg_assert_same('', $say('assistant', 'ai'), 'the one that came says it');
+	pg_assert_same(lang('A new duty'), $say('duty', '', '', false));
+	pg_assert_same('', $say('of another version', '', '', false));
+
+	// Every code the difference can hold has its words on both sides.
+	$wake = array('type' => 'at', 'repeat' => 'daily', 'every' => 1, 'time' => '09:00');
+	$old = array('v' => WS_KEEPER_PLAN_VERSION, 'assistant' => 'ai', 'duties' => array(site_keeper_kept_test_duty()));
+	$new = array('duties' => array(site_keeper_kept_test_duty(array('areas' => array('products' => 'apply'), 'publish' => true, 'tier3' => array('product.delete'), 'reads' => array('order'), 'web' => array('https://example.com/a'),
+		'web_search' => true, 'wakes' => array($wake, array('time' => '11:00') + $wake)))), 'report_to' => array('a@example.test')) + $old;
+	$items = ws_keeper_plan_difference(ws_keeper_plan($old), ws_keeper_plan($new));
+	pg_assert_true(count($items) > 6);
+
+	foreach ($items as $item) {
+		pg_assert_true((ws_keeper_history_text($viewer, $item, true) !== '') && (ws_keeper_history_text($viewer, $item, false) !== ''), $item['code']);
+	}
+}
+
+function test_site_keeper_kept_history_is_drawn_as_text()
+{
+	$html = ws_keeper_history_html(array('id' => 1), array(
+		array('at' => 9000, 'by' => 4, 'code' => 'narrowed', 'lines' => array(array('side' => 'went', 'code' => 'duty', 'duty' => '<i>Watch</i>'), 'broken')),
+		array('at' => 8000, 'by' => 9, 'code' => 'allowed', 'lines' => array()),
+	), array(4 => '<b>Ann</b>'), 30);
+
+	pg_assert_contains('&lt;b&gt;Ann&lt;/b&gt;', $html);
+	pg_assert_contains('&lt;i&gt;Watch&lt;/i&gt;', $html);
+	pg_assert_contains(h(lang('Former member')), $html);
+	pg_assert_contains(h(lang('Allowed again as it stood.')), $html);
+	pg_assert_contains(h(lang(array('string' => 'The newest {var:1} of {var:2} changes.', 'vars' => array(2, 30)))), $html);
+	pg_assert_same(1, substr_count($html, 'pg-effect-go'));
+}
+
+function test_site_keeper_kept_report_shows_who_really_gets_it()
+{
+	$plan = ws_keeper_plan(array('v' => WS_KEEPER_PLAN_VERSION, 'assistant' => 'ai', 'report_to' => array('a@example.test'), 'duties' => array(site_keeper_kept_test_duty())));
+	$card = function ($report) use ($plan) {
+		$keeper = array('id' => 3, 'living' => true, 'permission' => array('v' => WS_KEEPER_PERMISSION_VERSION, 'rev' => 1, 'allowed' => $plan), 'report' => $report);
+
+		return ws_keeper_report_card_html(array('id' => 1), $keeper, $plan, true);
+	};
+	$weekly = $card(array('to' => array('a@example.test', 'b@example.test'), 'every' => 'weekly', 'day' => 3, 'hour' => 17));
+
+	pg_assert_contains('a@example.test', $weekly);
+	pg_assert_same(false, strpos($weekly, 'b@example.test'), 'one nobody allowed gets nothing');
+	pg_assert_contains('<option value="3" selected>', $weekly);
+	pg_assert_contains('<option value="17" selected>', $weekly);
+	pg_assert_same(array(false, false), array(strpos($weekly, 'theme-warning'), strpos($weekly, ' hidden')));
+
+	$none = $card(array('every' => 'daily'));
+	pg_assert_contains('theme-warning', $none);
+	pg_assert_contains('data-ws-keeper-of="day" hidden', $none);
+}

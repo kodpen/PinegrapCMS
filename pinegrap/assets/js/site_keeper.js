@@ -74,9 +74,15 @@
             };
             var body = { action: control.getAttribute('data-ws-keeper-do'), key: control.getAttribute('data-key') || '', on: control.checked === true };
 
+            var form = control.closest('[data-ws-keeper-form]');
+
             if (field) {
                 body.value = document.getElementById(field).value;
             }
+
+            (form ? form.querySelectorAll('[name]') : []).forEach(function (one) {
+                body[one.name] = one.value;
+            });
 
             if (!control.hasAttribute('data-title')) {
                 send(control, says, body);
@@ -106,6 +112,9 @@
         root.addEventListener('change', function (event) {
             if (event.target.matches('input[data-ws-keeper-do]')) {
                 act(event.target);
+            } else if (event.target.name === 'every') {
+                // A daily summary has no day of the week.
+                root.querySelector('[data-ws-keeper-of="day"]').hidden = event.target.value === 'daily';
             }
         });
     }
