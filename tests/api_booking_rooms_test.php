@@ -197,6 +197,32 @@ function test_api_booking_rooms_no_public_route_carries_a_room()
 
 	pg_assert_true($seen >= 11, 'routes looked at: ' . $seen);
 }
+// Nobody would offer a service without staff and without a need: the REST
+// route and the assistant's card refuse it with the words of the screen.
+function test_api_booking_rooms_last_need_of_a_service_without_staff_stays()
+{
+	$prepare = pg_test_function_source('api_booking_needs_prepare');
+	$out = pg_test_php_run('
+		define("PG_FUNCTIONS_DIR", $pg_dir);
+		function lang($text) { return is_array($text) ? $text["string"] : $text; }
+		function api_fail_validation($message, $field) { throw new Exception($field . ": " . $message); }
+		function pg_booking_service_needs($ids) { return array(3 => array(1 => array(4)), 5 => array(1 => array(4)), 6 => array()); }
+		function pg_booking_resources() { return array(array("id" => 4, "name" => "Cabin", "enabled" => 1)); }
+		require PG_FUNCTIONS_DIR . "/includes/fn/bookings.php";
+		require PG_FUNCTIONS_DIR . "/includes/fn/booking_resource_settings.php";
+		' . $prepare . '
+		$services = array(3 => array("id" => 3, "own_hours" => "{\"1\":[[\"09:00\",\"12:00\"]]}"), 5 => array("id" => 5, "own_hours" => null));
+		$out = array(api_booking_needs_prepare(array(), 5, $services), api_booking_needs_prepare(array(array("resource_ids" => array(4))), 3, $services));
+		try {
+			$out[] = api_booking_needs_prepare(array(), 3, $services);
+		} catch (Exception $refused) {
+			$out[] = $refused->getMessage();
+		}
+		echo json_encode($out);');
+
+	pg_assert_same(array(array('needs' => array()), array('needs' => null), 'needs: A service no staff member takes needs a room or device: add one under Needs, or let staff members take it.'), $out);
+	pg_assert_contains('$id, pg_booking_agenda_services())', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/ai_booking_room_kinds.php'), 'the card hands the services over whole');
+}
 
 // A refusal of a check, as the client reads it: its field and its words.
 function api_booking_rooms_test_refusal($call)

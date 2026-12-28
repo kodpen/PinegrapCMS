@@ -8398,7 +8398,7 @@ function api_schema() {
 			'dry_run' => true,
 			'returns' => 'BookingService',
 			'summary' => 'Set what a service needs',
-			'description' => 'Replaces the needs of a service: a booking takes one of the resource_ids of every need. One room or the other is one need with both ids; a room and a device are two needs. An empty list: it needs nothing. A resource stands in one need of a service. Bookings already made keep what they took. For an owner who may open Site Settings.',
+			'description' => 'Replaces the needs of a service: a booking takes one of the resource_ids of every need. One room or the other is one need with both ids; a room and a device are two needs. An empty list: it needs nothing; refused for a service no staff member takes. A resource stands in one need of a service. Bookings already made keep what they took. For an owner who may open Site Settings.',
 			'details' => 'As Needs in a service\'s drawer in Site Settings, Bookings, with the same checks. An owner with the user role is answered 403 forbidden.',
 			'params'  => array(
 				array('name' => 'id',    'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),

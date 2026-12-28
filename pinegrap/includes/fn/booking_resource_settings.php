@@ -302,7 +302,8 @@ function pg_booking_resource_refusal_text($reason)
 /**
  * What a refused need is told, as pg_booking_resource_refusal_text().
  *
- * @param string $reason of pg_booking_needs_checked()
+ * @param string $reason of pg_booking_needs_checked(), or 'alone' for a
+ *                       service of pg_booking_needs_missing()
  * @param string $name   the resource it is about
  * @return string plain text
  */
@@ -317,6 +318,9 @@ function pg_booking_need_refusal_text($reason, $name = '')
 
         case 'many':
             return lang(array('string' => 'A service has {var:1} needs at most.', 'vars' => PG_BOOKING_NEEDS_MAX));
+
+        case 'alone':
+            return lang('A service no staff member takes needs a room or device: add one under Needs, or let staff members take it.');
     }
 
     return pg_booking_resource_refusal_text('unknown');

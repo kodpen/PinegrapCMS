@@ -110,7 +110,7 @@ $booking_unstaffed = pg_booking_settings_unstaffed($booking_service_rows + ($boo
 
 if ($booking_unstaffed && !$booking_need_rows['errors']) {
     foreach (pg_booking_needs_missing($booking_unstaffed, $booking_need_rows['needs'], pg_booking_service_needs(array_keys($booking_known))) as $key) {
-        $liveform->mark_error('booking_service[' . $key . '][alone]', lang('A service no staff member takes needs a room or device: add one under Needs, or let staff members take it.'));
+        $liveform->mark_error('booking_service[' . $key . '][alone]', pg_booking_need_refusal_text('alone'));
         pg_settings_drawer_refused(pg_booking_settings_service_drawer($key));
     }
 }
