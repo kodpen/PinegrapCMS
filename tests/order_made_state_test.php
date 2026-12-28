@@ -262,7 +262,8 @@ $GLOBALS['counts'] = array();
 $GLOBALS['asked'] = array();
 $out['none'] = pg_orders_units_back(array(3));
 $out['reads'] = count($GLOBALS['asked']);
-PHP);
+PHP
+	);
 
 	pg_assert_same(array('quantity' => 2, 'units' => array(2)), $run['back'][7], 'the void ticket names the guest who does not come');
 	pg_assert_same(array(1, 2), $run['back'][8]['units'], 'a line given back whole');
