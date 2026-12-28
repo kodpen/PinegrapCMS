@@ -29,7 +29,7 @@ priority: 6
 
 - AK10 (M) after AK6: first one writer and one ordered reader for a product's gallery rows, with no change of behaviour; then its schema step (a turn of its own), the picker's order and "Alt text", the alt wherever the address goes, the API's picture details beside `images`, the translation's owner type. Screen check.
 
-- AK11 (S) after all, by the architect: the lasting lines to `commerce/` and `designer/`, `product-attribute-several-options.md` closed with it, this plan deleted.
+- AK11 (S) after all, by the architect: the lasting lines to `commerce/` and `designer/`, this plan deleted.
 
 ## Who holds which?
 - Proposed by the architect, agreed or changed by the coordinators in the agent channel: the panel side (AK1, AK2, AK6, AK10) with one coordinator, the shop's pages (AK3, AK4, AK5, AK7, AK8) with another, AK9 with whoever has a place.

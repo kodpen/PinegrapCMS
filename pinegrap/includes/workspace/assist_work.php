@@ -225,7 +225,7 @@ function ws_assist_work_schedule($row, &$state, $job, $actor, $args)
     if (!empty($job['trial'])) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_trial.php');
 
-        return ws_assist_trial_held($job, 'propose_scheduled_action', $args);
+        return ws_assist_trial_held($job, 'propose_scheduled_action', $args, $state);
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
@@ -274,7 +274,7 @@ function ws_assist_work_post($row, &$state, $job, $actor, $args)
     if (!empty($job['trial'])) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_trial.php');
 
-        return ws_assist_trial_held($job, 'draft_post', $args);
+        return ws_assist_trial_held($job, 'draft_post', $args, $state);
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making.php');

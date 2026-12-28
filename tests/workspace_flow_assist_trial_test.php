@@ -99,9 +99,11 @@ function test_workspace_flow_assist_trial_one_guard_for_writing_tools()
 		if (in_array($name, array('draw_picture', 'draw_canvas', 'edit_canvas', 'draw_3d', 'write_document'), true)) {
 			pg_assert_contains('ws_assist_trial_held(', workspace_flow_assist_trial_test_source('ws_assist_making_run'), $name . ' is held where it is made');
 		} elseif (in_array($name, array('make_live_page', 'edit_live_page'), true)) {
-			pg_assert_contains('ws_assist_trial_held(', workspace_flow_assist_trial_test_source('ws_assist_live_run'), $name . ' is held where it is made');
+			pg_assert_contains('ws_assist_trial_held(', workspace_flow_assist_trial_test_source(($name === 'edit_live_page') ? 'ws_assist_live_edit' : 'ws_assist_live_run'), $name . ' is held where it is made');
 		} elseif (in_array($name, array('draft_post', 'propose_scheduled_action'), true)) {
 			pg_assert_contains('ws_assist_trial_held(', workspace_flow_assist_trial_test_source(($name === 'draft_post') ? 'ws_assist_work_post' : 'ws_assist_work_schedule'), $name . ' is held where it is made');
+		} elseif ($name === 'propose_bulk_change') {
+			pg_assert_contains('ws_assist_trial_held(', workspace_flow_assist_trial_test_source('ws_assist_bulk_run'), $name . ' is held where it is made');
 		} elseif ($kind === 'send') {
 			pg_assert_contains('ws_assist_trial_held(', workspace_flow_assist_trial_test_case($name), $name . ' is held at its own case');
 		}
@@ -259,6 +261,47 @@ function test_workspace_flow_assist_trial_rows()
 	pg_assert_contains('take it out of search', $rows[2]['text'], 'the question it would ask');
 	pg_assert_contains('No answer.', $rows[4]['text'], 'why it would fail');
 	pg_assert_same(1, ws_assist_trial_refused($lines), 'outside its permission');
+}
+
+// What a run would make is told: a row for each, the arrow of a change.
+function test_workspace_flow_assist_trial_says_what_it_would_make()
+{
+	// Every tool that is held for making or sending, but for a question and the notes.
+	foreach (ws_assist_trial_tool_kinds() as $name => $kind) {
+		pg_assert_same(($kind === 'send') && !in_array($name, array('ask_question', 'note_for_next_time', 'keeper_note'), true), ws_assist_trial_would($name, array()) !== null, $name);
+	}
+
+	pg_assert_same(array('thing' => 'page', 'name' => 'Order summary', 'changed' => 0), ws_assist_trial_would('make_live_page', array('html' => '<p>x</p>', 'name' => " Order\n summary ")));
+	pg_assert_same(120, mb_strlen(ws_assist_trial_would('write_document', array('title' => str_repeat('ü', 300)))['name']));
+	pg_assert_same('', ws_assist_trial_would('write_document', array('title' => array('x')))['name']);
+
+	$line = function ($name, $args, $item = 0) {
+		return array('kind' => 'would', 'item' => $item, 'values' => ws_assist_trial_would($name, $args));
+	};
+	$items = array(array('id' => 7, 'position' => 1, 'record_type' => 'page', 'record_id' => 5, 'title' => 'Winter care', 'status' => 'nothing', 'note' => ''));
+	$lines = array($line('make_live_page', array('name' => 'Order summary')), $line('propose_bulk_change', array('action' => 'update', 'records' => 9)), $line('draw_picture', array('name' => 'Cover'), 7));
+
+	// One job without a record, then a list's record.
+	$rows = ws_assist_trial_rows(array(), array(), array_slice($lines, 0, 2), 'strval');
+	pg_assert_same(array('ok', 'ok'), array_column($rows, 'state'));
+	pg_assert_contains('“Order summary”', $rows[0]['text']);
+	pg_assert_contains('9', $rows[1]['text']);
+	pg_assert_same(array(0, 0), array_column($rows, 'change'), 'no difference to open');
+
+	$rows = ws_assist_trial_rows($items, array(), array($lines[2]), 'strval');
+	pg_assert_same(array('Winter care', 'ok'), array($rows[0]['title'], $rows[0]['state']));
+	pg_assert_contains('“Cover”', $rows[0]['text']);
+	pg_assert_same(1, count($rows), 'on the record it is for alone');
+
+	// Who is not told the job's words reads what it is, not its name.
+	foreach (array(array('told' => false, 'sees' => array('page' => true)), array('told' => true, 'sees' => array())) as $reader) {
+		$rows = ws_assist_trial_rows($items, array(), array($lines[0]), 'strval', $reader + array('closed' => array()));
+		pg_assert_same(false, strpos($rows[1]['text'], 'Order summary'));
+	}
+
+	$read = workspace_flow_assist_trial_test_source('ws_assist_trial_read');
+	pg_assert_contains("(string) \$line['kind'] === 'would'", $read, 'it counts for the arrow');
+	pg_assert_same(false, strpos(json_encode(ws_assist_record_sentence(array('kind' => 'would', 'values' => $lines[0]['values']), array('place' => function () { return ''; }, 'title' => function () { return ''; })), JSON_UNESCAPED_UNICODE), 'Order summary'));
 }
 
 function test_workspace_flow_assist_trial_translation_texts_add_up()

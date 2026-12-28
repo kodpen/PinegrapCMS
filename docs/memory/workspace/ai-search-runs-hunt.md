@@ -18,6 +18,6 @@ description: Bug hunt of Pinegrap AI's search_messages, filtered search_records,
 - Waiting: DM inbox lines left out in SQL; each line's channel and its task's channel gated; note lines give only the note's lock name; a plan reminder says only that one came.
 
 ## What was left?
-- A recurring calendar event is still matched by its first date only (topic file says so).
+- Nothing open: a repeating calendar event, then matched by its first date only, is found by any of its dates since PR #22420 (`workspace-event-search-any-date.md`).
 
 Related: workspace-ai-search-messages.md, workspace-ai-flow-runs-waiting.md

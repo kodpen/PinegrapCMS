@@ -42,7 +42,9 @@ define("PG_FUNCTIONS_DIR", ' . var_export(dirname(__DIR__) . '/pinegrap', true) 
 // read in a checkout whose path is as long as CI's
 // (/home/runner/work/PinegrapCMS/PinegrapCMS): each file's compiled code holds
 // its path, and 38 letters more are 1 to 2 MB.
-// The first two have to leave a request its own 16 MB and 12 more under PHP's
+// The second has every widget file a drawn page can bring, a new one counted by
+// itself: all but the layouts the Page Design Studio offers.
+// The first three have to leave a request its own 16 MB and 12 more under PHP's
 // default; the others do not fit it, live by the raise
 // (pg_memory_limit_raise()) and may only not grow. The general job loads its
 // part of the Workspace; a tick with something due loads the whole module,
@@ -51,6 +53,7 @@ function pg_loads()
 {
 	return array(
 		"a visitor's page" => array(76, '128M', ''),
+		"a visitor's page with every widget kind" => array(86, '128M', 'foreach (glob(PG_FUNCTIONS_DIR . "/includes/fn/widgets_*.php") as $file) { if (!in_array(basename($file), array("widgets_gallery.php", "widgets_region_starters.php"), true)) { require_once($file); } }'),
 		'a panel screen' => array(81, '128M', 'require_once(PG_FUNCTIONS_DIR . "/includes/workspace/parts.php"); ws_part("dashboard");'),
 		'the general job, nothing due' => array(82, '256M', 'require_once(PG_FUNCTIONS_DIR . "/includes/workspace/parts.php"); ws_part("job");'),
 		'a Site API call' => array(136, '256M', 'define("PG_API_ENTRY", true); define("PG_INIT_LOADED", true); require_once(PG_FUNCTIONS_DIR . "/includes/api/bootstrap.php"); require_once(PG_FUNCTIONS_DIR . "/includes/workspace/api.php");'),

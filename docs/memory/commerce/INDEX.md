@@ -289,7 +289,7 @@
 - classic-store-pages-language.md: Classic store pages and checkout steps (cart, express order, receipt, order preview, shipping, billing) print every visitor text through lang(); {var:n} keys (PR #4472, #4795)
 - clothing-shop-exchanges-hunt.md: Bug hunt of a clothing shop's exchanges (2026-12-24): returns in several parcels that add up to the cent, names on a translated page, how long an exchange takes today, what was left
 - club-kit-order-hunt.md: Bug hunt of a club's shared kit order (2026-12-25, PR #20745): personalised shirts ordered one by one in a three-week window, made in one run and sent to one place; what was fixed, read clean, left
-- coffee-roaster-month-hunt.md: Bug hunt of a small coffee roaster's month (2026-12-25, #20530): grinds, subscriptions, cafés on account, a coffee that runs out, what each coffee brought in; fixed, clean, left [decision: decisions-made-product-363.md]
+- coffee-roaster-month-hunt.md: Bug hunt of a small coffee roaster's month (2026-12-25, #20530): grinds, subscriptions, cafés on account, a coffee that runs out, what each coffee brought in; fixed, clean, left [decision: decisions-made-product-363.md, decisions-made-product-417.md, decisions-made-schema-136.md, decisions-made-schema-138.md]
 - commission-list-affiliate-join.md: Commission and recurring profile lists join one contact per affiliate code (the oldest); the status totals read commissions alone
 - commission-list-hunt.md: Bug hunt of the Commissions and Recurring Commission Profiles lists, Edit Commission and the status save (2026-12-19): what was fixed, what read clean, what was left
 - commission-set-back-after-move.md: A commission paid before a move to another base currency and given another status later is converted once, by every move since, in pg_commission_status_save(); how its paid time is read
@@ -634,7 +634,7 @@
 - month-figures-hunt.md: Bug hunt of one month closed by a shop owner (2026-12-23): which places give the month's orders, revenue, tax and refunds, which orders and which day each counts, and why two places may differ [decision: here]
 - monthly-box-year-hunt.md: Bug hunt of a box renewed every month for a year (2026-12-23): what a renewal order tells the people who pack it, and when a price change is told to a box with a number of payments
 - museum-hunt.md: Bug hunt of a month of a museum (#20209): tickets by the half hour, members, a school group, the door, the shop, an exhibition; which ways Pinegrap offers, what was fixed, read clean and left
-- music-school-hunt.md: Bug hunt of a music school's year (2026-12-25, #20569): a series whose first date is removed, a fixed number of monthly payments nobody was told of; what read clean, what was left
+- music-school-hunt.md: Bug hunt of a music school's year (2026-12-25, #20569): a series whose first date is removed, a fixed number of monthly payments nobody was told of; what read clean, what was left [decision: decisions-made-schema-136.md]
 - my-account-cancelled-orders.md: Every way My Account is drawn lists the cancelled orders with their link (#20633): built-in and generated layouts, the block under a site's own layout file, the widget, the converter [decision: decisions-made-product-367.md]
 - my-account-hunt.md: Bug hunt of My Account and the address book as a member sees them (2026-12-15): the two faults fixed, what read clean, what was left
 - my-account-lists-newest.md: My Account's orders and tickets list the newest 50, subscriptions the newest 50 that are over, and say when there are more: sentences, values, flags, the note of a page saved before
@@ -772,7 +772,7 @@
 - order-line-proofs-reminder.md: The reminder of a proof the buyer has not answered: when the general job sends it, how many a run, what it never sends for, and the card "Proofs" of Site Settings with its two numbers
 - order-line-proofs-storefront.md: Proofs of a buyer's own order over the storefront API: items[].proof of the order's answer, the file's bytes, approving or asking for changes, whose orders, the refusals, the cost
 - order-line-proofs-widget.md: The proofs card of the designed order page: the list order.proofs, its tokens and flag, who sees it, and how a shop with a saved design adds it from the palette
-- order-line-proofs.md: Proofs of order lines, start here: a proof per line with versions, the buyer's answer by a signed link, an order that waits, the reminder; which file holds what, PF1 to PF4 with PRs, left out [decision: decisions-made-product-341.md, decisions-made-product-383.md, decisions-made-schema-115.md]
+- order-line-proofs.md: Proofs of order lines, start here: a proof per line with versions, the buyer's answer by a signed link, an order that waits, the reminder; which file holds what, PF1 to PF4 with PRs, left out [decision: decisions-made-product-341.md, decisions-made-product-383.md, decisions-made-product-416.md, decisions-made-schema-115.md]
 - order-line-tax-reason.md: order_items.tax_reason, the short code that says why an order line was sold without tax: the codes, their order, who writes it, why an empty one says nothing [decision: here]
 - order-list-product-filter.md: All Orders' exact product filter (product_id=) beside the Product Name search; what Edit Product's Performance card links open (#13145)
 - order-long-words.md: A long product code, answer or address without a space breaks inside its cell on View Order, the receipt page, My Account's order and the receipt e-mail (PR #18537)
@@ -976,7 +976,7 @@
 - pdf-merge-hunt.md: Bug hunt of the PDF merger behind Print Labels (2026-12-06): three faults fixed (nested keys read as a dictionary's own, /Kids as a reference, tree nodes without /Type), what read clean, what was left
 - pdf-merge.md: The PDF merger behind Print Labels (pg_pdf_merge): how it reads objects, object streams and the page tree, what it copies onto each page, what it leaves out
 - personalised-goods-hunt.md: Bug hunt of a shop that sells personalised goods (#19077, 2026-12-23): the text or picture of each piece from the cart to the prints and the orders CSV; fixed, read clean, left
-- pet-shop-hunt.md: Hunt of a pet shop's year (2026-12-25, #20673) - a renewal's recipient, recurring charges by the line sold; what read clean, what was left
+- pet-shop-hunt.md: Hunt of a pet shop's year (2026-12-25, #20673) - a renewal's recipient, recurring charges by the line sold; what read clean, what was left [decision: decisions-made-schema-136.md]
 - phone-customer-hunt.md: Bug hunt of a customer without an e-mail address who shops by phone (2026-12-23): search by number, shipment notice, MailChimp; what read clean, what is left
 - phone-number-that-can-exist.md: Which phone number the checkout, the address book, My Account's profile and the storefront API take (4 to 15 digits, the usual marks, an extension), who checks it, and what an old bad number does [decision: here]
 - phone-order-hunt.md: Bug hunt of an order taken on the phone (2026-12-25, #20728): staff acting as the caller; consent, site log and session faults fixed, what read clean, what was left
@@ -1274,7 +1274,7 @@
 - shop-off-renewals-wait.md: Commerce switched off: renewals wait (a passed date moves on, nothing missed is charged), the counter sale closes without the ERP, a marketplace gets no stock and its orders are named to staff [decision: decisions-made-product-367.md]
 - shop-off-what-is-owed.md: Commerce switched off: Subscriptions, Returns, a customer's old orders and return requests, refund reminders, parcel tracking and store credit stay open while they hold something (pg_shop_part_open()) [decision: decisions-made-product-367.md]
 - shop-opened-on-old-site-hunt.md: Bug hunt of a two-year-old company site that starts to sell (#19040): first shipping zone, no tax zone, set-up card, Create Page; what read clean, what was left [decision: decisions-made-product-325.md]
-- shop-own-tax-rate.md: The shop's own tax rate with no buyer known: its country's zone, else the EU list; who reads it, who stays on the zone, the one marketplace price send, the Tax Zone tile (#19976)
+- shop-own-tax-rate.md: The shop's own tax rate with no buyer known: its country's zone, else the EU list; who reads it, who stays on the zone, the one marketplace price send, the Tax Zone tile (#19976) [decision: decisions-made-product-416.md]
 - shop-paid-at-the-door-hunt.md: Bug hunt (2026-12-24, #19390) of a shop paid at the door: returned parcel, half taken order, tracking number search, Payment Received's question; what read clean, what was left
 - shop-prs-trial-mysql8-orders.md: Trial on MySQL 8.0.46, part three (2026-12-26): Orders list, counts, To ship and Profitability over a million orders against plain SQL; what was mended, what was not tried
 - shop-prs-trial-mysql8-payments.md: Trial before the 2026.11.0 release, MySQL 8.0.46, part two (2026-12-26): five starter checkout layouts with a pretend PayPal, on-account payment, refused renewals
@@ -1283,6 +1283,7 @@
 - shop-return-shipping-payer.md: Who pays for sending returned goods back: one function (country, day asked, reason), the shop's fault, countries whose law decides, where the buyer reads it, OrderReturn.return_shipping_paid_by [decision: here]
 - shop-screens-keyboard-hunt.md: Bug hunt of the shop's panel screens by keyboard alone (2026-12-22, #17890): orders, returns, products, offers, gift cards, contacts; what was fixed, what is clean, what was left
 - shop-search-name-first.md: The order of the shop's own search (Catalog widget, classic catalog page): the typed text in the name comes before the text elsewhere; which name is read, what wins over it
+- shop-search-translated-page.md: Catalog widget search on a page served in another language: it finds the words the page shows, beside the source's words and codes; which texts, out of date translations, cost
 - short-link-binned-destination.md: A short link whose page or file is in the Recycle Bin (list, CSV, redirect), and a name held by a short link in the bin (the form's message)
 - short-link-designed-product-page.md: Which pages a short link to a product or product group may open (old catalog types, designed pages with the Catalog or Catalog Detail widget), the save check, the note when none fits
 - short-link-list-paging.md: The Short Links list is read by the server 100 rows at a time (list_table_rows): its source, what the search finds in SQL, how each column sorts, what still covers every link
@@ -1513,7 +1514,7 @@
 - wishlist-hunt.md: Bug hunt of the wishlist (Favourites page, hearts, endpoint) on 2026-12-11, PR #15071: what was opened on a sandbox, what read clean, the open-amount donation left as issue #15076
 - wishlist.md: Favourites core (includes/fn/wishlist.php, wishlist.php): owner model, the pg_wishlist cookie, lazy merge at sign-in, the toggle and state endpoint, rate limit, trim, privacy export
 - withdrawal-links.md: Where the link "Withdraw from contract here" stands by itself (order page, mails, Track Your Shipment, template footers), and the line "No right of withdrawal"
-- withdrawal-online.md: Online withdrawal from a contract, start here: the function EU law asks of a shop since 19 June 2026, behind a switch that starts off; which file holds what, WD1 to WD5 with PRs, left out [decision: decisions-made-product-341.md, decisions-made-product-378.md, decisions-made-product-379.md]
+- withdrawal-online.md: Online withdrawal from a contract, start here: the function EU law asks of a shop since 19 June 2026, behind a switch that starts off; which file holds what, WD1 to WD5 with PRs, left out [decision: decisions-made-product-341.md, decisions-made-product-378.md, decisions-made-product-379.md, decisions-made-product-416.md]
 - withdrawal-page-shop-off.md: withdraw.php while Commerce is switched off: it answers as long as an order placed before can still be withdrawn from; what is asked, how the answer is kept and what ends it [decision: here]
 - withdrawal-page.md: withdraw.php, the public page to withdraw from an order: its three doors, two steps and receipt, the receipt mail and its retries, the switch in Site Settings, what holds when it is off
 - withdrawal-panel.md: A buyer's online statement of withdrawal in the panel: the Withdrawals tab of the Returns screen, one statement's screen, its moves, who is told, the reminders, what two people at once leave

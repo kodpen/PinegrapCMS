@@ -371,19 +371,19 @@ function erp_openings_row($account, $typed, $error, $base, $hint)
                             <div class="row g-3 align-items-center">
                                 <div class="col-12 md:col text-break"><a class="pg-link-body-emphasis" href="edit_erp_account.php?id=' . $id . '">' . h($title) . '</a>'
         . ((trim((string) $account['tax_number']) !== '') ? '<div class="pg-text-meta">' . h($account['tax_number']) . '</div>' : '') . '</div>
-                                <div class="col-5 md:col-3">
+                                <div class="col-12 sm:col-5 md:col-3">
                                     <select class="form-control" name="openings[' . $id . '][side]" aria-label="' . h(lang(array('string' => 'Who owes: {var:1}', 'vars' => $title))) . '">
                                         <option value="debit"' . (($side !== 'credit') ? ' selected' : '') . '>' . lang('owes you') . '</option>
                                         <option value="credit"' . (($side === 'credit') ? ' selected' : '') . '>' . lang('you owe') . '</option>
                                     </select>
                                 </div>
-                                <div class="col-7 md:col-3">
+                                <div class="col-12 sm:col-7 md:col-3">
                                     <label class="form-control form-adorn form-adorn-end' . $amount['class'] . '">
                                         <span class="form-adorn-text" aria-hidden="true">' . h(($currency !== '') ? $currency : $base) . '</span>
                                         <input type="text" class="form-ghost text-end" name="openings[' . $id . '][amount]" value="' . h($typed['amount'] ?? '') . '" maxlength="' . erp_account_amount_box_width() . '" inputmode="decimal" autocomplete="off" aria-label="' . h(lang(array('string' => 'Amount: {var:1}', 'vars' => $title))) . '"' . $amount['attributes'] . ' />
                                     </label>
                                 </div>' . ($foreign ? '
-                                <div class="col-7 offset-5 md:col-3 md:offset-9">
+                                <div class="col-12 sm:col-7 sm:offset-5 md:col-3 md:offset-9">
                                     <label class="form-control form-adorn' . $rate['class'] . '">
                                         <span class="form-adorn-text" aria-hidden="true">' . lang('Rate') . '</span>
                                         <input type="text" class="form-ghost text-end" name="openings[' . $id . '][rate]" value="' . h($typed['rate'] ?? '') . '" maxlength="20" inputmode="decimal" autocomplete="off" placeholder="' . h($hint) . '" aria-label="' . h(lang(array('string' => 'Exchange rate: {var:1}', 'vars' => $title))) . '"' . $rate['attributes'] . ' />

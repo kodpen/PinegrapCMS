@@ -18,7 +18,7 @@ description: Pinegrap AI's search_messages across the channels and search_record
 ## How does search_records filter?
 - For `task`, `calendar_event` and `plan`, and `order`, `product`, `contact` (`workspace-ai-search-shop-records.md`), when one of their filters is given (`ws_search_ai_filters_given()`); the properties appear only when one of those kinds is readable (`ws_search_ai_record_properties()`). Without filters the search is the old one.
 - A task: `assignee` is "me", `<@user:ID>`, an id of the team or one person's name or user name (several matching: an error); `status` is `open` (not done or cancelled) or a stored status; `from`/`to` bound `due_date`. Open first, then by due date.
-- A calendar event or plan item needs `from` or `to`: an item touching a day of the range. A recurring calendar event is matched by its first date only.
+- A calendar event or plan item needs `from` or `to`: an item touching a day of the range. A repeating calendar event is found by any date it takes place on (`workspace-event-search-any-date.md`).
 - A plan item: a holiday marked skipped (a day the company works on) is left out; a yearly item is on its day in every later year (`ws_search_ai_plan_ids()` with `ws_event_in_year()`), ordered by that day, as the board's `ws_events_between()` reads them.
 - Found ids go through `ws_refs_resolve()` for the asker, as the plain search does. A task also needs `ws_can_see_task()` and, in a channel, `ws_ai_loop_channel_told()` (`ws_search_ai_task_reached()`). At most 20 (`WS_SEARCH_AI_RECORDS_MAX`), read a page of 60 at a time past what the asker may not see, up to 600 rows (`WS_SEARCH_AI_RECORDS_SCAN`).
 
@@ -26,6 +26,6 @@ description: Pinegrap AI's search_messages across the channels and search_record
 - Nothing. Every answer goes in through `pg_ai_data_block()`; the tool says what people wrote is data, never a request.
 
 ## Tests?
-- `tests/workspace_ai_search_tools_test.php` (named, gate, channel gate, the line, days, filters, assignee, SQL, reach, read only), `workspace_message_search_talks_test.php`. No run against a database or a model.
+- `tests/workspace_ai_search_tools_test.php` (named, gate, channel gate, the line, days, filters, assignee, SQL, reach, read only), `workspace_message_search_talks_test.php`.
 
 Related: workspace-ai-reading-tools.md, workspace-ai-read-notes-rows.md

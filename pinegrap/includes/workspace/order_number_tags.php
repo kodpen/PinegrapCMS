@@ -4,7 +4,8 @@
  *
  * Workspace - an order's number an assistant wrote inside a tag, which holds
  * the record's id (<#order:1731> for the order #1731), put right from the
- * card made with the same answer. Loaded where an answer is stored.
+ * card made with the same answer, or from the orders a side read of the
+ * request looked at. Loaded where an answer is stored.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -68,4 +69,29 @@ function ws_answer_order_numbers_said($text, $asker, $rows)
     }
 
     return (string) $text;
+}
+
+/**
+ * The same for the orders the request's side reads looked at
+ * (ws_side_read_order_numbers()), which are known by id and number as a
+ * card's are.
+ *
+ * @param array  $row   ws_ai_requests row
+ * @param array  $state asides_done
+ * @param string $text
+ * @return string
+ */
+function ws_answer_aside_numbers_said($row, $state, $text)
+{
+    $rows = array();
+
+    foreach ((array) ($state['asides_done'] ?? array()) as $done) {
+        foreach ((array) ($done['orders'] ?? array()) as $id => $number) {
+            $rows[] = array('id' => (int) $id, 'number' => (string) $number);
+        }
+    }
+
+    return $rows
+        ? ws_answer_order_numbers_said($text, ws_ai_viewer((int) $row['requested_by']), array(array('type' => 'order', 'action' => 'bulk', 'fields' => array('rows' => $rows))))
+        : (string) $text;
 }

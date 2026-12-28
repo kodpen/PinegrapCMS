@@ -238,6 +238,9 @@ function ws_assist_card_stop_reason($log, $name = '')
 
         case 'paused':
             return lang('The Site keeper was paused.');
+
+        case 'duty_held':
+            return lang('A person paused this duty.');
     }
 
     return lang('The job ended before its list did.');
@@ -401,12 +404,18 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
 
             $row = ws_assist_card_change_row($state, $title, $type, $change, $entry, $seen);
 
+            // Many records at once say how many, and how far it is.
+            if ((($entry['action'] ?? '') === 'bulk') && $seen) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_bulk.php');
+                $row['line'] .= (((string) $row['line'] !== '') ? ' · ' : '') . ws_assist_bulk_line($entry);
+            }
+
             // One still to be made is named as "See the difference" names it,
             // by its Product ID, title or first answer: it has no record yet.
             $by = $seen ? (array('product_new' => 'name', 'page_new' => 'title', 'record_new' => 'answers', 'task_note' => 'text')[$type] ?? '') : '';
 
             // Another without a record is named by its own words: a task by its
-            // title, a note by its text.
+            // title, a note by its text, many records by what is done to them.
             if ($seen && ((int) $item['record_id'] === 0) && ((string) ($entry['record_label'] ?? '') !== '')) {
                 $row['title'] = (string) $entry['record_label'];
             }
@@ -1074,7 +1083,7 @@ function ws_assist_cards_map($viewer, $ids, $changes)
     if ($holders) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture_card.php');
         $pictures = array_map('ws_assist_picture_row_html', ws_assist_picture_sides($viewer, (array) db_items("SELECT id, assist_job_id, record_type, record_id, action, fields
-            FROM ws_ai_changes WHERE id IN (" . implode(',', $holders) . ")")));
+            FROM ws_ai_changes WHERE action <> 'bulk' AND id IN (" . implode(',', $holders) . ")")));
     }
 
     foreach ($jobs as $job) {

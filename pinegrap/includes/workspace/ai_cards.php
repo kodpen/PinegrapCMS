@@ -378,7 +378,8 @@ function ws_ai_card_talk_of($row)
  * A card as this request may read it: one asked in a channel, whose members
  * read the answer, is not given what stays in the asker's talk
  * (assistant_talk_kept.php), as if there were none; that is asked of the
- * whole card, the contact values are left out after it.
+ * whole card, the contact values are left out after it, and the key
+ * values_left_out says that some were (ws_contact_values_read()).
  *
  * @param array  $row     the request
  * @param array  $asker
@@ -401,7 +402,13 @@ function ws_ai_card_read_for($row, $asker, $channel, $handle)
 
     $card = ws_talk_kept_card_read($asker, $channel, $handle);
 
-    return ($card && $others) ? ws_ai_card_read($asker, $channel, $handle, true) : $card;
+    if (!$card || !$others) {
+        return $card;
+    }
+
+    $told = ws_ai_card_read($asker, $channel, $handle, true);
+
+    return ($told && ($told !== $card)) ? $told + array('values_left_out' => true) : $told;
 }
 
 /**
@@ -578,15 +585,24 @@ function ws_ai_card_tool_run($row, $asker, $args)
     }
 
     $card = ws_ai_card_read_for($row, $asker, $channel, (string) $args['handle']);
+
+    if (!$card) {
+        return $none;
+    }
+
+    $left_out = !empty($card['values_left_out']);
+    unset($card['values_left_out']);
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values.php');
 
     // Before it is cut into parts: a value may stand on both sides of a cut.
-    if ($card && ws_contact_values_guest($row)) {
+    if (ws_contact_values_guest($row)) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values_reads.php');
+        $whole = $card;
         $card = ws_contact_values_past($card);
+        $left_out = $left_out || ($card !== $whole);
     }
 
-    return $card ? ws_ai_card_answer($card, is_numeric($args['from'] ?? null) ? (int) $args['from'] : 0) : $none;
+    return ws_ai_card_answer($card, is_numeric($args['from'] ?? null) ? (int) $args['from'] : 0) + ($left_out ? array('values_left_out' => true) : array());
 }
 
 /**
