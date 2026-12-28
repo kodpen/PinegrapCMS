@@ -168,10 +168,13 @@ function test_page_messages_shown_page_is_never_kept()
 	pg_assert_true($free['cacheable'], 'the same page without messages is kept: ' . $free['reason']);
 
 	page_messages_shown_test_with(array('note' => array(0 => array('notices' => array('Hello')))), function () use ($request) {
-		pg_page_cache_personal_forget('messages');
+		// The first reason names the answer; another test may have given one.
+		$reasons = &pg_page_cache_personal_reasons();
+		$kept = $reasons;
+		$reasons = array();
 		pg_messages_shown_note('note', 0, $_SESSION['software']['liveforms']['note'][0]);
 		$answer = pg_page_cache_decide(array('personal' => pg_page_cache_personal()) + $request);
-		pg_page_cache_personal_forget('messages');
+		$reasons = $kept;
 		pg_assert_same(array('cacheable' => false, 'reason' => 'personal_messages'), $answer);
 	});
 
