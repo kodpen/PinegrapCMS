@@ -1239,6 +1239,74 @@ function pg_cron_dispatch_names($enabled, $stored)
 }
 
 /**
+ * The stored job list with a feature's job added, null when there is nothing
+ * to write: the job is in it, or the feature was on before, so a job missing
+ * from the list is one a person switched off. Pure.
+ *
+ * @param string $stored job_dispatch, comma separated
+ * @param string $job
+ * @param bool   $was_on the feature was on before this save
+ * @return string|null
+ */
+function pg_cron_list_with_job($stored, $job, $was_on)
+{
+    $list = pg_cron_dispatch_names(true, $stored);
+
+    if ($was_on || in_array($job, $list, true)) {
+        return null;
+    }
+
+    $list[] = $job;
+
+    return implode(',', $list);
+}
+
+/**
+ * Adds a feature's job to the ones the general job runs when the feature is
+ * switched on. A site that schedules each job on its own keeps its own
+ * schedule, and a job switched off under Scheduled jobs stays off while its
+ * feature stays on. Every switch that brings a job goes through here. The
+ * list is read as it is now: one save may switch two features on.
+ *
+ * @param string $job    a name of pg_cron_jobs()
+ * @param bool   $was_on the feature was on before this save
+ * @return bool the job is (now) in the list
+ */
+function pg_cron_job_join($job, $was_on)
+{
+    if (!pg_schema_has('config', 'job_dispatch')) {
+        return false;
+    }
+
+    $row = db_item("SELECT job_dispatch_enabled, job_dispatch FROM config LIMIT 1");
+
+    if (!is_array($row) || ((int) ($row['job_dispatch_enabled'] ?? 0) !== 1)) {
+        return false;
+    }
+
+    $list = pg_cron_list_with_job((string) $row['job_dispatch'], $job, $was_on);
+
+    if ($list === null) {
+        return in_array($job, pg_cron_dispatch_names(true, (string) $row['job_dispatch']), true);
+    }
+
+    return db("UPDATE config SET job_dispatch = '" . e($list) . "'") !== false;
+}
+
+/**
+ * Whether a scheduled job has run on this site.
+ *
+ * @param string $job a name of pg_cron_jobs()
+ * @return bool
+ */
+function pg_cron_job_ran($job)
+{
+    $runs = pg_cron_last_runs();
+
+    return is_array($runs) && !empty($runs[$job]);
+}
+
+/**
  * Jobs that took the place of another: old name => new name. The maintenance
  * scan runs the Security Scan on its own schedule. Pure.
  *
