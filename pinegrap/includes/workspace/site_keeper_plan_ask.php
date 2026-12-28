@@ -310,7 +310,7 @@ function ws_keeper_plan_cut_new($allowed, $plan, $holder)
  * of the same key, gets a random one, so that the key of a duty that was
  * removed never names another.
  *
- * @param mixed $duties key, text, ready
+ * @param mixed $duties key, text, ready; sources and pictures (addresses) of the duty that follows them
  * @return array[]
  */
 function ws_keeper_duties_input($duties)
@@ -331,6 +331,12 @@ function ws_keeper_duties_input($duties)
         }
 
         $out[$key] = array('key' => $key, 'text' => $text, 'ready' => ws_scheduled_draft_line(is_array($duty) ? ($duty['ready'] ?? '') : '', 32));
+
+        // The addresses to follow are the person's own list, not read out of the text.
+        if ($out[$key]['ready'] === WS_KEEPER_NEWS) {
+            $out[$key]['sources'] = ws_assist_outside_web_normalize($duty['sources'] ?? null);
+            $out[$key]['pictures'] = array_values(array_intersect($out[$key]['sources'], ws_assist_outside_web_normalize($duty['pictures'] ?? null)));
+        }
     }
 
     return array_values($out);
@@ -383,7 +389,7 @@ function ws_keeper_ask_messages($duties, $lists, $language)
     $asked = array();
 
     foreach (array_values($duties) as $at => $duty) {
-        $asked[] = array('duty' => $at + 1, 'text' => $duty['text']);
+        $asked[] = array('duty' => $at + 1, 'text' => $duty['text']) + (isset($duty['sources']) ? array('sources' => $duty['sources']) : array());
     }
 
     $lines = array(

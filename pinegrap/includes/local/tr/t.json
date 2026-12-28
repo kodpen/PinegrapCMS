@@ -9962,6 +9962,7 @@
     "The rules take this price below zero, so it is 0.": "Kurallar bu fiyatı sıfırın altına düşürüyor; fiyat 0 olarak yazılır.",
     "The rules we all keep": "Hepimizin uyduğu kurallar",
     "The rules were moved into <strong>{var}</strong>": "Kurallar <strong>{var}</strong> dosyasına aktarıldı",
+    "The run before is still at work.": "Önceki çalışma hâlâ sürüyor.",
     "The run chosen gave no value for the count.": "Seçilen çalıştırma sayı için bir değer vermedi.",
     "The run chosen gave no value for the list.": "Seçilen çalıştırma liste için bir değer vermedi.",
     "The run could not be read just now; it will be tried again shortly.": "Çalıştırma şu an okunamadı; birazdan yeniden denenecek.",

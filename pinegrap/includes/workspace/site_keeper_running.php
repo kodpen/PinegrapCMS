@@ -25,6 +25,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_permission.php'
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allowance.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_ready.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_news.php');
 
 /**
  * The screen of a keeper that is allowed something.
@@ -238,6 +239,10 @@ function ws_keeper_duty_row_html($viewer, $duty, $last, $week, $paused, $next, $
     if ($week && (($week['runs'] > 0) || ($week['waits'] > 0))) {
         $lines[] = lang(array('string' => 'In 7 days: {var:1} run{suffix:1}, {var:2} change{suffix:2}, {var:3} waiting for you', 'vars' => array($week['runs'], $week['changes'], $week['waits']),
             'suffix' => array(($week['runs'] === 1) ? '' : 's', ($week['changes'] === 1) ? '' : 's')));
+    }
+
+    if ($duty['can'] && ($duty['ready'] === WS_KEEPER_NEWS)) {
+        $lines = array_merge($lines, ws_keeper_news_said(ws_keeper_news_kept(pg_config_text(WS_KEEPER_NEWS_ROW . $duty['key'])), $duty['web'], $now));
     }
 
     if (!$duty['can']) {
