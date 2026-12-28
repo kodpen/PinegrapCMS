@@ -814,6 +814,25 @@ function test_vendor_update_package_not_given()
 	pg_assert_same(false, pg_vendor_update_security_event('package_unavailable'), 'not a security event');
 }
 
+// A server without the ZipArchive extension is told before the download:
+// afterwards the package would read as one of another version.
+function test_vendor_update_server_without_zip_is_told_first()
+{
+	pg_assert_same('', pg_vendor_update_server_error(true));
+	pg_assert_contains('ZipArchive', pg_vendor_update_server_error(false));
+	pg_assert_same(pg_vendor_update_server_error(class_exists('ZipArchive')), pg_vendor_update_server_error());
+
+	$panel = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/software.php');
+	$check = strpos($panel, 'pg_vendor_update_server_error()');
+
+	pg_assert_true($check !== false && $check < strpos($panel, '$server = pg_update_server_version($repair'), 'asked in the check step, before the update server');
+
+	$assistant = (string) file_get_contents(dirname(PG_FUNCTIONS_DIR) . '/download_assistant.php');
+	$check = strpos($assistant, "class_exists('ZipArchive')");
+
+	pg_assert_true($check !== false && $check < strpos($assistant, '$signature = da_signature_state('), 'the Download Assistant asks before it downloads');
+}
+
 // A server whose OpenSSL lacks the curve: the message says what helps.
 function test_vendor_update_unverifiable_says_what_to_do()
 {

@@ -1863,6 +1863,11 @@ if (($action === 'install') || ($action === 'update')) {
         da_message(da_t('The web server cannot write to this folder: {var:1}. Give the web server\'s user write permission on it and run it again.', array($root)));
     }
 
+    // Asked here too, not once the package has arrived.
+    if (!class_exists('ZipArchive')) {
+        da_message(da_t('The ZipArchive extension is not available on this server.'));
+    }
+
     $software_file = ($action === 'install') ? 'pinegrap_software.zip' : 'pinegrap_software_update.zip';
 
     // Pressed again after a pause: it goes on where it stopped.
@@ -1964,10 +1969,6 @@ if (($action === 'install') || ($action === 'update')) {
             da_remove_package($package);
             da_message(da_signature_message($package_error, $signature['version'], $version));
         }
-    }
-
-    if (!class_exists('ZipArchive')) {
-        da_message(da_t('The ZipArchive extension is not available on this server.'));
     }
 
     $zip = new ZipArchive();

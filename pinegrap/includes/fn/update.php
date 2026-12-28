@@ -4304,6 +4304,22 @@ function pg_vendor_update_steps($pin, $site, $keys, $observed, $from = 'signatur
 }
 
 /**
+ * What stops an update or a repair on this server whatever the update server
+ * offers, '' for nothing: a package cannot be opened without the ZipArchive
+ * extension, which the later checks would tell as a package that holds
+ * another version.
+ *
+ * @param bool|null $has_zip class_exists('ZipArchive') when null
+ * @return string
+ */
+function pg_vendor_update_server_error($has_zip = null)
+{
+    $has_zip = ($has_zip === null) ? class_exists('ZipArchive') : $has_zip;
+
+    return $has_zip ? '' : lang('The ZipArchive extension is not available on this server.');
+}
+
+/**
  * Whether a refusal is a security event, logged as one: a complete answer
  * that is not the release the check step pinned. A server that cannot verify
  * and a site already at the version are not.
