@@ -134,3 +134,19 @@ function test_flow_ready_hunt_no_text_prints_a_stored_code()
 
 	pg_assert_true($looked > 20);
 }
+
+// A volunteer shift may have no place: "Place: " with nothing after it in the
+// volunteer's e-mail, and a sentence that ends in a comma.
+function test_flow_ready_hunt_no_hole_where_a_shift_has_no_place()
+{
+	$texts = array('shift_open' => flow_ready_hunt_test_texts(flow_ways_test_boxes(flow_ways_test_marked()['shift_open'])));
+
+	foreach (array('shift_short', 'shift_taken') as $key) {
+		$texts[$key] = flow_ready_hunt_test_texts(flow_ready_hunt_test_recipe($key)['steps']);
+	}
+
+	foreach ($texts as $key => $text) {
+		pg_assert_same(0, preg_match('/\{\{trigger\.place\}\}/', $text), $key);
+		pg_assert_contains('{{trigger.place|', $text, $key);
+	}
+}

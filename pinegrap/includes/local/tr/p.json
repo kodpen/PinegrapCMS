@@ -1967,6 +1967,7 @@
     "Place {var:1} of {var:2}": "Sıra {var:1} / {var:2}",
     "Place: not given": "Yer: belirtilmedi",
     "Place: {{trigger.place_name|–}}": "Yer: {{trigger.place_name|–}}",
+    "Place: {{trigger.place|not set yet}}": "Yer: {{trigger.place|henüz belli değil}}",
     "Place: {{trigger.place}}": "Yer: {{trigger.place}}",
     "Placed": "İşe yerleşti",
     "Placed a 3D drawing": "3D çizimi yerleştirdi",

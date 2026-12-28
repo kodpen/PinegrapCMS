@@ -575,9 +575,9 @@ function ws_flow_templates_ways($fill, $days)
         'help' => lang('A volunteer shift nobody took is asked about in the channel. Approve the request once somebody takes it; without that in a day, a task to fill it opens.'),
         'boxes' => array(
             'start' => $on('shift.unfilled'),
-            'ask'   => $ask(lang('Who takes the shift {{trigger.programme}}?'), lang('{{trigger.start_at}}, {{trigger.place}}. Places still free: {{trigger.needed}}. Approve this once somebody has taken it.'), 24),
+            'ask'   => $ask(lang('Who takes the shift {{trigger.programme}}?'), lang('{{trigger.start_at}}, {{trigger.place|no place set yet}}. Places still free: {{trigger.needed}}. Approve this once somebody has taken it.'), 24),
             'taken' => $end,
-            'fill'  => $task(lang('Fill the shift {{trigger.programme}}'), lang('Nobody took it in a day.') . "\n" . lang('{{trigger.start_at}}, {{trigger.place}}. Places still free: {{trigger.needed}}.'), 1, 'high'),
+            'fill'  => $task(lang('Fill the shift {{trigger.programme}}'), lang('Nobody took it in a day.') . "\n" . lang('{{trigger.start_at}}, {{trigger.place|no place set yet}}. Places still free: {{trigger.needed}}.'), 1, 'high'),
         ),
         'edges' => array(array('start', 'ask', 'next'), array('ask', 'taken', 'approved'), array('ask', 'fill', 'rejected'), array('ask', 'fill', 'expired'), array('ask', 'taken', 'withdrawn')));
 
