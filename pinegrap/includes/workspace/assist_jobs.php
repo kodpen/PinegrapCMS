@@ -214,8 +214,9 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
 
     // A page's draft of this duty, of an earlier run too while nobody touched
     // it, counts by where it will stand.
-    if ($duty && ($type === 'page_publish') && ($action === 'update') && (ws_assist_pn_own_draft($job, $id) || ws_keeper_after_web_draft($job, $id))) {
-        $facts = array('inside' => ws_keeper_after_web_inside($duty, $id), 'may_publish' => $facts['may_publish'] || !empty($config['publish'])) + $facts;
+    if ($duty && ($type === 'page_publish') && !empty($config['publish']) && (!$facts['inside'] || !$facts['may_publish'])
+        && ($facts['may_publish'] || ws_keeper_after_web_draft($job, $id))) {
+        $facts = array('inside' => ws_keeper_after_web_inside($duty, $id), 'may_publish' => true) + $facts;
     }
 
     $allowed = $keeper ? ws_keeper_gate_allows($duty, $type, $action, array_map('strval', (array) $fields), $area, $types) : '';
