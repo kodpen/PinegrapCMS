@@ -4350,6 +4350,9 @@ function pg_design_ai_request_present($row, $viewer_id = 0, $line = null)
     }
 
     $status = (string) $row['status'];
+    // Loads the Workspace, which knows whether the cards are stored: nothing
+    // before this did for a request found answered.
+    $reader = pg_design_ai_tab_viewer(array('id' => (int) $viewer_id));
 
     // Closed, its cards still being stored: an open tab reads it once they are.
     if (($status === 'answered') && ((int) $row['channel_id'] > 0) && function_exists('ws_talk_job_settling') && ws_talk_job_settling(ws_talk_work_file((int) $row['id']))) {
@@ -4360,7 +4363,6 @@ function pg_design_ai_request_present($row, $viewer_id = 0, $line = null)
     $records = in_array($status, array('answered', 'failed'), true) ? pg_design_ai_tab_records($row, $viewer_id, $line) : null;
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/fail_words.php');
-    $reader = pg_design_ai_tab_viewer(array('id' => (int) $viewer_id));
 
     return array_merge(array(
         'id'           => (int) $row['id'],
