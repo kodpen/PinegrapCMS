@@ -28,7 +28,7 @@ description: The words of a job's picture in the site's other languages (words_i
 - A channel's cards load `assist_picture_card.php` and nothing of this file: a function the card calls lives in the card's file, or the whole channel answers 500. A script that had loaded both did not show it.
 
 ## What was tried?
-- Sandbox, PHP 8.3 with Imagick, German and French, the 3D service's stand-in (confirmed 1, 2026-12-28): a plain and a 3D cover, a new record published, each language's page with its own cover, Undo. Not tried: a real model, words inside drawn SVG art (they are art, no text layer).
+- Sandbox, PHP 8.3 with Imagick, German and French, the 3D service's stand-in (confirmed 1, 2026-12-28): a plain and a 3D cover, a new record published, each language's page with its own cover, Undo; the second check's text held the words as drawn, in German and in French, for the new record and for its publication. Not tried: a real model, words inside drawn SVG art (they are art, no text layer).
 
 Tests: `tests/workspace_assist_picture_languages_test.php`.
 Related: docs/memory/workspace/job-post-with-cover.md, docs/memory/workspace/workspace-flows-assist-picture.md, docs/memory/workspace/content-abilities-today.md
