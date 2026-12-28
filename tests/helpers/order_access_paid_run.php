@@ -49,6 +49,7 @@ class db
 	public static $spoken = array();
 	public static $bell = array();
 	public static $sign_in = false;
+	public static $ended = array();
 }
 
 function e($value) { return str_replace("'", "''", (string) $value); }
@@ -142,6 +143,10 @@ function db_item($sql) { return mysqli_fetch_assoc(db_q($sql)); }
 function db_values($sql) { return db_q($sql)->fetchAll(\PDO::FETCH_COLUMN); }
 function pg_stock_web_sql($table = 'products', $asker = 'visitor') { return $table . '.inventory_quantity'; }
 function db_value($sql) { $value = db_q($sql)->fetchColumn(); return ($value === false) ? '' : $value; }
+
+// The lines whose subscription ended, by the story.
+function pg_subscription_folder_access_ended_lines(array $lines, $order_id = 0) { return array_intersect_key(db::$ended, array_flip(array_column($lines, 'order_item_id'))); }
+function pg_subscription_folder_access_running_lines(array $lines, $order_id = 0) { return $lines; }
 
 // The modules ask function_exists(), which names the global ones.
 eval('function pg_schema_has($table, $column = "") { return PgOrderAccessPaid\\pg_schema_has($table, $column); }
@@ -321,6 +326,14 @@ shop(array('gift_card_short' => 700));
 $result['gift card short'] = array(pay(), left());
 db_q('UPDATE orders SET gift_card_short = 0');
 $result['gift card made up'] = array(pg_order_paid_access_open(1), left());
+
+// A subscription that ended before the payment, or before the pre-order's day.
+shop();
+db::$ended = array(1 => true);
+$result['subscription ended'] = array(pay(), left());
+shop(array(), array(array('product_id' => 1, 'preorder_date' => date('Y-m-d', strtotime('-1 day')))), array(1 => array('access_when_paid' => 0)), false);
+$result['subscription ended before the day'] = array(pg_preorder_order_open(1, date('Y-m-d')), left());
+db::$ended = array();
 
 // A pre-order: paid first it goes on waiting for its day, without a mark.
 $day = date('Y-m-d', strtotime('+21 day'));
