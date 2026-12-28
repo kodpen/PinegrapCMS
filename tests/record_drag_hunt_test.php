@@ -245,3 +245,27 @@ function test_record_drag_hunt_the_name_carries_the_record()
 	pg_assert_same('', $answer['field'][0] ?? null, 'a field\'s words');
 	pg_assert_same('', $answer['words'][0] ?? null, 'a picture among a message\'s words');
 }
+
+// A press in a field of the row (quick edit) selects its text: the row does
+// not drag from there, and drags again from the next press beside it.
+function test_record_drag_hunt_a_field_in_the_row_selects()
+{
+	$answer = record_drag_hunt_run("
+		var form = node(['form']);
+		form.getClientRects = function () { return [1]; };
+		var talk = node([], form);
+		document.querySelectorAll = function (selector) { return (selector === '.ws-composer') ? [] : [talk]; };
+		talk.closest = function () { return form; };
+		var row = node(['[data-pg-ref]', '.ws-ref-drag[data-pg-ref]']);
+		out.drags = [node(['input'], row), node(['td'], row), node(['textarea'], row), node(['select'], row), node(['[contenteditable=\"true\"]'], row)].map(function (pressed) {
+			fire('mousedown', { target: pressed });
+			return row.draggable;
+		});
+	");
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same(array(false, true, false, false, false), $answer['drags'] ?? null, 'a cell drags the row, a field does not');
+}

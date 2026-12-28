@@ -124,7 +124,7 @@
 
     // Whether a press on a tagged row starts the record's drag: with a
     // mouse, while a box on the page takes a record, and not on words the
-    // press selects (a message's text). A draggable row's words cannot be
+    // press selects (a message's text, a field's). A draggable row's words cannot be
     // selected, so the row drags only where a drop can land.
     function rowDrags(mouse, boxesShown, onWords) {
         return !!mouse && (boxesShown > 0) && !onWords;
@@ -215,6 +215,9 @@
     // text. Its face, name and time still drag the message.
     var WORDS = '.ws-msg-body';
 
+    // A field in a row (a list's quick edit), whose text a press selects.
+    var FIELDS = 'input, textarea, select, [contenteditable="true"]';
+
     // Each press decides whether the row it lands on drags: the Assistant
     // column may have closed, or the channel's Board tab shows no box,
     // since the row was made draggable. A Board card keeps its own drag
@@ -226,7 +229,7 @@
             return;
         }
 
-        var words = event.target.closest(WORDS);
+        var words = event.target.closest(WORDS + ', ' + FIELDS);
 
         row.draggable = rowDrags(canDrag(), boxes().length, !!(words && row.contains(words)));
     }, true);
@@ -260,7 +263,7 @@
     // own, and a drop gave the address of the record's screen. A link
     // elsewhere, a field's words and what a message's words hold do not.
     function standsForRow(node, row) {
-        if (node.closest('button, input, textarea, [contenteditable="true"], ' + WORDS)) {
+        if (node.closest('button, ' + FIELDS + ', ' + WORDS)) {
             return false;
         }
 
