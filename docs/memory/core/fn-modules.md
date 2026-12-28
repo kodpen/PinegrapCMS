@@ -850,6 +850,7 @@ description: Generated from the module field of the memory files: each includes/
 - `page_home`: [[page-home-claim-hunt]], [[single-home-page]]
 - `page_list`: [[page-list-hunt]], [[page-list-large-site]], [[page-list-paging]], [[pages-list-draft-folder]]
 - `page_no_design`: [[page-no-design-sentence]]
+- `page_pdf_pictures`: [[page-pdf-pictures]]
 - `page_revisions`: [[page-history-editor-revision]], [[page-revisions-retention]], [[page-revisions-reused-id]], [[page-versions-hunt]]
 - `page_schedule`: [[content-planned-ahead-hunt]], [[page-draft-to-live-hunt]], [[page-revisions-schedule-hunt]]
 - `page_trouble`: [[page-trouble-counts]], [[page-trouble-field-names]], [[page-trouble-hunt]]
