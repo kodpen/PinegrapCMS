@@ -62,12 +62,41 @@ function pg_cron_ran($job_name)
         $values .= ", ('" . e($marker) . "', UNIX_TIMESTAMP())";
     }
 
+    foreach (pg_cron_kept_runs($job_name) as $to => $from) {
+        db_q(
+            "INSERT INTO cron_runs (job_name, last_run_at)
+             SELECT '" . e($to) . "', earlier.last_run_at FROM (SELECT last_run_at FROM cron_runs WHERE job_name = '" . e($from) . "') AS earlier
+             ON DUPLICATE KEY UPDATE last_run_at = VALUES(last_run_at)");
+    }
+
     db(
         "INSERT INTO cron_runs (job_name, last_run_at)
          VALUES " . $values . "
          ON DUPLICATE KEY UPDATE last_run_at = VALUES(last_run_at)");
 
     return true;
+}
+
+/**
+ * The marker rows that keep the three runs before a job's last one, for the
+ * two jobs that work the mail queue: how often they come decides whether an
+ * e-mail may wait for them (pg_mail_job_comes_soon()). In the order they are
+ * written at a run, the oldest first. Pure.
+ *
+ * @param string $job_name
+ * @return array<string,string> row to write => row it is taken from
+ */
+function pg_cron_kept_runs($job_name)
+{
+    if (!in_array($job_name, array('job', 'mail_job'), true)) {
+        return array();
+    }
+
+    return array(
+        $job_name . '_before3' => $job_name . '_before2',
+        $job_name . '_before2' => $job_name . '_before1',
+        $job_name . '_before1' => $job_name,
+    );
 }
 
 /**
