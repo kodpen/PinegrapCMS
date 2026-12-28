@@ -145,6 +145,47 @@ function test_record_likes_every_record_delete_takes_the_likes()
 	pg_assert_same(array('submitted_form_writes.php', 'write_record.php'), $deletes, 'a new place that deletes records takes their likes too');
 }
 
+// A record gets its account later than it was sent: a like that member gave
+// it before goes, as it could be neither given nor taken back any more.
+function test_record_likes_a_record_given_to_a_member_loses_their_like()
+{
+	$out = pg_test_php_run('$pdo = extension_loaded("pdo_sqlite") ? new PDO("sqlite::memory:") : null;
+if (!$pdo) { echo json_encode("skipped"); exit; }
+function pg_record_likes_ready() { return true; }
+function db_q($sql, $params) { return $GLOBALS["pdo"]->prepare($sql)->execute($params); }
+' . pg_test_function_source('pg_record_likes_forget_own') . '
+$pdo->exec("CREATE TABLE forms (id INT, user_id INT)");
+$pdo->exec("CREATE TABLE record_likes (form_id INT, user_id INT)");
+$pdo->exec("INSERT INTO forms VALUES (1, 7), (2, 7), (3, 0)");
+$pdo->exec("INSERT INTO record_likes VALUES (1, 7), (1, 8), (2, 7), (3, 7)");
+$ok = array(pg_record_likes_forget_own("1"), pg_record_likes_forget_own(3), pg_record_likes_forget_own(0));
+echo json_encode(array($ok, $pdo->query("SELECT form_id || \'/\' || user_id FROM record_likes ORDER BY form_id, user_id")->fetchAll(PDO::FETCH_COLUMN)));');
+
+	if ($out !== 'skipped') {
+		pg_assert_same(array(array(true, true, true), array('1/8', '2/7', '3/7')), $out);
+	}
+
+	foreach (array('record_sender_give', 'form_record_account', 'form_paid_link') as $module) {
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php');
+	}
+
+	foreach (array('pg_record_give_write', 'pg_form_record_link_open', 'pg_form_paid_link_give') as $function) {
+		pg_assert_contains('pg_record_likes_forget_own($form_id)', pg_test_function_source($function), $function);
+	}
+
+	// A new place that gives an account must take the like too.
+	$writes = array();
+
+	foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(PG_FUNCTIONS_DIR . '/includes/fn', FilesystemIterator::SKIP_DOTS)) as $file) {
+		if (($file->getExtension() === 'php') && preg_match('/UPDATE forms SET user_id = \?/', (string) file_get_contents($file->getPathname()))) {
+			$writes[$file->getFilename()] = strpos((string) file_get_contents($file->getPathname()), 'pg_record_likes_forget_own(') !== false;
+		}
+	}
+
+	ksort($writes);
+	pg_assert_same(array('form_paid_link.php' => true, 'form_record_account.php' => true, 'record_sender_give.php' => true, 'record_sender_leave.php' => true), $writes);
+}
+
 function test_record_likes_go_with_the_account_the_export_and_the_erasure()
 {
 	pg_assert_contains('pg_record_likes_forget_user($user_id);', pg_test_function_source('pg_user_delete'), 'deleting the account');

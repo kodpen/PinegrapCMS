@@ -26,6 +26,7 @@ module: record_likes
 ## What removes likes?
 - `pg_record_likes_forget_records()`: `pg_submitted_form_delete()`, `pg_import_unwrite_record()`, `_pg_privacy_erase_apply_forms()`. A new place that deletes records must add its call; `tests/record_likes_test.php` lists them.
 - `pg_record_likes_forget_user()`: `pg_user_delete()`; a personal data erasure deletes by `user_id` (its entry `record_likes`). The export has a section `record_likes` (record, form, time).
+- `pg_record_likes_forget_own()`: a record given to an account loses that account's own like (`likes-contest-hunt.md`).
 - Merging contacts moves no account, so likes stay.
 
 Related: docs/memory/designer/record-likes-page.md, docs/memory/designer/record-likes-lists.md, docs/memory/designer/comment-likes.md, docs/memory/designer/record-list-order-by-stars.md
