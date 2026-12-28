@@ -668,8 +668,8 @@ function ws_keeper_plan_check($answer, $duties, $lists, $assistant, $report_to =
 }
 
 /**
- * The site's own guess of a run's tokens, where the assistant gives none: a
- * duty that wakes at a time goes through the records of what it reads, as
+ * The site's own guess of a run's tokens, the least a plan's figure falls to:
+ * a duty that wakes at a time goes through the records of what it reads, as
  * many as a run may open. Pure.
  *
  * @param array    $wakes  ws_keeper_wake()s
@@ -911,13 +911,15 @@ function ws_keeper_duty_check($entry, $text, $lists, $ready = '')
         $note('search');
     }
 
+    // The assistant cannot know what the site sends with every turn (its
+    // instructions, the tools, the notebook): the site's figure is the least.
     $tokens = ws_scheduled_draft_int($entry['tokens'] ?? 0);
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_context.php');
     $guess = ws_keeper_tokens_guess($wakes, ws_keeper_news_of($areas, $reads), $lists['counts'] ?? array(), $lists['run'] ?? array());
 
     return array(
         'can'     => (($entry['can'] ?? true) !== false),
-        'publish' => $publish, 'web_search' => $search, 'guess' => ($tokens <= 0), 'tokens_run' => ($tokens > 0) ? $tokens : $guess,
+        'publish' => $publish, 'web_search' => $search, 'guess' => ($tokens < $guess), 'tokens_run' => max($tokens, $guess),
         'notes'   => $notes, 'because' => $because, 'areas' => $areas, 'scope' => $scope, 'tier3' => $tier3, 'reads' => $reads,
         'wakes'   => $wakes, 'web' => $web, 'mcp' => $mcp,
     ) + array_intersect_key($entry, array_flip(array('name', 'does', 'cannot', 'report', 'events_day')));
@@ -1013,7 +1015,7 @@ function ws_keeper_plan_cut($plan, $holder)
  * A plan with what it costs: each duty's runs and tokens on the heaviest day
  * it wakes, and whether it still fits the keeper's share of the day beside
  * the duties before it. The runs are counted from the wakes, the tokens of a
- * run are the assistant's guess. Pure.
+ * run are the assistant's guess or the site's, whichever is higher. Pure.
  *
  * @param array $plan  ws_keeper_plan()
  * @param int   $share the keeper's tokens a day, 0 when not known
