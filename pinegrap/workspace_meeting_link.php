@@ -86,7 +86,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $left = pg_booking_link_address_left($address_before, $saved['url'], pg_booking_link_ahead((int) $member['id'], time()), (int) $member['id'], new DateTimeZone(date_default_timezone_get()));
 
             if ($left !== null) {
-                $liveform->add_warning(h($left['text']) . ' <a href="' . h($left['url']) . '">' . h($left['label']) . '</a>');
+                // A Workspace toast keeps a link from the site's root alone.
+                $liveform->add_warning(h($left['text']) . ' <a href="' . h(PATH . SOFTWARE_DIRECTORY . '/' . $left['url']) . '">' . h($left['label']) . '</a>');
             }
         } else {
             $liveform->mark_error('meeting_url', h($saved['error']));

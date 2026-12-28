@@ -170,4 +170,5 @@ function test_booking_link_screen_new_address_names_the_bookings_told_the_old_on
 	pg_assert_same(null, pg_booking_link_address_left('https://meet.example.com/a', 'https://meet.example.com/a', $ahead, 3, $zone), 'the same address');
 	pg_assert_same(null, pg_booking_link_address_left('https://meet.example.com/a', 'https://meet.example.com/b', array('count' => 0, 'first' => 0), 3, $zone), 'nobody booked');
 	pg_assert_contains('pg_booking_link_address_left(', file_get_contents(PG_FUNCTIONS_DIR . '/workspace_meeting_link.php'), 'the screen says it');
+	pg_assert_contains("PATH . SOFTWARE_DIRECTORY . '/' . $" . "left['url']", file_get_contents(PG_FUNCTIONS_DIR . '/workspace_meeting_link.php'), 'from the site\'s root, or the toast drops the link');
 }
