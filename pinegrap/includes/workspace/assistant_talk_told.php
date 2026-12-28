@@ -65,6 +65,12 @@ define('WS_TALK_READ_ROWS', 200);
 /** The talk's newest lines a request is built from. */
 define('WS_TALK_TOLD_ROWS_READ', 600);
 
+/** The newest turns looked through for an invoice whose order waits for its payment. */
+define('WS_TALK_TOLD_INVOICE_TURNS', 3);
+
+/** At most this many of the invoices named there are looked at. */
+define('WS_TALK_TOLD_INVOICES', 5);
+
 /** Context is amber from this percentage. */
 define('WS_TALK_CONTEXT_WARN', 80);
 
@@ -820,7 +826,8 @@ function ws_talk_told_parts($asker, $channel, $row, $claude)
         $limit = min($limit, (int) $row['talk_most']);
     }
 
-    $told = ws_talk_told_text(ws_talk_told_turns($asker, $channel, (int) $row['message_id']), $limit, (int) ($channel['assistant_compact_after'] ?? 0));
+    $turns = ws_talk_told_turns($asker, $channel, (int) $row['message_id']);
+    $told = ws_talk_told_text($turns, $limit, (int) ($channel['assistant_compact_after'] ?? 0));
     $read = $claude
         ? 'GET /workspace/claude/requests/' . (int) $row['id'] . '/talk?words=<words>&place=<place>&before=<line id> reads the earlier lines of this talk (20 an answer); not /workspace/channels/{id}/context, which does not answer for a talk'
         : 'read_talk reads the earlier lines of this talk (words, place, before a line id; 20 an answer)';
@@ -875,9 +882,40 @@ function ws_talk_told_parts($asker, $channel, $row, $claude)
     $parts = array_merge($parts, function_exists('ws_talk_canvas_parts') ? ws_talk_canvas_parts($row, $claude) : array());
     // Asked for a voice message: Claude's route, or that none is made (voice.php).
     $parts = array_merge($parts, is_array($message) ? ws_voice_message_told($row, $channel, (string) $message['body'], $claude ? 'POST /workspace/claude/requests/' . (int) $row['id'] . '/voice' : '') : array());
+    // The invoices named last whose order waits for its payment
+    // (change_erp_payment.php): this request holds no read of them.
+    $invoices = (defined('ERP_ENABLED') && ERP_ENABLED) ? ws_talk_told_invoices($turns) : array();
+
+    if ($invoices) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_payment.php');
+        $parts = array_merge($parts, ws_erp_payment_talk_told($invoices, $asker, $claude ? (function_exists('api_current_scopes') ? api_current_scopes() : array()) : null));
+    }
+
     $parts[] = '';
 
     return $parts;
+}
+
+/**
+ * The invoices the newest turns of a talk name by their tag, in the words,
+ * the answer or the record asked on: the last turn's first, few. Pure.
+ *
+ * @param array[] $turns ws_talk_told_turns(), oldest first
+ * @return int[]
+ */
+function ws_talk_told_invoices($turns)
+{
+    $ids = array();
+
+    foreach (array_reverse(array_slice((array) $turns, -WS_TALK_TOLD_INVOICE_TURNS)) as $turn) {
+        preg_match_all('/<#invoice:([1-9][0-9]{0,9})>/', $turn['words'] . ' ' . $turn['asked_on'] . ' ' . $turn['answer'], $match);
+
+        foreach ($match[1] as $id) {
+            $ids[(int) $id] = (int) $id;
+        }
+    }
+
+    return array_slice(array_values($ids), 0, WS_TALK_TOLD_INVOICES);
 }
 
 /**

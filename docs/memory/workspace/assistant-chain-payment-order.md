@@ -23,6 +23,6 @@ module: order_payment_received
 
 ## When is the till asked for?
 - After the refusal: the assistant proposes with what was said, and the site answers what to ask or why not. Its instructions told it to ask for the till first.
-- With "invoice X is paid" it still read the invoice, then the tills, and asked (#22300): it proposed nothing, so the refusal never came. So every read of an invoice says it, `read_module` and `read_record`: `assistant-invoice-read-order-waits.md`.
+- With "invoice X is paid" it still read the invoice, then the tills, and asked (#22300): it proposed nothing, so the refusal never came. So every read of an invoice says it, `read_module` and `read_record`, and a talk that named one (#22498): `assistant-invoice-read-order-waits.md`.
 
 Related: docs/memory/workspace/assistant-chain-payment.md, docs/memory/erp/erp-invoice-settlement.md

@@ -65,6 +65,9 @@ function pg_order_rights_contact_account_sql($contact) { return "CASE WHEN " . $
 function pg_order_money($order, $amount, $symbol = '') { return number_format($amount / 100, 2); }
 function pg_return_money_text($cents, $order = null) { return number_format($cents / 100, 2); }
 function pg_return_refund_plan($return) { return $GLOBALS['plan']; }
+function pg_order_item_active_sql($table) { return ''; }
+function pg_order_line_given_back_sql($line) { return $GLOBALS['back']; }
+$back = '';
 PHP
 	. "\n" . order_follow_names_test_source('pg_order_view_owner_matches') . order_follow_names_test_source('pg_order_rights_user_id') . order_follow_names_test_source('pg_order_log_number') . order_follow_names_test_source('pg_return_refund_estimate')
 	. 'require $pg_dir . "/includes/fn/order_follow_names.php";' . "\n" . $steps . "\necho json_encode(\$out);");
@@ -125,14 +128,16 @@ function test_order_follow_names_an_exchanged_return_to_the_buyer()
 		$ask(array("refunded_at" => 9, "refund_amount" => 0), 11),
 		$ask(array("refunded_at" => 0), 8));
 		$plan["rest"] = 500; $out[] = $ask(array("refunded_at" => 0), 6);
+		$pdo->exec("CREATE TABLE order_items (order_id INTEGER, quantity INTEGER)"); $pdo->exec("INSERT INTO order_items VALUES (6, 1)"); $back = "1"; $out[] = $ask(array("refunded_at" => 9, "refund_amount" => 0), 6);
 		$pdo->exec("UPDATE orders SET gift_card_short = 0 WHERE id = 6"); $out[] = $ask(array("refunded_at" => 9, "refund_amount" => 500), 6);', array(
 		array('Money refunded', '', 'Exchanged with order #1006. Still to pay: 20.00.'),
 		array('Exchanged', '3 May', 'Exchanged with order #1006. Still to pay: 20.00.'),
 		array('Exchanged', '3 May', 'Exchanged. Your return paid for it in full.'),
 		array('Money refunded', '3 May', 'none'),
 		array('Money refunded', '3 May', 'Exchanged with order #1006. Still to pay: 20.00.'),
+		array('Exchanged', '3 May', 'Exchanged with order #1006.'),
 		array('Exchanged', '3 May', 'Exchanged with order #1006. Paid for the difference: 20.00. Given back: 5.00.'),
-	), 'on the way, finished, another account\'s order, a cancelled one, money left, and the difference paid');
+	), 'on the way, finished, another account\'s order, a cancelled one, money left, the new goods given back with the difference unpaid, and the difference paid');
 }
 
 function test_order_follow_names_no_refund_date_once_the_exchange_took_it_all()

@@ -83,7 +83,7 @@ function ws_contact_values_refusal($row, $error, $proposals) { return $error; }
 function ws_ai_refused_told() { return ""; }
 function ws_ai_tool_message($id, $result, $error = "") { return $error; }
 function ws_ai_save($row, $state, $steps) { $GLOBALS["saved"] = $state; $GLOBALS["row"] = array("ai_steps" => $steps, "ai_state" => json_encode($state)) + $GLOBALS["row"]; }
-function ws_ai_deliver($row, $text, $proposals) { $GLOBALS["under"] = $proposals; return array("ok" => true); }
+function ws_ai_deliver($row, $text, $proposals) { $GLOBALS["under"] = $proposals; $GLOBALS["said"] = $text; return array("ok" => true); }
 // What ws_ai_step() asks beside the cards, for a request nothing stands in the way of.
 function ws_ai_refusal_last() { return ""; }
 function ws_ai_loop_sentence($which) { return "sentence " . $which; }
@@ -116,6 +116,7 @@ function ws_memory_outside_seen($id, $name, $args, $result) {}
 function ws_request_language_remind($state) { return $state; }
 function ws_canvas_ai_tool_names() { return array(); }
 function ws_page_ai_tool_names() { return array(); }
+function ws_assistant_abilities() { return array("design" => array()); }
 function ws_change_twins_refused_told($row, $state, $args) { return ""; }
 function ws_assist_turns($row) { return 8; }
 function ws_assist_words_note($row, $type, $action, $id, $fields) { return ""; }
@@ -123,6 +124,11 @@ function ws_assist_turn_ends($row, $state, $steps, $most) { return false; }
 function ws_ai_finish_fail($row, $reason) { $GLOBALS["failed"] = $reason; }
 function ws_ai_permission_tool_run($row, &$state, $name, $args)
 {
+	if ($name === "propose_flow") {
+		if (!empty($args["refused"])) { return array("error" => "Not drafted yet."); }
+		$state["proposals"]["flows"][] = array("type" => "flow", "action" => "draft");
+		return array("ok" => true);
+	}
 	if ($name === "propose_task") { return ws_ai_chain_task_told($row, $state, ws_ai_propose_task($state, $args, $row)); }
 
 	return ($name === "propose_change") ? ws_ai_propose_change($row, $state, $args) : array("read" => 1);
@@ -613,4 +619,31 @@ function test_workspace_ai_chain_apart_is_asked_in_both_places()
 	pg_assert_same(1, substr_count((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/ai_chain.php'), 'ws_ai_apart_told($row, $state)'));
 	pg_assert_same(1, substr_count((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php'), 'ws_ai_apart_told($row, $state, $settled[\'proposals\'], $steps + 1)'));
 	pg_assert_true(ws_ai_holds_answer('propose_change', array('ok' => true, 'mend' => 'x')), 'the answer of the same turn waits');
+}
+
+// A flow refused beside an answer that tells of it: the answer waits, the
+// model mends the call, and where it never does, the words are put right.
+function test_workspace_ai_chain_apart_a_refused_flow_holds_the_answer()
+{
+	$out = workspace_ai_chain_apart_ran('$told = array("answer", array("text" => "I prepared a flow draft."));
+	$refused = array("propose_flow", array("refused" => 1));
+	$play = function ($script) {
+		$GLOBALS["said"] = "";
+		$ran = request($script);
+		return array("calls" => $ran["calls"], "flows" => count($GLOBALS["under"]["flows"] ?? array()), "said" => $GLOBALS["said"]);
+	};
+	return array(
+		"mended" => $play(array(array($refused, $told), array(array("propose_flow", array("name" => "x"))), array($told))),
+		"mended with its answer" => $play(array(array($refused, $told), array(array("propose_flow", array("name" => "x")), $told))),
+		"kept at once" => $play(array(array(array("propose_flow", array("name" => "x")), $told))),
+		"never mended" => $play(array(array($refused, $told), array($told), array($told))),
+	);', 'Prepare a flow that sets the price on 5 January');
+
+	if ($out === null) { return; }
+
+	pg_assert_same(array('calls' => 3, 'flows' => 1, 'said' => 'I prepared a flow draft.'), $out['mended']);
+	pg_assert_same(array('calls' => 2, 'flows' => 1, 'said' => 'I prepared a flow draft.'), $out['mended with its answer']);
+	pg_assert_same(array('calls' => 1, 'flows' => 1, 'said' => 'I prepared a flow draft.'), $out['kept at once']);
+	pg_assert_same(array(3, 0), array($out['never mended']['calls'], $out['never mended']['flows']));
+	pg_assert_contains('No proposal stands under this answer.', $out['never mended']['said']);
 }

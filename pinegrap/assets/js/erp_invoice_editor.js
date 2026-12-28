@@ -260,12 +260,7 @@
             return formatMoney(priceLineTotal(price, 1), code);
         }
         code = (code === undefined) ? currentCurrency() : code;
-        var text;
-        try {
-            text = new Intl.NumberFormat(document.documentElement.lang || undefined, { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(Number(price));
-        } catch (error) {
-            text = Number(price).toFixed(decimals);
-        }
+        var text = figureText(Number(price), decimals);
         return code ? (text + ' ' + code) : text;
     }
 
@@ -421,20 +416,13 @@
 
     /* --------------------------------------------------------- formatting */
 
-    var numberFormat = null;
-    var wholeFormat = null;
-    var threeFormat = null;
-    try {
-        numberFormat = new Intl.NumberFormat(document.documentElement.lang || undefined, {
-            minimumFractionDigits: 2,
-            maximumFractionDigits: 2
-        });
-        wholeFormat = new Intl.NumberFormat(document.documentElement.lang || undefined, { maximumFractionDigits: 0 });
-        threeFormat = new Intl.NumberFormat(document.documentElement.lang || undefined, { minimumFractionDigits: 3, maximumFractionDigits: 3 });
-    } catch (error) {
-        numberFormat = null;
-        wholeFormat = null;
-        threeFormat = null;
+    // A figure with the marks the page writes its own with
+    // (erp_number_separators()). The page's language alone does not tell them:
+    // a Spanish panel writes 1,234.56 in Mexico and 1.234,56 in Spain.
+    function figureText(amount, decimals) {
+        var parts = Math.abs(amount).toFixed(decimals).split('.');
+        var minus = (amount < 0 && /[1-9]/.test(parts.join(''))) ? '-' : '';
+        return minus + parts[0].replace(/\B(?=(?:[0-9]{3})+$)/g, priceMarks.thousands) + (parts[1] ? priceMarks.decimal + parts[1] : '');
     }
 
     function currentCurrency() {
@@ -454,11 +442,7 @@
         code = (code === undefined) ? currentCurrency() : code;
         // A whole amount of a currency without a smaller unit prints none.
         var whole = (currencySteps[code] === 100) && (kurus % 100 === 0);
-        var format = whole ? wholeFormat : numberFormat;
-        var text = format ? format.format(amount) : amount.toFixed(whole ? 0 : 2);
-        if (countsThousandths(code)) {
-            text = threeFormat ? threeFormat.format(amount) : amount.toFixed(3);
-        }
+        var text = figureText(amount, countsThousandths(code) ? 3 : (whole ? 0 : 2));
         return code ? (text + ' ' + code) : text;
     }
 

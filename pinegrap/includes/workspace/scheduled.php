@@ -1023,6 +1023,11 @@ function ws_scheduled_fill($text, $context)
         $values += (!empty($context['event']) && function_exists('ws_events_fill_values'))
             ? ws_events_fill_values(is_array($context['viewer'] ?? null) ? $context['viewer'] : array(), (string) $context['event'], (array) ($context['event_payload'] ?? array()))
             : array_fill_keys($asked[0], '');
+
+        // The word standing for a name begins a sentence with a capital.
+        if (!empty($context['event']) && in_array('record_title', $asked[1], true) && function_exists('ws_events_title_opening')) {
+            $text = ws_events_title_opening($text, $values['{{record_title}}'], (string) $context['event'], (array) ($context['event_payload'] ?? array()));
+        }
     }
 
     // A count by its key: {{count:orders_new}}, {{count:stock_low:5}}.

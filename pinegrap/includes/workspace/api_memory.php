@@ -50,7 +50,7 @@ function ws_memory_api_routes()
         array('name' => 'project', 'in' => 'body', 'type' => 'string', 'max_length' => WS_MEMORY_PROJECT_MAX, 'description' => 'The project the entry is filed under, its heading in the Memory tab; empty for none.'),
         array('name' => 'title', 'in' => 'body', 'type' => 'string', 'max_length' => WS_MEMORY_TITLE_MAX, 'description' => 'What the entry is about, in a few words: agents choose what to read by it.'),
         array('name' => 'text', 'in' => 'body', 'type' => 'string', 'max_length' => WS_MEMORY_TEXT_MAX, 'description' => 'What is to be remembered, plain text.'),
-        array('name' => 'tags', 'in' => 'body', 'type' => 'string', 'max_length' => 400, 'description' => 'Up to 10 one-word tags, separated by commas or spaces; stored in lower case without #.'),
+        array('name' => 'tags', 'in' => 'body', 'type' => 'string', 'max_length' => 400, 'description' => 'Up to 10 one-word tags, separated by commas or spaces: letters and digits of any script, dots, dashes and underscores; stored in lower case without #. A refusal names the tag.'),
         array('name' => 'pinned', 'in' => 'body', 'type' => 'bool', 'description' => 'Pinned entries come first in the index every agent brief carries.'),
         array('name' => 'expires_at', 'in' => 'body', 'type' => 'datetime', 'description' => 'When the entry stops counting: it leaves the index then, and is deleted 30 days later. Left out on a new entry, it never expires.'),
         array('name' => 'no_expiry', 'in' => 'body', 'type' => 'bool', 'description' => 'true takes the expiry off.'),

@@ -20,6 +20,7 @@ description: When Pinegrap AI's answer is refused as a claim of a change it neve
 
 ## What is not caught?
 - "Fiyatı değiştirdin mi?" answered "Evet, değiştirdim" with nothing done: a question is `read`. Refusing it needs to know whether the person applied a card earlier in the talk, which the state does not hold.
+- "I prepared a flow draft" with no draft: true when the draft stands in an earlier answer of the talk, when its text is in the words, or when `draft_post` or `draft_feedback` made it, and the state does not tell these apart. So "hazırladım" and "taslak" stay out; a refused `propose_flow` is caught by the held answer and by the count (`workspace-ai-turn-calls.md`).
 - A state's name comes from the language files (`ws_ai_done_states()`), once a request (the whole Turkish file is read, about 60 ms without opcache), by its stem: the panel says "Tamamlanmış", a model writes "tamamlandı".
 
 ## Why is the request read, and not more words of the answer?

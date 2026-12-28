@@ -387,6 +387,7 @@ function test_install_cli_read_country_and_time_zone()
 
 	pg_assert_same(1, count($read['notes']), 'one line says what the classic sample site keeps');
 	pg_assert_contains('keeps its own country', $read['notes'][0]);
+	pg_assert_contains('PG_INSTALL_COUNTRY only decides whether its checkout asks for the Turkish legal documents', $read['notes'][0], 'and what the country is still read for');
 	pg_assert_same(1, count(install_cli_read($env + array('PG_INSTALL_TIMEZONE' => 'Asia/Tokyo'), array(), install_cli_test_starters())['notes']), 'the time zone alone');
 
 	foreach (array('Germany', 'AN', 'XX', '../tr', '419') as $country) {

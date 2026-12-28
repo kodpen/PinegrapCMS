@@ -95,7 +95,7 @@ function erp_bank_read_csv($path, $separator = '', $encoding = '', &$set = null)
 
 /**
  * The non-empty lines of an uploaded CSV as UTF-8 text, the byte order mark
- * dropped, at most ERP_BANK_IMPORT_MAX_ROWS of them. Read by
+ * dropped; a file of more than ERP_BANK_IMPORT_MAX_ROWS is refused. Read by
  * pg_csv_bytes_utf8(): with no pick, a file that is not UTF-8 is read the way
  * the banks of the site's country save it.
  *
@@ -119,16 +119,12 @@ function erp_bank_csv_lines($path, $encoding = '', &$set = null)
     }
 
     $lines = array();
-    foreach (preg_split('/\r\n|\r|\n/', $text) as $line) {
-        if (trim($line) === '') {
-            continue;
+    foreach (erp_bank_csv_joined(preg_split('/\r\n|\r|\n/', $text)) as $line) {
+        if (count($lines) >= ERP_BANK_IMPORT_MAX_ROWS) {
+            return array('lines' => array(), 'error' => erp_bank_too_long());
         }
 
         $lines[] = $line;
-
-        if (count($lines) >= ERP_BANK_IMPORT_MAX_ROWS) {
-            break;
-        }
     }
 
     if (empty($lines)) {
@@ -136,6 +132,20 @@ function erp_bank_csv_lines($path, $encoding = '', &$set = null)
     }
 
     return array('lines' => $lines, 'error' => '');
+}
+
+/**
+ * What a file with more rows than a statement takes is refused with: taken
+ * in up to the limit, its last movements would be missing without a word.
+ *
+ * @return string
+ */
+function erp_bank_too_long()
+{
+    return lang(array(
+        'string' => 'The file has more than {var:1} rows. Download the statement for a shorter period and take the parts in one after the other.',
+        'vars' => array(number_format(ERP_BANK_IMPORT_MAX_ROWS, 0, '', '')),
+    ));
 }
 
 /**
@@ -157,10 +167,219 @@ function erp_bank_csv_split($lines, $separator = '')
 
     $rows = array();
     foreach ($lines as $line) {
-        $rows[] = array_map('trim', str_getcsv($line, $separator, '"', '\\'));
+        $rows[] = array_map('erp_bank_plain_cell', erp_bank_csv_cells($line, $separator));
     }
 
     return $rows;
+}
+
+/**
+ * A cell without the blanks around it; one that is a date or an amount and
+ * nothing more also with the digits 0-9, whatever script it is written in
+ * (٢٣/٠٩/٢٠٢٦, ۱٬۲۵۰٫۵۰, ２０２６), and without the marks that turn the
+ * reading direction. Any other text keeps the characters the bank wrote.
+ *
+ * @param string $text
+ * @return string
+ */
+function erp_bank_plain_cell($text)
+{
+    $text = trim((string) $text);
+
+    // Arabic and Persian digits, full-width characters, direction marks.
+    if ((strlen($text) > 120) || (preg_match('/\xD9[\xA0-\xAC]|\xDB[\xB0-\xB9]|\xEF\xBC|\xE2\x80[\x8E\x8F\xAA-\xAE]|\xE2\x81[\xA6-\xA9]|\xD8\x9C/', $text) !== 1)) {
+        return $text;
+    }
+
+    require_once(__DIR__ . '/bank_guess.php');
+
+    $plain = strtr(pg_full_width_plain($text), array(
+        '٠' => '0', '١' => '1', '٢' => '2', '٣' => '3', '٤' => '4', '٥' => '5', '٦' => '6', '٧' => '7', '٨' => '8', '٩' => '9',
+        '۰' => '0', '۱' => '1', '۲' => '2', '۳' => '3', '۴' => '4', '۵' => '5', '۶' => '6', '۷' => '7', '۸' => '8', '۹' => '9',
+        '٫' => '.', '٬' => ',',
+    ));
+    $plain = trim((string) preg_replace('/[\x{061C}\x{200E}\x{200F}\x{202A}-\x{202E}\x{2066}-\x{2069}]/u', '', $plain));
+
+    // 家賃９月 is a text, though as short as a currency's name; ５００円 is not.
+    $worded = (preg_match('/(?![円圓元원])[\p{Han}\p{Hiragana}\p{Katakana}\p{Hangul}]/u', $plain) === 1);
+
+    return (erp_bank_cell_is_date($plain) || (!$worded && erp_bank_cell_is_money($plain))) ? $plain : $text;
+}
+
+/**
+ * The cells of one CSV line. A quote inside a quoted cell is written twice; a
+ * backslash is a character like any other, so a text that ends in one does
+ * not run into the amount behind it (str_getcsv() can be told so from PHP 7.4
+ * on). A quote that opens a cell and is not closed before the next separator
+ * holds nothing together: it stands for itself, and the line keeps its cells.
+ * Pure.
+ *
+ * @param string $line
+ * @param string $separator  one character
+ * @return string[]
+ */
+function erp_bank_csv_cells($line, $separator)
+{
+    $line = (string) $line;
+
+    if (strpos($line, '"') === false) {
+        return explode($separator, $line);
+    }
+
+    $cells = array();
+    $at = 0;
+
+    do {
+        $quoted = erp_bank_csv_quoted($line, $at, $separator);
+        $from = $quoted ? $quoted['end'] : $at;
+        $next = strpos($line, $separator, $from);
+        $rest = ($next === false) ? (string) substr($line, $from) : (string) substr($line, $from, $next - $from);
+        $cells[] = $quoted ? $quoted['text'] . $rest : $rest;
+        $at = ($next === false) ? -1 : $next + 1;
+    } while ($at >= 0);
+
+    return $cells;
+}
+
+/**
+ * The quoted text a cell starts with.
+ *
+ * @param string $line
+ * @param int    $at         where the cell starts
+ * @param string $separator  one character
+ * @return array|null  ['text' => string, 'end' => the place behind its closing
+ *                     quote]; 'end' is -1 where the line ends inside it; null
+ *                     for a cell that is not quoted, or whose quote is a stray one
+ */
+function erp_bank_csv_quoted_open($line, $at, $separator)
+{
+    $start = $at + strspn($line, ($separator === "\t") ? ' ' : " \t", $at);
+
+    if (($line[$start] ?? '') !== '"') {
+        return null;
+    }
+
+    $text = '';
+    $from = $start + 1;
+
+    while (($quote = strpos($line, '"', $from)) !== false) {
+        $text .= substr($line, $from, $quote - $from);
+        $after = $line[$quote + 1] ?? '';
+
+        if ($after === '"') {
+            $text .= '"';
+            $from = $quote + 2;
+            continue;
+        }
+
+        $behind = ltrim((string) substr($line, $quote + 1), ($separator === "\t") ? ' ' : " \t");
+
+        if (($behind === '') || ($behind[0] === $separator)) {
+            return array('text' => $text, 'end' => $quote + 1);
+        }
+
+        // Some programs write a quote inside a cell as \".
+        if (substr($text, -1) === '\\') {
+            $text .= '"';
+            $from = $quote + 1;
+            continue;
+        }
+
+        return (strpos($text, $separator) === false) ? array('text' => $text, 'end' => $quote + 1) : null;
+    }
+
+    return array('text' => $text . substr($line, $from), 'end' => -1);
+}
+
+/**
+ * erp_bank_csv_quoted_open() of a line that stands alone: a quote it does not
+ * close is a stray one.
+ *
+ * @param string $line
+ * @param int    $at
+ * @param string $separator
+ * @return array|null
+ */
+function erp_bank_csv_quoted($line, $at, $separator)
+{
+    $quoted = erp_bank_csv_quoted_open($line, $at, $separator);
+
+    return ($quoted && ($quoted['end'] >= 0)) ? $quoted : null;
+}
+
+/**
+ * The lines of a CSV without the empty ones, a line that ends inside a quoted
+ * cell joined by a space to the ones the cell goes on in: a bank writes a long
+ * description over several lines. It is joined only where the quote is closed
+ * within twenty lines and no line between starts with a date in a cell of its
+ * own; otherwise the quote is a stray one and every line stays by itself.
+ *
+ * @param string[] $lines
+ * @return string[]
+ */
+function erp_bank_csv_joined($lines)
+{
+    $lines = array_values(array_filter((array) $lines, function ($line) {
+        return trim((string) $line) !== '';
+    }));
+
+    if (strpos(implode('', $lines), '"') === false) {
+        return $lines;
+    }
+
+    $separator = erp_bank_csv_separator($lines);
+    $joined = array();
+
+    for ($at = 0; $at < count($lines); $at++) {
+        $line = $lines[$at];
+
+        for ($more = 1; ($more <= 20) && isset($lines[$at + $more]) && erp_bank_csv_ends_quoted($line, $separator); $more++) {
+            $next = $lines[$at + $more];
+
+            $first = erp_bank_plain_cell(erp_bank_csv_cells($next, $separator)[0]);
+
+            // 02.10.2026" is the end of the text, 02.10.2026 the next movement.
+            if ((strpos($next, $separator) !== false) && (substr($first, -1) !== '"') && (erp_bank_date($first) !== '')) {
+                break;
+            }
+
+            $line .= ' ' . $next;
+        }
+
+        if (($line !== $lines[$at]) && !erp_bank_csv_ends_quoted($line, $separator)) {
+            $joined[] = $line;
+            $at += $more - 1;
+        } else {
+            $joined[] = $lines[$at];
+        }
+    }
+
+    return $joined;
+}
+
+/**
+ * Whether a CSV line ends inside a quoted cell.
+ *
+ * @param string $line
+ * @param string $separator
+ * @return bool
+ */
+function erp_bank_csv_ends_quoted($line, $separator)
+{
+    $at = (strpos($line, '"') === false) ? -1 : 0;
+
+    while ($at >= 0) {
+        $quoted = erp_bank_csv_quoted_open($line, $at, $separator);
+
+        if ($quoted && ($quoted['end'] < 0)) {
+            return true;
+        }
+
+        $next = strpos($line, $separator, $quoted ? $quoted['end'] : $at);
+        $at = ($next === false) ? -1 : $next + 1;
+    }
+
+    return false;
 }
 
 /**
@@ -240,7 +459,7 @@ function erp_bank_csv_separator($lines)
         $movements = 0;
 
         foreach ($sample as $line) {
-            $cells = str_getcsv($line, $candidate, '"', '\\');
+            $cells = array_map('erp_bank_plain_cell', erp_bank_csv_cells($line, $candidate));
             $width = count($cells);
 
             if ($width > 1) {
@@ -333,19 +552,19 @@ function erp_bank_read_spreadsheet($path, $extension, $sheet = 0)
         $cells = array();
 
         foreach ($row as $cell) {
-            $cells[] = trim(erp_bank_xls_cell($cell));
+            $cells[] = erp_bank_plain_cell(erp_bank_xls_cell($cell));
         }
 
         if (implode('', $cells) === '') {
             continue;
         }
 
+        if (count($rows) >= ERP_BANK_IMPORT_MAX_ROWS) {
+            return array('rows' => array(), 'error' => erp_bank_too_long());
+        }
+
         $rows[] = $cells;
         $width = max($width, count($cells));
-
-        if (count($rows) >= ERP_BANK_IMPORT_MAX_ROWS) {
-            break;
-        }
     }
 
     // What was read before the reader gave up is not taken.
@@ -455,6 +674,11 @@ function erp_bank_rows_from_heading($rows)
 
     foreach (array_slice($rows, 0, 60) as $index => $cells) {
         if (erp_bank_cells_are_movement($cells)) {
+            // An opening row of 0,00 stands between the heading and it.
+            while (($index > 0) && erp_bank_cells_are_zero($rows[$index - 1])) {
+                $index--;
+            }
+
             return array_slice($rows, max(0, $index - 1));
         }
     }
@@ -508,6 +732,26 @@ function erp_bank_cells_are_movement($cells)
 }
 
 /**
+ * Whether a row's cells hold a date and an amount of nothing: the opening
+ * balance of a new account.
+ *
+ * @param array $cells
+ * @return bool
+ */
+function erp_bank_cells_are_zero($cells)
+{
+    $dated = false;
+    $zero = false;
+
+    foreach ((array) $cells as $cell) {
+        $dated = $dated || (erp_bank_date($cell) !== '') || (erp_bank_date($cell, 'mdy') !== '');
+        $zero = $zero || (preg_match('/^\P{N}{0,5}0(?:[.,]0+)?\P{N}{0,5}$/u', trim((string) $cell)) === 1);
+    }
+
+    return $dated && $zero;
+}
+
+/**
  * Whether a cell of more letters than a currency's is an amount all the
  * same: 1.250,00 EUR CR, 800,00 TL Borç. Its decimals and words that are all
  * known tell it from a description with a number in it.
@@ -532,7 +776,8 @@ function erp_bank_cell_is_lettered($cell)
  * erp_bank_date_worded()). A day-first date is read month-first when the
  * bank writes them that way (US banks), and 26/09/23 year-first when it
  * writes those. A year of four digits in front is followed by the month,
- * unless the bank is said to write the day there.
+ * unless the bank is said to write the day there. A year no bank can mean is
+ * one of another calendar (erp_bank_year_fits()): no date.
  *
  * @param string $text
  * @param string $order  dmy | mdy | ymd (a two-digit year in front) | ydm (2026.23.09)
@@ -547,7 +792,7 @@ function erp_bank_date($text, $order = 'dmy')
             $m = array($m[0], $m[1], $m[3], $m[2]);
         }
 
-        return checkdate((int) $m[2], (int) $m[3], (int) $m[1]) ? sprintf('%04d-%02d-%02d', $m[1], $m[2], $m[3]) : '';
+        return (checkdate((int) $m[2], (int) $m[3], (int) $m[1]) && erp_bank_year_fits($m[1])) ? sprintf('%04d-%02d-%02d', $m[1], $m[2], $m[3]) : '';
     }
 
     if (preg_match('/^(\d{1,2})[-.\/](\d{1,2})[-.\/](\d{4}|\d{2}(?!\d))/', $text, $m)) {
@@ -559,7 +804,7 @@ function erp_bank_date($text, $order = 'dmy')
         $day = ($order === 'mdy') ? (int) $m[2] : (int) $m[1];
         $month = ($order === 'mdy') ? (int) $m[1] : (int) $m[2];
 
-        return checkdate($month, $day, $year) ? sprintf('%04d-%02d-%02d', $year, $month, $day) : '';
+        return (checkdate($month, $day, $year) && erp_bank_year_fits($year)) ? sprintf('%04d-%02d-%02d', $year, $month, $day) : '';
     }
 
     // Eight digits, or a number and a name in either order.
@@ -567,6 +812,44 @@ function erp_bank_date($text, $order = 'dmy')
         require_once(__DIR__ . '/bank_dates.php');
 
         return erp_bank_date_worded($text);
+    }
+
+    return '';
+}
+
+/**
+ * Whether a year of four digits can be a statement's. 1405 and 1446 are years
+ * of the Iranian and the Islamic calendar, 2569 one of the Buddhist: stored as
+ * they stand, the line would lie centuries away. They are not converted: the
+ * months of the first two are not ours, and nothing in the file says which.
+ *
+ * @param int|string $year
+ * @return bool
+ */
+function erp_bank_year_fits($year)
+{
+    return ((int) $year >= 1970) && ((int) $year <= 2100);
+}
+
+/**
+ * The year of the first cell that is a date of another calendar, for a file
+ * without a line that can be read: also a year of three digits in front, as
+ * 115/09/23 in Taiwan.
+ *
+ * @param array $read  erp_bank_read_file()'s result
+ * @return string  '' when there is none
+ */
+function erp_bank_other_calendar($read)
+{
+    foreach ((array) ($read['rows'] ?? array()) as $cells) {
+        foreach ((array) $cells as $cell) {
+            if ((preg_match('/^(\d{3,4})[-.\/](\d{1,2})[-.\/]\d{1,2}(?:\s|$)/', trim((string) $cell), $m) === 1)
+                || (preg_match('/^\d{1,2}[-.\/](?:\d{1,2}[-.\/]|\D{0,3}\pL+\D{0,3})(\d{4})(?:\s|$)/u', trim((string) $cell), $m) === 1)) {
+                if (!erp_bank_year_fits($m[1])) {
+                    return $m[1];
+                }
+            }
+        }
     }
 
     return '';
@@ -815,6 +1098,15 @@ function erp_bank_statement_upload($cash_account_id, $path, $file_name, $user_id
     // A file with nothing a bank writes (a text file, a contact list) stayed
     // in the list for good as "Columns to choose".
     if (!erp_bank_read_has_movement($read)) {
+        $year = erp_bank_other_calendar($read);
+
+        if ($year !== '') {
+            return array('success' => false, 'id' => 0, 'error' => lang(array(
+                'string' => 'The dates of this file are of another calendar (year {var:1}). Download the statement again with dates such as {var:2}, and take that file in.',
+                'vars' => array($year, date('Y-m-d')),
+            )));
+        }
+
         return array('success' => false, 'id' => 0, 'error' => lang('The file holds no line with a date and an amount. Take in the statement the bank gave you.'));
     }
 
@@ -1040,6 +1332,7 @@ function erp_bank_line_read($cells, $mapping)
         $amount = null;
 
         // The column says the side; a letter in the cell goes before it.
+        // Both signs in one column: erp_bank_pair_back() told which is which.
         foreach (array('debit' => 'out', 'credit' => 'in') as $name => $way) {
             $sum = erp_bank_amount($cell($name), $decimal);
 
@@ -1051,6 +1344,11 @@ function erp_bank_line_read($cells, $mapping)
 
             if ($side === null) {
                 return null;
+            }
+
+            // A payment taken back stands in its own column under the other sign.
+            if (($side === '') && ((string) ($mapping['back'][$name] ?? '') === (($sum < 0) ? 'minus' : 'plus'))) {
+                $side = ($way === 'out') ? 'in' : 'out';
             }
 
             $amount = (int) $amount + ((($side !== '') ? $side : $way) === 'out' ? -abs($sum) : abs($sum));

@@ -251,7 +251,7 @@ function test_catalog_closed_blocks_variant_attr_matches_the_site()
 function test_catalog_closed_blocks_variant_attr_marker_kept()
 {
 	$js = catalog_closed_blocks_test_source();
-	pg_assert_contains("var cfg = _sdVariantAttrCfg(p);\n                var b64 = btoa(unescape(encodeURIComponent(JSON.stringify(cfg))));", $js);
+	pg_assert_contains("var cfg = _sdVariantAttrOwnCfg(p);\n                var b64 = btoa(unescape(encodeURIComponent(JSON.stringify(cfg))));", $js);
 	$drawn = catalog_closed_blocks_test_run('JSON.stringify(_sdVariantAttrCfg({ renderStyle: "radio", labelClass: "" }))');
 
 	if ($drawn === null) {
