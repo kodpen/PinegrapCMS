@@ -107,6 +107,14 @@ function db_items($sql)
 		}));
 	}
 
+	if (preg_match('/FROM erp_invoices WHERE id IN \(([\d,]+)\)/', $sql, $m)) {
+		did('invoices ' . $m[1]);
+
+		return array_values(array_filter($GLOBALS['invoices'] ?? array($GLOBALS['invoice']), function ($invoice) use ($m) {
+			return in_array((string) $invoice['id'], explode(',', $m[1]), true);
+		}));
+	}
+
 	return (strpos($sql, 'FROM erp_invoice_items') !== false) ? $GLOBALS['lines'] : array();
 }
 function db_value($sql)
