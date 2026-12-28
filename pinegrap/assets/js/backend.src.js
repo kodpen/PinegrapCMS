@@ -20,7 +20,9 @@ window.pgMoneyPlaced = function (pattern, figure, symbol, suffix, negative) {
 
 // The page's form token. Every request sent through it that is refused for a
 // stale token shares one renewal (api.php's session_token) and is sent once
-// more (assets/js/pg_token_retry.js). The renewed token goes into the
+// more (assets/js/pg_token_retry.js). The question names the person the page
+// was drawn for: with somebody else signed in meanwhile it is refused, so
+// nothing one person wrote is sent as the other. The renewed token goes into the
 // software_token global, which the panel's requests read as they leave;
 // workspace.js holds a copy of its own.
 window.pgPanelToken = window.PGTokenRetry.keeper(function () {
@@ -29,7 +31,7 @@ window.pgPanelToken = window.PGTokenRetry.keeper(function () {
         credentials: 'same-origin',
         cache: 'no-store',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'session_token' })
+        body: JSON.stringify({ action: 'session_token', user: window.software_user || 0 })
     }).then(function (response) {
         return response.json();
     });

@@ -28848,7 +28848,7 @@
         sendFailed: function (error) {
             if (error && (error.code === 'session')) {
                 this.flushDraft();
-                toast(t('send_signed_out'), 'danger');
+                toast((error.answer && error.answer.other) ? error.message : t('send_signed_out'), 'danger');
                 return;
             }
 
