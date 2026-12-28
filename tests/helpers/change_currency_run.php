@@ -39,6 +39,7 @@ function ws_change_currencies()
 	return empty($ask['one']) ? $shop : array_slice($shop, 0, 1, true);
 }
 
+function ws_change_money_decimal($value) { return is_float($value) || (is_string($value) && (strpbrk($value, '.,') !== false)); }
 function pg_shop_currency_code() { return 'USD'; }
 function pg_number_separators() { return array('decimal' => '.', 'thousands' => ','); }
 function pg_shop_money_step() { return 1; }
@@ -87,7 +88,7 @@ function change_currency_run_load($file, $names)
 
 	foreach ($names as $name) {
 		preg_match('/^function ' . $name . '\(.*?^}$/ms', $code, $match);
-		eval(str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency_draft.php');", '', $match[0]));
+		eval(str_replace(array("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency_draft.php');", "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency.php');"), '', $match[0]));
 	}
 }
 
@@ -163,7 +164,53 @@ switch ($ask['do'] ?? '') {
 
 	case 'refuse':
 		foreach ($ask['sets'] as $name => $changes) {
-			$out['refused'][$name] = ws_change_currency_refusal(array('requested_by' => 0), $ask['request'], $changes);
+			$out['refused'][$name] = ws_change_currency_refusal($ask['row'] ?? array('requested_by' => 0), $ask['request'], $changes);
+		}
+		break;
+
+	// An outside agent's job: what is said of each change, "kept" when it is
+	// stored. The third is the first one again after a person's answer.
+	case 'job':
+		class change_currency_run_stop extends Exception { }
+		define('WS_ASSIST_CHANGES_DEFAULT', 10);
+		$job = array('id' => 9, 'actor_id' => 1, 'channel_id' => 3, 'message_id' => 7, 'trial' => empty($ask['trial']) ? 0 : 1, 'config' => json_encode($ask['config']));
+		$row = array('id' => 4, 'assist_job_id' => 9, 'requested_by' => 1, 'message_id' => 0, 'note_text' => $ask['config']['instruction']);
+		$said = '';
+		function ws_assist_api_job() { global $job; return $job; }
+		function ws_api_proposal_sent($params) { return $params['changes']; }
+		function ws_api_proposal_scopes($sent) { }
+		function ws_assist_api_targets_stop($job, $sent) { }
+		function ws_proposal_changes_flat($sent) { return $sent; }
+		function ws_changes_input($changes) { return array('ok' => true, 'error' => '', 'rows' => array(array('record_id' => 3) + $changes[0])); }
+		// Past the checks of the amounts: the change goes on to be kept.
+		function api_dry_run_requested() { global $ask; return !empty($ask['dry']); }
+		function ws_change_row_of_chain($row) { return false; }
+		function ws_assist_api_write_answer($answer) { return $answer; }
+		function ws_assist_gate() { throw new change_currency_run_stop('kept'); }
+		function ws_assist_changes_cap() { throw new change_currency_run_stop('kept'); }
+		function api_fail_validation($error) { throw new change_currency_run_stop($error); }
+		function ws_assist_log($id, $kind, $values) { throw new change_currency_run_stop($values['error']); }
+		function db_item($sql) { global $row; return $row; }
+		function db_value($sql) { return 0; }
+		change_currency_run_load('api_assist_jobs.php', array('ws_assist_api_changes_propose'));
+		change_currency_run_load('assist_agents.php', array('ws_assist_mcp_store'));
+
+		foreach (array($ask['fields'][0], $ask['fields'][1], $ask['fields'][0]) as $at => $fields) {
+			$row = ($at === 2) ? array('message_id' => 7, 'note_text' => $ask['follow']) + $row : $row;
+			$changes = array(array('type' => 'product', 'action' => 'update', 'id' => 3, 'fields' => $fields));
+
+			foreach (array('api' => function () use ($changes) {
+				ws_assist_api_changes_propose(array('id' => 9, 'changes' => $changes));
+			}, 'mcp' => function () use ($changes) {
+				global $row, $job;
+				ws_assist_mcp_store($row, $job, array('id' => 1), $changes);
+			}) as $door => $send) {
+				try {
+					$send();
+				} catch (change_currency_run_stop $stop) {
+					$out[$door][] = $stop->getMessage();
+				}
+			}
 		}
 		break;
 

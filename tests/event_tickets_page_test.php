@@ -304,7 +304,7 @@ function test_event_tickets_page_wiring()
 	pg_assert_contains("\$out['flags']['has_tickets']", $extras, 'my account sets the flag');
 	pg_assert_contains("\$out['sections']['tickets']", $extras, 'and the section');
 
-	$lists = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_lists_order.php');
+	$lists = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_lists_sources.php');
 	pg_assert_contains("'account.tickets' => array(", $lists, 'the list is registered');
 
 	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');

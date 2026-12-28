@@ -1192,3 +1192,16 @@ function pg_wishlist_widget_shop_url($page_ref)
 
     return $legacy ? (defined('PATH') ? PATH : '/') . encode_url_path((string)$legacy['page_name']) : '';
 }
+
+// An order line's link to its product: the product's address under the
+// page product links open (pg_sw_catalog_detail_page_name()), as the cart
+// and the product lists build it; a bare /<address> does not resolve. ''
+// for a removed or switched-off product, one without an address, or a site
+// without a detail page. $base: the site's output path. Pure.
+function pg_sw_order_item_url($address_name, $enabled, $detail_page_name, $base)
+{
+    $address_name = (string)$address_name;
+    $detail_page_name = (string)$detail_page_name;
+    if ($address_name === '' || !$enabled || $detail_page_name === '') return '';
+    return (string)$base . encode_url_path($detail_page_name) . '/' . encode_url_path($address_name);
+}

@@ -367,7 +367,7 @@ function ws_api_proposal_scopes($changes)
             api_fail(403, 'forbidden', $closed . ': ' . lang('Your status and quiet hours are changed only from your own talk with the assistant.'));
         }
 
-        api_fail(403, 'forbidden', $closed . ': ' . (($closed_type === 'setting')
+        api_fail(403, 'forbidden', $closed . ': ' . (in_array($closed_type, array('setting', 'maintenance_page'), true)
             ? lang('The site\'s settings have no door for an application, so an application cannot propose a change to them.')
             : lang('No API scope reads user accounts, so an application cannot propose a change to one.')));
     }

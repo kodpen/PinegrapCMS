@@ -1165,6 +1165,21 @@ function ws_flow_anchor_set_status($flow_id, $status)
 }
 
 /**
+ * The kind of start a run had: its start box's, but for a flow with a start
+ * box at a time that an event started, as a duty of the Site keeper with a
+ * wake of each kind (site_keeper_wakes.php). What reads the event's record
+ * and marks words from outside asks for this kind. Pure.
+ *
+ * @param string $kind the start box's kind
+ * @param array  $fill what ws_scheduled_execute() hands its step
+ * @return string
+ */
+function ws_flow_anchor_started_by($kind, $fill)
+{
+    return (($kind === 'schedule') && ((string) ($fill['event'] ?? '') !== '')) ? 'event' : (string) $kind;
+}
+
+/**
  * The context a run started by its anchor keeps: what started it (the kind
  * of box), the anchor's run, and what the start carried: the event and its
  * record, or the newcomer and the channel they joined. An event's payload is
@@ -1179,7 +1194,7 @@ function ws_flow_anchor_set_status($flow_id, $status)
 function ws_flow_anchor_context($flow, $trigger, $fill)
 {
     $context = array(
-        'trigger'    => (string) $trigger['kind'],
+        'trigger'    => ws_flow_anchor_started_by((string) $trigger['kind'], $fill),
         'node'       => (string) $trigger['id'],
         'channel_id' => max(0, (int) ($flow['channel_id'] ?? 0)),
         'flow_name'  => (string) ($flow['name'] ?? ''),
@@ -1450,7 +1465,7 @@ function ws_flow_anchor_start($viewer, $row, $fill)
 
     db("INSERT IGNORE INTO ws_flow_run_steps (run_id, node_id, pass, status, outcome, attempt, ready_at, claimed_at, finished_at, result)
         VALUES ('" . $run_id . "', '" . e((string) $trigger['id']) . "', 0, 'done', 'next', 1, '" . $now . "', '" . $now . "', '" . $now . "',
-            '" . e(ws_flow_result_pack(ws_flow_anchor_start_said($trigger['kind'], $fill))) . "')");
+            '" . e(ws_flow_result_pack(ws_flow_anchor_start_said(ws_flow_anchor_started_by((string) $trigger['kind'], $fill), $fill))) . "')");
 
     ws_flow_run_announce_started($run_id, (string) $trigger['id']);
     $text = lang(array('string' => 'flow “{var:1}” started, run {var:2}', 'vars' => array($flow['name'], $run_id)));

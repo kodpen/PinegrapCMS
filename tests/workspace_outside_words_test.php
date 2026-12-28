@@ -68,7 +68,7 @@ function test_workspace_outside_words_the_list_by_name()
 	// The page and 3D tools of a job write and read what the team made.
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
 
-	foreach (array_merge(array_keys(ws_assist_design_tool_kinds()), array('read_3d_guide', 'draw_3d')) as $tool) {
+	foreach (array_merge(array_keys(ws_assist_design_tool_kinds()), array('read_3d_guide', 'draw_3d', 'write_document', 'propose_task', 'add_task_note', 'propose_scheduled_action', 'draft_post')) as $tool) {
 		pg_assert_false(ws_outside_words_tool($tool, array('page_id' => 7)), $tool);
 	}
 }

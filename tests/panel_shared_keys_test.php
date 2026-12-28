@@ -383,7 +383,7 @@ function test_panel_shared_keys_studio_leaves_the_shared_words()
 function test_panel_shared_keys_payment_frequency_is_one_key_on_both_sides()
 {
 	$asked = "(lang(array('string' => 'Frequency (of payments)', 'if_known' => true)) ?? lang('Frequency'))";
-	$places = array('widgets_cart.php' => 1, 'widgets_lists_cart.php' => 1, 'widgets_order_form.php' => 2, 'widgets_parts.php' => 1);
+	$places = array('widgets_cart.php' => 1, 'widgets_lists_sources.php' => 1, 'widgets_order_form.php' => 2, 'widgets_parts.php' => 1);
 
 	foreach ($places as $file => $count) {
 		$source = panel_shared_keys_source('includes/fn/' . $file);

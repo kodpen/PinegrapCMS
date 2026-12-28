@@ -339,6 +339,11 @@ function ws_digest_sheet_offer_rows($offers, $now, $total = null)
  */
 function ws_digest_sheet_tasks_readable($asker, $channel_id)
 {
+    // The Site keeper reads no channel; its duty names tasks or does not.
+    if (isset($asker['sheet_types'])) {
+        return isset($asker['sheet_types']['task']);
+    }
+
     $channel = ((int) $channel_id > 0) ? ws_channel((int) $channel_id) : null;
 
     return $channel && ws_can_read_channel($asker, $channel);

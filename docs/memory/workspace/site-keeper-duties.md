@@ -13,7 +13,7 @@ description: The Site keeper's duties as flows: how the stored permission makes 
 - Paused: the flows and their start boxes are paused. Ended: they are binned.
 
 ## When does it start?
-- A flow has one start box: the first wake at a time, else the first event. The others are counted in `waiting` until the wakes have a table of their own.
+- A flow has one start box: the first wake at a time, else the first event. The others have rows of their own (`site-keeper-wakes.md`); `waiting` counts those that could not be made.
 - The rhythm counts from the day the flow was made; that day alone never makes a new version. A day of the month counts from the last month that had it, so 31 stays 31.
 
 ## Where does it report?

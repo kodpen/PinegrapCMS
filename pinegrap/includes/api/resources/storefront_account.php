@@ -395,6 +395,7 @@ function api_storefront_order_titles($order_id) {
 // cancelled order ships nothing, so it has no estimate.
 function api_storefront_order_days($order) {
 
+	pg_widget_load('order_lists');
 	$lines = array();
 
 	foreach (api_rows("SELECT ship_to_id, quantity, shipped_quantity, show_shipped_quantity

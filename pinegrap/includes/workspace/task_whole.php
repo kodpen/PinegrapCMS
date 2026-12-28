@@ -1440,3 +1440,35 @@ function ws_ai_task_whole_present($asker, $task)
         return !in_array($value, array(null, '', array()), true);
     });
 }
+
+/**
+ * The tool propose_task.
+ *
+ * @param callable $tool (name, description, properties, required)
+ * @param bool     $talk in the person's own talk, where a card may be replaced
+ * @return array
+ */
+function ws_ai_task_tool($tool, $talk)
+{
+    return $tool('propose_task', 'Propose one task whole in one call, only when the request asks for tasks. It is shown under your answer and opened with one click.', array(
+        'title'       => array('type' => 'string'),
+        'description' => array('type' => 'string'),
+        'assignees'   => array('type' => 'array', 'items' => array('type' => 'integer'), 'description' => 'User ids from the list of people.'),
+        'due_date'    => array('type' => 'string', 'description' => 'YYYY-MM-DD'),
+        'priority'    => array('type' => 'string', 'enum' => array('low', 'normal', 'high', 'urgent')),
+    ) + ws_ai_task_whole_params() + ws_ai_new_params($talk), array('title'));
+}
+
+/**
+ * The tool add_task_note.
+ *
+ * @param callable $tool
+ * @return array
+ */
+function ws_ai_task_note_tool($tool)
+{
+    return $tool('add_task_note', 'Add a dated note to an existing task, only when the request asks in so many words for a note on that task.', array(
+        'task_id' => array('type' => 'integer'),
+        'text'    => array('type' => 'string'),
+    ), array('task_id', 'text'));
+}

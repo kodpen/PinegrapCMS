@@ -101,6 +101,7 @@ function _render_system_widget_cart_link($tree_json, $widget_id, $cfg = array(),
     // A mini cart: the lines of a cart list (widgets_lists_cart.php), read
     // only when the tree drew one.
     if (pg_sw_list_wanted('cart')) {
+        pg_widget_load('cart_lists');
         $lines = pg_sw_list_cart_read($order_id, function ($cents) use ($symbol) {
             return pg_visitor_money((int)$cents / 100, $symbol);
         });

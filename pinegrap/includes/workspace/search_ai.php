@@ -1078,7 +1078,8 @@ function ws_search_ai_records($asker, &$state, $type, $query, $args)
  * @param string $type
  * @param int[]  $ids
  * @param int    $limit
- * @return array[] tag, name, about; a task's status and due
+ * @return array[] tag, name, about; a task's status and due; repeats, the
+ *                 dates of a calendar event that has more than one
  */
 function ws_search_ai_records_seen($asker, $type, $ids, $limit)
 {
@@ -1091,6 +1092,12 @@ function ws_search_ai_records_seen($asker, $type, $ids, $limit)
 
     $resolved = $tokens ? ws_refs_resolve($asker, $tokens) : array();
     $tasks = (($type === 'task') && $tokens) ? ws_search_ai_task_rows(array_column($tokens, 'id')) : array();
+    $repeats = array();
+
+    if (($type === 'calendar_event') && $tokens) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/event_repeats.php');
+        $repeats = ws_event_repeats_of(array_column($tokens, 'id'));
+    }
 
     foreach ($tokens as $token) {
         if (count($seen) >= $limit) {
@@ -1115,6 +1122,10 @@ function ws_search_ai_records_seen($asker, $type, $ids, $limit)
 
             $item['status'] = (string) $task['status'];
             $item['due'] = (string) ($task['due_date'] ?? '');
+        }
+
+        if (isset($repeats[(int) $token['id']])) {
+            $item['repeats'] = $repeats[(int) $token['id']];
         }
 
         $seen[] = $item;

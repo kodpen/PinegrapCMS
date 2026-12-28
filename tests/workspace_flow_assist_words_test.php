@@ -99,6 +99,24 @@ function test_workspace_flow_assist_words_values_hold_no_names()
 	pg_assert_same('Looked at', ws_assist_words_short(array('summary' => 'Looked at <#product:20')), 'a tag cut by the length');
 }
 
+// A tag written with &lt; or without its brackets is kept as the tag it is,
+// and left out beside the name its person reads.
+function test_workspace_flow_assist_words_keep_a_loose_tag_as_a_tag()
+{
+	$run = workspace_flow_assist_words_test_run();
+
+	pg_assert_same('Read <#product:203>, Adult ticket and Product (<#product:205>). Then Adult ticket.', $run['tags']['text']);
+
+	// Words kept before, and a question, which is kept as it came.
+	$job = array('id' => 1, 'mode' => 'single', 'summary' => 'Looked at &lt;#product:203&gt; and (#page:4), colour #fff000.');
+	$items = array(array('title' => 'Shoe', 'record_type' => 'product', 'record_id' => 203, 'url' => '', 'state' => 'question', 'question' => 'Is #product:203 on sale?'));
+	$data = ws_assist_result_data($job, $items);
+
+	pg_assert_same('Looked at a product and (a page), colour #fff000.', $data['summary']);
+	pg_assert_same('Shoe: Is a product on sale?', $data['questions']);
+	pg_assert_same(2, substr_count(pg_test_function_source('ws_assist_words_named'), 'ws_loose_tags_read('), 'the card\'s line and its questions');
+}
+
 // The card names it by its reader's rights: a locked record by its kind.
 function test_workspace_flow_assist_words_card_names_for_its_reader()
 {

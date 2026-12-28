@@ -11,7 +11,7 @@ description: A script or stylesheet under assets/ (backend.src.js, backend.src.c
 - The session checks that itself against every open PR that changes the file (`…/pulls/<n>/files`) and asks nobody; its PR's body names the PRs it stands beside in that file.
 - The same function, the same rule block or the neighbouring lines wait for the other PR to land, as any held file does (`claim-work.md`).
 - A draft parked until another plan has redrawn the area gives its lines there up instead: `held-file-parked-draft.md`.
-- Every other file, PHP above all, is held whole. What the architect may allow beside a holder there (a registry's rows, a function the holder does not touch) is in `held-file-registry-rows.md`.
+- Every other file, PHP above all, is held whole. What goes beside a holder there (a registry's rows, a function the holder does not touch) is in `held-file-registry-rows.md`.
 
 ## Why?
 - These files hold the parts of many screens each (`backend.src.js` about 15,000 lines, `backend.src.css` 31,000, `style_designer.src.js` 84,000). Two hunks in different parts merge without a conflict and do not meet in the logic.

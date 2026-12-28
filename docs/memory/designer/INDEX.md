@@ -892,6 +892,7 @@
 - designer-compare-live-list-drawing.md: The drawing of Compare's "What changed" list joined to the two pictures, the window's states and its narrow form: boards L4, L5 and L6 of the compare-live sheet
 - designer-compare-look-tab.md: Compare's Look tab (part compare, CL2): its sides, what Load this revision loads, the pictures drawn by compare_render, the slider, Side by side, the width, the states, History's choosers [decision: decisions-made-product-108.md, decisions-made-product-225.md]
 - designer-compare-overview.md: Start file for the designer-compare-* files: what the Compare window is, what opens it, its parts by their labels, which file holds what, how a part is added
+- designer-compare-placed-components.md: Compare reads the components a page places: stored tree against the editor's, rows under the component's name, both pictures, the Code tab, a page whose settings alone changed
 - designer-compare-reader-skips.md: What Compare's change reader (pg_compare_changes.js) does not count as a change, how it reads a text's words under Before and Now, and why the window says "Page header"
 - designer-compare-row-focus.md: Compare's "What changed" rows by keyboard and mouse: the focus after a row is chosen, the open row that closes, and the outline's tag at the picture's top
 - designer-compare-what-changed.md: Compare's "What changed" column joined to the pictures (CL3, #11707), and the three rows that open Compare with the live page: tab menu, command palette, Publish sheet icon

@@ -4115,7 +4115,8 @@ function api_schema() {
 			'handler' => 'api_calendar_events_list',
 			'returns' => array('list' => 'CalendarEvent'),
 			'summary' => 'Events on the calendars',
-			'description' => 'In date order, cursor paged. A repeating event is answered once, with its first start and end and its recurrence rule: unit (day, week, month, year), times (how many repeats follow the first), days (the weekdays a daily repeat is limited to; a weekly repeat keeps the weekday of its first start) and month_by (date or weekday). skipped_occurrences numbers the repeats that were cancelled. Times are the site\'s wall-clock times written with its offset. Only events on calendars the owner may open are listed.',
+			'description' => 'In date order, cursor paged. A repeating event is answered once, with its first start and end and its recurrence rule: summary says the rule and its dates in words, times counts the repeats after the first, days are the weekdays a daily repeat is limited to, month_by is date or weekday. skipped_occurrences numbers the cancelled repeats. Times are the site\'s wall-clock times with its offset. Only events on calendars the owner may open are listed.',
+			'details' => 'The recurrence unit is day, week, month or year; a weekly repeat keeps the weekday of its first start. times includes the cancelled repeats. summary leaves them out: it gives the number of dates and lists them, or names the first and the last of more than 12.',
 			'params'  => array(
 				array('name' => 'calendar_id',   'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'Only events on this calendar.'),
 				array('name' => 'published',     'in' => 'query', 'type' => 'bool'),
@@ -5494,6 +5495,7 @@ function api_schema() {
 			'details' => 'path is the address without the language prefix and the query string, in the form a short link name takes; POST /short-links needs pages:write. answered_by is short_link, short_link_pattern (a short link with a * in its name; an exact link would take the address from it), page, file, recycled_short_link (it still answers 404), broken_short_link (a short link has the name but its page or file was deleted, so it still answers 404: give that link a new destination with PATCH /short-links/{id}) or language_directory (the address starts with a language directory, so no short link can have the name and POST /short-links refuses it). hits counts every recorded request; bots are not recorded, except search engine crawlers the firewall verified, counted in crawler_hits too. Sorted by hits (most first) or by last_seen or first_seen (newest first); pass the same sort with the cursor, which is refused under another. A row still being asked for can move between pages under hits and last_seen. A site without the log answers an empty list.',
 			'params'  => array(
 				array('name' => 'since',  'in' => 'query', 'type' => 'datetime', 'description' => 'Only addresses asked for at or after this moment.'),
+				array('name' => 'q',      'in' => 'query', 'type' => 'string', 'max_length' => 2048, 'description' => 'Matches a part of the address, with or without a leading slash; a full address is read by its path.'),
 				array('name' => 'sort',   'in' => 'query', 'type' => 'enum', 'values' => array('hits', 'last_seen', 'first_seen'), 'default' => 'hits', 'description' => 'hits: most requested first. last_seen, first_seen: newest first.'),
 				array('name' => 'limit',  'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 50, 'description' => 'Rows per page.'),
 				array('name' => 'cursor', 'in' => 'query', 'type' => 'string', 'max_length' => 200, 'description' => 'next_cursor from the previous page, with the same sort.')
@@ -8334,7 +8336,7 @@ function api_schema() {
 			'handler' => 'api_booking_services_list',
 			'returns' => array('list' => 'BookingService'),
 			'summary' => 'Bookable services and what they need',
-			'description' => 'The services of the staff agenda, switched off ones included, each with its needs of rooms and devices: every need takes one of its resource_ids for each booking. A service without needs has an empty list. can_be_met false: no resource of the need is switched on, so the service has no free time.',
+			'description' => 'The services of the staff agenda, switched off ones included, each with its needs of rooms and devices: every need takes one of its resource_ids for each booking. A service without needs has an empty list. can_be_met false: no resource of the need is switched on, so the service has no free time. place is where its bookings take place, empty when they name the organization address.',
 			'details' => 'The Needs of a service in Site Settings, Bookings. names holds the names of resource_ids in the site\'s order.',
 			'params'  => array(
 				array('name' => 'limit',  'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 50),

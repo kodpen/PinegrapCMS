@@ -357,23 +357,26 @@ function test_workspace_assist_making_tool_words()
 	pg_assert_true(in_array('draw_canvas', $names, true) && in_array('find_photos', $names, true) && in_array('edit_canvas', $names, true), implode(',', $names));
 }
 
-// A server that draws nothing: free photos alone, and a call for a drawing
+// A server that draws nothing: free photos and documents, and a call for a drawing
 // that comes all the same is answered with the reason and draws nothing.
 function test_workspace_assist_making_closed_server()
 {
 	workspace_assist_making_site(array('closed' => 'No picture can be made here.'));
 	ws_assist_making_load();
 	$tools = wamt_ws_assist_making_tools(array('id' => 7, 'actor_id' => 3, 'assistant' => 'ai'));
-	pg_assert_same(array('find_photos'), array_map(function ($tool) {
+	pg_assert_same(array('find_photos', 'write_document'), array_map(function ($tool) {
 		return $tool['function']['name'];
 	}, $tools));
 	pg_assert_contains('No picture can be made here.', $tools[0]['function']['description'], 'whatever language the instruction is in');
 
-	foreach (array_diff(ws_assist_making_names(), array('find_photos')) as $name) {
+	foreach (array_diff(ws_assist_making_names(), array('find_photos', 'write_document')) as $name) {
 		pg_assert_contains('No picture can be made here.', (string) (workspace_assist_making_call($name)['error'] ?? ''), $name);
 	}
 
 	pg_assert_same(0, $GLOBALS['wamt']['drawn']);
 	pg_assert_same(array(), $GLOBALS['wamt']['config'], 'nothing is counted');
 	pg_assert_same(array(), workspace_assist_making_call('find_photos')['photos'], 'free photos stay');
+
+	// A document draws nothing, so the server that draws nothing makes it.
+	pg_assert_false(strpos((string) json_encode(workspace_assist_making_call('write_document', array('title' => 'Week', 'text' => 'All well.'))), 'No picture can be made here.') !== false);
 }

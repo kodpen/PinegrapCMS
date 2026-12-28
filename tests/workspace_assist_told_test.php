@@ -48,6 +48,7 @@ function test_workspace_assist_told_reads()
 	pg_assert_same(array('page:7'), ws_assist_told_reads('page_set', array('page_id' => '7'), array()), 'a change answers with the page too');
 	pg_assert_same(array('other'), ws_assist_told_reads('find_collections', array(), array()));
 	pg_assert_same(array(), ws_assist_told_reads('draw_3d', array(), array()));
+	pg_assert_same(array(), ws_assist_told_reads('draft_post', array(), array()));
 }
 
 function test_workspace_assist_told_start()

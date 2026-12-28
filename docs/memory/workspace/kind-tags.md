@@ -1,6 +1,6 @@
 ---
 name: kind-tags
-description: A tag that names a change's kind and no record type (<#product_attribute:5>) said in words: where it is changed, who reads the record's name, what a new kind needs
+description: A tag of a change's kind (<#product_attribute:5>) said in words, and an assistant's tag written with &lt; or without its brackets read as a tag: where, whose names, what a new kind needs
 ---
 
 ## Why did a tag stand raw in an answer?
@@ -14,6 +14,12 @@ description: A tag that names a change's kind and no record type (<#product_attr
 - In the asker's own talk only, with their rights (`ws_answer_tags_said()`): "“Size” (Product attribute)". A record they may not open, a customer's record and an answer others read keep the label and number. A name the sentence has just said is not repeated.
 - Called for Pinegrap AI's answer (`ws_ai_deliver()`), Claude's answer route and a proposal's reason (label only).
 - Answers stored before the change keep their raw tag.
+
+## What of a tag the assistant wrote a little differently?
+- `&lt;#product:203&gt;` and `#product:204` (often in round brackets) are read as the tag by `ws_loose_tags_read()`, which `ws_answer_tags_said()` calls, so a channel, a talk, a note, a task, a proposal's reason and a job take it alike (#22395). A person's own message is not read so.
+- Where a name the asker may read stands right before or after such a tag, the tag goes with its empty brackets. A tag written right stays beside its name in an answer, as it is a link; a flow job's words drop it there too (`$all`).
+- Only a type of `ws_tag_type_keys()` before a number, with its own sign (@ for a person, # for a record). A colour, a hashtag, code, an address and a link's address stay.
+- A person's tag read so mentions them, as one written right does.
 
 ## What does a new kind need?
 - A `label`, and a `tag` only when that type is drawn. `tests/workspace_answer_shows_test.php` walks every kind and every tag written in the code. PR #18954.

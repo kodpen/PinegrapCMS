@@ -1661,6 +1661,7 @@ $billing_address_inline = pg_rtl_isolate(h(implode(', ', pg_address_lines(array(
 // The header's payment block: method, offer code, applied offers, reference
 // code, currency. The codes and offers print for a free order too, where the
 // offer code made it free.
+pg_widget_load('order_lists');
 $order_offers = pg_order_view_offer_names(pg_sw_list_order_applied_offers($id), $special_offer_code);
 $output_print_payment =
     ($payment_method ? '<div><strong>' . ($order_on_account ? lang('Put on account') : lang(h($payment_method))) . '</strong></div>' : '') .

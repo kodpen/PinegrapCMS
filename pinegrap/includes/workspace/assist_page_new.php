@@ -1086,7 +1086,7 @@ function ws_assist_pn_diff_html($data, $change, $names, $url)
         . '<div class="ws-diff-head-side"><span class="pg-pill pg-tone-violet">' . h(lang('New')) . '</span></div></div>';
 
     if (!empty($data['hidden'])) {
-        $body = '<p class="pg-text-2 ws-diff-empty">' . h(lang('You may not read records of this kind, so the values are not shown.')) . '</p>';
+        $body = '<p class="pg-text-2 ws-diff-empty">' . h(lang('You may not read this record, so the values are not shown.')) . '</p>';
     } else {
         $texts = array_values(array_filter(array_map(function ($text) {
             return trim(html_entity_decode(strip_tags((string) $text), ENT_QUOTES, 'UTF-8'));

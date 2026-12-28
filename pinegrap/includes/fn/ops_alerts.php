@@ -207,6 +207,14 @@ function pg_ops_alert_codes()
             // The service's own page: pg_ops_alert_code_url().
             'url'   => 'connections.php',
         ),
+        // A due wake of the Site keeper's duties never ran
+        // (includes/workspace/site_keeper_silence.php); the detail names them.
+        // To administrators alone: pg_ops_alert_visible().
+        'site_keeper_silent' => array(
+            'label' => lang('The Site keeper does not wake'),
+            'type'  => 'warning',
+            'url'   => 'site_keeper.php',
+        ),
         // One of the site's connected accounts lost its permission
         // (includes/fn/connect_stopped.php); the detail names the provider
         // and the account. Told once a stop: its subject is the account, and
@@ -826,7 +834,8 @@ function pg_ops_alert_bell_url($code, $role, $product_id, $product_exists, $host
  */
 function pg_ops_alert_visible($code, $role, $commerce_on)
 {
-    if ((int) $role >= 3) {
+    // The Site keeper is the administrators' to read and to change.
+    if ((int) $role >= (($code === 'site_keeper_silent') ? 1 : 3)) {
         return false;
     }
 
@@ -3036,6 +3045,8 @@ function pg_ops_alert_sources()
         // The accounting service's sends that all failed yesterday, once a
         // day (includes/fn/accounting_sync_log.php).
         'accounting_sync' => 'pg_ops_alerts_check_accounting_sync',
+        // The Site keeper's due wakes that never ran.
+        'site_keeper' => 'pg_ops_alerts_check_site_keeper',
         // Orders stopped and payment broken (includes/fn/sales_watch.php).
         'sales'       => 'pg_sales_watch_check',
         // A move to another base currency that holds new sales
@@ -3062,6 +3073,35 @@ function pg_ops_alerts_check_accounting_sync($now)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/accounting_sync_log.php');
 
     return pg_accounting_sync_ready() ? pg_accounting_sync_check_failed($now) : array();
+}
+
+/**
+ * The Site keeper's source, its module loaded only on a site that has one at
+ * work: a paused keeper is not asked.
+ *
+ * @param int $now
+ * @return string[] the codes told
+ */
+function pg_ops_alerts_check_site_keeper($now)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
+
+    if (!pg_site_keeper_works()) {
+        return array();
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_silence.php');
+
+    $text = ws_site_keeper_silence_text(ws_site_keeper_silent($now));
+
+    if ($text === '') {
+        return array();
+    }
+
+    pg_ops_alert('site_keeper_silent', $text);
+
+    return array('site_keeper_silent');
 }
 
 /**

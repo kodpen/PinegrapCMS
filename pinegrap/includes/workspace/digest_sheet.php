@@ -552,6 +552,11 @@ function ws_digest_sheet_topics($row, $asker, $topics)
  */
 function ws_digest_sheet_readable($asker, $agent)
 {
+    // The Site keeper's digest: what its duty may read.
+    if (isset($asker['sheet_types'])) {
+        return $asker['sheet_types'];
+    }
+
     return ($agent === 'claude') ? ws_digest_claude_readable_types($asker) : ws_ai_readable_types($asker);
 }
 

@@ -138,8 +138,16 @@ function test_settings_maintenance_save_writes_what_the_cards_post()
 	$save = settings_maintenance_test_source('includes/settings/maintenance.save.php');
 	$general = settings_maintenance_test_source('includes/settings/general.save.php');
 
-	foreach (array('job_dispatch_enabled', 'ops_alerts', 'ops_alert_recipients', 'maintenance_mode', 'maintenance_until', 'maintenance_allow_ips', 'update_backup', 'software_update_channel') as $column) {
+	foreach (array('job_dispatch_enabled', 'ops_alerts', 'ops_alert_recipients', 'update_backup', 'software_update_channel') as $column) {
 		pg_assert_contains($column . ' = ', $save, $column . ' written here');
+		pg_assert_same(false, strpos($general, $column . ' = '), $column . ' no longer written by General');
+	}
+
+	// Maintenance mode by the one function that writes it.
+	pg_assert_contains('pg_maintenance_write($maintenance_set, ', $save);
+
+	foreach (array('maintenance_mode', 'maintenance_until', 'maintenance_allow_ips') as $column) {
+		pg_assert_contains($column . ' = ?', pg_test_function_source('pg_maintenance_write'), $column . ' written there');
 		pg_assert_same(false, strpos($general, $column . ' = '), $column . ' no longer written by General');
 	}
 

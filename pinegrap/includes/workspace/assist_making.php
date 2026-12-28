@@ -3,9 +3,9 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Workspace - what the job of a "Complete with an assistant" flow box makes:
- * a picture (draw_picture) and a design of the Artifact Canvas (draw_canvas,
+ * a picture (draw_picture), a design of the Artifact Canvas (draw_canvas,
  * read_canvas, edit_canvas), with the free photos a design takes
- * (find_photos). The drawing is the assistant windows' own; here each tool
+ * (find_photos), and a document (write_document), a Markdown file. The drawing is the assistant windows' own; here each tool
  * passes the job's gate, the limits of the run and, as its file is written,
  * the right of who the flow runs for on the folder. A made thing is a file
  * under the job's work card, never posted and never public. The job names
@@ -35,7 +35,7 @@ define('WS_ASSIST_MADE_WAIT', 900);
  */
 function ws_assist_making_names()
 {
-    return array('find_photos', 'draw_picture', 'draw_canvas', 'read_canvas', 'edit_canvas', 'read_3d_guide', 'draw_3d');
+    return array('find_photos', 'draw_picture', 'draw_canvas', 'read_canvas', 'edit_canvas', 'read_3d_guide', 'draw_3d', 'write_document');
 }
 
 /* ---------------------------------------------------------------------------
@@ -201,13 +201,14 @@ function ws_assist_made_refusal($made, $max, $day_spent, $spent, $budget)
  * A job's made things that stand, the ones being made left out. Pure.
  *
  * @param array  $config the job's config, decoded
- * @param string $list   made, or live_pages (assist_live.php)
+ * @param string $list   made, live_pages (assist_live.php), or posts
+ *                       (assist_work.php), which are records and no files
  * @return array[]
  */
 function ws_assist_made_done($config, $list = 'made')
 {
     return array_values(array_filter((array) (is_array($config) ? ($config[$list] ?? array()) : array()), function ($one) {
-        return is_array($one) && ((string) ($one['token'] ?? '') === '') && ((int) ($one['file_id'] ?? 0) > 0);
+        return is_array($one) && ((string) ($one['token'] ?? '') === '') && (((int) ($one['file_id'] ?? 0) > 0) || ((int) ($one['record_id'] ?? 0) > 0));
     }));
 }
 
@@ -303,7 +304,7 @@ function ws_assist_made_change($made, $token, $with)
  * @param int        $job_id
  * @param string     $token
  * @param array|null $with
- * @param string     $list   made | live_pages
+ * @param string     $list   made | live_pages | posts
  * @return array|null the entry, null when the token holds none any more
  */
 function ws_assist_made_write($job_id, $token, $with, $list = 'made')
@@ -333,11 +334,15 @@ function ws_assist_made_brief($config)
     $lines = array();
 
     foreach (ws_assist_made_done($config) as $one) {
-        $lines[] = '- ' . $one['id'] . ': ' . (($one['kind'] === 'design') ? 'a design' : 'a picture') . ', ' . (string) ($one['name'] ?? '');
+        $lines[] = '- ' . $one['id'] . ': ' . (array('design' => 'a design', 'document' => 'a document')[$one['kind']] ?? 'a picture') . ', ' . (string) ($one['name'] ?? '');
     }
 
     foreach (ws_assist_made_done($config, 'live_pages') as $one) {
         $lines[] = '- a live page in message ' . (int) $one['message_id'] . ', ' . (string) $one['name'];
+    }
+
+    foreach (ws_assist_made_done($config, 'posts') as $one) {
+        $lines[] = '- a draft post ' . (int) $one['record_id'] . ' in ' . (string) $one['home'] . ', ' . (string) $one['name'];
     }
 
     return $lines ? "\n\nThis run has made these already, kept under its card; do not make them again:\n" . pg_ai_data_block('made', implode("\n", $lines)) : '';
@@ -368,8 +373,8 @@ function ws_assist_made_day_spent($assistant, $keeper = false)
 
 /**
  * The making tools of a job, none where its box or the site turns the area
- * off, free photos alone where this server draws nothing. The windows' own
- * words, with a design named by its id (m1) instead of a message.
+ * off, free photos and documents where this server draws nothing. The windows'
+ * own words, with a design named by its id (m1) instead of a message.
  *
  * @param array $job
  * @return array[]
@@ -398,15 +403,18 @@ function ws_assist_making_tools($job)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture.php');
     $photos = ws_canvas_ai_photo_tool($tool);
     $photos['function']['description'] .= ws_assist_picture_words();
+    $document = ws_talk_document_tool($plain);
+    $document['function']['description'] = 'Write a document the job asks for (a report, a letter, a list, a plan) as a file kept under this job\'s card, not posted. Markdown is kept. Do not repeat its text in the answer. At most ' . WS_TALK_DOCUMENT_MAX . ' characters.';
+    $document['function']['parameters']['properties']->title['description'] = 'The document\'s title, short, in the language of the job.';
     $closed = ws_assist_making_closed();
 
     if ($closed !== '') {
         $photos['function']['description'] .= ' ' . $closed;
 
-        return array($photos);
+        return array($photos, $document);
     }
 
-    $tools = array_merge(array($photos), $picture ? array($picture) : array(), ws_canvas_ai_tools($tool));
+    $tools = array_merge(array($photos), $picture ? array($picture) : array(), ws_canvas_ai_tools($tool), array($document));
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d.php');
 
     if (pg_drawing_3d_offered()) {
@@ -517,8 +525,8 @@ function ws_assist_making_run($row, &$state, $job, $name, $args)
         return $found;
     }
 
-    // Drawing may be paused between two steps of a run.
-    $closed = ws_assist_making_closed();
+    // Drawing may be paused between two steps of a run; a document draws nothing.
+    $closed = ($name === 'write_document') ? '' : ws_assist_making_closed();
 
     if ($closed !== '') {
         return array('error' => $closed . ' Do not try again.');
@@ -579,7 +587,7 @@ function ws_assist_making_run($row, &$state, $job, $name, $args)
     $place = ws_assist_made_begin($row, $state, $job, $name, $args, array(
         'key'   => (int) $row['id'] . ':' . (int) ($state['made_n'] ?? 0),
         'token' => $token,
-        'kind'  => ($name === 'draw_canvas') ? 'design' : 'picture',
+        'kind'  => array('draw_canvas' => 'design', 'write_document' => 'document')[$name] ?? 'picture',
     ));
 
     if (isset($place['error'])) {
@@ -596,7 +604,8 @@ function ws_assist_making_run($row, &$state, $job, $name, $args)
         ws_assist_made_discard($place['left']);
     }
 
-    $made = ($name === 'draw_canvas') ? ws_assist_making_design($row, $job, $config, $actor, $args) : ws_assist_making_picture($job, $config, $actor, $args);
+    $made = ($name === 'draw_canvas') ? ws_assist_making_design($row, $job, $config, $actor, $args)
+        : (($name === 'write_document') ? ws_assist_making_document($args) : ws_assist_making_picture($job, $config, $actor, $args));
     // What it shows, for whoever cannot see it where it is put.
     $shows = array_filter(array_map('trim', array_filter(array($args['alt'] ?? '', $args['name'] ?? ''), 'is_string')), 'strlen');
     $made += array('alt' => mb_substr((string) reset($shows), 0, 250));
@@ -620,16 +629,22 @@ function ws_assist_making_run($row, &$state, $job, $name, $args)
 
 /**
  * How many things of one list a run may still hold: "Made things a run"
- * counts pictures, designs and live pages together.
+ * counts pictures, designs, documents, live pages and drafted posts together.
  *
  * @param array  $job
  * @param array  $config the job's config, decoded
- * @param string $list   made | live_pages
+ * @param string $list   made | live_pages | posts
  * @return int
  */
 function ws_assist_made_room($job, $config, $list)
 {
-    return max(0, (int) ws_assist_job_settings($job)['made_max'] - count(ws_assist_made_done($config, ($list === 'live_pages') ? 'made' : 'live_pages')));
+    $others = 0;
+
+    foreach (array_diff(array('made', 'live_pages', 'posts'), array($list)) as $other) {
+        $others += count(ws_assist_made_done($config, $other));
+    }
+
+    return max(0, (int) ws_assist_job_settings($job)['made_max'] - $others);
 }
 
 /**
@@ -681,7 +696,7 @@ function ws_assist_made_spent($row, &$state, $job, $config)
  * @param string $name  the tool
  * @param array  $args
  * @param array  $want  key, token, kind
- * @param string $list  made | live_pages
+ * @param string $list  made | live_pages | posts
  * @return array error, or ws_assist_made_reserve()'s
  */
 function ws_assist_made_begin($row, &$state, $job, $name, $args, $want, $list = 'made')
@@ -882,6 +897,27 @@ function ws_assist_making_picture($job, $config, $actor, $args)
 }
 
 /**
+ * A document for a job, as a Markdown file kept nowhere yet: its title is the
+ * file's name and its first heading.
+ *
+ * @param array $args title, text
+ * @return array error; or name, bytes, width, height
+ */
+function ws_assist_making_document($args)
+{
+    $document = ws_talk_document_clean($args);
+
+    if (!$document) {
+        return array('error' => 'The document is empty or longer than ' . WS_TALK_DOCUMENT_MAX . ' characters. Nothing was saved; shorten it or split it in two.');
+    }
+
+    $base = trim((string) preg_replace('/[\\\\\/:*?"<>|\s\x00-\x1f]+/u', ' ', $document['title']), " .\t");
+    $head = (strpos($document['text'], '# ') === 0) ? '' : '# ' . $document['title'] . "\n\n";
+
+    return array('name' => mb_substr(($base !== '') ? $base : lang('Document'), 0, 120) . '.md', 'bytes' => $head . $document['text'] . "\n", 'width' => 0, 'height' => 0);
+}
+
+/**
  * A design for a job, drawn and kept nowhere yet but for the pictures of its
  * 3D drawings.
  *
@@ -945,12 +981,12 @@ function ws_assist_making_design($row, $job, $config, $actor, $args)
 }
 
 /**
- * Saves a drawn thing in the job's folder and in its list, while the job is
+ * Saves a drawn thing or a document in the job's folder and in its list, while the job is
  * open and the token still holds its place; else the file is taken away.
  *
  * @param array  $job
  * @param string $token
- * @param array  $made name, doc, png, width, height
+ * @param array  $made name, doc and png, or bytes of a document; width, height
  * @return array error, or the config's entry
  */
 function ws_assist_making_keep($job, $token, $made)
@@ -963,7 +999,8 @@ function ws_assist_making_keep($job, $token, $made)
         return array('error' => 'The job is no longer open. Nothing was saved.');
     }
 
-    $checked = ws_upload_inspect($made['name'], $made['png']);
+    $bytes = $made['bytes'] ?? $made['png'];
+    $checked = ws_upload_inspect($made['name'], $bytes);
 
     if (!$checked['ok']) {
         return array('error' => $checked['error'] . ' Nothing was saved.');
@@ -977,8 +1014,8 @@ function ws_assist_making_keep($job, $token, $made)
 
     $user_id = (int) $place['actor']['id'];
     $stored = ($place['folder'] > 0)
-        ? ws_store_file_in($place['folder'], 0, $checked['name'], $checked['extension'], $made['png'], $user_id)
-        : ws_store_file_bytes($place['channel'], $checked['name'], $checked['extension'], $made['png'], $user_id);
+        ? ws_store_file_in($place['folder'], 0, $checked['name'], $checked['extension'], $bytes, $user_id)
+        : ws_store_file_bytes($place['channel'], $checked['name'], $checked['extension'], $bytes, $user_id);
 
     if (!$stored['ok']) {
         return array('error' => 'The file could not be saved.');
@@ -994,7 +1031,7 @@ function ws_assist_making_keep($job, $token, $made)
     }
 
     // A file of Files enters the site's translation, a channel's does not.
-    if (!pg_image_editor_canvas_keep($file_id, json_decode((string) json_encode($made['doc'])), $user_id, 'agent', $place['folder'] > 0)) {
+    if (isset($made['doc']) && !pg_image_editor_canvas_keep($file_id, json_decode((string) json_encode($made['doc'])), $user_id, 'agent', $place['folder'] > 0)) {
         ws_assist_made_discard($file_id);
 
         return array('error' => 'The layers could not be kept. Nothing was saved.');
@@ -1297,13 +1334,21 @@ function ws_assist_made_rows($viewer, $configs)
 {
     $made = array_filter(array_map('ws_assist_made_done', (array) $configs));
     $ids = array();
+    $posts = array();
+
+    foreach ((array) $configs as $job_id => $config) {
+        if (!empty($config['posts'])) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_work.php');
+            $posts[$job_id] = ws_assist_work_post_rows($viewer, $config);
+        }
+    }
 
     foreach ($made as $list) {
         $ids = array_merge($ids, array_map('intval', array_column($list, 'file_id')));
     }
 
     if (!$ids) {
-        return array();
+        return $posts;
     }
 
     $ids = array_values(array_unique($ids));
@@ -1324,6 +1369,10 @@ function ws_assist_made_rows($viewer, $configs)
         }
     }
 
+    foreach ($posts as $job_id => $rows) {
+        $out[$job_id] = array_merge($out[$job_id] ?? array(), $rows);
+    }
+
     return $out;
 }
 
@@ -1338,7 +1387,9 @@ function ws_assist_made_rows($viewer, $configs)
 function ws_assist_made_row($one, $file, $reason)
 {
     $design = ((string) $one['kind'] === 'design');
-    $row = array('icon' => $design ? 'bi-vector-pen' : 'bi-image', 'thumb' => '', 'url' => '', 'edit' => '', 'title' => $design ? lang('A design') : lang('A picture'));
+    $document = ((string) $one['kind'] === 'document');
+    $row = array('icon' => $document ? 'bi-file-earmark-text' : ($design ? 'bi-vector-pen' : 'bi-image'), 'thumb' => '', 'url' => '', 'edit' => '',
+        'title' => $document ? lang('A document') : ($design ? lang('A design') : lang('A picture')));
 
     if (!is_array($file)) {
         return $row + array('line' => in_array($reason, array('missing', 'bin'), true) ? lang('Its file was deleted.') : lang('You may not open its folder.'));
@@ -1349,10 +1400,10 @@ function ws_assist_made_row($one, $file, $reason)
     return array(
         // A canvas file's own name ends in the number that keeps it single.
         'title' => function_exists('pg_row_own_name') ? pg_row_own_name((string) $file['name'], (int) $one['file_id']) : (string) $file['name'],
-        'thumb' => ws_file_thumb_url($url),
+        'thumb' => $document ? '' : ws_file_thumb_url($url),
         'url'   => $url,
-        'edit'  => !empty($file['edit']) ? 'view_folders.php?file=' . (int) $one['file_id'] . '&canvas=1' : '',
-        'line'  => ($design ? lang('Design') : lang('Picture')) . ' · ' . (int) ($one['width'] ?? 0) . ' × ' . (int) ($one['height'] ?? 0),
+        'edit'  => (!$document && !empty($file['edit'])) ? 'view_folders.php?file=' . (int) $one['file_id'] . '&canvas=1' : '',
+        'line'  => $document ? lang('Document') : ($design ? lang('Design') : lang('Picture')) . ' · ' . (int) ($one['width'] ?? 0) . ' × ' . (int) ($one['height'] ?? 0),
     ) + $row;
 }
 
