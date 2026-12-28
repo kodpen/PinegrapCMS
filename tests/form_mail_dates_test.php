@@ -96,7 +96,8 @@ function test_form_mail_dates_other_formats_are_untouched()
 
 // A date of a record in formats that name its day and month, on a page and
 // outside one, on a site in $language. A fresh PHP: a run loads one language.
-function form_mail_dates_test_named($language)
+// $member: the time zone of the signed-in person who reads it, '' for a guest.
+function form_mail_dates_test_named($language, $member = '')
 {
 	$script = <<<'PHP'
 $out = array();
@@ -107,6 +108,7 @@ foreach (array('page' => array('email' => false), 'mail' => array('email' => tru
 		prepare_form_data_for_output('2026-12-30 18:05:00', 'date and time', true, 'l j F Y, H:i'),
 		prepare_form_data_for_output('2026-08-01', 'date', false, 'j M \D'),
 		prepare_form_data_for_output('2026-12-30', 'date', true, 'd.m.Y'),
+		prepare_form_data_for_output('2026-12-31 20:05:00', 'date and time', true, 'l j F Y, H:i e'),
 	);
 }
 echo json_encode($out);
@@ -116,6 +118,7 @@ PHP;
 		. "define('SOFTWARE_LANGUAGE', " . var_export($language, true) . ");\n"
 		. "define('DATE_FORMAT', 'day_month');\n"
 		. "date_default_timezone_set('Europe/Paris');\n"
+		. (($member !== '') ? "define('USER_LOGGED_IN', true);\ndefine('USER_TIMEZONE', " . var_export($member, true) . ");\n" : '')
 		. 'require ' . var_export(PG_FUNCTIONS_DIR . '/functions.php', true) . ";\n"
 		. $script);
 	$answer = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($file) . ' 2>&1');
@@ -132,14 +135,25 @@ function test_form_mail_dates_a_page_names_days_and_months_in_its_language()
 	$french = form_mail_dates_test_named('fr');
 	$spanish = form_mail_dates_test_named('es');
 
-	pg_assert_same(array('mer.', 'mercredi 30 décembre 2026, 18:05', '1 août D', '30.12.2026'), $french['page'], 'French');
-	pg_assert_same(array('mié', 'miércoles 30 diciembre 2026, 18:05', '1 ago D', '30.12.2026'), $spanish['page'], 'Spanish');
+	pg_assert_same(array('mer.', 'mercredi 30 décembre 2026, 18:05', '1 août D', '30.12.2026', 'jeudi 31 décembre 2026, 20:05 Europe/Paris'), $french['page'], 'French');
+	pg_assert_same(array('mié', 'miércoles 30 diciembre 2026, 18:05', '1 ago D', '30.12.2026', 'jueves 31 diciembre 2026, 20:05 Europe/Paris'), $spanish['page'], 'Spanish');
 
-	$english = array('Wed', 'Wednesday 30 December 2026, 18:05', '1 Aug D', '30.12.2026');
+	$english = array('Wed', 'Wednesday 30 December 2026, 18:05', '1 Aug D', '30.12.2026', 'Thursday 31 December 2026, 20:05 Europe/Paris');
 	pg_assert_same($english, form_mail_dates_test_named('en')['page'], 'English');
 
 	// A mail holds its reader's language itself; a form and the panel read
 	// date()'s own names back.
 	pg_assert_same($english, $french['mail'], 'a mail with no language held');
 	pg_assert_same($english, $french['none'], 'outside a page');
+}
+
+// A format that names the zone is written in the reader's own, and its names
+// are those of the moment there: the next day in Tokyo.
+function test_form_mail_dates_a_member_reads_the_names_in_the_pages_language()
+{
+	$french = form_mail_dates_test_named('fr', 'Asia/Tokyo');
+
+	pg_assert_same('vendredi 1 janvier 2027, 04:05 Asia/Tokyo', $french['page'][4], 'the page');
+	pg_assert_same('mercredi 30 décembre 2026, 18:05', $french['page'][1], 'a format without the zone');
+	pg_assert_same('Thursday 31 December 2026, 20:05 Europe/Paris', $french['mail'][4], 'a mail');
 }
