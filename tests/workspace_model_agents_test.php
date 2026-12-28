@@ -939,3 +939,15 @@ function test_workspace_model_http_error_hides_the_key()
 	pg_assert_same('a short key abc', ws_model_key_hidden('a short key abc', 'abc'), 'a key too short is not searched for');
 	pg_assert_same('nothing to hide', ws_model_key_hidden('nothing to hide', ''));
 }
+
+// A server of the site's own may ask for no key. A key that was stored and does not open (a
+// site restored without its encryption key) is missed here, not refused there.
+function test_workspace_model_own_server_key_that_does_not_open()
+{
+	$read = array('keys' => array(), 'apps' => array(3 => 'active'));
+	$agent = array('status' => 'active', 'provider' => 'custom', 'door_url' => 'https://ai.example/v1', 'model' => 'm', 'app_id' => 3, 'key_sealed' => null);
+
+	pg_assert_same('', ws_model_agent_lack($agent, $read), 'none was ever given');
+	pg_assert_same('key', ws_model_agent_lack(array('key_sealed' => 'pgenc2:AAAA') + $agent, $read), 'one was given and does not open');
+	pg_assert_same('', ws_model_agent_lack(array('key_sealed' => 'pgenc2:AAAA', 'key_plain' => 'typed-now') + $agent, $read), 'a new one is being tried');
+}

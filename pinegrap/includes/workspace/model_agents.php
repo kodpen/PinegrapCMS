@@ -1807,7 +1807,9 @@ function ws_model_agent_lack($agent, $read = null)
         $key = $read['keys'][(string) $agent['provider']] ?? '';
     }
 
-    if ($provider['key'] && ($key === '')) {
+    // A server of the site's own may ask for no key; one that was given and does
+    // not open is still missed, or the server would be said to refuse it.
+    if (($key === '') && ($provider['key'] || (!isset($agent['key_plain']) && ((string) ($agent['key_sealed'] ?? '') !== '')))) {
         return 'key';
     }
 
