@@ -183,7 +183,7 @@ function pg_subscription_customer_io()
         'read' => function ($id) {
             return db_item(pg_subscription_with_skip_facts_sql($id));
         },
-        'move' => 'pg_subscription_skip_move',
+        'skip_move' => 'pg_subscription_skip_move',
         'announce' => 'pg_subscription_announce',
         // Why a card page cannot be asked for (pg_subscription_renewal_wait_reason()).
         'unreadable' => 'pg_subscription_renewal_card_unreadable',
