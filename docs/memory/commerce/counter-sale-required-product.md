@@ -5,6 +5,7 @@ module: counter_sale_required
 ---
 
 ## What does Create Order do with a product that requires another?
+- A set in the cart that contains the required product holds it, at the till and on the site (`pg_required_products_held()`): five games for a shop with their add-on need no sixth.
 - It adds the required product as a line of its own, by the site's own rule (`pg_required_product_add()`): one unit, only when the cart holds none. Before #20629 the counter sold the product alone and said nothing, so a deposit was lost at the till.
 - The quantity does not follow (five kegs, one deposit), as on the site. What the required product requires in turn comes too; a circle ends.
 - The till's own stock is asked first (`local_sale_stock_error()`). The site's check in `pg_required_product_add()` then holds too, as it counts the default location among its places.

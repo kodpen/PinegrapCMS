@@ -143,17 +143,8 @@ function pg_order_lines_check($order_id, array $products, $liveform, $returned =
         }
         // if product has a required product, then make sure required product is in cart
         if ($product['required_product']) {
-            // find out if required product is in cart
-            $query =
-                "SELECT id
-                FROM order_items
-                WHERE
-                    (order_id = ?)" . pg_order_item_active_sql() . "
-                    AND (product_id = ?)";
-            $result = db_q($query, array((string) $order_id, (string) $product['required_product'])) or output_error('Query failed.');
-
             // if required product is not in cart, add product to cart and add notice, so user knows that required product was added to cart
-            if (mysqli_num_rows($result) == 0) {
+            if (!isset(pg_required_products_held($order_id)[(int) $product['required_product']])) {
                 // get information about required product
                 $query = "SELECT name, short_description FROM products WHERE id = ?";
                 $result = db_q($query, array((string) $product['required_product'])) or output_error('Query failed.');

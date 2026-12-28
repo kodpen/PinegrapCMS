@@ -855,9 +855,10 @@ function pg_preorder_line_day_sql($parts = null)
 }
 
 /**
- * A condition on ship_tos: every line the address has is an advance order
- * whose product is not out yet, so there is nothing to pick or to put a
- * carrier label on. An address with one line that ships now does not wait.
+ * A condition on ship_tos: every line the address still has units to send of
+ * is an advance order whose product is not out yet, so there is nothing to
+ * pick or to put a carrier label on. An address with one line that ships now
+ * does not wait; once that line was sent or refunded, it does.
  *
  * @param  string    $today   YYYY-MM-DD in the site's time zone.
  * @param  string    $active  pg_order_item_active_sql() or ''.
@@ -873,7 +874,7 @@ function pg_preorder_address_waits_sql($today, $active, $address = 'ship_tos.id'
     $waits = pg_preorder_line_waits_sql($today, $parts);
 
     return "(EXISTS (" . $lines . " AND " . $waits . ")
-            AND NOT EXISTS (" . $lines . " AND NOT " . $waits . "))";
+            AND NOT EXISTS (" . $lines . " AND NOT " . $waits . " AND " . pg_order_line_units_left_sql('order_items') . "))";
 }
 
 /**
@@ -1368,13 +1369,14 @@ function pg_preorder_line_opened_sql()
  * The queries that count the units of a product sold on pre-order, one
  * number each: the placed lines of the product that keep a pre-order date,
  * and the units of it inside the bundles sold that way, less what those took
- * from stock. A cancelled order and a returned unit give their place back. A
- * line whose day has come and that was sent, or whose access opened, belongs
+ * from stock. A cancelled order, a returned unit and one refunded by lines
+ * before it was sent give their place back; a unit named by a return and by a
+ * refund counts once. A line whose day has come and that was sent, or whose access opened, belongs
  * to an earlier pre-order and is left out (pg_preorder_line_opened_sql()).
  *
  * @param  int    $product_id
  * @param  string $today YYYY-MM-DD in the site's time zone.
- * @param  array  $has   array(returns, parts, access => bool): what the
+ * @param  array  $has   array(returns, refunds, parts, access => bool): what the
  *                       database has
  * @return array SQL strings
  */
@@ -1386,13 +1388,23 @@ function pg_preorder_sold_sql($product_id, $today, array $has)
 
     $units = 'CAST(order_items.quantity AS SIGNED)';
 
+    $back = array();
+
     if (!empty($has['returns'])) {
-        $units = "GREATEST(0, " . $units . " - IFNULL((SELECT SUM(order_return_items.quantity)
+        $back[] = "IFNULL((SELECT SUM(order_return_items.quantity)
                 FROM order_return_items
                 INNER JOIN order_returns ON order_returns.id = order_return_items.return_id
                 WHERE order_return_items.order_item_id = order_items.id
                     AND (order_returns.received_at > 0 OR order_returns.refunded_at > 0)
-                    AND order_returns.status <> 'given_back'), 0))";
+                    AND order_returns.status <> 'given_back'), 0)";
+    }
+
+    if (!empty($has['refunds'])) {
+        $back[] = "LEAST(" . pg_order_line_refunded_sql('order_items') . ", " . $units . " - CAST(order_items.shipped_quantity AS SIGNED))";
+    }
+
+    if ($back) {
+        $units = "GREATEST(0, " . $units . " - " . ((count($back) > 1) ? "GREATEST(" . implode(", ", $back) . ")" : $back[0]) . ")";
     }
 
     $where = "order_items.preorder_date IS NOT NULL
@@ -1437,6 +1449,7 @@ function pg_preorder_sold($product_id)
 
     foreach (pg_preorder_sold_sql($product_id, pg_preorder_today(), array(
         'returns' => pg_returns_ready(),
+        'refunds' => pg_schema_has('order_refunds', 'notes'),
         'parts'   => pg_bundles_ready() && pg_schema_has('order_item_components', 'stock_taken'),
         'access'  => pg_preorder_access_ready(),
     )) as $query) {
