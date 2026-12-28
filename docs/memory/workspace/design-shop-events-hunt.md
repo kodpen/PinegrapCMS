@@ -1,6 +1,6 @@
 ---
 name: design-shop-events-hunt
-description: Bug hunt of what an assistant adds to the ready designs' shops, calendars and bookings, as a visitor sees it: mended, read clean, waiting for a decision
+description: Bug hunt of what an assistant adds to the ready designs' shops, calendars and bookings, as a visitor sees it: mended, read clean, decided
 ---
 
 ## What was tried?
@@ -26,8 +26,6 @@ description: Bug hunt of what an assistant adds to the ready designs' shops, cal
 - Architect (2026-12-28): "None (products only)" keeps its meaning on running sites. Most designs draw their shop with such lists, so a new variant set stands on none; its page opens by its address. The person who makes the set is told so. The designs' own lists show it as one item on sites made afterwards, never by an update: #22784, next version.
 - Architect (2026-12-28): a new product stays first in its group. Where a list shows one product (Courses, Podcast's support, Magazine's subscribe, Library's About) it takes the place over, and its maker is told on which page.
 - Architect (2026-12-28): designs that write a product's price into their text (Zoo's adoption levels, Events "Passes from", the deposits of Travel and Wedding) draw it from the shop on new sites: #22785, next version. The model: `designer/design-template-home-own-prices.md`.
-
-## What waits for a decision?
-- No shop list of 25 designs draws a product's picture: right for tickets and memberships, but Bikeshop's bikes, Music's merch, Sports club's kit and Brewery's merch are drawn so too. A new product's picture shows on its own page alone.
+- Architect (2026-12-28): the shop lists of 25 designs draw an icon or text, no product picture: right for tickets and memberships. The cards of Bikeshop, Music, Sports club and Brewery draw the picture where there is one, on new sites: #22785 too.
 
 Related: docs/memory/workspace/design-collections-hunt.md, docs/memory/workspace/new-product-options-prices-address.md
