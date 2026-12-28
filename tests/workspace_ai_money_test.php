@@ -355,6 +355,75 @@ function test_workspace_ai_money_a_card_tells_its_amount()
 	pg_assert_same(10, ws_ai_money_card('product', array('operation' => 'percent', 'value' => 10) + $rule)['value'], 'a percentage stays one');
 }
 
+// So does every amount a card holds, not a kind's own fields alone.
+function test_workspace_ai_money_a_card_tells_every_amount()
+{
+	$rows = function ($type, $action, $fields, $id = 0) {
+		$change = array('id' => 12, 'record_type' => $type, 'action' => $action, 'record_id' => $id, 'status' => 'pending', 'fields' => json_encode($fields));
+		pg_assert_same(ws_talk_card($change)['rows'], ws_ai_card_change_whole($change)['rows'], $type);
+
+		return implode("\n", ws_talk_card($change)['rows']);
+	};
+
+	pg_assert_contains(ws_ai_money_text(11300), $rows('order', 'paid', array(array('name' => 'amount', 'from' => '', 'to' => 11300))));
+
+	$paid = $rows('order', 'paid', array(array('name' => 'part', 'from' => '', 'to' => 'payment')));
+	pg_assert_same(ws_change_field(ws_change_types()['order'], 'part')[2] . ': ' . ws_change_show('order', 'part', 'payment'), $paid, 'a choice by its word');
+
+	$offer = $rows('offer', 'create', array(array('name' => 'actions', 'from' => '', 'to' => array(array('type' => 'discount_order', 'amount' => 15000)))));
+	pg_assert_contains(ws_ai_money_text(15000), $offer);
+	pg_assert_false(strpos($offer, '15000'), $offer);
+
+	$rates = $rows('shipping_method', 'update', array(array('name' => 'base_rates', 'from' => array('0: 500'), 'to' => array('0: 990', '50000: 0'))), 3);
+	pg_assert_contains('from ' . ws_ai_money_text(50000) . ': ' . ws_ai_money_text(0), $rates);
+	pg_assert_false(strpos($rates, '"to"'), $rates);
+
+	$rules = $rows('variant_set', 'create', array(array('name' => 'price_rules', 'from' => '', 'to' => array(array('attribute' => 'Size', 'mode' => 'adjust', 'options' => array(array('option' => 'L', 'amount' => 500)))))));
+	pg_assert_contains(ws_ai_money_text(500), $rules);
+}
+
+// A deletion's card tells what the record held, not fifty empty fields.
+function test_workspace_ai_money_a_deletion_told_later()
+{
+	$change = array('id' => 12, 'record_type' => 'product', 'action' => 'delete', 'record_id' => 3, 'status' => 'pending', 'fields' => json_encode(array(
+		array('name' => 'name', 'from' => 'WT-3', 'to' => null), array('name' => 'price', 'from' => 1000, 'to' => null), array('name' => 'details', 'from' => '', 'to' => null))));
+	$name = ws_change_field(ws_change_types()['product'], 'name')[2];
+
+	foreach (array(ws_talk_card($change)['rows'], ws_ai_card_change_whole($change)['rows']) as $rows) {
+		pg_assert_same(array($name . ': WT-3', 'Unit Price: ' . ws_ai_money_text(1000)), $rows);
+	}
+}
+
+// Two currencies with one sign are told apart.
+function test_workspace_ai_money_a_shared_sign_names_its_currency()
+{
+	$signs = array('USD' => '$', 'CAD' => '$', 'EUR' => '€');
+	pg_assert_same(' CAD', ws_ai_money_code('CAD', $signs, 'USD'));
+	pg_assert_same('', ws_ai_money_code('EUR', $signs, 'USD'));
+	pg_assert_same('', ws_ai_money_code('USD', $signs, 'USD'));
+	pg_assert_same('', ws_ai_money_code('GBP', $signs, 'USD'), 'one with no sign carries its code already');
+}
+
+// An account's balance names who owes whom, and a limit of nothing is none.
+function test_workspace_ai_money_an_account_says_who_owes()
+{
+	$told = workspace_ai_money_told(array('currency' => 'EUR', 'balance' => -250000, 'balance_fc' => 1000, 'credit_limit' => 0), 'accounts');
+	pg_assert_same('-2500.00 BASE', $told['balance']);
+	pg_assert_same(lang('you owe'), $told['balance_side']);
+	pg_assert_same(lang('owes you'), $told['balance_fc_side']);
+	pg_assert_same(lang('No limit'), $told['credit_limit']);
+	pg_assert_same(0, $told['credit_limit_minor']);
+	pg_assert_true(!isset(workspace_ai_money_told(array('balance' => 0), 'accounts')['balance_side']));
+	pg_assert_true(!isset(workspace_ai_money_told(array('balance' => -5), 'gift_card')['balance_side']));
+
+	pg_assert_same(lang('No limit'), ws_ai_money_limit(0));
+	pg_assert_same(ws_money_out(500000), ws_ai_money_limit(500000));
+	pg_assert_same(lang('No limit'), ws_change_show('erp_account', 'credit_limit', 0));
+	pg_assert_same(ws_money_out(250000) . ' ' . lang('you owe'), ws_erp_balance_out(-250000));
+	pg_assert_same(ws_money_out(7500) . ' ' . lang('owes you'), ws_erp_balance_out(7500));
+	pg_assert_same(ws_money_out(0), ws_erp_balance_out(0));
+}
+
 // The tools say how money is written, none still says minor units; the Site
 // API's answer about a record keeps its hundredths.
 function test_workspace_ai_money_told_by_the_tools_not_the_api()
@@ -380,4 +449,26 @@ function test_workspace_ai_money_told_by_the_tools_not_the_api()
 
 	pg_assert_contains("'_shown'] = ws_money_out(", pg_test_function_source('ws_ai_record_present'));
 	pg_assert_false(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api_claude.php'), 'ws_ai_money'), 'the API answers as before');
+}
+
+// A later turn knows why a step did not run, and that others of the same job wait.
+function test_workspace_ai_money_a_step_that_failed_says_why_later()
+{
+	$step = function ($position, $status, $error) {
+		return array('id' => 4, 'record_type' => 'contact', 'action' => 'update', 'record_id' => 1, 'fields' => '', 'status' => $status, 'error' => $error, 'chain_position' => $position);
+	};
+
+	foreach (array('ws_talk_card', 'ws_ai_card_change_whole') as $told) {
+		pg_assert_same('applied, step 1 of one job', $told($step(1, 'applied', ''))['state'], $told);
+		pg_assert_same('stale, step 2 of one job, not done because: The record changed.', $told($step(2, 'stale', 'The record changed.'))['state'], $told);
+		pg_assert_same('pending, step 3 of one job', $told($step(3, 'pending', ''))['state'], $told);
+		pg_assert_same('failed, not done because: No stock.', $told($step(0, 'failed', 'No stock.'))['state'], 'a single card');
+		pg_assert_same('pending', $told($step(0, 'pending', ''))['state'], 'a card like any other');
+	}
+
+	foreach (array('assistant_talk_told.php', 'ai_cards.php') as $file) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file);
+		pg_assert_contains('status, error, chain_position FROM ws_ai_changes', $source, $file);
+		pg_assert_contains("'error' => ''", $source, 'no reason to one who may not open the record');
+	}
 }

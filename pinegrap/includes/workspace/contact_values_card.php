@@ -129,5 +129,5 @@ function ws_contact_values_change_fields($change, $others)
     $fields = json_decode((string) $change['fields'], true);
     $fields = is_array($fields) ? $fields : array();
 
-    return ws_ai_money_card($type, $others ? ws_contact_values_card($type, $fields, (int) $change['record_id']) : $fields);
+    return ws_ai_money_card($type, $others ? ws_contact_values_card($type, $fields, (int) $change['record_id']) : $fields, null, (int) $change['record_id']);
 }

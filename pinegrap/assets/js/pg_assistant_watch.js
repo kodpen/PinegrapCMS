@@ -424,7 +424,7 @@
             return (row !== head) && (!table.tHead || !table.tHead.contains(row)) && shown(row);
         });
 
-        out.push("Table" + (caption ? ": " + clean(caption, 120) : "") + " (" + rows.length + " rows shown)");
+        out.push("Table" + (caption ? ": " + clean(caption, 120) : "") + " (" + rows.length + " rows shown" + ((rows.length > ROWS) ? ", the first " + ROWS + " read here" : "") + ")");
         if (head) {
             out.push("Columns: " + Array.prototype.map.call(head.cells, function (cell) {
                 return secretPart(cell) ? "" : words(cell, 60);
@@ -438,7 +438,9 @@
             }
         });
         if (rows.length > ROWS) {
-            out.push("Rows not read: " + (rows.length - ROWS));
+            // Said as rows of the screen, or a record that is in none of the
+            // rows above is taken for one that the screen does not show.
+            out.push("Rows not read: " + (rows.length - ROWS) + " more rows stand on the screen below these, so a record missing above may still be on it");
         }
     }
 
