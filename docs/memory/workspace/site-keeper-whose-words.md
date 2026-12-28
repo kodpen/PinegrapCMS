@@ -1,38 +1,38 @@
 ---
 name: site-keeper-whose-words
-description: Which titles, names and descriptions of reports and lists a Site keeper's run is given (site_keeper_whose_words.php): only what is known to be staff's; pages, products and groups by number
+description: Which titles and names a Site keeper's run is given (site_keeper_whose_words.php): a record known to be another hand's by number and figures in lists, and a run that opens it waits
 ---
 
 ## What is the rule?
-- Architect (2026-12-28): words count as the site's own only where staff wrote them. A run that may still write by itself (`ws_keeper_run_clean()`, or its right after the web still open) is given a title, a name, an address or a description only then. Of the rest it gets the figures and the record's number, so a duty may still choose a subject. The publication does not wait for it.
-- Architect (2026-12-28): "staff wrote it" must be known for the record itself; where the code cannot tell for a kind, the whole kind is told by number and figures.
-- What cannot be proved is not told. The answer says so (`WS_KEEPER_WORDS_LEFT_OUT`).
-- A run that waits for a person anyway gets the answer as it is.
+- Architect (2026-12-28): one rule for a list and for an opened record. A page, a product, a product group or a file known to come from another hand is told by its number and figures in a list, and a run that opens it knows words from outside from then on, so what it writes waits for a person. A record of which nothing is known counts as the site's own.
+- It holds for a run that may still write by itself (`ws_keeper_run_clean()`, or its right after the web still open), with or without words from outside allowed. A run that waits anyway gets the answer as it is; an assistant that is no keeper is not touched.
+- The publication does not wait for a list; the answer says that words were left out (`WS_KEEPER_WORDS_LEFT_OUT`).
+
+## Who is a known other hand?
+`ws_keeper_words_foreign()`:
+- a line of the audit trail of an application, of a member, or of a visitor who made the record; one such line is enough, also where staff edited it later
+- what an assistant that knew words from outside wrote with no person's yes (`ws_ai_changes.applied_by_kind`)
+- the site importer's list (`import_items`)
+- a supplier feed's rows (`supplier_feed_items`, not dismissed)
+- a file sent in with a form, or a member's.
+A form's record has its own rule, the same for both: `ws_keeper_site_texts()` (`site-keeper-site-text.md`).
+
+## What is not seen?
+- A text that came in by an import or a feed that left no line: it counts as the site's own. The same where the line is older than the trail is kept (`privacy_retention.php`). Behind it stands the second check with its control (`site-keeper-second-door.md`).
+- Architect (2026-12-28): the line that imports and feeds should leave is the first work on the Site keeper after the version is cut.
 
 ## Where does it stand?
-- `ws_keeper_words_given()`, called once in `ws_keeper_tool_run()`. `ws_keeper_words_looked()` lists the answers it looks through: `read_report` top_content, page_clicks, page, vitals, seo_issues; `read_site` pages, products, products_picture_no_text, inventory, product_groups, files, artifacts.
-- A row that is not proved keeps numbers and the software's own codes and dates alone (`ws_keeper_words_bare()`), so a new text field is left out by itself.
-- `search` and `not_found` are words from outside as before (`job-outside-words-mark.md`).
-- What a customer, a visitor or another firm can type into (orders, bookings, invoices, search words, missing addresses) is `typed` in `ws_keeper_facts_ways()`: an article written after such a reading waits for a person with "sources", also where words from outside were allowed. Figures alone do not make it wait.
-- Sales, visitors and lead sources depend on what they are split by: `ws_keeper_facts_splits()` lists the values only the software or staff write (channel, device, offer, status); a campaign, a referrer, a country from an order's form or a value not on the list waits.
+- `ws_keeper_words_given()`, called once in `ws_keeper_tool_run()`; `ws_keeper_words_judged()` is the rule itself, tested without a database.
+- Lists (`ws_keeper_words_looked()`): `read_report` top_content, page_clicks, page, vitals, seo_issues; `read_site` pages, products, products_picture_no_text, inventory, product_groups, files, artifacts; `search_records` page, product, product_group, file.
+- Opened (`ws_keeper_words_opened()`): `read_record` and `read_page` of those kinds; a record named in the answer by its tag counts too.
+- A row without its words keeps numbers and the software's own codes and dates (`ws_keeper_words_bare()`), so a new text field is left out by itself. A click's label and an address of no record are never told.
 
-## Which kinds can the code tell, and how?
-- A form's record: yes, its title, `ws_keeper_site_texts()` (`site-keeper-site-text.md`).
-- A file's name and its description, each by itself: yes, `ws_keeper_file_words_hold()`. The last line of the audit trail that set it is an edit (`update`) by staff in the panel and holds what stands there now. A new file's line proves nothing (a copy brings the first one's words). A file an assistant's proposal changed is left out: the trail names who accepted it.
-- A page: no. The page designer's save and the design importers leave no line; a copied page and Find & Replace stand as the person who ran them.
-- A product, a stock line: no. The product import and a copy leave the same `panel` line as the product screen, and a supplier feed's stock and price none.
-- A product group, a variant set: no, `pg_audit_tables()` has no such table.
-- A click's label and address: no, they are the page as it was drawn.
-
-## What does it cost?
-- A run chooses a page, a product or a group from a list by its number and figures, and opens it to read its name; what it opened then counts by the rules of that reading (`site-keeper-second-facts.md`).
-- An uploaded picture has no name or description in the list until staff write one on it in the panel.
-- An old shop gets few names: what was written before the audit trail, by the installer, or longer ago than the trail is kept (`privacy_retention.php`) is not known, so it stays a number.
+## What of customers' and visitors' words?
+- What a customer, a visitor or another firm can type into (orders, bookings, invoices, search words, missing addresses) is `typed` in `ws_keeper_facts_ways()`: an article written after it waits with "sources", also where words from outside were allowed. Figures alone do not make it wait.
+- Sales, visitors and lead sources depend on their split: `ws_keeper_facts_splits()` lists the values only the software or staff write (channel, device, offer, status); any other waits.
 
 ## Tried?
-- On a sandbox (confirmed 1, 2026-12-28): a file staff had renamed came with its name, one without a line by its number; pages, product groups, stock lines and top_content came with numbers and figures alone; visits by campaign counted as a missing source, visits by channel did not.
+- On a sandbox (confirmed 1, 2026-12-28): a page with an application's line and a product with a feed's row came by number in the list and marked the run once opened; others came with their names and marked nothing.
 - Not tried on a real shop's data.
 
 Tests: `tests/site_keeper_whose_words_test.php`.
-
-Related: docs/memory/workspace/site-keeper-second-facts.md, docs/memory/workspace/site-keeper-after-web-reads.md
