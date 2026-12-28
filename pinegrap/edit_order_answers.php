@@ -118,7 +118,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         go(pg_order_line_answers_url($order_id, $item_id, $piece));
     }
 
-    $leave('', ($saved['changed'] > 0) ? lang('The answers have been saved.') : lang('Nothing was changed.'));
+    $leave('', pg_order_line_answers_notice($saved['changed'], pg_order_line_answers_proof_state($order_id, $item_id)));
 }
 
 $refusal = pg_order_line_answers_refusal($line['status'], $piece, $line['pieces'], $line['units']);

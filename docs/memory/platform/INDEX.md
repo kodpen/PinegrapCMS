@@ -641,6 +641,7 @@
 - scheduled-job-joins-once.md: One rule for a feature that brings its scheduled job (pg_cron_job_join()): only the save that switches the feature on adds it, so a job switched off under Scheduled jobs stays off
 - scheduled-job-light-budgets.md: Which dispatched jobs cap their own time budget by pg_cron_time_left(), and why a light job that does not can shut the whole light lane for an hour
 - scheduled-job-resume.md: Resumable dispatched passes (#4744): tick budget inside job.php's time limit, pg_cron_due_again(), the _done completion markers the health screens read, minute locks
+- scheduled-job-unkept-note.md: Stock Planning and Profitability say that nothing runs the job behind their figures, with a link to its row under Scheduled jobs, instead of promising tomorrow or the next hour
 - scheduled-jobs-command-line-render.md: Why the search index and SEO structure jobs render pages from the command line (crontab or general job) without PHP warnings, and what a command line render lacks.
 - search-and-audits-screen.md: Search and audits screen (search_audits.php): engine cards, state, progress and failure sources, Scheduled or Not scheduled with the way to the job's switch, Run now, where it is linked [decision: decisions-made-product-18.md]
 - search-audits-run-hunt.md: Bug hunt of the Search and audits screen and its Run now endpoint (search_audits.php, search_audits_run.php, includes/fn/search_audits.php), 2026-12-09: faults fixed, what read clean, what was left
@@ -687,6 +688,7 @@
 - short-link-redirects.md: Redirects are short link options (2026.11.0, 11.0.12): answer 0/301/302, * patterns tried only at 404, loop checks on every entry point; names in short-link-names.md. [decision: decisions-made-product-299.md]
 - sign-in-cookie-per-install.md: An install in a subfolder keeps a sign-in of its own: the name and path of its sign-in cookie, the one reader and writer, and how a sign-in from before the update is taken over
 - signature-drawings-left.md: Site Settings, Maintenance scan, Tools offers the signature drawings no record points at: which files it looks at, what counts as pointing, how they go to the bin, who may [decision: here]
+- signed-update-hunt.md: Bug hunt of an honest site taking a release with two signatures (#22707), panel and Download Assistant: what was run on a made-up release, the faults fixed, what is left
 - site-copy-warning.md: A backup restored at another address - the warning on the installer's result and in General settings that lists what the copy still sends, and the remote backup copy that waits there.
 - site-icon-hunt.md: Bug hunt of the site icon and the installed panel's icon (2026-12-08): favicon, apple-touch-icon, site.webmanifest, manifest.php, manifest_icon.php; what it fixed, what read clean, what was left
 - site-icon.md: The site icon (favicon sizes, apple-touch-icon, site.webmanifest): setting in config_text, sizes drawn by the image engine, router addresses, head links.

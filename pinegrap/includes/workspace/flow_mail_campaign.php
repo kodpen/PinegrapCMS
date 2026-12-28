@@ -171,7 +171,9 @@ function ws_flow_mail_words()
 
 /**
  * The run's record a page's PHP is given as data, under the name a campaign
- * profile's action gives it: order, form, booking, contact. Pure.
+ * profile's action gives it: order, form, booking, contact. A submitted form
+ * also gives form_id, the record a page that shows one draws, as in the
+ * form's own notification e-mails. Pure.
  *
  * @param string     $kind ws_flow_mail_person_source() kind
  * @param array|null $row  the record's row
@@ -181,7 +183,11 @@ function ws_flow_mail_record_data($kind, $row)
 {
     $names = array('order' => 'order', 'form' => 'form', 'booking' => 'booking', 'contact' => 'contact');
 
-    return (isset($names[$kind]) && is_array($row)) ? array($names[$kind] => $row) : array();
+    if (!isset($names[$kind]) || !is_array($row)) {
+        return array();
+    }
+
+    return array($names[$kind] => $row) + (($kind === 'form') ? array('form_id' => (int) ($row['id'] ?? 0)) : array());
 }
 
 /**

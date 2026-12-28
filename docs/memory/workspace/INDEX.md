@@ -159,10 +159,12 @@
 - assist-upkeep-hunt.md: Bug hunt of the assistant's site upkeep (assist-upkeep, comment and redirect kinds): five faults fixed, one issue opened, what read clean, what was left
 - assistant-3d-drawings-budget.md: What an assistant reads, calls and is told so that it draws in 3D within its eight model calls, and what the first trial with the model behind Pinegrap AI showed (2026-12-24) [decision: decisions-made-product-336.md]
 - assistant-3d-loops.md: An assistant makes a 3D drawing move: seconds of draw_3d, the way address of a talk's pieces, what lands on the open canvas and on a talk's design, where no loop can be made, a redraw
+- assistant-agenda-cards-hunt.md: Bug hunt of the calendar, booking and room changes an assistant proposes on a card (#22704): what was fixed, what read clean, what was left
 - assistant-answer-census.md: Census of what an assistant answer carries (each change card, a task, a picture, a link button) on each place it is drawn: finished there, a link on, or a dead end with its bug issue [decision: here]
 - assistant-answer-counts.md: Pinegrap AI's answer held against the proposals that are kept (AA1): which new record a call goes on, one card for a repeated one, what is left out, told once, the server's line under it
 - assistant-answer-inner.md: What is taken out of an assistant's answer before it is read (AT5): a card's id (c33), a bare record id, a half sentence taken back, a UTC time; what stays; where the filter runs
 - assistant-answer-readers.md: The rule for what an assistant's answer may draw on where others read it: the place itself and the public channels; how the place is put on the asker, which gates ask it, what is told instead (#21725) [decision: here]
+- assistant-answers-true-hunt.md: Bug hunt over plans/assistant-answers-true.md (AT1-AT9): what an assistant's tools and cards say of amounts, names, dates, undoing and screens; what was fixed, what read clean
 - assistant-asked-together-one-chain.md: Changes asked for in one sentence on one record and what hangs on it go as one chain in the order asked; where Pinegrap AI is told so, and which single cards a chain takes the place of
 - assistant-asking-cards.md: The one builder of every card on which an assistant asks for a yes (pgAssistantAsk.card): the order of its parts, the button words and ranks, the decided line with its arrow, how a new card kind joins
 - assistant-background-pieces.md: A talk's pieces drawn in the background (AC6): make_video, the server's frame runs and ffmpeg, else the asker's open panel tab; the progress lines, the day a piece waits [decision: here]
@@ -232,11 +234,13 @@
 - assistant-claude-request-reads.md: Claude's general reads and writes over the API name the request they are made for (request=<id>), public channels alone without it; who is not touched, what a record kept back answers (#21837) [decision: here]
 - assistant-claude-wider-place.md: A write of Claude's into a place more people read than the one it was asked in: the parameter wider, what counts as wider, never outside the team, the line left behind [decision: here]
 - assistant-contact-values.md: Which contact values (e-mail, telephone, address, tax number, bank account) an assistant is told where others or a guest read its answer: proposals, briefs, every reading tool; the one list [decision: here]
+- assistant-content-cards-hunt.md: Bug hunt of the content changes an assistant proposes on a card (pages, menus, short links, folders, groups, glossary, campaigns): fixed, read clean, left
 - assistant-context-figure.md: The Context figure of a talk: what the next step sends against the assistant's window, the conversation's own limit beside it, why it is an estimate, what the ring names, what it costs
 - assistant-conversation-continued.md: A past conversation with an assistant goes on, with the same assistant or another: what Continue writes, what is told and read of the parts before, what stays closed, what counts as read
 - assistant-conversation-deleted-requests.md: Which proposals and tool-call inputs a deleted conversation takes with it, and why a lot with no request looks nothing up by the request's number: 0 is a real request_id
 - assistant-conversation-deleted.md: A person deletes a conversation with an assistant for good (Delete, /delete, Delete all conversations): what goes, what stays, which tables name a line, and why in that order. [decision: here]
 - assistant-conversations-readers.md: The readers of a person's conversations with their assistants over all their talks: the list and its pages, the parts as spans, the name, the one of now, whose it is
+- assistant-day-boards-tables-hunt.md: Bug hunt (2026-12-28, #22659) of what an assistant proposes about a person's day and a team's boards and tables: seven faults fixed, what read clean, what was left
 - assistant-design-3d-drawings.md: 3D drawings on the canvases of a talk and a channel: draw_canvas with drawing, edit_canvas with drawing3d, on and redraw, what a person set by hand, limits, pixels as files
 - assistant-design-card-newest.md: Why a design's card in an assistant's talk shows the version a later sentence, an undo or a save made, wherever the card stands; the requests it takes
 - assistant-design-card.md: A design the assistant draws in a talk (AC9): the canvas tools in a talk, its hidden line, the design's card, Download of a design, a video and a document [decision: here]
@@ -247,10 +251,12 @@
 - assistant-draft-start-condition.md: "Tell me of orders over 5.000 TL" asked of Pinegrap AI: a condition on the record that starts a flow is handed from propose_scheduled_action to a ready setup or propose_flow, never left out
 - assistant-everyday-words.md: Which everyday Turkish and English words bring tool groups and the rules of a kind of change to Pinegrap AI's first step, which must not match, and the fields a request starts without
 - assistant-feedback-draft.md: "Feedback to Kodpen": draft_feedback puts an editable Send feedback draft under an answer of a person's talk; only the person's press sends it, through feedback_send
+- assistant-file-design-cards-hunt.md: Bug hunt of the file and design changes an assistant proposes on a card (ai_file_kinds.php, ai_design_kinds.php, ai_design_part_kinds.php): what was read, fixed, left
 - assistant-files-cards-hunt.md: Bug hunt of the files an assistant reads and the cards of its talk (ai_files.php, ai_cards.php, api_claude_talk.php, #17686), 2026-12-22: eight faults fixed, what read clean, what was left
 - assistant-give-up-explanation.md: An assistant's explanation of why it gave a request up (fail) reaches the person whole; only the column ws_ai_requests.error is cut, at a word's end (#21929)
 - assistant-hundredfold-refused.md: A flow's condition a hundred times the sum the person named ("40000" for "400 TL"), or a sum sent converted already, is refused; how a refusal names the unit of each setting
 - assistant-hundredth-refused.md: A proposed amount that is a hundredth of the sum the person wrote (400 for "400 TL", 31 for "fiyatı 31 yap") is refused: what counts as a sum, what passes, one currency, a job
+- assistant-hundredth-said.md: The line "You wrote 400 TL; this sets ₺4.00" on a proposed change's card where the check for a hundredth cannot tell which sum is meant, and the same told to the model
 - assistant-hundredth-words.md: Which words and dates beside a sum count as a figure in the check for a hundredth ("on" as ten or as the English preposition, "bir güncelleme", "at 9", "5 January"), and what each lets pass
 - assistant-invoice-read-order-waits.md: An assistant reading a sales invoice, or told a talk that named one, learns that its order waits for the payment (order_waiting), so no till is asked for (#22300, #22406, #22498)
 - assistant-job-goes-on.md: A job that goes on by itself after "Apply all" or "For this job" under a leave: when, what stops it and the sentence it says, why two tabs start one round, "Go on" without a leave
@@ -348,6 +354,7 @@
 - assistant-search-hit-dates.md: The date and the order search_records tells of what it finds (files, orders, invoices, quotes), so an assistant does not open each record to learn when it is from
 - assistant-setting-proposed.md: How Pinegrap AI proposes a site setting: the one record without an id to read first, the values and the screen it is told, "it is already so" (#21868)
 - assistant-setup-card.md: A named assistant that is not set up: its "Not set up" row in every @ list, the setup card above the field, who gets "Set it up", where it is not offered
+- assistant-side-read-judged-by.md: read_aside takes the one yes-or-no question a record is judged by apart from the rest of the question (judged_by), and what the site does with a rest that contradicts the reader's own yes notes
 - assistant-side-read-lists.md: How an assistant's side read goes through a long list so that every record is seen once a pass: chosen fields, rows handed out by the site, notes kept outside the model's memory
 - assistant-side-read-notes.md: How a side read's notes reach the answer: the conversation begins again after each part, yes or no on each note, the site counts, the reader's remarks on its own reading stay behind
 - assistant-side-read-record-fields.md: Where a side read finds a field its list does not show: more_fields come when named, an order's delivery address too, only_in_the_single_record by the ids; the words a side read is not given
@@ -361,6 +368,7 @@
 - assistant-studio-own-plans.md: "Read my plans" in the Page Design Studio's Assistant tab: where its switch and its sign stand, when read_my_plans is given there, who sees a proposal that may hold a plan's words
 - assistant-studio-records.md: Records read and proposed from the Page Design Studio's Assistant tab: the tools load_tools brings there, what each list costs, where a record's card stands, which button does what
 - assistant-subscription-moves.md: The change kind subscription: an assistant proposes a skip, its take back, pause, resume or cancel of a customer's subscription; the day it names, its scopes, always asked, the history's name
+- assistant-table-row-cells.md: The cells of a table row an assistant proposes (table_row): how a column and a value are written, what the card and the decision show, what the press writes, why a refusal is worded as it is
 - assistant-talk-ask-hunt.md: Bug hunt of asking in an assistant talk: the fault fixed (Pinegrap AI answered a talk's later question first), what is sound, the Studio tab's bell question answered [decision: here]
 - assistant-talk-ask.md: ws_messages.asked_place holds either the place a talk was asked from or the word unattended. Asking in a talk with an assistant: no name needed, refusals, the answer, the queue of a talk [decision: here]
 - assistant-talk-canvas-checks.md: What change_canvas and canvas-steps refuse: a step's fields and values, a layer by id or name, a step that changes nothing, a font, an alignment or a fill the canvas passes over
@@ -376,6 +384,7 @@
 - assistant-talk-cards-read.md: An assistant reads back a card it made in a talk (PP15): the card handles in the told block, Pinegrap AI's read_card, Claude's talk/cards/{handle} route, the scope [decision: here]
 - assistant-talk-channel-consent.md: A channel's first naming of Pinegrap AI or Claude: the card only the writer sees, the held request, the choice kept, Channel info's group, what a channel request is told and reads [decision: here]
 - assistant-talk-channel-hunt.md: Bug hunt of the "Remember" choice when Pinegrap AI or Claude is named in a channel: what was read, the fault fixed, what holds [decision: here]
+- assistant-talk-late-line-carries.md: What a line written while the assistant works keeps for the question it becomes when it came too late: the open canvas, "Think deeply", the screen's text; what it does not
 - assistant-talk-leave-hunt.md: Bug hunt of a talk's leave for one job (2026-12-19): leave taken back mid-run, card choice and "Go on" decided under the work file's lock; what read clean
 - assistant-talk-line-bar-show.md: When an Assistant column talk line's bar (reaction, Reply, Copy) shows and where: the room above the line, no click pinning, tap outside and Escape close it
 - assistant-talk-line-bar.md: A talk line's bar and menu (reaction, Reply, Copy, Edit), the reply's box hooked to the bubble, "Replying to" over the field, and what the assistant is told of a reply [decision: here]
@@ -1002,6 +1011,7 @@
 - site-keeper-restore.md: The way back of a large change of the Site keeper (site_keeper_restore.php): past 50 records in a run only what "Undo this run" can put back is written, and why a page design needs no rule here
 - site-keeper-row.md: The Site keeper's own row (ws_site_keepers): one a site, its states set up, paused and ended, who reads and changes it, the one function that says whether it is offered, GET /workspace/site-keeper [decision: here]
 - site-keeper-second.md: The Site keeper's second check before a write (site_keeper_second.php), one mail a matter to a customer, and what the quiet hours hold and a tick writes (site_keeper_held.php) [decision: here]
+- site-keeper-shown.md: The Site keeper is given a form record visitors read (an article, a post) whole, and cannot change a field it is not given; what the second check is not shown (site_keeper_shown.php)
 - site-keeper-single-wakes.md: The Site keeper's single wakes (site_keeper_single_wakes.php, ws_site_keeper_wakes): the tool set_wake and its limits, one for a matter, taken once, a note's outside-words mark, pause and end [decision: here]
 - site-keeper-site-text.md: Which published posts of the site are no reading from outside for the Site keeper (site_keeper_site_text.php), how that is proved, and the narrowed content list [decision: here]
 - site-keeper-summary.md: The Site keeper's summary by e-mail (site_keeper_summary.php): when it is due, how each figure is counted, what was not done and why, the month against the estimate, the trial week's mail [decision: here]

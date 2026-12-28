@@ -141,6 +141,7 @@ function test_order_proofs_sent_and_answered()
 	pg_assert_same(array(1, 0, 0, ''), $run['own statement'], 'a marked product, another, one that is gone; nothing before the upgrade');
 	pg_assert_same(array(true, 'to_send', null), $run['switch turned'], 'on or off, no order there is changes');
 	pg_assert_same(array(null, 'to_send'), $run['copy'], 'the product\'s mark of the day of the copy');
+	pg_assert_same(array('exchange' => array('to_send', 1), 'resend_wrong' => array(null, false), 'resend_lost' => array(null, false), 'asked' => 'sent'), $run['follows'], 'goods sent again ask for no second proof, unless staff send one');
 	pg_assert_same(array(array(), '(1 = 0)', null, 'not_ready', 'not_ready'), $run['before the upgrade']);
 }
 

@@ -1195,8 +1195,19 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-436.md: May the Site keeper's mail name the title of what it published by itself? (architect, 2026-12-28)
 - decisions-made-product-437.md: What reprices when a customer changes a subscription? (architect, 2026-12-28)
 - decisions-made-product-437.md: Which alert may turn the maintenance page on by itself, and who does it? (architect, 2026-12-28, #22770)
+- decisions-made-product-438.md: What of a new variant set that no list of the site shows? (architect, 2026-12-28)
+- decisions-made-product-438.md: Where does a new product go in its group, and what of a page's one buy button? (architect, 2026-12-28)
+- decisions-made-product-438.md: What of a price or a missing picture in a ready design's page? (architect, 2026-12-28)
+- decisions-made-product-439.md: Is a delivery note written for goods that still wait for their proof? (architect, 2026-12-28, #22715)
+- decisions-made-product-439.md: May a buyer cancel an order after approving its proof? (architect, 2026-12-28, #22716)
+- decisions-made-product-439.md: What of a change made for one visit of a repeating task? (architect, 2026-12-28, #22800)
+- decisions-made-product-439.md: May a contact be deleted while a finished order of it has no invoice? (architect, 2026-12-28, #22804)
+- decisions-made-product-439.md: What quantity does a purchase order started from Minimum stock offer? (architect, 2026-12-28, #22807)
 - decisions-made-product-44.md: May a hero video play by itself? (owner, 2026-11-11, #8687)
 - decisions-made-product-44.md: Can a whole design be light, dark or follow the system? (owner, 2026-11-11, #8687)
+- decisions-made-product-440.md: Does an assistant tick a required box that is a person's consent or statement? (architect, 2026-12-28)
+- decisions-made-product-440.md: How does a vote of likes end? (architect, 2026-12-28, plan record-likes)
+- decisions-made-product-440.md: What may lower the file check's red on a site that runs from a git checkout? (architect, 2026-12-28)
 - decisions-made-product-45.md: Does the Kodpen API client go on before its release keys exist? (owner, 2026-11-11, #8755)
 - decisions-made-product-45.md: Does the api2 server stay open? (owner, 2026-11-11, #8755)
 - decisions-made-product-46.md: Does a picture saved again from the Artifact Canvas show at once? (owner, 2026-11-12, #8882)
@@ -2775,7 +2786,6 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - designer/prototype-zoom.md: The Prototype view's zoom to a frame (PX1, #10476): a double-click or Enter on a frame shows it whole; Esc or "All" goes back to the view from before; what forgets the zoom
 - designer/record-edit-in-place-overview.md: Start file of record edit in place: "Edit content here" in the Preview, "Edit this record's content" / "Open the record" on the canvas; why, what binds it, which file holds what
 - designer/record-file-ownership.md: Which files a collection item or submitted form owns (its uploads, never a chosen library picture), what a door that lets a file go must do, and the uploads only its History names
-- designer/record-list-order-by-stars.md: A record list ordered by the average of its records' star ratings (#19378): one rating a member, the newest; ties, unrated records, the one query behind every average, the classic list
 - designer/record-old-file-address.md: A replaced upload's old address leads to the file the record's field has now: form_old_file, who is sent on, the plain 404, kept names, when the rows go (#19358)
 - designer/record-update-time-and-video.md: The field kinds `video` (a YouTube or Vimeo address, a play button by <field>__player) and `updated` (an update time later than the publication); News and Magazine articles
 - designer/record-view-staff-preview.md: Staff see a record that is not live (draft, future date) on its record page: who, the "not live" strip, noindex, no cache, "View on the page" (#12788)
@@ -2830,7 +2840,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - erp/erp-audit-erased-own-address.md: Personal data erasure and the ERP audit trail: the person's own e-mail address leaves every "was e-mailed to" line; which addresses are known, when a shared one stays and is counted
 - erp/erp-auto-receipt-taken-back.md: "How a refunded or cancelled order takes its automatic receipt back out of the till: a payment out for the money that really went back, once, and the note on the ERP card"
 - erp/erp-auto-receipts.md: Automatic receipts by payment method, off by default: the switch and the till for each payment method and currency, their config_text rows, reader and writer, what is left out and why
-- erp/erp-bank-statement-currency.md: A bank statement's Currency column, and a currency in the amount's own cell: lines of another currency are left out, counted and named; what is asked, the balance, what is not read
+- erp/erp-bank-statement-currency-places.md: A bank statement's currency named in the amount's heading (Amount (USD)), above the table (Currency: EUR) or by a cell's number format; which place speaks, what is certain, what is asked
+- erp/erp-bank-statement-currency.md: A bank statement's Currency column, and a currency in the amount's own cell: lines of another currency are left out, counted and named; what is asked, the balance
 - erp/erp-base-currency-move.md: What a base currency move does in the ERP (BC4; architect, 2026-12-23): every base figure and rate re-expressed at the move's rate, tills, foreign currency switched on, the period lock
 - erp/erp-cash-row-pair.md: erp_cash_transactions.transfer_pair_id has two uses: the other half of a transfer between tills, and on a receipt or payment the deposit it gives back; who writes and reads each (#20387)
 - erp/erp-close-remainder.md: Close the remainder: a few cents left on an ERP invoice given up, up to a limit of the shop's own; what it writes, foreign invoices, returns, the period lock, rights, the API (#19118)

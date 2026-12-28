@@ -272,7 +272,13 @@
 
         d.busy = true;
         d.again = false;
-        this.renderFrame(d.time, w, h, null, doc).then(function (canvas) {
+        this.layersLoaded(doc || this.doc, function () {
+            if (self.eyedrop === d) {
+                self.eyedropDraw();
+            }
+        }).then(function () {
+            return self.renderFrame(d.time, w, h, null, doc);
+        }).then(function (canvas) {
             d.busy = false;
 
             if (self.eyedrop !== d) {

@@ -72,6 +72,7 @@ function ws_talk_added_of($file)
             'screen_view' => is_string($entry['screen_view'] ?? null) ? $entry['screen_view'] : '',
             'short'       => (int) ($entry['short'] ?? 0),
             'said'        => is_string($entry['said'] ?? null) ? $entry['said'] : '',
+            'with'        => is_array($entry['with'] ?? null) ? $entry['with'] : array(),
         );
     }
 
@@ -364,27 +365,78 @@ function ws_talk_added_unattended($line)
  */
 function ws_talk_added_screen_keep($channel, $message_id, $user_id, $text)
 {
-    $message_id = (int) $message_id;
+    if (is_string($text) && ($text !== '')) {
+        ws_talk_added_held_keep((int) $channel['id'], (int) $message_id, (int) $user_id, array('screen_view' => $text));
+    }
+}
 
-    if (($message_id <= 0) || !is_string($text) || ($text === '')) {
+/**
+ * Keeps fields of a line in the open request that holds it.
+ *
+ * @param int   $channel_id the talk
+ * @param int   $message_id
+ * @param int   $user_id
+ * @param array $fields     screen_view, with; "with" is added to what is there
+ * @return void
+ */
+function ws_talk_added_held_keep($channel_id, $message_id, $user_id, $fields)
+{
+    if ((int) $message_id <= 0) {
         return;
     }
 
-    foreach ((array) db_values("SELECT id FROM ws_ai_requests WHERE channel_id = '" . (int) $channel['id'] . "' AND requested_by = '" . (int) $user_id . "'
+    foreach ((array) db_values("SELECT id FROM ws_ai_requests WHERE channel_id = '" . (int) $channel_id . "' AND requested_by = '" . (int) $user_id . "'
         AND status IN ('queued', 'sent', 'running') ORDER BY id") as $id) {
         if (isset(ws_talk_added_of(ws_talk_work_file((int) $id))[$message_id])) {
-            ws_talk_added_change((int) $id, function ($entries) use ($message_id, $text) {
+            ws_talk_added_change((int) $id, function ($entries) use ($message_id, $fields) {
                 if (!isset($entries[$message_id])) {
                     return null;
                 }
 
-                $entries[$message_id]['screen_view'] = $text;
+                if (isset($fields['with'])) {
+                    $fields['with'] += $entries[$message_id]['with'];
+                }
+
+                $entries[$message_id] = $fields + $entries[$message_id];
 
                 return $entries;
             });
 
             return;
         }
+    }
+}
+
+/**
+ * What a line was sent with and only a request's work file holds: the open
+ * canvas (canvas_asked) and "Think deeply" (think). It goes to the request
+ * the line made; one that joined running work has none, and it is kept
+ * beside the line for the question it may still become.
+ *
+ * @param int   $message_id
+ * @param int   $user_id
+ * @param array $with canvas_asked, think
+ * @return void
+ */
+function ws_talk_added_with($message_id, $user_id, $with)
+{
+    if (((int) $message_id <= 0) || !$with) {
+        return;
+    }
+
+    $own = (array) db_values("SELECT id FROM ws_ai_requests WHERE message_id = '" . (int) $message_id . "' AND requested_by = '" . (int) $user_id . "' AND status IN ('queued', 'sent')");
+
+    foreach ($own as $id) {
+        ws_talk_work_file_change((int) $id, function ($file) use ($with) {
+            return $with + $file;
+        });
+    }
+
+    // An agent tagged in the line has a request of it too.
+    $line = ws_message((int) $message_id);
+
+    if (is_array($line)) {
+        ws_talk_added_held_keep((int) $line['channel_id'], (int) $message_id, (int) $user_id, array('with' => $with));
     }
 }
 
@@ -888,6 +940,7 @@ function ws_talk_added_settle($request_id)
         foreach (array_keys($claimed) as $id) {
             if (isset($entries[$id])) {
                 $entries[$id]['asked'] = 1;
+                unset($entries[$id]['with']);
             }
         }
 
@@ -942,6 +995,8 @@ function ws_talk_added_ask($asker, $channel, $entry, $row)
         ws_talk_added_screen_keep($channel, (int) $line['id'], (int) $asker['id'], $entry['screen_view']);
     }
 
+    // The open canvas it was written on, and how it was to be thought over.
+    ws_talk_added_with((int) $line['id'], (int) $asker['id'], $entry['with']);
     ws_talk_added_plans_known($channel, (int) $line['id']);
 
     return 'asked';

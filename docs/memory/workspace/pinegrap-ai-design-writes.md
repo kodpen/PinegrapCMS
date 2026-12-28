@@ -25,6 +25,8 @@ description: PP4f design writes: change kinds page_restore, bundle_publish and p
 
 ## What does the card show?
 - `ws_ai_dk_card()`: a restore, both revisions by number, date and author and that today's content stays in History; a bundle, its pages by title, ten and then the count; times, that a page on the site goes off it until its publish time.
+- A waiting restore also names the shared components and files deleted since, which do not come back (`pg_page_revision_gone()`); times that have passed say that the page goes on or off the site as soon as they are applied (`ws_ai_dk_times_note()`); a dialog's shared component is named (#22705).
+- `read_record` of an ad or a common region says when it gives only the start of the text (`shortened`, `note`), so the rest is not lost by a rewrite; a text over its limit is refused, never cut.
 
 ## How are the ids found?
 - `search_records`: type `page_restore` with the page's id as the query gives its revisions; `bundle_publish`, the four parts; `design` gives the designs, and `read_record` of one its prototype's open comments and approvals.

@@ -147,10 +147,10 @@ function test_image_editor_eyedropper_follows_a_change()
 		'var e = fake([box("a")]), done = [], got = [], tick = function () { return new Promise(function (r) { setTimeout(r, 0); }); };' . "\n"
 		. 'Node.prototype.getContext = function () { var c = this; return { clearRect: function () {}, drawImage: function () {}, getImageData: function () { return { data: c.pixel }; } }; };' . "\n"
 		. 'e.stage = make("div"); e.view = { k: 1, x: 0, y: 0 }; e.tool = "select"; e.layerGroups = {}; e.renderPanel = e.render = function () {}; e.toDoc = function (x, y) { return [x, y]; }; e.viewRect = function () { return { x: 0, y: 0, w: 100, h: 100 }; };' . "\n"
-		. 'e.renderFrame = function () { return new Promise(function (ok) { done.push(function (rgb) { ok({ width: 100, height: 100, pixel: rgb.concat(255), getContext: Node.prototype.getContext }); }); }); };' . "\n"
+		. 'e.layersLoaded = function () { return Promise.resolve(); }; e.renderFrame = function () { return new Promise(function (ok) { done.push(function (rgb) { ok({ width: 100, height: 100, pixel: rgb.concat(255), getContext: Node.prototype.getContext }); }); }); };' . "\n"
 		. 'var look = function () { Editor.views[Editor.views.length - 1].call(e); }, press = function () { if (e.eyedrop) { e.eyedrop.down({ button: 0, clientX: 5, clientY: 5, preventDefault: function () {}, stopPropagation: function () {} }); } return got.length; };' . "\n"
-		. '(async function () { var r = {}; e.eyedropOwn(function (c) { got.push(c); }); done[0]([0, 0, 255]); await tick(); look(); r.once = done.length;' . "\n"
-		. ' e.layerGroups = {}; look(); r.again = done.length; r.early = press(); e.layerGroups = {}; look(); r.queued = done.length; if (done[1]) { done[1]([1, 1, 1]); } await tick(); r.stale = press(); r.last = done.length; if (done[2]) { done[2]([171, 205, 239]); } await tick(); press(); r.got = got;' . "\n"
+		. '(async function () { var r = {}; e.eyedropOwn(function (c) { got.push(c); }); await tick(); done[0]([0, 0, 255]); await tick(); look(); r.once = done.length;' . "\n"
+		. ' e.layerGroups = {}; look(); await tick(); r.again = done.length; r.early = press(); e.layerGroups = {}; look(); r.queued = done.length; if (done[1]) { done[1]([1, 1, 1]); } await tick(); r.stale = press(); r.last = done.length; if (done[2]) { done[2]([171, 205, 239]); } await tick(); press(); r.got = got;' . "\n"
 		. ' e.eyedropOwn(function () {}); e.tool = "text"; look(); r.on = !!e.eyedrop; r.ring = e.stage.childNodes.length; out(r); }());'
 	);
 

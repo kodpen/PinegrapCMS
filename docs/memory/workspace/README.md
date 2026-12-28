@@ -37,8 +37,8 @@ Workspace module: channels, tasks, plan board, rights, Claude in channels.
 - `assistant-memory-*`: 7 files; start at `assistant-memory-overview.md`.
 - `assistant-reach-*`: 6 files.
 - `assistant-screen-*`: 23 files; start at `assistant-screen-overview.md`.
-- `assistant-side-*`: 7 files.
-- `assistant-talk-*`: 33 files; start at `assistant-talk-overview.md`.
+- `assistant-side-*`: 8 files.
+- `assistant-talk-*`: 34 files; start at `assistant-talk-overview.md`.
 - `automation-flows-*`: 6 files.
 - `block-windows-*`: 6 files.
 - `channel-memory-*`: 11 files; start at `channel-memory.md`.
@@ -52,7 +52,7 @@ Workspace module: channels, tasks, plan board, rights, Claude in channels.
 - `person-status-*`: 6 files; start at `person-status.md`.
 - `pinegrap-ai-*`: 14 files; start at `pinegrap-ai-overview.md`.
 - `share-links-*`: 8 files; start at `share-links.md`.
-- `site-keeper-*`: 49 files; start at `site-keeper-overview.md`.
+- `site-keeper-*`: 50 files; start at `site-keeper-overview.md`.
 - `workflow-tables-*`: 59 files; start at `workflow-tables.md`.
 - `workspace-ai-*`: 30 files; start at `workspace-ai-overview.md`.
 - `workspace-api-*`: 24 files; start at `workspace-api-overview.md`.

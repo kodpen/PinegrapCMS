@@ -88,6 +88,31 @@ function test_privacy_request_gather_lists_erase()
 	pg_assert_same(array($labels['orders'] => 2), $lists['kept'], 'what the law keeps');
 }
 
+// A comment stays for its readers and a team row for the team: no law asks
+// for them, and the answer does not say one does.
+function test_privacy_request_gather_lists_what_other_people_use_apart()
+{
+	$labels = pg_privacy_erase_labels();
+	$lists = pg_privacy_request_gather_lists('erase', array('tables' => array(
+		'orders'   => array('action' => 'anonymise', 'rows' => 2),
+		'comments' => array('action' => 'anonymise', 'rows' => 3),
+	)));
+
+	pg_assert_same(array($labels['orders'] => 2), $lists['kept'], 'what the law keeps');
+	pg_assert_same(array($labels['comments'] => 3), $lists['shared'], 'what other people read');
+
+	$text = pg_privacy_request_answer_text('erasure', '', 'Site', array('shared' => $lists['shared']));
+	pg_assert_same(false, strpos($text, 'The law obliges us'), 'no law is named');
+	pg_assert_contains('stay because other people read or use them', $text);
+	pg_assert_contains('- ' . $labels['comments'] . ': 3', $text);
+
+	$tables = pg_privacy_erase_tables();
+
+	foreach (pg_privacy_request_shared_tables() as $key) {
+		pg_assert_same('anonymise', $tables[$key]['action'] ?? '', $key . ' is a table an erasure keeps');
+	}
+}
+
 // The information answer lists the records found and signs with the site.
 function test_privacy_request_answer_text_information()
 {
