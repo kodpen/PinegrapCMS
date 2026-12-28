@@ -20,7 +20,7 @@ description: The amounts a drafted flow's card names, each with its currency, it
 - Now a waiting draft's notes are the quiet line under the rows, without the conversion said twice. A drafted scheduled action keeps its "Converted: …" in that line.
 
 ## And on the canvas?
-- The strip over the canvas lists the draft's notes. On the Flows screen they are handed to it; from any other screen `pg_assistant_cards.js` keeps them in the tab (`sessionStorage`, `pg_flow_drafted`) and the canvas takes them once, for that flow only.
+- The strip over the canvas lists the draft's notes. On the Flows screen they are handed to it; from any other screen `pg_assistant_cards.js` keeps them in the tab (`sessionStorage`, `pg_flow_drafted`) and the canvas takes them once, for that flow only. A draft that changes a flow has no strip: "The assistant drafted this flow" is not true of it.
 - A money field of a "Change a record" box names the currency beside its label: "Unit price (USD)". A field kept in a document's own currency names none.
 - A draft opened from a channel's card has no strip: its card says it all before.
 

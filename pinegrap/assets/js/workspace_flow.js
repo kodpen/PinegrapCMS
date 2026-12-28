@@ -2771,6 +2771,24 @@
         });
     }
 
+    // A draft opened from another screen: the assistant's column there left
+    // its notes in the tab (pg_assistant_cards.js), for the strip of this
+    // flow. They are taken once.
+    function draftHanded(id) {
+        var handed = null;
+
+        try {
+            handed = JSON.parse(window.sessionStorage.getItem('pg_flow_drafted') || 'null');
+            window.sessionStorage.removeItem('pg_flow_drafted');
+        } catch (error) {
+            return;
+        }
+
+        if (handed && (parseInt(handed.flow, 10) === id) && Array.isArray(handed.notes)) {
+            state.sketch = { flow: id, notes: handed.notes.map(String) };
+        }
+    }
+
     // A ready-made flow as a card: the signs of its boxes (marks), its title
     // and line, how it starts, and Use, which it gives back; the quick
     // setup's ready setups are drawn by it too (PGWsFlow.offerCard()). One
@@ -3950,6 +3968,8 @@
 
         state.flow = flow;
         state.edit = (flow.access === 'edit');
+
+        draftHanded(flow.id);
 
         // The notes of a drafted flow go with that flow only.
         if (state.sketch && (state.sketch.flow !== flow.id)) {
@@ -16344,7 +16364,8 @@
                     drawSettings();
                 }
             });
-            var row = field(meta.label, input);
+            // An amount's box names the currency it is in.
+            var row = field(meta.currency ? meta.label + ' (' + meta.currency + ')' : meta.label, input);
 
             if (state.edit) {
                 var remove = K.lookButton('pg-button pg-button-ghost pg-button-sm', t('fl_change_remove'), 'bi-x');

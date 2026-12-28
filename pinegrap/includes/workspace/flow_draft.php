@@ -235,6 +235,7 @@ function ws_flow_draft_proposal_row($asker_id, $change, $channel_id)
     };
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency_draft.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_draft_amounts.php');
     $sums = ws_change_currency_flow_change($change);
     $input = ws_flow_draft_proposal_input($sums['change']);
 
@@ -299,6 +300,8 @@ function ws_flow_draft_proposal_row($asker_id, $change, $channel_id)
             'data'       => array('name' => $checked['sets']['name'], 'channel_id' => $home, 'graph' => $checked['graph']),
             'notes'      => array_merge(ws_flow_empty_notes($viewer, $checked['graph']), $input['notes'], ws_step_post_box_draft_notes($checked['graph'])),
             'channel_id' => $home,
+            // What the site converted, for the card's own row.
+            'converted'  => ws_flow_draft_converted(is_array($change) ? ($change['reason'] ?? '') : '', is_array($sums['change']) ? ($sums['change']['reason'] ?? '') : ''),
         ),
     ));
 }
@@ -425,15 +428,25 @@ function ws_flow_draft_change_entry($viewer, $row, $people, $can_post, $proposer
         $label = ws_change_kind_said(lang('Flow') . ' #' . ws_flow_draft_about($draft), isset($draft['base']) ? 'update' : 'create', (string) $row['status']);
     }
 
+    $beside = $notes;
+
     if ($may) {
-        $outline = ws_flow_draft_outline($viewer, ws_flow_graph_normalize($data['graph'] ?? array()), isset($draft['base']) ? (array) ($draft['patch'] ?? array()) : null);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_draft_amounts.php');
+        $graph = ws_flow_graph_normalize($data['graph'] ?? array());
+        $converted = (string) ($draft['converted'] ?? '');
+        $outline = ws_flow_draft_outline($viewer, $graph, isset($draft['base']) ? (array) ($draft['patch'] ?? array()) : null);
+        // The amounts come first: the card in the panel folds its later rows.
+        $items = ws_flow_draft_amount_rows($graph, isset($draft['base']) ? (array) ($draft['touched'] ?? array()) : null, $converted);
+        $beside = ws_flow_draft_notes_beside($notes, $converted);
 
         foreach ($outline['lines'] as $line) {
             $items[] = array('name' => $line['name'], 'label' => $line['label'], 'from' => '', 'to' => $line['text'], 'html' => '');
         }
 
         if (!empty($outline['problems'])) {
-            $notes[] = lang(array('string' => 'Before it is published: {var:1}', 'vars' => implode(' ', $outline['problems'])));
+            $problem = lang(array('string' => 'Before it is published: {var:1}', 'vars' => implode(' ', $outline['problems'])));
+            $notes[] = $problem;
+            $beside[] = $problem;
         }
     }
 
@@ -448,7 +461,7 @@ function ws_flow_draft_change_entry($viewer, $row, $people, $can_post, $proposer
         'fields'       => $items,
         'count'        => count($items),
         'hidden'       => $closed,
-        'reason'       => ($sees && $pending) ? implode(' ', $notes) : '',
+        'reason'       => ($sees && $pending) ? implode(' ', $beside) : '',
         'warning'      => '',
         'status'       => (string) $row['status'],
         'error'        => ($sees || ((string) $row['error'] === '')) ? (string) $row['error'] : lang('It could not be applied.'),
@@ -2545,6 +2558,8 @@ function ws_flow_ai_propose($row, &$state, $args)
 
     // An amount against the currency the person named it in.
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency_draft.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_draft_amounts.php');
+    $sent = $args['reason'] ?? '';
     $sums = ws_change_currency_flow_args($row, $asker, (string) ($state['request'] ?? ''), $args);
 
     if ($sums['error'] !== '') {
@@ -2645,6 +2660,12 @@ function ws_flow_ai_propose($row, &$state, $args)
             'patch'      => $patch['ops'],
             'touched'    => $patch['touched'],
         ));
+    }
+
+    $converted = ws_flow_draft_converted($sent, $args['reason'] ?? '');
+
+    if ($converted !== '') {
+        $kept['snapshot']['converted'] = $converted;
     }
 
     $state['proposals']['flows'][] = $kept;

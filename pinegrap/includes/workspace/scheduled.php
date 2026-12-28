@@ -1066,6 +1066,8 @@ function ws_scheduled_js_config($viewer, $flows = false)
         return null;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_draft_amounts.php');
+
     $describe = function ($type, $fields) {
         $out = array();
 
@@ -1085,7 +1087,10 @@ function ws_scheduled_js_config($viewer, $flows = false)
                 ? array('thousandths' => array('decimal' => pg_number_separators()['decimal'], 'note' => pg_currency_thousandths_note()))
                 : array();
 
-            $out[$name] = $thousandths + $decimal + array(
+            // The currency its box on the flow canvas names.
+            $currency = ws_flow_change_box_currency($type, $field);
+
+            $out[$name] = $thousandths + $decimal + (($currency === '') ? array() : array('currency' => $currency)) + array(
                 'kind'   => (string) $field[0],
                 // A bare weight or size of an action or a flow is in the unit
                 // the record keeps, so that one saved before keeps its meaning.
