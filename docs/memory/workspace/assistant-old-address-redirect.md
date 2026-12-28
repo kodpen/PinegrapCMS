@@ -4,7 +4,7 @@ description: How an assistant sends an old address of the 404 log on to a page (
 ---
 
 ## "Send the old address on to this page" is answered with "it cannot be done"?
-- The kind `redirect` takes the id of an address of the report `not_found` (action update, field page). Nothing said so, `search_records` and `propose_change` sent the model to each other, and the report did not mark its rows as read, so the right id was refused as a guess too (#22389).
+- The kind `redirect` takes the id of an address of the report `not_found` (action update, field page). Nothing said so, `search_records` and `propose_change` sent the model to each other, and the report did not mark its rows as read, so the right id was refused as a guess too (#22389, PR #22390).
 - Now the kind's `hint` and `guide`, the report's line and the tool group `report` say it, and `ws_report_ai_read()` marks each address as `redirect:<id>` (`ws_ai_seen_record()`).
 
 ## How is one address found in the 404 log?

@@ -7,7 +7,7 @@ description: Which everyday Turkish and English words bring tool groups and the 
 - The words of the `mail` group stand in one place, `ws_ai_mail_words()` (`includes/workspace/ai_everyday_words.php`), for the panel and for a flow's job; a job leaves out "mail" and "posta" alone, mostly a customer's address there (#22274, #22139).
 
 ## How does a kind of change bring the tool that finds its record?
-- `ws_ai_change_kinds_reading()`: a kind the request starts with loads the group that finds it (`mail_state` the group mail; `redirect` report, for the addresses not found, and site). A kind `search_records` finds stands in no row. A new kind it does not find is added there.
+- `ws_ai_change_kinds_reading()`: a kind the request starts with loads the group that finds it (`mail_state` the group mail; `redirect` report, for the addresses not found, and site). A kind `search_records` finds stands in no row. A new kind it does not find is added there. The tool a refusal names for such a kind: `ws_ai_kind_finders()` (`assistant-old-address-redirect.md`).
 
 ## A word starts the wrong kind or group?
 - A stem is not looked for in the longer words that are another word: `ws_ai_other_words()` ("gönderim" is no "gönderi", "yazışma" no "yazı", "posta" no "post"). Tool groups and kinds both ask it. "gönderim tarihi" names an order (#22148).
