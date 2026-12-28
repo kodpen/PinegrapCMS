@@ -182,6 +182,7 @@
 - assistant-card-currency.md: A sum the person names in another currency on an assistant's change card: the currency given with propose_change, the site's own conversion, the "Converted" row, what is asked and never converted
 - assistant-card-difference.md: A proposal card's long text before Apply (#21871): cut around the first difference, a changed link or picture named, Compare fetched whole; a new offer as sentences (#21876)
 - assistant-card-made-document.md: The document an applied change made (invoice, delivery note, quote's invoice draft, new quote) kept with the change and linked from its card; what the decided line says and how it wraps
+- assistant-card-record-binned.md: Apply while the product, stock, product group, page or file is in the Recycle Bin: nothing is written, the card waits and says so, and after a restore Apply works [decision: here]
 - assistant-card-record-gone.md: The card of a proposed change whose record was deleted for good says "The record is gone." and offers Dismiss alone, in a talk, a channel, on a job's card, on a change to many and in a chain
 - assistant-card-way-back.md: When a card says "This cannot be undone" (ws_change_no_way_back), what "Apply all" says of deletions for good, the button an answer names, the one name of the Recycle Bin
 - assistant-chain-apply.md: How a chain of proposed changes is proposed, checked and applied step by step: what is refused, what a step waits on, naming an earlier step's record, who applies it, stop and go on
