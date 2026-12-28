@@ -81,8 +81,8 @@ function pg_contact_bookings_read($contact_id, $contact, $scope, $user_ids = nul
 /**
  * pg_booking_agenda_contact_id() of several bookings, its reads made together:
  * one for the e-mail addresses, one for the accounts of those without a
- * contact on the address, one a phone number for the rest, whose numbers are
- * the contact's own.
+ * contact on the address, and pg_booking_phone_contacts_of() for the numbers
+ * of the rest.
  *
  * @param array $rows bookings: id, name, email, phone, user_id
  * @return array booking id => contact id, 0 for none
@@ -116,11 +116,22 @@ function pg_contact_bookings_contact_ids(array $rows)
         }
     }
 
-    foreach ($by_phone as $bookings) {
-        $contacts = pg_booking_phone_contacts((string) $bookings[0]['phone']);
+    $contacts = pg_booking_phone_contacts_of(array_map(function ($bookings) {
+        return (string) $bookings[0]['phone'];
+    }, $by_phone));
+
+    foreach ($by_phone as $national => $bookings) {
+        // A customer's bookings carry one name.
+        $picked = array();
 
         foreach ($bookings as $row) {
-            $ids[(int) $row['id']] = pg_booking_phone_contact_pick($row, $contacts);
+            $name = 'n' . $row['name'];
+
+            if (!isset($picked[$name])) {
+                $picked[$name] = pg_booking_phone_contact_pick($row, $contacts[$national] ?? array());
+            }
+
+            $ids[(int) $row['id']] = $picked[$name];
         }
     }
 
