@@ -47,11 +47,13 @@ function standing_leave_test_run($script)
 	// The file under test stands below; the functions that load it find it there.
 	$code = preg_replace('/^\s*require_once\([^;]*standing_leave\.php\'\);$/m', '', $code);
 	$script = preg_replace('/^\s*require_once\([^;]*standing_leave\.php\'\);$/m', '', $script);
+	// The lines written meanwhile are $unread's.
+	$file = str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_added.php');", '', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/standing_leave.php'));
 
 	$ran = pg_test_php_run('define("PG_FUNCTIONS_DIR", $pg_dir);' . "\n" . <<<'PHP'
 define('WS_TIER_READ', 1); define('WS_TIER_REVERSIBLE', 2); define('WS_TIER_IRREVERSIBLE', 3);
 class db { public static $con = null; public static $hit = 0; }
-$leaves = array(); $log = array(); $sql_ran = array(); $applied = array(); $ready = true; $next = 1; $pending = array();
+$leaves = array(); $log = array(); $sql_ran = array(); $applied = array(); $ready = true; $next = 1; $pending = array(); $unread = array();
 $people = array(
 	1 => array('id' => 1, 'role' => 0, 'can' => array('product', 'offer')),
 	2 => array('id' => 2, 'role' => 2, 'can' => array('product')),
@@ -134,6 +136,7 @@ function ws_change_allowed($viewer, $type, $id = 0) { return $viewer && in_array
 function ws_request_carried() { return false; }
 function ws_person_ask_again($id) { $GLOBALS['again'][] = $id; }
 function ws_ai_viewer($id) { return $GLOBALS['people'][$id] ?? null; }
+function ws_talk_added_unread($request_id) { return (bool) array_shift($GLOBALS['unread']); }
 function ws_person_name($id) { return 'Person ' . $id; }
 function ws_channel($id) { return $GLOBALS['channels'][$id] ?? null; }
 function ws_can_manage_channel($viewer, $channel) { return in_array($viewer['id'], $channel['managers'], true); }
@@ -152,7 +155,7 @@ function change($request, $fields = array('enabled'), $type = 'product', $more =
 }
 function asks($row) { return ws_change_row_asks_always($row); }
 PHP
-	. "\n" . $code . str_replace('mysqli_affected_rows(', 'mysqli_affected(', preg_replace('/^<\?php/', '', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/standing_leave.php')))
+	. "\n" . $code . str_replace('mysqli_affected_rows(', 'mysqli_affected(', preg_replace('/^<\?php/', '', $file))
 	. "\n" . '$out = array();' . "\n" . $script . "\n" . 'echo json_encode($out);');
 
 	if ($ran !== null) {
@@ -347,6 +350,30 @@ PHP
 	pg_assert_true($ran['leave alone']);
 	pg_assert_false($ran['leave other person']);
 	pg_assert_contains('!ws_talk_leave_row_may($row, $types) && !ws_talk_leave_standing($row, $types)', pg_test_function_source('ws_talk_leave_apply'));
+}
+
+// A line the answer never read may take the change back: its card asks.
+function test_standing_leave_a_line_nobody_read_leaves_the_card()
+{
+	$ran = standing_leave_test_run(<<<'PHP'
+allow(3, 0, 'ai', 'product', 3);
+$pending = array(70 => array('id' => 70) + change(10), 71 => array('id' => 71) + change(10));
+$unread = array(true);
+$out['waits'] = array(ws_standing_run(10), $applied);
+$unread = array(false, true);
+$out['between'] = array(ws_standing_run(10), $applied);
+$applied = array();
+$out['none'] = array(ws_standing_run(10), count($applied));
+PHP
+	);
+
+	if ($ran === null) {
+		return;
+	}
+
+	pg_assert_same(array(0, array()), $ran['waits'], 'nothing is applied');
+	pg_assert_same(array(1, array(array(3, 70, 'assist'))), $ran['between'], 'one written meanwhile stops the next');
+	pg_assert_same(array(2, 2), $ran['none']);
 }
 
 // An answer that lands after the permission was taken back applies nothing.

@@ -117,7 +117,8 @@ function get_order_preview_content($properties) {
         // A VAT id confirmed on an earlier day is asked about again first.
         $vat_notice = pg_vat_order_recheck($order_id);
 
-        // And a certificate that ran out, or holds nowhere the order goes.
+        // And a certificate that ran out, holds nowhere the order goes, or holds
+        // at the address typed since the box was drawn.
         if ($vat_notice === '') {
             $vat_notice = pg_checkout_exempt_settle($order_id);
         }

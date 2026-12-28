@@ -685,6 +685,8 @@ function mp_listing_image_urls($names, $base) {
 // else either, since the category cache does not know which attributes of a
 // marketplace take several values.
 //
+// The "No Thanks" option is no value: the product has none of that attribute.
+//
 // Answers null when a variant attribute has no answer on this product, because
 // that is not something to send half of - the marketplace would put every
 // variant on one page as the same thing.
@@ -701,7 +703,8 @@ function mp_listing_attributes($definitions, $chosen, $product_id) {
 		FROM products_attributes_xref
 		INNER JOIN product_attributes ON product_attributes.id = products_attributes_xref.attribute_id
 		INNER JOIN product_attribute_options ON product_attribute_options.id = products_attributes_xref.option_id
-		WHERE products_attributes_xref.product_id = '" . e((int)$product_id) . "'"
+		WHERE (products_attributes_xref.product_id = '" . e((int)$product_id) . "')
+			AND (product_attribute_options.no_value = 0)"
 			. pg_product_attribute_several_sql('products_attributes_xref.attribute_id')) as $row) {
 
 		$own[] = array('name' => (string)$row['attribute_name'], 'value' => (string)$row['option_label'],

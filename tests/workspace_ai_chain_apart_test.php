@@ -133,6 +133,7 @@ function ws_ai_permission_tool_run($row, &$state, $name, $args)
 
 	return ($name === "propose_change") ? ws_ai_propose_change($row, $state, $args) : array("read" => 1);
 }
+function ws_keeper_model_answered($row, $json, $now) {}
 function ws_ai_http($method, $path, $sent, $timeout)
 {
 	$GLOBALS["sent"][] = $sent;

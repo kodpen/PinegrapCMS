@@ -1654,6 +1654,14 @@
             // Taken into the request that runs: a line of the talk, marked.
             if (resp.added) {
                 replace(resp.request);
+
+                // Closed as the line came, which then asks on its own, or
+                // asked in another window: this list carries it only read again.
+                if (!waiting().some(function (r) { return r.id === resp.request.id; })) {
+                    load();
+                    return;
+                }
+
                 state.lines = listLines(state.lines, [{ id: resp.added, from: 'me', text: fields.prompt, added: 'waiting',
                     here: true, place: state.talk.here || '', label: state.talk.here_label || '', request: 0 }]);
                 askShorts([{ id: resp.added, due: 1 }]);

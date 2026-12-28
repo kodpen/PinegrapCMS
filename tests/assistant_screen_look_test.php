@@ -222,11 +222,44 @@ function test_assistant_screen_look_wired()
 function test_assistant_screen_look_column_sends()
 {
 	$talk = assistant_screen_look_test_source('assets/js/pg_assistant_talk.js');
-	pg_assert_contains('lookWanted = !!got.look && (typeof opts.look === "function");', $talk);
+	pg_assert_contains('lookWanted = looksNow(got.look);', $talk);
 	pg_assert_contains('syncing.look = opts.look() || "";', $talk);
 	pg_assert_contains('later(lookWanted);', $talk);
 
 	$switch = assistant_screen_look_test_source('assets/js/pg_assistant_watch_switch.js');
 	pg_assert_contains("return text ? {text: text, form: screenForm()} : \"\";", $switch);
 	pg_assert_contains('look: watch.look', assistant_screen_look_test_source('assets/js/pg_assistant_panel.js'));
+}
+
+// The same talk open in two tabs: the one in front answers a look at once,
+// one behind lets two rounds pass first, and still answers when no tab in
+// front did.
+function test_assistant_screen_look_the_tab_in_front_answers()
+{
+	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js');
+
+	pg_assert_same(1, preg_match('/\n        function looksNow\(.*?\n        \}\n/s', $script, $match));
+	pg_assert_contains('lookWanted = looksNow(got.look);', $script);
+
+	if (!function_exists('exec')) {
+		return;
+	}
+
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		return;
+	}
+
+	$file = tempnam(sys_get_temp_dir(), 'pglook');
+	file_put_contents($file, 'var document = {hidden: false}, opts = {look: function () {}}, lookPassed = 0;' . $match[0]
+		. 'var front = [looksNow(true), looksNow(false), looksNow(true)]; looksNow(false); document.hidden = true;'
+		. 'console.log(JSON.stringify({front: front, behind: [looksNow(true), looksNow(true), looksNow(true)], next: [looksNow(false), looksNow(true)]}));');
+	$out = array();
+	exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	unlink($file);
+
+	pg_assert_same(array('front' => array(true, false, true), 'behind' => array(false, false, true), 'next' => array(false, false)), json_decode(implode('', $out), true));
 }

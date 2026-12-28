@@ -14,7 +14,7 @@ description: "Ready instructions" over the assist box's instruction and the nine
 - Four texts need a job "Over a list": workspace-flows-assist-ready-needs.md.
 
 ## Which templates, and when is each offered?
-- Category `assist` "Ready flows with an assistant" (`ws_flow_template_categories()`). None while `assist` is null: no jobs' tables, the site's jobs off or its highest level "Reads", a role the site leaves out, or no assistant the person may use (Pinegrap AI first, else the first not dimmed).
+- Category `assist` "Ready flows with an assistant" (`ws_flow_template_categories()`). None while `assist` is null: no jobs' tables, the site's jobs off or its highest level "Reads", a role the site leaves out, or no assistant the person may use (Pinegrap AI first).
 - `assist_blog_upkeep` Daily blog upkeep: working days 09:00, the first collection with review dates (`review_due`), Blog and collection records; a summary e-mail (a notify when the person has no address) on Made changes.
 - `assist_translations` Complete missing translations: Mondays 09:00, Pages with "Translation missing"; only while the site has a target language.
 - `assist_translate_announce` Translate and announce a new post: daily 10:00, a collection with "Changed since the last look" and "Translation missing"; on Made changes a post "New on the blog: …titles" to the channel.
@@ -22,12 +22,12 @@ description: "Ready instructions" over the assist box's instruction and the nine
 - `assist_comment_replies` Reply drafts for comments: hourly, Comments "Unanswered".
 - `assist_not_found` Addresses not found: Mondays 11:00, "Asked for at least N times", Redirects.
 - `assist_event_page` Event form and page (AB26, #13993): started by hand, one job, the event's details typed into its instruction; Creating forms and fields and New page propose (the page needs the box's template page, chosen after).
-- `assist_product_texts` Refresh product descriptions: monthly, one job, Products and stock; offered while the person reads products.
-- `assist_page_review` Page review day: the event `content.review_due`, one job, Page text, Blog and collection records and Review dates. The event comes for a collection record as well as a page, and a record's words are in the records area, so a record's job could only set its date until the bug hunt of 2026-12-08.
-- A template is left out while an area it proposes in is not ready (`ws_assist_area_rows()`) or its source is not among the person's `ws_assist_sources()` (a source now carries `collection`).
+- `assist_product_texts` Refresh product descriptions: monthly, one job, Products and stock, for who reads products.
+- `assist_page_review` Page review day: the event `content.review_due`, one job, Page text, Blog and collection records and Review dates. The event comes for a page and for a record, whose words are in the records area.
+- A template is left out while an area it proposes in is not ready (`ws_assist_area_rows()`) or its source is not among the person's `ws_assist_sources()`.
 
 ## How is the box set?
-- The areas it needs at "Proposes", every other area "Reads"; none applies. "No card when there is nothing to do" on. The setup asks the report channel, the start's time and the summary's address.
+- The areas it needs at "Proposes", every other area "Reads"; none applies. Daily blog upkeep and Event form and page also make (`makes`) and end with one sentence: a free photo where the picture is missing. Refresh product descriptions puts none: a stock photo shows another product. "No card when there is nothing to do" on. The setup asks the report channel, the start's time and the summary's address.
 
 ## Why do two of them start on a time?
 - The drawing shows "Event: record published" and "Event: new comment"; the catalogue has neither, so those two run daily and hourly.
