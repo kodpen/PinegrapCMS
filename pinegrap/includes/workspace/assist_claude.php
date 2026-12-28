@@ -310,7 +310,7 @@ function ws_assist_claude_brief($row, $as = null, $rules = false)
         }
 
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_customers.php');
-        $fields = ws_keeper_answer($row, 'read_record', array('type' => (string) $item['record_type']), $fields);
+        $fields = ws_keeper_answer($row, 'read_record', array('type' => (string) $item['record_type'], 'id' => (int) $item['record_id']), $fields);
         $told = pg_user_id_is_keeper($job['actor_id'] ?? 0) ? array('title' => (string) ($fields['name'] ?? '')) : array();
 
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_record_note.php');
