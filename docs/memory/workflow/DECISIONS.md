@@ -1140,6 +1140,12 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-420.md: When is a message the page's element has shown used up? (architect, 2026-12-28)
 - decisions-made-product-420.md: Who prints a form's messages when the page holds both the element and a classic form region? (architect, 2026-12-28)
 - decisions-made-product-420.md: What becomes of the pages saved before? (architect, 2026-12-28)
+- decisions-made-product-421.md: What was found? (#22552)
+- decisions-made-product-421.md: Who is told the words of a keeper's job? (architect, 2026-12-28)
+- decisions-made-product-421.md: How does a run tell at once by e-mail? (architect, 2026-12-28)
+- decisions-made-product-421.md: Is the report held back in the trial week? (architect, 2026-12-28)
+- decisions-made-product-422.md: Does the keeper publish what it wrote by itself? (owner, 2026-12-28)
+- decisions-made-product-422.md: How may a run publish with nobody there? (architect, 2026-12-28)
 - decisions-made-product-43.md: How do classic styles that share CSS and JS move to the visual designer? (owner, 2026-11-11, #8671)
 - decisions-made-product-43.md: What does the badge of a Legacy design read? (owner, 2026-11-11, #8671)
 - decisions-made-product-43.md: What follows the group move? (owner, 2026-11-11, #8671)
@@ -3682,6 +3688,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/site-keeper-gate.md: The Site keeper's permission at the gate of its jobs (site_keeper_gate.php): what is read and done, what the job's log says was not done, which tools a keeper is not given, who decides on a proposal
 - workspace/site-keeper-notebook.md: The Site keeper's notebook (site_keeper_notebook.php): one page a duty and one common page, what a line may hold, the mark of words from outside, the size, who reads, deletes and puts back a line
 - workspace/site-keeper-page-design.md: Page design in the Site keeper's permission: held by the ready duty "Mend the pages" alone, given by a person who may design pages; what "Applies" and "Proposes" do with it
+- workspace/site-keeper-page-mending-rules.md: The duty "Mend the pages" (SK18b): which element stands out in a week, which pages are never touched, the causes it may name, the look back on day 5; the site judges, not the assistant
 - workspace/site-keeper-permission-kept.md: How the Site keeper's permission is stored (site_keeper_permission.php): the proposal and its mark, Allow, taking away, a second administrator, the history, the trial week
 - workspace/site-keeper-plan.md: The Site keeper's plan (site_keeper_plan.php): what one duty's entry holds, how the assistant's answer is checked against the site's own lists, the cut to the rights of who allows it, the estimate
 - workspace/site-keeper-row.md: The Site keeper's own row (ws_site_keepers): one a site, its states set up, paused and ended, who reads and changes it, the one function that says whether it is offered, GET /workspace/site-keeper

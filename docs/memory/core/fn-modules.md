@@ -151,7 +151,7 @@ description: Generated from the module field of the memory files: each includes/
 - `calendar_day_close_html`: [[calendar-close-a-day]]
 - `calendar_event_back`: [[customer-mails-every-pack]], [[event-date-back-notice]], [[workspace-shared-rules-on-write]]
 - `calendar_event_changed`: [[api-calendar-reserved-places]], [[event-changed-after-sale-hunt]], [[event-refunded-places-read]], [[museum-hunt]], [[online-talk-hunt]], [[order-screen-deleted-event]], [[rental-shop-hunt]], [[summer-camp-hunt]], [[travel-agency-tours-hunt]], [[workspace-flows-delay-after]]
-- `calendar_event_days`: [[workspace-event-repeat-told]], [[workspace-event-search-any-date]]
+- `calendar_event_days`: [[api-calendar-events-window]], [[workspace-event-repeat-told]], [[workspace-event-search-any-date]]
 - `calendar_event_notice`: [[customer-mails-every-pack]], [[event-changed-notice]], [[film-festival-hunt]], [[theatre-season-hunt]]
 - `calendar_event_orders`: [[order-screen-deleted-event]], [[travel-agency-tours-hunt]]
 - `calendar_event_remove`: [[calendar-close-a-day]]

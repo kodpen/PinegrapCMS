@@ -445,6 +445,8 @@
 - decisions-made-product-419.md: Decisions made, product part 419 (2026-12-28): a new US site's shipping samples, legal documents by country, the canvas lock, bank statement currencies, a proof answer's bell, lines with no withdrawal
 - decisions-made-product-42.md: Decisions list, product part 42 (2026-11-10 on): one modern picker for a file or a page (no "Choose from File Manager" button), its screens, archived pages; the image editor's clip timeline and length
 - decisions-made-product-420.md: Decisions made, product part 420 (2026-12-28): the Messages element on a page itself: when a shown message is used up, a classic form region's box beside it, pages saved before mended by the update
+- decisions-made-product-421.md: Decisions made, product part 421 (2026-12-28): the Site keeper: who is told a duty's words, the run that says "tell at once" and what its mail holds, the report in the trial week
+- decisions-made-product-422.md: Decisions made, product part 422 (2026-12-28): the Site keeper publishes what it wrote by itself in 2026.11.0, after web research too; how a run may publish with nobody there
 - decisions-made-product-43.md: Decisions list, product part 43 (2026-11-11 on): classic styles sharing a CSS/JS set move as one "Legacy" design, its badge "Legacy" / "Eski", what follows the move (#8671)
 - decisions-made-product-44.md: Decisions list, product part 44 (2026-11-11 on): a muted, looping hero video may play by itself, with a pause button; a colour mode (light, dark, follow the system) for a whole design
 - decisions-made-product-45.md: Decisions list, product part 45 (2026-11-11 on): the Kodpen API client goes on before its release keys exist; the api2 client branches leave in the next open version; the api2 server stays open
