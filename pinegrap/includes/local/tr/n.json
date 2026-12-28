@@ -4973,6 +4973,7 @@
     "nails, manicure, pedicure, gel, polish": "tırnak, manikür, pedikür, kalıcı oje, oje",
     "name": "ad",
     "name in the line": "satırda cari adı",
+    "name in the line, and the one open invoice of this amount on that account": "satırda cari adı ve o caride bu tutardaki tek açık fatura",
     "name is required.": "name alanı zorunlu.",
     "name is required: the tool's name, as tools_find answers it.": "name gereklidir: aracın tools_find'ın verdiği adı.",
     "name parameter must be send.": "name parametresi gönderilmelidir.",
