@@ -17,7 +17,7 @@ description: A channel's own task fields (BD10a): tables, limits, fixed type, va
 
 ## Who may do what?
 - Fields are added, changed, moved and deleted by who may change the channel's settings (`ws_can_manage_channel()`), in `ws_task_field_write_check()` / `ws_task_field_write()`.
-- Values are written by whoever may change the task, on its own write path: `fields` in the data of `ws_task_update_check()` (checked against the channel the task stands in after the change), written by `ws_task_update()` through `ws_task_fields_write()`. The write bumps `updated_at` and announces the event.
+- Values are written by whoever may change the task, on its own write path: `fields` in the data of `ws_task_update_check()` (checked against the channel the task stands in after the change), written by `ws_task_update()` through `ws_task_fields_write()`. The write bumps `updated_at` and announces the event; two writes at once: `task-fields-cards-hunt.md`.
 - On the screens (`workspace-task-fields-screens.md`): the window's panel actions `ws_task_fields`, `ws_task_field_save`, `_move`, `_delete` call `ws_task_field_write()`; a drawer row's `ws_task_field_value` calls `ws_task_update()`.
 
 ## What happens to a deleted field or a moved task?
