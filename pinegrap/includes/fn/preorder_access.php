@@ -416,8 +416,9 @@ function pg_preorder_visit_open($where, $today)
 
 /**
  * The mail "your pre-order is out" of one order, in the order's language:
- * each file with its link and its last day. Whatever goes wrong here leaves
- * the access open.
+ * each file with its link and its last day, at the address the customer has
+ * now (pg_order_mail_address()). Whatever goes wrong here leaves the access
+ * open.
  *
  * @param  array $order   orders row
  * @param  array $lines   the lines opened: name, private_folder, send_to_page
@@ -427,12 +428,9 @@ function pg_preorder_visit_open($where, $today)
 function pg_preorder_open_mail(array $order, array $lines, $user_id)
 {
     try {
-        $to = trim((string) ($order['billing_email_address'] ?? ''));
-
-        // A counter sale has no billing address: its contact's.
-        if ($to === '') {
-            $to = trim((string) db_value("SELECT email_address FROM contacts WHERE id = '" . (int) ($order['contact_id'] ?? 0) . "'"));
-        }
+        // The day may be months after the order: the customer's address of today.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_address.php');
+        $to = pg_order_mail_address((int) $order['id']);
 
         if ((strpos($to, '@') === false) || !defined('EMAIL_ADDRESS') || (EMAIL_ADDRESS === '')) {
             return false;
@@ -480,6 +478,8 @@ function pg_preorder_open_mail(array $order, array $lines, $user_id)
                 )),
             );
         });
+
+        pg_order_mail_to_contact_log($order, $to, $mail['subject']);
 
         return (bool) email(array(
             'to'                 => $to,

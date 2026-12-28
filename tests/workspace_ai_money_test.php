@@ -111,6 +111,8 @@ function workspace_ai_money_bare($node, $kind, $path = '')
 	// Whole numbers that are no money although their name reads like it.
 	$known = array(
 		'product_attributes data.options.amount', 'product_attributes options.amount', // the measure an option stands for: 250 g
+		'products data.content_amount', 'products content_amount', // what a product holds: 250 g, told with content_unit
+		'products_picture_no_text data.content_amount', 'products_picture_no_text content_amount',
 		'languages data.counts.total', 'translation_progress languages.total', 'translation_updates data.total', 'translation_updates total', // strings
 		'campaigns data.recipients.total', 'campaigns recipients.total', // people
 		'application_entries data.reviews.total', // a review's points

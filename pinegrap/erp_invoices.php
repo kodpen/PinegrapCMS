@@ -343,6 +343,7 @@ $search = erp_invoice_search_text($_GET['search'] ?? '');
 $search_labels = array(
     array('expr' => 'i.status', 'labels' => erp_invoice_status_labels()),
     array('expr' => 'i.direction', 'labels' => array('sales' => lang('Sales'), 'purchase' => lang('Purchase'))),
+    array('expr' => 'i.doc_type', 'labels' => array('return' => lang('Return'))),
 );
 
 if (!empty($edoc_filters)) {
@@ -545,7 +546,7 @@ foreach ($invoices as $invoice) {
             'date' => pg_list_cell(h(prepare_form_data_for_output($invoice['issue_date'], 'date')), 'align-middle text-nowrap', array('data-pg-sort-value' => (string) $invoice['issue_date'])),
             'due' => pg_list_cell($output_due, 'align-middle text-nowrap', array('data-pg-sort-value' => $effective_due)),
             'account' => pg_list_cell('<span class="d-inline-block text-truncate pg-cell-truncate" title="' . h($account_title) . '">' . h($account_title) . '</span>', 'align-middle text-nowrap', array('data-pg-sort-value' => $account_title)),
-            'direction' => pg_list_cell(h($direction_labels[$invoice['direction']] ?? $invoice['direction'])),
+            'direction' => pg_list_cell(erp_invoice_direction_html($direction_labels[$invoice['direction']] ?? $invoice['direction'], $invoice['doc_type'])),
             // The phone card has no Due Date: the term stands under the status there.
             'status' => pg_list_cell(pg_pill($status_text, $status_themes[$status] ?? 'secondary') . pg_list_cell_phone_line($output_term), 'align-middle', array('data-pg-sort-value' => $status_text)),
         ) + $cells_edoc + array(

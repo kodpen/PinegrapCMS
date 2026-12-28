@@ -249,6 +249,7 @@ function ws_change_types()
                 'image_alts'              => array('image_alts', array(100, 255), lang('Alt text'), '__image_alts'),
                 'options'                 => array('options', 20, lang('Options'), '__options'),
                 'compare_at_price'        => array('money', 2147483647, lang('Compare-at Price'), 'compare_at_price'),
+                'content'                 => array('content', 24, lang('Content'), 'content'),
                 'market_prices'           => array('market_prices', 50, lang('Prices by market'), '__market_prices'),
                 'address'                 => array('address', 255, lang('Catalog Name'), 'address_name'),
                 // The zones it ships to, the whole list; a new product that
@@ -1673,6 +1674,7 @@ function ws_change_value($field, $value)
             return ws_pr_value($field, $value);
 
         // Its country of origin, stock, shelves and a bundle's contents.
+        case 'content':
         case 'country':
         case 'stock_places':
         case 'shelves':
@@ -6446,6 +6448,15 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
         $can_undo = !empty($can_post[$place]) && $sees && ws_agent_undo_open($row, time(), $types)
             && (ws_agent_undo_reverse($row, $types) !== null) && ws_change_allowed($viewer, $type, (int) $row['record_id']);
 
+        // The undo of a new page would be refused: the reason stands under
+        // the change in place of the button.
+        $undo_held = $can_undo ? ws_assist_pn_undo_held($row) : '';
+
+        if ($undo_held !== '') {
+            $can_undo = false;
+            $chosen[] = $undo_held;
+        }
+
         if (((int) $row['record_id'] > 0) && !(($action === 'delete') && ($row['status'] === 'applied'))) {
             if ($types[$type]['tag'] !== '') {
                 $record_html = ws_render_inline('<#' . $types[$type]['tag'] . ':' . (int) $row['record_id'] . '>', $refs);
@@ -7475,7 +7486,7 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
     // A post the Site keeper put on the site by itself, not a submission's status.
     if (($type === 'form') && $named && pg_user_id_is_keeper($viewer['id'])) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_publish.php');
-        $body = (ws_keeper_change_publishes($change) && (array_keys($values) === array('complete')))
+        $body = (ws_keeper_change_publishes($change) && ws_keeper_publication_alone($fields))
             ? lang(array('string' => '{var:1} was published on the site.', 'vars' => '<#form:' . $record_id . '>')) : $body;
     }
 
@@ -9567,7 +9578,7 @@ function ws_change_write_erp_quote($viewer, $action, $record, $values)
             'vars'   => (string) ($record['full_number'] ?? ''),
         )));
 
-        return array('ok' => true, 'error' => '', 'id' => (int) $record['id'], 'invoice_id' => (int) $made['invoice_id']);
+        return array('ok' => true, 'error' => '', 'id' => (int) $record['id'], 'invoice_id' => (int) $made['invoice_id'], 'notice' => (string) ($made['notice'] ?? ''));
     }
 
     if ($action !== 'create') {

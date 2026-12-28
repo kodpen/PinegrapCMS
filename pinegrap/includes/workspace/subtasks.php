@@ -253,27 +253,33 @@ function ws_subtask_check($viewer, $task, $item)
  */
 function ws_subtask_create($viewer, $task, $item)
 {
-    $check = ws_subtask_check($viewer, $task, $item);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/task_work.php');
 
-    if (!$check['ok']) {
-        return array('ok' => false, 'error' => $check['error'], 'task_id' => 0);
-    }
+    // Pressed twice, or by two people at once, it is made once.
+    return ws_checklist_in_turn('task', $task['id'], function () use ($viewer, $task, $item) {
+        $task = ws_task((int) $task['id']) ?: $task;
+        $check = ws_subtask_check($viewer, $task, $item);
 
-    $result = ws_task_create($viewer, $check['data']);
+        if (!$check['ok']) {
+            return array('ok' => false, 'error' => $check['error'], 'task_id' => 0);
+        }
 
-    if (!$result['ok']) {
-        return array('ok' => false, 'error' => $result['error'], 'task_id' => 0);
-    }
+        $result = ws_task_create($viewer, $check['data']);
 
-    db("UPDATE ws_tasks SET parent_task_id = '" . (int) $task['id'] . "' WHERE id = '" . (int) $result['task_id'] . "'");
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+        if (!$result['ok']) {
+            return array('ok' => false, 'error' => $result['error'], 'task_id' => 0);
+        }
 
-    ws_command_task_labels_write($viewer, (int) $result['task_id'], $check['parsed']);
+        db("UPDATE ws_tasks SET parent_task_id = '" . (int) $task['id'] . "' WHERE id = '" . (int) $result['task_id'] . "'");
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
 
-    // The item now follows the new task, open: the count moves with it.
-    ws_task_progress_refresh($task['id']);
+        ws_command_task_labels_write($viewer, (int) $result['task_id'], $check['parsed']);
 
-    return array('ok' => true, 'error' => '', 'task_id' => (int) $result['task_id']);
+        // The item now follows the new task, open: the count moves with it.
+        ws_task_progress_refresh($task['id']);
+
+        return array('ok' => true, 'error' => '', 'task_id' => (int) $result['task_id']);
+    });
 }
 
 /**

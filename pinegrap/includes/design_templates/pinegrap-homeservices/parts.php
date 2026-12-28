@@ -322,7 +322,7 @@ $figures = array(
     array('value' => '12', 'label' => lang('Years in business')),
     array('value' => '24', 'label' => lang('Technicians and cleaners')),
     array('value' => '6', 'label' => lang('Areas we cover')),
-    array('value' => '4.9', 'label' => lang('Average customer rating')),
+    array('value' => lang('4.9'), 'label' => lang('Average customer rating')),
 );
 
 // What customers say, each about one of the sample services.

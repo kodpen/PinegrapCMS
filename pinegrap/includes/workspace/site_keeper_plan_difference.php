@@ -254,7 +254,9 @@ function ws_keeper_note_text($note)
             return lang(array('string' => '{var:1}: held to what Site Settings let an assistant do.', 'vars' => $about));
 
         case 'place':
-            return lang(array('string' => '{var:1}: left out, as the collection it should publish in was not found.', 'vars' => $about));
+            return (($note['about'] ?? '') === 'after_web')
+                ? lang(array('string' => '{var:1}: left out, as the duty does not name the collection or folder.', 'vars' => $about))
+                : lang(array('string' => '{var:1}: left out, as the collection it should publish in was not found.', 'vars' => $about));
 
         case 'words_apply':
             return lang(array('string' => '{var:1}: only proposed, as the duty\'s words do not ask the keeper to act.', 'vars' => $about));
@@ -279,9 +281,6 @@ function ws_keeper_note_text($note)
 
         case 'later':
             return lang(array('string' => '{var:1}: left out, as the Site keeper cannot do this yet.', 'vars' => $about));
-
-        case 'place':
-            return lang(array('string' => '{var:1}: left out, as the duty does not name the collection or folder.', 'vars' => $about));
 
         case 'idle':
             return lang(array('string' => '{var:1}: left out, as nothing is changed there.', 'vars' => $about));

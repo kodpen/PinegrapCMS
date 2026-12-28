@@ -216,6 +216,7 @@
     "Baking classes with a page each and a place request, sample classes the staff replace from a form, and a workshop calendar with a page per date.": "Clases de panadería con una página cada una y solicitud de plaza, clases de ejemplo que el personal sustituye desde un formulario y un calendario de talleres con una página por fecha.",
     "Baking from 05:30": "Horneamos desde las 05:30",
     "Balance": "Saldo",
+    "Balance (base currency)": "Saldo (moneda base)",
     "Balance (what is owed today, or the credit in the customer's favour)": "Saldo (lo que se debe hoy, o el crédito a favor del cliente)",
     "Balance as of": "Saldo a fecha de",
     "Balance as of {var:1}": "Saldo a {var:1}",

@@ -53,7 +53,7 @@ function test_change_currency_every_kind()
 
 	// Sorts whose value never is an amount. A new sort goes here or into
 	// ws_change_currency_sorts() with its walk.
-	$none = array('text', 'long', 'bool', 'int', 'decimal', 'enum', 'role', 'ids', 'date', 'datetime', 'email', 'code', 'country', 'keywords', 'words', 'texts',
+	$none = array('text', 'long', 'bool', 'int', 'decimal', 'enum', 'role', 'ids', 'date', 'datetime', 'email', 'code', 'country', 'keywords', 'words', 'texts', 'content',
 		'images', 'image_alts', 'options', 'address', 'page_address', 'zones', 'stock_places', 'shelves', 'bundle_items', 'sale_values', 'axes', 'parcels',
 		'record_files', 'page_picture', 'page_pictures', 'file_picture', 'form_fields', 'task_items', 'task_ticks', 'task_refs');
 	$with = array();

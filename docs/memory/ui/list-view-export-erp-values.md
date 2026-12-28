@@ -11,6 +11,7 @@ description: Typed cells of the ERP lists in the view export (VX5 and the list e
 ## Which columns are typed?
 - Accounts: Balance, money in the home currency.
 - Invoices: Date and Due Date as dates; Tax, Total, Outstanding as money in the document's currency.
+- Invoices, a return: its total has no sign, so Direction says "Sales Return" (`erp_invoice_direction_html()`); the search box finds it by the word, `!return` leaves it out.
 - Delivery Notes: Date and Shipment Date as dates, Lines as a number.
 - Tills: Movements as a number, Balance as money.
 - Incoming e-invoices: Date as a date, Total as money.

@@ -590,6 +590,31 @@ function pg_audience_sql_level(array $rules, $now, array &$params)
 }
 
 /**
+ * Leaves out the orders whose money went back whole, the part gift cards or
+ * store credit paid included (pg_order_refund_state_sql()): a coupon for
+ * every fifth order counts what the customer kept. A part refund still counts.
+ * For finished orders: a paid one without a refund is kept before the cards'
+ * rows are looked at, which every order would be read for.
+ *
+ * @param array|null $known as pg_order_refund_state_sql() takes it, read when null
+ * @return string ' AND (…)', '' on a site whose update has not run yet
+ */
+function pg_audience_order_kept_sql($known = null)
+{
+    if (($known === null) && !pg_schema_has('orders', 'refunded_amount')) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_state.php');
+
+    $known = is_array($known) ? $known : pg_order_refund_state_known();
+
+    return ' AND ((orders.total > 0 AND COALESCE(orders.refunded_amount, 0) <= 0'
+        . (!empty($known['refund_status']) ? " AND orders.refund_status <> 'refunded'" : '')
+        . ') OR ' . pg_order_refund_state_sql($known) . " <> 'refunded')";
+}
+
+/**
  * The predicate of one cleaned condition on contacts.id.
  *
  * @param array $c
@@ -605,10 +630,11 @@ function pg_audience_sql_condition(array $c, $now, array &$params)
     // A finished order: a cart is no purchase and a cancelled order is none
     // either, as customer value and customer rhythm read them.
     $complete = "orders.status IN ('complete', 'exported') AND orders.contact_id <> 0";
-    // An order that follows another is no purchase more: how many and how
-    // lately leave it out, the amount spent and the products do not.
+    // An order that follows another is no purchase more, and one given back
+    // whole is none at all: how many and how lately leave both out, the
+    // products do not; the amount spent takes the money back off itself.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
-    $sales = $complete . pg_order_own_sale_sql();
+    $sales = $complete . pg_order_own_sale_sql() . pg_audience_order_kept_sql();
 
     switch ($c['key']) {
         case 'country':

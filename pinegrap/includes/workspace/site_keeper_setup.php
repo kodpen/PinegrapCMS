@@ -65,10 +65,12 @@ function ws_keeper_setup_html($viewer, $keeper, $step, $question = null, $said =
         $chosen = (string) $question['agent'];
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making_server.php');
+
     return ws_keeper_setup_frame_html($step,
         '<section data-ws-keeper-step="1"' . (($step === 1) ? '' : ' hidden') . '>' . ws_keeper_setup_assistant_html($assistants, $chosen) . '</section>'
         . '<section data-ws-keeper-step="2"' . (($step === 2) ? '' : ' hidden') . '>' . ws_keeper_setup_duties_html(ws_keeper_ready_duties(), $duties, ws_keeper_quiet_hours(pg_config_text(WS_KEEPER_QUIET_ROW)), $said, ws_keeper_setup_lacking(),
-            ws_keeper_setup_again_html(ws_keeper_setup_again(ws_keeper_removed_rows(time())[0] ?? null, $duties))) . '</section>')
+            ws_keeper_setup_again_html(ws_keeper_setup_again(ws_keeper_removed_rows(time())[0] ?? null, $duties)), ws_assist_making_cause(pg_image_draw_can())) . '</section>')
         . ws_model_test_card_script();
 }
 
@@ -260,9 +262,10 @@ function ws_keeper_setup_assistants_html($assistants, $chosen)
  * @param string     $said   why the plan asked before did not come
  * @param string     $lacks  ws_keeper_setup_lacking_html()
  * @param string     $again  ws_keeper_setup_again_html()
+ * @param string     $cause  why this server draws nothing, ws_assist_making_cause()
  * @return string HTML
  */
-function ws_keeper_setup_duties_html($ready, $duties, $quiet, $said = '', $lacks = '', $again = '')
+function ws_keeper_setup_duties_html($ready, $duties, $quiet, $said = '', $lacks = '', $again = '', $cause = '')
 {
     $chips = '';
     $boxes = '';
@@ -283,6 +286,7 @@ function ws_keeper_setup_duties_html($ready, $duties, $quiet, $said = '', $lacks
     return ws_keeper_setup_card_html(lang('What should it do?'), lang('Pick ready duties or write your own. Say what it does and when. In the next step you see exactly what it may do; nothing starts before you allow it.'),
         (($said !== '') ? '<div class="alert theme-warning small py-3 mb-0">' . h($said) . '</div>' : '')
             . '<div class="ws-keeper-chips" role="group" aria-label="' . h(lang('Ready duties')) . '">' . $chips . '</div>'
+            . (($cause === '') ? '' : '<p class="pg-field-help mb-0">' . h(($cause === 'paused') ? lang('This server has paused drawing and tries again by itself within a day. Until then a post is made without a cover.') : lang('This server draws no covers: a post is made without one.')) . '</p>')
             . $again
             . '<p class="pg-field-help mb-0" data-ws-keeper-cannot data-text="' . h(lang('The chosen assistant cannot do: {duties}. It does not read what these are about.')) . '" hidden></p>'
             . '<div role="status" class="ws-keeper-lacks">' . $lacks . '</div>'

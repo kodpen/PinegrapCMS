@@ -1511,7 +1511,9 @@ function erp_waybill_data_from_order($order_id, $created_by = 0, $open_account =
  *                (erp_waybill_units_state(); null where they are not known or
  *                the note is the whole order's: one note, with every line).
  *                Its codes, no_goods also for goods all given back before
- *                they were sent, and nothing_left: the open notes hold all
+ *                they were sent, nothing_left: the open notes hold all, and
+ *                proof_waits: goods are left, and the buyer has not approved
+ *                their proof (erp_waybill_units_held())
  */
 function erp_waybill_order_address($order_id, $ship_to_id = 0)
 {
@@ -1524,6 +1526,19 @@ function erp_waybill_order_address($order_id, $ship_to_id = 0)
         WHERE order_items.order_id = '" . $order_id . "' AND order_items.saved_for_later = 0
         ORDER BY order_items.id ASC");
 
+    $wait = function (array $delivery, array $units) {
+        $held = erp_waybill_units_held($delivery['items'], $units, $delivery['units']);
+
+        if ($held === null) {
+            return $delivery;
+        }
+
+        // Goods without an address have no shipment on the order screen.
+        $held['ships'] = $held['ships'] && ($delivery['recipient'] !== null);
+
+        return array('code' => 'proof_waits', 'error' => erp_waybill_units_held_text($held)) + $delivery;
+    };
+
     $delivery = array('units' => null) + erp_waybill_order_deliveries($items, (array) db_items("SELECT * FROM ship_tos WHERE order_id = '" . $order_id . "' ORDER BY id ASC"), $ship_to_id);
 
     // Several addresses, and everything given back before any of it was sent.
@@ -1534,7 +1549,7 @@ function erp_waybill_order_address($order_id, $ship_to_id = 0)
             ? array('code' => 'no_goods', 'error' => erp_waybill_units_none_text($state)) + $delivery : $delivery;
     }
 
-    if (($delivery['code'] !== '') || ($delivery['recipient'] === null)) {
+    if ($delivery['code'] !== '') {
         return $delivery;
     }
 
@@ -1544,11 +1559,17 @@ function erp_waybill_order_address($order_id, $ship_to_id = 0)
         return $delivery;
     }
 
+    $units = erp_waybill_units_of_orders(array($order_id))[$order_id] ?? array();
+
+    if ($delivery['recipient'] === null) {
+        return $wait($delivery, $units);
+    }
+
     $own = erp_waybill_units_notes(erp_waybill_address_notes($waybills, (int) $delivery['recipient']['id']));
-    $delivery['units'] = erp_waybill_units_state($delivery['items'], erp_waybill_units_of_orders(array($order_id))[$order_id] ?? array(), $own);
+    $delivery['units'] = erp_waybill_units_state($delivery['items'], $units, $own);
 
     if ($delivery['units'] === null) {
-        return $delivery;
+        return $own ? $delivery : $wait($delivery, $units);
     }
 
     $delivery['units']['last_ship_date'] = $own ? (string) max(array_column($own, 'ship_date')) : '';
@@ -1557,9 +1578,11 @@ function erp_waybill_order_address($order_id, $ship_to_id = 0)
     if ($delivery['units']['left'] <= 0) {
         $delivery['code'] = $own ? 'nothing_left' : 'no_goods';
         $delivery['error'] = erp_waybill_units_none_text($delivery['units']);
+
+        return $delivery;
     }
 
-    return $delivery;
+    return $wait($delivery, $units);
 }
 
 /**

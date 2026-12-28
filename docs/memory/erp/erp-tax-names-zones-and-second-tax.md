@@ -22,5 +22,6 @@ description: ERP tax captions (erp_tax_label, config.erp_tax_name), the zone rat
 - A new line or header write appends `erp_tax2_line_sql($line)` / `erp_tax2_total_sql($totals)` (both empty before the upgrade).
 - The column over a line's tax amount is `erp_line_tax_label($which, $has_tax2)` ("VAT + PST"): the amount holds both, so "VAT" alone would be wrong. The rate is printed with `erp_percent_text()` for each ("%5 + %7").
 - Withholding comes from the first tax only. A sale with a second tax is not issued while an e-document provider is active (`erp_invoice_issue()` and the API's issue refuse): a Turkish e-document knows VAT and GİB's own taxes only. A purchase bill never goes to the provider and is issued with it (PR #13671).
+- A quote written with it and invoiced once it is switched off gives a smaller draft: `erp_quote_invoice_differs()` says both totals on the draft screen, in the API's `warnings` and on the card (#22889).
 
 Related: docs/memory/erp/erp-vat-withholding.md, docs/memory/erp/erp-invoice-editor-catalog-offers.md

@@ -201,6 +201,20 @@ function test_site_keeper_plan_words()
 		pg_assert_true(ws_keeper_note_text(array('code' => $code, 'about' => 'x')) !== '', $code . ' is said in words');
 	}
 
+	// Each in its own: a second case of a code would never be said.
+	preg_match_all("/^        case '([a-z_]+)':/m", pg_test_function_source('ws_keeper_note_text'), $cases);
+	pg_assert_true(count($cases[1]) > 15, 'the cases were found');
+	pg_assert_same(array(), array_keys(array_filter(array_count_values($cases[1]), function ($times) { return $times > 1; })), 'one case a code');
+	$said = array();
+
+	foreach ($cases[1] as $code) {
+		$said[$code] = ws_keeper_note_text(array('code' => $code, 'about' => 'x'));
+	}
+
+	pg_assert_same($said, array_unique($said), 'no two notes in the same words');
+	pg_assert_contains('does not name the collection or folder', ws_keeper_note_text(array('code' => 'place', 'about' => 'after_web')));
+	pg_assert_contains('the collection it should publish in was not found', ws_keeper_note_text(array('code' => 'place', 'about' => WS_KEEPER_PUBLISH_NAME)));
+
 	pg_assert_same('', ws_keeper_note_text(array('code' => 'odd')), 'an unknown note says nothing');
 	pg_assert_contains(ws_assist_areas()['records']['label'], ws_keeper_note_text(array('code' => 'right', 'about' => 'records')), 'an area by its label');
 	pg_assert_contains(ws_keeper_never_topics()['backups'], ws_keeper_note_text(array('code' => 'never', 'about' => 'backups')), 'a topic by its words');

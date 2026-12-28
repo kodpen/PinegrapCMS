@@ -441,7 +441,90 @@ function ws_ai_fill_look_of($request_id)
 {
     $look = (((int) $request_id > 0) || (ws_ai_outside_user($request_id) > 0)) ? (ws_ai_fill_file($request_id)['screen_form'] ?? null) : null;
 
-    return (is_array($look) && is_array($look['fields'] ?? null) && !ws_ai_fill_screen_closed($look['screen'] ?? '')) ? $look : null;
+    if (!is_array($look) || !is_array($look['fields'] ?? null) || ws_ai_fill_screen_closed($look['screen'] ?? '')) {
+        return null;
+    }
+
+    $asked = array_unique(ws_ai_fill_form_fields($look));
+
+    if ($asked) {
+        $single = array_map('intval', (array) db_values("SELECT form_fields.id FROM form_fields INNER JOIN form_field_options ON form_field_options.form_field_id = form_fields.id
+            WHERE form_fields.id IN (" . implode(', ', $asked) . ") AND form_fields.type = 'check box' GROUP BY form_fields.id HAVING COUNT(*) = 1"));
+        $look = ws_ai_fill_statements_mark($look, $single);
+    }
+
+    $groups = ws_ai_fill_groups($look);
+
+    if ($groups) {
+        $mailing = array_map('intval', (array) db_values("SELECT id FROM contact_groups WHERE id IN (" . implode(', ', array_unique($groups)) . ") AND email_subscription = '1'"));
+
+        foreach (array_keys(array_intersect($groups, $mailing)) as $key) {
+            $look['fields'][$key]['mailing'] = true;
+        }
+    }
+
+    return $look;
+}
+
+/**
+ * The switches of a contact's screen that put the contact into a group. Pure.
+ *
+ * @param array $look ws_ai_fill_look_clean()
+ * @return int[] key => contact_groups.id
+ */
+function ws_ai_fill_groups($look)
+{
+    $ids = array();
+
+    foreach (in_array($look['screen'] ?? '', array('add_contact.php', 'edit_contact.php'), true) ? $look['fields'] : array() as $key => $field) {
+        if (($field['type'] === 'checkbox') && preg_match('/^contact_group_([1-9]\d{0,9})(~\d+)?$/', (string) $key, $match)) {
+            $ids[$key] = (int) $match[1];
+        }
+    }
+
+    return $ids;
+}
+
+/**
+ * The check boxes of a look that are fields of a site's form: the screens a
+ * record's or an order's answers are written on name them by the field's id.
+ * Pure.
+ *
+ * @param array $look ws_ai_fill_look_clean()
+ * @return int[] key => form_fields.id
+ */
+function ws_ai_fill_form_fields($look)
+{
+    $names = array('add_submitted_form.php' => '', 'edit_submitted_form.php' => '', 'edit_order_answers.php' => 'answer_');
+    $screen = (string) ($look['screen'] ?? '');
+    $ids = array();
+
+    foreach (isset($names[$screen]) ? $look['fields'] : array() as $key => $field) {
+        if (($field['type'] === 'checkbox') && preg_match('/^' . $names[$screen] . '([1-9]\d{0,9})(\[\]|~|=|$)/', (string) $key, $match)) {
+            $ids[$key] = (int) $match[1];
+        }
+    }
+
+    return $ids;
+}
+
+/**
+ * Marks the boxes only a person ticks: a check box with one option is a
+ * person's consent or statement ("I wrote this article myself"). Pure.
+ *
+ * @param array $look   ws_ai_fill_look_clean()
+ * @param int[] $single the check box fields with one option
+ * @return array the look, such a field with "statement"
+ */
+function ws_ai_fill_statements_mark($look, $single)
+{
+    foreach (ws_ai_fill_form_fields($look) as $key => $id) {
+        if (in_array($id, $single, true)) {
+            $look['fields'][$key]['statement'] = true;
+        }
+    }
+
+    return $look;
 }
 
 /**
@@ -919,6 +1002,42 @@ function ws_ai_fill_value($type, $value)
 }
 
 /**
+ * May a value be written into a contact's opt-in, or into its opt-in to a
+ * mailing group? A no and "Not asked yet"
+ * may, a yes may not: the switch of Edit Contact switched on, or a choice of
+ * Create Contact that is not known to be another one than "Has agreed". Any
+ * other field: yes. Pure.
+ *
+ * @param array  $look  ws_ai_fill_look_clean()
+ * @param string $key
+ * @param mixed  $value ws_ai_fill_value()'s
+ * @return bool
+ */
+function ws_ai_fill_opt_in_stands($look, $key, $value)
+{
+    if (!in_array($look['screen'] ?? '', array('add_contact.php', 'edit_contact.php'), true) || !preg_match('/^(opt_in|contact_group_opt_in_\d+)(~\d+)?$/', (string) $key)) {
+        return true;
+    }
+
+    $field = $look['fields'][$key];
+
+    if ($field['type'] === 'checkbox') {
+        return $value === 'off';
+    }
+
+    $said = mb_strtolower(trim(is_scalar($value) ? (string) $value : ''));
+    $no = array('', '0');
+
+    foreach ($field['choices'] as $choice) {
+        if (in_array($choice[0], $no, true)) {
+            $no[] = mb_strtolower($choice[1]);
+        }
+    }
+
+    return in_array($said, $no, true);
+}
+
+/**
  * The fields of a call checked against the last look: only its keys, each
  * value in its type's shape. Whether a list holds a value is the browser's
  * to say, since another field may change the list; a value that is not
@@ -965,6 +1084,12 @@ function ws_ai_fill_check($look, $given)
             continue;
         }
 
+        // Neither ticked nor cleared: it stays as the person left it.
+        if (!empty($field['statement'])) {
+            $out['refused'][$asked] = 'is a statement only the person ticks for themselves; it stays as it is. Tell them that "' . $field['label'] . '" is theirs to tick';
+            continue;
+        }
+
         $value = ($field['type'] === 'variants') ? ws_ai_fill_variants_value($one['value'], $field) : ws_ai_fill_value($field['type'], $one['value']);
 
         if (!$value['ok']) {
@@ -972,7 +1097,18 @@ function ws_ai_fill_check($look, $given)
             continue;
         }
 
+        // Whether a person agreed to marketing e-mail is staff's to record.
+        if (!ws_ai_fill_opt_in_stands($look, $key, $value['value'])) {
+            $out['refused'][$asked] = 'says that the contact agreed to marketing e-mail, which only the person at the screen records; not agreed can be filled. Tell them that "' . $field['label'] . '" is theirs to set';
+            continue;
+        }
+
         $out['fields'][$key] = $value['value'];
+
+        // The writer turns the group's own opt-in off (mailingSwitch()).
+        if (!empty($field['mailing']) && ($value['value'] === 'on')) {
+            $out['unsure'][$key] = 'is written; where that puts the contact into the group, the group\'s own switch for its e-mails under it is turned off: say so, and that the person turns it on if the contact agreed to them';
+        }
 
         if ($field['choices'] && !$field['more']) {
             $known = array();

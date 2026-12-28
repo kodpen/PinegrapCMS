@@ -169,6 +169,20 @@ function test_site_keeper_screen_fills_the_duties_from_the_plan()
 	}
 }
 
+// Said once, before a duty that writes is chosen, and only where it is so.
+function test_site_keeper_screen_says_that_the_server_draws_no_covers()
+{
+	$said = array('engine' => 'This server draws no covers: a post is made without one.', 'check' => 'This server draws no covers: a post is made without one.',
+		'paused' => 'This server has paused drawing and tries again by itself within a day. Until then a post is made without a cover.');
+
+	foreach ($said as $cause => $words) {
+		pg_assert_same(1, substr_count(ws_keeper_setup_duties_html(ws_keeper_ready_duties(), array(), null, '', '', '', $cause), h(lang($words))), $cause);
+	}
+
+	pg_assert_same(false, strpos(ws_keeper_setup_duties_html(ws_keeper_ready_duties(), array(), null), h(lang($said['engine']))));
+	pg_assert_contains('ws_assist_making_cause(pg_image_draw_can())', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_setup.php'));
+}
+
 function test_site_keeper_screen_lists_the_addresses_of_the_news()
 {
 	$html = ws_keeper_setup_duties_html(ws_keeper_ready_duties(), array(

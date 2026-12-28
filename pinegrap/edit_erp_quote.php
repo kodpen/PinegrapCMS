@@ -125,6 +125,11 @@ if ($_POST) {
         log_activity(lang(array('string' => 'erp quote ({var:1}) was turned into an invoice draft', 'vars' => $quote['full_number'])), $_SESSION['sessionusername']);
         $liveform_draft = new liveform('edit_erp_invoice_draft');
         $liveform_draft->add_notice(h(lang(array('string' => 'The invoice draft was made from quote {var:1}, at the prices quoted. Check it and issue it.', 'vars' => $quote['full_number']))));
+
+        if ($result['notice'] !== '') {
+            $liveform_draft->add_warning(h($result['notice']));
+        }
+
         go(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_erp_invoice_draft.php?id=' . (int) $result['invoice_id']);
     }
 

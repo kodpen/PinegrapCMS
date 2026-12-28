@@ -129,7 +129,9 @@ function test_erp_waybill_addresses_queries_tell_a_donation()
 	pg_assert_contains("products.selection_type = 'donation'", erp_waybill_goods_line_sql());
 
 	$invoice = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_erp_invoice.php');
-	pg_assert_contains("(erp_waybill_data_from_invoice(\$invoice_id, 0, false)['code'] ?? '') !== 'no_goods'", $invoice, 'the invoice offers no note either');
+	pg_assert_contains('$waybill_read = ', $invoice);
+	pg_assert_contains("(\$waybill_read['code'] ?? '') !== 'no_goods'", $invoice, 'the invoice offers no note either');
+	pg_assert_contains("(\$waybill_read['code'] ?? '') === 'proof_waits'", $invoice, 'nor for goods that wait for a proof: it says why');
 }
 
 // One address, and a note written for the whole order before notes were per
