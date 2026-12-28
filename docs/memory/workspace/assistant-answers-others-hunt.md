@@ -18,6 +18,8 @@ description: Bug hunt over an assistant's answers in a channel, on a task and in
 - `list_waiting` stopped at its limit in silence, and said "Nothing waits" without saying that unread direct messages are not looked at.
 - A shortened turn of a talk named three cards of five, and a card told whole 6 of its rows, without a word. Both now count the rest.
 - Asked "what did you do today?", an assistant had this talk alone and did not know it: the brief now says that work asked for in a channel, on a task or in a note is not in it.
+- Who is in a channel was told nowhere; "People in the workspace" is the whole team (#22854). `ws_ai_channel_people_told()`: the number and up to 30 names, a discussion's from its channel, only for a reader who may open it; where a guest reads, the number alone.
+- A card made yesterday and applied today was not known as today's work (#22855): its state says when, "applied on 2026-12-28 09:12" (`ws_talk_card_when()`), in the brief and in `read_card`.
 
 ## What read clean?
 - `search_records` and `search_messages`: "Cut: shown is how many are listed here, not how many there are".
@@ -26,8 +28,6 @@ description: Bug hunt over an assistant's answers in a channel, on a task and in
 - The Compress mark and the oldest turns left out are counted (`ws_talk_told_compose()`).
 
 ## What is left?
-- Who is in a channel is told nowhere; "People in the workspace" is the team, not its members (#22854).
-- A card's state has no time: a card made yesterday and applied today is not known as today's work (#22855).
 - Not tried with a real model.
 
 Tests: `tests/workspace_answers_others_read_test.php`.
