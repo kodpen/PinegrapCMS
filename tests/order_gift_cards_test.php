@@ -61,7 +61,7 @@ function _order_gift_cards_run($on, $rate)
 		function h($text) { return $text; }
 		function lang($text) { return is_array($text) ? $text["vars"][0] : "rate"; }
 		require $pg_dir . "/includes/fn/order_gift_cards.php";
-		echo json_encode(array(pg_order_gift_cards_refresh(5), array_column(db_items("SELECT id, old_balance FROM applied_gift_cards"), "old_balance", "id")));');
+		echo json_encode(array(pg_order_gift_cards_refresh(5), array_map("intval", array_column(db_items("SELECT id, old_balance FROM applied_gift_cards"), "old_balance", "id"))));');
 }
 
 function test_order_gift_cards_refresh_writes_what_the_cards_hold_now()
