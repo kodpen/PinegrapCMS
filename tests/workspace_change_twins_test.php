@@ -179,6 +179,19 @@ function test_change_twins_the_model_is_told()
 	pg_assert_true(strpos($run['again'], 'earlier answer') === false);
 }
 
+/** The earlier card of the same answer is one the person never sees. */
+function test_change_twins_told_of_a_second_proposal_in_one_answer()
+{
+	$run = pg_test_twins_run('told_twice');
+	pg_assert_contains('is gone', $run['second']);
+	pg_assert_contains('the person never sees it', $run['second']);
+	pg_assert_contains('do not speak of it', $run['second']);
+
+	foreach (array('half', 'whole', 'first', 'other', 'task', 'task_two') as $name) {
+		pg_assert_true(strpos($run[$name], 'never sees it') === false, $name . ': no card of this answer went');
+	}
+}
+
 function test_change_twins_told_of_cards_a_bulk_change_replaces()
 {
 	$run = pg_test_twins_run('told_bulk');

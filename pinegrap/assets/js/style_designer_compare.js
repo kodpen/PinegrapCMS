@@ -17,7 +17,9 @@
  * What the reader (window.PgCompareChanges) finds gives the state, the
  * foot's count and "What changed", the column beside the pictures: a row
  * chosen scrolls both pictures to its place, lines them up on it and
- * outlines it, on the window's own layer over the frames. Opened over a
+ * outlines it, on the window's own layer over the frames. The shared
+ * components and system widgets the page places are read with it, as the
+ * site has them against the editor's. Opened over a
  * modal dialog (the Publish sheet), the window is placed inside it, and
  * closing it gives the dialog back as it was. The rules are
  * window.PgCompareLook's.
@@ -166,10 +168,16 @@ StyleDesigner.definePart('compare', function (K) {
             case 'live_many': return _sdT('{var} changes between the page on the site and the draft.', count);
             case 'one': return _sdT('1 change between the two versions.');
             case 'many': return _sdT('{var} changes between the two versions.', count);
-            case 'same': return _sdT('Nothing has changed.');
+            case 'same': return sameText();
             case 'new': return _sdT('The whole page is new.');
             default: return _sdT('The changes could not be listed. The two pictures are still the two pages.');
         }
+    }
+
+    // Two equal pictures of a page the Publish sheet calls changed: what the
+    // next save would write is not drawn on the page.
+    function sameText() {
+        return w.unseen ? _sdT('The page looks the same; only its settings or the names of its elements have changed.') : _sdT('Nothing has changed.');
     }
 
     function noteText(note) {
@@ -178,6 +186,7 @@ StyleDesigner.definePart('compare', function (K) {
         if (note === 'new' && w.given) return _sdT('There is no other version to compare it with.');
         if (note === 'new') return _sdT('This page is not on the site yet. This is the draft alone.');
         if (note !== 'same') return '';
+        if (w.unseen) return sameText();
         return (w.sides.before.kind === 'live' && w.sides.after.kind === 'now')
             ? _sdT('Nothing has changed. The draft is the same as the page on the site.')
             : _sdT('Nothing has changed. The two versions are the same.');
@@ -233,10 +242,26 @@ StyleDesigner.definePart('compare', function (K) {
         });
     }
 
-    function markupOf(t) {
+    // A side stored on the server is written with the components as they are
+    // stored; the draft and a given side with the editor's.
+    function markupOf(s, t) {
         var nameEl = document.querySelector('[name="name"]');
         var bcEl = document.querySelector('[name="additional_body_classes"]');
-        return K.generateHTML(nameEl ? nameEl.value.trim() : '', bcEl ? bcEl.value.trim() : '', t);
+        var write = function () { return K.generateHTML(nameEl ? nameEl.value.trim() : '', bcEl ? bcEl.value.trim() : '', t); };
+        return isStored(s) ? K._sdSharedAsStored(write) : write();
+    }
+
+    function isStored(s) { return s.kind === 'live' || s.kind === 'rev'; }
+
+    // The changed components the draft and a stored side both place, each
+    // with its two trees by side.
+    function partsOf(trees) {
+        var now = SIDES.filter(function (k) { return w.sides[k].kind === 'now'; });
+        if (now.length !== 1 || !isStored(w.sides[other(now[0])]) || !trees[0] || !trees[1]) return [];
+        var flip = now[0] === 'before';
+        return K._sdCompareParts(trees[flip ? 1 : 0], trees[flip ? 0 : 1]).map(function (p) {
+            return flip ? { id: p.id, name: p.name, before: p.after, after: p.before } : p;
+        });
     }
 
     // ── The window ──
@@ -476,6 +501,9 @@ StyleDesigner.definePart('compare', function (K) {
             // A stored left side that could not be read (a deleted
             // revision) is unreadable, not a page never published.
             w.read = C.read(L.readable(w.sides.before, trees[0], hasLive()), trees[1], texts());
+            w.read = C.withParts(w.read, partsOf(trees), texts());
+            w.unseen = w.read.state === 'same' && w.sides.before.kind === 'live' && w.sides.after.kind === 'now' &&
+                !(w.livePageId > 0) && K._sdComparePageChanged(w.page);
             // A proposal that cannot be applied has no After to read.
             if (w.refused) w.read = { state: 'refused', changes: [] };
             w.rows = (w.read.state === 'changed') ? C.rows(w.read.changes, texts()) : [];
@@ -571,7 +599,7 @@ StyleDesigner.definePart('compare', function (K) {
         pic.timer = setTimeout(function () { fail(k, seq); }, WAIT_MS);
         var key = L.pictureKey(s, k);
         var got = w.html[key] ? Promise.resolve(w.html[key]) : serverHtml(s, t).then(function (html) {
-            return html ? L.withBase(html, siteBase()) : clientHtml(t);
+            return html ? L.withBase(html, siteBase()) : clientHtml(s, t);
         });
         got.then(function (html) {
             if (!w || seq !== w.seq || pic.status !== 'loading') return;
@@ -618,11 +646,13 @@ StyleDesigner.definePart('compare', function (K) {
         // The page on the site of a new version is the page it replaces.
         var id = (s.kind === 'live' && w.livePageId > 0) ? w.livePageId : w.pageId;
         var body = { page_id: id, tree_json: JSON.stringify(t), widgets: [] };
-        // The draft shows the system widgets as the editor holds them, as
+        // The draft shows its components as the editor holds them, as
         // the Preview does; every other side shows the stored ones.
         if (s.kind === 'now' && w.page) {
             var seo = K._sdSeoCheckBody(w.page, t);
-            body.widgets = seo.widgets || [];
+            // A changed shared component is not in that list: the server
+            // would draw the stored one.
+            body.widgets = (seo.widgets || []).concat(K._sdCompareSend(t));
         } else if (s.kind === 'given') {
             body.widgets = s.widgets;
         }
@@ -631,8 +661,8 @@ StyleDesigner.definePart('compare', function (K) {
         }, function () { return ''; });
     }
 
-    function clientHtml(t) {
-        return t ? K._sdPreviewDocHtml(null, markupOf(t)) : '';
+    function clientHtml(s, t) {
+        return t ? K._sdPreviewDocHtml(null, markupOf(s, t)) : '';
     }
 
     // The page's height at the width it is drawn at.
@@ -785,7 +815,7 @@ StyleDesigner.definePart('compare', function (K) {
         if (st !== 'changed') {
             var msg = (st === 'refused') ? w.refused
                 : (st === 'new') ? _sdT('The whole page is new.')
-                : (st === 'same') ? _sdT('Nothing has changed.')
+                : (st === 'same') ? sameText()
                 : _sdT('The changes could not be listed. The two pictures are still the two pages.');
             box.innerHTML = '<p class="sd-cmp-empty">' + esc(msg) + '</p>';
             return;
@@ -916,10 +946,15 @@ StyleDesigner.definePart('compare', function (K) {
     function drawCode() {
         if (w.code || !w.read) return;
         w.code = true;
-        var a = w.got.before ? markupOf(w.got.before) : '';
-        var b = w.got.after ? markupOf(w.got.after) : '';
+        var a = w.got.before ? markupOf(w.sides.before, w.got.before) : '';
+        var b = w.got.after ? markupOf(w.sides.after, w.got.after) : '';
         var diff = K._sdLineDiff(a ? a.split('\n') : [], b ? b.split('\n') : []);
-        var sum = diff.same ? _sdT('The two versions print the same HTML.')
+        // A system widget's HTML is written by the server and is in neither
+        // side, so a change inside one leaves the two alike.
+        var inside = (w.read.changes || []).filter(function (c) { return c.part; }).map(function (c) { return c.place; });
+        inside = inside.filter(function (n, i) { return inside.indexOf(n) === i; }).join(', ');
+        var sum = (diff.same && inside) ? _sdT('This HTML is the same on both sides. What changed is inside {var}, which the server draws.', inside)
+            : diff.same ? _sdT('The two versions print the same HTML.')
             : _sdT('{var:1} lines added, {var:2} removed.', [diff.added, diff.removed]);
         w.q('.sd-rev-diff').innerHTML = '<span class="sd-rev-fold">' + esc(sum) + '</span>\n' + K._sdLineDiffHtml(diff);
     }

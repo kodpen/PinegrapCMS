@@ -194,10 +194,36 @@ function test_workspace_assist_design_wired()
 		pg_assert_contains('pg_design_ai_job_told($row)', pg_test_function_source($name), $name . ' lets the flow go on');
 	}
 
+	$may = pg_test_function_source('ws_assist_design_may');
+	pg_assert_true(strpos($may, '!ws_keeper_decides($viewer, ') < strpos($may, "\$deciders['kind']"), 'the Site keeper\'s is an administrator\'s to decide');
+
 	$keep = pg_test_function_source('ws_assist_design_keep');
 	pg_assert_true(strpos($keep, 'ws_assist_design_rules_wait($row)') < strpos($keep, 'ws_assist_design_write('), 'what the content rules hold is not written by the job');
 	pg_assert_contains("\$change['rules_wait'] === 0", pg_test_function_source('ws_assist_decide_close'), 'nor as the time ends');
 
 	pg_assert_same(WS_TIER_IRREVERSIBLE, ws_assist_change_tier('page', 'design', array('address')), 'an address is held to "Changes that cannot be undone"');
 	pg_assert_same(WS_TIER_REVERSIBLE, ws_assist_change_tier('page', 'design', array('node', 'text', 'title')));
+}
+
+// What the model reads of a page's fate is true at the level of the box: at
+// "Applies" the design is written at once, or waits after all.
+function test_workspace_assist_design_told_by_level()
+{
+	$proposes = ws_assist_design_level_told('propose');
+	$applies = ws_assist_design_level_told('apply');
+
+	pg_assert_contains('stays as it is until a person applies it', $proposes);
+	pg_assert_same(false, strpos($applies, 'until a person applies'), 'the job writes it itself');
+	pg_assert_contains('written to the page at once', $applies);
+	pg_assert_contains('waits on the card for a person', $applies, 'a rule or the page may still ask for one');
+	pg_assert_contains('neither that the page was changed nor that it waits', $applies);
+	pg_assert_contains('ws_assist_design_level_told($level)', pg_test_function_source('ws_assist_design_tools'));
+}
+
+// The page tools are the windows' and the jobs' alike: their words promise
+// no person's press, which a job at "Applies" does not wait for.
+function test_workspace_assist_design_tools_promise_no_press()
+{
+	$told = array_column(array_column(pg_design_ai_tools(), 'function'), 'description', 'name');
+	pg_assert_same(false, strpos($told['replace_text_many'], 'before the person applies'));
 }

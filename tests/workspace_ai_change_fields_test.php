@@ -27,6 +27,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_measures.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_moves.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_new_records.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_change_fields.php');
 
 function _ai_change_fields_source($file, $name)
 {
@@ -34,6 +35,28 @@ function _ai_change_fields_source($file, $name)
 	$at = strpos($source, "\nfunction " . $name . '(');
 
 	return ($at === false) ? '' : substr($source, $at, strpos($source, "\n}\n", $at) + 3 - $at);
+}
+
+/** What the kind's own check answers for these fields, null for a kind of the stand-in alone. */
+function _ai_change_fields_kind_refusal($type, $action, $fields)
+{
+	if ($type === 'booking') {
+		return (($action === 'update') && (ws_booking_move_asked($fields) || array_key_exists('notify', $fields)))
+			? ws_booking_move_fields_refusal($fields)
+			: ws_ai_agenda_booking_refusal($action, $fields, array('confirmed', 'cancelled'));
+	}
+
+	if ($type === 'group_members') {
+		return ws_ai_cm_members_refusal(array('add' => $fields['add'] ?? '', 'remove' => $fields['remove'] ?? ''), $fields['opt_in'] ?? null, 1, $fields['add'] ?? array());
+	}
+
+	if ($type === 'message_file') {
+		$move = ws_ai_wf_message_move($fields);
+
+		return (($move['error'] === '') && ($move['what'] === 'cells') && empty($fields['version'])) ? 'version is required' : $move['error'];
+	}
+
+	return null;
 }
 
 function _ai_change_fields_load()
@@ -48,19 +71,31 @@ function _ai_change_fields_load()
 
 	// The kinds are written out: the real list reads the database.
 	eval('namespace pg_test_change_fields;
-		class S { public static $refuse = array(); public static $asked = array(); public static $checks = 0; public static $gate = array(); }
+		class S { public static $refuse = array(); public static $asked = array(); public static $checks = 0; public static $gate = array(); public static $open = false; }
 		function ws_change_types() { return array(
 			"product" => array("label" => "Product", "tag" => "product", "actions" => array("update", "create"), "required" => array("name"), "fields" => array(
 				"name" => array("text", 100, "SKU", "name"), "short_description" => array("long", 100, "Product Name", "short_description"),
 				"price" => array("money", 2147483647, "Price", "price"), "brand" => array("text", 100, "Brand", "brand"),
 				"full_description" => array("long", 60000, "Full Description", "full_description"), "minimum_quantity" => array("int", array(0, 1000), "Min.", "minimum_quantity"))),
 			"stock" => array("label" => "Stock", "tag" => "product", "actions" => array("update"), "fields" => array("quantity" => array("int", array(0, 1000), "Quantity", "quantity"))),
+			"booking" => array("label" => "Booking", "tag" => "", "actions" => array("update", "create"), "required" => array("name"), "fields" => array(
+				"status" => array("enum", array("confirmed", "requested", "cancelled"), "Status", "status"), "reason" => array("long", 500, "Reason", ""),
+				"staff_id" => array("int", array(0, 99), "Staff member", "staff_id"), "start_at" => array("text", 30, "Time", "__start"),
+				"notify" => array("bool", 0, "Tell the customer", ""), "name" => array("text", 100, "Name", "name"))),
+			"group_members" => array("label" => "Members", "tag" => "", "actions" => array("update"), "fields" => array(
+				"add" => array("text", 90, "Into the group", ""), "remove" => array("text", 90, "Out of the group", ""), "opt_in" => array("bool", 0, "Subscription", ""))),
+			"message_file" => array("label" => "File", "tag" => "", "actions" => array("update"), "fields" => array(
+				"version" => array("int", array(1, 99), "Version", ""), "cells" => array("text", 90, "Cells", ""), "content" => array("text", 90, "Text", ""),
+				"replace" => array("bool", 0, "Replace", ""), "copy" => array("bool", 0, "Copy", ""))),
 		); }
 		function ws_change_fields_misread($changes) { return isset($changes[0]["fields"]["short_description"]) ? "changes[0]: no field short_description" : ""; }
 		function ws_change_field_unknown($type, $action, $name) { return "no field " . $name; }
 		function ws_change_fields_for($kind) { return $kind["fields"]; }
 		function ws_ai_propose_refusal($row, $state, $type, $action, $id, $field, $value) { S::$asked[] = $field; return S::$refuse[$field] ?? ""; }
-		function ws_changes_input($changes) { S::$checks++; $fields = $changes[0]["fields"]; $ok = ($changes[0]["action"] !== "create") || !empty($fields["name"]);
+		function ws_changes_input($changes) { S::$checks++; $fields = $changes[0]["fields"];
+			$why = _ai_change_fields_kind_refusal($changes[0]["type"], $changes[0]["action"], $fields);
+			if ($why !== null) { return array("ok" => $why === "", "error" => ($why === "") ? "" : "changes[0]: " . $why, "rows" => ($why === "") ? array(array("fields" => array())) : array()); }
+			$ok = ($changes[0]["action"] !== "create") || !empty($fields["name"]);
 			return $ok ? array("ok" => true, "error" => "", "rows" => array(array("fields" => array()))) : array("ok" => false, "error" => "changes[0]: name is required", "rows" => array()); }
 		function ws_change_card_told() { return array(); }
 		function ws_change_told_to_others() { return false; }
@@ -76,7 +111,7 @@ function _ai_change_fields_load()
 		function ws_assist_held() { return array(); }
 		function ws_assist_log() {}
 		function ws_assist_told_keep() {}
-		function ws_assist_gate($job, $type, $action, $id, $fields) { S::$gate[] = $fields; return in_array("price", $fields, true) ? "off" : "propose"; }
+		function ws_assist_gate($job, $type, $action, $id, $fields) { S::$gate[] = $fields; return (in_array("price", $fields, true) && !S::$open) ? "off" : "propose"; }
 		' . _ai_change_fields_source('ai.php', 'ws_ai_propose_change') . _ai_change_fields_source('assist_jobs.php', 'ws_assist_tool_run'));
 }
 
@@ -172,6 +207,29 @@ function test_ai_change_fields_job_gate_sees_every_field()
 	pg_assert_true(!empty($told['ok']), json_encode($told));
 }
 
+// A job that sends an amount with a decimal mark reads how it is sent, and
+// the next call takes it.
+function test_ai_change_fields_job_is_told_how_money_is_sent()
+{
+	_ai_change_fields_load();
+	\pg_test_change_fields\S::$open = true;
+	$state = array();
+	$row = array('assist_job_id' => 1, 'requested_by' => 1, 'channel_id' => 0);
+	$call = function ($price) use (&$state, $row) {
+		return \pg_test_change_fields\ws_assist_tool_run($row, $state, 'propose_change', array('type' => 'product', 'action' => 'update', 'id' => 3, 'fields' => json_encode(array('price' => $price, 'brand' => 'K'))));
+	};
+
+	foreach (array('31.00', '31,00', '$31,00') as $sent) {
+		pg_assert_contains(' 3100', $call($sent)['error'] ?? '', $sent);
+		pg_assert_true(empty($state['proposals']), $sent . ' leaves no card');
+	}
+
+	$told = $call('3100');
+	\pg_test_change_fields\S::$open = false;
+	pg_assert_true(!empty($told['ok']), json_encode($told));
+	pg_assert_same('3100', reset($state['proposals']['changes'])['fields']['price']);
+}
+
 // The tools say so, and how an amount is written to a person.
 function test_ai_change_fields_tools_lead_to_one_call()
 {
@@ -195,4 +253,123 @@ function test_ai_reads_name_the_texts_they_leave_out()
 
 	pg_assert_contains("['left_out'][] = (string) \$field;", _ai_change_fields_source('ai.php', 'ws_ai_tool_run'));
 	pg_assert_contains("\$out['shortened']", _ai_change_fields_source('ai.php', 'ws_ai_record_present'));
+}
+
+/** One propose_change call on record 3, as it is told; its fields as they are kept after it. */
+function _ai_change_fields_on($type, $fields, &$state, $action = 'update')
+{
+	$told = _ai_change_fields_call(array('type' => $type, 'action' => $action, 'id' => ($action === 'create') ? 0 : 3, 'fields' => $fields), $state);
+
+	$kept = array_values($state['proposals']['changes'] ?? array());
+
+	return array($told, $kept[0]['fields'] ?? array());
+}
+
+// What an answer that found the change unkept leaves in the conversation.
+function _ai_change_fields_answer_refused(&$state)
+{
+	$state['fields_refused'] = array_fill_keys(array_keys($state['proposals']['changes']), 1);
+}
+
+// Asked to cancel, with "tell the customer" beside it: refused in the same
+// answer, by name, and the call without it is the card.
+function test_ai_change_fields_cancelled_booking_with_notify()
+{
+	foreach (array(true, false) as $notify) {
+		$state = array();
+		list($told) = _ai_change_fields_on('booking', array('status' => 'cancelled', 'reason' => 'x', 'notify' => $notify), $state);
+		pg_assert_same(lang('The customer is always told of a cancellation, so “Tell the customer” (notify) is not chosen for it. Leave it out.'), $told['error'] ?? json_encode($told));
+		pg_assert_true(empty($state['proposals']['changes']), 'nothing half is kept');
+
+		list($told, $kept) = _ai_change_fields_on('booking', array('status' => 'cancelled', 'reason' => 'x'), $state);
+		pg_assert_contains('Proposed, not done', $told['note'] ?? json_encode($told));
+		pg_assert_same(array('status' => 'cancelled', 'reason' => 'x'), $kept);
+	}
+
+	// Given after the cancellation: the card stands as it was.
+	list($told, $after) = _ai_change_fields_on('booking', array('notify' => true), $state);
+	pg_assert_contains('stands as it was', $told['error']);
+	pg_assert_same($kept, $after);
+	list($told, $after) = _ai_change_fields_on('booking', array('staff_id' => 4), $state);
+	pg_assert_contains('stands as it was', $told['error'], 'a move beside a status');
+	pg_assert_same($kept, $after, 'what stood is never taken out for a later call');
+}
+
+// The refused field leaves what is kept once the change is proposed again
+// without it, it is named, and the other kept fields stay.
+function test_ai_change_fields_refused_field_leaves_every_kind()
+{
+	foreach (array(
+		array('booking', 'update', array('notify' => true), array('status' => 'cancelled'), array('status' => 'cancelled'), 'notify'),
+		array('group_members', 'update', array('opt_in' => false), array('remove' => '5'), array('remove' => '5'), 'opt_in'),
+		array('message_file', 'update', array('replace' => true), array('copy' => true), array('copy' => true), 'replace'),
+		array('booking', 'create', array('notify' => true, 'reason' => 'x'), array('name' => 'Ann', 'status' => 'requested'), array('name' => 'Ann', 'status' => 'requested'), 'notify'),
+	) as $case) {
+		list($type, $action, $first, $again, $holds, $name) = $case;
+		$state = array();
+		list($told) = _ai_change_fields_on($type, $first, $state, $action);
+		pg_assert_contains('no card stands', $told['note'] ?? json_encode($told), $type . ': half a change is no card');
+		list($told) = _ai_change_fields_on($type, $again, $state, $action);
+		pg_assert_true(isset($told['error']), $type . ': ' . json_encode($told));
+		list($told, $kept) = _ai_change_fields_on($type, $again, $state, $action);
+		pg_assert_contains('Taken out of it', $told['note'] ?? json_encode($told), $type);
+		pg_assert_contains($name, $told['note'], $type);
+		pg_assert_contains('Proposed, not done', $told['note'], $type);
+		pg_assert_same($holds, $kept, $type);
+		pg_assert_true(empty($state['fields_refused']), $type . ': it stands');
+	}
+
+	// The fields that were right stay, whichever the call names.
+	$state = array();
+	_ai_change_fields_on('message_file', array('version' => 7), $state);
+	_ai_change_fields_on('message_file', array('replace' => true), $state);
+	_ai_change_fields_answer_refused($state);
+	pg_assert_same(array('version' => 7, 'replace' => true, 'cells' => 'A1'), _ai_change_fields_on('message_file', array('cells' => 'A1'), $state)[1]);
+}
+
+// Refused as the answer was written: a field that only waited leaves as well.
+// Until then it waits for its pair.
+function test_ai_change_fields_waiting_field_after_the_answer()
+{
+	$state = array();
+	list($told, $kept) = _ai_change_fields_on('booking', array('notify' => false), $state);
+	pg_assert_contains('Not proposed yet: no card stands for it. Still missing for this change', $told['note']);
+	pg_assert_false(isset($told['card']) || isset($told['words']), 'no card is described');
+	pg_assert_same(array('notify' => false, 'staff_id' => 4), _ai_change_fields_on('booking', array('staff_id' => 4), $state)[1], 'its pair comes');
+
+	$state = array();
+	_ai_change_fields_on('booking', array('notify' => false), $state);
+	_ai_change_fields_answer_refused($state);
+	pg_assert_same(array('status' => 'cancelled'), _ai_change_fields_on('booking', array('status' => 'cancelled'), $state)[1]);
+
+	$source = pg_test_function_source('ws_ai_finish_answer');
+	pg_assert_contains("\$state['fields_refused'] = array_fill_keys(array_column(\$settled['left'], 'key'), 1)", $source);
+	pg_assert_contains("array('key' => \$key, 'name' =>", pg_test_function_source('ws_ai_new_settle'));
+}
+
+function test_ai_change_fields_let_go()
+{
+	$ok = function ($bad) {
+		return function ($change) use ($bad) {
+			return array('ok' => !array_intersect(array_keys($change['fields']), $bad) && isset($change['fields']['name']));
+		};
+	};
+	$change = array('fields' => array('name' => 'a', 'x' => 1, 'y' => 2, 'z' => 3));
+
+	pg_assert_same(array(), ws_ai_fields_let_go(false, $change, array('z'), $ok(array('x'))), 'not refused yet');
+	pg_assert_same(array('x'), ws_ai_fields_let_go(true, $change, array('z'), $ok(array('x'))));
+	pg_assert_same(array(), ws_ai_fields_let_go(true, $change, array('z'), $ok(array('z'))), 'the call\'s own field is refused, not dropped');
+	pg_assert_same(array('x', 'y'), ws_ai_fields_let_go(true, $change, array('name'), $ok(array('x', 'y'))), 'two, and the one that was right stays');
+	pg_assert_same('', ws_ai_fields_let_go_told('booking', array(), 'x'));
+}
+
+// A new record's lone value that does not fit is refused, not kept in it.
+function test_ai_change_fields_new_record_lone_bad_value()
+{
+	$state = array();
+	list($told) = _ai_change_fields_on('product', array('price' => 'cheap'), $state, 'create');
+	pg_assert_true(isset($told['error']) && empty($state['proposals']['changes']), json_encode($told));
+	list($told) = _ai_change_fields_on('product', array('price' => 5), $state, 'create');
+	pg_assert_contains('no card stands for it until the rest is given', $told['note']);
+	pg_assert_false(strpos($told["note"], 'saying that you propose it'), "it is not called proposed");
 }

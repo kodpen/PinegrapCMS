@@ -914,6 +914,7 @@ function ws_api_flows_patch($params)
 // client as a tool.
 function ws_api_flows_publish($params)
 {
+    ws_api_flow_unread_gate($params['id'], true);
     ws_api_own_words_only(lang('Only the person\'s own team devices session (POST /auth/login) can publish a flow; an application key or an OAuth connection cannot do it for them.'));
 
     $viewer = ws_api_viewer();
@@ -977,6 +978,7 @@ function ws_api_flows_pause($params)
 // tool (flow_versions.php).
 function ws_api_flows_resume($params)
 {
+    ws_api_flow_unread_gate($params['id'], false);
     ws_api_own_words_only(lang('Only the person\'s own team devices session (POST /auth/login) can resume a flow; an application key or an OAuth connection cannot do it for them.'));
 
     $viewer = ws_api_viewer();

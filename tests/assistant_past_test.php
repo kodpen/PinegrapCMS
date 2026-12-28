@@ -143,8 +143,8 @@ PHP
 		return;
 	}
 
-	pg_assert_same('', $run['offered'][0], 'Pinegrap AI has the tool itself');
 	pg_assert_contains('/workspace/claude/requests/2/talk/past?', $run['offered'][1]);
+	pg_assert_same(false, strpos($run['offered'][1], 'search_past_talks'), 'Claude has its route, not the tool');
 	pg_assert_contains('never offer to look', $run['not offered'][0]);
 	pg_assert_contains('a new line that asks what the two of you said about it before', $run['not offered'][0], 'described, not quoted: a quoted sentence is copied in English');
 	pg_assert_same($run['not offered'][0], $run['not offered'][1], 'the same words for every assistant');
@@ -181,6 +181,39 @@ PHP
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_past.php');
 	pg_assert_contains("return (\$off === '') ? null : (\$off === '0');", $source, 'a failed read is neither on nor off');
 	pg_assert_same(3, substr_count($source, "pg_schema_has('ws_profiles', 'assistant_past')"), 'off, not kept and not drawn before the column is there');
+}
+
+// Offered, Pinegrap AI and a model assistant are told to look before they say
+// what was said; a line that speaks of nothing said before pays for no word.
+function test_assistant_past_is_looked_at_before_nothing_was_said()
+{
+	$run = assistant_past_test_run(<<<'PHP'
+$told = function () use ($requests) { return implode(' ', ws_past_told($requests['ai'], ws_channel(7), false)); };
+$out = array('lines' => array());
+foreach (array('What did we say about G-17?', 'G-17 için ne demiştik?') as $line) {
+	$out['lines'][] = $told();
+}
+$pdo->exec("UPDATE ws_channels SET assistant = 'model:4' WHERE id = 7");
+$out['model'] = $told();
+$line = 'How many orders came yesterday?';
+$out['other'] = $told();
+echo json_encode($out);
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	foreach (array_merge($run['lines'], array($run['model'])) as $told) {
+		pg_assert_contains('"we" may be the two of you', $told, 'not the team alone');
+		pg_assert_contains('search_past_talks', $told);
+		pg_assert_contains('Without that look never say that nothing was said', $told);
+		pg_assert_contains('say that you did not look there', $told);
+		pg_assert_true(strlen($told) < 350, 'short: it is paid for in every request it goes with');
+	}
+
+	pg_assert_same(false, strpos($run['other'], 'search_past_talks'), 'only where the line speaks of something said before');
 }
 
 // Off, the assistant says that it did not look; it is told nothing of the

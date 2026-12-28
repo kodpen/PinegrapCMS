@@ -316,6 +316,16 @@ function ws_keeper_start_waits($graph, $now)
         return '';
     }
 
+    // The assistant itself: its test holds no more, as its model changed, or
+    // it is not on the site any more.
+    $refused = ws_site_keeper_assistant_refusal((string) $keeper['assistant']);
+
+    if ($refused !== '') {
+        ws_keeper_stop_tell($keeper, 'assistant_unfit', (string) $keeper['assistant'], '', $now);
+
+        return $refused;
+    }
+
     // The licence's figure is read anew at each start, once a minute at most.
     if (((string) $keeper['assistant'] === 'ai') && pg_ai_quota_due(pg_ai_quota(), $now)) {
         ws_ai_quota_refresh();
@@ -449,7 +459,7 @@ function ws_keeper_job_stop($job, $changes, $now, $log = true)
     $keeper = ws_site_keeper();
     $values = array();
 
-    $outside = ws_keeper_agent_is($job['assistant']);
+    $outside = ws_keeper_agent_is($job['assistant'] ?? '');
 
     if ($outside) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_outside.php');
@@ -457,20 +467,28 @@ function ws_keeper_job_stop($job, $changes, $now, $log = true)
 
     // A run of an assistant that is the keeper no more hands out nothing: a
     // site has one keeper.
-    if (!ws_site_keeper_acts($keeper) || ((string) $keeper['assistant'] !== (string) $job['assistant']) || ($outside && !ws_keeper_outside_may((string) $job['assistant']))) {
+    if (!ws_site_keeper_acts($keeper) || ((string) $keeper['assistant'] !== (string) ($job['assistant'] ?? '')) || ($outside && !ws_keeper_outside_may((string) $job['assistant']))) {
         $values = array('why' => 'paused');
+    } elseif (isset(ws_keeper_stops($keeper['id'])['stops']['paused'][preg_replace('/^d_/', '', (string) ($job['node_id'] ?? ''))])) {
+        $values = array('why' => 'duty_held');
     } elseif ($outside) {
-        // Its tokens are counted by the estimate as the run began, so only
-        // the time cuts it here.
-        $values = ws_keeper_run_late($job, $now) ? array('why' => 'time') : array();
+        // Its tokens were counted by the estimate as the run began: its time
+        // and what it opens and calls cut it here.
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_context.php');
+        $values = ws_keeper_run_late($job, $now) ? array('why' => 'time') : ws_keeper_context_full($job);
     } else {
         $allowance = ws_keeper_allowance($keeper, $now);
         $ceiling = ws_keeper_run_ceiling((int) (json_decode((string) $job['config'], true)['token_budget'] ?? 0), $allowance['run_tokens']);
         $spent = ws_ai_tokens_ready() ? (int) db_value("SELECT COALESCE(SUM(tokens_in + tokens_out), 0) FROM ws_ai_requests
             WHERE assist_job_id = '" . (int) $job['id'] . "' AND requested_by = '" . PG_SITE_KEEPER_ID . "'") : 0;
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_context.php');
+        $full = ($spent >= $ceiling) ? array() : ws_keeper_context_full($job);
+
         if ($spent >= $ceiling) {
             $values = array('why' => 'ceiling', 'ceiling' => $ceiling, 'spent' => $spent);
+        } elseif ($full) {
+            $values = $full;
         } elseif ($allowance['spent']) {
             $values = array('why' => 'share');
         }
@@ -540,8 +558,10 @@ function ws_keeper_cut_said($cut)
     $figure = function ($name) use ($cut) {
         return pg_format_number((int) ($cut[$name] ?? 0), 0);
     };
-    $why = (($cut['why'] ?? '') === 'ceiling')
-        ? lang(array('string' => 'It stopped at its ceiling of {var:1} tokens; it had spent {var:2}.', 'vars' => array($figure('ceiling'), $figure('spent'))))
+    $of = (string) ($cut['of'] ?? '');
+    $why = (($cut['why'] ?? '') === 'ceiling') ? (($of === 'records') ? lang(array('string' => 'It stopped at its ceiling of {var:1} opened records.', 'vars' => $figure('ceiling')))
+        : (($of === 'calls') ? lang(array('string' => 'It stopped at its ceiling of {var:1} tool calls.', 'vars' => $figure('ceiling')))
+        : lang(array('string' => 'It stopped at its ceiling of {var:1} tokens; it had spent {var:2}.', 'vars' => array($figure('ceiling'), $figure('spent'))))))
         : ws_assist_card_stop_reason(array(array('kind' => 'stopped', 'values' => $cut)));
 
     return $why . ' ' . (((int) ($cut['looked'] ?? 0) < 1) ? lang('It had opened no record yet.')
@@ -598,7 +618,8 @@ function ws_keeper_stops_after($stops, $key, $failed, $now)
  * The marks of a keeper's duties, read anew, with the text they stand in.
  *
  * @param int $keeper_id another keeper's marks count as none
- * @return array text, stops (failed, paused)
+ * @return array text, stops (failed: key => runs, paused: key => since,
+ *               by: key => who paused it, none for its failures)
  */
 function ws_keeper_stops($keeper_id)
 {
@@ -607,7 +628,7 @@ function ws_keeper_stops($keeper_id)
     $mine = is_array($kept) && ((int) ($kept['keeper'] ?? 0) === (int) $keeper_id);
     $stops = array();
 
-    foreach (array('failed', 'paused') as $name) {
+    foreach (array('failed', 'paused', 'by') as $name) {
         $stops[$name] = ($mine && is_array($kept[$name] ?? null)) ? array_map('intval', $kept[$name]) : array();
     }
 
@@ -640,18 +661,18 @@ function ws_keeper_stops_change($keeper_id, $change)
  * Whether a run that ended counts as a failure of its duty: one that failed
  * or was cut by its own ceiling does; one the day, the allowance or a pause
  * cut is a wait and changes no count, and so is one that left its box while
- * the job before still held it. An application agent that did not end in
- * time failed, or one that never comes would go unseen. Pure.
+ * the job before still held it. Pure.
  *
  * @param string $state done | failed
  * @param string $why   why its job was cut, '' for one that was not
  * @param int    $job_id its job, 0 for none
- * @param bool   $outside done by an application agent (ws_keeper_agent_is())
+ * @param bool   $outside done by an application agent, whose time counts: one that
+ *                        never comes would go unseen
  * @return bool|null null for a wait
  */
 function ws_keeper_run_failed($state, $why, $job_id, $outside = false)
 {
-    if (in_array((string) $why, array('share', 'tokens', 'paused', 'person'), true) || (((int) $job_id <= 0) && ((string) $state !== 'failed'))) {
+    if (in_array((string) $why, array('share', 'tokens', 'paused', 'duty_held', 'person'), true) || (((int) $job_id <= 0) && ((string) $state !== 'failed'))) {
         return null;
     }
 
@@ -659,15 +680,18 @@ function ws_keeper_run_failed($state, $why, $job_id, $outside = false)
 }
 
 /**
- * Whether a run cut by its own ceiling counts as a failure of its duty: each
- * does. Pure.
+ * Whether a run cut by its own ceiling, of tokens, records or tool calls,
+ * counts as a failure of its duty: only when it did not move on.
  *
  * @param int $job_id its job
  * @return bool
  */
 function ws_keeper_cut_failed($job_id)
 {
-    return (int) $job_id > 0;
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_context.php');
+    $job = ws_assist_job((int) $job_id);
+
+    return $job && !ws_keeper_moved_on($job);
 }
 
 /**
@@ -685,6 +709,12 @@ function ws_keeper_run_ended($run, $state, $now)
     $key = ws_site_keeper_duty_of(ws_flow_run_graph($run));
     $job_id = (int) db_value("SELECT id FROM ws_assist_jobs WHERE run_id = '" . (int) $run['id'] . "' ORDER BY id DESC LIMIT 1");
     $failed = ws_keeper_run_failed($state, (string) (ws_keeper_job_cut($job_id)['why'] ?? ''), $job_id, ws_keeper_agent_is(ws_assist_job($job_id)['assistant'] ?? ''));
+
+    // Refused by the site again and again: as good as failed.
+    if ($failed === false) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_proof.php');
+        $failed = ws_keeper_refused_many($job_id);
+    }
 
     // Nor does a run count that a pause ended before it had a job.
     if (($key === '') || ($failed === null) || !$keeper || ($failed && !ws_site_keeper_acts($keeper))) {
@@ -710,7 +740,45 @@ function ws_keeper_run_ended($run, $state, $now)
 }
 
 /**
- * Lets a duty that was paused for its failures go on.
+ * A person pauses one duty: it starts no more, and a run at work stops before
+ * its next step (ws_keeper_job_stop()). The others go on.
+ *
+ * @param array|null $viewer
+ * @param string     $key
+ * @param int        $now
+ * @return array ok, error
+ */
+function ws_keeper_duty_pause($viewer, $key, $now)
+{
+    if (!ws_site_keeper_may($viewer)) {
+        return array('ok' => false, 'error' => lang('Only an administrator sets up or changes the Site keeper.'));
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_permission.php');
+    $keeper = ws_site_keeper();
+    $marks = ($keeper && $keeper['living'] && ws_keeper_plan_duty(ws_keeper_permission($keeper)['allowed'], (string) $key))
+        ? ws_keeper_stops_change($keeper['id'], function ($stops) use ($key, $viewer, $now) {
+            if (!isset($stops['paused'][$key])) {
+                $stops['paused'][$key] = (int) $now;
+                $stops['by'][$key] = (int) $viewer['id'];
+            }
+
+            return $stops;
+        }) : null;
+
+    if (!$marks || isset($marks['before']['paused'][$key])) {
+        return array('ok' => false, 'error' => lang('The Site keeper has changed in the meantime. Look again.'));
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_duties.php');
+    ws_site_keeper_duties_sync($now);
+
+    return array('ok' => true, 'error' => '');
+}
+
+/**
+ * Lets a duty that a person paused, or that was paused for its failures, go on.
  *
  * @param array|null $viewer
  * @param string     $key
@@ -725,7 +793,7 @@ function ws_keeper_duty_resume($viewer, $key, $now)
 
     $keeper = ws_site_keeper();
     $marks = $keeper ? ws_keeper_stops_change($keeper['id'], function ($stops) use ($key) {
-        unset($stops['paused'][$key], $stops['failed'][$key]);
+        unset($stops['paused'][$key], $stops['failed'][$key], $stops['by'][$key]);
 
         return $stops;
     }) : null;

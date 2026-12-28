@@ -111,14 +111,14 @@ function ws_page_version_doc($agent, $libraries = array())
         'id'     => (int) ($agent['id'] ?? 0),
         'kind'   => (string) ($agent['kind'] ?? ''),
         'handle' => (string) ($agent['handle'] ?? ''),
-    ), 'libraries' => array_values($libraries)), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    ) + (((string) ($agent['flow'] ?? '') !== '') ? array('flow' => (string) $agent['flow']) : array()), 'libraries' => array_values($libraries)), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 }
 
 /**
  * The agent a version's document names, or null. Pure.
  *
  * @param mixed $doc_json
- * @return array|null id, kind, handle
+ * @return array|null id, kind, handle; flow, the name of the flow whose job it was
  */
 function ws_page_version_by($doc_json)
 {
@@ -129,7 +129,8 @@ function ws_page_version_by($doc_json)
         return null;
     }
 
-    return array('id' => (int) ($by['id'] ?? 0), 'kind' => (string) ($by['kind'] ?? ''), 'handle' => $by['handle']);
+    return array('id' => (int) ($by['id'] ?? 0), 'kind' => (string) ($by['kind'] ?? ''), 'handle' => $by['handle'])
+        + ((is_string($by['flow'] ?? null) && ($by['flow'] !== '')) ? array('flow' => $by['flow']) : array());
 }
 
 /**

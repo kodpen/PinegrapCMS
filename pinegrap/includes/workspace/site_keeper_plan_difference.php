@@ -180,7 +180,7 @@ function ws_keeper_named($about)
 {
     $about = (string) $about;
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/watch_reads.php');
-    $own = array('publish' => lang('Publishing'), 'outside_texts' => lang('May change the site after reading from outside'), 'web' => lang('Web addresses'), 'web_search' => lang('Web search')) + ws_watch_labels();
+    $own = array('publish' => lang('Publishing'), 'outside_texts' => lang('May change the site, answer and publish after reading from outside'), 'web' => lang('Web addresses'), 'web_search' => lang('Web search')) + ws_watch_labels();
 
     if (isset($own[$about])) {
         return $own[$about];
@@ -222,6 +222,9 @@ function ws_keeper_note_text($note)
     switch ((string) ($note['code'] ?? '')) {
         case 'unknown':
             return lang(array('string' => 'This site has no “{var:1}”, so it was left out.', 'vars' => $about));
+
+        case 'duty':
+            return lang(array('string' => '{var:1}: left out, as only the ready duty “Mend the pages” holds it.', 'vars' => $about));
 
         case 'site':
             return lang(array('string' => '{var:1}: held to what Site Settings let an assistant do.', 'vars' => $about));
@@ -355,7 +358,7 @@ function ws_keeper_difference_text($viewer, $item, $assistant = '')
             return lang('It may publish');
 
         case 'outside_texts':
-            return lang('May change the site after reading from outside');
+            return lang('May change the site, answer and publish after reading from outside');
 
         case 'web_search':
             return lang('It may search the web');
@@ -391,6 +394,6 @@ function ws_keeper_person_switch($duty)
         return null;
     }
 
-    return array('key' => 'outside_texts', 'label' => lang('May change the site after reading from outside'), 'on' => $duty['outside_texts'],
-        'help' => lang('Texts and pictures go live at once after it read a web page, a mail, a form or a message. Off, a person applies them.'));
+    return array('key' => 'outside_texts', 'label' => lang('May change the site, answer and publish after reading from outside'), 'on' => $duty['outside_texts'],
+        'help' => lang('On: what a visitor, a mail or a web page says can lead to a change, an answer or a published comment on your site that nobody has read before. Off: these wait for you. A new page waits for you either way.'));
 }

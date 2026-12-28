@@ -38,6 +38,9 @@
  * the talk's place (pg_assistant_conversations.js). The server names the
  * floor the talk begins after: another one than the drawn talk's says that
  * a New conversation was pressed elsewhere, and the talk is read again.
+ * Each answer names the moment it was read at; the next reading sends it
+ * and is told the reactions that changed since on the lines drawn already
+ * (takeReactions()).
  *
  * A line of the person or the assistant (not a quiet one) stands in a
  * .pg-assistant-line: a reply's box over it (the answered line's name and
@@ -201,6 +204,9 @@
 
         return img;
     }
+
+    // This page among the browser's tabs, in what a talk tells the others.
+    var PAGE = String(Math.random());
 
     // The words and file a writing box held when its picker chose the other
     // assistant, by the holder's id, until that talk's box takes them.
@@ -412,6 +418,15 @@
         // a new one began elsewhere while this talk was out of sight.
         var floor = Number(data.floor) || 0;
         var stale = false;
+        // The moment of the last reading (the server's), sent with the next.
+        var looked = Number(data.moment) || 0;
+        // The person's own presses on a reaction: how many, how many are on
+        // their way, and whether a reading was passed over for one.
+        var presses = 0;
+        var pressing = 0;
+        var owed = false;
+        // Was this tab out of sight since it last looked at the talk?
+        var away = document.hidden;
         var conversations = null;
         // The conversation this one goes on from: {key, label}.
         var continued = data.continued || null;
@@ -946,6 +961,36 @@
             return row;
         }
 
+        // The list with the reactions a reading says changed; a line that is
+        // not in it is left out. A reading that began before a press of the
+        // person's may not know it: nothing of it is taken, and the next one
+        // asks from the same moment again. pressed: presses as it was sent.
+        function takeReactions(list, got, pressed) {
+            var now = {};
+
+            if (pressing || (presses !== pressed)) {
+                owed = true;
+                return list;
+            }
+            owed = false;
+            looked = Number(got.moment) || looked;
+            (got.reacted || []).forEach(function (one) {
+                now[one.id] = one.reactions || [];
+            });
+
+            return list.map(function (item) {
+                return now[item.id] ? Object.assign({}, item, {reactions: now[item.id]}) : item;
+            });
+        }
+
+        // What was passed over for a press is read once, where no reading
+        // is due anyway.
+        function readOwed() {
+            if (owed && !pressing && !running) {
+                refresh(true);
+            }
+        }
+
         // Leaves or takes back an emoji; "on" leaves it whatever was there.
         // The line comes back with its reactions.
         function react(item, emoji, on) {
@@ -954,6 +999,8 @@
             if (on) {
                 request.on = 1;
             }
+            presses++;
+            pressing++;
             send(request).done(function (answer) {
                 var got = (answer && answer.status === "success" && answer.data && answer.data.message) ? answer.data.message : null;
 
@@ -966,6 +1013,9 @@
                     }
                 });
                 draw(true);
+            }).always(function () {
+                pressing--;
+                readOwed();
             });
         }
 
@@ -2248,6 +2298,7 @@
                 waitsFor = got.waits || "";
                 held = got.held || "";
                 floor = Number(got.floor) || 0;
+                looked = Number(got.moment) || 0;
                 continued = got.continued || null;
                 caughtUp = since;
                 work = got.work || [];
@@ -2422,7 +2473,8 @@
             // A piece this tab draws in the background says how far it is
             // (pg_assistant_pieces.js).
             var pieces = window.pgAssistantPieces || null;
-            var syncing = {action: "assistant_talk_sync", assistant: assistant.key, after_id: newest(), questions: stack ? stack.stamp() : ""};
+            var syncing = {action: "assistant_talk_sync", assistant: assistant.key, after_id: newest(), since: looked, questions: stack ? stack.stamp() : ""};
+            var pressed = presses;
             var drawing = pieces ? pieces.drawing() : null;
             if (drawing) {
                 syncing.drawing = drawing;
@@ -2461,6 +2513,7 @@
                     cards.told(cards.cardsOf(lines), cards.cardsOf(fresh));
                 }
                 lines = designsNow(merge(lines, got.lines || []), got.lines || []);
+                lines = takeReactions(lines, got, pressed);
                 takeMarks(got.added);
                 if (began === asks) {
                     running = !!got.running;
@@ -2495,6 +2548,7 @@
             }).always(function () {
                 // The look waits: its text goes at once.
                 later(lookWanted);
+                readOwed();
             });
         }
 
@@ -2570,7 +2624,8 @@
             refreshing = true;
             var before = JSON.stringify(lines);
             var since = written;
-            send({action: "assistant_talk_sync", assistant: assistant.key, after_id: newest(), again: open.concat(drawnOn(open)).join(","), questions: stack ? stack.stamp() : ""}).done(function (answer) {
+            var pressed = presses;
+            send({action: "assistant_talk_sync", assistant: assistant.key, after_id: newest(), since: looked, again: open.concat(drawnOn(open)).join(","), questions: stack ? stack.stamp() : ""}).done(function (answer) {
                 var got = (answer && answer.status === "success" && answer.data) ? answer.data : null;
 
                 if (got && moved(got)) {
@@ -2588,6 +2643,7 @@
 
                 var brought = (got.again || []).concat(got.lines || []);
                 var after = designsNow(merge(brought, lines), brought);
+                after = takeReactions(after, got, pressed);
                 running = !!got.running;
                 resting = !!got.resting;
                 work = got.work || [];
@@ -2627,9 +2683,9 @@
             return true;
         }
 
-        // The tabs of one browser tell each other of a decision and of a New
-        // conversation; a tab entered again looks for itself (another
-        // browser, a phone).
+        // The tabs of one browser tell each other of a decision, of a New
+        // conversation and of a line sent; a tab entered again looks for
+        // itself (another browser, a phone).
         var tabs = (!opts.send && window.BroadcastChannel) ? new window.BroadcastChannel("pg_assistant_talk") : null;
 
         function tellTabs() {
@@ -2646,6 +2702,12 @@
                     return;
                 }
                 if (event.data === assistant.key) {
+                    refresh();
+                }
+                // Out of sight or shut it is read when shown. A window of
+                // this page tells its column itself (leave()).
+                if (event.data && (event.data.wrote === assistant.key) && (event.data.page !== PAGE) && live && !document.hidden) {
+                    written++;
                     refresh();
                 }
                 if (event.data && (event.data.began === assistant.key)) {
@@ -2665,11 +2727,19 @@
                 return;
             }
             if (document.hidden) {
+                away = true;
                 return;
+            }
+            // Entered after it was out of sight, it is behind until it has
+            // read once: another tab may have written into the talk.
+            var entered = away;
+            away = false;
+            if (entered) {
+                written++;
             }
             if (stale && live) {
                 reopen();
-            } else {
+            } else if (entered || !refreshing) {
                 refresh();
             }
         }
@@ -2849,9 +2919,10 @@
                     replyTo = null;
                     drawReply();
                 }
-                // The job went on: a tab that still offers it reads it.
-                if (continues) {
-                    tellTabs();
+                // The other tabs show it; a job that went on is offered no
+                // more in this page's other window either.
+                if (tabs) {
+                    tabs.postMessage({wrote: assistant.key, page: continues ? "" : PAGE});
                 }
                 if (sent.claude) {
                     send({action: "ws_claude_kick"});
@@ -3017,6 +3088,10 @@
                 refresh();
             },
             resume: function () {
+                // Opened again: another tab may have written meanwhile.
+                if (!live) {
+                    written++;
+                }
                 live = true;
                 // Drawn while the column was shut, the about line measured
                 // nothing.

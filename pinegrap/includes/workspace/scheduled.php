@@ -66,6 +66,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
+
 /**
  * The most addresses one e-mail action writes to.
  */
@@ -558,7 +560,7 @@ function ws_scheduled_webhook_formats()
  */
 function ws_scheduled_change_skipped()
 {
-    return array('channel', 'task', 'task_note', 'task_file', 'note', 'erp_quote', 'erp_invoice', 'variant_set', 'setting', 'own_status', 'own_quiet_hours', 'own_plan', 'memory_record', 'message_mark', 'message_task', 'approval',
+    return array('channel', 'task', 'task_note', 'task_file', 'note', 'erp_quote', 'erp_invoice', 'variant_set', 'setting', 'maintenance_page', 'own_status', 'own_quiet_hours', 'own_plan', 'memory_record', 'message_mark', 'message_task', 'approval',
         'page_restore', 'bundle_publish', 'page_times', 'board_column', 'board_statuses', 'board_field', 'board_import',
         'task_note_edit', 'task_restore', 'task_copy', 'task_item', 'task_repeat', 'task_handover', 'task_time', 'task_timer');
 }
@@ -578,7 +580,7 @@ function ws_scheduled_record_types()
     foreach (ws_change_types() as $type => $info) {
         // A task note or file, a note, a sales quote or a variant set is
         // only ever added from here: nothing to wait on.
-        if (in_array($type, array('channel', 'task_note', 'task_file', 'note', 'erp_quote', 'erp_invoice', 'variant_set', 'setting', 'own_status', 'own_quiet_hours', 'own_plan', 'memory_record', 'message_mark', 'message_task', 'approval',
+        if (in_array($type, array('channel', 'task_note', 'task_file', 'note', 'erp_quote', 'erp_invoice', 'variant_set', 'setting', 'maintenance_page', 'own_status', 'own_quiet_hours', 'own_plan', 'memory_record', 'message_mark', 'message_task', 'approval',
             'page_restore', 'bundle_publish', 'page_times', 'board_column', 'board_statuses', 'board_field', 'board_import',
             'task_note_edit', 'task_restore', 'task_copy', 'task_item', 'task_repeat', 'task_handover', 'task_time', 'task_timer'), true)) {
             continue;
@@ -4358,6 +4360,18 @@ function ws_scheduled_queue_take($item)
         $context['run_id'] = (int) $begun['id'];
     }
 
+    // A duty of the Site keeper takes no start by event while it works: one
+    // is kept (site_keeper_wakes.php).
+    if ($target && ((int) $target['created_by'] === PG_SITE_KEEPER_ID) && ($target['status'] === 'active') && !is_array($begun)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_wakes.php');
+
+        $flow = ws_flow((int) $target['flow_id']);
+
+        if ($flow && ws_site_keeper_start_kept($item, $target, ws_site_keeper_start_until($flow, time()), time())) {
+            return '';
+        }
+    }
+
     // Asked with the row taken, so two runs at once do not both use the last
     // start of the hour. A row that began its run is past its turn.
     if ($joined && !is_array($begun)) {
@@ -6316,6 +6330,12 @@ function ws_scheduled_change($viewer, $row, $action)
     }
 
     $change = $input['rows'][0];
+    $unread = empty($action['approved']) ? ws_flow_unread_turned_on(array('record_type' => $type, 'record_id' => (int) $action['id'], 'fields' => json_encode($change['fields']))) : '';
+
+    // Nobody presses here either.
+    if ($unread !== '') {
+        return $fail(ws_flow_unread_refusal($unread));
+    }
 
     // Nobody reads a card here: the booking of a cancelled order goes with it
     // only when the action itself says so.

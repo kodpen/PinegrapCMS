@@ -12,7 +12,7 @@ description: One list of ready setups and flow templates for the Site API, its M
 - Without a parameter, or with `category` or a template's `key` alone: the templates whole, as before.
 - With `view=short`, `kind`, `area`, `search`, `limit` or `cursor`: both kinds in one paged list (25 a page), `page.total` its length. A setup's `key` alone gives that setup whole.
 - Every row also has `kind` (setup, template), `area` (a key of `ws_flow_quick_areas()`), `asks` (what is left to give, a line each) and `url` (a setup's address on the Flows screen). `graph` is null in the short form, and for a setup whose start or condition value is still to be chosen.
-- `asks` of a setup are the sentences of the graph's own check, those the quick setup's Summary shows; of a template, the labels of its setup panel.
+- `asks` of a setup are the sentences of the graph's own check, those the quick setup's Summary shows; of a template, the labels of its setup panel. An amount asked names its currency, and Pinegrap AI reads `amount` beside it (`workspace-flows-amount-currency.md`).
 
 ## Who is offered what?
 - A person: what the screen offers them. A role-3 member gets setups of their own boxes and no template; who builds no flows gets nothing.

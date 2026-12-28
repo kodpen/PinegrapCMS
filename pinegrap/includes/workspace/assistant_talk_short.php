@@ -130,7 +130,7 @@ function ws_talk_short_ask($viewer, $channel, $request_id, $message_id)
     if (!$talk) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
         $viewer = ws_talk_added_reader($viewer, $channel, $row);
-        $rules = ws_ai_answer_readers_rule($row, $viewer);
+        $rules = ws_ai_answer_readers_rule($row, $viewer, false, false);
     }
 
     $texts = array();

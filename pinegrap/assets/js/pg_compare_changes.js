@@ -21,6 +21,9 @@
  *   cannot name is an `other` change, never dropped. Props only the editor
  *   reads (labels, notes, locks) change nothing on the site and are not
  *   compared; an empty value equals a missing one.
+ * - A placed component is one node of the page. withParts() adds what
+ *   changed inside the ones the caller names, each change with the
+ *   component's name as its place and its id as `part`.
  * - Sentences are English fallbacks; the screen hands its translated ones
  *   in as `texts` (code => sentence with {what}, {name}, {where}, {count}).
  *
@@ -426,27 +429,57 @@
         return { state: changes.length ? 'changed' : 'same', changes: changes };
     }
 
+    // The page's reading with the changes inside its placed components after
+    // its own. `parts`: { id, name, before, after }, both trees of each; one
+    // whose stored tree is not known is one change of the component. A page
+    // that is new or could not be read stays so.
+    function withParts(page, parts, texts) {
+        if (page.state !== 'same' && page.state !== 'changed') return page;
+        var changes = page.changes.slice();
+        (Array.isArray(parts) ? parts : []).forEach(function (part) {
+            var r = read(part.before, part.after, texts);
+            var name = str(part.name);
+            if (r.state === 'changed') {
+                r.changes.forEach(function (c) {
+                    c.part = part.id;
+                    c.place = name;
+                    changes.push(c);
+                });
+            } else if (r.state !== 'same') {
+                var what = fill(texts, 'kind_component', {});
+                changes.push({
+                    kind: 'other', code: 'other', node: '', key: '', text: fill(texts, 'other', { what: what }), what: what,
+                    name: name, side: 'both', parent: '', section: '', place: name, words: '', count: 1, before: '', after: '', part: part.id
+                });
+            }
+        });
+        return { state: changes.length ? 'changed' : 'same', changes: changes };
+    }
+
     // The list's rows: look and other changes of more than one element are
-    // one row each, with their count and the elements they hold.
+    // one row each, with their count and the elements they hold; the page's
+    // and each placed component's are counted apart.
     function rows(changes, texts) {
         var list = Array.isArray(changes) ? changes : [];
         var counts = {};
-        list.forEach(function (c) { counts[c.kind] = (counts[c.kind] || 0) + 1; });
+        var groupOf = function (c) { return c.kind + '|' + str(c.part); };
+        list.forEach(function (c) { counts[groupOf(c)] = (counts[groupOf(c)] || 0) + 1; });
         var out = [];
         var grouped = {};
         list.forEach(function (c) {
-            if ((c.kind === 'look' || c.kind === 'other') && counts[c.kind] > 1) {
-                if (!grouped[c.kind]) {
-                    grouped[c.kind] = {
+            var g = groupOf(c);
+            if ((c.kind === 'look' || c.kind === 'other') && counts[g] > 1) {
+                if (!grouped[g]) {
+                    grouped[g] = {
                         kind: c.kind, code: c.kind + '_rows',
-                        text: fill(texts, c.kind + '_rows', { count: counts[c.kind] }),
+                        text: fill(texts, c.kind + '_rows', { count: counts[g] }),
                         place: c.place, nodes: [], changes: []
                     };
-                    out.push(grouped[c.kind]);
+                    out.push(grouped[g]);
                 }
-                if (grouped[c.kind].place !== c.place) grouped[c.kind].place = '';
-                grouped[c.kind].nodes.push(c.node);
-                grouped[c.kind].changes.push(c);
+                if (grouped[g].place !== c.place) grouped[g].place = '';
+                grouped[g].nodes.push(c.node);
+                grouped[g].changes.push(c);
                 return;
             }
             out.push({ kind: c.kind, code: c.code, text: c.text, place: c.place, nodes: [c.node], changes: [c] });
@@ -456,6 +489,7 @@
 
     window.PgCompareChanges = {
         read: read,
+        withParts: withParts,
         rows: rows,
         kinds: function () { return KINDS.slice(); },
         texts: function () {

@@ -12,6 +12,7 @@ description: The one named list of the kinds of change somebody outside the team
 ## What does a new kind of change need?
 - Its name in `waits` or in `goes` with the reason; `tests/workspace_outside_texts_test.php` is red until then. A kind in neither waits.
 - A kind that stands in a list for a box (`ws_assist_area_rows()`) also in that test's last list.
+- The check before a flow is turned on reads `waits` too: `workspace-flows-unread-answers.md`.
 
 ## Which switches wait?
 - `opens`: those that, turned on, put on the site what a visitor wrote, as it is: a comment's `published` (a review, a question and a reply from elsewhere are the same kind), a page's `comments` and `comments_publish`. Hiding goes on at once.

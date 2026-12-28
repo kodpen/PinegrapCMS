@@ -13,7 +13,7 @@ description: The Site keeper's allowance (site_keeper_allowance.php): its share 
 - On nobody: its requests carry `requested_by = PG_SITE_KEEPER_ID` and a job. What a person asks on its card is left out of its share too; the step that brings "Tell the keeper" (SK17) puts that on the person, as "Use by person" leaves every job's request out today.
 
 ## When does a duty wait?
-- `ws_keeper_start_waits()` in `ws_flow_anchor_start()`: licence not valid, allowance unread or used up, or less left of the day than the duty's own figure (`tokens_run`). The start reads "skipped", no run is written, nothing failed.
+- `ws_keeper_start_waits()` in `ws_flow_anchor_start()`: its assistant unfit (`site-keeper-alone.md`), licence not valid, allowance unread or used up, or less left of the day than the duty's own figure (`tokens_run`). The start reads "skipped", no run is written, nothing failed.
 - One mail a day for each reason (`ws_keeper_tell_now()`, told apart by the day).
 
 ## What cuts a run?
@@ -24,11 +24,10 @@ description: The Site keeper's allowance (site_keeper_allowance.php): its share 
 
 ## What pauses a duty?
 - Three failed runs in a row, that duty alone: inbox and mail, `ws_keeper_run_ended()`. `ws_keeper_duty_resume()` lets it go on; until then `ws_site_keeper_duties_sync()` keeps its flow paused. Marks: the row `ws_site_keeper_stops`.
-- Architect (2026-12-27): a run cut by its own ceiling is a failure; one the day, the allowance or a pause cut is a wait and changes no count, as does a run skipped because the job before still held the box. A run counts when it ends, so after its open proposals were decided.
+- Architect (2026-12-27): a run cut by its own ceiling is a failure when it did not move on (`site-keeper-ceilings.md`); one the day, the allowance or a pause cut is a wait and changes no count, as does a run skipped because the job before still held the box. A run counts when it ends, so after its open proposals were decided.
 
 ## What is left for later steps?
-- Architect (2026-12-27): SK8a replaces `ws_keeper_cut_failed()`, where each cut counts today: a cut run is to count only when it did not move on.
-- SK4: the daily count of tier 3 changes. SK5: a job that only waits for a person no longer holds its duty (until then the next runs are skipped), a failed security test, a changed model with no passed test, the count of mails to customers. SK6: a start by an event while the share is used up is lost; its wake has to be kept. SK8: reads `ws_keeper_stood_last()`.
+- SK4: the daily count of tier 3 changes. SK5: a job that only waits for a person no longer holds its duty (until then the next runs are skipped), a failed security test, a changed model with no passed test, the count of mails to customers. SK6: a start by an event while the share is used up is lost; its wake has to be kept.
 - SK14 draws `ws_keeper_day_said()`, `ws_keeper_people_left()` (warning tint at zero) and the paused duties.
 
 ## What was tried?

@@ -266,7 +266,7 @@
 
     // The trial's job record, folded, with its "Trial" pill.
     function record(K, labels, data) {
-        var fold = K.el('details', 'pg-card-inner small');
+        var fold = K.el('details', 'pg-card-inner small p-4');
         var summary = K.el('summary', 'd-flex align-items-center gap-2 fw-semibold');
         var lines = K.el('ol', 'list-unstyled mb-0 mt-3');
 

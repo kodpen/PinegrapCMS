@@ -575,6 +575,7 @@ CREATE TABLE `booking_services` (
   `deposit` int(10) unsigned NOT NULL DEFAULT 0,
   `deposit_product_id` int(10) unsigned NOT NULL DEFAULT 0,
   `own_hours` text DEFAULT NULL,
+  `place` varchar(255) NOT NULL DEFAULT '',
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `booking_staff` (
@@ -5000,7 +5001,7 @@ CREATE TABLE `page_click_daily` (
   `day` date NOT NULL,
   `page_id` int(10) unsigned NOT NULL DEFAULT 0,
   `device` enum('desktop','mobile','tablet') NOT NULL DEFAULT 'desktop',
-  `kind` enum('view','depth','element','other') NOT NULL DEFAULT 'view',
+  `kind` enum('view','depth','element','other','rage','dead','left') NOT NULL DEFAULT 'view',
   `depth` tinyint(3) unsigned NOT NULL DEFAULT 0,
   `area` varchar(8) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT '',
   `role` varchar(6) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT '',

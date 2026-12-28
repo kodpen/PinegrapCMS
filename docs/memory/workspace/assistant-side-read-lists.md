@@ -14,7 +14,7 @@ description: How an assistant's side read goes through a long list so that every
 - The reads of one turn take 45 seconds at most; the rest comes with the next rows.
 
 ## And records read one by one?
-- Over 110,000 characters the reader writes its notes with `note_found`, and the conversation starts again from the question and all notes kept so far.
+- Over 110,000 characters the reader writes its notes with `note_found`, and the conversation begins again (`assistant-side-read-notes.md`).
 
 ## Why are the cut texts not read whole by the site?
 - Measured on 2026-12-27, 125 products of which 30 have a text of 1,200 characters (scripted model, characters sent divided by 3.3): the sentence costs 38,300 tokens for the whole side read against 38,200 without it, opening the 30 one by one 85,000.

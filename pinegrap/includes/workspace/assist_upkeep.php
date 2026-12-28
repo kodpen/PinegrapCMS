@@ -88,7 +88,7 @@ function ws_assist_up_types()
         // An address of the 404 log sent on to a page of the site.
         'redirect' => array(
             'label'   => lang('Redirection'),
-            'area'    => 'pages', 'hint' => 'address not found',
+            'area'    => 'pages', 'hint' => 'address not found, id from read_report',
             'right'   => '',
             'tag'     => '',
             'table'   => 'not_found_log',
@@ -97,6 +97,7 @@ function ws_assist_up_types()
             'fields'  => array(
                 'page' => array('int', array(0, 2147483647), lang('Page'), '__page'),
             ),
+            'guide'   => 'Sends an address that answers 404 on to a page: update with the id of that address in read_report not_found (search) makes the redirect; page is the page\'s id, 0 takes it away',
         ),
     );
 }

@@ -1909,9 +1909,10 @@
         (X.config().drawing3d ? out.layers : []).forEach(function (told) {
             var d = drawing3dOn(layers[told.id]) ? layers[told.id].drawing3d : null, one = d ? { scene: (d.loop && d.loop.move) ? M.drawing3dLoopScene(d) : d.scene, items: d.items || {}, free: d.free || {}, beside: d.beside || {} } : null;
 
-            // Of a loop: whether it is made or still to come.
+            // Of a loop: still to come, playing on the canvas, or made and
+            // not shown there.
             if (d && d.loop && (d.loop.of === d.id) && (d.loop.want || d.loop.made)) {
-                one.loop = d.loop.want ? 'awaited' : 'made';
+                one.loop = d.loop.want ? 'awaited' : (doc.layers.some(function (v) { return v.loop3d === told.id; }) ? 'on the canvas' : 'made');
             }
 
             if (one && ((room -= weight(one)) >= 0)) {

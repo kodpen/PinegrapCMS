@@ -21,9 +21,14 @@ description: The Site keeper's plan asked of an application agent over its queue
 ## What does the person see?
 - The third step waits and looks every 15 seconds; the page can be left. "Back" opens the duties as they were asked. A question that failed or lapsed says why on the step "Duties".
 
+## What does its day count?
+- The site cannot count what an agent uses: its day is the setting "tokens a day", and each run counts as its duty's estimate, 20,000 where it has none (`ws_keeper_spent()`).
+- While it is the keeper its mark "Works only on what it is asked" cannot be turned off (`ws_agent_asked_only_kept()`).
+- Its runs read nothing yet: the reads of a keeper's job over the API come with the step after this one (`site-keeper-gate.md`).
+
 ## What was tried?
 - On a sandbox in a browser with the agent played over HTTP (confirmed 1, 2026-12-27): an unreadable answer, a replaced question answered, a plan that asked for a deletion, contacts, tasks and alerts (all left out with a note), answered twice, given up with a reason.
 
 Tests: `tests/site_keeper_plan_queue_test.php`.
 
-Related: docs/memory/workspace/site-keeper-outside-agent.md, docs/memory/workspace/site-keeper-plan-question.md
+Related: docs/memory/workspace/agent-asked-only.md, docs/memory/workspace/site-keeper-plan-question.md

@@ -225,7 +225,8 @@ function ws_keeper_question_answer($agent, $viewer, $row, $params)
     $living = $keeper && $keeper['living'];
     $allowed = ws_keeper_permission($living ? $keeper : null)['allowed'];
     $plan = ws_keeper_plan_check($answer, $asked['duties'], $facts['lists'], (string) $row['agent'], $asked['report_to'], $asked['channel']);
-    $plan = ws_keeper_plan_estimate(ws_keeper_plan_cut_new($allowed, $plan, ws_keeper_holder($facts['viewer'], $facts['lists'])), 0);
+    $plan = ws_keeper_plan_estimate(ws_keeper_plan_cut_new($allowed, $plan, ws_keeper_holder($facts['viewer'], $facts['lists'])),
+        ws_keeper_allowance(array('assistant' => (string) $row['agent']) + ($living ? $keeper : array('share' => 30)), time())['day']);
 
     api_dry_run_stop('answered', 'workspace_agent_request', array('id' => (int) $row['id'], 'origin' => 'keeper_plan'));
 

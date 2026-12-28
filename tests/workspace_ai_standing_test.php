@@ -125,7 +125,7 @@ function test_ws_ai_standing_each_kind_is_proposed_once_through_the_tool()
 		}
 	}
 
-	pg_assert_same(array('setting'), $proposed, 'only a record that stands alone needs no reading');
+	pg_assert_same(array('setting', 'maintenance_page'), $proposed, 'only a record that stands alone needs no reading');
 }
 
 function test_ws_ai_standing_every_id_makes_the_same_card()

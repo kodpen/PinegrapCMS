@@ -34,7 +34,8 @@ define('WS_KEEPER_ASK_NAMES_MAX', 200);
  * @param array      $viewer
  * @param string     $assistant ai or model:<id>
  * @param array|null $model     the model assistant's row, null for Pinegrap AI
- * @return array areas, tier3, tier3_site, reads, events, forms, folders, languages, channels, mcp, search
+ * @return array areas, tier3, tier3_site, reads, events, forms, folders, languages, channels, mcp, search,
+ *               counts, run
  */
 function ws_keeper_lists($viewer, $assistant, $model)
 {
@@ -103,6 +104,8 @@ function ws_keeper_lists($viewer, $assistant, $model)
     }
 
     $form = ws_scheduled_draft_lists($viewer, 0);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_context.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allowance.php');
 
     return array(
         'areas'      => $areas,
@@ -118,7 +121,48 @@ function ws_keeper_lists($viewer, $assistant, $model)
         'channels'   => $form['channels'],
         'mcp'        => $mcp,
         'search'     => in_array((string) $assistant, ws_assist_outside_search_assistants(), true),
+        // For the site's own guess of a run's tokens; the assistant is not told them.
+        'counts'     => array_column(ws_keeper_news(array_keys(ws_keeper_news_kinds()), 0), 'count', 'kind'),
+        'run'        => array('records' => ws_keeper_context_settings(pg_config_text(WS_KEEPER_CONTEXT_ROW))['records'],
+            'tokens' => ws_keeper_allowance_settings(json_decode(pg_config_text(WS_KEEPER_ALLOWANCE_ROW), true))['run_tokens']),
     );
+}
+
+/**
+ * The lists the assistant is asked with: an area no duty of these may hold
+ * (ws_keeper_area_open()) is not named to it. Pure.
+ *
+ * @param array   $lists  ws_keeper_lists()
+ * @param array[] $duties
+ * @return array
+ */
+function ws_keeper_lists_for($lists, $duties)
+{
+    foreach (array_keys($lists['areas']) as $area) {
+        $open = array_filter((array) $duties, function ($duty) use ($area) {
+            return ws_keeper_area_open($area, (string) ($duty['ready'] ?? ''));
+        });
+
+        if (!$open) {
+            unset($lists['areas'][$area]);
+        }
+    }
+
+    return $lists;
+}
+
+/**
+ * The level of an area a person can give. A page's design holds no kind whose
+ * right could be asked, so it takes the right to design pages. Pure.
+ *
+ * @param string $area
+ * @param string $level   by the area's kinds
+ * @param bool   $designs pg_design_ai_user_may()
+ * @return string
+ */
+function ws_keeper_holder_area($area, $level, $designs)
+{
+    return (((string) $area === 'page_design') && !$designs) ? 'off' : $level;
 }
 
 /**
@@ -138,6 +182,8 @@ function ws_keeper_holder($viewer, $lists)
     $readable = is_array($viewer) ? ws_ref_types($viewer) : array();
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/watch_reads.php');
     $readable += ws_watch_open_to($viewer) ? ws_watch_labels() : array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
+    $designs = pg_design_ai_user_may($viewer);
     $areas = array();
 
     foreach ($lists['areas'] as $area => $most) {
@@ -149,7 +195,7 @@ function ws_keeper_holder($viewer, $lists)
             $read = $read || isset($readable[(string) ($types[$type]['tag'] ?? '')]);
         }
 
-        $areas[$area] = $holds ? 'apply' : ($read ? 'read' : 'off');
+        $areas[$area] = ws_keeper_holder_area($area, $holds ? 'apply' : ($read ? 'read' : 'off'), $designs);
     }
 
     return array(
@@ -457,7 +503,7 @@ function ws_keeper_ask($viewer, $assistant, $duties, $report_to, $share, $channe
         return $fail(ws_model_loop_sentence($model, 'unreachable'));
     }
 
-    $lists = ws_keeper_lists($viewer, (string) $assistant, $model);
+    $lists = ws_keeper_lists_for(ws_keeper_lists($viewer, (string) $assistant, $model), $duties);
     $messages = ws_keeper_ask_messages($duties, $lists, ws_ai_request_language(implode("\n", array_column($duties, 'text'))));
     $reply = ws_model_run_as($model, function () use ($messages, $duties) {
         return pg_ai_chat($messages, array('temperature' => 0.1, 'max_tokens' => 2000 + 800 * count($duties)));

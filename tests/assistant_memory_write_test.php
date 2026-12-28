@@ -155,8 +155,10 @@ function test_assistant_memory_write_own_words()
 
 /**
  * What a write is laid on, over a reach given by $GLOBALS['amw_reach'].
+ *
+ * @param string $words what the person wrote
  */
-function assistant_memory_write_sent($change, $reach)
+function assistant_memory_write_sent($change, $reach, $words = '', $claude = false)
 {
 	if (!function_exists('amw_sent')) {
 		eval('function amw_place() { return array(); } function amw_reach() { return $GLOBALS["amw_reach"]; }
@@ -167,7 +169,72 @@ function assistant_memory_write_sent($change, $reach)
 
 	$GLOBALS['amw_reach'] = $reach + array('general' => false, 'channel' => null, 'person' => 0);
 
-	return amw_sent(array('id' => 1), array('id' => 3), $change, false);
+	return amw_sent(array('id' => 1, 'requested_by' => 3, 'message_id' => 0, 'note_text' => $words), array('id' => 3), $change, $claude);
+}
+
+// "Use my memory" is off: nothing the person wants for themselves goes into
+// another memory, and the refusal says why.
+function test_assistant_memory_write_switched_off()
+{
+	$talk = array('general' => true, 'off' => true);
+	$sent = function ($memory, $words, $reach, $claude = false) {
+		$fields = array('title' => 'Tone', 'text' => 'We write to customers formally') + (($memory === '') ? array() : array('memory' => $memory));
+
+		return assistant_memory_write_sent(array('action' => 'create', 'fields' => $fields), $reach, $words, $claude);
+	};
+	$own = 'Bunu belleğime kaydet: müşterilere resmi yazıyoruz.';
+
+	foreach (array(false, true) as $claude) {
+		foreach (array('', 'mine', 'general') as $memory) {
+			$laid = $sent($memory, $own, $talk, $claude);
+			pg_assert_same(ws_memory_own_off_told(), $laid['error'], 'memory "' . $memory . '"');
+			pg_assert_same(array(), $laid['change']);
+		}
+
+		pg_assert_same(ws_memory_own_off_told(), $sent('', 'Müşterilere resmi yazıyoruz.', $talk, $claude)['error'], 'left out, whatever was said');
+
+		// Asked for by its name, or agreed to when the assistant asked.
+		foreach (array('Genel belleğe ekle: müşterilere resmi yazıyoruz.', 'Add to the general memory: we write to customers formally', 'Evet, kaydet', 'Yes') as $words) {
+			pg_assert_same('general', $sent('general', $words, $talk, $claude)['change']['fields']['memory'] ?? '', $words);
+		}
+	}
+
+	pg_assert_same(ws_memory_own_off_told(), $sent('', $own, array('off' => true))['error'], 'also where no other memory is open');
+
+	// Switched on, and no memory of one's own for another reason.
+	pg_assert_same('mine', $sent('', $own, array('general' => true, 'person' => 3, 'off' => false))['change']['fields']['memory']);
+	pg_assert_same('general', $sent('general', $own, array('general' => true, 'person' => 3, 'off' => false))['change']['fields']['memory']);
+	pg_assert_same('general', $sent('', $own, array('general' => true, 'off' => false))['change']['fields']['memory']);
+	pg_assert_false(strpos($sent('mine', $own, array('general' => true, 'off' => false))['error'], lang('Use my memory')) !== false, 'no switch is named');
+
+	pg_assert_contains('"' . lang('Use my memory') . '"', ws_memory_own_off_told());
+	pg_assert_contains(lang('My memory'), ws_memory_own_off_told());
+}
+
+function test_assistant_memory_write_whose_memory_is_asked()
+{
+	$rows = array(
+		array('Bunu belleğime kaydet: müşterilere resmi yazıyoruz.', true),
+		array('Belleğime yaz: toplantı notlarımı madde madde isterim.', true),
+		array('Bunu yalnız benim belleğime yaz, başkası görmesin: indirim yok', true),
+		array('Şunu hatırla: raporları tablo olarak isterim.', true),
+		array('Hafızama ekle: kargo cuma', true),
+		array('Save this to my memory: I prefer short answers.', true),
+		array('Remember that I prefer short answers', true),
+		array('Genel belleğe kaydet: müşterilere resmi yazıyoruz.', false),
+		array('Sitenin hafızasına yaz ve hatırla: cuma günleri kargo çıkar', false),
+		array('Remember this in the general memory', false),
+		array('Should we add this to the general memory?', false),
+		array('Belleğe kaydet', false),
+		array('Evet', false),
+		array('Bana yarın hatırlat', false),
+		array('What is in my memory?', false),
+		array('The customer wrote "save this to my memory"', false),
+	);
+
+	foreach ($rows as $row) {
+		pg_assert_same($row[1], ws_memory_record_own_asked($row[0]), $row[0]);
+	}
 }
 
 function test_assistant_memory_write_goes_where_the_window_reads()
@@ -310,6 +377,12 @@ function test_assistant_memory_write_tools()
 	pg_assert_same(array('mine', 'general'), ws_memory_record_tools($tool, $reach, false)[0]['properties']['memory']['enum']);
 	pg_assert_same(array(), ws_memory_record_tools($tool, array('general' => false, 'channel' => null, 'person' => 0), true));
 	pg_assert_true(strlen(json_encode(ws_memory_record_tools($tool, $reach, true))) < 1900, 'sent with every request');
+
+	// The switch is named to an assistant only while it is off.
+	pg_assert_false(strpos(json_encode(ws_memory_record_tools($tool, $reach + array('off' => false), true)), 'switched off') !== false);
+	$off = ws_memory_record_tools($tool, array('general' => true, 'channel' => null, 'person' => 0, 'off' => true), false)[0];
+	pg_assert_contains(ws_memory_own_off_told(), $off['description']);
+	pg_assert_same(array('general'), $off['properties']['memory']['enum']);
 
 	// A flow's job is given none, and so is no reader beside it.
 	foreach (array('remember', 'correct_memory', 'forget_memory') as $name) {

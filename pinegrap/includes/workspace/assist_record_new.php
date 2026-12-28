@@ -213,7 +213,7 @@ function ws_assist_checks_card($card, $job, $items, $changes)
     $by_title = array();
 
     foreach ((array) $changes as $change) {
-        $by_change[(int) $change['id']] = ws_assist_item_type((string) $change['record_type']) . ':' . (int) $change['record_id'];
+        $by_change[(int) $change['id']] = ws_assist_change_item($change, $items);
     }
 
     foreach ((array) $items as $item) {
@@ -759,6 +759,7 @@ function ws_change_write_product_new($viewer, $action, $record, $values)
  */
 function ws_assist_rn_tool($changes, $which = 'record')
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_everyday_words.php');
     // A job that only reads changes nothing a check could hold back.
     if (($which === 'checks') && empty($changes)) {
         return null;
@@ -800,7 +801,7 @@ function ws_assist_rn_tool($changes, $which = 'record')
             'answers' => array('type' => 'object', 'additionalProperties' => array('type' => 'string'), 'description' => 'For record_new: field name => answer.'),
             'files'   => array('type' => 'object', 'description' => 'For record_new: upload field name => the id of a file already on the site, not an address or a name, or a picture made in this job (m1) or a photo {source, id}.'),
             'fields'  => array('type' => 'object', 'additionalProperties' => array('type' => 'string'), 'description' => 'For product_new: field => value; name (its Product ID / SKU, a code) is required, product_name is its Product Name, which customers see; images is a JSON list of file names already on the site, the main picture first; zone_ids is a JSON list of shipping zone ids, every zone when left out; options is a JSON list of {"attribute_id": n, "option_id": n}, one per attribute, or a row for each option of an attribute a product can have several of; market_prices is a JSON object of market id: minor units; compare_at_price is the "was" price in minor units; address is the last part of the page address. enabled: true only when the instruction asks for the product on sale: such a proposal always waits for a person.'),
-            'reason'  => array('type' => 'string', 'description' => 'One line on why.'),
+            'reason'  => array('type' => 'string', 'description' => ws_ai_reason_told()),
             'rule'    => array('type' => 'string', 'description' => 'Title of the memory entry whose rule this follows.'),
         ), 'required' => array('type')),
     ));
@@ -1115,7 +1116,7 @@ function ws_assist_rn_diff_html($data, $change, $labels, $where)
         . '<div class="ws-diff-head-side"><span class="pg-pill pg-tone-violet">' . h(lang('New')) . '</span></div></div>';
 
     if (!empty($data['hidden'])) {
-        $body = '<p class="pg-text-2 ws-diff-empty">' . h(lang('You may not read records of this kind, so the values are not shown.')) . '</p>';
+        $body = '<p class="pg-text-2 ws-diff-empty">' . h(lang('You may not read this record, so the values are not shown.')) . '</p>';
     } else {
         $list = '';
 
@@ -1139,7 +1140,7 @@ function ws_assist_rn_diff_html($data, $change, $labels, $where)
 
         foreach (($product || isset($data['pictures']['files'])) ? array() : (array) ($values['files'] ?? array()) as $name => $file) {
             if ((int) ($file['id'] ?? 0) > 0) {
-                $list .= '<tr class="ws-fn-row"><td>' . h((string) $name) . '</td><td>' . h((string) $file['name']) . '</td></tr>';
+                $list .= '<tr class="ws-fn-row"><td>' . h((string) ($labels[$name] ?? $name)) . '</td><td>' . h((string) $file['name']) . '</td></tr>';
             }
         }
 
@@ -1216,11 +1217,12 @@ function ws_assist_rn_diff($data)
     $where = '';
 
     if ((string) $change['record_type'] === 'record_new') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_record_title.php');
         $form = (int) (ws_assist_rn_change_values($change)['form'] ?? 0);
         $where = (string) db_value("SELECT form_name FROM custom_form_pages WHERE page_id = '" . $form . "' LIMIT 1");
 
         foreach ((array) db_items("SELECT name, label FROM form_fields WHERE page_id = '" . $form . "'") as $field) {
-            $labels[(string) $field['name']] = ((string) $field['label'] !== '') ? (string) $field['label'] : (string) $field['name'];
+            $labels[(string) $field['name']] = ws_change_answer_label($field['label'], $field['name']);
         }
     } else {
         foreach ((array) (ws_change_types()['product_new']['fields'] ?? array()) as $name => $field) {

@@ -40,6 +40,9 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_reading.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_drawing.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_live.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_work.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_bulk.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(__DIR__ . '/helpers/function_text.php');
 
@@ -84,10 +87,10 @@ function assistant_windows_load()
 		'ws_assistant_memory_reach'    => 'return array("general" => true, "channel" => null, "person" => 3);',
 		// A flow's job whose box leaves every area open; a tool that is none
 		// of its own goes on to the windows' list.
-		'ws_assist_job'                => 'return array("id" => 4, "actor_id" => 3, "assistant" => "ai");',
-		'ws_assist_job_settings'       => 'return array("areas" => array_fill_keys(array_keys(ws_assist_areas()), "propose"), "tier3" => true);',
+		'ws_assist_job'                => 'return array("id" => 4, "actor_id" => 3, "assistant" => "ai", "channel_id" => 5);',
+		'ws_assist_job_settings'       => 'return array("areas" => array_fill_keys(array_keys(ws_assist_areas()), "propose"), "tier3" => true, "second" => array("assistant" => ""));',
 		'ws_assist_site_settings'      => 'return array("outside" => "all", "ceiling" => "apply", "never" => array());',
-		'ws_assist_gate'               => 'return (func_get_arg(2) === "make") ? "propose" : "read";',
+		'ws_assist_gate'               => '$to = array("make" => "propose", "schedule" => "propose", "create" => "apply"); return $to[func_get_arg(2)] ?? "read";',
 		'ws_assist_tool_run'           => 'return null;',
 		// What a server that draws nothing leaves out: tests/workspace_assist_making_test.php.
 		'ws_assist_making_closed'      => 'return "";',
@@ -108,7 +111,7 @@ function assistant_windows_load()
 		'ws_report_ai_offered', 'ws_canvas_ai_offered', 'ws_page_ai_offered', 'pg_design_ai_tools_allowed', 'ws_flow_ai_offered', 'ws_scheduled_draft_ai_offered',
 		'ws_ai_channel_of_request', 'ws_ai_channel_tools', 'ws_ai_allowance_offered', 'ws_ai_allowance_tools', 'ws_ai_feedback_tools',
 		'ws_ai_own_plans_offered', 'ws_ai_own_plans_tools', 'ws_ai_screen_offered', 'ws_ai_screen_tools', 'ws_ai_request_channel',
-		'ws_assist_job_tools', 'ws_assist_reading_tools', 'ws_assist_reading_kinds', 'ws_assist_making_tools', 'ws_assist_drawing_tools', 'ws_assist_design_tools', 'ws_ai_module_reads_offered', 'ws_ai_reads_offered',
+		'ws_assist_job_tools', 'ws_assist_reading_tools', 'ws_assist_reading_kinds', 'ws_assist_making_tools', 'ws_assist_drawing_tools', 'ws_assist_design_tools', 'ws_assist_live_tools', 'ws_assist_work_tools', 'ws_assist_work_post_applies', 'ws_assist_bulk_tools', 'ws_assist_bulk_kinds', 'ws_ai_module_reads_offered', 'ws_ai_reads_offered',
 		'ws_assistant_window_of', 'ws_voice_message_place', 'ws_ai_draft_reads_told', 'ws_ai_draft_reads_window', 'ws_ai_tool_run', 'ws_canvas_ai_drawing_tools', 'ws_canvas_design3d_tools', 'pg_picture_drawing_3d_tools',
 		'ws_assistant_memory_tools'), array_keys($answers));
 	$code = '';
@@ -154,7 +157,7 @@ function assistant_windows_rows()
 		'channel' => array('channel_id' => 5) + $row,
 		'task'    => array('channel_id' => 5, 'task_id' => 9) + $row,
 		'note'    => array('note_id' => 8) + $row,
-		'job'     => array('assist_job_id' => 4) + $row,
+		'job'     => array('channel_id' => 5, 'assist_job_id' => 4) + $row,
 	);
 }
 

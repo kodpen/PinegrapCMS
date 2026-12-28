@@ -30,13 +30,13 @@ description: The Page Design Studio's Assistant as a whole (start file): the tab
 - Operations: `designer-assistant-apply-answers.md`, `studio-assistant-details.md` (page_details, design_details), `-replace-place.md` (replace_text_many, place_component), `assistant-bind-list.md` (bind_list), `assistant-move-to-variables.md` (move_to_variables); site parts added: `assistant-site-add.md`, `assistant-add-capability.md`; an unreadable answer: `designer-assistant-unreadable-answer.md`.
 - Checks: `studio-assistant-check.md` (server), `studio-assistant-browser-check.md`, `-browser-result.md`; "Fix what is found": `assistant-fix-found.md`.
 - The Console: `designer-console-assistant.md`; pictures: `assistant-draw-picture.md`, `assistant-page-photo.md`; recipes: `assistant-recipes.md`; a site from a description: `site-run-from-assistant.md`.
-- Whole design: `designer-assistant-site-request.md`, `-site-set.md`, `-site-component.md`, over the API `-site-api.md`.
+- Whole design: `designer-assistant-site-request.md`, `-site-set.md`, `-site-component.md`, `-open-design.md`, over the API `-site-api.md`.
 - "Compare" before Apply: `designer-proposal-compare.md`.
 
 ## What was left out?
-- A server browser; a monthly gateway allowance; a folder's files read first.
+- A server browser; a monthly gateway allowance; a folder read first.
 
 ## How is a part added?
 - A tool in `includes/fn/designer_ai_<part>.php`, its line in `designer_ai_work.php`, a start row in `STARTS` (`designer_ai.js`), its memory file here.
 
-Related: designer-assistant-tab.md, studio-assistant-drawing.md
+Related: designer-assistant-tab.md

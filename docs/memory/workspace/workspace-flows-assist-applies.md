@@ -9,7 +9,7 @@ description: Level "Applies" of the assistant box: a job's change written at onc
 - The journal is the `ws_ai_changes` row: `applied_by_kind = 'assist'` (step 11.0.315), the decision posted under the work card says it was applied at once and may be undone on the card for 7 days.
 - A refusal of `ws_change_apply_check()` or a failed write logs `not_applied` with the reason ("Not applied at once, left as a proposal"); a refused change stays pending on the card.
 - `ws_assist_applying()` is on while the job applies: `ws_assist_job_changed()` then logs `decided` but does not settle; the answer settles the job once.
-- A change of the Site keeper's job passes a guard of its own first, and again right before the write: `site-keeper-alone.md`.
+- A Site keeper's change passes a guard of its own: `site-keeper-alone.md`.
 
 ## What does tier 3 do?
 - Gate line six (`ws_assist_gate_answer()`, facts `tier`, `tier3_box`, `tier3_site`): a tier 3 change is `read` unless the box's `tier3` is on, `propose` unless the site's `tier3` is on too, else what the lines before gave.
@@ -20,7 +20,7 @@ description: Level "Applies" of the assistant box: a job's change written at onc
 ## How is it undone?
 - One function for an agent's change and a job's: `ws_agent_change_undo()` (`agent-risk-tiers.md`), open for `ws_agent_undo_kinds()` = app, assist. A job's undo also logs `undone` {change, by} ("The change was undone").
 - The card: an applied change of the job reads "Applied" with "Undo" where `ws_changes_map()` gives `can_undo`; an undone one "Undone" with "Undone by X · time".
-- "Undo this run" (`ws_assist_undo_run()`, panel action `ws_assist_undo_run`): every change the job applied that is still open, newest first (`decided_at DESC, id DESC`), each through `ws_agent_change_undo()`; the answer says how many were undone and how many could not be, each reason once (`ws_assist_undo_run_text()`). Asked first.
+- "Undo this run" (`ws_assist_undo_run()`, panel action `ws_assist_undo_run`): every change the job applied that is still open, newest first, a record's creation last (`workspace-undo-made-record.md`), each through `ws_agent_change_undo()`; the answer says how many were undone and how many could not be, each reason once (`ws_assist_undo_run_text()`). Asked first.
 - `ws_assist_counts()` keeps an undone change apart (`undone`): neither applied nor rejected in the pill and the figures.
 - Offered on the card while `ws_assist_undo_run_count()` > 0, on the job record while `ws_assist_undo_run_offered()` > 0 (record key `undo_run`), with "within 7 days". The run view reads the run again after it.
 

@@ -1,0 +1,59 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Workspace - what the general job does for the Site keeper beside its
+ * duties' wakes, which the scheduled actions' engine makes: its summary at
+ * the report's hour and the mail of the trial week's last day. A site with
+ * no keeper at work pays one small read (pg_site_keeper_works()).
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+/** The row of config_text with the time of the last look, and how often one is made, in seconds. */
+define('WS_SITE_KEEPER_LOOK_ROW', 'ws_site_keeper_look');
+define('WS_SITE_KEEPER_LOOK', 600);
+
+/**
+ * One look, every ten minutes at most: the module is loaded only for it. Of
+ * two jobs at the same moment one looks. Both mails keep for themselves when
+ * they were sent, so a look that comes late misses none.
+ *
+ * @param int $now
+ * @return bool whether it looked
+ */
+function ws_site_keeper_look($now)
+{
+    $last = pg_config_text(WS_SITE_KEEPER_LOOK_ROW);
+
+    // A time ahead of the clock, which was set back since, holds nothing up.
+    if (((int) $last <= (int) $now) && ((int) $last > (int) $now - WS_SITE_KEEPER_LOOK)) {
+        return false;
+    }
+
+    if (!pg_config_text_claim(WS_SITE_KEEPER_LOOK_ROW, $last, (string) (int) $now)) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_permission.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_report.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_summary.php');
+
+    $keeper = ws_site_keeper();
+    $trial_until = ws_keeper_permission($keeper)['trial_until'];
+
+    ws_keeper_trial_mail($keeper, PG_SITE_KEEPER_ID, $trial_until, $now);
+    ws_keeper_summary_send($keeper, PG_SITE_KEEPER_ID, $trial_until, $now);
+
+    return true;
+}

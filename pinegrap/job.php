@@ -2235,6 +2235,21 @@ if (
     pg_job_part_failed($pg_job_thrown);
 }
 
+pg_job_part('site_keeper');
+try {
+// The Site keeper's summary and the mail of its trial week's last day
+// (includes/workspace/site_keeper_look.php), looked at every ten minutes. One
+// small read on a site with no keeper at work.
+require_once(dirname(__FILE__) . '/includes/fn/site_keeper_number.php');
+
+if (pg_site_keeper_works()) {
+    require_once(dirname(__FILE__) . '/includes/workspace/site_keeper_look.php');
+    ws_site_keeper_look(time());
+}
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
+
 pg_job_part('campaign_profile_switch');
 try {
 // E-mail campaign profiles turned into flows (includes/fn/campaign_profile_switch.php):

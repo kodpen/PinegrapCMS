@@ -17,10 +17,10 @@ description: The fourteen areas of the assistant box's Permissions tab by key an
 - `comments` "Comments" (answer, publish, hide): `comment` update. `redirects` "Redirects": `redirect` update (`-upkeep.md`).
 - `files` "Files": `file` update and create.
 - `page_design` "Page design" (layout, sections and look in the visual designer): no change kind. Folder (`-page-design.md`).
-- `makes` "Pictures and designs" (kept in the box's folder): no change kind; Off or Makes (`-made.md`).
+- `makes` "Pictures and designs" (and documents, kept in the box's folder): no change kind; Off or Makes (`-made.md`).
 - `products` "Products and stock": `product`, `stock`, `offer` update; `product_group` update, add, remove; `product_new` create; `variant_set` read only.
 - `review_dates` "Review dates": `review_date`, `record_review_date` update; named "Review date of a page" and "Review date of a record" in every list of kinds (#21044).
-- `workspace` "Workspace" (task, note, calendar event): `task` update, `task_note` and `note` create, `calendar_event` update and create.
+- `workspace` "Workspace" (task, note, calendar event): `task` update and create (`-work.md`), `task_note` and `note` create, `calendar_event` update and create.
 - A deletion only with the box's "Changes that cannot be undone" (`tier3`) on, where the catalogue has one (`-applies.md`).
 
 ## Which level does an area start at?

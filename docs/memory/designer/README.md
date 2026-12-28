@@ -40,16 +40,16 @@ Visual designer, system widgets, data binding, designer forms, member widgets, c
 - `content-proposals-*`: 11 files; start at `content-proposals.md`.
 - `custom-form-*`: 57 files; start at `custom-form-overview.md`.
 - `data-view-*`: 14 files; start at `data-view-overview.md`.
-- `design-template-*`: 332 files; start at `design-template-overview.md`.
+- `design-template-*`: 333 files; start at `design-template-overview.md`.
 - `design-theme-*`: 12 files; start at `design-theme-overview.md`.
 - `design-variables-*`: 10 files; start at `design-variables-overview.md`.
 - `designer-activity-*`: 10 files; start at `designer-activity.md`.
-- `designer-assistant-*`: 13 files; start at `designer-assistant-overview.md`.
+- `designer-assistant-*`: 14 files; start at `designer-assistant-overview.md`.
 - `designer-blocks-*`: 82 files; start at `designer-blocks-overview.md`.
 - `designer-canvas-*`: 32 files; start at `designer-canvas-overview.md`.
 - `designer-cleanup-*`: 6 files; start at `designer-cleanup.md`.
 - `designer-code-*`: 6 files.
-- `designer-compare-*`: 11 files; start at `designer-compare-overview.md`.
+- `designer-compare-*`: 12 files; start at `designer-compare-overview.md`.
 - `designer-content-*`: 7 files.
 - `designer-first-*`: 6 files.
 - `designer-home-*`: 9 files.

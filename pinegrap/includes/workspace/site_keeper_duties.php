@@ -203,7 +203,7 @@ function ws_site_keeper_flows_sorted($rows)
  *
  * @param int $now
  * @return array duties (key => '' or why it has no flow), waiting (key =>
- *               how many of its wakes no start box makes)
+ *               how many of its wakes could not be made)
  */
 function ws_site_keeper_duties_sync($now)
 {
@@ -246,19 +246,21 @@ function ws_site_keeper_duties_sync($now)
     $plan = ws_keeper_permission($keeper)['allowed'];
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allowance.php');
-    $stopped = ws_keeper_stops($keeper['id'])['stops']['paused'];
+    $stops = ws_keeper_stops($keeper['id'])['stops'];
+    $stopped = $stops['paused'];
 
     foreach ((array) ($plan['duties'] ?? array()) as $entry) {
         $key = (string) $entry['key'];
         $duty = ws_keeper_plan_duty($plan, $key);
 
-        // Paused for its failures: it waits for a person (ws_keeper_duty_resume()).
+        // Paused by a person or for its failures: it waits for a person
+        // (ws_keeper_duty_resume()).
         if ($duty && isset($stopped[$key])) {
             if (isset($flows['by_key'][$key])) {
                 ws_flow_pause_write($flows['by_key'][$key], PG_SITE_KEEPER_ID);
             }
 
-            $out['duties'][$key] = lang('This duty failed several times in a row and is paused.');
+            $out['duties'][$key] = isset($stops['by'][$key]) ? lang('A person paused this duty.') : lang('This duty failed several times in a row and is paused.');
             unset($flows['by_key'][$key]);
         } elseif ($duty) {
             $out['duties'][$key] = ws_site_keeper_duty_write($viewer, $duty, $flows['by_key'][$key] ?? null, $now);
@@ -277,6 +279,9 @@ function ws_site_keeper_duties_sync($now)
     foreach ($flows['by_key'] as $flow) {
         ws_flow_bin_write($flow, PG_SITE_KEEPER_ID);
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_wakes.php');
+    $out['waiting'] = ws_site_keeper_wakes_sync($viewer, $plan, $now) + $out['waiting'];
 
     return $out;
 }
@@ -309,6 +314,12 @@ function ws_site_keeper_duty_write($viewer, $duty, $flow, $now)
 
     if (!$graph) {
         return lang('This duty has no time and no event to wake for.');
+    }
+
+    $unread = ws_flow_unread_duty_refusal($graph);
+
+    if ($unread !== '') {
+        return $unread;
     }
 
     // The same duty but for its first day is the same flow.

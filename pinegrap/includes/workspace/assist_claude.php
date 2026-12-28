@@ -302,7 +302,15 @@ function ws_assist_claude_brief($row, $as = null, $rules = false)
     // from earlier runs, and that nobody is there to ask.
     if (ws_keeper_outside_is($job)) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_waiting.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_context.php');
         $kinds = ws_keeper_outside_kinds($kinds, ws_keeper_job_duty($job));
+        $woke = '';
+        ws_keeper_outside_told((int) $row['id'], function ($told) use ($job, &$woke) {
+            $woke = ws_keeper_wake_brief($job, $told);
+
+            return $told;
+        });
+        $brief .= ws_keeper_outside_words($woke);
         $brief .= ws_keeper_waiting_brief(ws_keeper_waiting(), (string) $job['node_id'], ws_keeper_waiting_max(pg_config_text(WS_KEEPER_WAITING_ROW)));
         $handover = $as['handover'] ?? 'ws_assist_claude_handover_text';
         $as['handover'] = function ($parts) use ($handover) {

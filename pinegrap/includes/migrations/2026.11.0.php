@@ -434,6 +434,8 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_report_card_numbers();    // 11.0.445
 	upgrade_2026_11_0_ws_claude_key_before();   // 11.0.446
 	upgrade_2026_11_0_ws_profile_past();        // 11.0.447
+	upgrade_2026_11_0_page_trouble_kinds();     // 11.0.448
+	upgrade_2026_11_0_booking_service_place();  // 11.0.449
 
 }
 
@@ -1823,7 +1825,13 @@ function upgrade_2026_11_0_erp_invoice_recurring_day() {
 
 	}
 
-	install_note('ERP: a repeating invoice started from an invoice dated the 29th, 30th or 31st no longer stays on the 28th, 29th or 30th the first short month cut it to; it goes on to the invoice\'s own day, or the last day of a shorter month. A recurrence whose first date was changed by hand keeps its day: stop it and start it again from the invoice to fix it.');
+	// A row the statement above left on a day the first short month cut it to: its first
+	// date was changed by hand.
+	$cut = (int) db_value("SELECT COUNT(*) FROM erp_invoice_recurrences AS r
+		INNER JOIN erp_invoices AS i ON i.id = r.source_invoice_id
+		WHERE r.status = 'active' AND r.day_of_month IN (28, 29, 30) AND i.issue_date > '0000-00-00' AND DAY(i.issue_date) > r.day_of_month");
+
+	install_note(lang('ERP: a repeating invoice started from an invoice dated the 29th, 30th or 31st no longer stays on the 28th, 29th or 30th the first short month cut it to; it goes on to the invoice\'s own day, or the last day of a shorter month. A recurrence whose first date was changed by hand keeps its day: stop it and start it again from the invoice to fix it.'), ($cut > 0) ? 'do' : 'tell');
 
 }
 
@@ -2103,7 +2111,7 @@ function upgrade_2026_11_0_theme_light_selector_files() {
 
 		if (@file_put_contents($path, $new) === false) {
 
-			install_note('Visual designer: the theme file ' . $name . ' in data/files could not be written, so it still keeps its light colours on a page a theme switcher set to dark. Save the colours as a theme again from the Themes panel.');
+			install_note(lang(array('string' => 'Visual designer: the theme file {var:1} in data/files could not be written, so it still keeps its light colours on a page a theme switcher set to dark. Save the colours as a theme again from the Themes panel.', 'vars' => $name)), 'do');
 
 			continue;
 
@@ -2476,7 +2484,7 @@ function upgrade_2026_11_0_pi_php_removed() {
 
 	} else {
 
-		install_note('The public PHP information page (pi.php) could not be deleted. Delete it by hand or with Clean Up.');
+		install_note(lang('The public PHP information page (pi.php) could not be deleted. Delete it by hand or with Clean Up.'), 'do');
 
 	}
 
@@ -5403,7 +5411,8 @@ function upgrade_2026_11_0_bookings() {
 	// deposit: the amount asked in advance in minor units, 0 none;
 	// deposit_product_id: the product its order line names. own_hours: NULL
 	// while staff members take the service; otherwise nobody does and these are
-	// its weekly hours, in the shape of booking_staff.hours.
+	// its weekly hours, in the shape of booking_staff.hours. place: where its
+	// bookings take place, '' for the organization's address.
 	install_create_table('booking_services', "CREATE TABLE booking_services (
 		id                 INT UNSIGNED NOT NULL AUTO_INCREMENT,
 		name               VARCHAR(100) NOT NULL DEFAULT '',
@@ -5420,6 +5429,7 @@ function upgrade_2026_11_0_bookings() {
 		deposit            INT UNSIGNED NOT NULL DEFAULT 0,
 		deposit_product_id INT UNSIGNED NOT NULL DEFAULT 0,
 		own_hours          TEXT NULL,
+		place              VARCHAR(255) NOT NULL DEFAULT '',
 		PRIMARY KEY (id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
@@ -7996,8 +8006,9 @@ function upgrade_2026_11_0_auto_dialog_daily() {
 // Clicks and scroll depth (11.0.224, includes/fn/page_clicks.php): per page,
 // site day and device a views row, a row per deepest tenth reached, a row
 // per element clicked (its part of the page, link or button, the folded
-// address and label) and, past 200 elements a page and day, one "other"
-// row; each raised by one INSERT ... ON DUPLICATE KEY UPDATE on the sha1 of
+// address and label), past 200 elements a page and day one "other" row, and
+// per element a rage click, a dead click or a form left was counted at a row
+// (includes/fn/page_trouble.php); each raised by one INSERT ... ON DUPLICATE KEY UPDATE on the sha1 of
 // its parts. The parts compare byte by byte (ascii_bin, utf8mb4_bin), the
 // same identity as the key, so two labels differing in case or accent never
 // sum into one. idx_kind_day_page serves the period's page list, which reads
@@ -8010,7 +8021,7 @@ function upgrade_2026_11_0_page_click_daily() {
 		day      DATE NOT NULL,
 		page_id  INT UNSIGNED NOT NULL DEFAULT 0,
 		device   ENUM('desktop','mobile','tablet') NOT NULL DEFAULT 'desktop',
-		kind     ENUM('view','depth','element','other') NOT NULL DEFAULT 'view',
+		kind     ENUM('view','depth','element','other','rage','dead','left') NOT NULL DEFAULT 'view',
 		depth    TINYINT UNSIGNED NOT NULL DEFAULT 0,
 		area     VARCHAR(8) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT '',
 		role     VARCHAR(6) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT '',
@@ -14862,7 +14873,7 @@ function upgrade_2026_11_0_beta_shipping_mail_flow() {
 
 	if ($mark['error'] !== '') {
 
-		install_note(lang('E-mail campaign profiles: they keep sending as profiles, because the data folder cannot be written; make it writable and run the upgrade steps again to turn them into flows.'));
+		install_note(lang('E-mail campaign profiles: they keep sending as profiles, because the data folder cannot be written; make it writable and run the upgrade steps again to turn them into flows.'), 'do');
 
 	} elseif ($mark['marked']) {
 
@@ -16149,5 +16160,59 @@ function upgrade_2026_11_0_ws_profile_past() {
 	}
 
 	install_note(lang('Workspace: an assistant can look in a person\'s earlier conversations when that person asks about something said before. Each person can turn it off in the Assistant column\'s menu.'));
+
+}
+
+// 11.0.448 - page_click_daily.kind takes the three counts of where visitors
+// get stuck (includes/fn/page_trouble.php): rage, dead and left. The table's
+// own step (11.0.224) creates it so; this one is for a database that ran the
+// earlier shape. The values come after the old ones, so no row is rewritten.
+function upgrade_2026_11_0_page_trouble_kinds() {
+
+	// Only a site that counts already may have the earlier text on a page of its own.
+	if (function_exists('pg_page_clicks_switch_on') && pg_page_clicks_switch_on()) {
+
+		install_note(lang('Clicks and scrolling: renew the copy of the privacy text on your site. The text in Features now names rage clicks, dead clicks and forms left after a field was filled.'), 'do');
+
+	}
+
+	$kind = install_column_info('page_click_daily', 'kind');
+
+	if (!is_array($kind)) {
+
+		install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => 'page_click_daily.kind')));
+
+	} elseif (strpos((string) $kind['Type'], "'left'") !== false) {
+
+		install_skipped(lang(array('string' => '{var:1} already exists', 'vars' => 'page_click_daily.kind left')));
+
+	} else {
+
+		install_modify_column('page_click_daily', 'kind', "ENUM('view','depth','element','other','rage','dead','left') NOT NULL DEFAULT 'view'");
+
+	}
+
+	install_note(lang('Clicks and scrolling: where it is switched on, the site now also counts rage clicks, dead clicks and forms left after a field was filled. The privacy text in Features says so; a copy of it on your site has to be renewed.'));
+
+}
+
+// 11.0.449 - booking_services.place: where a service's bookings take place,
+// for a business with more than one address (pg_booking_place(),
+// includes/fn/booking_messages.php). Empty names the organization's address,
+// as every booking did before. The table's own step (11.0.157) creates it so;
+// this one is for a database that ran the earlier shape.
+function upgrade_2026_11_0_booking_service_place() {
+
+	if (!install_table_exists('booking_services')) {
+
+		install_skipped(lang(array('string' => 'table {var:1} does not exist, skipped', 'vars' => 'booking_services')));
+
+		return;
+
+	}
+
+	install_add_column('booking_services', 'place', "VARCHAR(255) NOT NULL DEFAULT ''");
+
+	install_note(lang('Bookings: a service can be given its own place in Settings, Bookings. Its bookings name it in the e-mails, on the booking page and in the calendar file; a service without one names the organization address, as before.'));
 
 }

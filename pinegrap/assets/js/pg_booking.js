@@ -10,7 +10,9 @@
  * A service with a deposit answers the details with its payment, drawn in
  * the details step in place of the form; paying posts that form to
  * booking_slots.php, which ends on this page again with the
- * #pg-booking-payment fragment, and the widget asks how the payment went.
+ * #pg-booking-payment fragment, and the widget asks how the payment went. A
+ * mark in the browser's storage makes it ask on a plain opening too, while
+ * the time of an unpaid deposit is held.
  * A field a design adds to the details form (ownAnswers()) goes with them and
  * is kept in the booking's notes.
  * The widget's parts are found by the attributes their
@@ -27,6 +29,7 @@
 
     var STEPS = ['step_service', 'step_staff', 'step_when', 'step_details', 'step_done'];
     var FIELDS = ['name', 'email', 'phone', 'notes', 'consent'];
+    var WAITING = 'pg_booking_payment';
 
     function pad(n) {
         return (n < 10 ? '0' : '') + n;
@@ -80,6 +83,33 @@
             return JSON.parse(root.getAttribute('data-pg-booking')) || null;
         } catch (e) {
             return null;
+        }
+    }
+
+    // The payment this browser waits with (service, staff, start, until in
+    // milliseconds), or null: the page is the same for everyone and cannot
+    // know. A mark whose time ran out is taken away.
+    function waiting() {
+        try {
+            var kept = window.localStorage.getItem(WAITING), mark = kept ? JSON.parse(kept) : null;
+            if (mark && mark.until > Date.now()) {
+                return mark;
+            }
+            if (kept) {
+                window.localStorage.removeItem(WAITING);
+            }
+        } catch (e) {
+            // No storage, or not a mark: nothing waits.
+        }
+        return null;
+    }
+
+    // Takes the mark away; with held, only when it is that time's: another tab
+    // may wait with a payment of its own.
+    function endWaiting(held) {
+        var mark = waiting();
+        if (mark && (!held || (mark.service === held.service && mark.staff === held.staff && mark.start === held.start))) {
+            window.localStorage.removeItem(WAITING);
         }
     }
 
@@ -205,19 +235,27 @@
         }
         this.request++;
         this.dropHold();
-        if (path.pop() === 'step_details') {
+        var left = path.pop();
+        if (left === 'step_details') {
             this.unpay();
             this.release(this.state.held);
             this.state.held = null;
         }
         this.say('');
         this.show(path[path.length - 1]);
+        // The list was read before the time was held: one given back since
+        // (the hold this one replaced) is free again.
+        if (left === 'step_details' && this.state.day && path[path.length - 1] === 'step_when') {
+            this.loadMonth(this.state.month, true);
+            this.pickDay(this.state.day);
+        }
     };
 
     // Gives a time back. The request names it: the session keeps the last hold
     // only, and another tab may have taken a different time since.
     Widget.prototype.release = function (held) {
         if (held) {
+            endWaiting(held);
             this.post({ action: 'release', service: held.service, staff: held.staff, start: held.start }).then(null, function () {});
         }
     };
@@ -442,6 +480,8 @@
         if (!keepsCookies()) {
             body.cookies = false;
         }
+        // A new hold gives back the one before, with its payment.
+        endWaiting();
         this.post(body).then(function (answer) {
             if (!ended()) {
                 return;
@@ -608,6 +648,7 @@
             answer = answer || {};
             if (answer.ok && answer.status === 'pay') {
                 self.mark({});
+                self.wait();
                 self.pay((answer.pay && answer.pay.html) || '');
                 return;
             }
@@ -650,8 +691,9 @@
 
     // The deposit's payment in the details step, in place of the form. Its
     // scripts (the card service's and the site's card box) are loaded in
-    // order; innerHTML alone would not run them.
-    Widget.prototype.pay = function (html) {
+    // order; innerHTML alone would not run them. still leaves the focus where
+    // it is.
+    Widget.prototype.pay = function (html, still) {
         var form = this.part('form'), step = this.part('step_details');
         if (!step) {
             return;
@@ -690,8 +732,22 @@
         }
         this.say('');
         var first = box.querySelector('input:not([type="hidden"]), button');
-        if (first) {
+        if (first && !still) {
             first.focus();
+        }
+    };
+
+    // Marks the browser: the payment of the held time is open for the minutes
+    // of a hold, which the details and every Pay begin anew.
+    Widget.prototype.wait = function () {
+        var held = this.state.held, minutes = +this.s.hold || 0;
+        if (!held || !minutes) {
+            return;
+        }
+        try {
+            window.localStorage.setItem(WAITING, JSON.stringify({ service: held.service, staff: held.staff, start: held.start, until: Date.now() + minutes * 60000 }));
+        } catch (e) {
+            // No storage: the payment opens again only from the way back.
         }
     };
 
@@ -708,13 +764,27 @@
     // Back on the page after paying: the payment still open (refused, or
     // paid elsewhere and not yet confirmed), the booking made, the time lost, or
     // a payment refused because another tab picked a different time since.
-    Widget.prototype.resume = function () {
+    // plain: the page was opened at its own address with a payment waiting.
+    // The visitor did not ask for it, so the focus and the page stay where they
+    // are, and a time picked before the answer comes wins.
+    Widget.prototype.resume = function (plain) {
         var self = this;
-        this.post({ action: 'payment' }).then(function (answer) {
+        this.post(plain ? { action: 'payment', waiting: true } : { action: 'payment' }).then(function (answer) {
             answer = answer || {};
+            if (plain && (self.holding || self.state.held)) {
+                return;
+            }
+            if (answer.state === 'done' || answer.state === 'expired' || answer.state === 'none') {
+                endWaiting();
+            }
+            if (plain && (answer.state === 'open' || answer.state === 'done')) {
+                // The days and times asked for meanwhile say nothing over it.
+                self.request++;
+                self.monthRequest++;
+            }
             // A payment still open stays in the address: it may ask for the
             // page to be loaded again, which then asks for its state again.
-            if (answer.state && answer.state !== 'open' && window.history && window.history.replaceState) {
+            if (!plain && answer.state && answer.state !== 'open' && window.history && window.history.replaceState) {
                 window.history.replaceState(null, '', window.location.pathname + window.location.search);
             }
             if (answer.state === 'open') {
@@ -726,18 +796,20 @@
                     summary.textContent = when;
                     summary.hidden = when === '';
                 }
-                self.show('step_details');
-                self.pay((answer.pay && answer.pay.html) || '');
+                self.show('step_details', !plain);
+                self.pay((answer.pay && answer.pay.html) || '', plain);
             } else if (answer.state === 'done') {
                 self.state.path = ['step_done'];
-                self.show('step_done');
+                self.show('step_done', !plain);
                 self.say((answer.message || '') + (answer.when ? ' ' + self.dayLabel(answer.when.day) + ' ' + answer.when.label : ''));
                 self.close(answer);
             } else if (answer.state === 'expired' || answer.state === 'other_window') {
-                self.tell(answer.message || self.w.taken);
+                self[plain ? 'say' : 'tell'](answer.message || self.w.taken);
             }
         }, function () {
-            self.say(self.w.failed);
+            if (!plain) {
+                self.say(self.w.failed);
+            }
         });
     };
 
@@ -749,15 +821,19 @@
         }
         this.show('step_service', false);
         this.about();
-        if (window.location.hash === '#pg-booking-payment' && !document.querySelector('[data-pg-booking-resumed]')) {
+        var back = window.location.hash === '#pg-booking-payment', mark = back ? null : waiting();
+        // On a plain opening only the widget that offers the service asks.
+        if ((back || (mark && this.s.staff && this.s.staff[String(mark.service)])) && !document.querySelector('[data-pg-booking-resumed]')) {
             this.root.setAttribute('data-pg-booking-resumed', '');
-            this.resume();
+            this.resume(!back);
         }
         this.root.addEventListener('submit', function (event) {
             var form = self.part('form');
             if (form && event.target === form) {
                 event.preventDefault();
                 self.confirm();
+            } else if (event.target && event.target.hasAttribute && event.target.hasAttribute('data-pg-booking-pay')) {
+                self.wait();
             }
         });
         this.root.addEventListener('click', function (event) {

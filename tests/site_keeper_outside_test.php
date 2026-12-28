@@ -181,7 +181,97 @@ function test_site_keeper_outside_every_call_asks_first()
 	$before('ws_assist_api_changes_propose', 'ws_keeper_outside_call(', 'ws_changes_input(');
 	$before('ws_assist_api_changes_propose', 'ws_keeper_rows_kept(', 'ws_changes_store(');
 	$before('ws_assist_api_gate', 'ws_keeper_outside_call(', 'ws_assist_api_as_person(');
-	$before('ws_keeper_outside_call', 'ws_keeper_outside_stop(', 'ws_keeper_call_refused(');
+	$before('ws_keeper_outside_call', 'ws_keeper_outside_stop(', 'ws_keeper_call_over(');
+	$before('ws_keeper_outside_call', 'ws_keeper_call_over(', 'ws_keeper_outside_calling(');
+	$before('ws_keeper_outside_call', 'ws_keeper_outside_calling(', 'ws_keeper_call_refused(');
+	$before('ws_assist_agent_api_answer', 'ws_keeper_words_said(', 'ws_assist_claude_answer($row');
+	$before('api_send', 'ws_keeper_outside_heard(', '$hook = api_send_hook()');
+}
+
+/**
+ * ws_keeper_outside_heard() as it stands in the source: what one call of a
+ * run leaves, as job, opened and what the run was told by.
+ */
+function site_keeper_outside_test_heard($name, $args, $status, $body)
+{
+	if (!class_exists('PgKeeperHeardTest\S', false)) {
+		eval('namespace PgKeeperHeardTest; class S { public static $did = array(); } ' . preg_replace('/^\s*require_once\([^\n]*\n/m', '', pg_test_function_source('ws_keeper_outside_heard')) . '
+			function ws_keeper_outside_calling($set = null) { return \ws_keeper_outside_calling($set); }
+			function ws_keeper_opened_by($name, $args, $result, $seen) { return \ws_keeper_opened_by($name, $args, $result, $seen); }
+			function ws_keeper_call_kept($job, $opened) { S::$did[] = array("kept", $job, $opened); }
+			function ws_site_keeper_viewer() { return array(); }
+			function ws_assist_record_ref($viewer, $type, $id) { return array("label" => "Order #100234"); }
+			function ws_keeper_outside_told($request, $change) { S::$did[] = array("told", $request, $change(array())); }
+			function ws_keeper_told_by($told, $name, $args, $result, $opened) { return $result; }');
+	}
+
+	\PgKeeperHeardTest\S::$did = array();
+	ws_keeper_outside_calling(array('job' => 9, 'request' => 5, 'name' => $name, 'args' => $args));
+	\PgKeeperHeardTest\ws_keeper_outside_heard($status, $body);
+	// A second answer of the same request of PHP is no second call.
+	\PgKeeperHeardTest\ws_keeper_outside_heard($status, $body);
+
+	return \PgKeeperHeardTest\S::$did;
+}
+
+// Each call of an agent counts once, whatever it is answered, and only a
+// record read by its id is opened: the run's ceilings and the checks of what
+// it writes stand on this.
+function test_site_keeper_outside_each_call_is_counted_with_what_it_opened()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_context.php');
+	$order = array('type' => 'order', 'id' => 7);
+
+	pg_assert_same(array(array('kept', 9, array('order:7')), array('told', 5, array('name' => 'Order #100234', 'total' => 5000))), site_keeper_outside_test_heard('read_record', $order, 200, array('total' => 5000)));
+	pg_assert_same(array(array('kept', 9, array())), site_keeper_outside_test_heard('read_record', $order, 404, array('error' => array('code' => 'not_found'))), 'refused or gone: counted, nothing opened');
+	pg_assert_same(array('kept', 9, array()), site_keeper_outside_test_heard('search_records', array('type' => 'order'), 200, array('data' => array(array('id' => 7))))[0], 'a list opens none');
+	pg_assert_same(array(array('kept', 9, array())), site_keeper_outside_test_heard('propose_change', $order, 201, array('changes' => array())), 'what it wrote is no reading');
+
+	ws_keeper_outside_calling(array());
+	\PgKeeperHeardTest\S::$did = array();
+	\PgKeeperHeardTest\ws_keeper_outside_heard(200, array());
+	pg_assert_same(array(), \PgKeeperHeardTest\S::$did, 'no call of a run');
+}
+
+// The site writes 599.95 as 59995 to an application: the run read the amount a
+// visitor sees, and never the number a hundred times as large.
+function test_site_keeper_outside_an_amount_is_read_as_a_visitor_sees_it()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_proof.php');
+	ws_keeper_outside_calling(array('job' => 9, 'request' => 5, 'name' => 'read_record', 'args' => array()));
+	ws_keeper_outside_money(true);
+
+	foreach (array(59995, 700, 0) as $minor) {
+		pg_assert_same($minor, api_money($minor));
+	}
+
+	$told = ws_keeper_told_by(array(), 'read_record', array('type' => 'product', 'id' => 35),
+		ws_keeper_outside_moneyed(array('price' => 59995, 'stock' => 700, 'lines' => array(array('total' => 700)), 'tax' => 0), ws_keeper_outside_money(true)), array('product:35'));
+	$unread = function ($text) use ($told) {
+		return ws_keeper_change_unread(array('id' => 9), $told, array('product:35'), array('type' => 'product', 'action' => 'update', 'id' => 35, 'fields' => array('meta_description' => $text)))['about'] ?? '';
+	};
+
+	pg_assert_same(array('', '', 'amount', ''), array($unread('599,95 TL'), $unread('$599.95'), $unread('59995 TL'), $unread('7 TL')));
+	pg_assert_true(isset($told['figures']['k700']), 'a count of the same number stays read');
+	pg_assert_same(array(), ws_keeper_outside_money(true), 'taken once');
+
+	ws_keeper_outside_calling(array());
+	api_money(59995);
+	pg_assert_same(array(), ws_keeper_outside_money(true), 'no call of a run');
+}
+
+function test_site_keeper_outside_a_sentence_names_no_tool_an_agent_lacks()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_notebook.php');
+	$settings = ws_keeper_context_settings('');
+	$said = ws_keeper_outside_words(ws_keeper_wake_said(array('note' => '', 'page' => 'A line.', 'common' => '', 'size' => ws_keeper_size_words(40)), '', '', '', array(), $settings));
+	pg_assert_true(strpos($said, 'A line.') !== false, 'its page is given');
+
+	foreach (array('keeper_note', 'read_record', 'read_site', 'tool call', 'the tools') as $word) {
+		pg_assert_false(strpos($said, $word), $word);
+	}
+
+	pg_assert_contains((string) $settings['records'] . ' records and ' . $settings['calls'] . ' calls', $said);
 }
 
 function test_site_keeper_outside_the_hand_over_names_the_duty()

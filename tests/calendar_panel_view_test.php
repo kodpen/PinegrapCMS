@@ -4,8 +4,8 @@
  *
  * Tests for the panel's calendar view (get_calendar() in
  * includes/fn/calendar.php with a user): the reservation dot, removed
- * repeating instances, the weekly day cards and the picker row, while the
- * site's output stays as it was.
+ * repeating instances, the weekly day cards and the picker row; the site's
+ * dot in words and the line that explains it.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -20,10 +20,33 @@ if (!defined('PG_TEST_RUNNER')) {
 require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_month.php');
 
-function test_calendar_availability_icon_site_keeps_its_dot()
+function test_calendar_availability_icon_site_says_it_in_words()
 {
-	pg_assert_same('<span style="color: green; font-weight: bold; font-size: 130%; margin-right: .25em">&#9679;</span>', pg_calendar_availability_icon(true, false));
-	pg_assert_same('<span style="color: lightgrey; font-weight: bold; font-size: 130%; margin-right: .25em">&#9679;</span>', pg_calendar_availability_icon(false, false));
+	$open = pg_calendar_availability_icon(true, false);
+	$closed = pg_calendar_availability_icon(false, false);
+
+	pg_assert_contains('>' . h(lang('Reservations open')) . ': </span>', $open);
+	pg_assert_contains('>' . h(lang('Reservations closed')) . ': </span>', $closed);
+	pg_assert_contains('aria-hidden="true">&#9679;</span>', $open, 'the filled dot');
+	pg_assert_contains('aria-hidden="true">&#9675;</span>', $closed, 'the hollow one: told apart without the colour');
+	pg_assert_contains('position: relative', $open, 'the hidden words stay inside a calendar that scrolls');
+	pg_assert_false(strpos($open . $closed, 'visually-hidden'), 'a site\'s theme need not know the class');
+}
+
+function test_calendar_availability_legend_names_the_dots_drawn()
+{
+	$open = pg_calendar_availability_icon(true, false);
+	$closed = pg_calendar_availability_icon(false, false);
+
+	pg_assert_same('', pg_calendar_availability_legend(array()));
+	pg_assert_same('', pg_calendar_availability_legend(array('')), 'an event without reservations');
+
+	$one = pg_calendar_availability_legend(array('', $open, $open));
+	pg_assert_same(1, substr_count($one, h(lang('Reservations open'))));
+	pg_assert_same(0, substr_count($one, h(lang('Reservations closed'))));
+
+	$both = pg_calendar_availability_legend(array($closed, $open));
+	pg_assert_true(strpos($both, h(lang('Reservations open'))) < strpos($both, h(lang('Reservations closed'))), 'in one order');
 }
 
 function test_calendar_availability_icon_panel_names_what_it_means()

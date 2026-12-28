@@ -37,7 +37,9 @@ function ws_keeper_setup_html($viewer, $keeper, $step, $question = null, $said =
     $plan = $permission['proposed']['plan'] ?? $permission['allowed'];
 
     if ($step === 3) {
-        return ws_keeper_setup_frame_html(3, ws_keeper_setup_plan_html($plan));
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allow.php');
+
+        return ws_keeper_setup_frame_html(3, ws_keeper_allow_html($viewer, $keeper));
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_ready.php');
@@ -48,8 +50,12 @@ function ws_keeper_setup_html($viewer, $keeper, $step, $question = null, $said =
     $assistants = ws_keeper_setup_assistants($viewer);
     $duties = array();
 
+    // One that is allowed is taken away on the list of duties, at once; left
+    // out here it would stay allowed.
+    $kept = $permission['allowed'] ? array_column($permission['allowed']['duties'], 'key') : array();
+
     foreach ($plan ? $plan['duties'] : array() as $duty) {
-        $duties[] = array('key' => $duty['key'], 'ready' => $duty['ready'], 'text' => $duty['text']);
+        $duties[] = array('key' => $duty['key'], 'ready' => $duty['ready'], 'text' => $duty['text'], 'kept' => in_array($duty['key'], $kept, true));
     }
 
     // Asked of an agent and not answered yet, or not with a plan.
@@ -273,14 +279,14 @@ function ws_keeper_setup_duties_html($ready, $duties, $quiet, $said = '')
             . '<div><button type="button" class="pg-button pg-button-quiet pg-button-sm" data-ws-keeper-own><i class="bi bi-plus-lg" aria-hidden="true"></i>' . h(lang('Write a duty of your own')) . '</button></div>'
             . pg_sub_fold(lang('Quiet hours'), $quiet ? $quiet['start'] . ' – ' . $quiet['end'] : lang('None'),
                 '<div class="ws-keeper-times">' . $time('quiet-start', lang('Start time'), $quiet['start'] ?? '') . $time('quiet-end', lang('End time'), $quiet['end'] ?? '') . '</div>'
-                . '<p class="pg-field-help mb-0">' . h(lang('In these hours it publishes nothing and writes to no customer. It still tells you at once when something is wrong. Leave both empty for none.')) . '</p>'),
+                . '<p class="pg-field-help mb-0">' . h(lang('In these hours it puts nothing new online and writes to no customer; a text on a page that is online already may still change. It still tells you at once when something is wrong. Leave both empty for none.')) . '</p>'),
         '<button type="button" class="pg-button pg-button-ghost" data-ws-keeper-go="1"><i class="bi bi-arrow-left" aria-hidden="true"></i>' . h(lang('Back')) . '</button><button type="button" class="pg-button pg-button-fill" data-ws-keeper-ask data-working="' . h(lang('The assistant is working out what it needs for these duties. This can take a minute.')) . '" data-empty="' . h(lang('Write what the site keeper should do.')) . '" data-lost="' . h(lang('The connection was lost. Try again.')) . '">' . h(lang('Continue')) . '<i class="bi bi-arrow-right" aria-hidden="true"></i></button>');
 }
 
 /**
  * A duty's box. Pure but for lang().
  *
- * @param array  $duty  key, ready, text
+ * @param array  $duty  key, ready, text, kept (it is allowed already)
  * @param string $label the ready duty's name, '' for one of the person's own
  * @param string $at    what makes its ids its own
  * @return string HTML
@@ -289,37 +295,8 @@ function ws_keeper_setup_duty_html($duty, $label, $at)
 {
     $id = 'ws-keeper-duty-' . $at;
 
-    return '<div class="ws-keeper-duty" data-ws-keeper-duty data-key="' . h($duty['key']) . '" data-ready="' . h($duty['ready']) . '">'
+    return '<div class="ws-keeper-duty" data-ws-keeper-duty data-key="' . h($duty['key']) . '" data-ready="' . h($duty['ready']) . '"' . (empty($duty['kept']) ? '' : ' data-kept') . '>'
         . '<div class="ws-keeper-duty-head"><label class="pg-field-label" for="' . h($id) . '">' . h(($label !== '') ? $label : lang('A duty of your own')) . '</label>'
-        . '<button type="button" class="pg-icon-button pg-icon-button-sm" data-ws-keeper-remove aria-label="' . h(lang('Remove this duty')) . '" title="' . h(lang('Remove this duty')) . '"><i class="bi bi-trash" aria-hidden="true"></i></button></div>'
+        . (!empty($duty['kept']) ? '<span class="pg-text-meta">' . h(lang('Remove it in the list of duties')) . '</span></div>' : '<button type="button" class="pg-icon-button pg-icon-button-sm" data-ws-keeper-remove aria-label="' . h(lang('Remove this duty')) . '" title="' . h(lang('Remove this duty')) . '"><i class="bi bi-trash" aria-hidden="true"></i></button></div>')
         . '<textarea class="pg-input" id="' . h($id) . '" rows="3" maxlength="' . WS_KEEPER_DUTY_TEXT_MAX . '" placeholder="' . h(lang('For example: every morning, look at the new orders and tell me about the unpaid ones.')) . '">' . h($duty['text']) . '</textarea></div>';
-}
-
-/**
- * The step "Permission" while it only tells the plan the site keeps: what
- * each duty does, or why it cannot be done.
- *
- * @param array $plan ws_keeper_plan()
- * @return string HTML
- */
-function ws_keeper_setup_plan_html($plan)
-{
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan_difference.php');
-
-    $rows = '';
-
-    foreach ($plan['duties'] as $duty) {
-        $lines = $duty['can'] ? array($duty['does']) : array_merge($duty['cannot'], array_map('ws_keeper_note_text', $duty['notes']));
-        $rows .= '<div class="pg-value-row"><span class="pg-value-row-text"><span class="pg-value-row-name">' . h(($duty['name'] !== '') ? $duty['name'] : $duty['text']) . '</span>';
-
-        foreach (array_filter($lines, 'strlen') as $line) {
-            $rows .= '<span class="pg-value-row-line">' . h($line) . '</span>';
-        }
-
-        $rows .= '</span>' . ($duty['can'] ? '' : '<span class="pg-pill pg-tone-amber">' . h(lang('Cannot be done')) . '</span>') . '</div>';
-    }
-
-    return ws_keeper_setup_card_html(lang('The plan is ready'), lang('This is how the assistant understood the duties. Nothing is allowed yet and nothing runs.'),
-        '<div class="pg-card-inner">' . $rows . '</div>',
-        '<a class="pg-button pg-button-ghost" href="site_keeper.php?step=2"><i class="bi bi-arrow-left" aria-hidden="true"></i>' . h(lang('Back')) . '</a>');
 }

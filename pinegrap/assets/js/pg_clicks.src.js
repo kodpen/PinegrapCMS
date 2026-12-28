@@ -16,6 +16,16 @@
  * counts once a page view; nothing typed is read, no position is kept, and
  * the panel bar and the cookie notice are left out.
  *
+ * Beside them, where a visitor got stuck (includes/fn/page_trouble.php): a
+ * rage click (three clicks on one element within a second), a dead click (on
+ * something that is no link, button or field and that changed nothing within
+ * a second) and a form left after a field was filled, by the field's label;
+ * of what was typed only whether it is empty is asked, and it never leaves
+ * the page. A heading's or a text's words are taken only where the page
+ * allows it (data-w, pg_page_trouble_words()). They travel as the part "ct".
+ * A form left is known only as the page goes, so when the clicks were sent
+ * before that (a look at another tab) it goes in a request of its own.
+ *
  * The deepest tenth of the page's height the bottom of the window reached
  * (0 to 10) is kept as the visitor scrolls, measured from the page's load
  * on (before it the pictures have no height yet) and when it is sent. One request a page view, when
@@ -277,7 +287,57 @@
         return Math.max(0, Math.min(10, Math.floor((scrolled + windowHeight) / pageHeight * 10)));
     }
 
-    var api = { foldUrl: foldUrl, foldLabel: foldLabel, name: name, tenth: tenth, take: function () { return null; } };
+    // Whether a text looks like a link: a pointer or an underline.
+    function linkish(el) {
+        var style = root.getComputedStyle ? root.getComputedStyle(el) : {};
+
+        return (style.cursor === 'pointer') || /underline/.test(style.textDecorationLine);
+    }
+
+    // Something that is no link or button, by the same four parts: a picture
+    // (its address and alt), a heading, or a text that stands in the element
+    // itself. Its words only where the page allows them, and a plain text's
+    // only when it looks like a link; without them both count by their page
+    // part. Null for an empty place.
+    function still(el, siteHost, words) {
+        if (leftOut(el)) {
+            return null;
+        }
+
+        if (tagOf(el) === 'img') {
+            var parts = [areaOf(el), 'image', foldUrl(String(el.src || ''), siteHost), foldLabel(attr(el, 'alt'))];
+
+            return (parts[2] || parts[3]) ? parts : null;
+        }
+
+        var heading = el.closest('h1,h2,h3,h4,h5,h6');
+
+        if (heading) {
+            return [areaOf(el), 'title', '', words ? foldLabel(labelOf(heading)) : ''];
+        }
+
+        for (var i = 0, nodes = el.childNodes || []; i < nodes.length; i++) {
+            if ((nodes[i].nodeType === 3) && /\S/.test(nodes[i].nodeValue)) {
+                return [areaOf(el), 'text', '', (words && linkish(el)) ? foldLabel(labelOf(el)) : ''];
+            }
+        }
+
+        return null;
+    }
+
+    // A form's field by its form's address and its own label, else what it
+    // is called on the page. A label that holds a list or a text area is
+    // passed over: its text would hold their content.
+    function fieldName(el, siteHost) {
+        var label = el.labels && el.labels[0];
+        var text = (label && !label.querySelector('select,textarea')) ? labelOf(label) : '';
+
+        text = foldLabel(text) || foldLabel(attr(el, 'aria-label')) || foldLabel(attr(el, 'placeholder')) || foldLabel(attr(el, 'name'));
+
+        return text ? [areaOf(el), 'field', foldUrl(String(attr(el.form, 'action') && el.form.action || ''), siteHost), text] : null;
+    }
+
+    var api = { foldUrl: foldUrl, foldLabel: foldLabel, name: name, still: still, fieldName: fieldName, tenth: tenth, take: function () { return null; } };
 
     root.pgClicks = api;
 
@@ -291,6 +351,7 @@
     var endpoint = script.getAttribute('data-u') || '';
     var page = script.getAttribute('data-p') || '';
     var signature = script.getAttribute('data-s') || '';
+    var words = !!script.getAttribute('data-w');
 
     if (!endpoint || !page || !signature) {
         return;
@@ -301,6 +362,7 @@
     var seen = {};
     var deepest = 0;
     var sent = false;
+    var leaving = false;
     // The script runs deferred, before the pictures have loaded: the page is
     // shorter then and the window's bottom seems further down it than it
     // is. Until the load only the measure taken when the figures are sent
@@ -321,7 +383,265 @@
         }
     }
 
+    // ── Where the visitor got stuck ──
+
+    // Milliseconds: three clicks within it are a rage click, and a click
+    // that changed nothing within it was dead.
+    var MOMENT = 1000;
+    // What does something of its own when clicked, or says that it does.
+    var WORKS = 'a[href],area,button,input,select,textarea,option,label,summary,audio,video,canvas,iframe,object,embed,'
+        + '[onclick],[contenteditable],[tabindex="0"],[draggable="true"],[data-bs-toggle],[data-bs-target],'
+        + '[role="button"],[role="link"],[role="tab"],[role^="menuitem"],[role="option"],[role="switch"],[role="checkbox"],[role="radio"],[role="slider"],[role="treeitem"],'
+        + '.leaflet-container,.gm-style';
+    // Clicked often in a moment for its own sake: a field and the plus and
+    // minus beside it, a player, a drawing, a slider's arrows.
+    var OFTEN = 'input:not([type="submit"]):not([type="button"]):not([type="image"]),select,textarea,label,summary,audio,video,canvas,[contenteditable],[data-bs-slide],.pg-qty-stepper,.leaflet-container,.gm-style';
+    var stuck = { r: [], x: [], f: [] };
+    var known = {};
+    var run = { el: null, at: [] };
+    var watching = false;
+    // When the page last scrolled or a field was last left: a click at that
+    // moment ends the scroll or leaves the field.
+    var moved = 0;
+    var forms = [];
+    var formsSent = false;
+
+    function note(list, parts) {
+        var key = parts ? list + parts.join('\n') : '';
+
+        if (parts && !has(known, key) && (stuck.r.length + stuck.x.length + stuck.f.length < MOST)) {
+            known[key] = true;
+            stuck[list].push(parts);
+        }
+    }
+
+    // Whether the page's own script listens for a click here: a handler set
+    // on the element or a part it is in, or with jQuery, also one handed
+    // down from the document. One added with addEventListener() is not to be
+    // seen; what it changes is.
+    function handled(el) {
+        var jq = root.jQuery || root.software_$;
+
+        for (var node = el; node; node = node.parentNode) {
+            var outer = (node === doc) || (node === doc.body) || (node === doc.documentElement);
+            var kept = (jq && jq._data) ? jq._data(node, 'events') : null;
+            var list = (kept && kept.click) || [];
+
+            if (node.onclick && !outer) {
+                return true;
+            }
+
+            for (var i = 0; i < list.length; i++) {
+                if (list[i].selector ? jq(el).closest(list[i].selector).length : !outer) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    // The link or button under an empty layer that took the click. An open
+    // window and the page's head stand over the page on purpose.
+    function under(el, event) {
+        var stack = (doc.elementsFromPoint && !el.closest('dialog,[role="dialog"],[aria-modal]') && !/header|nav/.test(areaOf(el)))
+            ? doc.elementsFromPoint(event.clientX, event.clientY) : [];
+
+        for (var i = 0; i < stack.length; i++) {
+            if (targetOf(stack[i])) {
+                return name(stack[i], host);
+            }
+        }
+
+        return null;
+    }
+
+    // With a mouse the second click in a row selects a word and the third the
+    // paragraph. `picked` is what such a click selected ('' after a first
+    // click or a drag); `stood`, whether something was selected before the
+    // first; `press`, where the button went down.
+    var picked = '';
+    var stood = false;
+    var press = [0, 0];
+
+    function selected() {
+        return root.getSelection ? String(root.getSelection()) : '';
+    }
+
+    // Selected by dragging or from the keyboard, not by clicks in a row.
+    function chosen() {
+        var text = selected();
+
+        return (text !== '') && (text !== picked);
+    }
+
+    function rage(el, target, event, now) {
+        var one = target || el;
+
+        run.at = ((run.el === one) ? run.at : []).filter(function (at) {
+            return now - at <= MOMENT;
+        }).concat(now);
+        run.el = one;
+
+        // Three clicks on a plain text may be a person who copies it.
+        if ((run.at.length >= 3) && !el.closest(OFTEN) && (target || !selected()
+            || (!stood && !chosen() && (linkish(el) || linkish(el.closest('h1,h2,h3,h4,h5,h6') || el))))) {
+            note('r', target ? name(el, host) : (still(el, host, words) || under(el, event)));
+        }
+    }
+
+    function dead(el, event, now) {
+        // A click that selected a text or let one go did something; a tap
+        // lets go only after it.
+        if (picked || (stood && (event.pointerType !== 'touch')) || watching || !root.MutationObserver || (now - moved < 300) || el.closest(WORKS) || handled(el)) {
+            return;
+        }
+
+        // An element of the page's own making can draw where nothing shows.
+        for (var node = el; node; node = node.parentElement) {
+            if (tagOf(node).indexOf('-') > 0) {
+                return;
+            }
+        }
+
+        var parts = still(el, host, words) || under(el, event);
+
+        if (!parts) {
+            return;
+        }
+
+        var answered = false;
+        // A value written again as it was is no change: a menu's script may
+        // write its closed state at every click.
+        var observer = new root.MutationObserver(function (records) {
+            answered = answered || records.some(function (record) {
+                return (record.type !== 'attributes') || (record.oldValue !== record.target.getAttribute(record.attributeName));
+            });
+        });
+
+        watching = true;
+        observer.observe(doc.documentElement, { subtree: true, childList: true, attributes: true, attributeOldValue: true, characterData: true });
+
+        root.setTimeout(function () {
+            watching = false;
+            observer.disconnect();
+
+            if (!sent && !answered && !event.defaultPrevented && (moved < now) && !chosen()) {
+                note('x', parts);
+            }
+        }, MOMENT);
+    }
+
+    function forget(form) {
+        forms = forms.filter(function (entry) {
+            return entry.form !== form;
+        });
+    }
+
+    doc.addEventListener('focusout', function () {
+        moved = Date.now();
+    }, true);
+
+    // The last field a person filled of each form that is sent (a search or
+    // a filter is a form that asks, method get).
+    doc.addEventListener('input', function (event) {
+        var el = event.target;
+        var form = el && el.form;
+
+        if (!form || (event.isTrusted === false) || (doc.activeElement !== el) || (String(form.method).toLowerCase() !== 'post') || leftOut(el)) {
+            return;
+        }
+
+        var filled = /^(checkbox|radio)$/.test(el.type) ? el.checked : (el.value !== '');
+        var last = forms.filter(function (entry) {
+            return entry.form === form;
+        })[0];
+
+        if (filled) {
+            forget(form);
+            forms.push({ form: form, el: el });
+        } else if (last && (last.el === el)) {
+            forget(form);
+        }
+    }, true);
+
+    ['submit', 'reset'].forEach(function (type) {
+        doc.addEventListener(type, function (event) {
+            forget(event.target);
+        }, true);
+    });
+
+    // A form a script sends gives no submit event.
+    var proto = root.HTMLFormElement && root.HTMLFormElement.prototype;
+    var submit = proto && proto.submit;
+
+    if (submit) {
+        proto.submit = function () {
+            forget(this);
+
+            return submit.apply(this, arguments);
+        };
+    }
+
+    // The part "ct", '' when there is nothing to say. The forms left only as
+    // the page goes; the last ones named go when it would pass the server's
+    // limit.
+    function troubles(leaving) {
+        if (leaving && !formsSent) {
+            formsSent = true;
+            forms.slice(0, 5).forEach(function (entry) {
+                note('f', fieldName(entry.el, host));
+            });
+        }
+
+        var part = '';
+
+        ['x', 'r', 'f'].forEach(function (cutFrom) {
+            do {
+                var out = { d: device() };
+
+                ['r', 'x', 'f'].forEach(function (list) {
+                    if (stuck[list].length) {
+                        out[list] = stuck[list];
+                    }
+                });
+
+                part = (stuck.r.length + stuck.x.length + stuck.f.length) ? JSON.stringify(out) : '';
+            } while ((bytes(part) > BYTES) && stuck[cutFrom].pop());
+        });
+
+        stuck = { r: [], x: [], f: [] };
+
+        return part;
+    }
+
+    doc.addEventListener('mousedown', function (event) {
+        if (event.detail < 2) {
+            stood = selected() !== '';
+        }
+
+        press = [event.clientX, event.clientY];
+    }, true);
+
     doc.addEventListener('click', function (event) {
+        var el = event.target;
+
+        picked = ((event.detail > 1) && (Math.abs(event.clientX - press[0]) + Math.abs(event.clientY - press[1]) < 6)) ? selected() : '';
+
+        if (!sent && el && el.closest && (event.isTrusted !== false) && !leftOut(el)) {
+            var at = Date.now();
+            var target = targetOf(el);
+
+            // A key held on a button clicks it again and again (detail 0).
+            if (event.detail !== 0) {
+                rage(el, target, event, at);
+            }
+
+            if (!target) {
+                dead(el, event, at);
+            }
+        }
+
         if (sent || (elements.length >= MOST)) {
             return;
         }
@@ -343,6 +663,8 @@
     var waiting = false;
 
     root.addEventListener('scroll', function () {
+        moved = Date.now();
+
         if (waiting) {
             return;
         }
@@ -352,7 +674,7 @@
             waiting = false;
             measure();
         }, 200);
-    }, { passive: true });
+    }, { passive: true, capture: true });
 
     // The width class the server keeps the figures under (as the speed
     // beacon's).
@@ -366,6 +688,12 @@
         return (width < 1024) ? 'tablet' : 'desktop';
     }
 
+    function allowed() {
+        var software = root.software;
+
+        return !!software && (typeof software.statistics_not_refused === 'function') && !!software.statistics_not_refused();
+    }
+
     // The fields of this page view's request, once; null when they were
     // taken already or the visitor refused statistics.
     api.take = function () {
@@ -375,9 +703,7 @@
 
         sent = true;
 
-        var software = root.software;
-
-        if (!software || (typeof software.statistics_not_refused !== 'function') || !software.statistics_not_refused()) {
+        if (!allowed()) {
             return null;
         }
 
@@ -393,7 +719,14 @@
             part = JSON.stringify({ d: device(), t: deepest, e: list });
         }
 
-        return { cp: page, cs: signature, c: part };
+        var fields = { cp: page, cs: signature, c: part };
+        var trouble = troubles(leaving);
+
+        if (trouble) {
+            fields.ct = trouble;
+        }
+
+        return fields;
     };
 
     function send() {
@@ -404,10 +737,12 @@
 
         var fields = api.take();
 
-        if (!fields) {
-            return;
+        if (fields) {
+            post(fields);
         }
+    }
 
+    function post(fields) {
         try {
             var data = new root.FormData();
 
@@ -438,7 +773,19 @@
         }
     });
 
-    root.addEventListener('pagehide', send);
+    // Before the speed beacon's own, which asks take() for the fields.
+    root.addEventListener('pagehide', function () {
+        leaving = true;
+        send();
+
+        if (sent && !formsSent && forms.length && allowed()) {
+            var trouble = troubles(true);
+
+            if (trouble) {
+                post({ cp: page, cs: signature, ct: trouble });
+            }
+        }
+    }, true);
 
     // Back from the back-forward cache: this page view was counted.
     root.addEventListener('pageshow', function (event) {

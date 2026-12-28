@@ -543,12 +543,6 @@ function ws_assist_api_gate($job, $route, $params, $keeps = true)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_outside.php');
     $keeper = ws_keeper_outside_is($job);
 
-    // The keeper's notebook and single wakes: each asks for itself
-    // (api_site_keeper_run.php).
-    if ($keeper && (strpos($route_id, 'workspace.agent_keeper.') === 0)) {
-        return;
-    }
-
     // The job reads itself (a question answered, its proposals decided);
     // any other job is a record of no kind and refused below.
     $path = isset($route['path_values']) ? (array) $route['path_values'] : (array) $params;
@@ -582,12 +576,6 @@ function ws_assist_api_gate($job, $route, $params, $keeps = true)
         $item = ws_assist_item($job, $record[0], $record[1], $title);
 
         ws_assist_log((int) $job['id'], 'record_read', array('record_type' => $record[0], 'record_id' => $record[1], 'title' => $title), $item);
-
-        // What it holds now, which a change of it is held against.
-        if ($keeper) {
-            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_apply.php');
-            ws_keeper_read_keep((int) $job['id'], array($record[0] . ':' . $record[1]));
-        }
     }
 }
 
@@ -1120,6 +1108,13 @@ function ws_assist_api_changes_propose($params)
         // The job's answer is read where its card stands.
         $place = array('id' => (int) $job['id'], 'requested_by' => (int) $actor['id'], 'channel_id' => (int) $job['channel_id'], 'assist_job_id' => (int) $job['id']);
         api_fail_validation(ws_contact_values_refusal($place, ws_assist_api_error_said($job, $sent, $checked['error']), $sent), (strpos($checked['error'], 'chain') === 0) ? 'chain' : 'changes');
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency.php');
+    $unsaid = ws_change_currency_job_refusal($job, null, $sent);
+
+    if ($unsaid !== '') {
+        api_fail_validation($unsaid, 'changes');
     }
 
     if (empty($checked['rows'])) {

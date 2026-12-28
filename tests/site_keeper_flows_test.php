@@ -72,6 +72,8 @@ function site_keeper_flows_test_unasked()
 		'ws_notice_join_sql'           => 'joins the inbox lines of its reader',
 		'ws_scheduled_convert'         => 'makes a flow of a person\'s scheduled action',
 		'ws_site_keeper_duties_sync'   => 'makes and ends the duties of the keeper itself',
+		'ws_site_keeper_silent'        => 'names a duty whose wake never ran to the administrators',
+		'ws_site_keeper_live_flows'    => 'gives the keeper\'s own duties to its wakes',
 		'ws_scheduled_line_actions'    => 'reads actions by the channel they write in; a duty is in none',
 	);
 }

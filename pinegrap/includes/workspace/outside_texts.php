@@ -28,7 +28,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  *               opens (kind of those => switches that, turned on, put on the
  *               site what a visitor wrote), room (kind of those: only while
  *               somebody outside reads the task, ws_outside_texts_task_read()),
- *               goes (kind => why it does not wait)
+ *               goes (kind => why it does not wait), team (kinds of goes
+ *               that only the team meets, beside those of room: what the Site
+ *               keeper goes on writing by itself, ws_keeper_outside_waits())
  */
 function ws_outside_texts_kinds()
 {
@@ -67,6 +69,9 @@ function ws_outside_texts_kinds()
             'page'    => array('comments', 'comments_publish'),
         ),
         'room' => array('task', 'task_file'),
+        // Not every kind that goes is one: a redirect writes no text, but it
+        // moves a visitor.
+        'team' => array('note', 'task_note', 'review_date', 'record_review_date'),
         'goes' => array(
             'page_publish' => 'its own rule holds it: a job that knows words from outside publishes no page (ws_assist_gate())',
             'form_new'     => 'made as a draft page, which nobody outside opens until a person publishes it',
@@ -74,7 +79,7 @@ function ws_outside_texts_kinds()
         ) + $why('writes no text of its own', array(
             'stock', 'commission', 'cart_quote', 'redirect', 'review_date', 'record_review_date', 'exchange_rates', 'ship_date_adjustment', 'calendar_day',
             'booking_needs', 'group_members', 'translation_update', 'page_restore', 'page_times', 'bundle_publish', 'flow_state', 'mail_state',
-            'message_mark', 'message_task', 'note_keep', 'note_copy', 'task_item', 'task_repeat', 'task_restore', 'task_timer', 'own_quiet_hours',
+            'message_mark', 'message_task', 'maintenance_page', 'note_keep', 'note_copy', 'task_item', 'task_repeat', 'task_restore', 'task_timer', 'own_quiet_hours',
         )) + $why('only the team reads it', array(
             'contact', 'erp_account', 'user', 'channel', 'folder', 'ad_region', 'shipping_zone', 'glossary_term', 'memory', 'memory_record',
             'plan_item', 'own_plan', 'own_status', 'note_group', 'task_note', 'task_note_edit',

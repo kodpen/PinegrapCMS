@@ -34,12 +34,12 @@ description: The Site keeper's plan (site_keeper_plan.php): what one duty's entr
 - `ws_keeper_plan_cut()` lowers a plan to what a person holds; who holds nothing gives nothing.
 
 ## How is a wake kept?
-- The scheduler's rule without its first day, or an event of the site; at most 3 a duty. A flow has one start box, so a rhythm and an event need two starts (`site-keeper-actor.md`).
+- The scheduler's rule without its first day, or an event of the site; at most 3 a duty. A flow has one start box; the others have rows of their own (`site-keeper-wakes.md`).
 
 ## How is it estimated?
 - `ws_keeper_plan_estimate()`: runs are counted from the wakes, tokens a run are the assistant's guess. Duties are laid on the days of the week in order; one that lifts the heaviest day over the share does not fit.
 
 ## What can no duty do today?
-- No area changes an order. "Watch the site" reads the site's alerts, firewall counts, backups, missing pages and jobs, named under `reads` (`watch-reads.md`).
+- No area changes an order. "Watch the site" reads alerts, firewall counts, backups, missing pages, jobs, under `reads` (`watch-reads.md`); "Watch security": `keeper-security-duty.md`.
 
 Related: docs/memory/workspace/workspace-flows-assist-areas.md

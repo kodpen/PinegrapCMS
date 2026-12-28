@@ -263,3 +263,36 @@ function test_designer_clicks_part_turn_on_trusts_only_the_switch()
 	$panel = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/designer.php');
 	pg_assert_contains("'on'     => pg_page_clicks_switch_on(),", $panel, 'the read says whether the switch is on');
 }
+
+// Where visitors got stuck: a picture, a heading, a link or button of the
+// canvas is found by the parts the script counts it by; every row stands in
+// the panel's list, a visitor's words as text.
+function test_designer_clicks_part_marks_where_visitors_get_stuck()
+{
+	$row = function ($kind, $role, $url, $label) {
+		return array('kind' => $kind, 'area' => 'main', 'role' => $role, 'url' => $url, 'label' => $label, 'views' => 9, 'share' => 0.045);
+	};
+	$rows = array($row('dead', 'image', '/files/van.jpg', 'Our van'), $row('dead', 'title', '', 'Our <b>services</b>'),
+		$row('rage', 'button', '', 'Send'), $row('left', 'field', '/contact', 'Phone'), $row('dead', 'text', '', ''));
+
+	$out = page_clicks_script_test_node(designer_clicks_part_test_prelude(), '
+		var main = el("MAIN", {}, null);
+		var nodes = [el("IMG", { src: "/files/van.jpg?v=3", alt: "Our van" }, main), el("H2", {}, main, "Our <b>services</b>"), el("BUTTON", {}, main, "Send"), el("H2", {}, main, "Contact")];
+		var rows = ' . json_encode($rows) . ';
+		out = {
+			marks: api.stuckAt(nodes, rows, "www.example.com", "https://www.example.com/home").map(function (m) { return [nodes.indexOf(m.el), m.row.kind]; }),
+			list: api.stuckList(rows),
+			none: api.stuckList([])
+		};');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(array(0, 'dead'), array(1, 'dead'), array(2, 'rage')), $out['marks']);
+	pg_assert_same(5, substr_count($out['list'], '<li'), 'what the canvas cannot show is listed too');
+	pg_assert_contains('Our &lt;b&gt;services&lt;/b&gt;', $out['list']);
+	pg_assert_contains('Form left · Main content · Field · /contact', $out['list']);
+	pg_assert_contains('4.5%', $out['list']);
+	pg_assert_same('', $out['none']);
+}

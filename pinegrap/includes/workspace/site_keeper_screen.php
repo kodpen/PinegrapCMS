@@ -28,25 +28,33 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_setup.php');
 /**
  * What the screen shows: update (its table is not there yet), closed (no
  * site can have a keeper yet), offer (this site cannot), empty, or a step of
- * the set-up. A step that needs what an earlier one gives falls back to it.
+ * the set-up, or allowed. A step that needs what an earlier one gives falls back to it.
  * Pure.
  *
  * @param array      $facts  ready, open, offered, asked (an agent works out the plan)
  * @param array|null $keeper ws_site_keeper()
  * @param string     $step   the step asked for, '' for none
- * @return string update | closed | offer | empty | waiting | 1 | 2 | 3
+ * @return string update | closed | offer | empty | waiting | 1 | 2 | 3 | allowed
  */
 function ws_keeper_screen_view($facts, $keeper, $step)
 {
-    foreach (array('ready' => 'update', 'open' => 'closed', 'offered' => 'offer') as $fact => $view) {
+    foreach (array('ready' => 'update', 'open' => 'closed') as $fact => $view) {
         if (empty($facts[$fact])) {
             return $view;
         }
     }
 
+    $permission = ws_keeper_permission(($keeper && $keeper['living']) ? $keeper : null);
+
+    // What is allowed can be looked at, paused and taken away anywhere.
+    if (empty($facts['offered'])) {
+        return $permission['allowed'] ? 'allowed' : 'offer';
+    }
+
     // An agent takes the question from its queue: the screen waits for it,
-    // and the two steps before stay open.
-    if (!empty($facts['asked']) && !in_array($step, array('1', '2'), true)) {
+    // and the two steps before stay open. A keeper at work is not hidden
+    // behind it: it can be paused meanwhile.
+    if (!empty($facts['asked']) && !in_array($step, array('1', '2'), true) && (!$permission['allowed'] || ($step === '3'))) {
         return 'waiting';
     }
 
@@ -63,7 +71,11 @@ function ws_keeper_screen_view($facts, $keeper, $step)
         return $step;
     }
 
-    return ws_keeper_permission($keeper)['proposed'] ? '3' : '2';
+    if ($permission['allowed'] && ($step !== '3')) {
+        return 'allowed';
+    }
+
+    return $permission['proposed'] ? '3' : ($permission['allowed'] ? 'allowed' : '2');
 }
 
 /**
@@ -103,6 +115,11 @@ function ws_keeper_screen_html($viewer, $step)
         case 'empty':
             return ws_keeper_screen_note_html('bi-house-check', ws_site_keeper_sentence_html(true) . ' ' . h(lang('It does only what you allowed, and you can stop it at any time.')),
                 '<a class="pg-button pg-button-fill" href="site_keeper.php?step=1">' . h(lang('Set up the site keeper')) . '</a>');
+
+        case 'allowed':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_running.php');
+
+            return ws_keeper_running_html($viewer, $keeper, time());
     }
 
     return pg_fields_script() . ws_keeper_setup_html($viewer, $keeper, (int) $view, isset($facts['asked']) ? $question : null, $said);
@@ -148,7 +165,8 @@ function ws_keeper_screen_waiting_html($question)
  */
 function ws_keeper_screen_actions()
 {
-    return array('ws_site_keeper_ask', 'ws_site_keeper_assistants', 'ws_site_keeper_question');
+    return array('ws_site_keeper_ask', 'ws_site_keeper_assistants', 'ws_site_keeper_allow', 'ws_site_keeper_question',
+        'ws_site_keeper_state', 'ws_site_keeper_trial_end', 'ws_site_keeper_share', 'ws_site_keeper_duty_pause', 'ws_site_keeper_duty_resume', 'ws_site_keeper_duty_remove');
 }
 
 /**
@@ -173,6 +191,15 @@ function ws_keeper_screen_action($action, $request)
         return ws_action_error(lang('Only an administrator sets up or changes the Site keeper.'));
     }
 
+    // Those of the running keeper ask what they need themselves: a pause and
+    // a right taken away ask nothing of the offer. The question to the
+    // administrators belongs to the set-up, so it is not theirs.
+    if (ws_site_keeper_ready() && !in_array($action, array('ws_site_keeper_ask', 'ws_site_keeper_assistants', 'ws_site_keeper_allow', 'ws_site_keeper_question'), true)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_running.php');
+
+        return ws_keeper_running_action($action, $viewer, is_array($request) ? $request : array(), time());
+    }
+
     if (!ws_site_keeper_ready() || !ws_site_keeper_offered()) {
         return ws_action_error(lang('The Site keeper is not open on this site yet.'));
     }
@@ -189,6 +216,12 @@ function ws_keeper_screen_action($action, $request)
         $question = ws_keeper_question_last();
 
         return ws_action_ok(array('id' => (int) ($question['id'] ?? 0), 'waits' => ws_keeper_question_waits($question, time())));
+    }
+
+    if ($action === 'ws_site_keeper_allow') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allow.php');
+
+        return ws_keeper_allow_action($viewer, is_array($request) ? $request : array(), time());
     }
 
     return ws_keeper_screen_ask($viewer, defined('USER_EMAIL_ADDRESS') ? (string) USER_EMAIL_ADDRESS : '', is_array($request) ? $request : array(), time());
@@ -209,6 +242,7 @@ function ws_keeper_screen_ask($viewer, $address, $request, $now)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan_ask.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_report.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allowance.php');
 
     $assistant = is_string($request['assistant'] ?? null) ? $request['assistant'] : '';
     $refused = ws_site_keeper_assistant_refusal($assistant);
@@ -239,7 +273,10 @@ function ws_keeper_screen_ask($viewer, $address, $request, $now)
         return $asked['ok'] ? ws_action_ok(array('url' => 'site_keeper.php?step=3')) : ws_action_error($asked['error']);
     }
 
-    $asked = ws_keeper_ask($viewer, $assistant, $request['duties'] ?? array(), $report_to, 0, $before ? $before['report_channel'] : 0, $permission['allowed']);
+    // The day's tokens the duties are laid against; 0, not known, says nothing
+    // of them. A new keeper has the share its record starts with.
+    $day = ws_keeper_allowance(array('assistant' => $assistant) + (($keeper && $keeper['living']) ? $keeper : array('share' => 30)), $now)['day'];
+    $asked = ws_keeper_ask($viewer, $assistant, $request['duties'] ?? array(), $report_to, $day, $before ? $before['report_channel'] : 0, $permission['allowed']);
 
     if (!$asked['ok']) {
         return ws_action_error($asked['error']);

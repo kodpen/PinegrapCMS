@@ -5,11 +5,12 @@
  * Assistant column while the person's own switch is on
  * (includes/workspace/assistant_talk_screen_view.php tells it). One value
  * a line, in this order: the screen's name, the open dialog or drawer, then
- * the screen's headings, a table's visible rows, each field's label and
- * value as typed (unsaved too; a rich text field's words, chips) with the
- * help line the screen draws for it, buttons and links by label, notices,
- * the messages of a Workspace conversation that stand in view (who, when,
- * what), and last the focused element.
+ * the screen's headings (a card's header and an open section's title too),
+ * a folded section by its title alone, a table's visible rows, each field's
+ * label and value as typed (unsaved too; a rich text field's words, chips)
+ * with the help line the screen draws for it, buttons and links by label,
+ * notices, the messages of a Workspace conversation that stand in view (who,
+ * when, what), and last the focused element.
  *
  * Never read: a password field, a field or part marked data-pg-secret (a
  * part's text and fields alike), a field whose name says it holds a key,
@@ -96,8 +97,9 @@
     // What a node says, in its order: its text, each field in it by its
     // value, and "(not read)" in place of a secret part or field. Nothing
     // of a part that is not seen. bare: without the fields' values (a label
-    // drawn around its field).
-    function words(node, max, bare) {
+    // drawn around its field). title: without the controls beside a title
+    // either, which have lines of their own, nor what is there for the eye only.
+    function words(node, max, bare, title) {
         var out = [];
 
         (function walk(parent) {
@@ -115,8 +117,12 @@
                 var type = field ? String(child.type || "").toLowerCase() : "";
 
                 // The mark of a text an assistant wrote says nothing of the
-                // label it stands in.
-                if (/^(script|style|template|svg|iframe)$/.test(tag) || child.hidden || (type === "hidden") || unseen(child) || hasClass(child, "pg-ai-mark")) {
+                // label it stands in; an icon drawn by its name (expand_more)
+                // is a picture, not a word.
+                if (/^(script|style|template|svg|iframe)$/.test(tag) || child.hidden || (type === "hidden") || unseen(child) || hasClass(child, "pg-ai-mark") || hasClass(child, "material-icons")) {
+                    return;
+                }
+                if (title && (/^(a|button|label)$/.test(tag) || hasClass(child, "menu") || (child.getAttribute("aria-hidden") === "true"))) {
                     return;
                 }
                 if (field) {
@@ -152,6 +158,23 @@
 
     function hasClass(node, name) {
         return !!(node && node.classList && node.classList.contains(name));
+    }
+
+    function titleOf(node) {
+        return words(node, 160, true, true);
+    }
+
+    // The title of a part of the screen that is folded now: a shut
+    // <details> by its summary, a collapsed part by the button that opens
+    // it; '' for anything else.
+    function foldedTitle(node) {
+        if (/^summary$/i.test(node.tagName)) {
+            var section = node.parentElement;
+
+            return (section && /^details$/i.test(section.tagName) && !section.hasAttribute("open")) ? titleOf(node) : "";
+        }
+
+        return ((node.getAttribute("data-bs-toggle") === "collapse") && (node.getAttribute("aria-expanded") === "false")) ? nameOf(node) : "";
     }
 
     // The rich text editor drawn over a text area, or null.
@@ -406,6 +429,8 @@
         });
         var node;
         var inTable = null;
+        // The card header or summary told last: a heading inside it is said.
+        var inTitle = null;
 
         while ((node = walker.nextNode())) {
             var tag = node.tagName.toLowerCase();
@@ -420,8 +445,13 @@
                 continue;
             }
 
-            if (/^h[1-6]$/.test(tag) || (role === "heading")) {
-                var heading = words(node, 160);
+            var folded = shown(node) ? foldedTitle(node) : "";
+
+            if (folded) {
+                inTitle = node;
+                out.push("Folded section: " + folded);
+            } else if (/^h[1-6]$/.test(tag) || (role === "heading")) {
+                var heading = (inTitle && inTitle.contains(node)) ? "" : words(node, 160);
 
                 if (heading) {
                     out.push("Heading: " + heading);
@@ -465,6 +495,13 @@
 
                 if (notice) {
                     out.push("Notice: " + notice);
+                }
+            } else if ((tag === "summary") || hasClass(node, "card-header")) {
+                var title = titleOf(node);
+
+                if (title) {
+                    inTitle = node;
+                    out.push("Heading: " + title);
                 }
             }
         }

@@ -165,6 +165,92 @@ function pg_visitors_clicks_name(array $element)
 }
 
 /**
+ * What each count of where visitors get stuck is called. Pure.
+ *
+ * @param string $kind pg_page_trouble_kinds()
+ * @return string text
+ */
+function pg_visitors_trouble_kind($kind)
+{
+    $names = array('rage' => lang('Rage click'), 'dead' => lang('Dead click'), 'left' => lang('Form left'));
+
+    return isset($names[$kind]) ? $names[$kind] : '';
+}
+
+/**
+ * What an element visitors got stuck at is. Pure.
+ *
+ * @param string $role pg_page_trouble_roles()
+ * @return string text
+ */
+function pg_visitors_trouble_role($role)
+{
+    $names = array('link' => lang('Link'), 'button' => lang('Button'), 'image' => lang('Picture'),
+        'title' => lang('Heading'), 'text' => lang('Text'), 'field' => lang('Field'));
+
+    return isset($names[$role]) ? $names[$role] : $names['text'];
+}
+
+/**
+ * The rows of the table of where visitors got stuck: the element, with what
+ * happened, the part, the kind and the address as a quiet line under it.
+ * Pure: every text is escaped here.
+ *
+ * @param array $trouble pg_page_trouble_page()
+ * @return array
+ */
+function pg_visitors_trouble_rows(array $trouble)
+{
+    $rows = array();
+
+    foreach ($trouble as $row) {
+        $role = pg_visitors_trouble_role((string) $row['role']);
+        $name = ((string) $row['label'] !== '') ? (string) $row['label'] : (((string) $row['url'] !== '') ? (string) $row['url'] : $role);
+        $note = array(pg_visitors_trouble_kind((string) $row['kind']), pg_visitors_clicks_area((string) $row['area']));
+
+        foreach (array($role, (string) $row['url']) as $more) {
+            if (($more !== '') && ($more !== $name)) {
+                $note[] = $more;
+            }
+        }
+
+        $rows[] = array(
+            array('html' => '<span class="text-break">' . h($name) . '</span><span class="pg-visitors-cell-note text-break">' . h(implode(' · ', $note)) . '</span>', 'sort' => $name),
+            array('html' => h(pg_format_number((int) $row['views'], 0)), 'sort' => (int) $row['views']),
+            pg_visitors_clicks_share($row['share']),
+        );
+    }
+
+    return $rows;
+}
+
+/**
+ * How often visitors got stuck on a page, for its line in the list: the
+ * kinds that were counted. Pure.
+ *
+ * @param array $sums rage, dead, left
+ * @return string text; '' when none was
+ */
+function pg_visitors_trouble_line(array $sums)
+{
+    $line = array();
+
+    if (!empty($sums['rage'])) {
+        $line[] = lang(array('string' => 'Rage clicks: {var:1}', 'vars' => array(pg_format_number((int) $sums['rage'], 0))));
+    }
+
+    if (!empty($sums['dead'])) {
+        $line[] = lang(array('string' => 'Dead clicks: {var:1}', 'vars' => array(pg_format_number((int) $sums['dead'], 0))));
+    }
+
+    if (!empty($sums['left'])) {
+        $line[] = lang(array('string' => 'Forms left: {var:1}', 'vars' => array(pg_format_number((int) $sums['left'], 0))));
+    }
+
+    return implode(' · ', $line);
+}
+
+/**
  * The section while the switch is off: what would be kept, what never is,
  * and for whoever may change Features the button that turns it on
  * (visitors_clicks_switch.php, back to this period).
@@ -185,7 +271,7 @@ function pg_visitors_clicks_off(array $user, array $period = array())
 
     return '
         <div class="pg-visitors-clicks-off">
-            <p class="pg-visitors-clicks-off-text">' . h(lang('When it is on, the site counts which links and buttons visitors click on each page and how far down they scroll, per page, day and device.')) . '</p>
+            <p class="pg-visitors-clicks-off-text">' . h(lang('When it is on, the site counts which links and buttons visitors click on each page, how far down they scroll and where they get stuck (rage clicks, dead clicks and forms left unsent), per page, day and device.')) . '</p>
             <p class="pg-visitors-clicks-off-text">' . h(lang('No cookie, no identifier and nothing about a visitor is kept; signed-in members and visitors who refused statistics are never counted.')) . '</p>
             ' . $action . '
         </div>';
@@ -197,7 +283,8 @@ function pg_visitors_clicks_off(array $user, array $period = array())
  * Pure: every text is escaped here.
  *
  * @param array  $pages   pg_page_clicks_pages(), each with 'top' (an
- *                        element or null) added
+ *                        element or null) and 'trouble'
+ *                        (pg_page_trouble_pages()) added
  * @param array  $period
  * @param string $device
  * @return array
@@ -212,10 +299,12 @@ function pg_visitors_clicks_page_rows(array $pages, array $period, $device)
         $note = $top
             ? lang(array('string' => 'Most clicked: {var:1} ({var:2})', 'vars' => array(pg_visitors_clicks_name($top), pg_visitors_clicks_share($top['share']))))
             : lang('No clicks counted');
+        $stuck = pg_visitors_trouble_line($page['trouble'] ?? array());
 
         $rows[] = array(
             array('html' => '<a href="' . h(pg_visitors_clicks_url($period, (int) $page['page_id'], $device)) . '" class="text-break">' . h($name) . '</a>'
-                . '<span class="pg-visitors-cell-note text-break">' . h($note) . '</span>', 'sort' => $name),
+                . '<span class="pg-visitors-cell-note text-break">' . h($note) . '</span>'
+                . (($stuck !== '') ? '<span class="pg-visitors-cell-note text-break">' . h($stuck) . '</span>' : ''), 'sort' => $name),
             array('html' => h(pg_format_number((int) $page['views'], 0)), 'sort' => (int) $page['views']),
             ($page['half_tenth'] === null) ? '–' : pg_visitors_clicks_tenth($page['half_tenth']),
         );
@@ -327,7 +416,11 @@ function pg_visitors_clicks_list(array $period, $device)
             : pg_visitors_empty(lang('Counting is on. The first figures appear here after the next visits to the site\'s pages.'));
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_trouble.php');
+    $trouble = pg_page_trouble_pages(array_column($pages, 'page_id'), $period['from'], $period['to'], $device);
+
     foreach ($pages as $index => $page) {
+        $pages[$index]['trouble'] = $trouble[(int) $page['page_id']] ?? array();
         $figures = pg_page_clicks_page((int) $page['page_id'], $period['from'], $period['to'], $device, 1);
         $pages[$index]['top'] = $figures['elements'] ? $figures['elements'][0] : null;
     }
@@ -385,11 +478,28 @@ function pg_visitors_clicks_page(array $period, $page_id, $device)
         array('caption' => lang('Elements clicked'), 'limit' => PG_VISITORS_LIST_ROWS * 2)
     );
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_trouble.php');
+    $trouble = pg_page_trouble_page($page_id, $period['from'], $period['to'], $device, $figures['views']);
+    $stuck = $trouble
+        ? pg_visitors_table(
+            array(
+                lang('Element'),
+                array('label' => lang('Times'), 'end' => true),
+                array('label' => lang('Share of views'), 'end' => true),
+            ),
+            pg_visitors_trouble_rows($trouble),
+            array('caption' => lang('Where visitors get stuck'), 'limit' => PG_VISITORS_LIST_ROWS * 2))
+        : pg_visitors_empty(lang('No rage click, dead click or form left was counted in this period.'));
+
     return $back . $title . $tiles . '
         <div class="pg-visitors-grid is-split">
             ' . pg_visitors_block(lang('Elements clicked'), $elements . pg_visitors_clicks_other($figures)) . '
             ' . pg_visitors_block(lang('Scroll depth'), '<p class="pg-visitors-note mt-0 mb-3">' . h(lang('The share of views that came down at least this far on the page.')) . '</p>'
                 . pg_visitors_bars(pg_visitors_clicks_reach_rows($figures['reach']), array('label' => lang('Scroll depth')))) . '
+        </div>
+        <div class="pg-visitors-grid">
+            ' . pg_visitors_block(lang('Where visitors get stuck'), '<p class="pg-visitors-note mt-0 mb-3">'
+            . h(lang('Rage click: three clicks on one element within a second. Dead click: a click on something that is no link, button or field and that changed nothing. Form left: the last field filled of a form that was not sent; its name, never what was typed.')) . '</p>' . $stuck) . '
         </div>';
 }
 

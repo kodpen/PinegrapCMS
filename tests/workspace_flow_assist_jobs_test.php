@@ -122,7 +122,8 @@ function test_workspace_flow_assist_jobs_gate_refusal()
 
 	pg_assert_same(4, substr_count($run, 'ws_assist_gate($job'), 'read, search, propose and ask each pass the gate');
 	pg_assert_contains("ws_assist_log((int) \$job['id'], 'refused'", $run);
-	pg_assert_contains('Outside the job\\\'s permission', $run);
+	pg_assert_contains("ws_assist_refused_told(\$job, \$name, \$action, \$type, \$id)", $run);
+	pg_assert_contains('Outside the job\\\'s permission', workspace_flow_assist_jobs_test_source('ws_assist_refused_told'));
 
 	$play = workspace_flow_assist_jobs_test_play(array(array('refused', 'order', 4), array('read', 'page', 9)));
 	pg_assert_same('nothing', $play['outcome'], 'a refusal is no failure');
@@ -157,7 +158,7 @@ function test_workspace_flow_assist_jobs_tools()
 	pg_assert_contains('ws_ai_request_turns($row, $state)', workspace_flow_assist_jobs_test_source('ws_ai_step'));
 	pg_assert_contains('ws_assist_turns($row)', workspace_flow_assist_jobs_test_source('ws_ai_request_turns'));
 	pg_assert_contains('WS_ASSIST_STEPS_SINGLE', workspace_flow_assist_jobs_test_source('ws_assist_turns'));
-	pg_assert_contains('ws_assist_deliver($row, $text, $checked[\'rows\'], $channel, $pages)', workspace_flow_assist_jobs_test_source('ws_ai_deliver'), 'a job posts no answer: its card shows the proposals');
+	pg_assert_contains('ws_assist_deliver($row, $text, array_merge($checked[\'rows\'], ws_ai_flow_rows($proposals)), $channel, $pages)', workspace_flow_assist_jobs_test_source('ws_ai_deliver'), 'a job posts no answer: its card shows the proposals');
 	pg_assert_contains('ws_assist_answered($row, $text)', workspace_flow_assist_jobs_test_source('ws_assist_deliver'));
 	pg_assert_contains('ws_assist_changes_input($changes, $row)', workspace_flow_assist_jobs_test_source('ws_ai_deliver'));
 	pg_assert_contains('ws_assist_request_failed($row, $reason)', workspace_flow_assist_jobs_test_source('ws_ai_finish_fail'));
@@ -356,6 +357,9 @@ function test_workspace_flow_assist_jobs_result_data()
 	pg_assert_same(77, $play['data']['card']);
 	pg_assert_same('I read two posts. I propose a new title for one.', $play['data']['summary']);
 	pg_assert_same('One. Two.', ws_assist_two_sentences("One. Two. Three."));
+	pg_assert_same('Applied 1 change. The text is "Red mug. Glazed. Made by hand" now.', ws_assist_two_sentences('Applied 1 change. The text is "Red mug. Glazed. Made by hand" now. Done.'), 'a full stop inside a quotation ends no sentence');
+	pg_assert_same('One “a. b” two. Three «c. d» four.', ws_assist_two_sentences('One “a. b” two. Three «c. d» four. Five.'));
+	pg_assert_same('A 5" pipe. It fits.', ws_assist_two_sentences('A 5" pipe. It fits. Done.'), 'a lone mark opens no quotation');
 
 	$many = array();
 
@@ -492,4 +496,19 @@ function test_workspace_flow_assist_jobs_record_handed_over_once()
 	pg_assert_true($claim !== false, 'the item is claimed');
 	pg_assert_contains("AND status = 'queued'", substr($advance, $claim, 300));
 	pg_assert_true($claim < strpos($advance, 'ws_assist_request_add('), 'before its request is written');
+}
+
+// The model writes before the changes are applied or held, so its rules ask
+// for neither claim: the site says which it was.
+function test_workspace_flow_assist_jobs_prompt_claims_no_outcome()
+{
+	$source = workspace_flow_assist_jobs_test_source('ws_assist_system_prompt');
+	preg_match_all("/^ *'- You only propose.*$/m", $source, $lines);
+
+	pg_assert_same(1, count($lines[0]), 'one entry of the list');
+	$line = (string) ($lines[0][0] ?? '');
+	pg_assert_same(false, strpos($line, 'a person applies'), 'a job at "Applies" writes it itself');
+	pg_assert_contains('Never write that something was changed, nor that it waits', $line);
+	pg_assert_contains('the site writes it beside your answer', $line);
+	pg_assert_same(false, strpos($line, 'ask_question'), 'a line with that word is another rule');
 }

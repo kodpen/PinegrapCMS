@@ -3451,6 +3451,7 @@ if (function_exists('pg_clicks_beacon_inject')) {
 		'staff' => isset($user) && is_array($user) && ((int) $user['role'] < 3),
 		'signed_in' => (bool) USER_LOGGED_IN,
 		'public' => ($access_control_type == 'public'),
+		'page_type' => (string) $page_type,
 	));
 }
 

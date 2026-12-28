@@ -90,6 +90,34 @@ function test_screen_studio_outline()
 	pg_assert_true((strlen($got['long']) <= WS_TALK_SCREEN_VIEW_MAX) && (bool) preg_match('/\d+ more$/', $got['long']), 'a long canvas is cut');
 }
 
+// Selected inside a shared component or a widget: named with what it stands
+// in, and where it is changed; no words filled from a record, none of a
+// marked part.
+function test_screen_studio_selected_inside()
+{
+	$got = assistant_screen_studio_test_node(true, 'var mark = {props: {_attrs: [{name: "data-pg-secret", value: ""}]}}, one;'
+		. ' canvas.selected = function () { return null; }; canvas.selectedInside = function () { return one; };'
+		. ' function said() { return attached.text().split("\n")[4]; }'
+		. ' out.none = said();'
+		. ' one = {node: {_id: "c1", type: "link", props: {text: "Our shop"}}, within: [{props: {}}], name: "Header", widget: false}; out.part = said();'
+		. ' one.within.push(mark); out.marked = said();'
+		. ' one = {node: {_id: "w1", type: "heading", props: {text: "Latest posts"}}, within: [], name: "Posts", widget: true}; out.widget = said();'
+		. ' one.node.props = {text: "MADE-UP-9", _bindings: {text: {field: "name"}}}; out.bound = said();');
+
+	if ($got === null) {
+		return;
+	}
+
+	$page = ' A request for this page or its selection cannot change it: one for the "Whole design" can.';
+	$widget = ' You cannot change it: the person edits the widget on the canvas.';
+
+	pg_assert_same('Selected: nothing', $got['none']);
+	pg_assert_same('Selected: link <div>: Our shop, in the shared component "Header".' . $page, $got['part']);
+	pg_assert_same('Selected: link <div>: (not read), in the shared component "Header".' . $page, $got['marked']);
+	pg_assert_same('Selected: heading <div>: Latest posts, in the widget "Posts".' . $widget, $got['widget']);
+	pg_assert_same('Selected: heading <div>, in the widget "Posts".' . $widget, $got['bound']);
+}
+
 // Off: no call goes and the canvas is not read, a request waiting or not.
 function test_screen_studio_off_sends_nothing()
 {

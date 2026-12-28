@@ -6151,7 +6151,7 @@ function pg_pb_render_product_screen($values = array(), $context = array())
     if ($output_zone_options !== '') {
         $output_zones_field =
             '<div class="col-12 pg-field-span-6 my-3">
-                <label for="allowed_zones" class="form-label">' . lang('Allowed Zones') . '</label>
+                <label for="allowed_zones" class="form-label d-block">' . lang('Allowed Zones') . '</label>
                 <select style="width:100%" data-pg-combobox class="form-control" data-placeholder="' . lang('Click to select shipping zone(s)') . '" id="allowed_zones" aria-describedby="allowed_zones_help" name="allowed_zones[]" multiple="multiple">' . $output_zone_options . '</select>
                 <div class="form-text" id="allowed_zones_help">' . lang('Where this product can be shipped. With no zone chosen it cannot be shipped anywhere.') . '</div>
             </div>';
@@ -7359,7 +7359,7 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                                         <div class="form-text" id="mpn_help">' . lang('The number the maker gives it. Sent in product feeds and told to search engines.') . '</div>
                                     </div>
                                     <div class="col-12 pg-field-span-6 my-3">
-                                        <label for="google_product_category" class="form-label">' . lang('Google Product Category') . '</label>
+                                        <label for="google_product_category" class="form-label d-block">' . lang('Google Product Category') . '</label>
                                         <select name="google_product_category" id="google_product_category" class="form-control" data-pg-combobox data-pg-source="google_taxonomy_action.php?action=search" data-pg-min-length="2" data-pg-free-text data-placeholder="' . h(lang('Google Product Category')) . '"><option value=""></option>' . $output_google_product_category_option . '</select>' . pg_fields_script() . '
                                         <div class="form-text" id="pg_pb_taxonomy_status">' . $output_taxonomy_status . '</div>
                                     </div>

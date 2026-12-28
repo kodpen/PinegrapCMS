@@ -379,7 +379,16 @@ function ws_assist_agent_api_answer($agent, $viewer, $row, $params)
 
     // Closed meanwhile (a retried call, a second run, the job's end):
     // nothing was written.
-    if (!ws_assist_claude_answer($row, ws_tokens_normalise(trim((string) $params['text'])))) {
+    // The Site keeper's words rest on what its run read, whoever wrote them.
+    $text = ws_tokens_normalise(trim((string) $params['text']));
+
+    if (pg_user_id_is_keeper($row['requested_by'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_context.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_proof.php');
+        $text = ws_keeper_words_said($row, $text);
+    }
+
+    if (!ws_assist_claude_answer($row, $text)) {
         api_fail(409, 'closed', lang('This request is already closed.'));
     }
 
@@ -638,6 +647,10 @@ function ws_assist_mcp_store($row, $job, $actor, $changes)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
     $misread = ws_change_fields_misread($changes);
     $checked = ($misread !== '') ? array('ok' => false, 'error' => $misread) : ws_changes_input($changes, (int) $actor['id'], (int) $job['channel_id'], 0, true);
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency.php');
+    $unsaid = $checked['ok'] ? ws_change_currency_job_refusal($job, $row, $changes) : '';
+    $checked = ($unsaid !== '') ? array('ok' => false, 'error' => $unsaid) : $checked;
 
     if (!$checked['ok']) {
         ws_assist_log((int) $job['id'], 'refused', array('tool' => 'mcp_answer', 'error' => mb_substr((string) $checked['error'], 0, 250)));

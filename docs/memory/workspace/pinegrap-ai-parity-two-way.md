@@ -21,7 +21,7 @@ description: The parity register both ways: each Pinegrap AI tool, change kind, 
 - A test run has no tables, so `ws_change_types()` drops kinds there; the test also reads the leave card's classes and each kind written as `'label'` then `'right'` in the module's files. Six kinds are in no leave class: translation, record_translation, review_date, record_review_date, redirect and what a later file adds.
 
 ## Which kinds may an application not propose?
-- `user` and `setting` (the security list of `plans/assistant-reach-settings.md`), `own_status` and `own_quiet_hours` (their own routes): `ws_proposal_closed_change()`.
+- `user`, `setting` and `maintenance_page` (the security list of `plans/assistant-reach-settings.md`), `own_status` and `own_quiet_hours` (their own routes): `ws_proposal_closed_change()`.
 - The text of the propose routes names every other kind this site has: `{kinds}` in the `changes` parameter's description is filled from `ws_change_types()` when the text is read (`api_param_said()`, `ws_api_change_kinds_text()`); every request declares the routes before the owner is known, so not then.
 - `tests/change_kinds_text_test.php` holds that no reader sees the placeholder and that the tool fits its size with every kind. `propose_change` builds its list in `ws_ai_changes_guide()`.
 

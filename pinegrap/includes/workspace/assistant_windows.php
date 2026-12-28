@@ -116,7 +116,7 @@ function ws_assistant_abilities()
         'video'        => array('make_video'),
         'document'     => array('write_document'),
         'job_work'     => array(
-            'ask_question', 'write_translation', 'propose_page_text', 'read_outside_source', 'note_for_next_time', 'propose_form', 'propose_record',
+            'ask_question', 'write_translation', 'propose_page_text', 'read_outside_source', 'note_for_next_time', 'keeper_note', 'propose_form', 'propose_record',
             'mark_checks', 'propose_page',
         ),
     );
@@ -181,7 +181,9 @@ function ws_assistant_window_kinds()
         ),
         // A flow's assistant job (assist_jobs.php): it reads what a window
         // reads, inside its box's areas (assist_reading.php), and makes
-        // pictures and designs (assist_making.php). Claude has no route for
+        // pictures, designs and documents (assist_making.php), pages
+        // (assist_design.php), tasks (assist_work.php) and changes over
+        // many records (assist_bulk.php). Claude has no route for
         // these in a job (ws_assistant_claude_routes()): the job's ways are
         // Pinegrap AI's and a model assistant's.
         'job'     => $studio + $canvas + array(
@@ -189,12 +191,8 @@ function ws_assistant_window_kinds()
             'channel_read' => 'left_out: no channel stands behind a job; it finds messages with search_messages',
             'channel_work' => 'left_out: a channel\'s pins, emoji, summary and topic are asked for by the people in it',
             'talk_read'    => 'left_out: a talk is private to the person who holds it, and a job works in the site\'s name',
-            'bulk'         => 'owed: a job cannot propose one change over many records yet',
-            'task'         => 'owed: a job cannot propose a task with its parts or write into a task\'s talk yet',
-            'schedule'     => 'owed: a job cannot propose a scheduled action yet',
             'flow'         => 'left_out: a flow is drafted for a person who opens it on the canvas; a job stands in one',
             'waiting'      => 'left_out: what waits for a person is told to that person, in their own window',
-            'post_draft'   => 'owed: a job cannot write a post\'s draft yet',
             'allowance'    => 'left_out: the licence\'s figure is told in a talk or a channel (workspace-ai-allowance-left)',
             'screen'       => 'left_out: nobody stands behind a job to follow the link to a screen',
             'screen_look'  => 'left_out: no person\'s tab stands behind a job',
@@ -207,9 +205,7 @@ function ws_assistant_window_kinds()
             'page_start'   => 'left_out: a job changes the page itself with the page tools; no second assistant is started for it',
             'visitor_page' => 'owed: a job cannot read a page as a visitor meets it yet',
             'aside'        => 'owed: a job cannot read many records apart yet',
-            'live_page'    => 'owed: a job cannot make or change a live page yet',
             'video'        => 'left_out: a video is drawn in a person\'s open tab, and none stands behind a job',
-            'document'     => 'owed: a job cannot write a document yet',
         ),
     );
 }
@@ -245,6 +241,7 @@ function ws_assistant_window_starters()
         'ws_keeper_question_ask'         => 'the Site keeper\'s plan is asked of an agent from its set-up screen; the answer is a plan and uses no tool',
         'ws_claude_summary_queue_write'  => 'a channel\'s summary is written on a schedule; no person asks',
         'ws_digest_ai_queue_for'         => 'the daily digest is written on a schedule with its own tools',
+        'ws_keeper_digest_post'          => 'a row for the digest the Site keeper\'s job wrote; nothing is asked',
         'ws_assist_request_add'          => 'a flow\'s assistant job has the tools its box allows (ws_assist_job_tools())',
         'ws_assist_followup_add'         => 'a flow\'s assistant job has the tools its box allows (ws_assist_job_tools())',
         'ws_assist_job_begin'            => array('job'),
