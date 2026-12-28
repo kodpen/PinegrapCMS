@@ -46,14 +46,15 @@ function test_site_keeper_languages_are_told_to_the_next_run()
 	pg_assert_contains('pg_tr_update_open(', $source, 'nothing an engine is writing');
 }
 
-// Right after the write, whoever's turn it is: at once or once the quiet
-// hours end, both go through ws_keeper_apply().
+// Right after the write, the keeper's own or a person's press on its card:
+// both go through ws_change_apply().
 function test_site_keeper_languages_texts_are_read_after_the_write()
 {
-	$source = pg_test_function_source('ws_keeper_apply');
+	$source = pg_test_function_source('ws_change_apply');
 	$at = strpos($source, 'ws_keeper_texts_collect(');
-	pg_assert_true(($at !== false) && ($at > strpos($source, 'ws_change_apply(')), 'after it is written');
-	pg_assert_true($at < strpos($source, 'ws_keeper_after_web_follow('), 'and before what follows it');
+	pg_assert_true(($at !== false) && ($at > strpos($source, 'ws_change_write(')), 'after it is written');
+	pg_assert_true(strpos($source, "if (pg_user_id_is_keeper(\$change['requested_by']) && in_array(\$type, array('form', 'record_new'), true))") !== false, 'only a change of the keeper\'s');
+	pg_assert_contains('!ws_keeper_article_own($id)', pg_test_function_source('ws_keeper_texts_collect'), 'and only of an article it made');
 }
 
 // By the function "Update translations" reads a scope with, never the form's

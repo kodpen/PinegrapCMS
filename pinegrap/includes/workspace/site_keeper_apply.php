@@ -601,8 +601,6 @@ function ws_keeper_apply($job, $actor, $change, $item)
             // With the fields as they were written: a publication may have
             // got its Status and its date (ws_publish_change()).
             ws_keeper_written($job, array('fields' => (string) db_value("SELECT fields FROM ws_ai_changes WHERE id = '" . (int) $change['id'] . "'")) + $change);
-            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_languages.php');
-            ws_keeper_texts_collect((int) $change['id']);
             ws_keeper_after_web_follow($job, $actor, $change, $item);
 
             return true;

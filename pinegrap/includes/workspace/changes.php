@@ -7328,6 +7328,13 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
         ws_assist_log((int) $change['assist_job_id'], 'shown_set', array('record_type' => $type, 'record_id' => $record_id, 'set' => array_map('strval', $published)));
     }
 
+    // An article of the Site keeper's on the site, written by itself or by a
+    // person's press: its texts are read for the site's other languages.
+    if (pg_user_id_is_keeper($change['requested_by']) && in_array($type, array('form', 'record_new'), true)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_languages.php');
+        ws_keeper_texts_collect($type, $record_id);
+    }
+
     // The statements of a person it completed a submission without: a job's
     // record says it, else the decision.
     if (!empty($done['left'])) {

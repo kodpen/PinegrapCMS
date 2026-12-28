@@ -21,24 +21,27 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
- * Reads the texts of the record a change of the keeper's has just written,
- * where it is on the site and its form's records are included in the
- * translation: its publication, or a later change of its words. Nothing is
+ * Reads the texts of an article of the keeper's right after a change of it was
+ * written, by the keeper itself or by a person's press on its card: its
+ * publication, or a later change of its words. Only where it is on the site
+ * and its form's records are included in the translation. Nothing is
  * translated and no engine is called.
  *
- * @param int $change_id ws_ai_changes.id, applied
+ * @param string $type form | record_new, the kind of the change
+ * @param int    $id   forms.id
  * @return int texts read
  */
-function ws_keeper_texts_collect($change_id)
+function ws_keeper_texts_collect($type, $id)
 {
-    if (!pg_tr_ready() || !ws_assist_tr_languages()) {
+    $id = (int) $id;
+
+    if (($id <= 0) || !pg_tr_ready() || !ws_assist_tr_languages() || ((int) db_value("SELECT complete FROM forms WHERE id = '" . $id . "'") !== 1)) {
         return 0;
     }
 
-    $id = (int) db_value("SELECT forms.id FROM ws_ai_changes c INNER JOIN forms ON forms.id = c.record_id
-        WHERE c.id = '" . (int) $change_id . "' AND c.record_type IN ('form', 'record_new') AND forms.complete = '1'");
-
-    if ($id <= 0) {
+    // Another's post the keeper changed is read by "Update translations", as
+    // it always was. A record being made now is its own.
+    if (((string) $type !== 'record_new') && !ws_keeper_article_own($id)) {
         return 0;
     }
 
@@ -46,6 +49,18 @@ function ws_keeper_texts_collect($change_id)
 
     // As "Update translations" reads it, of this record alone.
     return (int) pg_tr_scope_extract('record:' . $id)['segments'];
+}
+
+/**
+ * Did a job of the keeper's make a record, whoever pressed Apply?
+ *
+ * @param int $id forms.id
+ * @return bool
+ */
+function ws_keeper_article_own($id)
+{
+    return (int) db_value("SELECT COUNT(*) FROM ws_ai_changes c INNER JOIN ws_assist_jobs j ON j.id = c.assist_job_id WHERE j.actor_id = '" . PG_SITE_KEEPER_ID . "' AND j.trial = 0
+        AND c.record_type = 'record_new' AND c.action = 'create' AND c.status = 'applied' AND c.record_id = '" . (int) $id . "'") > 0;
 }
 
 /**
