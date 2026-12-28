@@ -4234,11 +4234,11 @@ function prepare_form_data_for_output($data, $type, $prepare_for_html = true, $d
                         }
                         // else the format is not relative, so use format
                     } else {
-                        // If the visitor is logged in,
-                        // and the user has a specific timezone set,
-                        // and the date format contains a timezone,
-                        // then get date & time in user's timezone.
-                        if (pg_time_uses_user_zone(array()) && ((preg_match("/[^\\\]T/", $date_format) == 1) || (preg_match("/[^\\\]e/", $date_format) == 1))) {
+                        // On a page a format that names the time zone is written
+                        // in the zone of the signed-in person who reads it. In
+                        // an e-mail that person is the sender, so it stays in
+                        // the site's, as its other dates.
+                        if (pg_form_relative_dates_ok() && pg_time_uses_user_zone(array()) && ((preg_match("/[^\\\]T/", $date_format) == 1) || (preg_match("/[^\\\]e/", $date_format) == 1))) {
                             $date = new DateTime('@' . strtotime($data));
                             $date->setTimezone(pg_timezone_object(USER_TIMEZONE));
                             $output = $date->format($date_format);
@@ -4711,18 +4711,31 @@ function pg_form_list_view_fields()
     return $fields;
 }
 
-// The fields the form list view screen offers to sort by: those and the star
-// rating of the records, an order only (pg_sw_counter_order()).
+// The record statistics a form list view sorts by and never filters on:
+// orders of their own terms (pg_sw_counter_order()).
+function pg_form_list_view_counted_orders()
+{
+    return array('comment_rating_average' => lang('Average star rating'), 'record_like_count' => lang('Number of likes'));
+}
+
+// The fields the form list view screen offers to sort by: those and the
+// record statistics.
 function pg_form_list_view_order_fields()
 {
-    return array_merge(pg_form_list_view_fields(), array(array('name' => lang('Average star rating'), 'value' => 'comment_rating_average', 'sql_name' => '', 'type' => '')));
+    $fields = pg_form_list_view_fields();
+
+    foreach (pg_form_list_view_counted_orders() as $value => $name) {
+        $fields[] = array('name' => $name, 'value' => $value, 'sql_name' => '', 'type' => '');
+    }
+
+    return $fields;
 }
 
 // Whether a field picked as an order-by is one the view can store:
-// pg_form_list_view_field_allowed() and the star rating. Pure.
+// pg_form_list_view_field_allowed() and the record statistics. Pure.
 function pg_form_list_view_order_allowed($value, array $form_field_ids, $allow_random = false)
 {
-    return ($value === 'comment_rating_average') || pg_form_list_view_field_allowed($value, $form_field_ids, $allow_random);
+    return (is_string($value) && isset(pg_form_list_view_counted_orders()[$value])) || pg_form_list_view_field_allowed($value, $form_field_ids, $allow_random);
 }
 
 // The standard field a stored order-by column names, '' for one the view
@@ -4732,7 +4745,7 @@ function pg_form_list_view_order_field($value, $random = false)
 {
     $value = is_scalar($value) ? (string) $value : '';
 
-    return (($value === 'comment_rating_average') || in_array($value, pg_form_list_view_field_values($random), true)) ? $value : '';
+    return (isset(pg_form_list_view_counted_orders()[$value]) || in_array($value, pg_form_list_view_field_values($random), true)) ? $value : '';
 }
 
 // Whether a field picked on the form list view screen (an order-by or a

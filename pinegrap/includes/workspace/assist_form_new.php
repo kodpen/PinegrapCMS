@@ -55,8 +55,8 @@ function ws_assist_fn_types()
  * required, the choices of a pick list, radio button or check box, and a
  * date field's rule "Not before this field" (`not_before`, only when given).
  * Labels and choices hold no < or >, which the form block would read as
- * markup.
- * The sentence for the assistant, naming fields[N], when one is wrong. Pure.
+ * markup. A part no field has is refused by its name.
+ * The sentence, naming fields[N], when one is wrong. Pure but for the words.
  *
  * @param mixed $list [{label, type, required, choices}]
  * @return array|string
@@ -64,11 +64,11 @@ function ws_assist_fn_types()
 function ws_assist_fn_fields($list)
 {
     if (!is_array($list) || empty($list)) {
-        return 'fields: give at least one field.';
+        return 'fields: ' . lang('give at least one field.');
     }
 
     if (count($list) > WS_ASSIST_FN_FIELDS_MAX) {
-        return 'fields: at most ' . WS_ASSIST_FN_FIELDS_MAX . ' fields in one form.';
+        return 'fields: ' . lang(array('string' => 'at most {var:1} fields in one form.', 'vars' => WS_ASSIST_FN_FIELDS_MAX));
     }
 
     $types = ws_assist_fn_types();
@@ -83,28 +83,35 @@ function ws_assist_fn_fields($list)
         $type = is_scalar($field['type'] ?? null) ? strtolower(trim((string) $field['type'])) : '';
 
         if ($label === '') {
-            return $at . 'give the field a label.';
+            return $at . lang('give the field a label.');
         }
 
         if (mb_strlen($label) > 255) {
-            return $at . 'a label is at most 255 characters.';
+            return $at . lang('a label is at most 255 characters.');
         }
 
         // The form block reads its labels from markup.
         if (preg_match('/[<>]/', $label)) {
-            return $at . 'a label cannot hold < or >.';
+            return $at . lang('a label cannot hold < or >.');
         }
 
         if (!in_array($type, $types, true)) {
-            return $at . '"' . $type . '" is not a field type. Use one of: ' . implode(', ', $types) . '.';
+            return $at . lang(array('string' => '"{var:1}" is not a field type. Use one of: {var:2}.', 'vars' => array($type, implode(', ', $types))));
+        }
+
+        // Named, not dropped: the form would be made without it.
+        foreach (array_diff_key($field, array_flip(array('label', 'name', 'type', 'required', 'choices', 'not_before'))) as $part => $given) {
+            if (!in_array($given, array(null, '', false, array()), true)) {
+                return lang(array('string' => '{var:1} is not a part of a field: it takes {var:2}. Anything else is set on the form\'s own screen once it is made.', 'vars' => array('fields[' . $n . '].' . $part, 'label, type, required, choices, not_before')));
+            }
         }
 
         $name = pg_cf_clean_field_name($label);
         $key = mb_strtolower(ws_assist_fn_fold($name), 'UTF-8');
 
         if (($name === '') || isset($names[$key])) {
-            return ($name === '') ? $at . 'give the field a label with letters in it.'
-                : $at . '"' . $label . '" is the label of fields[' . $names[$key] . '] already.';
+            return ($name === '') ? $at . lang('give the field a label with letters in it.')
+                : $at . lang(array('string' => '"{var:1}" is the label of {var:2} already.', 'vars' => array($label, 'fields[' . $names[$key] . ']')));
         }
 
         $names[$key] = $n;
@@ -119,11 +126,11 @@ function ws_assist_fn_fields($list)
             }
 
             if (mb_strlen($choice) > 255) {
-                return $at . 'a choice is at most 255 characters.';
+                return $at . lang('a choice is at most 255 characters.');
             }
 
             if (preg_match('/[<>]/', $choice)) {
-                return $at . 'a choice cannot hold < or >.';
+                return $at . lang('a choice cannot hold < or >.');
             }
 
             if (!in_array($choice, $choices, true)) {
@@ -132,15 +139,15 @@ function ws_assist_fn_fields($list)
         }
 
         if (pg_cf_type_has_options($type) && empty($choices)) {
-            return $at . 'a "' . $type . '" field needs its choices.';
+            return $at . lang(array('string' => 'a "{var:1}" field needs its choices.', 'vars' => $type));
         }
 
         if (!pg_cf_type_has_options($type) && !empty($choices)) {
-            return $at . 'a "' . $type . '" field takes no choices.';
+            return $at . lang(array('string' => 'a "{var:1}" field takes no choices.', 'vars' => $type));
         }
 
         if (count($choices) > WS_ASSIST_FN_CHOICES_MAX) {
-            return $at . 'at most ' . WS_ASSIST_FN_CHOICES_MAX . ' choices.';
+            return $at . lang(array('string' => 'at most {var:1} choices.', 'vars' => WS_ASSIST_FN_CHOICES_MAX));
         }
 
         // A check box of several choices is never required: the form block
@@ -361,6 +368,44 @@ function ws_assist_fn_value($field, $value)
     $fields = is_array($value) ? ws_assist_fn_fields($value) : null;
 
     return is_array($fields) ? $fields : null;
+}
+
+/**
+ * Why ws_assist_fn_value() refuses a fields value: the reason of
+ * ws_assist_fn_fields(), or the shape when it is no list. Pure but for the
+ * words.
+ *
+ * @param mixed  $value
+ * @param string $label the field as the sentence names it
+ * @return string '' when it is taken
+ */
+function ws_assist_fn_value_refusal($value, $label)
+{
+    $value = is_string($value) ? json_decode($value, true) : $value;
+
+    if (!is_array($value) || (!empty($value) && ($value !== array_values($value)))) {
+        return lang(array('string' => '{var:1} is a list of {var:2}, one for each field; type is one of: {var:3}.', 'vars' => array((string) $label, '{label, type, required, choices}', implode(', ', ws_assist_fn_types()))));
+    }
+
+    $fields = ws_assist_fn_fields($value);
+
+    return is_string($fields) ? $fields : '';
+}
+
+/**
+ * The shape of a new form's fields as the guide of the changes tells it to
+ * an assistant (ws_ai_changes_guide()). Pure.
+ *
+ * @return string
+ */
+function ws_assist_fn_guide()
+{
+    ws_assist_fn_load();
+    $types = ws_assist_fn_types();
+
+    return ' (a JSON list of {label, type, required, choices}: type is one of ' . implode(', ', $types)
+        . '; choices, a list of texts, only for ' . implode(', ', array_filter($types, 'pg_cf_type_has_options'))
+        . '. It takes no "Other" choice: say that it is set on the form once made)';
 }
 
 /**
@@ -773,6 +818,7 @@ function ws_assist_fn_tool_run($row, &$state, $args)
     // A turn of a list works on its record in hand; the new form is the
     // turn's own while it is proposed.
     $record = $state['record'] ?? null;
+    $earlier = $state;
     $out = null;
 
     foreach ($calls as $call) {
@@ -787,6 +833,8 @@ function ws_assist_fn_tool_run($row, &$state, $args)
         }
 
         if (!empty($out['error'])) {
+            ws_assist_proposed_back($state, $earlier);
+
             return $out;
         }
     }
@@ -920,7 +968,8 @@ function ws_assist_fn_diff_html($data, $change, $url)
     $foot = '';
 
     if (!empty($data['may_apply'])) {
-        $foot .= '<button type="button" class="pg-button pg-button-fill" data-ws-diff="apply"><i class="bi bi-check2" aria-hidden="true"></i>' . h(lang('Approve and make')) . '</button>';
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_card_warning.php');
+        $foot .= '<button type="button" class="pg-button pg-button-fill" data-ws-diff="apply"' . ws_change_asks_attribute($data['asks'] ?? '') . '><i class="bi bi-check2" aria-hidden="true"></i>' . h(lang('Approve and make')) . '</button>';
     }
 
     if ($edit) {

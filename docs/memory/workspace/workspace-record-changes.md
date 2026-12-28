@@ -9,14 +9,14 @@ description: How the Workspace writes site records: changes.php pipeline and cal
 - Invoices, waybills, receipts, e-documents: tag-only; product images, barcode, attributes, zones: unreachable.
 
 ## What does ws_change_check() refuse for the catalogue?
-- A product, its stock or a group in the Recycle Bin (`recycled = 1`) for update, add and remove — at proposal, apply and bulk time — with the product screens' sentence. Before #516 a proposal or scheduled change could switch a binned product back on (`ws_change_record()` ignores the bin state). Delete stays with `ws_change_delete_blocked()`. Test: `catalog_bin_test.php`.
+- A product, its stock or a group in the Recycle Bin (`recycled = 1`) for update, add and remove — at proposal, apply and bulk time — in the product screens' words; on Apply `assistant-card-record-binned.md`. Before #516 a change could switch a binned product back on. Delete stays with `ws_change_delete_blocked()`. Test: `catalog_bin_test.php`.
 
 ## How do the writers keep the out-of-stock flag?
 - `ws_change_write_stock()` stamps `out_of_stock_timestamp` ("out of stock since") only when the product goes out of stock, as `pg_pb_apply_stock_flag()` does; `ws_change_write_product()` recomputes `out_of_stock` when `track_stock` (column `inventory`) is switched. Before #516 the date was never stamped and switching tracking left a stale flag. Test: `tests/workspace_changes_test.php`.
 
 ## How are amounts bounded?
 - A `money` field's limit is the column's ceiling in minor units: `price` and `extra_shipping_cost` carry 2147483647 (signed INT) and `ws_change_value()` refuses more (a non-strict session clamps in silence); `credit_limit` (BIGINT) carries 0, no ceiling. Claude's `change_types` route shows it as `limit.max` (#516).
-- `ws_change_value_refusal()` words the refusal (proposals, drawer, bulk, scheduled): a number outside a `money`/`int`/`decimal` field's bounds is "out of range", anything else "not of the right kind" (before #805: always the latter).
+- `ws_change_value_refusal()` words the refusal (proposals, drawer, bulk, scheduled): a number outside a `money`/`int`/`decimal` field's bounds is "out of range", a list its entry (change-list-refusals.md), else "not the right kind".
 
 ## Which sentences does a writer leave, and in whose name?
 - Log lines: `ws_change_log()`, silent under `$GLOBALS['ws_change_log_quiet']` (a scheduled action logs its own), else "on Claude's proposal", switched to Pinegrap AI or the proposing app by `ws_ai_voice()`.

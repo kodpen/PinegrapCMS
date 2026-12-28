@@ -155,9 +155,36 @@ function test_source_picture_page_stands_under_the_tick()
 	pg_assert_same(array(array(), array()), array($told, $warned));
 
 	pg_assert_contains('ws_source_picture_page_may(', pg_test_function_source('ws_source_picture_may'));
-	pg_assert_contains("\$one['url'], \$read['url'])", pg_test_function_source('ws_source_pictures_told'));
-	pg_assert_same(2, substr_count(pg_test_function_source('ws_source_picture_take'), "\$one['page'])") - substr_count(pg_test_function_source('ws_source_picture_take'), "=== \$one['page'])"));
-	pg_assert_contains("(string) \$one['from'])", pg_test_function_source('ws_assist_picture_put'));
+	pg_assert_contains("\$one['url'], \$read['url'], \$feed)", pg_test_function_source('ws_source_pictures_told'));
+	pg_assert_same(2, substr_count(pg_test_function_source('ws_source_picture_take'), "\$one['page'], \$one['feed'] ?? '')"));
+	pg_assert_contains("(string) \$one['from'], (string)", pg_test_function_source('ws_assist_picture_put'));
+}
+
+// An article a listed feed names was read from that feed: the feed's tick
+// covers it, wherever it lies on the feed's host.
+function test_source_picture_article_of_a_ticked_feed()
+{
+	$feed = 'https://news.example.org/feed.xml';
+	$duty = array('pictures' => array($feed));
+
+	pg_assert_false(ws_source_picture_page_may($duty, 'https://news.example.org/2026/tea'), 'not under the feed\'s own address');
+	pg_assert_true(ws_source_picture_page_may($duty, 'https://news.example.org/2026/tea', $feed));
+	pg_assert_false(ws_source_picture_page_may($duty, 'https://news.example.org/2026/tea', 'https://other.example.net/feed.xml'), 'a listed feed with no tick');
+	pg_assert_false(ws_source_picture_page_may(array('pictures' => array()), 'https://news.example.org/2026/tea', $feed), 'the tick was taken away');
+	pg_assert_false(ws_source_picture_page_may(null, 'https://news.example.org/2026/tea', $feed));
+	pg_assert_same('', ws_source_picture_feed(null, 'https://news.example.org/2026/tea'));
+
+	$asked = array();
+	$read = ws_assist_outside_fetch('https://news.example.org/a', array('https://news.example.org/'), source_picture_test_request(array(
+		'https://news.example.org/a' => array('status' => 301, 'headers' => array('location' => '/2026/tea')),
+		'https://news.example.org/2026/tea' => array('status' => 200, 'headers' => array('content-type' => 'text/html'), 'body' => '<p>Tea</p><img src="/a.jpg">')), $asked));
+	pg_assert_same(array('https://news.example.org/2026/tea', 'https://news.example.org/a'), array($read['url'], $read['asked']), 'the address the feed names is kept beside the final one');
+
+	$list = ws_source_pictures_add(array(), $read['pictures'], $read['url'], $feed)['list'];
+	pg_assert_same($feed, $list['s1']['feed']);
+	pg_assert_contains("\$read['asked']", pg_test_function_source('ws_source_pictures_told'));
+	pg_assert_contains("'feed' => ", pg_test_function_source('ws_source_picture_take'), 'kept with the taken picture: the feed may have dropped the article by the press');
+	pg_assert_contains("\$one['feed']", pg_test_function_source('ws_assist_picture_put'));
 }
 
 // A tick that gave no picture is not silent.
@@ -185,6 +212,28 @@ function test_source_picture_local_server_is_not_asked()
 	pg_assert_same(0, (int) $answer['status']);
 	pg_assert_false(@stream_socket_accept($server, 0), 'nobody called');
 	fclose($server);
+}
+
+function test_source_picture_redirect_leaves_https_as_an_article_does()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_news.php');
+
+	foreach (array('https' => 'redirect_out', 'http' => '') as $scheme => $refused) {
+		$ticked = array($scheme . '://news.example.org/');
+		$request = source_picture_test_request(array(
+			'https://news.example.org/a' => array('status' => 302, 'headers' => array('location' => 'http://news.example.org/b')),
+			'http://news.example.org/b'  => array('status' => 200, 'body' => 'x'),
+		), $asked);
+		$article = function ($url) use ($ticked) {
+			return ws_assist_outside_address_match($url, $ticked) !== '';
+		};
+		$picture = function ($url) use ($ticked) {
+			return ws_keeper_news_pictures_may(array('pictures' => $ticked), $url);
+		};
+
+		pg_assert_same($refused, ws_assist_outside_walk('https://news.example.org/a', $article, $request)['refused'], $scheme);
+		pg_assert_same($refused, ws_assist_outside_walk('https://news.example.org/a', $picture, $request)['refused'], $scheme);
+	}
 }
 
 function test_source_picture_clean()

@@ -398,6 +398,11 @@ if (!defined('PG_SETTINGS_ENTRY')) {
             last_modified_user_id = '" . USER_ID . "',
             last_modified_timestamp = UNIX_TIMESTAMP()");
 
+    // On again: what a restore over http said about it is answered.
+    if ($url_scheme === 'https://') {
+        pg_config_text_save('secure_mode_off_by_restore', '');
+    }
+
     // The System Info page's switch, a config_text row; the card draws it only
     // once the table exists, so nothing is written before.
     if (pg_schema_has('config_text')) {

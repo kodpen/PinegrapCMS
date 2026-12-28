@@ -47,8 +47,8 @@ $pdo = pg_test_sqlite(array(
 $pdo->exec("CREATE TABLE erp_accounts (id INTEGER PRIMARY KEY, title, currency DEFAULT 'GBP', status DEFAULT 'active', credit_limit INTEGER DEFAULT 0, balance INTEGER DEFAULT 0, balance_fc INTEGER DEFAULT 0, balance_updated_at, updated_at, tax_number DEFAULT '', kind DEFAULT 'customer')");
 $pdo->exec("CREATE TABLE erp_cash_accounts (id INTEGER PRIMARY KEY, name, currency, is_active DEFAULT 1, kind DEFAULT 'bank', balance INTEGER DEFAULT 0, opening_balance INTEGER DEFAULT 0, updated_at)");
 $pdo->exec("CREATE TABLE erp_cash_transactions (id INTEGER PRIMARY KEY, cash_account_id INTEGER, doc_date, direction, amount INTEGER, currency, exchange_rate, exchange_rate_date, exchange_rate_source, amount_base INTEGER, account_id INTEGER, doc_type, doc_id INTEGER, payment_method, transfer_pair_id INTEGER, description, created_by, created_at, order_id INTEGER DEFAULT 0, account_title DEFAULT '', account_tax_number DEFAULT '')");
-$pdo->exec("CREATE TABLE erp_account_transactions (id INTEGER PRIMARY KEY, account_id INTEGER, doc_date, kind, direction, amount INTEGER, currency, exchange_rate REAL, exchange_rate_date, exchange_rate_source, amount_base INTEGER, doc_type, doc_id INTEGER, description, created_by, created_at, held_deposit INTEGER NOT NULL DEFAULT 0)");
-$pdo->exec("CREATE TABLE erp_settlements (id INTEGER PRIMARY KEY, invoice_id INTEGER, account_txn_id INTEGER, account_id INTEGER, doc_date, changed_on DEFAULT '0000-00-00', amount INTEGER, amount_base INTEGER, created_by, created_at, UNIQUE (invoice_id, account_txn_id, changed_on))");
+$pdo->exec("CREATE TABLE erp_account_transactions (id INTEGER PRIMARY KEY, account_id INTEGER, doc_date, kind, direction, amount INTEGER, currency, exchange_rate REAL, exchange_rate_date, exchange_rate_source, amount_base INTEGER, doc_type, doc_id INTEGER, description, created_by, created_at, held_deposit INTEGER NOT NULL DEFAULT 0, opening_number DEFAULT '', opening_date DEFAULT '0000-00-00', opening_due_date DEFAULT '0000-00-00')");
+$pdo->exec("CREATE TABLE erp_settlements (id INTEGER PRIMARY KEY, invoice_id INTEGER, opening_txn_id INTEGER NOT NULL DEFAULT 0, account_txn_id INTEGER, account_id INTEGER, doc_date, changed_on DEFAULT '0000-00-00', amount INTEGER, amount_base INTEGER, created_by, created_at, UNIQUE (invoice_id, opening_txn_id, account_txn_id, changed_on))");
 $pdo->exec("CREATE TABLE erp_invoices (id INTEGER PRIMARY KEY, account_id INTEGER, account_title DEFAULT '', direction, doc_type DEFAULT 'invoice', full_number, currency, exchange_rate REAL, exchange_rate_date DEFAULT '', exchange_rate_source DEFAULT '', issue_date, due_date, payment_date DEFAULT '', grand_total INTEGER, grand_total_base INTEGER, paid_total INTEGER DEFAULT 0, status DEFAULT 'issued', order_id INTEGER DEFAULT 0, parent_invoice_id INTEGER DEFAULT 0, is_internet_sale DEFAULT 0, supplier_invoice_no DEFAULT '', updated_at)");
 $pdo->exec("CREATE TABLE orders (id INTEGER PRIMARY KEY, order_number)");
 $pdo->exec("CREATE TABLE currencies (id INTEGER PRIMARY KEY, name, code, symbol, base DEFAULT 0, exchange_rate)");
@@ -538,6 +538,30 @@ function test_erp_held_deposit_one_reading_of_the_open_documents()
 	pg_assert_same(array(31), $run['road'][1], 'an invoice on the road and not yet due is on neither list');
 	pg_assert_same($run['road'][0], $run['road'][1]);
 	pg_assert_true(!in_array(62, $run['overdue'][1], true), 'the cancelled one is on neither');
+}
+
+// A line of the opening balance is an open document: money on the account waits
+// beside it and holds the late fee off, until it is put on the line.
+function test_erp_held_money_beside_a_line_of_the_opening_balance()
+{
+	$run = erp_held_deposit_test_answers('$answers["without"] = state(3);
+		erp_query("INSERT INTO erp_account_transactions (id, account_id, doc_date, kind, direction, amount, currency, exchange_rate, amount_base, doc_type, doc_id, opening_number, opening_date, opening_due_date)
+			VALUES (900, 3, \'" . day(80) . "\', \'opening\', \'debit\', 40000, \'GBP\', 1, 40000, \'\', 0, \'OLD-7\', \'" . day(100) . "\', \'" . day(75) . "\')");
+		erp_account_refresh_balance(3); $answers["opened"] = state(3);
+		money(3, 40000, 55); $answers["waiting"] = state(3);
+		$sum = erp_aging_summary("sales", day(0), 5); $answers["owed"] = array($sum["total_base"], $sum["count"]);
+		$answers["put"] = erp_opening_line_allocate(array("opening_txn_id" => 900, "account_txn_id" => (int) db_value("SELECT MAX(id) FROM erp_account_transactions WHERE doc_type = \'collection\'"), "amount" => 40000, "created_by" => 1))["success"];
+		$answers["paid"] = state(3); $sum = erp_aging_summary("sales", day(0), 5); $answers["left"] = array($sum["total_base"], $sum["count"]);');
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same($run['without'], $run['opened'], 'a line no money covers changes nothing for the invoices');
+	pg_assert_same(array(array('GBP' => 40000), array('GBP' => 40000)), array($run['waiting']['aging'], $run['waiting']['screen']), 'the money waits, in Aging and on the invoice screen');
+	pg_assert_true($run['waiting']['fee'] < $run['without']['fee'], 'and holds the fee off');
+	pg_assert_same(array(true, $run['without']), array($run['put'], $run['paid']), 'put on the line it covers no invoice');
+	pg_assert_same(array(40000, 1), array($run['owed'][0] - $run['left'][0], $run['owed'][1] - $run['left'][1]), 'and the summary counts the line until it is paid');
 }
 
 // The dashboard's overdue list names the deposit apart from the money that is

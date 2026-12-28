@@ -967,10 +967,72 @@ function pg_chat_message_payload($row)
         'id' => (int) $row['id'],
         'sender_kind' => $row['sender_kind'],
         'sender_user_id' => (int) $row['sender_user_id'],
-        'body' => $row['body'],
+        'body' => pg_chat_line_text($row),
         'created_at' => (int) $row['created_at'],
         'attachment' => pg_chat_attachment_payload($row)
     );
+}
+
+// The lines of a conversation for the panel's window. On the staff side of a
+// site chat several people answer, so a colleague's line carries the name of
+// the person who wrote it; the customer's side is told no names.
+function pg_chat_messages_payload($messages, $conversation, $side)
+{
+    $items = array();
+    $names = array();
+
+    foreach ($messages as $message) {
+        $item = pg_chat_message_payload($message);
+
+        if (pg_chat_line_of_colleague($message, $conversation, $side, (int) USER_ID)) {
+            $user_id = (int) $message['sender_user_id'];
+
+            if (!isset($names[$user_id])) {
+                $row = pg_chat_user_row($user_id);
+                $names[$user_id] = $row ? pg_chat_display_name($row['first_name'], $row['last_name'], $row['username']) : lang('Team');
+            }
+
+            $item['sender_name'] = $names[$user_id];
+        }
+
+        $items[] = $item;
+    }
+
+    return $items;
+}
+
+// Was this line of a site chat written by another person of the staff than
+// the viewer, who is on the staff side? Pure.
+function pg_chat_line_of_colleague($message, $conversation, $side, $user_id)
+{
+    return ($conversation['channel'] == 'site')
+        && ($side === 'target')
+        && ($message['sender_kind'] == 'user')
+        && ((int) $message['sender_user_id'] !== (int) $user_id)
+        && ((int) $message['sender_user_id'] !== (int) $conversation['initiator_user_id']);
+}
+
+// The two sentences the chat itself writes into a conversation. They are
+// stored in English and read in the reader's language: the staff member who
+// closes a chat and the visitor who reads it may use different ones. A line
+// written before is stored in one language and shown as it is.
+function pg_chat_own_line($body)
+{
+    switch ((string) $body) {
+        case 'Conversation closed.':
+            return lang('Conversation closed.');
+
+        case 'We are offline right now. Leave a message and we will get back to you.':
+            return lang('We are offline right now. Leave a message and we will get back to you.');
+    }
+
+    return (string) $body;
+}
+
+// A chat_messages row's text for the reader.
+function pg_chat_line_text($row)
+{
+    return ($row['sender_kind'] == 'system') ? pg_chat_own_line($row['body']) : $row['body'];
 }
 
 // Conversation + peer + latest messages: one response on window open.
@@ -997,7 +1059,7 @@ function pg_chat_conversation_payload($conversation, $with_messages = true)
         'ip_address' => (($conversation['channel'] == 'site' && $side != 'initiator') ? (string) $conversation['ip_address'] : ''),
         'last_message_id' => (int) $conversation['last_message_id'],
         'last_message_at' => (int) $conversation['last_message_at'],
-        'last_message_preview' => $conversation['last_message_preview'],
+        'last_message_preview' => ($conversation['status'] == 'closed') ? pg_chat_own_line($conversation['last_message_preview']) : $conversation['last_message_preview'],
         'unread' => ((int) $conversation['last_message_id'] > (int) $conversation[$my_read_column]),
         // Delivered/seen ticks: the peer's read cursor. Compared against my
         // own message ids — once the cursor passes an id, it is "seen".
@@ -1020,11 +1082,7 @@ function pg_chat_conversation_payload($conversation, $with_messages = true)
 
         $messages = array_reverse($messages);
 
-        $payload['messages'] = array();
-
-        foreach ($messages as $message) {
-            $payload['messages'][] = pg_chat_message_payload($message);
-        }
+        $payload['messages'] = pg_chat_messages_payload($messages, $conversation, $side);
     }
 
     return $payload;
@@ -1320,11 +1378,7 @@ function pg_chat_poll($conversation_id, $since_id, $mark_read, $typing = false)
         $messages = array_reverse($messages);
     }
 
-    $items = array();
-
-    foreach ($messages as $message) {
-        $items[] = pg_chat_message_payload($message);
-    }
+    $items = pg_chat_messages_payload($messages, $conversation, $side);
 
     // Presence is written at most once per 30 seconds, not on every poll
     // (never write on every request). With the condition inside the WHERE,
@@ -1559,7 +1613,7 @@ function pg_chat_conversation_list()
             'can_manage' => (($row['channel'] == 'site')
                 ? ((int) USER_ROLE <= 2)
                 : ((int) USER_ROLE === 0 || ((int) USER_ROLE <= 2 && $row['peer_role'] !== null && (int) USER_ROLE <= (int) $row['peer_role']))),
-            'preview' => $row['last_message_preview'],
+            'preview' => ($row['status'] == 'closed') ? pg_chat_own_line($row['last_message_preview']) : $row['last_message_preview'],
             // The last line the list shows: a picked conversation with a
             // later one is left out (pg_chat_left_out()).
             'last_message_id' => (int) $row['last_message_id'],
@@ -1798,7 +1852,7 @@ function pg_chat_close($conversation_id, $seen_id = null)
     db("INSERT INTO chat_messages
             (conversation_id, sender_kind, sender_user_id, body, created_at)
         VALUES
-            ('" . e((int) $conversation['id']) . "', 'system', '0', '" . e(lang('Conversation closed.')) . "', '" . e($now) . "')");
+            ('" . e((int) $conversation['id']) . "', 'system', '0', 'Conversation closed.', '" . e($now) . "')");
 
     $message_id = mysqli_insert_id(db::$con);
 
@@ -1811,7 +1865,7 @@ function pg_chat_close($conversation_id, $seen_id = null)
             last_message_id = '" . e($message_id) . "',
             " . $my_read_column . " = '" . e($message_id) . "',
             last_message_at = '" . e($now) . "',
-            last_message_preview = '" . e(lang('Conversation closed.')) . "'
+            last_message_preview = 'Conversation closed.'
         WHERE id = '" . e((int) $conversation['id']) . "'");
 
     db("COMMIT");
@@ -2104,7 +2158,6 @@ function pg_chat_panel_strings()
         'close_conversation' => lang('Close Conversation'),
         'delete_conversation' => lang('Delete Conversation'),
         'delete_confirm' => lang('This conversation will be permanently deleted. Continue?'),
-        'conversation_closed' => lang('This conversation is closed.'),
         'closed_short' => lang('Closed'),
         'close_confirm' => lang('This conversation will be closed and cannot be reopened. Continue?'),
         'sound' => lang('Notification sound'),
@@ -2113,6 +2166,8 @@ function pg_chat_panel_strings()
         'delete' => lang('Delete'),
         'cancel' => lang('Cancel'),
         'request_failed' => lang('An error occurred.'),
+        'no_answer' => lang('The site did not answer. Check the connection and try again.'),
+        'file_no_answer' => lang('The site did not answer, so the file may not have been sent. Try again?'),
         'loading' => lang('Loading'),
         'online' => lang('Online'),
         'away' => lang('Away'),
@@ -2360,6 +2415,7 @@ function pg_chat_render_page()
         . pg_chat_page_styles() . '
         <script type="application/json" id="pg-chat-config">' . encode_json(pg_chat_page_config()) . '</script>'
         . pg_js_bundle_tags('assets/js/pg_voice_text.min.js') . '
+        <script src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/workspace_send_key.js?v=' . (int) @filemtime(PG_FUNCTIONS_DIR . '/assets/js/workspace_send_key.js') . '" defer></script>
         <script src="' . h(pg_chat_script_url()) . '" defer></script>';
 }
 
@@ -2557,7 +2613,7 @@ function pg_chat_site_enabled()
 function pg_chat_site_continues($action = '')
 {
     return (pg_chat_site_switched_on()
-        && ($action == 'site_chat_poll' || pg_chat_site_conversation()));
+        && ($action == 'site_chat_poll' || pg_chat_site_conversation() || pg_chat_site_closed_answer()));
 }
 
 // Member mode: a signed-in visitor gets the PANEL's chat on the front of the
@@ -2648,12 +2704,50 @@ function pg_chat_site_conversation()
         || $conversation['status'] != 'open'
         || (int) $conversation['initiator_user_id'] !== 0
     ) {
-        unset($_SESSION['chat']['site_conversation_id']);
+        // A closed chat whose answer the visitor has not seen stays theirs
+        // until they open the window (pg_chat_site_closed_answer()).
+        if (!pg_chat_site_answers_unread($conversation)) {
+            unset($_SESSION['chat']['site_conversation_id']);
+        }
 
         return null;
     }
 
     return $conversation;
+}
+
+// How many answers of the staff the signed-out visitor who started this chat
+// has not seen, once it is closed; 0 for any other conversation. The closing
+// line alone is no answer.
+function pg_chat_site_answers_unread($conversation)
+{
+    if (!$conversation
+        || $conversation['channel'] != 'site'
+        || $conversation['status'] != 'closed'
+        || (int) $conversation['initiator_user_id'] !== 0
+        || (int) $conversation['last_message_id'] <= (int) $conversation['initiator_last_read_id']
+    ) {
+        return 0;
+    }
+
+    return (int) db_value("
+        SELECT COUNT(*) FROM chat_messages
+        WHERE conversation_id = '" . e((int) $conversation['id']) . "'
+            AND id > '" . e((int) $conversation['initiator_last_read_id']) . "'
+            AND sender_kind = 'user'");
+}
+
+// The signed-out visitor's chat that was answered and closed before they saw
+// the answer, null when there is none.
+function pg_chat_site_closed_answer()
+{
+    if ((defined('USER_LOGGED_IN') && USER_LOGGED_IN) || empty($_SESSION['chat']['site_conversation_id'])) {
+        return null;
+    }
+
+    $conversation = pg_chat_conversation((int) $_SESSION['chat']['site_conversation_id']);
+
+    return pg_chat_site_answers_unread($conversation) ? $conversation : null;
 }
 
 // A conversation started while signed out, claimed by the account that just
@@ -2762,7 +2856,7 @@ function pg_chat_site_message_payload($row)
         'id' => (int) $row['id'],
         'kind' => $row['sender_kind'],
         'mine' => $mine,
-        'body' => $row['body'],
+        'body' => pg_chat_line_text($row),
         'created_at' => (int) $row['created_at'],
         'attachment' => pg_chat_attachment_payload($row)
     );
@@ -2882,9 +2976,7 @@ function pg_chat_bell_mark($conversation_id)
 }
 
 // Visitor sent a message. The conversation row is created on the FIRST
-// message (same empty-conversation rule as the backend). When the operator
-// is offline, ONCE PER CONVERSATION only: system message + bell
-// notification + (when enabled) an email to the operator.
+// message (same empty-conversation rule as the backend).
 function pg_chat_site_send($conversation_id, $body, $page_url)
 {
     $identity = pg_chat_site_identity();
@@ -2993,75 +3085,10 @@ function pg_chat_site_send($conversation_id, $body, $page_url)
         'created_at' => $now
     ));
 
-    if ($is_new_conversation && !pg_chat_site_operator_online()) {
-        $offline_note = lang('We are offline right now. Leave a message and we will get back to you.');
+    $offline_line = pg_chat_site_offline_alert($conversation, $is_new_conversation, $preview, $identity);
 
-        db("INSERT INTO chat_messages
-                (conversation_id, sender_kind, sender_user_id, body, created_at)
-            VALUES
-                ('" . e((int) $conversation['id']) . "', 'system', '0', '" . e($offline_note) . "', '" . e($now) . "')");
-
-        $system_message_id = mysqli_insert_id(db::$con);
-
-        db("UPDATE chat_conversations SET
-                last_message_id = '" . e($system_message_id) . "',
-                initiator_last_read_id = '" . e($system_message_id) . "'
-            WHERE id = '" . e((int) $conversation['id']) . "'");
-
-        $messages[] = array(
-            'id' => (int) $system_message_id,
-            'kind' => 'system',
-            'mine' => false,
-            'body' => $offline_note,
-            'created_at' => $now
-        );
-
-        $operator = pg_chat_site_operator();
-
-        // The bell notification goes to the operator; it stays in the panel
-        // until read.
-        if (function_exists('create_notification')) {
-            create_notification(array(
-                'action' => 'custom',
-                // Stored raw; pg_notification_display() escapes it for the panel.
-                'title' => pg_log_lang(array('string' => 'New site chat message')) . ': ' . $preview,
-                'send_to' => pg_chat_bell_mark($conversation['id']),
-                'user' => $operator['username']
-            ));
-        }
-
-        // Email: silently skipped when no address is configured.
-        if (defined('CHAT_OFFLINE_EMAIL') && CHAT_OFFLINE_EMAIL
-            && isset($operator['email_address']) && $operator['email_address'] != ''
-            && function_exists('email')
-        ) {
-            // PHPMailer rejects an empty From address, so one must always be
-            // supplied — an anonymous visitor may not have entered an email.
-            // From is the site's own address (falling back to the operator's)
-            // so SPF/DKIM stay valid; the visitor's address, when present and
-            // valid, goes into Reply-To so the operator can reply directly.
-            $from_email_address = (defined('EMAIL_ADDRESS') && EMAIL_ADDRESS != '')
-                ? EMAIL_ADDRESS
-                : $operator['email_address'];
-
-            $reply_to = ($identity['email'] != '' && filter_var($identity['email'], FILTER_VALIDATE_EMAIL))
-                ? $identity['email']
-                : '';
-
-            email(array(
-                'to' => $operator['email_address'],
-                'from_email_address' => $from_email_address,
-                'from_name' => (defined('TITLE') && TITLE != '') ? TITLE : lang('Live Support'),
-                'reply_to' => $reply_to,
-                'subject' => pg_log_lang(array('string' => 'New site chat message')),
-                // The conversation itself on the chat page, as the push
-                // banners lead (pg_chat_unread_for_push()).
-                'body' => $preview . "\n\n" . URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/conversations.php?chat=' . (int) $conversation['id'],
-                // The visitor's first message does not wait on the mail server.
-                'source' => 'system',
-                'queue' => true
-            ));
-        }
+    if ($offline_line) {
+        $messages[] = $offline_line;
     }
 
     return array('status' => 'success', 'data' => array(
@@ -3069,6 +3096,98 @@ function pg_chat_site_send($conversation_id, $body, $page_url)
         'messages' => $messages,
         'operator_online' => pg_chat_site_operator_online()
     ));
+}
+
+// Does a visitor's line tell the operator that somebody writes while they are
+// away? The first line of a chat does; a later one does when the staff had
+// read everything before it, so a visitor who writes on and on rings once and
+// one who comes back the next day is not left unheard. Pure.
+//
+// @param array $conversation  chat_conversations row as it was before the line
+// @param bool  $is_new        the line opened the chat
+function pg_chat_site_alert_due($conversation, $is_new)
+{
+    return $is_new || ((int) $conversation['target_last_read_id'] >= (int) $conversation['last_message_id']);
+}
+
+// The visitor wrote while the operator is away: the thread says so, the
+// operator gets a bell line and, when the setting is on, an e-mail. Returns
+// the thread's line as the bubble draws it, null when nothing is due.
+function pg_chat_site_offline_alert($conversation, $is_new, $preview, $identity)
+{
+    if (pg_chat_site_operator_online() || !pg_chat_site_alert_due($conversation, $is_new)) {
+        return null;
+    }
+
+    $now = time();
+    $offline_note = 'We are offline right now. Leave a message and we will get back to you.';
+
+    db("INSERT INTO chat_messages
+            (conversation_id, sender_kind, sender_user_id, body, created_at)
+        VALUES
+            ('" . e((int) $conversation['id']) . "', 'system', '0', '" . e($offline_note) . "', '" . e($now) . "')");
+
+    $system_message_id = mysqli_insert_id(db::$con);
+
+    db("UPDATE chat_conversations SET
+            last_message_id = '" . e($system_message_id) . "',
+            initiator_last_read_id = '" . e($system_message_id) . "'
+        WHERE id = '" . e((int) $conversation['id']) . "'");
+
+    $operator = pg_chat_site_operator();
+
+    // The bell notification goes to the operator; it stays in the panel
+    // until read. Nobody is told while the chosen person cannot sign in.
+    if ($operator && function_exists('create_notification')) {
+        create_notification(array(
+            'action' => 'custom',
+            // Stored raw; pg_notification_display() escapes it for the panel.
+            'title' => pg_log_lang(array('string' => 'New site chat message')) . ': ' . $preview,
+            'send_to' => pg_chat_bell_mark($conversation['id']),
+            'user' => $operator['username']
+        ));
+    }
+
+    // Email: silently skipped when no address is configured.
+    if ($operator && defined('CHAT_OFFLINE_EMAIL') && CHAT_OFFLINE_EMAIL
+        && isset($operator['email_address']) && $operator['email_address'] != ''
+        && function_exists('email')
+    ) {
+        // PHPMailer rejects an empty From address, so one must always be
+        // supplied — an anonymous visitor may not have entered an email.
+        // From is the site's own address (falling back to the operator's)
+        // so SPF/DKIM stay valid; the visitor's address, when present and
+        // valid, goes into Reply-To so the operator can reply directly.
+        $from_email_address = (defined('EMAIL_ADDRESS') && EMAIL_ADDRESS != '')
+            ? EMAIL_ADDRESS
+            : $operator['email_address'];
+
+        $reply_to = ($identity['email'] != '' && filter_var($identity['email'], FILTER_VALIDATE_EMAIL))
+            ? $identity['email']
+            : '';
+
+        email(array(
+            'to' => $operator['email_address'],
+            'from_email_address' => $from_email_address,
+            'from_name' => (defined('TITLE') && TITLE != '') ? TITLE : lang('Live Support'),
+            'reply_to' => $reply_to,
+            'subject' => pg_log_lang(array('string' => 'New site chat message')),
+            // The conversation itself on the chat page, as the push
+            // banners lead (pg_chat_unread_for_push()).
+            'body' => $preview . "\n\n" . URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/conversations.php?chat=' . (int) $conversation['id'],
+            // The visitor's message does not wait on the mail server.
+            'source' => 'system',
+            'queue' => true
+        ));
+    }
+
+    return array(
+        'id' => (int) $system_message_id,
+        'kind' => 'system',
+        'mine' => false,
+        'body' => pg_chat_own_line($offline_note),
+        'created_at' => $now
+    );
 }
 
 function pg_chat_site_poll($conversation_id, $since_id, $typing, $seen = true)
@@ -3089,7 +3208,9 @@ function pg_chat_site_poll($conversation_id, $since_id, $typing, $seen = true)
     if (!$seen) {
         $unread = 0;
 
-        if ((int) $conversation['last_message_id'] > (int) $conversation['initiator_last_read_id']) {
+        if ($conversation['status'] == 'closed') {
+            $unread = pg_chat_site_answers_unread($conversation);
+        } elseif ((int) $conversation['last_message_id'] > (int) $conversation['initiator_last_read_id']) {
             $unread = (int) db_value("
                 SELECT COUNT(*) FROM chat_messages
                 WHERE conversation_id = '" . e((int) $conversation['id']) . "'
@@ -3251,6 +3372,8 @@ function pg_chat_site_attach($conversation_id, $name, $data)
     $sender_user_id = $identity['member'] ? (int) USER_ID : 0;
 
     $payload = pg_chat_insert_attachment_message($conversation, 'initiator', $sender_kind, $sender_user_id, $stored);
+    // The open window's next poll brings the thread's offline line.
+    pg_chat_site_offline_alert($conversation, false, mb_substr($stored['display_name'], 0, 120), $identity);
     $payload['operator_online'] = pg_chat_site_operator_online();
 
     return array('status' => 'success', 'data' => $payload);
@@ -3283,7 +3406,7 @@ function pg_chat_handle_site_action($action, $request)
 
         case 'site_chat_bootstrap':
             $identity = pg_chat_site_identity();
-            $conversation = pg_chat_site_conversation();
+            $conversation = pg_chat_site_conversation() ?: pg_chat_site_closed_answer();
 
             $data = array(
                 'token' => isset($_SESSION['software']['token']) ? $_SESSION['software']['token'] : '',
@@ -3303,6 +3426,13 @@ function pg_chat_handle_site_action($action, $request)
                     'peer_read_id' => (int) $conversation['target_last_read_id'],
                     'messages' => pg_chat_site_messages($conversation['id'], 0)
                 );
+
+                // A closed chat is not polled: this is where its answer is seen.
+                if ($conversation['status'] == 'closed') {
+                    db("UPDATE chat_conversations SET initiator_last_read_id = last_message_id
+                        WHERE id = '" . e((int) $conversation['id']) . "'
+                            AND last_message_id > initiator_last_read_id");
+                }
             }
 
             return array('status' => 'success', 'data' => $data);
@@ -3416,7 +3546,7 @@ function pg_chat_render_site_widget()
         // A single indexed read so visitors with a conversation get the
         // unread badge on the bubble - anonymous visitors who never used the
         // chat cause no query at all.
-        $conversation = pg_chat_site_conversation();
+        $conversation = pg_chat_site_conversation() ?: pg_chat_site_closed_answer();
 
         if ($conversation) {
             $has_conversation = true;
@@ -3426,7 +3556,9 @@ function pg_chat_render_site_widget()
             // the id to the client does not loosen ownership - every
             // request re-validates against the session
             // (pg_chat_site_own_conversation).
-            if ((int) $conversation['last_message_id'] > (int) $conversation['initiator_last_read_id']) {
+            if ($conversation['status'] == 'closed') {
+                $unread = pg_chat_site_answers_unread($conversation);
+            } elseif ((int) $conversation['last_message_id'] > (int) $conversation['initiator_last_read_id']) {
                 $unread = (int) db_value("
                     SELECT COUNT(*) FROM chat_messages
                     WHERE conversation_id = '" . e($conversation_id) . "'

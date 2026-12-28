@@ -2362,7 +2362,9 @@ Work through the queue:
           access it sells open when the order is paid, on for a new product),
           proof_required (an order of it waits for an approved proof),
           withdrawal_exempt (why the buyer has no right of withdrawal, a code
-          such as made_to_order; "" is that they have it),
+          such as made_to_order; "" is that they have it, but for the
+          selection_type donation, a donation or a payment on an account, which
+          has none; there "purchase" says that the buyer has it),
           primary_weight_points, secondary_weight_points,
           container_required, preparation_time (days), selection_type
           (checkbox, quantity, donation or autoselect), default_quantity and
@@ -2510,8 +2512,9 @@ Work through the queue:
           need are not deleted.
         form (update, reply, contact): complete, answers - a submitted form (a
           #form tag); answers is an object of field name => new answer for its
-          text fields (text box, text area, e-mail address), only the ones to
-          change. reply e-mails its sender message, plain text. contact ties it
+          text fields (text box, text area, e-mail address) and its dates and
+          times (YYYY-MM-DD, HH:MM, YYYY-MM-DD HH:MM in the site's time zone) and
+          choices of one answer (one of the options), only the ones to change. reply e-mails its sender message, plain text. contact ties it
           to the contact it is from: contact, one contact id with its e-mail
           address; where several have it, ask which, then add chosen true.
         file (update, delete): description, folder_id (moves it), content (the

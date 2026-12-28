@@ -79,6 +79,28 @@ function test_install_language_a_version_without_a_warning_says_the_plain_line()
 	pg_assert_contains('copy your notes', pg_install_schema_note('2026.4.2'));
 }
 
+// The upgrade that removes the old dashboard's note shows it first: the
+// panel is closed while the upgrade waits.
+function test_install_language_the_old_dashboard_note_is_shown()
+{
+	$stored = base64_encode(quoted_printable_encode('<h1>Pano</h1><p>Şifre: a &amp; b=c<br>satır 2</p><p><br></p><p><br></p><ul><li>bir</li><li>iki</li></ul>'));
+
+	pg_assert_same("Pano\nŞifre: a & b=c\nsatır 2\n\n- bir\n- iki", pg_install_dashboard_note($stored));
+	pg_assert_same('', pg_install_dashboard_note(null));
+	pg_assert_same('', pg_install_dashboard_note(base64_encode('<p><br></p>')), 'an emptied note');
+
+	$legacy = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/legacy.php');
+	pg_assert_same(1, preg_match("/notes_widget_data = '([A-Za-z0-9+\/=]+)'/", $legacy, $sample));
+	pg_assert_same('', pg_install_dashboard_note($sample[1]), 'the sample of a new site');
+
+	require_once PG_FUNCTIONS_DIR . '/includes/install/states.php';
+	$args = array('from' => '2026.3.1', 'to' => '2026.11.0', 'software' => '2026.11.0', 'count' => 1, 'versions' => '', 'checks' => '', 'changes' => '', 'touches' => true, 'rollback' => '', 'radios' => '', 'install_radio' => '');
+	pg_assert_contains('readonly', pg_install_ui_upgrade($args + array('note' => '</textarea><b>'), false));
+	pg_assert_contains('&lt;/textarea&gt;&lt;b&gt;</textarea>', pg_install_ui_upgrade($args + array('note' => '</textarea><b>'), false));
+	pg_assert_false(strpos(pg_install_ui_upgrade($args + array('note' => ''), false), 'pg_upgrade_note'), 'no box without a note');
+	pg_assert_contains("'note' => \$upgrade_dashboard_note", (string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php'));
+}
+
 function test_install_language_requests_carry_the_language()
 {
 	$page = file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php');

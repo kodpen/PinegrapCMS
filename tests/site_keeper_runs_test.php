@@ -62,7 +62,7 @@ function test_site_keeper_runs_open_the_one_a_link_leads_to()
 
 function test_site_keeper_runs_say_what_woke_them()
 {
-	pg_assert_same(array(lang('Woken at its time'), lang('Woken by an event on the site'), '', ''), array_map('ws_keeper_run_woke', array('at:5:1798470000', 'event:order:12', 'person', '')));
+	pg_assert_same(array(lang('Woken at its time'), lang('Woken by an event on the site'), lang('Woken by a wake it had set itself'), '', ''), array_map('ws_keeper_run_woke', array('at:5:1798470000', 'event:order:12', 'wake:8', 'person', '')));
 }
 
 // A run's number comes from the browser: one of a person's flow, a trial and
@@ -104,4 +104,19 @@ PHP
 	pg_assert_same(array(array('ok', 'html' => 'run 1', 'said' => '2 undone.'), $gone, $gone, $gone, $gone, $gone, array('ok', 'html' => 'run 1', 'said' => ''), array('ok', 'html' => 'run 1', 'said' => 'The reason is in the notebook.'),
 		'That line is no longer in the notebook.', 'Nothing'), $ran[0] ?? $ran);
 	pg_assert_same(array(array('undo', 1), array('why', 32, 'Too dear'), array('undo', 1)), $ran[1] ?? null, 'one lesson a kind of change, of this run alone');
+}
+
+// Words taken out of a report, or a change that rested on nothing read, are
+// no wish for a wider permission.
+function test_site_keeper_runs_says_more_was_wanted_only_when_it_was()
+{
+	$line = function ($why, $kind = 'refused') {
+		return array('kind' => $kind, 'values' => ($why === null) ? array() : array('why' => $why));
+	};
+
+	pg_assert_same(false, ws_keeper_run_wanted_more(array($line('unsaid'), $line('unread'), $line('ceiling', 'stopped'))));
+	pg_assert_same(true, ws_keeper_run_wanted_more(array($line('unsaid'), $line(null))));
+	pg_assert_same(true, ws_keeper_run_wanted_more(array($line('keeper_lists'))));
+	pg_assert_same(false, ws_keeper_run_wanted_more(array()));
+	pg_assert_contains('ws_keeper_run_wanted_more(', pg_test_function_source('ws_keeper_run_html'));
 }

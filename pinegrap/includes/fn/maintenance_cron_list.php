@@ -64,7 +64,7 @@ function pg_maintenance_cron_job_line($name)
         case 'email_campaign_job':
             return lang('Sends the e-mail campaigns that are ready, and the ones scheduled for later.');
         case 'recurring_payment_job':
-            return lang('Acts on a recurring payment profile that was suspended, cancelled or has expired.');
+            return lang('Charges subscriptions that fall due from the stored card and handles PayPal profiles that ended.');
         case 'membership_job':
             return lang('Warns members before their membership expires and takes expired ones out of the group.');
         case 'update_exchange_rates':
@@ -136,6 +136,74 @@ function pg_maintenance_cron_job_line($name)
 function pg_maintenance_cron_row_id($name)
 {
     return 'pgsub-cron-' . str_replace('_', '-', (string) $name);
+}
+
+/**
+ * One sentence for a screen whose figures a job works out, or whose refunds a
+ * job reminds staff of, when nothing runs that job: a site that starts each job from the server gets no task for a
+ * job a new version brings. '' while the job runs. Pure.
+ *
+ * @param array  $standing pg_cron_job_standing()
+ * @param string $label    the job's name in pg_cron_jobs()
+ * @param bool   $refunds  what stays away: the reminders of refunds, else figures
+ * @return string
+ */
+function pg_maintenance_cron_unkept_note(array $standing, $label, $refunds = false)
+{
+    if ($refunds) {
+        switch ($standing['state']) {
+            case 'off':
+                return lang(array('string' => 'Nobody is reminded before a refund falls due: the scheduled job "{var:1}" is switched off.', 'vars' => $label));
+            case 'general':
+                return lang('Nobody is reminded before a refund falls due: the general job is not running.');
+            case 'task':
+                return lang(array('string' => 'Nobody is reminded before a refund falls due: no server task runs the scheduled job "{var:1}".', 'vars' => $label));
+        }
+
+        return '';
+    }
+
+    switch ($standing['state']) {
+        case 'off':
+            return lang(array('string' => 'Nothing is worked out here: the scheduled job "{var:1}" is switched off.', 'vars' => $label));
+        case 'general':
+            return lang('Nothing is worked out here: the general job is not running.');
+        case 'task':
+            return lang(array('string' => 'Nothing is worked out here: no server task runs the scheduled job "{var:1}".', 'vars' => $label));
+    }
+
+    return '';
+}
+
+/**
+ * That sentence as HTML with the link to the job's row. Pure.
+ *
+ * @param string $note pg_maintenance_cron_unkept_note()
+ * @param string $url  '' for a person who cannot open Site Settings
+ * @return string
+ */
+function pg_maintenance_cron_unkept_html($note, $url)
+{
+    if (($note === '') || ($url === '')) {
+        return h($note);
+    }
+
+    return h($note) . ' <a href="' . h($url) . '">' . h(lang('Scheduled jobs')) . '</a>';
+}
+
+/**
+ * The note of a job as the site stands now, '' while the job runs.
+ *
+ * @param string $name a key of pg_cron_jobs()
+ * @param int    $role the reader's role: Site Settings opens below role 3
+ * @return string HTML
+ */
+function pg_maintenance_cron_unkept_now($name, $role)
+{
+    $jobs = pg_cron_jobs();
+    $note = isset($jobs[$name]) ? pg_maintenance_cron_unkept_note(pg_cron_job_standing_now($name), $jobs[$name]['label'], $name === 'return_reminder_job') : '';
+
+    return pg_maintenance_cron_unkept_html($note, (($note !== '') && ((int) $role < 3)) ? pg_settings_link('maintenance', pg_maintenance_cron_row_id($name)) : '');
 }
 
 /**
@@ -256,8 +324,8 @@ function pg_maintenance_cron_notes($name)
             ));
         case 'recurring_payment_job':
             return array(array(
-                'title' => lang('Only for stopped payment profiles'),
-                'text'  => lang('Recurring products work without it: the payment gateway charges them. It needs the payment gateway PayPal Payments Pro.'),
+                'title' => lang('Needed when the store charges subscriptions'),
+                'text'  => lang('Without it no subscription on the Subscriptions screen is renewed. PayPal Payments Pro charges its own profiles; for them it only acts on those that were suspended, cancelled or have expired.'),
             ));
         case 'membership_job':
             return array(array(

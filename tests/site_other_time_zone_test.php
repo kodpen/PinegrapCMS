@@ -219,3 +219,24 @@ PHP
 
 	pg_assert_contains('Friday, 8 January 2027 at 10:00', (string) ($answer['date'] ?? json_encode($answer)));
 }
+
+// Staff read "06:30 EST" for an answer of 14:30 beside "14:30" of the same
+// e-mail: a format that names the zone took that of the signed-in sender.
+function test_site_other_time_zone_form_mail_names_the_sites_clock()
+{
+	$answer = site_other_time_zone_run('Europe/Istanbul', 'America/New_York', <<<'PHP'
+$answer = array();
+foreach (array('mail' => array('email' => true), 'text' => array(), 'page' => array('email' => false)) as $where => $context) {
+	$previous = pg_sw_render_context($context);
+	$answer[$where] = prepare_form_data_for_output('2027-03-05 14:30', 'date and time', false, 'j H:i T');
+	pg_sw_render_context($previous);
+}
+PHP
+	);
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same(array('mail' => '5 14:30 +03', 'text' => '5 14:30 +03', 'page' => '5 06:30 EST'), $answer);
+}

@@ -446,9 +446,23 @@ function ws_assist_rn_kinds($types)
 }
 
 /**
+ * May an assistant fill this field of a new record? The window of "New post"
+ * draws no control for a time, or a date and time.
+ *
+ * @param array $field pg_rec_new_fields() row
+ * @return bool
+ */
+function ws_assist_rn_fills($field)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_fields.php');
+
+    return ((string) $field['control'] !== '') || ws_answer_is_date($field['type'] ?? '');
+}
+
+/**
  * The fields of a collection a new record's answers may fill, in the
  * form's order: those "New post" asks with a control (text, formatted
- * text, number, date, a choice of one answer).
+ * text, number, date, a choice of one answer), a time, a date and time.
  *
  * @param int $form the form's page id
  * @return array name => field (pg_rec_new_fields())
@@ -458,7 +472,12 @@ function ws_assist_rn_fields($form)
     $out = array();
 
     foreach ((array) pg_rec_new_fields((int) $form) as $field) {
-        if (((string) $field['control'] !== '') && ((string) $field['name'] !== '')) {
+        if (((string) $field['name'] !== '') && ws_assist_rn_fills($field)) {
+            // Its starting value as the record will keep it.
+            if (ws_answer_is_date($field['type'])) {
+                $field['start'] = (string) ws_answer_date_value($field['type'], $field['start'] ?? '', ws_answer_zone(), true);
+            }
+
             $out[(string) $field['name']] = $field;
         }
     }
@@ -658,13 +677,14 @@ function ws_assist_rn_prepare($got, $answers)
     $asked = $set['asked'];
 
     foreach ($answers as $name => $answer) {
-        if (!isset($fields[(string) $name]) || ((string) $fields[(string) $name]['control'] === '')) {
+        if (!isset($fields[(string) $name]) || !ws_assist_rn_fills($fields[(string) $name])) {
             return lang(array('string' => '{var:1} cannot be filled here.', 'vars' => (string) $name));
         }
 
         $values[(int) $fields[(string) $name]['id']] = (string) $answer;
 
-        if (!in_array($fields[(string) $name], $asked, true)) {
+        // A required time left empty is asked for when the record is published.
+        if (!in_array($fields[(string) $name], $asked, true) && (((string) $fields[(string) $name]['control'] !== '') || ((string) $answer !== ''))) {
             $asked[] = $fields[(string) $name];
         }
     }
@@ -999,16 +1019,17 @@ function ws_assist_rn_tool_run($row, &$state, $name, $args)
         return $args;
     }
 
-    // One more record beside the one before, which comes back when this one
-    // cannot be proposed.
-    $lists = ($begun && !empty($args['another'])) ? array($state['proposals']['changes'] ?? null, $state['trial_changes'] ?? null) : null;
+    // What stood before comes back when this record cannot be proposed.
+    $earlier = $state;
+    // One more record beside the one before.
+    $aside = $begun && !empty($args['another']);
 
-    if ($lists && ($lists[0] !== null)) {
-        $state['proposals']['changes'] = ws_assist_rn_aside($lists[0]);
+    if ($aside && isset($state['proposals']['changes'])) {
+        $state['proposals']['changes'] = ws_assist_rn_aside($state['proposals']['changes']);
     }
 
-    if ($lists && ($lists[1] !== null)) {
-        $state['trial_changes'] = ws_assist_rn_aside($lists[1]);
+    if ($aside && isset($state['trial_changes'])) {
+        $state['trial_changes'] = ws_assist_rn_aside($state['trial_changes']);
     }
 
     $ready = ws_assist_rn_ready($row, $state, $job, $config, $args);
@@ -1038,14 +1059,7 @@ function ws_assist_rn_tool_run($row, &$state, $name, $args)
     }
 
     if (!empty($out['error'])) {
-        if ($lists && ($lists[0] !== null)) {
-            $state['proposals']['changes'] = $lists[0];
-        }
-
-        if ($lists && ($lists[1] !== null)) {
-            $state['trial_changes'] = $lists[1];
-        }
-
+        ws_assist_proposed_back($state, $earlier);
         ws_assist_rn_refused_keep((int) $job['id'], (string) ($args['type'] ?? ''));
 
         return $out;
@@ -1064,6 +1078,32 @@ function ws_assist_rn_tool_run($row, &$state, $name, $args)
     }
 
     return $out;
+}
+
+/**
+ * Takes back what a refused call proposed: the changes stand as they did
+ * before it, none where there was none. A tool that proposes a record in
+ * several fields would leave the first of them behind, and the corrected
+ * call would meet it as a record of its own. Pure.
+ *
+ * @param array $state   by reference, the conversation
+ * @param array $earlier the conversation as the call began
+ */
+function ws_assist_proposed_back(&$state, $earlier)
+{
+    unset($state['proposals']['changes']);
+
+    if (isset($earlier['proposals']['changes'])) {
+        $state['proposals']['changes'] = $earlier['proposals']['changes'];
+    }
+
+    foreach (array('trial_changes', 'fields_refused') as $name) {
+        unset($state[$name]);
+
+        if (isset($earlier[$name])) {
+            $state[$name] = $earlier[$name];
+        }
+    }
 }
 
 /**
@@ -1520,7 +1560,8 @@ function ws_assist_rn_diff_html($data, $change, $labels, $where)
         $body .= '<div class="ws-diff-notes">' . $notes . '</div>';
     }
 
-    $foot = !empty($data['may_apply']) ? '<button type="button" class="pg-button pg-button-fill" data-ws-diff="apply"><i class="bi bi-check2" aria-hidden="true"></i>' . h((string) ($data['words']['apply'] ?? lang('Approve and make'))) . '</button>' : '';
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_card_warning.php');
+    $foot = !empty($data['may_apply']) ? '<button type="button" class="pg-button pg-button-fill" data-ws-diff="apply"' . ws_change_asks_attribute($data['asks'] ?? '') . '><i class="bi bi-check2" aria-hidden="true"></i>' . h((string) ($data['words']['apply'] ?? lang('Approve and make'))) . '</button>' : '';
     $foot .= ws_assist_diff_correct_html($data);
 
     if (empty($data['may_apply']) && ((string) $change['status'] !== 'pending') && !$made) {

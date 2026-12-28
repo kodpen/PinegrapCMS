@@ -435,7 +435,7 @@ function erp_api_routes()
             'returns' => 'ErpAccount',
             'status' => 201,
             'summary' => 'Open an ERP account',
-            'description' => 'Opens one customer or supplier card. A tax_number already on an active card is refused with 422 and the existing id in the message: look first with GET /erp/accounts?tax_number= so one company is not opened twice. A customer (contact_id) already tied to another card is refused. opening_balance posts the opening entry in the same call (positive: the account owes the store); an opening_date in a locked period is refused before the card is opened. A dry run makes every check and opens nothing.',
+            'description' => 'Opens one customer or supplier card. A tax_number already on an active card is refused with 422 and the existing id in the message: look first with GET /erp/accounts?tax_number= so one company is not opened twice. A customer (contact_id) already tied to another card is refused. opening_balance posts the opening entry in the same call (positive: the account owes the store); an opening_date in a locked period, or without a recorded exchange rate for a card in another currency, is refused before the card is opened. A dry run makes every check and opens nothing.',
             'details' => 'An integration that syncs an accounting system looks the company up by tax_number before opening it. Send an Idempotency-Key so a retried call does not open two cards.',
             'params' => array(
                 array('name' => 'title', 'in' => 'body', 'type' => 'string', 'max_length' => 255, 'required' => true, 'description' => 'The name on the card: the person or the company.'),
@@ -474,8 +474,8 @@ function erp_api_routes()
             'dry_run' => true,
             'returns' => 'ErpAccount',
             'summary' => 'Change an ERP account',
-            'description' => 'Changes only the fields sent; the rest of the card stays as it is. The currency cannot be changed: a card with movements keeps the currency they were written in. contact_id null or 0 unties the customer record; a customer already tied to another card is refused. A price_account_id refusal (one hop only) is a 422 on that field. A dry run makes every check and its detail names the fields that would change.',
-            'details' => 'price_account_id makes the account buy at another account\'s prices; payment terms and credit limit stay its own, with the panel\'s one-hop checks. PATCH is accepted beside POST.',
+            'description' => 'Changes only the fields sent; the rest of the card stays as it is. The currency cannot be changed: a card with movements keeps the currency they were written in. contact_id null or 0 unties the customer record; a customer already tied to another card is refused. A price_account_id refusal (one hop only) is a 422 on that field. opening_balance and opening_date correct the opening entry. A dry run makes every check and its detail names the fields that would change.',
+            'details' => 'The opening entry can be corrected while no money covers any of it and its old and its new day are outside the locked period; the refusal names the receipts to free first. price_account_id makes the account buy at another account\'s prices; payment terms and credit limit stay its own, with the panel\'s one-hop checks. PATCH is accepted beside POST.',
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'title', 'in' => 'body', 'type' => 'string', 'max_length' => 255),
@@ -500,6 +500,8 @@ function erp_api_routes()
                 array('name' => 'language', 'in' => 'body', 'type' => 'string', 'max_length' => 16, 'description' => 'The language quotes, invoices without an order, purchase orders, payment reminders and reconciliation letters are written in, as one of the language codes the site is served in (its own included), such as en or pt-BR. Any other code is refused. Empty goes back to the site\'s own language.'),
                 array('name' => 'price_account_id', 'in' => 'body', 'type' => 'int', 'min' => 0, 'nullable' => true, 'description' => 'Uses the prices of: the account whose agreed prices and account discount this account buys at instead of its own; null or 0 uses its own. One hop only: refused when the chosen account uses another account\'s prices itself, or while other accounts use this account\'s prices.'),
                 array('name' => 'discount_rate', 'in' => 'body', 'type' => 'decimal', 'min' => 0, 'max' => 100, 'description' => 'The account\'s discount, as a percentage, on every product without a price or a discount agreed for it; 0 for none. Sales only.'),
+                array('name' => 'opening_balance', 'in' => 'body', 'type' => 'money', 'description' => 'The corrected opening balance, in minor units of the card currency. Positive: the account owes the store. Negative: the store owes the account. 0 when nothing was owed. An account without an opening entry is refused.'),
+                array('name' => 'opening_date', 'in' => 'body', 'type' => 'datetime', 'description' => 'The day the opening entry is dated instead of its own.'),
             ),
         ),
 
@@ -953,7 +955,7 @@ function erp_api_routes()
             'returns' => array('list' => 'ErpReceipt'),
             'summary' => 'List receipts and payments',
             'description' => 'Money taken in from customers (direction collection) and paid out to suppliers (direction payment), each with the till it moved through and the invoices it was allocated to. A cancelled receipt stays in the list with cancelled true; the reversal that cancelled it is a till movement of its own and is not a receipt. held_deposit marks money that is to be given back: deposit_left is what is still held, unallocated is 0, and /allocate refuses it. Cursor paged by id, oldest first.',
-            'details' => 'gives_back_receipt_id is the deposit a payment gives back, gives_back_receipt_number the number people see.',
+            'details' => 'gives_back_receipt_id is the deposit a payment gives back, gives_back_receipt_number the number people see. In settlements, opening_line_id is above 0 and invoice_id 0 where the money is on a line of the account\'s opening balance; invoice_number is then the old document\'s number.',
             'params' => array_merge(array(
                 array('name' => 'account_id', 'in' => 'query', 'type' => 'int', 'min' => 1),
                 array('name' => 'cash_account_id', 'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'The till or bank account, see /erp/cash-accounts.'),
@@ -2084,7 +2086,7 @@ function erp_api_routes()
             'returns' => 'ErpAgingReport',
             'summary' => 'Receivables or payables by age',
             'description' => 'The open invoices as they stood on as_of, added up by how far past their due date they were: not yet due, 1-30, 31-60, 61-90 and over 90 days. Only the payments and returns dated on or before as_of are taken off, so a month end asked for later gives that month end\'s position. Amounts are in the store currency at the booked rates, the figures the account balances are made of; accounts are listed largest claim first. The same figures as the panel\'s aging report.',
-            'details' => 'unallocated is the money on the account on that day that is matched to no document yet, a credit from a return or an opening balance included; it is not taken off total. own_debt is what the store owes the account on purchase invoices due by that day, less what it paid ahead: while it and unallocated cover what is overdue no reminder goes out. It is not taken off total either, and is 0 on the purchase side.',
+            'details' => 'unallocated is the money on the account on that day that is matched to no document yet, a credit from a return or an opening balance included; it is not taken off total. An opening balance entered in lines is aged by the due date of each line, beside the invoices. openings is what is still owed of opening balances in one amount, which have no due date and so are in no other figure here: what is owed in all is total plus openings, with openings_by_account beside accounts. own_debt is what the store owes the account on purchase invoices due by that day, less what it paid ahead: while it and unallocated cover what is overdue no reminder goes out. It is not taken off total either, and is 0 on the purchase side.',
             'params' => array(
                 array('name' => 'direction', 'in' => 'query', 'type' => 'enum', 'values' => array('sales', 'purchase'), 'default' => 'sales', 'description' => 'sales for what customers owe, purchase for what the store owes suppliers.'),
                 array('name' => 'as_of', 'in' => 'query', 'type' => 'datetime', 'description' => 'The day the position is taken on. Today when left out.'),
@@ -2208,7 +2210,7 @@ function erp_api_routes()
             'returns' => 'ErpDashboard',
             'summary' => 'The figures of the ERP dashboard',
             'description' => 'What the module\'s first screen shows: what customers owe and the store owes, late and due within seven days, by age, with the accounts owing the oldest money; this month\'s net sales, profit and expenses; expenses to pay; products at or below minimum stock; accounts over their credit limit; open quotes; purchase orders waiting. cash (tills and today\'s money in and out) is filled only when the key holds erp_cash:read and its owner the ERP cash right, else null. Store currency.',
-            'details' => 'Meant for a morning summary or an assistant\'s question.',
+            'details' => 'Meant for a morning summary or an assistant\'s question. total counts open invoices; openings is what is still owed of openings_count accounts\' opening balances, in no other figure of that side: name both when asked what is owed.',
             'params' => array(
                 array('name' => 'top', 'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 50, 'default' => 5, 'description' => 'How many overdue accounts to list on each side.'),
                 array('name' => 'orders', 'in' => 'query', 'type' => 'bool', 'description' => 'Count this month\'s completed orders without an invoice in the month\'s figures, as the profit report does. Off when left out.'),

@@ -210,8 +210,9 @@ function test_booking_manage_cancel_speaks_of_the_paid_deposit()
 	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/booking_manage.php');
 
 	pg_assert_contains("(pg_booking_deposit_view(\$bm_row)['state'] === 'paid')", $page, 'only for a paid deposit');
-	pg_assert_contains("lang('The time will be given to someone else.')) . '</p>' . ((\$bm_paid_deposit !== '') ? \$bm_paid_deposit . \$bm_reach", $page, 'the question');
-	pg_assert_contains("(int) \$bm_row['updated_at']))) . '</div>' . ((\$bm_paid_deposit !== '') ? \$bm_paid_deposit . \$bm_reach", $page, 'the answer');
+	pg_assert_contains("lang('The time will be given to someone else.')) . '</p>' . \$bm_money", $page, 'the question');
+	pg_assert_contains("(int) \$bm_row['updated_at']))) . '</div>' . \$bm_money", $page, 'the answer');
+	pg_assert_contains("\$bm_money = \$bm_paid_deposit . \$bm_order_text . (((\$bm_paid_deposit !== '') || \$bm_order_stays) ? \$bm_reach : '');", $page, 'the paid deposit, the order and whom to ask');
 }
 
 // On paper the page is the booking: the calendar button, the move and the

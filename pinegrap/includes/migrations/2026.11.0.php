@@ -442,6 +442,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_product_content();        // 11.0.453
 	upgrade_2026_11_0_subscription_line();      // 11.0.454
 	upgrade_2026_11_0_page_messages_redraw();   // 11.0.455
+	upgrade_2026_11_0_erp_opening_lines();      // 11.0.456
 	upgrade_2026_11_0_version_end();            // 11.0.456
 
 }
@@ -13921,8 +13922,10 @@ function upgrade_2026_11_0_held_deposit() {
 // What is taken back or added after the period closed is a row of its own on
 // the first open day, so the unique key takes the day in. The new key is
 // there before the old one goes: at no moment can a pair be written twice.
-// No row is changed. The key is built over the whole table, so a spent pass
-// leaves it to the next one.
+// opening_txn_id is the ledger row of the opening line the money was put on,
+// where it is no invoice (11.0.456); the key takes it in too. No row is
+// changed. The key is built over the whole table, so a spent pass leaves it to
+// the next one.
 function upgrade_2026_11_0_settlement_change_day() {
 
 	if (!install_table_exists('erp_settlements')) {
@@ -13932,14 +13935,16 @@ function upgrade_2026_11_0_settlement_change_day() {
 	}
 
 	install_add_column('erp_settlements', 'changed_on', "DATE NOT NULL DEFAULT '0000-00-00' AFTER doc_date");
+	install_add_column('erp_settlements', 'opening_txn_id', "BIGINT(20) UNSIGNED NOT NULL DEFAULT 0 AFTER invoice_id");
 
-	if (!install_index_exists('erp_settlements', 'uniq_pair_day') && install_pass_spent()) {
+	if (!install_index_exists('erp_settlements', 'uniq_target_day') && install_pass_spent()) {
 
-		install_pause(lang(array('string' => 'The index {var:1} follows in the next pass', 'vars' => 'erp_settlements.uniq_pair_day')));
+		install_pause(lang(array('string' => 'The index {var:1} follows in the next pass', 'vars' => 'erp_settlements.uniq_target_day')));
 
 	}
 
-	install_add_index('erp_settlements', 'uniq_pair_day', 'UNIQUE KEY uniq_pair_day (invoice_id, account_txn_id, changed_on)');
+	install_add_index('erp_settlements', 'uniq_target_day', 'UNIQUE KEY uniq_target_day (invoice_id, opening_txn_id, account_txn_id, changed_on)');
+	install_add_index('erp_settlements', 'idx_opening', 'INDEX idx_opening (opening_txn_id)');
 
 	install_drop_index('erp_settlements', 'uniq_pair');
 
@@ -16385,6 +16390,35 @@ function upgrade_2026_11_0_page_messages_redraw() {
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_messages_redraw.php');
 
 	pg_page_messages_redraw_run();
+
+}
+
+// 11.0.456 - An account's opening balance in lines, one ledger row for each
+// document that was open on the day the books start: its number, its date and
+// its due date on erp_account_transactions. A due date is what makes a row a
+// line; the zero date is an opening in one amount, as every row there is
+// today, and no row is filled. erp_settlements.opening_txn_id and its keys are
+// in 11.0.395 for a site that has not run it yet; here they reach the one that
+// has, whose key without the line goes once the new one stands.
+function upgrade_2026_11_0_erp_opening_lines() {
+
+	if (install_table_exists('erp_account_transactions')) {
+
+		install_add_columns('erp_account_transactions', array(
+			'opening_number'   => "VARCHAR(32) NOT NULL DEFAULT ''",
+			'opening_date'     => "DATE NOT NULL DEFAULT '0000-00-00'",
+			'opening_due_date' => "DATE NOT NULL DEFAULT '0000-00-00'",
+		));
+
+	}
+
+	upgrade_2026_11_0_settlement_change_day();
+
+	if (install_table_exists('erp_settlements')) {
+
+		install_drop_index('erp_settlements', 'uniq_pair_day');
+
+	}
 
 }
 

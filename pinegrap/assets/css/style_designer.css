@@ -1804,6 +1804,10 @@ a.sd-vb-btn, a.sd-vb-btn:hover { text-decoration:none; }
 .sd-prop-control-edit .sd-edit-hint { opacity:.65; font-weight:400; font-size:.65rem; margin-left:.25rem; }
 .sd-hidden-prop { display:none !important; }
 
+/* The properties panel is dark whatever the scheme: the date field's calendar
+   mark is drawn by the browser, which has to be told. */
+#sd-properties input[type="date"] { color-scheme: dark; }
+
 /* ── Bootstrap Studio-style pill switch ── */
 .sd-prop-switch {
     display: inline-flex;

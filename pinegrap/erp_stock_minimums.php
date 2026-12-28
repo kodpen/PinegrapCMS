@@ -58,7 +58,7 @@ $rows = $ready ? erp_stock_minimum_rows(array('search' => $search, 'show' => $sh
 $low_count = erp_stock_low_count();
 
 // Products ticked here open a new purchase order (includes/erp/
-// purchase_orders.php) with what each needs to get back to its minimum.
+// purchase_orders.php) with what brings each above its minimum.
 $can_order = !$readonly && function_exists('erp_purchase_orders_ready') && erp_purchase_orders_ready();
 
 // The minimum changes in place, saved as soon as it is typed.
@@ -172,7 +172,7 @@ pg_page_shell([
                             <dt class="col-8 fw-normal fg-secondary">' . h(lang('At or below the minimum')) . '</dt>
                             <dd class="col-4 text-end mb-0' . ($low_count ? ' fg-danger fw-semibold' : '') . '">' . pg_format_number($low_count, 0) . '</dd>
                         </dl>
-                        ' . ($can_order ? '<div class="form-text mt-5">' . h(lang('Tick products in the list to open a purchase order with what each needs to get back to its minimum.')) . '</div>' : '') . '
+                        ' . ($can_order ? '<div class="form-text mt-5">' . h(lang('Tick products in the list to open a purchase order that brings each above its minimum.')) . '</div>' : '') . '
                     </div>
                 </div>
             </div>

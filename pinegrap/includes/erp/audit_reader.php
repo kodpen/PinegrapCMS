@@ -151,6 +151,8 @@ function erp_audit_open_sentence_keys()
         'erp minimum stock of product ({var:1}) was changed from {var:2} to {var:3}' => array(),
         'ERP minimum stock was changed through the API for {var:1} product(s).' => array(),
         'erp next number of the series {var:1} was set to {var:2}' => array(),
+        'erp opening balance of account #{var:1} ({var:2}) was changed from {var:3} to {var:4}' => array(),
+        'erp opening balance of account #{var:1} ({var:2}) was entered in {var:3} line(s): {var:4}, dated {var:5}' => array(),
         'erp opening balances were entered for {var:1} account(s), dated {var:2}' => array(),
         'erp opening costs were changed for {var:1} product(s)' => array(),
         'erp overdue reminders for ({var:1}) were put off until {var:2}' => array(),

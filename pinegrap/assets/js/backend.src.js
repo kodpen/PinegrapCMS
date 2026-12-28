@@ -20,7 +20,10 @@ window.pgMoneyPlaced = function (pattern, figure, symbol, suffix, negative) {
 
 // The page's form token. Every request sent through it that is refused for a
 // stale token shares one renewal (api.php's session_token) and is sent once
-// more (assets/js/pg_token_retry.js). The renewed token goes into the
+// more (assets/js/pg_token_retry.js). The renewal and the panel's requests
+// name the person the page was drawn for (page_person): with somebody else
+// signed in meanwhile api.php refuses them, so nothing one person wrote is
+// sent as the other. The renewed token goes into the
 // software_token global, which the panel's requests read as they leave;
 // workspace.js holds a copy of its own.
 window.pgPanelToken = window.PGTokenRetry.keeper(function () {
@@ -29,7 +32,7 @@ window.pgPanelToken = window.PGTokenRetry.keeper(function () {
         credentials: 'same-origin',
         cache: 'no-store',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'session_token' })
+        body: JSON.stringify({ action: 'session_token', page_person: window.software_user || 0 })
     }).then(function (response) {
         return response.json();
     });
@@ -53,7 +56,7 @@ function pg_token_ajax(body, url) {
                 url: url || pg_api_url(),
                 type: 'POST',
                 dataType: 'json',
-                data: JSON.stringify($.extend({}, body, { token: software_token }))
+                data: JSON.stringify($.extend({}, body, { token: software_token, page_person: window.software_user || 0 }))
             }).done(function (response) {
                 resolve(response);
             }).fail(function (xhr) {
@@ -79,7 +82,7 @@ window.pgTokenFetch = function (body) {
             credentials: 'same-origin',
             cache: 'no-store',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(Object.assign({}, body, { token: window.software_token }))
+            body: JSON.stringify(Object.assign({}, body, { token: window.software_token, page_person: window.software_user || 0 }))
         }).then(function (response) {
             return response.json();
         });
@@ -206,7 +209,44 @@ window.pgTokenFetch = function (body) {
     });
 })();
 
-// "Logout" takes what the task drawer kept of unsent notes along
+// Takes down the notifications the panel showed on this device (sw.js). Done
+// by the worker, since the page that asks is about to leave. Without a worker
+// nothing was shown.
+function pg_notifications_put_away() {
+    try {
+        var worker = navigator.serviceWorker && navigator.serviceWorker.controller;
+
+        if (worker) {
+            worker.postMessage({ pg: 'person-left' });
+        }
+    } catch (e) {}
+}
+
+// The first panel page of another person on this device: the one before may
+// have left without "Logout" (a session that ran out, a sign-out on the site).
+(function () {
+    var key = 'pg.panel.person:' + ((typeof path !== 'undefined') ? path : '') + ((typeof software_directory !== 'undefined') ? software_directory : '');
+    var person = String(window.software_user || 0);
+
+    if (person === '0') {
+        return;
+    }
+
+    try {
+        var before = window.localStorage.getItem(key);
+
+        if (before && (before !== person)) {
+            pg_notifications_put_away();
+        }
+
+        if (before !== person) {
+            window.localStorage.setItem(key, person);
+        }
+    } catch (e) {}
+})();
+
+// "Logout" takes the notifications shown on this device, and what the task
+// drawer kept of unsent notes, along
 // (PREFIX in workspace_task_drafts.js): pressed on any panel screen, also
 // where the Workspace's own script is not loaded.
 document.addEventListener('click', function (event) {
@@ -215,6 +255,8 @@ document.addEventListener('click', function (event) {
     if (!link) {
         return;
     }
+
+    pg_notifications_put_away();
 
     try {
         Object.keys(window.sessionStorage).forEach(function (key) {
@@ -5221,7 +5263,8 @@ function check_unread_notifications(refresh_type) {
         $unreads = 0;
         var asking = {
             action: 'check_unread_notifications',
-            token: software_token // token is important.
+            token: software_token, // token is important.
+            page_person: window.software_user || 0
         };
         // The Assistant column of the tab in front, while it watches the
         // screen: a look at it, or values for it, may wait (pg_assistant_panel.js).
@@ -16122,10 +16165,13 @@ var pgSettingsModal = (function () {
      * A shut TEXTAREA is still left alone: nothing fills one, and the code
      * fields are written into by the editor this software puts over them --
      * watching those would be fighting ourselves.
+     *
+     * An <output> (a slider's bubble) is in form.elements too. Only a script
+     * writes one, and putting it back replaces the elements inside it.
      */
     function keep(control) {
 
-        if (!held || (control.type === 'hidden') || heldSet.has(control)) {
+        if (!held || (control.type === 'hidden') || (control.type === 'output') || heldSet.has(control)) {
             return;
         }
 
@@ -18768,11 +18814,12 @@ window.pgSettingsRestore = function (form, data) {
         }
     }
 
-    // As the dialog's keep(): a hidden control and a shut textarea are
-    // written by this software (tokens, tag fields, code editors).
+    // As the dialog's keep(): a hidden control, an <output> and a shut
+    // textarea are written by this software (tokens, tag fields, a slider's
+    // bubble, code editors).
     function keep(control) {
 
-        if (!held || (control.type === 'hidden') || heldSet.has(control)) {
+        if (!held || (control.type === 'hidden') || (control.type === 'output') || heldSet.has(control)) {
             return;
         }
 

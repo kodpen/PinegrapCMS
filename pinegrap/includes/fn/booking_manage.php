@@ -363,7 +363,8 @@ function pg_booking_manage_other_starts($starts, $own)
 
 /**
  * Cancels a booking for its customer: one UPDATE from the status read, the
- * slot freed in it, then booking.cancelled with its mail and text.
+ * slot freed in it, then booking.cancelled with its mail and text. Its unpaid
+ * deposit order goes with it (pg_booking_cancel_order_end()).
  *
  * @param array $row
  * @param int   $now
@@ -385,7 +386,7 @@ function pg_booking_manage_cancel($row, $now)
         return false;
     }
 
-    pg_booking_changed((int) $row['id'], 'cancelled');
+    pg_booking_changed((int) $row['id'], 'cancelled', true, array(), array('by_customer' => true));
     pg_booking_staff_bell((int) $row['id'], 'cancelled');
 
     return true;

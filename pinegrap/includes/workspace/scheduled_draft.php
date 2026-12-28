@@ -1078,6 +1078,8 @@ function ws_scheduled_draft_ai_drafted($row, &$state, $steps)
     }
 
     if ($result['ok']) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency_doubt.php');
+        $result['notes'] = array_merge(ws_change_currency_draft_doubts($row, (string) ($state['request'] ?? ''), $result['amounts']), $result['notes']);
         $made = ws_scheduled_draft_flow_row($asker, $result['data'], $here, $result['notes']);
 
         if (!$made['ok']) {
@@ -1116,6 +1118,12 @@ function ws_scheduled_draft_ai_drafted($row, &$state, $steps)
     } else {
         $told = 'The scheduled action "' . $sentence . '" could not be drafted: ' . $result['error']
             . ' Say so in your answer: it can still be built by hand as a flow on the Flows canvas.';
+    }
+
+    // Its row on the work list of a talk's answer, now that it is known how it
+    // came out. One a flow is drafted for instead has the flow's row.
+    if ((($result['change'] ?? '') === '') && !is_array($result['start'] ?? null) && function_exists('ws_talk_work_tool')) {
+        ws_talk_work_tool($row, 'propose_scheduled_action', array(), $result['ok'] ? array('drafted' => true) : array('error' => 'not drafted'));
     }
 
     return $told;
@@ -1607,7 +1615,8 @@ function ws_scheduled_draft_flow_open($viewer, $change_id)
 // ─── Small readers ──────────────────────────────────────────────────────
 
 /**
- * A text on one line, cut to a length.
+ * A text on one line, cut to a length. No space stands at its end, so that
+ * it reads the same the second time.
  *
  * @param mixed $value
  * @param int   $max
@@ -1615,11 +1624,11 @@ function ws_scheduled_draft_flow_open($viewer, $change_id)
  */
 function ws_scheduled_draft_line($value, $max)
 {
-    return is_scalar($value) ? mb_substr(trim(preg_replace('/\s+/u', ' ', (string) $value)), 0, (int) $max) : '';
+    return is_scalar($value) ? rtrim(mb_substr(trim(preg_replace('/\s+/u', ' ', (string) $value)), 0, (int) $max)) : '';
 }
 
 /**
- * A text of several lines, cut to a length.
+ * A text of several lines, cut to a length, as ws_scheduled_draft_line().
  *
  * @param mixed $value
  * @param int   $max
@@ -1627,7 +1636,7 @@ function ws_scheduled_draft_line($value, $max)
  */
 function ws_scheduled_draft_text($value, $max)
 {
-    return is_scalar($value) ? mb_substr(trim(str_replace("\r\n", "\n", (string) $value)), 0, (int) $max) : '';
+    return is_scalar($value) ? rtrim(mb_substr(trim(str_replace("\r\n", "\n", (string) $value)), 0, (int) $max)) : '';
 }
 
 /**

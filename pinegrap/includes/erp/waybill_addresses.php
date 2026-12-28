@@ -486,6 +486,10 @@ function erp_waybill_addresses_step(array $step, array $read, $open)
             $step['reason'] = trim($step['reason'] . ' ' . lang(array('string' => 'Units on no note yet: {var:1}. The next note lists {var:2}.', 'vars' => array(erp_quantity_text($row['units']['left']), erp_quantity_text($row['units']['offered'])))));
         }
 
+        if ($row['units'] !== null) {
+            $step['reason'] = trim($step['reason'] . ' ' . erp_waybill_units_waits_text($row['units']));
+        }
+
         foreach ($step['links'] as $i => $link) {
             $step['links'][$i]['url'] .= '&ship_to_id=' . $next;
         }

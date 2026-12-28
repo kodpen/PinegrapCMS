@@ -581,6 +581,9 @@ function pg_base_move_catalogue_end(array $move, array $batch)
  */
 function pg_base_move_catalogue_renew(array $move)
 {
+    // The change of the base may have been made by this very request, which
+    // still counts in the old one: a set's sum is of the new.
+    pg_base_move_catalogue_base(true);
     pg_bundle_refresh_all();
 
     if (pg_schema_has('marketplace_accounts')) {

@@ -492,15 +492,16 @@ function pg_bundle_parts_apart_note($components)
  *
  * 'fixed' keeps the price typed on the bundle; 'sum' adds the components'
  * prices times their quantities and takes the discount off, rounded to the
- * nearest minor unit.
+ * smallest unit of the base currency (a whole yen).
  *
  * @param string $pricing     'fixed' or 'sum'
  * @param int    $own_price   products.price of the bundle
  * @param array  $components  rows with price and quantity
  * @param int    $discount_bp the discount in basis points (1250 = 12.5%)
+ * @param int    $step        pg_currency_minor_step() of the base
  * @return int
  */
-function pg_bundle_price($pricing, $own_price, $components, $discount_bp)
+function pg_bundle_price($pricing, $own_price, $components, $discount_bp, $step = 1)
 {
     if ($pricing !== 'sum') {
         return (int) $own_price;
@@ -514,7 +515,7 @@ function pg_bundle_price($pricing, $own_price, $components, $discount_bp)
 
     $discount_bp = min(10000, max(0, (int) $discount_bp));
 
-    return (int) round($sum * (10000 - $discount_bp) / 10000);
+    return (int) pg_round_to_step((int) round($sum * (10000 - $discount_bp) / 10000), pg_money_step_kept($step, array_column((array) $components, 'price')));
 }
 
 /**
@@ -796,10 +797,11 @@ function pg_bundle_rows_now(array $bundle_ids)
 
     $contents = pg_bundle_items_of(array_keys($bundles));
     $stock = pg_bundle_stock_now($contents);
+    $step = pg_currency_minor_step(pg_base_move_catalogue_base());
 
     foreach ($bundles as $id => $bundle) {
         $bundles[$id]['now'] = array(
-            'price'              => pg_bundle_price($bundle['bundle_pricing'], $bundle['price'], $contents[$id], $bundle['bundle_discount_bp']),
+            'price'              => pg_bundle_price($bundle['bundle_pricing'], $bundle['price'], $contents[$id], $bundle['bundle_discount_bp'], $step),
             'inventory'          => $stock[$id]['inventory'],
             'inventory_quantity' => $stock[$id]['inventory_quantity'],
             'backorder'          => pg_bundle_backorder($bundle, $stock[$id]['backorder_allowed']),
@@ -1246,12 +1248,58 @@ function pg_bundle_part_unit_price($price, $order, $base = null)
 }
 
 /**
+ * The query of what an order's sets of one bundle were sold with, in the
+ * shape pg_bundle_items() has where pg_bundle_take_stock() reads it. Pure.
+ *
+ * @param int  $order_id
+ * @param int  $bundle_id
+ * @param bool $titled pg_order_part_title_ready()
+ * @return string
+ */
+function pg_bundle_sold_items_sql($order_id, $bundle_id, $titled)
+{
+    return "SELECT order_item_components.product_id, order_item_components.quantity,
+            products.name, products.price, " . pg_order_part_title_sql('order_item_components', 'products', $titled) . " AS short_description
+        FROM order_item_components
+        LEFT JOIN products ON products.id = order_item_components.product_id
+        WHERE order_item_components.order_item_id = (SELECT MIN(sold.order_item_id)
+            FROM order_item_components AS sold
+            INNER JOIN order_items ON order_items.id = sold.order_item_id
+            WHERE (order_items.order_id = '" . (int) $order_id . "') AND (order_items.product_id = '" . (int) $bundle_id . "'))
+        ORDER BY order_item_components.id";
+}
+
+/**
+ * The contents an order's set goes out with: the bundle's of today, and for
+ * goods sent again those the first order was sold with, also when the shop
+ * changed the bundle since. A first order that kept none (sold before they
+ * were kept) gives today's.
+ *
+ * @param array|null $order     follows_order_id and follows_kind, where the
+ *                              site has them
+ * @param int        $bundle_id
+ * @return array rows as pg_bundle_items() has them
+ */
+function pg_bundle_items_to_send($order, $bundle_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
+
+    $first_id = is_array($order) ? (int) ($order['follows_order_id'] ?? 0) : 0;
+    $sold = (($first_id > 0) && !pg_order_gave($order))
+        ? (array) db_items(pg_bundle_sold_items_sql($first_id, $bundle_id, pg_order_part_title_ready()))
+        : array();
+
+    return $sold ?: pg_bundle_items($bundle_id);
+}
+
+/**
  * Take a sold bundle line off its components' stock and keep the contents
  * it was sold with in order_item_components, each with its cost and its own
  * selling price, so a later edit of the bundle or of a part's price never
  * changes this order, its return or its invoice. The name each was sold
  * under, in the language the order was made in, is written here and never
  * again: a part renamed or deleted since keeps it (pg_order_part_name()).
+ * A set sent again goes out as it was sold (pg_bundle_items_to_send()).
  *
  * Each tracked component with stock left goes down by its quantity per
  * bundle times the line's quantity (pg_stock_order_take(), as a plain line)
@@ -1272,7 +1320,8 @@ function pg_bundle_take_stock($order_item_id, $bundle_id, $quantity, $source, $l
     $quantity = max(0, (int) $quantity);
     $order = db_item(
         "SELECT order_items.order_id, orders.order_number, orders.id, orders.status, orders.order_date"
-            . (pg_order_charged_ready() ? ', orders.charged_currency, orders.charged_rate' : '') . "
+            . (pg_order_charged_ready() ? ', orders.charged_currency, orders.charged_rate' : '')
+            . (pg_schema_has('orders', 'follows_kind') ? ', orders.follows_order_id, orders.follows_kind' : '') . "
         FROM order_items
         LEFT JOIN orders ON orders.id = order_items.order_id
         WHERE order_items.id = '" . $order_item_id . "'
@@ -1292,7 +1341,7 @@ function pg_bundle_take_stock($order_item_id, $bundle_id, $quantity, $source, $l
     $titled = pg_order_part_title_ready();
     $language = $titled ? pg_auto_campaign_order_language($order_id) : '';
 
-    foreach (pg_bundle_items($bundle_id) as $component) {
+    foreach (pg_bundle_items_to_send($order, $bundle_id) as $component) {
         $product_id = (int) $component['product_id'];
         $per_bundle = max(1, (int) $component['quantity']);
         $unit_cost = $costs ? (int) db_value("SELECT avg_cost FROM erp_product_costs WHERE product_id = '" . $product_id . "'") : 0;

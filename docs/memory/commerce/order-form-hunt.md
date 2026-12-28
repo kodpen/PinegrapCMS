@@ -1,6 +1,6 @@
 ---
 name: order-form-hunt
-description: Bug hunt of the Order Form page and widget (2026-12-17): number of payments checked, drop-down donation priced after the market sync and refused at 0; what read clean, what was left
+description: Bug hunt of the Order Form page and widget (2026-12-17): number of payments checked, drop-down donation priced after the market sync; what read clean, what was left
 module: widgets_order_form
 ---
 
@@ -13,7 +13,7 @@ module: widgets_order_form
 
 ## How is a drop-down donation priced now?
 - `pg_market_cart_sync()` runs before `pg_market_cart_price()`, as on the product page: a cart still in the market the visitor left priced the line in that market's currency, and `add_order_item()` keeps a donation's amount as given.
-- A donation whose price is 0 (its amount is typed on the list layout or the product page) is refused with "Sorry, … is not currently available." on `product_id`; it was written as a cart line of amount 0.
+- A donation whose price is 0 (its amount is typed on the list layout or the product page) takes the amount typed in the page's box (#22836, `product-page-donation-amount.md`). Before, it was refused as "not currently available".
 
 ## Which product does a refusal mean?
 - The list layout shows its refusals above the whole form, so each starts with the product's name (`pg_of_refusal_named()`): stock, pre-order limit, forms, quantity, donation amount. Symptom: "Not enough stock. Available: 1" over five products (#20991). The drop-down layout has one product and says the sentence alone.

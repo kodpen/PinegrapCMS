@@ -36,7 +36,7 @@ function workspace_undo_new_page_test_run($scenario)
 	$code = '';
 
 	foreach (array(
-		'agent_tiers.php'     => array('ws_agent_undo_reverse', 'ws_agent_undo_compares_nothing', 'ws_agent_undo_kinds', 'ws_agent_undo_touched', 'ws_agent_undo_open', 'ws_agent_change_undo_check', 'ws_agent_change_undo'),
+		'agent_tiers.php'     => array('ws_agent_undo_reverse', 'ws_agent_undo_compares_nothing', 'ws_agent_undo_kinds', 'ws_agent_undo_stamps', 'ws_agent_undo_touched', 'ws_agent_undo_filled', 'ws_agent_undo_open', 'ws_agent_change_undo_check', 'ws_agent_change_undo'),
 		'assist_page_new.php' => array('ws_assist_pn_check', 'ws_assist_pn_undo_publishing', 'ws_change_write_page_new', 'ws_change_write_page_publish'),
 		'assist_card.php'     => array('ws_assist_undo_run', 'ws_assist_undo_run_text', 'ws_assist_card_plural'),
 	) as $file => $names) {
@@ -207,4 +207,21 @@ function test_workspace_undo_new_page_of_the_site_keeper()
 
 	$run = workspace_undo_new_page_test_run($keeper . "db('UPDATE page SET page_user = 5'); " . '$done = ws_agent_change_undo($viewer, 1);');
 	pg_assert_same(array(false, array(), 1), array($run['ok'], $run['steps'], $run['folder']));
+}
+
+// The draft a run wrote stays: said beside what was undone, and pressed once
+// more there is nothing left to undo.
+function test_workspace_undo_new_page_a_draft_that_stays()
+{
+	$scenario = 'db("CREATE TABLE forms (id INT, complete INT); INSERT INTO forms VALUES (8, 0); UPDATE ws_ai_changes SET record_type = \'record_new\', record_id = 8 WHERE id = 1; DELETE FROM ws_ai_changes WHERE id = 2");
+		$first = $done = ws_assist_undo_run($viewer, 9); $steps[] = $first["done"] . " " . $first["failed"] . " " . substr_count($first["text"], "draft it wrote stays");';
+	$run = workspace_undo_new_page_test_run($scenario);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array('1 0 1'), $run['steps']);
+	$again = workspace_undo_new_page_test_run($scenario . ' $done = ws_assist_undo_run($viewer, 9);');
+	pg_assert_same(array(false, 'Nothing of this run can be undone any more.'), array($again['ok'], $again['error']));
 }

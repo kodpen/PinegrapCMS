@@ -113,11 +113,11 @@ function ws_ai_wf_kinds()
                 'file_id'    => array('int', $id, lang('File of the file manager'), ''),
                 'new'        => array('enum', array('xlsx', 'docx'), lang('New file'), ''),
                 'name'       => array('text', 200, lang('Name'), ''),
-                'content'    => array('long', $text_max, lang('Text'), ''),
+                'content'    => array('long', $text_max, lang('Text'), '', 'whole'),
                 'text'       => array('long', 4000, lang('Message'), ''),
                 'parent_id'  => array('int', $id, lang('In reply to'), ''),
             ),
-            'guide'    => 'A file posted in a channel as a message carrying it, as the person who applies it. channel_id is the channel\'s id as <#channel:ID> names it. Give one of: file_id (a file of the file manager search_records gave), new (xlsx for an empty workbook, docx for an empty document), or name with its extension and content (the whole text of a text file such as .txt, .md, .csv). text is the words beside it; parent_id answers a message of that channel',
+            'guide'    => 'A file posted in a channel as a message carrying it, as the person who applies it. channel_id is the channel\'s id as <#channel:ID> names it. Give one of: file_id (a file of the file manager search_records gave), new (xlsx for an empty workbook, docx for an empty document), or name with its extension and content (the whole text of a text file such as .txt, .md, .csv). With file_id or new, name is optional: the name it is posted under, with the file\'s own extension. text is the words beside it; parent_id answers a message of that channel',
         ),
         'message_file' => array(
             'label'    => lang('File of a message'),
@@ -132,7 +132,7 @@ function ws_ai_wf_kinds()
                 'version'    => array('text', 64, lang('Version'), ''),
                 'cells'      => array('answers', array(WS_AI_WF_CHANGES_MAX, WS_AI_WF_VALUE_MAX), lang('Cells'), ''),
                 'paragraphs' => array('answers', array(WS_AI_WF_CHANGES_MAX, WS_AI_WF_VALUE_MAX), lang('Paragraphs'), ''),
-                'content'    => array('long', $text_max, lang('Text'), ''),
+                'content'    => array('long', $text_max, lang('Text'), '', 'whole'),
                 'replace'    => array('bool', 0, lang('Save over the file'), ''),
                 'copy'       => array('bool', 0, lang('Save a copy as .xlsx'), ''),
             ),
@@ -429,6 +429,31 @@ function ws_ai_wf_text_bytes($text, $encoding)
 }
 
 /**
+ * What a card's new words come to for a text file of the file manager. A
+ * file whose words could not be read (over WS_FILE_TEXT_MAX, not text) is
+ * refused: its card shows it as empty, and all of it would be written over.
+ * The rest is written in the encoding the file came in. Pure but for lang().
+ *
+ * @param string|null $now      ws_file_text_read()
+ * @param string      $text     the new words
+ * @param string      $encoding ws_file_text_source_encoding()
+ * @return array ok, error, bytes
+ */
+function ws_ai_wf_file_bytes($now, $text, $encoding)
+{
+    if (!is_string($now)) {
+        return array('ok' => false, 'error' => lang('The words of this file cannot be read here, or the file is too large, so they are not changed from here.'), 'bytes' => '');
+    }
+
+    // A file may be emptied here; the preview window empties none.
+    if (trim((string) $text) === '') {
+        return array('ok' => true, 'error' => '', 'bytes' => (string) ws_file_text_encode((substr($now, -1) === "\n") ? "\n" : '', $encoding));
+    }
+
+    return ws_ai_wf_text_bytes((string) $text . ((substr($now, -1) === "\n") ? "\n" : ''), $encoding);
+}
+
+/**
  * Whether a text file may be saved over: only as the version it was read
  * as, so words written since are not replaced unseen. Pure but for lang().
  *
@@ -529,6 +554,38 @@ function ws_ai_wf_message_plan($viewer, $record, $values)
 }
 
 /**
+ * The name a posted file goes by: the one given, or the file's own. One the
+ * message would carry otherwise is refused: another extension, or a slash,
+ * which a stored name loses with all before it. Pure but for the words.
+ *
+ * @param string $own   the file's own name
+ * @param string $given the name proposed, '' for none
+ * @return array name, error ('' when it may be used)
+ */
+function ws_ai_wf_channel_name($own, $given)
+{
+    $given = trim((string) $given);
+
+    if ($given === '') {
+        return array('name' => (string) $own, 'error' => '');
+    }
+
+    if (strpbrk($given, '/\\') !== false) {
+        return array('name' => '', 'error' => lang('A file name takes no / or \\.'));
+    }
+
+    $extension = (string) pathinfo((string) $own, PATHINFO_EXTENSION);
+
+    if (strcasecmp($extension, (string) pathinfo($given, PATHINFO_EXTENSION)) !== 0) {
+        return array('name' => '', 'error' => ($extension === '')
+            ? lang('The name of this file takes no extension.')
+            : lang(array('string' => 'The name of this file ends with .{var:1}, as the file does.', 'vars' => $extension)));
+    }
+
+    return array('name' => $given, 'error' => '');
+}
+
+/**
  * What a new file of a channel comes to for this person, checked as the
  * paperclip, From the file manager, New spreadsheet and New document and
  * their Site API routes check it. Nothing is kept.
@@ -582,6 +639,15 @@ function ws_ai_wf_channel_plan($viewer, $values)
         $name = (string) $values['name'];
     }
 
+    // The card shows the name given, so the message carries it. The bytes are
+    // a copy: a file of the file manager keeps its own name there.
+    $named = ws_ai_wf_channel_name($name, (string) ($values['name'] ?? ''));
+
+    if ($named['error'] !== '') {
+        return $fail($named['error']);
+    }
+
+    $name = $named['name'];
     $parent_id = (int) ($values['parent_id'] ?? 0);
     $checked = ws_ai_wf_post_check($viewer, $channel, $name, $bytes, $text, $parent_id);
 

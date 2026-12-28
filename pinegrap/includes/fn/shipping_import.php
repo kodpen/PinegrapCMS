@@ -903,7 +903,7 @@ function pg_shipping_sent_lines_parts(array $items)
         FROM order_items
         INNER JOIN products ON products.id = order_items.product_id
         WHERE order_items.id IN (" . implode(',', $ids) . ")"), 'product_id', 'id');
-    $components = pg_pick_pack_bundle_components($ids);
+    $components = pg_pick_pack_goods(pg_pick_pack_bundle_components($ids));
 
     foreach ($items as $i => $item) {
         $items[$i]['product_id'] = (int) ($products[(int) $item['id']] ?? 0);

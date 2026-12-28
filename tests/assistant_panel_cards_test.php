@@ -82,6 +82,7 @@ function test_assistant_cards_work_list_proposals()
 	// Drafted in the step after the call, so nothing is prepared yet.
 	pg_assert_same(array(), $rows('propose_scheduled_action', array('ok' => true, 'note' => 'Not drafted yet')));
 	pg_assert_same($not, $rows('propose_scheduled_action', array('error' => 'x')));
+	pg_assert_same($made, $rows('propose_scheduled_action', array('drafted' => true)), 'written by the step that drafts');
 
 	// The other tools are worded as before.
 	pg_assert_same(array(array('text' => 'Wrote a document', 'ok' => false)), $rows('write_document', array('error' => 'x')));
@@ -154,6 +155,26 @@ function pg_test_talk_bulk_change($over = array(), $bulk = array())
 		'action' => 'bulk', 'action_label' => 'Bulk change', 'record_html' => '', 'record_label' => 'Every product', 'fields' => $fields,
 		'bulk' => array_merge(array('total' => 42, 'delete' => false, 'create' => false, 'progress' => null, 'mine' => true), $bulk),
 	), $over));
+}
+
+// One place says what a press asks first, for each door; a row of a card of
+// work brings its own sentence to the column.
+function test_assistant_cards_one_place_says_what_a_press_asks()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_card_warning.php');
+
+	pg_assert_same('', ws_change_press_asks(array('status' => 'pending')), 'a change with no warning');
+	pg_assert_same('It stays issued.', ws_change_press_asks(array('status' => 'pending', 'warning' => 'It stays issued.')));
+	pg_assert_same('', ws_change_press_asks(array('status' => 'applied', 'warning' => 'It stays issued.')), 'a decided one');
+	pg_assert_same('Gone for good. This changes 3 records at once. Go on?', ws_change_press_asks(array('status' => 'pending', 'action' => 'bulk', 'warning' => 'x', 'bulk' => array('total' => 3, 'empties' => 'Gone for good.'))));
+	pg_assert_same('2 steps. Go on?', ws_change_press_asks(array('status' => 'pending', 'action' => 'bulk', 'warning' => 'x', 'bulk' => array('total' => 2, 'work' => true, 'confirm' => '2 steps. Go on?'))));
+
+	$row = array('label' => '#1760', 'from' => '', 'to' => 'Invoice', 'html' => '', 'row' => 1, 'state' => '', 'mark' => '', 'why' => '');
+	$card = ws_talk_change_card(pg_test_talk_bulk_change(array('fields' => array($row + array('asks' => 'It stays issued.'), array('row' => 2) + $row)),
+		array('total' => 2, 'work' => true, 'each' => true, 'take_out' => true, 'said' => '', 'confirm' => '2 steps. Go on?')), '');
+	pg_assert_same('It stays issued.', $card['rows'][0]['asks'] ?? null, 'the row\'s own question');
+	pg_assert_true(!isset($card['rows'][1]['asks']), 'a row that asks nothing');
+	pg_assert_same('2 steps. Go on?', $card['confirm']);
 }
 
 function test_assistant_cards_bulk_change_card()

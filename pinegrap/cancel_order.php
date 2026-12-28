@@ -179,6 +179,11 @@ if (isset($_POST['admin_context']) && $_POST['admin_context'] === 'view_orders')
                     $liveform_view_orders->add_notice(lang($cancelled_line));
                 }
             }
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_rights.php');
+            $cancelled_cards_spent = pg_order_cancelled_cards_spent(array($order_id));
+            if ($cancelled_cards_spent !== '') {
+                $liveform_view_orders->add_warning(h($cancelled_cards_spent));
+            }
             // Units back at a location that is turned off.
             if ((int) ($result['stock_put_back'] ?? 0) > 0) {
                 require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_put_back_note.php');

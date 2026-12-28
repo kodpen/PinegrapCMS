@@ -246,11 +246,14 @@ function ws_site_keeper_wake_run($job, $args, $now, $keep = true)
     // One character over its most is left on, for the refusal by length.
     $args['matter'] = ws_keeper_one_line($args['matter'] ?? '', WS_SITE_KEEPER_WAKE_MATTER + 1);
     $args['note'] = ws_keeper_one_line($args['note'] ?? '', WS_SITE_KEEPER_WAKE_NOTE + 1);
-    $refused = ws_keeper_line_refusal(array('about' => $args['matter'], 'text' => $args['note']), (string) $duty['text'],
-        ws_keeper_opened_names(ws_keeper_run_kept((int) $job['id'])['opened']));
+    $names = ws_keeper_opened_names(ws_keeper_run_kept((int) $job['id'])['opened']);
+    $refused = ws_keeper_line_refusal(array('about' => $args['matter'], 'text' => $args['note']), (string) $duty['text'], $names);
 
     if ($refused !== '') {
-        return array('error' => 'Refused: ' . $refused);
+        // Refused without the note too: then it is the matter's.
+        $matter = ws_keeper_line_refusal(array('about' => $args['matter'], 'text' => ''), '', $names) !== '';
+
+        return array('error' => 'Refused: ' . $refused, 'field' => $matter ? 'matter' : 'note');
     }
 
     $said = ws_site_keeper_wake_set(ws_site_keeper(), $duty['key'], $job, $args, ws_outside_words_read($job), $now, $keep);
@@ -272,12 +275,19 @@ function ws_site_keeper_wake_note($run_id)
 {
     $woke = ws_site_keeper_wake_of($run_id);
 
-    return $woke ? $woke['note'] : '';
+    if (!$woke || !$woke['outside'] || ($woke['note'] === '')) {
+        return $woke ? $woke['note'] : '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_context.php');
+
+    return trim(implode(', ', ws_keeper_pointers($woke['note'])) . ' (written after a reading from outside, so its words are left out)');
 }
 
 /**
- * Whether the run of a single wake begins with words from outside: its note
- * was written after some. A row that cannot be read counts as one.
+ * Whether the run of a single wake counts as one that knows words from
+ * outside from its start: only where its row cannot be read. A note written
+ * after such words comes without them (ws_site_keeper_wake_note()).
  *
  * @param int $run_id
  * @return bool false for a run no single wake made
@@ -286,7 +296,7 @@ function ws_site_keeper_wake_marks($run_id)
 {
     $woke = ws_site_keeper_wake_of($run_id);
 
-    return $woke ? $woke['outside'] : (strpos((string) db_value("SELECT start_key FROM ws_flow_runs WHERE id = '" . (int) $run_id . "'"), 'wake:') === 0);
+    return !$woke && (strpos((string) db_value("SELECT start_key FROM ws_flow_runs WHERE id = '" . (int) $run_id . "'"), 'wake:') === 0);
 }
 
 /**

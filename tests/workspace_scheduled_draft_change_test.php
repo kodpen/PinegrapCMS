@@ -171,3 +171,18 @@ function test_scheduled_draft_change_is_told_in_the_tool()
 	pg_assert_contains('A record changed at a set time', $told, 'what is no scheduled action');
 	pg_assert_contains('draft it with propose_flow', $told, 'and which tool drafts it');
 }
+
+function test_scheduled_draft_leaves_its_row_on_the_work_list()
+{
+	$write = array('type' => 'post', 'channel_id' => 3, 'body' => 'Good morning');
+	$run = scheduled_draft_change_test_run(array('draft' => scheduled_draft_change_test_draft($write)));
+	pg_assert_same(1, $run['drafted']);
+	pg_assert_same(array(array('propose_scheduled_action', 'drafted')), $run['rows'] ?? array(), 'a draft kept');
+
+	$run = scheduled_draft_change_test_run(array('draft' => array('missing' => '', 'name' => '')));
+	pg_assert_same(0, $run['drafted']);
+	pg_assert_same(array(array('propose_scheduled_action', 'error')), $run['rows'] ?? array(), 'one that was not made');
+
+	$run = scheduled_draft_change_test_run(array('draft' => scheduled_draft_change_test_draft(scheduled_draft_change_test_product())));
+	pg_assert_same(array(), $run['rows'] ?? array(), 'a flow is drafted in its place, with a row of its own');
+}

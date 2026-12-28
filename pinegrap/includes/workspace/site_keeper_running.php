@@ -44,6 +44,7 @@ function ws_keeper_running_html($viewer, $keeper, $now, $run = 0)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_runs.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_summary.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_wakes.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_wakes_card.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_worth.php');
 
     $permission = ws_keeper_permission($keeper);
@@ -51,10 +52,15 @@ function ws_keeper_running_html($viewer, $keeper, $now, $run = 0)
     $offered = ws_site_keeper_offered();
     $on = $keeper['state'] === 'set_up';
     $stops = ws_keeper_stops($keeper['id'])['stops'];
-    $ahead = $on ? ws_keeper_wakes_ahead(ws_site_keeper_next_wakes(), $permission['allowed']['duties'], $stops['paused'], $now) : array();
+    $waiting = ws_site_keeper_wakes_waiting($viewer, ws_keeper_report_duties($keeper));
+    $ahead = $on ? ws_keeper_wakes_ahead(ws_keeper_wakes_with_single(ws_site_keeper_next_wakes(), $waiting, $now), $permission['allowed']['duties'], $stops['paused'], $now) : array();
     $names = array_map('ws_keeper_duty_called', array_column($permission['allowed']['duties'], null, 'key'));
     $from = (int) $now - 7 * 86400;
     $week = ws_keeper_worth_into(ws_keeper_figures(PG_SITE_KEEPER_ID, $from, $now), array('readings' => ws_keeper_worth_readings(PG_SITE_KEEPER_ID, $from, $now, true)));
+    // Asked before each start (ws_keeper_start_waits()): until a person acts
+    // no wake starts anything.
+    $unfit = ws_site_keeper_assistant_refusal((string) $keeper['assistant']) !== '';
+    $ahead = $unfit ? array() : $ahead;
 
     return '<div class="ws-keeper-running" data-ws-keeper-running data-lost="' . h(lang('The connection was lost. Try again.')) . '">'
         . '<div role="status" data-ws-keeper-says></div>'
@@ -66,12 +72,14 @@ function ws_keeper_running_html($viewer, $keeper, $now, $run = 0)
             'waits'     => $permission['proposed'] && (ws_keeper_proposal($keeper, $permission['proposed']['mark'], $now) !== null),
             'offered'   => $offered,
             'allowance' => $allowance,
-            'stop'      => ws_keeper_running_stop(ws_keeper_start_code($keeper, $allowance, 0, $now), $allowance),
+            'lack'      => ws_keeper_running_lack((string) $keeper['assistant']),
+            'stop'      => ws_keeper_running_stop($unfit ? 'assistant_unfit' : ws_keeper_start_code($keeper, $allowance, 0, $now), $allowance),
             'next'      => $ahead ? array('at' => reset($ahead), 'name' => $names[key($ahead)]) : null,
             'day'       => ws_keeper_day_said($allowance, $keeper['assistant']),
             'people'    => ($keeper['assistant'] === 'ai') ? ws_keeper_people_left($keeper['share'], (int) (ws_assist_site_settings()['ai_share'] ?? 0)) : null,
         ))
         . ws_keeper_duties_html($viewer, $permission['allowed'], ws_keeper_last_runs(), $week, $stops, $offered, $ahead, $now)
+        . (ws_site_keeper_wakes_ready() ? ws_keeper_wakes_html($waiting, $now) : '')
         . ws_keeper_runs_html(ws_keeper_runs($keeper, '', 0), ws_keeper_report_duties($keeper), ws_keeper_run_of($keeper, $run))
         . ws_keeper_notes_html(ws_keeper_notebook($viewer, $now))
         . ws_keeper_kept_html($viewer, $keeper, $permission, $offered)
@@ -116,7 +124,7 @@ function ws_keeper_wakes_ahead($next, $duties, $paused, $now)
  * before is asked again at the next start, not by a look at this screen, so
  * it is no reading that failed. Pure but for lang().
  *
- * @param string $code      ws_keeper_start_code()
+ * @param string $code      ws_keeper_start_code(), or assistant_unfit
  * @param array  $allowance ws_keeper_allowance()
  * @return string
  */
@@ -126,7 +134,34 @@ function ws_keeper_running_stop($code, $allowance)
         return '';
     }
 
+    if ($code === 'assistant_unfit') {
+        return lang('Its assistant has not passed its test, or its model changed since, so no duty starts') . '.';
+    }
+
     return ($code === 'share_spent') ? lang('The Site keeper used its share of the day\'s tokens.') : ws_keeper_stop_sentence($code);
+}
+
+/**
+ * What the keeper's assistant lacks before it can be called, with the
+ * address where that is set; null for nothing. A start does not ask it: a
+ * request made meanwhile waits a day for its answer and fails then.
+ *
+ * @param string $key a key of ws_assistants()
+ * @return array|null text, settings
+ */
+function ws_keeper_running_lack($key)
+{
+    if ($key === 'ai') {
+        $lacks = (string) (ws_ai_missing()[0] ?? '');
+
+        return ($lacks !== '') ? array('text' => $lacks, 'settings' => pg_settings_return_url('workspace_assistants', 'pgset-ws-ai')) : null;
+    }
+
+    $agent = preg_match('/^model:([1-9][0-9]*)$/D', $key, $match) ? ws_model_agent_row((int) $match[1]) : null;
+    $lacks = $agent ? ws_model_agent_missing($agent) : '';
+
+    return ($lacks !== '') ? array('text' => lang(array('string' => '{var:1} cannot answer yet: {var:2}', 'vars' => array((string) $agent['name'], $lacks))),
+        'settings' => pg_settings_return_url('workspace_assistants', 'pgset-ws-agents')) : null;
 }
 
 /**
@@ -152,7 +187,7 @@ function ws_keeper_last_runs()
  *
  * @param array $band on, name, trial (its last day in words, '' for none), waits (a changed
  *                    plan waits for a person), offered, allowance (ws_keeper_allowance()),
- *                    stop, next (at, name; null for none), day, people (ws_keeper_people_left() or null)
+ *                    lack (ws_keeper_running_lack(), said in place of stop), stop, next (at, name; null for none), day, people (ws_keeper_people_left() or null)
  * @return string HTML
  */
 function ws_keeper_band_html($band)
@@ -177,7 +212,8 @@ function ws_keeper_band_html($band)
         . (($band['trial'] !== '') ? $note('theme-primary', lang(array('string' => 'Trying: nothing is changed until {var:1}.', 'vars' => $band['trial'])),
             '<button type="button" class="pg-button pg-button-quiet pg-button-sm" data-ws-keeper-do="ws_site_keeper_trial_end" data-title="' . h(lang('End the trial week now?')) . '" data-message="' . h(WS_SITE_KEEPER_ALONE ? lang('From now on it does by itself what you allowed.') : lang('The trial week ends. For now every change still waits for you on a card.')) . '" data-confirm="' . h(lang('Start now')) . '" data-variant="primary">' . h(lang('Start now')) . '</button>') : '')
         . (($band['waits'] && $band['offered']) ? $note('theme-primary', lang('A changed plan waits for your answer.'), '<a class="pg-button pg-button-quiet pg-button-sm" href="site_keeper.php?step=3">' . h(lang('Look at it')) . '</a>') : '')
-        . (($band['stop'] !== '') ? $note('theme-warning', $band['stop']) : '')
+        . ($band['lack'] ? $note('theme-warning', $band['lack']['text'], '<a class="pg-button pg-button-quiet pg-button-sm" href="' . h($band['lack']['settings']) . '">' . h(lang('Settings')) . '</a>')
+            : (($band['stop'] !== '') ? $note('theme-warning', $band['stop']) : ''))
         . ($band['next'] ? '<p class="pg-text-2 mb-0 ws-keeper-next">' . h(lang(array('string' => 'Next wake: {var:1}', 'vars' => pg_short_time_text($band['next']['at'])))) . ' · ' . h($band['next']['name']) . '</p>' : '')
         . $bar
         . '<div class="ws-keeper-share"><label class="pg-field-label" for="ws-keeper-share">' . h(lang('Its share of the day, in percent')) . '</label><div class="ws-keeper-share-row"><input type="number" class="pg-input" id="ws-keeper-share" min="1" max="100" step="1" value="' . (int) $use['share'] . '"' . ($lines ? ' aria-describedby="ws-keeper-share-help"' : '') . '>'
@@ -245,8 +281,10 @@ function ws_keeper_duty_row_html($viewer, $duty, $last, $week, $paused, $next, $
     }
 
     if ($week && (($week['runs'] > 0) || ($week['waits'] > 0))) {
-        $lines[] = lang(array('string' => 'In 7 days: {var:1} run{suffix:1}, {var:2} change{suffix:2}, {var:3} waiting for you', 'vars' => array($week['runs'], $week['changes'], $week['waits']),
-            'suffix' => array(($week['runs'] === 1) ? '' : 's', ($week['changes'] === 1) ? '' : 's')));
+        // A run that waits for an answer has not ended, and is one all the same.
+        $runs = $week['runs'] + (int) ($week['open'] ?? 0);
+        $lines[] = lang(array('string' => 'In 7 days: {var:1} run{suffix:1}, {var:2} change{suffix:2}, {var:3} waiting for you', 'vars' => array($runs, $week['changes'], $week['waits']),
+            'suffix' => array(($runs === 1) ? '' : 's', ($week['changes'] === 1) ? '' : 's')));
     }
 
     if ($duty['can'] && ($duty['ready'] === WS_KEEPER_NEWS)) {
@@ -283,8 +321,8 @@ function ws_keeper_duty_row_html($viewer, $duty, $last, $week, $paused, $next, $
  *
  * @param string $action
  * @param array  $viewer
- * @param array  $request on, value, key (a duty's, a line's or a run's number); every, day, hour of the summary;
- *                        duty, before of the list of runs
+ * @param array  $request on, value, key (a duty's, or a line's, a run's or a wake's number); every, day, hour of the summary;
+ *                        duty, before of a list of runs
  * @param int    $now
  * @return array
  */
@@ -303,8 +341,25 @@ function ws_keeper_running_action($action, $viewer, $request, $now)
 
         case 'ws_site_keeper_report':
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_report.php');
-            $done = ws_keeper_report_save($viewer, array_filter(array_intersect_key($request, array('every' => 1, 'day' => 1, 'hour' => 1)), 'is_scalar'), $now);
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_readers.php');
+            // With a key: a yes to that address.
+            $done = ($key !== '') ? ws_keeper_reader_yes($viewer, $key, $now)
+                : ws_keeper_report_save($viewer, array_filter(array_intersect_key($request, array('every' => 1, 'day' => 1, 'hour' => 1)), 'is_scalar'), $now);
             break;
+
+        case 'ws_site_keeper_left':
+        case 'ws_site_keeper_left_runs':
+        case 'ws_site_keeper_left_file':
+        case 'ws_site_keeper_left_keep':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_left.php');
+
+            return ws_keeper_left_action($action, $viewer, $request, $now);
+
+        case 'ws_site_keeper_wake_remove':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_report.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_wakes_card.php');
+
+            return ws_keeper_wakes_action($viewer, (int) $key, $now);
 
         case 'ws_site_keeper_runs':
         case 'ws_site_keeper_run':

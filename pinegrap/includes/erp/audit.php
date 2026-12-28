@@ -205,6 +205,9 @@ function erp_audit_event($event, $payload)
         $amount = (int) ($payload['total'] ?? 0);
     } elseif ($type === 'quote_template') {
         $label = (string) ($payload['name'] ?? '');
+    } elseif ($type === 'make') {
+        $label = '#' . (int) ($payload['id'] ?? 0);
+        $amount = (int) ($payload['cost_total'] ?? 0);
     } elseif ($type === 'expense') {
         $label = trim((string) ($payload['supplier'] ?? '') . ((trim((string) ($payload['document_no'] ?? '')) !== '') ? ' · ' . $payload['document_no'] : ''));
         $amount = (int) ($payload['total_amount'] ?? 0);
@@ -277,6 +280,7 @@ function erp_audit_object_types()
         'quote' => array(lang('Quotes'), 'edit_erp_quote.php?id='),
         'purchase_order' => array(lang('Purchase orders'), 'edit_erp_purchase_order.php?id='),
         'stock_count' => array(lang('Stock counts'), 'erp_stock_count.php?id='),
+        'make' => array(lang('Make entries'), ''),
         // Announced too (erp.edoc.received, erp.quote_template.*): without a
         // row the Record filter could not pick them and the CSV's Record
         // column read the bare "edoc" and "quote_template". A quote template
@@ -363,6 +367,8 @@ function erp_audit_event_text($row)
         'erp.purchase_order.reopened' => lang('Purchase order opened again'),
         'erp.purchase_order.invoiced' => lang('Purchase order turned into a purchase invoice draft'),
         'erp.stock_count.applied' => lang('Stock count applied'),
+        'erp.make.created' => lang('Make recorded'),
+        'erp.make.cancelled' => lang('Make undone'),
         'erp.quote_template.saved' => lang('Sales quote template saved'),
         'erp.quote_template.deleted' => lang('Sales quote template deleted'),
     );
@@ -885,6 +891,8 @@ function erp_audit_numbered_account_sentence_keys()
     return array(
         'ERP account #{var:1} ({var:2}) was opened through the API.' => array('id' => 1, 'title' => 2),
         'ERP account #{var:1} ({var:2}) was changed through the API: {var:3}.' => array('id' => 1, 'title' => 2),
+        'erp opening balance of account #{var:1} ({var:2}) was changed from {var:3} to {var:4}' => array('id' => 1, 'title' => 2),
+        'erp opening balance of account #{var:1} ({var:2}) was entered in {var:3} line(s): {var:4}, dated {var:5}' => array('id' => 1, 'title' => 2),
     );
 }
 

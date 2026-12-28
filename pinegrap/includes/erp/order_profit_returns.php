@@ -25,6 +25,7 @@ if (!defined('PG_ERP_ENTRY')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_profit.php');
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_refund.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_kept.php');
 
 /**
  * A batch of orders with returns on each: the return invoices that stand
@@ -34,7 +35,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_refund.php');
  *
  * @param array         $orders  orders rows with erp_invoice_id
  * @param callable|null $reader  invoice ids => rows of id, parent_invoice_id, grand_total; null for the documents
- * @return array  returns: return invoice id => total, empty for none
+ * @return array  returns: return invoice id => total, empty for none; returns_kept: what the buyers
+ *                kept of the returned sets of such an order (erp_order_profit_kept_parts())
  */
 function erp_order_profit_with_returns($orders, $reader = null)
 {
@@ -64,7 +66,47 @@ function erp_order_profit_with_returns($orders, $reader = null)
         $orders[$key]['returns'] = ($invoice_id > 0) ? ($returns[$invoice_id] ?? array()) : array();
     }
 
+    if ($returns && ($reader === null)) {
+        $kept = erp_order_profit_kept_parts(array_column(array_filter($orders, function ($order) {
+            return !empty($order['returns']);
+        }), 'id'));
+
+        foreach ($orders as $key => $order) {
+            if (isset($kept[(int) $order['id']])) {
+                $orders[$key]['returns_kept'] = $kept[(int) $order['id']];
+            }
+        }
+    }
+
     return $orders;
+}
+
+/**
+ * The parts of returned sets the buyers of these orders kept.
+ *
+ * @param array $order_ids
+ * @return array  order id => 'order line id:product id' => units; only orders with a kept part
+ */
+function erp_order_profit_kept_parts($order_ids)
+{
+    $kept = array();
+
+    if (empty($order_ids) || !pg_return_stock_parts_ready()) {
+        return $kept;
+    }
+
+    foreach ((array) db_items("SELECT order_returns.order_id, order_return_items.order_item_id, order_return_item_parts.product_id,
+            SUM(order_return_item_parts.kept_quantity) AS units
+        FROM order_returns
+        INNER JOIN order_return_items ON order_return_items.return_id = order_returns.id
+        INNER JOIN order_return_item_parts ON order_return_item_parts.return_item_id = order_return_items.id
+        WHERE order_returns.order_id IN (" . implode(',', array_map('intval', $order_ids)) . ") AND order_return_item_parts.kept_quantity > 0
+        GROUP BY order_returns.order_id, order_return_items.order_item_id, order_return_item_parts.product_id
+        ORDER BY order_return_items.order_item_id, order_return_item_parts.product_id") as $row) {
+        $kept[(int) $row['order_id']][(int) $row['order_item_id'] . ':' . (int) $row['product_id']] = (int) $row['units'];
+    }
+
+    return $kept;
 }
 
 /**
@@ -125,6 +167,7 @@ function erp_order_profit_return_map($invoice_lines, $items)
  *                             and gift_card, set as well on a line paid on the customer's behalf
  *                  refunds    list of amount, lines (invoice line id => units) and lump (an amount
  *                             typed for the lines, which may hold more than them)
+ *                  kept       order line id => product id => units of a returned set's part the buyer kept
  */
 function erp_order_profit_returns_read($orders, $items)
 {
@@ -225,6 +268,10 @@ function erp_order_profit_returns_read_chunk($by_invoice, $items)
                     'gift_card' => $before['gift_card'] && $card,
                 );
             }
+        }
+
+        if (!empty($order['returns_kept'])) {
+            $read['kept'] = erp_order_profit_returned_kept($read, pg_return_kept_pieces($order_id, 0, true));
         }
 
         $item_lines = array_flip(array_filter($map, function ($item_id) {
@@ -536,8 +583,12 @@ function erp_order_profit_given_back($order, $returns, $charge_tax = 0, $cards =
     $by_refund = ($beside > 0) || ($more > 0);
     $by_return = ($tied > 0) || (($rest_gross > 0) && ($free <= $rest_gross));
 
+    // Everything paid was given back: the parts, each rounded on its own, may
+    // come to a cent less than the whole.
+    $all = ($goods_gross > 0) && ($refunded >= $goods_gross + (int) $cards);
+
     return array(
-        'amount' => max(0, min($goods, $tied + $beside + $rest + $more)),
+        'amount' => max(0, $all ? $goods : min($goods, $tied + $beside + $rest + $more)),
         'used' => $by_return ? ($by_refund ? 'both' : 'return') : ($by_refund ? 'refund' : ''),
         'once' => ($refunded > 0) && ($ties || (($free > 0) && ($rest_gross > 0))),
         'split' => $split,
@@ -562,11 +613,68 @@ function erp_order_profit_returned_share($line, $sold)
 }
 
 /**
+ * What the buyer kept of the sets the return invoices took back. Pure.
+ *
+ * @param array $returns  one order of erp_order_profit_returns_read()
+ * @param array $pieces   pg_return_kept_pieces()
+ * @return array  order line id => product id => units; only lines whose return gave back less than their price
+ */
+function erp_order_profit_returned_kept($returns, $pieces)
+{
+    $kept = array();
+
+    foreach ($returns['lines'] as $line_id => $line) {
+        $sold = $returns['sold'][$line_id] ?? array();
+        $item_id = (int) ($sold['item'] ?? 0);
+
+        if (isset($pieces[$item_id]) && (erp_order_profit_returned_share($line, $sold) < 1)) {
+            $kept[$item_id] = array_map(function ($part) {
+                return (float) $part['units'];
+            }, pg_return_kept_over($pieces[$item_id], 0, $line['units'])['parts']);
+        }
+    }
+
+    return array_filter($kept);
+}
+
+/**
+ * How many sets the parts that came back make by what they cost: the units
+ * taken back less what the kept parts cost. The price share would leave a
+ * part of a dear machine's cost on the order when only a free service was
+ * kept. Pure.
+ *
+ * @param float    $units   the sets taken back, whole
+ * @param array    $kept    product id => units kept
+ * @param array    $parts   the line's components: product_id, quantity (in one set)
+ * @param callable $cost_of a component => the cost of one, 0 for none, null when not known
+ * @return float|null  null when it cannot be told
+ */
+function erp_order_profit_returned_by_cost($units, $kept, $parts, $cost_of)
+{
+    $set = 0;
+    $left = 0;
+
+    foreach ($parts as $part) {
+        $cost = $cost_of($part);
+
+        if ($cost === null) {
+            return null;
+        }
+
+        $set += $cost * (float) $part['quantity'];
+        $left += $cost * min((float) ($kept[(int) $part['product_id']] ?? 0), $units * (float) $part['quantity']);
+    }
+
+    return ($set > 0) ? max(0, $units - $left / $set) : null;
+}
+
+/**
  * The units the return invoices took back of each order line, without those
  * the order already lost before they were sent (order unsent): a refund and a
  * return of one line name the same units, so their cost comes off once. A set
  * of which the buyer kept a part is taken back by the share of its price that
- * was given back: the rest of it stays sold. Pure.
+ * was given back: the rest of it stays sold. Such a line also says how many
+ * sets went back (sets) and what was kept of them (kept), for their cost. Pure.
  *
  * @param array|null $returns  one order of erp_order_profit_returns_read()
  * @param array      $unsent   order_item_id => units given back before they were sent
@@ -590,10 +698,15 @@ function erp_order_profit_returned_units($returns, $unsent = array())
         }
 
         $cost = ($line['cost'] === null) ? null : (int) round($line['cost'] * $units / $line['units']);
+        $whole = $units;
         $units *= erp_order_profit_returned_share($line, $returns['sold'][$line_id] ?? array());
         $before = $out[$item_id] ?? array('units' => 0, 'cost' => null);
         $out[$item_id] = array('units' => $before['units'] + $units,
             'cost' => ($cost === null) ? $before['cost'] : (int) $before['cost'] + $cost);
+
+        if (!empty($returns['kept'][$item_id])) {
+            $out[$item_id] += array('sets' => $whole, 'kept' => $returns['kept'][$item_id]);
+        }
     }
 
     return $out;
@@ -603,8 +716,8 @@ function erp_order_profit_returned_units($returns, $unsent = array())
  * The cost rows of the units return invoices took back, below zero
  * (returned:<order_item_id>), beside the rows they come off. On an order
  * costed by its invoice each line at what its return's stock moves say, in the
- * order's currency; otherwise the returned part of the line's own row. Never
- * more than is left of the cost. Pure.
+ * order's currency; otherwise the returned part of the line's own row, of a
+ * set with a kept part by what the parts cost (cost_units). Never more than is left of the cost. Pure.
  *
  * @param array      $rows        the order's product rows, those below zero included
  * @param array      $returned    erp_order_profit_returned_units()
@@ -646,7 +759,7 @@ function erp_order_profit_returned_rows($rows, $returned, $quantities, $rate, $s
             $row = $invoice;
         } elseif (isset($own[$item_id]) && ((float) ($quantities[$item_id] ?? 0) > 0)) {
             $row = $own[$item_id];
-            $amount = min($left[$item_id], (int) (round($row['amount'] * min(1, $back['units'] / (float) $quantities[$item_id]) / $step) * $step));
+            $amount = min($left[$item_id], (int) (round($row['amount'] * min(1, ($back['cost_units'] ?? $back['units']) / (float) $quantities[$item_id]) / $step) * $step));
         } else {
             continue;
         }

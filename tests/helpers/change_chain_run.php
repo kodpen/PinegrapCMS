@@ -186,7 +186,7 @@ function ws_change_fields_off_card($kind, $action) { return $kind['fields']; }
 function ws_change_field($kind, $name) { return $kind['fields'][$name] ?? $kind['create'][$name] ?? null; }
 function ws_change_value_refusal($field, $value, $label) { return $label . ' refused'; }
 function ws_change_record_name($type, $record) { return (string) ($record['title'] ?? ''); }
-function ws_change_show($type, $name, $value, $most) { return (string) $value; }
+function ws_change_show($type, $name, $value, $most) { return is_array($value) ? implode(' ', $value) : (string) $value; }
 function ws_change_create_check($type, $list) { return ''; }
 function ws_change_delete_blocked($type, $record) { return ''; }
 function ws_change_erp_readonly_refusal($asker, $type) { return empty($asker['reads']) ? '' : 'Read only.'; }
@@ -209,7 +209,10 @@ function ws_change_value($field, $value)
 	$ids = array_values(array_filter(array_map('intval', is_array($value) ? $value : explode(',', (string) $value))));
 
 	foreach ($ids as $id) {
-		if (!ws_change_record($field[1], $id)) {
+		// A scene may keep the rows of a kind in the product's own table.
+		$table = $GLOBALS['tables'][$field[1]] ?? '';
+
+		if (($table !== '') ? !db_item("SELECT id FROM " . $table . " WHERE id = " . $id) : !ws_change_record($field[1], $id)) {
 			return null;
 		}
 	}
@@ -337,7 +340,7 @@ function ws_channel_is_guest($channel) { return ($channel['kind'] ?? '') === 'gu
 function ws_guests_ready() { return false; }
 function ws_can_read_channel($viewer, $channel) { return true; }
 function ws_changes_map($viewer, $ids, $by = 'message_id') { return $GLOBALS['cards'] ? $GLOBALS['cards']($ids) : array(); }
-function ws_refs_resolve($viewer, $tokens) { return array_fill_keys($GLOBALS['known'] ?? array(), array('known' => true, 'meta' => '')); }
+function ws_refs_resolve($viewer, $tokens) { return ($GLOBALS['refs'] ?? array()) + array_fill_keys($GLOBALS['known'] ?? array(), array('known' => true, 'meta' => '')); }
 function ws_render_inline($text, $refs) { return h($text); }
 function ws_plain_text($viewer, $text, $refs) { return $text; }
 function ws_time_label($at) { return 'now'; }
