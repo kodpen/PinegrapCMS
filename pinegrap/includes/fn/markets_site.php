@@ -548,7 +548,9 @@ function pg_currency_choice_shown()
  * price as the server does (pg_product_price_shown()). Outside a market, as
  * they are. A product whose price holds a tax the page says carries the
  * note's markup in tax_note (pg_tax_note_html()), and one without the right
- * of withdrawal that line too.
+ * of withdrawal that line too; one with a content carries its price per kilo,
+ * litre, metre or piece in unit_price_note, as finished markup, so the script
+ * works nothing out.
  *
  * @param array $products   rows with id and price (minor units, base)
  * @param array $discounted get_discounted_product_prices()
@@ -566,6 +568,14 @@ function pg_market_js_products(array $products, array $discounted)
 
         if ($tax_note !== '') {
             $products[$key]['tax_note'] = $tax_note;
+        }
+
+        if (is_array($product) && isset($product['id'], $product['price'])) {
+            $unit_price = pg_unit_price_html($product['id'], pg_product_price_shown($product['id'], $product['price'], $discounted[$product['id']] ?? null)['price']);
+
+            if ($unit_price !== '') {
+                $products[$key]['unit_price_note'] = $unit_price;
+            }
         }
     }
 
