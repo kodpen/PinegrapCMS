@@ -1,0 +1,138 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for what a record dragged into a talk does on the page
+ * (assets/js/workspace_ref_drag.js), run under Node over a small stand-in
+ * for the document: where the tag lands in a talk's field.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(__DIR__ . '/helpers/source_reader.php');
+
+// Runs the module over a stand-in document, then $body, and answers what
+// $body put in `out`; null when Node is not installed. In $body: fire(type,
+// event) calls the document's listeners, newField(value, start, end, max)
+// is a talk's field, node(matches, parent) a node whose closest() finds
+// itself for the selectors named.
+function record_drag_hunt_run($body)
+{
+	$lines = array();
+	$code = 1;
+	@exec('node --version 2>&1', $lines, $code);
+
+	if ($code !== 0) {
+		return null;
+	}
+
+	$source = (string) @pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_ref_drag.js');
+	$script = <<<'JS'
+'use strict';
+var heard = {};
+var out = {};
+var toasts = [];
+var document = {
+    activeElement: null,
+    typed: [],
+    addEventListener: function (type, call) { (heard[type] = heard[type] || []).push(call); },
+    getElementById: function () { return null; },
+    querySelector: function () { return null; },
+    querySelectorAll: function () { return []; },
+    execCommand: function (name, ui, text) {
+        var field = document.activeElement;
+        if (name !== 'insertText' || !field) { return false; }
+        document.typed.push(text);
+        field.native = field.native.slice(0, field.selectionStart) + text + field.native.slice(field.selectionEnd);
+        field.selectionStart = field.selectionEnd = field.selectionStart + text.length;
+        field.heard.push('input');
+        return true;
+    }
+};
+var window = {
+    matchMedia: function () { return { matches: true }; },
+    pgToast: function (said) { toasts.push(said); }
+};
+function Event(type) { this.type = type; }
+function fire(type, event) { (heard[type] || []).forEach(function (call) { call(event); }); }
+function newField(value, start, end, max) {
+    var field = {
+        native: value, written: 0, selectionStart: start, selectionEnd: end, maxLength: max || -1, heard: [],
+        focus: function () { document.activeElement = field; },
+        setSelectionRange: function (from, to) { field.selectionStart = from; field.selectionEnd = to; },
+        dispatchEvent: function (event) { field.heard.push(event.type); }
+    };
+    Object.defineProperty(field, 'value', {
+        get: function () { return field.native; },
+        set: function (text) { field.native = text; field.written++; }
+    });
+    return field;
+}
+function node(matches, parent, attributes) {
+    var made = {
+        parent: parent || null, attributes: attributes || {}, draggable: true, nodeType: 1,
+        closest: function (selector) {
+            var parts = selector.split(',').map(function (one) { return one.trim(); });
+            for (var at = made; at; at = at.parent) {
+                if (at.matches.some(function (one) { return parts.indexOf(one) !== -1; })) { return at; }
+            }
+            return null;
+        },
+        contains: function (other) { for (var at = other; at; at = at.parent) { if (at === made) { return true; } } return false; },
+        getAttribute: function (name) { return Object.prototype.hasOwnProperty.call(made.attributes, name) ? made.attributes[name] : null; },
+        hasAttribute: function (name) { return Object.prototype.hasOwnProperty.call(made.attributes, name); },
+        querySelector: function () { return made.opens || null; },
+        querySelectorAll: function () { return made.opens ? [made.opens] : []; },
+        matches: matches
+    };
+    return made;
+}
+JS;
+	$script .= "\n" . $source . "\nvar ref = { token: '<#task:12>', label: 'Fix the cart', icon: '' };\n" . $body . "\nconsole.log(JSON.stringify(out));\n";
+
+	$file = tempnam(sys_get_temp_dir(), 'pgrefhunt');
+	file_put_contents($file, $script);
+	$lines = array();
+	exec('node ' . escapeshellarg($file) . ' 2>&1', $lines, $code);
+	unlink($file);
+
+	$printed = implode("\n", $lines);
+	pg_assert_same(0, $code, $printed);
+	$answer = json_decode($printed, true);
+
+	return is_array($answer) ? $answer : array();
+}
+
+// The press on the row takes the focus from the field; the tag still lands
+// where the caret was left, and words left selected stay.
+function test_record_drag_hunt_lands_at_the_caret_left()
+{
+	$answer = record_drag_hunt_run("
+		var field = newField('Look at this please', 7, 7);
+		window.PGWsRefDrag.intoTalk(field, ref);
+		out.left = field.value;
+		out.caret = field.selectionStart;
+		field = newField('Look at this please', 8, 12);
+		window.PGWsRefDrag.intoTalk(field, ref);
+		out.selected = field.value;
+		field = newField('', 0, 0);
+		window.PGWsRefDrag.intoTalk(field, ref);
+		out.empty = field.value;
+	");
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same('Look at <#task:12> this please', $answer['left'] ?? null, 'at the caret the field kept');
+	pg_assert_same(18, $answer['caret'] ?? null, 'the caret after the tag');
+	pg_assert_same('Look at this <#task:12> please', $answer['selected'] ?? null, 'after the selected words, which stay');
+	pg_assert_same('<#task:12> ', $answer['empty'] ?? null, 'an empty field');
+}

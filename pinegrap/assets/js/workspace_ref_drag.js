@@ -444,9 +444,11 @@
             return;
         }
 
-        var start = (document.activeElement === field) ? field.selectionStart : field.value.length;
-        var end = (document.activeElement === field) ? field.selectionEnd : field.value.length;
-        var got = textInsert(field.value, start, end, ref.token);
+        // The press on the row took the focus from the field, which keeps its
+        // caret all the same. Words left selected in it stay: the tag goes
+        // in after them.
+        var at = field.selectionEnd;
+        var got = textInsert(field.value, at, at, ref.token);
 
         if (field.maxLength > 0 && got.value.length > field.maxLength) {
             return;
