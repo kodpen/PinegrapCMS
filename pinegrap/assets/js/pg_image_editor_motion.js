@@ -1051,6 +1051,8 @@
             g.pgCut = cut;
         }
 
+        this.motionShadows(g, st.rot);
+
         // The masks clipping it lie inside its group: each goes where it
         // stands itself.
         if (this.clipMoved && M.clipMasks(this.doc.layers, l).length) {
@@ -1070,6 +1072,15 @@
                 s.setAttribute('stroke-dashoffset', String(1 - st.draw));
                 s.setAttribute('fill-opacity', String(st.draw));
             });
+        }
+    };
+
+    // The shadows in g fall the same way while its motion turns it by deg
+    // (shadowsTurned()), as in a frame's picture.
+    Editor.prototype.motionShadows = function (g, deg) {
+        if (this.shadowsTurned && (deg || g.pgTurned)) {
+            this.shadowsTurned(g, deg);
+            g.pgTurned = !!deg;
         }
     };
 
@@ -1110,6 +1121,8 @@
             } else {
                 ug.removeAttribute('opacity');
             }
+
+            self.motionShadows(ug, st.rot + ((state && state.rot) || 0));
 
             if (over) {
                 self.clipMoved(ug, l, M.mul(over, M.motionMatrix({ x: p[0], y: p[1] }, st)), now);

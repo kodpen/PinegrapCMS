@@ -21175,6 +21175,13 @@
         return s ? { color: s.color, blur: shadowRound((Number(s.blur) || 0) * k), dx: shadowRound((Number(s.dx) || 0) * k), dy: shadowRound((Number(s.dy) || 0) * k) } : null;
     }
 
+    // s for a space turned by deg: seen from outside it falls as s does.
+    function shadowTurned(s, deg) {
+        var a = (Number(deg) || 0) * Math.PI / 180, c = Math.cos(a), n = Math.sin(a);
+
+        return { color: s.color, blur: s.blur, dx: s.dx * c + s.dy * n, dy: s.dy * c - s.dx * n };
+    }
+
     // Its offset as the panel shows it: the distance and the angle in
     // whole degrees 0-359 (0 to the right, 90 down); SHADOW_ANGLE when
     // it falls nowhere.
@@ -21208,7 +21215,7 @@
     var SHADOW = {
         SHADOW_KINDS: SHADOW_KINDS, SHADOW_READY: SHADOW_READY, SHADOW_ANGLE: SHADOW_ANGLE, shadowHex: shadowHex, shadowColor: shadowColor,
         shadowNorm: shadowNorm, shadowKind: shadowKind, shadowReady: shadowReady, shadowUnit: shadowUnit, shadowScale: shadowScale,
-        shadowPolar: shadowPolar, shadowAt: shadowAt, shadowRegion: shadowRegion
+        shadowTurned: shadowTurned, shadowPolar: shadowPolar, shadowAt: shadowAt, shadowRegion: shadowRegion
     };
 
     // ---- LIGHT (pg_image_editor_light.js): soft edge and inner light ----

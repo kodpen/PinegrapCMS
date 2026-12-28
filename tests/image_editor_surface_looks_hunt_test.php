@@ -170,3 +170,26 @@ function test_image_editor_surface_moving_shadow()
 	pg_assert_same(array(4, 5, 0), $r['grow'][0]['shadow'], 'half the layer, half the shadow');
 	pg_assert_same(0, $r['gone']);
 }
+
+// A layer turned by its animation keeps its shadow falling the same way, on
+// the stage and in a layer with an inner light.
+function test_image_editor_surface_turning_shadow()
+{
+	$r = image_editor_surface_node(
+		'var l = layer("rect", { shadow: SH }), e = fake([l]), g = make("g"), d; e.motionNow = function () { return 500; }; e.motionEnd = function () { return 2000; }; g.appendChild(e.layerNode(l));'
+		. 'var x0 = Number(g.querySelector("filter").getAttribute("x")); d = g.querySelector("feDropShadow");'
+		. 'function now(rot) { e.motionGroup(g, l, still({ rot: rot })); return [round(d.getAttribute("dx")), round(d.getAttribute("dy"))]; }'
+		. 'var r = { quarter: now(90), half: now(180), room: Number(g.querySelector("filter").getAttribute("x")) <= x0 - 10, back: now(0), area: Number(g.querySelector("filter").getAttribute("x")) === x0 };'
+		. 'var lit = layer("rect", { shadow: SH, innerLight: { light: 50, shade: 50, size: 10, angle: 0 } }), c = make("canvas"), cg; c.width = c.height = 100; cg = c.getContext("2d"); cg.translate(50, 50); cg.rotate(Math.PI / 2); cg.translate(-50, -50); cg.filter = "none"; Object.defineProperty(Ctx.prototype, "filter", { value: "", writable: true });'
+		. 'fake([lit]).lightPaint(cg, lit, function (to) { to.put("own"); }); r.lit = c.ops[0].of.filter(function (o) { return o.shadow; }).map(function (o) { return o.shadow.map(round); }); out(r);'
+	);
+
+	if (!$r) {
+		return;
+	}
+
+	pg_assert_same(array(array(0, -10), array(-10, 0)), array($r['quarter'], $r['half']), 'turned back in the layer\'s space');
+	pg_assert_true($r['room'], 'room for the shadow on its new side');
+	pg_assert_same(array(array(10, 0), true), array($r['back'], $r['area']), 'at rest as before');
+	pg_assert_same(array(array(8, 0, -10)), $r['lit'], 'under an inner light too');
+}
