@@ -6475,7 +6475,7 @@
     "Starts the routine once; it counts as one of today's runs.": "Inicia la rutina una vez; cuenta como una de las ejecuciones de hoy.",
     "Starts this flow": "Inicia este flujo",
     "Starts when somebody runs it": "Se inicia cuando alguien lo ejecuta",
-    "Starts when the contact's interest score reaches the limit set for hot contacts.": "Empieza cuando la puntuación de interés del contacto alcanza el límite fijado para contactos calientes.",
+    "Starts when the contact's interest score reaches the limit set for hot contacts.": "Empieza cuando la puntuación de interés del contacto alcanza el límite fijado para los contactos muy interesados.",
     "Starts when the site first calls volunteers for the shift.": "Empieza cuando el sitio llama por primera vez a voluntarios para el turno.",
     "Starts with pk_test_ or pk_live_. Test keys take test cards only.": "Empieza por pk_test_ o pk_live_. Las claves de prueba solo aceptan tarjetas de prueba.",
     "Starts with sk_ (or rk_ for a restricted key that can write PaymentIntents and Refunds), from the same mode as the publishable key.": "Empieza por sk_ (o rk_ si es una clave restringida que puede escribir PaymentIntents y Refunds), del mismo modo que la clave publicable.",
