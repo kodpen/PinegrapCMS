@@ -677,9 +677,13 @@ function pg_address_move_unknown_line($new_host, $redirects, $known = null)
 
     if ($known === null) {
         $known = function ($name) {
+            // Some hosts switch these functions off: nothing is said there.
+            if (!function_exists('gethostbyname') || !function_exists('dns_get_record')) {
+                return true;
+            }
+
             // The dot at the end keeps the server's own search domain out of it.
-            return (gethostbyname($name) !== $name)
-                || (function_exists('dns_get_record') && (@dns_get_record($name . '.', DNS_AAAA) !== array()));
+            return (gethostbyname($name) !== $name) || (@dns_get_record($name . '.', DNS_AAAA) !== array());
         };
     }
 
