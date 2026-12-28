@@ -251,6 +251,15 @@ function ws_keeper_screen_ask($viewer, $address, $request, $now)
         return ws_action_error($refused);
     }
 
+    // An address nobody can read is told of, never left out in silence.
+    foreach (is_array($request['duties'] ?? null) ? $request['duties'] : array() as $duty) {
+        foreach ((is_array($duty) && is_array($duty['sources'] ?? null)) ? $duty['sources'] : array() as $url) {
+            if (ws_assist_outside_address($url) === '') {
+                return ws_action_error(lang(array('string' => '“{var:1}” is no web address. Write it as https://example.com/news.', 'vars' => is_string($url) ? mb_substr($url, 0, 100) : '')));
+            }
+        }
+    }
+
     // Both empty is none; not sent is not changed.
     if (isset($request['quiet_start'], $request['quiet_end'])) {
         $quiet = ws_keeper_quiet_save($viewer, $request['quiet_start'], $request['quiet_end']);

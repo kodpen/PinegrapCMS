@@ -4417,6 +4417,7 @@
     "“{var:1}” is larger than 1 MB.": "“{var:1}” 1 MB'tan büyük.",
     "“{var:1}” is locked.": "“{var:1}” kilitlendi.",
     "“{var:1}” is no longer there. The default record is shown.": "“{var:1}” artık yok. Varsayılan kayıt gösteriliyor.",
+    "“{var:1}” is no web address. Write it as https://example.com/news.": "“{var:1}” bir web adresi değil. https://example.com/haberler gibi yazın.",
     "“{var:1}” is not a library file.": "“{var:1}” bir kütüphane dosyası değil.",
     "“{var:1}” is not an e-mail address.": "“{var:1}” bir e-posta adresi değil.",
     "“{var:1}” is not seen within {var:2} s": "“{var:1}” {var:2} sn içinde görünmedi",

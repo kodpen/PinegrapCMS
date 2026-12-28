@@ -12,6 +12,10 @@ description: The Site keeper's screen (site_keeper.php): what opens it, what it 
 - `site_keeper_setup.php`: the steps' markup. Steps 1 and 2 stand in one page and `assets/js/site_keeper.js` shows one, so Back loses no text. Step 3 is always drawn from the proposal the site keeps.
 - `site_keeper_ready.php`: the ready duties, a text each. A new one is a text there with its Turkish; it says first when it wakes and gets no right of its own.
 
+## Where are the addresses of "Follow the news"?
+- Under its words: `ws_keeper_setup_sources_html()`, a row an address with the tick "Its pictures may be used" (off), ten at most, always one row to write in. "Continue" refuses an empty list and names an address that is none. No choice between an article and a page is drawn while only the article works.
+- Its text says that an article waits for the person (`site-keeper-news.md`): it changes when a run may publish. An application agent is not offered it, as it has no reading call.
+
 ## What does "Continue" of "Duties" do?
 - Panel action `ws_site_keeper_ask`: the assistant is judged, the quiet hours are saved, `ws_keeper_ask()` works out the plan, the record is made if there is none, `ws_keeper_propose()` keeps the plan. Nothing is allowed by it. An answer that does not come leaves no record.
 - The reports go first to the address of who sets it up; a plan that is there keeps its own addresses and channel.

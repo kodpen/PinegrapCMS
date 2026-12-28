@@ -55,6 +55,11 @@ function ws_keeper_ready_duties()
             'label' => lang('Write a blog post'),
             'text'  => lang('Every Monday at 10:00, write one blog post on a subject our visitors look for, with links to related pages of the site. Add it to the site as a draft; I publish it myself.'),
         ),
+        'news' => array(
+            'icon'  => 'bi-newspaper',
+            'label' => lang('Follow the news'),
+            'text'  => lang('Every 30 minutes, look for what is new at the addresses below. One matter is one article, also when two sources tell it. Write it in your own words, each fact with its source; a quotation is short and marked, and what only one source says stands as "according to" it. Never copy a source\'s text. Propose each article to me; I read it and publish it myself.'),
+        ),
         'catalogue' => array(
             'icon'  => 'bi-box-seam',
             'label' => lang('Keep the catalogue right'),

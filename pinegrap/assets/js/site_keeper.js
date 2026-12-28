@@ -302,9 +302,82 @@
         name.textContent = label || name.textContent;
         textOf(box).id = id;
         textOf(box).value = text;
+
+        // The ready duty that follows addresses has their list under its words.
+        if (ready === 'news') {
+            var sources = root.querySelector('[data-ws-keeper-sources-blank]').content.firstElementChild.cloneNode(true);
+
+            box.appendChild(sources);
+            number(sources.querySelector('[data-ws-keeper-source]'));
+        }
+
         list.appendChild(box);
         full();
-        textOf(box).focus();
+        (box.querySelector('[data-ws-keeper-source] input') || textOf(box)).focus();
+    }
+
+    // A row's fields and labels under an id of their own.
+    function number(row) {
+        var id = 'ws-keeper-source-new-' + (++made);
+        var labels = row.querySelectorAll('label');
+        var fields = row.querySelectorAll('input');
+
+        fields[0].id = labels[0].htmlFor = id;
+        fields[1].id = labels[1].htmlFor = id + '-pictures';
+    }
+
+    function sourceRows(part) {
+        return Array.prototype.slice.call(part.querySelectorAll('[data-ws-keeper-source]'));
+    }
+
+    function sourceAdd(part) {
+        var row = sourceRows(part)[0].cloneNode(true);
+
+        row.querySelectorAll('input').forEach(function (field) {
+            field.value = field.type === 'checkbox' ? 'on' : '';
+            field.checked = false;
+        });
+        number(row);
+        part.insertBefore(row, part.lastElementChild);
+        sourceFull(part);
+        row.querySelector('input').focus();
+    }
+
+    // The last row stays and is emptied, so there is always one to write in.
+    function sourceRemove(row) {
+        var part = row.closest('[data-ws-keeper-sources]');
+        var rows = sourceRows(part);
+
+        if (rows.length > 1) {
+            row.remove();
+        } else {
+            row.querySelector('input').value = '';
+            row.querySelector('[type="checkbox"]').checked = false;
+        }
+
+        sourceFull(part);
+        part.querySelector('[data-ws-keeper-source] input').focus();
+    }
+
+    function sourceFull(part) {
+        part.querySelector('[data-ws-keeper-source-add]').disabled = sourceRows(part).length >= Number(part.getAttribute('data-max'));
+    }
+
+    function sourcesOf(box) {
+        var out = { sources: [], pictures: [] };
+
+        box.querySelectorAll('[data-ws-keeper-source]').forEach(function (row) {
+            var url = row.querySelector('input').value.trim();
+
+            if (url) {
+                out.sources.push(url);
+            }
+            if (url && row.querySelector('[type="checkbox"]').checked) {
+                out.pictures.push(url);
+            }
+        });
+
+        return out;
     }
 
     function remove(box, focus) {
@@ -332,7 +405,7 @@
             chip.setAttribute('aria-pressed', String(boxes().some(function (one) {
                 return one.getAttribute('data-ready') === key;
             })));
-        } else if (!box.hasAttribute('data-kept') && (textOf(box).value === chip.getAttribute('data-text'))) {
+        } else if (!box.hasAttribute('data-kept') && (textOf(box).value === chip.getAttribute('data-text')) && !sourcesOf(box).sources.length) {
             remove(box, false);
         } else {
             // The person changed its words, or it is allowed already: only its
@@ -372,7 +445,9 @@
 
     function ask(button) {
         var duties = boxes().map(function (box) {
-            return { key: box.getAttribute('data-key'), ready: box.getAttribute('data-ready'), text: textOf(box).value };
+            var of = sourcesOf(box);
+
+            return { key: box.getAttribute('data-key'), ready: box.getAttribute('data-ready'), text: textOf(box).value, sources: of.sources, pictures: of.pictures };
         }).filter(function (duty) {
             return duty.text.trim() !== '';
         });
@@ -386,6 +461,11 @@
 
         if (!duties.length) {
             say('2', button.getAttribute('data-empty'), 'theme-danger');
+            return;
+        }
+
+        if (duties.some(function (duty) { return (duty.ready === 'news') && !duty.sources.length; })) {
+            say('2', button.getAttribute('data-source'), 'theme-danger');
             return;
         }
 
@@ -420,6 +500,10 @@
             add('', '', '');
         } else if (button.hasAttribute('data-ws-keeper-remove')) {
             remove(button.closest('[data-ws-keeper-duty]'), true);
+        } else if (button.hasAttribute('data-ws-keeper-source-add')) {
+            sourceAdd(button.closest('[data-ws-keeper-sources]'));
+        } else if (button.hasAttribute('data-ws-keeper-source-remove')) {
+            sourceRemove(button.closest('[data-ws-keeper-source]'));
         } else if (button.hasAttribute('data-ws-keeper-ask')) {
             ask(button);
         } else if (button.hasAttribute('data-ws-keeper-test')) {
@@ -464,4 +548,5 @@
 
     full();
     held();
+    root.querySelectorAll('[data-ws-keeper-sources]').forEach(sourceFull);
 })();
