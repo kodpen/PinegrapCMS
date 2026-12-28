@@ -20,8 +20,7 @@ description: "Bug hunt of a firm that moves its books to the ERP on 1 January fr
 - The reconciliation letter as of 4 January adds up; December's VAT holds December's invoices only.
 
 ## What is left?
-- An opening balance typed wrong can be corrected nowhere: it has no undo and cannot be entered again.
-- Last year's unpaid sales invoice can be entered only under a new number of this program, so a receivable is aged from its true due date only that way; until then it stands in the opening, which has no due date. A purchase invoice keeps the supplier's number.
+- Last year's unpaid sales invoice keeps its old number as a line of the opening balance and is aged from its due date there (`erp-opening-balance-lines.md`); as an invoice it would get a new number of this program. An opening in one amount has no due date.
 - The cash forecast counts no opening balance.
 
 Tests: `tests/erp_books_moved_in_test.php`.

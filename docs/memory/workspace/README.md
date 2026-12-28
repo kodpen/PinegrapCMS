@@ -34,7 +34,7 @@ Workspace module: channels, tasks, plan board, rights, Claude in channels.
 - `agent-door-*`: 6 files; start at `agent-doors.md`.
 - `agent-question-*`: 7 files; start at `agent-questions.md`.
 - `assistant-answer-*`: 6 files.
-- `assistant-card-*`: 6 files.
+- `assistant-card-*`: 7 files.
 - `assistant-chain-*`: 38 files; start at `assistant-chains-overview.md`.
 - `assistant-memory-*`: 7 files; start at `assistant-memory-overview.md`.
 - `assistant-reach-*`: 6 files.

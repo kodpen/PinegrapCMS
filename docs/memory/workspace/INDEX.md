@@ -185,6 +185,7 @@
 - assistant-card-made-document.md: The document an applied change made (invoice, delivery note, quote's invoice draft, new quote) kept with the change and linked from its card; what the decided line says and how it wraps
 - assistant-card-record-binned.md: Apply while the product, stock, product group, page or file is in the Recycle Bin: nothing is written, the card waits and says so, and after a restore Apply works [decision: here]
 - assistant-card-record-gone.md: The card of a proposed change whose record was deleted for good says "The record is gone." and offers Dismiss alone, in a talk, a channel, on a job's card, on a change to many and in a chain
+- assistant-card-tag-gone.md: A proposed task whose tagged record, label or blocking task was deleted for good is made without it, which the card says before the press and after it, by the name a person knows (#22844, #22876)
 - assistant-card-way-back.md: When a card says "This cannot be undone" (ws_change_no_way_back), what "Apply all" says of deletions for good, the button an answer names, the one name of the Recycle Bin
 - assistant-chain-apply.md: How a chain of proposed changes is proposed, checked and applied step by step: what is refused, what a step waits on, naming an earlier step's record, who applies it, stop and go on
 - assistant-chain-booking.md: A booking cancelled with its deposit given back in one chain card, and "Send the link again" on a booking as an assistant's change (email): what is refused, the order of the steps, the mails
@@ -513,6 +514,7 @@
 - change-erp-account-contact.md: The change kind erp_account sets an account's contact, discount rate and "Uses the prices of": its checks, what a contact's card fills, all or nothing, who reads what
 - change-kind-channel-message.md: The change kind channel_message: an assistant proposes a message or a forward in another channel and a person presses it, never at once; what the card says, who presses [decision: here]
 - change-kind-maintenance-page.md: Change kind maintenance_page: "Maintenance page on" as a card a person applies and undoes while the site is closed; its writer, its mark, when Undo refuses, what emergency steps need [decision: decisions-made-product-437.md]
+- change-list-refusals.md: Why a proposed list value (a form's fields, a poll's choices, answers, an offer's conditions, a product's options) is refused, told with the entry and what is wrong with it
 - change-order-cancel-money.md: What a card, a chain's step, a scheduled "cancel", the API and an assistant say of the money of an order a change cancelled: refunded, to give back by hand, no clear answer
 - change-tier-fields.md: Fields a kind marks as tier 3 (a file's folder, tax, offer dates, mail addresses), a contact's opt-in and replaced address, the journal's line of a held field, how a new field gets its tier [decision: decisions-made-product-444.md]
 - channel-activity-hunt.md: Bug hunt of the channel Activity tab (2026-12-19): what was fixed, what read clean, what was left
