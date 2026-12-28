@@ -21,6 +21,7 @@ module: product_several_options
 
 ## What does a marketplace get?
 - Nothing of a marked attribute (`mp_listing_attributes()`): a variant attribute has one value, and one of thirty models would list the part as made for that model alone. The value chosen for the article in the Listings view still goes.
+- A product on its attribute's "No Thanks" option has no value of it: the value chosen for the article goes, else a category that needs one refuses the product by name. Before #22560 a category taking free text got "No Thanks" as the size or the color.
 - `marketplace_category_attributes` does not hold which attributes of a marketplace take several values, so the options are sent nowhere else; that needs a column.
 
 ## How does an assistant fill the ticks on Create and Edit Product?

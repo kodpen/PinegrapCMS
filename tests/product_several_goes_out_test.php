@@ -114,6 +114,25 @@ function test_product_several_goes_out_listing_sends_no_marked_attribute()
 	pg_assert_same(array('301=v-C', '302=v-C', '303=v-Red'), $ids(product_several_goes_out_test_shop(array(), $definitions)), 'unmarked, as before');
 }
 
+// Color holds its "No Thanks" option on this product: it has no color, so
+// and a marketplace is not told that its color is called No Thanks.
+function test_product_several_goes_out_no_thanks_is_no_value()
+{
+	$shop = array("UPDATE product_attribute_options SET no_value = 1, label = 'No Thanks' WHERE id = 10");
+	$color = array('attribute_id' => '303', 'name' => 'color-code', 'is_variant' => '1', 'mandatory' => '1', 'custom_allowed' => '1', 'values' => array(array('id' => 'v-Red', 'value' => 'Red')));
+	$optional = array('mandatory' => '0') + $color;
+	$seen = product_several_goes_out_test_shop(array(9), array('shop' => $shop, 'definitions' => array($color)));
+
+	if ($seen === null) {
+		return;
+	}
+
+	pg_assert_same(null, $seen['listing'], 'a category that needs the color does not take the product');
+	pg_assert_same(array(), product_several_goes_out_test_shop(array(9), array('shop' => $shop, 'definitions' => array($optional)))['listing'], 'one that does not is sent none');
+	$chosen = product_several_goes_out_test_shop(array(9), array('shop' => $shop, 'definitions' => array($color), 'chosen' => array('303' => 'v-Red')))['listing'];
+	pg_assert_same(array('v-Red'), array_column($chosen, 'value_id'), 'the answer chosen for the article goes');
+}
+
 function test_product_several_goes_out_lists_sent_by_api_and_workspace()
 {
 	$lists = array('sent' => array(
