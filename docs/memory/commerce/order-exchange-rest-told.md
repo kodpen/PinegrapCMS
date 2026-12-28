@@ -7,10 +7,10 @@ module: order_follow_names, transfer_buyer_account
 ## Where does the buyer read what is still to pay for an exchange?
 - While the difference is open (`pg_order_exchange_due()`), the notice above the order says "Paid by a return: 14.00" and "Awaiting 1.00 (exchange difference)" under "Exchange for order #…". The page draws it and not the layout, so a design saved earlier has it. Before, page and mail named the full total alone, and a buyer could pay it a second time (#22677).
 - Order page: the order view widget and the classic page, both through `pg_order_follow_buyer_html()`.
-- Receipt e-mail, designed, classic and plain text: `pg_order_exchange_mail_html()` / `pg_order_exchange_mail_text()`. A guest has no order page, so the mail says it all; it names the first order by its plain number, without a link.
+- Receipt e-mail, designed, classic and plain text: `pg_order_exchange_mail_html()`, in plain text `pg_order_exchange_mail_lines()`. A guest has no order page, so the mail says it all; it names the first order by its plain number, without a link.
 - Order summary sheet (`order_invoice_print.php`): the rows "Paid by a return" and "Still to pay" under the total.
 - Bank account box (`transfer-buyer-bank-account.md`): it was missing for such an order, since its `paid_at` is set; it now stands with "Amount to pay" 1.00 and without the days, as the job that cancels unpaid transfers leaves it alone.
-- Storefront API, the customer's order: `return_paid`, `payment.amount_due`, and `payment.paid_at` null while the difference is open.
+- Storefront API, the customer's order: `payment.amount_due` is the difference, and `payment.paid_at` is null while it is open. It names neither the return's part nor the first order (`api/api-follows-order.md`).
 - The customer's reminder of an overdue ERP invoice asks for the difference, not for the invoice's open amount, which holds the return's part until its return invoice is issued.
 
 ## When does the order page's timeline say "Payment Received"?
@@ -21,8 +21,9 @@ module: order_follow_names, transfer_buyer_account
 - The difference alone: Payment Received, `POST /orders/{id}/payment` (`part` `gift_card_short`) and the mail that follows. No page lets the buyer pay a placed order online.
 
 ## What is left?
+- The customer's list of orders shows the total beside "Awaiting Payment", and the "order received" text message names the total.
 - The ERP invoice itself and My Invoices show the invoice's own open amount until staff issue the return invoice (`order-exchange-press.md`).
 
-Tests: `tests/order_exchange_rest_told_test.php`.
+Tests: `tests/order_follow_names_test.php`, `widgets_lists_order_hunt_test.php`, `transfer_buyer_account_test.php`, `order_short_asked_test.php`, `api_storefront_account_test.php`.
 
 Related: docs/memory/commerce/order-follow-named.md, docs/memory/commerce/order-rest-goods-back.md, docs/memory/commerce/order-exchange-press.md

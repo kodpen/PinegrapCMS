@@ -40,6 +40,14 @@ function test_widgets_lists_order_paid_step()
 	pg_assert_same(0, pg_sw_order_paid_step_ts(_widgets_lists_order_hunt_order(array('gift_card_short' => 500, 'status' => 'cancelled')), true), 'gift cards short, cancelled');
 	pg_assert_same(1700000900, pg_sw_order_paid_step_ts(_widgets_lists_order_hunt_order(array('payment_method' => $pend, 'status' => 'cancelled', 'paid_at' => 1700000900)), true), 'settled, then cancelled');
 
+	// An exchange is paid once its difference is; its paid_at is the day it
+	// was made. A card that paid beside gift cards that fell short did pay.
+	$exchange = array('payment_method' => 'Offline Payment', 'transaction_id' => '', 'paid_at' => 1700000900, 'follows_kind' => 'exchange');
+	pg_assert_same(0, pg_sw_order_paid_step_ts(_widgets_lists_order_hunt_order(array('gift_card_short' => 100) + $exchange), true), 'an exchange with its difference open');
+	pg_assert_same(0, pg_sw_order_paid_step_ts(_widgets_lists_order_hunt_order(array('gift_card_short' => 100, 'status' => 'cancelled') + $exchange), true), 'cancelled before it was paid');
+	pg_assert_same(1700000900, pg_sw_order_paid_step_ts(_widgets_lists_order_hunt_order($exchange), true), 'the same price, a cheaper one, or paid since');
+	pg_assert_same(1700000900, pg_sw_order_paid_step_ts(_widgets_lists_order_hunt_order(array('gift_card_short' => 100, 'paid_at' => 1700000900)), true), 'gift cards short beside a card payment');
+
 	// Before the paid_at column the reference stands in, as before.
 	pg_assert_same(1700000000, pg_sw_order_paid_step_ts(_widgets_lists_order_hunt_order(array('payment_method' => $pend, 'status' => 'cancelled')), false), 'no column');
 }
