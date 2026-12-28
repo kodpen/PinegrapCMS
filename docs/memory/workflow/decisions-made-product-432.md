@@ -1,6 +1,6 @@
 ---
 name: decisions-made-product-432
-description: Decisions made, product part 432 (2026-12-28): the Site keeper's publishing and the site switch "Jobs that cannot be undone"; a required tick box that is a person's statement; an empty publish date
+description: Decisions made, product part 432 (2026-12-28): the keeper's publishing and the site switch for jobs that cannot be undone, a person's statement box, an empty publish date, a removed event date
 ---
 
 ## Where are the rules and the other parts?
@@ -20,5 +20,11 @@ description: Decisions made, product part 432 (2026-12-28): the Site keeper's pu
 
 ## Which publish date has an article the keeper publishes? (architect, 2026-12-28)
 - Its own moment, in the site's time zone, where the date the page filters by is empty; a date a person or the duty set is kept. No decision was needed: an article without it was published and seen by nobody.
+
+## Does a removed date of an event close a customer's own cancel? (architect, 2026-12-28, #22721)
+- Removed before its hour, the date does not take place: it closes nothing by its hour, and the cancel goes on as any other, the refund included.
+- Removed at or after its hour, it took place: "begun" stays.
+- Where the time of the removal cannot be read, the rule for what is gone holds, as for a deleted event: it closes nothing by its time, `unread` is true and the refund is staff's (`commerce/customer-cancel-nothing-given.md`).
+- A ticket used at the door closes the order in every case. No schema: the time is read from what is kept already.
 
 Related: docs/memory/plans/site-keeper-publishes-alone.md, docs/memory/workspace/site-keeper-gate.md, docs/memory/workspace/workspace-change-form-complete.md
