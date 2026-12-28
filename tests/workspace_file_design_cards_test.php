@@ -177,7 +177,8 @@ define('PG_API_PANEL', true);
 function lang($text) {
 	if (!is_array($text)) { return $text; }
 	foreach (array_values((array) $text['vars']) as $at => $value) { $text['string'] = str_replace('{var:' . ($at + 1) . '}', $value, $text['string']); }
-	return str_replace('{var}', (string) ((array) $text['vars'])[0], $text['string']);
+	// A plain {var} is left alone, as the real one does.
+	return $text['string'];
 }
 function db_value($sql) { return 3; }
 // The table's own column names; any other one is a query that failed.

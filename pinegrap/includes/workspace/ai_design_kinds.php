@@ -420,7 +420,7 @@ function ws_ai_dk_card($row)
                 $revision = pg_page_revision_get($id, (int) ($fields['revision'] ?? 0));
 
                 if (!empty($revision['gone'])) {
-                    $out['note'] .= ' ' . lang(array('string' => 'Deleted since, so they do not come back: {var}.', 'vars' => array(ws_ai_dk_titles($revision['gone']))));
+                    $out['note'] .= ' ' . lang(array('string' => 'Deleted since, so they do not come back: {var:1}.', 'vars' => array(ws_ai_dk_titles($revision['gone']))));
                 }
             }
             break;
