@@ -21,7 +21,7 @@ module: calendar_event_days
 - The assistant that proposes the move is told both lines (`workspace-change-card-warning-told.md`).
 
 ## Does the card say which dates the event has after Apply?
-- Yes (#22728): "After the change it has 6 dates: …", each date up to 12, else the count, the first and the last; a new clock time or end: "Its dates stay the same." Last, the new days of the dates that are no longer cancelled (`ws_event_repeats_move_result()`). The assistant otherwise worked them out from the dates it had read, which lack the removed one, and named the old last date.
+- Yes (#22728): "After the change it has 6 dates: …", each date up to 12, else the count, the first and the last; a new clock time or end: "Its dates stay the same." Last, the new days of the dates that are no longer cancelled (`ws_event_repeats_move_result()`). Before, the assistant worked them out and left the removed one out.
 - They come from `pg_calendar_event_days_facts()` with the new start, and the cancelled ones are dropped by the write's own rule (`ws_change_calendar_event_clears_dates()`). A count too large to walk has no such sentence.
 - The repeat rule and a single date of a series cannot be proposed on a card, so nothing is said of them.
 
