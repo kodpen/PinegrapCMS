@@ -1,6 +1,6 @@
 ---
 name: tool-library-hunt
-description: Bug hunt of a tool and toy library that lends to its members (2026-12-28, PR #22951): the seams between membership, bookings with a deposit, the desk, the ERP's held deposit and one member's file and erasure
+description: Bug hunt of a tool and toy library that lends to its members (PR #22951): membership, bookings with a deposit, the ERP's held deposit, one member's file and erasure
 ---
 
 ## Which story is walked?
