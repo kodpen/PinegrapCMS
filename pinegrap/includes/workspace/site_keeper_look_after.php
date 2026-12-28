@@ -643,6 +643,13 @@ function ws_keeper_look($change, $kind)
         return array('why' => $to['why']) + $out;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/own_look.php');
+
+    // Without a key the site cannot tell its own answer from another's.
+    if (pg_own_look_key() === '') {
+        return array('why' => 'keyless') + $out;
+    }
+
     $until = time() + WS_KEEPER_LOOK_SECONDS_ALL;
     $met = ws_keeper_look_open_twice($to['url']);
 
@@ -1132,6 +1139,7 @@ function ws_keeper_look_why_said($why)
     $said = array(
         'maintenance' => lang('the site is in maintenance mode'),
         'shut'        => lang('visitors sign in to read it'),
+        'keyless'     => lang('this site has no encryption key of its own, so nothing published here can be checked; an administrator sets one in Settings, Accounts and sign-in, Encryption key'),
         'door'        => lang('the server asks for a password before the site'),
         'stranger'    => lang('something else answered in the place of the site: a cache or a maintenance page before it, or another site under its name'),
         'steps'       => lang('the page is filled by what its visitor does or by a record'),
@@ -1155,7 +1163,7 @@ function ws_keeper_look_why_said($why)
  */
 function ws_keeper_look_hosts()
 {
-    return array('door', 'stranger', 'moved', 'busy', 'unreachable');
+    return array('keyless', 'door', 'stranger', 'moved', 'busy', 'unreachable');
 }
 
 /**

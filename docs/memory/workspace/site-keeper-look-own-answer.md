@@ -8,9 +8,12 @@ module: own_look
 - The look opens the site's public address. On a small host a front server answers with an error of its own (500, 508, 520-526) while the one PHP worker runs the job, and the home page comes from its cache; or the server resolves its own name to another site. Both read as "this page alone is broken" and took a good article off the site. A front's maintenance page with status 200 read as "in order".
 
 ## How is it signed?
-- `pg_own_look_ask()` (`includes/fn/own_look.php`) sends `X-Pinegrap-Look`: time, random part, HMAC with `ENCRYPTION_KEY`. `router.php` answers right after `config.php` is read, before the database guard and the page cache, so a cached page and one that ends in a fatal error carry it too. A question is good for 60 seconds.
+- `pg_own_look_ask()` (`includes/fn/own_look.php`) sends `X-Pinegrap-Look`: time, random part, HMAC with `pg_own_look_key()`: the site's own encryption key and its database's name, so a copy of the site beside it signs otherwise. `router.php` answers right after `config.php` is read, before the database guard and the page cache, so a cached page and one that ends in a fatal error carry it too. A question is good for 60 seconds.
 - Anybody else's header is answered with nothing and changes nothing. Without the header the router asks one `isset()`.
-- `init.php` does not sign: every page a visitor opens passes the router. A site without `ENCRYPTION_KEY` signs nothing, and nothing is taken back there.
+- `init.php` does not sign: every page a visitor opens passes the router. Apache's and IIS's rewrite and the root `index.php` all lead there.
+
+## What if the site has no key of its own?
+- No key, or the one sites were once shipped with (`pg_encryption_key_own()`'s rule): nothing is opened (`keyless`) and nothing is taken back; the report says once a day why, and where a key is set. An update gives a site its key, but for one with connected applications or signed-in devices (`platform/site-key-at-the-update.md`).
 
 ## What does an unsigned answer mean?
 - `ws_keeper_look_verdict()`: 401, 403, 407 `door`; 5xx, 408, 429 `busy`; the rest `stranger`. None of them is broken or in order; the publication stays. A picture is gone only by the site's own word; a language counts only where the site itself says that it is broken and its home page opens.

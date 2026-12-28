@@ -240,8 +240,8 @@ function test_site_keeper_look_after_an_answer_the_site_did_not_give()
 	pg_assert_same(false, ws_keeper_look_picture_gone(array('status' => 404), false));
 	pg_assert_same(true, ws_keeper_look_picture_gone(array('status' => 404), true));
 
-	foreach (array('stranger', 'door', 'busy') as $why) {
-		pg_assert_same(true, ws_keeper_look_why_said($why) !== '', $why);
+	foreach (array('stranger', 'door', 'busy', 'keyless') as $why) {
+		pg_assert_same(true, (ws_keeper_look_why_said($why) !== '') && in_array($why, ws_keeper_look_hosts(), true), $why);
 	}
 }
 
@@ -249,12 +249,13 @@ function test_site_keeper_look_after_an_answer_the_site_did_not_give()
  * ws_keeper_look() as it stands in the source over a site of answers: address
  * => the verdicts it gives, in order.
  */
-function site_keeper_look_after_look($answers, $languages = array())
+function site_keeper_look_after_look($answers, $languages = array(), $key = 'key')
 {
 	if (!function_exists('PgKeeperLookOneTest\ws_keeper_look')) {
-		eval('namespace PgKeeperLookOneTest; class S { public static $answers; public static $asked; public static $languages; } const URL_SCHEME = "https://"; const HOSTNAME_SETTING = "a.test"; const PATH = "/"; '
-			. str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_after_look.php');", '', pg_test_function_source('ws_keeper_look')) . pg_test_function_source('ws_keeper_look_open_twice') . pg_test_function_source('ws_keeper_look_language_down') . '
+		eval('namespace PgKeeperLookOneTest; class S { public static $answers; public static $asked; public static $languages; public static $key; } const URL_SCHEME = "https://"; const HOSTNAME_SETTING = "a.test"; const PATH = "/"; '
+			. str_replace(array("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_after_look.php');", "require_once(PG_FUNCTIONS_DIR . '/includes/fn/own_look.php');"), '', pg_test_function_source('ws_keeper_look')) . pg_test_function_source('ws_keeper_look_open_twice') . pg_test_function_source('ws_keeper_look_language_down') . '
 			function pg_maintenance_active() { return false; }
+			function pg_own_look_key() { return S::$key; }
 			function sleep($n) {}
 			function ws_keeper_look_address($change, $kind) { return array("url" => "https://a.test/one", "why" => ""); }
 			function ws_keeper_look_open($url) { S::$asked[] = $url; $of = S::$answers[$url] ?? array("shown"); $at = count(array_keys(S::$asked, $url)) - 1; $said = explode(" ", $of[min($at, count($of) - 1)]); return array("verdict" => $said[0], "status" => (int) ($said[1] ?? 200), "html" => $url, "url" => $url); }
@@ -267,6 +268,7 @@ function site_keeper_look_after_look($answers, $languages = array())
 
 	\PgKeeperLookOneTest\S::$answers = $answers;
 	\PgKeeperLookOneTest\S::$asked = array();
+	\PgKeeperLookOneTest\S::$key = $key;
 	\PgKeeperLookOneTest\S::$languages = $languages;
 	$look = \PgKeeperLookOneTest\ws_keeper_look(array('record_id' => 1), 'page');
 
@@ -279,6 +281,7 @@ function test_site_keeper_look_after_only_the_sites_own_word_breaks_a_page()
 	$home = 'https://a.test/';
 	$de = 'https://a.test/de/one';
 
+	pg_assert_same(array('unseen', 'keyless', array(), 0), site_keeper_look_after_look(array($one => array('broken 404')), array(), ''), 'no key of its own: nothing is opened');
 	pg_assert_same(array('unseen', 'stranger', array(), 1), site_keeper_look_after_look(array($one => array('stranger 404'))));
 	pg_assert_same(array('unseen', 'busy', array(), 1), site_keeper_look_after_look(array($one => array('busy 524'))));
 	pg_assert_same(array('broken', '', array('404'), 2), site_keeper_look_after_look(array($one => array('broken 404'))));

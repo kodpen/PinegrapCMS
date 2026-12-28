@@ -22,6 +22,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// Functions and one constant: it stands alone too.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/encryption_key.php');
+
 /** The header of the question and of the answer. */
 define('PG_OWN_LOOK_HEADER', 'X-Pinegrap-Look');
 
@@ -29,13 +32,28 @@ define('PG_OWN_LOOK_HEADER', 'X-Pinegrap-Look');
 define('PG_OWN_LOOK_SECONDS', 60);
 
 /**
- * The secret both sides sign with; '' where the site has none.
+ * The secret both sides sign with, made from the site's encryption key and
+ * its database's name: a copy of the site on the same server keeps the key
+ * and is another site. '' without a key of its own. Pure.
+ *
+ * @param string $key
+ * @param string $database
+ * @param string $shipped sha256 of the value sites were once shipped with
+ * @return string
+ */
+function pg_own_look_key_of($key, $database, $shipped = PG_ENCRYPTION_KEY_SHIPPED)
+{
+    return pg_encryption_key_is_own($key, $shipped) ? hash_hmac('sha256', 'own-look:' . $database, $key) : '';
+}
+
+/**
+ * The secret of this site; '' where it has none.
  *
  * @return string
  */
 function pg_own_look_key()
 {
-    return defined('ENCRYPTION_KEY') ? (string) ENCRYPTION_KEY : '';
+    return pg_own_look_key_of(defined('ENCRYPTION_KEY') ? (string) ENCRYPTION_KEY : '', defined('DB_DATABASE') ? (string) DB_DATABASE : '');
 }
 
 /**

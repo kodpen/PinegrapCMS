@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/own_look.php');
+require_once(__DIR__ . '/helpers/source_reader.php');
 
 function test_own_look_signs_a_fresh_value_of_its_own()
 {
@@ -73,4 +74,15 @@ function test_own_look_is_signed_before_the_page_begins()
 
 	pg_assert_same(true, $at > strpos($router, '/data/config.php\');'));
 	pg_assert_same(true, strpos($router, 'own_look.php') > $at, 'nothing is read where nobody asks');
+}
+
+// The key every site was once shipped with signs for all of them, and a copy
+// of the site keeps the key: the first is no key, the second another site.
+function test_own_look_signs_with_a_key_of_this_site_alone()
+{
+	pg_assert_same('', pg_own_look_key_of('', 'one'));
+	pg_assert_same('', pg_own_look_key_of('shipped', 'one', hash('sha256', 'shipped')));
+	pg_assert_same(true, pg_own_look_key_of('own', 'one') !== '');
+	pg_assert_same(false, pg_own_look_key_of('own', 'one') === pg_own_look_key_of('own', 'copy'));
+	pg_assert_contains('pg_own_look_key_of(', pg_test_function_source('pg_own_look_key'));
 }
