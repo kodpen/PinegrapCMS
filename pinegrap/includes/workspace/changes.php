@@ -5699,7 +5699,6 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
     $tokens = array();
     // What a card says of undoing.
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_way_back.php');
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_card_warning.php');
     $documents = array();
     // The new records they name (change_new.php).
     $new_cards = ws_change_new_cards($rows);
@@ -5928,6 +5927,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
             continue;
         }
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_card_warning.php');
         $right = $types[$type]['right'];
         $sees = ws_change_card_sees($viewer, $type, $right, $row);
         $asker = ((int) $row['requested_by'] === (int) $viewer['id']);
