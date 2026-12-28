@@ -443,7 +443,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_subscription_line();      // 11.0.454
 	upgrade_2026_11_0_page_messages_redraw();   // 11.0.455
 	upgrade_2026_11_0_erp_opening_lines();      // 11.0.456
-	upgrade_2026_11_0_version_end();            // 11.0.456
+	upgrade_2026_11_0_version_end();            // 11.0.457
 
 }
 
@@ -16422,7 +16422,7 @@ function upgrade_2026_11_0_erp_opening_lines() {
 
 }
 
-// 11.0.456 - The end of the version: every other step stands before this one.
+// 11.0.457 - The end of the version: every other step stands before this one.
 // The steps 11.0.394 to 11.0.441 that brought the tables and columns of a
 // feature before the feature itself told nothing; its notes are here. Then the
 // search index is asked for anew and the kept pages are made old, once, after

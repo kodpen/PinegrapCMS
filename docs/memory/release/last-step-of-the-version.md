@@ -1,6 +1,6 @@
 ---
 name: last-step-of-the-version
-description: The last migration step of 2026.11.0 (11.0.456): notes of features that landed after their columns, one new search index and page cache; no step stands behind it; where a note is read
+description: The last migration step of 2026.11.0 (11.0.457): notes of features that landed after their columns, one new search index and page cache; no step stands behind it; where a note is read
 ---
 
 ## What does the last step of 2026.11.0 do?
