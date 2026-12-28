@@ -402,7 +402,7 @@ function local_sale_lines($order_id, $account_id = 0, $exempt = false)
     $rows = db_items(
         "SELECT oi.id, oi.product_id, oi.product_name, oi.quantity, oi.price, oi.added_by_offer, oi.calendar_event_id, oi.recurrence_number,
                 p.name, " . pg_order_line_title_sql('oi', 'p') . " AS short_description, p.image_name, p.enabled,
-                p.inventory, p.inventory_quantity, p.backorder, p.taxable, p.tax_rate, p.gift_card, p.selection_type, p.price AS list_price" . (pg_bundles_ready() ? ', p.bundle' : '') . "
+                p.inventory, p.inventory_quantity, p.backorder, p.taxable, p.tax_rate, p.gift_card, p.selection_type, p.form, p.price AS list_price" . (pg_bundles_ready() ? ', p.bundle' : '') . "
          FROM order_items oi
          LEFT JOIN products p ON p.id = oi.product_id
          WHERE oi.order_id = '" . $order_id . "' AND oi.saved_for_later = '0'
@@ -2004,6 +2004,27 @@ function local_sale_doc_type_label($account_id)
 }
 
 /**
+ * What a cart line says of its product under the stock: the day a pre-order
+ * ships from, as nobody at the till can hand it over, and that the product's
+ * form (a check of the buyer's age) is theirs to ask.
+ *
+ * @param array $line      product_id and form (products.form)
+ * @param array $preorders pg_preorder_labels()
+ * @return string HTML
+ */
+function local_sale_line_notes_html(array $line, array $preorders)
+{
+    $notes = array_filter(array(
+        (string) ($preorders[(int) $line['product_id']] ?? ''),
+        ((int) ($line['form'] ?? 0) === 1) ? lang('Has a product form, which is not filled in here.') : '',
+    ), 'strlen');
+
+    return implode('', array_map(function ($note) {
+        return '<span class="pg-sale-psub">' . h($note) . '</span>';
+    }, $notes));
+}
+
+/**
  * The rows of the cart table. Both views' figures are printed and the
  * stylesheet shows one set: the till view reads prices with VAT, the
  * document view without it.
@@ -2032,6 +2053,7 @@ function local_sale_render_rows($lines, $line_errors = array(), $flash_id = 0)
     $lines = pg_product_rows_pictures_shown($lines);
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/counter_sale_event.php');
     $sold = pg_counter_event_sold(array_column($lines, 'product_id'));
+    $preorders = pg_preorder_labels(array_column($lines, 'product_id'), false);
 
     $stocks = local_sale_products_stock(array_filter($lines, function ($line) {
         return (int) $line['inventory'] === 1;
@@ -2071,7 +2093,7 @@ function local_sale_render_rows($lines, $line_errors = array(), $flash_id = 0)
         $output .= '<tr data-line="' . $id . '"' . (($classes !== '') ? ' class="' . $classes . '"' : '') . '>'
             . '<td class="pg-sale-c-thumb pg-kasa">' . $image . '</td>'
             . '<td class="pg-sale-c-no pg-belge">' . $number . '</td>'
-            . '<td class="pg-sale-c-name"><span class="pg-sale-pname">' . h($label) . '</span><span class="pg-sale-psub">' . $sub . '</span>' . pg_counter_event_line_html($line, $sold, $label) . pg_counter_required_text($line)
+            . '<td class="pg-sale-c-name"><span class="pg-sale-pname">' . h($label) . '</span><span class="pg-sale-psub">' . $sub . '</span>' . local_sale_line_notes_html($line, $preorders) . pg_counter_event_line_html($line, $sold, $label) . pg_counter_required_text($line)
                 . '<span class="pg-sale-unit-inline">' . $list . '<span class="pg-kasa-inline">' . local_sale_money($line['unit_till']) . '</span><span class="pg-belge-inline">' . local_sale_money($line['unit_net']) . '</span> / ' . lang('each') . '</span></td>'
             . '<td class="pg-sale-c-qty"><span class="pg-sale-step">'
                 . '<button type="button" class="no-submit" data-sale-dec="' . $id . '" aria-label="' . h(lang('Decrease')) . '"><i class="bi bi-dash-lg" aria-hidden="true"></i></button>'

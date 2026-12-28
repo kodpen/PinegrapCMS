@@ -685,6 +685,7 @@ $output_order_details = '';
 $output_order_details_heading = '';
 // The bundles' components and the gift cards of every line.
 $lines_read = pg_order_view_lines_read($id);
+$preorder_notes = pg_order_view_preorders($id);
 
 if ($ship_to_exists == true) {
     // get all custom shipping form data for this order
@@ -938,6 +939,11 @@ if ($ship_to_exists == true) {
             // What a bundle was sold with.
             if ($output_contents !== '') {
                 $short_description .= '<p>' . $output_contents . '</p>';
+            }
+
+            // Goods that are not out yet.
+            if (($preorder_note = $preorder_notes[(int) $order_item_id] ?? '') !== '') {
+                $short_description .= '<p>' . h($preorder_note) . '</p>';
             }
             
             $output_image = '';
@@ -1340,6 +1346,11 @@ if ($ship_to_exists == true) {
         // What a bundle was sold with.
         if ($output_contents !== '') {
             $short_description .= '<p>' . $output_contents . '</p>';
+        }
+
+        // Goods that are not out yet.
+        if (($preorder_note = $preorder_notes[(int) $order_item_id] ?? '') !== '') {
+            $short_description .= '<p>' . h($preorder_note) . '</p>';
         }
         
         $output_image = '';

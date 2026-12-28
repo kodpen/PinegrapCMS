@@ -1945,6 +1945,10 @@ if (!$_POST) {
         
 
         // loop through order items in order to output them
+        // A line with no address is in no pack: a pre-order sold at the counter.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_line_state.php');
+        $counter_preorders = pg_order_view_preorders($id, true);
+
         foreach ($order_items as $order_item) {
             $order_item_id = $order_item['id'];
             $image_name = pg_product_picture_shown($order_item['image_name'], $line_pictures);
@@ -2142,7 +2146,7 @@ if (!$_POST) {
             // A line of an order with no address (a download, a
             // membership, a gift card): no shipped quantity.
             $unshipped_lines .= pg_order_view_line(array(
-                'name_html' => $output_product_name,
+                'name_html' => $output_product_name . pg_pack_text_pills(array_filter(array('waits' => $counter_preorders[(int) $order_item_id] ?? ''))),
                 'image_html' => $output_image,
                 'meta' => array_merge($output_line_meta, array(
                     pg_order_view_contents_fact($lines_read['components'][(int) $order_item_id] ?? array(), $quantity, $status != 'cancelled'),
