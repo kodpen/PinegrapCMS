@@ -3792,6 +3792,12 @@ if (!$_POST) {
             $liveform->add_notice(($send_again['order_id'] < 1)
                 ? lang('The goods had already been sent again: this is the order that was made. No other was made.')
                 : (lang('The goods are sent again with this order.') . ' ' . ($send_again['mailed'] ? lang('The customer is told by e-mail.') : lang('The customer was not told: no e-mail could be sent.'))));
+
+            if ($send_again['short']) {
+                $liveform->add_warning(h(lang(array('string' => 'Stock does not cover this order: {var:1}.', 'vars' => array(implode(', ', array_map(function ($product) {
+                    return $product['name'] . ' (' . lang(array('string' => 'In stock: {var:1}', 'vars' => array($product['stock']))) . ')';
+                }, $send_again['short'])))))));
+            }
         }
 
         go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . ($order_id ?: $id) . '&send_to=' . urlencode(is_scalar($_POST['send_to'] ?? null) ? (string) $_POST['send_to'] : ''));

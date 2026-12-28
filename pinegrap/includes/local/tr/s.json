@@ -6807,6 +6807,7 @@
     "Stock count applied": "Stok sayımı uygulandı",
     "Stock counts": "Stok sayımları",
     "Stock counts come with the software update; run the update to use them.": "Stok sayımları yazılım güncellemesiyle gelir; kullanmak için güncellemeyi çalıştırın.",
+    "Stock does not cover this order: {var:1}.": "Stok bu siparişe yetmiyor: {var:1}.",
     "Stock filter": "Stok filtresi",
     "Stock for product ({var:1}) was changed in the Workspace, on Claude's proposal.": "Ürünün ({var:1}) stoğu Çalışma Alanı'nda Claude'un önerisiyle değiştirildi.",
     "Stock for product ({var:1}) was changed through the API by the application {var:2} (key {var:3}).": "({var:1}) ürününün stoğu, {var:2} uygulaması tarafından API üzerinden değiştirildi (anahtar {var:3}).",
