@@ -24,4 +24,10 @@ description: The duty "Mend the pages" (SK18b): which element stands out in a we
 ## What does day 5 say?
 - `ws_mend_looked_back()`: helped when the share fell by at least a third, else not; too few views say nothing. Two mends without result and none that helped between them leave the page to a person (`ws_mend_may_try()`).
 
+## What is the assistant told?
+- `read_stuck_pages`, a reading tool of the area `page_design`, given to a job of this duty alone (`ws_mend_job_duty()`): the page of the run, its elements with page views and shares, the causes. It takes nothing.
+- A label and an address come from a visitor's browser. Only what stands in the page's own saved design is told (`ws_mend_own()`): the page's tree, its components, its form's labels. The rest is left out and counted (`left_out`). So nobody outside writes a word the assistant reads, and the run is not marked as one that knows words from outside, which would hold every mend back (`job-outside-words-mark.md`).
+- A page without a design is left out for the same reason; the page tools could not mend it.
+- An element's name is `ws_mend_key()` of the counted element, for the notebook and the look back.
+
 Tests: `tests/page_mending_test.php`.

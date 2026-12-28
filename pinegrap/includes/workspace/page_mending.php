@@ -444,3 +444,230 @@ function ws_mend_since(array $row, $from, $to)
 
     return array('hits' => (int) ($sums['hits'] ?? 0), 'views' => (int) ($sums['views'] ?? 0));
 }
+
+// ---- What the assistant is told --------------------------------------------
+
+/**
+ * The texts of a page's design as one text to look a label up in: without
+ * markup and as written, for the addresses in it, white space folded. Pure.
+ *
+ * @param string[] $strings
+ * @return string
+ */
+function ws_mend_texts(array $strings)
+{
+    $fold = function ($text) {
+        return trim((string) preg_replace('/\s+/u', ' ', $text));
+    };
+    $raw = implode(' ', array_map('strval', $strings));
+
+    return $fold(html_entity_decode(strip_tags($raw), ENT_QUOTES, 'UTF-8')) . "\n" . $fold($raw);
+}
+
+/**
+ * An element by the page's own words, or null. Its label and address came
+ * from a visitor's browser: only what stands in the page's saved design is
+ * told, so nobody outside writes a word the assistant reads, and the run
+ * stays free of words from outside (outside_words.php). Of an address no more
+ * than the page holds of it. Pure.
+ *
+ * @param array  $row
+ * @param string $texts ws_mend_texts()
+ * @return array|null
+ */
+function ws_mend_own(array $row, $texts)
+{
+    $url = (string) $row['url'];
+
+    if (($url !== '') && (strpos($texts, $url) === false)) {
+        $file = basename($url);
+        $url = ((strlen($file) > 3) && (strpos($texts, $file) !== false)) ? $file : '';
+    }
+
+    $row['url'] = $url;
+
+    if ((string) $row['label'] !== '') {
+        return (strpos($texts, (string) $row['label']) !== false) ? $row : null;
+    }
+
+    return ($url !== '') ? $row : null;
+}
+
+/**
+ * The answer of read_stuck_pages. Pure.
+ *
+ * @param array $pages    page id => rows of ws_mend_own()
+ * @param array $names    page id => page name
+ * @param int   $left_out elements whose words are not the page's own
+ * @return array
+ */
+function ws_mend_told(array $pages, array $names, $left_out)
+{
+    $out = array();
+    $percent = function ($share) {
+        return round((float) $share * 100, 1) . ' %';
+    };
+
+    foreach ($pages as $page_id => $rows) {
+        $elements = array();
+
+        foreach ($rows as $row) {
+            $elements[] = array_filter(array(
+                'element' => (string) ($row['element'] ?? ws_mend_key($row)),
+                'what'    => $row['kind'],
+                'device'  => $row['device'],
+                'part'    => $row['area'],
+                'is'      => ($row['role'] === 'title') ? 'heading' : $row['role'],
+                'address' => $row['url'],
+                'label'   => $row['label'],
+                'page_views'    => (int) $row['views'],
+                'share'         => $percent($row['share']),
+                'earlier_weeks' => ($row['why'] === 'always') ? 'always so' : $percent($row['before']),
+            ), function ($value) {
+                return $value !== '';
+            });
+        }
+
+        $out[] = array('page_id' => (int) $page_id, 'page_name' => (string) ($names[$page_id] ?? ''), 'elements' => $elements);
+    }
+
+    return array(
+        'pages'    => $out,
+        'left_out' => (int) $left_out,
+        'causes'   => array_map(function ($cause) {
+            return $cause['about'];
+        }, ws_mend_causes()),
+        'note'     => $out
+            ? 'What stood out in the last whole week. what: rage is three clicks on one element within a second, dead a click on something that is no link and changed nothing, left a form left at this field. Read the page with read_page and look at it at the width of the device named. Name a cause of the list only with what you saw for it; where you see none, say "Not verified" and change nothing for that element.'
+            : 'Nothing stood out on a page that may be mended. Change nothing.',
+    );
+}
+
+/**
+ * The duty of a job when it is this one, by the stored permission and never
+ * by the request; null for any other job.
+ *
+ * @param array $job ws_assist_jobs
+ * @return array|null
+ */
+function ws_mend_job_duty($job)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
+    $duty = ws_keeper_job_is($job) ? ws_keeper_job_duty($job) : null;
+
+    return (is_array($duty) && ($duty['ready'] === 'mend_pages')) ? $duty : null;
+}
+
+/**
+ * The duty's own reading tool: for its job alone. Pure.
+ *
+ * @param callable   $tool
+ * @param array|null $duty ws_mend_job_duty()
+ * @return array[]
+ */
+function ws_mend_tools($tool, $duty)
+{
+    if (!is_array($duty) || (($duty['ready'] ?? '') !== 'mend_pages')) {
+        return array();
+    }
+
+    return array($tool('read_stuck_pages', 'Read which elements visitors got stuck at in the last whole week, worked out by the site: the page to mend in this run, its elements with the page views and shares, and the causes there are. Takes nothing. Call it once, first.', array(), array()));
+}
+
+/**
+ * The words of a page's own design: its tree, the components it places and
+ * the labels of its form's fields. '' for a page without a design, which the
+ * page tools cannot mend.
+ *
+ * @param int $page_id
+ * @return string ws_mend_texts()
+ */
+function ws_mend_page_texts($page_id)
+{
+    $trees = array((string) pg_page_tree_json((int) $page_id));
+
+    if ($trees[0] === '') {
+        return '';
+    }
+
+    $ask = pg_sw_tree_shared_ids($trees[0]);
+    $seen = array();
+
+    // Components are drawn eight deep at most (_expand_shared_refs()).
+    for ($depth = 0; $ask && ($depth < 8); $depth++) {
+        $seen = array_merge($seen, $ask);
+        $inside = array();
+
+        foreach ((array) db_items("SELECT tree_json FROM shared_components WHERE id IN (" . implode(', ', array_map('intval', $ask)) . ")") as $row) {
+            $trees[] = (string) $row['tree_json'];
+            $inside = array_merge($inside, pg_sw_tree_shared_ids((string) $row['tree_json']));
+        }
+
+        $ask = array_values(array_diff(array_unique($inside), $seen));
+    }
+
+    $strings = array_column((array) db_items("SELECT label FROM form_fields WHERE page_id = " . (int) $page_id), 'label');
+
+    foreach ($trees as $tree) {
+        $nodes = json_decode($tree, true);
+
+        if (is_array($nodes)) {
+            array_walk_recursive($nodes, function ($value) use (&$strings) {
+                if (is_string($value) && ($value !== '')) {
+                    $strings[] = $value;
+                }
+            });
+        }
+    }
+
+    return ws_mend_texts($strings);
+}
+
+/**
+ * What read_stuck_pages answers: the elements that stand out, less the pages
+ * that are never touched and what is not the page's own, on as many pages as
+ * a run mends.
+ *
+ * @param string $today Y-m-d
+ * @return array ws_mend_told()
+ */
+function ws_mend_tool_read($today)
+{
+    $settings = ws_mend_settings(json_decode(pg_config_text(WS_MEND_SETTINGS), true));
+    $names = array();
+    $pages = array();
+    $left_out = 0;
+
+    foreach (ws_mend_pages(ws_mend_read($today, $settings), PHP_INT_MAX) as $page_id => $rows) {
+        if (count($pages) >= $settings['pages']) {
+            break;
+        }
+
+        $page = ws_mend_page($page_id);
+
+        if (ws_mend_never($page, $settings) !== '') {
+            continue;
+        }
+
+        $texts = ws_mend_page_texts($page_id);
+        $own = array();
+
+        foreach ($rows as $row) {
+            $told = ws_mend_own($row, $texts);
+
+            // The name in the notebook stays that of the counted element.
+            if ($told !== null) {
+                $own[] = array('element' => ws_mend_key($row)) + $told;
+            }
+        }
+
+        $left_out += count($rows) - count($own);
+
+        if ($own) {
+            $pages[$page_id] = $own;
+            $names[$page_id] = (string) $page['page_name'];
+        }
+    }
+
+    return ws_mend_told($pages, $names, $left_out);
+}

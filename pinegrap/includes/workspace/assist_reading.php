@@ -44,6 +44,8 @@ function ws_assist_reading_rows()
     return array(
         'read_file'              => 'files',
         'view_image'             => 'files',
+        // The duty "Mend the pages" alone (page_mending.php).
+        'read_stuck_pages'       => 'page_design',
         'find_post_homes'        => 'records',
         'read_posts'             => 'records',
         'read_flow'              => 'workspace',
@@ -174,6 +176,11 @@ function ws_assist_reading_groups()
             'about' => 'the site\'s health',
             'words' => array('uyarı', 'alert', 'güvenlik duvar', 'firewall', 'yedek', 'backup', 'bulunamayan sayfa', 'missing page', 'zamanlanmış', 'scheduled', 'siteyi izle', 'watch the site'),
         ),
+        'stuck' => array(
+            'tools' => array('read_stuck_pages'),
+            'about' => 'where visitors get stuck',
+            'words' => array('takıldı', 'takılı', 'get stuck', 'sayfaları onar', 'mend the pages'),
+        ),
         'mail' => array(
             'tools' => array('list_mail', 'read_mail_conversation'),
             'named' => array('list_mail'),
@@ -297,6 +304,7 @@ function ws_assist_reading_tools($row, $job, $actor)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/watch_reads.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/page_mending.php');
 
     $tool = function ($name, $description, $properties, $required) {
         return array('type' => 'function', 'function' => array(
@@ -318,6 +326,7 @@ function ws_assist_reading_tools($row, $job, $actor)
         ws_report_ai_tools($tool, ws_assist_reading_kinds($job, 'read_report', ws_report_ai_offered($asked, $actor))),
         ws_ai_reads_tools($tool, ws_assist_reading_kinds($job, 'read_site', ws_ai_reads_offered($asked, $actor))),
         ws_watch_tools($tool, ws_assist_reading_kinds($job, 'read_watch', ws_watch_offered($job, ws_assist_job_settings($job)['reads'] ?? array(), $actor))),
+        ws_mend_tools($tool, ws_mend_job_duty($job)),
         ws_ai_posts_tools($tool, $asked, $actor),
         ws_mail_ai_offered($asked, $actor) ? ws_mail_ai_tools($tool) : array(),
         ws_search_ai_offered($asked, $actor) ? ws_search_ai_tools($tool) : array(),
@@ -458,6 +467,11 @@ function ws_assist_reading_run($row, &$state, $job, $name, $args)
         case 'read_watch':
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/watch_reads.php');
             $read = ws_watch_read($actor, ws_watch_offered($job, ws_assist_job_settings($job)['reads'] ?? array(), $actor), $args);
+            break;
+
+        case 'read_stuck_pages':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/page_mending.php');
+            $read = (ws_mend_job_duty($job) !== null) ? ws_mend_tool_read(date('Y-m-d')) : array('error' => 'There is no tool named ' . $name . ' in this job.');
             break;
 
         case 'find_post_homes':

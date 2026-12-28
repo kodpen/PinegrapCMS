@@ -67,6 +67,7 @@ function ws_assist_trial_tool_kinds()
         'read_report'         => 'read',
         'read_site'           => 'read',
         'read_watch'          => 'read',
+        'read_stuck_pages'    => 'read',
         'find_post_homes'     => 'read',
         'read_posts'          => 'read',
         'read_flow'           => 'read',
