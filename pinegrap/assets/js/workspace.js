@@ -38667,11 +38667,8 @@
 
         if (!event || event.can_edit) {
             var save = part.save(t('save'));
-            save.addEventListener('click', function () {
-                // One click makes one item: a second click while the request
-                // runs would post another insert.
-                save.disabled = true;
-                api('ws_event_save', {
+            var formValues = function () {
+                return {
                     id: event ? event.id : 0,
                     kind: kind.value,
                     title: title.value,
@@ -38686,7 +38683,20 @@
                     note: note.value,
                     meeting_url: meeting ? meeting.value.trim() : undefined,
                     contact_id: (customer && customer.changed) ? customer.id : undefined
-                }).then(function (answer) {
+                };
+            };
+            // The form as it opened: what the person leaves alone keeps what
+            // a colleague stored meanwhile (ws_event_form_request()).
+            var opened = event ? formValues() : undefined;
+
+            save.addEventListener('click', function () {
+                var sent = formValues();
+
+                // One click makes one item: a second click while the request
+                // runs would post another insert.
+                sent.was = opened;
+                save.disabled = true;
+                api('ws_event_save', sent).then(function (answer) {
                     save.disabled = false;
                     hideOffcanvas(node);
                     planItemSaved(answer);

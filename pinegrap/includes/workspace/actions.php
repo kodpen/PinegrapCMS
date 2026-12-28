@@ -7144,6 +7144,13 @@ function ws_handle_action($action, $request)
             return ws_action_ok(array('conflicts' => ws_conflicts($viewer, $from, $to, ws_agent_channel_mode($request['agent_channels'] ?? ''))));
 
         case 'ws_event_save':
+            $event = isset($request['was']) ? db_item("SELECT * FROM ws_events WHERE id = '" . (int) ($request['id'] ?? 0) . "'") : null;
+
+            // What the form left as it opened keeps what is stored now.
+            if (is_array($event)) {
+                $request = ws_event_form_request($request, ws_event_form_stored($event, ws_event_named_ids($event['id'])));
+            }
+
             $result = ws_event_save($viewer, $request);
 
             return $result['ok'] ? ws_action_ok(array('event_id' => $result['event_id'])) : ws_action_error($result['error'], $result['field']);
