@@ -20,6 +20,7 @@ if (!defined('PG_API_PANEL')) {
 	define('PG_API_PANEL', true);
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
@@ -214,4 +215,19 @@ function test_assistant_windows_same_note_list_names_the_assistant()
 	pg_assert_same($answered('Claude'), $news[7]['says'] ?? null);
 	pg_assert_same('', $news[8]['says'] ?? null, 'an assistant that is gone has no name to give');
 	pg_assert_contains('note.claude_says ||', file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js'));
+}
+
+// The line an applied change writes in the asker's name carries a mark that
+// is no place (WS_MESSAGE_UNATTENDED). The Studio's tab drew it as a folded
+// row without a name, and a note's line after it went under that row.
+function test_assistant_windows_same_studio_folds_no_nameless_place()
+{
+	$row = array('sender_id' => 3, 'text' => 'x', 'created_at' => 1);
+	$lines = pg_design_ai_tab_lines(array(
+		$row + array('id' => 1, 'sender_kind' => 'user', 'asked_place' => WS_MESSAGE_UNATTENDED, 'label' => ''),
+		$row + array('id' => 2, 'sender_kind' => 'app', 'asked_place' => '', 'label' => ''),
+		$row + array('id' => 3, 'sender_kind' => 'user', 'asked_place' => 'panel', 'label' => 'Panel'),
+	), 3, 'studio:7', array(), array());
+
+	pg_assert_same(array('', '', 'panel'), array_column($lines, 'place'), 'a mark no screen names is no place');
 }
