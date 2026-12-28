@@ -20,6 +20,9 @@ description: propose_change: a refused field leaves the kept proposal, a cancell
 - An answer that counts a proposal where none stands: the server's line replaces words of up to 240 characters and opens longer ones (`ws_ai_new_none_first()`).
 - A new record's single value that does not fit is refused at once, not kept in it.
 
+## When is a value held against its field, and in which shape?
+- At once for a new record and for a call with several fields, in the shape the kind keeps, never as the call gave it: a task's label, column and department by name and its estimate as "1.5 h" are read into ids and minutes first. A name that is not there is refused with the names there are.
+
 Tests: `tests/workspace_ai_change_fields_test.php`, `tests/workspace_change_moves_test.php`, `tests/workspace_ai_new_records_test.php`. Not tried with a real provider.
 
 Related: workspace-change-moves.md, assistant-change-fields-one-call.md, assistant-booking-move.md, assistant-answer-counts.md
