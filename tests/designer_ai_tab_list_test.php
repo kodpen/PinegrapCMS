@@ -187,6 +187,37 @@ function test_designer_ai_tab_list_marks_of_lines_written_while_it_works()
 	pg_assert_same(array(false, array('taken', 'waiting', ''), true, '', false, false), $got, 'a mark follows the site; one that is lost says the line was asked on its own');
 }
 
+// A line taken into a request this tab does not carry on: one that closed as
+// the line came, one asked in another window. The talk is read again, else
+// the mark would wait for ever.
+function test_designer_ai_tab_list_a_line_joined_to_a_request_not_carried_here()
+{
+	$source = str_replace("\r", '', (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/designer_ai.js'));
+	$from = strpos($source, "\n    function ask(fields, fromBox) {");
+	$to = strpos($source, "\n    }\n", (int) $from);
+	pg_assert_true(($from !== false) && ($to !== false), 'ask() stands in the file');
+
+	$got = designer_ai_tab_list_test_node('var state, did; function bridge() { return { treeJSON: function () { return ""; } }; }'
+		. ' var watch = null, el = {}; function drawSending() {} function draw() { did.push("draw"); } function poll() { did.push("poll"); } function load() { did.push("load"); }'
+		. ' function componentAlone() { return 0; } function askShorts() { did.push("short"); } function problem() { return "?"; } function drawList() {} function t(k) { return k; }'
+		. ' function post(name) { return { then: function (done) { done(answer); return { catch: function () {} }; } }; } var answer;'
+		. ' function replace(req) { state.requests = L.replace(state.requests, req); } var listLines = L.lines;'
+		. ' function waiting() { return state.requests.filter(function (r) { return r && r.waiting; }); }'
+		. substr($source, (int) $from, (int) $to - (int) $from + 7)
+		. ' function run(list, req) { did = []; state = { talk: { agent: "ai", floor: 0 }, requests: list, lines: [] }; answer = { request: req, floor: 0, added: 9 };'
+		. ' ask({ prompt: "No, leave it" }, false); return [did, state.lines.map(function (l) { return l.added; })]; }'
+		. ' out = [run([{ id: 5, waiting: true }], { id: 5, agent: "ai", waiting: true }), run([{ id: 5, waiting: true }], { id: 5, agent: "ai", waiting: false }),'
+		. ' run([{ id: 4, waiting: false }], { id: 5, agent: "ai", waiting: true })];');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array(array('short', 'draw', 'poll'), array('waiting')), $got[0], 'carried here: the line has its mark');
+	pg_assert_same(array(array('load'), array()), $got[1], 'closed as the line came: read again');
+	pg_assert_same(array(array('load'), array()), $got[2], 'asked in another window: read again');
+}
+
 function test_designer_ai_tab_list_stop_stands_beside_send()
 {
 	$tab = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/designer_ai.js');
