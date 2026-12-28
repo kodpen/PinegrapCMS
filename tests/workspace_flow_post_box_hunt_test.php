@@ -106,3 +106,47 @@ function test_workspace_flow_post_box_hunt_far_home()
 	pg_assert_contains("ws_step_post_box_homes(\$viewer, \$config['home'])", pg_test_function_source('ws_step_post_box_check'));
 	pg_assert_contains('ws_ai_posts_writable($viewer, WS_STEP_POST_BOX_HOMES)', pg_test_function_source('ws_step_post_box_form'));
 }
+
+// A field that points at records of another form (a category, an author), at
+// products or at pages: the model reads their names beside the codes the form
+// takes, and an answer by name is turned into its code.
+function test_workspace_flow_post_box_hunt_reference_fields()
+{
+	$home = wfpbh_home(array(
+		wfpbh_field('category', 'pick list', array('kind' => 'reference', 'required' => true, 'kind_target' => array('form_id' => 30))),
+		wfpbh_field('related', 'text box', array('kind' => 'product')),
+		wfpbh_field('authors', 'check box', array('kind' => 'reference', 'multiple' => true, 'kind_target' => array('form_id' => 31))),
+		wfpbh_field('secret', 'pick list', array('kind' => 'reference', 'kind_target' => array('form_id' => 99))),
+	));
+	$known = ws_step_post_box_choices($home, function ($field) {
+		$of = array('category' => array('AAAAAAAAA1' => 'News', 'AAAAAAAAA2' => 'Guides'), 'related' => array(7 => 'Bike bell', 8 => 'Bike lamp'), 'authors' => array('BBBBBBBBB1' => 'Ada', 'BBBBBBBBB2' => 'Linus'), 'secret' => array());
+
+		return $of[$field['name']];
+	});
+	$read = ws_step_post_box_messages($known, array(), 'Write.', '', 'English', '2026-12-28')[1]['content'];
+
+	pg_assert_contains('{"value":"AAAAAAAAA1","label":"News"}', $read);
+	pg_assert_contains('{"value":"7","label":"Bike bell"}', $read);
+	pg_assert_false(strpos($read, '"secret"') !== false, 'a field with nothing to choose is not asked for');
+
+	$parse = function ($values) use ($known) {
+		return array_diff_key((array) ws_step_post_box_parse($known['__fields'], json_encode(array('values' => $values + array('title' => 'T', 'body' => '<p>B</p>')))), array('title' => 1, 'body' => 1));
+	};
+
+	pg_assert_same(array('category' => 'AAAAAAAAA2'), $parse(array('category' => 'AAAAAAAAA2')));
+	pg_assert_same(array('category' => 'AAAAAAAAA1', 'related' => '8,7'), $parse(array('category' => ' news ', 'related' => array('Bike lamp', 7))));
+	pg_assert_same(array('authors' => array('BBBBBBBBB1', 'BBBBBBBBB2')), $parse(array('authors' => array('Ada', 'BBBBBBBBB2', 'Nobody'))));
+	pg_assert_same(array(), $parse(array('category' => 'Sports', 'secret' => 'x')), 'a name that is no choice is left out');
+
+	$gone = wfpbh_home(array(wfpbh_field('topic', 'pick list', array('kind' => 'reference', 'options' => array(array('value' => 'Old'))))));
+	$gone = ws_step_post_box_choices($gone, function () {
+		return null;
+	});
+	pg_assert_same('Old', ws_step_post_box_parse($gone['__fields'], '{"values": {"title": "T", "body": "B", "topic": "Old"}}')['topic'], 'the options drawn for a field whose form is gone stand');
+
+	// Read for the form's own people only: a form the flow's owner cannot
+	// open tells the model nothing.
+	$find = pg_test_function_source('ws_step_post_box_choices_of');
+	pg_assert_true(strpos($find, 'api_form_child_in_reach(') < strpos($find, 'pg_coll_kind_options('));
+	pg_assert_contains('ws_step_post_box_choices($ready[\'home\'], ws_step_post_box_choices_of($ready[\'owner\']))', pg_test_function_source('ws_step_post_box_call'));
+}

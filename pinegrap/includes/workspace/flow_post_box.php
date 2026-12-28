@@ -45,6 +45,9 @@ define('WS_STEP_POST_BOX_AGAIN', 60);
 /** The forms "Where" offers at most; a model's own list is shorter. */
 define('WS_STEP_POST_BOX_HOMES', 60);
 
+/** The records, products or pages the model may choose from in one field. */
+define('WS_STEP_POST_BOX_CHOICES', 60);
+
 /**
  * The settings, as the box keeps them. The switch is on only as true, 1 or
  * "1": any other word leaves it off. Pure.
@@ -137,7 +140,90 @@ function ws_step_post_box_fills($field)
 {
     return !in_array((string) $field['type'], array('file upload', 'signature', 'information'), true)
         && ((string) ($field['kind'] ?? '') !== 'rows')
-        && ((string) ($field['role'] ?? '') !== 'status');
+        && ((string) ($field['role'] ?? '') !== 'status')
+        && (!isset($field['choices']) || !empty($field['choices']));
+}
+
+/**
+ * The home with what each reference, product or page field of it may name:
+ * the form takes a record's code there, which no model can know. Pure but
+ * for $find.
+ *
+ * @param array    $home ws_ai_posts_all_homes() home
+ * @param callable $find field => (code => name), null for a field whose drawn
+ *                       options stand (ws_step_post_box_choices_of())
+ * @return array the home, those fields with choices (code => name)
+ */
+function ws_step_post_box_choices($home, $find)
+{
+    foreach ((array) $home['__fields'] as $at => $field) {
+        if (in_array((string) ($field['kind'] ?? ''), array('reference', 'product', 'page'), true)) {
+            $choices = $find($field);
+
+            if (is_array($choices)) {
+                $home['__fields'][$at]['choices'] = array_slice($choices, 0, WS_STEP_POST_BOX_CHOICES, true);
+            }
+        }
+    }
+
+    return $home;
+}
+
+/**
+ * How ws_step_post_box_choices() reads one field for a person: nothing of a
+ * form they cannot open.
+ *
+ * @param array $owner ws_viewer()
+ * @return callable
+ */
+function ws_step_post_box_choices_of($owner)
+{
+    return function ($field) use ($owner) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/forms.php');
+
+        $form = (int) ($field['kind_target']['form_id'] ?? 0);
+
+        // Its form is gone: the options drawn for it are what it takes.
+        if (((string) $field['kind'] === 'reference') && ($form <= 0)) {
+            return null;
+        }
+
+        if (((string) $field['kind'] === 'reference') && !api_form_child_in_reach($form, api_form_owner_filter($owner, 'page.page_id'))) {
+            return array();
+        }
+
+        return pg_coll_kind_options(array('kind' => (string) $field['kind'], 'reference_page_id' => $form));
+    };
+}
+
+/**
+ * The codes of a field's choices an answer names, by code or by name, in the
+ * answer's order; what names none is left out. Pure.
+ *
+ * @param array $choices code => name
+ * @param array $given   scalars
+ * @return string[]
+ */
+function ws_step_post_box_chosen($choices, $given)
+{
+    $codes = array();
+
+    foreach ($choices as $code => $name) {
+        $codes[mb_strtolower(trim((string) $name), 'UTF-8')] = (string) $code;
+    }
+
+    $chosen = array();
+
+    foreach ($given as $one) {
+        $one = trim((string) $one);
+        $code = isset($choices[$one]) ? $one : ($codes[mb_strtolower($one, 'UTF-8')] ?? '');
+
+        if ($code !== '') {
+            $chosen[$code] = (string) $code;
+        }
+    }
+
+    return array_values($chosen);
 }
 
 /**
@@ -712,7 +798,7 @@ function ws_step_post_box_messages($home, $posts, $prompt, $text, $language, $to
 
     foreach ((array) $home['__fields'] as $field) {
         if (ws_step_post_box_fills($field)) {
-            $fills[(string) $field['name']] = true;
+            $fills[(string) $field['name']] = $field;
         }
     }
 
@@ -720,7 +806,14 @@ function ws_step_post_box_messages($home, $posts, $prompt, $text, $language, $to
 
     foreach ((array) $home['fields'] as $field) {
         if (isset($fills[(string) $field['name']])) {
-            $fields[] = array_intersect_key($field, $names);
+            $one = array_intersect_key($field, $names);
+
+            foreach ((array) ($fills[(string) $field['name']]['choices'] ?? array()) as $code => $label) {
+                $one['choices'][] = array('value' => (string) $code, 'label' => mb_substr((string) $label, 0, 80, 'UTF-8'));
+            }
+
+            // Options drawn for such a field are not what the form takes.
+            $fields[] = isset($one['choices']) ? array_diff_key($one, array('options' => 1)) : $one;
         }
     }
 
@@ -732,7 +825,7 @@ function ws_step_post_box_messages($home, $posts, $prompt, $text, $language, $to
         . (empty($posts)
             ? 'The place has no post yet: write by its fields, in ' . $language . ' unless the instruction asks for another language. '
             : 'The block posts holds the newest posts of the place, a body as its shape: write the new one in the same shape, length, tone and language, on its own subject. ')
-        . 'A rich text field takes clean HTML (p, h2, h3, ul, ol, li, strong, em, a, blockquote; no h1, no class, no picture); any other field takes plain text. A choice field takes one of its options exactly, several as a list. A date is YYYY-MM-DD; today is ' . $today . '. Fill every required field, and leave out a field you have nothing for. '
+        . 'A rich text field takes clean HTML (p, h2, h3, ul, ol, li, strong, em, a, blockquote; no h1, no class, no picture); any other field takes plain text. A choice field takes one of its options exactly, several as a list. A field with choices takes the value of the choice whose label fits. A date is YYYY-MM-DD; today is ' . $today . '. Fill every required field, and leave out a field you have nothing for. '
         . 'Invent no facts, prices, names or dates the instruction and the values do not give. '
         . 'Answer with one JSON object and nothing else: {"values": {"field name": "its value"}}, the field names as the block fields gives them.'
         . "\nRules:\n" . implode("\n", pg_ai_prompt_rules('writer')) . $rules;
@@ -778,6 +871,17 @@ function ws_step_post_box_parse($fields, $content)
 
         if (empty($list)) {
             continue;
+        }
+
+        if (isset($field['choices'])) {
+            $list = ws_step_post_box_chosen($field['choices'], $list);
+
+            if (empty($list)) {
+                continue;
+            }
+
+            // A text box holds several codes joined by commas.
+            $list = ((string) $field['type'] === 'text box') ? array(implode(',', $list)) : $list;
         }
 
         $values[$name] = (is_array($given[$name]) && !empty($field['multiple'])) ? array_map('strval', $list) : (string) $list[0];
@@ -940,13 +1044,14 @@ function ws_step_post_box_call($step, $run, $node)
         return ws_step_ai_ask_later($step, $asked, lang('The newest posts could not be read.'));
     }
 
+    $home = ws_step_post_box_choices($ready['home'], ws_step_post_box_choices_of($ready['owner']));
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
-    $reply = pg_ai_chat(ws_step_post_box_messages($ready['home'], $read['posts'], (string) ($kept['prompt'] ?? ''), (string) ($kept['text'] ?? ''),
+    $reply = pg_ai_chat(ws_step_post_box_messages($home, $read['posts'], (string) ($kept['prompt'] ?? ''), (string) ($kept['text'] ?? ''),
         function_exists('ws_ai_site_language_name') ? ws_ai_site_language_name() : 'English', date('Y-m-d'), (string) ($kept['refused'] ?? ''), ws_content_rules_writer()), array(
         'temperature' => 0.5,
         'max_tokens'  => WS_STEP_POST_BOX_TOKENS,
     ));
-    $values = !empty($reply['ok']) ? ws_step_post_box_parse($ready['home']['__fields'], (string) $reply['text']) : null;
+    $values = !empty($reply['ok']) ? ws_step_post_box_parse($home['__fields'], (string) $reply['text']) : null;
 
     // The same request can only be refused again: the box fails at once.
     if (!empty($reply['refused'])) {
