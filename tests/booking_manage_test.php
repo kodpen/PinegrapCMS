@@ -108,6 +108,27 @@ function test_booking_manage_months()
 	pg_assert_same(25, count(pg_booking_manage_months($now, 730, 'Europe/Istanbul')), 'two years: 25 months at most');
 }
 
+// "Move to another time" opens at the month the booking is in: opened in
+// December, the link of a January booking said "No free times this month."
+function test_booking_manage_opens_at_the_bookings_month()
+{
+	$at = function ($time) {
+		return (new DateTime($time, new DateTimeZone('Europe/Istanbul')))->getTimestamp();
+	};
+	$months = array('2026-12', '2027-01', '2027-02');
+
+	pg_assert_same('2027-01', pg_booking_manage_month(null, $months, $at('2027-01-05 10:00:00'), 'Europe/Istanbul'), 'the booking\'s month');
+	pg_assert_same('2026-12', pg_booking_manage_month(null, $months, $at('2026-12-31 23:30:00'), 'Europe/Istanbul'), 'this month\'s booking');
+	pg_assert_same('2027-01', pg_booking_manage_month(null, $months, $at('2027-01-01 00:30:00'), 'Europe/Istanbul'), 'the month in the site\'s zone, December still in UTC');
+	pg_assert_same('2027-02', pg_booking_manage_month('2027-02', $months, $at('2027-01-05 10:00:00'), 'Europe/Istanbul'), 'the month the customer chose');
+	pg_assert_same('2027-01', pg_booking_manage_month('2027-09', $months, $at('2027-01-05 10:00:00'), 'Europe/Istanbul'), 'a month the calendar does not show');
+	pg_assert_same('2027-01', pg_booking_manage_month(array('2027-02'), $months, $at('2027-01-05 10:00:00'), 'Europe/Istanbul'), 'no text');
+	pg_assert_same('2026-12', pg_booking_manage_month(null, $months, $at('2027-06-05 10:00:00'), 'Europe/Istanbul'), 'a booking past the horizon');
+
+	pg_assert_contains("pg_booking_manage_month(\$_GET['m'] ?? null, \$bm_months, (int) \$bm_row['start_at'], \$bm_policy['zone'])",
+		(string) file_get_contents(PG_FUNCTIONS_DIR . '/booking_manage.php'), 'the page asks it');
+}
+
 // Times are shown in the site's zone with the zone named (bookings
 // decisions): the booking's facts and the move's times say which zone.
 function test_booking_manage_page_names_the_zone()
