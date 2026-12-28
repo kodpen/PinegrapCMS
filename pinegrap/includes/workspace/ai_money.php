@@ -519,9 +519,11 @@ function ws_ai_money_rows($answer)
  * @param string $type
  * @param array  $fields   {name, from, to} rows, field => value, or a bulk rule
  * @param array|null $types ws_change_types(), read here when left out
+ * @param int    $record_id the record it is about, for the currency of its
+ *                          amounts
  * @return array
  */
-function ws_ai_money_card($type, $fields, $types = null)
+function ws_ai_money_card($type, $fields, $types = null, $record_id = 0)
 {
     // A payment by the rows of its card (change_erp_payment.php).
     if (($type === 'erp_invoice') && in_array('cash_account_id', array_column($fields, 'name'), true)) {
@@ -579,12 +581,27 @@ function ws_ai_money_card($type, $fields, $types = null)
             continue;
         }
 
+        // The fields of one action, as an order's payment, have a list of
+        // their own.
+        $field = $known[is_scalar($name) ? (string) $name : ''] ?? (ws_change_field($types[$type] ?? array('fields' => array()), (string) $name) ?? array());
+
         foreach (array('from', 'to') as $side) {
             if (!isset($row[$side])) {
                 continue;
             }
 
-            if ($money($name)) {
+            if (($type === 'order') && ($field[0] ?? '') === 'money') {
+                $fields[$key][$side] = is_numeric($row[$side]) ? ws_change_show('order', (string) $name, $row[$side], 300, (int) $record_id) : $row[$side];
+            } elseif (($name === 'base_rates') && is_array($row[$side])) {
+                $fields[$key][$side] = ws_ai_money_steps($row[$side]);
+            } elseif (is_array($row[$side]) && ((($type === 'offer') && ($kind === 'objects')) || ($kind === 'price_rules'))) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency.php');
+                $fields[$key][$side] = ws_change_currency_walk($type, (string) $name, $field, $row[$side], function ($minor) {
+                    return ws_ai_money_text($minor);
+                });
+            } elseif (($type === 'erp_account') && ($name === 'credit_limit')) {
+                $fields[$key][$side] = ws_ai_money_limit($row[$side]);
+            } elseif ($money($name)) {
                 $fields[$key][$side] = $say($row[$side], '');
             } elseif (is_array($row[$side]) && $row[$side] && ($kind === 'market_prices')) {
                 $fields[$key][$side] = ws_ai_money_markets($row[$side]);
@@ -595,6 +612,36 @@ function ws_ai_money_card($type, $fields, $types = null)
     }
 
     return $fields;
+}
+
+/**
+ * What a field of a stored card is told with: the value it proposes, a
+ * choice and a yes or no by the word the card writes, a list of plain values
+ * one after the other, anything else as it is kept.
+ *
+ * @param mixed  $value a {name, from, to} row, or a value
+ * @param string $type  the card's kind
+ * @param string $name  the field
+ * @return string
+ */
+function ws_ai_money_card_value($value, $type = '', $name = '')
+{
+    if (is_array($value) && array_key_exists('to', $value)) {
+        $value = $value['to'];
+    }
+
+    $kind = ws_change_types()[$type] ?? null;
+    $field = ($kind !== null) ? ws_change_field($kind, $name) : null;
+
+    if (is_scalar($value) && in_array($field[0] ?? '', array('enum', 'bool'), true) && ((string) $value !== '')) {
+        return (string) ws_change_show($type, $name, $value);
+    }
+
+    if (is_array($value) && $value && (array_keys($value) === range(0, count($value) - 1)) && (array_filter($value, 'is_scalar') === $value)) {
+        return implode(', ', array_map('strval', $value));
+    }
+
+    return is_scalar($value) ? (string) $value : (string) json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 }
 
 /**

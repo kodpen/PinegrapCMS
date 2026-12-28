@@ -266,14 +266,10 @@ function ws_ai_card_change_whole($change, $asker = null)
     // change_fields.php).
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_money.php');
 
-    foreach (is_array($fields) ? ws_ai_money_card($type, $fields) : array() as $field => $value) {
+    foreach (is_array($fields) ? ws_ai_money_card($type, $fields, null, $record) : array() as $field => $value) {
         $field = (is_array($value) && is_scalar($value['name'] ?? null)) ? (string) $value['name'] : $field;
 
-        if (is_array($value) && array_key_exists('to', $value) && is_scalar($value['to'])) {
-            $value = $value['to'];
-        }
-
-        $rows[] = ws_change_card_row_told($type, $field, is_scalar($value) ? (string) $value : (string) json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+        $rows[] = ws_change_card_row_told($type, $field, ws_ai_money_card_value($value, $type, (string) $field));
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_money_left.php');

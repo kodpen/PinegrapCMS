@@ -253,6 +253,7 @@ function test_workspace_change_chain_field_names_a_card_told_later()
 function ws_talk_cut($text, $most, $flat = false) { return $text; }
 // No field of the scene is an amount.
 function ws_ai_money_card($type, $fields) { return $fields; }
+function ws_ai_money_card_value($value) { $value = is_array($value) ? ($value["to"] ?? $value) : $value; return is_scalar($value) ? (string) $value : (string) json_encode($value); }
 take("ai_cards", array("ws_ai_card_view", "ws_ai_card_change_whole"));
 take("assistant_talk_told", array("ws_talk_card"));
 take("bulk_work_told", array("ws_bulk_card_told_lines"));

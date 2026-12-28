@@ -226,14 +226,10 @@ function ws_talk_card($change)
     // change_fields.php).
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_money.php');
 
-    foreach (is_array($fields) ? ws_ai_money_card((string) ($change['record_type'] ?? ''), $fields) : array() as $field => $value) {
+    foreach (is_array($fields) ? ws_ai_money_card((string) ($change['record_type'] ?? ''), $fields, null, $id) : array() as $field => $value) {
         $field = (is_array($value) && is_scalar($value['name'] ?? null)) ? (string) $value['name'] : $field;
 
-        if (is_array($value) && array_key_exists('to', $value) && is_scalar($value['to'])) {
-            $value = $value['to'];
-        }
-
-        $rows[] = ws_change_card_row_told((string) ($change['record_type'] ?? ''), $field, ws_talk_cut(is_scalar($value) ? (string) $value : (string) json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), 160, true));
+        $rows[] = ws_change_card_row_told((string) ($change['record_type'] ?? ''), $field, ws_talk_cut(ws_ai_money_card_value($value, (string) ($change['record_type'] ?? ''), (string) $field), 160, true));
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_money_left.php');

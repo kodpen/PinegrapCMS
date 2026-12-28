@@ -355,6 +355,33 @@ function test_workspace_ai_money_a_card_tells_its_amount()
 	pg_assert_same(10, ws_ai_money_card('product', array('operation' => 'percent', 'value' => 10) + $rule)['value'], 'a percentage stays one');
 }
 
+// So does every amount a card holds, not a kind's own fields alone.
+function test_workspace_ai_money_a_card_tells_every_amount()
+{
+	$rows = function ($type, $action, $fields, $id = 0) {
+		$change = array('id' => 12, 'record_type' => $type, 'action' => $action, 'record_id' => $id, 'status' => 'pending', 'fields' => json_encode($fields));
+		pg_assert_same(ws_talk_card($change)['rows'], ws_ai_card_change_whole($change)['rows'], $type);
+
+		return implode("\n", ws_talk_card($change)['rows']);
+	};
+
+	pg_assert_contains(ws_ai_money_text(11300), $rows('order', 'paid', array(array('name' => 'amount', 'from' => '', 'to' => 11300))));
+
+	$paid = $rows('order', 'paid', array(array('name' => 'part', 'from' => '', 'to' => 'payment')));
+	pg_assert_same(ws_change_field(ws_change_types()['order'], 'part')[2] . ': ' . ws_change_show('order', 'part', 'payment'), $paid, 'a choice by its word');
+
+	$offer = $rows('offer', 'create', array(array('name' => 'actions', 'from' => '', 'to' => array(array('type' => 'discount_order', 'amount' => 15000)))));
+	pg_assert_contains(ws_ai_money_text(15000), $offer);
+	pg_assert_false(strpos($offer, '15000'), $offer);
+
+	$rates = $rows('shipping_method', 'update', array(array('name' => 'base_rates', 'from' => array('0: 500'), 'to' => array('0: 990', '50000: 0'))), 3);
+	pg_assert_contains('from ' . ws_ai_money_text(50000) . ': ' . ws_ai_money_text(0), $rates);
+	pg_assert_false(strpos($rates, '"to"'), $rates);
+
+	$rules = $rows('variant_set', 'create', array(array('name' => 'price_rules', 'from' => '', 'to' => array(array('attribute' => 'Size', 'mode' => 'adjust', 'options' => array(array('option' => 'L', 'amount' => 500)))))));
+	pg_assert_contains(ws_ai_money_text(500), $rules);
+}
+
 // An account's balance names who owes whom, and a limit of nothing is none.
 function test_workspace_ai_money_an_account_says_who_owes()
 {
