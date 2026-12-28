@@ -163,7 +163,7 @@ function ws_keeper_own_draft($id, $duty, $web = false)
  * Is a record a draft an earlier run of a duty wrote after reading the web,
  * as that run left it? A duty that may publish after the web may publish it
  * (ws_keeper_after_web_own()); opening it is a reading from outside all the
- * same, so the run does nothing else by itself after it.
+ * same, so the run does no more by itself than that right's list.
  *
  * @param array|null $duty ws_keeper_duty(), read now
  * @param array      $job  ws_assist_jobs row of the run that asks
@@ -188,13 +188,21 @@ function ws_keeper_own_opened($job, $name, $args)
 {
     $id = is_scalar($args['id'] ?? null) ? (int) $args['id'] : 0;
 
-    if (((string) $name !== 'read_record') || !is_scalar($args['type'] ?? null) || (strtolower(trim((string) $args['type'])) !== 'form')
-        || !ws_keeper_job_is($job) || !ws_keeper_own_draft($id, (string) $job['node_id'])) {
+    if (((string) $name !== 'read_record') || !is_scalar($args['type'] ?? null) || (strtolower(trim((string) $args['type'])) !== 'form') || !ws_keeper_job_is($job)) {
         return false;
     }
 
-    ws_assist_config_change((int) $job['id'], function ($config) use ($id) {
-        $config['keeper_own'] = array_values(array_unique(array_merge((array) ($config['keeper_own'] ?? array()), array($id))));
+    $web = !ws_keeper_own_draft($id, (string) $job['node_id']);
+
+    if ($web && !ws_keeper_own_web_draft(ws_keeper_job_duty($job), $job, $id)) {
+        return false;
+    }
+
+    ws_assist_config_change((int) $job['id'], function ($config) use ($id, $web) {
+        // Written from the web: the run knows words from outside from here on.
+        $kept = $web ? 'own_web' : 'keeper_own';
+        $config = ($web ? array('outside_words' => 1) : array()) + $config;
+        $config[$kept] = array_values(array_unique(array_merge((array) ($config[$kept] ?? array()), array($id))));
 
         return $config;
     });

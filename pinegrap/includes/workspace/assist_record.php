@@ -277,6 +277,10 @@ function ws_assist_record_sentence($line, $context)
                 return array('text' => lang('Not done: the same proposal waits for a person already'), 'detail' => array());
             }
 
+            if ((string) ($values['why'] ?? '') === 'away') {
+                return array('text' => lang('Not done: after a reading from outside nothing is taken away from visitors'), 'detail' => array());
+            }
+
             if ((string) ($values['why'] ?? '') === 'full') {
                 return array('text' => lang('Not done: too many proposals of this duty wait for a person'), 'detail' => array());
             }

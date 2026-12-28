@@ -25,11 +25,11 @@ description: Start file of the site-keeper-* cluster: an assistant that keeps th
 - How the plan is asked for: `site-keeper-plan-question.md`.
 - Propose, Allow, taking away, the trial week: `site-keeper-permission-kept.md`.
 - The permission in a job, who decides on a proposal: `site-keeper-gate.md`.
-- What a run applies by itself, the guard before the write: `site-keeper-alone.md`; the list after words from outside: `site-keeper-alone-list.md`; open proposals: `site-keeper-waiting.md`.
+- What a run applies by itself, the guard before the write: `site-keeper-alone.md`; after words from outside: `site-keeper-alone-list.md`, `site-keeper-after-web.md`; open proposals: `site-keeper-waiting.md`.
 - The duties as flows and the report channel: `site-keeper-duties.md`; their wakes, the alert of a silent keeper: `site-keeper-wakes.md`.
 - The second check, quiet hours: `site-keeper-second.md`; a faulty model version: `site-keeper-licence-answer.md`.
-- What it may spend, what cuts a run, what pauses a duty: `site-keeper-allowance.md`.
-- The mail at once: `site-keeper-report.md`; the summary: `site-keeper-summary.md`.
+- Spending, what cuts a run or pauses a duty: `site-keeper-allowance.md`.
+- The mail at once: `site-keeper-report.md`; the summary by mail: `site-keeper-summary.md`.
 - The duty "Daily digest": `keeper-digest-duty.md`; "Watch security": `keeper-security-duty.md`.
 - What a run reads: `site-keeper-reads.md`; its ceilings, a cut run: `site-keeper-ceilings.md`.
 - What a run may claim, and what not: `site-keeper-checks.md`; how it writes: `site-keeper-articles.md`, `site-keeper-posts.md`; whose words a post is: `site-keeper-site-text.md`.
@@ -39,6 +39,6 @@ description: Start file of the site-keeper-* cluster: an assistant that keeps th
 - A new right goes into the plan (`ws_keeper_plan()`), the cut (`site_keeper_plan.php`), the difference (`site_keeper_plan_difference.php`), narrowing (`ws_keeper_plan_narrow()`) and the gate in one PR; one the gate does not ask is no right.
 - A new tool of a job is held by the gate or named in `ws_keeper_tools_not()`; a test is red until it is.
 - A new reader of `ws_flows` skips the keeper's flows or stands in the closed list of `tests/site_keeper_flows_test.php` with its reason.
-- Its file is loaded by the function that calls it, never by `functions.php` or `bootstrap.php`.
+- Its file is loaded by the function that calls it.
 
 Related: docs/memory/workspace/workspace-flows-assist-areas.md

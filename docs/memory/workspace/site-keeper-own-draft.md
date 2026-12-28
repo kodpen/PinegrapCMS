@@ -21,7 +21,8 @@ description: When the Site keeper publishes a draft it wrote itself without a pe
 - On a sandbox (confirmed 1, 2026-12-28), 15 cases: the untouched draft went live. One letter changed, saved by a person, a new revision, another keeper, changed or opened by another duty, a visitor's text put in, a comment under it, mended and published at once, a comment read beside it, written after a web page: each a proposal. Published already: nothing. The right off: refused, not even proposed. The site's switch off: published in the named collection, everything else refused.
 
 ## What is open?
-- A run that looks at `site_content`, `read_posts` or `find_post_homes` before it writes knows words from outside by today's list, so its draft waits. The right "Publishes after reading the web" is to answer that.
+- A run that looks at `site_content`, `read_posts` or `find_post_homes` before it writes knows words from outside by today's list, so its draft waits.
+- A draft written from listed web sources is published by a later run of a duty that has the right "Publishes after reading the web" (`ws_keeper_own_web_draft()`, `site-keeper-after-web.md`). Opening it marks the run as one that knows words from outside (`own_web`), so it does no more by itself than that right's list.
 - A page is not covered: the proof is for a record of a form. Who made a record is asked of `ws_keeper_own_mark()` alone.
 
 Tests: `tests/site_keeper_own_draft_test.php`.

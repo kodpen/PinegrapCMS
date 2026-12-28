@@ -213,6 +213,22 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
 
     // The Site keeper's job: no more than its permission names. What is asked
     // of a person every time is done at once where it is named there.
+    $publishes = $duty && $change && ws_keeper_after_web_publishes($duty, $job, $type, $action, $id, (array) $fields);
+
+    // Its own new article or page, by the right that names the place: the
+    // person's own yes, which the site's switch does not hold.
+    if ($publishes) {
+        $duty['tier3'][] = 'form.update.complete';
+        $facts = array('inside' => true, 'may_publish' => true, 'tier3_box' => true, 'tier3_site' => true) + $facts;
+    }
+
+    // A page's draft of this duty, of an earlier run too while nobody touched
+    // it, counts by where it will stand.
+    if ($duty && ($type === 'page_publish') && !empty($config['publish']) && (!$facts['inside'] || !$facts['may_publish'])
+        && ($facts['may_publish'] || ws_keeper_after_web_draft($job, $id))) {
+        $facts = array('inside' => ws_keeper_after_web_inside($duty, $id), 'may_publish' => true) + $facts;
+    }
+
     $allowed = $keeper ? ws_keeper_gate_allows($duty, $type, $action, array_map('strval', (array) $fields), $area, $types) : '';
 
     // Undone by people in two runs of the duty (site_keeper_lesson.php).
@@ -225,7 +241,7 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
 
     // A job that knows words from outside publishes nothing by itself, the
     // Site keeper's included.
-    if ($facts['publishes'] && $facts['may_publish'] && !$facts['person']) {
+    if ($facts['publishes'] && $facts['may_publish'] && !$facts['person'] && !$publishes) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
         $facts['person'] = ws_outside_words_read($job);
     }
@@ -1535,8 +1551,11 @@ function ws_assist_job_start($run, $step, $node, $actor, $action)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_single_wakes.php');
     $woken = (strpos((string) ($run['start_key'] ?? ''), 'wake:') === 0) && ws_site_keeper_wake_marks((int) $run['id']);
     $graph = ws_flow_run_graph($run);
-    $config += array_filter(array('outside_words' => (!empty(json_decode((string) $before['config'], true)['outside_words']) || $woken
+    $tried = (array) json_decode((string) $before['config'], true);
+    $config += array_filter(array('outside_words' => (!empty($tried['outside_words']) || $woken
         || ws_outside_words_start($run, ws_flow_run_context($run), $graph, (string) ($node['config']['instruction'] ?? ''), $list ? (string) (ws_assist_sources($actor)[$config['source']]['type'] ?? 'none') : '')) ? 1 : 0));
+    // Those of the try before were a listed web page's alone, or not.
+    $config += (!empty($config['outside_words']) && (empty($tried['outside_words']) || !empty($tried['outside_else']))) ? array('outside_else' => 1) : array();
 
     // The Site keeper's run: its duty, the permission it began under, its wake.
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_run.php');
@@ -2211,7 +2230,7 @@ function ws_assist_tool_run($row, &$state, $name, $args)
 
         // What the Site keeper itself wrote, or only staff did, is not from outside.
         if (!ws_keeper_own_opened($job, $name, (array) $args) && !ws_keeper_site_read($job, $name, $args)) {
-            ws_outside_words_mark($job);
+            ws_outside_words_mark($job, !ws_keeper_after_web_reads($job, $name, (array) $args));
         }
     }
 
@@ -2335,6 +2354,18 @@ function ws_assist_tool_run($row, &$state, $name, $args)
 
             if ($fields === null) {
                 return array('error' => 'fields is a JSON object of field => value.');
+            }
+
+            // A Site keeper's run that knows words from outside takes nothing
+            // away from visitors; ws_keeper_rows_kept() asks once more.
+            if (pg_user_id_is_keeper($job['actor_id'])) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_waiting.php');
+
+                if (ws_keeper_away_refused($job, $type, $action, $id, $fields)) {
+                    ws_assist_log((int) $job['id'], 'not_done', array('why' => 'away', 'names' => array()));
+
+                    return array('error' => 'Refused: this run read words from outside the team, so it does not propose to delete, unpublish, switch off or move away what visitors see. Name it in your answer instead, and go on.');
+                }
             }
 
             // Every field of the call is held to the job's permission.

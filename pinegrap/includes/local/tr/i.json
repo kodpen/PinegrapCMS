@@ -2039,6 +2039,8 @@
     "It may be undone on its card for 7 days.": "7 gün boyunca kartından geri alınabilir.",
     "It may change: {var:1}": "Değiştirebilir: {var:1}",
     "It may publish": "Yayınlayabilir",
+    "It may publish in the quiet hours too": "Sessiz saatlerde de yayımlayabilir",
+    "It may publish what it wrote itself, also after reading the web": "Kendi yazdıklarını, web'i okuduktan sonra da yayımlayabilir",
     "It may search the web": "Web'de arama yapabilir",
     "It may use the pictures of: {var:1}": "Resimlerini kullanabilir: {var:1}",
     "It may wait until the goods are back or the buyer shows they were sent.": "Ürünler geri gelene ya da alıcı gönderdiğini kanıtlayana kadar bekleyebilir.",

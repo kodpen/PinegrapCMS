@@ -148,6 +148,11 @@ function ws_keeper_held_why($job, $change, $types, $now)
 
     $act = ws_keeper_held_act($change);
 
+    // A duty that may publish in them; a customer's mail waits all the same.
+    if (($act === 'publish') && !empty((ws_keeper_job_duty($job) ?: array())['at_night'])) {
+        return '';
+    }
+
     return (($act !== '') && (ws_keeper_held_until($act, $now) > (int) $now)) ? 'quiet' : '';
 }
 
