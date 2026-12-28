@@ -1914,6 +1914,8 @@ function ws_ai_step($row)
     // What an earlier step read, for the step that stores the changes.
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
     ws_content_rules_private_read((int) $row['id'], !empty($state['read_private']));
+    // And what the request carries of itself.
+    ws_content_rules_told($row, $state);
 
     $most = ws_ai_request_turns($row, $state);
     $model = ws_ai_model();
@@ -1978,7 +1980,10 @@ function ws_ai_step($row)
 
     // What the person wrote meanwhile (assistant_talk_added.php).
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_added.php');
-    ws_talk_added_take($row, $state);
+
+    if (ws_talk_added_take($row, $state) > 0) {
+        ws_content_rules_told($row, $state);
+    }
 
     // Pictures go as image_url parts, read now (ai_images.php).
     $messages = function_exists('ws_ai_images_messages') ? ws_ai_images_messages($row, $state) : $state['messages'];
