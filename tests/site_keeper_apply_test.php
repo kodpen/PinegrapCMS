@@ -115,7 +115,7 @@ function test_site_keeper_apply_every_reason_has_its_words()
 	$codes = array_diff(array_unique($found[1]), array('proposes'));
 	sort($codes);
 
-	pg_assert_same(array('assistant', 'changed', 'made', 'open', 'permission', 'replaced', 'stopped', 'trial', 'unread', 'words'), $codes);
+	pg_assert_same(array('assistant', 'broken', 'changed', 'made', 'open', 'permission', 'replaced', 'stopped', 'trial', 'unread', 'words'), $codes);
 
 	foreach ($codes as $code) {
 		pg_assert_true(ws_keeper_why_said($code) !== '', $code);

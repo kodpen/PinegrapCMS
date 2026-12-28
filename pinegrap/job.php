@@ -2263,6 +2263,20 @@ pg_profile_flow_switch_tick(pg_cron_time_left(20));
     pg_job_part_failed($pg_job_thrown);
 }
 
+pg_job_part('site_keeper_published');
+try {
+// What a run of the Site keeper published and nobody looked at, as the run
+// was cancelled or cut off (includes/workspace/site_keeper_look_after.php):
+// also while the Site keeper is paused. One small read where there is none.
+if (ws_enabled() && pg_schema_has('ws_site_keepers') && db_value("SELECT id FROM ws_site_keepers WHERE living = 1 LIMIT 1")) {
+    require_once(dirname(__FILE__) . '/includes/workspace/bootstrap.php');
+    require_once(dirname(__FILE__) . '/includes/workspace/site_keeper_look_after.php');
+    ws_keeper_look_sweep(time());
+}
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
+
 pg_job_part('workspace_mail_fetch');
 try {
 // Workspace mailboxes read over IMAP (includes/workspace/mail_fetch.php), on

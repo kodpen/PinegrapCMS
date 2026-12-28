@@ -297,6 +297,16 @@ function ws_keeper_reading_not($tool, $kind = '')
  */
 function ws_keeper_call_refused($job, &$state, $name, $args)
 {
+    // While it mends what it published, it writes that record alone.
+    if (!empty($state['keeper_mends'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_look_after.php');
+        $refused = ws_keeper_look_mend_refused($state['keeper_mends'], $name, (array) $args);
+
+        if ($refused !== '') {
+            return $refused;
+        }
+    }
+
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allowance.php');
 
     // Paused, or its run cut, since the turn began.
