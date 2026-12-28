@@ -310,6 +310,11 @@ function ws_assist_record_sentence($line, $context)
                 return array('text' => lang('Refused: the site has an article on this subject'), 'detail' => array((string) ($values['what'] ?? '')));
             }
 
+            // On a subject it wrote on before (site_keeper_twins.php).
+            if ((string) ($values['why'] ?? '') === 'own_twin') {
+                return array('text' => lang('Refused: it wrote on this subject before, and that one waits'), 'detail' => array_filter(array((string) ($values['what'] ?? '')), 'strlen'));
+            }
+
             // A claim of the Site keeper that rests on nothing its run read.
             if (in_array((string) ($values['why'] ?? ''), array('unread', 'unsaid'), true)) {
                 $about = array(
