@@ -134,6 +134,10 @@ function ws_keeper_history_text($viewer, $item, $went)
         case 'scope':
             return lang(array('string' => '{var:1}: in fewer places than before', 'vars' => ws_keeper_named($item['about'])));
 
+        case 'template':
+            $text = ws_keeper_difference_text($viewer, $item);
+            break;
+
         case 'channel':
             $text = ws_scheduled_channel_said($viewer, ws_channel((int) $item['about']));
             break;

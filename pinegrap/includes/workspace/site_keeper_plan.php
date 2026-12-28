@@ -337,6 +337,10 @@ function ws_keeper_duty($duty)
         }
     }
 
+    // The page a new page is a copy of, named by a person alone: an assistant's
+    // answer has none (ws_keeper_duty_check()).
+    $out['template'] = in_array($out['areas']['page_new'] ?? 'off', array('propose', 'apply'), true) ? max(0, ws_scheduled_draft_int($duty['template'] ?? 0)) : 0;
+
     foreach (is_array($duty['because'] ?? null) ? $duty['because'] : array() as $about => $words) {
         $words = ws_scheduled_draft_line($words, 200);
 
@@ -421,7 +425,8 @@ function ws_keeper_plan_duty($plan, $key)
 {
     foreach ((array) ($plan['duties'] ?? array()) as $duty) {
         if (($duty['key'] === (string) $key) && $duty['can']) {
-            return $duty + array('assistant' => $plan['assistant']);
+            // No duty changes a page that any duty of the plan copies.
+            return $duty + array('assistant' => $plan['assistant'], 'templates' => array_values(array_unique(array_filter(array_column((array) $plan['duties'], 'template')))));
         }
     }
 
@@ -529,7 +534,7 @@ function ws_keeper_tool_hash($tool)
  *
  * @param array      $duty  ws_keeper_duty()
  * @param array|null $types ws_change_types()
- * @return array areas, scope, tier3, publish, outside_texts, web,
+ * @return array areas, scope, tier3, publish, template, outside_texts, web,
  *               web_search, mcp
  */
 function ws_keeper_duty_box($duty, $types = null)
@@ -550,6 +555,7 @@ function ws_keeper_duty_box($duty, $types = null)
         'scope'      => $duty['scope'],
         'tier3'      => $duty['can'] && !empty($weighs),
         'publish'    => $duty['can'] && $duty['publish'],
+        'template'   => $duty['can'] ? (int) ($duty['template'] ?? 0) : 0,
         'outside_texts' => $duty['can'] && $duty['outside_texts'],
         'web'        => $duty['can'] ? $duty['web'] : array(),
         'web_search' => $duty['can'] && $duty['web_search'],

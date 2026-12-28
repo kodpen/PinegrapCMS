@@ -4370,7 +4370,8 @@ function pg_designer_save_page($style_id, $page, $user, $dry_run = false)
     // before anything else reads them — including the duplicate-name check,
     // which would otherwise refuse the save over a name the operator never
     // chose. Title, description and keywords are content and stay editable.
-    $restricted = !pg_designer_is_full($user);
+    // The Site keeper's one new page is saved as it was let through.
+    $restricted = !pg_designer_is_full($user) && !pg_designer_lets_new_page($style_id, $page, $user);
     if ($restricted && $page_id > 0) {
         $stored_row = db_item("SELECT page_name, page_folder, page_home, page_style FROM page WHERE page_id = '$page_id' LIMIT 1");
         $kept = pg_designer_restricted_identity($page, $style_id, $stored_row);
