@@ -8,7 +8,8 @@
  * invoiced by then leaves the list "Orders without an Invoice" and no
  * invoice can be issued for it any more. A deposit still held stays on the
  * account, which then says "Deleted customer": it can be given back, but
- * nothing says to whom.
+ * nothing says to whom. Neither can a balance be reminded of, collected or
+ * paid back once the account has no name and no address.
  *
  * Loaded where it is needed (require_once), not by functions.php.
  *
@@ -27,14 +28,17 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  *
  * @param array $scope order_ids and account_ids, see pg_privacy_erase_scope()
  * @return array the scope with to_invoice (order id => its number as a
- *               person reads it) and held_deposits (text: how much is
+ *               person reads it), held_deposits (text: how much is
  *               held; receipts: the ids of the receipts it came with), one
- *               for each account and currency; both empty while the ERP module is off
+ *               for each account and currency, and open_balances
+ *               (pg_privacy_open_balance() with the account's id); all
+ *               empty while the ERP module is off
  */
 function pg_privacy_open_books_scope(array $scope)
 {
     $scope['to_invoice'] = array();
     $scope['held_deposits'] = array();
+    $scope['open_balances'] = array();
 
     if (!defined('ERP_ENABLED') || !ERP_ENABLED) {
         return $scope;
@@ -55,6 +59,22 @@ function pg_privacy_open_books_scope(array $scope)
         }
     }
 
+    if ($scope['account_ids'] && pg_schema_has('erp_accounts', 'balance_fc')) {
+        $base = erp_base_currency();
+
+        foreach ((array) db_items("SELECT id, currency, balance, balance_fc FROM erp_accounts WHERE " . _pg_privacy_export_in('id', $scope['account_ids']) . " ORDER BY id") as $row) {
+            $id = (int) $row['id'];
+            $own = !in_array((string) $row['currency'], array('', $base), true) && ((int) $row['balance_fc'] !== 0);
+            $code = $own ? (string) $row['currency'] : $base;
+            // A deposit held is money of the person's too, and has its own line above.
+            $open = (int) $row[$own ? 'balance_fc' : 'balance'] - erp_held_deposit_position($id, $own ? $code : '');
+
+            if ($open !== 0) {
+                $scope['open_balances'][] = array('account' => $id, 'text' => pg_privacy_open_balance($open, erp_money_out_currency($open, $code, false)));
+            }
+        }
+    }
+
     if (!pg_schema_has('orders', 'erp_invoice_id') || !pg_schema_has('erp_accounts', 'contact_id')) {
         return $scope;
     }
@@ -66,6 +86,23 @@ function pg_privacy_open_books_scope(array $scope)
     }
 
     return $scope;
+}
+
+/**
+ * What is open on an account, and what to do about it first. Pure.
+ *
+ * @param int    $open positive is owed by the person
+ * @param string $sum  the same as text, without a sign
+ * @return string
+ */
+function pg_privacy_open_balance($open, $sum)
+{
+    return lang(array(
+        'string' => ($open > 0)
+            ? 'The person still owes you {var:1}. After the erasure the account has no name and no address to remind or to collect from. Collect it or write it off first.'
+            : 'You owe the person {var:1}. After the erasure the account no longer says whose money it is. Pay it back first.',
+        'vars' => $sum,
+    ));
 }
 
 /**
@@ -92,7 +129,7 @@ function pg_privacy_orders_to_invoice_sql($orders, array $facts)
 /**
  * What the erasure says of it before it runs, each record linked. Pure.
  *
- * @param array $scope to_invoice, held_deposits
+ * @param array $scope to_invoice, held_deposits, open_balances
  * @return string '' for none
  */
 function pg_privacy_open_books_html(array $scope)
@@ -118,6 +155,10 @@ function pg_privacy_open_books_html(array $scope)
         }
 
         $html .= _pg_privacy_open_books_line($held['text'] . ' ' . lang('After the erasure the account no longer says whose deposit it is. Give it back first.'), $links, count($held['receipts']));
+    }
+
+    foreach ((array) ($scope['open_balances'] ?? array()) as $open) {
+        $html .= _pg_privacy_open_books_line($open['text'], array('<a href="edit_erp_account.php?id=' . (int) $open['account'] . '">' . h(lang('Account')) . ' #' . (int) $open['account'] . '</a>'), 1);
     }
 
     return $html;

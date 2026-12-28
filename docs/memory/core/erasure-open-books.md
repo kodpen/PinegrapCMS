@@ -1,22 +1,24 @@
 ---
 name: erasure-open-books
-description: What the erasure screen says before it runs of the books left open: orders with no invoice yet, which nobody can invoice afterwards, and deposits still held for the person
+description: What the erasure screen says first of the books left open: orders nobody can invoice afterwards, deposits still held, a balance the person owes or is owed
 module: privacy_open_books
 ---
 
 ## What is said before the erasure?
 - With accounting on, "Where the name may still stand" (Erase a Person's Data, and the Answer tab of an erasure request) first names what should be settled while the person is still known, each with links:
   - the orders that wait for an invoice: "after the erasure no invoice can be issued for these orders, and they leave the list of orders without an invoice";
-  - each deposit still held, per ERP account and currency, with its receipts: "the account no longer says whose deposit it is".
+  - each deposit still held, per ERP account and currency, with its receipts: "the account no longer says whose deposit it is";
+  - each ERP account whose balance is not zero, without the deposits held: "The person still owes you …" (collect it or write it off first) or "You owe the person …" (pay it back first), with a link to the account.
 - It is a warning. The erasure runs as before and nothing is refused.
 
 ## Why?
 - An order's buyer is its contact. The erasure sets `orders.contact_id` to 0; without an account on the order, `erp_order_has_buyer_sql()` drops it from "Orders without an Invoice" and "Invoice an Order", and `erp_invoice_from_order()` answers `no_contact`. Profit and loss, "Count orders without an invoice", still counts it.
 - The ERP account becomes "Deleted customer" and keeps the deposit, which can still be given back, but nobody can read to whom.
 - Before, neither screen said a word of either (#22791).
+- An unpaid invoice was taken without a word too: the account lost its name, address and e-mail, so no reminder could be sent and the bank's payer name matched nobody (#23035).
 
 ## Where is it?
-- `pg_privacy_open_books_scope()` fills `$scope['to_invoice']` (order id => number) and `$scope['held_deposits']` (`text`, `receipts`) before anything is written; `pg_privacy_open_books_html()` draws them, before the run only, as the VAT numbers that cannot be shown afterwards (`privacy_vat_ids.php`).
+- `pg_privacy_open_books_scope()` fills `$scope['to_invoice']` (order id => number) and `$scope['held_deposits']` (`text`, `receipts`) and `$scope['open_balances']` (`account`, `text`) before anything is written; `pg_privacy_open_books_html()` draws them, before the run only, as the VAT numbers that cannot be shown afterwards (`privacy_vat_ids.php`).
 - The orders: `erp_order_to_invoice_sql('waiting')`, so not one from before the books start, one marked "Invoiced outside Pinegrap" or a cancelled one. One with an account of its own on it (a counter sale) keeps its buyer and is not named.
 
 ## What about a contact deleted by hand?

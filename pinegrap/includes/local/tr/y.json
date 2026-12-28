@@ -711,6 +711,7 @@
     "You no longer stand in for {var:1}": "Artık vekil değilsiniz: {var:1}",
     "You objected to how we use your personal data. We have looked at your objection and answer it below.": "Kişisel verilerinizin kullanılma biçimine itiraz ettiniz. İtirazınızı inceledik ve aşağıda yanıtlıyoruz.",
     "You objected to how we use your personal data. We have looked into it and stopped the use you objected to.": "Kişisel verilerinizin kullanımına itiraz ettiniz. İtirazınızı inceledik ve itiraz ettiğiniz kullanımı durdurduk.",
+    "You owe the person {var:1}. After the erasure the account no longer says whose money it is. Pay it back first.": "Kişiye {var:1} borcunuz var. Silme işleminden sonra hesap, paranın kime ait olduğunu söylemez. Önce geri ödeyin.",
     "You owe this account {var:1} on due purchase invoices ({var:2}).": "Vadesi gelmiş alış faturalarından bu hesaba {var:1} borcunuz var ({var:2}).",
     "You pay in the studio after the fit, and keep the fit sheet.": "Ödemeyi ayardan sonra stüdyoda yaparsınız; ölçüm föyü sizde kalır.",
     "You pay nothing for sending the goods back when you send them with {var:1}.": "Ürünleri {var:1} ile gönderirseniz iade kargosu için ücret ödemezsiniz.",
