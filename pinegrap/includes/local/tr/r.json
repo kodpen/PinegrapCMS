@@ -2291,6 +2291,7 @@
     "Restored stone house in the Old Town": "Eski Şehir'de restore edilmiş taş ev",
     "Restored stone houses on quiet lanes, with the markets, museums and the old harbour on foot.": "Sakin sokaklarda restore edilmiş taş evler; pazarlar, müzeler ve eski liman yürüme mesafesinde.",
     "Restores to": "Geri yüklenince",
+    "Restoring a cancelled order now takes back exactly the stock its cancelling had returned.": "İptal edilen bir siparişin geri yüklenmesi artık tam olarak iptalin iade ettiği stoku düşer.",
     "Restricted user": "Kısıtlı kullanıcı",
     "Restriction": "Kısıtlama",
     "Restyled {var:1}": "{var:1} biçimi değiştirildi",

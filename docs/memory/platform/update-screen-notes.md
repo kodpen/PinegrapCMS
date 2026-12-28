@@ -12,7 +12,8 @@ description: What the Update screen shows of the steps' notes after an update th
 ## How does a note get its kind?
 - The second argument of `install_note()` (`includes/migrations/runner.php`): `tell` when left out, `do` for a to-do, `work` for a technical line. `install_ran()`, `install_skipped()`, `install_undone()`, a pause and "already applied" pass `work`.
 - A to-do tells the operator to do, check or enter something, or says what was not done and what to do about it. "Can now … under Settings" and "off until switched on" are none. In doubt it stays unmarked.
-- A to-do goes through `lang()` with its Turkish. Where only some sites are concerned the step asks: a repeating invoice still on the cut day, click counting that is on.
+- `tell` is for what an owner can notice or use on a site that runs already, in a short sentence without the name of a table or function. A new table or column, an index, and a feature the changelog names by itself are `work`. Every sentence is translated into each language of the panel, so 2026.11.0 stays under 150.
+- Both go through `lang()` with their Turkish; the test refuses one that does not. Where only some sites are concerned the step asks: a repeating invoice still on the cut day, click counting that is on.
 - A released version's file is not touched: its notes count as `tell`.
 
 ## How do the notes come together?
