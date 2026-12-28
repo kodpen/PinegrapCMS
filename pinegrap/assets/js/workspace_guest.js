@@ -1595,8 +1595,16 @@
         window.history.replaceState(null, '', window.location.pathname);
     }
 
+    // Asks to come in: request makes the request, so one whose answer was
+    // lost, or that was refused for the moment, can be made again. The page
+    // is the only holder of the link by then.
     function enter(request) {
-        request.then(function (data) {
+        request().then(function (data) {
+            if (data && (data.status === 'error')) {
+                askAgain(data.message || t('error'), function () { enter(request); });
+                return;
+            }
+
             apply(data);
 
             if (data && data.status === 'ok') {
@@ -1608,8 +1616,26 @@
                 }
             }
         }).catch(function () {
-            close(t('error'));
+            askAgain(t('error'), function () { enter(request); });
         });
+    }
+
+    // The line of a way in that did not open this time, with its button.
+    function askAgain(message, press) {
+        note(message, 'again');
+
+        var actions = el('div', 'pg-guest-note-actions');
+        var again = button('pg-button pg-button-fill', t('try_again'));
+
+        actions.appendChild(again);
+        log.querySelector('.pg-guest-note').appendChild(actions);
+
+        again.addEventListener('click', function () {
+            again.disabled = true;
+            press();
+        });
+
+        again.focus();
     }
 
     // The question, where a refused link's line stands: open the new link
@@ -1629,17 +1655,17 @@
         open.addEventListener('click', function () {
             open.disabled = true;
             stay.disabled = true;
-            enter(post('claim', { token: token, switch: 1 }));
+            enter(function () { return post('claim', { token: token, switch: 1 }); });
         });
 
         stay.addEventListener('click', function () {
             open.disabled = true;
             stay.disabled = true;
-            enter(post('hello'));
+            enter(function () { return post('hello'); });
         });
 
         open.focus();
     }
 
-    enter(token ? post('claim', { token: token }) : post('hello'));
+    enter(function () { return token ? post('claim', { token: token }) : post('hello'); });
 })();

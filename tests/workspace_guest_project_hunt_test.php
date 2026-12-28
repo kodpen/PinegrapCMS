@@ -1,0 +1,86 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for faults a customer meets as the guest of one Workspace channel
+ * over a project's weeks (workspace_guest.js, includes/workspace/guests.php):
+ * a first request lost on a weak line, a video on an iPhone, words being
+ * written while the page draws itself again, an answer to a line far back.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+
+/**
+ * Runs functions taken from workspace_guest.js between a script's own lines
+ * and answers what it printed as JSON, or null where Node is not installed.
+ */
+function workspace_guest_project_hunt_test_run($names, $before, $after)
+{
+	@exec('node --version 2>&1', $version, $code);
+
+	if ($code !== 0) {
+		return null;
+	}
+
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_guest.js');
+	$script = $before;
+
+	foreach ($names as $name) {
+		$found = preg_match('/\n    function ' . $name . '\([^\n]*\) \{\n.*?\n    \}\n/s', $js, $m);
+		pg_assert_same(1, $found, $name . '() is found');
+		$script .= $found ? $m[0] : '';
+	}
+
+	$file = tempnam(sys_get_temp_dir(), 'pg_guest_project_') . '.js';
+	file_put_contents($file, $script . $after);
+	exec('node ' . escapeshellarg($file) . ' 2>&1', $out);
+	unlink($file);
+
+	$answer = json_decode(implode("\n", $out), true);
+	pg_assert_true($answer !== null, implode("\n", $out));
+
+	return $answer;
+}
+
+// The first request: a lost answer or a refusal that passes keeps the link
+// and offers to try again; a taken link opens the room.
+function test_a_guests_lost_first_request_can_be_tried_again()
+{
+	$answer = workspace_guest_project_hunt_test_run(array('enter'), <<<'JS'
+var log = {}, out = [], again = null, answers = [];
+var text = { focus: function () {} };
+function t(key) { return key; }
+function touchScreen() { return true; }
+function apply(data) { out.push(['applied', data.status]); }
+function schedule() { out.push(['polling']); }
+function close(words) { out.push(['closed', words]); }
+function askAgain(words, press) { out.push(['again', words]); again = press; }
+function ask() { var next = answers.shift(); out.push(['asked']); return next ? Promise.resolve(next) : Promise.reject(new Error('lost')); }
+JS
+		, <<<'JS'
+answers = [null, { status: 'error', message: 'Too many attempts.' }, { status: 'ok' }];
+enter(ask);
+setTimeout(function () { again(); setTimeout(function () { again(); setTimeout(function () { console.log(JSON.stringify(out)); }, 5); }, 5); }, 5);
+JS
+	);
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same(array(
+		array('asked'), array('again', 'error'),
+		array('asked'), array('again', 'Too many attempts.'),
+		array('asked'), array('applied', 'ok'), array('polling'),
+	), $answer);
+}

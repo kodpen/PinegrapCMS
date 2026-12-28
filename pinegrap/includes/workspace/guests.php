@@ -3085,6 +3085,7 @@ function ws_guest_page_strings()
         'switch_open'  => lang('Open this conversation'),
         'switch_stay'  => lang('Stay in the previous one'),
         'error'        => lang('Something went wrong. Please try again.'),
+        'try_again'    => lang('Try again'),
         'earlier'      => lang('Earlier messages'),
         'offline'      => lang('The connection was lost. Trying again…'),
         'hint'         => lang('Enter sends, Shift+Enter starts a new line.'),
