@@ -13887,6 +13887,14 @@ function pg_product_copy_extra_sql($row, $ai_fields, $now = null)
         $values .= "'" . e(substr((string) $row['withdrawal_exempt'], 0, 16)) . "',";
     }
 
+    // A copy contains what its product does, the amount never without its unit.
+    if (array_key_exists('content_amount', $row) && array_key_exists('content_unit', $row)) {
+        $content = pg_product_content_parse($row['content_amount'], $row['content_unit']);
+
+        $columns .= 'content_amount, content_unit,';
+        $values .= $content ? "'" . $content['amount'] . "', '" . $content['unit'] . "'," : "NULL, '',";
+    }
+
     if (array_key_exists('bundle', $row) && array_key_exists('bundle_pricing', $row) && array_key_exists('bundle_discount_bp', $row)) {
         $bp = (int) $row['bundle_discount_bp'];
 

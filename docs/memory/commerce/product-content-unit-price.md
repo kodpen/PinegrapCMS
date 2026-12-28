@@ -1,6 +1,7 @@
 ---
 name: product-content-unit-price
 description: A product's content (content_amount, content_unit) and the price per kilo, litre, metre or piece worked out from it: the module, when there is none, the rounding, what copies the content
+module: unit_price
 ---
 
 ## Where is a product's content kept?

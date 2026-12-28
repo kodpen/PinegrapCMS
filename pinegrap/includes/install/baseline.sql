@@ -5493,6 +5493,8 @@ CREATE TABLE `products` (
   `maximum_quantity_days` smallint(5) unsigned NOT NULL DEFAULT 0,
   `withdrawal_exempt` varchar(16) NOT NULL DEFAULT '',
   `image_alt` varchar(255) NOT NULL DEFAULT '',
+  `content_amount` decimal(12,4) DEFAULT NULL,
+  `content_unit` varchar(16) NOT NULL DEFAULT '',
   PRIMARY KEY (`id`),
   KEY `timestamp` (`timestamp`),
   KEY `name` (`name`),
