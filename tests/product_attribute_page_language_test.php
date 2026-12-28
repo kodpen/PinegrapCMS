@@ -74,3 +74,17 @@ echo json_encode(array(pg_product_view_names()[8]['title'], $name[1], $group[1],
 PHP
 	);
 }
+
+function test_product_attribute_page_language_filter_chips()
+{
+	product_attribute_page_language_test_both(array('Farbe: Grün', 'Passform: Schmal', 'Farbe: #99', 'Attribute: #1'), array('Color: Green', 'Fit: Slim', 'Color: #99', 'Attribute: #1'), <<<'PHP'
+$color = array('attr_label' => 'Color:', 'options' => array(array('option_id' => 21, 'option_label' => 'Green')));
+$fit = array('attr_label' => 'Fit', 'options' => array(array('option_id' => 10, 'option_label' => 'Slim')));
+$rows = array_merge(
+	pg_sw_list_active_filter_rows(array(2 => 21, 1 => 10), array(1 => $fit, 2 => $color), 'strval'),
+	pg_sw_list_active_filter_rows(array(2 => 99, 9 => 1), array(2 => $color), 'strval')
+);
+echo json_encode(array_column($rows, '__filter_chip_label'));
+PHP
+	);
+}
