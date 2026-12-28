@@ -72,6 +72,7 @@ function ws_keeper_running_html($viewer, $keeper, $now, $run = 0)
             'waits'     => $permission['proposed'] && (ws_keeper_proposal($keeper, $permission['proposed']['mark'], $now) !== null),
             'offered'   => $offered,
             'allowance' => $allowance,
+            'lack'      => ws_keeper_running_lack((string) $keeper['assistant']),
             'stop'      => ws_keeper_running_stop($unfit ? 'assistant_unfit' : ws_keeper_start_code($keeper, $allowance, 0, $now), $allowance),
             'next'      => $ahead ? array('at' => reset($ahead), 'name' => $names[key($ahead)]) : null,
             'day'       => ws_keeper_day_said($allowance, $keeper['assistant']),
@@ -141,6 +142,29 @@ function ws_keeper_running_stop($code, $allowance)
 }
 
 /**
+ * What the keeper's assistant lacks before it can be called, with the
+ * address where that is set; null for nothing. A start does not ask it: a
+ * request made meanwhile waits a day for its answer and fails then.
+ *
+ * @param string $key a key of ws_assistants()
+ * @return array|null text, settings
+ */
+function ws_keeper_running_lack($key)
+{
+    if ($key === 'ai') {
+        $lacks = (string) (ws_ai_missing()[0] ?? '');
+
+        return ($lacks !== '') ? array('text' => $lacks, 'settings' => pg_settings_return_url('workspace_assistants', 'pgset-ws-ai')) : null;
+    }
+
+    $agent = preg_match('/^model:([1-9][0-9]*)$/D', $key, $match) ? ws_model_agent_row((int) $match[1]) : null;
+    $lacks = $agent ? ws_model_agent_missing($agent) : '';
+
+    return ($lacks !== '') ? array('text' => lang(array('string' => '{var:1} cannot answer yet: {var:2}', 'vars' => array((string) $agent['name'], $lacks))),
+        'settings' => pg_settings_return_url('workspace_assistants', 'pgset-ws-agents')) : null;
+}
+
+/**
  * The newest run of each duty, one that is at work included.
  *
  * @return array duty key => status, outcome, applied, at (unix)
@@ -163,7 +187,7 @@ function ws_keeper_last_runs()
  *
  * @param array $band on, name, trial (its last day in words, '' for none), waits (a changed
  *                    plan waits for a person), offered, allowance (ws_keeper_allowance()),
- *                    stop, next (at, name; null for none), day, people (ws_keeper_people_left() or null)
+ *                    lack (ws_keeper_running_lack(), said in place of stop), stop, next (at, name; null for none), day, people (ws_keeper_people_left() or null)
  * @return string HTML
  */
 function ws_keeper_band_html($band)
@@ -188,7 +212,8 @@ function ws_keeper_band_html($band)
         . (($band['trial'] !== '') ? $note('theme-primary', lang(array('string' => 'Trying: nothing is changed until {var:1}.', 'vars' => $band['trial'])),
             '<button type="button" class="pg-button pg-button-quiet pg-button-sm" data-ws-keeper-do="ws_site_keeper_trial_end" data-title="' . h(lang('End the trial week now?')) . '" data-message="' . h(WS_SITE_KEEPER_ALONE ? lang('From now on it does by itself what you allowed.') : lang('The trial week ends. For now every change still waits for you on a card.')) . '" data-confirm="' . h(lang('Start now')) . '" data-variant="primary">' . h(lang('Start now')) . '</button>') : '')
         . (($band['waits'] && $band['offered']) ? $note('theme-primary', lang('A changed plan waits for your answer.'), '<a class="pg-button pg-button-quiet pg-button-sm" href="site_keeper.php?step=3">' . h(lang('Look at it')) . '</a>') : '')
-        . (($band['stop'] !== '') ? $note('theme-warning', $band['stop']) : '')
+        . ($band['lack'] ? $note('theme-warning', $band['lack']['text'], '<a class="pg-button pg-button-quiet pg-button-sm" href="' . h($band['lack']['settings']) . '">' . h(lang('Settings')) . '</a>')
+            : (($band['stop'] !== '') ? $note('theme-warning', $band['stop']) : ''))
         . ($band['next'] ? '<p class="pg-text-2 mb-0 ws-keeper-next">' . h(lang(array('string' => 'Next wake: {var:1}', 'vars' => pg_short_time_text($band['next']['at'])))) . ' · ' . h($band['next']['name']) . '</p>' : '')
         . $bar
         . '<div class="ws-keeper-share"><label class="pg-field-label" for="ws-keeper-share">' . h(lang('Its share of the day, in percent')) . '</label><div class="ws-keeper-share-row"><input type="number" class="pg-input" id="ws-keeper-share" min="1" max="100" step="1" value="' . (int) $use['share'] . '"' . ($lines ? ' aria-describedby="ws-keeper-share-help"' : '') . '>'
@@ -316,7 +341,10 @@ function ws_keeper_running_action($action, $viewer, $request, $now)
 
         case 'ws_site_keeper_report':
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_report.php');
-            $done = ws_keeper_report_save($viewer, array_filter(array_intersect_key($request, array('every' => 1, 'day' => 1, 'hour' => 1)), 'is_scalar'), $now);
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_readers.php');
+            // With a key: a yes to that address.
+            $done = ($key !== '') ? ws_keeper_reader_yes($viewer, $key, $now)
+                : ws_keeper_report_save($viewer, array_filter(array_intersect_key($request, array('every' => 1, 'day' => 1, 'hour' => 1)), 'is_scalar'), $now);
             break;
 
         case 'ws_site_keeper_left':

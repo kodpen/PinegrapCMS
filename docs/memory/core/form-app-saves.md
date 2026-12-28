@@ -8,6 +8,7 @@ module: form_app_saves
 - A post counts as the site's own text only when nothing but staff (or the Site keeper) wrote it, and the `forms` row alone does not say who did.
 - `includes/fn/form_app_saves.php`: `pg_form_app_saved($form_id, $reference_code, $app)`, audit action `saved_by_app` on `submitted_form`. Written by the three Site API handlers that write a record (create, update, restore of a revision), so also by MCP, a connected account, `draft_post` and the flow box that writes a post; and by both ways a design brings sample records.
 - A list import has one line a run (`pg_form_import_kept()`, action `import` on `form_records`, the form's page): `pg_form_import_spans()` gives the times. The site importer needs none, `import_items` names each record.
+- An import without the preview keeps its mark in the run's head (`run`, as the products import), so one that was cut off goes on under it. It had none: every such import into a form renewed one line, whose time reached from the first to the last, and wrote a warning into the error log. (#22878)
 - A later save by staff takes no line away: they may have changed a comma, so the record stays one an application wrote.
 
 ## Does it fill the trail?
