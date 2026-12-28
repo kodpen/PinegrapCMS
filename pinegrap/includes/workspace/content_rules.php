@@ -48,7 +48,10 @@ function ws_content_rules_clean($text)
 {
     $text = is_scalar($text) ? mb_convert_encoding((string) $text, 'UTF-8', 'UTF-8') : '';
     $text = str_replace(array("\r\n", "\r"), "\n", $text);
-    $text = trim((string) preg_replace('/[^\P{Cc}\n\t]/u', '', $text));
+    $text = (string) preg_replace('/[^\P{Cc}\n\t]/u', '', $text);
+    // A pasted no-break or zero-width space counts as one: a field that looks
+    // empty holds no rules.
+    $text = (string) preg_replace('/^[\s\p{Z}\x{200B}\x{2060}\x{FEFF}]+|[\s\p{Z}\x{200B}\x{2060}\x{FEFF}]+$/uD', '', $text);
     $joined = class_exists('Normalizer') ? Normalizer::normalize($text, Normalizer::FORM_C) : false;
 
     return is_string($joined) ? $joined : $text;

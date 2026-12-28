@@ -34,6 +34,8 @@ function test_site_content_rules_counted_as_people_count()
 
 	pg_assert_same("Kapakta yazı yok.\n\tİkinci satır", ws_content_rules_clean(" Kapakta yazı yok.\r\n\tİkinci\x07 satır \n\n"), 'line ends, controls and the ends');
 	pg_assert_same('', ws_content_rules_clean(array('x')), 'no text');
+	pg_assert_same('', ws_content_rules_clean(" \u{00A0}\n\u{200B}\u{FEFF}\u{3000}"), 'spaces nobody sees are no rules');
+	pg_assert_same("Kısa\u{00A0}yaz", ws_content_rules_clean("\u{00A0}Kısa\u{00A0}yaz\u{200B}"), 'only the ends');
 
 	if (class_exists('Normalizer')) {
 		pg_assert_same('ğ', ws_content_rules_clean("g\u{0306}"), 'a base and its mark are one letter');
