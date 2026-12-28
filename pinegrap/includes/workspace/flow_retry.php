@@ -118,8 +118,9 @@ function ws_flow_again_taken_outside($request)
 
 /**
  * Why a failed job of "Complete with an assistant" is not done again. A
- * change it made or proposed would be made twice; the budget is the box's,
- * for its tries together. What it drew is handed on to the next try and
+ * change it made or proposed would be made twice, one it wrote on a live page
+ * too (ws_assist_live_edit()); the budget is the box's, for its tries
+ * together. What it drew is handed on to the next try and
  * stands in no way (ws_assist_made_done()). Pure.
  *
  * @param array   $job      ws_assist_jobs: config, tokens_in, tokens_out
@@ -135,7 +136,9 @@ function ws_flow_again_job_why($job, $requests, $changes)
         }
     }
 
-    if ((int) $changes > 0) {
+    $config = json_decode((string) ($job['config'] ?? ''), true);
+
+    if (((int) $changes > 0) || !empty($config['live_edits'])) {
         return 'changed';
     }
 
@@ -145,7 +148,6 @@ function ws_flow_again_job_why($job, $requests, $changes)
         }
     }
 
-    $config = json_decode((string) ($job['config'] ?? ''), true);
     $budget = (int) ($config['token_budget'] ?? 0);
 
     return (($budget > 0) && (ws_flow_again_budget($job) < 1)) ? 'budget' : '';

@@ -84,7 +84,7 @@
 - waf-save-own-address-guard.md: Firewall and HTTPS save refuses a block entry covering the operator's address now or under the Trusted Proxies being saved (#17014)
 - waf-scan-spares-staff.md: Whom the firewall's content scan and global limit spare - staff (waf_user_is_staff()), not every signed-in person; what the question costs and who is not staff for it. [decision: decisions-made-waf.md]
 - waf-score-calibration-and-bot-order.md: WAF signature score bands (thresholds 15/10/6, dead zone 7-9), targets key, and the fixed bot classification order with token-boundary residual signal.
-- waf-secure-mode-enable-guard.md: firewall.save.php refuses to enable Secure Mode from a request not seen as HTTPS: predicate, the messages per peer kind, the one-step Trusted Proxies offer, early return, why disabling is unchecked.
+- waf-secure-mode-enable-guard.md: firewall.save.php refuses to enable Secure Mode from a request not seen as HTTPS: predicate, the messages per peer kind, the one-step Trusted Proxies offer, early return, why disabling is unchecked. [decision: decisions-made-product-445.md]
 - waf-secure-mode-query-param.md: The ?secure_mode=false query parameter in init.php and get_file.php: ignored on a Secure Mode site, a 302 to http only on a site without it (#5146).
 - waf-security-headers-hsts.md: Security headers are sent outside waf_run(), independent of the firewall switch; HSTS default off and its https gating; Permissions-Policy; nosniff and Referrer-Policy never doubled by server rules.
 - waf-self-rescue-hunt.md: Firewall self-rescue and self-lockout guards hunt (#17019): unban range key masked, unban address normalised, list entries without spaces around the slash; what read clean

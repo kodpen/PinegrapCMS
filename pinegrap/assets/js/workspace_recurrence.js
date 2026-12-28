@@ -374,8 +374,9 @@
      * @param {Object}      helpers   api, ask, toast, done (close and refresh), open (another task)
      * @param {Object}      dates     start, due (the date inputs), startRow, dueRow (their form
      *                                rows), department (the department select, whose days off count)
-     * @return {{node: HTMLElement, words: function, value: function}}  words: the rule as a
-     *                                sentence, '' without one
+     * @return {{node: HTMLElement, words: function, takes: function, value: function}}  words:
+     *                                the rule as a sentence, '' without one; takes: what the next
+     *                                copy takes from this task, '' where none is made from it
      */
     function field(task, defaults, editable, helpers, dates) {
         var current = (task && task.recurrence) ? task.recurrence : null;
@@ -385,6 +386,8 @@
         var id = 'ws-repeat-' + (++uid);
         var start = dates.start;
         var due = dates.due;
+
+        var taken = '';
 
         var wrap = el('div', 'ws-when mb-5');
         var head = el('div', 'ws-when-head');
@@ -811,14 +814,31 @@
             summary.classList.toggle('d-none', !on);
             help.classList.toggle('d-none', !on);
 
+            var gap = gapDays();
+            // No copy comes within this task's days, done or not.
+            var held = due.value || '';
+            var next = [];
+
+            if (on) {
+                next = (unchanged() && current.upcoming && current.upcoming.length) ? current.upcoming.slice() : coming(shape, 3, gap, held, department());
+            }
+
             var notes = [];
 
             if (filled) {
                 notes.push(text('repeat_due_filled', dayLabel(filled)));
             }
 
+            // The next copy is made from this one, so what is changed for one
+            // visit goes on to it.
+            taken = (active && !older && editable && next.length) ? text('repeat_next_takes') : '';
+
             if (active && !older && on) {
                 notes.push(text('repeat_follows_date'));
+            }
+
+            if (taken) {
+                notes.push(taken);
             }
 
             notice.textContent = notes.join(' ');
@@ -835,18 +855,7 @@
             line.appendChild(document.createTextNode(' ' + words()));
             summary.appendChild(line);
 
-            var gap = gapDays();
             summary.appendChild(el('div', 'ws-when-span', gap > 0 ? text('repeat_opens_start', gap + 1) : text('repeat_opens_due')));
-
-            // No copy comes within this task's days, done or not.
-            var held = due.value || '';
-            var next = [];
-
-            if (unchanged() && current.upcoming && current.upcoming.length) {
-                next = current.upcoming.slice();
-            } else {
-                next = coming(shape, 3, gap, held, department());
-            }
 
             if (next.length) {
                 var list = el('div', 'ws-when-next');
@@ -982,6 +991,7 @@
         return {
             node: wrap,
             words: words,
+            takes: function () { return taken; },
             value: function () {
                 if (older) {
                     return null;

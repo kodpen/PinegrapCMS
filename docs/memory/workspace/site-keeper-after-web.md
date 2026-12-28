@@ -5,7 +5,7 @@ description: The Site keeper's right "Publishes after reading the web" (site_kee
 
 ## What does the right let a run do?
 - Architect (2026-12-28): a run that read the web may do one thing by itself: publish one new article or page in the collection or folder the permission names, with its pictures and languages. No other record, no mail, no change of an older text; links only to its sources and the site.
-- `after_web` of a duty: quoted from its words, of the weight of tier 3 (the site's own switch for that holds it), dropped where the area is not narrowed (`place`). It is not `outside_texts`, which stays a person's.
+- `after_web` of a duty: quoted from its words, given whatever the site's "Jobs that cannot be undone" says (`site-keeper-gate.md`), dropped where the area is not narrowed (`place`). It is not `outside_texts`, which stays a person's.
 - Architect (2026-12-28): giving it, or the plain right to publish, sets the duty's report to `at_once` (`ws_keeper_plan_over()`); a person may choose the summary afterwards.
 - It can be given and used only where the duty reads its listed sources by the call without tools (`ws_keeper_after_web_apart()`, which asks `site_keeper_news_read.php`): the run sees facts with quotes, never a source's words. Without that file no duty can have it. `WS_KEEPER_AFTER_WEB_OPEN` is false besides, so nobody can give it yet.
 
@@ -17,7 +17,7 @@ description: The Site keeper's right "Publishes after reading the web" (site_kee
 - A record whose completion would write to anybody waits (`pg_submitted_form_completing_sends()`).
 
 ## Which words from outside does it stand?
-- Those of listed sources read apart (`read_apart` of the job's config). A source read whole and everything else that marks a job (a comment, an order, an MCP tool, a picture looked at, a form's record, a note) also sets `outside_else` of the job's config, and then the right holds nothing. Web search holds it off too: free search is a second right, not there yet.
+- Which reads leave it open, and what closes it: `site-keeper-after-web-reads.md`.
 
 ## How is an article live in the run that wrote it?
 - A job's new record is always a draft. Once `ws_keeper_apply()` wrote it, `ws_keeper_after_web_follow()` stores its publication as a second change and applies it through the same guard. It takes over the second check's yes to the draft, whose text it publishes. A page's publication is stored by its writer and applied there too.

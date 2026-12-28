@@ -580,8 +580,8 @@ function ws_mail_connection_html($viewer, $provider, $count, $ready, $in_box = f
 
     if ((int) $viewer['role'] > 2) {
         $side = '<span class="pg-text-meta">' . h($google
-            ? lang('A Gmail mailbox can be read through a connected account; a manager or an administrator connects it here or in Settings › Connections.')
-            : lang('A Microsoft 365 mailbox is read through a connected account; a manager or an administrator connects it here or in Settings › Connections.')) . '</span>';
+            ? lang('A Gmail mailbox can be read through a connected account; a manager or an administrator connects it here or in System tools › Connections.')
+            : lang('A Microsoft 365 mailbox is read through a connected account; a manager or an administrator connects it here or in System tools › Connections.')) . '</span>';
     } else {
         $side = '<a class="pg-button pg-button-quiet pg-button-sm" href="' . h(ws_mail_connections_url($provider)) . '">'
             . h($connected ? lang('Manage in Connections') : ($other ? lang('Sign in for mailboxes in Connections') : lang('Connect in Connections'))) . '</a>';
@@ -2616,8 +2616,8 @@ function ws_mail_account_row($viewer, $provider, $state, $ready)
 
     if (!$manager && !$connected) {
         $line = $google
-            ? lang('A Gmail mailbox can be read through a connected account; a manager or an administrator connects it here or in Settings › Connections.')
-            : lang('A Microsoft 365 mailbox is read through a connected account; a manager or an administrator connects it here or in Settings › Connections.');
+            ? lang('A Gmail mailbox can be read through a connected account; a manager or an administrator connects it here or in System tools › Connections.')
+            : lang('A Microsoft 365 mailbox is read through a connected account; a manager or an administrator connects it here or in System tools › Connections.');
     }
 
     $inner = '<span class="pg-icon-tile pg-icon-tile-lg pg-tone-blue" aria-hidden="true"><i class="bi bi-' . ($google ? 'google' : 'microsoft') . '"></i></span>'

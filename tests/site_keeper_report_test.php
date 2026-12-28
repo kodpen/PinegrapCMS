@@ -120,6 +120,23 @@ function test_site_keeper_report_goes_to_each_reader()
 	pg_assert_false(strpos($body, '<form') !== false);
 }
 
+// The heading says what the mail is for, an alert or a publication, and is
+// none of its parts' titles.
+function test_site_keeper_report_is_headed_by_what_it_is_for()
+{
+	$out = site_keeper_report_test_run('
+		foreach (array("alert" => $failed(41), "published" => array("code" => "article_live", "type" => "post", "id" => 9)) as $name => $line) {
+			$mails = array();
+			ws_keeper_tell_now($keeper, array("saw" => array($line), "did" => array(array("code" => "nothing")), "waits" => array(array("code" => "look", "type" => "order", "id" => 41))), 0, $noon);
+			preg_match("~^<div[^>]*><p[^>]*>(.*?)</p>~s", $mails[0]["body"], $found);
+			$out[$name] = array(trim(strip_tags($found[1] ?? "no heading")), substr_count($mails[0]["body"], "What waits for you"));
+		}');
+
+	if ($out !== null) {
+		pg_assert_same(array('alert' => array('The Site keeper saw something unusual', 1), 'published' => array('The Site keeper published by itself', 1)), $out);
+	}
+}
+
 // Nothing but the site's codes, kinds and numbers reaches a mail.
 function test_site_keeper_report_holds_no_words_of_the_assistant()
 {

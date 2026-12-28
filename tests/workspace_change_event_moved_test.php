@@ -38,8 +38,10 @@ function workspace_change_event_moved_test_body($name)
 // Runs the change through the writer in a PHP process of its own, on a fake
 // db layer that keeps every query and fails the one holding $fails. $dates
 // are the numbers cancelled before the write, null when they cannot be read.
-function workspace_change_event_moved_test_write($values, $fails = '', $dates = array())
+// Without a $record the change makes a new event.
+function workspace_change_event_moved_test_write($values, $fails = '', $dates = array(), $record = false)
 {
+	$record = ($record === false) ? workspace_change_event_moved_test_record() : $record;
 	$code = '';
 
 	foreach (array('ws_change_calendar_event_move', 'ws_change_calendar_event_clears_dates', 'ws_change_calendar_event_repeat', 'ws_change_calendar_event_dates_words', 'ws_change_write_calendar_event') as $name) {
@@ -47,9 +49,12 @@ function workspace_change_event_moved_test_write($values, $fails = '', $dates = 
 	}
 
 	$code = preg_replace('/^\s*require_once\(PG_FUNCTIONS_DIR[^\n]*\n/m', '', $code);
+	// No connection to read a new event's id from.
+	$code = str_replace('mysqli_insert_id(db::$con)', '7', $code);
 
 	$result = pg_test_php_run('$fails = ' . var_export($fails, true) . '; $dates = ' . var_export($dates, true) . ";\n" . <<<'PHP'
 $asked = array();
+class db { public static $con = null; }
 function lang($text) { return is_array($text) ? $text['string'] : $text; }
 function e($text) { return addslashes($text); }
 function db_q($sql, $params = array()) { $GLOBALS['asked'][] = array($sql, $params); return ($GLOBALS['fails'] === '') || (strpos($sql, $GLOBALS['fails']) === false); }
@@ -68,7 +73,9 @@ function pg_calendar_event_back_forget($id) {}
 function pg_calendar_event_waits_saved($id, array $user) {}
 function pg_calendar_event_exceptions_moved($stored, $posted) { return substr($stored['start_time'], 0, 10) !== substr($posted['start_time'], 0, 10); }
 PHP
-	. "\n" . $code . '$done = ws_change_write_calendar_event(array("id" => 1), "update", ' . var_export(workspace_change_event_moved_test_record(), true) . ', ' . var_export($values, true) . ');
+	. "\n" . $code . '$done = null;
+// No connection to read a new event\'s id from: what was asked is what counts.
+try { $done = ws_change_write_calendar_event(array("id" => 1), "' . ($record ? 'update' : 'create') . '", ' . var_export($record, true) . ', ' . var_export($values, true) . '); } catch (Throwable $thrown) {}
 echo json_encode(array("done" => $done, "asked" => $asked));');
 
 	if ($result === null) {
@@ -224,4 +231,16 @@ function test_workspace_change_event_moved_is_kept_and_read()
 {
 	pg_assert_contains('ws_change_calendar_event_dates_keep((int) $change[\'id\'], $fields, $done[\'dates_was\'])', workspace_change_event_moved_test_body('ws_change_apply'));
 	pg_assert_contains('ws_change_calendar_event_dates_back(', pg_test_function_source('ws_agent_change_undo'));
+}
+
+function test_workspace_change_new_event_takes_place_once()
+{
+	$result = workspace_change_event_moved_test_write(array('name' => 'Concert', 'start_time' => '2027-01-10 18:00:00', 'end_time' => '2027-01-10 20:00:00'), '', array(), null);
+	$insert = implode("\n", array_filter(array_column($result['asked'], 0), function ($sql) {
+		return strpos($sql, 'INSERT INTO calendar_events SET') === 0;
+	}));
+
+	pg_assert_contains("start_time = '2027-01-10 18:00:00'", $insert);
+	pg_assert_contains("recurrence = '0'", $insert);
+	pg_assert_contains("recurrence_number = '0'", $insert, 'the calendar draws the event once more for each repeat stored, whether or not it repeats');
 }

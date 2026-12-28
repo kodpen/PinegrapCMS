@@ -903,16 +903,16 @@ function pg_sw_list_order_return_form_rows($deliveries, $sent = array())
     $rule = true;
     $deliveries = is_array($deliveries) ? $deliveries : array();
     $sent_id = (is_array($sent) && isset($sent['ship_to_id'])) ? (int)$sent['ship_to_id'] : 0;
-    $reasons = pg_return_reasons();
     $several = (count($deliveries) > 1);
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_sent.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_exempt.php');
     foreach ($deliveries as $delivery) {
         if (!is_array($delivery)) continue;
         $id = (int)$delivery['ship_to_id'];
         $mine = ($sent_id > 0 && $sent_id === $id);
         $chosen = $mine ? (string)$sent['reason'] : '';
         $options = '<option value="">' . h(lang('Choose a reason')) . '</option>';
-        foreach ($reasons as $code => $label) {
+        foreach (pg_return_exempt_reasons((array)$delivery['lines']) as $code => $label) {
             $options .= '<option value="' . h($code) . '"' . (($chosen !== '' && (string)$code === $chosen) ? ' selected' : '') . '>' . h($label) . '</option>';
         }
         $lines = array();
@@ -934,8 +934,8 @@ function pg_sw_list_order_return_form_rows($deliveries, $sent = array())
                 '__return_item_qty'       => $box['value'],
                 '__return_item_qty_invalid' => $box['invalid'] ? 'is-invalid' : '',
                 // The system's own ticks (pg_sw_order_return_pieces_wire()),
-                // after how many were sent.
-                '__return_item_pieces_html' => pg_return_sent_html($line, 'small text-muted') . pg_return_pieces_form_html($line, $mine ? ($sent['pieces'][(int)$line['id']] ?? array()) : array()),
+                // after how many were sent and why it has no right of withdrawal.
+                '__return_item_pieces_html' => pg_return_sent_html($line, 'small text-muted') . pg_return_exempt_html($line, 'small text-muted') . pg_return_pieces_form_html($line, $mine ? ($sent['pieces'][(int)$line['id']] ?? array()) : array()),
             );
             // Money back or another variant stands under the ticks.
             $lines[count($lines) - 1]['__return_item_pieces_html'] .= $wish;

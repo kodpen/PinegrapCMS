@@ -1481,7 +1481,8 @@ function ws_flow_task_description($description, $marker)
 /**
  * The title and description a task box opens its task with, filled as a
  * task opened without waiting fills them: the {{node.<id>.<field>}} and
- * {{trigger.<field>}} values (ws_step_fill_nodes(), escaped as a message's),
+ * {{trigger.<field>}} values (ws_step_fill_nodes(), escaped as a message's,
+ * a moment or a day as the site writes it),
  * then the run's {{date}}, {{record}} and the rest through $fill. The title
  * is one line, at most as long as a box's title. Pure but for $fill.
  *
@@ -1493,6 +1494,7 @@ function ws_flow_task_description($description, $marker)
 function ws_flow_task_texts($config, $values, $fill = null)
 {
     $target = ws_step_fill_target('task', array());
+    $values = ws_step_values_local_times($values);
     $tried = array('action' => array(), 'texts' => array(), 'empty' => array());
 
     foreach (array('title', 'description') as $key) {

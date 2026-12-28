@@ -74,6 +74,7 @@ function pg_form_record_link_open($user_id, $token)
         }
 
         $given++;
+        pg_record_likes_forget_own($form_id);
         // Its threads were seen to at the send, when it had no account.
         pg_record_sender_follow((int) $form_id, (int) db_value("SELECT page_id FROM forms WHERE id = '" . (int) $form_id . "'"));
     }

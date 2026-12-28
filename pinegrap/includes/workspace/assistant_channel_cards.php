@@ -341,6 +341,63 @@ function ws_ai_answers_made_lines($map, $per, $whole)
 }
 
 /**
+ * What became of the proposals under answers others read, as an assistant is
+ * told it: how many wait, were applied, dismissed or failed. Without it a
+ * card that waits and one that was turned down read the same. No value and
+ * no record is named.
+ *
+ * @param string $by  message_id or request_id
+ * @param int[]  $ids of the answers' messages, or of the requests
+ * @return string[] id => line
+ */
+function ws_ai_answers_cards_told($by, $ids)
+{
+    $ids = array_values(array_filter(array_map('intval', (array) $ids)));
+    $counts = array();
+
+    if (!$ids || !in_array($by, array('message_id', 'request_id'), true)) {
+        return array();
+    }
+
+    foreach (array('ws_ai_changes', 'ws_ai_drafts') as $table) {
+        foreach ((array) db_items("SELECT " . $by . " AS answer, status, COUNT(*) AS cards FROM " . $table . "
+            WHERE " . $by . " IN (" . implode(',', $ids) . ") GROUP BY " . $by . ", status") as $row) {
+            $counts[(int) $row['answer']][(string) $row['status']] = ($counts[(int) $row['answer']][(string) $row['status']] ?? 0) + (int) $row['cards'];
+        }
+    }
+
+    return array_filter(array_map('ws_ai_answer_cards_line', $counts));
+}
+
+/**
+ * The line of ws_ai_answers_cards_told(). Pure.
+ *
+ * @param int[] $counts status => cards
+ * @return string '' for none
+ */
+function ws_ai_answer_cards_line($counts)
+{
+    $said = array();
+
+    foreach (array(
+        'pending'   => 'still waiting for a person, nothing changed yet',
+        'applying'  => 'being applied',
+        'applied'   => 'applied',
+        'accepted'  => 'made into a task',
+        'dismissed' => 'dismissed, never applied',
+        'stale'     => 'not applied, the record had changed',
+        'failed'    => 'failed, not applied',
+        'undone'    => 'applied and taken back since',
+    ) as $status => $words) {
+        if ((int) ($counts[$status] ?? 0) > 0) {
+            $said[] = (int) $counts[$status] . ' ' . $words;
+        }
+    }
+
+    return $said ? '(what it proposed, as it stands now: ' . implode('; ', $said) . ')' : '';
+}
+
+/**
  * One answer's cards as a reader sees them; on a task, a run's
  * (ws_task_delegation_detail()), for whoever may see the task.
  *
@@ -552,7 +609,7 @@ function ws_ai_made_looks($looks, $channel_id, $seen, $pages)
  */
 function ws_ai_made_given_up($line, $picture = false)
 {
-    return in_array((string) ($line['tool'] ?? ''), array_merge(array('piece_ended_video', 'piece_failed_video'), $picture ? array('piece_ended_picture', 'piece_failed_picture') : array()), true);
+    return in_array((string) ($line['tool'] ?? ''), array_merge(array('piece_ended_video', 'piece_shut_video', 'piece_failed_video'), $picture ? array('piece_ended_picture', 'piece_shut_picture', 'piece_failed_picture') : array()), true);
 }
 
 /**

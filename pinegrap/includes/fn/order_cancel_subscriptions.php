@@ -36,7 +36,7 @@ function pg_order_subscriptions_of($order_id)
     }
 
     $rows = db_items("SELECT s.id, s.order_id, s.order_item_id, s.product_id, s.status, s.next_charge_at, s.retry_count,
-            COALESCE(oi.product_name, p.name, '') AS product_name
+            " . pg_subscription_product_code_sql() . " AS product_name
         FROM subscriptions AS s
         LEFT JOIN order_items AS oi ON oi.id = s.order_item_id
         LEFT JOIN products AS p ON p.id = s.product_id

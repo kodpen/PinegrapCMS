@@ -52,6 +52,19 @@ function pg_calendar_event_back_parse($text)
 }
 
 /**
+ * When a kept row says its date was cancelled. Pure.
+ *
+ * @param string $text
+ * @return int|null unix time, null when nothing usable is kept
+ */
+function pg_calendar_event_back_parse_time($text)
+{
+    $kept = json_decode((string) $text, true);
+
+    return (is_array($kept) && is_int($kept['at'] ?? null) && ($kept['at'] > 0)) ? $kept['at'] : null;
+}
+
+/**
  * Keeps who holds a place on a date that is being cancelled: the ids of
  * their order lines, no personal data. A row left from an earlier
  * cancellation is replaced, or removed when nobody holds a place now.
