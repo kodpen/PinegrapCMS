@@ -221,7 +221,7 @@ description: Generated from the module field of the memory files: each includes/
 - `cloudflare_connection`: [[cloudflare-account-token]], [[cloudflare-connection]], [[cloudflare-purge-together]]
 - `cloudflare_files`: [[cloudflare-file-not-public]]
 - `cloudflare_tools`: [[cloudflare-dns-dialog]], [[cloudflare-image-vary-rule]], [[cloudflare-image-vary-rule-plan]], [[cloudflare-tools-failed-reads]], [[cloudflare-tools-page]], [[cloudflare-tools-read-dates]], [[cloudflare-tools-token-refused]], [[panel-turkish-terms-2]]
-- `collection_pages`: [[collection-pages]], [[collection-pages-hunt]], [[collection-pages-made]], [[panel-language-switched-hunt]]
+- `collection_pages`: [[collection-page-open-line]], [[collection-pages]], [[collection-pages-hunt]], [[collection-pages-made]], [[panel-language-switched-hunt]]
 - `collection_rows`: [[collection-dead-reference]], [[collection-rows]], [[collection-rows-delete-history]], [[collection-rows-list]], [[collection-rows-one-record]], [[collection-rows-outside]], [[collection-rows-site-form]], [[collection-rows-writer]], [[collections-hunt]], [[privacy-erasure-shared-row]], [[recipe-site-hunt]], [[site-search-record-rows]], [[submitted-form-rows-field-hidden]]
 - `collections`: [[collection-number-as-typed]], [[collection-references]], [[collection-switch]], [[photo-contest-hunt]], [[record-without-address-name]], [[small-ads-site-hunt]], [[struck-price-whole-units]]
 - `comment_announce`: [[comment-announced-once]], [[comment-one-mail-per-address]]
