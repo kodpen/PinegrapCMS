@@ -360,7 +360,8 @@ function ws_flow_templates_ways($fill, $days)
     }
 
     // By hand: a run started by hand has no product, so its name is asked
-    // first; the product found by that name gives the facts. The post is
+    // first; the product found by that name gives the facts, looked for in
+    // its code (name) and in its title (short_description). The post is
     // read by visitors, so what the model is told stands in the site's
     // language.
     $products = !empty($ways['products']);
@@ -375,8 +376,8 @@ function ws_flow_templates_ways($fill, $days)
             'start' => array('kind' => 'manual', 'config' => array('subject' => '')),
             'which' => $ask(lang('Which product is being launched?'), lang('Write the product\'s name and approve. Pinegrap AI writes about it.'), 48, lang('The product\'s name')),
         ) + ($products ? array(
-            'find'  => array('kind' => 'records_find', 'config' => array('record' => 'product', 'page_id' => 0, 'match' => 'all',
-                'where' => '[{"column":"name","op":"contains","value":"{{node.which.answer}}"}]', 'dir' => 'desc', 'limit' => 1, 'sum' => '')),
+            'find'  => array('kind' => 'records_find', 'config' => array('record' => 'product', 'page_id' => 0, 'match' => 'any',
+                'where' => '[{"column":"name","op":"contains","value":"{{node.which.answer}}"},{"column":"short_description","op":"contains","value":"{{node.which.answer}}"}]', 'dir' => 'desc', 'limit' => 1, 'sum' => '')),
         ) : array()) + array(
             'write' => array('kind' => 'write_post', 'config' => array('home' => 0, 'prompt' => $brief . "\n" . $facts, 'publish' => false, 'closes_in' => 6),
                 'setting' => array('place', 'home')),

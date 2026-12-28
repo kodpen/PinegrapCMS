@@ -93,3 +93,14 @@ function test_flow_ready_second_a_second_win_back_is_noted()
 	pg_assert_same(array('win_back'), array_keys($notes('live', $template)));
 	pg_assert_same(array(), $notes('paused', $setup), 'a paused flow writes to nobody');
 }
+
+// The product's title is its short description; its name is the code, which
+// nobody writes when asked for the name.
+function test_flow_ready_second_a_product_is_found_by_its_title()
+{
+	$find = flow_ways_test_boxes(flow_ways_test_marked()['product_launch'])['find']['config'];
+
+	pg_assert_same('any', $find['match']);
+	pg_assert_same(array('name', 'short_description'), array_column(json_decode($find['where'], true), 'column'));
+	pg_assert_same('', ws_step_where_refusal(ws_step_records_find_columns('product'), $find, false, true));
+}
