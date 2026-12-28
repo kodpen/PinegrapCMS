@@ -61,6 +61,7 @@ function ws_assist_record_tile($kind, $values)
         'edited'      => array('bi-pencil-square', 'amber'),
         'refused'     => array('bi-shield-x', 'rose'),
         'not_done'    => array('bi-shield-x', 'amber'),
+        'cause'       => array('bi-hand-index', ''),
         'question'    => array('bi-question-lg', 'violet'),
         'answered'    => array('bi-reply', ''),
         'waiting'     => array('bi-hourglass-split', ''),
@@ -238,6 +239,16 @@ function ws_assist_record_sentence($line, $context)
             }
 
             return array('text' => lang('The proposal was edited'), 'detail' => $detail);
+
+        // The duty "Mend the pages": what was seen at an element (page_mending.php).
+        case 'cause':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/page_mending.php');
+            $what = array('rage' => lang('Rage click'), 'dead' => lang('Dead click'), 'left' => lang('Form left'));
+            $detail = array((string) ($values['label'] ?? ''), (string) ($values['page'] ?? ''), $what[(string) ($values['what'] ?? '')] ?? '',
+                ws_mend_cause_labels()[(string) ($values['cause'] ?? '')] ?? '', (string) ($values['seen'] ?? ''));
+
+            return array('text' => ((string) ($values['cause'] ?? '') === 'not_verified') ? lang('Not verified: no cause could be seen') : lang('A cause was seen'),
+                'detail' => array_values(array_filter($detail, 'strlen')));
 
         // The Site keeper's job: what its permission does not name, by name.
         case 'not_done':
