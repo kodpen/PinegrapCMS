@@ -1959,14 +1959,7 @@ function pg_order_complete_lines($order_id, array $lines, array $order)
     // back orders (another order took the last ones while this one was
     // paid), or that reserved more places than its date had left: one bell
     // line for the order. So does a ticket kind sold past its most per date.
-    $places_short = pg_reservation_spots_short($place_takes);
-
-    if ($place_takes && ($places_short['asked'] === 0)) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
-        $places_short = pg_event_kinds_short($order_id);
-    }
-
-    pg_stock_oversold_warn($order_id, $actor, (string) ($order['order_number'] ?? ''), $places_short);
+    pg_stock_oversold_warn($order_id, $actor, (string) ($order['order_number'] ?? ''), pg_order_complete_places_short($order_id, $lines, $place_takes));
 
     // A ticket kind or a pre-order that is full now, an offer that ended
     // with its last use: pages the page cache keeps say otherwise.
@@ -2885,6 +2878,33 @@ function pg_order_complete_line_stock(array $line, $actor, $location_id = 0, $re
         null,
         $source,
         $take['location']);
+}
+
+/**
+ * The places an order reserved beyond what its dates had left, else the
+ * ticket kinds it took past their most per date. A most per date binds also
+ * where the event does not limit its places, so it is asked for every
+ * reservation, not only for those that took places.
+ *
+ * @param int   $order_id
+ * @param array $lines       the completion's lines, with calendar_event_id and reservations
+ * @param array $place_takes pg_order_complete_line_reservation() of the lines
+ * @return array asked, had: 0 and 0 for none
+ */
+function pg_order_complete_places_short($order_id, array $lines, array $place_takes)
+{
+    $short = pg_reservation_spots_short($place_takes);
+    $reserved = array_filter($lines, function ($line) {
+        return ((int) ($line['calendar_event_id'] ?? 0) > 0) && ((int) ($line['reservations'] ?? 0) === 1);
+    });
+
+    if (!$reserved || ($short['asked'] > 0)) {
+        return $short;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
+
+    return pg_event_kinds_short($order_id);
 }
 
 /**
