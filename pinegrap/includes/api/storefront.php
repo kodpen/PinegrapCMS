@@ -557,7 +557,7 @@ function api_storefront_routes() {
 			'params'  => array(
 				array('name' => 'recipient_id', 'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'recipients[].id. Optional while the cart goes to one recipient.'),
 				array('name' => 'country', 'in' => 'query', 'type' => 'string', 'max_length' => 50, 'description' => 'A country code of the store, as DE or TR. Without it the address the recipient has is used.'),
-				array('name' => 'state', 'in' => 'query', 'type' => 'string', 'max_length' => 50, 'description' => 'Required where the store lists the country\'s states.'),
+				array('name' => 'state', 'in' => 'query', 'type' => 'string', 'max_length' => 50, 'description' => 'The code or the name of a state. Required where the store lists the country\'s states; one it does not list is refused there.'),
 				array('name' => 'zip', 'in' => 'query', 'type' => 'string', 'max_length' => 50, 'description' => 'Required where the country asks for one.'),
 				array('name' => 'address_1', 'in' => 'query', 'type' => 'string', 'max_length' => 255, 'description' => 'Some methods do not go to a PO box.'),
 				array('name' => 'arrival_date_id', 'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'arrival_dates[].id of the checkout: only the methods that arrive by then. Without it no date is asked of them.'),
@@ -587,7 +587,7 @@ function api_storefront_routes() {
 				array('name' => 'address_2', 'in' => 'body', 'type' => 'string', 'max_length' => 255),
 				array('name' => 'city', 'in' => 'body', 'type' => 'string', 'max_length' => 50, 'required' => true),
 				array('name' => 'country', 'in' => 'body', 'type' => 'string', 'max_length' => 50, 'required' => true, 'description' => 'A country code of the store, as DE or TR.'),
-				array('name' => 'state', 'in' => 'body', 'type' => 'string', 'max_length' => 50, 'description' => 'Required where the store lists the country\'s states.'),
+				array('name' => 'state', 'in' => 'body', 'type' => 'string', 'max_length' => 50, 'description' => 'The code or the name of a state. Required where the store lists the country\'s states; one it does not list is refused there.'),
 				array('name' => 'zip', 'in' => 'body', 'type' => 'string', 'max_length' => 50, 'description' => 'Required where the country asks for one.'),
 				array('name' => 'phone', 'in' => 'body', 'type' => 'string', 'max_length' => 50, 'description' => '4 to 15 digits with spaces, + - . / ( ) between them.'),
 				array('name' => 'arrival_date_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'arrival_dates[].id of the checkout. Without it the recipient has no date, which the checkout then lists as missing where the website asks for one.'),
@@ -623,7 +623,7 @@ function api_storefront_routes() {
 			'returns' => 'StorefrontCheckout',
 			'summary' => 'Read the checkout',
 			'description' => 'The buyer\'s data, the recipients, the arrival dates that can be asked for and missing: what the website\'s checkout would still ask, each with field, the name to send it by. A field with a recipient_id goes to POST /storefront/cart/shipping, field form is a required answer of the product in line_id, which is filled in on the website, the others to POST /storefront/checkout/update; field lines means that nothing is left to buy. totals is what will be charged today, by the website\'s own checkout, once missing is empty, and null until then: total for every way to pay but a card, total_with_card with the shop\'s card surcharge. gift_card is what applied gift cards and the customer\'s store credit pay. cart_totals are the amounts of the cart, not what will be charged: do not show or charge cart_totals.total as the final sum. payment_required false: nothing is due. 404 while no checkout was started.',
-			'details' => 'An empty missing does not say that the order can be placed: the legal documents are read with GET /storefront/checkout/documents, the ways to pay with GET /storefront/checkout/payment-methods. A message of type error stands in the way too: minimum_order, the goods are below what the shop asks of this customer; unsupported_cart names a gift card put in on the website, which this API cannot sell; the cart can be ordered there, or here without the line. vat_id is the EU VAT number the exemption stands on, confirmed by the EU\'s service. A customer with a tax exemption certificate valid where the order goes is exempt without being asked.',
+			'details' => 'An empty missing does not say that the order can be placed: the legal documents are read with GET /storefront/checkout/documents, the ways to pay with GET /storefront/checkout/payment-methods. A message of type error stands in the way too: minimum_order, the goods are below what the shop asks of this customer; unsupported_cart names a gift card put in on the website, which this API cannot sell; the cart can be ordered there, or here without the line. A warning gift_card_removed: a gift card is gone, empty or expired and pays no more; gift_card and total are those without it. vat_id is the EU VAT number the exemption stands on, confirmed by the EU\'s service. A customer with a tax exemption certificate valid where the order goes is exempt without being asked.',
 			'params'  => array(
 				array('name' => 'use_store_credit', 'in' => 'query', 'type' => 'bool', 'default' => true, 'description' => 'false answers the amounts without the customer\'s store credit. It is kept for no later call.')
 			)
@@ -694,7 +694,7 @@ function api_storefront_routes() {
 			'status'  => 201,
 			'returns' => 'StorefrontPlacedOrder',
 			'summary' => 'Place the order',
-			'description' => 'Places the order of a checkout that is paid offline or for which nothing is due, by the checks of the website\'s own checkout. total is the one the shopper was shown: any other total today, a lower one too, is 409 total_changed. 409 checkout_incomplete, field naming the first of missing. 409 order_refused: a line, an offer, the stock or a limit no longer allows it; what had to change is changed. These three carry the checkout\'s totals and messages as they are now: show them and ask the shopper again. 409 payment_method_unavailable: the method is not offered, or goes through a payment service, which this API does not start yet. The code of a checkout page of the site does not run for such an order; order.created tells of it.',
+			'description' => 'Places the order of a checkout that is paid offline or for which nothing is due, by the checks of the website\'s own checkout. total is the one the shopper was shown: any other total today, a lower one too, is 409 total_changed. 409 checkout_incomplete, field naming the first of missing. 409 order_refused: a line, an offer, the stock, a gift card or a limit no longer allows it; what had to change is changed. These three carry the checkout\'s totals and messages as they are now: show them and ask the shopper again. 409 payment_method_unavailable: the method is not offered, or goes through a payment service, which this API does not start yet. The code of a checkout page of the site does not run for such an order; order.created tells of it.',
 			'details' => 'Send an Idempotency-Key: a retry with it is given the first answer, also when that one was lost. Without it, a second call answers 410 cart_closed with the order_number. The buyer gets the order\'s e-mail. An account is opened only where a product gives access to a part of the site. payment_status awaiting_payment: the shop waits for the money; nothing_due: there is none to wait for. A gift card put in the cart on the website cannot be ordered here. Putting the order on the customer\'s account, and cash on delivery at a shop that confirms it with a code by SMS, are offered on the website alone; GET /storefront/checkout/payment-methods lists them with kind website.',
 			'params'  => array(
 				array('name' => 'total', 'in' => 'body', 'type' => 'int', 'min' => 0, 'required' => true, 'description' => 'totals.total of the checkout the shopper saw, in minor units.'),
@@ -721,7 +721,7 @@ function api_storefront_checkout_params() {
 		'address_2'  => array(255, ''),
 		'city'       => array(50, ''),
 		'country'    => array(50, 'A country code of the store, as DE or TR. It changes neither the currency nor the prices of the cart.'),
-		'state'      => array(50, 'Asked for where the store lists the country\'s states.'),
+		'state'      => array(50, 'The code or the name of a state. Asked for where the store lists the country\'s states; one it does not list is refused there.'),
 		'zip'        => array(50, 'Asked for where the country has one.'),
 		'phone'      => array(50, '4 to 15 digits with spaces, + - . / ( ) between them.'),
 		'po_number'  => array(50, 'The buyer\'s own purchase order number.'),

@@ -5,11 +5,13 @@ module: withdrawal_page, withdrawal_online, withdrawal_receipt, guest_order_look
 ---
 
 ## How does a buyer withdraw from an order online?
-- On `withdraw.php`, standalone as `track_shipment.php` is; it works without JavaScript. The model of [[order-withdrawals]] says what may be named and writes the statement; the page proves the order first (`pg_withdrawal_opened_by()`), by the three doors of the plan's rules. A mail's link is `pg_withdrawal_signed_url()`, a page's `pg_withdrawal_page_url()`; the order number and address go through `pg_guest_order_lookup()`, which the parcel page uses too ([[guest-shipment-lookup]]).
+- On `withdraw.php`, standalone as `track_shipment.php` is; it works without JavaScript. The model of [[order-withdrawals]] says what may be named and writes the statement; the page proves the order first (`pg_withdrawal_opened_by()`), by the three doors of the plan's rules. A mail's link is `pg_withdrawal_signed_url()`, a page's `pg_withdrawal_page_url()`.
+- The order number and address go through `pg_guest_order_lookup()`, which the parcel page uses too ([[guest-shipment-lookup]]); past the limit of an address each page names its own way on (`pg_withdrawal_lookup_many_text()`).
 
 ## How are the two steps kept to one statement?
 - Step one is `pg_withdrawal_check()`, step two `pg_withdrawal_create()`. Step two's form carries a mark (`once`); the session keeps which statement it made, so a second press answers with the first receipt long after the model's 60 seconds, also when pieces are left.
 - Then a redirect to `receipt=<id>`: a reload sends nothing. "The whole order" hides the boxes by CSS alone; what is typed in them then counts for nothing.
+- The last day over the list is the latest of the lines'. A line that ends on another day says its own under its name (a download beside goods on their way); until #22442 only the latest was shown.
 
 ## Which words do the link and the button have?
 - "Withdraw from contract here" (`pg_withdrawal_online_label()`) and "Confirm withdrawal": the words of Directive (EU) 2023/2673, art. 11a(1) and (3), in English, German, French and Spanish, read 2026-12-26 at the Publications Office (`publications.europa.eu/resource/celex/32023L2673`). Turkish is a translation. Never reword them; no setting changes them.

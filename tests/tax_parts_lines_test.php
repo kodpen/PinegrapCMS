@@ -234,3 +234,21 @@ function test_tax_lines_on_every_paper()
 		pg_assert_same($times, substr_count(pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file), 'pg_order_tax_lines('), $file);
 	}
 }
+
+function test_tax_parts_lines_settled_in_a_currency_without_decimals()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_parts_order.php');
+
+	$lines = array(
+		1 => array('amount' => 10000, 'rate' => '10.000', 'tax' => 1000, 'donation' => false, 'parts' => array()),
+		2 => array('amount' => 20000, 'rate' => '10.000', 'tax' => 2000, 'donation' => false, 'parts' => array()),
+	);
+	// 50 yen off 100 and 200: 17 and 33, as the order's invoice shares them.
+	$settled = pg_order_tax_lines_settled(array('discount' => 5000, 'tax' => 2500, 'prices_include_tax' => 0), $lines, 100);
+
+	pg_assert_same(array(1 => 8300, 2 => 16700), array_map(function ($line) { return $line['amount']; }, $settled));
+	pg_assert_same(2500, array_sum(array_column($settled, 'tax')));
+
+	$cents = pg_order_tax_lines_settled(array('discount' => 5000, 'tax' => 2500, 'prices_include_tax' => 0), $lines, 1);
+	pg_assert_same(array(1 => 8333, 2 => 16667), array_map(function ($line) { return $line['amount']; }, $cents), 'a currency with cents is shared to the cent');
+}

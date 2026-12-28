@@ -3800,6 +3800,7 @@
     "of the required subtotal": "del subtotal requerido",
     "of these conditions": "de estas condiciones",
     "of which {var:1} estimated at today's average cost": "de los cuales {var:1} estimados al costo medio de hoy",
+    "of which {var:1} paid on the customer's behalf": "de los cuales {var:1} pagados por cuenta del cliente",
     "of {var:1}": "de {var:1}",
     "of {var:1} units received": "de {var:1} unidades recibidas",
     "off": "desactivado",

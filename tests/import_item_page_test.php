@@ -80,9 +80,7 @@ function test_import_item_page_wired()
     $comment = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/import/write_comment.php');
     $redirect = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/import/write_redirect.php');
 
-    $check = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/importers.php');
-
-    pg_assert_true(strpos($check, 'pg_import_item_page_any()') !== false, 'the check');
+    pg_assert_true(strpos($comment, 'pg_import_item_page_any()') !== false, 'the check');
     pg_assert_true(strpos($comment, 'pg_import_item_page(') !== false, 'the comments');
     pg_assert_true(strpos($redirect, 'pg_import_item_page(') !== false, 'the redirect of a record');
     pg_assert_true(strpos($redirect, 'pg_import_product_page()') !== false, 'the redirect of a product');

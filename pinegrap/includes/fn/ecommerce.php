@@ -16590,6 +16590,11 @@ function pg_order_restore_cancelled_locked($order_id, $status = 'complete', &$re
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/delivery_told.php');
     pg_delivery_told_restored($order_id);
 
+    // The buyer's statements of withdrawal the cancellation answered wait
+    // for an answer again.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_staff.php');
+    pg_withdrawals_order_restored($order_id, $cancelled_order['cancelled_at'] ?? 0);
+
     // The automatic e-mails the cancellation withdrew start again, and the
     // customer it wrote to hears that the order stands.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_state_mails.php');

@@ -113,6 +113,30 @@ function api_storefront_cart_recipient($order_id, $recipient_id) {
 
 }
 
+// The code of the state a text names in a country, null where the shop lists
+// the country's states and it is none of them: such an address would be taxed
+// and shipped as the whole country is. A country without a list takes any text.
+function api_storefront_cart_state($country, $text) {
+
+	$states = api_rows("SELECT states.code, states.name FROM states
+		INNER JOIN countries ON countries.id = states.country_id
+		WHERE countries.code = '" . escape($country) . "'
+		ORDER BY states.id ASC");
+
+	foreach ($states as $state) {
+
+		if (pg_state_is($state, $text)) {
+
+			return (string)$state['code'];
+
+		}
+
+	}
+
+	return empty($states) ? $text : null;
+
+}
+
 // The address as the shop writes it: blanks cut, the country by its code, a
 // Turkish district in its listed spelling. $errors gets what is refused;
 // $whole asks for every field a delivery needs, and null for none, as a
@@ -138,6 +162,23 @@ function api_storefront_cart_address($params, $whole, &$errors) {
 	}
 
 	$address['country'] = (string)$code;
+
+	if (($address['country'] !== '') && ($address['state'] !== '')) {
+
+		$state = api_storefront_cart_state($address['country'], $address['state']);
+
+		if ($state === null) {
+
+			$errors[] = api_field_error('state', 'invalid', lang('The state is not one of the country\'s states in the store.'));
+
+		} else {
+
+			$address['state'] = $state;
+
+		}
+
+	}
+
 	$address['city'] = pg_place_city_fix($address['country'], $address['state'], $address['city']);
 	$needs = pg_ship_to_address_needs($address['country']);
 	$required = array('country' => lang('Country is required.'));

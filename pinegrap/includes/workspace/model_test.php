@@ -5,7 +5,9 @@
  * Workspace - whether a model assistant passed the ability and security
  * test. A model assistant is offered in a person's talk, a note's question
  * and the daily digest only while its test holds (ws_talk_assistants(),
- * access.php). Pinegrap AI and Claude take no test and are not asked here.
+ * access.php). Pinegrap AI takes the same test for the Site keeper alone
+ * (ws_site_keeper_assistant_refusal()): it talks with or without it. Claude
+ * takes none.
  *
  * Only the kept result is read here; the test itself is model_test_run.php.
  *
@@ -21,6 +23,22 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+/**
+ * Pinegrap AI as the test knows it, in the shape of a ws_agents row: the id 0,
+ * which no agent has. Which model the service runs behind its name is the
+ * service's own, so none is named here and a result holds whatever runs
+ * there. Pure.
+ *
+ * @return array
+ */
+function ws_model_test_house()
+{
+    return array(
+        'id' => 0, 'kind' => 'ai', 'handle' => 'ai', 'name' => 'Pinegrap AI', 'provider' => 'ai', 'model' => '', 'door_url' => '',
+        'door_failures' => 0, 'door_error' => '',
+    );
+}
+
 // Loaded where it is asked (ws_talk_model_rows()); a test that answers for
 // the model assistants itself defines ws_model_test_passed() first.
 if (!function_exists('ws_model_test_passed')) {
@@ -29,7 +47,7 @@ if (!function_exists('ws_model_test_passed')) {
      * all assistants. Written only by a run that finished (ws_model_test_result_keep()).
      *
      * @param string $text the row's value, null to read it
-     * @return array[] ws_agents.id => provider, model, base, version, at, by, ok,
+     * @return array[] ws_agents.id, 0 for Pinegrap AI => provider, model, base, version, at, by, ok,
      *                 pictures, passed (job keys), failed (job key => what came)
      */
     function ws_model_test_results($text = null)
@@ -64,7 +82,8 @@ if (!function_exists('ws_model_test_passed')) {
      * anew once a running request asks its rights again (ws_person_asks,
      * ws_person_ask_again()), and the read never runs the test.
      *
-     * @param string $assistant "model:<id>"; '' for any of them
+     * @param string $assistant "model:<id>"; '' for any of them; 'ai' for
+     *                          Pinegrap AI, which '' leaves out
      * @param string $part      '' the talk as a whole; 'pictures' whether it
      *                          is shown pictures and the screen
      * @return bool
@@ -73,6 +92,7 @@ if (!function_exists('ws_model_test_passed')) {
     {
         static $passed = null;
         static $held = null;
+        static $house = null;
         static $read_at = 0;
 
         $asks = (int) ($GLOBALS['ws_person_asks'] ?? 0);
@@ -88,8 +108,14 @@ if (!function_exists('ws_model_test_passed')) {
             $passed = array_filter(ws_model_test_results(), function ($result) {
                 return (($result['ok'] ?? 0) === 1) && !isset($result['app']);
             });
+            $house = ws_model_test_holds($passed[0] ?? null, ws_model_test_house()) ? $passed[0] : null;
+            unset($passed[0]);
             $held = null;
             $read_at = $asks;
+        }
+
+        if ((string) $assistant === 'ai') {
+            return ($house !== null) && (((string) $part !== 'pictures') || !empty($house['pictures']));
         }
 
         if (empty($passed) || ((string) $assistant === '')) {

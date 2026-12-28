@@ -629,8 +629,9 @@ function erp_product_line_rate($row, $account_id = 0)
 }
 
 /**
- * What erp_product_line_rate() reads of several products. A product deleted
- * or in the Recycle Bin is left out.
+ * What erp_product_line_rate() reads of several products, and whether they are
+ * paid on the customer's behalf. A product deleted or in the Recycle Bin is
+ * left out.
  *
  * @param int[] $ids
  * @return array  product id => row
@@ -644,7 +645,7 @@ function erp_product_rate_rows(array $ids)
         return $out;
     }
 
-    foreach ((array) db_items("SELECT p.id, p.tax_rate FROM products p
+    foreach ((array) db_items("SELECT p.id, p.tax_rate" . (erp_on_behalf_ready('products') ? ', p.on_behalf' : '') . " FROM products p
         WHERE p.id IN ('" . implode("','", $ids) . "')" . pg_catalog_bin_live_sql('p')) as $row) {
         $out[(int) $row['id']] = $row;
     }

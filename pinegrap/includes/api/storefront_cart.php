@@ -499,8 +499,11 @@ function api_storefront_coupon_refused($seconds) {
    The cart as it stands now
    --------------------------------------------------------------------------- */
 
-// The site's sentences are HTML.
+// The site's sentences are HTML. What stands on a line of its own there is
+// parted by a space here.
 function api_storefront_plain($html) {
+
+	$html = preg_replace('~(?:\s*</?(?:br|p|div|ul|ol|li|h[1-6]|table|tr|td|th)\b[^>]*>\s*)+~i', ' ', (string)$html);
 
 	return trim(html_entity_decode(strip_tags((string)$html), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
 

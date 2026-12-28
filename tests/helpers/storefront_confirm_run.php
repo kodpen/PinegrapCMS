@@ -134,6 +134,10 @@ function pg_base_move_sale_text() { return ''; }
 function pg_base_move_cart_confirm($order_id) { said('base'); }
 function pg_cart_tax_rule_notices($order_id) { said('tax rule'); }
 function pg_cart_checkout_shipping_check($order_id) { return said('shipping', array()); }
+function pg_credit_checkout_choose($order_id, $use) {}
+function pg_credit_checkout_sync($order_id) {}
+function pg_order_gift_cards_applied($order_id) { return array(); }
+function pg_order_gift_card_use_lock($cards) { return said('cards', true); }
 function pg_cart_shipping_change_text($change) { return $change; }
 function pg_order_lines_sql() { return 'SELECT id FROM orders WHERE id = ?'; }
 function db_q($sql, $params) { return new \ArrayObject(); }
@@ -211,6 +215,7 @@ $refusals = array(
 	'higher'         => array(array('total' => 101), array()),
 	'lower'          => array(array('total' => 99), array()),
 	'shipping'       => array(array('shipping' => array(4 => 'closed')), array()),
+	'card in use'    => array(array('cards' => false), array()),
 	'no method'      => array(array(), array('method' => null)),
 	'other method'   => array(array(), array('method' => 'Beads')),
 	'service method' => array(array(), array('method' => 'PayPal Checkout')),

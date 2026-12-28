@@ -705,6 +705,7 @@
     "Cannot be done": "No se puede hacer",
     "Cannot be imported": "No se puede importar",
     "Cannot be opened": "No se puede abrir",
+    "Cannot be placed": "No se puede colocar",
     "Cannot be reached": "Inaccesible",
     "Cannot be read": "No se puede leer",
     "Cannot be replaced: {var:1}": "No se puede reemplazar: {var:1}",
