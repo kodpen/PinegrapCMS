@@ -954,7 +954,7 @@
     "user signed in with a recovery code ({var:1} left)": "l’utilisateur s’est connecté avec un code de récupération ({var:1} restants)",
     "user signed in with two-step verification": "l’utilisateur s’est connecté avec la validation en deux étapes",
     "user signed in with {var:1}": "l’utilisateur s’est connecté avec {var:1}",
-    "user signed in with {var:1} and two-step verification ({var:2})": "l’utilisateur s’est connecté avec {var:1} et la vérification en deux étapes ({var:2})",
+    "user signed in with {var:1} and two-step verification ({var:2})": "l’utilisateur s’est connecté avec {var:1} et la validation en deux étapes ({var:2})",
     "user signed out of all devices": "l’utilisateur s’est déconnecté de tous les appareils",
     "user signed out one device": "l’utilisateur a déconnecté un appareil",
     "user turned off two-step verification": "l’utilisateur a désactivé la validation en deux étapes",
