@@ -843,6 +843,29 @@ function test_workspace_model_cancelled_requests_are_closed()
 	pg_assert_false(strpos(workspace_model_agents_test_source('ws_model_watchdog') . workspace_model_agents_test_source('ws_model_kick'), "SET status = 'cancelled'") !== false, 'no bare cancel left');
 }
 
+// A request whose last call failed waits out its assistant's hold, up to an
+// hour: the watchdog, which gives a hung one fifteen minutes, ended it before
+// its next try.
+function test_workspace_model_request_waiting_out_a_hold_is_not_stale()
+{
+	$now = 1000000;
+	$row = function ($ago) use ($now) {
+		return array('sent_at' => $now - $ago, 'claimed_at' => $now - $ago - 5);
+	};
+	$held = function ($failures, $ago) use ($now) {
+		return array('id' => 7, 'door_failures' => $failures, 'door_last_knock' => $now - $ago);
+	};
+
+	pg_assert_false(ws_model_request_stale($row(60), $held(0, 0), $now), 'one just asked');
+	pg_assert_true(ws_model_request_stale($row(WS_AI_STALE + 1), $held(0, 9000), $now), 'one that hangs');
+	pg_assert_true(ws_model_request_stale($row(WS_AI_STALE + 1), $held(6, WS_AI_STALE + 100), $now), 'one that hangs in a call made after the last failure');
+	pg_assert_false(ws_model_request_stale($row(1800), $held(6, 1790), $now), 'one whose call failed waits for its next try');
+	pg_assert_false(ws_model_request_stale($row(3700), $held(7, 3690), $now), 'also when nobody came by as the hold ended');
+	pg_assert_true(ws_model_request_stale($row(WS_AI_QUEUE_TTL + 60), $held(7, WS_AI_QUEUE_TTL + 50), $now), 'for a day at most');
+	pg_assert_true(ws_model_request_stale($row(WS_AI_STALE + 1), null, $now), 'one whose assistant is gone');
+	pg_assert_contains('ws_model_request_stale($row, $agent, $now)', workspace_model_agents_test_source('ws_model_watchdog'), 'the watchdog asks it');
+}
+
 function test_workspace_model_run_as_puts_back_after_a_throw()
 {
 	ws_model_running(null);

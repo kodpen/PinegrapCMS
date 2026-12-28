@@ -1823,6 +1823,25 @@ function ws_model_agent_blocked($agent)
    --------------------------------------------------------------------------- */
 
 /**
+ * Did a running request get no answer in time? One whose last call failed
+ * hangs in nothing: it waits for its assistant's next try, which
+ * ws_model_hold_seconds() puts up to an hour away, and its attempts end it.
+ * It is given up after a day, as one never taken up is. Pure.
+ *
+ * @param array      $row   ws_ai_requests: sent_at, claimed_at
+ * @param array|null $agent the raw row, null when it is gone
+ * @param int        $now
+ * @return bool
+ */
+function ws_model_request_stale($row, $agent, $now)
+{
+    $since = max((int) ($row['sent_at'] ?? 0), (int) ($row['claimed_at'] ?? 0));
+    $waits = $agent && ((int) ($agent['door_failures'] ?? 0) > 0) && ((int) ($agent['door_last_knock'] ?? 0) >= $since);
+
+    return $since < ((int) $now - ($waits ? WS_AI_QUEUE_TTL : WS_AI_STALE));
+}
+
+/**
  * The model assistants' requests gone stale: running too long, or queued
  * for a day.
  */
@@ -1841,6 +1860,11 @@ function ws_model_watchdog()
         WHERE agent LIKE 'model:%' AND status IN ('sent', 'running') AND GREATEST(sent_at, claimed_at) < '" . ($now - WS_AI_STALE) . "'
         LIMIT 50") as $row) {
         $agent = ws_model_agent_row(ws_model_agent_id_of($row['agent']));
+
+        if (!ws_model_request_stale($row, $agent, $now)) {
+            continue;
+        }
+
         ws_model_run_as($agent, function () use ($row, $agent) {
             ws_ai_finish_fail($row, lang(array('string' => '{var:1} did not answer in time.', 'vars' => $agent ? (string) $agent['name'] : lang('The assistant'))));
         });
