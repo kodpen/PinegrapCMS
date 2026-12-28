@@ -11,6 +11,9 @@ module: image_editor
 
 - A restore adds a row unless the file already holds that version (`pg_file_versions_restore_adds()`, pure). The newest version restored after the file was changed outside the editor adds one too: before #18482 the outside picture stayed the newest row, so the file opened flat, without its layers.
 
+## Does a presentation (.pptx) have versions in the drawer?
+- Yes: `versions`, `restore` and `delete_version` take the file through `pg_image_editor_canvas_file()`, and a restored row keeps the format `pptx`. Its rows show no size and no Preview (`preview` false: it is no picture). Before #22922 the drawer said "This file cannot be opened in the Artifact Canvas.", though the question at a save's conflict promises that both versions can be restored.
+
 ## Which kind does the drawer show for it?
 - `pg_file_versions_kind()`, pure: version 1 Original upload; a `restore` row, or an `animation` row whose member has `restored`, Restored from an earlier version; then redacted, else saved.
 

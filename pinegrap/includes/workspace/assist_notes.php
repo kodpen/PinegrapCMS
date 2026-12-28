@@ -238,9 +238,19 @@ function ws_assist_notes_write($job, $note, $viewer, $kind, $id)
     // server, hence the database.
     $lock = "CONCAT('pg_ws_notes_', MD5(CONCAT(DATABASE(), ':', '" . e(ws_assist_notes_key((int) $job['flow_id'], (string) $job['node_id'])) . "')))";
     db_value("SELECT GET_LOCK(" . $lock . ", 10)");
+    $held = 0;
 
     try {
         $current = ws_assist_notes_entry($job);
+
+        // A person may be saving the same entry on the Memory screen: read it
+        // again once theirs is written.
+        if ($current) {
+            $held = (int) $current['id'];
+            ws_memory_in_hand($held);
+            $current = ws_assist_notes_entry($job);
+        }
+
         $config = json_decode((string) $job['config'], true);
         $text = ws_assist_notes_add($current ? (string) $current['text'] : '', $note, WS_MEMORY_TEXT_MAX);
         $input = array('text' => $text);
@@ -270,6 +280,10 @@ function ws_assist_notes_write($job, $note, $viewer, $kind, $id)
 
         return array('ok' => true, 'error' => '', 'count' => count(ws_assist_notes_lines($text)));
     } finally {
+        if ($held > 0) {
+            ws_memory_in_hand($held, false);
+        }
+
         db_value("SELECT RELEASE_LOCK(" . $lock . ")");
     }
 }
