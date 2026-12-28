@@ -669,6 +669,7 @@
 - image-editor-layouts.md: Artifact Canvas layout grids (ML13): the Layouts chip, the grids file, a laid group of photo frames, its layout field, Gap, Corners, Margin, Change layout, resize
 - image-editor-locked-panel.md: A locked layer in the Artifact Canvas's side panel: the lock guards its look, controls off with a line and Unlock, several layers of which some are locked, the one place that asks (#22507) [decision: decisions-made-product-419.md]
 - image-editor-looks-canvas-colour.md: A Look on an Artifact Canvas whose ground is see-through: the canvas's own colour takes the look's ground colour, lookShine(), a text's contrast on the mixed ground
+- image-editor-looks-in-motion.md: Artifact Canvas: shadow, texture and opacity of a layer that moves, is drawn on, typed or see-through, the same on the stage and in a frame, GIF or video; who draws what
 - image-editor-looks.md: The Artifact Canvas's Looks part (ML16): tiles of a palette and a font pair in the Canvas tool's panel, M.lookApply() mapping colours by area and role, the 4.5:1 fallback, fonts, Shuffle
 - image-editor-menu.md: The Artifact Canvas's context menu: where it opens (right click, long press, Shift+F10, menu key), which items M.menuList() gives, the keys and focus, the long-press traps it fixes [decision: here]
 - image-editor-mix.md: An animation's sound in its MP4 or WebM (V7, #8484): the mix plan, OfflineAudioContext, AAC or Opus via AudioEncoder, the muxers' second track, the dialog's note, Sound field and steps
@@ -721,6 +722,7 @@
 - image-editor-style-copy.md: Artifact Canvas copy and paste style (ML15): Ctrl+Alt+C/V and the menu's Copy style and Paste style, M.styleOf()/M.styleOnto(), the two families and the shared fields
 - image-editor-subject-brushes.md: The Artifact Canvas's Keep and Remove brushes on a selected subject (E28b, #6889): strokes as hard labels of a new cut, and the guided-filter soft edge of the layers made from it
 - image-editor-subject.md: The Artifact Canvas's Select subject (E28a, #6841): own GrabCut and Boykov-Kolmogorov max-flow in a worker, the start box, the subject op in doc.selection [decision: here]
+- image-editor-surface-looks-hunt.md: Bug hunt of the Artifact Canvas's surface looks (gradient, blend, texture, shadow, inner light, duotone, glass): the saved picture and frame against the canvas (#22782)
 - image-editor-svg-fonts.md: Words left in a drawing (an svg layer of the Artifact Canvas) are painted in the site's font (#18879): the face a word names, its file in the picture and on the stage
 - image-editor-svg-look.md: What an imported SVG keeps of its root on the Artifact Canvas (style, opacity, units, preserveAspectRatio), what Break apart passes to each part, and where the panel writes a part's colour
 - image-editor-svg-motion.md: Motion in a saved SVG (AN10): layer groups pgm-n, the numbers M.svgMotion() sends, the @keyframes style the server writes, reduced motion, what reopening keeps [decision: decisions-made-product-15.md]

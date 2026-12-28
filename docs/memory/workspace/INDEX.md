@@ -413,6 +413,7 @@
 - assistant-use-by-person.md: "Use by person" in Site Settings › Assistants and agents: who sees it, the periods, the one query and its index, the table, the switch saved at once, figures only [decision: decisions-made-schema-73.md]
 - assistant-use-hunt.md: Bug hunt of "Use by person" in Site Settings › Assistants and agents (2026-12-19): what was read, the four faults fixed, what was found sound, what was left for others
 - assistant-use-what-counts.md: What "Use by person" counts as a person's request and what it leaves out: proposals, wakes no person caused, an agent woken by the answer to its question (#21041)
+- assistant-video-still-canvas.md: make_video refuses a canvas that does not move: what counts as moving, and why the length of the scenes does not say it
 - assistant-walk-2026-12-26.md: A walk of ten turns with Pinegrap AI in the panel's Ask the assistant on the trial site (2026-12-26): what it did right, the faults seen, and which plan holds each
 - assistant-watch-looks-back-hunt.md: Bug hunt (2026-12-28, #22541) of "Watch my screen", a page read as a visitor and an assistant's look at what it made: mended, read clean, left
 - assistant-weekdays-told.md: The day of the week beside each date Pinegrap AI reads of events, bookings, plan items and tasks (ai_times.php), so that the model does not work it out; what applications keep, how a new kind is added
@@ -938,9 +939,10 @@
 - reader-other-time-zone-hunt.md: Which day is the site's and which the reader's in the Workspace, and the bug hunt of a colleague in another time zone than the site (2026-12-28, #22625): what was fixed, read clean and left
 - record-drag-from-file-manager.md: The File Manager's files and pages carry their record tag (<#file:N>, <#page:N>), drag into the Assistant column's field, and the right-click menu offers "Ask the assistant" (PP17b) [decision: decisions-made-product-428.md]
 - record-drag-from-panel-lists.md: A panel list's row (products, orders, contacts, pages, submitted forms) carries its record's tag, drags into the Assistant column's field; its row menu offers "Ask the assistant" (PP17) [decision: decisions-made-product-428.md]
-- record-drag-hunt.md: Bug hunt of a record dragged into a talk or a channel box and of "Ask the assistant" in the list rows' menus (#22626): what was fixed, what read clean, what was left [decision: decisions-made-product-428.md]
+- record-drag-hunt.md: Bug hunt of a record dragged into a talk or a channel box and of "Ask the assistant" in the list rows' menus (#22626): what was fixed, what read clean, what was left
 - record-drag-into-assistant-column.md: The panel's Assistant column as a drop place for a dragged Workspace record and the target of "Ask the assistant" on panel screens (PP16b)
 - record-drag-into-talk.md: A Workspace record dragged into a channel box or a talk's field puts its tag at the caret; data-pg-ref, the drag type, the drop state, "Ask the assistant" (PP16a #17303) [decision: decisions-made-product-428.md]
+- record-drag-several-picked.md: Several picked rows, files or messages dragged together put all their record tags in the writing box, at most 10 at a time (LIMIT in workspace_ref_drag.js), one notice for the rest (#22640) [decision: decisions-made-product-428.md]
 - record-drawer-first-opening.md: The Workspace button's drawer on record screens is read at its first opening (workspace_record_drawer.php): what the page keeps, rights asked, loading rows, Try again
 - record-name-inside-line.md: A long record name in a talk (tag, tag card, link button, proposal card) is cut at the line's end and never scrolls the talk sideways; whole in the title and on keyboard focus (#17620)
 - reply-box-channel.md: A channel reply's answered message drawn as a small box hooked to the reply (quoteBox() in workspace.js, .ws-msg-replyto), on the Decisions tab, the discussion panel and the guest page too [decision: here]
