@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(__DIR__ . '/workspace_flow_ready_hunt_test.php');
+require_once(__DIR__ . '/workspace_flow_quick_review_test.php');
 
 // A marketplace writes its orders without order.created: a customer who had
 // just bought there still got the second e-mail and the call.
@@ -51,4 +52,27 @@ function test_flow_ready_second_an_unanswered_question_is_told()
 
 	pg_assert_same(array('ask'), flow_ways_test_next($daily, 'job', 'question'));
 	pg_assert_contains('{{node.job.questions}}', flow_ways_test_boxes($daily)['ask']['config']['text']);
+}
+
+// A customer who never agreed to marketing gets no e-mail, and the person
+// who set the flow up read that they had been asked back.
+function test_flow_ready_second_only_a_sent_win_back_is_told()
+{
+	$steps = flow_ready_hunt_test_recipe('win_back')['steps'];
+
+	pg_assert_same(array('email', 'condition'), array_column($steps, 'kind'));
+	pg_assert_same(array('type' => 'value', 'ref' => '{{node.step1.sent}}', 'op' => 'eq', 'value' => '1'), $steps[1]['config']['rule']);
+	pg_assert_same(array('notify'), array_column($steps[1]['steps'], 'kind'));
+
+	$graph = flow_quick_review_test_graph('win_back');
+	$ids = array_column($graph['nodes'], 'id', 'kind');
+	$next = array();
+
+	foreach ($graph['edges'] as $edge) {
+		$next[$edge['from'] . ' ' . $edge['on']] = $edge['to'];
+	}
+
+	pg_assert_same('step1', $ids['email'], 'the condition reads the e-mail before it');
+	pg_assert_same($ids['notify'], $next[$ids['condition'] . ' yes'] ?? '');
+	pg_assert_false(isset($next[$ids['condition'] . ' no']), 'nobody is told of an e-mail that did not go out');
 }
