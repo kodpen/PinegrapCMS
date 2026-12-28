@@ -180,47 +180,56 @@ $vehicle_statuses = array(lang('In stock'), lang('Reserved'), lang('Sold'));
 // The sample vehicles: the records the Vehicles form starts with. The
 // lists, the vehicle page and the request forms read them; the home shows
 // the featured ones. Each names a make, body, fuel, condition, gearbox and
-// status of the lists above; 'price' and 'mileage' are the numbers the
-// lists sort on, 'price_label' the words the cards show. Model names are
+// status of the lists above, and its price per currency. Model names are
 // brand names and stay as they are in every language.
 $vehicles = array(
     'aster-city'   => array('make' => 'aster', 'model' => 'City 1.0', 'year' => 2026, 'condition' => 'new', 'body' => 'hatchback',
         'fuel' => 'petrol', 'gearbox' => 'manual', 'mileage' => 10, 'power' => 100, 'colour' => lang('Sea blue'), 'status' => 0,
-        'price' => 21900, 'price_label' => '$21,900', 'featured' => true,
+        'prices' => array('USD' => 21900, 'EUR' => 20900, 'GBP' => 18500, 'TRY' => 790000), 'featured' => true,
         'summary'     => lang('A light five-door for the city, with a full warranty and five years of free servicing.'),
         'description' => lang('The City is small outside and roomy inside: five doors, seats for four adults and a boot for the weekly shop. It parks itself, uses little fuel and comes with our five-year servicing plan.'),
         'features'    => array(lang('Five-year warranty'), lang('Parking camera and sensors'), lang('Phone mirroring on the touch screen'), lang('Lane keeping assist'))),
     'velo-volt'    => array('make' => 'velo', 'model' => 'Volt Long Range', 'year' => 2026, 'condition' => 'new', 'body' => 'suv',
         'fuel' => 'electric', 'gearbox' => 'automatic', 'mileage' => 5, 'power' => 300, 'colour' => lang('Pearl white'), 'status' => 0,
-        'price' => 41900, 'price_label' => '$41,900', 'featured' => true,
+        'prices' => array('USD' => 41900, 'EUR' => 39900, 'GBP' => 35500, 'TRY' => 1490000), 'featured' => true,
         'summary'     => lang('An electric family SUV with a range of 520 km and a charge from 10 to 80% in 28 minutes.'),
         'description' => lang('The Volt carries five people and their luggage on one charge from Izmir to Istanbul with a coffee stop. A home charger is fitted free with every new Volt sold this season.'),
         'features'    => array(lang('Range of 520 km'), lang('Fast charging in 28 minutes'), lang('Home charger fitted free'), lang('Heated seats front and back'))),
     'kestrel-gt'   => array('make' => 'kestrel', 'model' => 'GT Hybrid', 'year' => 2025, 'condition' => 'demo', 'body' => 'saloon',
         'fuel' => 'hybrid', 'gearbox' => 'automatic', 'mileage' => 3200, 'power' => 220, 'colour' => lang('Graphite grey'), 'status' => 0,
-        'price' => 36750, 'price_label' => '$36,750', 'featured' => true,
+        'prices' => array('USD' => 36750, 'EUR' => 34900, 'GBP' => 31200, 'TRY' => 1290000), 'featured' => true,
         'summary'     => lang('Our own test drive car, six months old, with the rest of the new car warranty.'),
         'description' => lang('This GT was our showroom test drive car: serviced by us, never smoked in and kept in the garage. It has every option of the top trim and costs less than a new one.'),
         'features'    => array(lang('Rest of the new car warranty'), lang('Leather seats and sunroof'), lang('Adaptive cruise control'), lang('Head-up display'))),
     'norda-tour'   => array('make' => 'norda', 'model' => 'Tour 2.0 TD', 'year' => 2022, 'condition' => 'used', 'body' => 'estate',
         'fuel' => 'diesel', 'gearbox' => 'automatic', 'mileage' => 48000, 'power' => 150, 'colour' => lang('Forest green'), 'status' => 0,
-        'price' => 24500, 'price_label' => '$24,500', 'featured' => false,
+        'prices' => array('USD' => 24500, 'EUR' => 23500, 'GBP' => 20800, 'TRY' => 865000), 'featured' => false,
         'summary'     => lang('A one-owner family estate with a full service history and a tow bar.'),
         'description' => lang('One owner from new, every service done on time and a boot of 640 litres. We checked it on 120 points, changed the tyres and give it a twelve-month warranty.'),
         'features'    => array(lang('One owner, full service history'), lang('Tow bar'), lang('New tyres'), lang('Twelve-month warranty'))),
     'norda-trail'  => array('make' => 'norda', 'model' => 'Trail AWD', 'year' => 2021, 'condition' => 'used', 'body' => 'suv',
         'fuel' => 'hybrid', 'gearbox' => 'automatic', 'mileage' => 72500, 'power' => 180, 'colour' => lang('Sand beige'), 'status' => 1,
-        'price' => 22400, 'price_label' => '$22,400', 'featured' => false,
+        'prices' => array('USD' => 22400, 'EUR' => 21400, 'GBP' => 18900, 'TRY' => 795000), 'featured' => false,
         'summary'     => lang('A four-wheel-drive hybrid SUV, checked on 120 points, with seven seats.'),
         'description' => lang('Seven seats, four-wheel drive and the economy of a hybrid. The battery was tested at 94% of its first capacity, and the car comes with a twelve-month warranty.'),
         'features'    => array(lang('Seven seats'), lang('Four-wheel drive'), lang('Battery tested at 94%'), lang('Twelve-month warranty'))),
     'aster-cargo'  => array('make' => 'aster', 'model' => 'Cargo L2', 'year' => 2023, 'condition' => 'used', 'body' => 'van',
         'fuel' => 'diesel', 'gearbox' => 'manual', 'mileage' => 61000, 'power' => 110, 'colour' => lang('White'), 'status' => 0,
-        'price' => 27900, 'price_label' => '$27,900', 'featured' => false,
+        'prices' => array('USD' => 27900, 'EUR' => 26500, 'GBP' => 23700, 'TRY' => 985000), 'featured' => false,
         'summary'     => lang('A long-wheelbase van with shelving in the back, ready for work.'),
         'description' => lang('A tidy work van with a load floor of 3.2 m, shelving and a roof rack. Serviced every 20,000 km and sold with a six-month warranty.'),
         'features'    => array(lang('Shelving and roof rack'), lang('Load length of 3.2 m'), lang('Three seats in front'), lang('Six-month warranty'))),
 );
+// 'price' is the number the lists sort on, 'price_label' the words the cards
+// show: the figure of the site's base currency, the dollar's for a currency
+// without its own, in whole units with the currency's sign.
+$base_currency = defined('BASE_CURRENCY_CODE') ? strtoupper((string)BASE_CURRENCY_CODE) : 'USD';
+foreach ($vehicles as $key => $v) {
+    $price = isset($v['prices'][$base_currency]) ? $v['prices'][$base_currency] : $v['prices']['USD'];
+    $vehicles[$key]['price']       = $price;
+    $vehicles[$key]['price_label'] = pg_money_placed(pg_format_number($price, 0),
+        html_entity_decode(defined('BASE_CURRENCY_SYMBOL') ? (string)BASE_CURRENCY_SYMBOL : '$', ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+}
 // A vehicle's title as the lists and the request forms name it.
 $vehicle_title = function ($key) use ($vehicles, $makes) {
     $v = $vehicles[$key];
