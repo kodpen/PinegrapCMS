@@ -518,7 +518,7 @@ function ws_talk_video_tool($tool)
     $limits = ws_talk_video_limits();
 
     return $tool('make_video', 'Make an MP4 or WebM video of a canvas the person may open: every scene played once with its animation, transitions and sounds, as the Artifact Canvas saves a video. It is drawn in the background, by the server where it can, else by an open panel tab of the person; the work list shows how far it is. At most ' . $limits['frames'] . ' frames: up to 15 seconds at 30 frames a second, longer ones with fewer frames, never over ' . floor($limits['frames'] / WS_TALK_VIDEO_FPS_MIN) . ' seconds. Answer in one short sentence that the video is being drawn.', array(
-        'file'   => array('type' => 'integer', 'description' => 'The canvas\'s file id.'),
+        'file'   => array('type' => 'integer', 'description' => 'The canvas\'s file id: file in the answer of draw_canvas, read_canvas or edit_canvas, never a message\'s number.'),
         'format' => array('type' => 'string', 'enum' => array('mp4', 'webm'), 'description' => 'mp4 when left out.'),
         'name'   => array('type' => 'string', 'description' => 'The video\'s file name, without its extension.'),
     ), array('file'));
@@ -562,7 +562,7 @@ function ws_talk_video_make($asker, $row, $args)
 
     if (!is_array($user) || !$file || pg_folder_binned((int) $file['folder']) || !pg_folder_view_access((int) $file['folder'], $person)
         || pg_file_refused((int) $file['id'], $asker) || !ws_ai_made_from_open($asker, $row, (int) $file['id'])) {
-        return array('error' => 'file is not a canvas the person may open. Nothing was made.');
+        return array('error' => 'file is not a canvas the person may open. A message\'s number is no file: read_canvas tells the file of the canvas in a message. Nothing was made.');
     }
 
     if (($window === 'talk') && ws_talk_picture_refusal((int) $user['role'], ((int) $user['role'] !== 3) || no_acl_check((int) $user['id'])) !== '') {

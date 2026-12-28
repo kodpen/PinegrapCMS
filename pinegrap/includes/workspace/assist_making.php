@@ -1176,7 +1176,7 @@ function ws_assist_making_read($config, $actor, $args)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_times.php');
     $read = ws_ai_times_versions(ws_canvas_ai_read(array('id' => 0, 'file_id' => $target['file_id']), $target['doc']));
-    unset($read['message_id']);
+    unset($read['message_id'], $read['file']);
 
     return array('made' => (string) $target['one']['id']) + $read;
 }
