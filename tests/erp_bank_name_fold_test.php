@@ -95,6 +95,12 @@ function test_erp_bank_line_names_whole_words()
 		array(true, 'ISIK ELEKTRIK AS', 'Işık Elektrik A.Ş.', 'letters without their stops'),
 		array(true, 'ISIK ELEKTRIK A.S', 'Işık Elektrik AŞ', 'and with one of them'),
 		array(false, 'ISIK ELEKTRIK ASANSOR', 'Işık Elektrik A.Ş.', 'the start of another word'),
+		array(false, 'EFT DAIRE 49 ARALIK AIDATI', 'Daire 4', 'the start of a longer number'),
+		array(true, 'EFT DAIRE 4 ARALIK 2026', 'Daire 4', 'its own number'),
+		array(true, 'DAIRE 4-ARALIK', 'Daire 4', 'a mark after its number'),
+		array(true, 'DAIRE 4B AIDAT', 'Daire 4', 'a letter after its number'),
+		array(false, 'EFT 1212 EYLUL APARTMANI', '12 Eylül Apartmanı', 'the end of a longer number'),
+		array(true, 'EFT 12 EYLUL APARTMANI', '12 Eylül Apartmanı', 'its own number first'),
 		array(true, 'EFT YILMAZ INSAAT TIC', 'Yılmaz İnşaat', 'the line is cut after it'),
 		array(false, 'EFT YILMAZ INSAAT TIC', 'Yılmaz İnşaat Ticaret', 'a name cut at the end of the line'),
 	);

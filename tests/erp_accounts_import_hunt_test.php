@@ -93,6 +93,46 @@ function test_erp_import_file_duplicate_by_any_key()
 	pg_assert_same(0, erp_import_file_duplicate($row('', 'c@c.com', 'C'), 8, $seen), 'a name with an e-mail is keyed by the e-mail');
 }
 
+function test_erp_import_two_flats_of_one_owner()
+{
+	$seen = array();
+	$row = function ($tax, $email, $title) {
+		return array('tax_number' => $tax, 'email' => $email, 'title' => $title);
+	};
+
+	pg_assert_same(0, erp_import_file_duplicate($row('', 'a@a.com', 'Daire 1'), 2, $seen), 'the first flat');
+	pg_assert_same(0, erp_import_file_duplicate($row('', 'a@a.com', 'Daire 2'), 3, $seen), 'another name on the same address is another account');
+	pg_assert_same(3, erp_import_file_duplicate($row('', 'a@a.com', 'daire 2 '), 4, $seen), 'the same name on it is that row');
+	pg_assert_same(2, erp_import_file_duplicate($row('', 'a@a.com', ''), 5, $seen), 'a row without a name says nothing else');
+}
+
+function test_erp_import_email_pick_reads_the_name()
+{
+	$flats = array(
+		array('id' => 1, 'title' => 'Daire 1', 'tax_number' => ''),
+		array('id' => 2, 'title' => 'Daire 2', 'tax_number' => ''),
+	);
+
+	pg_assert_same(2, erp_import_email_pick($flats, '', 'daire 2', false), 'the account of the row\'s name');
+	pg_assert_same(0, erp_import_email_pick($flats, '', 'Daire 3', false), 'neither of two is written over');
+	pg_assert_same(1, erp_import_email_pick(array($flats[0]), '', 'Daire 1A', false), 'the one account of the address may be renamed');
+	pg_assert_same(0, erp_import_email_pick(array($flats[0]), '', 'Daire 2', true), 'not when the file names another account on the address');
+	pg_assert_same(1, erp_import_email_pick(array($flats[0]), '', 'Daire 1', true), 'the row of its name still finds it');
+	pg_assert_same(0, erp_import_email_pick(array(array('id' => 5, 'title' => 'A', 'tax_number' => '1234567890')), '9876543210', 'A', false), 'another number is another taxpayer');
+}
+
+function test_erp_import_shared_emails()
+{
+	$row = function ($tax, $email, $title) {
+		return array('tax_number' => $tax, 'email' => $email, 'title' => $title);
+	};
+
+	pg_assert_same(array('a@a.com' => true), erp_import_shared_emails(array(
+		$row('', 'a@a.com', 'Daire 1'), $row('', 'b@b.com', 'Daire 3'), $row('', 'a@a.com', 'Daire 2'), $row('', 'b@b.com', 'DAIRE 3'),
+		$row('1234567890', 'c@c.com', 'C'), $row('', 'c@c.com', 'C2'), $row('', '', 'X'), $row('', '', 'Y'),
+	)));
+}
+
 function test_erp_import_headings_turkish_title_and_tax_id()
 {
 	$all = array();
