@@ -134,6 +134,15 @@ function ws_keeper_held_apply($now)
     }));
     $written = 0;
 
+    // Not while the software is replaced: they stay held for a later tick.
+    if ($due) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_guards.php');
+
+        if (ws_keeper_updating($now)) {
+            return 0;
+        }
+    }
+
     foreach (array_slice($due, 0, WS_KEEPER_HELD_BATCH) as $id) {
         $mine = false;
         $taken = ws_keeper_held_change(function ($held) use ($id, &$mine) {

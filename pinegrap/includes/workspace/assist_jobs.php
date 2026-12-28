@@ -238,6 +238,8 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
     }
 
     $facts['person'] = $facts['person'] && !in_array($allowed, array('propose', 'apply'), true);
+    // Nor what it leaves alone whatever is named (site_keeper_guards.php).
+    $facts['never'] = $facts['never'] || ($keeper && $change && (ws_keeper_leaves_alone(ws_keeper_job_duty($job), $type, $action, $id, array_map('strval', (array) $fields), $area) !== ''));
 
     // A job that knows words from outside publishes nothing by itself, the
     // Site keeper's included.
@@ -2679,8 +2681,11 @@ function ws_assist_answered($row, $text, $logged = 0)
         array((int) $row['message_id'], mb_substr((string) preg_replace('/^<@user:[0-9]+>\s*/', '', (string) $text), 0, WS_ASSIST_ANSWER_MAX), time(), (int) $job['id']));
 
     $actor = ws_ai_viewer((int) $job['actor_id']);
+    $told = ((int) $logged > 0);
 
     foreach ((array) db_items("SELECT * FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND request_id = '" . (int) $row['id'] . "' AND id > '" . (int) $logged . "' ORDER BY id") as $change) {
+        // Decided after the answer was written (assist_tools_api.php).
+        $told = false;
         // A translation is an item of its page or record.
         $item_type = ws_assist_item_type((string) $change['record_type']);
         $ref = $actor ? ws_assist_record_ref($actor, $item_type, (int) $change['record_id']) : null;
@@ -2702,7 +2707,7 @@ function ws_assist_answered($row, $text, $logged = 0)
 
     // The job's sentence says what became of its changes (assist_words.php).
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_words.php');
-    ws_assist_words_kept($row, (string) preg_replace('/^<@user:[0-9]+>\s*/', '', (string) $text), (bool) $logged);
+    ws_assist_words_kept($row, (string) preg_replace('/^<@user:[0-9]+>\s*/', '', (string) $text), $told);
 
     if ($second) {
         ws_assist_second_ask(ws_assist_job((int) $job['id']), $row);

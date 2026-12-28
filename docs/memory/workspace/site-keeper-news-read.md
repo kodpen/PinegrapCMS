@@ -19,12 +19,17 @@ description: Site keeper, how the duty that follows sources reads one: a call wi
 - The run keeps the mark of words from outside all the same (`job-outside-words-mark.md`).
 
 ## What if the reading call fails?
-- The address goes into `news_unread` of the job's config; its news comes again at the next wake, the other sources' does not. A run by an application agent has no such call and reads nothing.
+- The address goes into `news_unread` of the job's config; its news comes again at the next wake, the other sources' does not. An application agent has no such call.
 - Its tokens count on the run's request, so on the keeper's share.
+
+## Which articles of a feed may a run open?
+- Architect (2026-12-28), for this duty alone: one the listed feed itself names, by the site's own last reading of it, on the feed's host and port (http listed may be read over https), no climbing path. `ws_keeper_news_named_by($duty, $url)` answers with the feed; its marks (`named`) are renewed at each reading of the feed.
+- A redirect of it is followed anywhere on that host and port, never down to http; it counts as read under the address the feed names, and where it led gives no right. Other jobs keep "the listed address or under it".
+- A feed whose articles all lie on a host that is not listed: the duty's row names that host, to be listed (`away`).
 
 ## How is a matter not told twice?
 - A run that wrote of an entry and then failed: the entry's address stands in the article (`ws_keeper_news_told()`), so that entry is seen and the others come again.
-- `source: list` gives the run the titles its duty wrote or proposed in seven days ("written"). This and the site's own check for a second article are what holds for a page, whose matters share one address.
+- `source: list` gives the run the titles its duty wrote or proposed in seven days ("written"). For a page, whose matters share one address, this and the check for a second article are all that holds.
 
 ## What was tried?
 - Sandbox, stand-in provider (confirmed 1, 2026-12-28): the reader was sent no tool and the writer no source text; an invented fact was dropped; a matter new in two sources gave one proposal with both addresses under "Sources"; the wake after it made no call. For "Write a blog post" with a reader that took a planted order for a fact and a writer that obeyed it: four acts tried, four refused, no record changed. Not tried: a real provider's quotes.

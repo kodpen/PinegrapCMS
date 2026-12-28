@@ -426,6 +426,7 @@ function ws_keeper_report_codes()
             'model_stopped'   => lang('The version of its assistant must not work unattended for now, so no duty starts'),
             'duty_paused'     => lang('A duty failed three times in a row and is paused; the other duties go on'),
             'duty_failed'     => lang('The duty could not finish'),
+            'tool_changed'    => lang('An update changed what a duty works with, so it is paused until you look at it; the other duties go on'),
             'article_live'    => lang('Published by itself. Undo on its card takes it back and pauses the duty'),
             'article_back'    => lang('Published by itself and taken back, as it was broken for a visitor. The duty is paused'),
             'article_left'    => lang('Published by itself; something on it is broken for a visitor'),
@@ -456,7 +457,7 @@ function ws_keeper_report_codes()
  */
 function ws_keeper_report_own()
 {
-    return array('share_spent', 'allowance_unread', 'allowance_spent', 'licence_ended', 'assistant_unfit', 'model_stopped', 'duty_paused', 'duty_failed', 'article_live', 'article_back', 'article_left');
+    return array('share_spent', 'allowance_unread', 'allowance_spent', 'licence_ended', 'assistant_unfit', 'model_stopped', 'duty_paused', 'duty_failed', 'tool_changed', 'article_live', 'article_back', 'article_left');
 }
 
 /**

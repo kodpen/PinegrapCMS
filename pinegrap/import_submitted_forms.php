@@ -380,6 +380,10 @@ if (!$_POST && isset($record_import['main'])) {
             // Asked once a file: scoring a row takes several queries.
             $is_quiz = ((int) db_value("SELECT quiz FROM custom_form_pages WHERE page_id = '" . (int) $custom_form_page_id . "'") === 1);
 
+            // Who wrote the words of a list is not known.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_app_saves.php');
+            pg_form_import_kept($custom_form_page_id, $run['head']['run'], time());
+
             // loop through all rows of data in CSV file
             while ($entry = pg_list_run_next($run)) {
                 $line = $entry['line'];

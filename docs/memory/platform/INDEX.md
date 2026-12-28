@@ -574,6 +574,7 @@
 - page-delete-names-flows.md: The question before a page is binned or deleted names the live flows that mail it (#21133): Edit Page, Pages list, File Manager, Empty Recycle Bin, the Site API's dry_run; which flows
 - page-file-cache.md: Pinegrap's own page cache on disk (PR #1402): router serving, the key, when a page is stored, stale copies, the sweep, what a hit skips
 - page-number-in-request.md: A script given a page's number names the page only to a visitor who may open it, else one "not found" (404): pg_page_for_visitor(), which root scripts ask it, which read a number otherwise [decision: here]
+- page-pdf-pictures.md: The PDF of a page (?pdf=true, wkhtmltopdf) draws only pictures its reader may open: which picture is read from the disk, by which check, and what stays a web address
 - page-rename-follow.md: What takes a renamed page's new name (pg_page_rename_follow()): widget settings by page name, promoted search results, Cookie Policy Address, Canonical Address; what does not
 - page-rename-redirect.md: A renamed page's old address as a 301 short link to the page (2026.11.0): where it is offered, what is skipped, why a redirect of the page's own gives its name back [decision: decisions-made-product-299.md]
 - panel-picture-change-stamp.md: A panel picture drawn by a file's own address carries its change stamp (?v=, pg_file_stamped_address()), so a picture saved again under its name shows at once (#8913) [decision: decisions-made-product-46.md]
@@ -615,7 +616,7 @@
 - proxy-https-trust.md: HTTPS behind a proxy: pg_forwarded_https() parses the headers, pg_https_peer_trusted() says whose word counts (Trusted Proxies, Cloudflare, the constant); who asks which. [decision: decisions-made-product-19.md]
 - queue-attempt-counted-in-claim.md: A queue of the general job that sends to the outside counts the attempt in its claim, before the send, so a row whose outcome cannot be written stops at the limit; how each queue gives such a row up
 - record-breadcrumb-list-step.md: The middle step of a record's BreadcrumbList JSON-LD (pg_record_list_page()): the list that shows the record, its own section first (#19353), how one is picked, when there is none
-- record-live-time.md: A post whose planned minute passes without a save: the general job's look at date fields compared with now, which makes kept pages and sitemap.xml old and sends the Fediverse sweep
+- record-live-time.md: A post whose planned minute passes without a save: the general job's look at date fields compared with now, which makes kept pages and sitemap.xml old and sends the Fediverse sweep [decision: decisions-made-product-433.md]
 - record-page-schema-type.md: A custom form chooses the schema.org type of its record pages (BlogPosting, Article, NewsArticle, ItemPage, none) and their author; what each writes, where each is stored, read and set.
 - record-rename-address.md: A renamed record (post, category) keeps its old pretty address: form_old_address (11.0.279), the 301 from /<page>/<old name>, ?category=<old name>, live names first, 20 a record (#11439) [decision: decisions-made-schema-52.md]
 - record-without-address-name.md: A record whose title gives no address name (Arabic, Hebrew, Chinese, emoji) on a form with pretty URLs: never "already in use", opened by its reference code (#19061)

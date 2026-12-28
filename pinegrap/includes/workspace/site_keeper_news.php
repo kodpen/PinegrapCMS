@@ -33,6 +33,9 @@ define('WS_KEEPER_NEWS_MARKS', 400);
 define('WS_KEEPER_NEWS_LOOKED', 300);
 define('WS_KEEPER_NEWS_MARK', 6);
 
+/** The length of the mark of an address a feed names: it opens a read, so it is longer than one that only tells news. */
+define('WS_KEEPER_NEWS_NAMED', 12);
+
 /** An entry this much older than the look before is no news: it slid back into its feed. */
 define('WS_KEEPER_NEWS_OLD', 2 * 86400);
 
@@ -58,6 +61,149 @@ function ws_keeper_news_mark($text)
 function ws_keeper_news_entry_mark($entry)
 {
     return ws_keeper_news_mark((($entry['url'] !== '') ? $entry['url'] : $entry['id']) . ' ' . $entry['at']);
+}
+
+/**
+ * What a feed's own entries say of their addresses: the marks of those on
+ * the feed's host, which a run may open, and the host they lie on where none
+ * can be opened. Pure.
+ *
+ * @param string   $text ws_assist_outside_fetch()
+ * @param string   $feed the listed address of the feed
+ * @param string[] $urls every listed address
+ * @return array named (string[]), away ('' or a host)
+ */
+function ws_keeper_news_names($text, $feed, $urls)
+{
+    $named = array();
+    $hosts = array();
+    $opens = false;
+
+    foreach ((array) ws_keeper_feed_entries($text) as $entry) {
+        if (ws_keeper_news_on_host($entry['url'], $feed)) {
+            $named[ws_keeper_news_address_mark($entry['url'])] = 1;
+        } elseif ($entry['url'] !== '') {
+            $hosts[] = (string) parse_url($entry['url'], PHP_URL_HOST);
+        }
+
+        $opens = $opens || (ws_assist_outside_address_match($entry['url'], $urls) !== '');
+    }
+
+    return array('named' => array_map('strval', array_keys($named)), 'away' => ($named || $opens || !$hosts) ? '' : $hosts[0]);
+}
+
+/**
+ * Does an address stand on a feed's host and port, read by its scheme or a
+ * safer one, with a path that does not climb? Pure.
+ *
+ * @param string $url
+ * @param string $feed
+ * @return bool
+ */
+function ws_keeper_news_on_host($url, $feed)
+{
+    return ws_assist_outside_address_match($url, array(ws_keeper_news_host_root($feed))) !== '';
+}
+
+/**
+ * What a read of an article a feed names may ask, its redirects too: its own
+ * host and port alone, and no http once an https was asked.
+ *
+ * @param string $url the article
+ * @return callable given an address, whether it may be asked
+ */
+function ws_keeper_news_may($url)
+{
+    $safe = false;
+    $url = ws_assist_outside_address($url);
+
+    return function ($address) use ($url, &$safe) {
+        $https = strpos((string) $address, 'https://') === 0;
+
+        if (($safe && !$https) || !ws_keeper_news_on_host($address, $url)) {
+            return false;
+        }
+
+        $safe = $safe || $https;
+
+        return true;
+    };
+}
+
+/**
+ * An address's scheme, host and port, with nothing after them. Pure.
+ *
+ * @param string $url ws_assist_outside_address()
+ * @return string
+ */
+function ws_keeper_news_host_root($url)
+{
+    return preg_match('#^https?://[^/?]+#', (string) $url, $root) ? $root[0] . '/' : '';
+}
+
+/**
+ * The mark of an address a feed names. Pure.
+ *
+ * @param string $url
+ * @return string
+ */
+function ws_keeper_news_address_mark($url)
+{
+    return substr(strtr(base64_encode(md5(ws_assist_outside_address($url), true)), '+/', '-_'), 0, WS_KEEPER_NEWS_NAMED);
+}
+
+/**
+ * Was this address named by a listed feed? By the site's own last reading of the feed, never by a model's word.
+ *
+ * @param array|null $duty ws_keeper_duty()
+ * @param string     $url
+ * @return string the feed as it is listed, '' for none
+ */
+function ws_keeper_news_named_by($duty, $url)
+{
+    $url = ws_assist_outside_address($url);
+
+    if (!is_array($duty) || (($duty['ready'] ?? '') !== WS_KEEPER_NEWS) || ($url === '')) {
+        return '';
+    }
+
+    $sources = ws_keeper_news_kept(pg_config_text(WS_KEEPER_NEWS_ROW . $duty['key']))['sources'];
+    // One the feed names as http may be read over https, never the other way round.
+    $marks = array(ws_keeper_news_address_mark($url));
+
+    if (strpos($url, 'https://') === 0) {
+        $marks[] = ws_keeper_news_address_mark('http://' . substr($url, 8));
+    }
+
+    foreach ($duty['web'] as $feed) {
+        if (array_intersect($marks, $sources[$feed]['named'] ?? array()) && ws_keeper_news_on_host($url, $feed)) {
+            return $feed;
+        }
+    }
+
+    return '';
+}
+
+/**
+ * Keeps what a feed names after a run read it.
+ *
+ * @param array  $duty ws_keeper_duty()
+ * @param string $feed the listed address
+ * @param string $text
+ */
+function ws_keeper_news_names_keep($duty, $feed, $text)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allowance.php');
+    $name = WS_KEEPER_NEWS_ROW . $duty['key'];
+    $stored = ws_keeper_text_now($name);
+    $kept = ws_keeper_news_kept($stored);
+    $names = ws_keeper_news_names($text, $feed, $duty['web']);
+
+    if (isset($kept['sources'][$feed]) && ($names['named'] !== $kept['sources'][$feed]['named'])) {
+        $kept['sources'][$feed] = array_merge($kept['sources'][$feed], $names);
+        pg_config_text_claim($name, $stored, ws_keeper_news_pack($kept));
+        ws_keeper_text_now($name);
+    }
 }
 
 /**
@@ -121,7 +267,7 @@ function ws_keeper_news_marks($text, $since)
  * @param string $stored
  * @return array first, looked, found, began (unix; the look that started a run, 0 for none), sources (address =>
  *               at, known (it was read once), bad (why it could not be read), marks, wait: marks
- *               that wait for the run's end)
+ *               that wait for the run's end; named and away: ws_keeper_news_names())
  */
 function ws_keeper_news_kept($stored)
 {
@@ -133,7 +279,8 @@ function ws_keeper_news_kept($stored)
     };
 
     foreach (is_array($set['sources'] ?? null) ? $set['sources'] : array() as $url => $one) {
-        $out['sources'][(string) $url] = array('at' => (int) ($one['at'] ?? 0), 'known' => !empty($one['known']), 'bad' => (string) ($one['bad'] ?? ''), 'marks' => $split($one['marks'] ?? ''), 'wait' => $split($one['wait'] ?? ''));
+        $out['sources'][(string) $url] = array('at' => (int) ($one['at'] ?? 0), 'known' => !empty($one['known']), 'bad' => (string) ($one['bad'] ?? ''), 'marks' => $split($one['marks'] ?? ''), 'wait' => $split($one['wait'] ?? ''),
+            'named' => (is_string($one['named'] ?? null) && ($one['named'] !== '')) ? str_split($one['named'], WS_KEEPER_NEWS_NAMED) : array(), 'away' => (string) ($one['away'] ?? ''));
     }
 
     return $out;
@@ -150,6 +297,7 @@ function ws_keeper_news_pack($kept)
     foreach ($kept['sources'] as $url => $one) {
         $kept['sources'][$url]['marks'] = implode('', $one['marks']);
         $kept['sources'][$url]['wait'] = implode('', $one['wait']);
+        $kept['sources'][$url]['named'] = implode('', $one['named']);
     }
 
     return (string) json_encode($kept, JSON_UNESCAPED_SLASHES);
@@ -182,7 +330,7 @@ function ws_keeper_news_look($kept, $urls, $before, $now, $read, $spent, $unread
     $sources = array();
 
     foreach ($urls as $url) {
-        $one = $kept['sources'][$url] ?? array('at' => 0, 'known' => false, 'bad' => '', 'marks' => array(), 'wait' => array());
+        $one = $kept['sources'][$url] ?? array('at' => 0, 'known' => false, 'bad' => '', 'marks' => array(), 'wait' => array(), 'named' => array(), 'away' => '');
         $one['marks'] = (($before === 'well') && !in_array($url, $unread, true)) ? ws_keeper_news_joined($one['wait'], $one['marks']) : $one['marks'];
         $one['wait'] = array();
         $sources[$url] = $one;
@@ -207,6 +355,10 @@ function ws_keeper_news_look($kept, $urls, $before, $now, $read, $spent, $unread
         $one['marks'] = $told ? ws_keeper_news_joined(ws_keeper_news_told_marks($answer['ok'] ? $answer['text'] : '', $told), $one['marks']) : $one['marks'];
         $one['at'] = (int) $now;
         $one['bad'] = $answer['ok'] ? ((empty($marks) && (ws_keeper_feed_entries($answer['text']) === null)) ? 'empty' : '') : (string) $answer['refused'];
+
+        if ($answer['ok']) {
+            $one = array_merge($one, ws_keeper_news_names($answer['text'], $url, $urls));
+        }
 
         if ($answer['ok'] && !$one['known']) {
             $one['marks'] = $marks;
@@ -440,6 +592,8 @@ function ws_keeper_news_said($kept, $urls, $now)
 
         if ($bad !== '') {
             $lines[] = lang(array('string' => 'Could not be read: {var:1} ({var:2})', 'vars' => array(ws_assist_outside_address_label($url), $why[$bad] ?? lang('may not be read'))));
+        } elseif ((string) ($kept['sources'][$url]['away'] ?? '') !== '') {
+            $lines[] = lang(array('string' => '{var:1}: its articles lie on {var:2}. List that address too, and they are read.', 'vars' => array(ws_assist_outside_address_label($url), $kept['sources'][$url]['away'])));
         }
     }
 

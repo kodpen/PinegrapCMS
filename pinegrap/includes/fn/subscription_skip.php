@@ -7,8 +7,8 @@
  * is written. No order is made and nothing is charged for the period left
  * out. While the day left out is still ahead the skip can be taken back: the
  * charge returns to that day and the event 'skip_taken_back' is written. My
- * Account and the Subscriptions screen reach both through
- * pg_subscription_store_move() (subscriptions_account.php).
+ * Account, the Subscriptions screen, the API and the assistant's changes reach
+ * both through pg_subscription_store_move() (subscriptions_account.php).
  *
  * The rules read facts beside the row, pg_subscription_skip_facts_sql(): its
  * first order's line, its latest charge or skip, and whether a charge was
@@ -316,7 +316,7 @@ function pg_subscription_skip_detail_parts($kind, $detail)
  * @param array    $row    the row the skip was asked for
  * @param string   $detail who skips it, for the history
  * @param array    $io     read; move (writes the new date while the row still
- *                         holds the one read); event
+ *                         holds the one read); event; announce
  * @param int|null $now    null is the current time
  * @return bool false when nothing was written
  */
@@ -334,7 +334,7 @@ function pg_subscription_skip($row, $detail, array $io, $now = null)
         return false;
     }
 
-    $io['event']((int) $fresh['id'], 'skipped', pg_subscription_skip_detail(pg_subscription_skip_shown_day($fresh, 'skip'), (string) $detail));
+    pg_subscription_skip_tell((int) $fresh['id'], 'skipped', pg_subscription_skip_shown_day($fresh, 'skip'), $detail, $io);
 
     return true;
 }
@@ -345,7 +345,7 @@ function pg_subscription_skip($row, $detail, array $io, $now = null)
  *
  * @param array    $row
  * @param string   $detail who takes it back, for the history
- * @param array    $io     read, move and event
+ * @param array    $io     read, move, event and announce
  * @param int|null $now    null is the current time
  * @return bool false when nothing was written
  */
@@ -364,9 +364,26 @@ function pg_subscription_skip_take_back($row, $detail, array $io, $now = null)
         return false;
     }
 
-    $io['event']((int) $fresh['id'], 'skip_taken_back', pg_subscription_skip_detail(pg_subscription_skip_left_out($fresh), (string) $detail));
+    pg_subscription_skip_tell((int) $fresh['id'], 'skip_taken_back', pg_subscription_skip_left_out($fresh), $detail, $io);
 
     return true;
+}
+
+/**
+ * Writes the event of a skip or of a skip taken back and, once it is written,
+ * announces it to the webhooks and the flows. No mail goes with either.
+ *
+ * @param int    $id
+ * @param string $kind   skipped or skip_taken_back
+ * @param string $day    Y-m-d, the day left out
+ * @param string $detail who made the move
+ * @param array  $io     event and announce
+ */
+function pg_subscription_skip_tell($id, $kind, $day, $detail, array $io)
+{
+    if ((int) $io['event']($id, $kind, pg_subscription_skip_detail($day, (string) $detail)) > 0) {
+        call_user_func($io['announce'], $id, $kind, 'active', 'active', 0, array('skipped_date' => $day));
+    }
 }
 
 /**

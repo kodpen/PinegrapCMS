@@ -346,6 +346,13 @@ function ws_keeper_made_already($job, $change)
  */
 function ws_keeper_held_more($job, $change, $duty, $now, $last)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_guards.php');
+
+    // Made or sent by this duty before: it waits for a person.
+    if (ws_keeper_did_before($job, $change, $now)) {
+        return 'repeated';
+    }
+
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_restore.php');
 
     if (ws_keeper_restore_waits($job, $change)) {
@@ -399,7 +406,7 @@ function ws_keeper_publish_after_words($job, $change)
  * @param array $change ws_ai_changes row
  * @param int   $now
  * @param bool  $last   right before the write, the change taken already
- * @return string '' | proposes (the duty only proposes this) | stopped | assistant | trial | permission | address | words | open | made | unread | changed | broken | replaced | own | embed | links | twin | day | mailed | second_waits | unchecked | second | quiet (ws_keeper_held_why())
+ * @return string '' | proposes (the duty only proposes this) | stopped | assistant | trial | permission | address | words | open | made | unread | changed | broken | repeated | replaced | own | embed | links | twin | day | mailed | second_waits | unchecked | second | quiet (ws_keeper_held_why())
  */
 function ws_keeper_apply_why($job, $change, $now, $last = false)
 {
@@ -439,11 +446,11 @@ function ws_keeper_apply_why($job, $change, $now, $last = false)
     $types = ws_change_types();
     $outside = ws_outside_words_read($kept);
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_look_after.php');
-
     if (ws_keeper_after_web_unheard($duty, $kept, $change, $outside)) {
         return 'address';
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_look_after.php');
 
     // Mending what it has just published is a part of that publication.
     if (!ws_keeper_look_mend_is(ws_keeper_look_mending(json_decode((string) $kept['config'], true) ?: array()), $change)
@@ -517,6 +524,7 @@ function ws_keeper_why_said($why)
         'unchecked'  => lang('No other assistant on this site can check it, so it waits for a person.'),
         'quiet'      => lang('The quiet hours hold it; it is written when they end.'),
         'made'       => lang('Another run of the Site keeper has just made the same record.'),
+        'repeated'   => lang('This duty did the same before.'),
     );
 
     return $said[(string) $why] ?? '';

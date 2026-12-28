@@ -193,7 +193,7 @@ function test_api_customer_subscriptions_routes()
 	pg_assert_same('GET', $routes['customers.subscriptions']['method'], 'the read');
 	pg_assert_same('customers:read', $routes['customers.subscriptions']['scope'], 'read scope');
 
-	foreach (array('pause', 'resume', 'cancel') as $action) {
+	foreach (array('pause', 'resume', 'skip', 'unskip', 'cancel') as $action) {
 		$route = $routes['customers.subscriptions.' . $action];
 		pg_assert_same('POST', $route['method'], $action);
 		pg_assert_same('/customers/{id}/subscriptions/{subscription_id}/' . $action, $route['path'], $action . ' path');
@@ -207,7 +207,7 @@ function test_api_customer_subscriptions_routes()
 	pg_assert_contains('pg_subscription_operator_refusal(', api_customer_subscriptions_test_source('api_customer_subscription_move_check'), 'the status rules');
 	pg_assert_contains('pg_subscription_store_move(', api_customer_subscriptions_test_source('api_customer_subscription_move'), 'shared move');
 
-	foreach (array('pause', 'resume', 'cancel') as $action) {
+	foreach (array('pause', 'resume', 'skip', 'unskip', 'cancel') as $action) {
 		$source = api_customer_subscriptions_test_source('api_customers_subscriptions_' . $action);
 		$check = strpos($source, 'api_customer_subscription_move_check(');
 		$stop = strpos($source, 'api_dry_run_stop(');
@@ -227,12 +227,14 @@ function test_subscription_webhook_event_names()
 	pg_assert_same('subscription.paused', pg_subscription_webhook_event('status_paused', 'active', 'paused'), 'paused');
 	pg_assert_same('subscription.resumed', pg_subscription_webhook_event('status_active', 'paused', 'active'), 'resumed');
 	pg_assert_same('subscription.cancelled', pg_subscription_webhook_event('status_cancelled', 'active', 'cancelled'), 'cancelled');
+	pg_assert_same('subscription.skipped', pg_subscription_webhook_event('skipped', 'active', 'active'), 'skipped');
+	pg_assert_same('subscription.skip_taken_back', pg_subscription_webhook_event('skip_taken_back', 'active', 'active'), 'the skip taken back');
 	pg_assert_same('', pg_subscription_webhook_event('status_active', 'past_due', 'active'), 'paid after a failure is the renewed event');
 	pg_assert_same('', pg_subscription_webhook_event('status_ended', 'cancelled', 'ended'), 'the end is not announced');
 	pg_assert_same('', pg_subscription_webhook_event('price_notice', 'active', 'active'), 'price notice');
 	pg_assert_same('', pg_subscription_webhook_event('card_update_opened', 'active', 'active'), 'card page');
 
-	foreach (array('renewed', 'failed', 'cancelled', 'paused', 'resumed') as $name) {
+	foreach (array('renewed', 'failed', 'cancelled', 'paused', 'resumed', 'skipped', 'skip_taken_back') as $name) {
 		pg_assert_true(array_key_exists('subscription.' . $name, api_webhook_events()), 'subscription.' . $name . ' is in the catalogue');
 	}
 }

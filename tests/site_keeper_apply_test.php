@@ -136,7 +136,7 @@ function test_site_keeper_apply_every_reason_has_its_words()
 	$codes = array_diff(array_unique($found[1]), array('proposes', 'second_waits'));
 	sort($codes);
 
-	pg_assert_same(array('address', 'assistant', 'broken', 'changed', 'day', 'embed', 'large', 'links', 'made', 'mailed', 'open', 'own', 'permission', 'quiet', 'replaced', 'second', 'stopped', 'trial', 'twin', 'unchecked', 'unread', 'words'), $codes);
+	pg_assert_same(array('address', 'assistant', 'broken', 'changed', 'day', 'embed', 'large', 'links', 'made', 'mailed', 'open', 'own', 'permission', 'quiet', 'repeated', 'replaced', 'second', 'stopped', 'trial', 'twin', 'unchecked', 'unread', 'words'), $codes);
 
 	foreach ($codes as $code) {
 		pg_assert_true(ws_keeper_why_said($code) !== '', $code);

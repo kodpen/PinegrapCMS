@@ -242,9 +242,10 @@ function ws_ai_viewer() { return array('id' => 900); }
 function ws_assist_item_type($type) { return $type; }
 function ws_assist_apply_at_once($job, $actor, $change) { $GLOBALS['written'][] = array((int) $change['id'], ws_keeper_held_now()); $GLOBALS['as'][] = $GLOBALS['hand'] ?? 'none'; if ($GLOBALS['fail']) { throw new RuntimeException('x'); } return true; }
 function ws_assist_job_settle($id) { $GLOBALS['settled'][] = $id; }
+$updating = false; function ws_keeper_updating() { return $GLOBALS['updating']; }
 foreach (array('ws_keeper_mails_customer', 'ws_keeper_mailed_already') as $name) { eval(pg_test_function_text('includes/workspace/site_keeper_second.php', $name)); }
 eval(preg_replace('/^require_once\(.*$/m', '', substr((string) file_get_contents($pg_dir . '/includes/workspace/site_keeper_model.php'), 5)));
-eval(str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_apply.php');", '', substr((string) file_get_contents($pg_dir . '/includes/workspace/site_keeper_held.php'), 5)));
+eval(str_replace(array("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_apply.php');", "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_guards.php');"), '', substr((string) file_get_contents($pg_dir . '/includes/workspace/site_keeper_held.php'), 5)));
 $out = array();
 PHP
 		. "\n" . $script . "\n" . 'echo json_encode($out);');
@@ -276,12 +277,12 @@ function test_site_keeper_second_held_changes_are_written_once()
 {
 	$out = site_keeper_second_test_run('
 		foreach (array(1, 2, 3) as $id) { change($id, array("status" => ($id === 3) ? "rejected" : "pending")); ws_keeper_hold($id, ($id === 2) ? 200 : 100); }
-		$out[] = array(ws_keeper_held_apply(99), $written); $out[] = array(ws_keeper_held_apply(100), $written, array_keys(ws_keeper_held()["held"]), $settled, ws_keeper_held_now());
+		$updating = true; $out[] = array(ws_keeper_held_apply(100), $written, count(ws_keeper_held()["held"])); $updating = false; $out[] = array(ws_keeper_held_apply(99), $written); $out[] = array(ws_keeper_held_apply(100), $written, array_keys(ws_keeper_held()["held"]), $settled, ws_keeper_held_now());
 		$out[] = ws_keeper_held_apply(100); $status = "done"; $out[] = array(ws_keeper_held_apply(200), ws_keeper_held()["held"]);
 		change(4); ws_keeper_hold(4, 1); $status = "waiting"; $fail = true; try { ws_keeper_held_apply(5); } catch (RuntimeException $e) {} $out[] = array(ws_keeper_held_now(), ws_keeper_held()["held"]);');
 
 	if ($out !== null) {
-		pg_assert_same(array(array(0, array()), array(1, array(array(1, 1)), array(2), array(1), 0), 0, array(0, array()), array(0, array())), $out);
+		pg_assert_same(array(array(0, array(), 3), array(0, array()), array(1, array(array(1, 1)), array(2), array(1), 0), 0, array(0, array()), array(0, array())), $out);
 	}
 }
 

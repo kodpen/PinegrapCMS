@@ -287,6 +287,16 @@ function ws_assist_record_sentence($line, $context)
                 return array('text' => lang('Not done: too many proposals of this duty wait for a person'), 'detail' => array());
             }
 
+            if ((string) ($values['why'] ?? '') === 'approval') {
+                return array('text' => lang('Not done: it waits for an approval'), 'detail' => array());
+            }
+
+            if ((string) ($values['why'] ?? '') === 'touch') {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_guards.php');
+
+                return array('text' => lang('Not done: on the "Do not touch" list'), 'detail' => array_values(array_intersect_key(ws_keeper_touch_topics(), array_flip(array_map('strval', (array) ($values['names'] ?? array()))))));
+            }
+
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan.php');
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan_difference.php');
 
