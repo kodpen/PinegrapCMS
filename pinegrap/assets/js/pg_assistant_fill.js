@@ -1505,10 +1505,28 @@
         }) ? "away" : "";
     }
 
+    // The look a fill is written by: its last one, with each field as the
+    // look its value was given on held it.
+    function lookOf(fill) {
+        var last = looks[fill.look];
+        var out = last ? {address: last.address, screen: last.screen, keys: last.keys.slice(), was: Object.assign({}, last.was), records: Object.assign({}, last.records)} : null;
+
+        fill.fields.forEach(function (one) {
+            var own = (one.look && (one.look !== fill.look)) ? looks[one.look] : null;
+
+            if (out && own && (own.keys.indexOf(one.key) >= 0)) {
+                out.was[one.key] = own.was[one.key];
+                out.records[one.key] = own.records[one.key];
+            }
+        });
+
+        return out;
+    }
+
     function run(job) {
         var fill = job.fill;
         var column = job.column;
-        var look = looks[fill.look];
+        var look = lookOf(fill);
         var refs = scan(column);
         var why = refused(fill, look, refs);
 

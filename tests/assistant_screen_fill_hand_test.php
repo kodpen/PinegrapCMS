@@ -110,3 +110,28 @@ function test_assistant_screen_fill_hand_box_pressed_by_the_fill()
 
 	pg_assert_true($got['on'], 'written once more: ' . $got['card']);
 }
+
+// A value given on an earlier look is not written over what the person
+// changed before the later one.
+function test_assistant_screen_fill_hand_changed_between_two_looks()
+{
+	$got = assistant_screen_fill_hand_test_node('
+		const a = P.field("a", "old"), b = P.field("b", "b0");
+		const first = P.look();
+		a.value = "mine";
+		const card = await P.done(P.fill(P.look(), [["a", "AI", first.look], ["b", "B"]]));
+		return {card: card, now: [a.value, b.value]};');
+
+	$look = array('look' => 'abcdef12-1', 'screen' => 'edit_contact.php', 'title' => 'T', 'fields' => array('a' => array('label' => 'a', 'type' => 'text'), 'b' => array('label' => 'b', 'type' => 'text')));
+	$fill = ws_ai_fill_merge(null, $look, array('a' => 'AI'));
+	$fill = ws_ai_fill_merge($fill, array('look' => 'abcdef12-2') + $look, array('b' => 'B'));
+	pg_assert_same('abcdef12-2', $fill['look']);
+	pg_assert_same(array('abcdef12-1', 'abcdef12-2'), array_column($fill['fields'], 'look'), 'each value with the look it was given on');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array('mine', 'B'), $got['now']);
+	pg_assert_same('FILLED 1b: b0 → BLEFT 1a: touchedUNSAVED · Undo', $got['card']);
+}
