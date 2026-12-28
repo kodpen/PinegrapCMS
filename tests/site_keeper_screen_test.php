@@ -82,6 +82,9 @@ function test_site_keeper_screen_ready_duties_hold_a_time_and_no_right_of_their_
 		pg_assert_same(1, preg_match('/^(Every|When|Once a) /', $one['text']), $key . ' says first when it wakes');
 	}
 
+	// No event tells of a new comment, so a duty that waits for one never wakes.
+	pg_assert_same(array('orders'), array_keys(array_filter($ready, function ($one) { return stripos($one['text'], 'when a new ') !== false; })), 'only a new order is an event of the site');
+
 	foreach (array('watch_site', 'watch_security', 'forms') as $key) {
 		pg_assert_contains('Change nothing.', $ready[$key]['text'], $key . ' only looks');
 	}
@@ -164,6 +167,30 @@ function test_site_keeper_screen_fills_the_duties_from_the_plan()
 	foreach ($ids[1] as $id) {
 		pg_assert_contains('for="' . $id . '"', $html, 'each field has its label');
 	}
+}
+
+function test_site_keeper_screen_lists_the_addresses_of_the_news()
+{
+	$html = ws_keeper_setup_duties_html(ws_keeper_ready_duties(), array(
+		array('key' => 'a1', 'ready' => 'news', 'text' => 'Mine', 'sources' => array('https://paper.example/news', 'https://notes.example/"feed'), 'pictures' => array('https://paper.example/news')),
+		array('key' => 'b2', 'ready' => 'blog', 'text' => 'Own'),
+	), null);
+
+	pg_assert_same(3, substr_count($html, 'data-ws-keeper-source>'), 'two rows and the blank one');
+	pg_assert_same(2, substr_count($html, 'data-ws-keeper-sources '), 'only the duty that follows them, and the blank part');
+	pg_assert_contains('value="https://notes.example/&quot;feed"', $html);
+	preg_match_all('/ id="[^"]+-pictures"( checked)?>/', $html, $ticks);
+	pg_assert_same(array(' checked', '', ''), $ticks[1], 'a tick is off unless a person set it');
+	preg_match_all('/ id="([^"]+)"/', $html, $ids);
+	pg_assert_same(count($ids[1]), count(array_unique($ids[1])));
+
+	foreach ($ids[1] as $id) {
+		pg_assert_contains('for="' . $id . '"', $html, 'each field has its label');
+	}
+
+	pg_assert_contains('I read it and publish it myself', ws_keeper_ready_duties()['news']['text'], 'the text says what happens to an article');
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_outside.php');
+	pg_assert_true(in_array('news', ws_keeper_outside_ready_not(array('order', 'form', 'page', 'product')), true), 'an application agent has no reading call');
 }
 
 // The watch duties read with one application, which is made without the

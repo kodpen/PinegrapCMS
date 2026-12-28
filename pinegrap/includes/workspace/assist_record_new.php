@@ -999,16 +999,17 @@ function ws_assist_rn_tool_run($row, &$state, $name, $args)
         return $args;
     }
 
-    // One more record beside the one before, which comes back when this one
-    // cannot be proposed.
-    $lists = ($begun && !empty($args['another'])) ? array($state['proposals']['changes'] ?? null, $state['trial_changes'] ?? null) : null;
+    // What stood before comes back when this record cannot be proposed.
+    $earlier = $state;
+    // One more record beside the one before.
+    $aside = $begun && !empty($args['another']);
 
-    if ($lists && ($lists[0] !== null)) {
-        $state['proposals']['changes'] = ws_assist_rn_aside($lists[0]);
+    if ($aside && isset($state['proposals']['changes'])) {
+        $state['proposals']['changes'] = ws_assist_rn_aside($state['proposals']['changes']);
     }
 
-    if ($lists && ($lists[1] !== null)) {
-        $state['trial_changes'] = ws_assist_rn_aside($lists[1]);
+    if ($aside && isset($state['trial_changes'])) {
+        $state['trial_changes'] = ws_assist_rn_aside($state['trial_changes']);
     }
 
     $ready = ws_assist_rn_ready($row, $state, $job, $config, $args);
@@ -1038,14 +1039,7 @@ function ws_assist_rn_tool_run($row, &$state, $name, $args)
     }
 
     if (!empty($out['error'])) {
-        if ($lists && ($lists[0] !== null)) {
-            $state['proposals']['changes'] = $lists[0];
-        }
-
-        if ($lists && ($lists[1] !== null)) {
-            $state['trial_changes'] = $lists[1];
-        }
-
+        ws_assist_proposed_back($state, $earlier);
         ws_assist_rn_refused_keep((int) $job['id'], (string) ($args['type'] ?? ''));
 
         return $out;
@@ -1064,6 +1058,32 @@ function ws_assist_rn_tool_run($row, &$state, $name, $args)
     }
 
     return $out;
+}
+
+/**
+ * Takes back what a refused call proposed: the changes stand as they did
+ * before it, none where there was none. A tool that proposes a record in
+ * several fields would leave the first of them behind, and the corrected
+ * call would meet it as a record of its own. Pure.
+ *
+ * @param array $state   by reference, the conversation
+ * @param array $earlier the conversation as the call began
+ */
+function ws_assist_proposed_back(&$state, $earlier)
+{
+    unset($state['proposals']['changes']);
+
+    if (isset($earlier['proposals']['changes'])) {
+        $state['proposals']['changes'] = $earlier['proposals']['changes'];
+    }
+
+    foreach (array('trial_changes', 'fields_refused') as $name) {
+        unset($state[$name]);
+
+        if (isset($earlier[$name])) {
+            $state[$name] = $earlier[$name];
+        }
+    }
 }
 
 /**

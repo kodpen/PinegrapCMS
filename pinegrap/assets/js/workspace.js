@@ -63,13 +63,19 @@
     // page left open overnight "tomorrow" was still today. Counted from the
     // server's clock, so a wrong one on the computer changes nothing.
     if (CFG.today && CFG.now) {
-        (function (printed, ahead) {
+        (function (printed, reader, ahead) {
             Object.defineProperty(CFG, 'today', {
                 get: function () {
                     return siteDay(Date.now() + ahead, CFG.timezone, printed);
                 }
             });
-        })(CFG.today, CFG.now * 1000 - Date.now());
+            // The day where the reader is, by which a task is due "Today".
+            Object.defineProperty(CFG, 'reader_today', {
+                get: function () {
+                    return siteDay(Date.now() + ahead, CFG.reader_timezone || CFG.timezone, reader);
+                }
+            });
+        })(CFG.today, CFG.reader_today || CFG.today, CFG.now * 1000 - Date.now());
     }
 
     var S = CFG.strings || {};
@@ -2027,17 +2033,39 @@
 
     // One modal reused for every question the screens ask. askUp holds from
     // its show until its hidden event: while it fades out it is no longer
-    // open, yet it cannot be opened again.
+    // open, yet it cannot be opened again. A question asked meanwhile waits
+    // in askQueue, and askUp holds on until none is left there.
     var dialog = null;
     var askUp = false;
+    var askQueue = [];
+
+    // Opens the question that waited longest. On to the one after it where
+    // its dialog did not open.
+    function askNext() {
+        askUp = false;
+
+        while (askQueue.length && !askUp) {
+            askQueue.shift()();
+        }
+    }
 
     // options.info: a notice with nothing to cancel (a link already made)
     // shows only its OK button; options.cancel names the other answer
     // where it is a choice of its own, not a cancel. options.answers: the
     // ways a yes may go, [{ value, label, help, fill }], each a button over
     // its sentence in place of OK; the answer is the value of the one pressed.
+    // Asked while another question is open or closing, it opens after that
+    // one: a caller cannot count on the dialog being its own when this returns.
     function ask(message, okLabel, danger, details, options) {
         var run = options && options.run;
+
+        if (askUp) {
+            return new Promise(function (resolve, reject) {
+                askQueue.push(function () {
+                    ask(message, okLabel, danger, details, options).then(resolve, reject);
+                });
+            });
+        }
 
         return new Promise(function (resolve) {
             if (!dialog) {
@@ -2056,8 +2084,14 @@
                 pgUI.dialog.on(dialog, 'show', function () {
                     askUp = true;
                 });
+                // The next question only after this event has run its course:
+                // the focus is back where it was and this answer is handled.
                 pgUI.dialog.on(dialog, 'hidden', function () {
-                    askUp = false;
+                    if (askQueue.length) {
+                        window.setTimeout(askNext, 0);
+                    } else {
+                        askUp = false;
+                    }
                 });
             }
 
@@ -11217,6 +11251,7 @@
         helpers.taskMenu = taskMenu;
         helpers.warningList = warningList;
         helpers.dateShown = dateShown;
+        helpers.today = function () { return CFG.reader_today; };
         // "Files": the writing box's upload, its card and its sizes.
         helpers.apiUpload = apiUpload;
         helpers.uploadCard = uploadCard;
@@ -16994,7 +17029,7 @@
             }
 
             var serial = self.homeSerial = (self.homeSerial || 0) + 1;
-            self.homeDay = CFG.today;
+            self.homeDay = CFG.today + CFG.reader_today;
 
             api('ws_home', { tables: homeTablesKept() }).then(function (data) {
                 if ((serial !== self.homeSerial) || (self.view !== 'home')) {
@@ -17442,13 +17477,15 @@
         // events (home.php) as the new dashboard's list rows: a time box
         // (the start hour, or "all day") in front of the title and its
         // span; the one going on now framed in the accent with its badge and
-        // a meeting's call to join, the ones over dimmed.
+        // a meeting's call to join, the ones over dimmed. The day is the site's;
+        // a reader on another one is told its date instead of "today".
         homeCalendar: function (data) {
-            var card = todayCard('calendar', t('home_calendar'), 'bi-calendar-event', 'S', 'team', CFG.urls.calendar || '', t('home_calendar_more'));
+            var title = data.calendar_date ? t('home_calendar_day').replace('{date}', data.calendar_date) : t('home_calendar');
+            var card = todayCard('calendar', title, 'bi-calendar-event', 'S', 'team', CFG.urls.calendar || '', t('home_calendar_more'));
             var items = data.calendar || [];
 
             if (!items.length) {
-                card.body.appendChild(el('p', 'pg-dash-item-none', t('home_calendar_empty')));
+                card.body.appendChild(el('p', 'pg-dash-item-none', t(data.calendar_date ? 'home_calendar_day_empty' : 'home_calendar_empty')));
                 return card.node;
             }
 
@@ -24561,6 +24598,12 @@
                         } else if (field.steps) {
                             value.appendChild(self.changeSteps(change, field));
                         } else if (field.html) {
+                            // The page or folder it pointed at before.
+                            if (field.was && field.from) {
+                                value.appendChild(el('span', 'ws-change-from', field.from));
+                                value.appendChild(icon('bi-arrow-right', 'ws-change-arrow'));
+                            }
+
                             // Records the change names: products, a parent group.
                             var chips = el('span', 'ws-change-to');
                             setHtml(chips, field.html);
@@ -31066,6 +31109,9 @@
             var argument = self.argument;
             var source = self.argumentSource(argument);
             var values = BOOT.command_values || {};
+            // A task's day counts from the reader's own today, the others from
+            // the site's (ws_command_suggestions()).
+            var dates = ((argument.entry.key === 'task') || (argument.entry.key === 'postpone')) ? (values.task_dates || values.dates) : values.dates;
             var typed = foldText(query);
             var first = query.charAt(0);
 
@@ -31106,7 +31152,7 @@
                         }
                     } else if (arg.suggest === 'dates') {
                         if ((first !== '~') && (first !== '!')) {
-                            rows = rows.concat(fixed(values.dates, 'bi-calendar-event'));
+                            rows = rows.concat(fixed(dates, 'bi-calendar-event'));
                         }
                     } else if (arg.suggest === 'estimates') {
                         if (!query) {
@@ -31130,7 +31176,7 @@
             }
 
             if (source === 'dates') {
-                show(fixed(values.dates, 'bi-calendar-event'));
+                show(fixed(dates, 'bi-calendar-event'));
                 return;
             }
 
@@ -33504,7 +33550,7 @@
             if (!self.channel) {
                 // Today was drawn on another day: its date, tasks and
                 // calendar are asked again.
-                if ((self.view === 'home') && self.homeDay && (self.homeDay !== CFG.today)) {
+                if ((self.view === 'home') && self.homeDay && (self.homeDay !== CFG.today + CFG.reader_today)) {
                     self.showHome(false);
                 }
 

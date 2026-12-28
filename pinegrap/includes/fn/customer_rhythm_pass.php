@@ -848,6 +848,22 @@ function pg_customer_rhythm_pass_available($ids)
 }
 
 /**
+ * The lines the rhythm reads of some orders: what was bought. A gift an offer
+ * put in at no price is not: the customer did not choose it, and a reminder
+ * would name it at its price.
+ *
+ * @param array  $order_ids
+ * @param string $active    pg_order_item_active_sql('order_items')
+ * @return string
+ */
+function pg_customer_rhythm_lines_sql(array $order_ids, $active)
+{
+    return "SELECT order_id, id, product_id, quantity FROM order_items
+        WHERE order_id IN (" . implode(',', array_map('intval', $order_ids)) . ") AND (product_id > 0)
+            AND ((added_by_offer = 0) OR (price > 0))" . $active;
+}
+
+/**
  * The order lines as the walk keeps them: each line's units less those
  * given back through a refunded return; a line given back whole is left
  * out. Pure.
@@ -1120,7 +1136,7 @@ function pg_customer_rhythm_job_run($budget = PG_CUSTOMER_RHYTHM_TICK_SECONDS, $
                     $ids[] = (int) $row['id'];
                 }
 
-                $result = db_q("SELECT order_id, id, product_id, quantity FROM order_items WHERE order_id IN (" . implode(',', $ids) . ") AND (product_id > 0)" . $active);
+                $result = db_q(pg_customer_rhythm_lines_sql($ids, $active));
 
                 if ($result === false) {
                     break;

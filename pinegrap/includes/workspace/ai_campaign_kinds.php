@@ -69,11 +69,11 @@ function ws_ai_campaign_kinds()
     $scopes = ws_ai_campaign_scopes();
     $fields = array(
         'status'     => array('enum', array('ready', 'paused', 'cancelled'), lang('Status'), 'status'),
-        'subject'    => array('text', 255, lang('Subject'), 'subject'),
+        'subject'    => array('text', 255, lang('Subject'), 'subject', 'whole'),
         'body'       => array('long', 200000, lang('Body'), 'body'),
-        'from_name'  => array('text', 100, lang('From Name'), 'from_name'),
-        'from_email' => array('text', 100, lang('From E-mail Address'), 'from_email_address'),
-        'reply_to'   => array('text', 100, lang('Reply to E-mail Address'), 'reply_email_address'),
+        'from_name'  => array('text', 100, lang('From Name'), 'from_name', 'whole'),
+        'from_email' => array('text', 100, lang('From E-mail Address'), 'from_email_address', 'whole'),
+        'reply_to'   => array('text', 100, lang('Reply to E-mail Address'), 'reply_email_address', 'whole'),
         'send_at'    => array('datetime', 0, lang('Date and time to send'), 'start_time'),
         'purpose'    => array('enum', array('commercial', 'transactional'), lang('Purpose'), 'purpose'),
     );
@@ -108,7 +108,7 @@ function ws_ai_campaign_kinds()
             'required' => array('name'),
             'names'    => array('name'),
             'fields'   => array(
-                'name'               => array('text', 100, lang('Contact Group Name'), 'name'),
+                'name'               => array('text', 100, lang('Contact Group Name'), 'name', 'whole'),
                 'description'        => array('long', 255, lang('Description'), 'description'),
                 'email_subscription' => array('bool', 0, lang('Enable E-mail Subscription'), 'email_subscription'),
                 'subscription_type'  => array('enum', array('open', 'closed'), lang('Subscription Type'), 'email_subscription_type'),
@@ -129,7 +129,7 @@ function ws_ai_campaign_kinds()
             'required' => array('name'),
             'names'    => array('name'),
             'fields'   => array(
-                'name' => array('text', 100, lang(array('string' => '{var:1} Name', 'vars' => lang('Event Location'))), 'name'),
+                'name' => array('text', 100, lang(array('string' => '{var:1} Name', 'vars' => lang('Event Location'))), 'name', 'whole'),
             ),
             'guide'    => 'A room the events of every calendar may book. Its name is unique among event locations. delete removes it from the events that booked it; the events stay',
         );

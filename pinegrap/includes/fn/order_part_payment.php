@@ -102,9 +102,11 @@ function pg_order_part_payment_of(array $order)
  * remainder the shop closed, and its receipts that stand on no invoice, as
  * they do once that invoice is cancelled or returned. Money put on another
  * invoice since is not the order's any more. NULL when nothing came in, for
- * a payment that is no transfer and for an order on the customer's account;
- * a counter sale is read whatever it was paid with. A receipt in another
- * currency counts at the invoice's rate. Pure.
+ * a payment that is no transfer and for an unpaid order on the customer's
+ * account; a paid one came in for what it asked less what was credited on it
+ * (pg_order_credited_unpaid_sql()), and so did a paid transfer the books name
+ * no receipt for. A counter sale is read whatever it was paid with. A receipt in another currency counts at the
+ * invoice's rate. Pure.
  *
  * @return string SQL, minor units of the order's currency
  */
@@ -124,8 +126,56 @@ function pg_order_cancel_received_sql()
         WHERE (cash.order_id = orders.id) AND (cash.direction = 'in') AND (cash.doc_type = 'collection')
             AND NOT EXISTS (SELECT 1 FROM erp_cash_transactions undone WHERE (undone.doc_type = 'cancel') AND (undone.doc_id = cash.id)))";
 
-    return "NULLIF(CASE WHEN (orders.type = 'local') OR ((orders.payment_method = 'Offline Payment') AND (orders.erp_on_account = 0))
-        THEN GREATEST(0, " . $settled . ' + ' . $free . ') END, 0)';
+    $credited = pg_order_credited_unpaid_sql();
+    $rest = 'GREATEST(0, ' . pg_order_cancel_asked_sql() . ' - ' . $credited . ')';
+
+    return "COALESCE(NULLIF(CASE WHEN (orders.type = 'local') OR ((orders.payment_method = 'Offline Payment') AND (orders.erp_on_account = 0))
+        THEN GREATEST(0, " . $settled . ' + ' . $free . ")
+        WHEN (orders.payment_method = 'Offline Payment') AND (orders.paid_at > 0)
+        THEN " . $rest . " END, 0),
+        CASE WHEN (orders.type <> 'local') AND (orders.payment_method = 'Offline Payment') AND (orders.paid_at > 0) AND (" . $credited . ' > 0) THEN ' . $rest . ' END)';
+}
+
+/**
+ * What of a paid Offline Payment order was credited on its return invoices
+ * and never paid: goods that went back before the payment. Its receipts are
+ * that much short of what it asked; goods credited after a full payment leave
+ * no such gap. With no receipt in the books the return invoices made by the
+ * moment it was marked paid say it. What an exchange took is told apart
+ * (pg_order_exchanged_away()). Pure.
+ *
+ * @return string SQL over the query's orders row, minor units
+ */
+function pg_order_credited_unpaid_sql()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+
+    $received = 'CAST(' . pg_order_erp_received_amount_sql() . ' AS SIGNED)';
+    $away = pg_order_return_paid_ready() ? ' - CAST(' . pg_order_exchanged_away_sql('orders.id', 1) . ' AS SIGNED)' : '';
+    $returned = 'CAST(' . pg_order_erp_returned_amount_sql() . ' AS SIGNED)' . $away;
+    $before = "CAST((SELECT COALESCE(SUM(credited.grand_total), 0) FROM erp_invoices credited
+        WHERE (credited.parent_invoice_id = orders.erp_invoice_id) AND (orders.erp_invoice_id > 0) AND (credited.doc_type = 'return')
+            AND (credited.status <> 'cancelled') AND (credited.created_at <= orders.paid_at)) AS SIGNED)" . $away;
+
+    return '(CASE WHEN ' . $received . ' > 0 THEN GREATEST(0, LEAST(' . $returned . ', CAST(' . pg_order_money_asked_sql() . ' AS SIGNED) - ' . $received . '))
+        ELSE GREATEST(0, ' . $before . ') END)';
+}
+
+/**
+ * pg_order_credited_unpaid_sql() of one order; 0 for one that is not paid,
+ * was paid through a payment service, or was sold at the counter.
+ *
+ * @param array $order the orders row
+ * @return int minor units
+ */
+function pg_order_credited_unpaid(array $order)
+{
+    if (((string) ($order['payment_method'] ?? '') !== 'Offline Payment') || ((string) ($order['type'] ?? '') === 'local')
+        || ((int) ($order['paid_at'] ?? 0) <= 0) || !pg_order_cancel_received_ready()) {
+        return 0;
+    }
+
+    return max(0, (int) db_value('SELECT ' . pg_order_credited_unpaid_sql() . " FROM orders WHERE orders.id = '" . (int) $order['id'] . "'"));
 }
 
 /**

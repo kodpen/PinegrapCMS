@@ -332,18 +332,31 @@ function pg_transfer_order_is_one(array $order, $cod_on)
 }
 
 /**
- * What a transfer order still waits for, in minor units of its currency: 0
- * once it is paid, cancelled or refunded. Pure but for
- * pg_order_payment_not_arrived()'s limit.
+ * Whether the money a transfer order waits for is what an exchange left to
+ * pay.
  *
- * @param array $order    status, payment_method, paid_at, order_date, total,
- *                        gift_card_short, refunded_amount, refund_status
+ * @param array $order id, status, gift_card_short and follows_kind (absent: no exchange)
+ * @return bool
+ */
+function pg_transfer_order_exchange_waits(array $order)
+{
+    return pg_order_exchange_unpaid($order) && pg_order_gift_card_short_waits($order);
+}
+
+/**
+ * What a transfer order still waits for, in minor units of its currency: 0
+ * once it is paid, cancelled or refunded. An exchange order waits for the
+ * difference its return left, although its paid_at is set. Pure but for
+ * pg_order_payment_not_arrived()'s limit and the goods given back.
+ *
+ * @param array $order    id, status, payment_method, paid_at, order_date, total,
+ *                        gift_card_short, follows_kind, refunded_amount, refund_status
  * @param int   $received pg_order_erp_received()
  * @return int
  */
 function pg_transfer_order_awaits(array $order, $received)
 {
-    if (!pg_order_payment_not_arrived($order) || ((int) ($order['refunded_amount'] ?? 0) > 0) || ((string) ($order['refund_status'] ?? '') !== '')) {
+    if ((!pg_order_payment_not_arrived($order) && !pg_transfer_order_exchange_waits($order)) || ((int) ($order['refunded_amount'] ?? 0) > 0) || ((string) ($order['refund_status'] ?? '') !== '')) {
         return 0;
     }
 
@@ -365,7 +378,7 @@ function pg_transfer_order($order_id)
 
     $columns = 'id, order_number, status, payment_method, transaction_id, paid_at, order_date, total';
 
-    foreach (array('erp_on_account', 'charged_currency', 'gift_card_short', 'refunded_amount', 'refund_status') as $column) {
+    foreach (array('erp_on_account', 'charged_currency', 'gift_card_short', 'follows_kind', 'refunded_amount', 'refund_status') as $column) {
         $columns .= pg_schema_has('orders', $column) ? ', ' . $column : '';
     }
 
@@ -415,7 +428,10 @@ function pg_transfer_order_words($found)
         return null;
     }
 
-    $days = pg_transfer_pay_days(defined('ECOMMERCE_OFFLINE_PAYMENT_CANCEL_DAYS') ? ECOMMERCE_OFFLINE_PAYMENT_CANCEL_DAYS : 0, (int) $order['order_date'], time());
+    // The job that cancels unpaid transfer orders reads paid_at, so it leaves
+    // an exchange alone and no days are named.
+    $cancelled_after = (defined('ECOMMERCE_OFFLINE_PAYMENT_CANCEL_DAYS') && !pg_transfer_order_exchange_waits($order)) ? ECOMMERCE_OFFLINE_PAYMENT_CANCEL_DAYS : 0;
+    $days = pg_transfer_pay_days($cancelled_after, (int) $order['order_date'], time());
 
     return pg_transfer_words($found['account'], (string) $order['order_number'], pg_order_money($order, $left), $days, pg_erp_store_country());
 }

@@ -27,11 +27,11 @@ module: contact_merge_move, privacy_flows
 - Two open runs of one flow, one for each merged contact, both go on.
 
 ## What of the other things a run waits with?
-- A box waiting for its sending hours or its next try writes its message when it goes on, so it reads the moved run. Approvals, WhatsApp messages and campaign recipients are holders of their own; an SMS or an e-mail already queued keeps its number or address.
+- A box waiting for its sending hours or its next try writes its message when it goes on, so it reads the moved run. Approvals, WhatsApp messages and campaign recipients are holders of their own.
 
 ## What does the erasure do with a run about the erased person? (#19189, `includes/fn/privacy_flows.php`)
 - Architect (2026-12-24): their open runs are cancelled, and every run about them loses its name, event and box values; the run stays with its flow, its boxes and how it ended. The erasure's dry run counts both.
-- A run is theirs by its subject (contact, order, submission), by what its event carried (the one rule of webhooks and flows, `core/privacy-waiting-events.md`), or as started by such a run. Queued starts and events no run took yet are deleted.
+- A run is theirs by its subject (contact, order, submission), by what its event carried (the one rule of webhooks and flows, `core/privacy-waiting-events.md`), or as started by such a run. A run their account started by hand keeps its state; its context and results lose the name (#22687). Queued starts and events no run took yet are deleted.
 - An event about somebody else that holds their address in a text goes on, the address and name replaced.
 - Such a run reads `erased` in its context and is not tried again. Tasks and approval requests it opened stay as people's work, with their titles.
 

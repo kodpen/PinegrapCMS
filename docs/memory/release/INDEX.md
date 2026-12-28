@@ -33,6 +33,7 @@
 - stale-migration-file-protection.md: Why a stale migration file survived a zip upload (0555 folders) and the protection layers: permission scan, update screen, status card, repair, extraction. [decision: decisions-made-access.md]
 - update-package-size.md: The update package's size (#21109): it stays as the vendor's tool builds it, what a 2026.4.10 site with 128M of memory does with it, which sources the software reads, figures of a smaller package [decision: here]
 - update-steps-left-undone.md: A migration step that lacks something calls install_undone() - the result says the update is not finished, names what is missing, and the step runs again with the next update
+- updated-beside-new-hunt.md: A site updated from 2026.4.10 held against a new 2026.11.0 install, setting by setting and feature by feature (2026-12-28); two silent jobs fixed, every other difference has its reason
 - updated-shop-old-data-hunt.md: Bug hunt of a running shop of 2026.4.10 with its own old data after the update to 2026.11.0 (read clean): how the old site was filled, what was compared, which differences are meant, false leads
 - updated-site-shape.md: An updated site and a new installation end in one schema: which two text columns differed, why TEXT NOT NULL has no default, the CI check that compares both starters with the baseline
 - upgrade-automation-and-testing.md: Cron/automated upgrade entry points (AUTOMATED_UPGRADE_SECRET), admin-session behavior, and where the upgrade system test protocol lives.

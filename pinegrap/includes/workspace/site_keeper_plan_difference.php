@@ -109,6 +109,10 @@ function ws_keeper_plan_difference($old, $new)
                 }
             }
 
+            foreach ($duty['touch'] as $about) {
+                $say('touch', $duty, $about);
+            }
+
             foreach ($duty['alone'] as $entry) {
                 $say('alone', $duty, $entry);
             }
@@ -149,7 +153,7 @@ function ws_keeper_plan_difference($old, $new)
             }
         }
 
-        foreach (array('tier3', 'reads', 'web') as $key) {
+        foreach (array('tier3', 'reads', 'web', 'touch') as $key) {
             foreach (array_diff($duty[$key], $was[$key]) as $about) {
                 $say($key, $duty, $about);
             }
@@ -199,7 +203,8 @@ function ws_keeper_named($about)
 {
     $about = (string) $about;
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/watch_reads.php');
-    $own = array('publish' => lang('Publishing'), 'after_web' => lang('Publishes after reading the web'), 'at_night' => lang('Publishes in the quiet hours too'), 'outside_texts' => lang('May change the site, answer and publish after reading from outside'), 'web' => lang('Web addresses'), 'web_search' => lang('Web search')) + ws_watch_labels();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_guards.php');
+    $own = array('publish' => lang('Publishing'), 'after_web' => lang('Publishes after reading the web'), 'at_night' => lang('Publishes in the quiet hours too'), 'outside_texts' => lang('May change the site, answer and publish after reading from outside'), 'web' => lang('Web addresses'), 'web_search' => lang('Web search')) + ws_watch_labels() + ws_keeper_touch_topics();
 
     if (isset($own[$about])) {
         return $own[$about];
@@ -412,6 +417,9 @@ function ws_keeper_difference_text($viewer, $item, $assistant = '')
         case 'web_search':
             return lang('It may search the web');
 
+        case 'touch':
+            return lang(array('string' => 'No longer left alone: {var:1}', 'vars' => $about));
+
         case 'tier3':
             return lang(array('string' => 'It may change: {var:1}', 'vars' => $about));
 
@@ -448,4 +456,28 @@ function ws_keeper_person_switch($duty)
 
     return array('key' => 'outside_texts', 'label' => lang('May change the site, answer and publish after reading from outside'), 'on' => $duty['outside_texts'],
         'help' => lang('On: what a visitor, a mail or a web page says can lead to a change, an answer or a published comment on your site that nobody has read before. Off: these wait for you. A new page waits for you either way.'));
+}
+
+/**
+ * The "Do not touch" lines of a duty, as the Permission step draws them
+ * beside what it may change; none for a duty that changes nothing. A line
+ * that is not taken off holds a price or a page named in the permission too.
+ *
+ * @param array $duty ws_keeper_duty()
+ * @return array[] key, label, off (a person took it off)
+ */
+function ws_keeper_touch_lines($duty)
+{
+    if (!$duty['can'] || !array_intersect(array('propose', 'apply'), $duty['areas'])) {
+        return array();
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_guards.php');
+    $out = array();
+
+    foreach (ws_keeper_touch_topics() as $key => $label) {
+        $out[] = array('key' => $key, 'label' => $label, 'off' => in_array($key, $duty['touch'], true));
+    }
+
+    return $out;
 }

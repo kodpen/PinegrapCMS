@@ -103,6 +103,8 @@ function ws_change_card_warning($viewer, $row, $types, $fields, $sees, $board)
         $warning = ws_order_ship_mail_warning((int) $row['record_id']);
     } elseif ($sees && $pending && ws_order_document_is($type, $action)) {
         $warning = ws_order_documents_warning($viewer, $action, (int) $row['record_id'], $values);
+    } elseif ($sees && $pending && ($type === 'subscription')) {
+        $warning = ws_subscription_warning(ws_subscription_row((int) $row['record_id']), $values);
     } elseif ($sees && $pending && ($type === 'erp_invoice')) {
         $warning = ws_erp_invoice_warning($row);
     } elseif ($sees && $pending && in_array($type . ':' . $action, array('return:create', 'return:label'), true)) {
@@ -149,6 +151,12 @@ function ws_change_card_warning($viewer, $row, $types, $fields, $sees, $board)
 
     $warning = trim($warning . ' ' . (($sees && $pending) ? ws_change_empties_line($row, $types, $fields) : ''));
     $warning = trim($warning . ' ' . (($sees && $pending) ? ws_flow_unread_turned_on($row) : ''));
+
+    // The person's sum, where the amount misses it by a hundred times.
+    if ($sees && $pending) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency_doubt.php');
+        $warning = trim(ws_change_currency_doubt_line($row, $fields) . ' ' . $warning);
+    }
 
     if ($sees && $pending && ($type === 'menu_item')) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_menu_use.php');

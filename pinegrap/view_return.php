@@ -845,8 +845,8 @@ if ($refund_plan !== null) {
     $by_driver = ($refund_plan['driver'] !== '');
     $by_credit = pg_credit_refund_possible(pg_return_customer_id($return['order_id']));
     // Nothing to give back through the payment service: every part was kept,
-    // and recording 0 closes the refund.
-    $method = $field_value('refund_method', ($by_driver && ((int) $refund_plan['estimate'] > 0)) ? 'driver' : 'manual');
+    // or its money went back from the order screen; recording 0 closes the refund.
+    $method = $field_value('refund_method', ($by_driver && ((int) $refund_plan['estimate'] > (int) $refund_plan['went'])) ? 'driver' : 'manual');
     $output_kept = '';
 
     foreach ($refund_plan['kept']['parts'] as $part) {
@@ -921,7 +921,8 @@ if ($refund_plan !== null) {
                         <div class="col-12 md:col-4"><span class="fg-secondary">' . h(lang('The returned items come to')) . ':</span> <strong>' . $money($refund_plan['estimate']) . '</strong>' . $output_kept . '</div>
                         <div class="col-12 md:col-4"><span class="fg-secondary">' . h(lang('Refunded on this order so far')) . ':</span> ' . $money($refund_plan['refunded']) . '</div>
                         <div class="col-12 md:col-4"><span class="fg-secondary">' . h(lang('Left to refund on this order')) . ':</span> ' . $money($refund_plan['remaining']) . '</div>
-                    </div>' . (($refund_plan['payment_waiting'] || ($refund_plan['part'] !== null)) ? '
+                    </div>' . (((int) $refund_plan['went'] > 0) ? '
+                    <div class="alert theme-warning mb-5" role="status">' . h(lang(array('string' => 'The order screen already gave back {var:1} for these products, so it is left out of the amount below. Record the refund with 0 when nothing more is owed.', 'vars' => array(pg_return_money_text((int) $refund_plan['went'], $refund_plan['order']))))) . '</div>' : '') . (($refund_plan['payment_waiting'] || ($refund_plan['part'] !== null)) ? '
                     <div class="alert theme-warning mb-5" role="status">' . h(pg_return_refund_waiting_text($refund_plan))
                         . (($receipt_url !== '') ? ' <a href="' . h($receipt_url) . '">' . h(lang('Record a Receipt')) . '</a>' : '') . '</div>' : '') . (((int) $refund_plan['gift_card_owed'] > 0) ? '
                     <p class="small fg-secondary">' . h(lang(array('string' => 'Gift cards or store credit paid {var:1} of this order. That part comes back only as store credit or a refund recorded here, never through the payment service.', 'vars' => array($money($refund_plan['part']['gift_card_left'] ?? $refund_plan['gift_card_owed']))))) . '</p>' : '') . '

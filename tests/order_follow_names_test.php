@@ -62,14 +62,16 @@ function h($text) { return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8')
 function lang($text) { if (!is_array($text)) { return $text; } foreach ($text['vars'] as $i => $var) { $text['string'] = str_replace('{var:' . ($i + 1) . '}', $var, $text['string']); } return $text['string']; }
 function get_page_type_url($type) { return $GLOBALS['page']; }
 function pg_order_rights_contact_account_sql($contact) { return "CASE WHEN " . $contact . " = '70' THEN 8 ELSE 0 END"; }
-function pg_order_money($order, $amount, $symbol = '') { return number_format($amount / 100, 2); }
+function pg_order_money($order, $amount, $symbol = '') { return number_format($amount / 100, 2) . (empty($order['charged_currency']) ? '' : ' ' . $order['charged_currency']); }
+function pg_order_charged_ready() { return true; }
+function pg_order_gift_card_short_ready() { return true; }
 function pg_return_money_text($cents, $order = null) { return number_format($cents / 100, 2); }
 function pg_return_refund_plan($return) { return $GLOBALS['plan']; }
 function pg_order_item_active_sql($table) { return ''; }
 function pg_order_line_given_back_sql($line) { return $GLOBALS['back']; }
 $back = '';
 PHP
-	. "\n" . order_follow_names_test_source('pg_order_view_owner_matches') . order_follow_names_test_source('pg_order_rights_user_id') . order_follow_names_test_source('pg_order_log_number') . order_follow_names_test_source('pg_return_refund_estimate')
+	. "\n" . order_follow_names_test_source('pg_order_view_owner_matches') . order_follow_names_test_source('pg_order_rights_user_id') . order_follow_names_test_source('pg_order_log_number') . order_follow_names_test_source('pg_order_gift_card_short_waits') . order_follow_names_test_source('pg_return_refund_estimate')
 	. 'require $pg_dir . "/includes/fn/order_follow_names.php";' . "\n" . $steps . "\necho json_encode(\$out);");
 }
 
@@ -85,7 +87,7 @@ function test_order_follow_names_only_the_buyers_own_orders()
 	order_follow_names_test_check('$out = array_map(function ($at) { return strip_tags(str_replace("<br>", "|", pg_order_follow_buyer_html(array("id" => $at[0]), $at[1]))); },
 		array(array(5, 7), array(6, 7), array(9, 7), array(5, 8), array(11, 8), array(5, 0), array(14, 7), array(15, 7)));', array(
 		'Exchanged with order #1006|Sent again with order #1009',
-		'Exchange for order #1005',
+		'Exchange for order #1005|Paid by a return: 100.00|Awaiting 20.00 (exchange difference)',
 		'Sent again for order #1005',
 		'Exchanged with order #1011, #1013',
 		'',
@@ -95,12 +97,54 @@ function test_order_follow_names_only_the_buyers_own_orders()
 	), 'another account\'s order, a cancelled one and one not placed are not named; nor is the reason goods were sent again');
 }
 
+// Order 6 costs 120.00 and its return paid 100.00: the page's notice and the
+// receipt e-mail say what is left, also to a guest, who has no page.
+function test_order_follow_names_what_an_exchange_left_to_pay()
+{
+	$page = 'strip_tags(str_replace("<br>", "|", pg_order_follow_buyer_html(array("id" => 6), (int) db_value("SELECT user_id FROM orders WHERE id = 6"))))';
+	$open = array('Exchange for order #1005', 'Paid by a return: 100.00', 'Awaiting 20.00 (exchange difference)');
+	$cases = array(
+		array('', implode('|', $open), $open, 'the difference is open'),
+		array('UPDATE orders SET gift_card_short = 0 WHERE id = 6', $open[0], array(), 'paid, of the same price or cheaper'),
+		array("UPDATE orders SET status = 'exported' WHERE id = 6", implode('|', $open), $open, 'downloaded by the shop'),
+		array("UPDATE orders SET status = 'cancelled' WHERE id = 6", $open[0], array(), 'cancelled'),
+		array("UPDATE orders SET charged_currency = 'EUR' WHERE id = 6", 'Exchange for order #1005|Paid by a return: 100.00 EUR|Awaiting 20.00 EUR (exchange difference)',
+			array($open[0], 'Paid by a return: 100.00 EUR', 'Awaiting 20.00 EUR (exchange difference)'), 'in the order\'s own currency'),
+		array('UPDATE orders SET user_id = 0', '', $open, 'a guest'),
+		array('UPDATE orders SET user_id = 8 WHERE id = 5', 'Paid by a return: 100.00|Awaiting 20.00 (exchange difference)', array_slice($open, 1), 'the first order is another account\'s'),
+		array('DELETE FROM orders WHERE id = 5', 'Exchange for order a deleted order|Paid by a return: 100.00|Awaiting 20.00 (exchange difference)', array_slice($open, 1), 'the first order is gone'),
+		array("UPDATE orders SET follows_kind = '', return_paid = 0 WHERE id = 6", 'Sent again for order #1005', array(), 'a rest gift cards left is told elsewhere'),
+	);
+
+	foreach ($cases as $case) {
+		order_follow_names_test_check('if (' . var_export($case[0], true) . ' !== "") { $pdo->exec(' . var_export($case[0], true) . '); }
+			$out = array(' . $page . ', pg_order_exchange_mail_lines(6));', array($case[1], $case[2]), $case[3]);
+	}
+
+	order_follow_names_test_check('$back = "1"; $pdo->exec("CREATE TABLE order_items (order_id INTEGER, quantity INTEGER)"); $pdo->exec("INSERT INTO order_items VALUES (6, 1)");
+		$out = array(' . $page . ', pg_order_exchange_mail_html(6));', array($open[0], ''), 'the goods came back: nothing is asked for');
+	order_follow_names_test_check('$out = array(pg_order_exchange_mail_html(6), pg_order_exchange_mail_html(5), pg_order_exchange_mail_html(0));',
+		array('<div class="alert alert-info pg-order-follow" style="margin-bottom: 15px">' . implode('<br>', $open) . '</div>', '', ''), 'the HTML e-mail, without a link');
+}
+
+function test_order_follow_names_the_receipt_is_drawn_with_the_rest()
+{
+	$read = function ($file) {
+		return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	};
+
+	pg_assert_same(2, substr_count($read('get_order_receipt.php'), 'pg_order_exchange_mail_html($order_id)'), 'system and custom layout');
+	pg_assert_contains('pg_order_exchange_mail_lines($order_id)', $read('get_order_receipt_in_plain_text.php'));
+	pg_assert_contains("elseif (!empty(\$sw_ctx['email']))", $read('includes/fn/widgets.php'));
+	pg_assert_contains('$exchange_due = pg_order_exchange_due($order_id);', $read('order_invoice_print.php'));
+}
+
 function test_order_follow_names_link_goes_to_the_buyers_page()
 {
 	$out = array();
 
 	foreach (array('/my-order', '/shop?view=order', false) as $page) {
-		$out[] = order_follow_names_test_run('$page = ' . var_export($page, true) . '; $out = preg_replace("~^.*for order |</div>.*$~", "", pg_order_follow_buyer_html(array("id" => 6, "follows_order_id" => 5, "follows_kind" => "exchange"), 7));');
+		$out[] = order_follow_names_test_run('$page = ' . var_export($page, true) . '; $pdo->exec("UPDATE orders SET gift_card_short = 0"); $out = preg_replace("~^.*for order |</div>.*$~", "", pg_order_follow_buyer_html(array("id" => 6, "follows_order_id" => 5, "follows_kind" => "exchange"), 7));');
 	}
 
 	pg_assert_same(extension_loaded('pdo_sqlite') ? array('<a href="/my-order?id=5">#1005</a>', '<a href="/shop?view=order&amp;id=5">#1005</a>', '#1005') : array(null, null, null), $out, 'a page of its own, one with a query, and a site without an order page');
@@ -211,6 +255,17 @@ function test_order_follow_names_settled_asks_the_refund_plan()
 		$owed = function ($order, $rest, $left) { $GLOBALS["plan"] = array("exchanged" => 10000, "estimate" => 10000 + $rest, "rest" => $rest, "credit_remaining" => $left, "order" => array("id" => $order)); return pg_return_exchange_settled(array("id" => 1, "exchange_order_id" => 6, "items" => array())); };
 		array_push($out, $owed(6, 2000, 0), $owed(6, 2001, 0), $owed(6, 2000, 1), $owed(5, 2000, 0));',
 		array(true, false, false, false, false, false, false, true, false, false, true, false, false, false), 'only a standing exchange order that left nothing, of goods that cost nothing too; what the buyer never paid is not left');
+}
+
+// 2,000.00 of goods with 1,700.00 received: 500.00 came back, 200.00 of it paid
+// the exchange order and the other 300.00 was never paid.
+function test_order_follow_names_a_rest_that_was_never_paid_is_settled()
+{
+	order_follow_names_test_check('require $pg_dir . "/includes/fn/return_exchange_order.php";
+		$ask = function ($left, $part) { $GLOBALS["plan"] = array("exchanged" => 20000, "estimate" => 50000, "rest" => 30000, "credit_remaining" => $left, "part" => $part, "order" => array("id" => 5)); return pg_return_exchange_settled(array("id" => 1, "exchange_order_id" => 6, "items" => array())); };
+		$part = array("received" => 170000, "kept" => 150000, "open" => 30000);
+		$out = array($ask(0, $part), $ask(1000, $part), $ask(0, null));',
+		array(true, false, false), 'nothing left to give back; money still left; an order paid in full');
 }
 
 // Returns 1 to 5 of order 5 (two lines of 100.00, ten pieces each) were all

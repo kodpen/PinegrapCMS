@@ -333,6 +333,50 @@ PHP
 	pg_assert_same(array('kept' => array('63' => 'Orders'), 'log' => array('screen 63 Orders')), $run, 'kept and handed on');
 }
 
+// What a line of the Artifact Canvas is sent with goes to its own request
+// at once; one that joined running work gives it to the question it becomes
+// when it came too late, also through a second request it joined.
+function test_workspace_talk_added_a_late_line_keeps_its_canvas()
+{
+	$sources = pg_test_function_source('ws_talk_canvas_keep') . "\n" . pg_test_function_source('ws_talk_think_keep') . "\n" . pg_test_function_source('ws_talk_canvas_asked') . "\n";
+	$run = workspace_talk_added_run($sources . <<<'PHP'
+function ws_talk_canvas_notes_write($id, $outline) {}
+function ws_talk_canvas_outline_write($id, $outline) {}
+function ws_talk_canvas_state($outline) { return json_encode(array('canvas' => $outline)); }
+function ws_talk_canvas_asked_of($outline) { return array('scope' => 'canvas', 'layers' => $outline['layers'], 'live' => true); }
+function ws_talk_canvas_picture_write($id, $jpeg) { return true; }
+function ws_talk_canvas_picture_meta($picture) { return array('w' => $picture['w']); }
+$pdo->exec("ALTER TABLE ws_ai_requests ADD COLUMN ai_state TEXT DEFAULT ''");
+function sent($id, $think = false) { say($id); ws_talk_canvas_keep($id, 1, array('layers' => array('l' . $id => 'Circle'), 'picture' => array('jpeg' => 'x', 'w' => $id))); ws_talk_think_keep($id, 1, $think); }
+sent(63, true); sent(64);
+$running = ws_talk_canvas_asked(1);
+$ends = function ($id) { status('answered', $id); ws_talk_added_settle($id); };
+$ends(1);
+$first = ws_talk_work_file(2);
+$ends(2);
+$second = ws_talk_work_file(3);
+status('answered', 3);
+sent(65);
+echo json_encode(array('running' => $running, 'first' => array($first['canvas_asked'] ?? null, $first['think'] ?? 0), 'second' => array($second['canvas_asked'] ?? null, $second['think'] ?? 0),
+	'own' => ws_talk_canvas_asked(4), 'requests' => requests(), 'left' => array_filter(array_column(ws_talk_added_of(ws_talk_work_file(1)), 'with'))));
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	$asked = function ($id) {
+		return array('scope' => 'canvas', 'layers' => array('l' . $id => 'Circle'), 'live' => true, 'picture' => array('w' => $id));
+	};
+	pg_assert_same(array(62, 63, 64, 65), $run['requests'], 'each late line is a question');
+	pg_assert_same(null, $run['running'], 'the running request keeps its own');
+	pg_assert_same(array($asked(63), 1), $run['first'], 'the canvas and the thinking of the first late line');
+	pg_assert_same(array($asked(64), 0), $run['second'], 'the second\'s own');
+	pg_assert_same($asked(65), $run['own'], 'an ordinary line as before');
+	pg_assert_same(array(), $run['left'], 'and nothing is kept twice');
+}
+
 // The queue is carried by any open session: a late line never reads the
 // "Read my plans" switch of that one, and each of the talk's own marks stays.
 function test_workspace_talk_added_reads_no_switch_of_another_session()

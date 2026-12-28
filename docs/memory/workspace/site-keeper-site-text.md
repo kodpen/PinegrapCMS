@@ -11,8 +11,9 @@ description: Which published posts of the site are no reading from outside for t
 - `ws_keeper_site_text_holds()` (pure), its facts read anew by `ws_keeper_site_texts($ids)`. What cannot be proved is outside.
 - Author, last editor and form editor are staff (role below 3) or the keeper; none of the columns a form sent from the site fills (IP address, contact, order, referrer, tracking code); no audit line that it was given to an account; no revision by the API or by a member.
 - Each change of it in the journal is this keeper's, from a run that read nothing from outside. Its proposal applied by a person counts too. Any other assistant's change makes it outside.
+- An application, an assistant (`draft_post` too), a design's sample and a list import leave their own line (`docs/memory/core/form-app-saves.md`): a post with one is outside, and so is one the site importer brought.
+- Before those lines began nothing told such a save apart: a post made or saved between the first application's day (`api_apps`, `api_devices`, those deleted since) and `pg_form_app_saves_since()` is outside.
 - The keeper's name on a record proves nothing; its line in the journal does (architect, 2026-12-28). Without one the post is outside and its title is not told.
-- An application writes in its owner's name and leaves no mark of its own. So a post is outside when an application or a device was there between its making and its last save: every `api_apps` row from its creation on, `api_devices` while in use, and those deleted since, from the audit trail. Whether a call was noted is not asked of an application: Pinegrap AI writes a post (`draft_post`) through one inside the site, with no call, no journal entry and a person's name.
 - A post that still holds what the keeper stored last (`wrote.rows`) needs no look at the applications.
 
 ## What does the run see of the content list?
@@ -21,9 +22,9 @@ description: Which published posts of the site are no reading from outside for t
 - `find_post_homes` comes without `about` there: the titles beside a subject may be a visitor's. The refusal of a second article names the address alone for the same reason.
 
 ## What does it not see?
-- A text staff brought in with an import or pasted counts as staff's.
+- A text staff pasted, or took from an assistant's suggestion in the edit screen, counts as staff's.
 - An application deleted longer ago than the audit trail is kept, or while the trail was off.
-- A site with an application, Pinegrap AI's own too: staff's posts saved since it was set up are outside, the keeper's own are not.
+- On a site that had an application before the lines began, staff's posts of that time stay outside until staff write them anew; the keeper's own are inside.
 
 ## Tried?
 - On a sandbox (confirmed 1, 2026-12-28): an untouched staff post got its link by itself; with any of eleven other hands in it, a post from a chat with Pinegrap AI too, or a comment or a web page read beside it, the change waited.

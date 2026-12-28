@@ -9,7 +9,7 @@ module: ecommerce, classic_catalog, widgets, widgets_catalog, catalog_reach
 
 ## What is read together now?
 - The group menu: `get_product_groups()` reads a level of groups at a time, `address` adds the address names. Enabling or disabling a group and the list of products it takes off sale walk with it too.
-- A list: `pg_catalog_items_read()` (`classic_catalog.php`) reads the address names and, through `_pg_sw_search_groups_read()`, what `get_price_range()` asks for. A new list on a classic page uses it; `get_catalog_item_address_name_from_id()` is for one item.
+- A list: `pg_catalog_items_read()` (`classic_catalog.php`) reads the address names and, through `_pg_sw_search_groups_read()`, what `get_price_range()` asks for, and the products' fixed prices, tax note and content (`pg_market_prices_read()`). A new list on a classic page uses it; `get_catalog_item_address_name_from_id()` is for one item.
 - The designed Catalog's group tree: `_pg_catalog_group_tree_read()`, a query a level, seven at most. `pg_catalog_closed_below()` leaves out in PHP what `pg_catalog_open_below_sql()` leaves out of a list.
 - Search Type "simple": `pg_search_simple_matches()` (`get_search_results.php`) reads page regions of 100 pages and designs of 25 pages at a time; `pg_search_page_collections()` serves the designed search as well. 46 designs of 180 KB took 4 MB more memory than one by one.
 - Ids go in lists of 1,000.

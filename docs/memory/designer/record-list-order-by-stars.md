@@ -25,7 +25,7 @@ module: comments, widgets, place_list, designer_ai_bind
 - The RSS feed of a list goes by date, whatever the list's order.
 
 ## What is left of #19378?
-- A like of a record itself comes with its own table (`plans/record-likes.md`, owner 2026-12-28).
+- A like of a record itself has its own table and order (`record-likes-lists.md`).
 
 Tests: `tests/record_rating_order_test.php`.
 

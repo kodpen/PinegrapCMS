@@ -164,7 +164,7 @@ function pg_test_field_label_exceptions()
 function pg_test_field_label_no_screen()
 {
 	return array('channel', 'file', 'form', 'setting', 'task_note', 'task_file', 'note', 'page_text', 'form_new', 'record_new', 'page_new', 'page_publish',
-		'exchange_rates', 'folder', 'group_members', 'channel_file', 'message_file', 'task_copy', 'message_mark', 'return', 'commission', 'cart_quote', 'product_attribute', 'calendar_day');
+		'exchange_rates', 'folder', 'group_members', 'channel_file', 'message_file', 'task_copy', 'message_mark', 'return', 'commission', 'cart_quote', 'subscription', 'product_attribute', 'calendar_day');
 }
 
 // The label a piece of source writes: lang('X'), "{var:1} Name" of a word,
