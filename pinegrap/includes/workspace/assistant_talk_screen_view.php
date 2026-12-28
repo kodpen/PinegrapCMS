@@ -31,15 +31,15 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 // "Also as a picture": a frame of the screen beside its text.
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_screen_picture.php');
 
-// The most characters the told text holds, the characters of one line, and
-// the most bytes of the text as the browser sends it (the rest is dropped
+// The most characters the told text holds, the characters of one line (a
+// message with its sender, the longest the browser's reader makes), and the most bytes of the text as the browser sends it (the rest is dropped
 // before it is read).
 if (!defined('WS_TALK_SCREEN_VIEW_MAX')) {
     define('WS_TALK_SCREEN_VIEW_MAX', 12000);
 }
 
 if (!defined('WS_TALK_SCREEN_VIEW_LINE')) {
-    define('WS_TALK_SCREEN_VIEW_LINE', 400);
+    define('WS_TALK_SCREEN_VIEW_LINE', 1200);
 }
 
 if (!defined('WS_TALK_SCREEN_VIEW_BYTES')) {
