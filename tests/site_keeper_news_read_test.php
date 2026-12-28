@@ -87,6 +87,7 @@ $duty = array('key' => 'a', 'ready' => 'news', 'web' => array('https://paper.exa
 $run = function ($answer) use ($read, $duty) { return ws_keeper_source_read(array('id' => 5, 'assistant' => 'ai'), $duty, $read, function ($messages) use ($answer) { $GLOBALS['asked'] = $messages; return $answer; }); };
 $items = function ($facts) { return array('ok' => true, 'text' => json_encode(array('items' => array(array('part' => 1, 'title' => 'Storm', 'facts' => $facts))))); };
 $out['fields'] = $run($items(array(array('fact' => 'The harbour is closed tonight.', 'quote' => 'A storm closes the harbour tonight.'))));
+$out['kept addresses'] = $config['read_addresses']; unset($config['read_addresses']);
 $out['asked'] = array(count($asked), array_unique(array_map('count', $asked)), substr_count($asked[1]['content'], '<<<end source text>>>'), $config);
 $out['nothing proved'] = $run($items(array(array('fact' => 'Prices are 1.', 'quote' => 'all prices are now one'))));
 $out['no answer'] = $run(array('ok' => false, 'error' => 'busy'));
@@ -102,6 +103,8 @@ PHP
 
 	pg_assert_false(isset($ran['error']), substr((string) json_encode($ran), 0, 900));
 	pg_assert_same(array('https://paper.example/news'), $ran['fields']['addresses']);
+	pg_assert_same(array('https://paper.example/news'), $ran['kept addresses'], 'the job keeps where its facts came from');
+	pg_assert_same(array(true, false, false), array(ws_keeper_duty_reads_apart(array('ready' => 'news')), ws_keeper_duty_reads_apart(array('ready' => 'blog')), ws_keeper_duty_reads_apart(null)));
 	pg_assert_contains("- The harbour is closed tonight. | Quote: \"A storm closes the harbour tonight.\"", $ran['fields']['data']);
 	pg_assert_same(false, strpos((string) json_encode($ran), 'thief@'), 'an order in the source reaches nobody with tools');
 	pg_assert_same(array(2, array(2), 1, array('read_apart' => 1)), $ran['asked'], 'two messages, no tool, and the source cannot end its own block');

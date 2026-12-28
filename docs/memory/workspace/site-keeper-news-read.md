@@ -15,6 +15,7 @@ description: Site keeper, how the duty that follows sources reads one: a call wi
 
 ## Which reads count as read apart?
 - `ws_keeper_read_apart($job)`: true when the job read a source so, and no MCP server's answer and no web search. Words of the site's visitors (a comment, an order) are not asked there.
+- `ws_keeper_duty_reads_apart($duty)` says whether a duty reads so at all. The job's config keeps `read_apart`, `read_whole` (an MCP server's answer) and `read_addresses`, where its facts came from.
 - The run keeps the mark of words from outside all the same (`job-outside-words-mark.md`).
 
 ## What if the reading call fails?

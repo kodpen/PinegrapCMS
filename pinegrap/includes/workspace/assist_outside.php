@@ -752,11 +752,8 @@ function ws_assist_outside_run($job, &$state, $args)
     $duty = ws_keeper_job_is($job) ? ws_keeper_job_duty($job) : null;
     $servers = ws_keeper_job_is($job) ? ws_keeper_servers($servers, $duty) : $servers;
     // The keeper's duty that follows sources sees checked facts, never the text.
-    $follows = $duty && ($duty['ready'] === 'news');
-
-    if ($follows) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_news_read.php');
-    }
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_news_read.php');
+    $follows = ws_keeper_duty_reads_apart($duty);
 
     if (($source !== 'web') && ($source !== 'mcp')) {
         $list = ws_assist_outside_list_answer($config['web'], $servers);
