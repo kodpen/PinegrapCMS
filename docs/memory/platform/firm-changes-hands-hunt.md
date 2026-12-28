@@ -11,6 +11,7 @@ description: Bug hunt of a small shop sold with its running site (PR 22998): the
 - A refund or void of a payment the earlier Stripe account took said only "No such payment_intent". It now says which account refunds it and that the return request takes it by "Record a refund made another way" (`pg_payment_stripe_other_account_failure()`).
 - The save of the Organization card did not name menus, offers, stock locations, booking services, the contact for bookings, queue places, volunteer shifts, event locations, choices of form fields, a page's own JSON-LD, meta tags and comment texts, a person's mail signature, or the sender Shippo prints on labels. All are in `pg_company_renamed_places()` and `pg_company_renamed_texts()`.
 - Three parcels in a row the new carrier account does not know stopped the hourly tracking for that service, so the new account's parcels waited hours or days. A 404 in the service's own JSON no longer counts as a failure of the service (`pg_shipment_tracking_unknown()`).
+- Connections (`connections.php`) printed errors and notices but no warning, so what Paraşüt, Xero, GitHub's Disconnect and the İşbaşı line above had to say was dropped. It prints `get_messages()`, and a Save that leaves a warning stays on the page instead of returning to the card that led there.
 
 ## What read clean?
 - Papers of a past day keep the old firm (`company-of-the-papers-day.md`): invoice, order sheet, packing slip, delivery note, certificate, receipts.
@@ -26,4 +27,4 @@ description: Bug hunt of a small shop sold with its running site (PR 22998): the
 - The closing of the old owner's account, vouchers and pre-orders, and the invoice series were not walked again; the first has its own hunts (`core/user-hand-over.md`, `workspace/employee-leaves-hunt.md`).
 
 ## Which tests hold it?
-- `erp_edoc_company_changed_test.php`, `payment_stripe_test.php`, `company_tax_number_changed_test.php`, `shipment_tracking_test.php`. No live Stripe, İşbaşı or carrier account was called.
+- `erp_edoc_company_changed_test.php`, `payment_stripe_test.php`, `company_tax_number_changed_test.php`, `shipment_tracking_test.php`, `connections_page_finishes_test.php`. No live Stripe, İşbaşı or carrier account was called.
