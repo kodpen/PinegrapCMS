@@ -13491,6 +13491,7 @@
     "This contact group holds {var:1} contacts. Take them out first on the contact screen.": "Bu kişi grubunda {var:1} kişi var. Önce onları kişi ekranından çıkarın.",
     "This contact group is not filled by rules, or it could not be refreshed.": "Bu kişi grubu kurallarla dolmuyor ya da yenilenemedi.",
     "This contact group takes no e-mail subscriptions, so it keeps no choice.": "Bu iletişim grubu e-posta aboneliği almıyor, bu yüzden tercih tutmaz.",
+    "This contact has a finished order without an invoice and is not deleted. Someone who may see orders has to invoice or cancel it first.": "Bu kişinin faturası kesilmemiş, tamamlanmış bir siparişi var, bu yüzden kişi silinmedi. Önce siparişleri görebilen birinin onu faturalaması ya da iptal etmesi gerekir.",
     "This contact has no account yet; one is opened from the contact card when the sale is invoiced.": "Bu kişinin henüz carisi yok; satış faturalanırken kişi kartından açılır.",
     "This contact has no name and no company. Give the account a name (title).": "Bu kişinin adı da firması da yok. Cariye bir ad verin (title).",
     "This contact has no user connected to it.": "Bu kişiye bağlı bir kullanıcı yok.",

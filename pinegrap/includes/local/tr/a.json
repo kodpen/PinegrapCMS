@@ -8458,6 +8458,7 @@
     "An order not collected by closing time is kept until noon the next day, then given away": "Kapanışa kadar teslim alınmayan sipariş ertesi gün öğlene kadar saklanır, sonra bağışlanır",
     "An order now keeps the currency it was charged in and that day's rate, so your totals are right in your own currency.": "Sipariş artık tahsil edildiği para birimini ve o günün kurunu saklar; böylece toplamlarınız kendi para biriminizde doğru olur.",
     "An order number is made of digits only.": "Sipariş numarası yalnızca rakamlardan oluşur.",
+    "An order of this person has no invoice yet, so nothing was erased. The Answer tab names the order and what to do first.": "Bu kişinin bir siparişinin henüz faturası yok, bu yüzden hiçbir şey silinmedi. Yanıt sekmesi siparişi ve önce ne yapılacağını söyler.",
     "An order paid meanwhile is not invoiced by itself: make its invoice by hand.": "Bu sırada ödenen bir siparişin faturası kendiliğinden kesilmez; faturasını elle kesin.",
     "An order preview page could not be found for the id that was passed.": "İletilen kimlik için bir sipariş önizleme sayfası bulunamadı.",
     "An order reserved more places than the event had left.": "Bir sipariş, etkinlikte kalandan fazla yer ayırttı.",

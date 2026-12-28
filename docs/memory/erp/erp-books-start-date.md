@@ -5,7 +5,7 @@ description: Accounting switched on in a shop that sold for years: the day the b
 
 ## Which orders are still to be invoiced?
 - One answer, `includes/erp/books_start.php`: a complete or exported order with no invoice here, placed on or after the day the books start, not marked "Invoiced outside Pinegrap" and not goods sent again at no price (`sent_again`, `commerce/order-sent-again.md`). In PHP `erp_order_to_invoice()` and `erp_order_kept_out()`, in SQL `erp_order_to_invoice_sql('waiting' | 'before' | 'outside')`; a test holds the two together.
-- A new screen, report or job that counts or offers an order without an invoice asks there, never `erp_invoice_id = 0` alone.
+- A new screen, report or job that counts or offers an order without an invoice asks there, never `erp_invoice_id = 0` alone. So does the delete of a contact (`core/contact-delete-refusals.md`).
 
 ## What is the day the books start?
 - Site Settings › Accounting › Web orders, "The day the books start": the `config_text` row `erp_books_start_date` (Y-m-d; no row = no day, every order waits as before). Read and written only by `erp_books_start_date()` and `erp_books_start_save()`, which logs the change (site log, ERP audit trail).

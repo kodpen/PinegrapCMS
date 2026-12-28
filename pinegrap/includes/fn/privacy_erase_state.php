@@ -943,6 +943,22 @@ function pg_privacy_erase_fediverse_text($work, array $actors)
 }
 
 /**
+ * What the screens say of an erasure an order without its invoice holds:
+ * which one and what to do first. Pure but for lang().
+ *
+ * @param array $waiting  pg_contact_orders_to_invoice()
+ * @return string
+ */
+function pg_privacy_erase_invoice_text(array $waiting)
+{
+    $named = array(pg_contact_orders_named_text($waiting));
+
+    return (array_sum(array_column($waiting, 'count')) === 1)
+        ? lang(array('string' => 'Order {var:1} of this person has no invoice yet, and nobody could invoice it once the person is erased. Invoice the order, mark it as invoiced outside Pinegrap or cancel it first, then erase.', 'vars' => $named))
+        : lang(array('string' => 'Orders {var:1} of this person have no invoice yet, and nobody could invoice them once the person is erased. Invoice the orders, mark them as invoiced outside Pinegrap or cancel them first, then erase.', 'vars' => $named));
+}
+
+/**
  * What the screens say of an unfinished erasure. Pure but for lang().
  *
  * @param stdClass $work
@@ -1203,7 +1219,7 @@ function pg_privacy_erase_run(array $scope, $apply, $only = null)
  * @param array|null $held    what the first reading held back of the imports
  *                            (pg_privacy_imports_hold()); given by itself
  * @return array  status (empty | refused | self | choose | request |
- *                link | not_found | address (finishing needs the person's
+ *                link | invoice | not_found | address (finishing needs the person's
  *                address typed again) | unfinished | ok), work
  *                (pg_privacy_erase_work(), with an id when an erasure of
  *                this person is not finished), found, left (records left out as
@@ -1216,7 +1232,9 @@ function pg_privacy_erase_run(array $scope, $apply, $only = null)
  *                submissions of an account that is or was staff, left as
  *                they are, pg_privacy_unsure_forms()),
  *                requests (the open ones that hold the erasure), links (see
- *                pg_privacy_erase_live_links()), erp_audit_left (the ERP
+ *                pg_privacy_erase_live_links()), to_invoice (the orders
+ *                that wait for their invoice and hold the erasure,
+ *                pg_contact_orders_to_invoice()), erp_audit_left (the ERP
  *                audit trail lines that keep a shared address), names_left
  *                (pg_privacy_names_left()), ws_places (the Workspace places
  *                that tag the contact, pg_privacy_ws_places()), scope (what it was read with),
@@ -1316,6 +1334,16 @@ function pg_privacy_erase(array $input, array $operator, $apply = false, $let_th
 
     if ($result['links']) {
         $result['status'] = 'link';
+
+        return $result;
+    }
+
+    // A finished order without its invoice needs the contact as its buyer.
+    // An erasure that has begun is finished all the same.
+    $result['to_invoice'] = ($work->id === '') ? pg_contact_orders_to_invoice($scope['contact_ids']) : array();
+
+    if ($result['to_invoice']) {
+        $result['status'] = 'invoice';
 
         return $result;
     }
