@@ -164,3 +164,15 @@ function test_erp_import_one_of_two_namesakes_by_the_number_with_its_country_cod
 	pg_assert_same(array('id' => 0, 'by' => 'titles'), erp_import_title_pick($rows, '0533 111 22 55'), 'nobody\'s number');
 	pg_assert_same(array('id' => 0, 'by' => 'titles'), erp_import_title_pick($rows, ''), 'no number');
 }
+
+// Asked "who owes me what", an assistant is given figures without names: the
+// accounts of the openings are left out as those of the invoices are, and the
+// report's description says the openings are a figure of their own.
+function test_erp_openings_are_told_to_an_assistant_without_names()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/report_ai.php');
+
+	pg_assert_same(array('total' => 10, 'openings' => 5, 'openings_count' => 1), ws_report_ai_figures('aging', array('total' => 10, 'openings' => 5, 'openings_count' => 1, 'openings_by_account' => array(array('title' => 'Acme')), 'accounts' => array(array('title' => 'Acme')))), 'no name');
+	pg_assert_contains('openings', ws_report_ai_catalogue()['aging']['about'], 'the aging report says it');
+	pg_assert_contains('openings', ws_report_ai_catalogue()['erp_dashboard']['about'], 'the first screen says it');
+}
