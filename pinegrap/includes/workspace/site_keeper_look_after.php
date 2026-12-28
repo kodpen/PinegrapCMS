@@ -489,6 +489,7 @@ function ws_keeper_look_address($change, $kind)
     if ($kind === 'post') {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/report_ai.php');
         ws_report_ai_api_load();
+        require_once(PG_FUNCTIONS_DIR . '/includes/api/db.php');
         require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/forms.php');
         require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/form_record_view.php');
         $row = db_item("SELECT id, page_id, complete, reference_code, address_name FROM forms WHERE id = '" . $id . "'");
@@ -538,6 +539,10 @@ function ws_keeper_look_address($change, $kind)
  */
 function ws_keeper_look_post_empty($id)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/report_ai.php');
+    ws_report_ai_api_load();
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/db.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/form_record_view.php');
     $form = (int) db_value("SELECT page_id FROM forms WHERE id = '" . (int) $id . "'");
     $field = (string) (api_form_frame($form)['body']['field'] ?? '');
 
