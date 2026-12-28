@@ -51,13 +51,14 @@ function ws_keeper_running_html($viewer, $keeper, $now, $run = 0)
     $offered = ws_site_keeper_offered();
     $on = $keeper['state'] === 'set_up';
     $stops = ws_keeper_stops($keeper['id'])['stops'];
-    // Asked before each start (ws_keeper_start_waits()): until a person acts
-    // no wake starts anything.
-    $unfit = ws_site_keeper_assistant_refusal((string) $keeper['assistant']) !== '';
-    $ahead = ($on && !$unfit) ? ws_keeper_wakes_ahead(ws_site_keeper_next_wakes(), $permission['allowed']['duties'], $stops['paused'], $now) : array();
+    $ahead = $on ? ws_keeper_wakes_ahead(ws_site_keeper_next_wakes(), $permission['allowed']['duties'], $stops['paused'], $now) : array();
     $names = array_map('ws_keeper_duty_called', array_column($permission['allowed']['duties'], null, 'key'));
     $from = (int) $now - 7 * 86400;
     $week = ws_keeper_worth_into(ws_keeper_figures(PG_SITE_KEEPER_ID, $from, $now), array('readings' => ws_keeper_worth_readings(PG_SITE_KEEPER_ID, $from, $now, true)));
+    // Asked before each start (ws_keeper_start_waits()): until a person acts
+    // no wake starts anything.
+    $unfit = ws_site_keeper_assistant_refusal((string) $keeper['assistant']) !== '';
+    $ahead = $unfit ? array() : $ahead;
 
     return '<div class="ws-keeper-running" data-ws-keeper-running data-lost="' . h(lang('The connection was lost. Try again.')) . '">'
         . '<div role="status" data-ws-keeper-says></div>'

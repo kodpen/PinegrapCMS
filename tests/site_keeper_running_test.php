@@ -105,7 +105,7 @@ function test_site_keeper_running_says_that_its_assistant_does_not_pass()
 	$screen = pg_test_function_source('ws_keeper_running_html');
 	pg_assert_contains("ws_site_keeper_assistant_refusal((string) \$keeper['assistant']) !== ''", $screen);
 	pg_assert_contains("\$unfit ? 'assistant_unfit' : ws_keeper_start_code(", $screen);
-	pg_assert_contains('($on && !$unfit) ? ws_keeper_wakes_ahead(', $screen, 'no wake is ahead that would start nothing');
+	pg_assert_contains('$ahead = $unfit ? array() : $ahead;', $screen, 'no wake is ahead that would start nothing');
 }
 
 function test_site_keeper_running_an_old_figure_is_no_failed_reading()
