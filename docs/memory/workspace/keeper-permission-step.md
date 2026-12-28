@@ -24,6 +24,9 @@ description: The step "Permission" of the Site keeper (site_keeper_allow.php): w
 ## What if a duty is allowed and does not start?
 - `ws_keeper_allow()` answers `stopped`, duty key => why, and the step shows it. Before, the reason was dropped: the screen said "set up" while every duty's flow stayed a draft, as the assistant was not in the channel (sandbox, 2026-12-27).
 
+## Why did "Allow and start" say that the plan had changed, when nobody changed it?
+- A name cut at 80 characters kept the space it was cut at and lost it at the next reading, so the plan no longer had its mark and could never be allowed. `ws_scheduled_draft_line()` and `_text()` trim after the cut. Whatever a plan is read through has to give the same the second time.
+
 Tests: `tests/site_keeper_allow_test.php`, `tests/site_keeper_permission_test.php`.
 
 Related: docs/memory/workspace/keeper-setup-screen.md, docs/memory/workspace/site-keeper-permission-kept.md, docs/memory/workspace/site-keeper-gate.md
