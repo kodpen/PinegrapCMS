@@ -110,6 +110,13 @@ function ws_change_chain_paper_read($paper)
         return $paper;
     }
 
+    // The carrier takes no parcel with it any more.
+    if ((string) $row['state'] === 'cancelled') {
+        $paper['note'] = lang('This label was cancelled');
+
+        return $paper;
+    }
+
     $path = ((int) $row['label_removed_at'] === 0) ? pg_shipment_label_path((string) $row['label_file']) : '';
     $driver = (string) $row['driver'];
 

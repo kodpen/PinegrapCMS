@@ -10,6 +10,7 @@ description: "The PDFs of the documents a chain of changes made: the PDF link on
 
 ## What stands there when there is no file?
 - A few words: a draft, a purchase invoice, a document Paraşüt keeps, a label not made yet, a label no longer kept.
+- A label cancelled since: "This label was cancelled", with no link and no posting (#22547), as the carrier takes no parcel with it. A cancelled invoice or delivery note keeps its link: its PDF carries the cancelled mark.
 - A label of a marketplace has no driver of its own; its link stays although the file is gone, for its screen asks the marketplace for it.
 
 ## Who sees the link?

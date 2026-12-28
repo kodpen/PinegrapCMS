@@ -100,6 +100,29 @@ return array($none, $all, $other, $early, array_filter($papers()));');
 	pg_assert_same(array(), $right, 'nothing for who may not open them');
 }
 
+// A label cancelled since is neither linked nor posted: a parcel sent with it
+// is not carried.
+function test_assistant_chain_files_a_label_cancelled_since()
+{
+	$ran = assistant_chain_files_test_scene('
+$steps(array("label", "waybill"));
+$act("step", 1, true);
+db("UPDATE shipment_labels SET state = \'cancelled\'");
+$shown = $papers();
+$done = $act("step", 2);
+return array($shown[1], array_column($GLOBALS["posted"], 0), $done["warnings"]);');
+
+	if ($ran === null) {
+		return;
+	}
+
+	pg_assert_same(array(
+		array('url' => '', 'word' => 'PDF', 'note' => 'This label was cancelled'),
+		array('DN_60.pdf'),
+		array('The document of step 1 was not put in the channel: This label was cancelled'),
+	), $ran['out']);
+}
+
 // Paraşüt keeps the PDF; a cancelled invoice is not a document it made.
 function test_assistant_chain_files_no_file_here()
 {
