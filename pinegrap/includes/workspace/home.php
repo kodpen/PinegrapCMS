@@ -40,7 +40,8 @@ function ws_home($viewer, $table_ids = array())
     $person = ws_people(array($me));
     $today = date('Y-m-d');
 
-    // The tasks read the person's own day, as My Tasks does.
+    // The tasks read the person's own day, as My Tasks does, and so do the
+    // greeting and the date beside it; the calendar keeps the site's.
     $tasks_day = ws_task_reader_today();
     $counts = ws_tasks_due_counts($me, $tasks_day);
 
@@ -100,8 +101,8 @@ function ws_home($viewer, $table_ids = array())
 
     return array(
         'name'          => (string) ($person[$me]['name'] ?? ''),
-        'date'          => ws_home_date_label($today),
-        'greeting'      => ws_home_greeting((int) date('G')),
+        'date'          => ws_home_date_label($tasks_day),
+        'greeting'      => ws_home_greeting(ws_task_reader_hour()),
         'lead'          => ws_home_lead(array(
             'messages'  => $unread,
             'mentions'  => $mentions,

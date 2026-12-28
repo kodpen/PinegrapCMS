@@ -115,7 +115,7 @@ function ws_channel_briefing($viewer, $channel, $membership)
 
     // ── the part of the day ──
 
-    $hour = (int) date('H');
+    $hour = ws_task_reader_hour();
     $part = ($hour < 5) ? 'late' : (($hour < 12) ? 'morning' : (($hour < 18) ? 'afternoon' : (($hour < 23) ? 'evening' : 'late')));
 
     $icons = array('late' => 'bi-moon-stars', 'morning' => 'bi-sunrise', 'afternoon' => 'bi-sun', 'evening' => 'bi-brightness-alt-high');

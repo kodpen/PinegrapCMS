@@ -206,3 +206,31 @@ PHP
 
 	pg_assert_contains("SELECT timezone FROM user WHERE user_id = '", pg_test_function_source('ws_task_today_of'), 'anybody else by their account');
 }
+
+// "Good night" and yesterday's date over a list of the person's own day.
+function test_workspace_reader_time_zone_greeting_is_the_readers()
+{
+	$answer = workspace_reader_time_zone_run('Europe/Istanbul', 'Pacific/Auckland', <<<'PHP'
+$answer = array('hour' => ws_task_reader_hour(strtotime('2026-12-28 23:30:00')), 'winter' => ws_task_reader_hour(strtotime('2026-06-28 23:30:00')));
+PHP
+	);
+
+	if ($answer !== null) {
+		pg_assert_same(array('hour' => 9, 'winter' => 8), $answer, 'the clock in Auckland, summer time and not');
+	}
+
+	$answer = workspace_reader_time_zone_run('Europe/Istanbul', '', <<<'PHP'
+$answer = array('hour' => ws_task_reader_hour(strtotime('2026-12-28 23:30:00')));
+PHP
+	);
+
+	if ($answer !== null) {
+		pg_assert_same(array('hour' => 23), $answer, 'no zone of their own: the site\'s');
+	}
+
+	$home = pg_test_function_source('ws_home');
+	pg_assert_contains('ws_home_date_label($tasks_day)', $home, 'the date on Today');
+	pg_assert_contains('ws_home_greeting(ws_task_reader_hour())', $home, 'its greeting');
+	pg_assert_contains('ws_home_calendar($viewer, $today)', $home, 'the calendar keeps the site\'s day');
+	pg_assert_contains('$hour = ws_task_reader_hour();', pg_test_function_source('ws_channel_briefing'), 'the greeting above Messages');
+}

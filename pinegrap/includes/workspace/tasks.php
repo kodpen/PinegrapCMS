@@ -328,6 +328,21 @@ function ws_task_reader_today()
 }
 
 /**
+ * The hour of the reader's own clock, 0 to 23, for a greeting: their time
+ * zone when they have one, else the site's.
+ *
+ * @param int|null $now unix time, now when null
+ * @return int
+ */
+function ws_task_reader_hour($now = null)
+{
+    $date = new DateTime('@' . (int) (($now === null) ? time() : $now));
+    $date->setTimezone(pg_timezone_object(pg_time_uses_user_zone(array()) ? (string) USER_TIMEZONE : (string) date_default_timezone_get()));
+
+    return (int) $date->format('G');
+}
+
+/**
  * Today where a person is, who need not be the one signed in: a line of the
  * bell or a push is worded for its reader, whoever's request wrote it.
  *
