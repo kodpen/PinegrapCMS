@@ -16,7 +16,7 @@ install_drop_column_default($t, $c);   // DROP DEFAULT only when information_sch
 install_rename_column($t, $old, $new, $def);            // passes if old is missing and new exists
 install_rename_table($old, $new);  install_set_engine($t, 'InnoDB');
 install_table_exists / install_column_exists / install_index_exists / install_column_info($t, $c)
-install_note('...');   // note shown on screen under that version
+install_note(lang('...'));   // for people, folded under the result; install_note(lang('...'), 'do'): a to-do, open (`platform/update-screen-notes.md`)
 install_undone(__FUNCTION__, lang('...'));   // the step lacks something and must run again (`update-steps-left-undone.md`)
 ```
 
