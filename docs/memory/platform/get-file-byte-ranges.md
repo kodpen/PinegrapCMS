@@ -8,7 +8,8 @@ description: Range/206 in get_file.php and the external API from one copy (inclu
 
 ## Where is the range code?
 - `includes/http_range.php`, gate `PG_FUNCTIONS_DIR` or `PG_GET_FILE`, loaded by `functions.php` and by `get_file.php` (which never loads `functions.php`): `pg_http_byte_range()` (parse), `pg_http_range_answer()` (If-Range, then parse), `pg_http_content_range()`, `pg_http_send_file_part()` (streams in 1 MB pieces). Pure parts tested in `tests/http_byte_range_test.php`.
-- The external API's `api_send_file()` uses the same functions (`api/api-file-endpoints.md`); there is no second copy.
+- The external API's `api_send_file()` uses the same functions (`api/api-file-endpoints.md`), and so does a shared file's address, `workspace_share.php` through `ws_share_link_file_part()` (#23092): `Last-Modified` is its validator. Before, a shared sound did not play in Safari, and winding forward threw the listener back to the start in Chromium. There is no second copy.
+- Each wind forward is one request, counted on the firewall's 30 a minute for `workspace_share.php`.
 
 ## What does get_file.php answer?
 - Only on its last path, PHP sending the file after every read rule has run: one `bytes=` range → 206 with `Content-Range` and that part; a range starting past the end (or an empty file) → 416, `Content-Range: bytes */size`, no body; no header, several ranges, another unit or nonsense → the whole file, 200. `Accept-Ranges: bytes` on all three.

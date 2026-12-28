@@ -101,7 +101,14 @@ if (($answer['kind'] === 'table') || ($answer['kind'] === 'list')) {
 header('Content-Type: ' . $answer['mime']);
 header('Content-Disposition: ' . $answer['disposition']);
 pg_send_nosniff();
-header('Content-Length: ' . filesize($answer['path']));
 
-readfile($answer['path']);
+$part = ws_share_link_file_part((string) ($_SERVER['HTTP_RANGE'] ?? ''), (string) ($_SERVER['HTTP_IF_RANGE'] ?? ''), (int) filemtime($answer['path']), (int) filesize($answer['path']));
+
+http_response_code($part['status']);
+
+foreach ($part['headers'] as $header) {
+    header($header);
+}
+
+pg_http_send_file_part($answer['path'], $part['first'], $part['length']);
 exit;
