@@ -5237,8 +5237,13 @@ function ws_ai_channel_context($viewer, $channel, $limit = 40, $per = 800, $budg
     }
 
     // What an assistant's answer among them made stands on its cards alone.
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_channel_cards.php');
-    $made = ws_ai_answers_made_told($viewer, $rows, $per, $rest !== null);
+    $made = array();
+
+    if (in_array('app', array_column($rows, 'sender_kind'), true)) {
+        ws_ai_cards_load();
+        $made = ws_ai_answers_made_told($viewer, $rows, $per, $rest !== null);
+    }
+
     $refs = ws_refs_resolve($viewer, array_merge($tokens, ws_tokens(implode("\n", $made))));
 
     // A voice message is read with its transcript once written out.

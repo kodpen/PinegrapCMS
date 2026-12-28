@@ -347,8 +347,7 @@ PHP
 // latest messages, so the reply waits for nothing and is told there.
 function test_workspace_channel_added_a_reply_before_the_late_question_is_claimed()
 {
-	$run = workspace_channel_added_run(str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_channel_cards.php');", '', pg_test_function_source('ws_ai_channel_context')) . <<<'PHP'
-function ws_ai_answers_made_told($viewer, $rows, $per, $whole) { return array(); }
+	$run = workspace_channel_added_run(pg_test_function_source('ws_ai_channel_context') . <<<'PHP'
 
 function ws_messages_page($channel, $before, $limit) { return array_reverse(db_items("SELECT *, 0 AS task_id, 0 AS file_id FROM ws_messages WHERE channel_id = $channel ORDER BY id DESC LIMIT $limit")); }
 function ws_rows_as_read($viewer, $rows) { return $rows; }

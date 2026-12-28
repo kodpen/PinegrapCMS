@@ -298,13 +298,7 @@ function ws_ai_answers_made_told($viewer, $rows, $per, $whole)
         return ((string) $row['sender_kind'] === 'app') && ((int) $row['deleted_at'] <= 0);
     });
 
-    if (!$answers) {
-        return array();
-    }
-
-    ws_ai_cards_load();
-
-    return ws_ai_answers_made_lines(ws_ai_made_map($viewer, array_column($answers, 'id')), $per, $whole);
+    return $answers ? ws_ai_answers_made_lines(ws_ai_made_map($viewer, array_column($answers, 'id')), $per, $whole) : array();
 }
 
 /**
