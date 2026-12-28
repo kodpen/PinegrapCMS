@@ -193,6 +193,7 @@
 - assistant-chain-order-refund.md: Money of an order refunded through its payment service by an assistant's change (refund): amounts on the card, the press, an unclear or refused answer, the ERP's lines, what it cancels
 - assistant-chain-overdue-reminder.md: A payment reminder to one ERP account from a Workspace card (erp_account, action remind): which invoices it names, who is refused, the one-a-day limit, what stops the press
 - assistant-chain-overdue-reminders-many.md: Payment reminders to many ERP accounts as one card of rows (erp_account, operation run, value remind): who is found, who is left out, what the confirm counts, limits, a run cut off
+- assistant-chain-papers-hunt.md: Bug hunt of the changes an assistant proposes on quotes, returns, labels, an order's documents and bookings (#22547): what was read, the six fixes, what was left
 - assistant-chain-payment-order.md: An assistant's payment card on the invoice of an order (counter sale, Collect later, split, paid by card, cancelled): when it is refused, what stops a double, who reads the order's number
 - assistant-chain-payment.md: Money received against an invoice as the assistant proposes it (erp_invoice, action payment): which function it runs, what it asks the person, how one payment is stored once, how it is taken back
 - assistant-chain-pdfs.md: "The PDFs of the documents a chain of changes made: the PDF link on the result's lines, who sees it, the tick that puts the files in the channel, when they are posted and what is refused"
@@ -252,6 +253,7 @@
 - assistant-looks-after-apply.md: After an assistant's card is applied its kind's check runs on what now stands: "Applied · 2 things to look at", "Fix what is found", a job's two mending rounds
 - assistant-looks-at-canvas.md: After draw_canvas and edit_canvas an assistant gets the picture and a check of the drawing as text, and mends it within two rounds a request; the count's file; the API's warnings
 - assistant-looks-in-the-past.md: An assistant finds what was said in the person's earlier conversations: search_past_talks, Claude's /talk/past, when it is offered, of which conversations it gives a word, the marks it takes over [decision: decisions-made-schema-132.md]
+- assistant-made-where-asked-hunt.md: Bug hunt of what an assistant makes in a channel, on a task and in a note (2026-12-28), with a voice message in the own talk: what was fixed (#22543), what read clean, what was left
 - assistant-memory-digest.md: What an assistant is given of the three memories with a request: the one builder, which window gets which memory, the pinned general texts and their budget, the tool read_memory and Claude's route
 - assistant-memory-hunt.md: Bug hunt of the assistants' three kinds of memory (a person's own, a channel's, the general one): the faults fixed (#22467), what read clean, what was left
 - assistant-memory-outside.md: Words from outside the team and an assistant's memory: when a request counts as knowing them, why a channel's memory then asks, and when a flow job given a record or a note counts as knowing them too
@@ -406,6 +408,7 @@
 - board-card-order-hunt.md: A bug hunt of the Board's hand order on a channel's Board and under Mine on My Tasks (#17514): what was fixed, what read clean, what was left
 - board-cards-hunt.md: The bug hunt of a Board card's "⋯" menu, cover box, labels from the card, a file dropped on a card and the first labels (2026-12-12): three faults fixed, what read clean
 - board-share-link-hunt.md: Bug hunt of the read-only share link of a channel's board (BD12, 2026-12-08): one look fault fixed on the shared page, what was read clean, the screens opened on a sandbox
+- board-timeline-hunt.md: A bug hunt of the Board tab's "Timeline" and of moving a task on it (dates and rows, by pointer, touch and keys), #22542: eight faults fixed, what read clean, what was left
 - board-tone-dots-phone-sheet.md: The column menu's eight colour dots on a phone's bottom sheet: why presses missed or chose a neighbour (an overflowing row panned the sheet sideways), how the row fits now (#15069)
 - board-trello-import-hunt.md: Hunt of the Workspace board's Trello import (plan workspace-board-depth BD6): what it fixed, what read clean, what was left
 - board-view-hunt.md: The bug hunt of a channel's Board view (columns, cards, covers, task drawer; 2026-12-11): two keyboard faults fixed, issue #14997 opened, what read clean
@@ -937,7 +940,7 @@
 - site-keeper-notebook.md: The Site keeper's notebook (site_keeper_notebook.php): one page a duty and one common page, what a line may hold, the mark of words from outside, the size, who reads, deletes and puts back a line [decision: here]
 - site-keeper-outside-agent.md: The Site keeper when it is an application agent (site_keeper_outside.php): how a duty reaches it, what it reads and whose rows, its deadline, what its runs count as, never a deletion [decision: here]
 - site-keeper-overview.md: Start file of the site-keeper-* cluster: an assistant that keeps the site by itself inside a permission a person gave; the binding decisions, the parts and which file holds each
-- site-keeper-page-design.md: Page design in the Site keeper's permission: held by the ready duty "Mend the pages" alone, given by a person who may design pages; what "Applies" and "Proposes" do with it [decision: here]
+- site-keeper-page-design.md: Page design in the Site keeper's permission: held by the ready duty "Mend the pages" alone, given by a person who may design pages; what "Applies" and "Proposes" do with it [decision: decisions-made-product-423.md]
 - site-keeper-page-mending-rules.md: The duty "Mend the pages" (SK18b): which element stands out in a week, which pages are never touched, the causes it may name, the look back on day 5; the site judges, not the assistant [decision: here]
 - site-keeper-page-mending-run.md: A run of the duty "Mend the pages": what read_stuck_pages tells, why only words of the page's own design, how a cause is named, where "Not verified" is kept
 - site-keeper-permission-kept.md: How the Site keeper's permission is stored (site_keeper_permission.php): the proposal and its mark, Allow, taking away, a second administrator, the history, the trial week [decision: here]

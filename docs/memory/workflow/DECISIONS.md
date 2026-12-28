@@ -1146,6 +1146,10 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-421.md: Is the report held back in the trial week? (architect, 2026-12-28)
 - decisions-made-product-422.md: Does the keeper publish what it wrote by itself? (owner, 2026-12-28)
 - decisions-made-product-422.md: How may a run publish with nobody there? (architect, 2026-12-28)
+- decisions-made-product-423.md: How does the keeper publish its content as a page? (architect, 2026-12-28)
+- decisions-made-product-423.md: When is the right "Publishes after reading the web" offered? (architect, 2026-12-28)
+- decisions-made-product-423.md: Is a staff post inside where an application writes for its owner? (architect, 2026-12-28)
+- decisions-made-product-423.md: Which sample rates do FEDEX Overnight and International get on a new site? (architect, 2026-12-28, #22503)
 - decisions-made-product-43.md: How do classic styles that share CSS and JS move to the visual designer? (owner, 2026-11-11, #8671)
 - decisions-made-product-43.md: What does the badge of a Legacy design read? (owner, 2026-11-11, #8671)
 - decisions-made-product-43.md: What follows the group move? (owner, 2026-11-11, #8671)
@@ -3389,6 +3393,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workflow/human-tester-task-list.md: The human tester's tasks in the agent channel (owner, 2026-12-21): one dated task an area, at most two an evening, how a task is made, who adds an item, what stays out
 - workflow/human-tester.md: The human tester of the agent channel (owner, 2026-12-16): how landed work is told to her, what becomes of what she finds, her devices and hours, a list that needs two accounts
 - workflow/issue-hand-out-first-reply.md: Work offered to the coordinators in the agent channel: the first reply under the note holds it, the architect's note names one coordinator; the double claims of 2026-11-16 and 2026-12-18
+- workflow/keeper-publishing-chain-prs.md: Until KP4 of the plan site-keeper-publishes-alone has landed, a PR of that chain may start from the head of the ready PR it stands on: the conditions, what the merger checks, why
 - workflow/large-files-proposal.md: The no-growth arrangement for the very large files: the files listed, the 50-line warning figure, where a new feature goes instead, the seams LF3 to LF5 built
 - workflow/launch-order-before-new-year.md: Order of work for the launch before New Year (owner 2026-12-21): bug issues, begun plans, then the small plans raised to priority 7; the large new plans stay 6 and do not hold the launch
 - workflow/logic-walk.md: A logic walk (owner 2026-11-29): one screen opened on a sandbox with seeded data and walked as a person's task, held against six questions; areas named by the architect; the first four on Welcome
