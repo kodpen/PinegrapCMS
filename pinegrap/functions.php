@@ -276,6 +276,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_site_link.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/reviews.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/comments.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/comment_likes.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_likes.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/comment_own.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/comment_announce.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/comment_mail_subject.php');

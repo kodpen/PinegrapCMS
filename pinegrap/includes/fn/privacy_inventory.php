@@ -340,6 +340,8 @@ function pg_privacy_inventory()
             'purpose' => 'Comments on the site\'s pages', 'ground' => 'legitimate_interest', 'retention' => 'until_erased', 'person' => array('created_user_id', 'int')),
         'comment_likes' => array('categories' => array('identity'), 'subjects' => array('customer'),
             'purpose' => 'Members\' likes of comments', 'ground' => 'legitimate_interest', 'retention' => 'until_erased', 'person' => $user),
+        'record_likes' => array('categories' => array('identity'), 'subjects' => array('customer'),
+            'purpose' => 'Members\' likes of records', 'ground' => 'legitimate_interest', 'retention' => 'until_erased', 'person' => $user),
         'ap_followers' => array('categories' => array('identity'), 'subjects' => array('visitor'),
             'purpose' => 'Fediverse accounts that follow the site', 'ground' => 'legitimate_interest', 'retention' => 'until_erased', 'person' => array('actor_id', 'text')),
         'ap_reactions' => array('categories' => array('identity'), 'subjects' => array('visitor'),

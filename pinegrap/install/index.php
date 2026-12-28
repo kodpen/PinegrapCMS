@@ -9947,6 +9947,7 @@ function get_tables() {
 		'page_item_translations',
 		'page_drafts',
 		'page_revisions',
+		'record_likes',
 		'record_revisions',
 		'shipment_labels',
 		'shipment_problems',
