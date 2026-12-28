@@ -211,7 +211,9 @@ function ws_assist_pn_publishes($type)
  */
 function ws_assist_pn_own_draft($job, $page_id)
 {
-    return ((int) $page_id > 0) && (((int) ($job['made_page'] ?? 0) === (int) $page_id)
+    $making = ws_assist_pn_making();
+
+    return ((int) $page_id > 0) && (((int) ($job['made_page'] ?? 0) === (int) $page_id) || (($making['page'] === (int) $page_id) && ($making['job'] === (int) ($job['id'] ?? 0)))
         || ((int) db_value("SELECT COUNT(*) FROM ws_ai_changes WHERE assist_job_id = '" . (int) ($job['id'] ?? 0) . "' AND record_type = 'page_new' AND action = 'create'
             AND status = 'applied' AND record_id = '" . (int) $page_id . "'") > 0));
 }
@@ -700,9 +702,30 @@ function ws_assist_pn_publish_after($page_id)
 
     if (is_array($row)) {
         $was = ws_assist_applying();
+        ws_assist_pn_making(array('job' => (int) $job['id'], 'page' => (int) $page_id, 'change' => (int) $change['id']));
         ws_assist_apply_at_once(array('made_page' => (int) $page_id) + $job, ws_ai_viewer((int) $job['actor_id']), $row, 0);
         ws_assist_applying($was);
+        ws_assist_pn_making(array());
     }
+}
+
+/**
+ * The page whose making is still being written, while its publication is
+ * asked: the journal names no page for it yet, and whoever reads the job anew
+ * has no made_page.
+ *
+ * @param array|null $making job, page, change (ids), array() for none; null to read
+ * @return array job, page, change
+ */
+function ws_assist_pn_making($making = null)
+{
+    static $now = array();
+
+    if ($making !== null) {
+        $now = $making;
+    }
+
+    return $now + array('job' => 0, 'page' => 0, 'change' => 0);
 }
 
 /**

@@ -334,6 +334,45 @@ function ws_keeper_held_more($job, $change, $duty, $now, $last)
 }
 
 /**
+ * Is a change the publication of a page that the same job made? It knows what
+ * it wrote there and opens it no second time.
+ *
+ * @param array $job    ws_assist_jobs row
+ * @param array $change ws_ai_changes row
+ * @return bool
+ */
+function ws_keeper_publishes_page($job, $change)
+{
+    return ((string) $change['record_type'] === 'page_publish') && ws_assist_pn_own_draft($job, (int) $change['record_id']);
+}
+
+/**
+ * Has a person saved a page since its run made it? Pure.
+ *
+ * @param int $user_id who saved it last
+ * @return string '' | changed
+ */
+function ws_keeper_page_moved($user_id)
+{
+    return pg_user_id_is_keeper($user_id) ? '' : 'changed';
+}
+
+/**
+ * Is a page's publication refused for the words from outside its run read,
+ * and not for the permission, which holds it?
+ *
+ * @param array $job    ws_assist_jobs row
+ * @param array $change ws_ai_changes row
+ * @return bool
+ */
+function ws_keeper_publish_after_words($job, $change)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
+
+    return ws_keeper_publishes_page($job, $change) && !empty(ws_assist_job_settings($job)['publish']) && ws_outside_words_read($job);
+}
+
+/**
  * Why a change of a keeper's job is not written now, by a code; '' where it
  * may be. Everything is read anew.
  *
@@ -358,6 +397,10 @@ function ws_keeper_apply_why($job, $change, $now, $last = false)
     }
 
     $level = ws_assist_gate($kept, (string) $change['record_type'], (string) $change['action'], (int) $change['record_id'], ws_assist_change_fields($change));
+
+    if (($level === 'read') && ws_keeper_publish_after_words($kept, $change)) {
+        return 'words';
+    }
 
     if ($level !== 'apply') {
         return ($level === 'propose') ? 'proposes' : 'permission';
@@ -396,7 +439,8 @@ function ws_keeper_apply_why($job, $change, $now, $last = false)
     $type = (string) $change['record_type'];
     $id = (int) $change['record_id'];
     $marks = ws_keeper_record_marks($type, $id, $types);
-    $moved = ws_keeper_record_moved($change, $read[$type . ':' . $id] ?? null, $marks);
+    $moved = ws_keeper_publishes_page($kept, $change) ? ws_keeper_page_moved((int) db_value("SELECT page_user FROM page WHERE page_id = '" . $id . "'"))
+        : ws_keeper_record_moved($change, $read[$type . ':' . $id] ?? null, $marks);
 
     if ($moved !== '') {
         return $moved;

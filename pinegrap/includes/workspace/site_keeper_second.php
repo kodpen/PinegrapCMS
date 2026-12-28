@@ -134,7 +134,7 @@ function ws_keeper_held_why($job, $change, $types, $now)
 
     if (ws_keeper_second_needed($change, $types)) {
         $config = json_decode((string) $job['config'], true) ?: array();
-        $verdict = $config['second_seen'][(int) $change['id']] ?? null;
+        $verdict = $config['second_seen'][(int) $change['id']] ?? ($config['second_seen'][ws_keeper_second_made($job, $change)] ?? null);
 
         if (!is_array($verdict)) {
             return (ws_keeper_second_assistant((string) $job['assistant'], $now) === '') ? 'unchecked' : 'second_waits';
@@ -149,6 +149,28 @@ function ws_keeper_held_why($job, $change, $types, $now)
     $act = ws_keeper_held_act($change);
 
     return (($act !== '') && (ws_keeper_held_until($act, $now) > (int) $now)) ? 'quiet' : '';
+}
+
+/**
+ * The change that made the page a publication puts on the site, where it asked
+ * for that publication too: the check has seen both in one, and nobody is
+ * left to ask once the page stands. 0 for every other change.
+ *
+ * @param array $job    ws_assist_jobs row
+ * @param array $change ws_ai_changes row
+ * @return int ws_ai_changes.id
+ */
+function ws_keeper_second_made($job, $change)
+{
+    if (((string) $change['record_type'] !== 'page_publish') || empty($job['id'])) {
+        return 0;
+    }
+
+    $making = ws_assist_pn_making();
+    $made = db_item("SELECT id, fields FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND record_type = 'page_new' AND action = 'create'
+        AND " . (($making['page'] === (int) $change['record_id']) ? "id = '" . $making['change'] . "'" : "status = 'applied' AND record_id = '" . (int) $change['record_id'] . "'") . ' ORDER BY id DESC LIMIT 1');
+
+    return ($made && !empty(array_column((array) json_decode((string) $made['fields'], true), 'to', 'name')['publish'])) ? (int) $made['id'] : 0;
 }
 
 /**
