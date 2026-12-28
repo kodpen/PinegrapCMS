@@ -160,6 +160,8 @@ function api_webhook_core_events() {
 		'subscription.cancelled' => 'A subscription was cancelled and is not charged again; it runs until next_charge_at, which is null when a payment was due or being settled (its end is not announced)',
 		'subscription.paused'    => 'A subscription was paused: nothing is charged until it is resumed',
 		'subscription.resumed'   => 'A paused subscription was resumed and is charged again from next_charge_at',
+		'subscription.skipped'   => 'The next delivery of a subscription was skipped: nothing is charged or sent on skipped_date, the next charge is on next_charge_at',
+		'subscription.skip_taken_back' => 'A skipped delivery is made after all: skipped_date, the day that was left out, is charged again, on next_charge_at',
 		// A customer's store credit (includes/fn/store_credit_events.php): id is
 		// the card's (GET /gift-cards/{id}); account_id, customer_id, kind,
 		// reason, amount, balance, expires_at, source (the kind's name) and
@@ -447,6 +449,8 @@ function api_webhook_core_event_scopes() {
 		'subscription.cancelled'         => 'customers:read',
 		'subscription.paused'            => 'customers:read',
 		'subscription.resumed'           => 'customers:read',
+		'subscription.skipped'           => 'customers:read',
+		'subscription.skip_taken_back'   => 'customers:read',
 		'affiliate.applied'              => 'customers:read',
 		'affiliate.approved'             => 'customers:read',
 		'mail.bounced'                   => 'customers:read',

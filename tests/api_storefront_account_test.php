@@ -78,10 +78,10 @@ function _storefront_account_order()
 		'currency' => 'EUR',
 		'totals' => array('subtotal' => 2000, 'discount' => 0, 'tax' => 380, 'shipping' => 500, 'surcharge' => 0, 'gift_card_discount' => 0, 'installment_charges' => 0, 'total' => 2880, 'commission' => 'STAFF', 'cost' => 'STAFF'),
 		'tax_lines' => array(array('name' => 'GST', 'rate' => 5.0, 'amount' => 100), array('name' => 'QST', 'rate' => 9.975, 'amount' => 280)),
-		'payment' => array('method' => 'STAFF', 'transaction_id' => 'STAFF', 'paid_with' => 'Visa', 'provider' => 'STAFF', 'paid_at' => null, 'awaiting_payment' => false, 'to_record' => 'STAFF',
+		'payment' => array('method' => 'STAFF', 'transaction_id' => 'STAFF', 'paid_with' => 'Visa', 'provider' => 'STAFF', 'paid_at' => null, 'awaiting_payment' => false, 'amount_due' => 0, 'to_record' => 'STAFF',
 			'shown' => 'Credit/Debit Card', 'card' => '************1111'),
 		'offer_code' => '', 'payment_installment' => 1, 'type' => 'STAFF', 'cancelled_at' => null, 'cancellation_reason' => '',
-		'refund_status' => 'STAFF', 'refunded_amount' => 0, 'tax_exempt' => 'STAFF', 'vat_id' => 'STAFF', 'vat_checked_at' => 'STAFF', 'vat_request_id' => 'STAFF',
+		'refund_status' => 'STAFF', 'refunded_amount' => 0, 'return_paid' => 'STAFF', 'tax_exempt' => 'STAFF', 'vat_id' => 'STAFF', 'vat_checked_at' => 'STAFF', 'vat_request_id' => 'STAFF',
 		'notes' => 'STAFF', 'commission' => 'STAFF', 'anything_added_later' => 'STAFF', 'booking' => 'STAFF',
 		'items' => array(array(
 			'id' => 11, 'product_id' => 41, 'name' => 'CGB-076', 'catalogue_name' => 'STAFF', 'ship_to_id' => 21, 'quantity' => 2, 'price' => 1000, 'tax' => 380, 'tax_lines' => array(array('name' => 'GST', 'rate' => 5.0, 'amount' => 100), array('name' => 'QST', 'rate' => 9.975, 'amount' => 280)), 'shipping' => 'STAFF', 'cost' => 'STAFF', 'access_from' => null,
@@ -132,6 +132,25 @@ function test_storefront_account_order_holds_nothing_of_the_staff()
 	pg_assert_same('Mug', $order['items'][0]['components'][0]['name'], 'the title, not the code of the panel');
 	pg_assert_same('engraving', $order['items'][0]['answers'][0]['label'], 'a question without a label by its name');
 	pg_assert_same(array(2880, 'EUR'), array($order['totals']['total'], $order['currency']));
+}
+
+// What the buyer still has to pay: the difference of an exchange, not its
+// total, and no day of payment until it is paid.
+function test_storefront_account_order_says_what_is_due()
+{
+	$due = function ($awaits, $row) {
+		$payment = api_storefront_order_due(array('paid_at' => 'DAY', 'awaiting_payment' => $awaits), $row + array('status' => 'complete', 'total' => 1500, 'received' => 0, 'returned' => 0));
+
+		return array($payment['amount_due'], $payment['paid_at']);
+	};
+	$exchange = array('paid_at' => 5, 'gift_card_short' => 100, 'follows_kind' => 'exchange', 'return_paid' => 1400);
+
+	pg_assert_same(array(100, null), $due(true, $exchange), 'the difference');
+	pg_assert_same(array(0, 'DAY'), $due(false, array('gift_card_short' => 0) + $exchange), 'paid');
+	pg_assert_same(array(1500, 'DAY'), $due(true, array('paid_at' => 0, 'gift_card_short' => 0, 'follows_kind' => '')), 'a transfer still to come');
+	pg_assert_same(array(1000, 'DAY'), $due(true, array('paid_at' => 0, 'received' => 500)), 'a part of it came');
+	pg_assert_same(array(200, 'DAY'), $due(true, array('paid_at' => 5, 'gift_card_short' => 200)), 'what gift cards left, beside a payment that came');
+	pg_assert_same(array(null, 'DAY'), $due(null, array()), 'a site that does not keep it');
 }
 
 function test_storefront_account_order_leaves_out_an_unfinished_recipient()

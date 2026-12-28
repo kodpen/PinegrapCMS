@@ -85,6 +85,7 @@ function header($line) { state::$location = $line; }
 function register_shutdown_function($work) { state::$after[] = $work; }
 function pg_order_access_opens_account($switch, $lines) { return (bool) $switch; }
 function pg_order_receipt_notes($order_id) { return array('members' => (state::$case['member'] !== '') ? array(5 => array('number' => state::$case['member'])) : array()); }
+function pg_order_receipt_before_lines($given = null) { return $given !== true; }
 function pg_order_receipt_member_text($notes, $id) { return '  Member ID: ' . $notes['members'][$id]['number'] . "\n"; }
 function pg_order_access_waiting($order_id) { return array('reason' => state::$case['waits'] ? 'unproven' : ''); }
 function pg_order_rights_user_id($order) { return (int) $order['user_id']; }

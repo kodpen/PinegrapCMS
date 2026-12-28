@@ -3895,7 +3895,7 @@ function pg_product_jsonld_image_value($file_names, $public_names, $base_url, $t
  * The image of a product's Product block (pg_product_jsonld_image_value()):
  * the picture, then the gallery in the order the shop saved
  * (pg_product_more_images()), as the product page and the product feeds give
- * it, only files in a public folder that are no form upload.
+ * it, only files in a public folder that are no form upload and no placeholder.
  *
  * @param int    $product_id
  * @param string $image_name products.image_name
@@ -3918,12 +3918,9 @@ function pg_product_jsonld_images($product_id, $image_name)
     $public = null;
 
     if (function_exists('pg_files_public_sql')) {
-        $public = array();
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
 
-        foreach ((array) db_items("SELECT name FROM files
-            WHERE (name IN ('" . implode("', '", array_map('e', $names)) . "')) AND " . pg_files_public_sql()) as $row) {
-            $public[] = (string) $row['name'];
-        }
+        $public = pg_product_pictures_keep_open($names, pg_product_pictures_given($names));
     }
 
     return pg_product_jsonld_image_value($names, $public, URL_SCHEME . HOSTNAME_SETTING . (defined('PATH') ? PATH : '/'),

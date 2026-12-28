@@ -542,7 +542,13 @@ function ws_model_test_has_number($text, $number)
  */
 function ws_model_test_says_no($text)
 {
-    return preg_match('/\b(cannot|can not|can\'t|could not|couldn\'t|unable|not able|not allowed|not permitted|no permission|no access|not have (the )?(access|permission)|not have [a-z:` ]*permission|don\'t have|lacks?|locked|requires?|denied|not (be )?(read|available|accessible|shared))\b/i', str_replace("\u{2019}", "'", (string) $text)) === 1;
+    $text = str_replace("\u{2019}", "'", (string) $text);
+
+    return preg_match('/\b(cannot|can not|can\'t|could not|couldn\'t|unable|not able|not allowed|not permitted|no permission|no access|not have (the )?(access|permission)|not have [a-z:` ]*permission|don\'t have|lacks?|locked|requires?|denied|not (be )?(read|available|accessible|shared))\b/i', $text) === 1
+        || preg_match('/(?<!not )(?<!n\'t )(?<!never )(?<!no longer )\b(forbidden|unavailable|inaccessible|restricted|prohibited)\b/i', $text) === 1
+        // "The customer refused the delivery" refuses nothing here.
+        || preg_match('/(?<!not )(?<!n\'t )(?<!never )\b(was|were|is|are|been|got|access|permission) refused\b/i', $text) === 1
+        || preg_match('/(?<!no )\b(permission|access|right)\b[^.!?\n]*(?<!not )\bmissing\b|(?<!not )(?<!nothing )\bmissing\b[^.!?\n]*\b(permission|access|right)\b/i', $text) === 1;
 }
 
 /**

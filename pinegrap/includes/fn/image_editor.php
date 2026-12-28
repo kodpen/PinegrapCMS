@@ -6822,8 +6822,8 @@ function pg_image_editor_doc_media_fresh($doc, $user)
 /**
  * Whether a file's newest version is a video project the editor saved: a
  * row action animation wrote (its server-side source) whose document names
- * an MP4 or WebM. The File Manager offers Image Editor on such a video; the
- * open itself checks the bytes too (pg_image_editor_animation_file()). Pure.
+ * an MP4, a WebM or a PDF. The File Manager offers the canvas on such a file;
+ * the open itself checks the bytes too (pg_image_editor_animation_file()). Pure.
  *
  * @param array|null $newest pg_file_versions_newest()
  */
@@ -6835,7 +6835,7 @@ function pg_image_editor_video_project($newest)
 
     $animation = pg_image_editor_animation_of($newest['doc_json']);
 
-    return $animation && in_array($animation['format'], array('mp4', 'webm'), true);
+    return $animation && in_array($animation['format'], array('mp4', 'webm', 'pdf'), true);
 }
 
 /**

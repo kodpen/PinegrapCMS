@@ -664,7 +664,9 @@ if (isset($_GET['pdf']) && $_GET['pdf'] == 'true')
 	// The PDF maker reads the page from its standard input, so links get whole addresses and the head a base tag.
 	// http:// and not URL_SCHEME: with https:// the PDF maker did not load the page's stylesheets.
 	$content = pg_page_links_whole($content, 'http://' . HOSTNAME, PATH);
-	$content = preg_replace('/(<\s*img\s+[^>]*src\s*=\s*["\'])(' . escape_regex(OUTPUT_PATH) . ')(files\/)*(.*?["\'].*?>)/is', '$1' . pg_regex_replacement('file://' . FILE_DIRECTORY_PATH . '/') . '$4', $content);
+	// A picture of Files its reader may open is read from the disk; the PDF maker has no session to ask for it with.
+	require_once (PG_FUNCTIONS_DIR . '/includes/fn/page_pdf_pictures.php');
+	$content = pg_page_pdf_pictures($content, PATH, FILE_DIRECTORY_PATH);
 	$descriptor = array(
 		0 => array(
 			'pipe',
@@ -2210,9 +2212,9 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 				// Structured data switch turned off).
 				pg_widget_load('catalog');
 				$rss_product_galleries = _pg_product_rss_galleries(array_column((array) $products, 'id'));
-				// The products' own pictures and their groups', read once: none whose file was deleted.
+				// The products' own pictures and their groups', read once: none whose file was deleted and no placeholder.
 				$rss_product_pictures = pg_shop_product_pictures(array_column((array) $products, 'id'));
-				$rss_group_pictures = array_column(pg_shop_rows_pictures(db_items("SELECT id, image_name FROM product_groups WHERE id IN (" . implode(',', array_merge(array(0), array_map('intval', array_column((array) $products, 'product_group_id')))) . ")"), ''), 'image_name', 'id');
+				$rss_group_pictures = array_column(pg_shop_rows_pictures_given(db_items("SELECT id, image_name FROM product_groups WHERE id IN (" . implode(',', array_merge(array(0), array_map('intval', array_column((array) $products, 'product_group_id')))) . ")"), ''), 'image_name', 'id');
 				// loop through all products in order to prepare RSS
 				foreach ($products as $product)
 				{

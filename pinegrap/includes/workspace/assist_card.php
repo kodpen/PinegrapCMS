@@ -1078,7 +1078,8 @@ function ws_assist_cards_map($viewer, $ids, $changes)
     $pictures = array();
     $holders = array();
 
-    // The proposals of a kind that takes a picture (assist_picture_card.php).
+    // The proposals of a kind that takes a picture, a canvas alone in a
+    // record's upload field too (assist_picture_card.php).
     foreach ($proposed as $list) {
         foreach ($list as $change) {
             if (in_array((string) $change['record_type'], array('product', 'product_new', 'product_group', 'file', 'form', 'page', 'page_new', 'record_new'), true)) {
@@ -1090,7 +1091,7 @@ function ws_assist_cards_map($viewer, $ids, $changes)
     if ($holders) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture_card.php');
         $pictures = array_map('ws_assist_picture_row_html', ws_assist_picture_sides($viewer, (array) db_items("SELECT id, assist_job_id, record_type, record_id, action, fields
-            FROM ws_ai_changes WHERE action <> 'bulk' AND id IN (" . implode(',', $holders) . ")")));
+            FROM ws_ai_changes WHERE action <> 'bulk' AND id IN (" . implode(',', $holders) . ")"), true));
     }
 
     foreach ($jobs as $job) {

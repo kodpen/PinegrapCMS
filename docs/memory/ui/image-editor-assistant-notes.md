@@ -14,7 +14,7 @@ module: image_editor
 - A mark is dragged and stays on the canvas; one on layers goes where they go. A press opens its box.
 - Keyboard: a bar button pressed by a key places in the middle of what shows; on a mark the arrows move it (Shift 10 px), Alt with an arrow sizes an area, Delete removes the note. Delete on a mark, a chip or the bar never reaches the chosen layers.
 - Two fingers, Space and the wheel move the view while placing.
-- Phone (under 600 px): the talk leaves the canvas a strip, so while a mark is placed or its box is open the sheet folds to its tab row; a chip opens its note's box. The selection's bar gives its place to the notes' bar there.
+- Phone (under 600 px): the talk leaves the canvas a strip, so while a mark is placed or its box is open the sheet folds to its tab row; a chip opens its note's box. The selection's bar gives its place to the notes' bar there. On a stage lower than the bar (the scenes unfolded too) the bar shows its labels alone (`barPlace()`, #22595; its icons were cut).
 
 ## How does a line carry them?
 - `notesTold()` → `M.assistOutline(doc, {notes})`: scope `canvas`; past 200 layers those with a note go first, in their own order. `layer` is the topmost one under the middle when sent (a locked one too), left out for a scene that is not open.

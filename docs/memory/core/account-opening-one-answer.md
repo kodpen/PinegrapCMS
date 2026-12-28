@@ -22,7 +22,7 @@ module: account_opening
 
 ## What does the receipt leave out?
 - `pg_account_opening_same_receipt($order_id)`: true for the customer's copy of a guest's order, and for the page unless the order's own account is signed in. Then no member line (`pg_order_receipt_notes()`), no "not open yet" or ended access (`pg_order_access_line_messages()`; the products' own messages stand), and no button to the order in the e-mail.
-- `pg_account_opening_order_mail()` tells the billing address what was left out, once an order: the new account's link, the member number and where the membership opens, or that what was bought is not open yet. None when there is nothing. No hourly limit: an order already sends its receipt, and this holds what only that order gave.
+- `pg_account_opening_order_mail()` tells the billing address what was left out, once an order: the new account's link, the member number and where the membership opens, or that what was bought is not open yet. None when there is nothing. It is drawn after the lines gave their days: `pg_order_receipt_before_lines(true)`. No hourly limit: an order already sends its receipt, and this holds what only that order gave.
 - The store's copies are sent apart and name a new account.
 
 ## Who hands it to a completion?

@@ -6448,6 +6448,8 @@ CREATE TABLE `subscriptions` (
   `cancelled_at` int(10) unsigned NOT NULL DEFAULT 0,
   `ended_at` int(10) unsigned NOT NULL DEFAULT 0,
   `address_book_id` int(10) unsigned DEFAULT NULL,
+  `quantity` int(10) unsigned DEFAULT NULL,
+  `line_answers` mediumtext DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `idx_user` (`user_id`),
   KEY `idx_status_next_charge` (`status`,`next_charge_at`),

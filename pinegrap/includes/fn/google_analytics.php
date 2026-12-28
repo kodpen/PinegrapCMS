@@ -623,18 +623,9 @@ function pg_ga_refresh($force = false)
 
 // Adds the job to the ones the general job runs, when the general job is the
 // one running them. A site that schedules each job on its own keeps its own.
-function pg_ga_job_switch_on()
+function pg_ga_job_switch_on($was_on)
 {
-    if (!defined('JOB_DISPATCH_ENABLED') || !JOB_DISPATCH_ENABLED) {
-        return;
-    }
-
-    $list = pg_cron_dispatch_list();
-
-    if (!in_array('google_analytics_job', $list, true)) {
-        $list[] = 'google_analytics_job';
-        db("UPDATE config SET job_dispatch = '" . e(implode(',', $list)) . "'");
-    }
+    return pg_cron_job_join('google_analytics_job', $was_on);
 }
 
 // What Google Analytics' page of Connections asked for: choose a property, read the
@@ -674,7 +665,8 @@ function pg_ga_save_from_screen($input)
             'connection_id' => $connection['id'], 'property' => $chosen, 'property_name' => $offered['properties'][$chosen],
             'fetched_at' => 0, 'fetch_error' => '', 'report' => array(),
         ));
-        pg_ga_job_switch_on();
+        // Another property is not a switch-on: a job switched off stays off.
+        pg_ga_job_switch_on($state['property'] !== '');
         $refresh = true;
     }
 

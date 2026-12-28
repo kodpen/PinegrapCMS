@@ -200,7 +200,7 @@ function ws_change_types()
             'fields'   => array(
                 // Named as the product screen names them: the merchant's code, and
                 // the name customers see.
-                'name'                    => array('text', 100, lang('Product ID / SKU'), 'name'),
+                'name'                    => array('text', 100, lang('Product ID / SKU'), 'name', 'whole'),
                 'title'                   => array('text', 255, lang('Web Browser Title'), 'title'),
                 'short_description'       => array('long', 100, lang('Product Name'), 'short_description'),
                 'full_description'        => array('long', 60000, lang('Full Description'), 'full_description'),
@@ -2216,6 +2216,15 @@ function ws_change_variant_rows($value, $limit, $label = 'variants')
             return lang(array('string' => '{var:1} is a list of variant objects.', 'vars' => $label));
         }
 
+        // Named, not dropped: the variant would be made without it.
+        $taken = array('name', 'short_description', 'gtin', 'barcode', 'attributes', 'price', 'quantity', 'compare_at_price', 'images');
+
+        foreach (array_diff_key($entry, array_flip($taken)) as $name => $unknown) {
+            if (($unknown !== null) && ($unknown !== '')) {
+                return lang(array('string' => '{var:1} is not a field of a variant: it takes {var:2}. What it does not take is given to the whole set, or to the product once it is made.', 'vars' => array($where . '.' . $name, implode(', ', $taken))));
+            }
+        }
+
         $row = array();
 
         foreach (array('name' => (int) $limit[1], 'short_description' => (int) $limit[1], 'gtin' => 50, 'barcode' => 100) as $name => $longest) {
@@ -3552,6 +3561,7 @@ function ws_change_check($viewer, $type, $action, $record, $values)
             }
 
             $refusal = ws_pf_bundle_refusal($action, $record, (array) $values);
+            $refusal = ($refusal !== '') ? $refusal : ws_pf_code_refusal($action, $record, (array) $values);
             $refusal = ($refusal !== '') ? $refusal : ws_pr_check($viewer, $action, $record, (array) $values);
 
             return ($refusal !== '') ? $refusal : ws_pf_check($action, $record, (array) $values, ws_change_types()['product']['fields'], $viewer);
@@ -3903,13 +3913,14 @@ function ws_change_check($viewer, $type, $action, $record, $values)
         case 'page_publish':
             return function_exists('ws_assist_pn_check') ? ws_assist_pn_check($viewer, $type, $action, $record, (array) $values) : '';
         // A return request moved, a gift card issued or deleted, a
-        // commission's status, a cart quote made or cancelled, a product
-        // attribute (ai_store_kinds.php), the store's settings
+        // commission's status, a cart quote made or cancelled, a subscription
+        // moved, a product attribute (ai_store_kinds.php), the store's settings
         // (ai_store_setting_kinds.php).
         case 'return':
         case 'gift_card':
         case 'commission':
         case 'cart_quote':
+        case 'subscription':
         case 'product_attribute':
         case 'shipping_method':
         case 'shipping_zone':
@@ -4813,6 +4824,25 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
             }
 
             $list = $filled['list'];
+        }
+
+        // Which conversation an e-mail answer is for, whom it goes to and the
+        // newest mail there was are kept with it (change_mail_card.php).
+        if ($type === 'mail_reply') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_mail_card.php');
+            $filled = ws_change_mail_reply_fill($asker, $list);
+
+            if ($filled['error'] !== '') {
+                return $refuse($filled['error']);
+            }
+
+            $list = $filled['list'];
+        }
+
+        // Who gets a conversation given to somebody who is away.
+        if ($type === 'mail_state') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_mail_card.php');
+            $list = ws_change_mail_state_fill($asker, $record, $list);
         }
 
         // An invoice draft is laid out as its save will read it; what is
@@ -6148,6 +6178,17 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
             $items = ws_change_form_reply_rows($fields);
         }
 
+        // An e-mail answer names its conversation and who reads it.
+        if ($sees && ($type === 'mail_reply')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_mail_card.php');
+            $items = ws_change_mail_reply_rows($fields, $items);
+        }
+
+        if ($sees && ($type === 'mail_state')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_mail_card.php');
+            $items = ws_change_mail_state_rows($fields, $items);
+        }
+
         // A quote's move, or what its e-mail says.
         $moves = ($type === 'erp_quote') && !in_array($action, array('create', 'invoice'), true);
 
@@ -6644,6 +6685,12 @@ function ws_change_apply_record_check($viewer, $change)
         $moved = (($action === 'update') || ($action === 'delete')) && ($field[3] !== '')
             && ($now !== $was) && empty($item['held']);
 
+        // The answer of the same request set the conversation to waiting.
+        if ($moved && ($type === 'mail_state')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_mail_card.php');
+            $moved = !ws_change_mail_state_answered_here($change, $item, $record);
+        }
+
         // A tick's number names another item by now, or the task left the
         // status it had: neither shows in the field's own value.
         if (($action === 'update') && ws_change_item_moved($type, $item, $record)) {
@@ -6747,6 +6794,15 @@ function ws_change_apply_record_check($viewer, $change)
     if (($type === 'form') && ($action === 'reply')) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_form_reply.php');
         $moved = ws_change_form_reply_moved($viewer, $record, $fields);
+
+        if ($moved !== '') {
+            return $fail($moved, true);
+        }
+    }
+
+    if ($type === 'mail_reply') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_mail_card.php');
+        $moved = ws_change_mail_reply_moved($viewer, $fields);
 
         if ($moved !== '') {
             return $fail($moved, true);

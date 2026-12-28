@@ -160,9 +160,10 @@ function pg_volunteer_board_places_html(array $programme, array $places, $monday
  * @param string $monday the week shown
  * @param array  $post   the posted fields after a refused add, else empty
  * @param bool   $open   whether it opens with the screen
+ * @param string $messages the refusal's reason (markup), at the top
  * @return string HTML
  */
-function pg_volunteer_shift_add_html(array $programme, $monday, array $post, $open)
+function pg_volunteer_shift_add_html(array $programme, $monday, array $post, $open, $messages = '')
 {
     $value = function ($name, $default = '') use ($post) {
         return h(is_scalar($post[$name] ?? null) ? (string) $post[$name] : $default);
@@ -192,7 +193,7 @@ function pg_volunteer_shift_add_html(array $programme, $monday, array $post, $op
                 </div>
                 <button type="button" class="btn-close ms-auto" data-bs-dismiss="drawer" aria-label="' . h(lang('Close')) . '"></button>
             </div>
-            <div class="drawer-body flex-grow-1 overflow-auto">
+            <div class="drawer-body flex-grow-1 overflow-auto">' . $messages . '
                 ' . $field('vs_place', lang('Place'), '<input type="text" class="pg-input" id="vs_place" name="place" maxlength="100" value="' . $value('place') . '" required>') . '
                 ' . $field('vs_date', lang('Day'), '<input type="date" data-pg-date class="pg-input" id="vs_date" name="date" value="' . $value('date', $monday) . '" required>') . '
                 <div class="row g-3 mb-5">' . $time('start_at', lang('Start')) . $time('end_at', lang('End')) . '<div class="col-12 pg-field-help">' . h(lang('An end before the start is the next day.')) . '</div></div>
@@ -282,9 +283,10 @@ function pg_volunteer_missed_words(array $names)
  * @param int    $to_call  pg_volunteer_shift_call_ids() counted
  * @param string $back     the board's query string
  * @param string $now
+ * @param string $messages the screen's messages (markup), at the top
  * @return string HTML
  */
-function pg_volunteer_shift_drawer_html(array $programme, array $shift, $to_call, $back, $now)
+function pg_volunteer_shift_drawer_html(array $programme, array $shift, $to_call, $back, $now, $messages = '')
 {
     $in_hours = pg_volunteer_send_hour($now);
 
@@ -332,7 +334,7 @@ function pg_volunteer_shift_drawer_html(array $programme, array $shift, $to_call
                 </div>
                 <button type="button" class="btn-close ms-auto" data-bs-dismiss="drawer" aria-label="' . h(lang('Close')) . '"></button>
             </div>
-            <div class="drawer-body flex-grow-1 overflow-auto">
+            <div class="drawer-body flex-grow-1 overflow-auto">' . $messages . '
                 ' . $roles . '
                 <p class="pg-text-meta mb-0">' . h($call_hint) . '</p>
             </div>

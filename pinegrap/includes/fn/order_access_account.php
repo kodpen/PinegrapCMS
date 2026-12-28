@@ -401,9 +401,10 @@ function pg_order_access_membership_waits($order_id, $contact_id, $user_id)
 
     $bought = db_item("SELECT member_id, expiration_date FROM contacts WHERE id = '" . (int) $contact_id . "'");
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_receipt_notes.php');
+
     // The receipt e-mail is drawn before the lines give the contact its days.
-    if (pg_order_receipt_audience() !== 'screen') {
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_receipt_notes.php');
+    if (pg_order_receipt_before_lines()) {
         $bought = pg_order_receipt_member_after($bought, $lines, (string) db_value("SELECT reference_code FROM orders WHERE id = '" . (int) $order_id . "'"), date('Y-m-d'));
     }
 

@@ -175,7 +175,7 @@ if (!$problems_ready) {
 
 // The drawer of the problem the address names.
 $problems_open = $problems_ready ? pg_delivery_problem_get((int) ($_GET['problem'] ?? 0)) : null;
-$problems_drawer = ($problems_open !== null) ? pg_delivery_problem_drawer($problems_open, $problems_filters, pg_delivery_tower_summary(), $problems_now) : '';
+$problems_drawer = ($problems_open !== null) ? pg_delivery_problem_drawer($problems_open, $problems_filters, pg_delivery_tower_summary(), $problems_now, $liveform->output_errors() . $liveform->output_notices()) : '';
 
 echo
 pg_page_shell(array(

@@ -47,6 +47,7 @@ function ws_change_moves()
         'task_timer'    => array('timer'),
         'board_column'  => array('move'),
         'board_field'   => array('move'),
+        'subscription'  => array('move'),
     );
 }
 

@@ -1164,7 +1164,16 @@
         this.dialog.addEventListener('keydown', function (e) {
             self.holdSelectKey(e);
             self.onKey(e);
+
+            // The screen behind has keys of its own (the designer's Delete
+            // takes the selected element away). Escape and Tab go on: a menu
+            // or a tip drawn by the page closes with them.
+            if ((e.key !== 'Escape') && (e.key !== 'Tab')) {
+                e.stopPropagation();
+            }
         });
+        this.onStrayKey = function (e) { self.strayKey(e); };
+        window.addEventListener('keydown', this.onStrayKey, true);
         this.dialog.addEventListener('paste', function (e) { self.onPaste(e); });
         // A press outside the save menu closes it.
         this.dialog.addEventListener('pointerdown', function (e) {
@@ -1206,11 +1215,21 @@
         if (typeof ResizeObserver !== 'undefined') {
             this.resizer = new ResizeObserver(function () { self.onResize(); });
             this.resizer.observe(this.stage);
+
+            // The bar's width, and what a new state, size or button took of
+            // it. The same widths give the same step, so it settles at once.
+            if (!this.tools.mini) {
+                this.headSizer = new ResizeObserver(function () { self.fitHead(); });
+                Array.prototype.forEach.call(this.head.root.querySelectorAll('.pg-doc-head-state, .pg-doc-head-meta, .pg-doc-head-slot, .pgie-savebox'), function (n) { self.headSizer.observe(n); });
+                this.headSizer.observe(this.head.root);
+            }
         } else {
             this.onWindowResize = function () { self.onResize(); };
             window.addEventListener('resize', this.onWindowResize);
         }
 
+        // The windows open behind the canvas (strayKey()).
+        this.behind = Array.prototype.slice.call(document.querySelectorAll('dialog[open]'));
         document.body.appendChild(this.dialog);
         this.dialog.classList.toggle('pgie-dialog--full', this.full);
         this.dialog.showModal();
@@ -1347,6 +1366,26 @@
 
         this.sizeLabel.textContent = out.w + ' × ' + out.h + ' px';
         this.head.setMeta(this.sizeLabel.textContent);
+    };
+
+    // The head gives up what its row has no room for, one step after another
+    // until the name keeps some 90 px and nothing runs under Undo and Redo:
+    // the size (the foot bar shows it), the state's words (its dot and title
+    // stay), the words of the slot's buttons. Measured, as the words' length
+    // is the language's and the slot's buttons are the picture's. The classes
+    // act from 640 px up; below, the head has its phone rules.
+    Editor.prototype.fitHead = function () {
+        var top = this.head.root, ident = top.querySelector('.pg-doc-head-ident'), name = this.nameEl, step;
+
+        for (step = 0; step <= 3; step++) {
+            top.classList.toggle('pgie-top--nosize', step > 0);
+            top.classList.toggle('pgie-top--nostate', step > 1);
+            top.classList.toggle('pgie-top--glyphs', step > 2);
+
+            if ((ident.scrollWidth <= ident.clientWidth) && (name.clientWidth >= Math.min(name.scrollWidth, 90))) {
+                return;
+            }
+        }
     };
 
     // ---- geometry ----
@@ -2015,7 +2054,12 @@
     // (panelControls()), index the focused one's place there, caret a
     // field's [start, end] or null.
     Editor.prototype.focusBack = function (before, index, caret) {
-        if (this.dialog.contains(document.activeElement)) {
+        var now = document.activeElement;
+
+        // A button switched off under the focus (Undo at the last step) still
+        // reads as the active element here; the browser drops it to the page
+        // body a moment later.
+        if (now && !now.disabled && this.dialog.contains(now)) {
             return;
         }
 
@@ -2185,20 +2229,59 @@
 
     // ---- keys ----
 
+    // What M.ownsKey() and M.typesIn() ask of an element.
+    function fieldInfo(n) {
+        return (n && n.tagName) ? {
+            tag: n.tagName,
+            type: n.type,
+            role: n.getAttribute ? n.getAttribute('role') : null,
+            editable: n.isContentEditable
+        } : null;
+    }
+
+    // A key pressed while nothing holds the focus (its button switched off, a
+    // press on the bare bar) goes to the page body, past the editor and on to
+    // the screen behind it: there Delete binned the edited picture. The box
+    // in front, else the stage, takes the focus and the key instead. A window
+    // opened over the canvas keeps its keys.
+    Editor.prototype.strayKey = function (e) {
+        var self = this, tg = e.target, boxes, home, again;
+
+        if (this.finished || !this.dialog.open || ((tg !== document.body) && (tg !== document.documentElement))) {
+            return;
+        }
+
+        if (Array.prototype.some.call(document.querySelectorAll('dialog[open]'), function (d) {
+            return (d !== self.dialog) && (self.behind.indexOf(d) < 0);
+        })) {
+            return;
+        }
+
+        boxes = Array.prototype.filter.call(this.root.querySelectorAll('[aria-modal="true"]'), function (n) { return n.getClientRects().length > 0; });
+        home = boxes[boxes.length - 1];
+        home = home ? (home.querySelector('button:not(:disabled), input:not(:disabled)') || home) : this.stage;
+        home.focus({ preventScroll: true });
+        e.stopImmediatePropagation();
+
+        again = new KeyboardEvent('keydown', {
+            key: e.key, code: e.code, location: e.location, repeat: e.repeat, isComposing: e.isComposing, bubbles: true, cancelable: true,
+            ctrlKey: e.ctrlKey, metaKey: e.metaKey, shiftKey: e.shiftKey, altKey: e.altKey
+        });
+
+        if (!home.dispatchEvent(again)) {
+            e.preventDefault();
+        }
+    };
+
     Editor.prototype.onKey = function (e) {
         var mod = e.ctrlKey || e.metaKey, k = e.key, tg = e.target;
-        // A slider, a checkbox or a button keeps the editor's keys.
-        var typing = (/^(TEXTAREA|SELECT)$/.test((e.target && e.target.tagName) || '') || (e.target && e.target.isContentEditable))
-            || ((e.target && e.target.tagName) === 'INPUT' && !/^(range|checkbox|radio|button)$/.test(e.target.type));
+        // A slider, a checkbox, a colour or a button keeps the editor's keys
+        // (M.typesIn()); a list keeps its own, but has no undo.
+        var typing = M.typesIn(fieldInfo(tg)) || (((tg && tg.tagName) === 'SELECT') && !(mod && /^[zy]$/i.test(k)));
 
         // A focused button, link or field that uses Enter or Space itself
         // gets pressed instead of the editor's shortcut.
-        var owns = M.ownsKey(tg && tg.tagName ? {
-            tag: tg.tagName,
-            type: tg.type,
-            role: tg.getAttribute ? tg.getAttribute('role') : null,
-            editable: tg.isContentEditable
-        } : null, k);
+        var owns = M.ownsKey(fieldInfo(tg), k);
 
         if (e.isComposing) {
             return;
@@ -3331,11 +3414,16 @@
             this.resizer.disconnect();
         }
 
+        if (this.headSizer) {
+            this.headSizer.disconnect();
+        }
+
         if (this.onWindowResize) {
             window.removeEventListener('resize', this.onWindowResize);
         }
 
         document.removeEventListener('fullscreenchange', this.onFullscreenChange);
+        window.removeEventListener('keydown', this.onStrayKey, true);
 
         if (document.fullscreenElement === this.root && document.exitFullscreen) {
             document.exitFullscreen().catch(function () { /* already left */ });

@@ -6,6 +6,7 @@ description: Rebuild Page HTML (pg_designer_rebuild_page_code()): every designer
 ## Why is there a rebuild?
 - `page.page_tree_code` is the HTML drawn at save (`pg_designer_save_page()`), and the site serves it as stored. A renderer change (responsive images, the formats offered) reached a page only when somebody saved it again.
 - `pg_designer_rebuild_page_code($after_id, $seconds)` (`includes/fn/designer.php`) draws every page with a `page_tree_json` again, as a save without changes would: body classes from the design, page name; tree, `page_timestamp` and `page_user` untouched; a body that comes out the same is not written. Translated bodies follow on their next request (their fingerprint is the source body's).
+- One page's draw is `pg_designer_redraw_page()`; the update's step for pages with a Messages element uses it too (`page-messages-redraw-step.md`).
 
 ## Where is it started?
 - Site Settings › Features › Image Optimization › "Save and rebuild page HTML" (`submit_rebuild_pages`, `includes/settings/features.save.php`), after the card's settings are written.

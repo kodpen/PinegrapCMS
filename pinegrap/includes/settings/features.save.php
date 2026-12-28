@@ -46,6 +46,25 @@ if (pg_image_settings_ready()) {
     }
 }
 
+// How many page revisions are kept, and for how long: a 0 typed for "no
+// limit" was stored as 1, the strictest bound, for the next daily run to
+// delete by. A box left empty keeps the stored number further down.
+if (function_exists('pg_page_revisions_retention') && pg_schema_has('config', 'page_revisions_days')) {
+    foreach (array(
+        'page_revisions_keep' => array(lang('Revisions Kept per Page or Item'), 1, PG_PAGE_REVISIONS_KEEP_MAX),
+        'page_revisions_days' => array(lang('Revisions Kept for'), 1, PG_PAGE_REVISIONS_DAYS_MAX),
+    ) as $page_revisions_field => $page_revisions_rule) {
+        $page_revisions_typed = is_scalar($_POST[$page_revisions_field] ?? '') ? trim((string) ($_POST[$page_revisions_field] ?? '')) : '-';
+
+        if (($page_revisions_typed !== '') && (!preg_match('/^[0-9]+$/D', $page_revisions_typed) || ((int) $page_revisions_typed < 1) || ((int) $page_revisions_typed > $page_revisions_rule[2]))) {
+            $liveform->mark_error($page_revisions_field, lang(array('string' => '{var:1} must be a whole number from {var:2} to {var:3}.', 'vars' => $page_revisions_rule)));
+        }
+    }
+
+    if ($liveform->check_form_errors()) {
+        return;
+    }
+}
 
 
     // Site search tuning: synonyms and promoted results, each a config_text
