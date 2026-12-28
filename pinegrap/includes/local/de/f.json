@@ -1622,7 +1622,7 @@
     "Font size in percent (100 to 200)": "Schriftgröße in Prozent (100 bis 200)",
     "Font style": "Schriftstil",
     "Font tools": "Schriftwerkzeuge",
-    "Font weight": "Schriftstärke",
+    "Font weight": "Stärke",
     "Font {var:1}, used {var:2} times": "Schrift {var:1}, {var:2} Mal verwendet",
     "Fonts": "Schriften",
     "Fonts replaced: {list}.": "Ersetzte Schriften: {list}.",
