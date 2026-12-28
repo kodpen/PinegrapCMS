@@ -9,8 +9,8 @@ module: booking_settings
 
 ## How is the pane put together?
 - Seven folded rows, each with its line of state and card id: Bookable services (`pgset-booking-services`), Staff (`-staff`), Rooms and equipment (`-resources`, `ui/booking-settings-rooms-rows.md`), Booking rules (`-policy`), Messages (`-messages`), Contact for bookings (`-contact`), Booking widget texts (`-texts`); one Save for the pane (`ui/booking-settings-rows.md`).
-- Services and staff are list rows, each edited in a drawer whose boxes post with the pane's form under the old names; "Add a service" and "Add a staff member" open an empty drawer; a refused save opens the drawer of the box it names.
-- A new member's hours come from their own working days in Team and working hours, else the company's week, 09:00-17:00, shown in the add drawer (`ui/booking-settings-staff-rows.md`).
+- Services and staff are list rows, each edited in a drawer whose boxes post with the pane's form under the old names; "Add a service" and "Add a staff member" open an empty one; a refused save opens the drawer of the box it names.
+- A new member's hours come from their own working days in Team and working hours, else the company's week, 09:00-17:00 (`ui/booking-settings-staff-rows.md`).
 - Messages says which booking mails and texts go and links where each is set; it writes nothing (`ui/booking-settings-messages.md`).
 - With Commerce off a service's Deposit and Deposit product are drawn disabled with "Deposits are taken as an order: they wait while Commerce is off."; a disabled box is not posted, so the stored deposit stays (`commerce/booking-deposits.md`).
 
@@ -28,4 +28,4 @@ module: booking_settings
 ## What does the save refuse?
 - Every box is checked before any write; a refused save writes nothing: a service without a name, a length outside 5-1440, a price above the column, a time range with one box or an end not after its start, a bad exception row or one longer than a year, a user to add who is not a panel user or already staff, a bad rule number (`ui/booking-settings-rule-boxes.md`), a bad Reminders figure. Lists are declared in the registry.
 
-Related: docs/memory/ui/booking-settings-rows.md, docs/memory/ui/booking-settings-staff-rows.md, docs/memory/ui/booking-settings-messages.md
+Related: docs/memory/commerce/booking-service-place.md, docs/memory/ui/booking-settings-rows.md, docs/memory/ui/booking-settings-staff-rows.md, docs/memory/ui/booking-settings-messages.md
