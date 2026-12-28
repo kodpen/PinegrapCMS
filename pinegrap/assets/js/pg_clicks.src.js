@@ -325,14 +325,41 @@
         return null;
     }
 
+    // The question a radio button or one of several check boxes answers. The
+    // label of such a box is the answer itself, so it is never read: the
+    // legend of a fieldset that holds this question alone, the name of its
+    // group, else the field's name. '' for a check box that stands alone.
+    function question(el) {
+        var own = attr(el, 'name');
+        var boxes = Array.prototype.filter.call((el.form && el.form.elements) || [], function (one) {
+            return attr(one, 'name') === own;
+        });
+
+        if ((el.type !== 'radio') && ((el.type !== 'checkbox') || (boxes.length < 2))) {
+            return '';
+        }
+
+        var set = el.closest('fieldset');
+        var alone = set && Array.prototype.every.call(set.querySelectorAll('input:not([type="hidden"]),select,textarea'), function (one) {
+            return attr(one, 'name') === own;
+        });
+        var legend = alone ? set.querySelector('legend') : null;
+        var group = el.closest('[role="radiogroup"],[role="group"]');
+        var title = group && root.document.getElementById(attr(group, 'aria-labelledby'));
+
+        return foldLabel(legend ? labelOf(legend) : '') || foldLabel(attr(group, 'aria-label'))
+            || foldLabel(title ? labelOf(title) : '') || foldLabel(own.replace(/\[\]$/, '')) || '?';
+    }
+
     // A form's field by its form's address and its own label, else what it
     // is called on the page. A label that holds a list or a text area is
     // passed over: its text would hold their content.
     function fieldName(el, siteHost) {
-        var label = el.labels && el.labels[0];
+        var asked = question(el);
+        var label = !asked && el.labels && el.labels[0];
         var text = (label && !label.querySelector('select,textarea')) ? labelOf(label) : '';
 
-        text = foldLabel(text) || foldLabel(attr(el, 'aria-label')) || foldLabel(attr(el, 'placeholder')) || foldLabel(attr(el, 'name'));
+        text = asked || foldLabel(text) || foldLabel(attr(el, 'aria-label')) || foldLabel(attr(el, 'placeholder')) || foldLabel(attr(el, 'name'));
 
         return text ? [areaOf(el), 'field', foldUrl(String(attr(el.form, 'action') && el.form.action || ''), siteHost), text] : null;
     }

@@ -470,6 +470,31 @@ function test_page_trouble_script_sends_a_form_left_after_the_clicks()
 	pg_assert_same(array('Phone'), array_column(json_decode($out[1]['f']['ct'], true)['f'], 3));
 }
 
+// The label of a radio button, or of one of several check boxes, is the answer.
+function test_page_trouble_script_never_names_the_answer_picked()
+{
+	$form = page_trouble_test_form() . ' var set = real("FIELDSET", {}, form), legend = real("LEGEND", {}, set, "Do you smoke?"), boxes = [];
+	function box(type, name, answer) { var b = real("INPUT", { type: type, name: name }, set); b.type = type; b.form = form; b.checked = true; b.labels = [real("LABEL", {}, set, answer)]; boxes.push(b); return b; }
+	set.querySelector = function () { return legend; }; set.querySelectorAll = function () { return boxes; }; form.elements = boxes;
+	function left() { away(); return JSON.parse(beacons[0].f.ct).f[0][3]; }';
+
+	foreach (array(
+		'var yes = box("radio", "smoke", "Yes, every day"); box("radio", "smoke", "No"); type(yes, "1"); out = left();' => array('Do you smoke?', 'the legend of the question'),
+		'var tea = box("checkbox", "drinks[]", "Tea"); box("checkbox", "drinks[]", "Beer"); type(tea, "1"); out = left();' => array('Do you smoke?', 'one of several check boxes'),
+		'var first = box("radio", "smoke", "Yes"); box("radio", "drink", "No"); type(first, "1"); out = left();' => array('smoke', 'a legend over several questions names none of them'),
+		'var alone = box("radio", "440", "Yes"); set.tagName = "DIV"; type(alone, "1"); out = left();' => array('440', 'the number of its row, which the server names'),
+		'var terms = box("checkbox", "terms", "I accept the terms"); type(terms, "1"); out = left();' => array('I accept the terms', 'a check box that stands alone is the field itself'),
+	) as $code => $expected) {
+		$out = page_trouble_test_run($form . $code);
+
+		if ($out === null) {
+			return;
+		}
+
+		pg_assert_same($expected[0], $out, $expected[1]);
+	}
+}
+
 // The script and the server hold the same lines: what one sends the other reads.
 function test_page_trouble_server_reads_what_the_script_sends()
 {
