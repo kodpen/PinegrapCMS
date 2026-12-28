@@ -20,10 +20,10 @@ module: quickbooks, quickbooks_page
 - Sign-in addresses come from Intuit's discovery document of the environment, read on drawing the page at most once a day (`quickbooks_discovery_refresh()`); only HTTPS addresses on intuit.com are taken, else the documented ones stand (`quickbooks_sign_in()`).
 
 ## Where is the state kept?
-- One sealed service entry `quickbooks` (`quickbooks_state_parse()`): environment, sign_in, sign_in_read_at, connection_id, realm_id, company_name, country, accounts (income, clearing, bank, gift_card: id, number, name), connected_at. No table or column. Disconnect revokes the token, keeping only environment and addresses (`quickbooks_forget()`).
+- One sealed service entry `quickbooks` (`quickbooks_state_parse()`): environment, sign_in, sign_in_read_at, connection_id, realm_id, company_name, country, accounts (income, clearing, bank, gift_card, on_behalf: id, number, name), connected_at. No table or column. Disconnect revokes the token, keeping only environment and addresses (`quickbooks_forget()`).
 
 ## Which accounts and tax codes?
-- Accounts from `select * from Account where Active = true`: income Income or Other Income; clearing Bank or Other Current Asset (Undeposited Funds); bank Bank; gift_card Other Current Liability. Save rereads and refuses one not offered.
+- Accounts from `select * from Account where Active = true`: income Income or Other Income; clearing Bank or Other Current Asset (Undeposited Funds); bank Bank; gift_card Other Current Liability; on_behalf: `accounting-sync-on-behalf.md`. Save rereads and refuses one not offered.
 - Tax codes from `select * from TaxCode where Active = true`, offered when they have a sales rate; each site rate matched once, kept as an `accounting_sync` tax pairing keyed by the realm, as Xero's (`xero-tax-rates.md`). A US company matches nothing: TAX or NON and the site's total (`quickbooks-sync-driver.md`).
 
 ## One accounting service at a time?
@@ -31,4 +31,4 @@ module: quickbooks, quickbooks_page
 - The Events card shows only on the page of the service the site books into. What the rows become: `quickbooks-sync-driver.md`.
 
 ## What was not tried live?
-- No call to a real Intuit sandbox or company (no test keys); shapes from `quickbooks-service-facts.md`. Not verified: Intuit ignoring PKCE, its revocation taking a form body. Tests: `tests/quickbooks_test.php`.
+- No real call; shapes: `quickbooks-service-facts.md`. Not verified: Intuit ignoring PKCE, its revocation taking a form body. Tests: `tests/quickbooks_test.php`.

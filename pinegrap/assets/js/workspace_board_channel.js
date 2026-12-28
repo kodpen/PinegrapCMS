@@ -363,6 +363,11 @@
         // The cards as read, for a save that fails (asRead()).
         self.readItems = (data.columns || []).map(function (column) { return column.items.slice(); });
         self.stamp = data.stamp;
+
+        if (self.timeline) {
+            window.PGWsTimeline.settle(self.timeline);
+        }
+
         drawFigures(self, data.figures);
         draw(self);
         partFocus(self, self.body);
@@ -934,7 +939,10 @@
         var k = kit();
         var pane = self.body;
         var hadFocus = focusedCard(pane);
-        var hadBar = (document.activeElement && pane.contains(document.activeElement)) ? parseInt(document.activeElement.getAttribute('data-ws-btl-bar'), 10) || 0 : 0;
+        var active = document.activeElement;
+        var hadBar = (active && pane.contains(active)) ? parseInt(active.getAttribute('data-ws-btl-bar'), 10) || 0 : 0;
+        var elsewhere = !!active && (active !== document.body) && !hadBar;
+        var hadPart = timelineOn(self) ? window.PGWsTimeline.focusedPart(pane) : '';
         // The columns stay scrolled sideways as they were.
         var scrolled = (self.colsNode && pane.contains(self.colsNode)) ? self.colsNode.scrollLeft : 0;
 
@@ -974,7 +982,8 @@
 
             self.timeline = self.timeline || window.PGWsTimeline.freshState();
             // The bar that had the keyboard keeps it, as a card does.
-            self.timeline.focusId = self.timeline.focusId || hadBar;
+            self.timeline.focusId = window.PGWsTimeline.focusAfter(self.timeline.focusId, hadBar, elsewhere);
+            self.timeline.focusPart = hadPart;
 
             // The Timeline empties its own place when it draws itself again;
             // what it does not show yet is said under it.
@@ -1006,6 +1015,15 @@
                         released(self);
                     }
                 },
+                // The dates of a bar held (item) or let go (null): what is
+                // read meanwhile waits.
+                still: function (item) {
+                    self.drag = item ? { item: item } : null;
+
+                    if (!item) {
+                        released(self);
+                    }
+                },
                 near: function (x, y) {
                     if (self.edge) {
                         self.edge.move(x, y);
@@ -1021,14 +1039,18 @@
                 } : null,
                 // A bar moved: saved as the board's date column saves, the
                 // newest copy of a repeating task asking about the copies
-                // after it; putBack when nothing was saved.
-                move: function (request, putBack) {
+                // after it; putBack when nothing was saved, saved before the
+                // board is read again.
+                move: function (request, putBack, saved) {
                     function go(series) {
                         if (series) {
                             request.data.series = series;
                         }
 
-                        k.moveTask(request.data, false, reload, request.action, null, putBack);
+                        k.moveTask(request.data, false, function () {
+                            saved();
+                            reload();
+                        }, request.action, null, putBack);
                     }
 
                     if (!request.series) {
@@ -1043,7 +1065,8 @@
                             putBack();
                         }
                     });
-                }
+                },
+                again: function () { drawWhenFree(self); }
             });
             return;
         }
@@ -2703,16 +2726,19 @@
 
     // The cards back in the order last read.
     function asRead(self) {
-        var redraw = function () { draw(self); };
-
         self.data.columns.forEach(function (column, index) {
             column.items = ((self.readItems || [])[index] || column.items).slice();
         });
 
+        drawWhenFree(self);
+    }
+
+    // The board drawn again, once nothing is in hand.
+    function drawWhenFree(self) {
         if (self.drag || self.lifted) {
-            self.late = redraw;
+            self.late = self.late || function () { draw(self); };
         } else {
-            redraw();
+            draw(self);
         }
     }
 

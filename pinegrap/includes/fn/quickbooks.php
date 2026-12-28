@@ -264,21 +264,23 @@ function quickbooks_accounts_from_api($data)
  * The roles an account is chosen for: income (the account of the items the
  * sales lines name), clearing (where a sale paid online is deposited until
  * the payout, Undeposited Funds as a rule), bank (where payments by
- * transfer, cash or on delivery go) and gift_card (the liability a gift
- * card sold raises and a card spent lowers). Pure.
+ * transfer, cash or on delivery go), gift_card (the liability a gift
+ * card sold raises and a card spent lowers) and on_behalf (money the store
+ * pays for its customer and passes on, kept apart from the sales). Pure.
  *
  * @return array role keys
  */
 function quickbooks_account_roles()
 {
-    return array('income', 'clearing', 'bank', 'gift_card');
+    return array('income', 'clearing', 'bank', 'gift_card', 'on_behalf');
 }
 
 /**
  * Whether an account may hold a role: an active income account for
  * income; a bank or other current asset account, which a SalesReceipt's
  * DepositToAccountRef takes, for clearing; a bank account for bank; an
- * other current liability account for gift cards. Pure.
+ * other current liability account for gift cards, and that or an other
+ * current asset account for lines paid on the customer's behalf. Pure.
  *
  * @param string $role
  * @param array  $account quickbooks_accounts_from_api()'s item
@@ -306,6 +308,10 @@ function quickbooks_account_fits($role, $account)
 
     if ($role === 'gift_card') {
         return $type === 'Other Current Liability';
+    }
+
+    if ($role === 'on_behalf') {
+        return in_array($type, array('Other Current Liability', 'Other Current Asset'), true);
     }
 
     return false;
@@ -515,7 +521,7 @@ function quickbooks_call_answer($result)
  * @param mixed $stored
  * @return array environment, sign_in (quickbooks_sign_in()), sign_in_read_at,
  *               connection_id, realm_id, company_name, country, accounts
- *               (income, clearing, bank, gift_card: id, number, name),
+ *               (income, clearing, bank, gift_card, on_behalf: id, number, name),
  *               connected_at
  */
 function quickbooks_state_parse($stored)

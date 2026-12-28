@@ -343,7 +343,8 @@ function test_site_keeper_permission_has_one_way_to_be_allowed()
 
 	sort($writes);
 	pg_assert_same(array('ws_keeper_permission', 'ws_keeper_permission_allow', 'ws_keeper_permission_narrow'), $writes, 'the reader, the allowing and the narrowing');
-	pg_assert_same(array('ws_keeper_permission_write'), $columns, 'one function writes the column');
+	sort($columns);
+	pg_assert_same(array('ws_keeper_permission_write', 'ws_keeper_removed_sweep'), $columns, 'one function writes the column, another empties it once the keeper is long removed');
 	pg_assert_contains('ws_keeper_proposal($keeper, $mark, $now)', pg_test_function_source_or_file('ws_keeper_permission_allow'), 'the allowing asks for the mark');
 }
 
@@ -387,6 +388,9 @@ function db_q($sql, $params = array()) {
 	$done = $GLOBALS['pdo']->prepare($sql); $done->execute(array_values($params)); db::$hit = $done->rowCount(); return true;
 }
 function pg_site_keeper_number_taken() { return false; }
+function db($sql) {}
+function ws_site_keeper_wakes_drop($id, $keys, $by, $now) {}
+function ws_site_keeper_wakes_resume($id, $now) {}
 function ws_site_keeper_duties_sync($now) { return array(); }
 function ws_ai_license_problem() { return $GLOBALS['offered'] ? '' : 'a reason'; }
 function ws_assistant($key) { return array('name' => $key); }

@@ -99,6 +99,7 @@ function ws_assist_trial_tool_kinds()
         'note_for_next_time'  => 'send',
         'keeper_note'         => 'send',
         'name_stuck_cause'    => 'send',
+        'set_wake'            => 'send',
         'write_document'      => 'send',
         'draft_post'          => 'send',
         'propose_scheduled_action' => 'send',

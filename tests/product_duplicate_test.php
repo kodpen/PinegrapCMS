@@ -131,6 +131,23 @@ function test_product_copy_extra_sql_gives_tickets()
 	pg_assert_same("'0',", pg_product_copy_extra_sql(array('gives_tickets' => '0'), false)['values'], 'no mark stays none');
 }
 
+// A copy holds what its product holds, so its price per kilo is the same;
+// what no screen could have stored goes as none, never as half of a content.
+function test_product_copy_extra_sql_content()
+{
+	product_duplicate_test_db_stub();
+
+	$extra = pg_product_copy_extra_sql(array('content_amount' => '250.0000', 'content_unit' => 'g'), false);
+	pg_assert_same('content_amount, content_unit,', $extra['columns']);
+	pg_assert_same("'250', 'g',", $extra['values']);
+
+	foreach (array(array(null, ''), array('0.0000', 'g'), array('250', "g' OR '1"), array("1' OR '1", 'g'), array('250', '')) as $pair) {
+		pg_assert_same("NULL, '',", pg_product_copy_extra_sql(array('content_amount' => $pair[0], 'content_unit' => $pair[1]), false)['values'], json_encode($pair));
+	}
+
+	pg_assert_same('', pg_product_copy_extra_sql(array('content_amount' => '250'), false)['columns'], 'before the upgrade no column is named');
+}
+
 // What the maximum quantity counts goes with the copy, and only as 0 or 1.
 function test_product_copy_extra_sql_maximum_quantity_scope()
 {

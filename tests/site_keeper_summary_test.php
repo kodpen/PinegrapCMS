@@ -59,6 +59,7 @@ function &pg_config_texts_kept() { static $kept = array(); return $kept; }
 function pg_config_text($name) { return $GLOBALS['config'][$name] ?? ''; }
 function pg_config_text_claim($name, $was, $value) { if (pg_config_text($name) !== $was) { return false; } $GLOBALS['config'][$name] = $value; return true; }
 function ws_memory_person_ready() { return true; }
+function pg_schema_has() { return false; }
 function e($text) { return $text; }
 function db_values($sql) { return array_map('current', db_items($sql)); }
 function ws_scheduled_draft_line($value, $max) { return is_scalar($value) ? mb_substr(trim((string) $value), 0, $max) : ''; }
