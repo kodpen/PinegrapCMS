@@ -6,7 +6,7 @@ description: An assistant fills a record's dates, times and one-answer choices; 
 ## Which fields of a form's record does an assistant fill?
 - Text box, text area, e-mail address, date, time, date and time, and a choice of one answer (pick list, radio button): on a new submission, a change of a stored one (kind `form`) and a new record of a collection (`record_new`), one or several in an answer. One list for the first two, `ws_answer_fills()` in `includes/workspace/answer_fields.php`; `ws_changes_input()` reads the dates.
 - A choice takes one of its field's options and nothing else; the refusal and `text_fields` name them. A field that points at other records is asked by its kind.
-- A file goes by `files`. Check boxes, choices of several and signatures are filled on the record's screen: a stored one is several rows, or a statement of the person.
+- A file goes by `files`. Check boxes, choices of several and signatures are filled on the record's screen: a stored one is several rows, or a statement of the person (`workspace-change-form-complete.md`).
 
 ## How is a date or a time written?
 - `YYYY-MM-DD`, `HH:MM` (24 hours), `YYYY-MM-DD HH:MM`, in the site's time zone; a moment with an offset or `Z` is turned into the site's zone. Anything else, or a day or an hour that does not exist, is refused by the field's name with the form it takes.

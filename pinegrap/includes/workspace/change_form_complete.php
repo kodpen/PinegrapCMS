@@ -139,6 +139,28 @@ function ws_change_form_given($record, $values)
 }
 
 /**
+ * The statements of a person this change completes its record without
+ * (pg_submitted_form_statements()), those already ticked left out. Only an
+ * assistant's change leaves one out, which "by_assistant" on its record says;
+ * a flow's change and a person's typing are asked for it.
+ *
+ * @param array $record ws_change_record('form')
+ * @param array $values
+ * @return array field id => how the field is called
+ */
+function ws_change_form_left($record, $values)
+{
+    if (empty($record['by_assistant']) || !ws_change_form_completes($record, $values)) {
+        return array();
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list_edit.php');
+    $left = pg_submitted_form_statements($record['page_id']);
+
+    return $left ? array_diff_key($left, array_filter(pg_submitted_form_quick_stored_fields($record['id'], $record['page_id'])['stored'], 'strlen')) : array();
+}
+
+/**
  * Why a change may not complete its record: a required field it leaves empty.
  *
  * @param array|null $record
@@ -153,7 +175,7 @@ function ws_change_form_complete_refusal($record, $values)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list_edit.php');
 
-    return pg_submitted_form_complete_missing($record['id'], $record['page_id'], ws_change_form_given($record, $values));
+    return pg_submitted_form_complete_missing($record['id'], $record['page_id'], ws_change_form_given($record, $values), ws_change_form_left($record, $values));
 }
 
 /**

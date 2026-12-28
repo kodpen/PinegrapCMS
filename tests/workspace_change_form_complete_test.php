@@ -52,8 +52,10 @@ function pg_submitted_form_quick_stored_fields($id, $page_id)
 		array('id' => 2, 'name' => 'City', 'type' => 'text box', 'required' => 1),
 		array('id' => 3, 'name' => 'Note', 'type' => 'text box', 'required' => 0),
 		array('id' => 5, 'name' => 'Cover', 'type' => 'file upload', 'required' => $GLOBALS['site']['cover'] ?? 0),
+		array('id' => 6, 'name' => 'I wrote this', 'type' => 'check box', 'required' => $GLOBALS['site']['statement'] ?? 0),
 	), 'stored' => $GLOBALS['site']['answers'] + array('5' => ''));
 }
+function pg_submitted_form_statements($page_id) { return pg_submitted_form_statements_of(pg_submitted_form_quick_stored_fields(4, $page_id)['fields'], array(6 => 1)); }
 function pg_submitted_form_rule_hidden($page_id, $id, $given = array()) { return $GLOBALS['site']['hidden']; }
 function pg_submitted_form_completing_sends($page_id, $id, $contact_id, array $given = array()) { return $GLOBALS['site']['sends']; }
 function pg_submitted_form_take_complete($id)
@@ -111,9 +113,9 @@ function take($file, array $names)
 	}
 }
 
-take('/includes/fn/submitted_form_list_edit.php', array('pg_submitted_form_quick_missing', 'pg_submitted_form_complete_missing', 'pg_submitted_form_complete'));
+take('/includes/fn/submitted_form_list_edit.php', array('pg_submitted_form_quick_missing', 'pg_submitted_form_complete_missing', 'pg_submitted_form_statements_of', 'pg_submitted_form_complete'));
 take('/includes/workspace/changes.php', array('ws_change_write_form', 'ws_change_value'));
-take('/includes/workspace/change_form_complete.php', array('ws_change_form_finishes', 'ws_change_form_completes', 'ws_change_form_given', 'ws_change_form_complete_refusal', 'ws_change_form_complete_warning'));
+take('/includes/workspace/change_form_complete.php', array('ws_change_form_finishes', 'ws_change_form_completes', 'ws_change_form_given', 'ws_change_form_left', 'ws_change_form_complete_refusal', 'ws_change_form_complete_warning'));
 take('/includes/workspace/change_picture.php', array('ws_cp_job_picture', 'ws_cp_form_given'));
 
 function record($complete = 0)
@@ -465,10 +467,81 @@ function test_change_form_complete_by_a_flow_or_a_scheduled_action()
 	pg_assert_same(false, strpos(workspace_change_form_complete_test_source('ws_scheduled_action_input'), "'approved'"), 'no setting of a box gives it');
 }
 
+// The statement a contributor makes ("I wrote this article myself").
+function test_change_form_complete_leaves_a_statement_to_the_person()
+{
+	$got = workspace_change_form_complete_test_run('
+		$site["statement"] = 1;
+		$values = array("complete" => true, "answers" => array("City" => "Ankara"));
+		$ours = array("by_assistant" => true) + record();
+		$out["flow"] = ws_change_form_complete_refusal(record(), $values);
+		$out["flow_written"] = write($values);
+		$out["screen"] = pg_submitted_form_complete(array("id" => 4, "page_id" => 6, "complete" => 0), 3, "edit", array("given" => array("2" => "Ankara")));
+		$out["proposed"] = ws_change_form_complete_refusal($ours, $values);
+		$out["other"] = ws_change_form_complete_refusal($ours, array("complete" => true));
+		$site["answers"]["6"] = "Yes";
+		$out["ticked"] = ws_change_form_left($ours, $values);
+		unset($site["answers"]["6"]);
+		$out["written"] = ws_change_write_form(array("id" => 3), "update", $ours, $values);
+		$out["again"] = ws_change_form_left(array("by_assistant" => true) + record(1), $values);');
+
+	if ($got === null) {
+		return pg_assert_true(true, 'no second PHP here');
+	}
+
+	pg_assert_same('I wrote this is required.', $got['flow'] ?? $got, 'a flow is asked for it');
+	pg_assert_same('I wrote this is required.', $got['flow_written']['error']);
+	pg_assert_same('I wrote this is required.', $got['screen'], 'and Convert Complete');
+	pg_assert_same('', $got['proposed'], 'an assistant is not');
+	pg_assert_same('City is required.', $got['other'], 'another required field still stops it');
+	pg_assert_same(array(), $got['ticked'], 'the person ticked it: nothing is left to say');
+	pg_assert_same(array(true, array('6' => 'I wrote this')), array($got['written']['ok'], $got['written']['left']));
+	pg_assert_same(1, count(array_keys($got['log'], 'answer')), 'the box is not written, only the city');
+	pg_assert_same(array(), $got['again'], 'said once, when it completes');
+}
+
+function test_change_form_complete_says_the_statement_once()
+{
+	$apply = workspace_change_form_complete_test_source('ws_change_apply');
+	pg_assert_same(1, substr_count($apply, "'box_left'"));
+	pg_assert_contains("array('by_assistant')", str_replace("\$record['by_assistant'] = true", "array('by_assistant')", workspace_change_form_complete_test_source('ws_change_apply_record_check')));
+	pg_assert_contains("\$record['by_assistant'] = !\$typed;", workspace_change_form_complete_test_source('ws_changes_input'), 'what a person typed or a flow holds is asked');
+	pg_assert_contains("case 'box_left':", workspace_change_form_complete_test_source('ws_assist_record_sentence'));
+}
+
 function test_change_form_complete_doors()
 {
 	$changes = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/changes.php');
 	$check = substr($changes, strpos($changes, "\n        case 'form':"), 3500);
 	pg_assert_true(strpos($check, 'ws_change_form_complete_refusal(') !== false, 'asked when it is proposed and when it is applied');
 	pg_assert_true(strpos($changes, 'ws_change_form_complete_warning(') !== false, 'the card says it');
+}
+
+// The two templates whose contributors make it, read from their own forms.
+function test_change_form_complete_statement_of_the_ready_templates()
+{
+	require_once PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list_edit.php';
+
+	foreach (array('pinegrap-news', 'pinegrap-magazine') as $template) {
+		$tpl = _pg_tpl_include(PG_FUNCTIONS_DIR . '/includes/design_templates/' . $template . '.php');
+		$fields = array();
+		$options = array();
+		$names = array();
+
+		foreach (_pg_cf_controls($tpl['widgets']['article_form']['tree'], 0) as $name => $control) {
+			$id = count($fields) + 1;
+			$fields[] = array('id' => $id, 'name' => $name, 'label' => '', 'type' => $control['type'], 'required' => (int) !empty($control['required']));
+			$options[$id] = count((array) ($control['options'] ?? array()));
+			$names[$id] = $name;
+		}
+
+		pg_assert_same(array('rights'), array_values(array_intersect_key($names, pg_submitted_form_statements_of($fields, $options))), $template);
+	}
+
+	// A choice of several and an optional box are no statement.
+	$box = array('id' => 1, 'name' => 'diet', 'label' => 'Diet', 'type' => 'check box', 'required' => 1);
+	pg_assert_same(array('1' => 'Diet'), pg_submitted_form_statements_of(array($box), array(1 => 1)));
+	pg_assert_same(array(), pg_submitted_form_statements_of(array($box), array(1 => 4)));
+	pg_assert_same(array(), pg_submitted_form_statements_of(array(array('required' => 0) + $box), array(1 => 1)));
+	pg_assert_same(array(), pg_submitted_form_statements_of(array(array('type' => 'radio button') + $box), array(1 => 1)));
 }

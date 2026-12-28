@@ -77,6 +77,7 @@ function ws_assist_record_tile($kind, $values)
         'source_read' => array('bi-link-45deg', ''),
         'note'        => array('bi-journal-bookmark', ''),
         'wake_set'    => array('bi-alarm', ''),
+        'box_left'    => array('bi-square', 'amber'),
         'rule_offered' => array('bi-lightbulb', 'amber'),
         'rule_added'  => array('bi-bookmark-plus', 'teal'),
         'passed'      => array('bi-arrow-left-right', 'amber'),
@@ -425,6 +426,12 @@ function ws_assist_record_sentence($line, $context)
             }
 
             return array('text' => lang('Not applied at once, left as a proposal'), 'detail' => $detail);
+
+        // A required statement of a person a submission was completed without.
+        case 'box_left':
+            $detail[] = $title($values['record_type'] ?? '', $values['record_id'] ?? 0);
+
+            return array('text' => lang(array('string' => 'Left empty, as only a person ticks it for themselves: {var:1}', 'vars' => (string) ($values['box'] ?? ''))), 'detail' => $detail);
 
         case 'undone':
             $name = (string) (($context['names'] ?? array())[(int) ($values['by'] ?? 0)] ?? '');

@@ -4911,6 +4911,10 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
             }
         }
 
+        if (($type === 'form') && is_array($record)) {
+            $record['by_assistant'] = !$typed;
+        }
+
         // The kind's own check reads the records it names, so a change that
         // names one not made yet meets it when it is applied.
         $check = $waits ? '' : ws_change_check($asker, $type, $action, $record, $proposed);
@@ -6780,6 +6784,11 @@ function ws_change_apply_record_check($viewer, $change)
         $record['seen'] = array_column($fields, 'seen', 'name');
     }
 
+    // Every stored change of a submission was proposed by an assistant.
+    if (($type === 'form') && is_array($record)) {
+        $record['by_assistant'] = true;
+    }
+
     if (($type === 'return') && ($action === 'return_inv')) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_return_money.php');
         $moved = ws_return_invoice_moved($change, $viewer, $record);
@@ -7162,6 +7171,16 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
     if ($pictures !== null) {
         $done['notice'] = trim((string) ($done['notice'] ?? '') . "\n" . $pictures['said']);
         ws_change_log($pictures['said']);
+    }
+
+    // The statements of a person it completed a submission without: a job's
+    // record says it, else the decision.
+    if (!empty($done['left'])) {
+        if ((int) ($change['assist_job_id'] ?? 0) > 0) {
+            ws_assist_log((int) $change['assist_job_id'], 'box_left', array('record_type' => $type, 'record_id' => $record_id, 'box' => mb_substr(implode(' · ', $done['left']), 0, 255)));
+        } else {
+            $done['notice'] = trim((string) ($done['notice'] ?? '') . "\n" . lang(array('string' => 'Left empty, as only a person ticks it for themselves: {var:1}', 'vars' => implode(' · ', $done['left']))));
+        }
     }
 
     // What the writer has to say beside the change itself, such as where a
@@ -9838,9 +9857,11 @@ function ws_change_write_form($viewer, $action, $record, $values)
     if (ws_change_form_completes($record, $values)) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list_edit.php');
 
+        $left = ws_change_form_left($record, $values);
+
         // As the submission screen's button and the list complete it.
         $refusal = pg_submitted_form_complete($record, (int) $viewer['id'], 'workspace',
-            array('given' => ws_change_form_given($record, $values), 'write' => $write, 'leave' => $leave));
+            array('given' => ws_change_form_given($record, $values), 'write' => $write, 'leave' => $leave, 'left' => $left));
 
         if ($refusal !== '') {
             return array('ok' => false, 'error' => $refusal);
@@ -9875,7 +9896,7 @@ function ws_change_write_form($viewer, $action, $record, $values)
 
     ws_change_log(lang(array('string' => 'The submitted form ({var:1}) was changed in the Workspace, on Claude\'s proposal.', 'vars' => (string) $record['reference_code'])));
 
-    return array('ok' => true, 'error' => '', 'id' => $id, 'notice' => $notice);
+    return array('ok' => true, 'error' => '', 'id' => $id, 'notice' => $notice) + (empty($left) ? array() : array('left' => $left));
 }
 
 /**
