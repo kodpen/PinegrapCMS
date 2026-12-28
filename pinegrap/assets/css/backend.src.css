@@ -40676,10 +40676,12 @@ html[data-bs-theme="dark"] .wsf-tone-text-2 { --wsf-tone: #f0c060; }
   }
 }
 /* A problem or warning in the right panel with nothing chosen (problemList()):
-   a row in its tone, its words, then "Go to the box". */
+   a row in its tone, its words over the full width, "Go to the box" under
+   them, so a long sentence is not squeezed beside the button. */
 .wsf-problem {
   --pg-tone: var(--pg-tone-rose);
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   gap: 8px;
   margin-bottom: 6px;
@@ -40697,12 +40699,13 @@ html[data-bs-theme="dark"] .wsf-tone-text-2 { --wsf-tone: #f0c060; }
   --pg-tone: var(--pg-tone-amber);
 }
 .wsf-problem-text {
-  flex: 1 1 auto;
+  flex: 1 1 calc(100% - 32px);
   min-width: 0;
   overflow-wrap: anywhere;
 }
 .wsf-problem-go {
   flex-shrink: 0;
+  margin-inline-start: 12px;
 }
 .wsf-side-facts {
   display: grid;

@@ -27,6 +27,7 @@ $upload_asked = array();
 
 function lang($text) { return is_array($text) ? $text['string'] : $text; }
 function ws_bulk_work_row_is($row) { return false; }
+function ws_flow_unread_turned_on($row) { return ''; }
 
 function pg_record_files_owned(array $ids, $leaving = '')
 {

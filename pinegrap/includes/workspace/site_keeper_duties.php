@@ -311,6 +311,12 @@ function ws_site_keeper_duty_write($viewer, $duty, $flow, $now)
         return lang('This duty has no time and no event to wake for.');
     }
 
+    $unread = ws_flow_unread_duty_refusal($graph);
+
+    if ($unread !== '') {
+        return $unread;
+    }
+
     // The same duty but for its first day is the same flow.
     $same = $flow && (($graph === $flow['graph']) || (($kept !== '') && (ws_site_keeper_duty_graph($duty, $viewer['report_channel'], $kept) === $flow['graph'])));
 

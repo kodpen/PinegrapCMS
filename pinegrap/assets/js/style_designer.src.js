@@ -116405,7 +116405,30 @@ const StyleDesigner = (function () {
             keyLetter: _sdKeyLetter,
             tree: function () { return tree; },
             treeJSON: function () { return JSON.stringify(tree); },
-            selected: function () { return (selectedNode && selectedNode.type !== 'root' && findNodeById(selectedNode._id, tree)) ? selectedNode : null; },
+            selected: function () { return (selectedNode && selectedNode.type !== 'root' && !_resolveSharedSid(selectedNode) && findNodeById(selectedNode._id, tree)) ? selectedNode : null; },
+            // The selected element when it stands in a shared component or a
+            // widget, whose tree is apart from the page's: with its name and
+            // what the element stands in, out to the page. null otherwise.
+            selectedInside: function () {
+                var sid = selectedNode ? _resolveSharedSid(selectedNode) : 0;
+                if (!sid) return null;
+                var within = [], todo = [selectedNode], seen = {};
+                function places(n, of) {
+                    if (n && n.type === 'shared_ref' && parseInt(n.props && n.props.sharedId, 10) === of) todo.push(n);
+                    ((n && n.children) || []).forEach(function (c) { places(c, of); });
+                }
+                while (todo.length) {
+                    var n = todo.pop(), at = _findParentAnywhere(n);
+                    if (n !== selectedNode) within.push(n);
+                    if (at) { todo.push(at.parent); continue; }
+                    var of = _resolveSharedSid(n);
+                    if (!of || seen[of]) continue;
+                    seen[of] = true;
+                    places(tree, of);
+                    Object.keys(_sharedCache).forEach(function (k) { places(_sharedCache[k].tree, of); });
+                }
+                return { node: selectedNode, within: within, name: _sharedCache[sid].name || '', widget: !!_isInsideSystemWidget(selectedNode) };
+            },
             page: function () {
                 var p = _pgActivePage();
                 return p ? { key: p.key, page_id: p.page_id || 0, page_name: p.page_name || '' } : null;

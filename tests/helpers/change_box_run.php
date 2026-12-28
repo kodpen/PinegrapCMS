@@ -105,6 +105,7 @@ function ws_change_is_item($type, $name) { return false; }
 function ws_change_source($source) { }
 function ws_change_notice_lines($done) { return array(); }
 function ws_order_booking_unasked($fields, $asked) { return $fields; }
+function ws_flow_unread_turned_on($row) { return ''; }
 function ws_order_restock_unasked($fields, $asked) { return $fields; }
 function ws_off_sale_facts_after($type, $action, $record, $values, $done) { return array(); }
 function ws_off_sale_said($facts) { return ''; }

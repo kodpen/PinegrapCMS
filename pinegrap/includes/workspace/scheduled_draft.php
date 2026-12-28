@@ -111,7 +111,7 @@ function ws_scheduled_draft_sentence($which)
  * @param array  $viewer
  * @param string $text
  * @param int    $channel_id the channel the form was opened in, 0 for none
- * @return array ok, error, data, notes
+ * @return array ok, error, data, notes, amounts (ws_change_currency_metric())
  */
 function ws_scheduled_draft($viewer, $text, $channel_id = 0)
 {
@@ -152,7 +152,8 @@ function ws_scheduled_draft($viewer, $text, $channel_id = 0)
 
     $tidy = ws_scheduled_draft_tidy($draft, $lists, mb_substr($text, 0, 60));
 
-    return array('ok' => true, 'error' => '', 'data' => $tidy['data'], 'notes' => $tidy['notes']);
+    // The amounts are held against the person's own line, not this sentence.
+    return ($tidy['error'] !== '') ? $fail($tidy['error']) : array('ok' => true, 'error' => '', 'data' => $tidy['data'], 'notes' => $tidy['notes'], 'amounts' => $tidy['amounts']);
 }
 
 /**
@@ -273,6 +274,7 @@ function ws_scheduled_draft_lists($viewer, $channel_id)
  */
 function ws_scheduled_draft_messages($text, $lists, $language)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency_draft.php');
     $json = function ($value) {
         return json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     };
@@ -300,7 +302,7 @@ function ws_scheduled_draft_messages($text, $lists, $language)
         $conditions[] = '{"type":"hours","from":"HH:MM","to":"HH:MM"}: only between these hours.';
 
         if (!empty($lists['metrics'])) {
-            $conditions[] = '{"type":"metric","metric":M,"param":0,"op":"gt|gte|lt|lte|eq|neq","value":number}: a count compared with a number (money in whole units; param is a channel id for the task counts, 0 for all).';
+            $conditions[] = '{"type":"metric","metric":M,"param":0,"op":"gt|gte|lt|lte|eq|neq","value":number}: a count compared with a number (money in whole units; param is a channel id for the task counts, 0 for all).' . ws_change_currency_metric_guide($lists['metrics']);
         }
     }
 
@@ -449,10 +451,11 @@ function ws_scheduled_draft_parse($content)
  * @param array  $draft    ws_scheduled_draft_parse()
  * @param array  $lists    ws_scheduled_draft_lists()
  * @param string $fallback the name when the model gave none
- * @return array data (name, rules, action, follow), notes
+ * @return array data (name, rules, action, follow), notes, error, amounts
  */
 function ws_scheduled_draft_tidy($draft, $lists, $fallback = '')
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency_draft.php');
     $notes = array();
     $name = ws_scheduled_draft_line($draft['name'] ?? '', 160);
 
@@ -469,6 +472,7 @@ function ws_scheduled_draft_tidy($draft, $lists, $fallback = '')
 
     $rules = array($when);
     $dropped = false;
+    $sums = array('error' => '', 'amounts' => array(), 'named' => array());
 
     foreach (array_slice(array_values((array) ($draft['conditions'] ?? array())), 0, 6) as $condition) {
         $checked = is_array($condition) ? ws_scheduled_draft_condition($condition, $lists) : null;
@@ -478,7 +482,15 @@ function ws_scheduled_draft_tidy($draft, $lists, $fallback = '')
             continue;
         }
 
-        $rules[] = $checked;
+        $sum = ws_change_currency_metric($checked, $condition['currency'] ?? '', $lists['metrics']);
+        $rules[] = $sum['condition'];
+        $sums['error'] = $sums['error'] ?: $sum['error'];
+        $sums['amounts'] = array_merge($sums['amounts'], $sum['amounts']);
+        $sums['named'] = array_merge($sums['named'], $sum['named']);
+    }
+
+    if ($sums['named']) {
+        $notes[] = ws_change_currency_note(ws_change_currency_words($sums['named']));
     }
 
     if ($dropped) {
@@ -529,6 +541,8 @@ function ws_scheduled_draft_tidy($draft, $lists, $fallback = '')
     return array(
         'data'  => array('name' => $name, 'rules' => $rules, 'action' => $action, 'follow' => $follow),
         'notes' => $notes,
+        'error' => $sums['error'],
+        'amounts' => $sums['amounts'],
     );
 }
 
@@ -865,7 +879,7 @@ function ws_scheduled_draft_ai_offered($row, $asker)
 function ws_scheduled_draft_ai_tool($tool)
 {
     return $tool('propose_scheduled_action', 'Draft a scheduled action, only when the request asks for something to be done later on its own, again and again, or whenever something happens. It is drafted from the sentence as a flow and waits under your answer; the person who asked opens it on the Flows canvas and publishes it. Such a request reads like "every Monday at 9...", "when a task moves to Waiting..." or "remind the team tomorrow at 10": a scheduled action, not a task. Call it once for each action (at most ' . WS_SCHEDULED_DRAFT_PER_ANSWER . ') with the request as one complete sentence. Never write that it is scheduled or set up.', array(
-        'sentence' => array('type' => 'string', 'description' => 'What the scheduled action does, as one complete sentence in the language of the request: when it runs (a time and how often, or what happens) and what it does, with the channel, the people and the e-mail addresses the request names.'),
+        'sentence' => array('type' => 'string', 'description' => 'What the scheduled action does, as one complete sentence in the language of the request: when it runs (a time and how often, or what happens) and what it does, with the channel, the people and the e-mail addresses the request names, and an amount with its currency exactly as the person wrote it.'),
     ), array('sentence'));
 }
 
@@ -928,6 +942,14 @@ function ws_scheduled_draft_ai_step($row, $state, $steps)
         ? ws_scheduled_draft($asker, $sentence, $here)
         : array('ok' => false, 'error' => lang('The person who asked is no longer a member of the workspace.'), 'data' => null, 'notes' => array());
 
+    // An amount against the currency the person named it in.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency_draft.php');
+    $unsaid = $result['ok'] ? ws_change_currency_held($row, (string) ($state['request'] ?? ''), $result['amounts']) : '';
+
+    if ($unsaid !== '') {
+        $result = array('ok' => false, 'error' => $unsaid);
+    }
+
     if ($result['ok']) {
         $made = ws_scheduled_draft_flow_row($asker, $result['data'], $here, $result['notes']);
 
@@ -956,6 +978,8 @@ function ws_scheduled_draft_ai_step($row, $state, $steps)
             . json_encode(array('name' => (string) $result['data']['name'], 'steps' => $steps_said, 'left_open' => $open), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)
             . ' Nothing runs until ' . ws_person_name($asker['id']) . ' presses Open as a flow on the draft\'s card under your answer, completes what is left open on the canvas and publishes it. Never send them to the Flows screen: the draft is not listed there until it is opened.'
             . ' In your answer say that in a sentence or two, with what is left open; the steps are shown on the draft, so do not list them all.';
+    } elseif ($unsaid !== '') {
+        $told = 'The scheduled action "' . $sentence . '" was not drafted. ' . $unsaid;
     } else {
         $told = 'The scheduled action "' . $sentence . '" could not be drafted: ' . $result['error']
             . ' Say so in your answer: it can still be built by hand as a flow on the Flows canvas.';

@@ -24970,6 +24970,14 @@
                 head.appendChild(el('span', 'ws-change-type', t('design_changes', proposal.ops_count) + (proposal.whole_page ? ' · ' + t('design_whole') : '')));
                 card.appendChild(head);
 
+                // Where the change shows: the pages of a shared component,
+                // and the designs when they are not the open one alone.
+                var shows = [proposal.pages_told, proposal.designs_told].filter(Boolean).join(' · ');
+
+                if (shows) {
+                    card.appendChild(el('div', 'ws-draft-meta', shows));
+                }
+
                 if (proposal.summary) {
                     card.appendChild(el('div', 'ws-draft-text', proposal.summary));
                 }
@@ -25081,7 +25089,7 @@
                 }
 
                 if (proposal.gone) {
-                    card.appendChild(el('div', 'ws-draft-done fg-emphasis-warning', t('design_gone')));
+                    card.appendChild(el('div', 'ws-draft-done fg-emphasis-warning', proposal.gone_told || t('design_gone')));
                 } else if (proposal.status === 'pending' && !proposal.can_apply) {
                     card.appendChild(el('div', 'ws-draft-done', proposal.told || t('design_waiting', proposal.asker)));
                 } else if (proposal.status === 'applied') {

@@ -349,6 +349,7 @@ description: Generated from the module field of the memory files: each includes/
 - `designer_ai_component_tree`: [[designer-assistant-component-tree]]
 - `designer_ai_console`: [[agent-browser-wait]], [[designer-console-assistant]], [[designer-console-assistant-hunt]], [[studio-assistant-check-in-request]]
 - `designer_ai_css`: [[studio-assistant-page-css]], [[studio-assistant-page-css-cascade]]
+- `designer_ai_design`: [[designer-assistant-open-design]]
 - `designer_ai_details`: [[studio-assistant-details]]
 - `designer_ai_fix`: [[assistant-fix-found]]
 - `designer_ai_permission`: [[model-assistant-canvases]], [[studio-assistant-permission]]
