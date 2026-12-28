@@ -935,6 +935,24 @@ window.pgQuestionStack = function (kit) {
             self.drawQuestionsQuietly((held.front && (next.front !== held.front)) ? 'moved' : '');
         },
 
+        // The channel opens again: a question whose answer was begun here and
+        // that no longer waits left while the reader was elsewhere.
+        questionsOpened: function () {
+            var self = this;
+
+            if (!self.questions || (self.questions.total > self.questions.items.length)) {
+                return;
+            }
+
+            Object.keys(questionDrafts).forEach(function (id) {
+                var draft = questionDrafts[id];
+
+                if ((draft.channelId === self.channel.id) && self.questions.items.every(function (item) { return item.poll_id !== draft.item.poll_id; })) {
+                    self.questionDropped(draft.item, false);
+                }
+            });
+        },
+
         // A question left without an answer from here. Words half written in
         // it are not thrown away: they stand in the stack's line until the
         // reader takes them or closes it.
@@ -1375,6 +1393,8 @@ window.pgQuestionStack = function (kit) {
             }
 
             function keep(ticked) {
+                draft.channelId = self.channel.id;
+                draft.item = item;
                 questionDrafts[poll.id] = draft;
 
                 var said = (self.questionNotes || {})[self.channel.id];

@@ -17881,6 +17881,7 @@
                 self.briefing = data.briefing || null;
                 self.openItems = data.open_items || [];
                 self.takeQuestions(data.question_stack || null);
+                self.questionsOpened();
                 self.doorAsks = data.door_asks || null;
 
                 // Opening a channel reads it and its notifications; the sidebar

@@ -301,3 +301,38 @@ JS
 	$note = workspace_question_cards_test_method('questionNoteNode');
 	pg_assert_same(2, substr_count($note, 'self.noteQuestions(null, true);'), 'the line\'s two buttons');
 }
+
+// Drafts are kept from one channel to another; a question answered or taken
+// back while the reader was in the other one says so and gives the words back.
+function test_workspace_question_cards_give_the_words_back_when_the_channel_opens()
+{
+	$result = workspace_question_cards_test_run(array('questionsOpened', 'questionDropped', 'noteQuestions'), <<<'JS'
+var out = {};
+view.questions = {items: [item(2)], total: 1};
+draft(1, 'Ship on Monday');
+draft(2, 'Ask Ayla first');
+draft(3, 'Of another channel', 9);
+view.questionsOpened();
+out.note = view.questionNotes[4];
+out.drafts = Object.keys(questionDrafts);
+view.questionNotes = {};
+draft(1, 'Past the thirty shown');
+view.questions = {items: [item(2)], total: 40};
+view.questionsOpened();
+out.more = view.questionNotes[4] || null;
+view.questions = null;
+view.questionsOpened();
+console.log(JSON.stringify(out));
+JS
+	);
+
+	if (is_array($result)) {
+		pg_assert_same('Ship on Monday', $result['note']['words']);
+		pg_assert_same(array('2', '3'), $result['drafts'], 'the open one and the other channel\'s stay');
+		pg_assert_same(null, $result['more'], 'it may be past those the stack holds');
+	}
+
+	$js = workspace_question_cards_test_source();
+	pg_assert_contains("self.takeQuestions(data.question_stack || null);\n                self.questionsOpened();", $js);
+	pg_assert_contains('draft.channelId = self.channel.id;', workspace_question_cards_test_method('questionCardNode'));
+}
