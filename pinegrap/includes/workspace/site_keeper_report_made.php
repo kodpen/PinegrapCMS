@@ -269,7 +269,7 @@ function ws_keeper_made_into($figures, $from, $to)
         $key = (string) preg_replace('/^d_/', '', (string) $change['node_id']);
 
         // A duty none of whose runs has ended yet.
-        $figures += array($key => array('runs' => 0, 'changes' => 0, 'waits' => 0, 'refused' => 0, 'tokens' => 0, 'reasons' => array(), 'flow_id' => (int) $change['flow_id']));
+        $figures += array($key => array('runs' => 0, 'ended' => 0, 'changes' => 0, 'waits' => 0, 'refused' => 0, 'tokens' => 0, 'reasons' => array(), 'flow_id' => (int) $change['flow_id']));
         $figures[$key]['published'][] = $change;
     }
 
