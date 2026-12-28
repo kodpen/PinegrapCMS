@@ -11,7 +11,11 @@ description: The last migration step of 2026.11.0 (11.0.454): notes of features 
 ## Which notes still wait for their feature?
 - #20547: "Accounting: goods can be made from other goods: what goes in leaves the stock at its cost, and what comes out takes that cost. The stock moves you already have stay as they are."
 - #22526: "Products: a product can say what it contains, and its price per kilo, litre, metre or piece then stands beside its price. No product has a content yet."
-- The job that makes the feature usable adds its line to `upgrade_2026_11_0_version_end()`, through `lang()` with its Turkish, and takes it out of here. That is no step of its own. A new schema step that comes before its feature writes its sentence here too.
+- Before the version is cut, the job that makes the feature usable adds its line to `upgrade_2026_11_0_version_end()`, through `lang()` with its Turkish, and takes it out of here. That is no step of its own. After the cut never there: the sentence belongs to a note of the version open then.
+
+## What happens to schema whose feature is not in at the cut?
+- Architect (2026-12-28): the tables of likes, of makes and a product's content ship as they are, as their plans go on (`columns-ahead-of-their-readers.md`). No menu, filter, designer source, API entry or export column offers them before their job lands.
+- A job dropped before the cut: its schema leaves where it was added. After the cut it is a released version's schema and stays; taking it out is a question to the owner, by a step of the version open then.
 
 ## Why does it stand behind every other step?
 - What a page shows may change with any step, so the index and the kept pages are made anew after all of them. `pg_page_cache_bump()` needs `config.page_cache_generation` (11.0.29) and does nothing before it.
