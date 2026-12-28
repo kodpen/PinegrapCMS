@@ -521,7 +521,8 @@ function ws_ai_mk_bulk_input($asker, $bulk)
             return $fail(lang('One of these conversations is gone, or the person may not answer it. List the e-mails again.'));
         }
 
-        $refusal = ws_ai_mk_box_refusal(ws_mail_box((int) $record['box_id']));
+        $box = ws_mail_box((int) $record['box_id']);
+        $refusal = ws_ai_mk_box_refusal($box);
 
         if ($refusal !== '') {
             return $fail($refusal);
@@ -549,7 +550,7 @@ function ws_ai_mk_bulk_input($asker, $bulk)
 
         if (count($sample) < WS_BULK_ROWS) {
             $sample[] = array(
-                'label'      => (string) $record['__label'],
+                'label'      => ws_ai_mk_label_boxed($record, $box),
                 'from'       => ws_ai_mk_show('mail_state', $field, $from),
                 'to'         => ($field === 'holder') ? ws_ai_mk_goes_said($asker, $record, $value) : ws_ai_mk_show('mail_state', $field, $value),
                 'channel_id' => (int) $record['channel_id'],
@@ -579,6 +580,19 @@ function ws_ai_mk_bulk_input($asker, $bulk)
         // What each held when it was proposed (ws_ai_mk_unmoved()).
         'was'         => $was,
     ));
+}
+
+/**
+ * A conversation's name with its mailbox: one customer may write the same
+ * subject to two of them. Pure.
+ *
+ * @param array      $record ws_change_record()
+ * @param array|null $box    ws_mail_boxes
+ * @return string
+ */
+function ws_ai_mk_label_boxed($record, $box)
+{
+    return implode(' · ', array_filter(array((string) $record['__label'], (string) ($box['name'] ?? '')), 'strlen'));
 }
 
 /**

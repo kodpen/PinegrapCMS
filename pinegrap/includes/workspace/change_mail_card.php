@@ -140,7 +140,8 @@ function ws_change_mail_reply_rows($fields, $items)
 }
 
 /**
- * A proposed holder's item with the stand-in it would go to, for the card.
+ * A conversation's proposed fields with its mailbox, on the first, and the
+ * stand-in a new holder's would go to, for the card.
  *
  * @param array      $viewer the person who asked
  * @param array|null $record the conversation
@@ -155,6 +156,10 @@ function ws_change_mail_state_fill($viewer, $record, $list)
         if ($goes > 0) {
             $list[$i]['seen'] = array('goes' => $goes);
         }
+    }
+
+    if (is_array($record) && isset($list[0])) {
+        $list[0]['seen'] = array('box' => (string) (ws_mail_box((int) $record['box_id'])['name'] ?? '')) + (array) ($list[0]['seen'] ?? array());
     }
 
     return $list;
@@ -178,7 +183,8 @@ function ws_change_mail_state_goes($fields)
 }
 
 /**
- * The card's holder row naming who gets the conversation.
+ * The card's rows: the holder names who gets the conversation, the mailbox
+ * it is in comes last.
  *
  * @param array[] $fields the change's fields
  * @param array[] $items  the rows as they would be drawn
@@ -192,6 +198,12 @@ function ws_change_mail_state_rows($fields, $items)
         if (($item['name'] ?? '') === 'holder') {
             $items[$i]['to'] = ws_ai_mk_goes_text((string) $item['to'], ws_person_name($goes));
         }
+    }
+
+    $box = (string) (array_values((array) $fields)[0]['seen']['box'] ?? '');
+
+    if ($box !== '') {
+        $items[] = array('name' => 'mailbox', 'label' => lang('Mailbox'), 'from' => '', 'to' => $box, 'html' => '');
     }
 
     return $items;

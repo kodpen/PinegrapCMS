@@ -159,3 +159,21 @@ function test_ws_change_mail_state_answered_here()
 	pg_assert_false(ws_change_mail_state_answered_by(array('name' => 'holder') + $item, $waiting, $sent));
 	pg_assert_contains('ws_change_mail_state_answered_here($change, $item, $record)', pg_test_function_source('ws_change_apply_record_check'));
 }
+
+// The same customer writes the same subject to two mailboxes: a card of a
+// status or a holder says which one it is about.
+function test_ws_change_mail_state_names_its_mailbox()
+{
+	$fields = array(array('name' => 'status', 'from' => 'open', 'to' => 'closed', 'seen' => array('box' => 'Support')));
+	$drawn = array(array('name' => 'status', 'label' => 'Status', 'from' => 'Open', 'to' => 'Closed', 'html' => ''));
+	$rows = array_column(ws_change_mail_state_rows($fields, $drawn), null, 'name');
+
+	pg_assert_same('Closed', $rows['status']['to']);
+	pg_assert_same('Support', $rows['mailbox']['to']);
+	pg_assert_same(lang('Mailbox'), $rows['mailbox']['label']);
+
+	unset($fields[0]['seen']);
+	pg_assert_same($drawn, ws_change_mail_state_rows($fields, $drawn), 'one proposed before it was kept');
+	pg_assert_same('Order · Ali · Support', ws_ai_mk_label_boxed(array('__label' => 'Order · Ali'), array('name' => 'Support')));
+	pg_assert_same('Order · Ali', ws_ai_mk_label_boxed(array('__label' => 'Order · Ali'), null));
+}
