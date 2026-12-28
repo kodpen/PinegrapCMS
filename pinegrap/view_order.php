@@ -3169,11 +3169,12 @@ if (!$_POST) {
         . $output_gift_card_discount_row
         . $output_surcharge_row
         . $output_installment_charge_row;
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_page_facts.php');
+    $order_net = pg_order_net_of(array('id' => $id) + $head_order);
     $output_payment_sum = pg_order_view_kv(lang('Total'), '<strong class="pg-tabular">' . $order_amount($total) . '</strong>')
-        . (($refunded_amount_cents > 0)
-            ? pg_order_view_kv(lang('Total Refunded'), '<span class="fg-danger">-' . $order_amount($refunded_amount_cents / 100) . '</span>')
-                . pg_order_view_kv(lang('Net Total'), '<strong class="pg-tabular">' . $order_amount(($total_cents - $refunded_amount_cents) / 100) . '</strong>')
-            : '');
+        . (($order_net['refunded'] > 0) ? pg_order_view_kv(lang('Total Refunded'), '<span class="fg-danger">-' . $order_amount($order_net['refunded'] / 100) . '</span>') : '')
+        . (($order_net['credited'] > 0) ? pg_order_view_kv(lang('Credited on return invoices'), '<span class="fg-danger">-' . $order_amount($order_net['credited'] / 100) . '</span>') : '')
+        . (($order_net['refunded'] + $order_net['credited'] > 0) ? pg_order_view_kv(lang('Net Total'), '<strong class="pg-tabular">' . $order_amount($order_net['net'] / 100) . '</strong>') : '');
 
     foreach (pg_refund_attempts_came_back_rows($head_order) as $came_back) {
         $output_payment_sum .= pg_order_view_kv(lang('Refund Sent'), '<span class="pg-tabular">' . h($came_back['money']) . '</span><span class="pg-kv-note">' . h($came_back['note']) . '</span>');
