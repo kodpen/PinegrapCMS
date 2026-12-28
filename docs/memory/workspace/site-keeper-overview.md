@@ -24,7 +24,7 @@ description: Start file of the site-keeper-* cluster: an assistant that keeps th
 - What a plan holds, its check, the cut to a person's rights, the estimate: `site-keeper-plan.md`.
 - How the plan is asked for, and what a changed one asks again: `site-keeper-plan-question.md`.
 - Propose, Allow, taking away, the history, the trial week: `site-keeper-permission-kept.md`.
-- The permission in a job: reads, changes, tools, who decides on a proposal: `site-keeper-gate.md`.
+- The permission in a job: reads, changes, tools, MCP servers, who decides on a proposal: `site-keeper-gate.md`.
 - What a run applies by itself, the guard before it, the name on it: `site-keeper-alone.md`; after outside words: `site-keeper-alone-list.md`, `site-keeper-after-web.md`; proposals: `site-keeper-waiting.md`.
 - The duties as flows and the report channel: `site-keeper-duties.md`; their wakes, and the alert of a silent keeper: `site-keeper-wakes.md`.
 - The second check, quiet hours: `site-keeper-second.md`; a faulty model version: `site-keeper-licence-answer.md`.

@@ -7,7 +7,7 @@ module: assistant_panel
 ## What happens to a line written while the assistant works?
 - It joins the talk's open request (`ws_talk_added_join()`, `includes/workspace/assistant_talk_added.php`) and `ws_ai_step()` tells it at the next step as written while the assistant was working, in order, each once (#21634). Before, it was a second request that waited with no word, and its run knew nothing of what had been asked.
 - For Pinegrap AI, the model assistants the site runs and Claude, who fetches the lines between its steps by a route of its request (`claude-talk-added-lines.md`). In a channel the asker's own reply does the same, for an application agent too: `assistant-channel-line-while-working.md`.
-- Only the asker's own lines, read with their rights at that moment; a line gives no right, tool or reach. A taken line ends the leave given for the job, as a new question does.
+- Only the asker's own lines, read with their rights at that moment; a line gives no right, tool or reach. A taken line ends the leave given for the job, as a new question does; so does one still waiting when the changes are applied, and it keeps a change allowed for good on its card (`ws_talk_added_unread()`).
 - Under the mark of the first three lines stands a short answer (`assistant-talk-short-answer.md`).
 - With the day's allowance spent the line still joins; it is one more line of a request already paid for.
 
@@ -22,7 +22,7 @@ module: assistant_panel
 
 ## What does the person see?
 - Stop beside Send, the hint "The assistant is working. What you write is taken into the work." (while it waits, by `ws_request_waits_line()` or an edit: "Your question waits. What you write is taken into it.", #21975), and under the line "Waiting for the next step", then "Taken into the work". The same in every window of the talk's script and in the Studio's Assistant tab; the sample stands on Design examples, "Assistant talk".
-- In the Studio one `ai_status` call carries several steps (up to `WS_AI_BUDGET` seconds), so while a line waits a second call with `look` reads the marks and carries nothing (`watchLines()`).
+- In the Studio one `ai_status` call carries several steps (up to `WS_AI_BUDGET` seconds), so while a line waits a second call with `look` reads the marks and carries nothing (`watchLines()`). A line whose request closed as it came, or was asked in another window, makes the tab read the talk again; before, "Waiting for the next step" stayed until a reload.
 
 ## Which lines still ask on their own?
 - In the Studio: one with an attachment, "Fix what is found", "Go on", and one asked of Claude for "Whole design" (the open request may be for the page alone).
