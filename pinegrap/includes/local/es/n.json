@@ -4135,6 +4135,7 @@
     "Not uploaded, these are not image files: {files}": "No subidos, no son archivos de imagen: {files}",
     "Not urgent? Book a visit instead": "¿No es urgente? Reserve una visita",
     "Not used": "Sin uso",
+    "Not used in the last {var:1} days": "Sin usar en los últimos {var:1} días",
     "Not used on any page": "Sin uso en ninguna página",
     "Not used yet": "Aún sin usar",
     "Not verified": "No verificado",

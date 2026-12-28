@@ -4129,6 +4129,7 @@
     "Not uploaded, these are not image files: {files}": "Nicht hochgeladen, dies sind keine Bilddateien: {files}",
     "Not urgent? Book a visit instead": "Nicht dringend? Buchen Sie stattdessen einen Besuch",
     "Not used": "Nicht verwendet",
+    "Not used in the last {var:1} days": "In den letzten {var:1} Tagen nicht genutzt",
     "Not used on any page": "Auf keiner Seite verwendet",
     "Not used yet": "Noch nicht verwendet",
     "Not verified": "Nicht verifiziert",
