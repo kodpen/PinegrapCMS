@@ -168,6 +168,7 @@ function test_workspace_reader_time_zone_answer_after_an_action()
 {
 	pg_assert_contains("array('_ws_today' => ws_task_reader_today()) + \$task", pg_test_function_source('ws_task_brief_reader'));
 	pg_assert_contains("array('_ws_today' => ws_task_reader_today()) + \$task", pg_test_function_source('ws_task_card_html'), 'the card in a channel');
+	pg_assert_contains("array('_ws_today' => ws_task_reader_today()) + \$task", pg_test_function_source('ws_record_refs'), 'the tasks that name a record');
 
 	$actions = str_replace("\r\n", "\n", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php'));
 
@@ -233,4 +234,18 @@ PHP
 	pg_assert_contains('ws_home_greeting(ws_task_reader_hour())', $home, 'its greeting');
 	pg_assert_contains('ws_home_calendar($viewer, $today)', $home, 'the calendar keeps the site\'s day');
 	pg_assert_contains('$hour = ws_task_reader_hour();', pg_test_function_source('ws_channel_briefing'), 'the greeting above Messages');
+}
+
+// The date picker's "Today" was the computer's day: on a trip with the
+// account's zone at home it wrote a day the list called overdue.
+function test_workspace_reader_time_zone_pickers_today_is_the_lists()
+{
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php');
+	pg_assert_contains("'reader_today'    => ws_task_reader_today(),", $screen);
+	pg_assert_contains("'reader_timezone' => pg_time_uses_user_zone(array()) ? (string) USER_TIMEZONE : date_default_timezone_get(),", $screen);
+	pg_assert_contains('helpers.today = function () { return CFG.reader_today; };', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js'), 'handed to the drawer');
+
+	$drawer = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_task_read.js');
+	pg_assert_false(strpos($drawer, 'localToday()') !== false, 'no part of the drawer asks the computer\'s day alone');
+	pg_assert_same(3, preg_match_all('/[^n] localToday\((h|ctx\.h)\)/', $drawer), 'the month, the due chip and New task\'s');
 }

@@ -63,13 +63,19 @@
     // page left open overnight "tomorrow" was still today. Counted from the
     // server's clock, so a wrong one on the computer changes nothing.
     if (CFG.today && CFG.now) {
-        (function (printed, ahead) {
+        (function (printed, reader, ahead) {
             Object.defineProperty(CFG, 'today', {
                 get: function () {
                     return siteDay(Date.now() + ahead, CFG.timezone, printed);
                 }
             });
-        })(CFG.today, CFG.now * 1000 - Date.now());
+            // The day where the reader is, by which a task is due "Today".
+            Object.defineProperty(CFG, 'reader_today', {
+                get: function () {
+                    return siteDay(Date.now() + ahead, CFG.reader_timezone || CFG.timezone, reader);
+                }
+            });
+        })(CFG.today, CFG.reader_today || CFG.today, CFG.now * 1000 - Date.now());
     }
 
     var S = CFG.strings || {};
@@ -11214,6 +11220,7 @@
         helpers.taskMenu = taskMenu;
         helpers.warningList = warningList;
         helpers.dateShown = dateShown;
+        helpers.today = function () { return CFG.reader_today; };
         // "Files": the writing box's upload, its card and its sizes.
         helpers.apiUpload = apiUpload;
         helpers.uploadCard = uploadCard;
@@ -16991,7 +16998,7 @@
             }
 
             var serial = self.homeSerial = (self.homeSerial || 0) + 1;
-            self.homeDay = CFG.today;
+            self.homeDay = CFG.today + CFG.reader_today;
 
             api('ws_home', { tables: homeTablesKept() }).then(function (data) {
                 if ((serial !== self.homeSerial) || (self.view !== 'home')) {
@@ -33503,7 +33510,7 @@
             if (!self.channel) {
                 // Today was drawn on another day: its date, tasks and
                 // calendar are asked again.
-                if ((self.view === 'home') && self.homeDay && (self.homeDay !== CFG.today)) {
+                if ((self.view === 'home') && self.homeDay && (self.homeDay !== CFG.today + CFG.reader_today)) {
                     self.showHome(false);
                 }
 
