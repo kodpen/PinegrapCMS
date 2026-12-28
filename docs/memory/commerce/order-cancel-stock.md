@@ -6,7 +6,7 @@ module: order_cancel_stock, stock_sales, order_view
 
 ## When does a cancel put the stock back?
 - By unit, not by order: the units that have not left the shop go back, those that left stay out (architect, 2026-12-25, #21063; `workflow/decisions-made-product-370.md`). Before, an order sent in part gave back all its units or none.
-- What left is `pg_units_to_send()`'s `sent` (`units-to-send.md`). A counter sale has none sent here: its goods are expected at the counter. An old order nobody recorded anything of gives all back.
+- What left is `pg_units_to_send()`'s `sent` (`units-to-send.md`). A counter sale has none sent here: its goods wait there. An old order with nothing recorded gives all back.
 - `process_order_cancellation()`: the sixth parameter `$put_stock_back` is about the units not sent (null / true put back, false not); `$ask['sent_stock_back']` true gives the sent ones too, off by default.
 - One counter for every path: `pg_order_cancel_stock_offer()` (`here`, `sent`) and the write `pg_order_cancel_stock_back()` (`includes/fn/order_cancel_stock.php`), both by `pg_stock_put_back_parts()` for a line or a set's part (sets sent × pieces in a set). Units a return settled go back in neither.
 - It runs after the guarded status UPDATE (once per order), only what the sale took (`order-stock-taken.md`). The log: "Order #N: stock put back: N units."; the result carries `stock_put_back`. A location turned off is told: `stock-put-back-note.md`.
