@@ -6,6 +6,9 @@ description: Which reads count as private material on a site with content rules,
 ## What is private?
 - Architect (2026-12-28): what the administrator who wrote the rules could not open by their role. What waits then and who presses: `content-rules-waits.md`.
 
+## Does it matter how a thing reached the request?
+- Architect (2026-12-28): no. One function says whether a thing is private material, and every way it reaches a request or a job asks it: a call, a picture shown with the message, a record tagged in it.
+
 ## Which calls count, whatever they answer?
 - `ws_content_rules_private_call()`: `search_messages`, `read_talk`, `read_card`, `read_my_plans`, `list_mail`, `read_mail_conversation`, a note or a plan item by `read_record` or `search_records`, and of `read_module` the plans, My day, memory and decisions.
 - A search of every kind, when its answer names a note or a plan item (`ws_content_rules_private_found()`).
