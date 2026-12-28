@@ -343,23 +343,21 @@ function test_image_editor_send_photo_copy_leaves_the_open_file()
 	pg_assert_same(2, $r['kept'], 'the edits stay above it');
 }
 
-// Under 576 px the bar's four secondary buttons show their glyph only and
-// keep their name; nothing changes from 576 px up.
+// On a phone the bar's secondary buttons stand in the head's menu: rows with
+// their icon and words, as Undo and Help beside them, never a bare glyph.
 function test_image_editor_send_narrow_top_bar()
 {
 	$css = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/pg_image_editor.src.css');
-	$at = strpos($css, '@media (max-width: 575.98px) {' . "\n" . '  .pgie-top .pgie-importbtn,');
 
-	pg_assert_true($at !== false, 'the rule under 576 px');
-
-	$block = substr($css, (int) $at, 900);
-
-	foreach (array('importbtn', 'langbtn', 'presentbtn') as $b) {
-		pg_assert_true(strpos($block, '.pgie-top .pgie-' . $b . ' .pgie-vlabel') !== false, $b . ': glyph only');
-	}
-
-	pg_assert_true(strpos($block, 'flex: none;' . "\n" . '    width: 36px;') !== false, 'square, not squeezed');
+	pg_assert_true(strpos($css, ".pgie .pg-doc-head-menu-slot .pgie-vlabel {\n  display: inline;\n}") !== false, 'the words show in the menu, over the rules that hide them in a bar');
+	pg_assert_true(preg_match('/\.pgie \.pg-doc-head-menu-slot \.pgie-btn:not\(\[hidden\]\) \{\s+flex: 1 0 100%;\s+width: 100%;/', $css) === 1, 'each on a row of its own');
+	pg_assert_true(strpos($css, '.pgie-top .pgie-importbtn .pgie-vlabel') === false, 'no rule under 576 px takes the words off them');
 	pg_assert_true(strpos($css, ".pgie-btn[hidden] {\n  display: none;") !== false, 'a hidden button stays hidden without a page reset');
+
+	$at = (int) strpos($css, "@media (max-width: 575.98px) {\n  .pgie-top {");
+	$block = substr($css, $at, 900);
+
+	pg_assert_true($at > 0, 'the bar\'s rule under 576 px');
 
 	// Save animation has no top bar button: its rows are under the Save arrow.
 	pg_assert_false(strpos($block, 'animbtn') !== false, 'no Save animation button to fold');
@@ -383,7 +381,7 @@ function test_image_editor_send_short_main_label()
 
 	pg_assert_true(strpos($css, ".pgie-savebtn .pgie-saveshort {\n  display: none;\n}") !== false, 'short words hidden by default');
 
-	$narrow = substr($css, (int) strpos($css, '@media (max-width: 575.98px) {' . "\n" . '  .pgie-top .pgie-importbtn,'), 1600);
+	$narrow = substr($css, (int) strpos($css, "@media (max-width: 575.98px) {\n  .pgie-top {"), 1600);
 
 	pg_assert_true(strpos($narrow, ".pgie-savebtn .pgie-savefull {\n    display: none;") !== false && strpos($narrow, ".pgie-savebtn .pgie-saveshort {\n    display: inline;") !== false, 'under 576 px the short words show');
 	pg_assert_true(strpos($core, "this.saveBtn.setAttribute('aria-label', full);") !== false && strpos($core, 'this.saveBtn.title = full;') !== false, 'the full words stay its name');

@@ -394,6 +394,52 @@
   flex-wrap: wrap;
 }
 
+/* The top bar's own buttons (Import, Data, Languages, Present) are rows of
+   the menu with their icon and words, as the rows round them. */
+.pgie .pg-doc-head-menu-slot,
+.pgie .pg-doc-head-menu-slot .pg-doc-head-slot-items {
+  gap: 0;
+}
+
+.pgie .pg-doc-head-menu-slot {
+  padding: 0;
+}
+
+.pgie .pg-doc-head-menu-slot .pg-doc-head-slot-items {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
+.pgie .pg-doc-head-menu-slot .pgie-btn:not([hidden]) {
+  flex: 1 0 100%;
+  width: 100%;
+  height: 34px;
+  display: flex;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  text-align: left;
+}
+
+.pgie .pg-doc-head-menu-slot .pgie-vlabel {
+  display: inline;
+}
+
+.pgie .pg-doc-head-menu-slot .pgie-btn .pgie-ic {
+  width: 16px;
+  height: 16px;
+  color: var(--pgie-muted);
+}
+
+.pgie .pg-doc-head-menu-slot .pgie-btn:hover,
+.pgie .pg-doc-head-menu-slot .pgie-btn:focus-visible {
+  background: var(--pgie-hover);
+  outline: 0;
+}
+
 .pgie .pg-doc-head .pg-doc-head-phone-only {
   display: none;
 }
@@ -3912,7 +3958,7 @@
 
 /* On a phone Import stands in the document head's "…" menu, a scroll box
    that cuts what hangs out of it: the import menu is a line of its own
-   there, under the slot's buttons, and the "…" menu grows with it. The
+   there, under Import, and the "…" menu grows with it. The
    button's wrapper has no box, so the slot itself lays the menu out. */
 .pg-doc-head-menu-slot .pgie-importwrap {
   display: contents;
@@ -3920,7 +3966,6 @@
 
 .pg-doc-head-menu-slot .pgie-menu.pgie-importmenu {
   position: static;
-  order: 1;
   flex: 1 0 100%;
   min-width: 0;
   padding: 4px;
@@ -5599,29 +5644,10 @@ a.pgie-langthumb:focus-visible {
   }
 }
 
-/* A narrow phone: the top bar's secondary buttons (Import, Data, Languages,
-   Save animation, Present) show their glyph only, square as undo and redo, their
-   name kept as aria-label and title; the split button keeps its words and
-   the file's name gives way, so the bar never scrolls sideways. */
+/* A narrow phone: the split button keeps its words and the file's name gives
+   way, so the bar never scrolls sideways. */
 
 @media (max-width: 575.98px) {
-  .pgie-top .pgie-importbtn,
-  .pgie-top .pgie-databtn,
-  .pgie-top .pgie-langbtn,
-  .pgie-top .pgie-presentbtn {
-    flex: none;
-    width: 36px;
-    padding: 0;
-    gap: 0;
-  }
-
-  .pgie-top .pgie-importbtn .pgie-vlabel,
-  .pgie-top .pgie-databtn .pgie-vlabel,
-  .pgie-top .pgie-langbtn .pgie-vlabel,
-  .pgie-top .pgie-presentbtn .pgie-vlabel {
-    display: none;
-  }
-
   .pgie-top {
     gap: 1px;
   }
