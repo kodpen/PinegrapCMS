@@ -10,7 +10,8 @@
  * each loads the whole application at once: on a small account that is some
  * thirty PHP starts on two cores, and every web request of every site on it
  * slows down. Each install waits a number of seconds fixed for it, taken from
- * its own path, so the starts of the sites on one account are spread.
+ * its own path, so the starts of the sites on one account are spread. A
+ * runner's short time limit (JOB_TIME_LIMIT) shortens the wait.
  *
  * Loaded by job.php, email_campaign_job.php and update_search_index.php
  * before init.php, so it uses PHP and nothing of the software (no database,
@@ -50,6 +51,28 @@ function pg_cron_start_wait_seconds($path, $max = 40)
     $path = rtrim(str_replace('\\', '/', (string) $path), '/');
 
     return (int) fmod((float) sprintf('%u', crc32($path)), (float) ($max + 1));
+}
+
+/**
+ * The longest wait an install may keep: 40 seconds, or a tenth of the
+ * runner's limit when the configuration names one (JOB_TIME_LIMIT). With a
+ * limit of 30 seconds a longer wait would end the run before the job began.
+ * Pure.
+ *
+ * The text is searched because the configuration is loaded by init.php,
+ * after the wait; a line that is commented out is not read.
+ *
+ * @param string $config The text of data/config.php, '' when there is none.
+ *
+ * @return int
+ */
+function pg_cron_start_wait_max($config)
+{
+    if (preg_match('/^[ \t]*define\(\s*[\'"]JOB_TIME_LIMIT[\'"]\s*,\s*[\'"]?(\d+)/mi', (string) $config, $match) && ((int) $match[1] > 0)) {
+        return min(40, (int) floor((int) $match[1] / 10));
+    }
+
+    return 40;
 }
 
 /**
@@ -94,7 +117,8 @@ function pg_cron_start_wait($path)
 
     if (pg_cron_start_wait_applies(PHP_SAPI, $argv, defined('PG_CRON_DISPATCH'))) {
 
-        $seconds = pg_cron_start_wait_seconds($path);
+        $config = $path . '/data/config.php';
+        $seconds = pg_cron_start_wait_seconds($path, pg_cron_start_wait_max(is_file($config) ? (string) @file_get_contents($config) : ''));
 
         if ($seconds > 0) {
             sleep($seconds);
