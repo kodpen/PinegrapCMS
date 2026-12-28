@@ -4981,6 +4981,49 @@ function pg_designer_save_page($style_id, $page, $user, $dry_run = false)
 }
 
 /**
+ * Draw one page's HTML again from its stored tree and write it when it comes
+ * out different. The tree, the modified time and the author stay.
+ *
+ * @param array $row          page_id, page_name, page_style, page_tree_json, page_tree_code
+ * @param array $body_classes the designs' body classes read so far, by style id
+ * @return bool whether the page was written
+ */
+function pg_designer_redraw_page($row, &$body_classes)
+{
+    $page_id  = (int)$row['page_id'];
+    $style_id = (int)$row['page_style'];
+    $tree     = json_decode((string)$row['page_tree_json'], true);
+
+    if (!is_array($tree)) return false;
+
+    // Body classes come from the design, as in pg_designer_save_page().
+    if (!array_key_exists($style_id, $body_classes)) {
+        $body_classes[$style_id] = (string)db_value("SELECT additional_body_classes FROM style WHERE style_id = '$style_id' LIMIT 1");
+    }
+
+    // The renderer's messages node shows the session's pending form messages
+    // and uses them up. They belong to the screen this request answers, not
+    // to the page drawn here, so they are set aside meanwhile.
+    $has_liveforms = isset($_SESSION['software']['liveforms']);
+    $liveforms     = $has_liveforms ? $_SESSION['software']['liveforms'] : null;
+    unset($_SESSION['software']['liveforms']);
+
+    try {
+        $code = generate_style_code_from_tree($tree, (string)$row['page_name'], $body_classes[$style_id]);
+    } finally {
+        if ($has_liveforms) {
+            $_SESSION['software']['liveforms'] = $liveforms;
+        }
+    }
+
+    if (($code === '') || ($code === (string)$row['page_tree_code'])) return false;
+
+    db("UPDATE page SET page_tree_code = '" . e($code) . "' WHERE page_id = '$page_id'");
+
+    return true;
+}
+
+/**
  * Draw the HTML of every visual-designer page again from its stored tree.
  *
  * A page's body is drawn when it is saved (pg_designer_save_page()) and kept
@@ -5009,13 +5052,6 @@ function pg_designer_rebuild_page_code($after_id = 0, $seconds = 15)
     $body_classes = array();
     $designer_sql = "page_tree_json IS NOT NULL AND page_tree_json <> ''";
 
-    // The renderer's messages node shows the session's pending form messages
-    // and uses them up. They belong to the screen this request answers, not
-    // to the pages drawn here, so they are set aside meanwhile.
-    $has_liveforms = isset($_SESSION['software']['liveforms']);
-    $liveforms     = $has_liveforms ? $_SESSION['software']['liveforms'] : null;
-    unset($_SESSION['software']['liveforms']);
-
     while ($result['done']) {
 
         $rows = db_items("SELECT page_id, page_name, page_style, page_tree_json, page_tree_code
@@ -5033,33 +5069,13 @@ function pg_designer_rebuild_page_code($after_id = 0, $seconds = 15)
                 break;
             }
 
-            $page_id  = (int)$row['page_id'];
-            $style_id = (int)$row['page_style'];
-
-            $result['after'] = $page_id;
+            $result['after'] = (int)$row['page_id'];
             $result['checked']++;
 
-            $tree = json_decode((string)$row['page_tree_json'], true);
-
-            if (!is_array($tree)) continue;
-
-            // Body classes come from the design, as in pg_designer_save_page().
-            if (!array_key_exists($style_id, $body_classes)) {
-                $body_classes[$style_id] = (string)db_value("SELECT additional_body_classes FROM style WHERE style_id = '$style_id' LIMIT 1");
+            if (pg_designer_redraw_page($row, $body_classes)) {
+                $result['changed']++;
             }
-
-            $code = generate_style_code_from_tree($tree, (string)$row['page_name'], $body_classes[$style_id]);
-
-            if (($code === '') || ($code === (string)$row['page_tree_code'])) continue;
-
-            db("UPDATE page SET page_tree_code = '" . e($code) . "' WHERE page_id = '$page_id'");
-
-            $result['changed']++;
         }
-    }
-
-    if ($has_liveforms) {
-        $_SESSION['software']['liveforms'] = $liveforms;
     }
 
     if (!$result['done']) {

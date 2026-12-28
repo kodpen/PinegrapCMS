@@ -436,6 +436,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_ws_profile_past();        // 11.0.447
 	upgrade_2026_11_0_page_trouble_kinds();     // 11.0.448
 	upgrade_2026_11_0_booking_service_place();  // 11.0.449
+	upgrade_2026_11_0_page_messages_redraw();   // 11.0.N
 
 }
 
@@ -16214,5 +16215,19 @@ function upgrade_2026_11_0_booking_service_place() {
 	install_add_column('booking_services', 'place', "VARCHAR(255) NOT NULL DEFAULT ''");
 
 	install_note(lang('Bookings: a service can be given its own place in Settings, Bookings. Its bookings name it in the e-mails, on the booking page and in the calendar file; a service without one names the organization address, as before.'));
+
+}
+
+// 11.0.N - The pages with a Messages element on the page itself are drawn
+// again from their stored tree. Their bodies held the messages the editor's
+// session had waiting at the save, for every visitor to read; drawn again they
+// hold the placeholder each request fills (includes/fn/page_messages_redraw.php).
+// Data only. The place is kept in config_text, so it pauses on a big site and a
+// second run draws nothing.
+function upgrade_2026_11_0_page_messages_redraw() {
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_messages_redraw.php');
+
+	pg_page_messages_redraw_run();
 
 }
