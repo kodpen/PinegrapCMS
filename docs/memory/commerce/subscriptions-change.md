@@ -32,6 +32,7 @@ module: subscription_change, subscription_change_account
 - "Change" opens the form with `?change_subscription=<id>`; "Show the amount" is a GET with `product` and `quantity`; "Save the change" posts to `subscription_action.php`. No script.
 - The product's form is the cart's (`_pg_cart_item_form_blocks()`), the subscription's id in the place of the line's. Answers go to the other product by the field's name. Refused answers are shown again once, from the session.
 - More than one piece is said as "Quantity: 3" in the section, the list (`__subscription_quantity`; a list saved before it lacks the value until it is added) and on the Subscriptions screen.
+- The saved change is confirmed on the page with the product, the quantity, the day and the charge (`pg_subscription_change_done_text()`): it must tell everything without a mail. The shop sees the change in the history on the Subscriptions screen; no bell (architect, 2026-12-28).
 - Section and `account.subscriptions` list draw the same markup. "Close" leaves the form, as "Cancel" reads as ending the subscription.
 
 Tests: `tests/subscription_change_test.php`.

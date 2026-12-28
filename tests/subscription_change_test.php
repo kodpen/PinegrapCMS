@@ -273,3 +273,14 @@ function test_subscription_says_how_many_it_renews()
 	pg_assert_contains(h(pg_subscription_quantity_text(3)), pg_subscription_operator_product_html(array('product_name' => 'Box', 'product_code' => 'B', 'line_quantity' => '3')));
 	pg_assert_same('Box', pg_subscription_operator_product_html(array('product_name' => 'Box', 'product_code' => 'Box', 'line_quantity' => '1')));
 }
+
+// The shop may send no mail about a change, so the page says all of it.
+function test_subscription_change_saved_names_the_line_the_day_and_the_charge()
+{
+	$row = array('next_charge_at' => mktime(12, 0, 0, 1, 9, 2027), 'currency' => 'USD');
+	$text = pg_subscription_change_done_text($row, 'Dark Roast', 3, 8116);
+
+	pg_assert_contains('3 × Dark Roast', $text);
+	pg_assert_contains(_pg_sw_short_date($row['next_charge_at'], pg_sw_default_date_format('date')), $text);
+	pg_assert_contains(pg_money_figure(81.16, 'USD') . ' USD', $text);
+}

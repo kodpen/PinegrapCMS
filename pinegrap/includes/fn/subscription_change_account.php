@@ -184,6 +184,30 @@ function pg_subscription_change_words($row, $name, $quantity, $quote, $same)
     )), $lines);
 }
 
+/**
+ * What the page says once a change is saved: what is renewed now, from which
+ * day, and what is charged then. It says all of it, as a shop may send no
+ * mail about a change.
+ *
+ * @param array  $row      the subscription before the change, for its currency
+ *                         and the day of its next charge
+ * @param string $name     the product's name
+ * @param int    $quantity
+ * @param int    $due      what is charged that day, in minor units
+ * @return string plain text
+ */
+function pg_subscription_change_done_text($row, $name, $quantity, $due)
+{
+    return lang(array(
+        'string' => 'Your subscription is changed. From {var:1} on you get {var:2}, and {var:3} is charged that day.',
+        'vars'   => array(
+            _pg_sw_short_date((int) $row['next_charge_at'], pg_sw_default_date_format('date')),
+            (int) $quantity . ' × ' . $name,
+            trim(pg_money_figure((int) $due / 100, (string) $row['currency']) . ' ' . (string) $row['currency']),
+        ),
+    ));
+}
+
 /* ---------------------------------------------------------------------------
    The product's form
    --------------------------------------------------------------------------- */
@@ -451,13 +475,9 @@ function pg_subscription_change_customer($user_id, $id, array $post)
     $told = pg_subscription_change_is_same($row, (int) $product['id'], $quantity) ? pg_subscription_price_pending($row) : null;
     $due = ($told && ((string) $told['date'] <= date('Y-m-d', (int) $row['next_charge_at']))) ? (int) $told['amount'] : $result['amount'];
 
-    return array('done' => true, 'texts' => array(lang(array(
-        'string' => 'Your subscription is changed. {var:1} is charged on {var:2}.',
-        'vars'   => array(
-            trim(pg_money_figure($due / 100, (string) $row['currency']) . ' ' . (string) $row['currency']),
-            _pg_sw_short_date((int) $row['next_charge_at'], pg_sw_default_date_format('date')),
-        ),
-    ))), 'again' => false);
+    $name = pg_product_store_name($product['short_description'], $product['name']);
+
+    return array('done' => true, 'texts' => array(pg_subscription_change_done_text($row, $name, $quantity, $due)), 'again' => false);
 }
 
 /**
