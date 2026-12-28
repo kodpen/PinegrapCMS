@@ -133,6 +133,20 @@ function pg_erp_make_list_products_text(array $items)
 }
 
 /**
+ * The date and the cost of a make as values, for the Excel export. Pure.
+ *
+ * @param array $make a record of pg_erp_make_list_source()'s read
+ * @return array column => array(type, value)
+ */
+function pg_erp_make_list_figures(array $make)
+{
+    return array(
+        'date' => array('date', (string) $make['make_date']),
+        'cost' => array('money', (int) $make['cost_total']),
+    );
+}
+
+/**
  * The rows of a batch.
  *
  * @param array  $makes records of pg_erp_make_list_source()'s read
@@ -163,7 +177,7 @@ function pg_erp_make_list_rows(array $makes, $back)
         $list_rows[] = array(
             'id' => $id,
             'class' => ($status === 'cancelled') ? 'fg-secondary' : '',
-            'cells' => array(
+            'cells' => pg_list_cells_export(array(
                 'number' => pg_list_cell('<a href="' . h('erp_make.php?id=' . $id . '&send_to=' . urlencode($back)) . '" class="pg-link-body-emphasis" data-pg-open>' . h($number) . '</a>', 'align-middle text-nowrap', array('data-pg-sort-value' => $id)),
                 'date' => pg_list_cell(h(prepare_form_data_for_output($make['make_date'], 'date')), 'align-middle text-nowrap', array('data-pg-sort-value' => (string) $make['make_date'])),
                 'out' => pg_list_cell(h(pg_erp_make_list_products_text($items[$id]['out'] ?? array())), 'align-middle text-nowrap text-truncate'),
@@ -171,7 +185,7 @@ function pg_erp_make_list_rows(array $makes, $back)
                 'cost' => pg_list_cell(h(erp_money_out((int) $make['cost_total'])), 'align-middle text-nowrap', array('data-pg-sort-value' => (int) $make['cost_total'])),
                 'note' => pg_list_cell(h((string) $make['note']), 'align-middle text-nowrap text-truncate'),
                 'status' => pg_list_cell(pg_pill($states[$status] ?? $status, ($status === 'cancelled') ? 'danger' : 'success')),
-            ),
+            ), pg_erp_make_list_figures($make)),
         );
     }
 
