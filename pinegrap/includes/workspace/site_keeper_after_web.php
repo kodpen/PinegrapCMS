@@ -281,9 +281,8 @@ function ws_keeper_after_web_listing($row, $text = 0)
     static $folders = null;
     $folders = ($folders === null) ? pg_site_content_folders() : $folders;
     $end = ((string) $row['address_name'] !== '') ? '/' . $row['address_name'] : '=' . $row['reference_code'];
-    $found = pg_site_content_open(pg_site_content_rows($folders, '(RIGHT(search_items.url, CHAR_LENGTH(?)) = ?)', array($end, $end), 'ORDER BY search_items.id DESC LIMIT 1', '', $text), $folders);
 
-    return $found ? (array) reset($found) : array();
+    return (array) pg_site_content_at($folders, $end, true, $text);
 }
 
 /**

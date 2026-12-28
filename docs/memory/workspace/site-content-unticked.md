@@ -21,6 +21,8 @@ module: site_content
 - Title, description, day and category only. What its record page shows is not known without drawing it, so the other fields (`fields` in the row, none for office use only) serve to compare subjects and to tell the language, and are never given out.
 - For a subject search only title and description are read, without a score: they come after equal titles of the index.
 
+- For the Site keeper's facts of other articles (`ws_keeper_articles_read()`) only title and description count as shown, so it reads less of such an article than of a ticked one.
+
 ## How does paging go on after the index?
 - `next` is below 0 past the index: -1 minus the rows given. The API's cursor carries it as it is.
 
