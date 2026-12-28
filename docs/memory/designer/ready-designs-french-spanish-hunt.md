@@ -12,10 +12,13 @@ How it was read: a new site for France and one for Spain (euro), all the ready d
 - One translation in two senses. The word was wrong for its only use, so it was replaced: Fillings (es "Empastes", a tooth's), Climbing (rock climbing, over a height in metres), Lifespan (es "Vida útil"), Bars (fr "Barres"), guests and per guest (persons in both), Any room that is free (fr "salle" in a hotel).
 - Where another screen needs the other sense, the design took its own key: Room view (was View), Choose your room… (Choose a room… stays a hall's), On stage (Live), Check-in at the port (Check-in), Sociable and Social event (Social), Position applied for and Vacancy (Job). Test: `tests/design_template_words_french_spanish_test.php`.
 - 88 Spanish texts of the designs wrote "1,200" and "4.9" beside the shop's "1.100,00 €": they take the shop's marks. Versions and product names (iOS 18.1, WCAG 2.2) stay.
+- The Theatre's seat prices ran 21 px off a 390 px phone in French: "Taxes comprises" stood in a line that may not wrap (`text-nowrap`). Home, Visit and Production.
+- The brewery's club releases wrote "9.5% ABV" bare.
 
 ## What read clean?
 - No English sentence, no raw token (`^^`, `{var:1}`) and no English month on a signed-out page; the page's `lang` is right on all.
 - The 25,132 texts the designs use: figures and times agree between the key and both languages.
+- Width at 390 px of every public page: a wider page for a moment is an entrance effect (Playground's About page), so measure after it has settled.
 - Money the shop writes ("1 100,00 €", "1.100,00 €"), dates in digits, calendars with their weekdays, booking pages without a service, empty carts, calendars and lists.
 
 ## What is so by rule?
