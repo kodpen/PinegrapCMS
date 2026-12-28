@@ -177,3 +177,20 @@ function test_ws_change_mail_state_names_its_mailbox()
 	pg_assert_same('Order · Ali · Support', ws_ai_mk_label_boxed(array('__label' => 'Order · Ali'), array('name' => 'Support')));
 	pg_assert_same('Order · Ali', ws_ai_mk_label_boxed(array('__label' => 'Order · Ali'), null));
 }
+
+// The assistant names in its answer what the card shows: the conversation by
+// its name, who takes it over, who is not copied in.
+function test_ws_change_mail_told_as_the_card_shows_it()
+{
+	$items = workspace_change_mail_card_test_items();
+	$items[0]['seen'] = array('to' => 'ali@customer.example', 'mail' => 5, 'label' => 'Order · Ali', 'box' => 'Support', 'others' => array('partner@customer.example'));
+
+	pg_assert_same('Order · Ali · Support', ws_change_mail_told('mail_reply', $items[0], '78', false));
+	pg_assert_same('', ws_change_mail_told('mail_reply', $items[0], '78', true), 'the name is left to the card');
+	pg_assert_same('78', ws_change_mail_told('mail_reply', array('name' => 'conversation_id', 'to' => 78), '78', false));
+	pg_assert_same('Tomorrow', ws_change_mail_told('mail_reply', array('name' => 'text', 'to' => 'Tomorrow'), 'Tomorrow', false));
+	pg_assert_contains('ws_change_mail_told($type, $item, $shown[\'to\'], $others)', pg_test_function_source('ws_change_card_told'));
+
+	$said = ws_change_card_told_note(array(array('field' => 'reply_to', 'label' => 'To')));
+	pg_assert_false(strpos($said, 'submission') !== false, 'an answer to an e-mail is no submission');
+}

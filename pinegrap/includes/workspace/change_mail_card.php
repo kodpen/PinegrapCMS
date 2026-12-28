@@ -260,3 +260,33 @@ function ws_change_mail_state_answered_here($change, $item, $record)
 
     return ws_change_mail_state_answered_by($item, $record, $sent);
 }
+
+/**
+ * What a proposed e-mail change's field is told as to the assistant: as its
+ * card draws it. '' for a conversation's name where others, who may not open
+ * its mailbox, read the answer.
+ *
+ * @param string $type   mail_reply, mail_state
+ * @param array  $item   name, from, to, seen
+ * @param string $shown  the value as the kind shows it
+ * @param bool   $others others read the answer (ws_change_told_to_others())
+ * @return string
+ */
+function ws_change_mail_told($type, $item, $shown, $others)
+{
+    $seen = (array) ($item['seen'] ?? array());
+
+    if ($type === 'mail_state') {
+        $rows = ws_change_mail_state_rows(array($item), array(array('name' => $item['name'], 'to' => (string) $shown)));
+
+        return (string) $rows[0]['to'];
+    }
+
+    if (((string) $item['name'] !== 'conversation_id') || !isset($seen['label'])) {
+        return (string) $shown;
+    }
+
+    $rows = ws_change_mail_reply_rows(array($item), array(array('name' => 'conversation_id', 'to' => (string) $shown)));
+
+    return $others ? '' : (string) $rows[0]['to'];
+}
