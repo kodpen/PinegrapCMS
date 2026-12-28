@@ -3559,6 +3559,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/gone-person-flows.md: A deleted account's live flows are paused and its waiting scheduled messages and actions cancelled at the deletion; who is told, the sentence, the Flows list's "The owner's account was deleted"
 - workspace/hours-stored-rates.md: Stored hourly rates of tracked time (ws_time_rates, time_rates.php): person, customer, channel; which one fills an invoice draft, where each is typed, who reads one, what it goes with
 - workspace/job-outside-words-kinds.md: The one named list of the kinds of change somebody outside the team reads (ws_outside_texts_kinds()), which of them wait for a person after words from outside, and why the others do not
+- workspace/keeper-digest-duty.md: The Site keeper's ready duty "Daily digest": whose the day's digest is, a missed day, the subjects it leaves out and names, its own part and who may not read it
 - workspace/keeper-setup-screen.md: The Site keeper's screen (site_keeper.php): what opens it, what it shows before a keeper can be had, the set-up steps "Assistant" and "Duties", which assistant may be the keeper, the ready duties
 - workspace/leave-corrected-and-told.md: Who changes or removes a leave on the Workspace plan, which of the two people concerned hears of it in the inbox, and days in a row read as a range in the warnings
 - workspace/mail-api-priority.md: Changing and filtering a mail conversation's priority over the API: 1..4, 503 before the step, 422 on a plain (non-support) box's conversation
