@@ -65,7 +65,7 @@ function db_q($sql, $params = array()) {
 	db::$hit = $done->rowCount(); return true;
 }
 function ws_ai_license_problem() { return $GLOBALS['offered'] ? '' : 'a reason'; }
-function ws_assistant($key) { return array('ai' => array('name' => 'Pinegrap AI'), 'model:4' => array('name' => 'Writer'), 'model:5' => array('name' => 'Untested'), 'claude' => array('name' => 'Claude'), 'agent:7' => array('name' => 'Agent'))[$key] ?? null; }
+function ws_assistant($key) { return array('ai' => array('name' => 'Pinegrap AI'), 'model:4' => array('name' => 'Writer'), 'model:5' => array('name' => 'Untested'), 'claude' => array('name' => 'Claude'), 'mcp:7' => array('name' => 'Server'))[$key] ?? null; }
 function ws_model_test_passed($key) { return $key === 'model:4'; }
 function ws_site_keeper_duties_sync($now) { $GLOBALS['synced'][] = ws_site_keeper_state(ws_site_keeper()); }
 function rows() { return (int) $GLOBALS['pdo']->query('SELECT COUNT(*) FROM ws_site_keepers')->fetchColumn(); }
@@ -209,12 +209,12 @@ function test_site_keeper_untested_assistant_is_a_stand_in()
 	pg_assert_false($alone && (WS_SITE_KEEPER_UNTESTED !== ''), 'no assistant acts alone untested');
 }
 
-// Nobody is there when it runs: a model assistant whose test does not hold,
-// and an agent that works out no plan here, cannot be the keeper.
+// Nobody is there when it runs: a model assistant whose test does not hold
+// cannot be the keeper, nor what makes no call the site could hold.
 function test_site_keeper_takes_a_tested_assistant_alone()
 {
 	$out = site_keeper_test_run('
-		foreach (array("model:5", "claude", "agent:7", "model:4x", "") as $key) {
+		foreach (array("model:5", "claude", "mcp:7", "model:4x", "") as $key) {
 			$out["refused"][$key] = array(ws_site_keeper_assistant_refusal($key), ws_site_keeper_create($admin, $key, 1000)["ok"]);
 		}
 		$out["rows"] = rows();
@@ -227,7 +227,7 @@ function test_site_keeper_takes_a_tested_assistant_alone()
 	pg_assert_same(array(
 		'model:5'  => array('This assistant has not passed its test yet, so it cannot be the Site keeper.', false),
 		'claude'   => array('This assistant cannot be the Site keeper yet.', false),
-		'agent:7'  => array('This assistant cannot be the Site keeper yet.', false),
+		'mcp:7'    => array('An MCP server answers and makes no calls to this site, so the site could not hold it to the duties you allow.', false),
 		'model:4x' => array('Choose an assistant of this site.', false),
 		''         => array('Choose an assistant of this site.', false),
 	), $out['refused']);

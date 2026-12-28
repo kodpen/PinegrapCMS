@@ -414,6 +414,7 @@
     "Up to {var:1} per file, and no limit on how many files.": "Dosya başına en fazla {var:1}, dosya sayısında sınır yok.",
     "Up to {var:1} records can be selected at once.": "Tek seferde en çok {var:1} kayıt seçilebilir.",
     "Up to {var:1} tokens a day on your own key.": "Kendi anahtarınızla günde en çok {var:1} token.",
+    "Up to {var:1} tokens a day, counted by the estimate of each duty. This site cannot count what the agent uses; its cost is on the agent's own account.": "Günde en çok {var:1} jeton; her görevin tahmini kadar sayılır. Bu site ajanın ne kadar kullandığını sayamaz; ücreti ajanın kendi hesabındadır.",
     "Up to {var:1} tokens a day.": "Günde en çok {var:1} token.",
     "Up to {var} guests": "En çok {var} misafir",
     "Up-sell Message": "Yukarı Satış Mesajı",

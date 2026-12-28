@@ -40,7 +40,10 @@ function ws_keeper_lists($viewer, $assistant, $model)
 {
     $site = ws_assist_site_settings();
     $types = ws_change_types();
-    $readable = ws_assist_site_outside_readable(ws_step_assist_readable($viewer, $model), $site, $assistant);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_outside.php');
+    // An application agent reads by the routes its run may call.
+    $outside = ws_keeper_agent_is($assistant);
+    $readable = ws_assist_site_outside_readable($outside ? ws_keeper_outside_readable($assistant, $viewer) : ws_step_assist_readable($viewer, $model), $site, $assistant);
     $areas = array();
 
     foreach (ws_assist_area_rows() as $area => $row) {
@@ -53,7 +56,7 @@ function ws_keeper_lists($viewer, $assistant, $model)
             $there = $there || (isset($types[$type]) && (($tag === '') || isset($readable[$tag])));
         }
 
-        if ($row['ready'] && $there) {
+        if ($row['ready'] && ($outside ? ws_keeper_outside_area($area, $row, $types, $readable) : $there)) {
             $areas[$area] = ws_assist_area_level_kept($area, (string) $site['ceiling']);
         }
     }
@@ -84,7 +87,7 @@ function ws_keeper_lists($viewer, $assistant, $model)
 
     $mcp = array();
 
-    foreach (ws_assist_outside_servers_offered() as $offered) {
+    foreach ($outside ? array() : ws_assist_outside_servers_offered() as $offered) {
         $tools = array();
 
         foreach (ws_assist_outside_reading_tools(ws_mcp_server($offered['id'])) as $name => $tool) {
