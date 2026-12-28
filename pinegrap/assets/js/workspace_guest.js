@@ -41,8 +41,13 @@
         timer: null,
         failures: 0,
         closed: false,
-        picker: null
+        picker: null,
+        // A row was left as it stood by the last drawing (rowInUse()).
+        stale: false
     };
+
+    // Polls whose own answer is being written, by id.
+    var answering = {};
 
     // Light or dark, as the device is.
     if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
@@ -396,23 +401,19 @@
     }
 
     // The page of lines before the first one held, drawn over it; what is on
-    // the screen stays where it is.
-    function showEarlier(pressed) {
-        pressed.disabled = true;
-
+    // the screen stays where it is. Answers whether lines were brought.
+    function readEarlier() {
         var asked = state.first;
 
-        post('earlier', { before: asked }).then(function (data) {
+        return post('earlier', { before: asked }).then(function (data) {
             if (!data || (data.status !== 'ok')) {
                 apply(data);
-                pressed.disabled = false;
-                return;
+                return false;
             }
 
             // Let go meanwhile by an answer that came first.
             if (state.first !== asked) {
-                pressed.disabled = false;
-                return;
+                return false;
             }
 
             var fromEnd = log.scrollHeight - log.scrollTop;
@@ -423,14 +424,61 @@
             drawMessages(joinLines(state.messages, { ids: [], messages: data.messages }, Infinity, []));
             log.scrollTop = log.scrollHeight - fromEnd;
 
-            var next = log.querySelector('.pg-guest-earlier button');
+            return true;
+        }).catch(function () {
+            toast(t('error'));
+            return false;
+        });
+    }
+
+    function showEarlier(pressed) {
+        pressed.disabled = true;
+
+        readEarlier().then(function (brought) {
+            pressed.disabled = false;
+
+            var next = brought ? log.querySelector('.pg-guest-earlier button') : null;
 
             if (next) {
                 next.focus({ preventScroll: true });
             }
-        }).catch(function () {
-            pressed.disabled = false;
-            toast(t('error'));
+        });
+    }
+
+    function flashLine(row) {
+        row.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        row.classList.add('pg-guest-flash');
+        setTimeout(function () { row.classList.remove('pg-guest-flash'); }, 1600);
+    }
+
+    // How many earlier pages one press on an answered line brings at most;
+    // from there "Earlier messages" goes on.
+    var EARLIER_PAGES_MAX = 10;
+
+    // To a line of the conversation: one before the first line held is
+    // brought first, page by page.
+    function goToLine(id, brought) {
+        var row = log.querySelector('[data-id="' + id + '"]');
+        var pagesRead = brought || 0;
+
+        if (row) {
+            flashLine(row);
+            return;
+        }
+
+        if (!state.more || (id >= state.first)) {
+            return;
+        }
+
+        if (pagesRead >= EARLIER_PAGES_MAX) {
+            log.scrollTop = 0;
+            return;
+        }
+
+        readEarlier().then(function (more) {
+            if (more) {
+                goToLine(id, pagesRead + 1);
+            }
         });
     }
 
@@ -443,6 +491,39 @@
         log.insertBefore(row, log.firstChild);
     }
 
+    // Whether the guest is in the middle of something in a row: words for a
+    // poll's "Other" row, the open emoji, a film or a sound that plays.
+    // Drawn anew, the row would lose it. A message that was deleted, or a
+    // poll that takes no answer any more, is drawn as it is now.
+    function rowInUse(row, message) {
+        if (message.deleted || state.readOnly) {
+            return false;
+        }
+
+        if (message.poll && answering[message.poll.id] && !message.poll.closed && !message.poll.withdrawn) {
+            return true;
+        }
+
+        if (state.picker && row.contains(state.picker)) {
+            return true;
+        }
+
+        return Array.prototype.some.call(row.querySelectorAll('video, audio'), function (player) {
+            return !player.paused && !player.ended;
+        });
+    }
+
+    // What a row in use missed is drawn once it is let go.
+    function drawLeft() {
+        if (state.stale && !state.messages.some(function (message) {
+            var row = log.querySelector('[data-id="' + message.id + '"]');
+
+            return row && rowInUse(row, message);
+        })) {
+            drawMessages(state.messages);
+        }
+    }
+
     function drawMessages(messages) {
         var stay = nearEnd() || !state.messages.length;
         var before = log.scrollTop;
@@ -451,13 +532,23 @@
         log.setAttribute('aria-busy', 'false');
 
         // A row whose live page is open stays where it is: moving or
-        // redrawing its frame would start the page again. Every other row
-        // is drawn anew around it.
+        // redrawing its frame would start the page again. So does a row in
+        // use (rowInUse()). Every other row is drawn anew around them.
         var kept = {};
+
+        state.stale = false;
 
         messages.forEach(function (message) {
             if (pages[message.id] && message.page && document.contains(pages[message.id].row)) {
                 kept[message.id] = pages[message.id].row;
+                return;
+            }
+
+            var row = log.querySelector('[data-id="' + message.id + '"]');
+
+            if (row && rowInUse(row, message)) {
+                kept[message.id] = row;
+                state.stale = true;
             }
         });
 
@@ -474,7 +565,7 @@
         });
 
         if (!messages.length) {
-            log.appendChild(el('div', 'pg-guest-note', t('empty')));
+            log.appendChild(el('div', 'pg-guest-note', t(state.readOnly ? 'empty_read' : 'empty')));
             return;
         }
 
@@ -581,13 +672,7 @@
             quoteWords.appendChild(document.createTextNode(message.parent.text));
             quote.appendChild(quoteWords);
             quote.addEventListener('click', function () {
-                var target = log.querySelector('[data-id="' + message.parent.id + '"]');
-
-                if (target) {
-                    target.scrollIntoView({ block: 'center', behavior: 'smooth' });
-                    target.classList.add('pg-guest-flash');
-                    setTimeout(function () { target.classList.remove('pg-guest-flash'); }, 1600);
-                }
+                goToLine(message.parent.id);
             });
             quoteWrap.appendChild(quote);
             bubble.appendChild(quoteWrap);
@@ -1012,6 +1097,7 @@
                 }
             }
         });
+        field.addEventListener('input', function () { answering[poll.id] = true; });
         growWords(field);
 
         poll.options.forEach(function (option) {
@@ -1033,6 +1119,7 @@
 
                     // Ticking "Other" waits for the words and Send.
                     if (option.other && pick.checked) {
+                        answering[poll.id] = true;
                         field.focus();
 
                         return;
@@ -1106,6 +1193,7 @@
         post('vote', { poll_id: pollId, option_ids: ids, other_text: otherText || '', other_shown: told ? 1 : 0 }).then(function (data) {
             if (data && data.status === 'ok') {
                 state.signature = '';
+                delete answering[pollId];
             }
 
             apply(data);
@@ -1445,6 +1533,7 @@
             state.failures = 0;
             document.body.classList.remove('pg-guest-offline');
             apply(data);
+            drawLeft();
             schedule();
         }).catch(function () {
             state.failures += 1;
@@ -1462,8 +1551,15 @@
 
     var sendKeys = window.PGWsSendKey.keeper();
 
+    // What stays in the box once a message is sent: what was written after
+    // it while it was on its way. Pure.
+    function wordsLeft(now, sent) {
+        return (now.indexOf(sent) === 0) ? now.slice(sent.length).trim() : now;
+    }
+
     function send() {
-        var words = text.value.trim();
+        var written = text.value;
+        var words = written.trim();
 
         if (!words || state.sending) {
             return;
@@ -1482,9 +1578,14 @@
             sendButton.disabled = false;
 
             if (data && data.status === 'ok') {
-                text.value = '';
+                text.value = wordsLeft(text.value, written);
                 grow();
-                endReply();
+
+                // An answer to another line, begun meanwhile, goes on.
+                if ((state.replyTo ? state.replyTo.id : 0) === parent) {
+                    endReply();
+                }
+
                 state.signature = '';
                 apply(data);
                 log.scrollTop = log.scrollHeight;
@@ -1579,6 +1680,32 @@
         });
     });
 
+    // Files alone: words copied from a document bring a picture of
+    // themselves along, and stay words.
+    function carriesFiles(data) {
+        var types = Array.prototype.slice.call((data && data.types) || []);
+
+        return (types.indexOf('Files') !== -1) && (types.indexOf('text/plain') === -1);
+    }
+
+    // A guest adds no files. The browser would open a dropped one in place
+    // of the conversation, and a pasted picture would vanish without a word.
+    function refuseFiles(event) {
+        if (!carriesFiles(event.dataTransfer || event.clipboardData)) {
+            return;
+        }
+
+        event.preventDefault();
+
+        if (event.type !== 'dragover') {
+            toast(t('no_files'));
+        }
+    }
+
+    ['dragover', 'drop', 'paste'].forEach(function (type) {
+        document.addEventListener(type, refuseFiles);
+    });
+
     if (touchScreen()) {
         text.setAttribute('enterkeyhint', 'enter');
     } else {
@@ -1595,8 +1722,16 @@
         window.history.replaceState(null, '', window.location.pathname);
     }
 
+    // Asks to come in: request makes the request, so one whose answer was
+    // lost, or that was refused for the moment, can be made again. The page
+    // is the only holder of the link by then.
     function enter(request) {
-        request.then(function (data) {
+        request().then(function (data) {
+            if (data && (data.status === 'error')) {
+                askAgain(data.message || t('error'), function () { enter(request); });
+                return;
+            }
+
             apply(data);
 
             if (data && data.status === 'ok') {
@@ -1608,8 +1743,26 @@
                 }
             }
         }).catch(function () {
-            close(t('error'));
+            askAgain(t('error'), function () { enter(request); });
         });
+    }
+
+    // The line of a way in that did not open this time, with its button.
+    function askAgain(message, press) {
+        note(message, 'again');
+
+        var actions = el('div', 'pg-guest-note-actions');
+        var again = button('pg-button pg-button-fill', t('try_again'));
+
+        actions.appendChild(again);
+        log.querySelector('.pg-guest-note').appendChild(actions);
+
+        again.addEventListener('click', function () {
+            again.disabled = true;
+            press();
+        });
+
+        again.focus();
     }
 
     // The question, where a refused link's line stands: open the new link
@@ -1629,17 +1782,17 @@
         open.addEventListener('click', function () {
             open.disabled = true;
             stay.disabled = true;
-            enter(post('claim', { token: token, switch: 1 }));
+            enter(function () { return post('claim', { token: token, switch: 1 }); });
         });
 
         stay.addEventListener('click', function () {
             open.disabled = true;
             stay.disabled = true;
-            enter(post('hello'));
+            enter(function () { return post('hello'); });
         });
 
         open.focus();
     }
 
-    enter(token ? post('claim', { token: token }) : post('hello'));
+    enter(function () { return token ? post('claim', { token: token }) : post('hello'); });
 })();
