@@ -19,7 +19,7 @@ module: lang_pack
 - Product names, code, units and file types are not translated.
 - Formal address, the terms file's word for each term (German: [[lang-pack-german-terms]]), a length near the English: a panel button has no room for a sentence.
 - A key whose meaning neither the English nor the Turkish settles is searched in the code once; the wording follows the screen that shows it.
-- Nobody reads a pack line by line; a wrong wording is corrected with `tr_add.php --lang=<code> --replace` in a small PR when it is met.
+- A wrong wording is corrected with `tr_add.php --lang=<code> --replace` in a small PR when it is met.
 
 ## How is a whole new language cut into steps?
 - First a terms file of the panel's most used terms in that language, as [[lang-pack-german-terms]], so every step uses the same word.
@@ -29,7 +29,7 @@ module: lang_pack
 
 ## What do the checks fail on?
 - `check_lang.php` reads every language under `includes/local/` besides `tr` and `en.json`: a folder's shards in their exact form (`SHARD`), each key once (`DUPE`), and `PACK` lines for a key Turkish lacks or a wording that breaks its key (`pg_lang_pack_problems()`).
-- A key the language lacks is no fault: `lang()` shows the English. A later PR's key stays English until a top-up, but not a customer's e-mail: [[customer-mails-every-pack]].
+- A key the language lacks is no fault: `lang()` shows the English. A later PR's key stays English until a top-up, but not a customer's e-mail ([[customer-mails-every-pack]]) nor the notes beside a shop's price (`tests/shop_words_every_pack_test.php`).
 - A folder and a `<code>.json` side by side fail, as for Turkish.
 
 ## When is a language offered?
