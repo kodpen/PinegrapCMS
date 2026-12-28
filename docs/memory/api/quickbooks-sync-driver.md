@@ -22,7 +22,7 @@ module: accounting_sync_quickbooks
 
 ## How are customers and items found?
 - Customer: pairing `customer`, else `select Id from Customer where PrimaryEmailAddr = '…'`, else made; a DisplayName taken (6240) again with " (pg-contact-<id>)" or the e-mail. Guests not paired.
-- Item: pairing `item` (remote_id the Id, sync_token the name), else by Name, else made NonInventory on the income account (gift card products: Gift cards; on behalf: `accounting-sync-on-behalf.md`). Name is the SKU (100 characters, no colon, quote, tab or line break), else `pg-<product id>`; one an inactive item holds (6240) gets ` (pg-<id>)` (`quickbooks-hunt.md`). Lines without a product (shipping, surcharges) use item `pg-charges`, paired as product 0.
+- Item: pairing `item` (remote_id the Id, sync_token the name), else by Name, else made NonInventory on the income account (gift card products: Gift cards; `accounting-sync-on-behalf.md`). Name is the SKU (100 characters, no colon, quote, tab or line break), else `pg-<product id>`; one an inactive item holds (6240) gets ` (pg-<id>)` (`quickbooks-hunt.md`). Lines without a product (shipping, surcharges) use item `pg-charges`, paired as product 0.
 
 ## What keeps a retry from booking twice?
 - A 200 with a Fault is a refusal (`quickbooks_call_answer()`).
