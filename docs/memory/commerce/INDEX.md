@@ -207,6 +207,7 @@
 - carrier-webhook-hunt.md: Bug hunt of carrier labels and the carrier webhook (2026-12-18, #16182): created over a parcel on its way fixed, what read clean, what was left
 - carrier-webhook-retired-keys.md: Carrier webhook keys dropped at a switch-off or Disconnect, or replaced for newly typed keys, are remembered (last 5), so an old address still posting gets 403 off instead of a firewall offence
 - carrier-webhook.md: carrier_webhook.php (2026.11.0, #3245): a label service's parcel status messages written through the tracking write-back, key in the URL, optional signature check, registration, answers, firewall
+- cart-applied-offers-taken.md: Which offers the designed cart's "Applied Offers" names: those a line, the order or a delivery took, by the reader of the designed checkout; one mark a line, the gift taken from a discounted line
 - cart-bundle-part-forms.md: Both carts ask the product forms of a set's parts, no order is paid without a required answer, a line holds at most 100 pieces of a part, what it costs (#19159)
 - cart-checkout-shipping-closed.md: Checkout in the cart, classic and designed, tells the buyer on the shipping step which arrival day or shipping method closed since it was chosen, by name and per recipient (#20348)
 - cart-checkout-wording.md: The saved-cart sentence above the ?r= link (no cart label in it) and the cart starter's "Order summary" card heading (#17159, PR #17175).
@@ -923,6 +924,7 @@
 - order-withdrawals.md: The online right of withdrawal, its model: which orders and lines can be withdrawn from, until when, the pieces left, the repeat guard, how a statement is written, what an erasure does [decision: decisions-made-product-426.md, decisions-made-schema-108.md]
 - orders-bulk-payment-fee.md: Fee kept from the payment in the Orders list's Payment Received dialog: a carrier or payment service that pays out less than the orders cost, the expense it becomes, tax rate, supplier, refusals [decision: here]
 - orders-bulk-payment-received.md: Payment Received for many selected orders on the Orders list (bulk bar): which orders it takes, the review before it records, the till, date and receipts with the ERP on, what one failure does
+- orders-by-message-hunt.md: Bug hunt of orders by message (2026-12-28): a cart quote opened in two browsers, emptied, cut to stock, its order cancelled, its link copied on a phone; read clean, left
 - orders-cart-screens-hunt.md: Bug hunt of the order and cart screens (visitor cart and checkout, panel order list and view): five faults fixed in #12685, what was read clean and left [decision: here]
 - orders-export-portions.md: Orders › Export reads and writes the orders in portions of 500, for the single file, the Excel file and the multiple files; time limit, when an order is marked exported, the zip on disk
 - orders-filters-one-module.md: The Orders list's filters as SQL live in one module (includes/fn/order_page_list.php) that the figures, the list and the exports read; what the filter array holds and its traps
@@ -1491,6 +1493,7 @@
 - to-ship-count-speed.md: How the To ship count and the quick filter counts of All Orders are read over a million orders: which rows, in which order, the figures, why it still takes seconds and why no index helps
 - tool-library-hunt.md: Bug hunt of a tool and toy library that lends to its members (PR #22951): membership, bookings with a deposit, the ERP's held deposit, one member's file and erasure [decision: decisions-made-product-439.md, decisions-made-product-444.md]
 - town-cinema-hunt.md: Bug hunt of a town cinema's week (#22781): a school that came with fewer, two showings of one film, a showing cancelled, after midnight; fixed, clean, left
+- toy-shop-returns-hunt.md: A toy shop's days after the holidays, walked (#22995): stock told when goods are sent again, presents, vouchers, one toy of a set, two years' papers; what read clean, what is left
 - tr-district-carriers.md: What sends and writes ship_tos.district (#3654): the four Turkish carrier drivers (district first, city fallback), the needs-district hook, the n11 and Trendyol imports [decision: decisions-made-product-12.md]
 - tr-district-plate-code.md: ship_tos.district and states.plate_code (step 11.0.134, decision #3569): the district as free text, the plate fill by province name, the readiness probe, what reads them so far [decision: here]
 - tr-place-list.md: The Turkish place list (includes/geo/places/TR.json, 81 provinces, 973 districts): lookup, the city box suggester, the spelling written at save, the order screen's note for an unlisted district [decision: decisions-made-product-17.md]

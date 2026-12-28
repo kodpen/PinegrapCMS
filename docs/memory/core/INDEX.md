@@ -608,6 +608,7 @@
 - staff-answer-consent-rows.md: A marketing refusal belongs to the address and is kept in the consent log, whoever wrote it down: rows of staff (panel), an application (api) and an erasure, which writers, what stays silent [decision: decisions-made-product-357.md]
 - staff-who-is-customer-hunt.md: Bug hunt of a member of staff who also buys from the shop (2026-12-23): counter sales read as the cashier's own purchases, the readers fixed and what reads clean
 - start-page-passed-over.md: A start page the person cannot open now (private access or membership ended, binned, deleted) is passed over at every sign-in and link: pg_user_start_page_name(), who is asked
+- street-market-stalls-hunt.md: Bug hunt of a street market's office over one season (2026-12-28, #22983): applications, places, the public list by day, the weekly programme's calendar file; fixed, clean, left, what was not walked
 - stripe-classic-embedding.md: The classic Stripe library (1.17.2, includes/stripe) behind the 'Stripe' gateway, and the local patch that keeps it quiet on PHP 8.1 to 8.5
 - style-tag-css.md: CSS printed inside a <style> element goes through pg_style_tag_css(), never h(); the theme designer preview in get_page.php (edit_theme) and its theme_id key
 - submission-sent-over-ipv6.md: Whose a submission without visitor address and contact is (IPv6, or entered in the panel): erasure and export ask one rule; a staff account's are named, not erased (#19681) [decision: here]

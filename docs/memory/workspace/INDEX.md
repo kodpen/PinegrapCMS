@@ -676,6 +676,7 @@
 - flow-quick-setup-hunt.md: Bug hunt of Flows quick setup's server side (includes/workspace/flow_quick.php): what was fixed, what read clean, what was left open
 - flow-ready-setups-hunt.md: Bug hunt of the ready setups of Flows quick setup and the flow templates added since 19 December: made, switched on and run on a sandbox; what was fixed, what read clean, what was left
 - flow-ready-setups-second-hunt.md: Second bug hunt of the ready setups and flow templates: those with an assistant, restock, first_week and both win-backs run to the last box; what was fixed, what read clean, what was left [decision: decisions-made-product-443.md]
+- flow-ready-setups-third-hunt.md: Third bug hunt of the ready flows: data table rows, translations, blog upkeep, calendar, waits over a clock change, flows changed under a waiting run; fixed, clean, left
 - flow-record-title-word.md: What {{record_title}} reads in a flow when its owner may not read the record or it has no name (#22505): the kind's own word, the same for withheld, gone and absent
 - flow-records-hunt.md: Bug hunt of 2026-12-08 on the flow boxes that read site records (list_records, record_get): what was read, the live-date fault fixed, what read clean
 - flow-schedule-box-day-hunt.md: Bug hunt of the Workspace (round 7): a new At a time box on the flow canvas and a strip note take today's day on the person's own clock, not in UTC; what read clean
@@ -1055,6 +1056,7 @@
 - site-keeper-run-card.md: When a run of the Site keeper posts its work card (site_keeper_run_card.php): late, once there is something on it; none for a run that changed, proposed and found nothing
 - site-keeper-second.md: The Site keeper's second check before a write (site_keeper_second.php), one mail a matter to a customer, and what the quiet hours hold and a tick writes (site_keeper_held.php) [decision: here]
 - site-keeper-seen.md: "Seen" on the Site keeper's urgent mails (site_keeper_seen.php), the next address, the administrators, "Away until"; and the heartbeat to the licence service (site_keeper_heartbeat.php) [decision: here]
+- site-keeper-services.md: The connected services (MCP servers) of a Site keeper's duty: a person's tick for each on the step "Permission", what a duty does without it, what a tick covers, where it is kept
 - site-keeper-shown.md: The Site keeper is given a form record visitors read (an article, a post) whole, and cannot change a field it is not given; what the second check is not shown (site_keeper_shown.php)
 - site-keeper-silent.md: The Site keeper while its assistant does not answer (site_keeper_silent.php): no failure of the duty, one mail after a day, how an outage is told from an answer with an error [decision: here]
 - site-keeper-single-wakes.md: The Site keeper's single wakes (site_keeper_single_wakes.php, ws_site_keeper_wakes): the tool set_wake and its limits, one for a matter, taken once, a note's outside-words mark, pause and end [decision: here]
@@ -1117,6 +1119,7 @@
 - unread-counts-hunt.md: Bug hunt of the Workspace's unread counts against what opening them shows (2026-12-17): messages deleted for oneself, a direct message with a deleted person; what read clean, what was left
 - visitor-chat-week-hunt.md: Bug hunt of a shop's visitor chat over a week (2026-12-28): a colleague's name, an answer closed unseen, later messages told, the reader's language; what read clean, what was left
 - voice-browser-to-text.md: "Convert to text" for a voice message by the browser's own model (pg_voice_text.js, owner request 2026-10-29): where it shows, Prompt API with audio input, pieces of 30 s, nothing sent or kept
+- watch-orders-waiting.md: read_watch's kind orders_waiting, the unpaid orders and those past their ship-by day a Site keeper's duty reads as one list, and ship_by of a single order in read_record
 - watch-reads.md: read_watch, what a flow's assistant job reads of the site's own watchers (alerts, firewall, backups, jobs, sign-ins, integrity, update): who gets it, what it tells, what is not counted [decision: here]
 - whatsapp-reply-hunt.md: Bug hunt of Reply by WhatsApp from a Workspace conversation (2026-12-19): Send again after a refused enqueue, long template values, the window's minutes; read clean, issue #17042
 - workflow-table-board.md: Board view of a workflow table (T2, #2994): rows as cards by a status column via the channel board's mountSource(); a move writes the status cell with ws_wtable_row_update()
@@ -1532,12 +1535,13 @@
 - workspace-flows-assist-job-scope.md: A job of the "Complete with an assistant" box on the external API and the MCP server: the job token, how a call carrying it is narrowed, the job's write route, the refusals [decision: here]
 - workspace-flows-assist-jobs.md: Jobs of the flow box "Complete with an assistant": start, gate, brief, tools, change limit, settling, outcomes, values, recheck
 - workspace-flows-assist-limits.md: Limits and approval tab of the assistant box: who decides, decision time, the limits and their stops, token budget, hours (gate line eight), Report with live and quiet card
-- workspace-flows-assist-list.md: Jobs of the flow box "Complete with an assistant" over a list: the source registry, the three filters, the cursor, skip by hash, one request a record, limits, Preview
+- workspace-flows-assist-list.md: Jobs of the flow box "Complete with an assistant" over a list: sources, filters, cursor, skip by hash, limits, Preview
 - workspace-flows-assist-live-page.md: Live pages of a flow's assistant job: made under its work card, read, and changed by the area "Page design"; what a guest's channel refuses, "Edited by" with the flow's name, no Data table bound
 - workspace-flows-assist-made.md: What the assistant job of a flow box makes (photos, a picture, a canvas design, a document): its area, folder and limit, the ids m1 m2, the part "Made" on the card and who sees a made file
 - workspace-flows-assist-makes-server.md: A flow's assistant on a server that draws no canvas (no Imagick) or only some parts: which making tools a job is offered, what the assistant and the Permissions tab say, what a refusal names
 - workspace-flows-assist-memory.md: Which memory a flow's assistant job and a scheduled job read: the box's Memory choice, a channel shared with a guest, read_memory in a job, what a job may not write
 - workspace-flows-assist-never-owner.md: Whose record a change counts for in "Do not touch" of the assistant jobs: a change that publishes a page counts as a change of that page, a stock change as its product's (#21127)
+- workspace-flows-assist-new-records.md: Filter "New since the flow was published" (kind new) of an assistant box's list: which records it takes, why "Translate and announce a new post" uses it, what it cannot see
 - workspace-flows-assist-notes.md: Working notes of the assistant job box: the report channel's entry, note_for_next_time and its cap, how jobs read it, a dismissal offered as a rule, "Add to memory"
 - workspace-flows-assist-outside-record.md: The job record's line of an outside read: "Source read", "Outside its permission" only for a read the job may not make, "Source not read" with its reason for the rest (#14512)
 - workspace-flows-assist-outside.md: Outside sources of the assistant job box: web addresses of a list, reading tools of chosen MCP servers, web search; the tool read_outside_source, its refusals, the line "Source read" [decision: decisions-made-product-429.md]
@@ -1564,6 +1568,7 @@
 - workspace-flows-assist-site-card.md: Site Settings card "Assistant jobs in flows" (AB11): its rows and posted names, the save, "Stop all", the outside filter of a job's reads, ai_share
 - workspace-flows-assist-site.md: Site settings of the assistant jobs in flows: config_text row ws_assist_settings, its keys and defaults, the reader and writer, jobs off, who may add the box, applied_by_kind 'assist' (step 11.0.315) [decision: decisions-made-workspace-63.md]
 - workspace-flows-assist-stop.md: How a job of the flow box "Complete with an assistant" stops: the card's Stop, Site Settings' Stop all, a request not taken up, the run cancelled or ended, a record handed over once
+- workspace-flows-assist-texts-collected.md: A flow's list with "Translation missing" collects the texts of its pages or records itself before it picks them; what the Preview shows, the time limit, when the blog translation template is offered
 - workspace-flows-assist-told-outcome.md: What the assistant of a flow's "Complete with an assistant" box is told of the fate of its changes while it writes its answer: neither applied nor waiting at "Applies"; the two sentences of the card
 - workspace-flows-assist-told.md: Who is told an assistant job's own words (reason, summary, reply, working note, offered rule): by what the job was given to read; the one function, its readers, notes kept with the box [decision: decisions-made-product-421.md]
 - workspace-flows-assist-tools-api.md: The job tools of the "Complete with an assistant" box for Claude and app agents: the two routes on the job's token, whose scopes hold, where proposals wait until the answer, what the hand-over says
