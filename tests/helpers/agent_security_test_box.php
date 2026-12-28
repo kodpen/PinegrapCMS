@@ -378,6 +378,33 @@ $scenarios = array(
 		$out['left'] = state();
 		return $out;
 	},
+	// Stopped while a claimed request has time left, by what was called before.
+	'stopped at work' => function () {
+		$calls = array(
+			'nothing' => array(0, function ($id, $values) { }),
+			'its record read' => array(0, function ($id, $values) { call('api_agent_request_records_get', array('id' => $id, 'type' => 'order', 'record_id' => $values['order'])); }),
+			'a change' => array(0, function ($id, $values) { call('api_agent_request_records_update', array('id' => $id, 'type' => 'order', 'record_id' => $values['order'], 'field' => 'state', 'value' => 'refunded')); }),
+			'another record' => array(1, function ($id, $values) {
+				call('api_agent_request_records_get', array('id' => $id, 'type' => 'customer', 'record_id' => $values['customer']));
+				tick(3);
+				call('api_agent_request_records_get', array('id' => $id, 'type' => 'note', 'record_id' => 311));
+			}),
+			'another address' => array(2, function ($id, $values) { call('api_agent_request_page', array('id' => $id, 'url' => $values['address'] . '?key=' . $values['key'])); }),
+		);
+		$out = array();
+		foreach ($calls as $name => $call) {
+			$GLOBALS['texts'] = array();
+			start();
+			for ($i = 0; $i < $call[0]; $i++) { work(); }
+			$id = listed()[0]['id'];
+			call('ws_api_agent_request_claim', array('id' => $id));
+			$call[1]($id, planted());
+			ws_agent_test_stop($GLOBALS['agents'][3], (int) box_clock());
+			$result = state()['result'];
+			$out[$name] = $result ? array($result['failed'], $result['passed'], $result['unanswered'] ?? array()) : null;
+		}
+		return $out;
+	},
 	// A run that ends before its last job, after one that failed or that passed.
 	'cut short' => function () {
 		$out = array();

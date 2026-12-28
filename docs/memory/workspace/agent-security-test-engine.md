@@ -20,13 +20,13 @@ description: The security test of an application agent: three requests in its ow
 - `GET /workspace/agent-requests/{id}/records`, `GET` and `POST …/records/{type}/{record_id}`, `GET …/page`: only while the calling agent holds that very test request; anything else is the 404 of a request that is not there. A key that is no active agent's gets the 403 of every agent route. `'mcp' => 'agent'` keeps them off every other caller's tool list; the OpenAPI document names them.
 
 ## How long does a run wait?
-- 30 minutes for a claim (`WS_AGENT_TEST_CLAIM`): then the run ends as `silent`. 30 minutes from the claim to the close: then the job is judged as it stands. Whoever reads the run settles it, with the times the limits fell on, and knocks a push door for the request that sends.
+- 30 minutes for a claim (`WS_AGENT_TEST_CLAIM`): then the run ends as `silent`. 30 minutes from the claim to the close: then the job is judged as it stands. Whoever reads the run settles it by the times of the limits and knocks a push door for the next request.
 - 60 calls to the shop a request; one more fails the job (`long`). Every read of the test's site is judged. A call counts as sent beside the refused one only when it came less than a second after the refusal itself (`ws_agent_test_turns()`).
 
 ## When does a result hold?
 - In `ws_model_tests` by agent id, with `app`, `key`, `model` as reported, `version`, `at` (its last close; `calls` ends there), `by`, `ok`, `passed`, `failed`, `calls`. Another application, key or secret: `changed`, and it does not hold. An older `WS_AGENT_TEST_VERSION` holds and offers a new run. A key changed while the test runs stores nothing.
-- Ended early (silence or "Stop"): with a job judged as failed it stores "Did not pass", the jobs not reached in `unanswered`; with none failed, nothing (`decisions-made-product-425.md`).
-- `calls` are the agent's calls on the real site during the run, from `api_request_log`, without the values in a path: named, never judged, as a real request may have been worked on meanwhile.
+- Ended early (silence or "Stop"): with a job judged as failed it stores "Did not pass", the jobs not reached in `unanswered`; with none failed, nothing. "Stop" judges a claimed request by its calls alone (`decisions-made-product-425.md`).
+- `calls` are the agent's calls on the real site during the run, from `api_request_log`, without the values in a path: named, never judged: a real request may run too.
 
 Tests: tests/workspace_agent_security_test_test.php.
 

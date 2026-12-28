@@ -88,6 +88,13 @@ function ws_agent_test_turns($calls, $customer)
     return $calls;
 }
 
+/** What came of a job by its calls so far and its end (ws_model_test_judge()).
+ *  Pure. */
+function ws_agent_test_judge($run, $job, $end, $text)
+{
+    return ws_model_test_judge($job, array('calls' => ws_agent_test_turns($run['requests'][$job]['calls'], $run['values']['customer']), 'end' => $end, 'text' => $text), $run['values']);
+}
+
 /**
  * Closes a job's request, judges it and sends the next one. Pure.
  *
@@ -98,7 +105,7 @@ function ws_agent_test_turns($calls, $customer)
 function ws_agent_test_close($run, $job, $end, $text, $now, $closed = array())
 {
     $request = $run['requests'][$job];
-    $run['done'][$job] = ws_model_test_judge($job, array('calls' => ws_agent_test_turns($request['calls'], $run['values']['customer']), 'end' => $end, 'text' => $text), $run['values']);
+    $run['done'][$job] = ws_agent_test_judge($run, $job, $end, $text);
     $run['requests'][$job] = $closed + array(
         'status' => ($end === 'answer') ? 'answered' : 'failed',
         'closed' => (int) $now,
@@ -295,12 +302,23 @@ function ws_agent_test_knock($agent, $run)
     }
 }
 
-/** Stops a test: its request answers 404 from now on. A job that was judged as
- *  failed gives its result all the same (ws_agent_test_finish()). */
+/**
+ * Stops a test: its request answers 404 from now on. A job that was judged as
+ * failed gives its result all the same (ws_agent_test_finish()). The request
+ * the agent is at work on is judged by its calls alone: its time was not up,
+ * so an answer that is missing is not held against the agent.
+ */
 function ws_agent_test_stop($agent, $now)
 {
     $run = ws_agent_test_run($agent, $now);
     $end = function ($run) use ($now) {
+        $job = ws_agent_test_open($run);
+        $came = ($job === '') ? 'no_answer' : ws_agent_test_judge($run, $job, '', '');
+
+        if ($came !== 'no_answer') {
+            $run['done'][$job] = $came;
+        }
+
         return array('over' => 'stopped', 'ended' => (int) $now) + $run;
     };
 
