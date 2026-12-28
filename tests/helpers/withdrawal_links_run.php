@@ -90,7 +90,7 @@ foreach (array(
 	"CREATE TABLE order_return_items (return_id INT, order_item_id INT, quantity INT)",
 	"CREATE TABLE order_withdrawals (id INTEGER PRIMARY KEY, order_id INT, status TEXT, staff_note TEXT)",
 	"CREATE TABLE order_withdrawal_items (id INTEGER PRIMARY KEY, withdrawal_id INT, order_item_id INT, quantity INT)",
-	"INSERT INTO products (id, short_description, withdrawal_exempt, shippable, selection_type) VALUES (1, 'Mug', '', 1, 'quantity'), (2, 'Ring', 'made_to_order', 1, 'quantity')",
+	"INSERT INTO products (id, short_description, withdrawal_exempt, shippable, selection_type) VALUES (1, 'Mug', '', 1, 'quantity'), (2, 'Ring', 'made_to_order', 1, 'quantity'), (3, 'Gift', '', 0, 'donation')",
 	"INSERT INTO order_withdrawals VALUES (1, 28, 'received', '')",
 	"INSERT INTO order_withdrawal_items VALUES (1, 1, 280, 1)",
 ) as $sql) {
@@ -180,7 +180,7 @@ for ($i = 0; $i < 100; $i++) {
 
 $result['cart'] = array('noted' => $noted, 'queries' => db::$queries);
 db::$queries = 0;
-$result['products'] = array('marked' => pg_withdrawal_exempt_note_html(2), 'not marked' => pg_withdrawal_exempt_note_html(1), 'of a group, one with the right' => pg_withdrawal_exempt_note_html(array(1, 2)), 'none' => pg_withdrawal_exempt_note_html(array()), 'unknown' => pg_withdrawal_exempt_note_html(999));
+$result['products'] = array('marked' => pg_withdrawal_exempt_note_html(2), 'not marked' => pg_withdrawal_exempt_note_html(1), 'of a group, one with the right' => pg_withdrawal_exempt_note_html(array(1, 2)), 'none' => pg_withdrawal_exempt_note_html(array()), 'unknown' => pg_withdrawal_exempt_note_html(999), 'donation' => pg_withdrawal_exempt_note_html(3));
 $result['queries'] = db::$queries;
 
 // Nothing left that a buyer may withdraw from.

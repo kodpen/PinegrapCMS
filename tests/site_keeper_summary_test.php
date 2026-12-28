@@ -45,7 +45,7 @@ define('TIMEZONE', 'Europe/Berlin'); date_default_timezone_set('Europe/Berlin');
 $noon = mktime(12, 0, 0, 3, 11, 2026); $mails = array(); $mail_works = true; $config = array(); $trial = false;
 $pdo = pg_test_sqlite(array('CHAR_LENGTH' => function ($text) { return mb_strlen((string) $text); }, 'GREATEST' => function () { return max(func_get_args()); }));
 $pdo->exec("CREATE TABLE ws_assist_jobs (id INTEGER PRIMARY KEY AUTOINCREMENT, flow_id INTEGER, node_id TEXT, actor_id INTEGER, status TEXT, outcome TEXT, trial INTEGER, applied INTEGER, config TEXT NULL, log TEXT NULL, tokens_in INTEGER, tokens_out INTEGER, started_at INTEGER, finished_at INTEGER)");
-$pdo->exec("CREATE TABLE ws_ai_changes (id INTEGER PRIMARY KEY AUTOINCREMENT, assist_job_id INTEGER, status TEXT, decided_by INTEGER DEFAULT 0)");
+$pdo->exec("CREATE TABLE ws_ai_changes (id INTEGER PRIMARY KEY AUTOINCREMENT, assist_job_id INTEGER, record_type TEXT, action TEXT, record_id INTEGER, status TEXT, decided_by INTEGER DEFAULT 0)");
 $pdo->exec("CREATE TABLE ws_channel_memory (id INTEGER PRIMARY KEY, user_id INTEGER, project TEXT, title TEXT, text TEXT, tags TEXT, created_at INTEGER, expires_at INTEGER)");
 $pdo->exec("CREATE TABLE ws_flows (id INTEGER, name TEXT)");
 $pdo->exec("INSERT INTO ws_flows VALUES (8, 'Old duty')");
@@ -74,7 +74,7 @@ function ws_keeper_report_html($title, $parts, $trial) { return array($title, $p
 function ws_keeper_report_send($keeper, $build) { if (!$GLOBALS['mail_works']) { return array('sent' => false, 'why' => 'failed'); } $GLOBALS['mails'][] = $build(); return array('sent' => true, 'why' => ''); }
 function ws_assist_log_lines($text) { return array_values(array_filter(array_map(function ($line) { return json_decode($line, true); }, explode("\n", $text)), 'is_array')); }
 function ws_assist_card_stop_reason($log) { return array('tokens' => 'The assistant\'s tokens ran out.', 'time' => 'The job\'s time ran out.')[$log[0]['values']['why']] ?? 'The job ended before its list did.'; }
-define('WS_KEEPER_REPORT_RETRY', 3600);
+define('WS_KEEPER_REPORT_RETRY', 3600); define('URL_SCHEME', 'https://'); define('HOSTNAME_SETTING', 'shop.example'); define('PATH', '/'); define('SOFTWARE_DIRECTORY', 'pinegrap');
 require $pg_dir . '/includes/workspace/site_keeper_summary.php';
 function line($kind, $values = array()) { return json_encode(array('t' => 1, 'kind' => $kind, 'values' => $values, 'tokens' => 0, 'item' => 0), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . "\n"; }
 function job($duty, $at, $set = array()) {
