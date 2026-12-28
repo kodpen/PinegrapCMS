@@ -2923,7 +2923,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                                 // The display name lives in short_description; the
                                 // name column is the operator's stock code, which
                                 // is what sku is for.
-                                'name'     => ($item['short_description'] != '') ? $item['short_description'] : $item['name'],
+                                'name'     => ($item['short_description'] != '') ? pg_jsonld_page_text($item['short_description']) : $item['name'],
                             );
 
                             // The meta description, else the full one as

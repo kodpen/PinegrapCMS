@@ -3830,17 +3830,77 @@ function pg_product_jsonld_stock($product, $today)
 }
 
 /**
+ * A text of a JSON-LD block as the visitor reads it on this page: on a page
+ * drawn in another language its translation, found as the page's own pass
+ * finds it (pg_tr_db_text()), which leaves scripts alone; the text itself
+ * without one, and in the site's own language. The language's map is the one
+ * that pass reads, so a long list costs no statement of its own. Counted as
+ * data: no word here decides whether the page may be indexed.
+ *
+ * @param string $text
+ * @param array  $formats text, inline
+ * @return string
+ */
+function pg_jsonld_page_text($text, $formats = array('text', 'inline'))
+{
+    if ((trim((string) $text) === '') || !pg_tr_active()) {
+        return $text;
+    }
+
+    pg_tr_load();
+    pg_tr_map_load(pg_tr_language());
+
+    $scope = pg_tr_render_scope('data');
+    $found = pg_tr_db_text((string) $text, $formats);
+    pg_tr_render_scope($scope);
+
+    if ($found === null) {
+        return $text;
+    }
+
+    return ($found[1] === 'inline') ? trim(html_entity_decode(strip_tags($found[0]), ENT_QUOTES | ENT_HTML5, 'UTF-8')) : $found[0];
+}
+
+/**
+ * A product's name in a JSON-LD block: its title (_pg_product_rss_title())
+ * as this page shows it. The stock code that stands in for a missing title
+ * is a code and is never translated.
+ *
+ * @param array $product title, short_description, name
+ * @return string
+ */
+function pg_jsonld_product_name($product)
+{
+    $title = _pg_product_rss_title($product);
+
+    return (empty($product['title']) && empty($product['short_description'])) ? $title : pg_jsonld_page_text($title);
+}
+
+/**
  * The description of a Product block: its meta description, else its full
  * description as text (_pg_product_rss_description(), entities decoded),
- * without tags; '' when the product has neither, and the block then leaves
- * description out rather than state a stand-in text.
+ * without tags, in the page's language; '' when the product has neither, and
+ * the block then leaves description out rather than state a stand-in text.
  *
  * @param array $product meta_description, full_description
  * @return string
  */
 function pg_product_jsonld_description($product)
 {
-    $text = _pg_product_rss_description((array) $product);
+    $product = (array) $product;
+
+    if (!empty($product['meta_description'])) {
+        $product['meta_description'] = pg_jsonld_page_text($product['meta_description'], array('text'));
+    } elseif (!empty($product['full_description']) && pg_tr_active()) {
+        pg_tr_load();
+        pg_tr_map_load(pg_tr_language());
+
+        $scope = pg_tr_render_scope('data');
+        $product['full_description'] = pg_tr_render_html_value($product['full_description']);
+        pg_tr_render_scope($scope);
+    }
+
+    $text = _pg_product_rss_description($product);
 
     return trim(strip_tags($text));
 }
@@ -3930,8 +3990,9 @@ function pg_product_jsonld_images($product_id, $image_name)
 /**
  * The category of a product's Product block: the trail of groups from the
  * page's group $root_id down to the deepest group holding the product
- * (_pg_catalog_product_group_paths(), as the feeds' product_type), '' when
- * the product sits in no group under it.
+ * (_pg_catalog_product_group_paths(), as the feeds' product_type), each
+ * group's name in the page's language, '' when the product sits in no group
+ * under it.
  *
  * @param int $product_id
  * @param int $root_id
@@ -3944,7 +4005,7 @@ function pg_product_jsonld_category($product_id, $root_id)
     }
 
     pg_widget_load('catalog');
-    $paths = _pg_catalog_product_group_paths((int) $root_id);
+    $paths = _pg_catalog_product_group_paths((int) $root_id, 'pg_jsonld_page_text');
 
     return isset($paths[(int) $product_id]) ? (string) $paths[(int) $product_id] : '';
 }
@@ -4116,17 +4177,23 @@ function pg_product_breadcrumb_items($site_title, $home_url, $list_page, $list_u
 
 /**
  * A product page's BreadcrumbList (pg_product_breadcrumb_items()) with the
- * site's home and the list page's address; null when no page lists the
- * product ($list_page from pg_product_list_page()).
+ * site's home and the list page's address, the list page's title in the
+ * page's language; null when no page lists the product ($list_page from
+ * pg_product_list_page()).
  *
  * @param array|null $list_page
- * @param string     $product_name
+ * @param string     $product_name as the Product block names it
  * @param string     $product_url
  * @return array|null
  */
 function pg_product_breadcrumb_jsonld($list_page, $product_name, $product_url)
 {
     $base = URL_SCHEME . HOSTNAME_SETTING . (defined('PATH') ? PATH : '/');
+
+    if (is_array($list_page)) {
+        $list_page['name'] = pg_jsonld_page_text((string) ($list_page['name'] ?? ''));
+    }
+
     $items = pg_product_breadcrumb_items(pg_jsonld_site_name(defined('TITLE') ? TITLE : '', HOSTNAME_SETTING), $base, $list_page,
         is_array($list_page) ? $base . encode_url_path((string) $list_page['page_name']) : '', $product_name, $product_url);
 
@@ -4177,7 +4244,8 @@ function pg_item_list_jsonld($entries)
  * A catalog list's ItemList: the products as the list shows them, each at
  * /<detail page>/<address name>, or at the list page's ?pid= when there is
  * no detail page or the product has no address name. Named by the title
- * (short description, else the stock name).
+ * (short description, else the stock name) in the page's language
+ * (pg_jsonld_product_name()).
  *
  * @param array  $products           rows with id, name, short_description, address_name
  * @param string $base               the site's address with its path ("https://host/")
@@ -4195,7 +4263,7 @@ function pg_catalog_list_jsonld($products, $base, $listing_page_name, $detail_pa
             ? $base . encode_url_path((string) $detail_page_name) . '/' . encode_url_path($address)
             : $base . encode_url_path((string) $listing_page_name) . '?pid=' . (int) ($product['id'] ?? 0);
 
-        $entries[] = array('url' => $url, 'name' => _pg_product_rss_title($product));
+        $entries[] = array('url' => $url, 'name' => pg_jsonld_product_name($product));
     }
 
     return pg_item_list_jsonld($entries);
@@ -4204,7 +4272,7 @@ function pg_catalog_list_jsonld($products, $base, $listing_page_name, $detail_pa
 /**
  * The ItemList of a product group shown on a classic catalog detail page:
  * its products at /<detail page>/<address name>, named as the list names
- * them (short description, else the stock name). A product without an
+ * them (short description in the page's language, else the stock name). A product without an
  * address name has no page of its own there and is left out. null for none.
  *
  * @param array  $products          rows with name, short_description, address_name
@@ -4222,7 +4290,7 @@ function pg_catalog_group_list_jsonld($products, $base, $detail_page_name)
 
         $entries[] = array(
             'url'  => ($address !== '') ? $base . encode_url_path((string) $detail_page_name) . '/' . encode_url_path($address) : '',
-            'name' => ($name !== '') ? $name : (string) ($product['name'] ?? ''),
+            'name' => ($name !== '') ? pg_jsonld_page_text($name) : (string) ($product['name'] ?? ''),
         );
     }
 

@@ -8953,7 +8953,8 @@ function _pg_product_is_out_of_stock($product)
 // included, and used as the first path segment). Feeds this to <g:product_type>,
 // which Google Shopping expects as a ' > '-delimited category trail — legacy
 // builds the same string while recursing in get_products_in_product_group().
-function _pg_catalog_group_paths($root_id)
+// $say gives each group's name another wording (pg_jsonld_page_text()).
+function _pg_catalog_group_paths($root_id, $say = null)
 {
     $root_id = (int)$root_id;
     if ($root_id <= 0) return array();
@@ -8963,7 +8964,7 @@ function _pg_catalog_group_paths($root_id)
     $kids  = array();
     if (is_array($rows)) {
         foreach ($rows as $r) {
-            $by_id[(int)$r['id']] = (string)$r['name'];
+            $by_id[(int)$r['id']] = ($say === null) ? (string)$r['name'] : (string)$say((string)$r['name']);
             $kids[(int)$r['parent_id']][] = (int)$r['id'];
         }
     }
@@ -8990,10 +8991,10 @@ function _pg_catalog_group_paths($root_id)
 // A product can belong to several groups in the same subtree; we keep the
 // DEEPEST path, since the most specific category is the useful one for a
 // shopping feed (an office chair variant reads "Ofis Malzemeleri > Ofis
-// Sandalyesi", not just "Ofis Malzemeleri").
-function _pg_catalog_product_group_paths($root_id)
+// Sandalyesi", not just "Ofis Malzemeleri"). $say as in _pg_catalog_group_paths().
+function _pg_catalog_product_group_paths($root_id, $say = null)
 {
-    $paths = _pg_catalog_group_paths($root_id);
+    $paths = _pg_catalog_group_paths($root_id, $say);
     if (!$paths) return array();
 
     $id_list = implode(',', array_map('intval', array_keys($paths)));
@@ -9322,6 +9323,8 @@ function _pg_build_catalog_item_rss_parts($page_id, $page_name, $widget)
 // (pg_product_question_jsonld()), carried as the Product's subjectOf.
 // $category_root: the group the page's products come from; the trail down to
 // the product's group is its category (pg_product_jsonld_category()).
+// On a page in another language the name, the description and the category
+// are the words that page shows (pg_jsonld_page_text()); codes and brand stay.
 function _pg_build_product_jsonld($product, $canonical_url, $rating_shown = false, $questions = array(), $category_root = 0)
 {
     $description = pg_product_jsonld_description($product);
@@ -9329,7 +9332,7 @@ function _pg_build_product_jsonld($product, $canonical_url, $rating_shown = fals
     $data = array(
         '@context'    => 'https://schema.org/',
         '@type'       => 'Product',
-        'name'        => _pg_product_rss_title($product),
+        'name'        => pg_jsonld_product_name($product),
     );
     if ($description !== '') $data['description'] = $description;
     $data['sku'] = isset($product['name']) ? $product['name'] : '';

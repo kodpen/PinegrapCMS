@@ -6601,7 +6601,8 @@ function pg_sw_page_list_feeds($page_id)
 
 // The ItemList of the records the page's first form list showed on this
 // request (pg_jsonld_list_shown()), each named by the form's RSS title
-// fields: only for a list every visitor sees alike (pg_sw_form_widget_public())
+// fields in the page's language (pg_jsonld_page_text()): only for a list every
+// visitor sees alike (pg_sw_form_widget_public())
 // that links to a record page, of a form whose record pages are described
 // (schema type not 'none'). A record page a visitor must sign in for gives
 // the names and addresses the list itself shows, nothing more. null otherwise.
@@ -6616,7 +6617,7 @@ function pg_sw_form_list_jsonld($page_id)
         if (pg_form_page_schema_type($shown['form_page_id']) === 'none') return null;
         $records = array();
         foreach ($shown['records'] as $record) {
-            $text = pg_sw_submitted_form_rss_text($record['id']);
+            $text = pg_sw_submitted_form_rss_text($record['id'], array(), 'pg_jsonld_page_text');
             $records[] = array(
                 'reference_code' => (string)$record['reference_code'],
                 'address_name'   => isset($record['address_name']) ? (string)$record['address_name'] : '',
@@ -6634,9 +6635,10 @@ function pg_sw_form_list_jsonld($page_id)
 // the page title does) and "description" (the first). Rich-text values are
 // flattened: neither tag takes markup. $figures names the fields
 // (pg_sw_feed_figure_tokens()) written with the marks of the page's language;
-// without it a number stays as stored, as structured data reads it.
+// without it a number stays as stored, as structured data reads it. $say
+// gives each value another wording (pg_jsonld_page_text()).
 // Returns array('title' => string, 'description' => string).
-function pg_sw_submitted_form_rss_text($form_id, $figures = array())
+function pg_sw_submitted_form_rss_text($form_id, $figures = array(), $say = null)
 {
     return pg_sw_rss_text_of_rows(db_items(
         "SELECT form_data.data, form_data.type, form_fields.rss_field, form_fields.office_use_only, form_fields.id AS field_id, form_fields.name AS field_name, form_fields.type AS field_type"
@@ -6646,13 +6648,13 @@ function pg_sw_submitted_form_rss_text($form_id, $figures = array())
          WHERE form_data.form_id = '" . (int)$form_id . "'
            AND form_fields.rss_field IN ('title', 'description')
          ORDER BY form_fields.sort_order ASC, form_data.id ASC"
-    ), $figures);
+    ), $figures, $say);
 }
 
 // pg_sw_submitted_form_rss_text() of the values read, those of the fields
 // everybody may read (pg_form_list_view_search_fields()), a number of the
 // fields $figures names as a figure.
-function pg_sw_rss_text_of_rows($rows, $figures = array())
+function pg_sw_rss_text_of_rows($rows, $figures = array(), $say = null)
 {
     $out = array('title' => '', 'description' => '');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_option_answers.php');
@@ -6665,6 +6667,7 @@ function pg_sw_rss_text_of_rows($rows, $figures = array())
             $name = trim((string)$row['field_name']);
             if (in_array(($name !== '') ? mb_strtolower($name, 'UTF-8') : 'field_' . (int)$row['field_id'], $figures, true)) $text = pg_sw_fill_figure($text);
         }
+        if ($say !== null) $text = (string)$say($text);
         if ($row['rss_field'] == 'title') {
             $out['title'] .= ($out['title'] !== '' ? ' ' : '') . $text;
         } elseif ($out['description'] === '') {
