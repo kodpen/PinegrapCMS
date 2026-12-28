@@ -19,7 +19,7 @@ description: Signature form field (form_fields.type 'signature'): legal status, 
 
 ## Which invariants must every change keep?
 - Lock is in the schema: `UNIQUE (form_id, form_field_id)`; no second signature for the same field of a submission.
-- A signature is displayed, never submitted: `edit_submitted_form.php` draws no control for it (an editable signature is not evidence). A new screen showing it calls `pg_signature_display()`.
+- A signature given is displayed, never submitted again (an editable signature is not evidence). The one left empty in a form saved for later is signed by its sender (`ui/submitted-form-edit-signature.md`). A new screen showing it calls `pg_signature_display()`.
 - Time, address and identity never come from the request: `signed_at` is server time; address via `waf_client_ip()` (behind a CDN `REMOTE_ADDR` is the edge).
 - A drawing's browser PNG is re-encoded through GD (`pg_signature_png_from_data_url`): the data URL is attacker-controlled and a PNG+PHP polyglot stops being both after GD. Size is rejected before decoding.
 - The image is a `files` row (`attachment = 1`, `optimized = 1`); `form_data` points to it by `file_id`. Never write base64 into `form_data.data` (that column is searched content).
