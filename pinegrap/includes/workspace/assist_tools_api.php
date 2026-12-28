@@ -240,7 +240,9 @@ function ws_assist_tools_api_why($owner, $person, $channel_id)
 }
 
 /**
- * The two people a job's tools ask, where they may be given.
+ * The two people a job's tools ask, where they may be given. The Site keeper's
+ * job is no person's and its calls are counted by its own run, so an outside
+ * assistant gets none of them there.
  *
  * @param array|null $owner api_load_owner()
  * @param array      $job
@@ -248,6 +250,12 @@ function ws_assist_tools_api_why($owner, $person, $channel_id)
  */
 function ws_assist_tools_api_both($owner, $job)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
+
+    if (ws_keeper_job_is($job)) {
+        return null;
+    }
+
     pg_api_panel_require('owner');
     $person = api_load_owner((int) $job['actor_id']);
 
@@ -332,6 +340,10 @@ function ws_assist_tools_api_open($params)
 
     $app = (array) api_current_app();
     $both = ws_assist_tools_api_both($app['owner'] ?? null, $job);
+
+    if (ws_keeper_job_is($job)) {
+        api_fail(403, 'outside_permission', lang('The Site keeper\'s job has no such tools for an outside assistant.'));
+    }
 
     if ($both === null) {
         api_fail(403, 'outside_permission', lang('The owner of this application may reach less than the person the flow runs for, so the job\'s tools are not given to it.'));

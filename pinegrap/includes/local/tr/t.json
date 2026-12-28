@@ -2341,6 +2341,7 @@
     "The Site keeper's day": "Site bekçisinin günü",
     "The Site keeper's duties are paused: {var:1}": "Site bekçisinin görevleri duraklatıldı: {var:1}",
     "The Site keeper's duty “{var:1}” failed {var:2} times in a row and is paused. The other duties go on.": "Site bekçisinin “{var:1}” görevi art arda {var:2} kez başarısız oldu ve duraklatıldı. Diğer görevler sürüyor.",
+    "The Site keeper's job has no such tools for an outside assistant.": "Site bekçisinin işinde dış asistan için böyle araçlar yoktur.",
     "The Site keeper's trial week is about to end": "Site bekçisinin deneme haftası bitmek üzere",
     "The Site keeper's week": "Site bekçisinin haftası",
     "The Ski School": "Kayak Okulu",

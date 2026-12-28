@@ -143,6 +143,9 @@ function test_workspace_assist_tools_api_apart()
 	$why = pg_test_function_source('ws_assist_tools_api_why');
 	pg_assert_true((strpos($why, 'ws_assist_tools_api_covers(') !== false) && (strpos($why, 'ws_can_post_channel(') !== false), 'both people, and the channel it reports in');
 	pg_assert_contains('ws_assist_tools_api_why(', pg_test_function_source('ws_assist_tools_api_both'));
+	// A job of the Site keeper is no person's: none is given, before anybody is read.
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
+	pg_assert_same(null, ws_assist_tools_api_both(array('id' => 1, 'role' => 0), array('actor_id' => PG_SITE_KEEPER_ID, 'channel_id' => 1)));
 	$open = pg_test_function_source('ws_assist_tools_api_open');
 	pg_assert_contains('ws_assist_tools_api_both(', $open);
 	pg_assert_contains('ws_assist_tools_api_both(', pg_test_function_source('ws_assist_claude_brief'), 'the hand-over names no tool the route refuses');

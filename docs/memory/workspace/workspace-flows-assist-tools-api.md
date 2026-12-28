@@ -16,6 +16,7 @@ description: The job tools of the "Complete with an assistant" box for Claude an
 
 - The owner of the application has to reach all that person may, else 403 and no tool in the hand-over: the tools run as the person, so they would hand the owner's assistant more than its owner has (`ws_assist_tools_api_covers()`; of two people with the role User neither is known to see fewer).
 - Where the two differ, the area "Workspace" and the files of messages stay shut to these tools: staff read no private channel, task, note or mail of another. The owner must also write in the report channel.
+- A job of the Site keeper gives none (403): it is no person's job, and its calls are counted by the keeper's own run.
 - What it costs, the rule of today: an administrator's flow with the application of a user gets no tool, not fewer; with two different people Claude opens a task through the changes route alone. The canvas says it under the box as a warning with its reason (`ws_assist_tools_api_warnings()`); the flow may still be published.
 
 ## Where do proposals wait?
