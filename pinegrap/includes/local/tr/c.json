@@ -3448,6 +3448,7 @@
     "Closing invoice {var:1}, {var:2} still outstanding.": "{var:1} numaralı fatura kapatılıyor; kalan {var:2}.",
     "Closing note": "Kapanış notu",
     "Closing talk and thanks": "Kapanış konuşması ve teşekkür",
+    "Closing the day does not cancel them, and their customers are not told.": "Günü kapatmak bunları iptal etmez ve müşterilerine haber verilmez.",
     "Closing the restaurant": "Restoranı kapatmak",
     "Closing this browser window before completion will pause this Campaign, but it can be resumed at any time.": "Bu tarayıcı penceresinin tamamlanmadan kapatılması bu Kampanyayı duraklatacaktır, ancak istediğiniz zaman devam ettirilebilirsiniz.",
     "Closing time": "Kapanış saati",
