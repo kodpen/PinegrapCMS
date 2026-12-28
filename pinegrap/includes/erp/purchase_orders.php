@@ -250,6 +250,33 @@ function erp_purchase_order_shown_hash($order)
 }
 
 /**
+ * Whether two states of an order read the same on the paper the supplier
+ * gets. The exchange rate is ours and is not on it; of a line only what is
+ * printed counts, as its fields are stored in no fixed order.
+ *
+ * @param array $before erp_purchase_orders columns
+ * @param array $after
+ * @return bool
+ */
+function erp_purchase_order_same_paper($before, $after)
+{
+    $paper = function ($order) {
+        $lines = array();
+        foreach (erp_purchase_order_lines($order) as $line) {
+            $printed = array();
+            foreach (array('product_id', 'description', 'quantity', 'unit_code', 'unit_price', 'discount_amount', 'tax_rate', 'line_total') as $field) {
+                $printed[] = (string) ($line[$field] ?? '');
+            }
+            $lines[] = $printed;
+        }
+
+        return erp_purchase_order_shown_hash(array('exchange_rate' => '', 'line_data' => serialize($lines)) + $order);
+    };
+
+    return $paper($before) === $paper($after);
+}
+
+/**
  * Save a new purchase order, which takes its number, or rewrite one that can
  * still be changed (erp_purchase_order_editable()).
  *
@@ -260,7 +287,9 @@ function erp_purchase_order_shown_hash($order)
  * @param string $shown_hash  erp_purchase_order_shown_hash() of the order the
  *                            form was opened on; '' for a caller that has none
  * @return array ['success' => bool, 'order_id' => int, 'full_number' => string, 'error' => string, 'field' => string],
- *               and 'changed_meanwhile' => true when somebody saved it since
+ *               'changed_meanwhile' => true when somebody saved it since,
+ *               and on a rewritten order 'resend' => bool: it went to the
+ *               supplier before and no longer reads as they have it
  */
 function erp_purchase_order_save($data, $order_id, $user_id, $shown_hash = '')
 {
@@ -386,7 +415,16 @@ function erp_purchase_order_save($data, $order_id, $user_id, $shown_hash = '')
             return $fail($error);
         }
 
-        return array('success' => true, 'order_id' => (int) $order_id, 'full_number' => (string) $existing['full_number'], 'error' => '', 'field' => '');
+        $resend = ((int) $existing['sent_at'] > 0) && !erp_purchase_order_same_paper($existing, array(
+            'account_id' => (int) $header['account_id'],
+            'issue_date' => $header['issue_date'],
+            'expected_date' => $expected_date,
+            'currency' => $header['currency'],
+            'line_data' => json_encode($lines, JSON_UNESCAPED_UNICODE),
+            'notes' => $header['notes'],
+        ));
+
+        return array('success' => true, 'order_id' => (int) $order_id, 'full_number' => (string) $existing['full_number'], 'error' => '', 'field' => '', 'resend' => $resend);
     }
 
     $series = erp_purchase_order_series();
@@ -425,6 +463,65 @@ function erp_purchase_order_save($data, $order_id, $user_id, $shown_hash = '')
     }
 
     return array('success' => true, 'order_id' => $new_id, 'full_number' => (string) $numbered['full'], 'error' => '', 'field' => '');
+}
+
+/**
+ * Move the day the rest of the goods is expected, on an order that can no
+ * longer be edited because part of them has come in. Only the day is
+ * written; an open or sent order takes it too.
+ *
+ * @param int    $order_id
+ * @param string $expected_date YYYY-MM-DD, '' for none agreed
+ * @return array ['success' => bool, 'error' => string]
+ */
+function erp_purchase_order_expected_save($order_id, $expected_date)
+{
+    $expected_date = (string) $expected_date;
+
+    if (($expected_date !== '') && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $expected_date)) {
+        return array('success' => false, 'error' => lang('Please enter a valid date.'));
+    }
+
+    $expected_date = ($expected_date === '') ? '0000-00-00' : $expected_date;
+
+    if (!erp_tx_begin()) {
+        return array('success' => false, 'error' => erp_tx_error());
+    }
+
+    // Read under the lock: the last goods can come in, or the order be
+    // cancelled, while the form is open.
+    $order = db_item("SELECT id, status, issue_date, expected_date FROM erp_purchase_orders WHERE id = '" . (int) $order_id . "' LIMIT 1 FOR UPDATE");
+    $refusal = '';
+
+    if (!is_array($order)) {
+        $refusal = lang('The purchase order could not be found.');
+    } elseif (!in_array((string) $order['status'], array('open', 'sent', 'partial'), true)) {
+        $refusal = lang('The expected day is moved only while goods are still to come.');
+    } elseif (($expected_date !== '0000-00-00') && ($expected_date < (string) $order['issue_date'])) {
+        $refusal = lang('The goods cannot be expected before the order\'s date.');
+    }
+
+    if (($refusal !== '') || ((string) $order['expected_date'] === $expected_date)) {
+        erp_tx_rollback();
+        return array('success' => ($refusal === ''), 'error' => $refusal);
+    }
+
+    if (erp_query("UPDATE erp_purchase_orders SET expected_date = '" . escape($expected_date) . "', updated_at = UNIX_TIMESTAMP()
+        WHERE id = '" . (int) $order['id'] . "'") === false) {
+        $error = erp_db_error();
+        erp_tx_rollback();
+        return array('success' => false, 'error' => $error);
+    }
+
+    erp_event_purchase_order((int) $order['id'], 'erp.purchase_order.changed');
+
+    if (!erp_tx_commit()) {
+        $error = erp_db_error();
+        erp_tx_rollback();
+        return array('success' => false, 'error' => $error);
+    }
+
+    return array('success' => true, 'error' => '');
 }
 
 /**
