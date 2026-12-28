@@ -39,7 +39,8 @@ function ws_flow_recipes_bookings($make)
                 lang('Thank you for coming to us for {{node.read.service}}. How was it? If something was not as you hoped, just answer this e-mail.'))),
         ), lang('A day after your team marks the booking as done. If a satisfaction survey is on for bookings, the customer is asked twice.')),
         $make->recipe('queue_missed', lang('Follow up a missed queue number'), 'bi-person-slash', array('event:queue.no_show'), array(
-            $make->task(lang('Number {{trigger.number}} was not here when called: get in touch'), 1),
+            $make->task(lang('Number {{trigger.number}} was not here when called: get in touch'), 1, 'normal',
+                lang('Name: {{trigger.name|–}}') . "\n" . lang('Phone: {{trigger.phone|–}}') . "\n" . lang('E-mail: {{trigger.email|–}}') . "\n" . lang('Place: {{trigger.place_name|–}}')),
             $make->mail(lang('We called your number'), array(lang('Hello,'),
                 lang('We called your number {{trigger.number}} at {{trigger.place_name}}, but you were not there. If you still need us, please take a new number or answer this e-mail and we will find another time.'))),
         ), lang('The e-mail goes to a person who is among your contacts.')),

@@ -154,6 +154,7 @@
     "Name, username or e-mail address": "Ad, kullanıcı adı veya e-posta adresi",
     "Name: A → Z": "Ad: A → Z",
     "Name: Z → A": "Ad: Z → A",
+    "Name: {{trigger.name|–}}": "Ad: {{trigger.name|–}}",
     "Named": "Kişiler",
     "Named box for every guest": "Herkese isim yazılı kutu",
     "Named in every episode": "Her bölümde adı anılır",

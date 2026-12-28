@@ -82,3 +82,18 @@ function test_flow_ready_hunt_shipment_problem_in_words()
 	pg_assert_contains('{{trigger.number|–}}', $text);
 	pg_assert_false(strpos($text, '{{trigger.carrier}}') !== false, 'not the stored code');
 }
+
+// Most who take a queue number are no contact: the task to get in touch
+// carries the name, the phone and the e-mail the number was taken with.
+function test_flow_ready_hunt_missed_number_says_who_to_reach()
+{
+	$recipe = flow_ready_hunt_test_recipe('queue_missed');
+	$text = $recipe['steps'][0]['config']['description'];
+
+	foreach (array('name', 'phone', 'email', 'place_name') as $value) {
+		pg_assert_contains('{{trigger.' . $value . '|–}}', $text);
+	}
+
+	pg_assert_contains('{{record_link}}', $text);
+	pg_assert_same('{{record}}' . "\n" . '{{record_link}}', flow_ready_hunt_test_recipe('restock')['steps'][0]['config']['description'], 'the others are as they were');
+}
