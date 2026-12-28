@@ -813,7 +813,13 @@ function ws_keeper_look_after($job, $mend = true)
 
         if ($look['state'] !== 'broken') {
             ws_keeper_look_keep($job, $change, $entry, $look['state'], $look, $look['why']);
-            ws_keeper_look_tell($job, $change, 'live', array());
+
+            // It stands unchecked for good: nobody else would say so.
+            if ($look['state'] === 'unseen') {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_report_made.php');
+                ws_keeper_made_unseen($job, $change, time());
+            }
+
             continue;
         }
 

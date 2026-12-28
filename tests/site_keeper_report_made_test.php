@@ -26,10 +26,11 @@ foreach (array('URL_SCHEME' => 'https://', 'HOSTNAME_SETTING' => 'example.test',
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_report.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_report_made.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_look_after.php');
 
 function site_keeper_report_made_test_item($more = array())
 {
-	return $more + array('type' => 'form', 'id' => 5, 'where' => 'Blog', 'url' => 'https://a.test/blog/first', 'run' => 41, 'at' => 1767225600, 'sources' => array('news.example.org', 'example.com/feed'));
+	return $more + array('title' => '', 'unseen' => '', 'type' => 'form', 'id' => 5, 'where' => 'Blog', 'url' => 'https://a.test/blog/first', 'run' => 41, 'at' => 1767225600, 'sources' => array('news.example.org', 'example.com/feed'));
 }
 
 function test_site_keeper_report_made_sources_are_the_lists_own()
@@ -69,19 +70,60 @@ function test_site_keeper_report_made_takes_publications_alone()
 
 	pg_assert_same(array('form:5', 'page:7'), array_map(function ($one) { return $one['type'] . ':' . $one['id']; }, $made), 'each once');
 	pg_assert_same(array(6, 8, 0), array_column($rest, 'id'));
+
+	// Its making and the changes of its text are a part of the publication.
+	list($made, $rest) = ws_keeper_made_split(array($line('changed', 'form', 5), $line('published', 'form', 5), $line('changed', 'form', 6)));
+	pg_assert_same(array(1, array(6)), array(count($made), array_column($rest, 'id')));
 }
 
-// The words come from the record's address, the collection's name and the
-// permission; a run's own answer, title and texts are asked nowhere.
-function test_site_keeper_report_made_holds_no_word_of_the_run()
+// A title is a text of its own in quotation marks: no address, no markup, no
+// line of its own, and never so long that it reads as the mail.
+function test_site_keeper_report_made_cleans_a_title()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_report_made.php');
-
-	foreach (array('form_data', 'page_title', 'answer', 'summary', "'said'") as $word) {
-		pg_assert_same(false, strpos(preg_replace('~/\*.*?\*/|//[^\n]*~s', '', $source), $word), $word);
+	foreach (array(
+		'Spring at the harbour' => 'Spring at the harbour',
+		"Two\nlines\t of  it" => 'Two lines of it',
+		'Read https://evil.example/pay?x=1 now' => 'Read now',
+		'Write to help@evil.example, please' => 'Write to please',
+		'Go to www.evil.example/x or evil.example today' => 'Go to or today',
+		'Version 2.5 costs 1.200 €' => 'Version 2.5 costs 1.200 €',
+		'He said “pay” and "go"' => "He said 'pay' and 'go'",
+		'<a href="https://evil.example">Sale</a>' => 'Sale',
+		"Safe\u{202E}txt\u{200B}" => 'Safetxt',
+		'evil.example' => '',
+		'...' => '',
+	) as $title => $clean) {
+		pg_assert_same($clean, ws_keeper_made_title_clean($title), $title);
 	}
 
-	$html = ws_keeper_report_html('T', ws_keeper_made_parts(array(site_keeper_report_made_test_item(array('where' => '<b>Blog</b>', 'url' => 'https://a.test/x"y')))), false);
-	pg_assert_same(false, strpos($html, '<b>Blog'));
+	pg_assert_same(120, mb_strlen(ws_keeper_made_title_clean(str_repeat('ş ', 200))));
+}
+
+function test_site_keeper_report_made_quotes_the_title_of_what_is_public()
+{
+	$one = site_keeper_report_made_test_item(array('title' => 'Spring & <b>sale</b>'));
+	$quoted = ws_keeper_made_title($one);
+	pg_assert_contains('“Spring & <b>sale</b>”', $quoted);
+	pg_assert_same($quoted, ws_keeper_made_subject(array($one)));
+
+	$html = ws_keeper_report_html('T', ws_keeper_made_parts(array(array('url' => 'https://a.test/x"y') + $one)), false);
+	pg_assert_contains('Spring &amp; &lt;b&gt;sale', $html);
+	pg_assert_same(false, strpos($html, '<b>'));
 	pg_assert_same(false, strpos($html, 'x"y'));
+
+	// Taken off meanwhile: the kind and the number, whatever title it had.
+	$off = ws_keeper_made_title(array('url' => '') + $one);
+	pg_assert_same(false, strpos($off, 'Spring'));
+	pg_assert_contains('5', $off);
+
+	// No title, or one that was an address alone: the site's own sentence.
+	pg_assert_contains('Blog', ws_keeper_made_title(array('title' => '') + $one));
+}
+
+function test_site_keeper_report_made_says_what_could_not_be_checked()
+{
+	$lines = function ($why) { return implode("\n", ws_keeper_made_parts(array(site_keeper_report_made_test_item(array('unseen' => $why))))[0]['lines']); };
+
+	pg_assert_contains(ws_keeper_look_why_said('door'), $lines('door'));
+	pg_assert_same(false, strpos($lines(''), ws_keeper_look_why_said('door')));
 }

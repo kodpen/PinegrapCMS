@@ -94,6 +94,10 @@ function test_site_keeper_tell_goes_on_a_yes_alone()
 	pg_assert_same(array(7), array_column($matter['saw'], 'id'), 'a record it did not open is no line');
 	pg_assert_same(array(array('code' => 'changed', 'type' => 'page', 'id' => 5), array('code' => 'published', 'type' => 'page', 'id' => 5)), $matter['did']);
 	pg_assert_same(array(array('code' => 'proposal', 'type' => 'page', 'id' => 5)), $matter['waits']);
+	pg_assert_same(1, $matter['run'], 'the mail leads to the run');
+
+	list(, $matter) = site_keeper_tell_test_told(array('tell' => true), array('changes' => array($change(1, 'record_new', 'pending'))));
+	pg_assert_same('form', $matter['waits'][0]['type'], 'a new record is told by the kind it has a name for');
 }
 
 // While the second check reads, nothing goes out; then what became of the

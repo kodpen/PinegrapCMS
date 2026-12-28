@@ -4,9 +4,10 @@
  *
  * What a mail of the Site keeper says of an article or a page it published:
  * where, when, from which sources, its address on the site and the run in
- * the panel, where it is undone. Every word is the site's or a person's: the
- * collection's name, the addresses of the permission's list and the site's
- * own address of the record. What the run wrote is not read here.
+ * the panel, where it is undone. The words are the site's or a person's, but
+ * for one: the title the public page shows, read from the record at that
+ * moment, quoted and cleaned (ws_keeper_made_title_clean()). The run's own
+ * answer is not read here.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -18,9 +19,16 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+/** Letters of a title in a mail or on a card, at most. */
+define('WS_KEEPER_MADE_TITLE', 120);
+
+/** Publications named one by one in a summary or on a card. */
+define('WS_KEEPER_MADE_NAMED', 5);
+
 /**
  * Lines of "What it did" parted: the articles and pages that were published,
- * each once, and the others. Pure.
+ * each once, and the others. The writing of what was published is a part of
+ * its publication. Pure.
  *
  * @param array[] $did ws_keeper_report_lines()['did']
  * @return array[] made, rest
@@ -37,6 +45,10 @@ function ws_keeper_made_split($did)
             $rest[] = $line;
         }
     }
+
+    $rest = array_values(array_filter($rest, function ($line) use ($made) {
+        return ($line['code'] !== 'changed') || !isset($made[$line['type'] . ':' . $line['id']]);
+    }));
 
     return array(array_values($made), $rest);
 }
@@ -66,47 +78,215 @@ function ws_keeper_made_sources($read, $listed)
 }
 
 /**
- * What the mail says of each publication, read from the site's own records.
+ * A public title as it may stand in a mail: one line of plain text without
+ * a web or mail address, a quotation mark that closes its own or an unseen
+ * character, '' where no letter or figure is left. Pure.
+ *
+ * @param mixed $title
+ * @return string
+ */
+function ws_keeper_made_title_clean($title)
+{
+    $text = html_entity_decode(strip_tags((string) $title), ENT_QUOTES, 'UTF-8');
+    $text = (string) preg_replace(array('/[\s\p{Z}]+/u', '/\p{C}+/u'), array(' ', ''), $text);
+    $text = (string) preg_replace(array('~\S*[a-z][a-z0-9+.-]*:/\S*~iu', '/\S*@\S*/u', '~\S*[\p{L}\p{N}-]\.\p{L}{2,}\S*~u'), '', $text);
+    $text = trim((string) preg_replace('/ +/', ' ', strtr($text, array('“' => "'", '”' => "'", '„' => "'", '"' => "'", '«' => "'", '»' => "'"))));
+
+    return preg_match('/[\p{L}\p{N}]/u', $text) ? mb_substr($text, 0, WS_KEEPER_MADE_TITLE) : '';
+}
+
+/**
+ * The title the public page of a record shows, cleaned.
+ *
+ * @param string $type form | page
+ * @param int    $id
+ * @return string
+ */
+function ws_keeper_made_title_read($type, $id)
+{
+    if ($type === 'page') {
+        return ws_keeper_made_title_clean(db_value("SELECT page_title FROM page WHERE page_id = '" . (int) $id . "'"));
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/visitor_records.php');
+
+    return ws_keeper_made_title_clean(pg_visitor_record_title((array) db_items("SELECT form_data.data, form_data.type FROM form_data INNER JOIN form_fields ON form_fields.id = form_data.form_field_id
+        WHERE form_data.form_id = '" . (int) $id . "' AND form_fields.rss_field = 'title' AND form_fields.office_use_only = 0 ORDER BY form_fields.sort_order, form_fields.id, form_data.id")));
+}
+
+/**
+ * What is said of one publication, read from the site's own records now.
+ *
+ * @param array    $change ws_ai_changes row with its job's job_id and config
+ * @param string[] $listed the sources the duty's permission names
+ * @return array type, id, where (the collection's name), title ('' unless the
+ *               keeper published it by itself and a visitor can open it now),
+ *               url ('' where a visitor cannot), run (0 for none), at,
+ *               sources, unseen (why it could not be looked at, '' else)
+ */
+function ws_keeper_made_item($change, $listed)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_look_after.php');
+    $kind = ws_keeper_look_kind($change);
+    $type = ($kind === 'post') ? 'form' : 'page';
+    $id = (int) $change['record_id'];
+    $config = json_decode((string) $change['config'], true);
+    $look = $config['keeper_looks'][(int) $change['id']] ?? array();
+    $url = (string) ws_keeper_look_address($change, $kind)['url'];
+
+    return array(
+        'type'    => $type,
+        'id'      => $id,
+        'where'   => ($type === 'form') ? (string) db_value("SELECT p.form_name FROM forms f INNER JOIN custom_form_pages p ON p.page_id = f.page_id WHERE f.id = '" . $id . "' LIMIT 1") : '',
+        'title'   => (($url !== '') && ((string) $change['applied_by_kind'] === 'assist')) ? ws_keeper_made_title_read($type, $id) : '',
+        'url'     => $url,
+        'run'     => (int) $change['job_id'],
+        'at'      => (int) $change['decided_at'],
+        'sources' => ws_keeper_made_sources($config['read_addresses'] ?? null, $listed),
+        'unseen'  => (($look['state'] ?? '') === 'unseen') ? (string) ($look['why'] ?? '') : '',
+    );
+}
+
+/**
+ * The keeper's changes that put an article or a page on the site and still
+ * stand, the newest of a record alone, in the order they were made.
+ *
+ * @param string $where a condition on c (the change) and j (its job)
+ * @param int    $most  rows read
+ * @return array[] ws_ai_changes rows with job_id, node_id and config
+ */
+function ws_keeper_made_changes($where, $most = 500)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_look_after.php');
+    $out = array();
+
+    foreach ((array) db_items("SELECT c.id, c.record_type, c.record_id, c.action, c.fields, c.applied_by_kind, c.decided_at, j.id AS job_id, j.node_id, j.config
+        FROM ws_ai_changes c INNER JOIN ws_assist_jobs j ON j.id = c.assist_job_id
+        WHERE j.actor_id = '" . PG_SITE_KEEPER_ID . "' AND j.trial = 0 AND c.status = 'applied' AND c.record_type IN ('form', 'page_publish') AND " . $where . "
+        ORDER BY c.id DESC LIMIT " . (int) $most) as $change) {
+        $key = $change['record_type'] . ':' . $change['record_id'];
+
+        if (!isset($out[$key]) && (ws_keeper_look_kind($change) !== '')) {
+            $out[$key] = $change;
+        }
+    }
+
+    return array_reverse(array_values($out));
+}
+
+/**
+ * What the mail says of each publication.
  *
  * @param array[] $made   ws_keeper_made_split()
  * @param array   $keeper ws_site_keeper()
  * @param string  $key    the duty's
- * @return array[] type, id, where (the collection's name), url ('' where a
- *                 visitor cannot open it now), run (0 for none), at, sources
+ * @return array[] ws_keeper_made_item(); one whose change is not found has
+ *                 its kind and number alone
  */
 function ws_keeper_made_read($made, $keeper, $key)
 {
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_look_after.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_permission.php');
     $duty = ws_keeper_plan_duty(ws_keeper_permission($keeper)['allowed'], $key);
     $out = array();
 
     foreach ($made as $line) {
-        $post = ($line['type'] === 'form');
-        $one = array('type' => $line['type'], 'id' => (int) $line['id'], 'where' => '', 'url' => '', 'run' => 0, 'at' => 0, 'sources' => array());
-
-        if ($post) {
-            $one['where'] = (string) db_value("SELECT p.form_name FROM forms f INNER JOIN custom_form_pages p ON p.page_id = f.page_id WHERE f.id = '" . $one['id'] . "' LIMIT 1");
-        }
-
-        foreach ((array) db_items("SELECT c.record_type, c.record_id, c.action, c.fields, c.decided_at, j.id AS job_id, j.config FROM ws_ai_changes c INNER JOIN ws_assist_jobs j ON j.id = c.assist_job_id
-            WHERE c.record_type = '" . ($post ? 'form' : 'page_publish') . "' AND c.record_id = '" . $one['id'] . "' AND c.status = 'applied' AND j.actor_id = '" . PG_SITE_KEEPER_ID . "' ORDER BY c.id DESC LIMIT 20") as $change) {
-            $kind = ws_keeper_look_kind($change);
-
-            if ($kind !== '') {
-                $one['url'] = ws_keeper_look_address($change, $kind)['url'];
-                $one['run'] = (int) $change['job_id'];
-                $one['at'] = (int) $change['decided_at'];
-                $one['sources'] = ws_keeper_made_sources(json_decode((string) $change['config'], true)['read_addresses'] ?? null, $duty['web'] ?? array());
-                break;
-            }
-        }
-
-        $out[] = $one;
+        $change = ws_keeper_made_changes("c.record_type = '" . (($line['type'] === 'form') ? 'form' : 'page_publish') . "' AND c.record_id = '" . (int) $line['id'] . "'", 20)[0] ?? null;
+        $out[] = $change ? ws_keeper_made_item($change, $duty['web'] ?? array())
+            : array('type' => $line['type'], 'id' => (int) $line['id'], 'where' => '', 'title' => '', 'url' => '', 'run' => 0, 'at' => 0, 'sources' => array(), 'unseen' => '');
     }
 
     return $out;
+}
+
+/**
+ * Publications as sentences, a few by name and the others by their number.
+ * Pure but for lang() and the records.
+ *
+ * @param array[] $changes ws_keeper_made_changes()
+ * @return string[]
+ */
+function ws_keeper_made_said($changes)
+{
+    $said = array();
+
+    foreach (array_slice($changes, 0, WS_KEEPER_MADE_NAMED) as $change) {
+        $said[] = ws_keeper_made_title(ws_keeper_made_item($change, array()));
+    }
+
+    $left = count($changes) - count($said);
+
+    return ($left > 0) ? array_merge($said, array(lang(array('string' => 'Published besides: {var:1}', 'vars' => pg_format_number($left, 0))))) : $said;
+}
+
+/**
+ * What the runs that ended in a period published, for the summary.
+ *
+ * @param array $figures ws_keeper_figures()
+ * @param int   $from
+ * @param int   $to
+ * @return array the figures with "published", the changes, where there are any
+ */
+function ws_keeper_made_into($figures, $from, $to)
+{
+    foreach (ws_keeper_made_changes("j.finished_at >= '" . (int) $from . "' AND j.finished_at < '" . (int) $to . "'") as $change) {
+        $key = (string) preg_replace('/^d_/', '', (string) $change['node_id']);
+
+        if (isset($figures[$key])) {
+            $figures[$key]['published'][] = $change;
+        }
+    }
+
+    return $figures;
+}
+
+/**
+ * What a run published, for its card in the channel: read anew each time the
+ * card is drawn, so what was taken off since loses its title.
+ *
+ * @param array $job ws_assist_jobs row
+ * @return string
+ */
+function ws_keeper_made_card($job)
+{
+    if (!pg_user_id_is_keeper($job['actor_id'] ?? 0) || ((int) ($job['applied'] ?? 0) < 1)) {
+        return '';
+    }
+
+    return implode(' ', array_map(function ($line) {
+        return $line . '.';
+    }, ws_keeper_made_said(ws_keeper_made_changes("j.id = '" . (int) $job['id'] . "'"))));
+}
+
+/**
+ * A publication stands and could not be looked at as a visitor sees it: told
+ * at once where its duty tells at once, with the reason. The summary names
+ * it elsewhere.
+ *
+ * @param array $job    ws_assist_jobs row
+ * @param array $change ws_ai_changes row
+ * @param int   $now
+ * @return array|null ws_keeper_tell_now()
+ */
+function ws_keeper_made_unseen($job, $change, $now)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_tell.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
+
+    // The run ends whether or not somebody can be told.
+    try {
+        $duty = ws_keeper_job_duty($job);
+
+        return ws_keeper_tells($duty) ? ws_keeper_tell_duty((string) $duty['key'], array('did' => array(array(
+            'code' => 'published',
+            'type' => (ws_keeper_look_kind($change) === 'post') ? 'form' : 'page',
+            'id'   => (int) $change['record_id'],
+        ))), $now) : null;
+    } catch (\Throwable $e) {
+        error_log('Pinegrap: a publication of the Site keeper was not told: ' . $e->getMessage());
+
+        return null;
+    }
 }
 
 /** The page of the keeper with one run open, where the run is undone. */
@@ -123,6 +303,15 @@ function ws_keeper_made_run_url($job_id)
  */
 function ws_keeper_made_title($one)
 {
+    // Nobody can open it now: no title, and nothing that sounds public.
+    if ($one['url'] === '') {
+        return lang('Published') . ': ' . (($one['type'] === 'page') ? lang('Page') : lang('Form submission')) . ' ' . (int) $one['id'];
+    }
+
+    if ((string) $one['title'] !== '') {
+        return lang(array('string' => 'Published: “{var:1}”', 'vars' => $one['title']));
+    }
+
     if ($one['type'] === 'page') {
         return lang('A page was published');
     }
@@ -162,6 +351,11 @@ function ws_keeper_made_parts($items)
 
         if ($one['at'] > 0) {
             $lines[] = get_absolute_time(array('timestamp' => $one['at'], 'format' => 'plain_text', 'timezone_type' => 'site'));
+        }
+
+        if ($one['unseen'] !== '') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_look_after.php');
+            $lines[] = lang(array('string' => 'It could not be checked as a visitor sees it: {var:1}.', 'vars' => ws_keeper_look_why_said($one['unseen'])));
         }
 
         if ($one['sources']) {

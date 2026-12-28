@@ -573,7 +573,8 @@ function ws_keeper_report_duties($keeper)
  *
  * @param array|null $keeper      ws_site_keeper()
  * @param array      $matter      duty (the plan's key), and the lines of
- *                                ws_keeper_report_lines(); tell: the duty
+ *                                ws_keeper_report_lines(); run: the job
+ *                                whose changes wait; tell: the duty
  *                                says yes, so it goes out without a line the
  *                                site knows too, once a day a duty
  * @param int        $trial_until the end of the trial week, 0 for none
@@ -661,9 +662,10 @@ function ws_keeper_tell_now($keeper, $matter, $trial_until, $now, $only = '')
     $numbers = $orders ? array_column((array) db_items("SELECT id, order_number FROM orders WHERE id IN (" . implode(',', $orders) . ")"), 'order_number', 'id') : array();
     $duty = ws_keeper_report_duties($keeper)[(string) ($matter['duty'] ?? '')] ?? '';
     $trial = ((int) $trial_until > (int) $now);
+    $run = (int) ($matter['run'] ?? 0);
     $made = $made ? ws_keeper_made_read(array_values($made), $keeper, (string) ($matter['duty'] ?? '')) : array();
 
-    $done = ws_keeper_report_send($keeper, function () use ($lines, $numbers, $duty, $trial, $more, $made) {
+    $done = ws_keeper_report_send($keeper, function () use ($lines, $numbers, $duty, $trial, $more, $made, $run) {
         $codes = ws_keeper_report_codes();
         $saw = $more ? array(lang('More is in the panel')) : ws_keeper_report_sentences($lines['saw'], $codes['saw'], $numbers);
         $parts = array_merge($saw ? array(array('title' => lang('What it saw'), 'lines' => $saw)) : array(), ws_keeper_made_parts($made));
@@ -672,7 +674,7 @@ function ws_keeper_tell_now($keeper, $matter, $trial_until, $now, $only = '')
             $said = ws_keeper_report_sentences($lines[$part], $codes[$part], $numbers);
 
             if ($said) {
-                $parts[] = array('title' => $name, 'lines' => $said);
+                $parts[] = array('title' => $name, 'lines' => $said) + ((($part === 'waits') && ($run > 0)) ? array('link' => array('url' => ws_keeper_made_run_url($run), 'text' => lang('See this run in the panel'))) : array());
             }
         }
 

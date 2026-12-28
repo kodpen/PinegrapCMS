@@ -97,17 +97,19 @@ function ws_keeper_tell_lines($saw, $alerts)
  * waiting for a person.
  *
  * @param int $job_id
- * @return array did, waits
+ * @return array did, waits, run
  */
 function ws_keeper_tell_changes($job_id)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_held.php');
-    $out = array('did' => array(), 'waits' => array());
+    $out = array('did' => array(), 'waits' => array(), 'run' => (int) $job_id);
 
     foreach ((array) db_items("SELECT id, record_type, record_id, action, fields, status FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job_id . "' AND status IN ('applied', 'pending') ORDER BY id") as $change) {
-        // A page's publication and a new product are told as the page and the product.
-        $line = array('type' => preg_replace('/_(publish|new)$/', '', ws_assist_item_type((string) $change['record_type'])), 'id' => (int) $change['record_id']);
+        // A page's publication, a new product and a new record are told as
+        // the page, the product and the record.
+        $type = preg_replace('/_(publish|new)$/', '', ws_assist_item_type((string) $change['record_type']));
+        $line = array('type' => ($type === 'record') ? 'form' : $type, 'id' => (int) $change['record_id']);
 
         if ((string) $change['status'] === 'applied') {
             $act = ws_keeper_held_act($change);
@@ -215,7 +217,7 @@ function ws_keeper_failure_told($key, $job_id, $limit, $now)
  * One matter of a duty by mail, with the trial week's end.
  *
  * @param string $key
- * @param array  $matter tell, saw, did, waits
+ * @param array  $matter tell, saw, did, waits, run
  * @param int    $now
  * @return array ws_keeper_tell_now()
  */

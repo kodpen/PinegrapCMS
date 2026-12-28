@@ -1138,6 +1138,12 @@ function ws_assist_cards_map($viewer, $ids, $changes)
         }
 
         $card = ws_assist_card_data($job, $items[(int) $job['id']] ?? array(), $proposed[(int) $job['id']] ?? array(), $entries, $reader, $now);
+        // What the Site keeper's run published is public, so every reader is told.
+        if (pg_user_id_is_keeper($job['actor_id'] ?? 0) && in_array($card['state'], array('done', 'empty', 'unfinished'), true)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_report_made.php');
+            $card['line'] = trim($card['line'] . ' ' . ws_keeper_made_card($job));
+        }
+
         // The hand-over and the second pair of eyes (assist_second.php).
         $card = ws_assist_second_card($card, $job);
         // Each record's checks of the instruction (assist_record_new.php).

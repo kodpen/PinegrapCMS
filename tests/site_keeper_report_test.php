@@ -78,7 +78,7 @@ foreach (array('site_keeper', 'site_keeper_plan') as $file) { require $pg_dir . 
 // A publication's record is a stand-in; the parts made of it are the real ones.
 eval(str_replace('function ws_keeper_made_read(', 'function ws_keeper_made_read_real(', substr((string) file_get_contents($pg_dir . '/includes/workspace/site_keeper_report_made.php'), 5)));
 eval(str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_report_made.php');", '', substr((string) file_get_contents($pg_dir . '/includes/workspace/site_keeper_report.php'), 5)));
-function ws_keeper_made_read($made, $keeper, $key) { return array_map(function ($one) { return array('type' => $one['type'], 'id' => $one['id'], 'where' => 'Blog', 'url' => 'https://shop.example/blog/' . $one['id'], 'run' => 41, 'at' => 0, 'sources' => array('news.example.org')); }, $made); }
+function ws_keeper_made_read($made, $keeper, $key) { return array_map(function ($one) { return array('type' => $one['type'], 'id' => $one['id'], 'where' => 'Blog', 'url' => 'https://shop.example/blog/' . $one['id'], 'title' => 'Spring', 'unseen' => '', 'run' => 41, 'at' => 0, 'sources' => array('news.example.org')); }, $made); }
 $both = array('ada@shop.example', 'out@else.example');
 $keeper = array('id' => 3, 'living' => true, 'state' => 'set_up', 'allowed_at' => 1000, 'report' => array('to' => $both), 'permission' => array('v' => 1, 'allowed' => array('v' => 1, 'report_to' => $both, 'duties' => array())));
 $failed = function ($id) { return array('code' => 'payment_failed', 'type' => 'order', 'id' => $id); };
@@ -155,14 +155,16 @@ function test_site_keeper_report_of_a_publication()
 		$out["both"] = $mails[0]["body"]; $mails = array();
 		$published[] = array("code" => "published", "type" => "form", "id" => 758);
 		ws_keeper_tell_now($keeper, array("saw" => array($failed(41)), "did" => $published), 0, $noon + 60);
-		$out["seen"] = $mails[0];');
+		$out["seen"] = $mails[0]; $mails = array();
+		ws_keeper_tell_now($keeper, array("run" => 41, "saw" => array($failed(42)), "waits" => array(array("code" => "proposal", "type" => "form", "id" => 9))), 0, $noon + 60);
+		$out["waits"] = $mails[0]["body"];');
 
 	if ($out === null) {
 		return;
 	}
 
 	pg_assert_same('', $out['done']);
-	pg_assert_same('Shop: Published in “Blog”', $out['mail']['subject']);
+	pg_assert_same('Shop: Published: “Spring”', $out['mail']['subject']);
 	pg_assert_contains('href="https://shop.example/blog/756"', $out['mail']['body']);
 	pg_assert_contains('site_keeper.php?run=41', $out['mail']['body']);
 
@@ -175,6 +177,7 @@ function test_site_keeper_report_of_a_publication()
 	pg_assert_contains('The payment of an order failed', $out['seen']['subject'], 'the unusual goes first');
 	pg_assert_contains('something unusual', $out['seen']['body']);
 	pg_assert_contains('href="https://shop.example/blog/758"', $out['seen']['body']);
+	pg_assert_contains('site_keeper.php?run=41', $out['waits'], 'what waits leads to its run');
 }
 
 // Nothing but the site's codes, kinds and numbers reaches a mail.

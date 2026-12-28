@@ -1838,6 +1838,7 @@
     "It could be {var:1} or {var:2}: both fit the words.": "{var:1} veya {var:2} olabilir: ikisi de metne uyuyor.",
     "It could not be applied.": "Uygulanamadı.",
     "It could not be changed.": "Değiştirilemedi.",
+    "It could not be checked as a visitor sees it: {var:1}.": "Bir ziyaretçinin gördüğü gibi denetlenemedi: {var:1}.",
     "It could not be dismissed.": "Reddedilemedi.",
     "It could not be loaded.": "Yüklenemedi.",
     "It could not be published:": "Yayınlanamadı:",

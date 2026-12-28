@@ -184,6 +184,10 @@ function ws_keeper_summary_parts($figures, $names, $month, $guesses = array(), $
             $lines[] = $figure(lang('Runs'), $did['runs']) . ' · ' . $figure(lang('Changes'), $did['changes']) . ' · ' . $figure(lang('Tokens'), $did['tokens']);
         }
 
+        if (!empty($did['published'])) {
+            $lines = array_merge($lines, ws_keeper_made_said($did['published']));
+        }
+
         $average = (($did !== null) && ($did['runs'] > 0)) ? (int) round($did['tokens'] / $did['runs']) : 0;
 
         if (isset($cuts[$key])) {
@@ -333,6 +337,8 @@ function ws_keeper_summary_send($keeper, $actor, $trial_until, $now)
     $names = ws_keeper_report_names($keeper, $figures);
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_worth.php');
     $figures = ws_keeper_worth_into($figures, ws_keeper_worth($keeper, $actor, $report, ws_keeper_zone(), $from, $now));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_report_made.php');
+    $figures = ws_keeper_made_into($figures, $from, $now);
     $month = ws_keeper_month($keeper, $actor, ws_keeper_zone(), $now);
     $guesses = ws_keeper_report_guesses($keeper);
     $cuts = ws_keeper_cut_often($actor, $now);
