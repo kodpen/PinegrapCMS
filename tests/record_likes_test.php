@@ -65,6 +65,38 @@ function test_record_likes_a_page_without_the_switch_takes_no_like()
 	pg_assert_true(pg_record_likes_switch(array('regionType' => 'form_item_view', 'likes' => true)), 'on');
 }
 
+function test_record_likes_the_last_day_holds_to_its_end_in_the_sites_time_zone()
+{
+	$zone = date_default_timezone_get();
+	$cfg = array('likes' => true, 'likes_until' => '2026-12-30');
+
+	foreach (array('Europe/Istanbul', 'America/Los_Angeles') as $site) {
+		date_default_timezone_set($site);
+		pg_assert_false(pg_record_likes_ended($cfg, mktime(0, 0, 0, 12, 30, 2026)), $site . ': the day begins');
+		pg_assert_false(pg_record_likes_ended($cfg, mktime(23, 59, 59, 12, 30, 2026)), $site . ': its last second');
+		pg_assert_true(pg_record_likes_ended($cfg, mktime(0, 0, 0, 12, 31, 2026)), $site . ': the next midnight');
+	}
+
+	date_default_timezone_set($zone);
+
+	foreach (array(null, '', 'soon', '2020-02-31', '2020-1-1', "2020-01-01\n", 20200101, array('2020-01-01')) as $none) {
+		pg_assert_false(pg_record_likes_ended(array('likes_until' => $none)), 'no end: ' . json_encode($none));
+	}
+
+	pg_assert_false(pg_record_likes_ended(array('likes' => true)), 'a widget from before the setting');
+}
+
+function test_record_likes_after_the_last_day_nobody_likes_or_takes_back()
+{
+	pg_assert_same('ended', pg_record_like_refusal(record_likes_test_facts(array('likes_ended' => true))));
+	pg_assert_same('off', pg_record_like_refusal(record_likes_test_facts(array('likes_ended' => true, 'likes_on' => false))));
+	pg_assert_same('not_found', pg_record_like_refusal(record_likes_test_facts(array('likes_ended' => true, 'may_read' => false))), 'a record the member may not see says nothing of the vote');
+
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/record_likes.php');
+	pg_assert_contains("\$facts['likes_ended'] = is_array(\$widget) && pg_record_likes_ended(\$widget['cfg']);", $source);
+	pg_assert_contains("'ended' => array(lang('Voting has ended.'), 403)", file_get_contents(PG_FUNCTIONS_DIR . '/record_like.php'));
+}
+
 function test_record_likes_a_member_never_likes_their_own_record()
 {
 	pg_assert_same('own', pg_record_like_refusal(record_likes_test_facts(array('user_id' => 9))), 'the sender');
@@ -143,6 +175,47 @@ function test_record_likes_every_record_delete_takes_the_likes()
 
 	sort($deletes);
 	pg_assert_same(array('submitted_form_writes.php', 'write_record.php'), $deletes, 'a new place that deletes records takes their likes too');
+}
+
+// A record gets its account later than it was sent: a like that member gave
+// it before goes, as it could be neither given nor taken back any more.
+function test_record_likes_a_record_given_to_a_member_loses_their_like()
+{
+	$out = pg_test_php_run('$pdo = extension_loaded("pdo_sqlite") ? new PDO("sqlite::memory:") : null;
+if (!$pdo) { echo json_encode("skipped"); exit; }
+function pg_record_likes_ready() { return true; }
+function db_q($sql, $params) { return $GLOBALS["pdo"]->prepare($sql)->execute($params); }
+' . pg_test_function_source('pg_record_likes_forget_own') . '
+$pdo->exec("CREATE TABLE forms (id INT, user_id INT)");
+$pdo->exec("CREATE TABLE record_likes (form_id INT, user_id INT)");
+$pdo->exec("INSERT INTO forms VALUES (1, 7), (2, 7), (3, 0)");
+$pdo->exec("INSERT INTO record_likes VALUES (1, 7), (1, 8), (2, 7), (3, 7)");
+$ok = array(pg_record_likes_forget_own("1"), pg_record_likes_forget_own(3), pg_record_likes_forget_own(0));
+echo json_encode(array($ok, $pdo->query("SELECT form_id || \'/\' || user_id FROM record_likes ORDER BY form_id, user_id")->fetchAll(PDO::FETCH_COLUMN)));');
+
+	if ($out !== 'skipped') {
+		pg_assert_same(array(array(true, true, true), array('1/8', '2/7', '3/7')), $out);
+	}
+
+	foreach (array('record_sender_give', 'form_record_account', 'form_paid_link') as $module) {
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php');
+	}
+
+	foreach (array('pg_record_give_write', 'pg_form_record_link_open', 'pg_form_paid_link_give') as $function) {
+		pg_assert_contains('pg_record_likes_forget_own($form_id)', pg_test_function_source($function), $function);
+	}
+
+	// A new place that gives an account must take the like too.
+	$writes = array();
+
+	foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(PG_FUNCTIONS_DIR . '/includes/fn', FilesystemIterator::SKIP_DOTS)) as $file) {
+		if (($file->getExtension() === 'php') && preg_match('/UPDATE forms SET user_id = \?/', (string) file_get_contents($file->getPathname()))) {
+			$writes[$file->getFilename()] = strpos((string) file_get_contents($file->getPathname()), 'pg_record_likes_forget_own(') !== false;
+		}
+	}
+
+	ksort($writes);
+	pg_assert_same(array('form_paid_link.php' => true, 'form_record_account.php' => true, 'record_sender_give.php' => true, 'record_sender_leave.php' => true), $writes);
 }
 
 function test_record_likes_go_with_the_account_the_export_and_the_erasure()

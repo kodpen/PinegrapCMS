@@ -209,7 +209,7 @@ function pg_event_ticket_fewer_refusal_text($refusal)
         case 'marketplace':
             return lang('A marketplace sold this order: it is changed on the marketplace.');
         case 'document':
-            return lang('An invoice or a delivery note was issued from this order, so it is not made smaller here. The invoice is corrected with a return in the ERP.');
+            return lang('An invoice or a delivery note was issued from this order, so it is not made smaller here. If the document can still be cancelled, cancel it and then make the reservation smaller. If not, take the tickets back with a return recorded on the order, a web order\'s after its payment: a return in the ERP alone leaves the tickets valid and the places taken.');
         case 'returned':
             return lang('This order has a refund or a return. Give the other tickets back the same way.');
         case 'pending':

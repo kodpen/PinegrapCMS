@@ -2242,7 +2242,6 @@ $widgets = array(
             'regionType'          => 'form_list_view',
             'custom_form_page_id' => '{{tab:staff_entry}}',
             'items_per_page'      => 12,
-            'max_results'         => 12,
             'order_by_field'      => 'submitted_date_and_time',
             'order_by_direction'  => 'ASC',
             'empty_message'       => lang('Our team will be introduced here soon.'),
@@ -2986,7 +2985,7 @@ foreach ($pages as $i => $p) {
 
 return array(
     'name'        => lang('Say hello to Pinegrap'),
-    'version'     => '2.8.10',
+    'version'     => '2.8.11',
     'framework'   => 'bootstrap5',
     'order'       => 10,
     'icon'        => 'bi-hand-thumbs-up',

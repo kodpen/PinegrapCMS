@@ -16,7 +16,7 @@ Read in code on 2026-12-26, not tried: findings, not rules. Paths are under `pin
 - Kind `page_publish`: `pg_page_draft_move()` (`includes/fn/designer.php`), both ways. Right for both: `ws_assist_pn_allowed()`, full design rights and edit access to the folder.
 
 ## The picture?
-- `draft_post` alone, while it writes: an upload field takes the id of a file already on the site. `form` and `record_new` take text answers only.
+- `draft_post` alone, while it writes: an upload field takes the id of a file already on the site. `form` and `record_new` take texts, dates, times and choices (`assistant-fills-date-time.md`), and a file by `files`.
 - Missing: the picture of a stored post or of a page. A product and a product group have `images`.
 
 ## The translations?

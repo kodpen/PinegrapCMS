@@ -35,6 +35,10 @@ $today = date('Y-m-d');
 $open_documents = erp_aging_invoices('', $today);
 $receivables = erp_aging_summary('sales', $today, 5, $open_documents);
 $payables = erp_aging_summary('purchase', $today, 5, $open_documents);
+// What is left of the opening balances is owed too, and is no document.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_openings.php');
+$receivables_opened = erp_openings_left('sales', $today, 0, $open_documents);
+$payables_opened = erp_openings_left('purchase', $today, 0, $open_documents);
 unset($open_documents);
 $cash = erp_aging_cash_total();
 $buckets = erp_aging_buckets();
@@ -52,10 +56,10 @@ $card = function ($label, $figure, $note, $icon, $url, $figure_class = '', $tint
 
 $output_cards = array(
     $card(lang('Receivables'), erp_money_out($receivables['total_base']),
-        lang(array('string' => '{var:1} open document(s)', 'vars' => $receivables['count'])),
+        erp_openings_card_note(lang(array('string' => '{var:1} open document(s)', 'vars' => $receivables['count'])), $receivables_opened),
         'bi-arrow-down-left-circle', 'erp_aging.php?direction=sales', '', 'teal'),
     $card(lang('Payables'), erp_money_out($payables['total_base']),
-        lang(array('string' => '{var:1} open document(s)', 'vars' => $payables['count'])),
+        erp_openings_card_note(lang(array('string' => '{var:1} open document(s)', 'vars' => $payables['count'])), $payables_opened),
         'bi-arrow-up-right-circle', 'erp_aging.php?direction=purchase', '', 'rose'),
     $card(lang('Overdue receivables'), erp_money_out($receivables['overdue_base']),
         lang(array('string' => '{var:1} document(s) past due', 'vars' => $receivables['overdue_count'])),

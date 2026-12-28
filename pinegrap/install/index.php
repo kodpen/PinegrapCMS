@@ -2515,6 +2515,12 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 					// can be put back without the panel (output_install_update_rollback()).
 					$upgrade_rollback_offers = pg_hosted() ? array() : pg_update_rollback_offers(pg_update_backup_list(), $database_version, pg_code_version());
 
+					// Version 2026.4.2 removes the old dashboard's note, and the panel that showed it
+					// is closed by now: while the column is there, the note is shown here.
+					$upgrade_dashboard_note = db_value("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'dashboard' AND column_name = 'notes_widget_data'")
+						? pg_install_dashboard_note(db_value("SELECT notes_widget_data FROM dashboard LIMIT 1"))
+						: '';
+
 					$output_upgrade = pg_install_ui_upgrade(array(
 						'from' => $database_version,
 						'to' => $software_version,
@@ -2525,6 +2531,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 						'backup' => ($upgrade_preflight['backup_available'] == true),
 						'touches' => $upgrade_touches_database,
 						'changes' => $output_upgrade_changelog_rows,
+						'note' => $upgrade_dashboard_note,
 						'rollback' => pg_install_ui_rollback($upgrade_rollback_offers),
 						'radios' => $liveform->output_field(array(
 							'type' => 'radio',

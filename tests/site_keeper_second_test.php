@@ -158,8 +158,8 @@ function test_site_keeper_second_what_the_quiet_hours_hold()
 {
 	$act = function ($type, $action = 'update', $fields = array('title' => 'x')) { return ws_keeper_held_act(site_keeper_second_test_change($type, $fields, $action)); };
 
-	pg_assert_same(array('publish', 'publish', 'publish', '', '', 'customer_mail', ''), array($act('page_publish'), $act('record_new', 'create'), $act('page_new', 'create', array('publish' => 1)),
-		$act('page_new', 'create', array('publish' => 0)), $act('page_text'), $act('order', 'ship'), $act('stock')));
+	pg_assert_same(array('publish', '', '', '', '', 'customer_mail', ''), array($act('page_publish'), $act('record_new', 'create'), $act('page_new', 'create', array('publish' => 1)),
+		$act('page_new', 'create', array('publish' => 0)), $act('page_text'), $act('order', 'ship'), $act('stock')), 'a new page is a draft whatever it asks: its publication is a change of its own');
 
 	// No area of a duty holds an act that mails a customer; the step that
 	// brings one looks at this rule first.
@@ -176,10 +176,14 @@ function test_site_keeper_second_a_duty_may_publish_in_the_quiet_hours()
 		return site_keeper_second_test_why(array('until' => 2000, 'act' => array($type, $action), 'night' => $duty, 'seen' => $seen));
 	};
 
-	foreach (array(array('page_publish', 'update'), array('form', 'update'), array('record_new', 'create'), array('page_new', 'create')) as $act) {
+	foreach (array(array('page_publish', 'update'), array('form', 'update')) as $act) {
 		pg_assert_same('quiet', $why($act[0], $act[1], array('at_night' => false)), $act[0] . ' waits');
 		pg_assert_same('quiet', $why($act[0], $act[1], null), $act[0] . ' of a duty that is gone');
 		pg_assert_same('', $why($act[0], $act[1], array('at_night' => true)), $act[0] . ' by the right');
+	}
+
+	foreach (array('record_new', 'page_new') as $draft) {
+		pg_assert_same('', $why($draft, 'create', null), $draft . ' is a draft and never waits');
 	}
 
 	pg_assert_same('quiet', $why('order', 'ship', array('at_night' => true)), 'never a mail to a customer');

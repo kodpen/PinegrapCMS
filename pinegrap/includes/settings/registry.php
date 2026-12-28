@@ -349,7 +349,7 @@ function pg_settings_categories()
             ),
             'keywords' => array(
                 'pgset-store'     => pg_settings_keywords(lang('store, commerce, ecommerce, order number, tax, vat, barcode, currency, product images, photo reviews, custom product field, label, pack, low stock, stock threshold')),
-                'pgset-payments'  => pg_settings_keywords(lang('payment, card, credit card, iyzico, iyzipay, paypal, stripe, installment, wire transfer, cash on delivery, 3d secure')),
+                'pgset-payments'  => pg_settings_keywords(lang('payment, card, credit card, iyzico, iyzipay, paypal, stripe, installment, wire transfer, cash on delivery, 3d secure') . ', ideal, bancontact, eps, przelewy24, klarna, afterpay, clearpay'),
                 'pgset-shipping'  => pg_settings_keywords(lang('shipping, cargo, delivery, ups, fedex, usps, recipient, address verification, units, kg, kilograms, centimetres, pounds, inches')),
                 'pgset-address-autocomplete' => pg_settings_keywords(lang('address, autocomplete, suggestions, google places, mapbox, photon, openstreetmap')),
                 'pgset-stock-locations' => pg_settings_keywords(lang('stock location, location, warehouse, shop, store, consignment, transfer, stock history')),

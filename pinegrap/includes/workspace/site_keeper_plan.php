@@ -119,6 +119,25 @@ function ws_keeper_never_of($type)
     return $kinds[(string) $type] ?? '';
 }
 
+/** The name a permission holds the publication of a record under. */
+if (!defined('WS_KEEPER_PUBLISH_NAME')) {
+    define('WS_KEEPER_PUBLISH_NAME', 'form.update.complete');
+}
+
+/**
+ * Does an entry name the publication of records together with the collections
+ * it is for? What the duty made itself is published there whatever the site's
+ * "Jobs that cannot be undone" says (ws_keeper_publishes_own()). Pure.
+ *
+ * @param array|null $duty ws_keeper_duty()
+ * @return bool
+ */
+function ws_keeper_publish_placed($duty)
+{
+    return is_array($duty) && !empty($duty['can']) && in_array(WS_KEEPER_PUBLISH_NAME, (array) ($duty['tier3'] ?? array()), true)
+        && !empty($duty['scope'][ws_assist_area_of('form', 'update')]['forms']);
+}
+
 /**
  * Does a change stand in a permission by its name alone, never by its area's
  * level? A tier 3 change (ws_assist_change_tier(), as the job's gate asks)
@@ -866,14 +885,14 @@ function ws_keeper_duty_check($entry, $text, $lists, $ready = '')
         }
     }
 
-    // It weighs as much as what cannot be undone, so the site's own switch
-    // for that holds it too.
+    // The person's tick with its named place is the permission, as for the
+    // plain right to publish: "Jobs that cannot be undone" is not asked.
     $apart = !empty($lists['after_web']) && call_user_func($lists['after_web'], array('ready' => (string) $ready));
 
-    if ($puts['after_web'] && (empty($lists['tier3_site']) || !$apart)) {
+    if ($puts['after_web'] && !$apart) {
         $puts['after_web'] = false;
         unset($because['after_web']);
-        $note($apart ? 'site' : 'later', 'after_web');
+        $note('later', 'after_web');
     }
 
     if (!empty($entry['outside_texts'])) {
@@ -896,7 +915,9 @@ function ws_keeper_duty_check($entry, $text, $lists, $ready = '')
             $note('never', $never);
         } elseif (!isset($lists['tier3'][$name])) {
             $note('unknown', $name);
-        } elseif (empty($lists['tier3_site']) && ($lists['tier3'][$name]['tier'] >= WS_TIER_IRREVERSIBLE)) {
+        } elseif (empty($lists['tier3_site']) && ($name === WS_KEEPER_PUBLISH_NAME) && empty($scope[$lists['tier3'][$name]['area']]['forms'])) {
+            $note('place', $name);
+        } elseif (empty($lists['tier3_site']) && ($name !== WS_KEEPER_PUBLISH_NAME) && ($lists['tier3'][$name]['tier'] >= WS_TIER_IRREVERSIBLE)) {
             $note('site', $name);
         } elseif (!ws_keeper_words_stand($words, $text)) {
             $note('words', $name);

@@ -123,14 +123,29 @@ function test_erp_purchase_order_line_keys_default_random()
 	}
 }
 
-// Back up to the minimum, at least one, whatever the count on hand.
+// One above the minimum, as a count at the minimum is still low; at least one,
+// whatever the count on hand. Without a minimum nothing is low, nothing is added.
 function test_erp_purchase_order_suggested_quantity()
 {
-	pg_assert_same(7, erp_purchase_order_suggested_quantity(10, 3));
+	pg_assert_same(8, erp_purchase_order_suggested_quantity(10, 3));
+	pg_assert_same(3, erp_purchase_order_suggested_quantity(16, 14));
 	pg_assert_same(1, erp_purchase_order_suggested_quantity(10, 10));
 	pg_assert_same(1, erp_purchase_order_suggested_quantity(5, 12));
-	pg_assert_same(12, erp_purchase_order_suggested_quantity(10, -2));
+	pg_assert_same(13, erp_purchase_order_suggested_quantity(10, -2));
 	pg_assert_same(1, erp_purchase_order_suggested_quantity(0, 0));
+	pg_assert_same(2, erp_purchase_order_suggested_quantity(0, -2));
+}
+
+// What the order offers takes the product off the low list once it has come.
+function test_erp_purchase_order_suggested_quantity_leaves_no_product_low()
+{
+	foreach (array(array(16, 14), array(10, 10), array(1, 0), array(5, -3), array(8, 3)) as $pair) {
+		list($minimum, $current) = $pair;
+		$after = $current + erp_purchase_order_suggested_quantity($minimum, $current);
+
+		pg_assert_true(pg_product_stock_low(array('inventory' => 1, 'inventory_quantity' => $current, 'min_quantity' => $minimum), 0), $current . ' of ' . $minimum . ' is low');
+		pg_assert_false(pg_product_stock_low(array('inventory' => 1, 'inventory_quantity' => $after, 'min_quantity' => $minimum), 0), $after . ' of ' . $minimum . ' is not low any more');
+	}
 }
 
 // Per line: what was ordered, received, on drafts, still to draft and still to come.

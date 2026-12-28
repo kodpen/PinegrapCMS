@@ -78,10 +78,15 @@ function ws_keeper_ready_duties()
             'label' => lang('Write a blog post'),
             'text'  => lang('Every Monday at 10:00, write one blog post in each of the site\'s languages, on a subject our visitors look for and no post treats yet. Follow the Content rules, give it a picture and link it to related pages of the site. Publish it once it is ready, or propose that where the site asks a person; when it is on the site, propose a link to it in one older post that fits.'),
         ),
+        'mend_pages' => array(
+            'icon'  => 'bi-bandaid',
+            'label' => lang('Mend the pages'),
+            'text'  => lang('Every Monday at 08:00, look at the counts of where visitors get stuck on the pages. Take one page where an element stands out and look at it as a visitor meets it. Where a cause can be seen, change the page\'s design so that it no longer stops them. Tell me what was changed, and what had no cause to be seen. Never change a text\'s meaning.'),
+        ),
         'news' => array(
             'icon'  => 'bi-newspaper',
             'label' => lang('Follow the news'),
-            'text'  => lang('Every 30 minutes, look for what is new at the addresses below. One matter is one article, also when two sources tell it. Write it in your own words, each fact with its source; a quotation is short and marked, and what only one source says stands as "according to" it. Never copy a source\'s text. Propose each article to me; I read it and publish it myself.'),
+            'text'  => lang('Every 30 minutes, look for what is new at the addresses below. One matter is one article, also when two sources tell it. Write it in your own words, each fact with its source; a quotation is short and marked, and what only one source says stands as "according to" it. Never copy a source\'s text.') . ' ' . ws_keeper_ready_endings()['ask']['text'],
         ),
         'catalogue' => array(
             'icon'  => 'bi-box-seam',
@@ -89,6 +94,36 @@ function ws_keeper_ready_duties()
             'text'  => lang('Every Monday at 09:00, look for products with no picture, no price or no description. Propose the missing descriptions and tell me the rest. Never change a price or a stock figure.'),
         ),
     );
+}
+
+/**
+ * The two ways the words of "Follow the news" can end: a person publishes
+ * each article, or the keeper does. The words alone ask for the right; the
+ * step "Permission" shows what came of them. Pure but for lang().
+ *
+ * @return array key => label, text; the first is the default
+ */
+function ws_keeper_ready_endings()
+{
+    return array(
+        'ask'   => array('label' => lang('Propose each article to me'), 'text' => lang('Propose each article to me; I read it and publish it myself.')),
+        'alone' => array('label' => lang('Publish it and tell me'), 'text' => lang('When an article is ready, publish it yourself without asking me, and tell me by e-mail at once.')),
+    );
+}
+
+/**
+ * Which ending a duty's words hold. Pure but for lang().
+ *
+ * @param string $text
+ * @return string key of ws_keeper_ready_endings(), '' where the person wrote it otherwise
+ */
+function ws_keeper_ready_ending($text)
+{
+    $held = array_keys(array_filter(ws_keeper_ready_endings(), function ($one) use ($text) {
+        return strpos((string) $text, $one['text']) !== false;
+    }));
+
+    return (count($held) === 1) ? (string) $held[0] : '';
 }
 
 /**

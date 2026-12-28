@@ -310,5 +310,13 @@ $liveform->remove_form();
     // A notice is HTML: the typed name goes in escaped.
     $notice_liveform->add_notice(lang(array('string' => 'The product group, {var:1}, was added.', 'vars' => array(h($_POST['name'])))));
 
+    // A group added as a variant set: whether a list of the site shows it.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/new_item_lists.php');
+    $unlisted = pg_new_item_text(0, (int) $product_group_id);
+
+    if ($unlisted !== '') {
+        $notice_liveform->add_warning(h($unlisted));
+    }
+
     header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/view_product_groups.php');
 }

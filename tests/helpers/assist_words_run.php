@@ -35,7 +35,7 @@ class db
 require_once(__DIR__ . '/sqlite.php');
 db::$pdo = pg_test_sqlite();
 db::$pdo->exec("CREATE TABLE ws_assist_jobs (id INT, mode TEXT, summary TEXT DEFAULT '', config TEXT, log TEXT DEFAULT '', actor_id INT DEFAULT 7)");
-db::$pdo->exec('CREATE TABLE ws_ai_changes (id INTEGER PRIMARY KEY, assist_job_id INT, request_id INT, status TEXT)');
+db::$pdo->exec('CREATE TABLE ws_ai_changes (id INTEGER PRIMARY KEY, assist_job_id INT, request_id INT, status TEXT, action TEXT, snapshot TEXT)');
 db::$pdo->exec('CREATE TABLE ws_ai_requests (id INT, assist_job_id INT)');
 db::$pdo->exec('CREATE TABLE design_proposals (id INTEGER PRIMARY KEY, request_id INT, page_id INT, status TEXT, decided_by INT DEFAULT 0)');
 
@@ -97,7 +97,7 @@ function ws_ai_claims_done($text)
 	return strpos($text, 'I changed') !== false;
 }
 
-foreach (array('ws_assist_counts', 'ws_assist_log_lines', 'ws_assist_log_line', 'ws_assist_two_sentences', 'ws_assist_answer_words') as $function) {
+foreach (array('ws_assist_counts', 'ws_assist_changes_weighed', 'ws_assist_bulk_wrote_nothing', 'ws_assist_log_lines', 'ws_assist_log_line', 'ws_assist_two_sentences', 'ws_assist_answer_words') as $function) {
 	preg_match('/^function ' . $function . '\(.*?^}$/ms', file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/assist_jobs.php'), $code);
 	eval($code[0]);
 }
@@ -136,7 +136,7 @@ $job = function ($mode = 'single') {
 	db_q("INSERT INTO ws_assist_jobs (id, mode, config) VALUES (1, ?, '{\"flow_name\":\"Prices\"}')", array($mode));
 };
 $change = function ($id, $request, $status) {
-	db_q('INSERT INTO ws_ai_changes VALUES (?, 1, ?, ?)', array($id, $request, $status));
+	db_q('INSERT INTO ws_ai_changes (id, assist_job_id, request_id, status) VALUES (?, 1, ?, ?)', array($id, $request, $status));
 };
 $status = function ($id, $status) {
 	db_q('UPDATE ws_ai_changes SET status = ? WHERE id = ?', array($status, $id));

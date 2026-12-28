@@ -273,6 +273,31 @@ function test_site_keeper_plan_holds_the_sites_own_limits()
 	}
 }
 
+// With the site's switch off a publication is a person's own yes, once it has
+// a place; every other name of that weight is left out.
+function test_site_keeper_plan_a_publication_asks_for_its_place_and_not_for_the_switch()
+{
+	$ask = function ($scope, $words = 'publish it') {
+		return site_keeper_plan_test_one(array('areas' => array('records' => array('level' => 'apply', 'words' => 'write'), 'products' => array('level' => 'apply', 'words' => 'write')), 'scope' => $scope,
+			'tier3' => array(array('name' => WS_KEEPER_PUBLISH_NAME, 'words' => $words), array('name' => 'product.update.price', 'words' => 'write'))), 'Every Monday write a blog post and publish it.', array('tier3_site' => false));
+	};
+	$placed = $ask(array('records' => array('forms' => array(12))));
+
+	pg_assert_same(array(WS_KEEPER_PUBLISH_NAME), $placed['tier3'], 'offered with its collection, and the price is not');
+	pg_assert_same(true, ws_keeper_publish_placed($placed));
+	site_keeper_plan_test_has($placed, 'site', 'product.update.price', 'the switch holds that');
+	pg_assert_false(in_array(array('code' => 'site', 'about' => WS_KEEPER_PUBLISH_NAME), $placed['notes'], true), 'and nothing untrue is said of the publication');
+
+	$everywhere = $ask(array());
+	pg_assert_same(array(), $everywhere['tier3'], 'no collection named');
+	pg_assert_same(false, ws_keeper_publish_placed($everywhere));
+	site_keeper_plan_test_has($everywhere, 'place', WS_KEEPER_PUBLISH_NAME, 'and the true reason is said');
+
+	$unasked = $ask(array('records' => array('forms' => array(12))), 'never said');
+	site_keeper_plan_test_has($unasked, 'words', WS_KEEPER_PUBLISH_NAME, 'the duty has to ask for it');
+	pg_assert_true(ws_keeper_note_text(array('code' => 'place', 'about' => WS_KEEPER_PUBLISH_NAME)) !== '', 'in words');
+}
+
 function test_site_keeper_plan_a_lost_narrowing_never_widens()
 {
 	foreach (array(array('forms' => array(99)), array('forms' => array(12, 99)), array('forms' => array(12, 'the news')), array('forms' => 'all'), array('folder' => 3), 'blog') as $scope) {

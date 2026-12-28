@@ -39,7 +39,7 @@ function test_chat_flood_list_keeps_who_waits()
 // The bell line of a chat names it, and the chat's delete removes it.
 function test_chat_flood_delete_takes_the_bell_line()
 {
-	$send = chat_flood_list_test_function('pg_chat_site_send');
+	$send = chat_flood_list_test_function('pg_chat_site_offline_alert');
 	$delete = chat_flood_list_test_function('pg_chat_delete');
 
 	pg_assert_contains("'send_to' => pg_chat_bell_mark(", $send);
