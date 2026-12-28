@@ -376,3 +376,50 @@ function test_assistant_screen_fill_hand_radio_groups_of_one_name()
 	pg_assert_same('A B C', $got['now'], $got['card']);
 	pg_assert_same('A A A', $got['back']);
 }
+
+// A tab that does not hold the form says what the tab that wrote it
+// reported, once it has read the line again; the writing tab keeps its own
+// card with its Undo.
+function test_assistant_screen_fill_hand_second_tab()
+{
+	$got = assistant_screen_fill_hand_test_node('
+		const a = P.field("a", "old"), text = (node) => node.textContent.replace(/\u00A0/g, " ");
+		const item = P.fill(P.look(), [["a", "AI"]]);
+		await P.done(item);
+		const reported = (item, state) => Object.assign({}, item, {fill: Object.assign({}, item.fill, {fields: [], result: Object.assign({}, item.said[0], {state: state})})});
+		const draw = (item) => text(window.pgAssistantFill.under(item, P.cards, () => {}));
+		const own = draw(reported(item, "done"));
+		const there = {id: "there", said: item.said, fill: Object.assign({}, item.fill, {look: "abcdef12-1"})};
+		return {own: own, before: draw(there), after: draw(reported(there, "done")), undone: draw(reported(there, "undone")), value: a.value};');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same('FILLED 1a: old → AIUNSAVED · Undo', $got['own']);
+	pg_assert_same('AWAY', $got['before']);
+	pg_assert_same('a: old → AIUNSAVED', $got['after']);
+	pg_assert_same('a: old → AIUNDONE', $got['undone']);
+	pg_assert_same('AI', $got['value']);
+}
+
+// The talk reads the answers of a fill again that has no report yet, or
+// that another tab told of; the tab that wrote it tells the others.
+function test_assistant_screen_fill_hand_talk_reads_again()
+{
+	$talk = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js');
+	$start = strpos($talk, '    function fillsToRead(');
+	pg_assert_true($start !== false);
+	$code = substr($talk, $start, strpos($talk, "\n    }\n", $start) - $start + 7);
+	$got = assistant_screen_fill_hand_test_node($code . '
+		const lines = [{id: 1}, {id: 2, fill: {result: null}}, {id: 3, fill: {result: {}}}, {id: 4, fill: {result: {}}}, {id: 5, fill: {result: null}}];
+		return [fillsToRead(lines, {}, 20), fillsToRead(lines, {4: 1}, 20), fillsToRead(lines, {4: 1}, 2)];');
+
+	if ($got !== null) {
+		pg_assert_same(array(array(2, 5), array(2, 4, 5), array(4, 5)), $got);
+	}
+
+	pg_assert_contains('tabs.postMessage({filled: assistant.key, id: id});', $talk);
+	pg_assert_contains('(event.data.filled === assistant.key)', $talk);
+	pg_assert_contains('pgAssistantTalk.send(sent).done(told)', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_panel.js'));
+}

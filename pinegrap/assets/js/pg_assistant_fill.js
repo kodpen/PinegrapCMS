@@ -2197,6 +2197,15 @@
         job.send({action: "assistant_talk_filled", request: job.fill.request, report: JSON.stringify({state: job.state, rows: job.rows, left: job.left})});
     }
 
+    // The card of a fill as the server keeps it: no Undo.
+    function reported(job, fill) {
+        job.fill = fill;
+        job.state = fill.result.state;
+        job.rows = fill.result.rows || [];
+        job.left = fill.result.left || [];
+        job.old = true;
+    }
+
     // Under an answer: its card, null for an answer that fills nothing. The
     // first drawing writes the values, one fill after another. ended is told
     // the state each writing or undoing came to.
@@ -2210,10 +2219,7 @@
         if (!job) {
             job = {fill: fill, column: column, send: send, ended: ended, state: "", rows: [], left: [], also: [], labels: {}, marks: {}};
             if (fill.result) {
-                job.state = fill.result.state;
-                job.rows = fill.result.rows || [];
-                job.left = fill.result.left || [];
-                job.old = true;
+                reported(job, fill);
             } else if (!looks[fill.look]) {
                 job.state = "away";
                 if (ended) {
@@ -2235,6 +2241,9 @@
                 });
             }
             jobs[item.id] = job;
+        } else if (fill.result && (job.old || (job.state === "away") || (job.state === "closed"))) {
+            // Written by another tab of the talk, which has reported since.
+            reported(job, fill);
         }
         job.node = draw(job);
 
