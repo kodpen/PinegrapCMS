@@ -66,15 +66,15 @@ function db_value($sql)
 		$GLOBALS['steps'][] = 'release';
 		return 1;
 	}
-	if (strpos($sql, 'FROM orders') !== false) {
-		$GLOBALS['steps'][] = 'pending';
-		return $GLOBALS['locked'] ? 8000 : 0;
-	}
 	throw new Exception('unexpected db_value: ' . $sql);
 }
 
 function db_item($sql)
 {
+	if (strpos($sql, 'FROM orders') !== false) {
+		$GLOBALS['steps'][] = 'pending';
+		return array('unpaid' => $GLOBALS['locked'] ? 8000 : 0, 'paid' => 0);
+	}
 	if (strpos($sql, 'FROM erp_accounts') !== false) {
 		$GLOBALS['steps'][] = 'account';
 		return array('credit_limit' => 10000, 'balance' => 0);

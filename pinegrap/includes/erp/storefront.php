@@ -260,6 +260,11 @@ function erp_storefront_on_account($limit, $balance, $pending, $total)
  * invoiced. An order charged in a market's currency counts at its own rate,
  * since the limit and the balance are kept in the base currency.
  *
+ * Nothing is owed for an order whose payment was recorded before its
+ * invoice. Where that money was also entered as a receipt, the account
+ * stands in credit by it already, so the paid orders count up to that
+ * credit: the payment frees the limit once, not twice.
+ *
  * An order invoiced outside Pinegrap is left out: no invoice of it will ever
  * come here, so it would hold the limit for good. One placed before the day
  * the books start is left out once the account's opening balance is struck on
@@ -271,12 +276,23 @@ function erp_storefront_on_account($limit, $balance, $pending, $total)
  */
 function erp_storefront_on_account_pending($account_id)
 {
-    return (int) db_value("SELECT COALESCE(SUM(" . pg_order_base_sql('orders.total') . "), 0) FROM orders
+    $total = pg_order_base_sql('orders.total');
+    $orders = db_item("SELECT COALESCE(SUM(CASE WHEN orders.paid_at = 0 THEN " . $total . " ELSE 0 END), 0) AS unpaid,
+            COALESCE(SUM(CASE WHEN orders.paid_at > 0 THEN " . $total . " ELSE 0 END), 0) AS paid
+        FROM orders
         WHERE erp_on_account = 1
           AND erp_account_id = '" . (int) $account_id . "'
           AND erp_invoice_id = 0
           AND status IN ('complete', 'exported')
           AND NOT " . erp_order_outside_sql('orders') . erp_storefront_opened_sql($account_id));
+    $paid = (int) ($orders['paid'] ?? 0);
+
+    if ($paid > 0) {
+        $balance = (int) db_value("SELECT balance FROM erp_accounts WHERE id = '" . (int) $account_id . "'");
+        $paid = min($paid, max(0, -$balance));
+    }
+
+    return (int) ($orders['unpaid'] ?? 0) + $paid;
 }
 
 /**
