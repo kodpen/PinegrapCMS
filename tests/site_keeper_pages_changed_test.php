@@ -43,7 +43,9 @@ $pdo->exec("CREATE TABLE ws_ai_changes (id INTEGER PRIMARY KEY AUTOINCREMENT, as
 $pdo->exec("CREATE TABLE ws_ai_requests (id INTEGER PRIMARY KEY, assist_job_id INTEGER)");
 $pdo->exec("CREATE TABLE design_proposals (id INTEGER PRIMARY KEY, request_id INTEGER, page_id INTEGER, status TEXT, decided_by INTEGER, decided_at INTEGER)");
 function db_items($sql) { return $GLOBALS['pdo']->query($sql)->fetchAll(PDO::FETCH_ASSOC); }
+$pdo->exec("CREATE TABLE page (page_id INTEGER, page_name TEXT, page_folder INTEGER)");
 function pg_schema_has() { return true; }
+function pg_public_folder_ids() { return array(5); }
 require $pg_dir . '/includes/workspace/site_keeper_actor.php';
 require $pg_dir . '/includes/workspace/site_keeper_pages_changed.php';
 $job = function ($set = array()) use ($pdo) { $row = $set + array('flow_id' => 8, 'node_id' => 'd_a', 'actor_id' => PG_SITE_KEEPER_ID, 'trial' => 0); $pdo->prepare('INSERT INTO ws_assist_jobs (' . implode(',', array_keys($row)) . ') VALUES (?,?,?,?)')->execute(array_values($row)); return (int) $pdo->lastInsertId(); };
@@ -131,14 +133,36 @@ function test_site_keeper_pages_changed_one_mail_a_run()
 	pg_assert_same(array(), site_keeper_pages_changed_test_told(array(), false, 'at_once')['mails']);
 }
 
-function test_site_keeper_pages_changed_are_named_by_number()
+function test_site_keeper_pages_changed_are_named()
 {
-	pg_assert_same(lang('Page') . ' 12, ' . lang('Page') . ' 14', ws_keeper_pages_names(array(12, 14, 12)));
-	pg_assert_contains(lang('Page') . ' 20, …', ws_keeper_pages_names(range(1, 30)));
+	$page = lang('Page');
+	pg_assert_same('about-us, ' . $page . ' 14', ws_keeper_pages_names(array(12, 14, 12), array(12 => 'about-us')), 'by the address, by the number where there is none to say');
+	pg_assert_contains($page . ' 20, …', ws_keeper_pages_names(range(1, 30)));
 	pg_assert_same(false, strpos(ws_keeper_pages_names(range(1, 30)), ' 21'));
+	pg_assert_contains('about-us', ws_keeper_pages_subject(array(12), array(12 => 'about-us')));
 	pg_assert_contains('12', ws_keeper_pages_subject(array(12)));
 	pg_assert_contains('3', ws_keeper_pages_subject(array(12, 14, 15)));
-	pg_assert_contains('(2)', ws_keeper_pages_said(array(12, 14)));
+	pg_assert_contains('(2): about-us, ', ws_keeper_pages_said(array(12, 14), array(12 => 'about-us')));
+}
+
+// No word of the assistant and no closed page's address goes out by mail.
+function test_site_keeper_pages_changed_whose_address_is_said()
+{
+	$out = site_keeper_pages_changed_test_run(<<<'PHP'
+$pdo->exec("INSERT INTO page VALUES (1, 'about-us', 5), (2, 'staff-only', 6), (3, 'named-by-it', 5), (4, 'made-by-it', 5), (5, 'taken-back', 5), (6, 'a-persons', 5)");
+$own = $job(); $flow = $job(array('actor_id' => 9)); $address = array('fields' => '[{"name":"address","from":"a","to":"b"}]');
+$add($own, 'page', 1, array('fields' => '[{"name":"title","from":"address","to":"b"}]')); $add($own, 'page', 3, $address); $add($own, 'page_new', 4, array('action' => 'create')); $add($own, 'page', 5, array('status' => 'undone') + $address); $add($flow, 'page', 6, $address);
+$out = array(ws_keeper_pages_called(array(1, 2, 3, 4, 5, 6, 7)), ws_keeper_pages_called(array()));
+PHP
+	);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(array(1 => 'about-us', 5 => 'taken-back', 6 => 'a-persons'), array()), array_map(function ($named) {
+		return array_combine(array_map('intval', array_keys($named)), array_values($named));
+	}, $out));
 }
 
 // One Undo of a page's change takes the change back and no more; an article's

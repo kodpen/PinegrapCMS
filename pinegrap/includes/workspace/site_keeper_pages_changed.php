@@ -19,7 +19,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
-/** Pages named by number in one line. */
+/** Pages named in one line. */
 define('WS_KEEPER_PAGES_NAMED', 20);
 
 /** The kinds of change that touch a page visitors may see. */
@@ -163,41 +163,61 @@ function ws_keeper_pages_sweep($now)
 }
 
 /**
- * The pages by number, the first of them by name: "Page 12, Page 14". Pure but
- * for lang().
+ * The addresses of the pages a mail may name: those in folders open to all
+ * visitors. One the keeper made, or whose address it wrote, keeps its number,
+ * as that address is the assistant's words.
  *
  * @param int[] $pages
+ * @return string[] page id => address
+ */
+function ws_keeper_pages_called($pages)
+{
+    $ids = implode(',', array_unique(array_map('intval', $pages)));
+    $open = ($ids !== '') ? implode(',', array_map('intval', pg_public_folder_ids())) : '';
+
+    return ($open === '') ? array() : array_column((array) db_items("SELECT p.page_id, p.page_name FROM page p WHERE p.page_id IN (" . $ids . ") AND p.page_folder IN (" . $open . ")
+        AND NOT EXISTS (SELECT 1 FROM ws_ai_changes c INNER JOIN ws_assist_jobs j ON j.id = c.assist_job_id WHERE j.actor_id = '" . PG_SITE_KEEPER_ID . "' AND c.record_id = p.page_id AND c.status = 'applied'
+            AND (c.record_type = 'page_new' OR (c.record_type = 'page' AND c.fields LIKE '%\"name\":\"address\"%')))"), 'page_name', 'page_id');
+}
+
+/**
+ * The pages in one line: "about-us, Page 14". Pure but for lang().
+ *
+ * @param int[]    $pages
+ * @param string[] $called ws_keeper_pages_called()
  * @return string
  */
-function ws_keeper_pages_names($pages)
+function ws_keeper_pages_names($pages, $called = array())
 {
     $pages = array_values(array_unique(array_map('intval', $pages)));
 
-    return implode(', ', array_map(function ($page) {
-        return lang('Page') . ' ' . $page;
+    return implode(', ', array_map(function ($page) use ($called) {
+        return (string) ($called[$page] ?? (lang('Page') . ' ' . $page));
     }, array_slice($pages, 0, WS_KEEPER_PAGES_NAMED))) . ((count($pages) > WS_KEEPER_PAGES_NAMED) ? ', …' : '');
 }
 
 /**
  * The line of the summary. Pure but for lang().
  *
- * @param int[] $pages
+ * @param int[]    $pages
+ * @param string[] $called ws_keeper_pages_called()
  * @return string
  */
-function ws_keeper_pages_said($pages)
+function ws_keeper_pages_said($pages, $called = array())
 {
-    return lang(array('string' => 'Pages it changed by itself ({var:1}): {var:2}', 'vars' => array(pg_format_number(count(array_unique($pages)), 0), ws_keeper_pages_names($pages))));
+    return lang(array('string' => 'Pages it changed by itself ({var:1}): {var:2}', 'vars' => array(pg_format_number(count(array_unique($pages)), 0), ws_keeper_pages_names($pages, $called))));
 }
 
 /**
  * The subject's words. Pure but for lang().
  *
- * @param int[] $pages
+ * @param int[]    $pages
+ * @param string[] $called ws_keeper_pages_called()
  * @return string
  */
-function ws_keeper_pages_subject($pages)
+function ws_keeper_pages_subject($pages, $called = array())
 {
-    return (count($pages) === 1) ? lang(array('string' => 'Page {var:1} was changed', 'vars' => (string) (int) reset($pages)))
+    return (count($pages) === 1) ? lang(array('string' => 'Page {var:1} was changed', 'vars' => (string) ($called[(int) reset($pages)] ?? (int) reset($pages))))
         : lang(array('string' => 'Pages changed: {var:1}', 'vars' => pg_format_number(count($pages), 0)));
 }
 
@@ -205,15 +225,16 @@ function ws_keeper_pages_subject($pages)
  * The mail's part of the changed pages, one for a run. The caller has loaded
  * site_keeper_report_made.php. Pure but for lang().
  *
- * @param int[] $pages
- * @param int   $run  its job, 0 for none
+ * @param int[]    $pages
+ * @param int      $run    its job, 0 for none
+ * @param string[] $called ws_keeper_pages_called()
  * @return array[] title, lines, links
  */
-function ws_keeper_pages_parts($pages, $run)
+function ws_keeper_pages_parts($pages, $run, $called = array())
 {
     return array(array(
         'title' => lang('Pages it changed by itself'),
-        'lines' => array(ws_keeper_pages_names($pages), lang('In the panel you can take a change back or pause the duty.')),
+        'lines' => array(ws_keeper_pages_names($pages, $called), lang('In the panel you can take a change back or pause the duty.')),
         'links' => ((int) $run > 0) ? array(array('url' => ws_keeper_made_run_url($run), 'text' => lang('See this run or undo it in the panel'))) : array(),
     ));
 }
@@ -224,16 +245,21 @@ function ws_keeper_pages_parts($pages, $run)
  * @param array $figures ws_keeper_figures()
  * @param int   $from
  * @param int   $to
- * @return array the figures with "pages", the numbers, where there are any
+ * @return array the figures with "pages", the numbers, and "called", the
+ *               addresses that may be said, where there are any
  */
 function ws_keeper_pages_into($figures, $from, $to)
 {
-    foreach (ws_keeper_pages_changed(0, $from, $to) as $change) {
+    $changes = ws_keeper_pages_changed(0, $from, $to);
+    $called = ws_keeper_pages_called(array_column($changes, 'page_id'));
+
+    foreach ($changes as $change) {
         $key = (string) preg_replace('/^d_/', '', $change['node_id']);
 
         // A duty none of whose runs has ended yet.
         $figures += array($key => array('runs' => 0, 'ended' => 0, 'changes' => 0, 'waits' => 0, 'refused' => 0, 'tokens' => 0, 'reasons' => array(), 'flow_id' => $change['flow_id']));
         $figures[$key]['pages'][$change['page_id']] = $change['page_id'];
+        $figures[$key]['called'] = $called;
     }
 
     return $figures;

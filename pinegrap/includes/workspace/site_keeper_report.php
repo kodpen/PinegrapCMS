@@ -692,7 +692,7 @@ function ws_keeper_tell_now($keeper, $matter, $trial_until, $now, $only = '')
 
     if ($pages) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_pages_changed.php');
-        $changed = array('pages' => $pages, 'run' => $run);
+        $changed = array('pages' => $pages, 'run' => $run, 'called' => ws_keeper_pages_called($pages));
     }
 
     // Nobody tells of a publication or a changed page twice: a refused mail is kept.
@@ -701,7 +701,7 @@ function ws_keeper_tell_now($keeper, $matter, $trial_until, $now, $only = '')
     $done = ws_keeper_report_send($keeper, function () use ($lines, $numbers, $duty, $trial, $more, $made, $run, $changed) {
         $codes = ws_keeper_report_codes();
         $saw = $more ? array(lang('More is in the panel')) : ws_keeper_report_sentences($lines['saw'], $codes['saw'], $numbers);
-        $parts = array_merge($saw ? array(array('title' => lang('What it saw'), 'lines' => $saw)) : array(), ws_keeper_made_parts($made), $changed ? ws_keeper_pages_parts($changed['pages'], $changed['run']) : array());
+        $parts = array_merge($saw ? array(array('title' => lang('What it saw'), 'lines' => $saw)) : array(), ws_keeper_made_parts($made), $changed ? ws_keeper_pages_parts($changed['pages'], $changed['run'], $changed['called']) : array());
 
         foreach (array('did' => lang('What it did'), 'waits' => lang('What waits for you')) as $part => $name) {
             $said = ws_keeper_report_sentences($lines[$part], $codes[$part], $numbers);
@@ -720,7 +720,7 @@ function ws_keeper_tell_now($keeper, $matter, $trial_until, $now, $only = '')
         }
 
         return array(
-            lang(array('string' => '{var:1}: {var:2}', 'vars' => array(ws_keeper_report_site(), $saw ? (($more && ($duty !== '')) ? $duty : reset($saw)) : (($changed && !$made) ? ws_keeper_pages_subject($changed['pages']) : ws_keeper_made_subject($made))))),
+            lang(array('string' => '{var:1}: {var:2}', 'vars' => array(ws_keeper_report_site(), $saw ? (($more && ($duty !== '')) ? $duty : reset($saw)) : (($changed && !$made) ? ws_keeper_pages_subject($changed['pages'], $changed['called']) : ws_keeper_made_subject($made))))),
             ws_keeper_report_html($saw ? lang('The Site keeper saw something unusual') : (($changed && !$made) ? lang('The Site keeper changed the site by itself') : (in_array(false, array_column($made, 'alone'), true) ? lang('The Site keeper published something new') : lang('The Site keeper published by itself'))), $parts, $trial),
         );
     }, $only, $keep);

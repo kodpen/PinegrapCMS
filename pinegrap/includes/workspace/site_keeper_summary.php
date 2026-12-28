@@ -221,7 +221,7 @@ function ws_keeper_summary_parts($figures, $names, $month, $guesses = array(), $
 
         if (!empty($did['pages'])) {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_pages_changed.php');
-            $lines[] = ws_keeper_pages_said($did['pages']);
+            $lines[] = ws_keeper_pages_said($did['pages'], $did['called'] ?? array());
         }
 
         $average = (($did !== null) && ($did['ended'] > 0)) ? (int) round($did['tokens'] / $did['ended']) : 0;

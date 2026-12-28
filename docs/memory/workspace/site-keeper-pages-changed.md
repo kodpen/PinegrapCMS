@@ -20,7 +20,7 @@ description: A page the Site keeper changed by itself (site_keeper_pages_changed
 - A refused mail is kept on Communication > Sends.
 
 ## What does it say?
-- "Page 12, Page 14", kind and number alone, with a link to the run. No title and no word of the assistant.
+- "about-us, Page 14", with a link to the run: a page visitors may open by its address, any other by its number. A page the keeper made or whose address it wrote keeps its number too (`ws_keeper_pages_called()`): no title and no word of the assistant is mailed.
 - The summary has the line "Pages it changed by itself (2): …" under the duty. Where the summary was chosen and the duty changes pages by itself, "How I tell you" on the permission's card says so (`ws_keeper_report_said()`).
 
 ## What does taking one back do?
