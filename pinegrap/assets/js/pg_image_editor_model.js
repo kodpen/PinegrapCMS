@@ -21927,13 +21927,25 @@
         return art.grad ? over : 0;
     }
 
+    // The objects of a text whose color is one of its effects': the stops of
+    // its gradient and of its background's, its outline, echo, splice and
+    // highlight marks (one without a colour of its own is left out).
+    function lookTextColors(l) {
+        var stops = function (g) { return (g && Array.isArray(g.stops)) ? g.stops : []; };
+
+        return stops(l.grad).concat(stops(l.bgGrad), [l.outline, l.echo, l.splice], Array.isArray(l.marks) ? l.marks : []).filter(function (o) {
+            return !!o && !!hexParse(o.color);
+        });
+    }
+
     // The document's colours ranked: { color, role, area } for each hex
     // colour once, its role (ground, text, accent) the one it covers most
     // area in, largest first. The board's fill is a ground by the area the
     // ground shapes over it leave shown;
     // a filled shape over half the board a ground, a smaller one an accent
     // (an open line a tenth of its box); a text's colour text, its
-    // background an accent. Pictures and stickers keep theirs.
+    // background and the colours of its effects (lookTextColors()) accents.
+    // Pictures and stickers keep theirs.
     function lookColors(doc) {
         var size = docSize(doc), board = Math.max(1, (Number(size.w) || 0) * (Number(size.h) || 0)), seen = {}, order = [], covered = 0;
         var add = function (color, role, area) {
@@ -21964,6 +21976,7 @@
             if (l.type === 'text') {
                 add(l.color, 'text', area);
                 add(l.bg, 'accent', area);
+                lookTextColors(l).forEach(function (o) { add(o.color, 'accent', area / 10); });
             } else if (DRAW_KINDS.indexOf(l.type) >= 0) {
                 role = (lookFilled(l) && (area >= LOOK_GROUND_SHARE * board)) ? 'ground' : 'accent';
 
@@ -22090,11 +22103,51 @@
         return board;
     }
 
+    // A colour moved towards ends' darkest or lightest, whichever stands
+    // out more against the colours of others, until it keeps LOOK_CONTRAST
+    // with each; at the end itself where none does.
+    function lookReadable(color, others, ends) {
+        var least = function (c) { return Math.min.apply(null, others.map(function (o) { return lookContrast(c, o); })); };
+        var end = (least(ends[0]) >= least(ends[1])) ? ends[0] : ends[1], out = color, k;
+
+        for (k = 1; (k <= 10) && (least(out) < LOOK_CONTRAST); k++) {
+            out = hexMix(color, end, k / 10);
+        }
+
+        return out;
+    }
+
+    // A text's effects made readable once its colour is: a gradient's stops
+    // and the outline of hollow letters against ground, then the highlight
+    // behind the letters and a gradient background against the letters.
+    function lookEffects(l, ground, ends) {
+        var fill = textFill(l), inks = [l.color], bg = gradNorm(l.bgGrad);
+
+        if (ground && (fill.kind === 'grad')) {
+            l.grad.stops.forEach(function (s) { s.color = lookReadable(s.color, [ground], ends); });
+            inks = l.grad.stops.map(function (s) { return s.color; });
+        } else if (ground && (fill.kind === 'hollow') && l.outline && hexParse(l.outline.color)) {
+            l.outline.color = lookReadable(l.outline.color, [ground], ends);
+            inks = [l.outline.color];
+        }
+
+        (Array.isArray(l.marks) ? l.marks : []).forEach(function (m) {
+            if (m && (m.kind !== 'underline') && hexParse(m.color)) {
+                m.color = lookReadable(m.color, inks, ends);
+            }
+        });
+
+        if (bg && hexParse(l.bg)) {
+            l.bgGrad.stops.forEach(function (s) { s.color = lookReadable(s.color, inks, ends); });
+        }
+    }
+
     // The document with a look applied (a new document; doc is not
     // changed): its colours mapped to the palette (lookMap()), the canvas's
     // own colour to the ground where it shows through; a text that
     // falls under 4.5:1 against its ground takes the palette's darkest or
-    // lightest colour, whichever stands out more; the texts of the largest
+    // lightest colour, whichever stands out more, and its effects follow
+    // (lookEffects()); the texts of the largest
     // size take the pair's heading font, the others its body font.
     function lookApply(doc, look) {
         var out = clone(doc), map, swap, swapStops, pal, darkest, lightest, top = 0;
@@ -22145,6 +22198,8 @@
                 if (hexParse(l.bg)) {
                     l.bg = swap(l.bg);
                 }
+
+                lookTextColors(l).forEach(function (o) { o.color = swap(o.color); });
             } else if (DRAW_KINDS.indexOf(l.type) >= 0) {
                 l.color = swap(l.color);
                 swapStops(l.grad);
@@ -22164,6 +22219,7 @@
                 l.color = (lookContrast(darkest, ground) >= lookContrast(lightest, ground)) ? darkest : lightest;
             }
 
+            lookEffects(l, ground, [darkest, lightest]);
             font = ((Number(l.size) || 0) === top) ? look.head : look.body;
             l.font = 'g:' + font.family;
             l.weight = font.weight;

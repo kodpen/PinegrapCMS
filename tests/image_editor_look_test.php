@@ -223,6 +223,39 @@ function test_image_editor_look_contrast_fallback()
 	pg_assert_same('#101010', $r['kept'], 'a text that keeps 4.5:1 stays the text colour');
 }
 
+// A text's other colours follow the look too: its gradient, its outline,
+// its echo and splice, its highlight and a gradient background; and what
+// the letters are drawn in keeps 4.5:1 against what they stand on.
+function test_image_editor_look_text_effects()
+{
+	$r = image_editor_look_node('var night = M.LOOKS_READY.filter(function (l) { return l.id === "night"; })[0];' . "\n"
+		. 'var grad = function (a, b) { return { kind: "linear", angle: 0, stops: [{ at: 0, color: a }, { at: 1, color: b }] }; };' . "\n"
+		. 'var text = function (id, more) { return Object.assign({ id: id, type: "text", text: "Sale", x: 10, y: 10, w: 100, h: 30, size: 20, color: "#222222" }, more); };' . "\n"
+		. 'var old = ["#111111", "#333333", "#123123", "#321321", "#ff00ff", "#00ffff", "#ffe066", "#fffffe", "#ffc0cb"];' . "\n"
+		. 'var d = { artboard: { width: 400, height: 300, background: "#ffffff" }, layers: [' . "\n"
+		. ' text(1, { grad: grad("#111111", "#333333") }), text(2, { hollow: true, outline: { color: "#123123", width: 0.04 } }),' . "\n"
+		. ' text(3, { outline: { color: "#321321", width: 0.04 }, echo: { count: 2, dx: 0.1, dy: 0.1, color: "#ff00ff" } }), text(4, { splice: { dx: 0.1, dy: 0.1, color: "#00ffff" } }),' . "\n"
+		. ' text(5, { marks: [{ from: 0, to: 2, kind: "marker", color: "#ffe066" }] }), text(6, { bg: "#fffffe", bgGrad: grad("#fffffe", "#ffc0cb") })] };' . "\n"
+		. 'var out = M.lookApply(d, night), n = out.layers, ground = out.artboard.background, c = M.lookContrast, all = JSON.stringify(out);' . "\n"
+		. 'var low = function (list, on) { return Math.min.apply(null, list.map(function (s) { return c(s.color, on); })); };' . "\n"
+		. 'var plain = M.lookApply({ artboard: d.artboard, layers: [text(1, { grad: grad("#111111", "#333333"), hollow: false })] }, night).layers[0];' . "\n"
+		. 'console.log(JSON.stringify({ left: old.filter(function (h) { return all.indexOf(h) >= 0; }), ground: ground, grad: low(n[0].grad.stops, ground), two: n[0].grad.stops[0].color !== n[0].grad.stops[1].color,' . "\n"
+		. ' hollow: c(n[1].outline.color, ground), mark: c(n[4].color, n[4].marks[0].color), on: low(n[5].bgGrad.stops, n[5].color), own: Object.keys(plain).indexOf("outline") }));');
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_true(!isset($r['error']), isset($r['error']) ? $r['error'] : 'runs');
+	pg_assert_same(array(), $r['left'], 'no colour of a text stays behind');
+	pg_assert_true($r['grad'] >= 4.5, 'gradient letters are read on the look\'s ground: ' . $r['grad']);
+	pg_assert_true($r['two'], 'and stay a gradient');
+	pg_assert_true($r['hollow'] >= 4.5, 'a hollow text\'s outline is read on it: ' . $r['hollow']);
+	pg_assert_true($r['mark'] >= 4.5, 'letters are read on their highlight: ' . $r['mark']);
+	pg_assert_true($r['on'] >= 4.5, 'and on every colour of their gradient background: ' . $r['on']);
+	pg_assert_same(-1, $r['own'], 'a text without an outline gets none');
+}
+
 // The texts of the largest size take the heading font, the others the
 // body font.
 function test_image_editor_look_fonts()
