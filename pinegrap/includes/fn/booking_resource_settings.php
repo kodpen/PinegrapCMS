@@ -554,6 +554,71 @@ function pg_booking_resources_save($rows, $new, $places, $now)
 }
 
 /**
+ * How many of the bookings in a room or device a save leaves standing where
+ * it can no longer be used: all of them when it is switched off, else those
+ * that meet a time it was not out of use at before. Pure.
+ *
+ * @param array        $before its booking_resources row
+ * @param array        $after  enabled and exceptions of the save
+ * @param array        $rows   its bookings: start_at, end_at
+ * @param DateTimeZone $zone
+ * @return int
+ */
+function pg_booking_resource_left_in($before, $after, $rows, $zone)
+{
+    if (empty($after['enabled'])) {
+        return empty($before['enabled']) ? 0 : count($rows);
+    }
+
+    $was = pg_booking_resource_closed($before['exceptions'], $zone);
+    $closed = pg_booking_resource_closed($after['exceptions'], $zone);
+    $meets = function ($row, $ranges) {
+        foreach ($ranges as $range) {
+            if (((int) $row['start_at'] < $range[1]) && ((int) $row['end_at'] > $range[0])) {
+                return true;
+            }
+        }
+
+        return false;
+    };
+
+    return count(array_filter($rows, function ($row) use ($was, $closed, $meets) {
+        return $meets($row, $closed) && !$meets($row, $was);
+    }));
+}
+
+/**
+ * What a save that took rooms or devices out of use leaves standing, one
+ * sentence for each with bookings ahead at such a time; plain text.
+ *
+ * @param array $stored rows of booking_resources before the save
+ * @param array $rows   the rows written, as pg_booking_resources_checked()
+ * @param int   $now
+ * @return string[]
+ */
+function pg_booking_resources_left_warnings($stored, $rows, $now)
+{
+    $zone = new DateTimeZone(date_default_timezone_get());
+    $stored = array_column($stored, null, 'id');
+    $warnings = array();
+
+    foreach ($rows as $id => $row) {
+        $booked = (array) db_items("SELECT start_at, end_at FROM bookings
+            WHERE bookings.status IN ('requested', 'confirmed') AND bookings.end_at > '" . (int) $now . "' AND " . pg_booking_took_one_sql($id));
+        $count = pg_booking_resource_left_in($stored[$id], $row, $booked, $zone);
+
+        if ($count > 0) {
+            $warnings[] = lang(array(
+                'string' => 'Bookings already made in {var:1} for a time it can no longer be used: {var:2}. They still stand and the customers were told nothing: look at them in Bookings.',
+                'vars'   => array($row['name'], pg_format_number($count, 0)),
+            ));
+        }
+    }
+
+    return $warnings;
+}
+
+/**
  * Add rooms or devices of one kind beside those there are, in use and seen by
  * the customer; a name in use is numbered on.
  *

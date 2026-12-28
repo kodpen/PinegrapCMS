@@ -317,6 +317,11 @@ foreach (pg_booking_settings_time_off_warnings($booking_staff, $booking_written 
     $liveform->add_warning(h($booking_warning));
 }
 
+// Nor does a room or device taken out of use move what is booked in it.
+foreach (pg_booking_resources_left_warnings($booking_resources, $booking_resources_written ? $booking_resource_rows['rows'] : array(), $booking_now) as $booking_warning) {
+    $liveform->add_warning(h($booking_warning));
+}
+
 if (!$booking_written) {
     $liveform->add_warning(lang('Some services or staff members could not be saved. Open Bookings again to see what was kept.'));
 }
