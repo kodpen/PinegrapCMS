@@ -13,7 +13,9 @@ module: reservation_spots, order_view
 - `pg_reservation_cover_plan()` (pure) shares the places out; `pg_reservation_cover_lines()` reads the date's standing lines: placed, not cancelled orders, oldest order first.
 - A line needs what its units that no refund took ask, less what it holds. A line whose `places_taken` is NULL is left as it is: nothing is guessed into it. A cover raises `places_taken`, so a later cancel or refund of that line opens the place again.
 - The write returns false when everything went to orders: no date is called freed and nobody on the waiting list is mailed.
-- The giving order's own line may be the oldest that lacks a place (2 asked, 1 got, 1 refunded): its other unit keeps it.
+- The giving order's own line may be the oldest that lacks a place (2 asked, 1 got, 1 refunded): its other unit keeps it, and no text says so.
+- Limit: a piece that takes several places (a family ticket of 4) and got only some of them reads as complete (`pg_reservation_piece_places()`), so it is covered no further; one that got none is covered.
+- An event that grew names no order: "1 added when the event got more places".
 - A cancelled order that is restored takes what is left then, as before; short again, it is a line sold without a place and waits for the next one. The team's bell line stays.
 
 ## Where does the team read it?

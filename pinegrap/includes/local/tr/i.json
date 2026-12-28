@@ -2339,6 +2339,7 @@
     "Its order #{var:1} could not be cancelled and stays. Cancel it on its own screen.": "#{var:1} numaralı siparişi iptal edilemedi ve duruyor. Siparişi kendi ekranından iptal edin.",
     "Its order stays. Please contact us about it.": "Randevunun siparişi duruyor. Bunun için lütfen bizimle iletişime geçin.",
     "Its order was cancelled.": "Siparişi iptal edildi.",
+    "Its other event places are freed for others.": "Diğer etkinlik yerleri başkaları için boşalır.",
     "Its own agent answers": "Kendi ajanı yanıtlar",
     "Its own code would be": "Kendi kodu şu olur:",
     "Its own prices": "Kendi fiyatları",

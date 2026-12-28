@@ -64,7 +64,7 @@ function cart(array $rows)
 {
 	shop();
 	db::$con->exec('ALTER TABLE order_items ADD COLUMN added_by_offer INT DEFAULT 0');
-	db::$con->exec("INSERT INTO orders VALUES (7, 0, 'incomplete', 0)");
+	db::$con->exec("INSERT INTO orders (id, order_number, status, contact_id) VALUES (7, 0, 'incomplete', 0)");
 	db::$con->exec('INSERT INTO calendar_event_products (calendar_event_id, product_id, places) VALUES (1, 9, 1)');
 
 	foreach ($rows as $row) {

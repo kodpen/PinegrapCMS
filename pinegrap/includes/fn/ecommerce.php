@@ -19408,6 +19408,36 @@ function pg_order_event_places(array $lines, $on, $calendars = true)
 }
 
 /**
+ * An order's event lines as pg_order_event_places() reads them, with what
+ * each got (places_taken) and the places a piece of its kind takes.
+ *
+ * @param int $order_id
+ * @return array
+ */
+function pg_order_event_places_lines($order_id)
+{
+    $lines = db_items(
+        "SELECT
+            order_items.id AS order_item_id,
+            order_items.calendar_event_id,
+            order_items.product_id,
+            order_items.recurrence_number,
+            order_items.quantity,
+            " . pg_order_places_taken_column() . ",
+            calendar_events.reservations,
+            calendar_events.limit_reservations,
+            calendar_events.recurrence,
+            calendar_events.separate_reservations
+        FROM order_items
+        INNER JOIN calendar_events ON calendar_events.id = order_items.calendar_event_id
+        WHERE (order_items.order_id = '" . (int) $order_id . "') AND (order_items.calendar_event_id > 0)" . pg_order_item_active_sql());
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
+
+    return pg_reservation_lines_with_places((array) $lines);
+}
+
+/**
  * Moves the places of an order's reservation lines (pg_order_event_places()).
  *
  * @param int        $order_id
@@ -19426,28 +19456,12 @@ function pg_order_event_places_move($order_id, $direction, $tickets_back = null)
         return array();
     }
 
-    $lines = db_items(
-        "SELECT
-            order_items.id AS order_item_id,
-            order_items.calendar_event_id,
-            order_items.product_id,
-            order_items.recurrence_number,
-            order_items.quantity,
-            " . pg_order_places_taken_column() . ",
-            calendar_events.reservations,
-            calendar_events.limit_reservations,
-            calendar_events.recurrence,
-            calendar_events.separate_reservations
-        FROM order_items
-        INNER JOIN calendar_events ON calendar_events.id = order_items.calendar_event_id
-        WHERE (order_items.order_id = '" . $order_id . "') AND (order_items.calendar_event_id > 0)" . pg_order_item_active_sql());
-
     // Places a refunded return took gave themselves back with the refund
     // (pg_event_tickets_return_places()): only the rest moves here, and a
     // cancel gives back no more than the lines got.
     $refunded = pg_event_tickets_refunded_units($order_id);
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
-    $lines = pg_reservation_lines_with_places((array) $lines);
+    $lines = pg_order_event_places_lines($order_id);
     $asked = $lines;
     $lines = ($direction === 'give')
         ? pg_reservation_lines_to_open((array) $lines, $refunded)
@@ -19462,7 +19476,7 @@ function pg_order_event_places_move($order_id, $direction, $tickets_back = null)
         $moved = pg_event_kind_dates_freed($asked);
 
         foreach (pg_order_event_places($lines, $on) as $place) {
-            if (pg_reservation_spots_write($place[0], $place[1], 'give', $place[2]) && !in_array(array($place[0], $place[1]), $moved, true)) {
+            if (pg_reservation_spots_write($place[0], $place[1], 'give', $place[2], 0, $had, pg_reservation_giving_line($lines, $place)) && !in_array(array($place[0], $place[1]), $moved, true)) {
                 $moved[] = array($place[0], $place[1]);
             }
         }
