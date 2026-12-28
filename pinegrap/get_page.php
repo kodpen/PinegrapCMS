@@ -664,7 +664,9 @@ if (isset($_GET['pdf']) && $_GET['pdf'] == 'true')
 	// The PDF maker reads the page from its standard input, so links get whole addresses and the head a base tag.
 	// http:// and not URL_SCHEME: with https:// the PDF maker did not load the page's stylesheets.
 	$content = pg_page_links_whole($content, 'http://' . HOSTNAME, PATH);
-	$content = preg_replace('/(<\s*img\s+[^>]*src\s*=\s*["\'])(' . escape_regex(OUTPUT_PATH) . ')(files\/)*(.*?["\'].*?>)/is', '$1' . pg_regex_replacement('file://' . FILE_DIRECTORY_PATH . '/') . '$4', $content);
+	// A picture of Files its reader may open is read from the disk; the PDF maker has no session to ask for it with.
+	require_once (PG_FUNCTIONS_DIR . '/includes/fn/page_pdf_pictures.php');
+	$content = pg_page_pdf_pictures($content, PATH, FILE_DIRECTORY_PATH);
 	$descriptor = array(
 		0 => array(
 			'pipe',
