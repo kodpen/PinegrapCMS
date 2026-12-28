@@ -3893,7 +3893,7 @@ function ws_handle_action($action, $request)
             }
 
             $result = ($action === 'ws_poll_vote')
-                ? ws_poll_vote($viewer, $poll, (array) ($request['option_ids'] ?? array()), $request['other_text'] ?? '')
+                ? ws_poll_vote($viewer, $poll, (array) ($request['option_ids'] ?? array()), $request['other_text'] ?? '', 0, isset($request['words_mark']) ? (string) $request['words_mark'] : null)
                 : ws_poll_close($viewer, $poll);
 
             if (!$result['ok']) {

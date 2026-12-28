@@ -17884,6 +17884,7 @@
                 self.briefing = data.briefing || null;
                 self.openItems = data.open_items || [];
                 self.takeQuestions(data.question_stack || null);
+                self.questionsOpened();
                 self.doorAsks = data.door_asks || null;
 
                 // Opening a channel reads it and its notifications; the sidebar
@@ -26013,7 +26014,7 @@
 
             function answer(ids, words) {
                 busy(true);
-                api('ws_poll_vote', { poll_id: poll.id, option_ids: ids, other_text: words || '' }).then(function (data) {
+                api('ws_poll_vote', { poll_id: poll.id, option_ids: ids, other_text: words || '', words_mark: poll.words_mark }).then(function (data) {
                     self.replaceMessage(data.message);
                     (self.isThread ? self.main : self).questionLeaves(poll.id);
                     self.sync(true);
@@ -26137,7 +26138,7 @@
             self.noteQuestions(null);
             self.drawQuestions();
 
-            api('ws_poll_vote', { poll_id: item.poll_id, option_ids: ids, other_text: words || '' }).then(function (data) {
+            api('ws_poll_vote', { poll_id: item.poll_id, option_ids: ids, other_text: words || '', words_mark: item.message.poll.words_mark }).then(function (data) {
                 delete questionsBusy[item.poll_id];
 
                 [self, self.threadView].forEach(function (view) {

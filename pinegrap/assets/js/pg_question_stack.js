@@ -521,7 +521,7 @@ window.pgQuestionStack = function (kit) {
         // so Tab meets it before the box.
         questionHolder: function () {
             var self = this;
-            var stack = { host: el('div', 'ws-qs-host'), pane: self.pane, root: null, sheet: null, line: null, signature: '', drawn: null, wide: self.questionsWide(), low: false, held: false, room: 0, scrolledAt: 0, quietUntil: 0 };
+            var stack = { host: el('div', 'ws-qs-host'), pane: self.pane, root: null, sheet: null, line: null, signature: '', drawn: null, wide: self.questionsWide(), low: false, held: false, room: 0, scrolledAt: 0, quietUntil: 0, asks: '' };
 
             self.stack = stack;
 
@@ -935,6 +935,24 @@ window.pgQuestionStack = function (kit) {
             self.drawQuestionsQuietly((held.front && (next.front !== held.front)) ? 'moved' : '');
         },
 
+        // The channel opens again: a question whose answer was begun here and
+        // that no longer waits left while the reader was elsewhere.
+        questionsOpened: function () {
+            var self = this;
+
+            if (!self.questions || (self.questions.total > self.questions.items.length)) {
+                return;
+            }
+
+            Object.keys(questionDrafts).forEach(function (id) {
+                var draft = questionDrafts[id];
+
+                if ((draft.channelId === self.channel.id) && self.questions.items.every(function (item) { return item.poll_id !== draft.item.poll_id; })) {
+                    self.questionDropped(draft.item, false);
+                }
+            });
+        },
+
         // A question left without an answer from here. Words half written in
         // it are not thrown away: they stand in the stack's line until the
         // reader takes them or closes it.
@@ -967,11 +985,23 @@ window.pgQuestionStack = function (kit) {
             this.noteQuestions({ pollId: item.poll_id, text: text, words: words });
         },
 
-        noteQuestions: function (note) {
-            this.questionNotes = this.questionNotes || {};
-            this.questionNotes[this.channel.id] = note;
+        // The one line of the channel's stack. The words it holds stay in it,
+        // one question's after the other's, whatever is said next: only the
+        // reader takes them away (closed).
+        noteQuestions: function (note, closed) {
+            var notes = this.questionNotes = this.questionNotes || {};
+            var held = notes[this.channel.id];
 
-            if (note) {
+            if (held && held.words && !closed) {
+                note = note
+                    ? { pollId: note.pollId, text: note.text, words: held.words + (note.words ? '\n' + note.words : ''), about: note.words ? '' : (held.about || held.text) }
+                    : { pollId: held.pollId, text: held.about || held.text, words: held.words };
+                closed = note.text === held.text;
+            }
+
+            notes[this.channel.id] = note;
+
+            if (note && !closed) {
                 this.sayQuestions(note.text);
             }
         },
@@ -1019,6 +1049,16 @@ window.pgQuestionStack = function (kit) {
         // A question's words on one line, for a screen reader.
         questionWords: function (item) {
             return this.plain(item.message.html) || t('poll_question');
+        },
+
+        // Does the open card now ask something the reader has not had before
+        // them: another question, or the same one in other words?
+        questionIsNew: function (item) {
+            var asks = item ? item.poll_id + ':' + item.message.poll.words_mark : '';
+            var fresh = (asks !== '') && (asks !== this.stack.asks);
+
+            this.stack.asks = asks;
+            return fresh;
         },
 
         // The stack as things stand now: one line while folded, else the card
@@ -1116,6 +1156,8 @@ window.pgQuestionStack = function (kit) {
                 }
             }
 
+            var fresh = self.questionIsNew(folded ? null : item);
+
             if (stack.signature !== signature) {
                 var active = held ? document.activeElement : null;
                 var key = active ? active.getAttribute('data-ws-qs') : '';
@@ -1156,10 +1198,14 @@ window.pgQuestionStack = function (kit) {
 
             self.placeQuestions(next.at, total);
 
-            // The next card comes under the pointer that answered the last
-            // one: the second press of a double click is not its answer.
-            if (motion) {
+            // A card comes under a pointer meant for something else: the next
+            // one after an answer (the second press of a double click is not
+            // its answer), a new one, or this one in other words.
+            if (fresh || motion) {
                 stack.quietUntil = Date.now() + 400;
+            }
+
+            if (motion) {
                 playMotion(stack.root.querySelector('.ws-qs-card, .ws-qs-fold'), 'ws-qs-in');
 
                 if (motion === 'answered') {
@@ -1240,7 +1286,7 @@ window.pgQuestionStack = function (kit) {
 
                 take.setAttribute('data-ws-qs', 'take');
                 take.addEventListener('click', function () {
-                    self.noteQuestions(null);
+                    self.noteQuestions(null, true);
                     self.closeQuestionSheet(function () {
                         self.insertText(note.words);
                         self.drawQuestions();
@@ -1251,7 +1297,7 @@ window.pgQuestionStack = function (kit) {
 
             close.setAttribute('data-ws-qs', 'close');
             close.addEventListener('click', function () {
-                self.noteQuestions(null);
+                self.noteQuestions(null, true);
                 self.drawQuestions();
             });
             node.appendChild(close);
@@ -1363,9 +1409,13 @@ window.pgQuestionStack = function (kit) {
             }
 
             function keep(ticked) {
+                draft.channelId = self.channel.id;
+                draft.item = item;
                 questionDrafts[poll.id] = draft;
 
-                if ((self.questionNotes || {})[self.channel.id] && (self.questionNotes[self.channel.id].pollId === poll.id)) {
+                var said = (self.questionNotes || {})[self.channel.id];
+
+                if (said && (said.pollId === poll.id) && !said.words) {
                     var line = card.querySelector('.ws-qs-note');
 
                     // Said about the last try; the card itself stays as it is.

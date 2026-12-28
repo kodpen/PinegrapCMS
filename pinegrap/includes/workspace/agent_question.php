@@ -351,6 +351,47 @@ function ws_agent_question_answer_check($viewer, $poll)
 }
 
 /**
+ * The mark of an agent question's words: its text, whether it takes several
+ * answers, and each option's label and description. The box and the stack send
+ * back the one they were drawn with (words_mark). Pure.
+ *
+ * @param array   $poll    ws_polls row with the message's body
+ * @param array[] $options ws_poll_options rows
+ * @return string
+ */
+function ws_agent_question_words_mark($poll, $options)
+{
+    $rows = array();
+
+    foreach ((array) $options as $option) {
+        $rows[(int) $option['id']] = array((string) $option['label'], (string) ($option['description'] ?? ''));
+    }
+
+    ksort($rows);
+
+    return md5(serialize(array(trim((string) ($poll['body'] ?? '')), (int) ($poll['multiple'] ?? 0), $rows)));
+}
+
+/**
+ * Why an answer given to a card drawn earlier is not taken: the agent changed
+ * the question or its options since, and an option keeps its id under other
+ * words. '' when the reader saw what stands now, and for a caller that does
+ * not say what it saw. Pure.
+ *
+ * @param string|null $seen the mark the card was drawn with
+ * @param string      $now  ws_agent_question_words_mark() of the rows now
+ * @return string
+ */
+function ws_agent_question_seen_refusal($seen, $now)
+{
+    if (((string) $seen === '') || ((string) $seen === (string) $now)) {
+        return '';
+    }
+
+    return lang('The question was changed meanwhile. Read it again before you answer.');
+}
+
+/**
  * Settles the agent question: closed by its first answer, before the votes
  * are written, so two answers arriving together do not both settle it.
  *
