@@ -560,6 +560,22 @@ function test_page_trouble_script_counts_a_form_its_script_refused()
 	pg_assert_same(array(null), page_trouble_test_run(page_trouble_test_form() . str_replace(array('WRONG', 'HELD'), array('true', 'false'), $send)), 'the browser sends it');
 }
 
+// Arrows are clicked fast to get somewhere, not because they fail.
+function test_page_trouble_script_counts_no_arrow_as_rage()
+{
+	foreach (array('"data-pg-scroll": "next"', '"data-pg-qty-action": "inc"', '"data-slide": "next"', '"data-vc-arrow": "next"', '"class": "slick-arrow"') as $attribute) {
+		$out = page_trouble_test_run('var arrow = real("BUTTON", { type: "button", ' . $attribute . ' }, place, "Next"); tap(arrow); tap(arrow); tap(arrow); out = stuck();');
+
+		if ($out === null) {
+			return;
+		}
+
+		pg_assert_same('nothing', $out, $attribute);
+	}
+
+	pg_assert_same('nothing', page_trouble_test_run('var viewer = real("DIV", { "class": "pgl-overlay pgl-open", role: "dialog" }, null), zoom = real("BUTTON", { type: "button" }, viewer, "Zoom in"); tap(zoom); tap(zoom); tap(zoom); out = stuck();'), 'the picture viewer');
+}
+
 // The script and the server hold the same lines: what one sends the other reads.
 function test_page_trouble_server_reads_what_the_script_sends()
 {

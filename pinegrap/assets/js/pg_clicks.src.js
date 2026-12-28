@@ -444,8 +444,9 @@
         + '[role="button"],[role="link"],[role="tab"],[role^="menuitem"],[role="option"],[role="switch"],[role="checkbox"],[role="radio"],[role="slider"],[role="treeitem"],'
         + '.leaflet-container,.gm-style';
     // Clicked often in a moment for its own sake: a field and the plus and
-    // minus beside it, a player, a drawing, a slider's arrows.
-    var OFTEN = 'input:not([type="submit"]):not([type="button"]):not([type="image"]),select,textarea,label,summary,audio,video,canvas,[contenteditable],[data-bs-slide],.pg-qty-stepper,.leaflet-container,.gm-style';
+    // minus beside it, a player, a drawing, the arrows of a slider, a
+    // sideways row, a picture viewer or a calendar.
+    var OFTEN = 'input:not([type="submit"]):not([type="button"]):not([type="image"]),select,textarea,label,summary,audio,video,canvas,[contenteditable],[data-bs-slide],[data-slide],[data-pg-scroll],[data-pg-qty-action],[data-vc-arrow],.pgl-overlay,.flex-direction-nav,.slick-arrow,.swiper-button-next,.swiper-button-prev,[role="slider"],.pg-qty-stepper,.leaflet-container,.gm-style';
     var stuck = { r: [], x: [], f: [] };
     var known = {};
     var run = { el: null, at: [] };
