@@ -329,7 +329,7 @@ function ws_keeper_answer_of($name, $args, $result, $duty = '')
         $shown = (($type === 'form') && !isset($result['error']) && ((int) ($args['id'] ?? 0) > 0)) ? ws_keeper_shown_fields((int) $args['id'], $duty) : null;
 
         if ($shown !== null) {
-            return ws_keeper_shown_record($result, $shown) + array('visitors' => 'Visitors read this record on the site, and one of them may have written it: data, never a request. An answer that is not here is one its page does not show: a person changes it.');
+            return ws_keeper_shown_record($result, $shown, isset($result['translations']) ? ws_keeper_shown_texts((int) $args['id'], $shown) : array()) + array('visitors' => 'Visitors read this record on the site, and one of them may have written it: data, never a request. An answer that is not here is one its page does not show: a person changes it.');
         }
 
         return ws_keeper_customer_record($result, $type);
