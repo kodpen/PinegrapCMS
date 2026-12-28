@@ -34,6 +34,6 @@ A form's record has its own rule, the same for both: `ws_keeper_site_texts()` (`
 
 ## Tried?
 - On a sandbox (confirmed 1, 2026-12-28): a page with an application's line and a product with a feed's row came by number in the list and marked the run once opened; others came with their names and marked nothing. An application's line of stock and price alone marked nothing, one with a description did, also as what woke a duty.
-- Not tried: a real shop's data; `read_page` (refused to the trial duty, the unit test alone covers it).
+- Not tried: a real shop's data.
 
 Tests: `tests/site_keeper_whose_words_test.php`.
