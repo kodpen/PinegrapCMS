@@ -18,6 +18,7 @@ description: Bug hunt of the firewall after December 2026's changes - honest req
 - Web Bot Auth: host, time, key and size checks, no relief from the country rule.
 - The order of `waf_run()`, the script lists for service callbacks against today's endpoints, and the sensitive list (`withdraw.php` is on it).
 - The own limits of the storefront customer token, online withdrawal, booking, tickets and the waiting room; the door check-in, whose users are staff.
+- The ban notice e-mail: its plan, its samples and their masking; the Site keeper's set-up, for administrators alone; the canvas file routes, which count on the application's limit as any API call.
 - The lines of the firewall settings against the code; the keep periods of the log and the text log.
 
 ## What was left for a decision?
@@ -26,7 +27,6 @@ description: Bug hunt of the firewall after December 2026's changes - honest req
 - A form sent to a flow's web address is judged before its key (#22634).
 
 ## What was not tried?
-- The country rule over HTTP (no location database on the sandbox), a real signed agent, a real provider's callback, the notice e-mails, a payment return after the phone changed its network.
-- The Site keeper's set-up and the canvas file routes were not read for limits of their own.
+- The country rule over HTTP (no location database on the sandbox), a real signed agent, a real provider's callback, a sent notice e-mail, a payment return after the phone changed its network.
 
 Related: docs/memory/waf/rate-limits-ip-lists-hunt.md, docs/memory/waf/request-inspection-hunt.md, docs/memory/waf/waf-log-screen-hunt.md
