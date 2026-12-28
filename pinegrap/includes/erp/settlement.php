@@ -52,6 +52,20 @@ function erp_invoice_status_labels()
 }
 
 /**
+ * The Direction cell of the invoice list: a return says so beside its
+ * direction, on the screen and in the list's Excel file. Its total is written
+ * without a sign, as the document has it, so the word tells it from a sale.
+ *
+ * @param string $direction  the direction in words
+ * @param string $doc_type   erp_invoices.doc_type
+ * @return string HTML
+ */
+function erp_invoice_direction_html($direction, $doc_type)
+{
+    return h($direction) . (((string) $doc_type === 'return') ? ' ' . pg_pill(lang('Return'), 'warning') : '');
+}
+
+/**
  * One invoice status in words; an unknown code is returned as it is.
  *
  * @param string $status
