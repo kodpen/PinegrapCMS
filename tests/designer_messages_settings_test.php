@@ -98,8 +98,7 @@ function test_designer_messages_settings_editor_twin()
 	pg_assert_contains("looks: ['', 'accent', 'solid', 'compact']", $entry);
 	pg_assert_contains("defaultProps: { cssClass: '', alertLook: '', dismissButton: false }", $entry);
 	pg_assert_contains("' border-0 border-start border-4 border-' + colour", $entry);
-	pg_assert_contains("'<!--pg-messages-placeholder:' + look + ':' + (p.dismissButton ? '1' : '0') + '-->", $entry);
-	pg_assert_contains("return pad + '<!--pg-messages-placeholder-->\\n';", $entry, 'no setting: the old placeholder');
+	pg_assert_contains("'<!--pg-messages-placeholder' + set + '-->\\n'", $entry);
 }
 
 // One liveform index's boxes (pg_messages_form_alerts()): errors first, then
@@ -186,4 +185,148 @@ function test_designer_messages_settings_no_strip_under_the_last_line()
 
 	$js = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_contains("'<p class=\"error mb-0\">' + esc(_sdT('Sample error", $js, 'the canvas draws the same box');
+}
+
+// A page body holding one Messages node with these props, as the save writes it.
+function designer_messages_settings_test_body($props)
+{
+	$node = array('type' => 'content', 'props' => array('contentType' => 'messages') + $props, 'children' => array());
+	return generate_style_code_from_tree(array('type' => 'root', 'props' => array(), 'children' => array($node)), 'x');
+}
+
+// The placeholder of such a body, '' when it has none.
+function designer_messages_settings_test_marker($props)
+{
+	return preg_match('/<!--pg-messages-placeholder.*?-->/', designer_messages_settings_test_body($props), $m) ? $m[0] : '';
+}
+
+// The saved body of a page holds the placeholder, never the messages pending
+// in the session of whoever saves the design, and leaves those where they are.
+function test_designer_messages_settings_page_body_keeps_a_placeholder()
+{
+	$saved = isset($_SESSION) ? $_SESSION : null;
+	$session = array('software' => array('liveforms' => array('panel_form' => array(0 => array('notices' => array('Only for the editor'))))));
+	$_SESSION = $session;
+	$plain = designer_messages_settings_test_body(array());
+	$left = $_SESSION;
+	if ($saved === null) {
+		unset($_SESSION);
+	} else {
+		$_SESSION = $saved;
+	}
+	pg_assert_same(false, strpos($plain, 'Only for the editor'), 'the editor\'s own notice is not stored in the page');
+	pg_assert_same($session, $left, 'the pending messages stay for the screen they belong to');
+	pg_assert_contains('<!--pg-messages-placeholder-->', $plain, 'no setting: the first form');
+	pg_assert_same('<!--pg-messages-placeholder:accent:1-->', designer_messages_settings_test_marker(array('alertLook' => 'accent', 'dismissButton' => true)), 'a setting without class or style: the second form');
+	pg_assert_same('<!--pg-messages-placeholder-->', designer_messages_settings_test_marker(array('cssClass' => '', 'inlineStyle' => '', '_attrs' => array())));
+}
+
+// A class and a style go through the placeholder into every box.
+function test_designer_messages_settings_page_body_carries_class_and_style()
+{
+	$marker = designer_messages_settings_test_marker(array('cssClass' => 'mb-5', 'alertLook' => 'solid',
+		'inlineStyle' => 'color:#123456', 'maxWidth' => '300', '_attrs' => array(array('name' => 'style', 'value' => 'content:"-->"'))));
+	pg_assert_same(1, preg_match('/^' . pg_messages_marker_pattern() . '$/', $marker), 'the placeholder is one the page reads: ' . $marker);
+	$set = pg_messages_marker_settings($marker);
+	pg_assert_same('mb-5', $set['class']);
+	pg_assert_same('color:#123456;max-width:300px;content:"-->"', $set['style']);
+	$boxes = pg_messages_form_alerts(array('email' => array('error' => true, 'error_message' => 'x'), 'notices' => array('y')), $set, $set['class']);
+	pg_assert_same(2, count($boxes));
+	foreach ($boxes as $box) {
+		pg_assert_contains(' text-bg-', $box);
+		pg_assert_contains(' mb-5" style="--bs-link-color-rgb:255,255,255;--bs-link-hover-color-rgb:255,255,255;color:#123456;max-width:300px;content:&quot;--&gt;&quot;" role="alert">', $box, 'one style attribute, escaped');
+	}
+}
+
+// The placeholder stands in HTML that people edit: what it carries is printed
+// escaped, and one that cannot be read is the plain alert.
+function test_designer_messages_settings_marker_is_untrusted()
+{
+	$with = function ($data) {
+		return '<!--pg-messages-placeholder::0:' . base64_encode(is_string($data) ? $data : json_encode($data)) . '-->';
+	};
+	$set = pg_messages_marker_settings($with(array('class' => '"><script>x</script><?php y ?>', 'style' => 'a:b" onclick="z"><cregion>c</cregion><!--pg-custom-php:eA==-->')));
+	$html = pg_messages_alert_html('notice', '', $set, $set['class']);
+	pg_assert_same(false, strpos($html, '<script'), 'no tag from the class');
+	pg_assert_same(false, strpos($html, '<?'), 'no PHP open tag');
+	pg_assert_same(false, strpos($html, '<cregion'), 'no region tag');
+	pg_assert_same(false, strpos($html, '<!--pg-'), 'no marker');
+	pg_assert_same(false, strpos($html, '" onclick="'), 'no attribute of its own');
+	$plain = array('look' => '', 'dismiss' => false);
+	pg_assert_same($plain, pg_messages_marker_settings($with('not json')));
+	pg_assert_same($plain, pg_messages_marker_settings($with('"text"')));
+	pg_assert_same($plain, pg_messages_marker_settings($with(array('class' => array('x'), 'style' => 5))));
+	pg_assert_same($plain, pg_messages_marker_settings('<!--pg-messages-placeholder::0:=-->'));
+	pg_assert_same($plain, pg_messages_marker_settings('<!--pg-messages-placeholder::0:%%-->'));
+	pg_assert_same(0, preg_match('/' . pg_messages_marker_pattern() . '/', '<!--pg-messages-placeholder::0:"x-->'), 'only base64 is part of the placeholder');
+}
+
+// Inside a widget the node's style reaches the box as well, as on the canvas.
+function test_designer_messages_settings_widget_node_style()
+{
+	$saved = isset($_SESSION) ? $_SESSION : null;
+	$_SESSION = array('software' => array('liveforms' => array('login' => array(0 => array('notices' => array('Hello'))))));
+	$html = _render_tree_node(array('type' => 'content', 'props' => array('contentType' => 'messages', 'formName' => 'login',
+		'cssClass' => 'mb-5', 'inlineStyle' => 'color:red;'), 'children' => array()), 0);
+	if ($saved === null) {
+		unset($_SESSION);
+	} else {
+		$_SESSION = $saved;
+	}
+	pg_assert_contains(' show mb-5" style="color:red" role="alert">', $html);
+}
+
+// The page fills the placeholder with the class it carries, and holds the
+// messages back where nobody reads them.
+function test_designer_messages_settings_page_reader()
+{
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_page_content.php');
+	pg_assert_contains("pg_messages_form_alerts(\$lf_data, \$pg_messages_set, isset(\$pg_messages_set['class']) ? \$pg_messages_set['class'] : '')", $source);
+	pg_assert_same(3, substr_count($source, 'pg_messages_marker_pattern()'), 'one pattern finds, fills and removes');
+	$at = strpos($source, 'Messages placeholder expansion');
+	pg_assert_contains('!pg_sw_messages_held_back()', substr($source, $at, 1500), 'not in the Preview or the SEO pass');
+	pg_assert_contains('UPDATE_SEARCH_INDEX', substr($source, $at, 1500), 'not in the search index');
+}
+
+// The editor's HTML holds the placeholder the server writes, byte for byte.
+function test_designer_messages_settings_marker_twin()
+{
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+	if ($code !== 0) {
+		return;
+	}
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$script = "function _sdT(s) { return s; }\n";
+	foreach (array('_sdUniqueClasses', 'getNodeExtraClasses', 'getNodeExtraStyle', '_sdSizingValue', '_sdCssLen', '_sdRatioCss', '_sdNodeStyle', '_sdFontFamilyCss', '_sdUserAttrValue') as $name) {
+		$at = strpos($js, '    function ' . $name . '(');
+		if (!pg_assert_true($at !== false, 'the designer has ' . $name . '()')) {
+			return;
+		}
+		$script .= substr($js, $at, strpos($js, "\n    }\n", $at) + 7 - $at);
+	}
+	$at = strpos($js, "        messages: {\n");
+	$script .= 'var CONTENT = {' . substr($js, $at, strpos($js, "        breadcrumb: {\n", $at) - $at) . "};\n";
+
+	$cases = array(
+		array(),
+		array('dismissButton' => true),
+		array('alertLook' => 'solid'),
+		array('cssClass' => 'mb-5'),
+		array('inlineStyle' => 'color:red; '),
+		array('cssClass' => 'a "b" <c> --> /é ğ', 'inlineStyle' => 'background:url("/x.png")', 'fontFamily' => 'IBM Plex Mono', 'alertLook' => 'accent'),
+		array('cssClass' => 'mb-5 focus-ring', 'focusRing' => true, 'width' => '50%', 'maxWidth' => '300', '_attrs' => array(array('name' => 'style', 'value' => ' color:blue;'))),
+	);
+	$script .= 'console.log(JSON.stringify(' . json_encode($cases) . '.map(function (p) { return CONTENT.messages.toHTML(Array.isArray(p) ? {} : p, ""); })));';
+	$file = tempnam(sys_get_temp_dir(), 'pgmessages');
+	file_put_contents($file, $script);
+	$out = array();
+	exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	unlink($file);
+	pg_assert_same(0, $code, implode("\n", array_slice($out, 0, 8)));
+	$drawn = json_decode(implode("\n", $out), true);
+	foreach ($cases as $i => $props) {
+		pg_assert_same(designer_messages_settings_test_marker($props) . "\n", isset($drawn[$i]) ? $drawn[$i] : null, 'case ' . $i);
+	}
 }

@@ -1130,7 +1130,9 @@ function pg_subscription_renewal_io()
  *
  * @param array $row the subscriptions row
  * @return array|null order, item, vat (pg_subscription_vat_state(), or
- *                    pg_subscription_exemption_state() for one sold tax-exempt)
+ *                    pg_subscription_exemption_state() for one sold tax-exempt),
+ *                    delivery (pg_subscription_address(), the place today's
+ *                    tax stands for)
  */
 function pg_subscription_renewal_first_order($row)
 {
@@ -1176,7 +1178,9 @@ function pg_subscription_renewal_first_order($row)
             pg_subscription_vat_charged_ended($row['amount'], pg_subscription_price_notices((int) $row['id']), date('Y-m-d')) ? 'taxed_rate' : 'free_rate'];
     }
 
-    return array('order' => $order, 'item' => $item, 'vat' => $vat);
+    // Read with the tax: the parcel goes there whatever happens to the address
+    // book entry while the payment service is asked.
+    return array('order' => $order, 'item' => $item, 'vat' => $vat, 'delivery' => pg_subscription_address((int) $row['id']));
 }
 
 /**
@@ -1542,7 +1546,7 @@ function pg_subscription_renewal_order_write($row, $first, $answer, $now)
     $order_id = (int) mysqli_insert_id(db::$con);
     $ship_to_id = 0;
     $answered = $item;
-    $recipient = pg_subscription_address_write_recipient((int) $row['id'], $order_id, (int) $item['product_id']);
+    $recipient = pg_subscription_address_write_recipient((int) $row['id'], $order_id, (int) $item['product_id'], $first['delivery'] ?? null);
 
     if ($recipient !== null) {
         $ship_to_id = $recipient['ship_to_id'];
@@ -2581,6 +2585,12 @@ function pg_subscription_webhook_event($event, $status_before, $status_after)
 
         case 'status_cancelled':
             return 'subscription.cancelled';
+
+        case 'skipped':
+            return 'subscription.skipped';
+
+        case 'skip_taken_back':
+            return 'subscription.skip_taken_back';
     }
 
     return '';
@@ -2660,9 +2670,10 @@ function pg_subscription_price_pending_fields($row)
  * @param string $status_before
  * @param string $status_after
  * @param int    $order_id
+ * @param array  $beside       fields of this event alone (a skip's skipped_date)
  * @return bool true when an event was handed over
  */
-function pg_subscription_announce($id, $event, $status_before, $status_after, $order_id = 0)
+function pg_subscription_announce($id, $event, $status_before, $status_after, $order_id = 0, $beside = array())
 {
     $name = pg_subscription_webhook_event($event, $status_before, $status_after);
 
@@ -2685,7 +2696,7 @@ function pg_subscription_announce($id, $event, $status_before, $status_after, $o
         $row['order_number'] = ((int) $order_id > 0) ? (string) db_value("SELECT order_number FROM orders WHERE id = '" . e((int) $order_id) . "'") : '';
         $row['price_pending'] = pg_subscription_price_pending($row);
 
-        pg_announce($name, pg_subscription_webhook_data($row, (int) $row['contact_id'], $event, $status_before, $order_id));
+        pg_announce($name, pg_subscription_webhook_data($row, (int) $row['contact_id'], $event, $status_before, $order_id) + (array) $beside);
     } catch (\Throwable $exception) {
         log_activity(pg_log_lang(array(
             'string' => 'The webhook of subscription {var:1} could not be prepared: {var:2}',

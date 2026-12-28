@@ -266,3 +266,17 @@ function test_assistant_task_cards_one_card()
 		pg_assert_contains('ws_ai_task_piece_refusal(', pg_test_function_source($function), $function . ' asks the right again');
 	}
 }
+
+// A document stands on its card alone: the next request on the task or in
+// the note is given its words.
+function test_assistant_task_cards_earlier_documents()
+{
+	$told = ws_ai_documents_told(array(array('title' => 'New', 'text' => str_repeat('ğ', 900)), array('title' => 'Old', 'text' => str_repeat('b', 900)), array('title' => 'Oldest', 'text' => 'c')), 800);
+	pg_assert_same(array('New', 'Old'), array_column($told, 'title'));
+	pg_assert_same(array(800, 400), array_map('mb_strlen', array_column($told, 'text')));
+	pg_assert_same(array(true, true), array_column($told, 'cut'));
+	pg_assert_same(array(array('title' => 'A', 'text' => 'b', 'cut' => false)), ws_ai_documents_told(array(array('title' => 'A', 'text' => 'b')), 4000));
+
+	pg_assert_contains("'documents' => ws_ai_earlier_documents(\$row)", pg_test_function_source('ws_ai_briefing'));
+	pg_assert_contains('ws_ai_earlier_documents($row)', pg_test_function_source('ws_ai_note_drawn_parts'));
+}

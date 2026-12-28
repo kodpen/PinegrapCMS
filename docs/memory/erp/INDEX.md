@@ -9,6 +9,7 @@
 - car-dealer-hunt.md: Bug hunt of a car dealer's month (2026-12-25, #20434): stock, test drives, trade-in, finance, a deal with a part payment, a car bought in euro, a return; what was fixed, read clean, left [decision: decisions-made-product-351.md]
 - erp-account-blank-currency.md: An ERP account whose currency column is empty is kept in the base currency; which doors could write one, why no money could be posted to it, the one function that reads it
 - erp-account-contact-address.md: An ERP account whose e-mail address is not its linked contact's: the notice with Use this address, the Accounts filter, the overdue digest, the API's contact_email [decision: here]
+- erp-account-contact-gone.md: ERP account whose linked contact was deleted: how the list, card and drawer read it, and what Create/Edit Account do when a picked contact is deleted before the save
 - erp-account-contact-link.md: ERP account to contact/user link: contact_id is the truth, mirror column, link function, account form card, prefilled add screen, an account opened from an order, bulk opening.
 - erp-account-country-rules.md: How the ERP applies a country's rules only to that country's accounts: tax number check and width, the tax id label, the Turkish address mapping (4.71) and the gates of Turkish-only features.
 - erp-account-csv-import-export.md: ERP account CSV import wizard (steps, matching, batches, defaults) and export profiles incl. Parasut XLSX templates and erp_export_log.
@@ -61,6 +62,7 @@
 - erp-bank-name-whole-words.md: A bank line names an ERP account only where the account's name stands as whole words (erp_bank_name_places()); what joins a word, what a boundary is, which glued texts are no longer suggested
 - erp-bank-overview.md: Start here for ERP bank statements: from the uploaded file to a recorded line, which file holds which step, and the rules every step keeps
 - erp-bank-statement-column-guess.md: How the column screen of an ERP bank statement comes with its columns chosen: the headings' words, the values, the running balance; what is left unchosen; the date order and the decimal mark [decision: decisions-made-product-419.md]
+- erp-bank-statement-currency.md: A bank statement's Currency column, and a currency in the amount's own cell: lines of another currency are left out, counted and named; what is asked, the balance, what is not read [decision: decisions-made-product-419.md]
 - erp-bank-statement-dates.md: Which dates an ERP bank statement may be written in: with separators, 20260923, a month's name long or short in 19 languages; why Croatian names are left out
 - erp-bank-statement-delete.md: A bank statement with no recorded or matched line deletes with its open lines; otherwise refused naming them; a file with no dated amount is refused at upload [decision: decisions-made-product-20.md]
 - erp-bank-statement-letters.md: A letter in the amount's own cell of a bank statement (800,00 D, 1.250,00 CR) or on its running balance (200,00 DR): told from a currency, asked, remembered, never read as the bare number
@@ -68,7 +70,7 @@
 - erp-bank-statement-matching.md: ERP bank statement matching: which till movements a line matches, cancels left out, undoing a match, which tills take a statement.
 - erp-bank-statement-money-side.md: Which way the money of a bank statement went: what a plus means, the Direction column (D/C, B/A, S/H, Af/Bij) and its values, the running balance that holds the taking in, what is remembered
 - erp-bank-statement-suggestions.md: ERP bank statement suggestions worked out once per statement (erp_bank_statement_suggestions): one line per open invoice, the per-line buttons, the count and Record the N suggested lines.
-- erp-bank-statements-hunt-files.md: Bug hunt of bank statement files of several countries (2026-12-28, PR #22500): eight faults in quotes, signs, currency, calendar, digits and rows; what read clean, what was left [decision: decisions-made-product-419.md]
+- erp-bank-statements-hunt-files.md: Bug hunt of bank statement files of several countries (2026-12-28, PR #22500): eight faults in quotes, signs, currency, calendar, digits and rows; what read clean, what was left
 - erp-bank-statements-hunt.md: Bug hunt of the ERP bank statements (2026-12-17): amounts with T.L., the account a line names, a failed line insert, two builds of one bank account; what read clean.
 - erp-bank-statements.md: ERP bank statement import (4.102): readers (the sheet reader for workbooks), title-block cut, CSV separator, amount sign and decimals; the lines are in erp-bank-statement-lines.md.
 - erp-base-currency-move.md: What a base currency move does in the ERP (BC4; architect, 2026-12-23): every base figure and rate re-expressed at the move's rate, tills, foreign currency switched on, the period lock [decision: decisions-made-product-294.md]
@@ -203,6 +205,7 @@
 - erp-long-lists-hunt.md: Bug hunt of a site ten years old (2026-12-22): 50,000 contacts, 20,000 orders, 18,000 invoices; what was slow or cut without a word in the ERP and was fixed, what read clean, what was left
 - erp-mail-attachments.md: Which files an ERP invoice's e-mail carries and under which names (erp_mail_invoice_attachments()), and what the API's rehearsal of it (erp.invoices.email, X-Dry-Run) names and does not foresee
 - erp-mail-failed-bell.md: The bell notice (mail_failed) of automatic ERP invoice e-mails that did not leave: one names its customer, several ring once with their number, and who sees it [decision: here]
+- erp-make-ledger.md: A make (goods in, other goods out, no recipe) in the stock ledger: tables erp_makes, erp_make_items, kinds make_out, make_in, make_undo, the average cost, undoing, Opening costs [decision: decisions-made-product-417.md, decisions-made-schema-138.md]
 - erp-manual-invoice-draft-issue.md: Manual ERP invoices: files and endpoints, the draft boundary (_D series, no number), the issue transaction and its refusals, what may change after issue, invoice_manual.php functions, FX drafts.
 - erp-manual-invoice-form-and-snapshot.md: Manual invoice form mechanics (lines[n][field] arrays, template row, JS vs PHP totals), the account snapshot columns (4.51, 4.64 district and postcode) and extra document data.
 - erp-manual-invoice-hunt.md: The bug hunt of the ERP invoice typed by hand (PR #16167): a purchase order or late fee draft switched side, a due date left on the old account's term; what read clean, what was left [decision: here]
@@ -468,6 +471,7 @@
 - erp-zero-invoice-paid.md: An issued ERP invoice of 0 (a guarantee repair, a part given free) reads Paid from its issue, without a receipt; how older ones get right; a full return is another case [decision: here]
 - erp-zero-price-asked.md: Issuing an ERP invoice with a line that comes to 0.00 is refused until the person says yes: which lines, form, repeat, API (confirm_zero_price), what is not asked [decision: here]
 - farmers-cooperative-hunt.md: Bug hunt of a farmers' cooperative (2026-12-25, #20539): growers' deliveries, the monthly statement after 12 per cent, a debt taken off, two growers of one name, a member who left, a corrected price
+- fiscal-year-hunt.md: "Bug hunt of the day a firm's fiscal year starts: the periods and the document numbers that follow it, what was fixed, what read clean, what is left"
 - funeral-home-hunt.md: Bug hunt of a funeral director's year (2026-12, #20572): nothing asks a disabled account to come back (review, cart, credit, survey, reorder, "not ordered" flow); what read clean, what was left
 - importer-quarter-hunt.md: Bug hunt of a firm that buys abroad in foreign money and sells at home, a quarter long (2026-12-25, PR #20438): what was fixed, what read clean, how costs beside the goods are entered, what was left [decision: decisions-made-product-354.md]
 - kitchen-made-to-order-hunt.md: Bug hunt (2026-12-24, #20195) of a kitchen made to order, from the enquiry and the visit to the quote, the first payment, the delivery in two parts and the last payment: fixed, clean, left

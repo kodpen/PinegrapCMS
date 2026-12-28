@@ -386,6 +386,58 @@ PHP
 	pg_assert_same(9, $run['back'][2]['back_at'], 'one taken back stays as it was');
 }
 
+// A line the last step never saw may take back what was asked: the changes
+// of that answer are not applied under the leave given before it.
+function test_workspace_talk_added_a_line_nobody_read_stops_the_leave()
+{
+	$sources = '';
+
+	foreach (array('ws_talk_leave_clean', 'ws_talk_leave_stands', 'ws_talk_job_ids', 'ws_talk_job_holds', 'ws_talk_job_first_of', 'ws_talk_leave_ended_by_line', 'ws_talk_leave_apply', 'ws_talk_job_leave_run') as $name) {
+		$sources .= pg_test_function_source($name) . "\n";
+	}
+
+	$run = workspace_talk_added_run($sources . <<<'PHP'
+define('WS_TALK_JOB_MOST', 20);
+function ws_agent_undo_ready() { return true; }
+function ws_change_types() { return array(); }
+function ws_talk_leave_row_may($row, $types) { return true; }
+function ws_talk_leave_at_once($row, $rows) { return $rows; }
+function ws_talk_job_waiting($channel_id, $ids) { return array(array('id' => 1, 'request_id' => 2), array('id' => 2, 'request_id' => 2)); }
+function ws_change_apply($viewer, $id, $by) { $GLOBALS['applied'][] = $id; if ($GLOBALS['meanwhile']) { $GLOBALS['meanwhile'](); } return array('ok' => true); }
+$pdo->exec("ALTER TABLE ws_messages ADD COLUMN created_at INT DEFAULT 50");
+ask(63); status('answered', 2);
+function run($entries, $meanwhile = null)
+{
+	$GLOBALS['applied'] = array(); $GLOBALS['meanwhile'] = $meanwhile;
+	ws_talk_work_file_change(1, function ($file) { return array('leave' => array('choice' => 'job', 'by' => 1, 'at' => 40), 'job' => array(2)); });
+	ws_talk_work_file_change(2, function ($file) use ($entries) { return array('continues' => 1, 'added' => $entries); });
+	ws_talk_job_leave_run(array('id' => 2, 'channel_id' => 12, 'requested_by' => 1));
+	return array($GLOBALS['applied'], isset(ws_talk_work_file(1)['leave']));
+}
+$out = array('none' => run(array()), 'waiting' => run(array(array('id' => 64))), 'taken' => run(array(array('id' => 64, 'taken' => 5))), 'gone' => run(array(array('id' => 64, 'gone' => 5))));
+$out['between'] = run(array(), function () { ws_talk_added_change(2, function ($entries) { $entries[64] = array('id' => 64, 'late' => 9, 'asked' => 1); return $entries; }); });
+$pdo->exec("UPDATE ws_messages SET created_at = 30 WHERE id = 64");
+$out['before'] = run(array(array('id' => 64, 'late' => 9, 'asked' => 1)));
+$pdo->exec("UPDATE ws_messages SET created_at = 50, deleted_at = 60 WHERE id = 64");
+$out['deleted'] = run(array(array('id' => 64)));
+echo json_encode($out);
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	$all = array(array(1, 2), true);
+	pg_assert_same($all, $run['none'], 'no line: every change is applied');
+	pg_assert_same(array(array(), false), $run['waiting'], 'a line nobody read: nothing is applied and the card asks again');
+	pg_assert_same(array(array(1), false), $run['between'], 'one written while they are applied stops the next');
+	pg_assert_same($all, $run['taken'], 'one the work took in was heeded');
+	pg_assert_same($all, $run['gone'], 'one taken away says nothing');
+	pg_assert_same($all, $run['before'], 'one written before the leave was given stops nothing');
+	pg_assert_same($all, $run['deleted'], 'a deleted one says nothing');
+}
+
 function test_workspace_talk_added_marks_and_turns()
 {
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_added.php');

@@ -116,7 +116,7 @@ function ws_assistant_abilities()
         'video'        => array('make_video'),
         'document'     => array('write_document'),
         'job_work'     => array(
-            'ask_question', 'write_translation', 'propose_page_text', 'read_outside_source', 'note_for_next_time', 'keeper_note', 'propose_form', 'propose_record',
+            'ask_question', 'write_translation', 'propose_page_text', 'read_outside_source', 'note_for_next_time', 'keeper_note', 'hand_over', 'set_wake', 'propose_form', 'propose_record',
             'mark_checks', 'propose_page',
         ),
     );
@@ -183,9 +183,9 @@ function ws_assistant_window_kinds()
         // reads, inside its box's areas (assist_reading.php), and makes
         // pictures, designs and documents (assist_making.php), pages
         // (assist_design.php), tasks (assist_work.php) and changes over
-        // many records (assist_bulk.php). Claude has no route for
-        // these in a job (ws_assistant_claude_routes()): the job's ways are
-        // Pinegrap AI's and a model assistant's.
+        // many records (assist_bulk.php). Claude and an
+        // app agent run the same tools with the job's token, through
+        // POST /workspace/assist-jobs/{id}/tools (assist_tools_api.php).
         'job'     => $studio + $canvas + array(
             'task_read'    => 'left_out: no task stands behind a job; a task is a record it reads with read_record',
             'channel_read' => 'left_out: no channel stands behind a job; it finds messages with search_messages',
@@ -203,7 +203,6 @@ function ws_assistant_window_kinds()
             'ask'          => 'left_out: a job asks about a record with ask_question, answered on its card',
             'voice'        => 'left_out: a voice message is a message of a channel or a talk',
             'page_start'   => 'left_out: a job changes the page itself with the page tools; no second assistant is started for it',
-            'visitor_page' => 'owed: a job cannot read a page as a visitor meets it yet',
             'aside'        => 'owed: a job cannot read many records apart yet',
             'video'        => 'left_out: a video is drawn in a person\'s open tab, and none stands behind a job',
         ),
@@ -245,7 +244,7 @@ function ws_assistant_window_starters()
         'ws_assist_request_add'          => 'a flow\'s assistant job has the tools its box allows (ws_assist_job_tools())',
         'ws_assist_followup_add'         => 'a flow\'s assistant job has the tools its box allows (ws_assist_job_tools())',
         'ws_assist_job_begin'            => array('job'),
-        'ws_assist_second_ask'           => 'the second reading of a flow\'s job only reads (ws_assist_second_tools())',
+        'ws_assist_second_request'       => 'the second reading of a flow\'s job only reads (ws_assist_second_tools())',
         'ws_proposal_store'              => 'an application posts a finished proposal; nothing is asked of an assistant',
     );
 }

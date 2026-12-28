@@ -332,6 +332,27 @@ function test_site_content_look()
 	pg_assert_same(array('https://shop.example/post?r=NEW'), $look('Cold brew at home', '', "INSERT INTO forms (id, page_id, reference_code, complete, last_modified_timestamp) VALUES (9, 5, 'NEW', 1, 199000);
 		INSERT INTO form_fields (id, name, rss_field) VALUES (53, 'title', 'title');
 		INSERT INTO form_data (form_id, form_field_id, data) VALUES (9, 53, 'Cold brew at home')"), 'published a moment ago');
+
+	// A record given another title since the index read it.
+	$renamed = "UPDATE forms SET last_modified_timestamp = 199000 WHERE id = 1; INSERT INTO form_fields (id, name, rss_field) VALUES (53, 'title', 'title'); INSERT INTO form_data (form_id, form_field_id, data) VALUES (1, 53, 'Milk frothers compared')";
+	pg_assert_same(array(), $look('Choosing a coffee grinder', '', $renamed), 'not by the title it had');
+	pg_assert_same($there, $look('Milk frothers compared', '', $renamed), 'by the one it has');
+}
+
+// A reading may be narrowed: whole pages of what is left, nothing that was passed over.
+function test_site_content_narrowed()
+{
+	$set = 'pg_site_content_narrow(function ($rows) { return array_values(array_filter($rows, function ($row) { return $row["kind"] === "page"; })); })';
+	$all = site_content_scene('', "array_column(pg_site_content_list('', 20)['rows'], 'kind')");
+	$left = site_content_scene('', "array($set, array_column(pg_site_content_list('', 20)['rows'], 'kind'), array_column(pg_site_content_list('Choosing a coffee grinder', 20)['rows'], 'kind'))");
+
+	if ($all === 'skipped') {
+		return;
+	}
+
+	pg_assert_true(in_array('record', $all, true) && in_array('page', $all, true));
+	pg_assert_same(array('page'), array_values(array_unique($left[1])));
+	pg_assert_true(!in_array('record', $left[2], true));
 }
 
 function test_site_content_look_holds_once()

@@ -549,6 +549,7 @@ function ws_flow_event_outputs()
         'subscription.renewed'   => $subscription,
         'subscription.failed'    => $subscription,
         'subscription.cancelled' => $subscription,
+        'subscription.skipped'   => array_merge($subscription, array($value('skipped_date', 'text', lang('Delivery left out')))),
         'product.review.created' => array($value('item_id', 'number', lang('Product')), $value('rating', 'number', lang('Rating')), $coded('status', 'review_status', lang('Status'))),
         'form.paid'              => array($value('reference_code', 'text', lang('Reference code')), $value('contact_id', 'number', lang('Contact')), $order),
         'inventory.changed'      => array($value('product_id', 'number', lang('Product')), $value('quantity', 'number', lang('Quantity'))),
@@ -1176,6 +1177,11 @@ function ws_flow_anchor_set_status($flow_id, $status)
  */
 function ws_flow_anchor_started_by($kind, $fill)
 {
+    // A single wake of a duty is a time, whatever its start box waits for.
+    if (strpos((string) ($fill['start_key'] ?? ''), 'wake:') === 0) {
+        return 'schedule';
+    }
+
     return (($kind === 'schedule') && ((string) ($fill['event'] ?? '') !== '')) ? 'event' : (string) $kind;
 }
 
@@ -1336,6 +1342,12 @@ function ws_flow_anchor_start($viewer, $row, $fill)
     if (pg_user_id_is_keeper($flow['owner_id'])) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allowance.php');
         $waits = ws_keeper_start_waits($graph, time());
+
+        // The duty that follows sources begins only when one has news.
+        if ($waits === '') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_news.php');
+            $waits = ws_keeper_news_waits((int) $flow['id'], $graph, $fill, time());
+        }
 
         if ($waits !== '') {
             return array('ok' => true, 'waits' => true, 'text' => $waits, 'message_id' => 0, 'run_id' => 0);

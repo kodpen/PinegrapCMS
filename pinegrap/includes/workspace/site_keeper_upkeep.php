@@ -29,7 +29,7 @@ define('WS_KEEPER_UPKEEP_EVERY', 7 * 86400);
 
 /**
  * Which lines of one page go, and why. A lesson and a line a person put back
- * stay; how far a run looked and a decision stay when their record closes. Pure.
+ * or corrected stay; how far a run looked and a decision stay when their record closes. Pure.
  *
  * @param array[] $lines  the oldest first
  * @param array   $states record (kind:id) => open | closed | gone
@@ -51,7 +51,7 @@ function ws_keeper_upkeep_of($lines, $states)
     foreach ($order as $line) {
         $text = $line['about'] . '|' . $line['record'] . '|' . ws_memory_record_fold($line['text']);
 
-        if (($line['kind'] === 'lesson') || (isset($texts[$text]) && $line['back'])) {
+        if (($line['kind'] === 'lesson') || (isset($texts[$text]) && ($line['back'] || $line['person']))) {
             continue;
         }
 
@@ -70,7 +70,7 @@ function ws_keeper_upkeep_of($lines, $states)
             continue;
         }
 
-        if ($line['back']) {
+        if ($line['back'] || $line['person']) {
             // Stays, and an older one on its matter goes.
         } elseif ((($line['kind'] === 'way') && $way) || (($line['about'] !== '') && isset($matters[$matter]))) {
             $out['replaced'][] = $line['id'];
@@ -171,7 +171,7 @@ function ws_keeper_upkeep($now)
     $keeper = ws_site_keeper();
     $living = !empty($keeper['living']);
     $old = array_map('intval', (array) db_values("SELECT id FROM ws_channel_memory WHERE user_id = '" . PG_SITE_KEEPER_ID . "' AND expires_at = 0"
-        . ($living ? " AND created_at < '" . (int) $keeper['created_at'] . "'" : '')));
+        . ($living ? " AND created_at < '" . ws_keeper_lines_from($keeper) . "'" : '')));
     ws_keeper_lines_remove($old, 'keeper', $now);
     $was = pg_config_text(WS_KEEPER_UPKEEP_ROW);
 
@@ -187,7 +187,7 @@ function ws_keeper_upkeep($now)
 
     foreach (ws_keeper_lines($keeper) as $line) {
         // Only a person takes a lesson out.
-        $by_page[$line['page']] = array_merge($by_page[$line['page']] ?? array(), (($line['kind'] !== 'lesson') && !$line['back']) ? array($line['id']) : array());
+        $by_page[$line['page']] = array_merge($by_page[$line['page']] ?? array(), (($line['kind'] !== 'lesson') && !$line['back'] && !$line['person']) ? array($line['id']) : array());
     }
 
     foreach ($by_page as $page => $ids) {

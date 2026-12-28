@@ -92,6 +92,7 @@ function test_image_editor_reopen_video_project()
 
 	pg_assert_true(pg_image_editor_video_project(array('source' => 'animation', 'doc_json' => $json('mp4'))), 'MP4');
 	pg_assert_true(pg_image_editor_video_project(array('source' => 'animation', 'doc_json' => $json('webm'))), 'WebM');
+	pg_assert_true(pg_image_editor_video_project(array('source' => 'animation', 'doc_json' => $json('pdf'))), 'a PDF of the scenes');
 	pg_assert_false(pg_image_editor_video_project(array('source' => 'animation', 'doc_json' => $json('gif'))), 'a GIF is a picture');
 	pg_assert_false(pg_image_editor_video_project(array('source' => 'save', 'doc_json' => $json('mp4'))), 'a row the browser wrote');
 	pg_assert_false(pg_image_editor_video_project(array('source' => 'animation', 'doc_json' => '')), 'no document');

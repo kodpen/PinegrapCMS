@@ -515,6 +515,34 @@ if ($url_path != '/') {
 
 }
 
+// The command line has no address to read the path from ("./", or the file's folder). A step
+// that draws a page writes the path into it, so the update takes the site's own, which init.php
+// keeps in the database for its jobs.
+if (($automated_upgrade_via == 'cli') && (defined('DB_HOST')) && (DB_HOST != '')) {
+
+	db::$con = @mysqli_connect(DB_HOST, DB_USERNAME, DB_PASSWORD, DB_DATABASE);
+
+	if (db::$con) {
+
+		$path_result = db_q("SELECT path FROM config LIMIT 1");
+
+		$path_row = $path_result ? mysqli_fetch_assoc($path_result) : null;
+
+		if ((isset($path_row['path'])) && (mb_substr($path_row['path'], 0, 1) == '/')) {
+
+			$url_path = $path_row['path'];
+
+		}
+
+		mysqli_close(db::$con);
+
+	}
+
+	// The upgrade opens its own connection further down.
+	db::$con = null;
+
+}
+
 define('PATH', $url_path);
 
 // prepare escaped version of path
@@ -9559,6 +9587,8 @@ function get_tables() {
 		'erp_invoice_items',
 		'erp_invoice_recurrences',
 		'erp_invoices',
+		'erp_make_items',
+		'erp_makes',
 		'erp_order_costs',
 		'erp_order_profit',
 		'erp_parasut_log',
@@ -9871,6 +9901,7 @@ function get_tables() {
 		'ws_time_rates',
 		'ws_standing_leaves',
 		'ws_site_keepers',
+		'ws_site_keeper_wakes',
 		'ws_task_links',
 		'ws_labels',
 		'ws_task_labels',

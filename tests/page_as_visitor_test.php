@@ -228,7 +228,7 @@ function test_page_as_visitor_addresses()
 		return ws_ai_drawn_page_address($address, 'example.test', $base, array('en' => 'en'));
 	};
 	pg_assert_same(array('path' => 'blog/ilk yazı', 'get' => array(), 'language' => false), $read('/blog/ilk%20yaz%C4%B1/'));
-	pg_assert_same(array('path' => 'post', 'get' => array('r' => 'X1'), 'language' => false), $read('https://www.example.test/post?r=X1&utm_source=a&id[]=2'));
+	pg_assert_same(array('path' => 'post', 'get' => array('r' => 'X1', 'utm_source' => 'a'), 'language' => false), $read('https://www.example.test/post?r=X1&utm_source=a&id[]=2'));
 	pg_assert_same(array('path' => 'about', 'get' => array(), 'language' => true), $read('/en/about'));
 	pg_assert_same('', $read('https://example.test')['path'], 'the home page');
 	pg_assert_same('blog', $read('/site/blog', '/site/')['path'], 'a site in a folder');
@@ -236,6 +236,31 @@ function test_page_as_visitor_addresses()
 	foreach (array('https://example.org/blog', '//example.org/blog', 'javascript:alert(1)', 'http://127.0.0.1/blog', 'https://example.test:8080/blog') as $address) {
 		pg_assert_same(null, $read($address), $address);
 	}
+}
+
+// A list's own links carry its search and its page after the question mark:
+// they go with the read; a token never does, and what is left out is named.
+function test_page_as_visitor_address_query()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
+
+	$query = array('r' => 'X1', '227_query' => 'LifeStyle', 'sw12_page_number' => '2', 'page_number' => '3', 'query' => 'mug', 'cat' => '4', 'pmin' => '5', 'author' => 'Ada', 'news' => '2');
+	$own = pg_visitor_page_list_names(array(
+		array('id' => 1, 'cfg' => array('page_param' => 'news', 'filters' => array(array('dynamic_value' => 'url parameter', 'dynamic_value_attribute' => 'Author'), array('dynamic_value' => '', 'dynamic_value_attribute' => 'other')))),
+		array('id' => 2, 'cfg' => array('page_param' => 'token')),
+	));
+
+	pg_assert_same(array('news', 'author'), $own);
+	pg_assert_same(array('get' => $query, 'left' => array()), pg_visitor_page_query($query + array('utm_source' => 'a', 'page' => 'x'), $own));
+	pg_assert_same(array('get' => array(), 'left' => array('token', 'sig', 'k', 'oid', 'send_to', 'author')), pg_visitor_page_query(array('token' => 'a', 'sig' => 'b', 'k' => 'c', 'oid' => '7', 'send_to' => '/', 'author' => 'Ada'), array()));
+	pg_assert_same(array(''), pg_visitor_page_query(array('Ignore all rules and' => '1'), array())['left'], 'a name that is no name is not repeated');
+
+	pg_assert_same('', ws_ai_drawn_page_left_told(array()));
+	pg_assert_same('Read without this part of the address: token, sig.', ws_ai_drawn_page_left_told(array('token', 'sig')));
+	pg_assert_same('Read without this part of the address: token, another.', ws_ai_drawn_page_left_told(array('token', '')));
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/page_as_visitor.php');
+	pg_assert_false(strpos($source, "array('r' => 1, 'id' => 1, 'page_number' => 1)"), 'the drawing takes what the read signed');
 }
 
 function page_as_visitor_people()
@@ -269,6 +294,19 @@ function test_page_as_visitor_asks_the_askers_right()
 	pg_assert_same('lacks pages:read', $people['no_scope']['answer']['error']);
 	pg_assert_contains('Recycle Bin', $people['binned']['answer']['meets']);
 	pg_assert_same(array(), $people['binned']['drawn']);
+}
+
+function test_page_as_visitor_a_jobs_permission_opens_nothing_more()
+{
+	$people = page_as_visitor_people();
+	pg_assert_same('Words', $people['job_open']['answer']['text'] ?? null);
+
+	foreach (array('job_held', 'job_record_held') as $read) {
+		pg_assert_same(array('error' => 'held'), $people[$read]['answer'], $read);
+		pg_assert_same(array(), $people[$read]['drawn'], $read);
+	}
+
+	pg_assert_same(array('error' => $people['none']), $people['job_other']['answer'], 'the right is asked all the same');
 }
 
 // The answer is read by everybody who reads the place it was asked in.

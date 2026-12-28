@@ -1702,6 +1702,20 @@ function pg_order_gift_card_short_waits(array $order): bool
 }
 
 /**
+ * Whether an order made in exchange for a return still lacks a part of its
+ * payment, asked for or not. Its paid_at does not tell: that is the day it
+ * was made. Pure.
+ *
+ * @param array $order Row carrying follows_kind and gift_card_short (absent:
+ *                     no such order)
+ * @return bool
+ */
+function pg_order_exchange_unpaid(array $order): bool
+{
+    return ((string) ($order['follows_kind'] ?? '') === 'exchange') && ((int) ($order['gift_card_short'] ?? 0) > 0);
+}
+
+/**
  * Whether orders.gift_card_short exists (2026.11.0): before the upgrade no
  * order is known to wait for its gift cards.
  *
@@ -5483,6 +5497,40 @@ function pg_settings_surcharge_percentage($raw)
     $rate = parse_tax_rate($raw);
 
     return ($rate === NULL) ? '0' : $rate;
+}
+
+/**
+ * The figures of Site Settings > E-Commerce past their limit. Cut to it
+ * without a word, 300 days until an unpaid order is cancelled became 255 and
+ * a bonus of 1.500 percent became 100. A box left empty, or not posted, is
+ * fine.
+ *
+ * @param  array $post $_POST
+ * @return array field => refusal
+ */
+function pg_settings_commerce_figure_refusals($post)
+{
+    $refused = array();
+
+    foreach (array(
+        'ecommerce_offline_payment_cancel_days' => array(lang('Cancel unpaid bank transfer orders after'), 0, 255),
+        'ecommerce_gift_card_validity_days'     => array(lang('Validity length'), 0, 65535),
+    ) as $field => $rule) {
+        if (isset($post[$field]) && ($post[$field] !== '') && (pg_whole_number_in_range($post[$field], $rule[1], $rule[2]) === null)) {
+            $refused[$field] = lang(array('string' => '{var:1} must be a whole number from {var:2} to {var:3}.', 'vars' => $rule));
+        }
+    }
+
+    foreach (array(
+        'ecommerce_surcharge_percentage' => array(lang('Surcharge'), 'pg_parse_commission_rate'),
+        'credit_refund_bonus'            => array(lang('Bonus on refunds given as store credit'), 'pg_parse_amount'),
+    ) as $field => $rule) {
+        if (isset($post[$field]) && is_scalar($post[$field]) && ((float) $rule[1]($post[$field]) > 100)) {
+            $refused[$field] = lang(array('string' => '{var:1} must be from 0 to 100 percent.', 'vars' => array($rule[0])));
+        }
+    }
+
+    return $refused;
 }
 
 
@@ -13894,6 +13942,14 @@ function pg_product_copy_extra_sql($row, $ai_fields, $now = null)
     if (array_key_exists('withdrawal_exempt', $row)) {
         $columns .= 'withdrawal_exempt,';
         $values .= "'" . e(substr((string) $row['withdrawal_exempt'], 0, 16)) . "',";
+    }
+
+    // A copy contains what its product does, the amount never without its unit.
+    if (array_key_exists('content_amount', $row) && array_key_exists('content_unit', $row)) {
+        $content = pg_product_content_parse($row['content_amount'], $row['content_unit']);
+
+        $columns .= 'content_amount, content_unit,';
+        $values .= $content ? "'" . $content['amount'] . "', '" . $content['unit'] . "'," : "NULL, '',";
     }
 
     if (array_key_exists('bundle', $row) && array_key_exists('bundle_pricing', $row) && array_key_exists('bundle_discount_bp', $row)) {

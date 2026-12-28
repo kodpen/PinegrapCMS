@@ -10,7 +10,9 @@
  * label and value as typed (unsaved too; a rich text field's words, chips)
  * with the help line the screen draws for it, buttons and links by label,
  * notices, the messages of a Workspace conversation that stand in view (who,
- * when, what), and last the focused element.
+ * when, what), every other text drawn there (a total, an empty state, a
+ * field's error, a dialog's question) as Text, a chart by its label as
+ * Picture, and last the focused element.
  *
  * Never read: a password field, a field or part marked data-pg-secret (a
  * part's text and fields alike), a field whose name says it holds a key,
@@ -50,6 +52,8 @@
     // marked or not (a safety net beside data-pg-secret).
     var SECRET_NAME = /(secret|token|(api|private|access|subscription|licen[cs]e|signing)[_-]?key|passw|passcode|pwd|otp|one-time-code|recovery[_-]?code|verification[_-]?number|cvv|cvc|csc|iban|(card|cc)[_-]?number)/i;
     var UNREAD = "(not read)";
+    // A letter or a digit of any script: what a sign alone (/, ·) has not.
+    var LETTER = /[\p{L}\p{N}]/u;
     // The last element outside the column that had the focus: typing in the
     // column moves it there.
     var lastFocus = null;
@@ -116,6 +120,11 @@
                 var field = /^(input|select|textarea)$/.test(tag);
                 var type = field ? String(child.type || "").toLowerCase() : "";
 
+                // An icon that stands for a word (a yes or no) says its label.
+                if (!child.hidden && !unseen(child) && !child.hasAttribute("data-pg-secret") && pictureLabel(child)) {
+                    out.push(" ", pictureLabel(child), " ");
+                    return;
+                }
                 // The mark of a text an assistant wrote says nothing of the
                 // label it stands in; an icon drawn by its name (expand_more)
                 // is a picture, not a word.
@@ -305,9 +314,63 @@
         }).filter(Boolean);
     }
 
-    // Help lines never push out what the screen shows. On a screen too long
-    // to be told whole, a line told before goes first, then the others from
-    // the top, until it fits: a form's plainest fields stand at its top.
+    // The words that stand in a part themselves: its own text with the inline
+    // parts and links in it, in their order. '' where they are controls,
+    // links or signs alone.
+    function ownText(node) {
+        var own = false;
+        var parts = Array.prototype.filter.call(node.childNodes, function (child) {
+            if (child.nodeType === 3) {
+                own = own || LETTER.test(child.nodeValue);
+
+                return true;
+            }
+            if (!inlinePart(child)) {
+                return false;
+            }
+            own = own || (!isLink(child) && !child.hasAttribute("data-pg-secret") && !!ownText(child));
+
+            return true;
+        });
+
+        return own ? words({childNodes: parts}, MESSAGE) : "";
+    }
+
+    function isLink(node) {
+        return (node.tagName.toLowerCase() === "a") && node.hasAttribute("href");
+    }
+
+    // A part of the line of text it stands in, no control nor a link drawn as
+    // a button: its words are told with that line.
+    function inlinePart(node) {
+        var style = ((node.nodeType === 1) && window.getComputedStyle) ? window.getComputedStyle(node) : null;
+
+        return !!style && /^inline/.test(style.display) && !(isLink(node) && (style.display !== "inline")) && !hasClass(node, "visually-hidden") && (node.getAttribute("role") !== "button") && !/^(button|input|select|textarea|label|summary)$/i.test(node.tagName)
+            && !(node.querySelector && node.querySelector("button, input, select, textarea, [role='button'], h1, h2, h3, h4, h5, h6"));
+    }
+
+    // The ids the fields of a part are explained or named by: told with them.
+    function namedIds(root) {
+        var ids = {help: {}, label: {}};
+
+        Array.prototype.forEach.call(root.querySelectorAll ? root.querySelectorAll("[aria-describedby], [aria-labelledby]") : [], function (node) {
+            if (!/^(input|select|textarea)$/i.test(node.tagName) && !/^fieldset$/i.test(node.tagName)) {
+                return;
+            }
+            [["help", "aria-describedby"], ["label", "aria-labelledby"]].forEach(function (pair) {
+                (node.getAttribute(pair[1]) || "").split(/\s+/).filter(Boolean).forEach(function (id) {
+                    ids[pair[0]]["=" + id] = true;
+                });
+            });
+        });
+
+        return ids;
+    }
+
+    // Texts and help lines never push out what the screen shows. On a screen
+    // too long to be told whole, a help line told before goes first, then the
+    // others from the top (a form's plainest fields stand at its top), then
+    // the longest texts: a figure or an empty state is short.
     function fitHelp(lines) {
         var over = lines.join("\n").length - (MAX - 200);
         var told = {};
@@ -333,7 +396,20 @@
         });
         drop(function () { return true; });
 
-        return lines;
+        lines.map(function (line, index) {
+            return {at: index, size: line.length};
+        }).filter(function (text) {
+            return /^Text: /.test(lines[text.at]);
+        }).sort(function (a, b) {
+            return (b.size - a.size) || (b.at - a.at);
+        }).forEach(function (text) {
+            if (over > 0) {
+                over -= text.size + 1;
+                lines[text.at] = null;
+            }
+        });
+
+        return lines.filter(function (line) { return line !== null; });
     }
 
     function cellText(cell) {
@@ -409,7 +485,7 @@
                 var tag = node.tagName.toLowerCase();
 
                 // An open dialog is told once, before the screen behind it.
-                if ((node === column) || (told && told.indexOf(node) >= 0) || (tag === "iframe") || (tag === "frame") || (tag === "script") || (tag === "style") || (tag === "template") || (tag === "svg")) {
+                if ((node === column) || (told && told.indexOf(node) >= 0) || (tag === "iframe") || (tag === "frame") || (tag === "script") || (tag === "style") || (tag === "template") || ((tag === "svg") && !pictureLabel(node))) {
                     return NodeFilter.FILTER_REJECT;
                 }
                 if (node.hidden || (node.getAttribute("aria-hidden") === "true")) {
@@ -431,10 +507,16 @@
         var inTable = null;
         // The card header or summary told last: a heading inside it is said.
         var inTitle = null;
+        // The part whose words are told last: a text inside it is said.
+        var inText = null;
+        var ids = namedIds(root);
+        // The inline parts said with the line of text they stand in.
+        var said = new Set();
 
         while ((node = walker.nextNode())) {
             var tag = node.tagName.toLowerCase();
             var role = node.getAttribute("role") || "";
+            var before = out.length;
 
             if (inTable && inTable.contains(node)) {
                 continue;
@@ -504,7 +586,38 @@
                     out.push("Heading: " + title);
                 }
             }
+
+            if (inText && inText.contains(node)) {
+                continue;
+            }
+            if (said.has(node) || said.has(node.parentElement)) {
+                said.add(node);
+                continue;
+            }
+            if ((out.length > before) || /^(select|textarea|summary|button|h[1-6])$/.test(tag) || node.isContentEditable || isLink(node) || (role === "button")) {
+                inText = node;
+            } else if (pictureLabel(node)) {
+                inText = node;
+                out.push("Picture: " + pictureLabel(node));
+            } else if (hasClass(node, "visually-hidden") || hasClass(node, "material-icons") || hasClass(node, "pg-ai-mark") || ((tag === "label") && node.control)
+                || ids.label["=" + node.id] || (hasClass(node, "form-text") && ids.help["=" + node.id])) {
+                inText = node;
+            } else {
+                var text = ownText(node);
+
+                if (text) {
+                    out.push("Text: " + text);
+                    Array.prototype.filter.call(node.childNodes, inlinePart).forEach(function (child) {
+                        said.add(child);
+                    });
+                }
+            }
         }
+    }
+
+    // The label of a picture that has words for it, a chart's: '' for none.
+    function pictureLabel(node) {
+        return (node.getAttribute("role") === "img") ? clean(node.getAttribute("aria-label"), VALUE) : "";
     }
 
     function focusLine(column) {
@@ -593,9 +706,10 @@
         }
         partLines(main, column, out, open);
 
-        // Neighbouring repeats (a button drawn twice for two widths) once.
+        // A button or link drawn twice for two widths once; two equal rows,
+        // messages or fields are two.
         return joined(fitHelp(out.filter(function (line, index) {
-            return (index === 0) || (line !== out[index - 1]);
+            return (index === 0) || (line !== out[index - 1]) || !/^(Button|Link): /.test(line);
         })), focusLine(column));
     }
 

@@ -3893,7 +3893,7 @@ function ws_handle_action($action, $request)
             }
 
             $result = ($action === 'ws_poll_vote')
-                ? ws_poll_vote($viewer, $poll, (array) ($request['option_ids'] ?? array()), $request['other_text'] ?? '')
+                ? ws_poll_vote($viewer, $poll, (array) ($request['option_ids'] ?? array()), $request['other_text'] ?? '', 0, isset($request['words_mark']) ? (string) $request['words_mark'] : null)
                 : ws_poll_close($viewer, $poll);
 
             if (!$result['ok']) {
@@ -6011,6 +6011,8 @@ function ws_handle_action($action, $request)
                 'field_value' => (string) ($request['field_value'] ?? ''),
                 'figure'   => (string) ($request['figure'] ?? ''),
                 'after'    => (string) ($request['after'] ?? ''),
+                // The day My Tasks calls today.
+                'today'    => ws_task_reader_today(),
             )));
 
         case 'ws_search':
@@ -6059,6 +6061,8 @@ function ws_handle_action($action, $request)
                 'figure'    => (string) ($request['figure'] ?? ''),
                 'figures_only' => !empty($request['figures_only']),
                 'rows'      => is_array($request['rows'] ?? null) ? $request['rows'] : array(),
+                // The day My Tasks calls today.
+                'today'     => ws_task_reader_today(),
             )));
 
         case 'ws_command_suggest':

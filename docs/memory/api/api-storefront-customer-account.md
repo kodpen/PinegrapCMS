@@ -17,6 +17,7 @@ module: member_profile
 ## What does an order answer hold?
 - `StorefrontOrderListItem` and `StorefrontOrder` are built key by key from the panel's order (`api_order_full()`), never by taking keys away: a field added to `Order` does not reach a shopper by itself.
 - `state` is the sentence the website prints and its stage (`pg_order_customer_state_of()`), `note` is `pg_order_note()`, `withdrawal` is `pg_legal_withdrawal_of_order()`: `deadline`, `estimated`, `open`, or null.
+- `payment.amount_due`: what the customer still has to pay, 0 for nothing, null where the state of the payment is not known. An exchange order's is its difference alone, and its `payment.paid_at` is null until that is paid (`commerce/order-exchange-rest-told.md`).
 - Left out: contact and member ids, change dates, the payment provider, tax-number check results, stock and marketplace notes, carrier labels, a line's catalogue name, and a recipient whose address was never finished.
 - A shipment tells `estimated_arrival` until the parcel is delivered and `delivered_on` after it, by the website's own reading.
 - `sku` is what the line stored as the product's name (the panel's code), `name` the title the website prints.
@@ -26,6 +27,7 @@ module: member_profile
 - `includes/fn/member_profile.php`: `pg_member_profile_check()` marks the form, `pg_member_profile_save()` writes the contact (or creates one for an account without) and the account's time zone, with the audit lines. `my_account_profile.php` and the API both call them; each keeps its own answer and log line.
 - Only the fields sent are changed. First and last name cannot be emptied. Nothing sent: 422 `validation_failed`.
 - `country` is a code of the shop's `countries`, as the website's list offers it. The tax fields follow the same rule as on the website's form.
+- `state` is kept as the code of a listed state, as in the address book (`api-storefront-customer-addresses-returns.md`).
 - The e-mail address is not changed here: that needs the confirmation round trip in a browser.
 
 ## Tests?

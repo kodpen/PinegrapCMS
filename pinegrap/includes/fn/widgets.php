@@ -10186,6 +10186,11 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     $order['gift_card_short'] = pg_order_gift_card_short_ready()
         ? (int)db_value("SELECT gift_card_short FROM orders WHERE id = '$oid_esc' LIMIT 1")
         : 0;
+    // Whose rest that is: an exchange's difference holds back the step
+    // "Payment Received" (pg_sw_order_paid_step_ts()).
+    $order['follows_kind'] = pg_schema_has('orders', 'follows_kind')
+        ? (string)db_value("SELECT follows_kind FROM orders WHERE id = '$oid_esc' LIMIT 1")
+        : '';
 
     // A complete bank transfer order whose money has not arrived reads as
     // "awaiting payment" ("partially paid" once a part came) to the customer,
@@ -10824,6 +10829,10 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_names.php');
         $_ov_tree_told .= pg_order_follow_buyer_html(array('id' => $order['id']), $current_user_id,
             pg_return_exchange_unplaced(is_array($_ov_returns) ? $_ov_returns['returns'] : array(), json_encode($tree_decoded)));
+    } elseif (!empty($sw_ctx['email'])) {
+        // What an exchange left to pay; the page's notice above says it too.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_names.php');
+        $_ov_tree_told .= pg_order_exchange_mail_html((int)$order['id']);
     }
     pg_transfer_html_into_tree($tree_decoded, $_ov_tree_told);
     // Before the gift card's line, which is made from one of these rows.

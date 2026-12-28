@@ -3,7 +3,8 @@
 # holder (window.pgAssistantTalk), what stands under an answer and the
 # assistant picker (window.pgAssistantCards), the frame of every card that
 # asks for a yes (window.pgAssistantAsk), the switch "Read my
-# plans" (window.pgAssistantPlans), the link "My memory"
+# plans" (window.pgAssistantPlans), the key a line sent again goes under
+# (window.PGWsSendKey), the link "My memory"
 # (window.pgAssistantMemory), the list of the earlier conversations
 # (window.pgAssistantConversations), a drafted message to Kodpen
 # (window.pgAssistantFeedback), the card that asks for a missing permission
@@ -17,6 +18,7 @@
 # toggle and its kept open state. The top bar prints it in the head
 # wherever its button is drawn (pg_js_bundle_tags_once()).
 
+assets/js/workspace_send_key.js
 assets/js/pg_assistant_ask.js
 assets/js/pg_assistant_context.js
 assets/js/pg_assistant_plans.js

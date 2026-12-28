@@ -389,6 +389,13 @@ if ($comment_thread['refusal'] === 'record') {
     output_error(lang(array('string'=>'Sorry, the {var:1} was not added, because you do not have access to view that submitted form.','vars'=>$output_comment_label_lowercase)) . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
 }
 
+// A record a legacy form item view page keeps from this visitor: the answer
+// of a record that is not there.
+if ($comment_thread['refusal'] === 'missing') {
+    log_activity(pg_log_lang(array('string'=>'access denied to submit a comment to page ({var:1}) because the submitted form could not be found','vars'=>$page_name)), $_SESSION['sessionusername'] ?? '');
+    output_error(lang(array('string'=>'Sorry, the {var:1} was not added, because the submitted form could not be found.','vars'=>$output_comment_label_lowercase)) . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
+}
+
 // If the item type is not valid for the page type (a legacy form item view
 // page takes only a submitted form, a page without a form_item_view widget
 // never one, and a page takes a product, product group or calendar event only

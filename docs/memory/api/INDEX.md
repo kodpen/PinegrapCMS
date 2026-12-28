@@ -6,6 +6,7 @@
 - accounting-sync-exchange.md: What a return paid of an exchange order in Xero and QuickBooks with the ERP off: one refund from the exchange order's row, its tax, the clearing account, a cancelled exchange, a retry [decision: here]
 - accounting-sync-gift-cards.md: Accounting sync, ERP off: the Gift cards account (fourth role), a gift card product's line, Xero's two payments, QuickBooks' negative line, what waits, what was not tried live (#16200) [decision: decisions-made-product-418.md]
 - accounting-sync-log.md: A failed accounting sync send (AS5): Events card with Try again on Xero's Connections page, the line on View Order and the ERP invoice, the daily alert, the reauth hold
+- accounting-sync-on-behalf.md: Accounting sync: the account for lines marked "Paid on the customer's behalf" (fifth role, on_behalf), which documents wait for it, returns and refunds, Xero and QuickBooks (#22491) [decision: decisions-made-product-418.md]
 - accounting-sync-queue.md: Accounting sync queue and pairing (table accounting_sync, 11.0.284): what writes a row, the general job's pass, the driver's answer, retries, the key against a second sale, what is not sent
 - accounting-sync-rules.md: Accounting sync rules: out only, the site's own app, one service at a time, the source record, one record per order, customers, items, currency, tax, refunds, only the job sends [decision: decisions-made-product-250.md, decisions-made-schema-54.md]
 - ad-conversions-click-ids.md: Ad click ids of the landing address (fbclid, gclid, ttclid, #10781): read list, value bound, held in the session only, into a purchase row's ids with consent, cleared on refusal, page cache [decision: here]
@@ -43,6 +44,7 @@
 - api-affiliate-events.md: affiliate.applied and affiliate.approved: which moments announce them, which of the two the affiliate sign-up form gives, their fields, who receives them, what is open
 - api-announce-door.md: The one door for announced moments: pg_announce() is the only caller of api_webhook_enqueue(); the listeners option keeps the quiet callers as they were; erp_event() goes through it
 - api-answer-check.md: tools/check_api_answers.php, the read-only check that calls every GET route of a running site and compares each answer with the site's OpenAPI document; how it is run, what it flags and skips
+- api-app-rate-limit-firewall.md: Application Access, "Requests per minute": the firewall's All Requests limit holds an address before the application's own; the line that says so and when it shows (#22632) [decision: decisions-made-waf-3.md]
 - api-app-token.md: An application key and its secret as one token (Authorization: Bearer pgkt_<key>.<secret>, feature U10): format, where it is read, same path as HTTP Basic, never from the query string
 - api-assistant-tool-routes.md: The routes that give an application what only Pinegrap AI could do: records searched by words, a panel screen found, a post's homes and a draft, its own message changed, deleted or pinned
 - api-batch-reads.md: POST /batch (M8b): up to 20 GETs of the API in one request, each checked as its own call; which routes are no entry, rate limit, 304, headers, page cache, no MCP tool
@@ -84,7 +86,7 @@
 - api-customer-credit.md: Store credit over the API: GET/POST /customers/{id}/credit and void under gift_cards:*, the account pick, credit.* events, export and erasure of a customer's cards [decision: decisions-made-product-27.md, decisions-made-product-29.md, decisions-made-product-52.md]
 - api-customer-mail-suppression.md: email_suppressed on the Customer answer (the suppressed badge of the contact screens) and POST /customers/{id}/allow-mail, the contact card's "Allow again" with dry_run
 - api-customer-rhythm-report.md: GET /reports/customer-rhythm (RY5, orders:read, an MCP tool): customers per stage, the customers a page at a time, ?stage= and ?contact_id=, names with customers:read and the user role's reach
-- api-customer-subscriptions.md: GET /customers/{id}/subscriptions, the pause/resume/cancel moves with dry_run (PR #4399), and the subscription.* webhooks announced from pg_subscription_mail_send()
+- api-customer-subscriptions.md: GET /customers/{id}/subscriptions, the pause/resume/skip/unskip/cancel moves with dry_run
 - api-customers-hunt.md: Bug hunt of the external API customers resource, 2026-12-05, #13610: zip limit, search by every word with Turkish folding, opt-in for the whole address; what read clean, what was left
 - api-customers-phone.md: GET /customers?phone= finds a customer by a phone number in any spelling: which columns, what is refused, whose customers, the + of a query string, the MCP tool
 - api-database-unavailable.md: External API and MCP 503 database_unavailable (a lost database connection, with Retry-After) versus 503 service_unavailable (a feature waiting for its database update)
@@ -230,6 +232,7 @@
 - api-store-markets.md: GET /store/markets names the ids the product field market_prices is keyed by: each market's name, currency, rounding, status and countries; why Markets has no write route [decision: here]
 - api-store-shipping-method-writes.md: Shipping method writes (store:write): write path shared with the screens, typed fields to columns, base rate tiers, days and times, zones, excluded dates, events
 - api-store-zone-writes.md: Shipping zone and tax zone writes (store:write): shared write functions the zone screens call too, partial updates, country and state input, zone.* and tax_zone.* events
+- api-storefront-cart-account-hunt.md: Bug hunt of the storefront API's cart (token, lines, codes, shipping choice) and customer side (sign-in, profile, addresses, orders, returns): what was looked at, fixed and left
 - api-storefront-cart-shipping.md: Shipping a cart over the storefront API: the methods for an address (GET /storefront/cart/shipping-methods), the choice (POST /storefront/cart/shipping), the requested arrival date, several recipients
 - api-storefront-cart.md: The cart over the storefront API (/storefront/cart, lines, coupon): the guest's cart token, whose cart a call opens, a guest's cart joined to a customer, refusals, totals
 - api-storefront-checkout-hunt.md: Bug hunt of a checkout over the storefront API (2026-12-28), from the first line to the placed order: what was fixed, what read clean, what was left
@@ -246,6 +249,7 @@
 - api-storefront-payment-services.md: Paying at Stripe or PayTR over the storefront API, not built yet: when a service may be turned on, what the two drivers give, what is missing, what a round in test mode has to show [decision: here]
 - api-storefront-return-hosts.md: Return addresses after a payment on Application Access: the hosts an application may send a shopper back to, where the list is kept, how an address is compared, what a test key may do [decision: here]
 - api-submission-for-the-customer.md: contact_id of POST /forms/{id}/submissions and of an assistant's new submission: the customer it is made for, as the box "For the customer"; refusals, scope, what follows, a merged contact [decision: here]
+- api-subscription-webhooks.md: The subscription.* webhooks: which written event is announced as which, from where, once each, what the payload holds, and the skipped_date of a skip and its take back
 - api-subscriptions-list.md: GET /subscriptions and /subscriptions/{id} (customers:read): every store-run subscription with its customer, the filters, updated_since on subscriptions.updated_at, the user-role row rule
 - api-team-devices-switch.md: The Team devices switch in Settings › API (includes/api/device_switch.php): which device application a save starts, widens, makes or disables, the ceiling, expiry, why off keeps the rows [decision: decisions-made-product-53.md]
 - api-text-field-limits.md: External API text limits must fit their varchar column (the non-strict session cuts in silence): product and group limits, and the test against the setup SQL [decision: decisions-made-schema-80.md]
@@ -415,7 +419,7 @@
 - workspace-task-note-connection.md: A task note keeps the OAuth connection it was written through (ws_task_notes.via_client_id, 11.0.440), so that connection alone changes and deletes it over the API and MCP; older notes stay refused
 - workspace-task-timer-notes-approvals-api.md: GB6 API/MCP: task timer start and stop, a task note changed or deleted (own words), task_id on approvals, waiting_approval on a task, series on the update (ws_recurrence_moved)
 - workspace-thread-approval-api.md: The API routes (#9794) that conclude or rename a discussion and take back or close an approval request: the panel function each runs, the check it shares for the dry run, who may and the refusals
-- xero-connection.md: Xero connected (#12069): the site's own app, provider and purpose, the organisation read from /connections, the four accounts, the sealed service entry, when Xero is called, Disconnect [decision: decisions-made-product-250.md]
+- xero-connection.md: Xero connected (#12069): the site's own app, provider and purpose, the organisation read from /connections, the five accounts, the sealed service entry, when Xero is called, Disconnect [decision: decisions-made-product-250.md]
 - xero-late-retry.md: How the Xero driver finds what an earlier try made before it writes again (Idempotency-Key gone): credit note Reference mark, createdByMyApp, payments read from the document
 - xero-one-piece-item.md: A line Xero is sent as one instead of its quantity goes on a second untracked item of the product, code "<SKU> (pg-<id>-sum)": which lines, its code, its pairing, credit notes
 - xero-page-hunt.md: Bug hunt of Xero's Connections page (2026-12-06): the Status organisation line, Connection details and its three forms; the three faults fixed, what read clean

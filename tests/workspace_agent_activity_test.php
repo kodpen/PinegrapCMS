@@ -186,6 +186,30 @@ function test_workspace_ai_usage_tokens_openai_shape_with_anthropic_keys()
 	))), 'the cache key read when no details came');
 }
 
+function test_workspace_ai_usage_tokens_thinking_left_out_of_the_answer()
+{
+	// Gemini's OpenAI address leaves the thinking out of completion_tokens;
+	// only total_tokens holds it, and it is paid for as output.
+	pg_assert_same(array('in' => 900, 'out' => 1460, 'cache_read' => 0, 'cache_written' => 0), ws_ai_usage_tokens(array('usage' => array(
+		'prompt_tokens' => 900, 'completion_tokens' => 60, 'total_tokens' => 2360,
+	))), 'the rest of the total is thinking');
+	pg_assert_same(array('in' => 900, 'out' => 1400, 'cache_read' => 512, 'cache_written' => 0), ws_ai_usage_tokens(array('usage' => array(
+		'prompt_tokens' => 900, 'total_tokens' => 2300, 'prompt_tokens_details' => array('cached_tokens' => 512),
+	))), 'also when nothing else was answered');
+	pg_assert_same(array('in' => 900, 'out' => 60, 'cache_read' => 0, 'cache_written' => 0), ws_ai_usage_tokens(array('usage' => array(
+		'prompt_tokens' => 900, 'completion_tokens' => 60, 'total_tokens' => 500,
+	))), 'a total below its parts is left aside');
+	pg_assert_same(array('in' => 900, 'out' => 0, 'cache_read' => 0, 'cache_written' => 0), ws_ai_usage_tokens(array('usage' => array(
+		'prompt_tokens' => 900, 'total_tokens' => 900,
+	))), 'nothing answered');
+	pg_assert_same(array('in' => 0, 'out' => 0, 'cache_read' => 0, 'cache_written' => 0), ws_ai_usage_tokens(array('usage' => array(
+		'total_tokens' => 900,
+	))), 'a total alone does not say what it was');
+	pg_assert_same(array('in' => 3250, 'out' => 90, 'cache_read' => 3000, 'cache_written' => 200), ws_ai_usage_tokens(array('usage' => array(
+		'input_tokens' => 50, 'output_tokens' => 90, 'cache_read_input_tokens' => 3000, 'cache_creation_input_tokens' => 200, 'total_tokens' => 9000,
+	))), 'Anthropic counts its thinking in output_tokens');
+}
+
 function test_workspace_ai_usage_tokens_deepseek_and_gemini_held()
 {
 	// DeepSeek: prompt_tokens = prompt_cache_hit_tokens + prompt_cache_miss_tokens.

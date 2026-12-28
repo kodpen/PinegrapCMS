@@ -1,0 +1,294 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests - the Site keeper's right "Publishes after reading the web"
+ * (site_keeper_after_web.php): how it comes into a permission and which
+ * changes it reaches.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_permission.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan_ask.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allow.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_kept.php');
+require_once(__DIR__ . '/helpers/php_run.php');
+
+function site_keeper_after_web_test_checked($entry, $text = 'Research the web every morning, write an article and publish it without asking.', $open = true)
+{
+	$lists = array('areas' => array_fill_keys(array_keys(ws_assist_area_rows()), 'apply'), 'tier3' => array(), 'tier3_site' => true, 'after_web' => function () use ($open) { return $open; }, 'reads' => array(), 'events' => array(), 'forms' => array(12 => 'Blog'),
+		'folders' => array(), 'languages' => array(), 'channels' => array(), 'mcp' => array(), 'search' => true, 'counts' => array(), 'run' => array());
+
+	return ws_keeper_plan_check(array('duties' => array($entry + array('duty' => 1, 'wakes' => array(array('type' => 'at', 'repeat' => 'daily')),
+		'areas' => array('records' => array('level' => 'apply', 'words' => 'write an article')), 'scope' => array('records' => array('forms' => array(12))), 'after_web' => array('words' => 'publish it without asking')))), array(array('key' => 'a1', 'text' => $text)), $lists, 'ai')['duties'][0];
+}
+
+function test_site_keeper_after_web_is_asked_for_in_the_duties_own_words()
+{
+	$duty = site_keeper_after_web_test_checked(array());
+	pg_assert_true($duty['after_web']);
+	pg_assert_same('publish it without asking', $duty['because']['after_web']);
+	pg_assert_true(ws_keeper_duty($duty)['after_web'], 'and is read back');
+
+	foreach (array('words that do not stand there' => array('after_web' => array('words' => 'publish all of it')), 'no words' => array('after_web' => true)) as $why => $entry) {
+		$duty = site_keeper_after_web_test_checked($entry);
+		pg_assert_false($duty['after_web'], $why);
+		pg_assert_true(in_array(array('code' => 'words', 'about' => 'after_web'), $duty['notes'], true), 'and the card says so');
+	}
+
+	$duty = site_keeper_after_web_test_checked(array('areas' => array('records' => array('level' => 'propose'))));
+	pg_assert_false($duty['after_web'], 'nothing it writes by itself');
+	pg_assert_true(in_array(array('code' => 'idle', 'about' => 'after_web'), $duty['notes'], true));
+	$duty = site_keeper_after_web_test_checked(array(), 'Research the web every morning, write an article and publish it without asking.', false);
+	pg_assert_false($duty['after_web'], 'not before the sources are read without their own words');
+	pg_assert_true(in_array(array('code' => 'later', 'about' => 'after_web'), $duty['notes'], true));
+	pg_assert_true(ws_keeper_note_text(array('code' => 'later', 'about' => 'after_web')) !== '');
+	pg_assert_false(ws_keeper_after_web_apart(array('ready' => 'write_post')), 'no duty but one that reads so');
+	pg_assert_false(ws_keeper_after_web_apart(null));
+	pg_assert_false(WS_KEEPER_AFTER_WEB_OPEN, 'opened by one line of its own, never by a reader that comes');
+	pg_assert_contains('!WS_KEEPER_AFTER_WEB_OPEN', pg_test_function_source('ws_keeper_after_web_apart'));
+	pg_assert_contains('!ws_keeper_after_web_apart($duty)', pg_test_function_source('ws_keeper_after_web_lists'), 'nor used');
+	pg_assert_contains('!ws_keeper_after_web_apart($duty)', pg_test_function_source('ws_keeper_after_web_publishes'));
+	$duty = site_keeper_after_web_test_checked(array('scope' => array()));
+	pg_assert_false($duty['after_web'], 'no collection named');
+	pg_assert_true(in_array(array('code' => 'place', 'about' => 'after_web'), $duty['notes'], true));
+	pg_assert_true(ws_keeper_note_text(array('code' => 'place', 'about' => 'after_web')) !== '');
+	pg_assert_false(ws_keeper_duty(array('key' => 'a1', 'after_web' => 1))['after_web'], 'only a plain yes');
+	pg_assert_false(ws_keeper_duty(array('key' => 'a1'))['after_web'], 'a permission from before has none');
+}
+
+function test_site_keeper_after_web_is_given_shown_and_taken_like_any_right()
+{
+	$plan = ws_keeper_plan(array('v' => 1, 'assistant' => 'ai', 'duties' => array(site_keeper_after_web_test_checked(array()))));
+	$without = ws_keeper_plan_narrow($plan, array('duties' => array('a1' => array('after_web' => true))));
+	pg_assert_same(array(true, false), array($plan['duties'][0]['after_web'], $without['duties'][0]['after_web']), 'a switch takes it');
+	pg_assert_same(array('after_web'), array_column(ws_keeper_plan_difference($without, $plan), 'code'), 'a new one is asked');
+	pg_assert_same(array(), ws_keeper_plan_difference($plan, $without));
+
+	$holder = array('areas' => array('records' => 'apply'), 'scope' => array('forms' => null, 'folder' => null, 'languages' => null));
+	pg_assert_false(ws_keeper_plan_cut($plan, $holder)['duties'][0]['after_web'], 'who may not publish gives none');
+	pg_assert_true(ws_keeper_plan_cut($plan, array('publish' => true, 'after_web' => true) + $holder)['duties'][0]['after_web']);
+	pg_assert_true(ws_keeper_plan_cut_new($plan, $plan, $holder)['duties'][0]['after_web'], 'one that stood stays');
+	pg_assert_false(ws_keeper_plan_cut_new($without, $plan, $holder)['duties'][0]['after_web'], 'a new one needs the right');
+
+	$card = ws_keeper_allow_changes_html($plan['duties'][0]);
+	pg_assert_contains(' checked data-off="after_web"', $card);
+	pg_assert_contains(h(ws_keeper_named('after_web')), $card);
+	pg_assert_contains('publish it without asking', $card);
+	pg_assert_true(in_array('after_web', ws_keeper_kept_acts($plan['duties'][0]), true), 'and on the keeper\'s page');
+	pg_assert_true(ws_keeper_history_text(array('id' => 1), array('code' => 'after_web'), true) !== '');
+	pg_assert_contains('after_web', ws_keeper_ask_messages(array(array('key' => 'a1', 'text' => 'x')), array('areas' => array(), 'tier3' => array(), 'reads' => array(), 'events' => array(), 'forms' => array(), 'folders' => array(), 'languages' => array(), 'channels' => array(), 'mcp' => array(), 'search' => false, 'counts' => array()), 'en')[1]['content']);
+}
+
+// Who gives the right to publish hears of each publication at once, and may
+// choose the summary afterwards.
+function test_site_keeper_after_web_tells_at_once_when_publishing_is_given()
+{
+	$plan = function ($more) {
+		return ws_keeper_plan(array('v' => 1, 'assistant' => 'ai', 'duties' => array($more + array('report' => 'summary') + site_keeper_after_web_test_checked(array()))));
+	};
+	$report = function ($allowed, $asked) {
+		$keeper = array('id' => 1, 'living' => true, 'state' => 'set_up', 'assistant' => 'ai', 'share' => 30, 'report' => array(), 'permission' => $allowed ? array('v' => 1, 'rev' => 1, 'allowed' => $allowed) : array());
+
+		return ws_keeper_permission_propose($keeper, $asked, 1, 1000)['proposed']['plan']['duties'][0]['report'];
+	};
+	$none = array('after_web' => false, 'publish' => false);
+
+	pg_assert_same('at_once', $report(null, $plan(array())), 'the right after the web');
+	pg_assert_same('at_once', $report(null, $plan(array('publish' => true, 'areas' => array('page_new' => 'apply')) + $none)), 'the plain one');
+	pg_assert_same('at_once', $report($plan($none), $plan(array())), 'given to a duty that stood');
+	pg_assert_same('summary', $report($plan(array()), $plan(array())), 'chosen afterwards');
+	pg_assert_same('summary', $report(null, $plan($none)), 'no right to publish');
+}
+
+// What the right reaches, asked of a run with its own rows: $holds() takes a
+// kind, an action, an id and the values.
+function site_keeper_after_web_test_run($script)
+{
+	if (!extension_loaded('pdo_sqlite')) {
+		return null;
+	}
+
+	$ran = pg_test_php_run('define("PG_FUNCTIONS_DIR", $pg_dir); require $pg_dir . "/../tests/helpers/sqlite.php";' . "\n" . <<<'PHP'
+$pdo = pg_test_sqlite(); $apart = true; $told = true;
+$pdo->exec("CREATE TABLE ws_assist_jobs (id INTEGER, config TEXT)"); $pdo->exec("INSERT INTO ws_assist_jobs VALUES (7, '{}')");
+$pdo->exec("CREATE TABLE ws_ai_changes (id INTEGER PRIMARY KEY AUTOINCREMENT, assist_job_id INTEGER, record_type TEXT, action TEXT, record_id INTEGER, status TEXT, fields TEXT, requested_by INTEGER, decided_at INTEGER, snapshot TEXT)");
+$pdo->exec("CREATE TABLE forms (id INTEGER, page_id INTEGER, contact_id INTEGER)"); $pdo->exec("INSERT INTO forms VALUES (50, 12, 0), (51, 12, 0), (52, 13, 0)");
+$pdo->exec("CREATE TABLE custom_form_pages (page_id INTEGER, collection INTEGER)"); $pdo->exec("INSERT INTO custom_form_pages VALUES (12, 1), (13, 1)");
+$pdo->exec("CREATE TABLE page (page_id INTEGER, page_folder INTEGER, page_title TEXT, page_timestamp INTEGER)"); $pdo->exec("INSERT INTO page VALUES (80, 3, 'Mine', 1), (81, 9, 'Away', 1)");
+$pdo->exec("CREATE TABLE files (id INTEGER, open INTEGER)"); $pdo->exec("INSERT INTO files VALUES (1, 1), (2, 0)");
+$sends = array('visitor' => false, 'staff' => 0, 'campaigns' => false);
+function db_items($sql) { return $GLOBALS['pdo']->query($sql)->fetchAll(PDO::FETCH_ASSOC); }
+function db_item($sql) { return db_items($sql)[0] ?? null; }
+function db_value($sql) { return $GLOBALS['pdo']->query($sql)->fetchColumn(); }
+function pg_files_public_sql() { return 'files.open = 1'; }
+function pg_link_resolve_env() { return array('host' => 'shop.example', 'path' => '/', 'software_directory' => 'pinegrap'); }
+function pg_link_parse($link, $site) { return array('result' => (strpos($link, '/') === 0 && strpos($link, '//') !== 0) ? null : array('class' => (strpos($link, 'mailto:') === 0) ? 'mail' : 'external'), 'item' => ''); }
+function ws_assist_folder_tree($folder) { return array($folder, 4); }
+function ws_page_reach_record($page) { return $page + array('__page_folder' => ((int) $page['page_folder'] === 299) ? $GLOBALS['goes'] : $page['page_folder']); }
+require $pg_dir . '/includes/fn/site_keeper_number.php';
+function ws_change_record($type, $id) { return array('id' => $id, '__pn_live' => !empty($GLOBALS['live']), '__pn_binned' => false); }
+function pg_submitted_form_completing_sends($page, $id, $contact) { return $GLOBALS['sends']; }
+$fn = file_get_contents($pg_dir . '/includes/workspace/site_keeper_after_web.php');
+$fn = str_replace('function ws_keeper_after_web_apart($duty)', 'function ws_keeper_after_web_apart($duty) { return $GLOBALS["apart"]; } function ws_keeper_after_web_apart_kept($duty)', $fn);
+$fn = str_replace('function ws_keeper_after_web_told()', 'function ws_keeper_after_web_told() { return $GLOBALS["told"]; } function ws_keeper_after_web_told_kept()', $fn);
+eval(str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list_edit.php');", '', substr($fn, 5)));
+$duty = array('after_web' => true, 'ready' => 'news', 'areas' => array('records' => 'apply', 'page_new' => 'apply'), 'scope' => array('records' => array('forms' => array(12)), 'page_new' => array('folder' => 3)), 'web' => array('https://news.example/'));
+$job = array('id' => 7, 'node_id' => 'd_a1');
+$knows = function ($config) use ($pdo) { $pdo->exec("UPDATE ws_assist_jobs SET config = '" . json_encode($config) . "'"); };
+$did = function ($type, $action, $id, $more = array()) use ($pdo) { $row = $more + array('job' => 7, 'by' => PG_SITE_KEEPER_ID, 'status' => 'applied', 'fields' => '[]', 'snapshot' => ''); $pdo->prepare('INSERT INTO ws_ai_changes (assist_job_id, record_type, action, record_id, status, fields, requested_by, decided_at, snapshot) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)')->execute(array($row['job'], $type, $action, $id, $row['status'], $row['fields'], $row['by'], $row['snapshot'])); };
+$holds = function ($type, $action, $id, $values) use (&$duty, $job) { $fields = array(); foreach ($values as $name => $to) { $fields[] = array('name' => $name, 'from' => null, 'to' => $to); } return ws_keeper_after_web_holds($duty, $job, array('id' => 0, 'record_type' => $type, 'action' => $action, 'record_id' => $id, 'fields' => json_encode($fields))); };
+$article = array('form' => 12, 'answers' => array('title' => 'One', 'body' => '<a href="https://news.example/a">A</a> <a href="/shop">B</a>'));
+$knows(array('outside_words' => 1, 'read_apart' => 1, 'read_addresses' => array('https://news.example/a'))); $out = array();
+PHP
+		. "\n" . $script . "\necho json_encode(\$out);");
+	pg_assert_false(isset($ran['error']), json_encode($ran));
+
+	return isset($ran['error']) ? null : $ran;
+}
+
+function test_site_keeper_after_web_reaches_one_new_thing_in_the_named_place()
+{
+	$out = site_keeper_after_web_test_run('
+		$out["article"] = $holds("record_new", "create", 0, $article);
+		$out["page"] = $holds("page_new", "create", 0, array("folder" => 4, "title" => "T"));
+		$out["other collection"] = $holds("record_new", "create", 0, array("form" => 13) + $article);
+		$out["other folder"] = $holds("page_new", "create", 0, array("folder" => 9, "title" => "T"));
+		$out["page with a form"] = $holds("page_new", "create", 0, array("folder" => 3, "form" => 5));
+		$out["link away"] = $holds("record_new", "create", 0, array("answers" => array("body" => "<a href=\"https://other.example/\">x</a>")) + $article);
+		$out["mail link"] = $holds("record_new", "create", 0, array("answers" => array("body" => "<a href=\"mailto:a@other.example\">x</a>")) + $article);
+		$out["open file"] = $holds("record_new", "create", 0, $article + array("files" => array("cover" => 1, "more" => "m1")));
+		$out["closed file"] = $holds("record_new", "create", 0, $article + array("files" => array("cover" => 2)));
+		foreach (array("product", "comment", "redirect", "short_link", "setting", "task", "campaign") as $type) { $out[$type] = $holds($type, "update", 50, array("title" => "x")); }
+		$out["deletion"] = $holds("form", "delete", 50, array("complete" => true));
+		$did("record_new", "create", 50);
+		$out["second article"] = $holds("record_new", "create", 0, $article); $out["page beside it"] = $holds("page_new", "create", 0, array("folder" => 3));
+		$duty["after_web"] = false; $out["without the right"] = $holds("form", "update", 50, array("complete" => true));');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('article', 'page', 'open file'), array_keys(array_filter($out)), 'and nothing else');
+	pg_assert_same(20, count($out));
+}
+
+function test_site_keeper_after_web_publishes_what_the_run_made()
+{
+	$out = site_keeper_after_web_test_run('
+		$did("record_new", "create", 50);
+		$out["publish"] = $holds("form", "update", 50, array("complete" => true));
+		$out["its words"] = $holds("form", "update", 50, array("answers" => array("title" => "Two")));
+		$out["its languages"] = $holds("record_translation", "update", 50, array("de" => "Zwei"));
+		$out["take down"] = $holds("form", "update", 50, array("complete" => false));
+		$out["with an owner"] = $holds("form", "update", 50, array("contact_id" => 4));
+		$out["words and publish"] = $holds("form", "update", 50, array("complete" => true, "answers" => array()));
+		$out["another post"] = $holds("form", "update", 51, array("complete" => true)); $out["another post\'s words"] = $holds("form", "update", 51, array("answers" => array("title" => "x")));
+		$out["another page"] = $holds("page_publish", "update", 80, array("published" => true)); $out["another page\'s words"] = $holds("page_text", "update", 80, array("words" => array()));
+		$out["another language"] = $holds("translation", "update", 80, array("de" => "x"));
+		$sends["staff"] = 1; $out["writes to staff"] = $holds("form", "update", 50, array("complete" => true));');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('publish', 'its words', 'its languages'), array_keys(array_filter($out)));
+	pg_assert_same(12, count($out));
+}
+
+function test_site_keeper_after_web_counts_only_sources_read_apart()
+{
+	$out = site_keeper_after_web_test_run('
+		$seen = array("read_addresses" => array("https://news.example/a")); $apart_read = $seen + array("outside_words" => 1, "read_apart" => 1);
+		foreach (array("nothing" => $seen, "apart" => $apart_read, "whole" => $seen + array("outside_words" => 1), "a server" => $apart_read + array("read_whole" => 1), "else" => $apart_read + array("outside_else" => 1), "search" => $apart_read + array("web_search" => 1), "another address" => array("read_addresses" => array("https://news.example/b")) + $apart_read) as $name => $config) { $knows($config); $out[$name] = $holds("record_new", "create", 0, $article); }
+		$knows($apart_read); $apart = false; $out["a duty that reads them whole"] = $holds("record_new", "create", 0, $article);');
+
+	if ($out !== null) {
+		pg_assert_same(array('nothing', 'apart'), array_keys(array_filter($out)));
+		pg_assert_same(8, count($out));
+	}
+
+	foreach (array('read_outside_source' => array('source' => 'mcp'), 'read_record' => array('type' => 'comment', 'source' => 'web'), 'view_image' => array('source' => 'web'), 'read_posts' => array()) as $name => $args) {
+		pg_assert_false(ws_keeper_after_web_reads(array('actor_id' => PG_SITE_KEEPER_ID), $name, $args), $name);
+	}
+
+	pg_assert_false(ws_keeper_after_web_reads(array('actor_id' => 1), 'read_outside_source', array('source' => 'web')), 'a person\'s job has no such right');
+}
+
+function test_site_keeper_after_web_knows_the_draft_of_an_earlier_run()
+{
+	$out = site_keeper_after_web_test_run('
+		$try = function ($name, $id, $more = array(), $before = null) use ($pdo, $did, $holds, &$out) { $pdo->exec("DELETE FROM ws_ai_changes"); $did("page_new", "create", $id, $more + array("job" => 3, "snapshot" => json_encode(array("keeper" => array("duty" => "d_a1", "wrote" => array("rows" => ws_keeper_page_rows($id))))))); if ($before) { $before(); } $out[$name] = $holds("page_publish", "update", $id, array("published" => true)); };
+		$try("untouched", 80); $try("away", 81); $try("a person applied it", 80, array("snapshot" => "")); $try("a person made it", 80, array("by" => 4)); $try("undone", 80, array("status" => "undone"));
+		$try("another duty", 80, array("snapshot" => json_encode(array("keeper" => array("duty" => "d_b", "wrote" => array("rows" => ws_keeper_page_rows(80)))))));
+		$try("this run made one already", 80, array(), function () use ($did) { $did("record_new", "create", 50); });
+		$try("changed since", 80, array(), function () use ($pdo) { $pdo->exec("UPDATE page SET page_title = \'x\' WHERE page_id = 80"); });
+		$try("untouched again", 80); $out["its words"] = $holds("page_text", "update", 80, array("words" => array())); $out["its title"] = $holds("page", "update", 80, array("title" => "x")); $out["its languages"] = $holds("translation", "update", 80, array("de" => "x"));
+		$live = true; $try("live already", 80);');
+
+	if ($out !== null) {
+		pg_assert_same(array('untouched', 'untouched again'), array_keys(array_filter($out)), 'published as it is, never changed');
+		pg_assert_same(13, count($out));
+	}
+}
+
+// What counts for the permission is where Publish puts a draft, never the
+// folder it lies in until then.
+function test_site_keeper_after_web_a_draft_is_where_it_will_stand()
+{
+	$out = site_keeper_after_web_test_run('
+		$pdo->exec("INSERT INTO page VALUES (82, 299, \'Draft\', 1)"); $knows(array());
+		$at = function ($id, $scope) { return ws_keeper_after_web_inside(array("scope" => $scope), $id); };
+		$out = array($at(80, array("page_new" => array("folder" => 3))), $at(81, array("page_new" => array("folder" => 3))), $at(80, array()), $at(99, array("page_new" => array("folder" => 3))), $at(0, array()));
+		$goes = 4; $out[] = $at(82, array("page_new" => array("folder" => 3))); $goes = 9; $out[] = $at(82, array("page_new" => array("folder" => 3)));');
+
+	if ($out !== null) {
+		pg_assert_same(array(true, false, true, false, false, true, false), $out);
+	}
+
+	$gate = pg_test_function_source('ws_assist_gate');
+	pg_assert_contains('ws_keeper_after_web_inside($duty, $id)', $gate);
+	pg_assert_contains('ws_keeper_after_web_draft($job, $id)', $gate);
+}
+
+// Nothing goes on the site by this right with nobody to be told of it.
+function test_site_keeper_after_web_needs_an_address_to_tell()
+{
+	$out = site_keeper_after_web_test_run('
+		$ask = function ($name, $type, $action, $id, $values, $config) use (&$duty, &$out, $job) { $fields = array(); foreach ($values as $key => $to) { $fields[] = array("name" => $key, "from" => null, "to" => $to); }
+			$out[$name] = ws_keeper_after_web_unheard($duty, $job, array("id" => 0, "record_type" => $type, "action" => $action, "record_id" => $id, "fields" => json_encode($fields)), $config); };
+		$ask("heard", "record_new", "create", 0, $article, true); $told = false; $held = $holds("record_new", "create", 0, $article);
+		$ask("the article", "record_new", "create", 0, $article, true); $ask("a draft with nothing read", "record_new", "create", 0, $article, false); $ask("not of the right", "product", "update", 5, array("title" => "x"), true);
+		$did("record_new", "create", 50); $ask("the publication", "form", "update", 50, array("complete" => true), false);
+		$duty["publish"] = true; $ask("the plain right", "form", "update", 50, array("complete" => true), false); $out["holds"] = $held;');
+
+	if ($out !== null) {
+		pg_assert_same(array('the article', 'the publication'), array_keys(array_filter($out)));
+		pg_assert_same(7, count($out));
+	}
+
+	pg_assert_contains('ws_keeper_report_to(ws_site_keeper())', pg_test_function_source('ws_keeper_after_web_told'));
+	pg_assert_contains('if (!$to) {', pg_test_function_source('ws_keeper_allow_action'), 'and none is allowed without one');
+}
+
+// A page made "with publish" goes on the site by a publication of its own,
+// which is what the day counts: once.
+function test_site_keeper_after_web_a_page_counts_once_a_day()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_publish.php');
+	$made = array('record_type' => 'page_new', 'action' => 'create', 'fields' => '[{"name":"title","from":null,"to":"T"},{"name":"publish","from":null,"to":true}]');
+	$put = array('record_type' => 'page_publish', 'action' => 'update', 'fields' => '[{"name":"published","from":false,"to":true}]');
+
+	pg_assert_same(array($put), array_values(array_filter(array($made, $put), 'ws_keeper_change_publishes')));
+	pg_assert_contains("'type' => 'page_publish'", pg_test_function_source('ws_assist_pn_publish_after'));
+	pg_assert_contains("'page_publish')", pg_test_function_source('ws_keeper_published_today'));
+}

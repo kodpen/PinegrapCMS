@@ -71,6 +71,7 @@ function ws_assist_trial_tool_kinds()
         'read_stuck_pages'    => 'read',
         'find_post_homes'     => 'read',
         'read_posts'          => 'read',
+        'read_page_as_visitor' => 'read',
         'read_flow'           => 'read',
         'read_flow_runs'      => 'read',
         'list_mail'           => 'read',
@@ -98,7 +99,9 @@ function ws_assist_trial_tool_kinds()
         'edit_live_page'      => 'send',
         'note_for_next_time'  => 'send',
         'keeper_note'         => 'send',
+        'hand_over'           => 'send',
         'name_stuck_cause'    => 'send',
+        'set_wake'            => 'send',
         'write_document'      => 'send',
         'draft_post'          => 'send',
         'propose_scheduled_action' => 'send',
@@ -347,6 +350,11 @@ function ws_assist_trial_rows($items, $changes, $lines, $item_type, $reader = nu
 
         if ((string) ($line['kind'] ?? '') === 'would') {
             $makes[in_array((int) ($line['item'] ?? 0), $listed, true) ? (int) $line['item'] : 0][] = (array) $line['values'];
+
+            // One change over many records is one of each it reaches.
+            foreach ((array) ($line['values']['ids'] ?? array()) as $id) {
+                $by_record[(string) $line['values']['record_type'] . ':' . (int) $id][] = array(0, 1);
+            }
         }
     }
 
@@ -402,7 +410,8 @@ function ws_assist_trial_rows($items, $changes, $lines, $item_type, $reader = nu
  *
  * @param string $name
  * @param array  $args
- * @return array|null thing (ws_assist_made_thing()), name ('' for none), changed
+ * @return array|null thing (ws_assist_made_thing()), name ('' for none), changed;
+ *                    of a bulk change record_type and ids, those that exist
  */
 function ws_assist_trial_would($name, $args)
 {
@@ -417,6 +426,7 @@ function ws_assist_trial_would($name, $args)
         'write_document' => array('document', 'title', 0),
         'draft_post'     => array('post', '', 0),
         'propose_scheduled_action' => array('schedule', 'sentence', 0),
+        'hand_over'      => array('task', 'about', 0),
         'propose_bulk_change' => array('bulk', 'records', (($args['action'] ?? 'update') === 'create') ? 0 : 1),
     );
 
@@ -427,7 +437,9 @@ function ws_assist_trial_would($name, $args)
     list($thing, $key, $changed) = $tools[$name];
     $said = is_scalar($args[$key] ?? null) ? trim((string) preg_replace('/\s+/u', ' ', (string) $args[$key])) : '';
 
-    return array('thing' => $thing, 'name' => mb_substr($said, 0, 120), 'changed' => $changed);
+    $ids = ($thing === 'bulk') ? array_values(array_filter(array_map('intval', array_slice((array) ($args['ids'] ?? array()), 0, 200)))) : array();
+
+    return array('thing' => $thing, 'name' => mb_substr($said, 0, 120), 'changed' => $changed) + ($ids ? array('record_type' => (string) $args['type'], 'ids' => $ids) : array());
 }
 
 /**
@@ -589,7 +601,7 @@ function ws_assist_trial_keep($row, $job, $change)
  * note is not kept; what would be made is counted in the log and not made.
  *
  * @param array  $job
- * @param string $name
+ * @param string $name ask_question | note_for_next_time | keeper_note | hand_over
  * @param array  $args
  * @param array  $state the conversation, whose record in hand (item) it is for
  * @return array what the model is told

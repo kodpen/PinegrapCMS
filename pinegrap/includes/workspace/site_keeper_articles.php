@@ -154,7 +154,7 @@ function ws_keeper_twin_refused($job, $name, $args)
 
     ws_assist_log((int) $job['id'], 'refused', array('why' => 'twin', 'what' => mb_substr((string) $there[0]['url'], 0, 200)));
 
-    return 'Not written: the site already has an article on this subject. Read it and renew it where it needs it, or choose another subject. It is "' . $there[0]['title'] . '", ' . $there[0]['url'] . '.';
+    return 'Not written: the site already has an article on this subject. Read it and renew it where it needs it, or choose another subject. It is at ' . $there[0]['url'] . '.';
 }
 
 // ----------------------------------------------------------------------------

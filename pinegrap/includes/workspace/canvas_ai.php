@@ -65,6 +65,11 @@ function ws_canvas_ai_by($model, $given = null)
             + (((string) ($given['flow'] ?? '') !== '') ? array('flow' => (string) $given['flow']) : array());
     }
 
+    // An outside assistant in its job (assist_tools_api.php).
+    if (function_exists('ws_ai_tool_caller') && isset(ws_ai_tool_caller()['by'])) {
+        return ws_ai_tool_caller()['by'];
+    }
+
     if (is_array($model) && ((int) ($model['id'] ?? 0) > 0)) {
         return array('id' => (int) $model['id'], 'kind' => 'model', 'handle' => (string) ($model['handle'] ?? ''));
     }

@@ -10,7 +10,7 @@ description: Translations screen row (TS2): the grid, the box, the state column 
 
 ## What does the state column hold?
 - Top to bottom: the state pill (Pending gray, Machine amber, Reviewed teal), the engine's name (`.pg-tr-engine`), "Suspicious" as a rose pill on its own line (`.pg-tr-suspicious`), then "Save", the eye (not on a pending row) and the "Details" caret.
-- The "Suspicious" pill's title is the reason (`pg_tr_screen_suspicious_reason()`): "The translation is the same as the source text." or "The length of the translation is out of proportion to the source text.". Only the flag is stored, so the reason is read again from the two texts.
+- The "Suspicious" pill's title is the reason (`pg_tr_screen_suspicious_reason()`): the same as the source, a length out of proportion, else "This may be the translation of the text before or after it.". Only the flag is stored: the reason is read again from the two texts.
 
 ## What is in "Details"?
 - The caret (`.pg-tr-details-toggle`, `aria-expanded`, `aria-controls`) opens `.pg-tr-details` under the source and the translation. It is read on its first opening from the action `details` of `translations_action.php` (managers only; a user limited to a page has `node`, `save`, `status`).

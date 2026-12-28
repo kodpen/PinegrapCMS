@@ -43,6 +43,7 @@ $pdo->exec("CREATE TABLE ws_scheduled_runs (id INTEGER PRIMARY KEY AUTOINCREMENT
 $pdo->exec("CREATE TABLE ws_flow_runs (id INTEGER PRIMARY KEY AUTOINCREMENT, flow_id INTEGER, status TEXT, started_at INTEGER)");
 $pdo->exec("CREATE TABLE ws_assist_jobs (id INTEGER PRIMARY KEY AUTOINCREMENT, flow_id INTEGER, run_id INTEGER DEFAULT 1, status TEXT, trial INTEGER DEFAULT 0, created_at INTEGER, finished_at INTEGER DEFAULT 0)");
 $pdo->exec("CREATE TABLE ws_flows (id INTEGER, name TEXT, owner_id INTEGER, status TEXT, graph TEXT, version_id INTEGER DEFAULT 1)");
+$pdo->exec("CREATE TABLE ws_site_keeper_wakes (duty TEXT, due_at INTEGER, status TEXT)");
 function e($text) { return str_replace("'", "''", (string) $text); }
 function lang($text) { return is_array($text) ? preg_replace_callback('/\{var:(\d)\}/', function ($m) use ($text) { return ((array) $text['vars'])[$m[1] - 1]; }, $text['string'] ?? '') : $text; }
 function db($sql) { return $GLOBALS['pdo']->exec($sql) !== false; }
@@ -61,6 +62,9 @@ function ws_flow_graph_of($row) { return array('nodes' => array(array('id' => $r
 function ws_keeper_plan_duty($plan, $key) { return $plan[$key] ?? null; }
 require $pg_dir . '/includes/workspace/site_keeper_duties.php';
 // The allowance is asked, not tried: site_keeper_allowance.php has its own tests.
+function pg_code_version() { return '1.0'; }
+function pg_extract_archive_claim($parent) { return $GLOBALS['updating'] ?? null; }
+function pg_extract_archive_claimed($claim, $key, $now) { return (bool) $claim; }
 function ws_keeper_start_waits($graph, $now) { return ($GLOBALS['spent'] === '') ? '' : 'It is spent.'; }
 function ws_keeper_allowance($keeper, $now) { return array('spent' => $GLOBALS['spent'] === 'share', 'ends_at' => strtotime('tomorrow', $now)); }
 function db_item($sql) { return strpos($sql, 'ws_site_keepers') ? null : (db_items($sql)[0] ?? null); }
@@ -224,6 +228,7 @@ db("UPDATE ws_flow_runs SET started_at = $now WHERE id = 1"); $out['until'][] = 
 db("UPDATE ws_flow_runs SET started_at = 5 WHERE id = 1"); db("DELETE FROM ws_assist_jobs"); $out['until'][] = $free();
 db("UPDATE ws_flow_runs SET started_at = $now WHERE id = 1"); $out['until'][] = $until();
 db("DELETE FROM ws_flow_runs");
+$updating = true; $out['until'][] = $until(); $updating = null;
 $spent = 'share'; $out['until'][] = $until(); $spent = 'licence'; $out['until'][] = $until();
 PHP
 	);
@@ -236,7 +241,7 @@ PHP
 	pg_assert_same(array(true, true, true), $out['held']);
 	pg_assert_same(array(array('done', 0), array('waiting', 300), array('dropped', 0), array('dropped', 0)), $out['rows'], 'one a duty, whichever wake heard it');
 	pg_assert_same(array('done', 'waiting', 'dropped', 'dropped'), $out['later']);
-	pg_assert_same(array(0, 300, 0, 0, 0, 300, 42900, 3600), $out['until'], 'a job whose run ended holds nothing; the share comes back at midnight, 11 hours and 55 minutes on');
+	pg_assert_same(array(0, 300, 0, 0, 0, 300, 300, 42900, 3600), $out['until'], 'a job whose run ended holds nothing; the share comes back at midnight, 11 hours and 55 minutes on');
 }
 
 // When a due wake counts as missed: once two more of its times passed, six
@@ -300,6 +305,10 @@ foreach (array(
 	'flow paused' => "UPDATE ws_flows SET status = 'paused'",
 ) as $why => $sql) { $pdo->beginTransaction(); db($sql); $out[$why] = count($ask()); $pdo->rollBack(); }
 $out['last'] = count($ask());
+// A single wake that nobody took: six hours past its time.
+db("UPDATE ws_scheduled_actions SET status = 'paused'");
+db("INSERT INTO ws_site_keeper_wakes VALUES ('a', " . ($now - 21600) . ", 'waiting'), ('gone', 5, 'waiting'), ('a', 5, 'ran')"); $out['single, six hours'] = count($ask());
+$now++; $out['single, longer'] = count($ask());
 PHP
 	);
 
@@ -309,7 +318,7 @@ PHP
 
 	pg_assert_same(array(array('name' => 'Watch the orders', 'due_at' => $out['due'])), $out['never']);
 	unset($out['never'], $out['due']);
-	pg_assert_same(array('a try is no wake' => 1, 'a failed start is none' => 1, 'ran' => 0, 'works' => 0, 'only waits' => 1, 'was decided' => 0, 'begins' => 0, 'skipped with a reason' => 0, 'on again since' => 0, 'paused' => 0, 'flow paused' => 0, 'last' => 1), $out);
+	pg_assert_same(array('a try is no wake' => 1, 'a failed start is none' => 1, 'ran' => 0, 'works' => 0, 'only waits' => 1, 'was decided' => 0, 'begins' => 0, 'skipped with a reason' => 0, 'on again since' => 0, 'paused' => 0, 'flow paused' => 0, 'last' => 1, 'single, six hours' => 0, 'single, longer' => 1), $out);
 }
 
 // The look at the mails: nothing on a site with no keeper at work, every ten
@@ -323,8 +332,10 @@ function pg_config_text($name) { return $GLOBALS['config'][$name] ?? ''; }
 function pg_config_text_claim($name, $was, $value) { if (pg_config_text($name) !== $was) { return false; } $GLOBALS['config'][$name] = $value; return true; }
 $look = str_replace(array('<?php', 'require_once(PG_FUNCTIONS_DIR'), array('', '(string) (PG_FUNCTIONS_DIR'), (string) file_get_contents($pg_dir . '/includes/workspace/site_keeper_look.php'));
 function ws_keeper_permission($keeper) { return array('trial_until' => 77); }
+function ws_keeper_tools_look($keeper, $now) {}
 function ws_keeper_trial_mail($keeper, $actor, $until, $now) { $GLOBALS['sent'][] = array('trial', $actor === PG_SITE_KEEPER_ID, $until); }
 function ws_keeper_summary_send($keeper, $actor, $until, $now) { $GLOBALS['sent'][] = array('summary', $actor === PG_SITE_KEEPER_ID, $until); }
+function ws_keeper_watch_mail($keeper, $now) { }
 eval($look);
 foreach (array(0, 60, 599, 600, 660, -3600) as $later) { $out['looked'][] = ws_site_keeper_look($now + $later); }
 $out['sent'] = array_slice($sent, 0, 2);
@@ -359,6 +370,7 @@ function test_site_keeper_wake_by_event_brings_the_events_words()
 	pg_assert_same(array(false, true), array(ws_outside_words_start(array(), $timed, array(), 'Look at the orders', ''), ws_outside_words_start(array(), $heard, array(), 'Look at the orders', '')));
 	pg_assert_same('event', ws_flow_anchor_started_by('event', array('event' => 'order.created')));
 	pg_assert_same('mention', ws_flow_anchor_started_by('mention', array('event' => 'workspace.flow.mentioned')), 'another kind of start stays what it is');
+	pg_assert_same('schedule', ws_flow_anchor_started_by('event', array('start_key' => 'wake:7')), 'a single wake is a time');
 }
 
 function test_site_keeper_silence_alert_is_the_administrators()

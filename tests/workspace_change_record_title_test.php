@@ -49,7 +49,8 @@ function _workspace_change_record_title_run($script)
 		$own .= pg_test_function_source($name) . "\n";
 	}
 
-	$own .= pg_test_function_source('ws_change_job_pictures') . "\n";
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_card_warning.php');
+	$own .= pg_test_function_source('ws_change_job_pictures') . "\n" . pg_test_function_source('ws_change_card_sees') . "\n" . pg_test_function_source('ws_change_card_warning') . "\n";
 
 	foreach (array('change_record_title.php', 'change_difference.php') as $file) {
 		$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file);

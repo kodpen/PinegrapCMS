@@ -559,10 +559,19 @@ function ws_assist_second_ask($job, $row)
     $ids = ($second !== '') ? array_map('intval', (array) db_values("SELECT id FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "'
         AND request_id = '" . (int) $row['id'] . "' AND status = 'pending' AND record_type <> 'flow' ORDER BY id")) : array();
 
-    if (empty($ids)) {
-        return false;
-    }
+    return $ids ? ws_assist_second_request($job, $second, $ids) : false;
+}
 
+/**
+ * Writes one review request.
+ *
+ * @param array  $job
+ * @param string $second the assistant that looks
+ * @param int[]  $ids    the proposals
+ * @return bool
+ */
+function ws_assist_second_request($job, $second, $ids)
+{
     list($pv_column, $pv_value) = pg_ai_prompt_version_insert();
 
     db("INSERT INTO ws_ai_requests (channel_id, message_id, note_text, requested_by, status, agent, created_at, assist_job_id" . $pv_column . ")
@@ -686,6 +695,12 @@ function ws_assist_second_start($row, $asker)
 
     if (!$job || ((string) $job['status'] !== 'running')) {
         return array('ok' => false, 'error' => lang('The job is no longer open.'), 'state' => null);
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second.php');
+
+    if (ws_keeper_job_is($job)) {
+        return ws_keeper_second_start($row, $job);
     }
 
     $brief = ws_assist_second_brief_text($row, $job, $asker, 'Call answer once with the lines as its text; call fail when you cannot look at them at all.');
@@ -818,6 +833,27 @@ function ws_assist_second_brief($row, $as)
 function ws_assist_second_keep($row, $verdicts)
 {
     $job = ws_assist_job((int) $row['assist_job_id']);
+    $assistant = (string) ($job['assistant'] ?? '');
+    $own = ws_model_agent_row(ws_model_agent_id_of($assistant));
+    // Without its row the work would run with Pinegrap AI's rights.
+    $gone = !$own && (strpos($assistant, 'model:') === 0);
+
+    ws_model_run_as($own, function () use ($row, $verdicts, $gone) {
+        ws_assist_second_keep_own($row, $verdicts, $gone);
+    });
+}
+
+/**
+ * ws_assist_second_keep() with the job's own assistant running: the gate asks
+ * what the running one may read, and the one that checked has its own rights.
+ *
+ * @param array $row      the review request
+ * @param array $verdicts id => ok, reason
+ * @param bool  $gone     the job's assistant is no longer there: its changes stay proposals
+ */
+function ws_assist_second_keep_own($row, $verdicts, $gone)
+{
+    $job = ws_assist_job((int) $row['assist_job_id']);
 
     if (!$job) {
         return;
@@ -834,7 +870,7 @@ function ws_assist_second_keep($row, $verdicts)
     db("UPDATE ws_assist_jobs SET " . ws_assist_job_tokens_set((int) $job['id']) . " WHERE id = '" . (int) $job['id'] . "'");
 
     $job = ws_assist_job((int) $job['id']);
-    $actor = ws_ai_viewer((int) $job['actor_id']);
+    $actor = $gone ? null : ws_ai_viewer((int) $job['actor_id']);
 
     foreach ($verdicts as $id => $verdict) {
         $change = db_item("SELECT * FROM ws_ai_changes WHERE id = '" . (int) $id . "' AND assist_job_id = '" . (int) $job['id'] . "'");
@@ -847,9 +883,15 @@ function ws_assist_second_keep($row, $verdicts)
             AND record_type = '" . e(ws_assist_item_type((string) $change['record_type'])) . "' AND record_id = '" . (int) $change['record_id'] . "' LIMIT 1");
         ws_assist_log((int) $job['id'], 'second', array('change' => (int) $id, 'ok' => $verdict['ok'] ? 1 : 0, 'reason' => (string) $verdict['reason'], 'name' => $name), $item);
 
-        if ($verdict['ok'] && $actor) {
+        // The Site keeper's door leaves a held one with its reason on the card.
+        if (($verdict['ok'] || pg_user_id_is_keeper($job['actor_id'])) && $actor) {
             ws_assist_apply_at_once($job, $actor, $change, $item);
         }
+    }
+
+    if (pg_user_id_is_keeper($job['actor_id'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_tell.php');
+        ws_keeper_checked_told($job, time());
     }
 
     ws_message_touch((int) $job['message_id']);

@@ -157,6 +157,8 @@ $pages = array(
 	212 => array('unknown_setting', array('access_control' => 'members')),
 	220 => array('classic_own', null, 1, array('page_type' => 'form item view')),
 	221 => array('classic_everybody', null, 1, array('page_type' => 'form item view', 'security' => 0)),
+	222 => array('classic_draft', null, 1, array('page_type' => 'form item view', 'security' => 0, 'item_id' => 501)),
+	223 => array('classic_draft_members', null, 1, array('page_type' => 'form item view', 'security' => 0, 'item_id' => 501, 'members_edit' => 1)),
 	230 => array('post', null, 1, array('item_type' => '', 'item_id' => 0)),
 	231 => array('review', null, 1, array('item_type' => 'product', 'item_id' => 7)),
 	240 => array('filter_passes', $filter('status', 'is equal to', 'Open')),
@@ -199,7 +201,8 @@ foreach ($pages as $id => $made) {
 		'published' => $more['published'] ?? 1, 'file_id' => $id, 'name' => '', 'message' => 'Hello', 'created_timestamp' => 1764900000);
 
 	if (($more['page_type'] ?? '') === 'form item view') {
-		$tables['form_item_view_pages'][] = array('page_id' => $id, 'custom_form_page_id' => 100, 'submitter_security' => $more['security'] ?? 1, 'collection' => 'a');
+		$tables['form_item_view_pages'][] = array('page_id' => $id, 'custom_form_page_id' => 100, 'submitter_security' => $more['security'] ?? 1,
+			'submitted_form_editable_by_registered_user' => $more['members_edit'] ?? 0, 'collection' => 'a');
 	}
 }
 

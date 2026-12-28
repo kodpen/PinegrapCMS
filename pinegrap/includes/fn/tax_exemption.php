@@ -191,7 +191,8 @@ function pg_checkout_exempt_contact($order_id)
  * by what. Kept in the session with the cart.
  *
  * @param int        $order_id
- * @param array|null $mark contact_id, by ('certificate', 'hand' or 'no'), day (the last one the
+ * @param array|null $mark contact_id, by ('certificate', 'hand', 'no', or 'open' for a box that was
+ *                         drawn unticked and not answered yet), day (the last one the
  *                         certificates were asked for) and box (false: the page draws none);
  *                         an empty array forgets it, null only reads
  * @return array|null null for none
@@ -408,7 +409,7 @@ function pg_checkout_exempt_open($order_id, $form = null, $write = true)
             $open['changed'] = true;
         }
     } elseif (($open['ticked'] === '') && $exemption['live']
-        && (($mark === null) || ((int) $mark['contact_id'] !== $exemption['contact_id']))) {
+        && (($mark === null) || ($mark['by'] === 'open') || ((int) $mark['contact_id'] !== $exemption['contact_id']))) {
         $places = pg_checkout_tax_places($order_id, $form, $exemption['contact_id']);
 
         // An address nobody has typed yet decides nothing: its lines are
@@ -417,6 +418,16 @@ function pg_checkout_exempt_open($order_id, $form = null, $write = true)
             pg_checkout_exempt_mark($order_id, array('contact_id' => $exemption['contact_id'], 'by' => 'certificate', 'day' => $exemption['day'], 'box' => true));
             $open['ticked'] = '1';
             $open['changed'] = true;
+        }
+    }
+
+    // Drawn unticked by the page and not by the customer: sent back like that
+    // it is no answer (pg_checkout_exempt_posted()).
+    if ($open['shown'] && ($open['ticked'] === '')) {
+        $mark = pg_checkout_exempt_mark($order_id);
+
+        if (($mark === null) || ((int) $mark['contact_id'] !== $exemption['contact_id'])) {
+            pg_checkout_exempt_mark($order_id, array('contact_id' => $exemption['contact_id'], 'by' => 'open', 'day' => $exemption['day'], 'box' => true));
         }
     }
 
@@ -466,6 +477,14 @@ function pg_checkout_exempt_posted($posted, $order_id)
             return 1;
         }
 
+        // Left as the page drew it: pg_checkout_exempt_settle() decides, once
+        // the order has the address posted with it.
+        if (($mark !== null) && ($mark['by'] === 'open')) {
+            pg_checkout_exempt_mark($order_id, array('contact_id' => $exemption['contact_id'], 'day' => $exemption['day']) + $mark);
+
+            return 0;
+        }
+
         // No box, no answer.
         pg_checkout_exempt_mark($order_id, (!$exemption['needs'] || $exemption['live']) ? array('by' => 'no') + $answer : array());
 
@@ -494,9 +513,10 @@ function pg_checkout_exempt_posted($posted, $order_id)
 }
 
 /**
- * Takes the exemption off an open order before its tax is taken for the last
- * time, when nothing stands behind it any more or no line goes where a
- * certificate holds. An order that is being paid stays as it is.
+ * Settles the exemption of an open order before its tax is taken for the last
+ * time: taken off when nothing stands behind it any more or no line goes where
+ * a certificate holds, and given where a certificate holds only at the address
+ * typed after the box was drawn. An order that is being paid stays as it is.
  *
  * @param string|int $order_id
  * @return string the notice for the customer, '' for none; plain text
@@ -511,11 +531,16 @@ function pg_checkout_exempt_settle($order_id)
 
     $order = db_item("SELECT tax_exempt FROM orders WHERE id = '" . $order_id . "' AND status = 'incomplete'");
 
-    if (!is_array($order) || empty($order['tax_exempt']) || (trim(pg_vat_order_id($order_id)) !== '')) {
+    if (!is_array($order) || (trim(pg_vat_order_id($order_id)) !== '')) {
         return '';
     }
 
     $exemption = pg_checkout_exemption($order_id);
+
+    if (empty($order['tax_exempt'])) {
+        return pg_checkout_exempt_settle_open($order_id, $exemption);
+    }
+
     $rows = pg_checkout_exempt_rows($exemption);
 
     if ($rows === null) {
@@ -540,6 +565,31 @@ function pg_checkout_exempt_settle($order_id)
     return $rows
         ? lang('Tax was added to your order: your tax exemption certificate does not hold where it goes.')
         : lang('Tax was added to your order: your account has no tax exemption certificate that is valid today.');
+}
+
+/**
+ * Ticks a box nobody answered, for an order that goes where a certificate of
+ * its customer holds.
+ *
+ * @param int   $order_id
+ * @param array $exemption pg_checkout_exemption()
+ * @return string the notice for the customer; '' for none, and where the layout has no box
+ */
+function pg_checkout_exempt_settle_open($order_id, array $exemption)
+{
+    $mark = $exemption['mark'];
+
+    if (($mark === null) || ($mark['by'] !== 'open') || ((int) $mark['contact_id'] !== $exemption['contact_id'])
+        || !pg_tax_exemptions_reach($exemption['live'], $exemption['day'], pg_checkout_tax_places($order_id))
+        || !pg_checkout_exempt_write($order_id, 1)) {
+        return '';
+    }
+
+    pg_checkout_exempt_mark($order_id, array('by' => 'certificate', 'day' => $exemption['day']) + $mark);
+
+    return ($mark['box'] ?? true)
+        ? lang('Your order goes where your tax exemption certificate holds: no tax was taken there.')
+        : '';
 }
 
 /**

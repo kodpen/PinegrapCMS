@@ -151,7 +151,7 @@ function api_storefront_customer_update($params) {
 	}
 
 	// Still there, or 404, before anything is judged.
-	api_storefront_profile_row($shopper['user_id']);
+	$row = api_storefront_profile_row($shopper['user_id']);
 
 	$errors = array();
 
@@ -178,6 +178,15 @@ function api_storefront_customer_update($params) {
 			$params['country'] = (string)$code;
 
 		}
+
+	}
+
+	$state = api_storefront_state_kept($params, $fields, $row['business_country'] ?? '', $row['business_state'] ?? '', $errors);
+
+	if ($state !== null) {
+
+		$params['state'] = $state;
+		$fields['state'] = api_storefront_profile_fields()['state'];
 
 	}
 
@@ -331,12 +340,14 @@ function api_storefront_customer_order($params) {
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_note.php');
 	require_once(dirname(__FILE__) . '/storefront_proofs.php');
+	require_once(dirname(__FILE__) . '/order_payment_refund.php');
 
 	$id = (int)$row['id'];
 	$order['reference_code'] = (string)$row['reference_code'];
 	$order['note'] = pg_order_note($id);
 	$order['state'] = pg_order_customer_state_of($row);
 	$order['withdrawal'] = pg_legal_withdrawal_of_order($id);
+	$order['payment'] = api_storefront_order_due($order['payment'], api_order_payment_read($id));
 	$order['payment']['shown'] = pg_order_payment_method_shown($row);
 	$order['payment']['card'] = (string)_pg_mask_order_card_number((string)$row['card_number']);
 
@@ -345,6 +356,30 @@ function api_storefront_customer_order($params) {
 	$order['proofs'] = api_storefront_order_proofs($row, $params['number']);
 
 	api_ok(api_storefront_order_present($order, $titles, api_storefront_order_days($order)));
+
+}
+
+// The payment of an order with what its buyer still has to pay. The payment
+// of an exchange order counts as made only once its difference is paid: its
+// paid_at is the day it was made, whatever is open. $row:
+// api_order_payment_read(). Pure but for the goods given back.
+function api_storefront_order_due($payment, $row) {
+
+	$payment['amount_due'] = null;
+
+	if ($payment['awaiting_payment'] !== null) {
+
+		$payment['amount_due'] = $payment['awaiting_payment'] ? api_money(pg_order_cod_remainder($row)) : 0;
+
+	}
+
+	if (pg_order_exchange_unpaid($row)) {
+
+		$payment['paid_at'] = null;
+
+	}
+
+	return $payment;
 
 }
 
@@ -467,7 +502,8 @@ function api_storefront_order_present($order, $titles, $days) {
 			'card'             => $payment['card'],
 			'installments'     => $order['payment_installment'],
 			'paid_at'          => $payment['paid_at'],
-			'awaiting_payment' => $payment['awaiting_payment']
+			'awaiting_payment' => $payment['awaiting_payment'],
+			'amount_due'       => $payment['amount_due']
 		),
 		'offer_code'          => $order['offer_code'],
 		'note'                => $order['note'],
@@ -652,7 +688,8 @@ function api_storefront_order_schema() {
 			'card'             => 'string',
 			'installments'     => 'integer',
 			'paid_at'          => 'datetime?',
-			'awaiting_payment' => 'boolean?'
+			'awaiting_payment' => 'boolean?',
+			'amount_due'       => 'integer?'
 		),
 		'offer_code'          => 'string',
 		'note'                => 'string',

@@ -22,6 +22,7 @@ module: assistant_panel
 - The look writes an ask to `data/temp/assistant_look_<user id>` and waits up to 15 s (`WS_AI_SCREEN_WAIT`), reading the file every 250 ms.
 - `assistant_talk_sync` answers `look: true` while an ask waits (30 s, `WS_AI_SCREEN_ASK_TTL`) and the switch is on in that session (`ws_ai_screen_sync()`).
 - The talk holder (`pg_assistant_talk.js`) then syncs again at once with `look`, what `opts.look` gives (`{text, form}`, `pgAssistantWatch.read()` and the fields of `pgAssistantFill.form()`). The server cleans it as a line's text (`ws_talk_screen_view_clean()`) and writes it to the ask; the fields go to the request's work file (`ws_ai_fill_look_keep()`), so `fill_screen` reaches those of the newest look (`assistant-screen-fill.md`).
+- With the talk open in two tabs the one in front answers; one behind waits two rounds (`looksNow()`).
 - The tool answers the text as the `screen_view` data block with a sentence saying it is data; the route answers `seen`, `text`, `why` and `fields` (`assistant-screen-fill-claude.md`).
 - With "Also as a picture" on, the sync also carries `look_picture`; the frame is kept for the request that looked and shown to Pinegrap AI with the next turn (`assistant-screen-picture.md`). Claude's route answers text only.
 

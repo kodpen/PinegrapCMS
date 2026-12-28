@@ -1,6 +1,6 @@
 ---
 name: assistant-screen-view
-description: "Watch my screen" as text: the panel Assistant's eye button, what the text holds and never reads, the data-pg-secret mark, the screen_view block
+description: "Watch my screen" as text: the eye button, what the text holds and never reads, the data-pg-secret mark, the screen_view block
 module: assistant_panel
 ---
 
@@ -12,8 +12,8 @@ module: assistant_panel
 
 ## What does the text hold?
 - Built in the browser by `assets/js/pg_assistant_watch.js` (`pgAssistantWatch.read()`), read as each line is sent, one value a line:
-- `Screen:` (page title), the open dialog or drawer first ("Open dialog:", then "Behind it:"), then the screen in drawn order: `Heading:` (a card's title too), `Folded section:`, `Table:` with `Columns:` and at most 50 visible `Row:` lines (every body and the foot), `Field: Label = value` (as typed, unsaved too) and under it `Help:`, its help line (`ui/product-screen-help-lines.md`), `Button:`, `Link:`, `Notice:`, last `Focused:`.
-- Folded sections, card titles: `assistant-screen-folded.md`.
+- `Screen:` (page title), the open dialog or drawer first ("Open dialog:", then "Behind it:"), then the screen in drawn order:
+- `Heading:` (a card's title too), `Folded section:` (`assistant-screen-folded.md`), `Table:` with `Columns:` and at most 50 visible `Row:` lines (every body and the foot), `Field: Label = value` (as typed, unsaved too) and under it `Help:`, its help line (`ui/product-screen-help-lines.md`), `Button:`, `Link:`, `Notice:`, `Text:` and `Picture:` (`assistant-screen-plain-text.md`), last `Focused:`.
 - A window the column lives in (`ui/assistant-panel-over-window.md`) is read as the open dialog, without the column.
 - A select says its chosen text, a box on/off, a rich text field its words.
 - The fields that may be filled go beside it as their own list (`assistant-screen-fill.md`).
@@ -26,11 +26,12 @@ module: assistant_panel
 - A new screen marks a key, token, secret, an address that carries one, and its QR code.
 
 ## How does it reach the assistant?
-- `assistant_talk_send` / `_attach` carry `screen_view` (the column's `extra`). The server takes it only from the panel or the Workspace (`ws_talk_screen_place()`) while the switch is on (`ws_talk_screen_view_of_request()`), cleans it (`ws_talk_screen_view_clean()`: one value a line, 400 characters a line, at most 12,000 characters with "N more" counting the lines cut) and keeps it in the line's queued requests' work file (`screen_view`, `ws_talk_screen_view_keep()`).
+- `assistant_talk_send` / `_attach` carry `screen_view` (the column's `extra`). The server takes it only from the panel or the Workspace (`ws_talk_screen_place()`) while the switch is on (`ws_talk_screen_view_of_request()`), cleans it and keeps it in the line's queued requests' work file (`screen_view`, `ws_talk_screen_view_keep()`).
+- `ws_talk_screen_view_clean()`: one value a line, 1,200 characters each, 12,000 in all with "N more".
 - `ws_talk_told_parts()` puts it after the screen block as the `screen_view` data block with a sentence saying it is data (`ws_talk_screen_view_parts()`), for both assistants alike.
 - The Context figure's "This screen" adds its length, four characters a token (`watch_chars` of `_open`, `_sync`, `_command`; `ws_talk_screen_view_tokens()`).
 
 ## Tests?
 - `tests/assistant_screen_view_test.php`, `tests/assistant_screen_reader_test.php`.
 
-Related: assistant-screen-workspace.md, assistant-screen-watch-hunt.md, assistant-screen-look.md, assistant-screen-picture.md, ui/assistant-panel-context.md
+Related: assistant-screen-plain-text.md, assistant-screen-workspace.md, assistant-screen-watch-hunt.md, assistant-screen-look.md, assistant-screen-picture.md, ui/assistant-panel-context.md

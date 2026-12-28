@@ -1483,6 +1483,10 @@ function pg_booking_agenda_move_announce($booking, $to, $now)
     return $event;
 }
 
+// Bookings one read of a member's calendar takes: a month of some forty a day.
+// Below WS_CALENDAR_FEED_LIMIT, so the written calendar keeps room for tasks.
+define('PG_BOOKING_CALENDAR_READ', 1500);
+
 /**
  * A staff member's confirmed bookings between two moments, as their
  * Workspace calendar shows them: the Work Calendar, Today and the calendar
@@ -1510,10 +1514,38 @@ function pg_booking_calendar_items($user_id, $from, $until)
             AND bookings.status = 'confirmed'
             AND bookings.start_at < '" . (int) $until . "'
             AND bookings.end_at > '" . (int) $from . "'
-        ORDER BY bookings.start_at, bookings.id
-        LIMIT 500");
+        " . pg_booking_calendar_nearest_sql(time()));
 
-    return pg_booking_calendar_item_rows((array) $rows);
+    return pg_booking_calendar_item_rows(pg_booking_calendar_by_time((array) $rows));
+}
+
+/**
+ * Which bookings a member's calendar keeps when it cannot read them all: those
+ * not over yet, the nearest first, then the latest of the past. Read from the
+ * oldest, a busy member's past days would push out the days ahead, and the
+ * calendar written to Google or Outlook would lose them. Pure.
+ *
+ * @param int $now
+ * @return string the query's ORDER BY and LIMIT
+ */
+function pg_booking_calendar_nearest_sql($now)
+{
+    return "ORDER BY (bookings.end_at <= '" . (int) $now . "'), ABS(CAST(bookings.start_at AS SIGNED) - " . (int) $now . "), bookings.id LIMIT " . PG_BOOKING_CALENDAR_READ;
+}
+
+/**
+ * The same rows as a calendar lists them: by time, then by id. Pure.
+ *
+ * @param array[] $rows id, start_at
+ * @return array[]
+ */
+function pg_booking_calendar_by_time($rows)
+{
+    usort($rows, function ($a, $b) {
+        return array((int) $a['start_at'], (int) $a['id']) <=> array((int) $b['start_at'], (int) $b['id']);
+    });
+
+    return $rows;
 }
 
 /**

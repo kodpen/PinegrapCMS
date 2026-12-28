@@ -360,6 +360,7 @@ function ws_palette_message_items($viewer, $rows, $type, $query)
             'icon'       => ($type === 'decision') ? 'bi-patch-check' : (($type === 'file') ? 'bi-file-earmark' : (($voice !== '') ? 'bi-mic' : 'bi-chat-left-text')),
             'url'        => ($type === 'file') ? $file_url : $link,
             'message_url' => $link,
+            'unwatched'  => ws_unwatched_channel($channel),
             'channel_id' => (int) $channel['id'],
             'message_id' => (int) $row['id'],
         );
@@ -432,6 +433,8 @@ function ws_palette_tasks($viewer, $query, $channel_id, $limit)
     $number = ws_task_number_asked($query);
     $tasks = array();
     $after = null;
+    // The same day the tags of these tasks are worded by.
+    $today = ws_refs_task_day($viewer);
 
     if ($number > 0) {
         $tasks = array_column(ws_tasks_list($viewer, array(
@@ -439,6 +442,7 @@ function ws_palette_tasks($viewer, $query, $channel_id, $limit)
             'channel_id' => (int) $channel_id,
             'status'     => 'all',
             'ids'        => array($number),
+            'today'      => $today,
         )), null, 'id');
     }
 
@@ -458,6 +462,7 @@ function ws_palette_tasks($viewer, $query, $channel_id, $limit)
                 'search'     => $words,
                 'limit'      => max($limit, 40),
                 'after'      => $after,
+                'today'      => $today,
             ), $after), null, 'id');
         } while (!empty($after) && (count($tasks) < $limit));
 

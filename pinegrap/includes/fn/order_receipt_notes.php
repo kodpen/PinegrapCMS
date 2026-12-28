@@ -235,6 +235,26 @@ function pg_order_receipt_member_after($contact, array $lines, $reference_code, 
 }
 
 /**
+ * Whether the text being drawn of an order comes before its lines gave their
+ * membership days: the receipt e-mails do. The page reads what was given, and
+ * so does the e-mail pg_account_opening_order_mail() draws once the lines are
+ * carried out, which says so with $given.
+ *
+ * @param bool|null $given true once the lines gave, false to end it, null to ask
+ * @return bool
+ */
+function pg_order_receipt_before_lines($given = null)
+{
+    static $lines_gave = false;
+
+    if ($given !== null) {
+        $lines_gave = (bool) $given;
+    }
+
+    return !$lines_gave && (pg_order_receipt_audience() !== 'screen');
+}
+
+/**
  * Remembers that this request kept a card for an order without a payment,
  * or asks it: the subscription rows are written after the receipt e-mail.
  *
@@ -466,7 +486,7 @@ function pg_order_receipt_notes($order_id)
     $contact = db_item("SELECT member_id, expiration_date FROM contacts WHERE id = '$contact_id'");
     $audience = pg_order_receipt_audience();
 
-    if ($audience !== 'screen') {
+    if (pg_order_receipt_before_lines()) {
         $contact = pg_order_receipt_member_after($contact, $lines, $order['reference_code'], date('Y-m-d'));
     }
 

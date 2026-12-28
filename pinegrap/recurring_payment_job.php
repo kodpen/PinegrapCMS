@@ -215,7 +215,7 @@ if ((ECOMMERCE_CREDIT_DEBIT_CARD == true) && (ECOMMERCE_PAYMENT_GATEWAY == 'PayP
                     && ($recurring_profile['user_id'])
                 ) {
                     // if private folder is set, then revoke private access,
-                    // but for what the user's other orders still give;
+                    // but for what the user's other lines still give;
                     // counted only when access was still there to take
                     if ($recurring_profile['private_folder']) {
                         if (pg_order_folder_access_profile_ended($recurring_profile['user_id'], $recurring_profile['private_folder'], $recurring_profile['order_id'])) {

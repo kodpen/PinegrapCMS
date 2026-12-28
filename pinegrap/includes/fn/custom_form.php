@@ -6635,6 +6635,8 @@ function pg_cf_seed_sample_records($page_id, $source, $user_id)
         $put('cover_image', $cover_data, $cover_file);
 
         if ($pretty && function_exists('update_submitted_form_address_name')) update_submitted_form_address_name($form_id);
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_app_saves.php');
+        pg_form_app_saved($form_id, '', '');
         $copied++;
     }
     return $copied;
@@ -6728,6 +6730,8 @@ function _pg_cf_seed_given_records($page_id, $records, $user_id)
             }
         }
         if ($pretty && function_exists('update_submitted_form_address_name')) update_submitted_form_address_name($form_id);
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_app_saves.php');
+        pg_form_app_saved($form_id, '', '');
         $copied++;
     }
     return $copied;

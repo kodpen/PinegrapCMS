@@ -74,24 +74,107 @@ function ws_answer_order_numbers_said($text, $asker, $rows)
 /**
  * The same for the orders the request's side reads looked at
  * (ws_side_read_order_numbers()), which are known by id and number as a
- * card's are.
+ * card's are; and a tag that opens an order nobody read, with its own number
+ * behind it (ws_answer_number_twice_said()). An id the request was given as
+ * an order's is never taken for a number.
  *
  * @param array  $row   ws_ai_requests row
- * @param array  $state asides_done
+ * @param array  $state asides_done, seen, messages
  * @param string $text
  * @return string
  */
 function ws_answer_aside_numbers_said($row, $state, $text)
 {
     $rows = array();
+    $read = array();
+    $seen = (array) ($state['seen'] ?? array());
 
     foreach ((array) ($state['asides_done'] ?? array()) as $done) {
         foreach ((array) ($done['orders'] ?? array()) as $id => $number) {
-            $rows[] = array('id' => (int) $id, 'number' => (string) $number);
+            $read[(int) $id] = (string) $number;
         }
     }
 
-    return $rows
-        ? ws_answer_order_numbers_said($text, ws_ai_viewer((int) $row['requested_by']), array(array('type' => 'order', 'action' => 'bulk', 'fields' => array('rows' => $rows))))
-        : (string) $text;
+    foreach ($read as $id => $number) {
+        if (!isset($read[(int) $number]) && !in_array('order:' . (int) $number, $seen, true) && !ws_answer_order_id_given($state, (int) $number)) {
+            $rows[] = array('id' => $id, 'number' => $number);
+        }
+    }
+
+    if (!$rows) {
+        return (string) $text;
+    }
+
+    $asker = ws_ai_viewer((int) $row['requested_by']);
+    $text = ws_answer_order_numbers_said($text, $asker, array(array('type' => 'order', 'action' => 'bulk', 'fields' => array('rows' => $rows))));
+
+    // The state keeps the last 500 records (ws_ai_seen_add()): with that many
+    // an order read earlier may be missing from it, so nothing is certain.
+    return (count($seen) < 500) ? ws_answer_number_twice_said($text, $asker, $rows) : $text;
+}
+
+/**
+ * Whether what the assistant was told names an order by this id: the order_id
+ * of a return or a gift card, which is no tag and so not in seen. Pure.
+ *
+ * @param array $state messages
+ * @param int   $id
+ * @return bool
+ */
+function ws_answer_order_id_given($state, $id)
+{
+    foreach ((array) ($state['messages'] ?? array()) as $message) {
+        $content = $message['content'] ?? '';
+        $content = is_string($content) ? $content : (string) json_encode($content);
+
+        // Beside the id: the quotes of JSON, with their escapes in a text of it.
+        if ((($message['role'] ?? '') !== 'assistant') && preg_match('/(?<!purchase_)order[_ ]id[\\\\"\':=\s]{1,12}' . (int) $id . '(?![0-9])/i', $content)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * <#order:1746> (1746), where 1746 is the number of one order that was read
+ * and the id of another record: the number written twice says which was
+ * meant. It may be called a number there and be followed by more: "(no. 1746)",
+ * "(1746, $520.00)". Each tag is judged by what stands right behind it; one whose order
+ * has that number itself stays, and so does one whose order cannot be opened.
+ *
+ * @param string     $text
+ * @param array|null $asker ws_ai_viewer()
+ * @param array[]    $rows  id and number of orders, none of whose numbers is the id of an order read
+ * @return string
+ */
+function ws_answer_number_twice_said($text, $asker, $rows)
+{
+    $twice = '/<#order:([0-9]{1,10})>(?=[*_]{0,3}[ \x{00A0}]?\((?i:(?:order|sipariş|number|numara|no|nr)[.:]{0,2} ?){0,2}#?\1(?:\)|[,;] ))/u';
+
+    if (!$asker || !preg_match_all($twice, (string) $text, $tags)) {
+        return (string) $text;
+    }
+
+    $ids = array();
+    $tokens = array();
+
+    foreach ($rows as $order) {
+        if (in_array($order['number'], $tags[1], true)) {
+            $ids[$order['number']][$order['id']] = $order['id'];
+            $tokens[$order['id']] = array('sigil' => '#', 'type' => 'order', 'id' => (int) $order['id']);
+            $tokens[(int) $order['number']] = array('sigil' => '#', 'type' => 'order', 'id' => (int) $order['number']);
+        }
+    }
+
+    $resolved = $tokens ? ws_refs_resolve($asker, array_values($tokens)) : array();
+
+    return (string) preg_replace_callback($twice, function ($tag) use ($ids, $resolved) {
+        $orders = $ids[$tag[1]] ?? array();
+        $id = (int) reset($orders);
+        $own = (string) ($resolved['order:' . (int) $tag[1]]['label'] ?? '');
+
+        return ((count($orders) === 1) && !empty($resolved['order:' . $id]['known']) && ($own !== ws_order_ref_label(array('order_number' => $tag[1]))))
+            ? '<#order:' . $id . '>' : $tag[0];
+    }, (string) $text);
 }

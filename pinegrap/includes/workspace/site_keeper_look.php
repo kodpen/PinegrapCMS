@@ -3,8 +3,9 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Workspace - what the general job does for the Site keeper beside its
- * duties' wakes, which the scheduled actions' engine makes: its summary at
- * the report's hour and the mail of the trial week's last day. A site with
+ * duties' wakes, which the scheduled actions' engine makes: its single
+ * wakes, its summary at the report's hour and the mail of the trial week's
+ * last day. A site with
  * no keeper at work pays one small read (pg_site_keeper_works()).
  *
  * @author      Erdal Güral (Kodpen)
@@ -48,12 +49,44 @@ function ws_site_keeper_look($now)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_permission.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_report.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_summary.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_guards.php');
 
     $keeper = ws_site_keeper();
+    ws_keeper_tools_look($keeper, $now);
     $trial_until = ws_keeper_permission($keeper)['trial_until'];
 
     ws_keeper_trial_mail($keeper, PG_SITE_KEEPER_ID, $trial_until, $now);
     ws_keeper_summary_send($keeper, PG_SITE_KEEPER_ID, $trial_until, $now);
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_watch.php');
+    ws_keeper_watch_mail($keeper, $now);
+
     return true;
+}
+
+/**
+ * Is there a wake to take or to close? One small read, for the general job.
+ *
+ * @param int $now
+ * @return bool
+ */
+function ws_site_keeper_wakes_due($now)
+{
+    return pg_schema_has('ws_site_keeper_wakes') && (bool) db_value("SELECT id FROM ws_site_keeper_wakes
+        WHERE (status = 'waiting' AND due_at <= '" . (int) $now . "') OR status = 'taken' LIMIT 1");
+}
+
+/**
+ * Takes the single wakes that are due, on every tick: the module is loaded
+ * only where one is.
+ *
+ * @param int $now
+ */
+function ws_site_keeper_single_look($now)
+{
+    if (ws_site_keeper_wakes_due($now)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_single_wakes.php');
+        ws_site_keeper_wakes_run(ws_site_keeper_viewer(), $now);
+    }
 }
