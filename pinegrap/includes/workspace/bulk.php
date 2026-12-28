@@ -1332,6 +1332,16 @@ function ws_bulk_start($viewer, $change)
 
     $match = ws_bulk_match($spec, $viewer);
 
+    // More may match than when the card was made: past the limit the rest
+    // would be left out unsaid, and nobody agreed to delete the new ones.
+    if (ws_bulk_reach_refusal((int) $match['total']) !== '') {
+        return array('ok' => false, 'error' => ws_bulk_reach_refusal((int) $match['total']));
+    }
+
+    if (($spec['action'] === 'delete') && isset($state['matched']) && ((int) $match['total'] > (int) $state['matched'])) {
+        return array('ok' => false, 'error' => lang(array('string' => '{var:1} records match now; the card said {var:2}. Nothing was deleted. Ask for it again to see them all.', 'vars' => array((int) $match['total'], (int) $state['matched']))));
+    }
+
     $state['ids'] = $match['ids'];
     $state['total'] = count($match['ids']);
     $state['pos'] = 0;
@@ -1926,6 +1936,11 @@ function ws_bulk_continue($limit = 3)
 
     foreach ((array) db_values("SELECT id FROM ws_ai_changes WHERE action = 'bulk' AND status = 'applying' ORDER BY id LIMIT " . max(1, (int) $limit)) as $id) {
         ws_bulk_step((int) $id);
+    }
+
+    // An Undo of a card of work that was cut off is offered again.
+    if (pg_schema_has('ws_ai_changes', 'undone_at')) {
+        ws_bulk_work_undo_release(time());
     }
 }
 

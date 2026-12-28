@@ -14,6 +14,9 @@ description: Bulk update rules (bulk.php, #12739): money never lowered to zero, 
 - At most `WS_BULK_MAX` (1000). `ws_bulk_input()` refuses more with `ws_bulk_reach_refusal()`: "This reaches N records; one bulk change takes at most 1000. Narrow it…", for a scope that matches more and for a list of ids longer than that. `ws_bulk_guide()` tells Pinegrap AI the ceiling.
 - Before (#12739): the card and its confirmation said "2500 records", Apply wrote the first 1000 by id, and the next proposal reached the same 1000 again, so the rest were out of reach; a longer list of ids was cut without a word.
 
+## What if more records match at Apply than when the card was made? (#22610)
+- An update takes what it reaches then. `ws_bulk_start()` refuses the whole when that is over 1000, and a delete when more match than the card said: nobody agreed to delete the new ones. The card turns failed with the reason and nothing is written.
+
 ## Which records does the card's sample show?
 - Only those `ws_change_allowed()` lets the person change (`ws_bulk_sample()`): with the user role, no page or file of a folder they may not edit and no event of another calendar. Contacts were already left out by `ws_bulk_match()`. The count still includes such pages, files and events; Apply leaves them out ("left as they were").
 
