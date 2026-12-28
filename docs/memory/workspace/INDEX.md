@@ -280,7 +280,7 @@
 - assistant-product-guide.md: What Pinegrap AI and Claude are told of a product change: Product Name and Product ID / SKU, where pictures come from, the choice offered when none is named, the shapes of its fields (AP1)
 - assistant-prompt-cache-hunt.md: Bug hunt of the assistant prompt cache (cached tokens, stable start, Anthropic's cache marks, use screens), 2026-12-17, #15922: what was fixed and what read clean
 - assistant-prompt-cache-overview.md: Start file of the assistant prompt cache (Context caching): why, what was found, which PR built what, the rules a change keeps, the share read from the cache on the test site [decision: decisions-made-schema-70.md]
-- assistant-public-channel-told.md: What a request tells an assistant "public" means (open to the team's members, and whether a guest reads it), where it is said, and when the sentence about the own talk is asked for (#22359)
+- assistant-public-channel-told.md: What a request tells an assistant "public" means (the team, and whether a guest reads it), and what to do there when asked for a contact's telephone or address (#22359, #22427)
 - assistant-question-stack.md: The questions an assistant asks before a job, as a stack of cards above the field of a talk (AS3): the code shared with the channel, the one Send, answers kept over a reload, the answered line [decision: here]
 - assistant-reach-census-contact-file.md: Census AR2, contact and file: Edit Contact (groups, photo, affiliate) and the file window (rename, design flag, office files, SVG) parts no kind writes
 - assistant-reach-census-order.md: Census AR2, order: View Order buttons no kind has (refund, Mark as paid, ship dates and carriers of every address, delete, ERP and Paraşüt documents) and their functions
@@ -913,6 +913,7 @@
 - site-keeper-actor.md: Who acts in the Site keeper's runs: a number no account can have (PG_SITE_KEEPER_ID), what loads it, where it is nobody, whom a failure is told to, the closed list of a job's tools outside the gate [decision: here]
 - site-keeper-agent-plan.md: The Site keeper's plan asked of an application agent over its queue (site_keeper_plan_queue.php): which agent can be the keeper, what is said before it is chosen, the waiting step, a replaced question
 - site-keeper-allowance.md: The Site keeper's allowance (site_keeper_allowance.php): its share of the day, a run's token ceiling, when a duty waits, what counts as a failed run and pauses a duty, which mail tells it [decision: here]
+- site-keeper-alone.md: The Site keeper's run without a person: what it applies by itself, the guard right before the write, words from outside, the record lock, the name on every row it writes, what is not covered [decision: here]
 - site-keeper-ceilings.md: How far a run of the Site keeper goes: 50 records opened, 80 tool calls, when a run cut by a ceiling counts as failed, the plan's guess of tokens over a list, what was measured [decision: here]
 - site-keeper-checks.md: What a run of the Site keeper may claim (site_keeper_proof.php): an unopened record, a made-up link or amount, a web text without "Sources" are refused; "Not verified" in its report [decision: here]
 - site-keeper-duties.md: The Site keeper's duties as flows: how the stored permission makes them, which wake is the start box, the channel they report to, why nobody else lists, opens, saves, copies or runs one [decision: here]
@@ -929,6 +930,7 @@
 - site-keeper-row.md: The Site keeper's own row (ws_site_keepers): one a site, its states set up, paused and ended, who reads and changes it, the one function that says whether it is offered, GET /workspace/site-keeper [decision: here]
 - site-keeper-summary.md: The Site keeper's summary by e-mail (site_keeper_summary.php): when it is due, how each figure is counted, what was not done and why, the month against the estimate, the trial week's mail [decision: here]
 - site-keeper-upkeep.md: How the Site keeper's notebook is kept clean (site_keeper_upkeep.php) and what it learns from an Undo (site_keeper_lesson.php): which lines go, removed lines, the kind of change paused after two Undos [decision: here]
+- site-keeper-waiting.md: The Site keeper's proposals that wait for a person (site_keeper_waiting.php): they hold no run up, one card a record and field, the newest value, at most 20 a duty, what the next run is told
 - site-keeper-wakes.md: The Site keeper's wakes (site_keeper_wakes.php): a duty's second and third wake as hidden scheduled actions, the one start by event kept, the alert when it falls silent, when its mails go [decision: here]
 - slash-commands-hunt.md: Bug hunt of the Workspace slash commands (commands.php, command_registry.php, api_commands.php): what was fixed, what read clean, what was left
 - speed-census-record-button.md: The Workspace button costs a record's screen 29 queries, half the CPU and 360 KB; what can wait until its drawer opens; the customer card's journey asks the folder right once a form
