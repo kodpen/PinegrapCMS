@@ -362,6 +362,44 @@ function erp_transfer_till_currency($stored, $base)
 }
 
 /**
+ * The currency a till's money is in, whatever the foreign currency switch
+ * says: a bank account of euros still holds euros once the switch is off.
+ *
+ * With the switch off a stored code alone proves nothing, as old versions
+ * wrote one fixed code on every till. A till holds another currency then only
+ * when one of its movements was booked in that code at a rate of its own.
+ *
+ * @param array|null $till   id and currency of an erp_cash_accounts row
+ * @param bool|null  $fx_on  null asks erp_fx_enabled()
+ * @return string
+ */
+function erp_till_money_currency($till, $fx_on = null)
+{
+    $base = erp_base_currency();
+    $currency = erp_transfer_till_currency(is_array($till) ? ($till['currency'] ?? '') : '', $base);
+
+    if (($currency === $base) || (($fx_on === null) ? erp_fx_enabled() : $fx_on)) {
+        return $currency;
+    }
+
+    $booked = db_value("SELECT id FROM erp_cash_transactions
+        WHERE cash_account_id = '" . (int) ($till['id'] ?? 0) . "' AND currency = '" . escape($currency) . "' AND exchange_rate <> 1 LIMIT 1");
+
+    return ((int) $booked > 0) ? $currency : $base;
+}
+
+/**
+ * erp_till_money_currency() of a till by its id.
+ *
+ * @param int $till_id
+ * @return string
+ */
+function erp_till_id_money_currency($till_id)
+{
+    return erp_till_money_currency(db_item("SELECT id, currency FROM erp_cash_accounts WHERE id = '" . (int) $till_id . "' LIMIT 1"));
+}
+
+/**
  * The label of a till in a till picker: its name, and the currency it holds
  * in brackets when the picker shows one. A blank stored currency is the
  * store currency (erp_transfer_till_currency()), as every save check reads
@@ -718,8 +756,10 @@ function erp_post_receipt_check($data)
     $exchange_rate = $money['exchange_rate'];
 
     // With foreign currencies off the one a receipt may carry is that of the
-    // invoice it closes, and a refund that of the order's invoice.
+    // invoice it closes, and a refund that of the order's invoice. A bounced
+    // cheque goes back in the currency it was taken in.
     if (!erp_fx_currency_allowed($currency)
+        && empty($data['undoes_receipt'])
         && (erp_fx_enabled() || !is_array($source) || (erp_fx_money_currency($source) !== $currency))) {
         return lang('That currency is not enabled for the ERP.');
     }
@@ -731,10 +771,14 @@ function erp_post_receipt_check($data)
     }
 
     // A till holds one currency; its balance is a plain sum of its movements.
-    // Money in the base is only checked while the feature is on: before it,
-    // every till was written with one fixed code whatever the store's base was.
-    if ((erp_fx_enabled() || ($currency !== $base))
-        && (($refusal = erp_receipt_till_currency_refusal(db_value("SELECT currency FROM erp_cash_accounts WHERE id = '" . $cash_account_id . "' LIMIT 1"), $currency, $base, erp_fx_enabled())) !== '')) {
+    // Money in the base asks what the till really holds while the feature is
+    // off: before it, every till was written with one fixed code whatever the
+    // store's base was.
+    $till_currency = ($currency === $base)
+        ? erp_till_id_money_currency($cash_account_id)
+        : db_value("SELECT currency FROM erp_cash_accounts WHERE id = '" . $cash_account_id . "' LIMIT 1");
+
+    if (($refusal = erp_receipt_till_currency_refusal($till_currency, $currency, $base, erp_fx_enabled())) !== '') {
         return $refusal;
     }
 
@@ -1293,10 +1337,9 @@ function erp_transfer_sides($from_currency, $to_currency, $amount, $received, $b
  * same answer for the screen, the API and its dry run.
  *
  * Two tills in one currency move one amount at one rate. Two currencies take
- * both amounts (erp_transfer_sides()). With foreign currency off no till
- * currency is read and everything is in the store's.
+ * both amounts (erp_transfer_sides()).
  *
- * @param string|null $from_stored  the From till's erp_cash_accounts.currency
+ * @param string|null $from_stored  the From till's currency (erp_till_money_currency())
  * @param string|null $to_stored    the To till's
  * @param int         $amount       minor units that left
  * @param int         $received     minor units that arrived, 0 for not said
@@ -1309,9 +1352,8 @@ function erp_transfer_sides($from_currency, $to_currency, $amount, $received, $b
 function erp_transfer_money($from_stored, $to_stored, $amount, $received, $date, $sent_rate = 0)
 {
     $base = erp_base_currency();
-    $fx_on = erp_fx_enabled();
-    $from_currency = $fx_on ? erp_transfer_till_currency($from_stored, $base) : $base;
-    $to_currency = $fx_on ? erp_transfer_till_currency($to_stored, $base) : $base;
+    $from_currency = erp_transfer_till_currency($from_stored, $base);
+    $to_currency = erp_transfer_till_currency($to_stored, $base);
 
     if ($from_currency !== $to_currency) {
         return erp_transfer_sides($from_currency, $to_currency, $amount, $received, $base, $date,
@@ -1405,8 +1447,8 @@ function erp_post_transfer($data)
     // Each till's balance stays a plain sum: a row is written in the
     // currency of the till it belongs to.
     $money = erp_transfer_money(
-        db_value("SELECT currency FROM erp_cash_accounts WHERE id = '" . $from_id . "' LIMIT 1"),
-        db_value("SELECT currency FROM erp_cash_accounts WHERE id = '" . $to_id . "' LIMIT 1"),
+        erp_till_id_money_currency($from_id),
+        erp_till_id_money_currency($to_id),
         $amount, (int) ($data['amount_received'] ?? 0), (string) ($data['doc_date'] ?? date('Y-m-d')), $data['exchange_rate'] ?? 0
     );
 

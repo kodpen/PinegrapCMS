@@ -912,16 +912,28 @@ function erp_expense_period_years($first, $today, $start = null)
 /**
  * Check a till can pay an amount in a currency.
  *
+ * With foreign currencies off, home money still goes out of no till that holds
+ * another currency (erp_till_money_currency()), nor foreign money out of a
+ * home one.
+ *
  * @param int    $cash_account_id
  * @param string $currency
+ * @param mixed  $rate             the expense's exchange rate
  * @return string  Why not, or ''
  */
-function erp_expense_till_refusal($cash_account_id, $currency)
+function erp_expense_till_refusal($cash_account_id, $currency, $rate)
 {
-    return erp_expense_till_row_refusal(
-        db_item("SELECT id, currency, is_active FROM erp_cash_accounts WHERE id = '" . (int) $cash_account_id . "' LIMIT 1"),
-        $currency
-    );
+    $till = db_item("SELECT id, currency, is_active FROM erp_cash_accounts WHERE id = '" . (int) $cash_account_id . "' LIMIT 1");
+
+    if (is_array($till) && !erp_fx_enabled()) {
+        $currency = erp_fx_money_currency(array('currency' => $currency, 'exchange_rate' => $rate), false);
+
+        if ($currency === erp_base_currency()) {
+            $till['currency'] = erp_till_money_currency($till, false);
+        }
+    }
+
+    return erp_expense_till_row_refusal($till, $currency, true);
 }
 
 /**
@@ -1006,7 +1018,7 @@ function erp_expense_payment_refusal($expense, $payment, &$field = null)
 
     $field = 'cash_account_id';
 
-    if (($refusal = erp_expense_till_refusal((int) ($payment['cash_account_id'] ?? 0), (string) $expense['currency'])) !== '') {
+    if (($refusal = erp_expense_till_refusal((int) ($payment['cash_account_id'] ?? 0), (string) $expense['currency'], $expense['exchange_rate'] ?? 1)) !== '') {
         return $refusal;
     }
 
@@ -1250,6 +1262,7 @@ function erp_expense_save_check($data, $id = 0)
         $refusal = erp_expense_payment_refusal(array(
             'expense_date' => $columns['expense_date'],
             'currency' => $columns['currency'],
+            'exchange_rate' => $columns['exchange_rate'],
             'total_amount' => $columns['total_amount'],
         ), erp_expense_save_payment($data, $columns['expense_date']), $refusal_field);
 
