@@ -105,7 +105,9 @@ function privacy_erase_test_scope()
 		'customer_keys'    => array('e0123456789abcdef0123', 'c7'),
 		'bounce_keys'      => array('ali@example.com'),
 		'booking_ids'      => array(9),
+		'other_booking_ids' => array(14),
 		'booking_sms_ids'  => array(13),
+		'mail_ids'         => array(14),
 	);
 }
 
@@ -137,7 +139,7 @@ function test_privacy_erase_tables_are_pinned()
 			'form_data' => 'delete', 'form_signatures' => 'delete', 'form_old_address' => 'delete', 'form_old_file' => 'delete', 'seo_record' => 'delete',
 			'application_reviews' => 'delete', 'application_entries' => 'delete', 'application_reviewers' => 'anonymise',
 			'kept_forms' => 'anonymise', 'shared_rows' => 'anonymise', 'forms' => 'delete',
-			'watchers' => 'delete', 'wishlist_items' => 'delete', 'comment_likes' => 'delete', 'record_likes' => 'delete', 'ws_wtable_site_people' => 'delete', 'ws_profiles' => 'delete', 'ws_time_rates' => 'delete', 'ws_standing_leaves' => 'delete', 'ws_notes' => 'delete', 'ws_own_talks' => 'delete', 'ws_wtables' => 'delete', 'membership_activations' => 'delete', 'stock_notify' => 'delete', 'customer_rhythm' => 'delete', 'bookings' => 'anonymise',
+			'watchers' => 'delete', 'wishlist_items' => 'delete', 'comment_likes' => 'delete', 'record_likes' => 'delete', 'ws_wtable_site_people' => 'delete', 'ws_profiles' => 'delete', 'ws_time_rates' => 'delete', 'ws_standing_leaves' => 'delete', 'ws_notes' => 'delete', 'ws_own_talks' => 'delete', 'ws_wtables' => 'delete', 'membership_activations' => 'delete', 'stock_notify' => 'delete', 'customer_rhythm' => 'delete', 'bookings' => 'anonymise', 'other_bookings' => 'anonymise',
 			'feedback_responses' => 'anonymise',
 			'ws_channel_memory' => 'delete',
 			'volunteer_signups' => 'delete', 'volunteer_documents' => 'delete', 'volunteers' => 'delete',
@@ -249,6 +251,7 @@ function test_privacy_erase_tables_are_pinned()
 			'ws_wtable_cells' => array('cells' => ''),
 			'ws_wtable_bin_cells' => array('cells' => ''),
 			'bookings' => array('name' => '{name}', 'email' => '{token}', 'phone' => '', 'notes' => '', 'manage_token' => '', 'user_id' => 0),
+			'other_bookings' => array('user_id' => 0),
 			'application_reviewers' => array('name' => '', 'email' => '{token}'),
 			'feedback_responses' => array('contact_id' => 0, 'person_hash' => '', 'recipient' => '', 'comment' => null, 'answers' => null, 'token_hash' => null),
 			'waiting_tickets' => array('name' => '', 'phone' => '', 'email' => '', 'contact_id' => 0, 'priority' => '', 'token_hash' => ''),
@@ -373,6 +376,7 @@ function test_privacy_erase_find_columns_are_pinned()
 			'stock_notify' => array('user_id' => 'user_ids', 'email_address' => 'emails'),
 			'customer_rhythm' => array('customer_key' => 'customer_keys', 'contact_id' => 'contact_ids'),
 			'bookings' => array('user_id' => 'user_ids', 'email' => 'emails', 'id' => 'booking_ids'),
+			'other_bookings' => array('id' => 'other_booking_ids'),
 			'feedback_responses' => array('contact_id' => 'contact_ids', 'person_hash' => 'feedback_hashes'),
 			'ws_channel_memory' => $user,
 			'volunteer_signups' => array('volunteer_id' => 'volunteer_ids'),
@@ -386,7 +390,7 @@ function test_privacy_erase_find_columns_are_pinned()
 			'contact_scores' => array('contact_id' => 'contact_ids'),
 			'lead_browsers' => array('contact_id' => 'contact_ids'),
 			'email_recipients' => array('contact_id' => 'contact_ids', 'email_address' => 'emails'),
-			'mail_outbox' => array('recipient' => 'emails'),
+			'mail_outbox' => array('recipient' => 'emails', 'id' => 'mail_ids'),
 			'mail_bounces' => array('address' => 'bounce_keys'),
 			'sms_outbox' => array('recipient' => 'phones', 'id' => 'booking_sms_ids'),
 			'whatsapp_outbox' => array('recipient' => 'phones', 'contact_id' => 'contact_ids'),

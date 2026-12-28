@@ -38,8 +38,8 @@ function workspace_undo_new_page_test_run($scenario)
 	foreach (array(
 		'change_made_undo.php' => array('ws_made_undo_is'),
 		'agent_tiers.php'     => array('ws_agent_undo_reverse', 'ws_agent_undo_compares_nothing', 'ws_agent_undo_kinds', 'ws_agent_undo_stamps', 'ws_agent_undo_touched', 'ws_agent_undo_filled', 'ws_agent_undo_open', 'ws_agent_change_undo_check', 'ws_agent_change_undo'),
-		'assist_page_new.php' => array('ws_assist_pn_check', 'ws_assist_pn_undo_publishing', 'ws_change_write_page_new', 'ws_change_write_page_publish'),
-		'assist_card.php'     => array('ws_assist_undo_run', 'ws_assist_undo_run_text', 'ws_assist_card_plural'),
+		'assist_page_new.php' => array('ws_assist_pn_check', 'ws_assist_pn_own_publishing', 'ws_assist_pn_undo_held', 'ws_assist_pn_record_of', 'ws_assist_pn_undo_publishing', 'ws_change_write_page_new', 'ws_change_write_page_publish'),
+		'assist_card.php'     => array('ws_assist_undo_run', 'ws_assist_undo_run_offered', 'ws_assist_undo_run_text', 'ws_assist_card_plural'),
 	) as $file => $names) {
 		foreach ($names as $name) {
 			$code .= pg_test_function_text('includes/workspace/' . $file, $name) . "\n";
@@ -97,6 +97,8 @@ function ws_change_write($viewer, $type, $action, $record, $values)
 function pg_page_draft_move($id, $off, $folder, $user) { $GLOBALS['steps'][] = $off ? 'off the site' : 'on the site'; db('UPDATE page SET page_folder = ' . ($off ? 2 : 1) . (($user === null) ? '' : ', page_user = ' . (int) $user)); return true; }
 function pg_recycle_page($id, $user) { $GLOBALS['steps'][] = 'binned'; db('UPDATE page SET page_folder = 3'); return array('status' => 'binned', 'message' => ''); }
 function pg_experiment_variant_hold_message($id, $name) { return $GLOBALS['held']; }
+function pg_recycle_bin_folder_ids() { return array(3); }
+function pg_page_is_draft($folder) { return $folder === 2; }
 function pg_user_id_is_keeper($id) { return (int) $id === 99; }
 function ws_keeper_page_touched($id) { return (int) db_value('SELECT page_user FROM page') !== 99; }
 function ws_change_recycle_ready() { return $GLOBALS['bin_ready']; }
@@ -106,7 +108,7 @@ function ws_change_row_tier($row, $types) { return 2; }
 function ws_change_undo_name() { return 'x'; }
 function ws_assist_job($id) { return array('id' => $id, 'channel_id' => 4); }
 function ws_channel($id) { return array('id' => $id); }
-foreach (array('ws_changes_ready', 'ws_agent_undo_ready', 'ws_change_place_open', 'ws_change_allowed', 'ws_enabled', 'ws_can_read_channel') as $yes) { eval('function ' . $yes . '() { return true; }'); }
+foreach (array('ws_changes_ready', 'ws_agent_undo_ready', 'ws_change_place_open', 'ws_change_allowed', 'ws_enabled', 'ws_can_read_channel', 'ws_can_post_channel') as $yes) { eval('function ' . $yes . '() { return true; }'); }
 foreach (array('ws_bulk_work_row_is', 'ws_change_erased', 'ws_agent_undo_asked', 'ws_agent_undo_texts', 'ws_change_decision_named') as $no) { eval('function ' . $no . '() { return false; }'); }
 foreach (array('ws_ai_tw_undone', 'ws_agent_undo_always', 'ws_bulk_work_types', 'ws_assist_design_undo_ids', 'ws_change_site_after', 'ws_change_notice_lines', 'ws_pr_alts_back') as $none) { eval('function ' . $none . '() { return array(); }'); }
 foreach (array('ws_change_open_load', 'ws_change_site_before', 'ws_change_new_decided', 'ws_assist_pn_load', 'ws_change_log') as $quiet) { eval('function ' . $quiet . '() { }'); }
@@ -137,6 +139,31 @@ function test_workspace_undo_new_page_way_back()
 
 	unset($some['thing']['fields']['name']);
 	pg_assert_same(null, ws_agent_undo_reverse(array('action' => 'update') + $thing, $some), 'an update has no value to go back to');
+}
+
+// The button is left off where the undo would be refused, with the undo's own
+// words: a page a person put on the site or into the Recycle Bin.
+function test_workspace_undo_new_page_is_not_offered_where_it_is_refused()
+{
+	$run = workspace_undo_new_page_test_run(<<<'PHP'
+$row = db_item('SELECT * FROM ws_ai_changes WHERE id = 1');
+$ask = function ($folder) use ($row, $viewer) { db('UPDATE page SET page_folder = ' . $folder); return array(ws_assist_pn_undo_held($row), ws_assist_undo_run_offered($viewer, array('id' => 9, 'channel_id' => 4))); };
+$said = array('own' => $ask(1), 'draft' => $ask(2), 'binned' => $ask(3));
+db("UPDATE ws_ai_changes SET status = 'undone' WHERE id = 2");
+$said['by a person'] = $ask(1);
+$undone = ws_agent_change_undo($viewer, 1);
+$done = array('done' => $said, 'error' => $undone['error']);
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	$live = 'This page is on the site now, so it is not taken back from here.';
+	pg_assert_same(array('own' => array('', 3), 'draft' => array('', 3), 'binned' => array('This page is in the Recycle Bin.', 2), 'by a person' => array($live, 1)), $run['done']);
+	pg_assert_same($live, $run['error'], 'the undo says the same');
+	pg_assert_contains('$can_undo ? ws_assist_pn_undo_held($row) : \'\'', pg_test_function_text('includes/workspace/changes.php', 'ws_changes_map'));
 }
 
 // "Undo this run": the publishing goes first though it carries the older

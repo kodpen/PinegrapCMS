@@ -161,6 +161,7 @@ function ws_ai_http($method, $path, $payload, $timeout)
 function ws_ai_response_problem($response) { return ''; }
 function ws_ai_quota_step_end($row, $state, $problem) { return ''; }
 function ws_ai_clean($text) { return trim($text); }
+if (!function_exists('ws_tokens')) { function ws_tokens($body) { return array(); } }
 function ws_ai_text_calls($text) { return array(); }
 function ws_ai_mentions_tools($text) { return false; }
 function ws_ai_text_answer($text) { return $text; }
@@ -850,6 +851,7 @@ function ws_change_points_to() { return ''; }
 function ws_ai_tw_warning() { return ''; }
 function ws_ai_setting_renamed() { return ''; }
 function ws_change_decision_numbered() { return true; }
+function ws_change_tags_told($viewer, $rows, $out) { return $out; }
 function ws_change_cards_told($rows, $out) { return $out; }
 function ws_change_gone_told($gone, $out) { return $out; }
 function ws_change_binned_told($said, $out) { return $out; }

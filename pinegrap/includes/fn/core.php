@@ -2800,6 +2800,14 @@ function output_error($error_message, $response_code = 0)
         pg_db_guard_stop_if_lost();
     }
 
+    // A Site API or MCP client reads JSON: the page below would reach it as
+    // "200" and a piece of HTML, and its Idempotency-Key would stay "in
+    // progress". Thrown, it is the fault's answer: 500 server_error
+    // (includes/api/fault.php).
+    if (defined('PG_API_ENTRY') && function_exists('api_fault_guard')) {
+        throw new RuntimeException(trim(strip_tags((string) $error_message)));
+    }
+
     // A missing address may be one that a short link with a * in its name
     // stands for (includes/fn/short_link_redirects.php); then this does not
     // return. Otherwise it goes into the 404 log (includes/fn/not_found_log.php).

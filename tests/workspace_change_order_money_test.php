@@ -73,7 +73,7 @@ function test_workspace_change_order_money_is_a_persons_press()
 
 	pg_assert_same(array('table' => 'orders', 'action' => 'refund'), ws_change_audit_target('order', 'credit', array('ok' => true)));
 	pg_assert_same(array('table' => 'orders', 'action' => 'update'), ws_change_audit_target('order', 'paid', array('ok' => true)), 'as Payment Received');
-	pg_assert_same(array('amount', 'part'), array_keys(ws_change_fields_for(ws_change_types()['order'], 'paid')));
+	pg_assert_same(array('amount', 'part', 'cash_account_id', 'doc_date', 'payment_method', 'currency', 'exchange_rate', 'description'), array_keys(ws_change_fields_for(ws_change_types()['order'], 'paid')), 'a part of it is a receipt');
 	pg_assert_same(array('amount', 'credit'), array_keys(ws_change_fields_for(ws_change_types()['order'], 'credit')));
 	pg_assert_same(array('amount', 'left', 'cancel_booking'), array_keys(ws_change_fields_for(ws_change_types()['order'], 'refund')));
 	pg_assert_same(array(), ws_change_audit_target('order', 'refund', array('ok' => true)), 'pg_order_refund_follow() writes its line');

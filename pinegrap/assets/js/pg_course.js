@@ -84,6 +84,7 @@
     // it open: trying again cannot help any of them.
     function refusal(labels, answer, status) {
         var error = answer && answer.error;
+        if (error === 'person') return String(answer.message || '');
         if (error === 'quiz') return text(labels, 'Quiz', answer.need);
         if (error === 'lesson') return text(labels, 'Gone');
         if (error === 'closed') return text(labels, 'Closed');
@@ -136,6 +137,8 @@
     var labels = config.labels || {};
     var lang = doc.documentElement.getAttribute('lang') || undefined;
     var token = '';
+    // The member the page was opened by, from the first answer; null before it.
+    var person = null;
 
     function blocks(kind) {
         return Array.prototype.slice.call(doc.querySelectorAll('[data-pg-course="' + kind + '"]'));
@@ -325,6 +328,11 @@
                 }
                 if (retryWithNewToken(got.answer, tried)) {
                     return load().then(function (fresh) {
+                        if (fresh && fresh.error) {
+                            lock(button, false);
+                            if (block) setStatus(block, refusal(labels, fresh, 403));
+                            return;
+                        }
                         if (fresh && token) {
                             press(button, true);
                             return;
@@ -343,12 +351,15 @@
     }
 
     // The view of the page's course and the session's token; the promise
-    // gives whether an answer came.
+    // gives whether an answer came, or the refusal of a page another account
+    // opened, which leaves the page as it is.
     function load() {
-        return root.fetch(config.door + '?page=' + encodeURIComponent(config.page || 0), { credentials: 'same-origin' })
-            .then(function (res) { return res.ok ? res.json() : null; })
+        return root.fetch(config.door + '?page=' + encodeURIComponent(config.page || 0), { credentials: 'same-origin', headers: person ? { 'X-Page-Person': person } : {} })
+            .then(function (res) { return (res.ok || res.status === 403) ? res.json() : null; })
             .then(function (data) {
-                if (!data) return false;
+                if (data && data.error === 'person') return data;
+                if (!data || data.error) return false;
+                if (person === null) person = String(data.person || '');
                 token = data.token || '';
                 fill(data);
                 return true;
@@ -362,6 +373,12 @@
         e.preventDefault();
         if (locked(button)) return;
         press(button, false);
+    });
+
+    // Brought back from the browser's history with another member signed in,
+    // the page still shows the first one's course: it is loaded again.
+    if (root.addEventListener) root.addEventListener('pageshow', function (e) {
+        if (e.persisted && person) load().then(function (fresh) { if (fresh && fresh.error) root.location.reload(); });
     });
 
     if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', load); else load();

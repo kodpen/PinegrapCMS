@@ -1326,12 +1326,14 @@ function pg_search_index_delta_records($rows, $forms)
  * entry a record page for the records only tree lists lead to
  * (pg_sw_tree_reach()).
  *
+ * @param bool $ticked false also those of pages not ticked "Include in site
+ *                     search", which the index does not hold
  * @return array[] page (page_id, page_name, page_title, page_folder: the
  *                 detail page), form (the collection's page id), list and
  *                 view (the two widgets' settings), ids (of a tree lists'
  *                 entry: its records)
  */
-function pg_search_open_lists()
+function pg_search_open_lists($ticked = true)
 {
     $pages = array();
     $closed = pg_recycle_bin_folder_ids();
@@ -1341,7 +1343,7 @@ function pg_search_open_lists()
         "SELECT page.page_id, page.page_name, page.page_title, page.page_folder
         FROM page
         INNER JOIN folder ON page.page_folder = folder.folder_id
-        WHERE (page.page_type = 'standard') AND (page.page_search = '1') AND (folder.folder_archived = '0')") as $page) {
+        WHERE (page.page_type = 'standard')" . ($ticked ? " AND (page.page_search = '1')" : '') . " AND (folder.folder_archived = '0')") as $page) {
         if (!in_array((int) $page['page_folder'], $closed, true)
             && pg_sw_search_index_folder_open(get_access_control_type((int) $page['page_folder']))) {
             $pages[(int) $page['page_id']] = $page;
@@ -1444,7 +1446,7 @@ function pg_search_open_list_records(array $open, $limit, $where = '')
         $url = pg_sw_search_index_record_url($open['page']['page_name'], $row['reference_code'], $row['address_name'], $pretty);
 
         if ($url !== '') {
-            $records[] = array('id' => (int) $row['id'], 'reference_code' => (string) $row['reference_code'], 'url' => $url);
+            $records[] = array('id' => (int) $row['id'], 'reference_code' => (string) $row['reference_code'], 'address_name' => (string) $row['address_name'], 'url' => $url);
         }
     }
 

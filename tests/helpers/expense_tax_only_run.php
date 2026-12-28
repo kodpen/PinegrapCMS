@@ -78,6 +78,7 @@ function api_time($unix) { return ((int) $unix > 0) ? gmdate('Y-m-d\TH:i:s\Z', (
 function api_ok($data, $status = 200) { answered($data); }
 function api_fail_validation($message, $field = null) { answered(array('error' => $message, 'field' => $field)); }
 function api_dry_run_stop($would, $resource, $detail = array()) { if ($GLOBALS['dry']) { answered(array('would' => $would, 'detail' => $detail)); } }
+function api_idempotency_written($function, $args) { }
 function log_activity($what, $who = '') { }
 
 // The one table that holds anything: rows written by INSERT, changed by UPDATE.

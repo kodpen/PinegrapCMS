@@ -13,7 +13,7 @@ module: assistant_panel
 ## What does the text hold?
 - Built in the browser by `assets/js/pg_assistant_watch.js` (`pgAssistantWatch.read()`), read as each line is sent, one value a line:
 - `Screen:` (page title), the open dialog or drawer first ("Open dialog:", then "Behind it:"), then the screen in drawn order:
-- `Heading:` (a card's title too), `Folded section:` (`assistant-screen-folded.md`), `Table:` with `Columns:` and at most 50 visible `Row:` lines (every body and the foot), `Field: Label = value` (as typed, unsaved too) and under it `Help:`, its help line (`ui/product-screen-help-lines.md`), `Button:`, `Link:`, `Notice:`, `Text:` and `Picture:` (`assistant-screen-plain-text.md`), last `Focused:`.
+- `Heading:` (a card's title too), `Folded section:` (`assistant-screen-folded.md`), `Table:` with `Columns:` and visible rows (every body and the foot; from the 51st by name: `assistant-screen-long-table.md`), `Field: Label = value` (as typed, unsaved too) and under it `Help:`, its help line (`ui/product-screen-help-lines.md`), `Button:`, `Link:`, `Notice:`, `Text:` and `Picture:` (`assistant-screen-plain-text.md`), last `Focused:`.
 - A window the column lives in (`ui/assistant-panel-over-window.md`) is read as the open dialog, without the column.
 - A select says its chosen text, a box on/off, a rich text field its words.
 - The fields that may be filled go beside it as their own list (`assistant-screen-fill.md`).
@@ -22,7 +22,7 @@ module: assistant_panel
 ## What is never read?
 - A password field; a field, or a part, marked `data-pg-secret`, also inside a cell, notice, button or label; a field named as a secret (`SECRET_NAME`, a safety net beside the mark); a hidden input; anything hidden or inert, a shut drawer too; the Assistant column; any frame.
 - A secret field still gives its label with "(not read)". A screen with `data-pg-secret="screen"` sends its name and "This screen is marked secret: nothing on it is read." only.
-- Marked in PP10: Connections (Figma, Cloudflare, Apple private key, OAuth client secret, refresh token), MFA's key and key link, the webhook signing secret and an application's masked secret/token (Site API), Claude's token and its shown-once secret, WhatsApp, mail transport secrets and webhook address, notify channel token, ad conversion tokens, calls TURN secret, object storage secret. Later marks, and what is unmarked: `assistant-screen-watch-hunt.md`.
+- Marked in PP10: Connections (Figma, Cloudflare, Apple private key, OAuth client secret, refresh token), MFA's key and key link, the webhook signing secret and an application's masked secret/token (Site API), Claude's token and its shown-once secret, WhatsApp, mail transport secrets and webhook address, notify channel token, ad conversion tokens, calls TURN secret, object storage secret. Later marks: `assistant-screen-watch-hunt.md`.
 - A new screen marks a key, token, secret, an address that carries one, and its QR code.
 
 ## How does it reach the assistant?

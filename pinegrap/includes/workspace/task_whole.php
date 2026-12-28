@@ -702,7 +702,11 @@ function ws_task_whole_refs_refusal($viewer, $refs)
 
     foreach ((array) $refs as $ref) {
         if (empty($known[$ref]['known']) || !empty($known[$ref]['gone'])) {
-            return lang(array('string' => 'The record {var:1} could not be found.', 'vars' => $ref));
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_gone.php');
+            // Which of several, for whoever sent them.
+            $place = (count((array) $refs) > 1) ? ' ' . lang(array('string' => '(tag {var:1})', 'vars' => (int) array_search($ref, (array) $refs, true) + 1)) : '';
+
+            return lang(array('string' => 'A tagged record could not be found: {var:1}', 'vars' => ws_change_tags_words(array($ref)) . $place));
         }
     }
 

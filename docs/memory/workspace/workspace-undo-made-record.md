@@ -15,6 +15,7 @@ description: Undo of a new page an agent or a job made at once (page_new, #22293
 - First off the site, then to the Recycle Bin. `ws_agent_change_undo()` calls `ws_assist_pn_undo_publishing()`, which undoes each `page_publish` of that page the same proposal or job applied at once, as its own card's Undo does; both cards then read "Undone".
 - No half undo for a known reason: a site with no Recycle Bin, or a page an experiment holds, is refused before the page leaves the site.
 - A page a person put on the site is not taken off it: "This page is on the site now, so it is not taken back from here." (`ws_assist_pn_check()`).
+- The cards do not offer an Undo that would be refused so: `ws_assist_pn_undo_held()` leaves the button off for a page a person put on the site or into the Recycle Bin since, and the reason stands under the change (`chosen` of `ws_changes_map()`). "Undo this run" counts without it. Before (#22851) the button stood there for 7 days and only refused.
 - A page edited since is not refused: the bin keeps the edit, as for the other kinds with a bin (`agent-tiers-hunt.md`).
 
 ## In which order does "Undo this run" go?

@@ -50,9 +50,11 @@ function ws_site_keeper_look($now)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_report.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_summary.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_guards.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_seen.php');
 
     $keeper = ws_site_keeper();
     ws_keeper_tools_look($keeper, $now);
+    ws_keeper_seen_look($keeper, $now);
     $trial_until = ws_keeper_permission($keeper)['trial_until'];
 
     ws_keeper_trial_mail($keeper, PG_SITE_KEEPER_ID, $trial_until, $now);
@@ -60,6 +62,10 @@ function ws_site_keeper_look($now)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_watch.php');
     ws_keeper_watch_mail($keeper, $now);
+
+    // Last, as it waits on the network.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_heartbeat.php');
+    pg_keeper_beat($now);
 
     return true;
 }

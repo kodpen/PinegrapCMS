@@ -34,7 +34,8 @@ $folder = sys_get_temp_dir() . '/pg_integrity_alarm_' . bin2hex(random_bytes(6))
 mkdir($folder . '/includes/migrations', 0777, true); mkdir($folder . '/data/temp', 0777, true);
 define('PG_FUNCTIONS_DIR', $folder); chdir($folder);
 file_put_contents($folder . '/includes/migrations/versions.php', "<?php return array(\n'2026.11.0',\n);\n");
-$ref = ''; $replacing = false; $tags = array(); $github = function ($n, $tag) { return ''; }; $asked = 0; $log = array(); $hashed = null;
+$ref = ''; $replacing = false; $tags = array(); $github = function ($n, $tag) { return ''; }; $asked = 0; $log = array(); $hashed = null; $branches = array();
+function pull($build, $commit) { build($build); if (!is_dir('.git')) { mkdir('.git'); } file_put_contents('.git/HEAD', $commit . "\n"); }
 function lang($text) { return is_array($text) ? strtr($text['string'], array('{var:1}' => $text['vars'][0])) : $text; }
 function log_activity($text) { $GLOBALS['log'][] = $text; }
 function pg_update_replacing_active() { return $GLOBALS['replacing']; }
@@ -46,6 +47,8 @@ function answer($url) {
 	global $tags, $github, $asked;
 	$tag = preg_match('#/git/trees/([^?]+?)(%3Apinegrap)?\?#', $url, $m) ? rawurldecode($m[1]) : '';
 	$status = $github(++$asked, $tag);
+	if (preg_match('#/compare/(\w+)\.\.\.(\w+)\?#', $url, $c)) { $on = $GLOBALS['branches'][$c[1]] ?? null;
+		return ($status !== '') ? array('status' => $status, 'body' => '') : (($on === null) ? array('status' => 404, 'body' => '{}') : array('status' => 200, 'body' => json_encode(array('behind_by' => ($on === $c[2]) ? 0 : 3, 'merge_base_commit' => array('sha' => ($on === $c[2]) ? $c[1] : str_repeat('0', 40)))))); }
 	if ($status !== '') { return $status ? array('status' => $status, 'body' => '') : false; }
 	if ($tag === '') { return array('status' => 200, 'body' => json_encode(array_map(function ($name) { return array('ref' => 'refs/tags/' . $name); }, preg_grep('/beta/', array_keys($tags))))); }
 	if (!isset($tags[$tag])) { return array('status' => 404, 'body' => '{}'); }
@@ -54,7 +57,7 @@ function answer($url) {
 	return array('status' => 200, 'body' => json_encode(array('sha' => $tag, 'tree' => $tree)));
 }
 $code = str_replace("\r\n", "\n", file_get_contents($pg_dir . '/includes/fn/system_status.php'));
-preg_match_all('/^define\(\'PG_INTEGRITY_\w+\', \d+\);$/m', $code, $found); eval(implode("\n", $found[0]));
+preg_match_all('/^define\(\'PG_INTEGRITY_\w+\', [^)]+\);$/m', $code, $found); eval(implode("\n", $found[0]));
 preg_match_all('/^function (pg_integrity_\w+|check_directory_file_integrity)\(.*?^\}/ms', $code, $found);
 foreach ($found[0] as $i => $text) { if ($found[1][$i] !== 'pg_integrity_http_get') { eval(str_replace('pg_integrity_git_blob_matches($full_path, $expected_hash)', 'seen(pg_integrity_git_blob_matches($full_path, $expected_hash))', $text)); } }
 function pg_integrity_http_get($url, $headers) { return answer($url); }
@@ -120,15 +123,15 @@ function test_integrity_alarm_changed_files_are_reported()
 	_integrity_alarm_same(array($red), '$tags = array("v2026.11.0" => "a"); $ref = "v2026.11.0"; build("b"); $out[] = check(0);', 'files no tag carries');
 }
 
-// Once for each state of the files, three times an hour at most.
+// Once for each state of the files, twice an hour at most.
 function test_integrity_alarm_github_is_not_asked_in_a_loop()
 {
-	_integrity_alarm_same(array(true, 0, true, true, 0, true), '
+	_integrity_alarm_same(array(true, 0, true, 0, true), '
 		$tags = array("v2026.11.0-beta.202612010900" => "a"); build("a"); check(0); $n = 0;
 		$look = function ($change) use (&$out, &$n) { if ($change) { file_put_contents("includes/f" . $n . ".php", str_repeat("x", ++$n)); } $was = $GLOBALS["asked"]; check($GLOBALS["step"]); return $GLOBALS["asked"] - $was; };
 		$step = 5; foreach (glob("includes/*.php") as $path) { file_put_contents($path, "changed", FILE_APPEND); }
-		$out[] = ($look(false) > 0); $out[] = $look(false); $out[] = ($look(true) > 0); $out[] = ($look(true) > 0); $out[] = $look(true);
-		$step = 61; $out[] = ($look(true) > 0);', 'a new state asks, the same does not, the fourth in the hour neither');
+		$out[] = ($look(false) > 0); $out[] = $look(false); $out[] = ($look(true) > 0); $out[] = $look(true);
+		$step = 61; $out[] = ($look(true) > 0);', 'a new state asks, the same does not, the third in the hour neither');
 }
 
 // An update that begins while the files are being read.
@@ -151,9 +154,10 @@ function test_integrity_alarm_ask_early()
 	pg_assert_same(PG_SECURITY_REFERENCE_MISMATCH_MAX, PG_INTEGRITY_BUILD_OFF_MAX, 'one limit for both');
 	pg_assert_true(pg_integrity_ask_early($many, 'b', 'a', array(), 9000), 'a state GitHub was not asked about');
 	pg_assert_false(pg_integrity_ask_early(PG_INTEGRITY_BUILD_OFF_MAX, 'b', 'a', array(), 9000), 'a few files');
+	pg_assert_true(pg_integrity_ask_early(1, 'b', 'a', array(), 9000, true), 'one file of a checkout that moved to another commit');
 	pg_assert_false(pg_integrity_ask_early($many, 'a', 'a', array(), 9000), 'asked about already');
-	pg_assert_false(pg_integrity_ask_early($many, 'b', 'a', array(8000, 8100, 8200), 9000), 'three in the hour');
-	pg_assert_true(pg_integrity_ask_early($many, 'b', 'a', array(5400, 8100, 8200), 9000), 'one is over an hour old');
+	pg_assert_false(pg_integrity_ask_early($many, 'b', 'a', array(8000, 8100), 9000), 'two in the hour');
+	pg_assert_true(pg_integrity_ask_early($many, 'b', 'a', array(5400, 8100), 9000), 'one is over an hour old');
 }
 
 // The alert that was sent is told as over once the files compare equal again.
@@ -168,4 +172,54 @@ function test_integrity_alarm_sent_alert_is_resolved()
 	pg_assert_same('resolved', $row(array('last_local_result' => 'success')));
 	pg_assert_same('sent', $row(array('last_local_result' => 'unable_to_fetch_reference')), 'not compared: nobody can tell');
 	pg_assert_same('sent', $row(null), 'no check yet');
+}
+
+// A checkout runs files no tag carries: they are compared with the list of
+// the commit it names, when that lies on a branch of the software's own.
+function test_integrity_alarm_checkout_is_compared_with_its_commit()
+{
+	$start = '$one = str_repeat("1", 40); $two = str_repeat("2", 40); $tags = array("v2026.11.0-beta.202612010900" => "a", $one => "b", $two => "c"); $branches = array($one => "development", $two => "main"); ';
+	$red = 'missing_or_tampered_files';
+
+	_integrity_alarm_same(array('success', 'success', array()), $start . 'pull("b", $one); $out[] = check(0); pull("c", $two); $out[] = check(5); $out[] = $log;', 'on development, then pulled to a release');
+	_integrity_alarm_same(array($red, 1), $start . 'pull("b", $one); check(0); file_put_contents("includes/f1.php", "changed"); $out[] = check(); $out[] = substr_count(end($log), "includes/");', 'one file changed is reported, that one alone');
+	_integrity_alarm_same(array($red), $start . '$branches[$one] = "somebody"; pull("b", $one); $out[] = check(0);', 'a commit on none of the branches');
+	_integrity_alarm_same(array($red), $start . '$branches = array(); pull("b", $one); $out[] = check(0);', 'a commit GitHub does not know');
+	_integrity_alarm_same(array('success'), $start . 'pull("a", $one); $out[] = check(0);', 'updated since: the files are a beta\'s');
+	_integrity_alarm_same(array('success', $red, 'success'), $start . 'pull("b", $one); $out[] = check(0); pull("c", $two); $listed = $github; $github = function () { return 403; }; $out[] = check(5); $github = $listed; $out[] = check();', 'pulled while GitHub does not answer');
+}
+
+function test_integrity_alarm_checkout_commit_is_read()
+{
+	$base = sys_get_temp_dir() . '/pg_integrity_commit_' . bin2hex(random_bytes(6));
+	$commit = str_repeat('ab', 20);
+	$write = function ($path, $text) use ($base) {
+		@mkdir(dirname($base . '/' . $path), 0777, true);
+		file_put_contents($base . '/' . $path, $text);
+	};
+	$write('site/pinegrap/init.php', '');
+
+	pg_assert_same('', pg_integrity_checkout_commit($base . '/site/pinegrap'), 'no checkout');
+
+	$write('site/.git/HEAD', "ref: refs/heads/development\n");
+	$write('site/.git/packed-refs', "# pack-refs\n" . $commit . " refs/heads/development\n");
+	pg_assert_same($commit, pg_integrity_checkout_commit($base . '/site/pinegrap'), 'a packed branch');
+
+	$write('site/.git/refs/heads/development', str_repeat('cd', 20) . "\n");
+	pg_assert_same(str_repeat('cd', 20), pg_integrity_checkout_commit($base . '/site/pinegrap'), 'the loose one is newer');
+
+	$write('site/.git/worktrees/w/HEAD', "ref: refs/heads/development\n");
+	$write('site/.git/worktrees/w/commondir', "../..\n");
+	$write('tree/.git', "gitdir: ../site/.git/worktrees/w\n");
+	$write('tree/pinegrap/init.php', '');
+	pg_assert_same(str_repeat('cd', 20), pg_integrity_checkout_commit($base . '/tree/pinegrap'), 'a worktree');
+
+	$write('site/.git/HEAD', "ref: refs/../../secret\n");
+	pg_assert_same('', pg_integrity_checkout_commit($base . '/site/pinegrap'), 'no path out of it');
+
+	foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($base, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST) as $path) {
+		$path->isDir() ? rmdir((string) $path) : unlink((string) $path);
+	}
+
+	rmdir($base);
 }

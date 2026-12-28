@@ -28,7 +28,7 @@ function assistant_screen_fill_test_look($change = array())
 		array('key' => 'country', 'label' => 'Country', 'type' => 'select', 'choices' => array(array('TR', 'Turkey'), array('DE', 'Germany')), 'more' => 0),
 		array('key' => 'tags', 'label' => 'Tags', 'type' => 'chips'),
 		array('key' => 'about', 'label' => 'About', 'type' => 'rich'),
-		array('key' => 'opt_in', 'label' => 'E-mail', 'type' => 'checkbox'),
+		array('key' => 'affiliate_approved', 'label' => 'E-mail', 'type' => 'checkbox'),
 		array('key' => 'groups[]', 'label' => 'Groups', 'type' => 'multi', 'choices' => array(array('1', 'A'), array('2', 'B'))),
 		array('key' => 'photo', 'label' => 'Photo', 'type' => 'file'),
 		array('key' => 'pass', 'label' => 'Password', 'type' => 'password'),
@@ -40,7 +40,7 @@ function test_assistant_screen_fill_look_is_cleaned()
 {
 	$look = ws_ai_fill_look_clean(assistant_screen_fill_test_look());
 
-	pg_assert_same(array('first_name', 'price', 'country', 'tags', 'about', 'opt_in', 'groups[]'), array_keys($look['fields']));
+	pg_assert_same(array('first_name', 'price', 'country', 'tags', 'about', 'affiliate_approved', 'groups[]'), array_keys($look['fields']));
 	pg_assert_same('edit_contact.php', $look['screen']);
 	pg_assert_same(null, ws_ai_fill_look_clean('no json'));
 	pg_assert_same(null, ws_ai_fill_look_clean(array('fields' => array())));
@@ -91,7 +91,7 @@ function test_assistant_screen_fill_check()
 		array('key' => 'token', 'value' => 'x'),
 		array('key' => 'tags', 'value' => '["red", "blue", "red"]'),
 		array('key' => 'groups[]', 'value' => 'A, 2'),
-		array('key' => 'opt_in', 'value' => true),
+		array('key' => 'affiliate_approved', 'value' => true),
 		array('key' => 'country', 'value' => 'france'),
 		array('key' => 'about', 'value' => '<p onclick="x()">Hi<script>alert(1)</script></p>'),
 	));
@@ -100,7 +100,7 @@ function test_assistant_screen_fill_check()
 	pg_assert_same('Ada Lovelace', $got['fields']['first_name']);
 	pg_assert_same(array('red', 'blue'), $got['fields']['tags']);
 	pg_assert_same(array('A', '2'), $got['fields']['groups[]']);
-	pg_assert_same('on', $got['fields']['opt_in']);
+	pg_assert_same('on', $got['fields']['affiliate_approved']);
 	pg_assert_same('<p>Hi</p>', $got['fields']['about'], 'rich text is cleaned');
 	pg_assert_same(array('photo', 'token'), array_keys($got['refused']));
 	pg_assert_same(array('country'), array_keys($got['unsure']));

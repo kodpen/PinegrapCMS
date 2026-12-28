@@ -12,6 +12,7 @@ description: The slice runner of Workspace bulk changes (ws_bulk_step()): status
 
 ## Why is the state saved before each update or delete?
 - `pos` is counted before the record; saving it before `ws_change_write()` means a request that dies mid-slice resumes after that record. Before, the state was saved at the slice's end only, so a `percent` or `add` change raised up to 40 records twice on resume. Create rows did this already (`workspace-bulk-create.md`).
+- The save before a write also carries `writing`, the record's name. A step that finds it (`ws_bulk_cut_off_told()`) counts that record as failed and names it on the card, as nobody knows whether it was written (#22889). Before, "4 changed, 0 could not be changed" of five said nothing of the fifth.
 
 ## Who must be ready for a generate change? (PR #8580)
 - Pinegrap AI: `ws_bulk_generate()` writes the texts when the change is applied, with no model assistant running. `ws_bulk_input()` refuses a proposal by `ws_bulk_generate_ready()`: while a model assistant runs, it lets the assistant go around `ws_ai_missing()` (Pinegrap AI's own switch, application, licence) and leaves `ws_ai_ready()`'s static alone; otherwise `ws_ai_ready()`.

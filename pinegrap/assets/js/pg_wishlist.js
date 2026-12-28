@@ -67,6 +67,10 @@
         var config = env.config || {};
         var labels = config.labels || {};
         var token = '';
+        // The member the page was opened by ('' for a visitor), null before
+        // the first answer; and the words of the last refusal of the list.
+        var person = null;
+        var told = null;
         // Product id => true for the products in the list; null until the
         // state request has answered.
         var saved = null;
@@ -192,17 +196,27 @@
         }
 
         // The visitor's list and the session token. Answers whether it came.
+        // The first answer names the member the page was opened by, kept here
+        // alone; with somebody else signed in later the list is refused in
+        // words.
         function refresh() {
+            var headers = { 'X-Requested-With': 'XMLHttpRequest' };
+            if (person) headers['X-Page-Person'] = person;
+            told = null;
             return send(address('state'), {
                 method: 'GET',
                 credentials: 'same-origin',
                 cache: 'no-store',
-                headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                headers: headers
             }).then(function (response) {
-                if (!response.ok) throw new Error('state ' + response.status);
-                return response.json();
+                if (response.ok) return response.json();
+                return response.json().then(null, function () { return null; }).then(function (data) {
+                    if (data && data.error === 'person' && data.message) told = new Error(String(data.message));
+                    throw new Error('state ' + response.status);
+                });
             }).then(function (data) {
                 if (!data || !Array.isArray(data.ids)) throw new Error('state');
+                if (person === null) person = String(data.person || '');
                 token = String(data.token || '');
                 saved = {};
                 data.ids.forEach(function (id) { saved[String(id)] = true; });
@@ -283,7 +297,7 @@
             return write(id, !was).then(saveDone, function (error) {
                 if (!error || error.code !== 'session') return refused(was, error);
                 return refresh().then(function (ok) {
-                    if (!ok) return refused(was, error);
+                    if (!ok) return refused(was, told || error);
                     // The state repainted every heart from the new list:
                     // the visitor's choice goes back on screen while it is
                     // sent again, and a second refusal leaves the state
@@ -336,9 +350,10 @@
             if (view && typeof view.addEventListener === 'function') {
                 // A page brought back from the back/forward cache runs no
                 // script again and keeps the list and the token of its first
-                // load: read both anew.
+                // load: read both anew. With another member signed in the page
+                // still shows the first one: it is loaded again.
                 view.addEventListener('pageshow', function (event) {
-                    if (event && event.persisted) refresh();
+                    if (event && event.persisted) refresh().then(function (ok) { if (!ok && told) view.location.reload(); });
                 });
                 // The page opened without a line: the hearts it hid come
                 // when the list can be read.

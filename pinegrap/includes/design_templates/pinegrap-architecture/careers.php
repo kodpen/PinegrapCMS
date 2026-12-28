@@ -248,7 +248,7 @@ $application_row = function ($staff) use ($request_row, $row_item, $job_sample, 
 // applicant's contact, portfolio and words.
 $mail_application = function ($staff) use ($mail_box, $mail_line, $span, $bind, $client_name, $job_sample, $sample_letter, $sample_portfolio, $experience_choices) {
     $lines = array(
-        $mail_line(lang('Job'), array($span($job_sample['title'], '', lang('Job'), $bind('job')))),
+        $mail_line(lang('Position applied for'), array($span($job_sample['title'], '', lang('Job'), $bind('job')))),
     );
     if ($staff) {
         $lines[] = $mail_line(lang('Applicant'), $client_name());
@@ -389,7 +389,7 @@ $career_widgets = array(
         'config' => array('regionType' => 'custom_form', 'form_source' => 'page'),
         'tree'   => $widget_root(array(
             $form_step(1, lang('The job')),
-            $field('ai-app-job', lang('Job'), $select('ai-app-job', 'job', lang('Choose a job…'), $application_job_choices, true, '', array('url_param' => 'job'))),
+            $field('ai-app-job', lang('Position applied for'), $select('ai-app-job', 'job', lang('Choose a position…'), $application_job_choices, true, '', array('url_param' => 'job'))),
             $field('ai-app-experience', lang('Experience'), $select('ai-app-experience', 'experience', lang('Choose…'), $experience_choices), 'mb-3',
                 lang('Years in practice, in the job you apply for or a similar one.')),
             $form_step(2, lang('Your work')),

@@ -392,6 +392,7 @@ function api_order_proof_refusal($code) {
 		'cart'      => array(409, 'order_incomplete', null),
 		'cancelled' => array(409, 'order_cancelled', null),
 		'given_back' => array(409, 'order_line_given_back', null),
+		'booking_over' => array(409, 'order_booking_over', null),
 		'newer'     => array(409, 'proof_changed', null),
 		'meanwhile' => array(409, 'proof_changed', null),
 		'answered'  => array(409, 'proof_answered', null),

@@ -1,6 +1,6 @@
 ---
 name: erp-movement-words-for-outsiders
-description: The words a customer or a supplier reads for a cancelled receipt or payment and a cheque's step come from the movement's document; the reason staff typed stays in the books
+description: The words a customer or supplier reads for a movement (cancelled receipt, cheque's step, exchange difference, remainder) come from its document in the paper's language; the reason stays in the books
 ---
 
 ## What does a paper a customer or a supplier reads say of a cancelled movement?
@@ -25,8 +25,10 @@ description: The words a customer or a supplier reads for a cancelled receipt or
 ## What do the fields say?
 - "Reason for the cancellation" (receipt, payment) and "Reason" (bounced cheque): the reason is for the books and is not shown to the customer or supplier. "Description" of Record a Receipt / Record a Payment: the customer or supplier reads it.
 
-## Which reversals does the software write by itself?
-- A return, a cancelled invoice, a gift card, a remainder, an exchange difference, a cash rounding and a taken-back automatic receipt carry the document's number and no typed text; they are left as they are.
+## What does a paper say of a movement the software words by itself?
+- An exchange difference and its reversal, a remainder closed or open again, a cash rounding, a cancelled invoice or return, a gift card, store credit: stored in the bookkeeper's language and worded again in the paper's by `erp_outsider_software_text()`. Before (PR #22898) a German statement read "PGF2026000000001 kur farkı".
+- The document's number and the difference's currency are read, not taken from the stored text. A document that cannot be read leaves the stored words.
+- A new posting with words of its own (`erp_account_post()` with a `lang()` description) needs its line there too.
 
 Test: `tests/erp_movement_words_test.php`.
 

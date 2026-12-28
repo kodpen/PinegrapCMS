@@ -401,13 +401,15 @@ function pg_whatsapp_inbox_notice($inbox_id, $event)
 }
 
 /**
- * The contact a number belongs to: the newest contact whose mobile phone is
- * that number, however it was typed; 0 for none.
+ * The contact a number belongs to: of the contacts whose mobile phone is that
+ * number, however it was typed, the one of the name the message was sent
+ * under, else the newest; 0 for none.
  *
  * @param string $digits pg_sms_number()
+ * @param string $name   the sender's WhatsApp profile name, '' for none
  * @return int
  */
-function pg_whatsapp_contact_by_number($digits)
+function pg_whatsapp_contact_by_number($digits, $name = '')
 {
     $variants = ((string) $digits !== '') ? pg_sms_number_variants((string) $digits) : array();
 
@@ -416,17 +418,33 @@ function pg_whatsapp_contact_by_number($digits)
     }
 
     $in = "('" . implode("', '", array_map('e', $variants)) . "')";
+    $contacts = array();
 
-    foreach ((array) db_items("SELECT id, mobile_phone, home_country, business_country FROM contacts
+    foreach ((array) db_items("SELECT id, first_name, last_name, company, mobile_phone, home_country, business_country FROM contacts
         WHERE (mobile_phone <> '') AND (" . pg_sms_number_sql('mobile_phone') . " IN " . $in . ")
         ORDER BY id DESC") as $row) {
         // The same digits typed the local way are another number elsewhere.
         if (pg_sms_number((string) $row['mobile_phone'], pg_sms_contact_countries($row)) === (string) $digits) {
-            return (int) $row['id'];
+            $contacts[] = $row;
         }
     }
 
-    return 0;
+    return pg_whatsapp_contact_pick($contacts, $name);
+}
+
+/**
+ * Who of the people with one phone number wrote: the contact the profile
+ * name fits, else the newest. Pure.
+ *
+ * @param array[] $contacts the newest first: id, first_name, last_name, company
+ * @param string  $name     the sender's WhatsApp profile name
+ * @return int contact id, 0 for none
+ */
+function pg_whatsapp_contact_pick(array $contacts, $name)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_of_person.php');
+
+    return pg_contact_of_person_pick($contacts, (string) $name, 0);
 }
 
 /**
@@ -537,7 +555,7 @@ function pg_whatsapp_webhook_update($table, $set, $where)
  */
 function pg_whatsapp_inbox_receive($event, $now)
 {
-    $contact_id = pg_whatsapp_contact_by_number($event['from']);
+    $contact_id = pg_whatsapp_contact_by_number($event['from'], $event['profile_name']);
 
     if ($contact_id === 0) {
         $contact_id = pg_whatsapp_contact_by_user_id($event['from_user_id']);

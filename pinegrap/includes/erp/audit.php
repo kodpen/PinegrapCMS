@@ -280,7 +280,7 @@ function erp_audit_object_types()
         'quote' => array(lang('Quotes'), 'edit_erp_quote.php?id='),
         'purchase_order' => array(lang('Purchase orders'), 'edit_erp_purchase_order.php?id='),
         'stock_count' => array(lang('Stock counts'), 'erp_stock_count.php?id='),
-        'make' => array(lang('Make entries'), ''),
+        'make' => array(lang('Make entries'), 'erp_make.php?id='),
         // Announced too (erp.edoc.received, erp.quote_template.*): without a
         // row the Record filter could not pick them and the CSV's Record
         // column read the bare "edoc" and "quote_template". A quote template
@@ -892,6 +892,7 @@ function erp_audit_numbered_account_sentence_keys()
         'ERP account #{var:1} ({var:2}) was opened through the API.' => array('id' => 1, 'title' => 2),
         'ERP account #{var:1} ({var:2}) was changed through the API: {var:3}.' => array('id' => 1, 'title' => 2),
         'erp opening balance of account #{var:1} ({var:2}) was changed from {var:3} to {var:4}' => array('id' => 1, 'title' => 2),
+        'erp opening balance of account #{var:1} ({var:2}) was entered in {var:3} line(s): {var:4}, dated {var:5}' => array('id' => 1, 'title' => 2),
     );
 }
 

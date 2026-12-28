@@ -770,14 +770,19 @@ function pg_privacy_export_summary_html(array $document)
     $documents = $rows_of('erp_documents');
 
     if ($documents) {
-        $kinds = array('invoice' => lang('Invoice'), 'quote' => lang('Sales quote'), 'waybill' => lang('Delivery Note'));
+        $kinds = array(
+            'invoice' => lang('Invoice'), 'quote' => lang('Sales quote'), 'waybill' => lang('Delivery Note'),
+            'collection' => lang('Receipt'), 'payment' => lang('Payment'), 'cancel' => lang('Cancellation'),
+            'cheque' => lang('Cheque'), 'note' => lang('Promissory note'),
+        );
 
         $html .= '<h2>' . h(lang('Accounting documents')) . '</h2><table><tr><th>' . h(lang('Type')) . '</th><th>' . h(lang('Document number')) . '</th><th>' . h(lang('Date')) . '</th><th class="num">' . h(lang('Total')) . '</th></tr>';
 
         foreach ($documents as $row) {
             $kind = (string) ($row['document'] ?? '');
+            $kind = (($kind === 'collection') && ((int) ($row['held_deposit'] ?? 0) === 1)) ? lang('Held deposit') : ($kinds[$kind] ?? $kind);
 
-            $html .= '<tr><td>' . h(isset($kinds[$kind]) ? $kinds[$kind] : $kind) . '</td>'
+            $html .= '<tr><td>' . h($kind) . '</td>'
                 . '<td>' . h((string) ($row['full_number'] ?? '')) . '</td>'
                 . '<td>' . h((string) ($row['issue_date'] ?? '')) . '</td>'
                 . '<td class="num">' . (isset($row['grand_total']) ? h(_pg_privacy_export_money($row['grand_total'], (string) ($row['currency'] ?? ''))) : '') . '</td></tr>';
@@ -1456,9 +1461,16 @@ function pg_privacy_export_collect(array $found, $operator_id = 0, $sent_to = ''
 
     // Appointment bookings, by the account or the address given when
     // booking, with the service's name. The manage link's hash is left out.
+    // One the account made for somebody else is that one's.
     if (pg_booking_ready()) {
+        $by_account = _pg_privacy_export_in('bookings.user_id', $user_ids);
+
+        if (($by_account !== '') && $erase_scope['other_booking_ids']) {
+            $by_account = '(' . $by_account . ' AND NOT (' . _pg_privacy_export_in('bookings.id', $erase_scope['other_booking_ids']) . '))';
+        }
+
         $booking_where = _pg_privacy_export_any(array(
-            _pg_privacy_export_in('bookings.user_id', $user_ids),
+            $by_account,
             pg_privacy_address_where('bookings', 'email', $emails, $meant, 'bookings.'),
             _pg_privacy_export_in('bookings.id', $erase_scope['booking_ids']),
         ));
@@ -1729,6 +1741,14 @@ function pg_privacy_export_collect(array $found, $operator_id = 0, $sent_to = ''
             }
 
             $documents[] = _pg_privacy_export_select("SELECT '" . $kind . "' AS document, " . $source[1] . " FROM " . $source[0] . " WHERE " . _pg_privacy_export_in('account_id', $account_ids) . " ORDER BY issue_date, id", $account_ids);
+        }
+
+        // The money taken from them and given back, a deposit held for them
+        // too, and their cheques.
+        foreach (pg_privacy_export_money_sql(_pg_privacy_export_in('account_id', $account_ids), pg_schema_has('erp_account_transactions', 'held_deposit')) as $kind => $sql) {
+            if (pg_schema_has(($kind === 'cheque') ? 'erp_cheques' : 'erp_cash_transactions', 'account_id')) {
+                $documents[] = _pg_privacy_export_select($sql, $account_ids);
+            }
         }
 
         $sections['erp_documents'] = pg_privacy_export_join($documents);
@@ -2430,6 +2450,34 @@ function pg_privacy_export_visits_sql(array $contact_ids)
     $where = _pg_privacy_export_in('contact_id', array_map('intval', $contact_ids));
 
     return ($where === '') ? '' : "SELECT 'customer_visit' AS record, id, title, starts_at, ends_at, all_day, created_at FROM ws_events WHERE " . $where . " ORDER BY starts_at, id";
+}
+
+/**
+ * What reads the money the books hold for the person: the receipts and
+ * payments of their current accounts and their cheques, with the column names
+ * of the other accounting documents. The description is left out as theirs is.
+ * Pure.
+ *
+ * @param string $accounts  the condition on account_id; '' reads nothing
+ * @param bool   $deposits  whether the ledger marks a deposit to be given back
+ * @return array  'receipt' and 'cheque' => a SELECT without LIMIT
+ */
+function pg_privacy_export_money_sql($accounts, $deposits)
+{
+    if ((string) $accounts === '') {
+        return array();
+    }
+
+    $held = $deposits
+        ? "COALESCE((SELECT l.held_deposit FROM erp_account_transactions l WHERE l.doc_type = c.doc_type AND l.doc_id = c.id LIMIT 1), 0)"
+        : "0";
+
+    return array(
+        'receipt' => "SELECT c.doc_type AS document, c.id, c.full_number, c.doc_date AS issue_date, c.direction, c.payment_method, c.currency, c.amount AS grand_total, c.order_id, "
+            . $held . " AS held_deposit FROM erp_cash_transactions c WHERE " . $accounts . " ORDER BY c.doc_date, c.id",
+        'cheque' => "SELECT kind AS document, id, serial_no AS full_number, doc_date AS issue_date, due_date, direction, currency, amount AS grand_total, status
+            FROM erp_cheques WHERE " . $accounts . " ORDER BY doc_date, id",
+    );
 }
 
 /**

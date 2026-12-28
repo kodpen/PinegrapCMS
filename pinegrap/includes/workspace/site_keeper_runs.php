@@ -170,7 +170,7 @@ function ws_keeper_run_undone($viewer, $keeper, $job_id)
     $kinds = array();
 
     foreach (ws_keeper_lines($keeper) as $line) {
-        if (($line['kind'] === 'lesson') && ($line['job'] === (int) $job_id)) {
+        if (($line['kind'] === 'lesson') && empty($line['no']) && ($line['job'] === (int) $job_id)) {
             $kinds[$line['about']] = true;
         }
     }

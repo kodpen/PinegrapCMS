@@ -352,6 +352,9 @@ require_once(dirname(__FILE__) . '/../includes/fn/install_region.php');
 // The country the first step asks, and what a site starts with in each.
 require_once(dirname(__FILE__) . '/../includes/fn/install_country.php');
 
+// The problem report's question of the Summary step.
+require_once(dirname(__FILE__) . '/../includes/fn/install_problem_report.php');
+
 // another language chosen on the screen, and what a version's database step says in it
 require_once(dirname(__FILE__) . '/../includes/fn/install_language.php');
 
@@ -2615,6 +2618,13 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 
 	$install_unfinished_restore_id = '';
 
+	// The Summary step's problem report question: the form's answer, or a stopped installation's.
+	$output_problem_report = pg_install_problem_report_html(pg_install_problem_report_open(
+		(string) $liveform->get_field_value('problem_report_question'),
+		(string) $liveform->get_field_value('problem_report_on'),
+		(string) $liveform->get_field_value('problem_report_identity'),
+		$install_unfinished_restore), pg_problem_report_allowed());
+
 	$output_restore_unfinished = '';
 
 	if ($install_unfinished_restore !== null) {
@@ -3095,7 +3105,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 							'language' => (string) $liveform->get_field_value('default_software_language')
 						)) . '
 
-						' . pg_install_ui_summary_step($reinstallation_verification, pg_install_ui_run()) . '
+						' . pg_install_ui_summary_step($reinstallation_verification, pg_install_ui_run(), $output_problem_report) . '
 						</div>
 					</div>
     	  	  	  	<div class="buttons navigation" id="install_submit_nav" aria-label="' . h(lang('data edit buttons')) . '">
@@ -4007,6 +4017,8 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			$("#pg_review_timezone").text(country ? country.place : "-");
 			$("#pg_review_design_row").toggleClass("d-none", !starter);
 			$("#pg_review_backup_row").toggleClass("d-none", starter);
+			// a backup brings its own setting of the problem report
+			$("#pg_problem_report_row").toggleClass("d-none", !starter);
 			$("#pg_review_backup").text(starter ? "-" : ($("#install_from_folder").val() || "-"));
 			var review_design = $(".pg-design.selected").attr("data-review") || $.trim($(".pg-design.selected .pg-design-name").first().text()) || "-";
 			if ($(".pg-design.selected").hasClass("pg-design-template")) {
@@ -5517,6 +5529,20 @@ else {
 
 		}
 
+		// The problem report's answer, kept beside the run: the screen opened again after a
+		// stop asks with it. A backup keeps its own setting and has none.
+		$install_problem_report = ($install_new_site_language !== '')
+			? pg_install_problem_report_answer((string) $liveform->get_field_value('problem_report_question'), (string) $liveform->get_field_value('problem_report_on'), (string) $liveform->get_field_value('problem_report_identity'), pg_problem_report_allowed())
+			: array();
+
+		if (count($install_problem_report) > 0) {
+
+			$install_restore = array_merge($install_restore, $install_problem_report);
+
+			pg_restore_state_write($install_restore);
+
+		}
+
 		// Remembers the screen's steps with the restore, so the next request shows them too.
 		$install_restore_save = function () use (&$install_restore) {
 
@@ -6669,7 +6695,7 @@ else {
 		// What the Design step answered for the site's first day: its purpose, and whether the
 		// design is chosen later in the panel. A template's own design leaves no "later".
 		$install_restore['owed']['answers'] = ($install_new_site_language !== '')
-			? pg_install_first_day_answers($liveform->get_field_value('site_purpose'), ($install_design_template != '') ? 'template' : $liveform->get_field_value('design_template'))
+			? pg_install_first_day_answers($liveform->get_field_value('site_purpose'), ($install_design_template != '') ? 'template' : $liveform->get_field_value('design_template')) + $install_problem_report
 			: array();
 
 		// The language chosen at the installation and the site's country: the checkout legal
