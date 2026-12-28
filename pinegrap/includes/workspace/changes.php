@@ -880,6 +880,7 @@ function ws_change_types()
         'calendar_event' => array(
             'label'    => lang('Calendar Event'),
             'area'     => 'calendar', 'hint' => 'on the site\'s calendars',
+            'guide'    => 'A new one needs start_time and calendar_ids too. Visitors see it only with published true: when you leave that out, say that it is not on the site yet. Repeats and reservations are set on the event\'s own screen',
             'right'    => 'calendars',
             'tag'      => 'calendar_event',
             'table'    => 'calendar_events',
@@ -10364,9 +10365,11 @@ function ws_change_write_calendar_event($viewer, $action, $record, $values)
 
     if ($action === 'create') {
         // The event screen's starting values for everything this does not set.
+        // No repeat is 0 repeats, as that screen stores it: the calendar
+        // counts the number without asking whether the event repeats.
         $set += array(
             'published' => '0', 'unpublish_days' => '45', 'short_description' => '', 'full_description' => '', 'notes' => '',
-            'all_day' => '0', 'show_start_time' => '1', 'show_end_time' => '1', 'recurrence' => '0', 'recurrence_number' => '1',
+            'all_day' => '0', 'show_start_time' => '1', 'show_end_time' => '1', 'recurrence' => '0', 'recurrence_number' => '0',
             'recurrence_type' => 'day', 'recurrence_day_sun' => '1', 'recurrence_day_mon' => '1', 'recurrence_day_tue' => '1',
             'recurrence_day_wed' => '1', 'recurrence_day_thu' => '1', 'recurrence_day_fri' => '1', 'recurrence_day_sat' => '1',
             'recurrence_month_type' => 'day_of_the_month', 'location' => '', 'reservations' => '0', 'separate_reservations' => '1',
