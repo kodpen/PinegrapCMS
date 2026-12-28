@@ -171,7 +171,7 @@ echo json_encode(array("closed" => $closed, "claimed" => $claimed));
 
 	$file = tempnam(sys_get_temp_dir(), 'pglw');
 	file_put_contents($file, $script);
-	$process = proc_open(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($file), array(array('pipe', 'r'), array('pipe', 'w'), array('pipe', 'w')), $pipes);
+	$process = proc_open(escapeshellarg(PHP_BINARY) . ' -d display_errors=stderr ' . escapeshellarg($file), array(array('pipe', 'r'), array('pipe', 'w'), array('pipe', 'w')), $pipes);
 	fwrite($pipes[0], json_encode($messages));
 	fclose($pipes[0]);
 	$out = stream_get_contents($pipes[1]);
