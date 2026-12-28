@@ -10800,6 +10800,7 @@
     "The step now follows the task.": "Adım artık görevi izliyor.",
     "The steps before going live, marked from the settings": "Yayına almadan önceki adımlar, ayarlardan işaretlenir",
     "The steps could not be read.": "Adımlar okunamadı.",
+    "The steps for {var:1} are not proposed yet: an answer holds one set of steps applied in order. Ask for them in your next message.": "{var:1} için istenen adımlar henüz önerilmedi: bir yanıt, sırayla uygulanan tek bir adım dizisi taşır. Bunları bir sonraki mesajınızda isteyin.",
     "The steps of a chain are about one record and what hangs on it: name that record in each of them (its id in a field, or its tag in the words), or propose the others apart.": "Bir zincirin adımları tek bir kayıt ve ona bağlı olanlar hakkındadır: o kaydı her adımda belirtin (alanda numarası ya da metinde etiketi) veya ötekileri ayrı önerin.",
     "The steps of the assistant apps follow their own help pages as read on 26 December 2026. Their screens may differ.": "Asistan uygulamalarının adımları, kendi yardım sayfalarının 26 Aralık 2026'da okunan haline göre yazıldı. Ekranları farklı olabilir.",
     "The steps that lead to the problem, what you expected and what happened instead.": "Soruna götüren adımlar, ne beklediğiniz ve onun yerine ne olduğu.",
