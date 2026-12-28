@@ -898,9 +898,8 @@ function erp_import_find_existing($account)
 function erp_import_title_pick(array $rows, $phone)
 {
     if (count($rows) > 1) {
-        $key = erp_import_phone_key($phone);
-        $same = array_values(array_filter($rows, function ($row) use ($key) {
-            return ($key !== '') && ($key === erp_import_phone_key($row['phone']));
+        $same = (erp_import_phone_key($phone) === '') ? array() : array_values(array_filter($rows, function ($row) use ($phone) {
+            return (erp_import_phone_key($row['phone']) !== '') && !erp_import_phones_differ($phone, (string) $row['phone']);
         }));
 
         if (count($same) !== 1) {

@@ -152,3 +152,15 @@ function test_erp_openings_left_is_named_wherever_what_is_owed_is_told()
 	pg_assert_true(array_key_exists('openings', erp_api_dashboard_side_schema()), 'its dashboard');
 	pg_assert_contains('erp_openings_card_note(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/erp_dashboard.php'), 'the ERP Dashboard');
 }
+
+// The same number written with its country code in a second file named
+// neither of two namesakes, though it names the only one.
+function test_erp_import_one_of_two_namesakes_by_the_number_with_its_country_code()
+{
+	$rows = array(array('id' => 8, 'phone' => '0533 111 22 33'), array('id' => 9, 'phone' => '0533 111 22 44'), array('id' => 10, 'phone' => ''));
+
+	pg_assert_same(array('id' => 8, 'by' => 'title'), erp_import_title_pick($rows, '+90 533 111 22 33'), 'with the code');
+	pg_assert_same(array('id' => 9, 'by' => 'title'), erp_import_title_pick($rows, '5331112244'), 'without the zero');
+	pg_assert_same(array('id' => 0, 'by' => 'titles'), erp_import_title_pick($rows, '0533 111 22 55'), 'nobody\'s number');
+	pg_assert_same(array('id' => 0, 'by' => 'titles'), erp_import_title_pick($rows, ''), 'no number');
+}
