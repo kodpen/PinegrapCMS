@@ -151,7 +151,7 @@ function test_job_post_with_cover_source()
 	$closed = pg_test_function_source('ws_assist_made_closed');
 	pg_assert_contains('pg_user_id_is_keeper', $closed);
 	pg_assert_contains("f.user = '", $closed, 'its own file alone');
-	pg_assert_contains("c.id = '", $closed, 'in the channel it reports to alone');
+	pg_assert_contains("FROM ws_channels WHERE id = '", $closed, 'in the channel it reports to alone');
 
 	foreach (array('ws_assist_picture_fields', 'ws_assist_picture_made', 'ws_assist_making_target', 'ws_assist_making_files') as $name) {
 		pg_assert_contains('ws_assist_made_closed(', pg_test_function_source($name), $name);

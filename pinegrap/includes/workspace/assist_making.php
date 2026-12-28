@@ -778,8 +778,8 @@ function ws_assist_made_closed($file_id, $person)
 
     $channel_id = (int) (ws_ai_viewer((int) $person['id'])['report_channel'] ?? 0);
 
-    return ($channel_id <= 0) || !db_value("SELECT f.id FROM files f INNER JOIN ws_channels c ON c.folder_id = f.folder
-        WHERE f.id = '" . (int) $file_id . "' AND f.user = '" . (int) $person['id'] . "' AND c.id = '" . $channel_id . "' AND c.folder_id > 0");
+    return ($channel_id <= 0) || !db_value("SELECT id FROM ws_channels WHERE id = '" . $channel_id . "' AND folder_id > 0
+        AND folder_id = (SELECT f.folder FROM files f WHERE f.id = '" . (int) $file_id . "' AND f.user = '" . (int) $person['id'] . "')");
 }
 
 /**
