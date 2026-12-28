@@ -9,11 +9,13 @@ description: What a person asks of the Site keeper (site_keeper_person.php): "Ru
 - Refused in a sentence: paused, not allowed any more, at work already, the assistant's own allowance used up, an update under way.
 
 ## Whose tokens are they?
-- Owner (2026-12-27): what a signed-in person asks counts on that person. The keeper stays who acts, as the rights are the permission's; only the count moves. The request carries `person:<id>` in `mcp_task_note` (`ws_keeper_person_mark()`): `ws_keeper_spent()` leaves it out of the keeper's share, "Use by person" gives it to them. The mark counts on the keeper's rows alone, as an MCP server writes that column too.
+- Owner (2026-12-27): what a signed-in person asks counts on that person. The keeper stays who acts, as the rights are the permission's; only the count moves. The request carries `person:<id>` in `mcp_task_note` (`ws_keeper_person_mark()`): `ws_keeper_spent()` leaves it out of the keeper's share, "Use by person" gives it to them. The second check of such a run carries it too, and an application agent's estimate leaves such a job out (`asked_by` of its config).
+- The mark counts on the keeper's rows alone, as an MCP server writes that column too.
 - The share of the day neither holds such a run nor cuts it (`ws_keeper_job_stop()`); the licence's or the key's own limit does, without a mail.
 
 ## What does the run know?
-- Its context has `by_hand` (who pressed) and `order`; `ws_keeper_asked_by($job)` and `ws_keeper_order_of($job)` read them. Its key is `manual:…`.
+- The order takes the place of the duty's text in the job's instruction (`ws_keeper_box_told()`), and of nothing else: areas, limits and guards are the duty's. An order to the duty "Daily digest" writes no digest.
+- Its context has `by_hand` (who pressed) and `told`; `ws_keeper_asked_by($job)` and `ws_keeper_order_of($job)` read them. Its key is `manual:…`.
 
 Tests: `tests/site_keeper_person_test.php`, `tests/assistant_use_by_person_test.php`.
 Related: docs/memory/workspace/site-keeper-allowance.md, docs/memory/workspace/assistant-use-what-counts.md
