@@ -6710,6 +6710,11 @@ function ws_change_apply_record_check($viewer, $change)
         // whichever of the two the stored proposal names.
         $was = (($field[0] === 'date') && ($item['from'] === '0000-00-00')) ? '' : $item['from'];
 
+        // A room's days start at today, which may be a later day by now.
+        if (($type === 'booking_room') && ($field[3] === '__days')) {
+            $was = ws_ai_br_days_since($was, date('Y-m-d'));
+        }
+
         // A page's words are compared at the texts the change names.
         $now = ($field[3] !== '') ? ws_change_current_value($field, $record) : null;
         $now = ($field[0] === 'words') ? ws_assist_pt_now((array) $now, $was) : $now;
