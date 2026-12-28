@@ -229,3 +229,5 @@ button.pg-civ-out-of-stock {
 .pg-sw-attr-active-filters{display:flex;flex-wrap:wrap;align-items:center}
 .pg-sw-attr-active-filters > .badge{font-weight:normal}
 .pg-sw-attr-active-filters > .badge > .bi-x-lg{font-size:.7em}
+/* A long label or option wraps: a badge is one line, wider than a phone. */
+.pg-sw-attr-active-filters > .badge,.pg-sw-active-filters > .badge{max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:start}

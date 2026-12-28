@@ -107,6 +107,10 @@ function ws_conversation_note_line($line, $words, $who, $at, $cards, $tags, $sit
         $out[] = trim($words);
     }
 
+    if ((string) ($line['file_gone'] ?? '') !== '') {
+        $out[] = str_replace(array('[', ']'), ' ', $line['file_gone']);
+    }
+
     foreach ($files as $file) {
         $out[] = ws_conversation_note_file($file, $site);
     }
@@ -202,7 +206,7 @@ function ws_conversation_note_text($viewer, $parts)
  * is told the note it has already, as long as neither has changed since.
  *
  * @param array $viewer  ws_viewer()
- * @param array $request key
+ * @param array $request key, begins (ws_conversation_moved())
  * @return array a respond() answer: text (what was done), url (of the note), existing
  */
 function ws_conversation_note($viewer, $request)
@@ -216,6 +220,12 @@ function ws_conversation_note($viewer, $request)
 
     if (!$parts) {
         return ws_conversation_missing();
+    }
+
+    $moved = ws_conversation_moved($parts, $request);
+
+    if ($moved) {
+        return $moved;
     }
 
     $body = ws_conversation_note_text($viewer, $parts);
@@ -272,14 +282,10 @@ function ws_conversation_note($viewer, $request)
  */
 function ws_conversation_note_title($viewer, $parts)
 {
-    $words = ws_conversation_first_words($viewer, $parts, false);
+    $title = ws_conversation_title($parts, ws_conversation_first_words($viewer, $parts, false));
 
-    foreach (array_reverse($parts, true) as $at => $part) {
-        $title = ($part['title'] !== '') ? $part['title'] : ($words[$at] ?? '');
-
-        if ($title !== '') {
-            return $title;
-        }
+    if ($title !== '') {
+        return $title;
     }
 
     return lang(array('string' => 'Conversation with {var:1}', 'vars' => ws_talk_assistant_name($parts[count($parts) - 1]['assistant'])));

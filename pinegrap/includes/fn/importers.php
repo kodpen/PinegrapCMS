@@ -44,6 +44,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 // The rows of people erased here (pg_import_item_erased()).
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_imports.php');
 
+// What the check knows of the file so far (pg_import_check_new()).
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/import_check.php');
+
 // Days an import can be undone after it finished.
 const PG_IMPORT_UNDO_DAYS = 30;
 
@@ -343,7 +346,7 @@ function pg_import_writer_load($kind)
  * @param string $kind
  * @param array  $item
  * @param array  $import pg_import_get(); in the dry run with 'check'
- *                       (pg_import_check_state())
+ *                       (pg_import_check_new())
  * @return array{result:string,id:int,reason:string}|null
  */
 function pg_import_refusal($kind, $item, $import = array())
@@ -377,41 +380,20 @@ function pg_import_precheck($kind, $item, $import = array())
 }
 
 /**
- * What the dry run knows of the file so far, handed to the checks as the
- * import's 'check': the posts the run will have made by now (posts, by
- * pg_import_check_post()) and, from the first comment on, whether any form
- * has a page that shows its records (item_page).
+ * Why no writer is asked about an item, '' when one is: the check and the run
+ * both start with it.
  *
- * @param array  $state the state before the item, empty at the start
- * @param array  $item
- * @param string $moment before the item is checked, or made: it will be written
- * @return array{posts:array<string,bool>,item_page?:bool}
- */
-function pg_import_check_state($state, $item = array(), $moment = 'before')
-{
-    $state += array('posts' => array());
-    $kind = (string) ($item['kind'] ?? '');
-
-    if (($moment === 'made') && in_array($kind, array('record', 'page'), true)) {
-        $state['posts'][pg_import_check_post($kind, (string) ($item['source_key'] ?? ''))] = true;
-    } elseif (($kind === 'comment') && !isset($state['item_page']) && pg_import_writer_load('comment')) {
-        $state['item_page'] = pg_import_item_page_any();
-    }
-
-    return $state;
-}
-
-/**
- * A post's name in the dry run's list, its key cut as import_items keeps it.
- * Pure.
- *
- * @param string $kind record or page
+ * @param string $kind
  * @param string $key  the source key
  * @return string
  */
-function pg_import_check_post($kind, $key)
+function pg_import_item_problem($kind, $key)
 {
-    return $kind . ' ' . mb_substr(trim($key), 0, 191);
+    if (trim((string) $key) === '') {
+        return lang('The item has no source id.');
+    }
+
+    return pg_import_writer_load($kind) ? '' : lang('This site cannot write this kind of item yet.');
 }
 
 /**
@@ -480,8 +462,8 @@ function pg_import_tally($counts, $kind, $result, $seen = false)
 
 /**
  * The check's counts when the mapping row that makes a kind is left out: what
- * would be new of it is skipped by the run (failed is the check's "Will be
- * skipped"). The row is chosen after the check, so the screen asks this. Pure.
+ * would be new of it is skipped by the run (failed is the check's "Cannot be
+ * placed"). The row is chosen after the check, so the screen asks this. Pure.
  *
  * @param array    $counts
  * @param string   $kind
@@ -1300,12 +1282,10 @@ function pg_import_write($import, $related, $item)
     $kind = (string) ($item['kind'] ?? '');
     $key = mb_substr(trim((string) ($item['source_key'] ?? '')), 0, 191);
 
-    if ($key === '') {
-        return array('result' => 'failed', 'id' => 0, 'reason' => lang('The item has no source id.'));
-    }
+    $problem = pg_import_item_problem($kind, $key);
 
-    if (!pg_import_writer_load($kind)) {
-        return array('result' => 'failed', 'id' => 0, 'reason' => lang('This site cannot write this kind of item yet.'));
+    if ($problem !== '') {
+        return array('result' => 'failed', 'id' => 0, 'reason' => $problem);
     }
 
     $mark = pg_import_mark_hold(pg_import_mark_path($import['id']));
@@ -1527,18 +1507,20 @@ function pg_import_run($import_id, $budget)
 /**
  * The dry run: the reader walks the file for at most $budget seconds and
  * every item is counted by kind and checked against what these imports
- * wrote already; the first $sample lines are kept for the screen. Nothing
- * is written but the imports row.
+ * wrote already, what the site holds and what the run will have made of the
+ * file by then (includes/fn/import_check.php). The first $sample lines are
+ * kept for the screen, and what cannot be placed by reason with its names.
+ * Nothing is written but the imports row.
  *
  * @param int $import_id
  * @param int $budget
  * @param int $sample
- * @return array{counts:array,lines:array,complete:bool}
+ * @return array{counts:array,lines:array,unplaced:array,complete:bool}
  */
 function pg_import_dry_run($import_id, $budget, $sample = 50)
 {
     $import = pg_import_get($import_id);
-    $dry = array('counts' => array(), 'lines' => array(), 'complete' => false, 'tax_exempt' => 0, 'page_comments' => 0);
+    $dry = array('counts' => array(), 'lines' => array(), 'unplaced' => array('groups' => array(), 'lines' => array(), 'more' => 0), 'complete' => false, 'tax_exempt' => 0, 'page_comments' => 0, 'redirects' => false);
 
     if (($import === null) || !pg_import_reader_load($import['kind'])) {
         return $dry;
@@ -1551,11 +1533,16 @@ function pg_import_dry_run($import_id, $budget, $sample = 50)
     $stop = microtime(true) + max(1, (int) $budget);
     $marks = pg_import_marks_read(array_map('pg_import_mark_path', $related));
     $of = array();
-    $import['check'] = pg_import_check_state(array());
+    $unplaced_of = array();
+    $import['check'] = pg_import_check_new();
+    $ahead = array();
+    pg_import_writer_load('redirect');
 
-    while (microtime(true) < $stop) {
+    // What was read ahead is checked also when the time is up.
+    while ($ahead || (microtime(true) < $stop)) {
 
-        $item = $next($cursor);
+        $ahead = $ahead ?: pg_import_check_read($next, $cursor, $import['check']);
+        $item = array_shift($ahead);
 
         if ($item === null) {
             $dry['complete'] = true;
@@ -1563,33 +1550,46 @@ function pg_import_dry_run($import_id, $budget, $sample = 50)
         }
 
         $item_kind = (string) ($item['kind'] ?? '');
+        $key = (string) ($item['source_key'] ?? '');
         $digests = pg_import_item_digests($item);
-        $erased = pg_import_item_erased($related, (array) $item) || array_intersect($digests, $marks);
+        $refusal = pg_import_item_problem($item_kind, $key);
+        $erased = ($refusal === '') && (pg_import_item_erased($related, (array) $item) || array_intersect($digests, $marks));
         $item = $erased ? pg_import_erased_item((array) $item) : $item;
-        $before = $erased ? null : pg_import_seen($import, $related, (array) $item);
-        $seen = ($before !== null);
-        $import['check'] = pg_import_check_state($import['check'], $item);
-        $refusal = $erased ? pg_import_erased_reason() : ($seen ? '' : pg_import_precheck($item_kind, $item, $import));
+        $before = ($erased || ($refusal !== '')) ? null : pg_import_seen($import, $related, (array) $item);
+        // The run finds the first of the two on the site.
+        $twice = !$erased && ($refusal === '') && ($before === null) && pg_import_check_made($import, $item_kind, $key);
+        $seen = ($before !== null) || $twice;
+
+        if ($erased) {
+            $refusal = pg_import_erased_reason();
+        } elseif (!$seen && ($refusal === '')) {
+            $refusal = pg_import_precheck($item_kind, $item, $import);
+        }
 
         if (!$seen && ($refusal === '')) {
-            $import['check'] = pg_import_check_state($import['check'], $item, 'made');
+            require_once(PG_FUNCTIONS_DIR . '/includes/import/write_redirect.php');
+            pg_import_check_keep($import['check'], $item);
+            $dry['redirects'] = $dry['redirects'] || (pg_import_redirect_old_addresses($kind, $item) !== array());
         }
 
         // The dry run's tally: made is new, skipped imported already, and
-        // failed what the writer will refuse (shown as "Will be skipped").
+        // failed what the writer will refuse (shown as "Cannot be placed").
         $dry['counts'] = pg_import_tally($dry['counts'], $item_kind, $seen ? 'skipped' : (($refusal !== '') ? 'failed' : 'made'));
         $dry['tax_exempt'] += (($item_kind === 'contact') && !empty($item['data']['tax_exempt'])) ? 1 : 0;
 
         // A comment on a page of this file goes with the page, should the
         // pages be left out.
         $with_page = ($item_kind === 'comment') && !$seen && ($refusal === '') && (($item['data']['post_kind'] ?? '') === 'page')
-            && isset($import['check']['posts'][pg_import_check_post('page', (string) ($item['data']['post'] ?? ''))]);
+            && pg_import_check_made($import, 'page', (string) ($item['data']['post'] ?? ''));
         $dry['page_comments'] += $with_page ? 1 : 0;
 
-        // Every page is refused for the same reason, and the first lines may
-        // hold no page: the screen names it under the table.
-        if (($item_kind === 'page') && !$erased && ($refusal !== '')) {
-            $dry['page_refusal'] = $refusal;
+        if (!$seen && ($refusal !== '')) {
+            $plan = $erased ? array('title' => $item['title'], 'detail' => '') : (array) call_user_func('pg_import_' . $kind . '_plan', $item);
+            $line = pg_import_unplaced_add($dry['unplaced'], $item, $plan, $refusal);
+
+            if ($line !== null) {
+                $unplaced_of[$line] = $digests;
+            }
         }
 
         if (count($dry['lines']) < $sample) {
@@ -1598,9 +1598,9 @@ function pg_import_dry_run($import_id, $budget, $sample = 50)
             $line['with_page'] = $with_page;
             // One in the Recycle Bin says so in its own words.
             $binned = $seen && !empty($before['binned']);
-            $line['seen'] = $seen && !$binned;
-            $line['gone'] = $seen && $before['gone'];
-            $line['refusal'] = $binned ? pg_import_seen_reason($before) : $refusal;
+            $line['seen'] = $seen && !$binned && !$twice;
+            $line['gone'] = $seen && !empty($before['gone']);
+            $line['refusal'] = $binned ? pg_import_seen_reason($before) : ($twice ? lang('The file has this item twice; the first one is imported.') : $refusal);
             $of[count($dry['lines'])] = $digests;
             $dry['lines'][] = $line;
         }
@@ -1612,9 +1612,13 @@ function pg_import_dry_run($import_id, $budget, $sample = 50)
         $dry['cut'] = $cut;
     }
 
+    $dry['unplaced']['groups'] = array_values($dry['unplaced']['groups']);
+
     // An erasure while the file was read has marked the import.
     $mark = pg_import_mark_hold(pg_import_mark_path($import_id));
-    $dry['lines'] = pg_import_lines_erased($dry['lines'], $of, pg_import_marks_read(pg_import_mark_path($import_id)));
+    $marks = pg_import_marks_read(pg_import_mark_path($import_id));
+    $dry['lines'] = pg_import_lines_erased($dry['lines'], $of, $marks);
+    $dry['unplaced']['lines'] = pg_import_lines_erased($dry['unplaced']['lines'], $unplaced_of, $marks);
     pg_import_save($import_id, array('status' => 'dry_run', 'report' => array('dry' => $dry)));
 
     if ($mark) {

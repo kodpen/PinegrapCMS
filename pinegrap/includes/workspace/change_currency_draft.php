@@ -324,7 +324,7 @@ function ws_change_currency_note($words, $reason = '')
 function ws_change_currency_flow_params()
 {
     return ws_change_currency_many() ? array(
-        'currency' => array('type' => 'string', 'description' => 'The code of the currency the person named the amounts in, when it is not ' . pg_shop_currency_code() . ': give each figure as they wrote it and the site converts it. Where boxes differ, a JSON object of box id => code.'),
+        'currency' => array('type' => 'string', 'description' => 'The code of the currency the person named the amounts in, when it is not ' . pg_shop_currency_code() . ': give each figure as they wrote it, in the unit its setting takes, and the site converts it. Where boxes differ, a JSON object of box id => code.'),
     ) : array();
 }
 

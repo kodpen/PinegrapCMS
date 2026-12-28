@@ -352,9 +352,9 @@ function pg_product_attribute_name_taken_text($name, $taken_id)
  * Every option an attribute ends up with once a plan is written, as
  * pg_product_attribute_options_refusal() takes them. Pure.
  *
- * @param array $current the attribute's options (id, label)
+ * @param array $current the attribute's options (id, label, no_value)
  * @param array $plan    pg_product_attribute_option_plan(), without a problem
- * @return array each label, touched, and what the plan sets
+ * @return array each label, no_value, touched, and what the plan sets
  */
 function pg_product_attribute_plan_options($current, $plan)
 {
@@ -365,8 +365,8 @@ function pg_product_attribute_plan_options($current, $plan)
         $id = (int) $option['id'];
 
         if (!in_array($id, $plan['remove'], true)) {
-            $new = $changed[$id] ?? array('label' => $option['label']);
-            $options[] = $new + array('touched' => trim((string) $option['label']) !== trim((string) $new['label']));
+            $new = $changed[$id] ?? array('label' => $option['label'], 'no_value' => !empty($option['no_value']));
+            $options[] = $new + array('touched' => pg_product_attribute_option_touched($option, $new));
         }
     }
 

@@ -64,6 +64,24 @@ function test_workspace_my_calendar_move_shifts_an_all_day_plan_by_days_alone()
 	pg_assert_same('2026-12-04  - 2026-12-06 ', workspace_my_calendar_move_test_line(ws_personal_plan_moved($plan, 7, 10)), 'an hour is no hour of a whole-day plan');
 }
 
+// A series on the 31st ends on a short month's last day: moved a day back, its
+// last day moved by the same day would leave its last time out.
+function test_workspace_my_calendar_move_keeps_every_time_of_a_series()
+{
+	$until = function ($start, $repeat, $until, $days, $every = 1) {
+		return ws_personal_plan_moved_until(array('start' => $start, 'repeat' => $repeat, 'repeat_every' => $every, 'repeat_until' => $until), $days);
+	};
+
+	pg_assert_same('2027-04-30', $until('2027-01-31', 'monthly', '2027-04-30', -1), 'the 31st to the 30th: April keeps its time');
+	pg_assert_same('2027-04-28', $until('2027-01-31', 'monthly', '2027-04-30', -3), 'the 31st to the 28th');
+	pg_assert_same('2027-05-01', $until('2027-01-31', 'monthly', '2027-04-30', 1), 'into the next month: four times still');
+	pg_assert_same('2027-02-28', $until('2027-01-28', 'monthly', '2027-02-28', 2), 'the 28th to the 30th: February\'s last day');
+	pg_assert_same('2027-07-30', $until('2027-01-31', 'monthly', '2027-07-31', -1, 2), 'every two months');
+	pg_assert_same('2030-02-28', $until('2028-02-29', 'yearly', '2030-02-28', -1), '29 February to the 28th');
+	pg_assert_same('2027-02-12', $until('2027-01-08', 'weekly', '2027-02-05', 7), 'a week on');
+	pg_assert_same('2027-01-31', $until('2027-01-31', 'monthly', '2027-01-31', 0), 'one time alone');
+}
+
 function test_workspace_my_calendar_move_refuses_what_is_no_plan()
 {
 	pg_assert_same(null, ws_personal_plan_moved(array('start' => '', 'end' => '', 'start_time' => '', 'end_time' => '', 'all_day' => true), 1, -1), 'no first day');

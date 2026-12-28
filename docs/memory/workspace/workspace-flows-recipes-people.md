@@ -21,12 +21,16 @@ description: Ready setups of Customers, Reservations, Volunteers, By time and By
 ## Why does "Welcome a customer back" not start on customer.returned?
 - That event is a hot contact's new visit, up to once a day: the customer would get an e-mail a day. It starts on `customer.rhythm_stage_changed` with the stage `won_back`, once an order; the e-mail is marketing.
 
+## When do the booking and the consent ones start?
+- `booking_tell` on `booking.confirmed` alone: `booking.created` also comes for a request the team has not answered, and `pg_booking_created()` announces both for one confirmed at once.
+- `consent_withdrawn` leaves out the sources signup, checkout and form: a box left empty there is kept as "refused" too, and the event does not say whether there was a yes before. A yes taken back in one of those places is missed.
+
 ## What do the clock's ones hold?
 - `weekly_report` lists only counts every site has (open and overdue tasks, new forms): one of the store or the ERP would dim it elsewhere.
 - `monthly_task` and `hand_task` leave the title empty, the reports and check-in the channel: the Summary marks it until it is given.
 
 ## Which values do their texts print?
-- An event's moment and amount by its `_text` value ([[workspace-flows-trigger-values]]), never `start_at` or `amount`, which are UTC and minor units.
+- An event's moment and amount by its `_text` value ([[workspace-flows-trigger-values]]), never `start_at` or `amount`, which are UTC and minor units; a stored code by its `_text` too (`provider_text`). A value that may be empty has a word in its place: `{{trigger.place|…}}`. A task about a run without a record says who it is about in its own lines (`task()`'s `$about`, `queue_missed`).
 
 Test: `tests/workspace_flow_recipes_people_test.php`.
 

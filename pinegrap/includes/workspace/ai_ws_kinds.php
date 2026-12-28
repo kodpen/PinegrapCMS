@@ -558,6 +558,11 @@ function ws_ai_wk_check($viewer, $type, $action, $record, $values)
             return ws_memory_record_check($viewer, $action, $record, $values);
 
         case 'mail_reply':
+            // A tag would be mailed as it is written.
+            if (preg_match('/<[@#][a-z][a-z_]{1,40}:[0-9]{1,10}>/', (string) ($values['text'] ?? ''))) {
+                return lang('The customer reads this text: write it without tags of people or records.');
+            }
+
             if (!empty($values['send'])) {
                 $checked = ws_mail_reply_check($viewer, (int) ($values['conversation_id'] ?? 0), (string) ($values['text'] ?? ''));
 

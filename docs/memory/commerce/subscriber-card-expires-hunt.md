@@ -22,7 +22,7 @@ module: subscription_renewal
 - Its start date is never empty nor after the renewal: an empty one is read as the product's start days after the order, so as a line the order did not charge.
 
 ## What does a paused subscription name?
-- "Next charge if resumed" while its day is ahead, nothing once it has passed; cancelled after that day, no "Runs until", and the cancel form says that it ends (`pg_subscription_operator_next_charge()`: screens, API, webhook, mail).
+- "Next charge if resumed" while its time is ahead, nothing once it has passed, the same day included, as a resume then moves the row a period on (PR #22469); cancelled after that day, no "Runs until", and the cancel form says that it ends (`pg_subscription_operator_next_charge()`: screens, API, webhook, mail).
 
 ## What read clean?
 - One charge per period, the 1/3/7 days and their mails, the held rows, the price notice 14 days ahead and its first charge, the resume date, stock and the oversold bell, the automatic ERP invoice of each renewal, a cancel in a paid month.
