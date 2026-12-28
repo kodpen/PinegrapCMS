@@ -23,7 +23,7 @@ description: Bug hunt of what the 2026.11.0 release notes promise, tried on a si
 - Workspace: channel export, a note, the Data tables' import window, Quick setup of flows; the File Manager's New Spreadsheet and New Image; German as the panel language.
 
 ## How is it tried again?
-- Install the last released tag, sell something on it, then point a checkout of `development` at its database and open the panel: the update runs there.
+- Install the last released tag with its starter content, then point a checkout of `development` at its database and open the panel: the update runs there.
 - Set `config.hostname` to the new address when the port changes: the page cache answers only for the site's own host, and looks broken otherwise.
 - Tick `page.sitemap` for a few pages before reading `llms.txt`: it lists only those. A headless browser's own user agent counts as a crawler, so visits and the 404 log stay empty; send an ordinary one.
 
