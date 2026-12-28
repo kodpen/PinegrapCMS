@@ -607,3 +607,11 @@ function test_workspace_task_fields_box_left_untouched_saves_nothing()
 	pg_assert_contains('if (sent || (field.value === shown) || (value === String(row.form))) {', $fields, 'a box still showing it saves nothing');
 	pg_assert_contains("(event.key === 'Escape') && (field.value !== shown)", $fields, 'and Esc takes it for unchanged');
 }
+
+// The same whole number written again: checked it is 5.0, stored it reads 5.
+function test_workspace_task_fields_same_figure_is_no_change()
+{
+	pg_assert_same(array(), ws_task_field_values_changed(array('2' => 5, '7' => true), array('2' => 5.0, '7' => true)), 'the same figure is no change');
+	pg_assert_same(array(1, 2, 7), ws_task_field_values_changed(array('1' => 'a', '2' => 5), array('1' => 'A', '2' => 5.5, '7' => true)), 'a letter, a fraction and a new value are');
+	pg_assert_same(array(2), ws_task_field_values_changed(array('2' => 0), array()), 'a cleared 0 is');
+}

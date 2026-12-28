@@ -1130,6 +1130,28 @@ function ws_task_field_values_over($fields, $now, $values, $named)
 }
 
 /**
+ * The fields whose value differs between two sets, compared as they are
+ * stored: a whole number is checked as 5.0 and read back from the JSON as 5,
+ * and the same figure written again is no change. Pure.
+ *
+ * @param array $old  field id => value
+ * @param array $next field id => value
+ * @return int[]
+ */
+function ws_task_field_values_changed($old, $next)
+{
+    $changed = array();
+
+    foreach (array_unique(array_merge(array_keys($old), array_keys($next))) as $key) {
+        if (json_encode($old[$key] ?? null) !== json_encode($next[$key] ?? null)) {
+            $changed[] = (int) $key;
+        }
+    }
+
+    return $changed;
+}
+
+/**
  * Writes a task's values as ws_task_fields_check() gave them, and announces
  * workspace.task.fields_changed when a value changed.
  *
@@ -1173,14 +1195,7 @@ function ws_task_fields_write($before, $values, $named = null)
         }
     }
 
-    $changed = array();
-
-    foreach (array_unique(array_merge(array_keys($old), array_keys($next))) as $key) {
-        if (($old[$key] ?? null) !== ($next[$key] ?? null)) {
-            $changed[] = (int) $key;
-        }
-    }
-
+    $changed = ws_task_field_values_changed($old, $next);
     $now = empty($changed) ? null : ws_task($task_id);
 
     if (is_array($now) && function_exists('pg_announce')) {
