@@ -4554,6 +4554,10 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
             $fields['task_id'] = array((int) $task_id);
         }
 
+        if (($type === 'menu_item') && ($action !== 'delete')) {
+            $fields = ws_ai_content_menu_link_fill($fields, ($action === 'update') ? $record : null, defined('PATH') ? PATH : '/');
+        }
+
         if ($action === 'delete') {
             $blocked = ws_change_delete_blocked($type, $record);
 

@@ -20,8 +20,10 @@ if (!defined('PG_TEST_RUNNER')) {
 function _workspace_ai_content_cards_run($script)
 {
 	$before = 'db::$con = true;
-		$GLOBALS["has"] = array_merge($GLOBALS["has"], array("ws_channels", "ws_messages", "ws_tasks", "ws_inbox", "ws_event_people"));
+		$GLOBALS["has"] = array_merge($GLOBALS["has"], array("ws_channels", "ws_messages", "ws_tasks", "ws_inbox", "ws_event_people", "ws_ai_changes.applied_by_kind", "ws_ai_changes.undone_at"));
 		foreach (array(
+			"ALTER TABLE ws_ai_changes ADD COLUMN undone_by INTEGER DEFAULT 0",
+			"ALTER TABLE ws_ai_changes ADD COLUMN undone_at INTEGER DEFAULT 0",
 			"ALTER TABLE ws_profiles ADD COLUMN excluded INTEGER DEFAULT 0",
 			"ALTER TABLE folder ADD COLUMN folder_name TEXT DEFAULT \'\'",
 			"ALTER TABLE folder ADD COLUMN folder_level INTEGER DEFAULT 0",
@@ -100,4 +102,32 @@ function test_workspace_ai_content_cards_a_name_the_reader_may_not_see_stays_a_n
 	if ($out !== null) {
 		pg_assert_same(array('Staff only', 'Staff only', null, 'Company', null, null), $out);
 	}
+}
+
+function test_workspace_ai_content_cards_the_link_a_menu_item_loses_is_shown_and_comes_back()
+{
+	$out = _workspace_ai_content_cards_run('
+		$item = function ($id) { return array_values(t_item("SELECT link_page_id, link_url FROM menu_items WHERE id = " . (int) $id)); };
+		$out = array();
+		foreach (array("page" => array(20, array("url" => "/company")), "url" => array(23, array("page_id" => 8)), "short" => array(22, array("url" => "www.example.com"))) as $case => $change) {
+			$id = $propose("menu_item", "update", $change[0], $change[1]);
+			$out[$case] = array($rows($id), press($id, 1, true), $item($change[0]));
+			t_db("UPDATE ws_ai_changes SET applied_by_kind = \'app\' WHERE id = " . (int) $id);
+			$undone = ws_agent_change_undo(ws_change_viewer_for_id(1), $id);
+			$out[$case][] = $undone["ok"] ? $item($change[0]) : $undone["error"];
+		}
+		return $out;');
+
+	if ($out === null) {
+		return;
+	}
+
+	$none = lang('(empty)');
+	pg_assert_same(array('url' => array($none, '/company'), 'page_id' => array('repair', lang('None'))), $out['page'][0], 'the page the address takes the place of');
+	pg_assert_same(array(0, '/company'), $out['page'][2]);
+	pg_assert_same(array(7, ''), $out['page'][3], 'Undo brings the page back');
+	pg_assert_same(array('page_id' => array(lang('None'), 'about'), 'url' => array('https://blog.example.com/', $none)), $out['url'][0]);
+	pg_assert_same(array(0, 'https://blog.example.com/'), $out['url'][3], 'and the address');
+	pg_assert_same(array($none, 'https://www.example.com'), $out['short'][0]['url'], 'an address is shown as it is stored');
+	pg_assert_same(array(8, ''), $out['short'][3]);
 }

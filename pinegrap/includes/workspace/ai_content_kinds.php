@@ -169,6 +169,41 @@ function ws_ai_content_menu_link($values)
 }
 
 /**
+ * The fields of a menu item's change with what its link takes with it: the
+ * address as it is stored, so the card and an Undo hold what the item will,
+ * and the page or address the new link takes the place of, so the card says
+ * it goes and an Undo brings it back. Pure.
+ *
+ * @param array      $fields field => value, as they were sent
+ * @param array|null $record the item before the change, null for a new one
+ * @param string     $path   the site's path, ending with /
+ * @return array
+ */
+function ws_ai_content_menu_link_fill($fields, $record, $path)
+{
+    $url = is_string($fields['url'] ?? null) ? trim($fields['url']) : '';
+
+    if (($url !== '') && (mb_strlen($url, 'UTF-8') <= 255)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/forms/menu_item_form.php');
+        $fields['url'] = pg_menu_item_url_stored($url, $path);
+    }
+
+    if (!is_array($record)) {
+        return $fields;
+    }
+
+    if (($url !== '') && !isset($fields['page_id']) && ((int) ($record['link_page_id'] ?? 0) > 0)) {
+        $fields['page_id'] = 0;
+    }
+
+    if (is_scalar($fields['page_id'] ?? null) && ((int) $fields['page_id'] > 0) && !isset($fields['url']) && ((string) ($record['link_url'] ?? '') !== '')) {
+        $fields['url'] = '';
+    }
+
+    return $fields;
+}
+
+/**
  * Whether $item_id would sit under itself with $parent_id as its parent.
  * Pure.
  *
