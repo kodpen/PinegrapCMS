@@ -27,6 +27,15 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
+ * Whether the right can be given and used at all: not before a listed source
+ * is read by a call without tools, so that the run sees facts with their
+ * quotes and never the source's own words.
+ */
+if (!defined('WS_KEEPER_AFTER_WEB_OPEN')) {
+    define('WS_KEEPER_AFTER_WEB_OPEN', false);
+}
+
+/**
  * The kinds that make the one thing, and the change that publishes each.
  * Pure.
  *
@@ -258,7 +267,7 @@ function ws_keeper_after_web_own($duty, $job, $tag, $id, $but = 0)
  */
 function ws_keeper_after_web_publishes($duty, $job, $type, $action, $id, $fields)
 {
-    if (empty($duty['after_web']) || ((string) $action !== 'update')) {
+    if (!WS_KEEPER_AFTER_WEB_OPEN || empty($duty['after_web']) || ((string) $action !== 'update')) {
         return false;
     }
 
@@ -286,7 +295,7 @@ function ws_keeper_after_web_holds($duty, $job, $change)
 {
     $fields = json_decode((string) ($change['fields'] ?? ''), true);
 
-    if (empty($duty['after_web']) || !is_array($fields) || !$fields) {
+    if (!WS_KEEPER_AFTER_WEB_OPEN || empty($duty['after_web']) || !is_array($fields) || !$fields) {
         return false;
     }
 

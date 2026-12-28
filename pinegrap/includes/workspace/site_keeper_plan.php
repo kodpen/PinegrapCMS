@@ -813,10 +813,10 @@ function ws_keeper_duty_check($entry, $text, $lists, $ready = '')
 
     // It weighs as much as what cannot be undone, so the site's own switch
     // for that holds it too.
-    if ($puts['after_web'] && empty($lists['tier3_site'])) {
+    if ($puts['after_web'] && (empty($lists['tier3_site']) || empty($lists['after_web']))) {
         $puts['after_web'] = false;
         unset($because['after_web']);
-        $note('site', 'after_web');
+        $note(empty($lists['after_web']) ? 'later' : 'site', 'after_web');
     }
 
     if (!empty($entry['outside_texts'])) {
@@ -1023,7 +1023,7 @@ function ws_keeper_plan_cut($plan, $holder)
 
         $duty['wakes'] = array_values($duty['wakes']);
 
-        foreach (array('publish' => array('publish', false), 'after_web' => array(isset($holder['after_web']) ? 'after_web' : 'publish', false), 'at_night' => array(isset($holder['at_night']) ? 'at_night' : 'publish', false), 'web' => array('web', array()), 'web_search' => array('search', false)) as $key => $right) {
+        foreach (array('publish' => array('publish', false), 'after_web' => array('after_web', false), 'at_night' => array(isset($holder['at_night']) ? 'at_night' : 'publish', false), 'web' => array('web', array()), 'web_search' => array('search', false)) as $key => $right) {
             if (!empty($duty[$key]) && empty($holder[$right[0]])) {
                 $duty[$key] = $right[1];
                 $note($key);

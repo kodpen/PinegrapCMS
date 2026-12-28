@@ -260,6 +260,9 @@ function ws_keeper_note_text($note)
         case 'person':
             return lang(array('string' => '{var:1}: left out, as only a person turns it on.', 'vars' => $about));
 
+        case 'later':
+            return lang(array('string' => '{var:1}: left out, as the Site keeper cannot do this yet.', 'vars' => $about));
+
         case 'place':
             return lang(array('string' => '{var:1}: left out, as the duty does not name the collection or folder.', 'vars' => $about));
 

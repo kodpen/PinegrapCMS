@@ -34,7 +34,7 @@ define('WS_KEEPER_ASK_NAMES_MAX', 200);
  * @param array      $viewer
  * @param string     $assistant ai or model:<id>
  * @param array|null $model     the model assistant's row, null for Pinegrap AI
- * @return array areas, tier3, tier3_site, alone, reads, events, forms, folders, languages, channels, mcp, search,
+ * @return array areas, tier3, tier3_site, after_web, alone, reads, events, forms, folders, languages, channels, mcp, search,
  *               counts, run
  */
 function ws_keeper_lists($viewer, $assistant, $model)
@@ -113,6 +113,7 @@ function ws_keeper_lists($viewer, $assistant, $model)
             return isset($areas[$row['area']]);
         }),
         'tier3_site' => !empty($site['tier3']),
+        'after_web'  => WS_KEEPER_AFTER_WEB_OPEN,
         'alone'      => array_filter(ws_keeper_alone_names($types), function ($row) use ($areas) {
             return ($areas[$row['area']] ?? '') === 'apply';
         }),
@@ -212,6 +213,7 @@ function ws_keeper_holder($viewer, $lists)
         })),
         'scope'   => $staff ? array('forms' => null, 'folder' => null, 'languages' => null) : array(),
         'publish' => $staff && ws_change_allowed($viewer, 'page_publish'),
+        'after_web' => !empty($lists['after_web']) && $staff && ws_change_allowed($viewer, 'page_publish'),
         'web'     => ws_assist_site_builder($viewer),
         'search'  => ws_assist_site_builder($viewer),
         'mcp'     => ws_assist_site_builder($viewer) ? array_keys($lists['mcp']) : array(),
@@ -271,7 +273,7 @@ function ws_keeper_plan_cut_new($allowed, $plan, $holder)
             }
 
             $holds['publish'] = !empty($holds['publish']) || $was['publish'];
-            $holds['after_web'] = !empty($holder['publish']) || $was['after_web'];
+            $holds['after_web'] = !empty($holder['after_web']) || $was['after_web'];
             $holds['at_night'] = !empty($holder['publish']) || $was['at_night'];
             $holds['search'] = !empty($holds['search']) || $was['web_search'];
 

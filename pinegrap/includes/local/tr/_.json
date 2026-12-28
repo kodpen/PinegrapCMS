@@ -3840,6 +3840,7 @@
     "{var:1}: left out, as nothing is changed there.": "{var:1}: plana alınmadı, çünkü orada bir şey değiştirilmiyor.",
     "{var:1}: left out, as only a person turns it on.": "{var:1}: dışarıda bırakıldı, çünkü bunu yalnızca bir kişi açar.",
     "{var:1}: left out, as only the ready duty “Mend the pages” holds it.": "{var:1}: dışarıda bırakıldı; yalnızca hazır görev “Sayfaları onar” bunu taşır.",
+    "{var:1}: left out, as the Site keeper cannot do this yet.": "{var:1}: Site bekçisi bunu henüz yapamadığı için dışarıda bırakıldı.",
     "{var:1}: left out, as the duty does not name the collection or folder.": "{var:1}: görev, koleksiyonu ya da klasörü adıyla söylemediği için dışarıda bırakıldı.",
     "{var:1}: left out, as the duty's words do not ask for it.": "{var:1}: plana alınmadı, çünkü görevin sözleri bunu istemiyor.",
     "{var:1}: left out, as the person who allows it does not hold that right.": "{var:1}: plana alınmadı, çünkü izni veren kişide bu yetki yok.",

@@ -23,9 +23,9 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allow.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_kept.php');
 require_once(__DIR__ . '/helpers/php_run.php');
 
-function site_keeper_after_web_test_checked($entry, $text = 'Research the web every morning, write an article and publish it without asking.')
+function site_keeper_after_web_test_checked($entry, $text = 'Research the web every morning, write an article and publish it without asking.', $open = true)
 {
-	$lists = array('areas' => array_fill_keys(array_keys(ws_assist_area_rows()), 'apply'), 'tier3' => array(), 'tier3_site' => true, 'reads' => array(), 'events' => array(), 'forms' => array(12 => 'Blog'),
+	$lists = array('areas' => array_fill_keys(array_keys(ws_assist_area_rows()), 'apply'), 'tier3' => array(), 'tier3_site' => true, 'after_web' => $open, 'reads' => array(), 'events' => array(), 'forms' => array(12 => 'Blog'),
 		'folders' => array(), 'languages' => array(), 'channels' => array(), 'mcp' => array(), 'search' => true, 'counts' => array(), 'run' => array());
 
 	return ws_keeper_plan_check(array('duties' => array($entry + array('duty' => 1, 'wakes' => array(array('type' => 'at', 'repeat' => 'daily')),
@@ -48,6 +48,12 @@ function test_site_keeper_after_web_is_asked_for_in_the_duties_own_words()
 	$duty = site_keeper_after_web_test_checked(array('areas' => array('records' => array('level' => 'propose'))));
 	pg_assert_false($duty['after_web'], 'nothing it writes by itself');
 	pg_assert_true(in_array(array('code' => 'idle', 'about' => 'after_web'), $duty['notes'], true));
+	$duty = site_keeper_after_web_test_checked(array(), 'Research the web every morning, write an article and publish it without asking.', false);
+	pg_assert_false($duty['after_web'], 'not before the sources are read without their own words');
+	pg_assert_true(in_array(array('code' => 'later', 'about' => 'after_web'), $duty['notes'], true));
+	pg_assert_true(ws_keeper_note_text(array('code' => 'later', 'about' => 'after_web')) !== '');
+	pg_assert_false(WS_KEEPER_AFTER_WEB_OPEN);
+	pg_assert_false(ws_keeper_after_web_holds($duty, array('id' => 1), array('fields' => '[{"name":"x","to":1}]')), 'nor used');
 	$duty = site_keeper_after_web_test_checked(array('scope' => array()));
 	pg_assert_false($duty['after_web'], 'no collection named');
 	pg_assert_true(in_array(array('code' => 'place', 'about' => 'after_web'), $duty['notes'], true));
@@ -66,7 +72,7 @@ function test_site_keeper_after_web_is_given_shown_and_taken_like_any_right()
 
 	$holder = array('areas' => array('records' => 'apply'), 'scope' => array('forms' => null, 'folder' => null, 'languages' => null));
 	pg_assert_false(ws_keeper_plan_cut($plan, $holder)['duties'][0]['after_web'], 'who may not publish gives none');
-	pg_assert_true(ws_keeper_plan_cut($plan, array('publish' => true) + $holder)['duties'][0]['after_web']);
+	pg_assert_true(ws_keeper_plan_cut($plan, array('publish' => true, 'after_web' => true) + $holder)['duties'][0]['after_web']);
 	pg_assert_true(ws_keeper_plan_cut_new($plan, $plan, $holder)['duties'][0]['after_web'], 'one that stood stays');
 	pg_assert_false(ws_keeper_plan_cut_new($without, $plan, $holder)['duties'][0]['after_web'], 'a new one needs the right');
 
@@ -109,7 +115,7 @@ function site_keeper_after_web_test_run($script)
 	}
 
 	$ran = pg_test_php_run('define("PG_FUNCTIONS_DIR", $pg_dir); require $pg_dir . "/../tests/helpers/sqlite.php";' . "\n" . <<<'PHP'
-$pdo = pg_test_sqlite();
+define('WS_KEEPER_AFTER_WEB_OPEN', true); $pdo = pg_test_sqlite();
 $pdo->exec("CREATE TABLE ws_assist_jobs (id INTEGER, config TEXT)"); $pdo->exec("INSERT INTO ws_assist_jobs VALUES (7, '{}')");
 $pdo->exec("CREATE TABLE ws_ai_changes (id INTEGER PRIMARY KEY AUTOINCREMENT, assist_job_id INTEGER, record_type TEXT, action TEXT, record_id INTEGER, status TEXT, fields TEXT, requested_by INTEGER, decided_at INTEGER, snapshot TEXT)");
 $pdo->exec("CREATE TABLE forms (id INTEGER, page_id INTEGER, contact_id INTEGER)"); $pdo->exec("INSERT INTO forms VALUES (50, 12, 0), (51, 12, 0), (52, 13, 0)");
