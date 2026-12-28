@@ -15832,10 +15832,12 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
         // (pg_order_money()): a market order's figures are not base money.
         $refund_status_outcome = 'manual_required';
         // A bank transfer has no gateway to refund in: the money goes back
-        // by another transfer.
+        // by another transfer. A booking's deposit was taken at the counter.
         log_activity(pg_log_lang(array(
             'string' => ((string) $order['payment_method'] === 'Offline Payment')
-                ? 'REFUND ACTION REQUIRED — order #{var:1} was cancelled. Payment method: {var:2}. Amount: {var:3}. Send the amount back to the customer by bank transfer.'
+                ? (pg_order_paid_on_arrival($order)
+                    ? 'REFUND ACTION REQUIRED — order #{var:1} was cancelled. Payment method: {var:2}. Amount: {var:3}. Give the amount back to the customer.'
+                    : 'REFUND ACTION REQUIRED — order #{var:1} was cancelled. Payment method: {var:2}. Amount: {var:3}. Send the amount back to the customer by bank transfer.')
                 : 'REFUND ACTION REQUIRED — order #{var:1} was cancelled. Payment method: {var:2}. Amount: {var:3}. Process refund in the gateway dashboard.',
             'vars'   => array($order_log_number, pg_payment_provider_log_method($order), pg_order_money($order, $payment_plan['remaining'])))));
         if ($payment_plan['refunded'] > 0) {
@@ -16092,7 +16094,8 @@ function pg_order_log_number(array $order)
 
 // What the panel tells the operator to do with payment money a cancellation
 // did not return: a bank transfer goes back by another transfer, any other
-// payment is refunded in its provider's dashboard. $provider is the provider's
+// payment is refunded in its provider's dashboard. $payment_method is
+// pg_order_refund_way()'s: '' for money taken at the counter. $provider is the provider's
 // name (pg_payment_provider_name()), '' when it is not known; the sentence is
 // HTML.
 function pg_order_refund_instruction($payment_method, $provider = '')
@@ -16101,7 +16104,7 @@ function pg_order_refund_instruction($payment_method, $provider = '')
         return lang('The payment was NOT refunded automatically. Send the amount back to the customer by bank transfer.');
     }
 
-    // A counter sale names no method.
+    // A counter sale names no method, a deposit paid on arrival is given as none.
     if ((string) $payment_method === '') {
         return lang('The payment was NOT refunded automatically. Give the amount back to the customer.');
     }
@@ -16149,7 +16152,7 @@ function pg_order_refund_taken_back_text($payment_method)
 // ('gift_card'), with that part's sum in base minor units ('gift_card_amount',
 // pg_order_gift_card_owed_base(): orders charged in different currencies add
 // up in the money the cards hold). A counter sale's payment goes back from
-// the till ('counter').
+// the till, a booking's deposit paid on arrival too ('counter').
 function pg_order_bulk_cancel_refunds(array $cancelled)
 {
     $groups = array('refunded' => array(), 'transfer' => array(), 'counter' => array(), 'provider' => array(), 'gift_card' => array(), 'gift_card_amount' => 0);
@@ -16163,12 +16166,9 @@ function pg_order_bulk_cancel_refunds(array $cancelled)
         if ($status === 'refunded') {
             $groups['refunded'][] = $number;
         } elseif (!empty($entry['payment_by_hand'])) {
-            $groups[((string) ($order['payment_method'] ?? '') === 'Offline Payment') ? 'transfer' : 'provider'][] = $number;
-        }
-
-        // A counter sale names no method: no payment service holds its money.
-        if (((string) ($order['payment_method'] ?? '') === '') && (end($groups['provider']) === $number)) {
-            $groups['counter'][] = array_pop($groups['provider']);
+            // A counter sale names no method: no payment service holds its money.
+            $way = pg_order_refund_way($order);
+            $groups[($way === '') ? 'counter' : (($way === 'Offline Payment') ? 'transfer' : 'provider')][] = $number;
         }
 
         if ($owed['gift_card'] > 0) {

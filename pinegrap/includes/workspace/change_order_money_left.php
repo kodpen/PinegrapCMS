@@ -109,7 +109,7 @@ function ws_order_money_left($order, $outcome = null)
             $provider = pg_payment_provider_name($order);
             $total += $owed['payment'];
             $left['lines'][] = trim((($owed['payment'] > 0) ? lang(array('string' => 'To give back by hand: {var:1}.', 'vars' => $money($owed['payment']))) . ' ' : '')
-                . $plain(pg_order_refund_instruction((string) ($order['payment_method'] ?? ''), $provider)));
+                . $plain(pg_order_refund_instruction(pg_order_refund_way($order), $provider)));
             $left['lines'][] = $plain(pg_order_refund_refusal_text($provider, $outcome['refund_refusal'] ?? ''));
         }
     }

@@ -2541,7 +2541,7 @@ if (!$_POST) {
 
     $refund_instructions = '';
     if ($refund_owed['payment'] > 0 || $refund_owed['gift_card'] <= 0) {
-        $refund_instructions .= '<div class="small">' . pg_order_refund_instruction($payment_method, pg_payment_provider_name($head_order)) . '</div>';
+        $refund_instructions .= '<div class="small">' . pg_order_refund_instruction(pg_order_refund_way(array('id' => (int) $id, 'payment_method' => $payment_method) + $head_order), pg_payment_provider_name($head_order)) . '</div>';
         $refund_taken_back = pg_order_refund_taken_back_text($payment_method);
         $refund_instructions .= ($refund_taken_back !== '') ? '<div class="small">' . h($refund_taken_back) . '</div>' : '';
     }
@@ -2687,6 +2687,7 @@ if (!$_POST) {
         $cancel_effects = pg_order_cancel_effects(array(
             'payment' => $cancel_payment_plan,
             'transfer' => $cancel_by_transfer,
+            'counter' => (pg_order_refund_way(array('id' => (int) $id, 'payment_method' => $payment_method) + $head_order) === ''),
             'driver_label' => h(pg_payment_driver_label($cancel_driver)),
             'refunded_text' => $order_amount($cancel_payment_plan['refunded'] / 100),
             'remaining_text' => $order_amount($cancel_payment_plan['remaining'] / 100),
@@ -3499,7 +3500,7 @@ if (!$_POST) {
         if ($response['refund_status'] == 'refunded') {
             $liveform->add_notice(lang('The payment has been refunded.'));
         } elseif (!empty($response['payment_by_hand'])) {
-            $liveform->add_notice(pg_order_refund_instruction($cancelled_order_row['payment_method'] ?? '', pg_payment_provider_name($cancelled_order_row)));
+            $liveform->add_notice(pg_order_refund_instruction(pg_order_refund_way((array) $cancelled_order_row), pg_payment_provider_name($cancelled_order_row)));
 
             $cancelled_refusal = pg_order_refund_refusal_text(pg_payment_provider_name($cancelled_order_row), $response['refund_refusal'] ?? '');
             if ($cancelled_refusal !== '') {

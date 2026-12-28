@@ -48,6 +48,7 @@ function pg_refund_attempt_open($id) { return $GLOBALS['attempt'] ?? null; }
 function pg_refund_attempt_held_text($order, $attempt) { return 'Attempt ' . $attempt['id'] . ' got no clear answer: settle it first.'; }
 function pg_order_cancel_refund_owed($order) { return $GLOBALS['owed'] + array('payment' => 0, 'gift_card' => 0); }
 function pg_order_cancel_parts_of($order) { return array('gift_card' => $GLOBALS['owed']['gift_card'], 'store_credit' => 0, 'closed' => 0, 'provider' => 0); }
+function pg_order_refund_way(array $order) { return empty($order['booking_deposit']) ? (string) ($order['payment_method'] ?? '') : ''; }
 function pg_payment_provider_name($order) { return $GLOBALS['provider'] ?? ''; }
 function ws_order_money_out($order, $cents) { return ($order['charged_currency'] ?? '$') . number_format($cents / 100, 2, '.', ''); }
 $GLOBALS['order'] = array('id' => 7, 'status' => 'cancelled', 'refund_status' => 'manual_required', 'payment_method' => 'Credit/Debit Card');
@@ -110,10 +111,12 @@ function test_order_money_left_names_the_way_the_money_goes_back()
 {
 	$lines = _wcom_run('$o = array("payment_method" => "Offline Payment") + $GLOBALS["order"];
 		$till = array("payment_method" => "") + $o;
+		$deposit = array("booking_deposit" => 1) + $o;
 		$GLOBALS["provider"] = "A & B";
-		return array(ws_order_money_left($o)["lines"][0], ws_order_money_left($till)["lines"][0], ws_order_money_left($GLOBALS["order"], array("payment_by_hand" => true, "refund_refusal" => "Not <allowed>"))["lines"]);');
+		return array(ws_order_money_left($o)["lines"][0], ws_order_money_left($till)["lines"][0], ws_order_money_left($GLOBALS["order"], array("payment_by_hand" => true, "refund_refusal" => "Not <allowed>"))["lines"], ws_order_money_left($deposit)["lines"][0]);');
 	pg_assert_contains('by bank transfer', $lines[0]);
 	pg_assert_contains('Give the amount back to the customer.', $lines[1]);
+	pg_assert_contains('Give the amount back to the customer.', $lines[3], 'a deposit paid on arrival');
 	pg_assert_contains('(A & B)', $lines[2][0], 'plain text, no entity');
 	pg_assert_same('The answer of A & B: Not <allowed>', $lines[2][1]);
 }
