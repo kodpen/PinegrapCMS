@@ -1374,7 +1374,7 @@
     "Change {var:1}: {var:2}": "Modification {var:1} : {var:2}",
     "Change {var}": "Modification {var}",
     "Change {{record_title}} as the customer asks": "Modifier {{record_title}} comme le demande le client",
-    "Change: {var:1}": "Modifier : {var:1}",
+    "Change: {var:1}": "Modifier : {var:1}",
     "Changed": "Modifié",
     "Changed after it was signed": "Modifié après la signature",
     "Changed an element": "A modifié un élément",

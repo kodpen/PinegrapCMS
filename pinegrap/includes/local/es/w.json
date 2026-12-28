@@ -2948,7 +2948,7 @@
     "While it is on, unpaid offline payment orders with goods count as cash on delivery: they stay in \"To ship\" and Geliver collects them on delivery. An order without goods (a download, a membership, an event ticket) waits for a bank transfer.": "Mientras está activado, los pedidos con mercancía sin pagar por pago fuera de línea cuentan como pago contra entrega: se quedan en \"Por enviar\" y Geliver los cobra en la entrega. Un pedido sin mercancía (una descarga, una membresía, una entrada de evento) espera una transferencia bancaria.",
     "While it is on:": "Mientras está activado:",
     "While it runs": "Mientras se ejecuta",
-    "While its old and its new date are both outside the locked period.": "Mientras su fecha anterior y la nueva estén fuera del período bloqueado.",
+    "While its old and its new date are both outside the locked period.": "Mientras su fecha anterior y la nueva estén fuera del periodo bloqueado.",
     "While no money covers any of it. Once a receipt or a payment does, allocate that to an invoice or cancel it first.": "Mientras ningún dinero cubra parte de él. Si un cobro o un pago lo cubre, asígnelo antes a una factura o cancélelo.",
     "While off, a visitor's comment waits for approval; the site staff always see it.": "Mientras está desactivado, el comentario de un visitante espera aprobación; el personal del sitio lo ve siempre.",
     "While off, the <code>register_remember_me</code> control and its label are not drawn. They are not drawn either when the site setting is off.": "Mientras está desactivado, el control <code>register_remember_me</code> y su etiqueta no se dibujan. Tampoco se dibujan cuando está desactivado el ajuste del sitio.",
