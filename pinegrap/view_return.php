@@ -1058,7 +1058,9 @@ if (((int) $return['refunded_at'] > 0) && array_key_exists('refund_method', $ret
         $output_refund = '
                         <div class="mt-5 small">
                             <p class="mb-1">' . h(((int) ($return['exchange_order_id'] ?? 0) > 0)
-                                ? lang('No money was given back: the return paid the exchange order.')
+                                ? (pg_return_exchange_freed($return)
+                                    ? lang('The money is still owed: the exchange order this return paid was cancelled.')
+                                    : lang('No money was given back: the return paid the exchange order.'))
                                 : (pg_return_without_money($return, $order ? $order : array())
                                 ? (((int) ($order['erp_on_account'] ?? 0) === 1)
                                     ? lang('No money was given back: the order stands on the customer\'s account, and the return invoice takes the goods off it.')

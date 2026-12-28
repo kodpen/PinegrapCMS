@@ -471,6 +471,23 @@ function pg_return_exchange_freed($return)
 }
 
 /**
+ * A return as its buyer reads it while the payment service has not confirmed
+ * the refund: back where it stood before it was asked for, since nobody knows
+ * yet whether the money left.
+ *
+ * @param array $return a row of order_returns
+ * @return array the row, unchanged when its refund is confirmed
+ */
+function pg_return_refund_unconfirmed($return)
+{
+    if (((string) ($return['status'] ?? '') !== 'refunded') || empty($return['refund_unclear'])) {
+        return $return;
+    }
+
+    return array('status' => pg_return_without_goods($return) ? 'approved' : 'received', 'refunded_at' => 0) + $return;
+}
+
+/**
  * May staff say that the goods of this return are not wanted back: it is still
  * a request, or approved with nothing sent yet and nobody said so before.
  *
@@ -2843,6 +2860,7 @@ function pg_return_customer_view($order_id, $format_date = null, $today = '')
             $return['status'] = 'closed';
         }
 
+        $return = pg_return_refund_unconfirmed($return);
         $shown = pg_return_present($return, $enabled, $format);
 
         // Nothing to send: the buyer never had the goods.

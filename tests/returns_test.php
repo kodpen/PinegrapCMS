@@ -1094,3 +1094,19 @@ function test_returns_list_html_return_label()
 	$html = pg_returns_list_html(array(array_merge($return, array('label_url' => ''))), returns_test_form());
 	pg_assert_false(strpos($html, 'action=label') !== false, 'no label: no link');
 }
+
+function test_returns_unconfirmed_refund_is_not_told_as_made()
+{
+	$return = array('status' => 'refunded', 'refund_unclear' => 1, 'refunded_at' => 200, 'received_at' => 100, 'goods_waived_at' => 0);
+	$shown = pg_return_refund_unconfirmed($return);
+	pg_assert_same(array('received', 0), array($shown['status'], $shown['refunded_at']), 'the goods are here, the money is not known to have left');
+
+	$shown = pg_return_refund_unconfirmed(array('received_at' => 0, 'goods_waived_at' => 50) + $return);
+	pg_assert_same('approved', $shown['status'], 'a refund without the goods');
+	pg_assert_true(pg_return_without_goods($shown), 'and they are still not asked for');
+
+	$confirmed = array('refund_unclear' => 0) + $return;
+	pg_assert_same($confirmed, pg_return_refund_unconfirmed($confirmed));
+	$closed = array('status' => 'closed') + $return;
+	pg_assert_same($closed, pg_return_refund_unconfirmed($closed));
+}
