@@ -6848,6 +6848,13 @@ function ws_change_apply_record_check($viewer, $change)
         $now = ($field[0] === 'words') ? ws_assist_pt_now((array) $now, $was) : $now;
         $now = ws_pf_now($field, $now, $was);
 
+        // So is a translation; its texts are shared with other records.
+        if ($field[0] === 'texts') {
+            $item = ws_assist_tr_item_now($item, $now) ?? $item;
+            $was = $item['from'];
+            $fields[array_search($item['name'], array_column($fields, 'name'), true)] = $item;
+        }
+
         // A record's answers, at the fields the change was made against.
         if ($field[0] === 'answers') {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_fields.php');
@@ -7238,6 +7245,12 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
 
     if ($pictures !== null) {
         $laid = $pictures + $laid;
+        $change['fields'] = (string) json_encode($laid['fields'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        db_q("UPDATE ws_ai_changes SET fields = ? WHERE id = ?", array($change['fields'], (int) $change['id']));
+    }
+
+    // A text translated meanwhile left the change: an Undo is not to take it.
+    if (isset(ws_assist_tr_kinds()[$type])) {
         $change['fields'] = (string) json_encode($laid['fields'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         db_q("UPDATE ws_ai_changes SET fields = ? WHERE id = ?", array($change['fields'], (int) $change['id']));
     }

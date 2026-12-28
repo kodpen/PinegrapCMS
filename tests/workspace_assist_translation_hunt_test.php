@@ -81,3 +81,31 @@ function test_workspace_assist_translation_hunt_undo_restores_engine()
 	pg_assert_same(WS_ASSIST_TR_ENGINE, ws_assist_tr_engine_for(ws_assist_tr_values_engines(array('de' => array(5 => 'Hallo!')), $applied), 'de', 5));
 	pg_assert_same(WS_ASSIST_TR_ENGINE, ws_assist_tr_engine_for(array('__engines' => array('de' => array(5 => 'no good!'))), 'de', 5), 'a bad name is not written');
 }
+
+function test_workspace_assist_translation_hunt_shared_text()
+{
+	// Text 9 stands in many records. The first one's approval translated it,
+	// and the other proposals of the job were refused as out of date.
+	$item = array('name' => 'de', 'from' => array(5 => '', 6 => 'Welt', 9 => ''), 'to' => array(5 => 'Hallo', 6 => 'Welt', 9 => 'Bild B'));
+	$laid = ws_assist_tr_item_now($item, array(5 => '', 6 => 'Welt', 9 => 'Bild A'));
+
+	pg_assert_same(array(5 => 'Hallo', 6 => 'Welt', 9 => 'Bild A'), $laid['to'], 'its own text is written, the one translated meanwhile is kept');
+	pg_assert_same(array(5), ws_assist_tr_changed($laid['from'], $laid['to']));
+
+	// Undone, it takes away what it wrote and leaves the other's.
+	$laid = ws_assist_tr_item_now(array('name' => 'de', 'from' => $laid['to'], 'to' => $laid['from']), array(5 => 'Hallo', 6 => 'Welt', 9 => 'Bild A'));
+	pg_assert_same(array(5 => '', 6 => 'Welt', 9 => 'Bild A'), $laid['to']);
+
+	// A text the change does not alter may have moved or come new.
+	$laid = ws_assist_tr_item_now($item, array(5 => '', 6 => 'Erde', 7 => '', 9 => ''));
+	pg_assert_same(array(5 => 'Hallo', 6 => 'Erde', 7 => '', 9 => 'Bild B'), $laid['to']);
+
+	// What it replaces was written anew, or its text is gone: out of date.
+	$item = array('name' => 'de', 'from' => array(5 => 'Hallo'), 'to' => array(5 => 'Guten Tag'));
+	pg_assert_same(null, ws_assist_tr_item_now($item, array(5 => 'Servus')), 'another translation is not written over');
+	pg_assert_same(null, ws_assist_tr_item_now($item, array(6 => '')), 'the text left the record');
+	pg_assert_same(array(5 => 'Guten Tag'), ws_assist_tr_item_now($item, array(5 => 'Guten Tag'))['from'], 'already written so');
+
+	// The engines kept for an Undo stay with the change.
+	pg_assert_same(array(5 => 'google'), ws_assist_tr_item_now($item + array('from_engines' => array(5 => 'google')), array(5 => 'Hallo'))['from_engines']);
+}

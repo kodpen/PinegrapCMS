@@ -317,6 +317,42 @@ function ws_assist_tr_changed($from, $to)
 }
 
 /**
+ * A stored change's language laid against the record now. A text belongs to
+ * every record that shows it, so another record's change may have
+ * translated it meanwhile: that translation is kept and no longer part of
+ * this change. Texts the change does not alter are taken as they are now.
+ * Pure.
+ *
+ * @param array $item the change's field: name, from, to
+ * @param mixed $now  id => text, the record's
+ * @return array|null the field with from and to over the texts of now; null
+ *                    when a text it replaces was written anew or is gone
+ */
+function ws_assist_tr_item_now($item, $now)
+{
+    $from = ws_assist_tr_map($item['from'] ?? array());
+    $to = ws_assist_tr_map($item['to'] ?? array());
+    $now = ws_assist_tr_map($now);
+    $set = $now;
+
+    foreach (ws_assist_tr_changed($from, $to) as $id) {
+        $was = $from[$id] ?? '';
+
+        if (!isset($now[$id])) {
+            return null;
+        }
+
+        if ($now[$id] === $was) {
+            $set[$id] = $to[$id];
+        } elseif (($now[$id] !== $to[$id]) && ($was !== '')) {
+            return null;
+        }
+    }
+
+    return array('from' => $now, 'to' => $set) + $item;
+}
+
+/**
  * Reads a record's texts into its row for a translation kind: __tr_sources
  * (id => [text, format], in the order the record draws them), __tr:<code>
  * (id => translation, '' for none), __tr_engines:<code> (id => the engine
