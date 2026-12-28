@@ -10265,6 +10265,7 @@
     "The tables the flow's owner may change rows of; the box writes with their rights.": "Die Tabellen, deren Zeilen der Besitzer des Ablaufs ändern darf; der Baustein schreibt mit seinen Rechten.",
     "The tables the flow's owner may read; the box reads with their rights.": "Die Tabellen, die der Besitzer des Ablaufs lesen darf; der Baustein liest mit seinen Rechten.",
     "The tabs at the top are the pages of this design. All of them use these settings, the theme and the files of the Assets panel.": "Die Tabs oben sind die Seiten dieses Designs. Alle verwenden diese Einstellungen, das Theme und die Dateien des Bereichs „Assets“.",
+    "The tag \"{var:2}\" cannot be used: a tag is one word of letters, digits, dots, dashes or underscores, at most {var:1} characters.": "Der Tag „{var:2}“ kann nicht verwendet werden: Ein Tag ist ein Wort aus Buchstaben, Ziffern, Punkten, Bindestrichen oder Unterstrichen, höchstens {var:1} Zeichen.",
     "The tag and the GA4 figures": "Das Tag und die GA4-Zahlen",
     "The tag can be at most {var:1} characters long.": "Das Schlagwort darf höchstens {var:1} Zeichen lang sein.",
     "The tag of this element is set by its type; use the options panel.": "Das Tag dieses Elements wird durch seinen Typ bestimmt; verwenden Sie den Optionsbereich.",

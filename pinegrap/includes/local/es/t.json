@@ -10265,6 +10265,7 @@
     "The tables the flow's owner may change rows of; the box writes with their rights.": "Las tablas cuyas filas puede cambiar el propietario del flujo; el cuadro escribe con sus permisos.",
     "The tables the flow's owner may read; the box reads with their rights.": "Las tablas que puede leer el propietario del flujo; el cuadro lee con sus permisos.",
     "The tabs at the top are the pages of this design. All of them use these settings, the theme and the files of the Assets panel.": "Las pestañas de arriba son las páginas de este diseño. Todas usan esta configuración, el tema y los archivos del panel Recursos.",
+    "The tag \"{var:2}\" cannot be used: a tag is one word of letters, digits, dots, dashes or underscores, at most {var:1} characters.": "La etiqueta \"{var:2}\" no se puede usar: una etiqueta es una sola palabra de letras, dígitos, puntos, guiones o guiones bajos, de {var:1} caracteres como máximo.",
     "The tag and the GA4 figures": "La etiqueta y las cifras de GA4",
     "The tag can be at most {var:1} characters long.": "La etiqueta puede tener como máximo {var:1} caracteres.",
     "The tag of this element is set by its type; use the options panel.": "La etiqueta de este elemento la define su tipo; use el panel de opciones.",
