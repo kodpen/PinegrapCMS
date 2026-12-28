@@ -34,6 +34,20 @@ function pg_product_attribute_title($label, $name)
 }
 
 /**
+ * The title where it stands without the option after it (a switch, a tick, a
+ * chip): in the page's language and without its closing colon. It is
+ * translated before the cut, as the translation belongs to the stored title
+ * ("Color:") and "Color" alone has none.
+ *
+ * @param string $title pg_product_attribute_title()
+ * @return string
+ */
+function pg_product_attribute_title_alone($title)
+{
+    return rtrim((string) pg_tr_data_text($title, 'text', 'option'), ': ');
+}
+
+/**
  * One chosen option as "Title: option" for a list that prints the title
  * before the option (the packing list, the pick list). The title's closing
  * colon and spaces are cut, so a label saved as "Color:" does not print

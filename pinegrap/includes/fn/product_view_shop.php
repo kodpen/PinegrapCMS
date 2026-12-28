@@ -148,7 +148,7 @@ function pg_product_view_names()
         ORDER BY product_attributes.id ASC, product_attribute_options.sort_order ASC, product_attribute_options.id ASC") as $row) {
         $id = (int) $row['id'];
         $names[$id] = (string) $row['name'];
-        $views[$id]['title'] = rtrim(pg_product_attribute_title($row['label'], $row['name']), ' :');
+        $views[$id]['title'] = pg_product_attribute_title_alone(pg_product_attribute_title($row['label'], $row['name']));
         $views[$id]['options'][(int) $row['option_id']] = (string) $row['option_label'];
     }
 
