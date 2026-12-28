@@ -254,3 +254,21 @@ function test_image_editor_surface_texture_stays()
 	pg_assert_same(array(2, 1, null, null), $r['done']);
 	pg_assert_same(array(2, 1, null, null), $r['typed']);
 }
+
+// A shape with a fill and a line, under one opacity: painted opaque, laid on
+// once, so the line does not show the fill through; at full opacity it is
+// painted straight on.
+function test_image_editor_surface_parts_under_one_opacity()
+{
+	$r = image_editor_surface_node(
+		'function at(extra) { return frame(fake([layer("rect", Object.assign({ stroke: 6, line: "#000000" }, extra))]), null).map(function (o) { return [o.what, o.alpha, (o.of || []).map(function (p) { return p.what + p.alpha; })]; }); }'
+		. 'out({ half: at({ opacity: 0.5 }), full: at({}) });'
+	);
+
+	if (!$r) {
+		return;
+	}
+
+	pg_assert_same(array(array('image', 0.5, array('fill1', 'stroke1'))), $r['half']);
+	pg_assert_same(array(array('fill', 1, array()), array('stroke', 1, array())), $r['full']);
+}

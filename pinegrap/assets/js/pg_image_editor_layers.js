@@ -1855,7 +1855,16 @@
             masks = M.clipMasks(self.doc.layers, o);
             // as: another layer painted the same way (glass's cut shape).
             paint = function (c, as) {
-                if (timed) {
+                // The picture of a layer being drawn on holds its opacity
+                // (drawCut()).
+                var cut = timed && self.frameCuts && self.frameCuts[l.id];
+
+                if ((c.globalAlpha < 1) && partsOf(l) && !(cut && cut.own)) {
+                    blendPaint(c, 'source-over', function (cc) {
+                        cc.setTransform(c.getTransform());
+                        paint(cc, as);
+                    }, null, c.globalAlpha);
+                } else if (timed) {
                     self.paintMoving(c, as || l, time, type);
                 } else {
                     type.paint.call(self, c, as || l);
@@ -1926,6 +1935,15 @@
 
         walk(g, plain ? this.doc.layers.map(function (l) { return { layer: l }; }) : M.blendTree(this.doc.layers));
     };
+
+    // Whether layer l's painter lays several parts on each other (a fill and
+    // its line, an arrow and its head, a sticker's tick): see-through they
+    // are painted opaque together and laid on once, as the stage's group is.
+    // A picture is one part; a text sees to it itself, and so does a layer
+    // that casts its own shadow, which falls from the see-through drawing.
+    function partsOf(l) {
+        return (['image', 'text'].indexOf(l.type) < 0) && !((l.shadow || {}).color && ((l.type === 'path') || (M.DRAW_KINDS.indexOf(l.type) >= 0)));
+    }
 
     // draw(c) painted on a clear canvas the size of g's, then put on g in
     // mode: the layer or group mixes with what lies under it as one. draw's
