@@ -1321,6 +1321,20 @@ function ws_change_field($type, $name)
 }
 
 /**
+ * Whether an amount is written with a decimal mark ("31.00", "31,00", 31.0).
+ * A change takes hundredths: read as a number, "31.00" is 31 of them, a
+ * price a hundred times too low. A JSON number with a decimal point reaches
+ * PHP as a float, whole or not. Pure.
+ *
+ * @param mixed $value
+ * @return bool
+ */
+function ws_change_money_decimal($value)
+{
+    return is_float($value) || (is_string($value) && (strpbrk($value, '.,') !== false));
+}
+
+/**
  * A value in the shape its field keeps, or null when it cannot be one.
  *
  * @param array $field
@@ -1363,7 +1377,7 @@ function ws_change_value($field, $value)
             // is a signed INT); 0 for a column wide enough for any amount.
             // Sessions run non-strict, so MySQL would clamp a larger value in
             // silence while the decision shows the amount that was asked.
-            if (!is_numeric($value) || ((int) $value < 0) || ((float) $value != (int) $value)
+            if (ws_change_money_decimal($value) || !is_numeric($value) || ((int) $value < 0) || ((float) $value != (int) $value)
                 || (((int) $field[1] > 0) && ((int) $value > (int) $field[1]))) {
                 return null;
             }
@@ -1726,6 +1740,16 @@ function ws_change_value_refusal($field, $value, $label)
 
     if ($field[0] === 'image_alts') {
         return lang(array('string' => '{var:1} takes the file name of each picture with its text, at most {var:2} characters.', 'vars' => array((string) $label, (int) $field[1][1])));
+    }
+
+    // An amount written as people write one: the sentence says how it is sent.
+    // The hundredths are the same in every currency, the decimals are not.
+    $amounts = ($field[0] === 'market_prices') ? (array) $value : (($field[0] === 'money') ? array($value) : array());
+
+    foreach ($amounts as $amount) {
+        if (is_float($amount) || (is_string($amount) && preg_match('/[0-9]/', $amount) && (ws_change_money_decimal($amount) || !is_numeric($amount)))) {
+            return lang(array('string' => '{var:1} takes an amount in hundredths, a whole number with no point or comma: {var:2} is sent as {var:3}.', 'vars' => array((string) $label, number_format(31, pg_currency_written_decimals(pg_shop_currency_code()), '.', ''), 3100)));
+        }
     }
 
     $measure = ws_change_measure($field);

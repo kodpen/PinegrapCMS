@@ -647,6 +647,11 @@ function ws_bulk_input($asker, $bulk, $for_proposal = false)
             case 'add':
                 $raw = $bulk['value'] ?? '';
 
+                // An amount added is hundredths, as the one set is.
+                if (($operation === 'add') && ($field[0] === 'money') && ws_change_money_decimal($raw)) {
+                    return $fail(ws_change_value_refusal($field, $raw, $names[0]));
+                }
+
                 // "100 g" added to a weight, in the pounds it is kept in.
                 if (($operation === 'add') && (ws_change_measure($field) !== '')) {
                     $raw = ws_change_measure_value(ws_change_measure($field), $raw);

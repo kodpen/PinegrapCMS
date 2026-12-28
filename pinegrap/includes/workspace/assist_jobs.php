@@ -583,7 +583,10 @@ function ws_assist_tools($types, $changes = null)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency.php');
-    $currency = array_filter(array_keys($changes), 'ws_change_currency_kind') ? ws_change_currency_params() : array();
+    $holds_money = (bool) array_filter(array_keys($changes), 'ws_change_currency_kind');
+    $currency = $holds_money ? ws_change_currency_params() : array();
+    // A talk reads this beside each field (ws_ai_changes_guide()).
+    $money = $holds_money ? ' An amount is a whole number of hundredths in every currency, with no point or comma, as its _minor is read: 31.00 is sent as 3100.' : '';
 
     $tools = array(
         $tool('answer', 'End the job with its summary, once, after the proposals and questions.', array(
@@ -606,7 +609,7 @@ function ws_assist_tools($types, $changes = null)
             'action' => array('type' => 'string', 'enum' => $actions),
             'id'     => array('type' => 'integer', 'description' => 'The record id, as read.'),
             'field'  => array('type' => 'string', 'description' => 'In place of fields, when you set a single field.'),
-            'value'  => array('type' => 'string', 'description' => 'With field: its new value as text; a form\'s answers as a JSON object of field name => answer.'),
+            'value'  => array('type' => 'string', 'description' => 'With field: its new value as text; a form\'s answers as a JSON object of field name => answer.' . $money),
             'fields' => array('type' => 'string', 'description' => 'Everything the call sets on the record: a JSON object of field => value, each value as value takes it.'),
             'reason' => array('type' => 'string', 'description' => ws_ai_reason_told()),
             'rule'   => array('type' => 'string', 'description' => 'Title of the memory entry whose rule this follows.'),
