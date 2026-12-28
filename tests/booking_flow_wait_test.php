@@ -35,7 +35,10 @@ function booking_flow_wait_test_run($then, $config = array())
 function db_q($sql, $params = array()) { foreach ($params as $value) { $at = strpos($sql, '?'); $sql = substr_replace($sql, "'" . e(str_replace('?', '¿', $value)) . "'", $at, 1); } return db(str_replace('¿', '?', $sql)); }
 $source = (string) preg_replace('/^\s*require_once\(.*$/m', '', str_replace("\r\n", "\n", (string) file_get_contents($pg_dir . '/includes/fn/booking_flow_wait.php')));
 eval('namespace ' . __NAMESPACE__ . ";\n" . substr($source, strpos($source, '/**', strpos($source, "exit;"))));
+function pg_privacy_is_person_token($text) { return false; }
 $read('flow_values', array('ws_flow_derived_date'));
+$read('flow_record_get', array('ws_flow_record_get_fields', 'ws_step_record_get_data'));
+$read('flow_code_names', array('ws_flow_code_record_fields'));
 $clock = mktime(12, 0, 0, 12, 1, 2026);
 $flow(1, array('start' => array('manual'), 'read' => array('record_get', array('record' => 'booking', 'id' => '7')),
 	'wait' => array('delay', $config + array('mode' => 'until', 'at' => '{{node.read.start}}', 'amount' => 1, 'unit' => 'days')), 'end' => array('post')),

@@ -80,7 +80,7 @@ function pg_booking_flow_wait_read_row($steps, $node_id, $pass)
 function pg_booking_flow_wait_move($step, $config, $moment, $now)
 {
     $config = ws_flow_delay_normalize($config);
-    $date = ws_flow_delay_until_date($config, date('Y-m-d H:i', (int) $moment), $now);
+    $date = ws_flow_delay_until_date($config, (string) (int) $moment, $now);
 
     if ($date['until'] === 0) {
         return false;
@@ -130,20 +130,29 @@ function pg_booking_flow_waits_follow($booking_id, $start, $end)
     }
 
     // A run is kept by its person or its event, not by the booking it read:
-    // the few that wait for a time are asked what they read.
-    $runs = (array) db_items(
-        "SELECT * FROM ws_flow_runs
-        WHERE (status IN ('running', 'waiting'))
-            AND (id IN (SELECT run_id FROM ws_flow_run_steps WHERE (status = 'waiting') AND (wait_key LIKE 'delay:%')))
-            AND (id IN (SELECT run_id FROM ws_flow_run_steps WHERE (status = 'done') AND (result LIKE '%\"record_id\":" . (int) $booking_id . ",%')))");
+    // the few that wait for a time (idx_wait) are asked what they read, each
+    // by its run, never every box that ever ran.
+    $waiting = array_map('intval', array_column((array) db_items(
+        "SELECT DISTINCT run_id FROM ws_flow_run_steps
+        WHERE (status = 'waiting') AND (wait_event = '') AND (wait_key LIKE 'delay:%')"), 'run_id'));
 
-    if (!$runs) {
+    $read = $waiting ? array_map('intval', array_column((array) db_items(
+        "SELECT DISTINCT run_id FROM ws_flow_run_steps
+        WHERE (run_id IN (" . implode(', ', $waiting) . ")) AND (status = 'done') AND (result LIKE '%\"record_id\":" . (int) $booking_id . ",%')"), 'run_id')) : array();
+
+    if (!$read) {
         return 0;
     }
+
+    $runs = (array) db_items(
+        "SELECT * FROM ws_flow_runs
+        WHERE (id IN (" . implode(', ', $read) . ")) AND (status IN ('running', 'waiting'))");
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
     $moments = array('start' => (int) $start, 'end' => (int) $end);
+    // Written as the box that reads a booking writes them.
+    $kept = array_intersect_key(ws_step_record_get_data('booking', array('start_at' => (int) $start, 'end_at' => (int) $end)), $moments);
     $now = time();
     $moved = 0;
 
@@ -173,11 +182,7 @@ function pg_booking_flow_waits_follow($booking_id, $start, $end)
         }
 
         foreach ($reads as $id => $result) {
-            foreach ($moments as $key => $moment) {
-                $result['data'][$key] = date('Y-m-d H:i', $moment);
-            }
-
-            db_q("UPDATE ws_flow_run_steps SET result = ? WHERE id = ?", array(ws_flow_result_pack((string) ($result['text'] ?? ''), $result['data']), (string) $id));
+            db_q("UPDATE ws_flow_run_steps SET result = ? WHERE id = ?", array(ws_flow_result_pack((string) ($result['text'] ?? ''), $kept + $result['data']), (string) $id));
         }
     }
 
