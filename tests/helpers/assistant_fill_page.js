@@ -49,7 +49,7 @@ class Event {
 
 function matches(node, selector) {
 	return selector.split(",").some((one) => {
-		const parts = one.trim().match(/^[a-z]+|#[\w-]+|\.[\w-]+|\[[^\]]+\]|:[\w-]+/gi);
+		const parts = one.trim().match(/^[a-z][a-z0-9]*|#[\w-]+|\.[\w-]+|\[[^\]]+\]|:[\w-]+/gi);
 		return !!parts && (parts.join("") === one.trim()) && parts.every((part) => {
 			if (part[0] === "#") { return node.id === part.slice(1); }
 			if (part[0] === ".") { return node.classList.contains(part.slice(1)); }
@@ -82,13 +82,19 @@ class Node {
 			this.kept = null;
 			this.options.forEach((option) => { option.selected = option.value === attributes.value; });
 		}
-		(children || []).forEach((child) => this.appendChild(child));
+		(children || []).forEach((child) => (typeof child === "string") ? this.childNodes.push({nodeType: 3, textContent: child}) : this.appendChild(child));
 	}
 	get value() { return this.options ? ((this.options[this.selectedIndex] || {}).value || "") : this.kept; }
-	set value(text) { this.kept = this.mask ? this.mask(String(text)) : String(text); }
+	set value(text) {
+		const said = this.mask ? this.mask(String(text)) : String(text);
+		// A colour and a slider are never empty: a browser puts its own value.
+		this.kept = ((this.type === "color") && !/^#[0-9a-f]{6}$/i.test(said)) ? "#000000" : (((this.type === "range") && (said.trim() === "" || isNaN(said))) ? "50" : said);
+	}
 	get selectedIndex() { return this.options.findIndex((option) => option.selected); }
 	set selectedIndex(at) { this.options.forEach((option, index) => { option.selected = index === at; }); }
 	get parentElement() { return this.parentNode; }
+	get children() { return this.childNodes.filter((node) => node.nodeType === 1); }
+	get previousElementSibling() { const all = this.parentNode ? this.parentNode.children : []; return all[all.indexOf(this) - 1] || null; }
 	get firstChild() { return this.childNodes[0] || null; }
 	get isConnected() { return (this === document.body) || (!!this.parentNode && this.parentNode.isConnected); }
 	get form() { return this.closest("form"); }
@@ -179,15 +185,17 @@ function shown(node) {
 	return !node.closest("[data-gone]");
 }
 const clean = (text, most) => String(text).replace(/\s+/g, " ").trim().slice(0, most);
+// The words of a node without its fields, as told.words() reads them bare.
+const said = (node) => (node.childNodes || []).map((one) => (one.nodeType === 3) ? one.textContent : (/^(INPUT|SELECT|TEXTAREA)$/.test(one.tagName) ? "" : " " + said(one) + " ")).join("");
 window.pgAssistantWatch = {
-	told: {shown: shown, secret: () => false, clean: clean, words: () => "", label: (node) => node.getAttribute("aria-label") || node.name, html: clean},
+	told: {shown: shown, secret: () => false, clean: clean, words: (node, most) => clean(said(node), most), label: (node) => node.getAttribute("aria-label") || node.name, html: clean},
 	dialogs: () => [],
 	editor: () => null,
 	fieldShown: shown
 };
 require(assets + "/js/pg_assistant_fill.js");
 
-const words = {working: "Filling", undo: "Undo", undone: "UNDONE", unsaved: "UNSAVED", none: "NONE", away: "AWAY", closed: "CLOSED", kept: "KEPT", needed: "NEEDED", stuck: "STUCK", also: "ALSO", empty: "Empty", filled: "FILLED {n}", filled_one: "FILLED 1", left: "LEFT {n}", left_one: "LEFT 1", why: {touched: "touched", value: "value", gone: "gone", choice: "choice", failed: "failed"}};
+const words = {working: "Filling", undo: "Undo", undone: "UNDONE", unsaved: "UNSAVED", none: "NONE", away: "AWAY", closed: "CLOSED", kept: "KEPT", needed: "NEEDED", stuck: "STUCK", also: "ALSO", row: "Row {n}", empty: "Empty", filled: "FILLED {n}", filled_one: "FILLED 1", left: "LEFT {n}", left_one: "LEFT 1", why: {touched: "touched", value: "value", gone: "gone", choice: "choice", failed: "failed"}};
 const cards = new Node("div", {id: "assistant_panel", "data-pg-assistant-screen": "edit_contact.php"});
 const form = new Node("form", {method: "post", action: "save.php"}, [new Node("input", {type: "hidden", name: "id", value: "5"})]);
 form.childNodes[0].hidden = true;
@@ -202,10 +210,12 @@ const page = {
 	field: (name, value, more) => form.appendChild(new Node((more && more.options) ? "select" : "input", Object.assign({type: "text", name: name, value: value || ""}, more))),
 	node: (tag, attributes, children) => new Node(tag, attributes, children),
 	look: () => JSON.parse(window.pgAssistantFill.form(cards)),
+	// A field's label as the server makes it (ws_ai_fill_label()).
+	label: (one) => one.row ? one.label + " (" + one.row.map((part) => (typeof part === "number") ? "Row " + part : part).join(", ") + ")" : one.label,
 	// An answer's fill over a look; rows of [key, value, look of its own].
 	fill: (look, rows) => {
 		const types = {};
-		look.fields.forEach((one) => { types[one.key] = one; });
+		look.fields.forEach((one) => { types[one.key] = Object.assign({}, one, {label: page.label(one)}); });
 		const item = {id: "i" + (++count), said: [], fill: {request: count, look: look.look, screen: look.screen, title: look.title, closed: {screens: [], settings: []}, result: null, words: words, fields: rows.map((row) => Object.assign({key: row[0], label: (types[row[0]] || {}).label || row[0], type: (types[row[0]] || {type: "text"}).type, value: row[1]}, row[2] ? {look: row[2]} : {}))}};
 		item.box = cards.appendChild(new Node("div", {}));
 		item.box.appendChild(window.pgAssistantFill.under(item, cards, (sent) => item.said.push(JSON.parse(sent.report))));

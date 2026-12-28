@@ -224,7 +224,9 @@ function ws_assist_live_run($row, &$state, $job, $name, $args)
     if (!empty($job['trial'])) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_trial.php');
 
-        return ws_assist_trial_held($job, $name, (array) $args, $state);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making.php');
+
+        return ws_assist_trial_made($state, $job, $name, (array) $args) ?? ws_assist_trial_held($job, $name, (array) $args, $state);
     }
 
     if ((int) $job['message_id'] <= 0) {

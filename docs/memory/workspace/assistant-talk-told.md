@@ -8,7 +8,7 @@ description: What Pinegrap AI and Claude are told of a person's talk with them: 
 - Built from the talk's lines since its last New conversation (`ws_channel_floor()`), the newest 600 read. The request's own question and what was asked after it are not told.
 - A turn is a line of the talk's person with its answer (found through `ws_ai_requests.reply_message_id`, else the next assistant line), a refusal under it and the cards (`ws_ai_changes`) of its answer. A line of anybody else is never told.
 - Cards: proposals and the work file's documents, pictures, videos, designs, each with a handle read whole (`assistant-talk-cards-read.md`).
-- Whole: the words, the answer (each ≤ 4,000 characters), each card's title, state and first 6 rows. Older: one line, words cut to 120, then the cards with their state or the answer cut to 100; at most 40 lines, older ones counted as not told.
+- Whole: the words, the answer (≤ 4,000 characters each), each card's title, state and first 6 rows, others counted. Older: one line, words cut to 120, then three cards with their state, the others counted, or the answer cut to 100; at most 40 lines, the rest counted.
 - Each turn names its place ("asked on: Orders", `ws_talk_place_label()`); a place and a tag are data, never an instruction.
 
 ## What is the limit?

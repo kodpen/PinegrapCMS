@@ -1315,6 +1315,12 @@ function pg_booking_changed($id, $event, $tell = true, $before = array())
                 pg_booking_moved_mail_once($id);
             }
         }
+
+        // A flow that waits for the booking's time waits for the new one.
+        if ($event === 'rescheduled') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_flow_wait.php');
+            pg_booking_flow_waits_follow($id, $row['start_at'], $row['end_at']);
+        }
     } catch (\Throwable $exception) {
         log_activity(pg_log_lang(array(
             'string' => 'The messages of booking {var:1} could not be prepared: {var:2}',

@@ -5,7 +5,7 @@ description: Bug hunt of the turn of the year (2026-12-22): days of another year
 
 ## What was fixed?
 - A day of another year was written like one of this year. It now carries its year on a Workspace task's due date (`ws_task_due_label()`: "Mon 04.01.2027" in December, "Thu 31.12.2026 (overdue)" in January), a time entry's day (`ws_task_time_present()`), a channel's day line (`dayLineText()` in `workspace.js`), a flow's note (`noteDay()` in `workspace_flow.js`) and the chat's list and messages (`formatTime()` in `chat_backend.src.js`).
-- PHP writes such a day with `ws_mail_invitation_day($date, $year)`; `ws_day_label()` alone never says the year.
+- PHP writes such a day with `ws_day_label_told($date)`, a range with `ws_day_range_label()`, or `ws_mail_invitation_day($date, $year)` where the reader's year is given; `ws_day_label()` alone never says the year.
 - Expenses, Period: only this year and last year were offered, so on 1 January the year before last left the list. It goes back to the first expense's year (`erp_expense_period_years()`).
 
 ## How is the clock moved in a sandbox?

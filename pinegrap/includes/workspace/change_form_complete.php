@@ -139,6 +139,28 @@ function ws_change_form_given($record, $values)
 }
 
 /**
+ * The statements of a person this change completes its record without
+ * (pg_submitted_form_statements()), those already ticked left out. Only an
+ * assistant's change leaves one out, which "by_assistant" on its record says;
+ * a flow's change and a person's typing are asked for it.
+ *
+ * @param array $record ws_change_record('form')
+ * @param array $values
+ * @return array field id => how the field is called
+ */
+function ws_change_form_left($record, $values)
+{
+    if (empty($record['by_assistant']) || !ws_change_form_completes($record, $values)) {
+        return array();
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list_edit.php');
+    $left = pg_submitted_form_statements($record['page_id']);
+
+    return $left ? array_diff_key($left, array_filter(pg_submitted_form_quick_stored_fields($record['id'], $record['page_id'])['stored'], 'strlen')) : array();
+}
+
+/**
  * Why a change may not complete its record: a required field it leaves empty.
  *
  * @param array|null $record
@@ -153,7 +175,28 @@ function ws_change_form_complete_refusal($record, $values)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list_edit.php');
 
-    return pg_submitted_form_complete_missing($record['id'], $record['page_id'], ws_change_form_given($record, $values));
+    $refusal = pg_submitted_form_complete_missing($record['id'], $record['page_id'], ws_change_form_given($record, $values), ws_change_form_left($record, $values));
+
+    // An assistant is told how a file is given: "answers" do not take one.
+    foreach ((($refusal !== '') && !empty($record['by_assistant'])) ? pg_submitted_form_quick_stored_fields($record['id'], $record['page_id'])['fields'] : array() as $field) {
+        if (($field['type'] === 'file upload') && !empty($field['required']) && ($refusal === lang(array('string' => '{var:1} is required.', 'vars' => pg_submitted_form_field_caption($field))))) {
+            return $refusal . ' ' . ws_change_form_file_road($field['name']);
+        }
+    }
+
+    return $refusal;
+}
+
+/**
+ * How a change gives an upload field its file, for whoever left it out. Pure
+ * but for lang().
+ *
+ * @param string $name the field's name
+ * @return string
+ */
+function ws_change_form_file_road($name)
+{
+    return lang(array('string' => 'Give one of the site\'s files by its id: files: {var:1}.', 'vars' => '{' . json_encode((string) $name, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . ': {"id": FILE_ID}}'));
 }
 
 /**
@@ -161,7 +204,8 @@ function ws_change_form_complete_refusal($record, $values)
  * out once it is applied, by how many and to which kind of receiver. No
  * address: the whole channel reads the card. A new submission sends none of
  * the form's notifications (ws_ai_agenda_form_write()). A record set back to
- * incomplete sends nothing, and its line says so.
+ * incomplete sends nothing, and its line says so. An assistant's change names
+ * the box it leaves empty (ws_change_form_left()).
  *
  * @param string     $action
  * @param array|null $record null for a new submission
@@ -200,5 +244,9 @@ function ws_change_form_complete_warning($action, $record, $values)
         $lines[] = lang('The form\'s automatic campaigns start.');
     }
 
-    return $lines ? lang('Completing it writes to people.') . ' ' . implode(' ', $lines) : '';
+    $said = $lines ? lang('Completing it writes to people.') . ' ' . implode(' ', $lines) : '';
+    $left = ws_change_form_left($record, $values);
+
+    // The box nobody ticks for another person, before the change is applied.
+    return $left ? trim($said . ' ' . lang(array('string' => 'This required box stays empty, as nobody ticks it for another person: {var:1}', 'vars' => implode(' · ', $left)))) : $said;
 }

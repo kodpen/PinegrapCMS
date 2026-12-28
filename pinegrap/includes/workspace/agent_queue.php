@@ -1545,6 +1545,10 @@ function ws_agent_brief_task_lines($read, $handed_over, $earlier, $task_id, $req
         $task[] = 'Note: ' . (string) $note;
     }
 
+    if (!empty($read['notes_left_out'])) {
+        $task[] = '(' . (string) $read['notes_left_out'] . ')';
+    }
+
     foreach ((array) $earlier as $run) {
         $task[] = 'Earlier run (' . (string) $run['agent'] . ', asked by ' . (string) $run['asked_by'] . '): ' . (string) $run['instruction']
             . ((string) $run['answer'] !== '' ? ' · answered: ' . (string) $run['answer'] : '')

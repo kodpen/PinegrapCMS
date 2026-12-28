@@ -159,7 +159,7 @@ function test_assistant_screen_fill_hand_rows_moved()
 
 	pg_assert_same(array('qty[]', 'qty[]~2', 'qty[]~3'), $got['keys']);
 	pg_assert_same('1 20 3', $got['now']);
-	pg_assert_same('FILLED 1qty[]: 2 → 20LEFT 1qty[]: goneUNSAVED · Undo', $got['card']);
+	pg_assert_same('FILLED 1qty[] (Row 2): 2 → 20LEFT 1qty[] (Row 1): goneUNSAVED · Undo', $got['card']);
 	pg_assert_same('1 2 3', $got['back']);
 }
 
@@ -333,4 +333,159 @@ function test_assistant_screen_fill_hand_held_by_two()
 	pg_assert_same('sent sent opened', $got['press'], 'at the first press of the person');
 	pg_assert_same('  ', $got['later'], 'let go by the press already');
 	pg_assert_same('sent sent opened', $got['last']);
+}
+
+// A colour and a slider cannot be empty: cleared they keep what they hold and
+// are named as not filled; a field that can be empty is cleared.
+function test_assistant_screen_fill_hand_cleared()
+{
+	$got = assistant_screen_fill_hand_test_node('
+		const list = [P.field("shade", "#ff0000", {type: "color"}), P.field("level", "10", {type: "range"}), P.field("count", "4", {type: "number"}), P.field("note", "old"), P.field("other", "#ff0000", {type: "color"})];
+		const card = await P.done(P.fill(P.look(), [["shade", ""], ["level", ""], ["count", ""], ["note", ""], ["other", "#00ff00"]]));
+		return {card: card, now: list.map((one) => one.value)};');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array('#ff0000', '10', '', '', '#00ff00'), $got['now']);
+	pg_assert_true(strpos($got['card'], 'LEFT 2shade: valuelevel: value') !== false, $got['card']);
+}
+
+// A radio group is one field with all its choices, also when another form of
+// the page has a group of the same name.
+function test_assistant_screen_fill_hand_radio_groups_of_one_name()
+{
+	$got = assistant_screen_fill_hand_test_node('
+		const radio = (value, on) => P.node("input", Object.assign({type: "radio", name: "r", value: value, "aria-label": "Choice " + value}, on ? {checked: "checked"} : {}));
+		const group = () => [radio("A", true), radio("B"), radio("C")];
+		const forms = [1, 2, 3].map((n) => { const list = group(); P.form.parentNode.appendChild(P.node("form", {method: "post", id: "f" + n}, list)); return list; });
+		const look = P.look(), on = () => forms.map((list) => list.filter((one) => one.checked).map((one) => one.value).join("")).join(" ");
+		forms.forEach((list) => list.forEach((one) => one.addEventListener("click", () => list.forEach((each) => { each.checked = each === one; }))));
+		const item = P.fill(look, [["r~2", "B"], ["r~3", "C"]]);
+		const out = {fields: look.fields.map((one) => [one.key, one.choices.map((choice) => choice[0]).join("")]), card: await P.done(item), now: on()};
+		await P.undo(item);
+		out.back = on();
+		return out;');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array(array('r', 'ABC'), array('r~2', 'ABC'), array('r~3', 'ABC')), $got['fields']);
+	pg_assert_same('A B C', $got['now'], $got['card']);
+	pg_assert_same('A A A', $got['back']);
+}
+
+// A tab that does not hold the form says what the tab that wrote it
+// reported, once it has read the line again; the writing tab keeps its own
+// card with its Undo.
+function test_assistant_screen_fill_hand_second_tab()
+{
+	$got = assistant_screen_fill_hand_test_node('
+		const a = P.field("a", "old"), text = (node) => node.textContent.replace(/\u00A0/g, " ");
+		const item = P.fill(P.look(), [["a", "AI"]]);
+		await P.done(item);
+		const reported = (item, state) => Object.assign({}, item, {fill: Object.assign({}, item.fill, {fields: [], result: Object.assign({}, item.said[0], {state: state})})});
+		const draw = (item) => text(window.pgAssistantFill.under(item, P.cards, () => {}));
+		const own = draw(reported(item, "done"));
+		const there = {id: "there", said: item.said, fill: Object.assign({}, item.fill, {look: "abcdef12-1"})};
+		return {own: own, before: draw(there), after: draw(reported(there, "done")), undone: draw(reported(there, "undone")), value: a.value};');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same('FILLED 1a: old → AIUNSAVED · Undo', $got['own']);
+	pg_assert_same('AWAY', $got['before']);
+	pg_assert_same('a: old → AIUNSAVED', $got['after']);
+	pg_assert_same('a: old → AIUNDONE', $got['undone']);
+	pg_assert_same('AI', $got['value']);
+}
+
+// The talk reads the answers of a fill again that has no report yet, or
+// that another tab told of; the tab that wrote it tells the others.
+function test_assistant_screen_fill_hand_talk_reads_again()
+{
+	$talk = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js');
+	$start = strpos($talk, '    function fillsToRead(');
+	pg_assert_true($start !== false);
+	$code = substr($talk, $start, strpos($talk, "\n    }\n", $start) - $start + 7);
+	$got = assistant_screen_fill_hand_test_node($code . '
+		const lines = [{id: 1}, {id: 2, fill: {result: null}}, {id: 3, fill: {result: {}}}, {id: 4, fill: {result: {}}}, {id: 5, fill: {result: null}}];
+		return [fillsToRead(lines, {}, 20), fillsToRead(lines, {4: 1}, 20), fillsToRead(lines, {4: 1}, 2)];');
+
+	if ($got !== null) {
+		pg_assert_same(array(array(2, 5), array(2, 4, 5), array(4, 5)), $got);
+	}
+
+	pg_assert_contains('tabs.postMessage({filled: assistant.key, id: id});', $talk);
+	pg_assert_contains('(event.data.filled === assistant.key)', $talk);
+	pg_assert_contains('pgAssistantTalk.send(sent).done(told)', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_panel.js'));
+}
+
+// The labels of a look made on $html, a script that puts nodes in P.form.
+// box(label, more) is a field, row(cells) a table's row; a cell is text or a
+// list of nodes.
+function assistant_screen_fill_hand_test_labels($html)
+{
+	return assistant_screen_fill_hand_test_node('
+		const box = (label, more) => P.node("input", Object.assign({type: "text", name: "f[]", "aria-label": label}, more));
+		const cell = (tag, one) => P.node(tag, {}, Array.isArray(one) ? one : [one]);
+		const row = (...cells) => P.node("tr", {}, cells.map((one) => cell("td", one)));
+		const table = (...rows) => P.node("table", {}, [P.node("tbody", {}, rows)]);
+		const part = (tag, ...nodes) => P.node(tag, {class: "part"}, nodes);
+		const add = (...nodes) => nodes.forEach((node) => P.form.appendChild(node));
+		' . $html . '
+		return P.look().fields.map(P.label);');
+}
+
+// Fields of one label are called with the row or part they stand in, by
+// what the screen shows; a label that stands once stays bare.
+function test_assistant_screen_fill_hand_rows_called()
+{
+	$cases = array(
+		'the first cell of plain words' => array('add(box("Note"), table(row("Blue shirt", [box("Qty")]), row("Red shirt", [box("Qty")])));', array('Note', 'Qty (Blue shirt)', 'Qty (Red shirt)')),
+		'the row header' => array('add(table(...["S", "M"].map((size) => P.node("tr", {}, [cell("td", "Shirt"), cell("th", size), cell("td", [box("Qty")])]))));', array('Qty (S)', 'Qty (M)')),
+		'its own number' => array('add(table(row("7", [box("Qty")]), row("9.", [box("Qty")])));', array('Qty (Row 7)', 'Qty (Row 9)')),
+		'no words: its place, a typed name is none' => array('add(table(row([box("Item", {value: "Tea"})], [box("Qty")]), row([box("Item", {value: "Coffee"})], [box("Qty")])));', array('Item (Row 1)', 'Qty (Row 1)', 'Item (Row 2)', 'Qty (Row 2)')),
+		'a price is no name' => array('add(table(row("12,50 TL", [box("Qty")]), row("$9", [box("Qty")])));', array('Qty (Row 1)', 'Qty (Row 2)')),
+		'one name twice' => array('add(table(row("Shirt", [box("Qty")]), row("Shirt", [box("Qty")])));', array('Qty (Row 1)', 'Qty (Row 2)')),
+		'one name twice beside another' => array('add(table(row("Hat", [box("Qty")]), row("Shirt", [box("Qty")]), row("Shirt", [box("Qty")])));', array('Qty (Hat)', 'Qty (Row 2)', 'Qty (Row 3)')),
+		'a shut row keeps its number' => array('add(table(row([box("Qty")]), row([box("Qty", {readonly: "1"})]), row([box("Qty")])).childNodes[0]); P.form.querySelectorAll("[readonly]")[0].readOnly = true;', array('Qty (Row 1)', 'Qty (Row 3)')),
+		'the row label is the field\'s own' => array('add(table(row("Name", [box("Name")]), row("Name", [box("Name")])));', array('Name (Row 1)', 'Name (Row 2)')),
+		'a legend and a heading' => array('add(part("fieldset", P.node("legend", {}, ["Billing"]), box("City")), part("fieldset", P.node("legend", {}, ["Shipping"]), box("City")));', array('City (Billing)', 'City (Shipping)')),
+		'a heading before the part' => array('add(P.node("h2", {}, ["Billing"]), part("div", box("City")), P.node("h2", {}, ["Shipping"]), part("div", box("City")));', array('City (Billing)', 'City (Shipping)')),
+		'parts in parts' => array('add(part("fieldset", P.node("legend", {}, ["Summer"]), table(row([box("Qty")]), row([box("Qty")]))), part("fieldset", P.node("legend", {}, ["Winter"]), table(row([box("Qty")]), row([box("Qty")]))));', array('Qty (Summer, Row 1)', 'Qty (Summer, Row 2)', 'Qty (Winter, Row 1)', 'Qty (Winter, Row 2)')),
+		'one of its own beside a table' => array('add(P.node("p", {}, [box("Name")]), table(row([box("Name")]), row([box("Name")])));', array('Name', 'Name (Row 1)', 'Name (Row 2)')),
+		'a secret is not told' => array('add(table(...["Ada", "Eda"].map((name) => P.node("tr", {}, [P.node("td", {"data-pg-secret": "1"}, [name]), cell("td", [box("Qty")])]))));', array('Qty (Row 1)', 'Qty (Row 2)')),
+	);
+
+	foreach ($cases as $why => $case) {
+		$got = assistant_screen_fill_hand_test_labels($case[0]);
+
+		if ($got === null) {
+			return;
+		}
+
+		pg_assert_same($case[1], $got, $why);
+	}
+}
+
+// The card tells the rows apart: what was written, what was not and what
+// followed.
+function test_assistant_screen_fill_hand_rows_on_the_card()
+{
+	$got = assistant_screen_fill_hand_test_node('
+		const box = (label, value, more) => P.node("input", Object.assign({type: "text", name: label + "[]", value: value, "aria-label": label}, more));
+		const rows = ["1", "2", "3"].map((n) => [box("Qty", n), box("Total", n)]);
+		P.form.appendChild(P.node("table", {}, rows.map((row) => P.node("tr", {}, row.map((one) => P.node("td", {}, [one]))))));
+		rows[1][0].addEventListener("input", () => { rows[1][1].value = "20"; });
+		const look = P.look();
+		P.type(rows[2][0], "33");
+		return P.done(P.fill(look, [["Qty[]~2", "5"], ["Qty[]~3", "6"]]));');
+
+	if ($got !== null) {
+		pg_assert_same('FILLED 1Qty (Row 2): 2 → 5ALSO Total (Row 2)LEFT 1Qty (Row 3): touchedUNSAVED · Undo', $got);
+	}
 }

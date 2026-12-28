@@ -220,3 +220,29 @@ function test_assistant_piece_places()
 	pg_assert_false((bool) preg_match('/setTimeout|setInterval/', $pieces), 'no timer of its own');
 	pg_assert_true(strpos((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_artboard.js'), 'X.makePiece = function') !== false);
 }
+
+// A canvas that does not move lasts five seconds all the same: its video is
+// refused by what is on it, not by its length. A sound that is heard makes
+// one, as in the editor.
+function test_assistant_piece_video_of_a_still_canvas()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_motion.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_server_frames.php');
+	$text = array('id' => 'a', 'type' => 'text', 'text' => 'Sale', 'x' => 10, 'y' => 10, 'w' => 200, 'h' => 60);
+	$still = array('artboard' => array('width' => 600, 'height' => 400), 'layers' => array($text));
+	$sound = function ($more) use ($still) {
+		return $still + array('sounds' => array($more + array('id' => 'm', 'src' => '/files/tune.mp3', 'length' => 4000, 'to' => 4000)));
+	};
+
+	pg_assert_same(5000.0, pg_picture_motion_total($still), 'its length says nothing');
+	pg_assert_same('still', ws_talk_video_frames(ws_talk_video_total($still))['error']);
+	pg_assert_same('still', ws_talk_video_frames(ws_talk_video_total($sound(array('muted' => true))))['error'], 'a muted sound');
+	pg_assert_same('', ws_talk_video_frames(ws_talk_video_total($sound(array())))['error'], 'a picture with music');
+	pg_assert_same('', ws_talk_video_frames(ws_talk_video_total($sound(array('src' => 'https://example.com/a.mp3'))))['error'], 'a sound the server cannot tell of');
+
+	$moves = array('layers' => array(array('anim' => array('in' => array('kind' => 'fade'))) + $text)) + $still;
+	pg_assert_same(array('error' => '', 'fps' => 30, 'count' => 150), ws_talk_video_frames(ws_talk_video_total($moves)));
+	pg_assert_same('long', ws_talk_video_frames(ws_talk_video_total(array('motion' => array('duration' => 60000)) + $moves))['error'], 'and a long one is refused as before');
+
+	pg_assert_contains('ws_talk_video_frames(ws_talk_video_total($doc))', pg_test_function_source('ws_talk_video_make'), 'the tool asks it');
+}

@@ -114,6 +114,48 @@ function pg_not_found_log_ready()
 	return true;
 }
 
+// Every table is there and the Courses switch on; the rest of the menu's own
+// checks answer by the role.
+function pg_schema_has($table)
+{
+	return true;
+}
+
+function pg_course_ready()
+{
+	return true;
+}
+
+function pg_course_switch_on()
+{
+	return true;
+}
+
+function pg_pick_waves_ready()
+{
+	return true;
+}
+
+function pg_volunteer_ready()
+{
+	return true;
+}
+
+function pg_volunteer_coordinator($user_id)
+{
+	return false;
+}
+
+function pg_flows_user_may($user)
+{
+	return ($user['role'] < 3);
+}
+
+function pg_data_user_may($user)
+{
+	return ($user['role'] < 3);
+}
+
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/shop_switch.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_screens.php');
 

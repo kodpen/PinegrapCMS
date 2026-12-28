@@ -356,7 +356,10 @@ function ws_refs_resolve($viewer, $tokens) { return array(); }
 function ws_ai_text($viewer, $text, $refs, $cut) { return mb_substr($text, 0, $cut); }
 function ws_ai_author($row, $mail = array()) { return 'Person ' . $row['sender_id']; }
 function ws_tasks_list($viewer, $args) { return array(); }
-$pdo->exec("ALTER TABLE ws_messages ADD COLUMN kind TEXT DEFAULT ''"); $pdo->exec("ALTER TABLE ws_messages ADD COLUMN marked_at INT DEFAULT 0");
+if (!function_exists('ws_people')) { function ws_people($ids) { return array(); } }
+if (!function_exists('ws_can_read_channel')) { function ws_can_read_channel($viewer, $channel) { return false; } }
+if (!function_exists('ws_channel_is_thread')) { function ws_channel_is_thread($channel) { return false; } }
+$pdo->exec("CREATE TABLE ws_channel_members (channel_id INT, user_id INT)"); $pdo->exec("ALTER TABLE ws_messages ADD COLUMN kind TEXT DEFAULT ''"); $pdo->exec("ALTER TABLE ws_messages ADD COLUMN marked_at INT DEFAULT 0");
 say('Late one'); ended(1, false); $id = say('Total too');
 echo json_encode(array('id' => $id, 'held' => held(2), 'asked' => asked(), 'told' => ws_ai_channel_context($viewer, array('id' => 12, 'name' => 'General', 'kind' => 'channel', 'summary' => ''), 30, 400, 3500)));
 PHP
