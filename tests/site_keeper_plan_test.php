@@ -310,6 +310,26 @@ function test_site_keeper_plan_a_lost_narrowing_never_widens()
 	pg_assert_same(array('page_info' => array('folder' => 3), 'translations' => array('languages' => array('de'))), $duty['scope'], 'a language and a folder that are there');
 }
 
+// A translation is written from the page the run opened, so the plan holds
+// that reading before it is shown and allowed.
+function test_site_keeper_plan_a_translation_reads_its_page()
+{
+	$translates = array('areas' => array('translations' => array('level' => 'propose')), 'scope' => array('translations' => array('languages' => array('tr'))));
+	$duty = site_keeper_plan_test_one($translates);
+	pg_assert_same(array('propose', 'read'), array($duty['areas']['translations'], $duty['areas']['page_info'] ?? 'off'));
+	site_keeper_plan_test_has($duty, 'needs', 'page_info', 'the card says why');
+	pg_assert_contains('added to read', ws_keeper_note_text(array('code' => 'needs', 'about' => 'page_info')));
+
+	// More than reading stays as it is, and nothing is said.
+	$duty = site_keeper_plan_test_one(array('areas' => $translates['areas'] + array('page_info' => array('level' => 'propose'))) + $translates);
+	pg_assert_same('propose', $duty['areas']['page_info']);
+	pg_assert_same(false, in_array('needs', array_column($duty['notes'], 'code'), true));
+
+	// Never above what the site lets an assistant do, and not for a duty that translates nothing.
+	pg_assert_same(false, isset(site_keeper_plan_test_one($translates, 'Every Monday write a blog post and publish it.', array('areas' => array('translations' => 'apply')))['areas']['page_info']));
+	pg_assert_same(false, isset(site_keeper_plan_test_one(array('areas' => array('comments' => 'read')))['areas']['page_info']));
+}
+
 function test_site_keeper_plan_a_duty_it_cannot_do()
 {
 	$duty = site_keeper_plan_test_one(array('areas' => array('records' => 'read'), 'can' => false, 'cannot' => array('The site has no weather.', array('x'))));

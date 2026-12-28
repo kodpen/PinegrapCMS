@@ -943,6 +943,13 @@ function ws_keeper_duty_check($entry, $text, $lists, $ready = '')
         }
     }
 
+    // A translation is written from the texts of the page it opens, so without
+    // that reading each would be refused.
+    if (in_array($areas['translations'] ?? 'off', array('propose', 'apply'), true) && (($areas['page_info'] ?? 'off') === 'off') && (($lists['areas']['page_info'] ?? 'off') !== 'off')) {
+        $areas['page_info'] = 'read';
+        $note('needs', 'page_info');
+    }
+
     foreach ($many('wants') as $topic) {
         if (is_string($topic) && isset(ws_keeper_never_topics()[$topic])) {
             $note('never', $topic);

@@ -292,6 +292,9 @@ function ws_keeper_note_text($note)
         case 'alone_range':
             return lang(array('string' => '{var:1}: it asks a person after reading from outside, as the duty does not say from where to where.', 'vars' => $about));
 
+        case 'needs':
+            return lang(array('string' => '{var:1}: added to read, as a translation is written from the texts of the page.', 'vars' => $about));
+
         case 'alone_idle':
             return lang(array('string' => '{var:1}: it asks a person after reading from outside, as the duty does not make this change by itself.', 'vars' => $about));
 

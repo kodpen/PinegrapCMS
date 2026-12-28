@@ -3822,6 +3822,7 @@
     "{var:1}: a value of its own for each of {var:2} record{suffix:2} ({var:3})": "{var:1}: {var:2} kaydın her birine kendi değeri ({var:3})",
     "{var:1}: a visitor fills in": "{var:1}: ziyaretçi doldurur",
     "{var:1}: a visitor sees": "{var:1}: ziyaretçi görür",
+    "{var:1}: added to read, as a translation is written from the texts of the page.": "{var:1}: okuma yetkisi eklendi, çünkü çeviri sayfanın metinlerinden yazılır.",
     "{var:1}: an address outside the site is read only when the duty names it.": "{var:1}: site dışındaki bir adres yalnızca görevde adı geçiyorsa okunur.",
     "{var:1}: another maintenance statement on {var:2} has been running for {var:3} s; wait for it to finish": "{var:1}: {var:2} üzerinde başka bir bakım komutu {var:3} sn'dir çalışıyor; bitmesini bekleyin",
     "{var:1}: another product in the same batch is sent under the barcode {var:2}.": "{var:1}: aynı toplu işlemde {var:2} barkoduyla başka bir ürün gönderiliyor.",
