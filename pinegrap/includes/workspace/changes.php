@@ -3609,6 +3609,8 @@ function ws_change_check($viewer, $type, $action, $record, $values)
                 return $refusal;
             }
 
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_fields.php');
+
             // Only the answers that are proposed are laid against the form.
             foreach ((array) ($values['answers'] ?? array()) as $name => $answer) {
                 $kind = $record['__answer_kinds'][$name]['type'] ?? '';

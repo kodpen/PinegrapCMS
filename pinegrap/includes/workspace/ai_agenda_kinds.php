@@ -821,6 +821,7 @@ function ws_ai_agenda_form_check($viewer, $action, $record, $values)
         return $refusal;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_fields.php');
     $options = ws_answer_options((int) $form['page_id']);
 
     foreach ($fields as $field) {
