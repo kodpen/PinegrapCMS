@@ -290,6 +290,30 @@ function da_download_curl($url, $file, $max_bytes)
 }
 
 /**
+ * Whether a body read over the stream wrapper came whole: the wrapper ends
+ * it without an error when the line drops or its timeout passes. A body whose
+ * length the server did not tell counts as whole unless it timed out.
+ *
+ * @param array $meta     stream_get_meta_data(), after the last read
+ * @param int   $received bytes read
+ * @return bool
+ */
+function da_stream_whole(array $meta, $received)
+{
+    if (!empty($meta['timed_out'])) {
+        return false;
+    }
+
+    foreach (isset($meta['wrapper_data']) ? (array) $meta['wrapper_data'] : array() as $header) {
+        if (preg_match('/\AContent-Length:\s*([0-9]+)\s*\z/i', (string) $header, $match) && ((int) $match[1] !== (int) $received)) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
  * The stream wrapper half of da_download(), for a server without cURL. It
  * verifies against the same certificate file cURL would use and follows no
  * redirect: only a 200 from the https address asked is taken.
@@ -364,6 +388,10 @@ function da_download_stream($url, $file, $max_bytes)
             $error = 'unreachable';
             break;
         }
+    }
+
+    if (($error === '') && !da_stream_whole(stream_get_meta_data($source), $received)) {
+        $error = 'unreachable';
     }
 
     fclose($source);
@@ -1331,6 +1359,7 @@ function da_fetch_small($url, $max_bytes)
     }
 
     $body = stream_get_contents($source, $max_bytes + 1);
+    $meta = stream_get_meta_data($source);
     fclose($source);
 
     if (!is_string($body)) {
@@ -1339,6 +1368,10 @@ function da_fetch_small($url, $max_bytes)
 
     if (strlen($body) > $max_bytes) {
         return array('status' => $status, 'body' => '', 'error' => 'too_large');
+    }
+
+    if (!da_stream_whole($meta, strlen($body))) {
+        return $result;
     }
 
     return array('status' => $status, 'body' => $body, 'error' => '');

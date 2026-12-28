@@ -387,3 +387,25 @@ function test_download_assistant_clears_the_opcode_cache()
 
 	pg_assert_true($extract !== false && $clear !== false && $extract < $clear && $clear < $upgrade, 'after the unpacking, before the upgrade screen');
 }
+
+// Without cURL an answer cut short is no answer: read as whole, it would be
+// told as a signature that does not verify.
+function test_download_assistant_stream_answer_cut_short()
+{
+	download_assistant_signature_test_load();
+
+	$meta = function (array $headers, $timed_out = false) {
+		return array('timed_out' => $timed_out, 'wrapper_data' => array_merge(array('HTTP/1.1 200 OK'), $headers));
+	};
+
+	pg_assert_true(da_stream_whole($meta(array('Content-Length: 5')), 5));
+	pg_assert_true(da_stream_whole($meta(array('content-length:5')), 5), 'a header in small letters');
+	pg_assert_false(da_stream_whole($meta(array('Content-Length: 5')), 4), 'the line dropped');
+	pg_assert_false(da_stream_whole($meta(array('Content-Length: 5'), true), 5), 'timed out');
+	pg_assert_true(da_stream_whole($meta(array()), 5), 'no length told');
+	pg_assert_true(da_stream_whole(array(), 5), 'nothing told');
+
+	$source = (string) file_get_contents(dirname(PG_FUNCTIONS_DIR) . '/download_assistant.php');
+
+	pg_assert_same(3, substr_count($source, 'da_stream_whole('), 'the small files and the package both ask');
+}
