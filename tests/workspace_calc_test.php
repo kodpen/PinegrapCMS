@@ -191,6 +191,17 @@ function test_workspace_calc_comparisons_and_if()
 	pg_assert_same(0.0, ws_calc_test_formula('YADA(0; 0)'), 'OR');
 }
 
+// 3 m2 at 2.675 is 8.025, held as 8.0249999…: the invoice line says 8.03, and
+// so does the formula, whichever PHP the site runs on.
+function test_workspace_calc_rounds_a_half_as_an_invoice_does()
+{
+	pg_assert_same(8.03, ws_calc_test_formula('ROUND(3 * 2.675; 2)'), 'a half that is held a hair under');
+	pg_assert_same(-8.03, ws_calc_test_formula('ROUND(3 * -2.675; 2)'), 'away from nought on both sides');
+	pg_assert_same(8.02, ws_calc_test_formula('ROUND(8.0249; 2)'), 'less than a half stays down');
+	pg_assert_same(1300.0, ws_calc_test_formula('ROUND(1250; -2)'), 'hundreds');
+	pg_assert_same(number_format(8.03, 2, ws_calc_decimal_comma() ? ',' : '.', ''), ws_calc_format(3 * 2.675, 2), 'and the figure shown without ROUND');
+}
+
 function test_workspace_calc_newer_functions()
 {
 	pg_assert_same(2.68, ws_calc_test_formula('ROUNDUP(2.671; 2)'), 'round up');

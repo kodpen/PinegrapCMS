@@ -607,6 +607,41 @@ function erp_held_deposit_staff_texts($amounts, $direction = 'sales')
 }
 
 /**
+ * What stands beside a balance that has a deposit in it, on a screen that
+ * prints the balance alone: the deposit, and who owes whom without it. A
+ * customer who owes a repair and left a deposit reads "you owe" otherwise.
+ *
+ * @param array $balances  account id => balance, debit less credit in kurus of
+ *                         the base currency
+ * @return string[]  account id => plain text; no account without a deposit
+ */
+function erp_held_deposit_beside(array $balances)
+{
+    if (!$balances || !erp_held_deposit_ready()) {
+        return array();
+    }
+
+    $base = erp_base_currency();
+    $unit = pg_currency_minor_step($base);
+    $texts = array();
+
+    foreach (erp_held_deposit_read(array_keys($balances)) as $account_id => $read) {
+        $held = erp_held_deposit_worth($read[0], $read[1], $unit)['base'];
+
+        if ($held === 0) {
+            continue;
+        }
+
+        $left = (int) $balances[$account_id] - $held;
+        $side = ($left > 0) ? lang('owes you') : (($left < 0) ? lang('you owe') : '');
+        $texts[$account_id] = implode('', erp_held_deposit_staff_texts(array($base => abs($held)), ($held < 0) ? 'sales' : 'purchase'))
+            . ' ' . lang(array('string' => 'Without it: {var:1}.', 'vars' => trim(erp_money_out(abs($left)) . ' ' . $side)));
+    }
+
+    return $texts;
+}
+
+/**
  * The staff's lines with the receipts behind them, where the deposit is given
  * back or set against a document: for an account's Balance card and an open
  * invoice.

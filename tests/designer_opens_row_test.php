@@ -53,6 +53,22 @@ function test_designer_opens_row_lists_dialogs()
 	), $answer, 'the modal and the offcanvas, in page order');
 }
 
+// An offcanvas that is a drawer below a width only (`offcanvas-lg` alone, as
+// Bootstrap writes it) is one too: its button does not say it is gone.
+function test_designer_opens_row_lists_a_responsive_offcanvas()
+{
+	$answer = designer_collapse_state_run(
+		'var oc = sem("div", "offcanvas-lg offcanvas-end", [], [sem("div", "offcanvas-header", [], [], { id: "h" })], { id: "oc_r" });'
+		. 'out(_sdDialogTargets([N("root", {}, [oc])]));'
+	);
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same(array(array('id' => 'oc_r', 'kind' => 'offcanvas', 'name' => '')), $answer);
+}
+
 // A button wired by hand shows its dialog; a link wired through its href
 // too; a button whose dialog is gone says the target is missing; a button
 // with no toggle, or a collapse toggle, opens nothing.

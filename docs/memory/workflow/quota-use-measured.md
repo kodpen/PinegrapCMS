@@ -25,7 +25,7 @@ description: Where the quota goes (2026-11-19): a fixed start of 80-92k tokens, 
 - The architect's `/context` that day: 322,600 of a 400,000 window, 253,900 of it messages, tool definitions 47,900 (system 25,800, MCP 22,100), `CLAUDE.md` 5,500.
 
 ## What is open?
-- Owner (2026-11-19): "bağlamları 250k ile 400k arasında tutuyorum çünkü düşürürsem bağlam kopması yüzünden geliştirme kalitesi düşeceğinden endişeleniyordum özellikle mimar için." The architect's 300k is the step he took; a lower one is his to try.
+- Owner (2026-11-19): "bağlamları 250k ile 400k arasında tutuyorum çünkü düşürürsem bağlam kopması yüzünden geliştirme kalitesi düşeceğinden endişeleniyordum özellikle mimar için." The architect's 300k is the step he took; a lower one is his to try. Coordinators: 250k since 2026-12-28 (`coordinator-limits.md`).
 - Standing sessions: one command that answers a request, waits for the next and prints its brief; a PR's checks waited for in one shell loop, never read call by call; a look only for a new screen, as one small picture.
 - The fixed start: connectors and skills a development session never uses are turned off for it. The owner's hand.
 - Models stay. Owner (2026-11-19): "sonet5.5 kodlama konusunda başarısız ve aynı yere geri dönme riskimizi artırır."

@@ -1446,6 +1446,27 @@ function ws_ai_task_whole_present($asker, $task)
 }
 
 /**
+ * The labels a task of the channel takes, beside what search_records finds of
+ * the kind label: that one is the shipping label of an order, and "the labels
+ * here" means these as often.
+ *
+ * @param array      $asker
+ * @param array|null $channel one the asker reads, null: the team's labels alone
+ * @return array task_labels, task_labels_note; empty where labels are not set up
+ */
+function ws_ai_task_labels_beside($asker, $channel)
+{
+    if (!ws_labels_ready()) {
+        return array();
+    }
+
+    return array(
+        'task_labels'      => array_column(ws_labels_offered($asker, $channel ? (int) $channel['id'] : 0), 'name'),
+        'task_labels_note' => 'The kind label is the shipping label of an order. task_labels are the labels a task of this channel takes; tell those when the request means tasks.',
+    );
+}
+
+/**
  * The tool propose_task.
  *
  * @param callable $tool (name, description, properties, required)

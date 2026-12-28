@@ -242,6 +242,7 @@ if (!$_POST) {
     
     pg_field_form_validate_name($liveform, $name, pg_field_form_names_in_use($form_type_filter, 0, $name));
     pg_field_form_validate_type($liveform, $_POST['type'] ?? '', $form_type);
+    pg_field_form_validate_choices($liveform, $_POST);
     $numbers = pg_field_form_validate_numbers($liveform, $_POST);
     pg_field_form_validate_quiz($liveform, $_POST);
     pg_field_form_validate_contact_field($liveform, $_POST['contact_field'] ?? '');

@@ -12,7 +12,7 @@ description: Sending Workspace mail through the mail queue (mail_send.php, WM3 #
 - Writes the conversation (customer = first To, status `waiting`, holder the writer, `last_out_at`), the out item (`send_state` `queued`, to/cc/bcc lists, subject with ` [#T<id>]`, Message-ID `pg.c<conversation>…`), the card and one message per file under it (`ws_store_file_bytes()`).
 - `ws_mail_send_dispatch($item, $previous)` builds the mail from the item (`ws_mail_send_properties()`: From the box, its route, text plus writer and the box's Signature or name (`ws_mail_answer_body()`: `ws_mail_send_body()`, `mail-compose.md`, and an answer's quote), an answer's threading (`ws_mail_send_headers()`), files by path through `pg_file_local_copy()`, type `workspace`, `secret`, `notify_sender` off, `keep_mime`).
 - Before it leaves, an off box or an unreadable file fails it: `mail-send-outcome.md`.
-- While `pg_mail_job_alive()`: `pg_mail_enqueue()` with `on_outcome` `workspace_mail` and `outcome_ref` `<item>:<previous row>`, then `outbox_id` written. Else, or when enqueue gives 0: `email()` at once and the outcome handled in the request. Never `email()`'s `queue`: it calls no handler.
+- While `pg_mail_waits_for_job()`: `pg_mail_enqueue()` with `on_outcome` `workspace_mail` and `outcome_ref` `<item>:<previous row>`, then `outbox_id` written. Else `email()` at once and the outcome handled in the request; one that may still go is queued where a job runs. Never `email()`'s `queue`: it calls no handler.
 - An answer from any recipient finds the conversation by References; the subject tag only from the first To (`ws_mail_find_conversation()`).
 
 ## What does the outcome handler do?

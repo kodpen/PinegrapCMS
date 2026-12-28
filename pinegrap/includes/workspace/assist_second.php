@@ -97,13 +97,19 @@ function ws_step_assist_second_normalize($second, $assistant)
  * minutes after it was written. Pure.
  *
  * @param array      $config  the job's config
- * @param array|null $request ws_ai_requests (status, message_id, note_text, created_at)
+ * @param array|null $request ws_ai_requests (status, message_id, note_text, created_at, agent, ai_steps, ai_attempts)
  * @param int        $now
  * @return bool
  */
 function ws_assist_fallback_due($config, $request, $now)
 {
     $wake = ws_assist_fallback_wake($config, $request, $now);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_carry.php');
+
+    // It answers: its last call came back, and the next waits for a tick.
+    if (ws_request_is_carried($request) && ((int) ($request['ai_steps'] ?? 0) > 0) && ws_request_waits_carrier(array('assist_job_id' => 0) + $request, $now)) {
+        return false;
+    }
 
     return ($wake > 0) && ((int) $now >= (int) ($request['created_at'] ?? 0) + ws_step_assist_fallback_normalize($config['fallback'] ?? null, '')['after'] * 60);
 }

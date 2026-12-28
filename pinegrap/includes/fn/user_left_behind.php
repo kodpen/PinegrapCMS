@@ -76,6 +76,8 @@ function pg_user_left_behind_queries($user_id, $workspace)
         'waiting' => array('ws_scheduled_actions', 'flow_id', "FROM ws_scheduled_actions WHERE created_by = '" . $id . "' AND status IN ('active', 'paused') AND flow_id = 0"),
         'tasks'   => array('ws_task_assignees', 'user_id', "FROM ws_task_assignees a INNER JOIN ws_tasks t ON t.id = a.task_id
             WHERE a.user_id = '" . $id . "' AND t.status IN ('todo', 'doing', 'waiting')" . ($workspace ? ' AND ' . ws_task_live_sql('t') : '')),
+        'records' => array('forms', 'form_editor_user_id', "FROM forms INNER JOIN custom_form_pages ON custom_form_pages.page_id = forms.page_id
+            WHERE forms.form_editor_user_id = '" . (($id > 0) ? $id : -1) . "'"),
         'keys'    => array('api_apps', 'owner_user_id', "FROM api_apps WHERE owner_user_id = '" . $id . "' AND status = 'active'"),
         'notes'   => array('ws_notes', 'owner_channel_id', 'FROM ws_notes WHERE ' . ((($id > 0) && $workspace) ? pg_privacy_own_notes_where(array($id), ws_note_channel_owner_ready()) : '1 = 0')),
         'tables'  => array('ws_wtables', 'channel_id', "FROM ws_wtables WHERE " . ($workspace ? ws_wtable_own_sql($id) : "user_id = '" . $id . "' AND channel_id = 0") . ' AND deleted_at = 0'),
@@ -88,7 +90,8 @@ function pg_user_left_behind_queries($user_id, $workspace)
  *
  * @param int $user_id
  * @return int[] bookings, visits, flows, waiting, campaigns, tasks, keys,
- *               notes, tables, talks (conversations with the assistants),
+ *               notes, records (submitted forms whose Form Editor the person
+ *               is), tables, talks (conversations with the assistants),
  *               named (running flows of other people that
  *               name the person)
  */
@@ -178,6 +181,7 @@ function pg_user_left_behind_phrases($counts, $when, $hidden = array())
         'bookings'  => 'Bookings ahead with this person, which stay as they are: {var:1}.',
         'visits'    => 'Customer visits ahead with this person, which stay as they are: {var:1}.',
         'tasks'     => 'Open tasks given to this person, which stay as they are: {var:1}.',
+        'records'   => 'Submitted forms with this person as Form Editor, which stay as they are: {var:1}.',
         'named'     => 'Running flows of other people that name this person: {var:1}.',
     ) : array(
         'bookings'  => 'bookings ahead that lose their staff member: {var:1}',
@@ -187,6 +191,7 @@ function pg_user_left_behind_phrases($counts, $when, $hidden = array())
         'waiting'   => 'scheduled messages and actions that will not run: {var:1}',
         'campaigns' => 'scheduled campaigns that are put on hold: {var:1}',
         'tasks'     => 'open tasks given to the account: {var:1}',
+        'records'   => 'submitted forms that lose their Form Editor: {var:1}',
         'keys'      => 'application keys that stop working: {var:1}',
         'notes'     => 'Notes nobody else can open are deleted for good: {var:1}.',
         'talks'     => 'Conversations with assistants are deleted for good: {var:1}.',

@@ -224,6 +224,26 @@ function test_backup_auto_unfinished_is_no_backup()
 	pg_assert_true(strpos($run, "return 'more'") < strpos($run, 'pg_backup_run_close('), 'recorded and sent only when done');
 }
 
+// Before PHP 8.1 the size asked for before the archive was closed was answered
+// again after it, and every automatic backup was thrown away as cut off. A size
+// changed by another process is remembered the same way on every version.
+function test_backup_auto_moved_in_by_its_size_now()
+{
+	$folder = _backup_auto_folder();
+	file_put_contents($folder . '/archive.zip', 'x');
+
+	$writer = proc_open(PHP_BINARY . ' -r ' . escapeshellarg('usleep(200000); file_put_contents($argv[1], "whole");') . ' ' . escapeshellarg($folder . '/archive.zip'), array(), $pipes);
+	pg_assert_same(1, filesize($folder . '/archive.zip'), 'the size before the archive is closed');
+	while (proc_get_status($writer)['running']) {
+		usleep(20000);
+	}
+
+	pg_assert_true(pg_backup_move_in($folder . '/archive.zip', $folder . '/weekly.zip'), 'moved in');
+	pg_assert_same('whole', (string) @file_get_contents($folder . '/weekly.zip'), 'whole');
+	pg_backup_delete_tree($folder);
+}
+
+
 function test_backup_auto_gap_is_told_once()
 {
 	$now = 1800000000;
