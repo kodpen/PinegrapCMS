@@ -896,6 +896,14 @@ function ws_keeper_unread_refused($job, $state, $name, $args)
 {
     $design = ws_keeper_design_change($name, $args) ?: ws_keeper_words_change($name, $args);
 
+    // A matter given to a person is read as the task it becomes.
+    if ($name === 'hand_over') {
+        $words = array_map(function ($key) use ($args) {
+            return is_scalar($args[$key] ?? null) ? (string) $args[$key] : '';
+        }, array('about', 'saw', 'tried'));
+        $design = array('type' => 'task', 'action' => 'create', 'id' => 0, 'fields' => array('title' => $words[0], 'description' => $words[1] . "\n" . $words[2]));
+    }
+
     if (!$design && ($name !== 'propose_change')) {
         return '';
     }

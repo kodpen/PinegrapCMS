@@ -321,6 +321,12 @@ function ws_keeper_made_already($job, $change)
  */
 function ws_keeper_held_more($job, $change, $duty, $now, $last)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_restore.php');
+
+    if (ws_keeper_restore_waits($job, $change)) {
+        return 'large';
+    }
+
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_own_draft.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_before.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_publish.php');
@@ -435,6 +441,7 @@ function ws_keeper_why_said($why)
         'twin'       => lang('The site has another article on this subject by now.'),
         'links'      => lang('A link in this article leads to nothing a visitor finds any more.'),
         'day'        => lang('This duty has published as many today as it may by itself.'),
+        'large'      => lang('This run has changed many records already, and this change could not be taken back with them, so a person applies it.'),
         'mailed'     => lang('The Site keeper wrote to this customer about the same thing before.'),
         'second'     => lang('Held by the second check.'),
         'unchecked'  => lang('No other assistant on this site can check it, so it waits for a person.'),
