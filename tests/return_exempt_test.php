@@ -47,6 +47,9 @@ function test_return_exempt_only_a_fault_brings_it_back()
 
 function test_return_exempt_form()
 {
+	$note = pg_return_exempt_html(array('exempt' => 'perishable', 'returnable' => 1), 'small');
+	pg_assert_contains('white-space:normal', $note, 'wraps where a theme keeps a cell on one line');
+
 	$lines = return_exempt_test_lines();
 	$faults = array('damaged', 'faulty', 'wrong_item', 'not_as_described');
 

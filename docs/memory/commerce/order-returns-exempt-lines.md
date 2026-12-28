@@ -15,7 +15,7 @@ module: return_exempt
 - Staff, and an app that records for the shop, take any return as before.
 
 ## What does the form say?
-- Beside the product: "No right of withdrawal: Made to order or personalised. It can be returned if it arrived damaged, is faulty, is the wrong item or is not as described." A layout saved before gets it through `__return_item_pieces_html`.
+- Beside the product: "No right of withdrawal: Made to order or personalised. It can be returned if it arrived damaged, is faulty, is the wrong item or is not as described." A layout saved before gets it through `__return_item_pieces_html`. It wraps by its own style: the starter theme keeps the cells of such a table on one line on a phone, and the sentence pushed the quantity box off the screen.
 - Where every line that can still be returned is such a product, only the four reasons are offered. In a mixed delivery all are, and a request that names the product with another reason is refused with the same words; what was typed stays in the form.
 - The API: 422 on `items`; `return_options` gives `withdrawal_exempt` with its label on the line, and `shop_fault` on the reason.
 

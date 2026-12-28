@@ -93,7 +93,9 @@ function pg_return_exempt_html(array $line, $class)
 {
     $text = pg_return_exempt_text($line);
 
-    return ($text !== '') ? '<div class="' . h($class) . '">' . h($text) . '</div>' : '';
+    // A sentence in a table's cell: a theme may keep those on one line on a
+    // phone, which would push the quantity off the screen.
+    return ($text !== '') ? '<div class="' . h($class) . '" style="white-space:normal">' . h($text) . '</div>' : '';
 }
 
 /**
