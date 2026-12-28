@@ -21,6 +21,8 @@ module: system_status
 - Architect (2026-12-27): so is one cut at its ceiling on more than half of its runs of the last seven days (`ws_keeper_cut_often()`), a line and no pause: it wants a larger figure or a narrower job.
 - The month: tokens since its first second against the plan's tokens a day times the days since it was allowed. No money: the site keeps no price of a token.
 
+- A duty's readings and "Close this duty?": `keeper-duty-worth.md`.
+
 ## What did the sandbox show that SQLite did not?
 - MySQL's `SUBSTR(text, -4000)` of a shorter text is empty, where SQLite gives the text: the reason of every short log was lost. The end of a log is read from `GREATEST(1, CHAR_LENGTH(log) - 3999)`. (confirmed 1, 2026-12-27)
 

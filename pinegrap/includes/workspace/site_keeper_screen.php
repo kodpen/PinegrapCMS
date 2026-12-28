@@ -119,7 +119,9 @@ function ws_keeper_screen_html($viewer, $step)
         case 'allowed':
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_running.php');
 
-            return ws_keeper_running_html($viewer, $keeper, time());
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_worth.php');
+
+            return ws_keeper_worth_around(ws_keeper_running_html($viewer, $keeper, time()), ws_keeper_worth_nothing($keeper, PG_SITE_KEEPER_ID, time()));
     }
 
     return pg_fields_script() . ws_keeper_setup_html($viewer, $keeper, (int) $view, isset($facts['asked']) ? $question : null, $said);

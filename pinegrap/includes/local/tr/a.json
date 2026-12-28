@@ -1137,6 +1137,7 @@
     "A duty manager and front of house staff for your guests": "Konuklarınız için bir nöbetçi müdür ve karşılama ekibi",
     "A duty of the Site keeper may not write an assistant's answer where people outside the team may read it.": "Site bekçisinin bir görevi, asistan yanıtını ekip dışındaki kişilerin okuyabileceği bir yere yazamaz.",
     "A duty of your own": "Kendi göreviniz",
+    "A duty stays until you close it. Closing it asks for no new permission.": "Bir görev siz kapatana kadar kalır. Kapatmak yeni bir izin istemez.",
     "A duty that is no longer there": "Artık olmayan bir görev",
     "A duty was taken away": "Bir görev kaldırıldı",
     "A failed backup, a stopped scheduled task, low disk space, failing e-mail and similar trouble are now told on the bell and by e-mail. You choose which under Alerts in Site Settings.": "Başarısız yedek, duran zamanlanmış görev, azalan disk alanı, gitmeyen e-posta gibi sorunlar artık zilde ve e-postayla bildirilir. Hangilerinin bildirileceğini Site Ayarları'ndaki Uyarılar'dan seçersiniz.",
