@@ -161,3 +161,23 @@ function test_flow_ready_hunt_no_template_has_a_setups_key()
 	pg_assert_same(array(), array_values(array_intersect($setups, $templates)));
 	pg_assert_true(in_array('win_back', $setups, true) && in_array('win_back_steps', $templates, true));
 }
+
+// Reservations, form fees, applications, customer rhythm and referrals are
+// events of the online store too: with the store off they said to update a
+// site that was up to date.
+function test_flow_ready_hunt_store_off_says_to_turn_the_store_on()
+{
+	$off = array('modules' => array('store' => false, 'erp' => true), 'site_events' => array(), 'events' => array());
+
+	foreach (array('form.paid', 'application.scored', 'application.decided', 'calendar_event.reserved', 'calendar_event.reservation_moved', 'calendar_day.closed',
+		'ticket.checked_in', 'customer.rhythm_stage_changed', 'customer.reorder_due', 'referral.rewarded', 'order.created') as $event) {
+		$template = array('key' => 'x', 'category' => 'site', 'graph' => array('nodes' => array(array('id' => 'start', 'kind' => 'event', 'config' => array('event' => $event))), 'edges' => array()));
+
+		pg_assert_same('store', ws_flow_template_usable($template, $off)['code'], $event);
+		pg_assert_same('update', ws_flow_template_usable($template, array('modules' => array('store' => true, 'erp' => true)) + $off)['code'], $event . ' with the store on');
+	}
+
+	$other = array('key' => 'x', 'category' => 'site', 'graph' => array('nodes' => array(array('id' => 'start', 'kind' => 'event', 'config' => array('event' => 'booking.created'))), 'edges' => array()));
+
+	pg_assert_same('update', ws_flow_template_usable($other, $off)['code'], 'bookings need no store');
+}
