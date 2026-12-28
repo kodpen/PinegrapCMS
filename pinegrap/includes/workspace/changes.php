@@ -4544,9 +4544,10 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
             $fields = $sent['fields'];
         }
 
-        // A new plan item, as it will be written (ai_plan_kinds.php).
-        if (($type === 'plan_item') && ($action === 'create')) {
-            $sent = ws_ai_pk_plan_sent($fields);
+        // A new plan item and the person's status, as they will be written
+        // (ai_plan_kinds.php).
+        if (($type === 'plan_item') || ($type === 'own_status')) {
+            $sent = ws_ai_pk_sent($asker, $type, $action, $fields);
 
             if ($sent['error'] !== '') {
                 return $refuse($sent['error']);

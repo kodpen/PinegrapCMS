@@ -127,7 +127,7 @@ $there = array('changes' => array('ws_changes_input', 'ws_change_apply_record_ch
 	'ai_ws_kinds' => array('ws_ai_wk_check', 'ws_ai_wk_record_of', 'ws_change_write_table_row'), 'wtables' => array('ws_wtable_row_cells_check', 'ws_wtable_cells_merge'),
 	'wtable_screen' => array('ws_wtable_screen_refusal_text', 'ws_wtable_screen_cell_text'), 'wtable_rows' => array('ws_wtable_cells_refusal'), 'wtable_links' => array(), 'wtable_import' => array('ws_wtable_import_number'),
 	'change_difference' => array(), 'change_names' => array(), 'change_fields' => array(), 'change_moves' => array(), 'record_ai' => array('ws_record_ai_cells'),
-	'ai_plan_kinds' => array('ws_ai_pk_plan_sent'), 'change_booking_move' => array('ws_change_local_moment'), 'frame' => array('ws_person_status_zone_name'));
+	'ai_plan_kinds' => array('ws_ai_pk_sent'), 'change_booking_move' => array('ws_change_local_moment'), 'frame' => array('ws_person_status_zone_name'));
 // What those call in other files.
 $named = array(
 	'includes/fn/core.php' => array('pg_is_whole_number', 'pg_timezone_person'),

@@ -2,9 +2,10 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * A plan item an assistant proposes holds, on its card, what will be
- * written: a time that would be dropped is refused, the hour an item starts
- * at when none is named stands on the card
+ * A plan item and a status an assistant proposes hold, on their card, what
+ * will be written: a time that would be dropped is refused, the hour an item
+ * starts at when none is named stands on the card, a status ends at the moment
+ * meant whatever zone the person lives in, and shows one end
  * (tests/helpers/table_row_change_run.php).
  *
  * @author      Erdal Güral (Kodpen)
@@ -46,4 +47,23 @@ function test_a_proposed_item_shows_the_hour_it_will_start_at()
 
 	$kept = workspace_ai_day_kinds_sent_test_run('return propose_new("plan_item", array("title" => "Weekly", "start_date" => "2027-01-05", "start_time" => ""));');
 	pg_assert_same('09:00', $kept['start_time'] ?? null, 'an empty time is none');
+}
+
+// 15:00 in Istanbul is 07:00 in New York: the save reads the time in the
+// person's zone.
+function test_a_proposed_status_ends_at_the_moment_meant()
+{
+	$until = function ($value) {
+		return workspace_ai_day_kinds_sent_test_run('return propose_new("own_status", array("kind" => "busy", "until" => "' . $value . '"));')['until'] ?? null;
+	};
+
+	pg_assert_same('2027-01-05 07:00:00', $until('2027-01-05T15:00:00+03:00'), 'a moment as the reading tools tell it');
+	pg_assert_same('2027-01-05 07:00:00', $until('2027-01-05T12:00:00Z'), 'the same moment in UTC');
+	pg_assert_same('2027-01-05 15:00:00', $until('2027-01-05 15:00'), 'a time without an offset is the person\'s own');
+}
+
+function test_a_proposed_status_shows_only_what_will_be_set()
+{
+	pg_assert_same(array('kind' => 'busy', 'until' => '2027-01-05 15:00:00'), workspace_ai_day_kinds_sent_test_run('return propose_new("own_status", array("kind" => "busy", "end" => "1h", "until" => "2027-01-05 15:00"));'), 'the chosen time stands instead of the end');
+	pg_assert_same(array('kind' => 'clear'), workspace_ai_day_kinds_sent_test_run('return propose_new("own_status", array("kind" => "clear", "note" => "Lunch", "end" => "1h"));'), 'a cleared status has no note and no end');
 }
