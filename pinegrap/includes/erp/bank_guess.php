@@ -1285,10 +1285,12 @@ function erp_bank_remembered_side($mapping, $fresh, $rows, $card)
  *                        'sign' and 'minus' '' where nothing was chosen
  * @param array $rows
  * @param bool  $card     whether the statement is a credit card's
+ * @param string $currency the bank account's; amounts that name another are
+ *                        refused, '' tells nothing of it
  * @return array ['mapping' => array, 'errors' => array field => sentence,
  *               'balance' => erp_bank_balance_check()'s, null while something is missing]
  */
-function erp_bank_mapping_check($mapping, $rows, $card = false)
+function erp_bank_mapping_check($mapping, $rows, $card = false, $currency = '')
 {
     $errors = array();
     $mapping += array('direction' => -1, 'balance' => -1, 'sign' => '', 'minus' => '', 'directions' => array(), 'letters' => array(), 'sign_asked' => false);
@@ -1395,6 +1397,14 @@ function erp_bank_mapping_check($mapping, $rows, $card = false)
         }
     } elseif ($mapping['amount'] < 0) {
         $mapping['sign'] = '';
+    }
+
+    // Taken in, 1.250,00 USD would be booked as 1.250,00 of the account's own.
+    foreach (erp_bank_other_currency($body, $mapping, $currency) as $name => $other) {
+        $errors += array('col_' . $name => lang(array(
+            'string' => 'An amount in this column is in {var:1}, and the bank account is kept in {var:2}. Choose the column with the amounts in {var:2}, or take the statement into the account it belongs to.',
+            'vars' => array($other, strtoupper(trim((string) $currency))),
+        )));
     }
 
     $mapping['back'] = $errors ? array() : erp_bank_pair_back($body, $mapping, $card);

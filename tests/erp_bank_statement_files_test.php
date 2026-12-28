@@ -146,3 +146,34 @@ function test_erp_bank_files_money_out_written_with_a_minus()
 	$csv = "Date;Description;Debit;Credit;Balance\n22.09.2026;Opening balance;;;1.000,00\n23.09.2026;Fee;-50,00;;950,00\n24.09.2026;Fee taken back;50,00;;1.000,00\n25.09.2026;Salary;;100,00;1.100,00";
 	pg_assert_same(array('2026-09-23 -5000 Fee', '2026-09-24 5000 Fee taken back', '2026-09-25 10000 Salary'), erp_bank_files_test_read($csv));
 }
+
+function test_erp_bank_files_amounts_of_another_currency()
+{
+	$fields = function ($amounts, $currency, $heading = 'Date;Description;Amount;Balance') {
+		$rows = erp_bank_files_test_rows($heading . "\n23.09.2026;Invoice 1042;" . $amounts[0] . "\n24.09.2026;Rent;" . $amounts[1]);
+		$check = erp_bank_mapping_check(erp_bank_screen_mapping(erp_bank_default_mapping(), $rows), $rows, false, $currency);
+
+		return array_keys($check['errors']);
+	};
+	$dollars = array('1.000,00 USD;1.000,00 USD', '-800,00 USD;200,00 USD');
+
+	pg_assert_same(array('col_amount'), $fields($dollars, 'TRY'));
+	pg_assert_same(array(), $fields($dollars, 'USD'));
+	pg_assert_same(array(), $fields($dollars, 'usd '), 'the account\'s code in small letters');
+	pg_assert_same(array(), $fields($dollars, ''), 'no currency known');
+	pg_assert_same(array('col_amount'), $fields(array('1.000,00;1.000,00', '-800,00 €;200,00'), 'TRY'), 'one line of them');
+	pg_assert_same(array('col_credit'), $fields(array(';1.000,00 £;1.000,00 £', '800,00;;200,00 £'), 'EUR', 'Date;Description;Debit;Credit;Balance'));
+
+	pg_assert_same(array(), $fields(array('1.000,00 £;1.000,00', '-800,00 £;200,00'), 'EGP'), 'a pound that is not sterling');
+
+	// A sign or a word of several currencies says none of them.
+	foreach (array('$', 'kr', 'dollars') as $word) {
+		pg_assert_same(array(), $fields(array('1.000,00 ' . $word . ';1.000,00', '-800,00 ' . $word . ';200,00'), 'CAD'), $word);
+	}
+
+	foreach (array('TL', '₺', 'TRY', 'YTL') as $word) {
+		pg_assert_same(array(), $fields(array('1.000,00 ' . $word . ';1.000,00', '-800,00 ' . $word . ';200,00'), 'TRY'), $word);
+	}
+
+	pg_assert_same(2, substr_count((string) file_get_contents(PG_FUNCTIONS_DIR . '/erp_bank_statement.php'), "\$rows, \$card, (string) \$statement['till_currency'])"), 'the preview and the taking in');
+}
