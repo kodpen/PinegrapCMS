@@ -18,6 +18,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan_difference.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_rehearsal.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_runs.php');
 
