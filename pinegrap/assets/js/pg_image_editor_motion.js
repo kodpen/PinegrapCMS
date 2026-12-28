@@ -1005,6 +1005,12 @@
         // A text appearing or leaving by word or by letter: a node per unit.
         var unit = ((l.type === 'text') && this.textLayout) ? M.motionSplitAt(l, this.motionNow(), this.motionEnd()) : null;
         var cut = unit ? 'u-' + unit : ((st.chars !== null) ? 'c' + st.chars : '') + ((st.draw < 1) ? 'd' : '');
+        // A texture over it is made again whenever what it is cut to changes.
+        var again = !!l.texture && !!this.textureAgain && (unit || (st.draw < 1) || ((g.pgCut || '') !== cut));
+
+        if (again) {
+            this.textureAgain(g, l, true);
+        }
 
         if (moved) {
             g.setAttribute('transform', 'translate(' + (cx + st.x) + ' ' + (cy + st.y) + ') rotate(' + st.rot + ') scale(' + st.scale + ') translate(' + (-cx) + ' ' + (-cy) + ')');
@@ -1027,6 +1033,11 @@
         if (unit) {
             this.motionUnitsGroup(g, l, unit, (g.pgCut || '') !== cut, st);
             g.pgCut = cut;
+
+            if (again) {
+                this.textureAgain(g, l);
+            }
+
             return;
         }
 
@@ -1072,6 +1083,10 @@
                 s.setAttribute('stroke-dashoffset', String(1 - st.draw));
                 s.setAttribute('fill-opacity', String(st.draw));
             });
+        }
+
+        if (again) {
+            this.textureAgain(g, l);
         }
     };
 

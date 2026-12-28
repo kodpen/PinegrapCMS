@@ -150,8 +150,9 @@
     };
 
     // The stage's texture of a layer drawn as n (or of the ground without
-    // n): a rect over the save box (a layer: around() it) filled with the tile as a pattern, in
-    // soft light at the amount, under an alpha mask of a copy of n.
+    // n): a rect over the save box (around() it for a layer) filled with the
+    // tile as a pattern, in soft light at the amount, under an alpha mask of
+    // a copy of n.
     Editor.prototype.textureNode = function (n, tx) {
         var box = n ? around(M.saveBox(this.doc)) : M.saveBox(this.doc), cell = this.textureCell(), id = ++ids;
         var g = svg('g', { opacity: tx.amount / 100, 'pointer-events': 'none', class: 'pgie-texture' });
@@ -174,6 +175,31 @@
         g.appendChild(rect);
 
         return g;
+    };
+
+    // The texture of layer l in its group g on the stage, cut to what g
+    // draws now: the letters or the line so far, the words where they are
+    // (motionGroup()). off takes it out alone, for g to be drawn again.
+    Editor.prototype.textureAgain = function (g, l, off) {
+        var tx = this.textureHere() ? M.textureNorm(l.texture) : null, n;
+
+        Array.prototype.slice.call(g.childNodes).forEach(function (c) {
+            if (c.getAttribute('class') === 'pgie-texture') {
+                g.removeChild(c);
+            }
+        });
+
+        if (off || !tx || !g.firstChild) {
+            return;
+        }
+
+        n = svg('g');
+        Array.prototype.forEach.call(g.childNodes, function (c) {
+            if (c !== g.pgGlass) {
+                n.appendChild(c.cloneNode(true));
+            }
+        });
+        g.appendChild(this.textureNode(n, tx));
     };
 
     // The ground's texture: drawn over a ground that has a colour or a

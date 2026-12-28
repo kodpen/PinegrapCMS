@@ -233,3 +233,24 @@ function test_image_editor_surface_moving_texture()
 	pg_assert_same(array(array(1, 0, 0, 1, 7, 5)), $r['moved'], 'goes with the layer');
 	pg_assert_same(array(array(0, 1, -1, 0, 80, 0)), $r['turned'], 'turns about the layer\'s middle');
 }
+
+// On the stage a layer drawn on or typed keeps its texture, cut to what
+// shows of it then.
+function test_image_editor_surface_texture_stays()
+{
+	$r = image_editor_surface_node(
+		'var l = layer("rect", { stroke: 4, texture: GRAIN }), e = fake([l]), g = make("g"), n; e.motionNow = function () { return 500; }; e.motionEnd = function () { return 2000; }; n = e.layerNode(l); g.appendChild(n); g.appendChild(e.textureNode(n, GRAIN));'
+		. 'function now(st) { e.motionGroup(g, l, still(st)); var tx = g.childNodes.filter(function (c) { return c.is(".pgie-texture"); }), m = tx[0] ? tx[0].querySelector("mask") : null, p = m ? m.querySelector("path") : null, r = tx[0] ? tx[0].lastChild : null;'
+		. ' return [g.childNodes.length, tx.length, p ? p.getAttribute("stroke-dashoffset") : "", r ? r.getAttribute("fill-opacity") : ""]; }'
+		. 'out({ drawn: now({ draw: 0.25 }), later: now({ draw: 0.75 }), done: now({}), typed: now({ chars: 1 }) });'
+	);
+
+	if (!$r) {
+		return;
+	}
+
+	pg_assert_same(array(2, 1, '0.75', null), $r['drawn'], 'cut to the line so far, the texture itself not drawn on');
+	pg_assert_same(array(2, 1, '0.25', null), $r['later']);
+	pg_assert_same(array(2, 1, null, null), $r['done']);
+	pg_assert_same(array(2, 1, null, null), $r['typed']);
+}
