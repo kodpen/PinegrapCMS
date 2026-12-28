@@ -855,7 +855,7 @@ function erp_import_restore_numbers($account, $stored, $fields = array('tax_numb
  * else.
  *
  * @param array $account
- * @return array  ['id' => int, 'by' => 'tax_number'|'email'|'title'|'titles' (several of the name)|'']
+ * @return array  ['id' => int, 'by' => 'tax_number'|'email'|'title'|'titles' (several of the name)|'phone' (one, with another phone)|'']
  */
 function erp_import_find_existing($account)
 {
@@ -887,13 +887,13 @@ function erp_import_find_existing($account)
 
 /**
  * The account a row that carries only a name stands for: the one account of
- * that name, or the one of several that has the row's phone. The first of two
- * people of one name was taken, and the other's phone and address were
- * written on that card. Pure.
+ * that name, unless the two carry different phones, or the one of several
+ * that has the row's phone. The first of two people of one name was taken,
+ * and the other's phone and address were written on that card. Pure.
  *
  * @param array  $rows   The accounts of the name: id, phone
  * @param string $phone  The row's phone
- * @return array  ['id' => int, 'by' => 'title'|'titles' (several, none told apart)|'']
+ * @return array  ['id' => int, 'by' => 'title'|'titles' (several, none told apart)|'phone' (another phone)|'']
  */
 function erp_import_title_pick(array $rows, $phone)
 {
@@ -908,6 +908,8 @@ function erp_import_title_pick(array $rows, $phone)
         }
 
         $rows = $same;
+    } elseif ($rows && erp_import_phones_differ($phone, (string) $rows[0]['phone'])) {
+        return array('id' => 0, 'by' => 'phone');
     }
 
     return $rows ? array('id' => (int) $rows[0]['id'], 'by' => 'title') : array('id' => 0, 'by' => '');
@@ -922,6 +924,28 @@ function erp_import_title_pick(array $rows, $phone)
 function erp_import_phone_key($phone)
 {
     return ltrim((string) preg_replace('/\D+/', '', (string) $phone), '0');
+}
+
+/**
+ * Whether two phones are two numbers: both are given, and neither is the
+ * other one with a country code before it. Pure.
+ *
+ * @param string $one
+ * @param string $other
+ * @return bool
+ */
+function erp_import_phones_differ($one, $other)
+{
+    $one = erp_import_phone_key($one);
+    $other = erp_import_phone_key($other);
+
+    if (($one === '') || ($other === '')) {
+        return false;
+    }
+
+    $length = min(strlen($one), strlen($other));
+
+    return substr($one, -$length) !== substr($other, -$length);
 }
 
 /**
@@ -946,10 +970,10 @@ function erp_import_email_match_usable($row_number, $found_number)
  * The earlier row of the file that already stands for this one, by the
  * rules of erp_import_find_existing(): the same tax number, the same e-mail
  * unless the two rows carry different tax numbers, or, for rows with
- * neither, the same name. Keyed by one key only, a row with a number and an
+ * neither, the same name unless their phones differ. Keyed by one key only, a row with a number and an
  * e-mail and a later row with only that e-mail each opened an account.
  *
- * @param array $account  ['tax_number', 'email', 'title']
+ * @param array $account  ['tax_number', 'email', 'title', 'phone']
  * @param int   $line     The row's line in the file
  * @param array $seen     Keys of the rows before it, filled in
  * @return int  The earlier row's line, 0 when this row is the first
@@ -975,8 +999,14 @@ function erp_import_file_duplicate($account, $line, &$seen)
 
     $name_key = 'n:' . mb_strtolower(trim((string) $account['title']), 'UTF-8');
 
-    if (($tax === '') && ($email === '') && isset($seen[$name_key])) {
-        return $seen[$name_key];
+    $phone = (string) ($account['phone'] ?? '');
+
+    if (($tax === '') && ($email === '')) {
+        foreach ((isset($seen[$name_key]) ? $seen[$name_key] : array()) as $earlier) {
+            if (!erp_import_phones_differ($phone, $earlier['phone'])) {
+                return $earlier['line'];
+            }
+        }
     }
 
     if ($tax !== '') {
@@ -988,7 +1018,7 @@ function erp_import_file_duplicate($account, $line, &$seen)
     }
 
     if (($tax === '') && ($email === '')) {
-        $seen[$name_key] = (int) $line;
+        $seen[$name_key][] = array('phone' => $phone, 'line' => (int) $line);
     }
 
     return 0;
@@ -1076,6 +1106,11 @@ function erp_import_plan($rows, $mapping, $defaults, $marks = array())
             } elseif ($existing['by'] === 'titles') {
                 $errors[] = lang(array(
                     'string' => 'More than one account is named “{var:1}”. Put the tax number, the e-mail address or the Account ID on the row to say which one it is.',
+                    'vars' => array($account['title']),
+                ));
+            } elseif ($existing['by'] === 'phone') {
+                $errors[] = lang(array(
+                    'string' => 'An account named “{var:1}” is here with another phone number. Put the tax number, the e-mail address or the Account ID on the row if it is the same one; if it is another person, add the account by hand.',
                     'vars' => array($account['title']),
                 ));
             } elseif (is_array($named) && !$by_id && ($existing['id'] === 0)) {
