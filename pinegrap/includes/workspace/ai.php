@@ -4625,7 +4625,9 @@ function ws_ai_propose_change($row, &$state, $args)
             // One value alone is refused by the check of the whole below.
             // A new record's is not: that one waits for its other fields.
             if (($refused === '') && (($sent > 1) || ($action === 'create'))) {
-                $refused = ws_ai_field_value_refusal($kind, $name, $value);
+                // In the shape its kind keeps: a label by its id, not its name.
+                $kept = ws_ai_field_kept($row, $change, $name, $value, $values + $change['fields'], $args['currency'] ?? '');
+                $refused = ($kept === null) ? '' : (($kept['error'] !== '') ? $kept['error'] : ws_ai_field_value_refusal($kind, $name, $kept['value']));
             }
 
             if ($refused !== '') {
@@ -8072,7 +8074,8 @@ function ws_ai_tool_run($row, &$state, $name, $args)
 
             // Counted only when no line of the page was one they may not see.
             return array('results' => $found) + ws_search_count_told(count($found), !$cut, ($cut && (count($found) >= 10)) ? ws_search_count_records($asker, $type, $matched) : null) + array('matched' => $matched) + (($order !== '') ? array('order' => $order) : array()) + array(
-                'note' => empty($found) ? 'Nothing matched. Try one shorter word.' : 'Read a record with read_record before you state its details. A field in left_out is filled and too long for this list, not empty.');
+                'note' => empty($found) ? 'Nothing matched. Try one shorter word.' : 'Read a record with read_record before you state its details. A field in left_out is filled and too long for this list, not empty.')
+                + ((($type === 'label') && isset($readable['task'])) ? ws_ai_task_labels_beside($asker, ws_ai_request_channel($row, $asker)) : array());
 
         case 'read_record':
             $type = strtolower(trim((string) ($args['type'] ?? '')));
