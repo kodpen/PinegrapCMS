@@ -21,6 +21,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_context.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_before.php');
 
 /** From how many characters a text written after a read of the web is an article. */
 define('WS_KEEPER_ARTICLE_CHARS', 500);
@@ -373,7 +374,7 @@ function ws_keeper_told_by($told, $name, $args, $result, $opened)
     $own_of = function ($text) {
         return array('figures' => array_slice(ws_keeper_figure_keys($text), 0, 200, true),
             'links' => array_slice(array_fill_keys(array_map('ws_keeper_link_key', ws_keeper_links_in($text)), 1), 0, 200, true),
-            'paths' => array_slice(ws_keeper_path_keys($text), 0, 200, true));
+            'paths' => array_slice(ws_keeper_path_keys($text), 0, 200, true), 'embeds' => array_slice(ws_keeper_embed_keys($text), 0, 200, true));
     };
 
     if (($name === 'read_live_page') && is_scalar($args['message_id'] ?? null)) {
@@ -784,7 +785,7 @@ function ws_keeper_article_links_wrong($text, $own)
  * @param array    $told   what the run was told
  * @param string[] $opened kind:id
  * @param array    $change type, action, id, fields
- * @return array|null about (record | link | number | amount | source | found), what
+ * @return array|null about (record | embed | link | number | amount | source | found), what
  */
 function ws_keeper_change_unread($job, $told, $opened, $change)
 {
@@ -809,7 +810,14 @@ function ws_keeper_change_unread($job, $told, $opened, $change)
     // A record's text keeps what stands in it. An answer to a comment is a new
     // text: what the visitor wrote is not the site's to say.
     $own = (($type !== 'comment') ? ($told['own'][$tag . ':' . (int) $change['id']] ?? null) : null) ?: array();
-    $own += array('figures' => array(), 'links' => array(), 'paths' => array());
+    $own += array('figures' => array(), 'links' => array(), 'paths' => array(), 'embeds' => array());
+
+    // A live page is made of a script; every other text only keeps what it had.
+    $embed = ($type === 'live_page') ? '' : ws_keeper_embed_new($text, $own['embeds']);
+
+    if ($embed !== '') {
+        return array('about' => 'embed', 'what' => $embed);
+    }
 
     // What was read outside is named under "Sources" and nowhere else.
     $listed = array_map('ws_keeper_link_key', ws_keeper_links_in(ws_keeper_sources_part($text)));
@@ -917,6 +925,7 @@ function ws_keeper_unread_refused($job, $state, $name, $args)
                 'unlisted' => 'the address ' . mb_substr($unread['what'], 0, 200) . ' is no content a visitor finds on the site. Take one from read_site kind site_content.',
                 'language' => 'the address ' . mb_substr($unread['what'], 0, 200) . ' is in another language than this text. Take one in its language from read_site kind site_content.',
                 'link'   => 'the address ' . mb_substr($unread['what'], 0, 200) . ' is not on the site for any visitor, nor one you read. Leave it out, or take one from read_site kind site_content.',
+                'embed'  => 'the text holds ' . mb_substr($unread['what'], 0, 80) . ', which runs, asks a visitor for something or brings another page in. Write it without; put a picture in by its own field.',
                 'number' => 'the number ' . $unread['what'] . ' names a record you did not read. Leave it out, or open the record that has it.',
                 'amount' => 'the amount ' . $unread['what'] . ' stands in nothing you read. Leave it out, or read the record that has it.',
                 'source' => 'the text uses what you read on the web without its source. End it with "Sources" and the address you read.',

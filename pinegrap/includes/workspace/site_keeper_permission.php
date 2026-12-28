@@ -127,6 +127,9 @@ function ws_keeper_plan_over($allowed, $plan)
             $duty['notes'][] = array('code' => 'person', 'about' => 'outside_texts');
         }
 
+        // A person's figure too, never the plan's.
+        $duty['publish_day'] = $was ? $was['publish_day'] : 1;
+
         // A key of digits alone is a number here and stays one key.
         $duties['k' . $duty['key']] = $duty;
     }

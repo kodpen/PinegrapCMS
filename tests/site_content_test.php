@@ -339,6 +339,22 @@ function test_site_content_look()
 	pg_assert_same($there, $look('Milk frothers compared', '', $renamed), 'by the one it has');
 }
 
+// A reading may be narrowed: whole pages of what is left, nothing that was passed over.
+function test_site_content_narrowed()
+{
+	$set = 'pg_site_content_narrow(function ($rows) { return array_values(array_filter($rows, function ($row) { return $row["kind"] === "page"; })); })';
+	$all = site_content_scene('', "array_column(pg_site_content_list('', 20)['rows'], 'kind')");
+	$left = site_content_scene('', "array($set, array_column(pg_site_content_list('', 20)['rows'], 'kind'), array_column(pg_site_content_list('Choosing a coffee grinder', 20)['rows'], 'kind'))");
+
+	if ($all === 'skipped') {
+		return;
+	}
+
+	pg_assert_true(in_array('record', $all, true) && in_array('page', $all, true));
+	pg_assert_same(array('page'), array_values(array_unique($left[1])));
+	pg_assert_true(!in_array('record', $left[2], true));
+}
+
 function test_site_content_look_holds_once()
 {
 	$near = array(array('title' => 'Choosing a coffee grinder', 'url' => 'https://shop.example/post', 'language' => 'en'));
