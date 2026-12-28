@@ -69,3 +69,16 @@ function test_flow_ready_hunt_an_empty_box_is_no_withdrawn_consent()
 	pg_assert_same(array(), array_diff($left_out, pg_consent_log_sources()), 'sources the log writes');
 	pg_assert_true(in_array(array('field' => 'trigger.consent_status', 'op' => 'eq', 'value' => 'refused'), $rows, true));
 }
+
+// The task of a shipment problem names the problem and the carrier as people
+// read them, and says nothing of days the parcel has not travelled.
+function test_flow_ready_hunt_shipment_problem_in_words()
+{
+	$text = flow_ways_test_boxes(flow_ways_test_marked()['shipment_problem'])['solve']['config']['description'];
+
+	pg_assert_contains('{{trigger.kind_text}}', $text);
+	pg_assert_contains('{{trigger.carrier_text|–}}', $text);
+	pg_assert_contains('{{trigger.days_in_transit|–}}', $text);
+	pg_assert_contains('{{trigger.number|–}}', $text);
+	pg_assert_false(strpos($text, '{{trigger.carrier}}') !== false, 'not the stored code');
+}

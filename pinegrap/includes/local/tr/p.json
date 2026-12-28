@@ -3376,6 +3376,7 @@
     "Pro photos without the pro": "Profesyonel olmadan profesyonel fotoğraflar",
     "Problem": "Sorun",
     "Problem report": "Sorun raporu",
+    "Problem: {{trigger.kind_text}}. Carrier: {{trigger.carrier_text|–}}. Tracking number: {{trigger.number|–}}. Days on its way: {{trigger.days_in_transit|–}}.": "Sorun: {{trigger.kind_text}}. Kargo firması: {{trigger.carrier_text|–}}. Takip numarası: {{trigger.number|–}}. Yolda geçen gün: {{trigger.days_in_transit|–}}.",
     "Problems": "Sorunlar",
     "Problems and warnings": "Sorunlar ve uyarılar",
     "Problems · {var}": "Sorunlar · {var}",

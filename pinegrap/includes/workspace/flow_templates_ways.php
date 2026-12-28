@@ -563,7 +563,7 @@ function ws_flow_templates_ways($fill, $days)
         'help' => lang('A parcel with a problem becomes a task. When it is not finished in two days, you are told.'),
         'boxes' => array(
             'start' => $on('shipment.problem'),
-            'solve' => $watched(lang('Solve the shipment problem of order {{trigger.order_number}}'), lang('Carrier: {{trigger.carrier}}. Tracking number: {{trigger.number}}. On its way for {{trigger.days_in_transit}} days.') . "\n" . $record, 48, 'high'),
+            'solve' => $watched(lang('Solve the shipment problem of order {{trigger.order_number}}'), lang('Problem: {{trigger.kind_text}}. Carrier: {{trigger.carrier_text|–}}. Tracking number: {{trigger.number|–}}. Days on its way: {{trigger.days_in_transit|–}}.') . "\n" . $record, 48, 'high'),
             'tell'  => $lead(lang('The shipment problem of order {{trigger.order_number}} is still open after two days.')),
         ),
         'edges' => array(array('start', 'solve', 'next'), array('solve', 'tell', 'timeout')));
