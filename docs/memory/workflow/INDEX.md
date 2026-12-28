@@ -895,6 +895,8 @@
 - unit-test-module-constants.md: ECOMMERCE, WORKSPACE_ENABLED, ERP_ENABLED in tools/test.php and static caches; a test green in the full run, red with a filter (#16864); what a test brings itself to run alone
 - unit-test-runner.md: tools/test.php: what it loads, which errors fail a test, other PHP versions, code behind a database probe, PHP in its own process (Windows quoting, peak memory), JavaScript under Node
 - unit-test-time-limit.md: Time in unit tests: each test gets the run's time limit back (Windows counts it in wall-clock time); a speed assertion measures CPU time; a comparison stays free of the clock
+- untried-work-for-tester.md: What the PRs since 14 December 2026 could not try without a real provider, model, mailbox, phone or browser, by what is needed, with the PR of each: a list for the tester or whoever holds a key [decision: decisions-made-product-419.md]
+- untried-work-hunt.md: Hunt of 2026-12-28 (#22687) on what the PRs since 14 December said they had not tried, outside the shop: tried and good on a sandbox, the eight faults mended, what stays untried
 - user-docs-coverage-content.md: pinegrap.com documentation pages for the panel, settings, files, pages and people (/introduction to /chat): what each page covers and the memory folders and clusters it is written from
 - user-docs-coverage-modules.md: pinegrap.com documentation pages for visitors, SEO, design, languages, commerce, ERP, Workspace, API and security: what each page covers and the memory folders and clusters it is written from
 - user-docs-developers.md: Outside developers of the API (owner 2026-11-26): their pages sit in the documentation on pinegrap.com, no developers subdomain, no staging run by us, no central client registry [decision: here]
