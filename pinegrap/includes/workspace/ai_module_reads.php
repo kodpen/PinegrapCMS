@@ -139,7 +139,7 @@ function ws_ai_module_reads_catalogue()
 
         // ── The day and the plan board, read through the routes' row
         // functions with the person who asked as the viewer ──
-        'my_day'                => $kind('plans', 'workspace.my_day.get', '', 'workspace:read', array(), 'the day of the person who asked: tasks due, the timer, today\'s plan items, approvals and read receipts waiting, what was written to them'),
+        'my_day'                => $kind('plans', 'workspace.my_day.get', '', 'workspace:read', array(), 'the day of the person who asked: tasks due by their own day (tasks_date), the timer, today\'s plan items, approvals and read receipts waiting, what was written to them'),
         'time_entries'          => $kind('plans', 'workspace.time.list', '', 'tasks:read', array('from' => 'from', 'to' => 'to'), 'the time the person who asked wrote on tasks (from/to: days, this week when left out)'),
         'decisions'             => $kind('plans', 'workspace.decisions.list', '', 'workspace:read', array('search' => 'search', 'from' => 'from', 'to' => 'to', 'of' => 'channel_id'), 'what was decided in the channels the person who asked reads, newest first, each with its channel, its message (id, cited as <#message:ID>) and the tasks already made from it (of_id: a channel; search: words; from/to: days)'),
         'plan_board'            => $kind('plans', 'workspace.plan.get', '', 'tasks:read', array('from' => 'from', 'of' => 'department_id'), 'the planning board: each person\'s load per day for a week (from: the first day; of_id: a department)'),
@@ -511,6 +511,9 @@ function ws_ai_module_reads_plan($asker, $args, $scopes)
         $out[] = ws_api_plan_item_present($asker, $event, $contacts);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_times.php');
+    $out = ws_ai_days_module('plan_items', $out);
+
     return ($id > 0) ? $out[0] : ws_ai_reads_rows_fit(array('data' => $out, 'from' => $days['from'], 'to' => $days['to']));
 }
 
@@ -680,6 +683,7 @@ function ws_ai_module_reads_read($row, $asker, $args)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_money.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_record_tags.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_record_numbers.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_times.php');
     $readable = ws_ai_readable_types($asker);
     $sums = !empty($row['whole_rows']);
     $orders = isset($readable['order']) && ws_change_allowed($asker, 'order');
@@ -690,6 +694,11 @@ function ws_ai_module_reads_read($row, $asker, $args)
         // The dates of a repeating event in the days asked for, in words.
         if (($key === 'calendar_events') && ((int) $done['status'] === 200) && is_array($done['body'])) {
             $done['body'] = ws_ai_module_reads_on_range($done['body']);
+        }
+
+        // The day of the week beside each date, before the rows are measured.
+        if (((int) $done['status'] === 200) && is_array($done['body'])) {
+            $done['body'] = ws_ai_days_module($key, $done['body']);
         }
 
         // Whose payment an invoice's is, where the reader may act on it.

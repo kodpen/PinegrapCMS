@@ -33,7 +33,7 @@ function test_workspace_change_refuses_a_bundle_price_and_tracking()
 
 	pg_assert_true(ws_change_check($viewer, 'product', 'update', $summed, array('price' => 100)) !== '', 'a summed bundle takes no price');
 	pg_assert_same('', ws_pf_bundle_refusal('update', $fixed, array('price' => 100)), 'a fixed-price bundle does');
-	pg_assert_same('', ws_change_check($viewer, 'product', 'update', $summed, array('name' => 'x')), 'other fields of a summed bundle are written');
+	pg_assert_same('', ws_change_check($viewer, 'product', 'update', $summed, array('brand' => 'x')), 'other fields of a summed bundle are written');
 	pg_assert_true(ws_change_check($viewer, 'product', 'update', $fixed, array('track_stock' => false)) !== '', 'a bundle\'s tracking follows its components');
 	pg_assert_same('', ws_pf_bundle_refusal('update', $plain, array('track_stock' => false, 'price' => 100)), 'a plain product takes both');
 	pg_assert_same('', ws_pf_bundle_refusal('update', $summed, array('bundle' => false, 'track_stock' => false, 'price' => 100)), 'one switched off in the same change is a plain product');

@@ -211,7 +211,9 @@ function ws_assist_pn_publishes($type)
  */
 function ws_assist_pn_own_draft($job, $page_id)
 {
-    return ((int) $page_id > 0) && (((int) ($job['made_page'] ?? 0) === (int) $page_id)
+    $making = ws_assist_pn_making();
+
+    return ((int) $page_id > 0) && (((int) ($job['made_page'] ?? 0) === (int) $page_id) || (($making['page'] === (int) $page_id) && ($making['job'] === (int) ($job['id'] ?? 0)))
         || ((int) db_value("SELECT COUNT(*) FROM ws_ai_changes WHERE assist_job_id = '" . (int) ($job['id'] ?? 0) . "' AND record_type = 'page_new' AND action = 'create'
             AND status = 'applied' AND record_id = '" . (int) $page_id . "'") > 0));
 }
@@ -231,8 +233,15 @@ function ws_assist_pn_held_why($job, $change)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_after_web.php');
 
-    return !ws_assist_pn_own_draft($job, (int) $change['record_id']) ? 'not_own' : (ws_outside_words_read($job) ? 'outside_words' : '');
+    if (ws_keeper_after_web_lets($job, $change)) {
+        return '';
+    }
+
+    $own = ws_assist_pn_own_draft($job, (int) $change['record_id']) || (pg_user_id_is_keeper($job['actor_id'] ?? 0) && ws_keeper_after_web_draft($job, (int) $change['record_id']));
+
+    return !$own ? 'not_own' : (ws_outside_words_read($job) ? 'outside_words' : '');
 }
 
 /**
@@ -329,6 +338,13 @@ function ws_assist_pn_allowed($viewer, $type, $record_id)
 {
     if (!in_array($type, array('page_new', 'page_publish'), true)) {
         return null;
+    }
+
+    // The Site keeper has no designer's right: its permission says what it makes.
+    if (pg_user_id_is_keeper($viewer['id'] ?? 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_page.php');
+
+        return ws_keeper_page_allowed($type, (int) $record_id);
     }
 
     if (!function_exists('pg_designer_is_full')) {
@@ -573,6 +589,22 @@ function ws_change_write_page_new($viewer, $action, $record, $values)
         return $fail(lang('The template page is not the one the job\'s box names.'));
     }
 
+    // The Site keeper's page is held here, whoever applies it: at once, or by
+    // a person's press on its card.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_page.php');
+    $keeps = ws_keeper_page_is($change, $job) || pg_user_id_is_keeper($viewer['id'] ?? 0);
+
+    if ($keeps) {
+        $refused = ws_keeper_page_said(ws_keeper_page_why($job, $values, (int) ($change['id'] ?? 0)));
+
+        if ($refused !== '') {
+            return $fail($refused);
+        }
+
+        // Its address comes from the title, as a page's made by hand does.
+        unset($values['name']);
+    }
+
     $tree = pg_design_ai_tree($template['tree_json']);
     $index = pg_design_ai_index($tree);
 
@@ -646,7 +678,15 @@ function ws_change_write_page_new($viewer, $action, $record, $values)
         $_SESSION['sessionusername'] = ws_account_username($viewer['id']);
     }
 
-    $saved = pg_designer_save_page((int) $template['style_id'], ws_assist_pn_draft_fields(array('name' => $address) + $values, pg_design_ai_tree($clean)), $viewer);
+    $fields = ws_assist_pn_draft_fields(array('name' => $address) + $values, pg_design_ai_tree($clean));
+    require_once(PG_FUNCTIONS_DIR . '/includes/designer_access.php');
+
+    try {
+        pg_designer_new_page_let($keeps ? array((int) $template['style_id'], $fields) : null);
+        $saved = pg_designer_save_page((int) $template['style_id'], $fields, $viewer);
+    } finally {
+        pg_designer_new_page_let(null);
+    }
 
     if ($lent) {
         unset($_SESSION['sessionusername']);
@@ -662,7 +702,10 @@ function ws_change_write_page_new($viewer, $action, $record, $values)
     ws_change_log(lang(array('string' => 'Page ({var:1}) was made as a draft in the Workspace, on an assistant\'s proposal.', 'vars' => $address)));
 
     if (!empty($values['publish'])) {
+        $up = ws_assist_up_in_hand();
+        ws_assist_pn_making(array('job' => (int) ($up['assist_job_id'] ?? 0), 'page' => $page_id, 'change' => (int) ($up['id'] ?? 0)));
         ws_assist_pn_publish_after($page_id);
+        ws_assist_pn_making(array());
     }
 
     return array('ok' => true, 'error' => '', 'id' => $page_id);
@@ -698,11 +741,32 @@ function ws_assist_pn_publish_after($page_id)
     $job = function_exists('ws_assist_job') ? ws_assist_job((int) ($request['assist_job_id'] ?? 0)) : null;
     $row = $job ? db_item("SELECT * FROM ws_ai_changes WHERE request_id = '" . (int) $request['id'] . "' AND record_type = 'page_publish' AND record_id = '" . (int) $page_id . "' AND status = 'pending' ORDER BY id DESC LIMIT 1") : null;
 
-    if (is_array($row)) {
+    // The Site keeper's follows once the draft itself is written
+    // (ws_keeper_after_web_follow()).
+    if (is_array($row) && !pg_user_id_is_keeper($job['actor_id'] ?? 0)) {
         $was = ws_assist_applying();
         ws_assist_apply_at_once(array('made_page' => (int) $page_id) + $job, ws_ai_viewer((int) $job['actor_id']), $row, 0);
         ws_assist_applying($was);
     }
+}
+
+/**
+ * The page whose making is still being written, while its publication is
+ * asked: the journal names no page for it yet, and whoever reads the job anew
+ * has no made_page.
+ *
+ * @param array|null $making job, page, change (ids), array() for none; null to read
+ * @return array job, page, change
+ */
+function ws_assist_pn_making($making = null)
+{
+    static $now = array();
+
+    if ($making !== null) {
+        $now = $making;
+    }
+
+    return $now + array('job' => 0, 'page' => 0, 'change' => 0);
 }
 
 /**
@@ -773,7 +837,11 @@ function ws_change_write_page_publish($viewer, $action, $record, $values)
     }
     $folder = (int) db_value("SELECT page_folder FROM page WHERE page_id = '" . $id . "'");
 
-    if (!pg_page_draft_move($id, !$on, $folder, (int) $viewer['id'])) {
+    // Taking back the Site keeper's own publication is no change of the page by
+    // a person, so its Undo still finds the page as the keeper left it.
+    $kept = !$on && pg_user_id_is_keeper(db_value("SELECT page_user FROM page WHERE page_id = '" . $id . "'"));
+
+    if (!pg_page_draft_move($id, !$on, $folder, $kept ? null : (int) $viewer['id'])) {
         return array('ok' => false, 'error' => $on ? lang('The draft could not be published.') : lang('The page could not be taken off the site.'), 'id' => $id);
     }
 
@@ -978,6 +1046,22 @@ function ws_assist_pn_tool_run($row, &$state, $args)
 
     $config = ws_assist_job_settings($job);
     $template = ws_assist_pn_template((int) $config['template']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_page.php');
+
+    if (ws_keeper_page_is(array(), $job)) {
+        // Told before a word is written; asked again as the page is made.
+        $why = ws_keeper_page_why($job, array('template' => (int) $config['template'], 'form' => (int) ($args['form'] ?? 0),
+            'folder' => (int) ($config['scope']['page_new']['folder'] ?? 0), 'title' => is_scalar($args['title'] ?? null) ? (string) $args['title'] : ''));
+        $refused = ws_keeper_page_said($why);
+
+        if ($refused !== '') {
+            ws_assist_log((int) $job['id'], 'refused', array('why' => 'keeper_page', 'about' => $why));
+
+            return array('error' => $refused . ' Say so in the answer.');
+        }
+
+        unset($args['address']);
+    }
 
     if (!is_array($template)) {
         return array('error' => $template . ' Say so in the answer.');
@@ -1017,6 +1101,7 @@ function ws_assist_pn_tool_run($row, &$state, $args)
     // turn's own while it is proposed.
     $record = $state['record'] ?? null;
     $out = null;
+    $before = $state['proposals'] ?? null;
 
     foreach ($calls as $call) {
         if ($record !== null) {
@@ -1030,6 +1115,14 @@ function ws_assist_pn_tool_run($row, &$state, $args)
         }
 
         if (!empty($out['error'])) {
+            // No half of a page is left behind: a job that applies its own
+            // changes would make it without the field that was refused.
+            if ($before === null) {
+                unset($state['proposals']);
+            } else {
+                $state['proposals'] = $before;
+            }
+
             return $out;
         }
     }
@@ -1143,7 +1236,8 @@ function ws_assist_pn_diff_html($data, $change, $names, $url)
     $foot = '';
 
     if (!empty($data['may_apply'])) {
-        $foot .= '<button type="button" class="pg-button pg-button-fill" data-ws-diff="apply"><i class="bi bi-check2" aria-hidden="true"></i>' . h(lang('Approve and open the draft')) . '</button>';
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_card_warning.php');
+        $foot .= '<button type="button" class="pg-button pg-button-fill" data-ws-diff="apply"' . ws_change_asks_attribute($data['asks'] ?? '') . '><i class="bi bi-check2" aria-hidden="true"></i>' . h(lang('Approve and open the draft')) . '</button>';
     }
 
     if ($edit) {

@@ -279,7 +279,7 @@ function test_times_on_the_site_clock_no_new_fixed_pattern()
 		'includes/workspace/ai_post_dates.php' => 1,
 		'includes/workspace/approval_agents.php' => 1,
 		'includes/workspace/assistant_talk_added.php' => 1,
-		'includes/workspace/assistant_talk_told.php' => 3,
+		'includes/workspace/assistant_talk_told.php' => 4,
 		'includes/workspace/briefing.php' => 1,
 		'includes/workspace/canvas_ai.php' => 1,
 		'includes/workspace/digest_sheet_ahead.php' => 1,
@@ -290,6 +290,7 @@ function test_times_on_the_site_clock_no_new_fixed_pattern()
 		'includes/workspace/runs_ai.php' => 5,
 		'includes/workspace/scheduled_draft.php' => 1,
 		'includes/workspace/search_ai.php' => 1,
+		'includes/workspace/site_keeper_news_read.php' => 1,
 		'includes/workspace/site_keeper_context.php' => 2,
 		'includes/workspace/site_keeper_single_wakes.php' => 3,
 		// Written before the settings are read, or without the function beside it.

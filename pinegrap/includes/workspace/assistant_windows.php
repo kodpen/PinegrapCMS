@@ -116,7 +116,7 @@ function ws_assistant_abilities()
         'video'        => array('make_video'),
         'document'     => array('write_document'),
         'job_work'     => array(
-            'ask_question', 'write_translation', 'propose_page_text', 'read_outside_source', 'note_for_next_time', 'keeper_note', 'set_wake', 'propose_form', 'propose_record',
+            'ask_question', 'write_translation', 'propose_page_text', 'read_outside_source', 'note_for_next_time', 'keeper_note', 'hand_over', 'set_wake', 'propose_form', 'propose_record',
             'mark_checks', 'propose_page',
         ),
     );
@@ -203,7 +203,6 @@ function ws_assistant_window_kinds()
             'ask'          => 'left_out: a job asks about a record with ask_question, answered on its card',
             'voice'        => 'left_out: a voice message is a message of a channel or a talk',
             'page_start'   => 'left_out: a job changes the page itself with the page tools; no second assistant is started for it',
-            'visitor_page' => 'owed: a job cannot read a page as a visitor meets it yet',
             'aside'        => 'owed: a job cannot read many records apart yet',
             'video'        => 'left_out: a video is drawn in a person\'s open tab, and none stands behind a job',
         ),

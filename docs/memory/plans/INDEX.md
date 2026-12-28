@@ -102,9 +102,6 @@
 - file-screens-removal.md: Plan (owner 2026-12-14): Edit File, Edit Design File and Upload File are removed once the File Manager does everything they alone do; the order and the steps
 - flow-draft-in-assistant-steps.md: Steps FA1-FA5 of plans/flow-draft-in-assistant.md: the permission card, the tools that raise it, the Flows gallery card, the windows' list of abilities
 - flow-draft-in-assistant.md: Plan (owner 2026-12-24): an assistant asks for a permission it lacks with a card in every assistant window; the Flows gallery card opens the Assistant column; steps FA1-FA5
-- flow-job-same-abilities-page-design.md: Step FJ5 of plans/flow-job-same-abilities.md cut in three (the area, Applies and its Undo, live pages), who decides a design proposal, what a job does with a live page
-- flow-job-same-abilities-steps.md: Steps FJ1-FJ9 of plans/flow-job-same-abilities.md: what each builds for a flow's assistant job, what stays left out of a job and why, what is open
-- flow-job-same-abilities.md: Plan (owner 2026-12-25): the assistant of a flow's "Complete with an assistant" box gets what an assistant window has: canvas, pictures, photos, 3D, documents, page design; steps FJ1-FJ9
 - flow-ready-setups-recipes.md: The recipes the plan flow-ready-setups adds to Flows quick setup, by area: start, then steps; thirty-eight, five with an assistant
 - flow-ready-setups-steps.md: Steps RS1-RS10 of the plan flow-ready-setups: the "Ready setups" entry, three rounds of recipes, the assistant as a recipe's step, two rounds of templates, the box Find records, close-out
 - flow-ready-setups-templates.md: The flow templates the plan flow-ready-setups adds: seven complex ones (content calendar, triage, weekly round, win-back, launch, first week, checked daily job) and eight plain

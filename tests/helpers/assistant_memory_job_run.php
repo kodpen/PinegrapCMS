@@ -28,8 +28,9 @@ define('PG_FUNCTIONS_DIR', dirname(__DIR__, 2) . '/pinegrap');
 
 require __DIR__ . '/sqlite.php';
 
+// As the column's collation compares: accents left aside.
 $pdo = pg_test_sqlite(array('FIND_IN_SET' => function ($one, $list) {
-	return in_array($one, explode(',', $list), true) ? 1 : 0;
+	return in_array(str_replace('ü', 'u', $one), explode(',', str_replace('ü', 'u', $list)), true) ? 1 : 0;
 }));
 $running = null;
 $changed = 0;
@@ -57,7 +58,7 @@ function ws_model_running() { return $GLOBALS['running']; }
 function ws_design_ai() { return true; }
 function ws_channel_is_assistant_talk($channel) { return false; }
 function ws_channel($id) { $kinds = array(5 => 'private', 6 => 'public', 7 => 'private', 9 => 'thread'); return isset($kinds[(int) $id]) ? array('id' => (int) $id, 'name' => 'c' . (int) $id, 'kind' => $kinds[(int) $id]) : null; }
-function ws_can_read_channel($viewer, $channel) { return !empty($viewer['member']) && is_array($channel); }
+function ws_can_read_channel($viewer, $channel) { return !empty($viewer['member']) && is_array($channel) && empty($GLOBALS['unread'][$channel['id']]); }
 function ws_can_post_channel($viewer, $channel) { return ws_can_read_channel($viewer, $channel); }
 function ws_channel_is_guest($channel) { return false; }
 function ws_shares_ready() { return true; }
@@ -359,6 +360,40 @@ $out['model_passed'] = $given();
 $running = array('id' => 9);
 $out['model_untested'] = $given();
 $running = null;
+
+// A tag many newer records carry that the person may not read, or that only
+// look like it: they take no place of the older ones the person reads. Then
+// more readable ones than one job is handed.
+$tagged = function ($count, $channel_id, $tag, $text) use ($pdo) {
+	$pdo->beginTransaction();
+
+	for ($i = 0; $i < $count; $i++) {
+		$pdo->exec("INSERT INTO ws_channel_memory (channel_id, user_id, title, text, tags, pinned, project, updated_at) VALUES (" . $channel_id . ", 0, 'T', '" . $text . "', 'other, " . $tag . "', 0, '', 50)");
+	}
+
+	$pdo->commit();
+};
+$unread = array(7 => true);
+$pdo->exec("INSERT INTO ws_channel_memory (id, channel_id, user_id, title, text, tags, pinned, project, updated_at) VALUES
+	(10, 6, 0, 'Old', 'TAGGED-OLD', 'ürün', 0, '', 5), (11, 6, 0, 'Pinned', 'TAGGED-PINNED', 'ürün', 1, '', 4), (12, 0, 0, 'General', 'TAGGED-GENERAL', 'ürün', 0, '', 3), (13, 6, 0, 'Over', 'TAGGED-EXPIRED', 'ürün', 0, '', 60)");
+$pdo->exec('UPDATE ws_channel_memory SET expires_at = 7 WHERE id IN (6, 13)');
+$of_tag = function () use ($box, $given) {
+	$box('tag', array('tag' => 'ürün'));
+
+	return array_intersect_key($given(), array('texts' => 1, 'ids' => 1, 'cut' => 1, 'left' => 1));
+};
+$tagged(201, 7, 'ürün', 'x');
+$out['tag_past_closed'] = $of_tag();
+$tagged(201, 0, 'urun', 'x');
+$out['tag_past_alike'] = $of_tag();
+$tagged(197, 6, 'ürün', 'x');
+$out['tag_most'] = $of_tag();
+$tagged(1, 6, 'ürün', 'x');
+$out['tag_over'] = $of_tag();
+$pdo->exec("DELETE FROM ws_channel_memory WHERE id > 8");
+$pdo->exec('UPDATE ws_channel_memory SET expires_at = 0 WHERE id = 6');
+$unread = array();
+$box('general');
 
 // More than is handed over whole: the index holds the rest.
 for ($i = 20; $i < 30; $i++) {

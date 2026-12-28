@@ -91,6 +91,7 @@ function get_order_form($properties) {
     // so we can show the discounted price.
     if (count($products) > 0) {
         $discounted_product_prices = get_discounted_product_prices();
+        pg_market_prices_read($products);
     }
 
     // The price before the discount of every product, read once for the

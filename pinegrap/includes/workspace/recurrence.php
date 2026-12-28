@@ -443,6 +443,55 @@ function ws_recurrence_next($rule, $after, &$k)
 }
 
 /**
+ * The date a changed rule counts from, for a newest copy that a short month
+ * may have cut: a rule on the 31st whose copy is due on 28 February goes on
+ * from the nearest earlier month, by the new rule's own steps, that has the
+ * 31st, so the copies after it keep the day of the month. The copy's own day
+ * for any other: another frequency, a day that is not of the series, or a
+ * copy on the day the rule keeps. Pure.
+ *
+ * @param array|null $series the series as it stands
+ * @param array      $rule   the new rule: frequency, interval_count
+ * @param string     $date   the day the newest copy stands for, Y-m-d
+ * @return string Y-m-d, never after $date
+ */
+function ws_recurrence_kept_anchor($series, $rule, $date)
+{
+    $anchor = (string) ($series['anchor_date'] ?? '');
+    $frequency = (string) $rule['frequency'];
+    $day = (int) substr($anchor, 8, 2);
+    $kept = (int) substr($date, 8, 2);
+    $first = gmmktime(0, 0, 0, (int) substr($date, 5, 2), 1, (int) substr($date, 0, 4));
+
+    if (!$series || ((string) $series['status'] !== 'active') || ((string) $series['frequency'] !== $frequency)
+        || !in_array($frequency, array('monthly', 'yearly'), true) || ($day <= $kept) || ($kept !== (int) gmdate('t', $first))) {
+        return $date;
+    }
+
+    // Only a date of the series was cut by its month.
+    $k = 0;
+
+    if (ws_recurrence_next($series, gmdate('Y-m-d', gmmktime(0, 0, 0, (int) gmdate('n', $first), $kept - 1, (int) gmdate('Y', $first))), $k) !== $date) {
+        return $date;
+    }
+
+    $step = max(1, (int) $rule['interval_count']) * (($frequency === 'yearly') ? 12 : 1);
+
+    for ($i = 1; ($i <= 12) && ($kept < $day); $i++) {
+        $month = gmmktime(0, 0, 0, (int) gmdate('n', $first) - $step * $i, 1, (int) gmdate('Y', $first));
+        $has = min($day, (int) gmdate('t', $month));
+
+        // No such day in that month either: the longest one found stands.
+        if ($has > $kept) {
+            $kept = $has;
+            $date = gmdate('Y-m-', $month) . sprintf('%02d', $has);
+        }
+    }
+
+    return $date;
+}
+
+/**
  * The rule as people say it, with the day it falls on: "Every month on day
  * 16", "Every 2 weeks on Mon, Thu", "Every year on 16 September", followed by
  * the end date when there is one.
@@ -898,7 +947,8 @@ function ws_recurrence_save_check($viewer, $task, $data, $before = null)
  * Setting it on a task that does not repeat starts a series with this task
  * as its first copy. Changing it keeps the series and counts the new rule
  * from the latest copy, so no copy is made twice and none is skipped by the
- * change. A task with no date takes today as its due date
+ * change; a day of the month the latest copy's month cut short stays
+ * (ws_recurrence_kept_anchor()). A task with no date takes today as its due date
  * (ws_recurrence_task_after()), and the rule counts from it.
  *
  * The same rule sent again keeps the schedule, unless the newest copy's date
@@ -982,11 +1032,15 @@ function ws_recurrence_save($viewer, $task, $data, $before = null)
     // Counted from the day of the rule the latest copy stands for, unless its
     // date was changed in this save: then from the day chosen.
     $own_date = ((int) $latest['id'] === (int) $task['id']) && $dates_typed;
-    $anchor = $own_date ? ws_task_occurrence_date($latest) : ws_recurrence_base_date($latest);
+    $counted = $own_date ? ws_task_occurrence_date($latest) : ws_recurrence_base_date($latest);
+    // A due date left as it was may be a short month's end: the series keeps
+    // its day of the month.
+    $day_chosen = $own_date && (ws_task_occurrence_date($before) !== $counted);
+    $anchor = $day_chosen ? $counted : ws_recurrence_kept_anchor($series, $rule, $counted);
     $rule['anchor_date'] = $anchor;
     $lead_sql = ws_recurrence_has_lead() ? ", lead_days = '" . (int) $lead_of($latest) . "'" : '';
     $k = 0;
-    $next = ws_recurrence_next($rule, $anchor, $k);
+    $next = ws_recurrence_next($rule, $counted, $k);
     $ended = (($rule['end_date'] ?? null) !== null) && ($next > $rule['end_date']);
     $end_sql = ($rule['end_date'] === null) ? 'NULL' : "'" . e($rule['end_date']) . "'";
 
@@ -1363,6 +1417,39 @@ function ws_recurrence_copy_parts($template, $labels, $fields, $description, $ch
 }
 
 /**
+ * The records a copy of a repeating task is tagged with, as tokens: the
+ * newest copy's, less its people, and less the files only a note tags. A
+ * file sent with a note (the photos after the work) belongs to the copy it
+ * was written on; a file of the task's own text goes along. Pure.
+ *
+ * @param array[]  $refs        the newest copy's ws_refs rows: ref_type, ref_id
+ * @param string   $description the copy's description
+ * @param string[] $notes       the texts of the series' notes
+ * @return string[]
+ */
+function ws_recurrence_copy_refs($refs, $description, $notes)
+{
+    $noted = implode("\n", (array) $notes);
+    $kept = array();
+
+    foreach ((array) $refs as $ref) {
+        if (in_array($ref['ref_type'], array('user', 'dept'), true)) {
+            continue;
+        }
+
+        $token = '<#' . $ref['ref_type'] . ':' . (int) $ref['ref_id'] . '>';
+
+        if (($ref['ref_type'] === 'file') && (strpos($noted, $token) !== false) && (strpos((string) $description, $token) === false)) {
+            continue;
+        }
+
+        $kept[] = $token;
+    }
+
+    return $kept;
+}
+
+/**
  * Why a repeat runs in another name than its setter's, as the sentence the
  * first copy's note says: they left the team, they no longer write in the
  * task's channel, or they may no longer give work to anybody on it.
@@ -1414,19 +1501,23 @@ function ws_recurrence_spawn($series, $date)
     $copy = ws_recurrence_copy_dates($date, $lead, (int) $template['department_id']);
     $start = ((string) ($template['start_date'] ?? '') !== '') ? $copy['start'] : null;
 
-    $refs = array();
-
-    foreach ((array) db_items("SELECT ref_type, ref_id FROM ws_refs WHERE source_type = 'task' AND source_id = '" . (int) $template['id'] . "'") as $ref) {
-        if (!in_array($ref['ref_type'], array('user', 'dept'), true)) {
-            $refs[] = '<#' . $ref['ref_type'] . ':' . (int) $ref['ref_id'] . '>';
-        }
-    }
-
     // Always the channel of the newest copy, an archived one too
     // (ws_recurrence_actor() may write in it).
     $channel_id = (int) $template['channel_id'];
 
     $description = ws_recurrence_description($template);
+
+    // The notes of every copy, a deleted note's too: its files stand on the
+    // task all the same. The task may be in the bin, its notes still count.
+    $notes = ws_task_work_ready() ? (array) db_values("SELECT n.body FROM ws_task_notes n
+        JOIN ws_tasks nt ON nt.id = n.task_id
+        WHERE nt.recurrence_id = '" . (int) $series['id'] . "' AND n.body LIKE '%<#file:%'") : array();
+
+    $refs = ws_recurrence_copy_refs(
+        (array) db_items("SELECT ref_type, ref_id FROM ws_refs WHERE source_type = 'task' AND source_id = '" . (int) $template['id'] . "'"),
+        $description,
+        $notes
+    );
 
     $result = ws_task_create($actor, array(
         'title'            => (string) $template['title'],
@@ -1818,6 +1909,7 @@ function ws_recurrence_js_strings()
         'repeat_overlap'        => ws_js_template('This task runs {var:1} days, longer than the time between copies. No copy is handed out within the days of the one before, so the dates in between are passed over. To repeat for a period instead, put its last day in Repeat ends.', 1),
         'repeat_due_filled'     => ws_js_template('A repeat counts from the due date, so it was set to {var:1}.', 1),
         'repeat_follows_date'   => lang('Moving the due date moves the copies after it as well.'),
+        'repeat_next_takes'     => lang('The next copy takes this one\'s people and description, files in the description included; notes stay with this copy.'),
         'repeat_older_copy'     => ws_js_template('This is an earlier copy. The repeat is changed on the newest one, {var:1}.', 1),
         'repeat_open_latest'    => ws_js_template('Open {var:1}', 1),
         'repeat_late'           => lang('This copy is overdue. The next copies wait for it: none is handed out while it is open, so a date that comes before it is done is passed over.'),

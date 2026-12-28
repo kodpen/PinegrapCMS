@@ -224,6 +224,45 @@
         return iso(new Date(Date.UTC(year, month, Math.min(anchor.getUTCDate(), last), 12)));
     }
 
+    // The date a changed rule counts from when the newest copy's month cut
+    // its day short, as ws_recurrence_kept_anchor() finds it: the nearest
+    // earlier month, by the rule's steps, that has the series' day.
+    function keptAnchor(series, frequency, interval, date) {
+        var from = parse(date);
+        var anchor = parse(series.anchor_date);
+        var year = from.getUTCFullYear();
+        var month = from.getUTCMonth();
+        var kept = from.getUTCDate();
+        var lengthOf = function (back) {
+            return new Date(Date.UTC(year, month - back + 1, 0, 12)).getUTCDate();
+        };
+
+        if (!anchor || (series.frequency !== frequency) || ((frequency !== 'monthly') && (frequency !== 'yearly'))
+            || (anchor.getUTCDate() <= kept) || (kept !== lengthOf(0))) {
+            return date;
+        }
+
+        // Only a date of the series was cut by its month.
+        var unit = (frequency === 'yearly') ? 12 : 1;
+        var months = (year - anchor.getUTCFullYear()) * 12 + month - anchor.getUTCMonth();
+
+        if ((months < 0) || (months % ((series.interval || 1) * unit))) {
+            return date;
+        }
+
+        for (var i = 1; (i <= 12) && (kept < anchor.getUTCDate()); i++) {
+            var back = interval * unit * i;
+            var has = Math.min(anchor.getUTCDate(), lengthOf(back));
+
+            if (has > kept) {
+                kept = has;
+                date = iso(new Date(Date.UTC(year, month - back, has, 12)));
+            }
+        }
+
+        return date;
+    }
+
     function upcoming(rule, count) {
         var out = [];
 
@@ -250,6 +289,12 @@
 
         for (var k = 1; (k < 800) && (out.length < count); k++) {
             var date = nth(rule, k);
+
+            // Counted from an earlier month (keptAnchor()): not a date yet
+            // to come.
+            if (date <= rule.after) {
+                continue;
+            }
 
             if (rule.end && (date > rule.end)) {
                 break;
@@ -329,8 +374,9 @@
      * @param {Object}      helpers   api, ask, toast, done (close and refresh), open (another task)
      * @param {Object}      dates     start, due (the date inputs), startRow, dueRow (their form
      *                                rows), department (the department select, whose days off count)
-     * @return {{node: HTMLElement, words: function, value: function}}  words: the rule as a
-     *                                sentence, '' without one
+     * @return {{node: HTMLElement, words: function, takes: function, value: function}}  words:
+     *                                the rule as a sentence, '' without one; takes: what the next
+     *                                copy takes from this task, '' where none is made from it
      */
     function field(task, defaults, editable, helpers, dates) {
         var current = (task && task.recurrence) ? task.recurrence : null;
@@ -340,6 +386,8 @@
         var id = 'ws-repeat-' + (++uid);
         var start = dates.start;
         var due = dates.due;
+
+        var taken = '';
 
         var wrap = el('div', 'ws-when mb-5');
         var head = el('div', 'ws-when-head');
@@ -534,6 +582,7 @@
 
         var initialStart = start.value;
         var initialDue = due.value;
+        var savedDue = dueDate();
 
         function department() {
             return (dates.department && parseInt(dates.department.value, 10)) || 0;
@@ -548,6 +597,14 @@
         // rule says), otherwise the due date as it is now.
         function baseDate() {
             return (active && current.base_date && datesUnchanged()) ? current.base_date : dueDate();
+        }
+
+        // Where a rule counts from: the day of the rule, or an earlier month
+        // while the due date is as it was and its month cut the day short.
+        function anchorFor(frequency, every) {
+            var base = baseDate();
+
+            return (active && (dueDate() === savedDue)) ? keptAnchor(current, frequency, every, base) : base;
         }
 
         // How long before its due date a copy starts: the series' own gap
@@ -580,7 +637,7 @@
 
         function rule() {
             var anchor = baseDate();
-            var out = { frequency: 'none', interval: 1, weekdays: [], anchor: anchor, end: (ends.value === 'on') ? until.value : '' };
+            var out = { frequency: 'none', interval: 1, weekdays: [], anchor: anchor, after: anchor, end: (ends.value === 'on') ? until.value : '' };
 
             switch (choice.value) {
                 case 'none':
@@ -610,6 +667,8 @@
                 default:
                     out.frequency = choice.value;
             }
+
+            out.anchor = anchorFor(out.frequency, out.interval);
 
             return out;
         }
@@ -673,8 +732,8 @@
             options.daily.textContent = text('repeat_daily');
             options.weekdays.textContent = text('repeat_weekdays');
             options.weekly.textContent = text('repeat_weekly_on', (REPEAT.weekday_names || {})[weekday(anchor)] || '');
-            options.monthly.textContent = text('repeat_monthly_on', parse(anchor).getUTCDate());
-            options.yearly.textContent = text('repeat_yearly_on', dayMonth(anchor));
+            options.monthly.textContent = text('repeat_monthly_on', parse(anchorFor('monthly', 1)).getUTCDate());
+            options.yearly.textContent = text('repeat_yearly_on', dayMonth(anchorFor('yearly', 1)));
             options.custom.textContent = text('repeat_custom');
         }
 
@@ -755,14 +814,31 @@
             summary.classList.toggle('d-none', !on);
             help.classList.toggle('d-none', !on);
 
+            var gap = gapDays();
+            // No copy comes within this task's days, done or not.
+            var held = due.value || '';
+            var next = [];
+
+            if (on) {
+                next = (unchanged() && current.upcoming && current.upcoming.length) ? current.upcoming.slice() : coming(shape, 3, gap, held, department());
+            }
+
             var notes = [];
 
             if (filled) {
                 notes.push(text('repeat_due_filled', dayLabel(filled)));
             }
 
+            // The next copy is made from this one, so what is changed for one
+            // visit goes on to it.
+            taken = (active && !older && editable && next.length) ? text('repeat_next_takes') : '';
+
             if (active && !older && on) {
                 notes.push(text('repeat_follows_date'));
+            }
+
+            if (taken) {
+                notes.push(taken);
             }
 
             notice.textContent = notes.join(' ');
@@ -779,18 +855,7 @@
             line.appendChild(document.createTextNode(' ' + words()));
             summary.appendChild(line);
 
-            var gap = gapDays();
             summary.appendChild(el('div', 'ws-when-span', gap > 0 ? text('repeat_opens_start', gap + 1) : text('repeat_opens_due')));
-
-            // No copy comes within this task's days, done or not.
-            var held = due.value || '';
-            var next = [];
-
-            if (unchanged() && current.upcoming && current.upcoming.length) {
-                next = current.upcoming.slice();
-            } else {
-                next = coming(shape, 3, gap, held, department());
-            }
 
             if (next.length) {
                 var list = el('div', 'ws-when-next');
@@ -926,6 +991,7 @@
         return {
             node: wrap,
             words: words,
+            takes: function () { return taken; },
             value: function () {
                 if (older) {
                     return null;

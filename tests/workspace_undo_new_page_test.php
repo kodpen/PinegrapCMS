@@ -36,7 +36,7 @@ function workspace_undo_new_page_test_run($scenario)
 	$code = '';
 
 	foreach (array(
-		'agent_tiers.php'     => array('ws_agent_undo_reverse', 'ws_agent_undo_compares_nothing', 'ws_agent_undo_kinds', 'ws_agent_undo_touched', 'ws_agent_undo_open', 'ws_agent_change_undo_check', 'ws_agent_change_undo'),
+		'agent_tiers.php'     => array('ws_agent_undo_reverse', 'ws_agent_undo_compares_nothing', 'ws_agent_undo_kinds', 'ws_agent_undo_stamps', 'ws_agent_undo_touched', 'ws_agent_undo_filled', 'ws_agent_undo_open', 'ws_agent_change_undo_check', 'ws_agent_change_undo'),
 		'assist_page_new.php' => array('ws_assist_pn_check', 'ws_assist_pn_undo_publishing', 'ws_change_write_page_new', 'ws_change_write_page_publish'),
 		'assist_card.php'     => array('ws_assist_undo_run', 'ws_assist_undo_run_text', 'ws_assist_card_plural'),
 	) as $file => $names) {
@@ -52,9 +52,9 @@ function workspace_undo_new_page_test_run($scenario)
 require $pg_dir . '/../tests/helpers/sqlite.php';
 $pdo = pg_test_sqlite();
 $pdo->exec("CREATE TABLE ws_ai_changes (id INTEGER PRIMARY KEY, request_id INT, assist_job_id INT, channel_id INT DEFAULT 4, message_id INT DEFAULT 8, chain_id INT DEFAULT 0, record_type TEXT, record_id INT,
-	action TEXT, fields TEXT, snapshot TEXT, status TEXT DEFAULT 'applied', applied_by_kind TEXT DEFAULT 'assist', decided_at INT, undone_by INT DEFAULT 0, undone_at INT DEFAULT 0);
-CREATE TABLE page (page_id INT, page_name TEXT, page_folder INT);
-INSERT INTO page VALUES (70, 'spring', 1);");
+	action TEXT, fields TEXT, snapshot TEXT, status TEXT DEFAULT 'applied', applied_by_kind TEXT DEFAULT 'assist', decided_at INT, undone_by INT DEFAULT 0, undone_at INT DEFAULT 0, requested_by INT DEFAULT 5);
+CREATE TABLE page (page_id INT, page_name TEXT, page_folder INT, page_user INT DEFAULT 5);
+INSERT INTO page (page_id, page_name, page_folder) VALUES (70, 'spring', 1);");
 $now = time() - 1200;
 $add = $pdo->prepare('INSERT INTO ws_ai_changes (id, request_id, assist_job_id, record_type, record_id, action, fields, decided_at) VALUES (?, ?, 9, ?, ?, ?, ?, ?)');
 $add->execute(array(1, 20, 'page_new', 70, 'create', '[{"name":"title","from":null,"to":"Spring"},{"name":"publish","from":null,"to":true}]', $now + 1));
@@ -93,9 +93,11 @@ function ws_change_write($viewer, $type, $action, $record, $values)
 {
 	return ($type === 'product') ? array('ok' => true, 'error' => '') : call_user_func('ws_change_write_' . $type, $viewer, $action, $record, $values);
 }
-function pg_page_draft_move($id, $off, $folder, $user) { $GLOBALS['steps'][] = $off ? 'off the site' : 'on the site'; db('UPDATE page SET page_folder = ' . ($off ? 2 : 1)); return true; }
+function pg_page_draft_move($id, $off, $folder, $user) { $GLOBALS['steps'][] = $off ? 'off the site' : 'on the site'; db('UPDATE page SET page_folder = ' . ($off ? 2 : 1) . (($user === null) ? '' : ', page_user = ' . (int) $user)); return true; }
 function pg_recycle_page($id, $user) { $GLOBALS['steps'][] = 'binned'; db('UPDATE page SET page_folder = 3'); return array('status' => 'binned', 'message' => ''); }
 function pg_experiment_variant_hold_message($id, $name) { return $GLOBALS['held']; }
+function pg_user_id_is_keeper($id) { return (int) $id === 99; }
+function ws_keeper_page_touched($id) { return (int) db_value('SELECT page_user FROM page') !== 99; }
 function ws_change_recycle_ready() { return $GLOBALS['bin_ready']; }
 function ws_agent_undo_said($viewer, $change) { return array('ok' => true, 'error' => '', 'decision_id' => 1); }
 function ws_task_whole_kept($row) { return null; }
@@ -188,4 +190,21 @@ function test_workspace_undo_new_page_no_half_undo()
 
 		pg_assert_same(array('ok' => false, 'error' => $why, 'steps' => array(), 'folder' => 1, 'states' => array(1 => 'applied', 2 => 'applied', 3 => 'applied')), $run);
 	}
+}
+
+// The Site keeper's page goes as it was left; one a person changed since stays
+// as it is, on the site too.
+function test_workspace_undo_new_page_of_the_site_keeper()
+{
+	$keeper = "db('UPDATE ws_ai_changes SET requested_by = 99'); db('UPDATE page SET page_user = 99'); ";
+	$run = workspace_undo_new_page_test_run($keeper . '$done = ws_agent_change_undo($viewer, 1);');
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array(true, array('off the site', 'binned')), array($run['ok'], $run['steps']));
+
+	$run = workspace_undo_new_page_test_run($keeper . "db('UPDATE page SET page_user = 5'); " . '$done = ws_agent_change_undo($viewer, 1);');
+	pg_assert_same(array(false, array(), 1), array($run['ok'], $run['steps'], $run['folder']));
 }

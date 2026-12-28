@@ -1207,6 +1207,67 @@ function pg_booking_messages_withdraw($id, $event)
 }
 
 /**
+ * The condition of a booking's "moved" e-mails that still wait: nobody got
+ * one and no run holds it.
+ *
+ * @param int $id the booking
+ * @return string
+ */
+function pg_booking_moved_mail_waiting_sql($id)
+{
+    return "type = 'automatic' AND status IN ('ready', 'paused') AND action_item_id = '" . (int) $id . "' AND action = 'booking_rescheduled'
+        AND NOT EXISTS (
+            SELECT 1 FROM email_recipients
+            WHERE (email_recipients.email_campaign_id = email_campaigns.id)
+                AND ((email_recipients.complete = '1')" . (pg_email_retry_ready() ? " OR (email_recipients.claimed_at > 0)" : '') . "))";
+}
+
+/**
+ * Of the waiting "moved" e-mails, the ones a later one of the same campaign
+ * profile stands in for. Pure.
+ *
+ * @param array $rows id, email_campaign_profile_id
+ * @return int[]
+ */
+function pg_booking_moved_mails_older($rows)
+{
+    $newest = array();
+
+    foreach ($rows as $row) {
+        $profile = (int) $row['email_campaign_profile_id'];
+        $newest[$profile] = max($newest[$profile] ?? 0, (int) $row['id']);
+    }
+
+    $older = array();
+
+    foreach ($rows as $row) {
+        if ((int) $row['id'] < $newest[(int) $row['email_campaign_profile_id']]) {
+            $older[] = (int) $row['id'];
+        }
+    }
+
+    return $older;
+}
+
+/**
+ * Leaves one waiting "moved" e-mail per campaign profile, the newest. Each
+ * is written again from the booking as it is at the send, so after a second
+ * move the customer would get the same mail twice.
+ *
+ * @param int $id the booking
+ * @return void
+ */
+function pg_booking_moved_mail_once($id)
+{
+    $waiting = pg_booking_moved_mail_waiting_sql($id);
+    $older = pg_booking_moved_mails_older((array) db_items("SELECT id, email_campaign_profile_id FROM email_campaigns WHERE " . $waiting));
+
+    if ($older) {
+        db_q("UPDATE email_campaigns SET status = 'cancelled', last_modified_user_id = 0, last_modified_timestamp = ? WHERE id IN (" . implode(', ', $older) . ") AND " . $waiting, array(time()));
+    }
+}
+
+/**
  * Tells the site and the customer that a booking changed, after the change
  * is written: the booking.<event> event, then the mail and the text of the
  * event. A completed booking (marked done) mails nothing; its event starts
@@ -1249,6 +1310,16 @@ function pg_booking_changed($id, $event, $tell = true, $before = array())
 
         if ($tell) {
             pg_booking_message_send($row, $event);
+
+            if ($event === 'rescheduled') {
+                pg_booking_moved_mail_once($id);
+            }
+        }
+
+        // A flow that waits for the booking's time waits for the new one.
+        if ($event === 'rescheduled') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_flow_wait.php');
+            pg_booking_flow_waits_follow($id, $row['start_at'], $row['end_at']);
         }
     } catch (\Throwable $exception) {
         log_activity(pg_log_lang(array(

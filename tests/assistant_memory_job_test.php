@@ -247,6 +247,28 @@ function test_assistant_memory_job_model_assistant_after_its_test()
 	pg_assert_contains("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_test.php');", pg_test_function_source('ws_assistant_memory_place'));
 }
 
+// The records of a tag are counted among those the flow's person may read
+// and that hold this very tag: 201 newer ones of a closed channel, or of a
+// tag that differs by its accents alone, push none of them out.
+function test_assistant_memory_job_tag_reads_past_what_is_closed()
+{
+	$cases = assistant_memory_job_cases();
+	$read = array('TAGGED-GENERAL', 'TAGGED-PINNED', 'TAGGED-OLD');
+
+	foreach (array('tag_past_closed', 'tag_past_alike') as $case) {
+		pg_assert_same($read, $cases[$case]['texts'], $case . ': the general one first, then the pinned one; no expired one');
+		pg_assert_same(array(12, 11, 10), $cases[$case]['ids'], $case);
+		pg_assert_false($cases[$case]['cut'], $case);
+		pg_assert_same(0, $cases[$case]['left'], $case . ': what the person may not read is not told of');
+	}
+
+	pg_assert_same(200, WS_ASSIST_MEMORY_RECORDS_MAX);
+	pg_assert_same(200, count($cases['tag_most']['ids']));
+	pg_assert_false($cases['tag_most']['cut'], 'all of them were handed over');
+	pg_assert_same(200, count($cases['tag_over']['ids']), 'no more than one job is handed');
+	pg_assert_true($cases['tag_over']['cut'], 'and the job is told that some were left out');
+}
+
 function test_assistant_memory_job_long_memory()
 {
 	$cases = assistant_memory_job_cases();

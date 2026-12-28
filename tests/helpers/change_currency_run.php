@@ -36,6 +36,8 @@ function ws_change_currencies()
 		'EUR' => array('name' => 'Euro', 'symbol' => '€', 'rate' => '0.9'),
 	);
 
+	$shop += (array) ($ask['more_currencies'] ?? array());
+
 	return empty($ask['one']) ? $shop : array_slice($shop, 0, 1, true);
 }
 
@@ -79,6 +81,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
 $source = str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_screen.php');", '', $source);
 $source = str_replace(array("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency_draft.php');", "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_request_asks.php');"), '', $source);
 eval(substr($source, 5));
+// The line of a card where the check gives up, over the functions above.
+eval(substr(preg_replace('/^\s*require_once\(.*$/m', '', str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency_doubt.php'))), 5));
 
 // The two doors a draft comes through, the drafting itself aside: the graph
 // a flow is drafted with, the condition a scheduled action is.
@@ -88,7 +92,7 @@ function change_currency_run_load($file, $names)
 
 	foreach ($names as $name) {
 		preg_match('/^function ' . $name . '\(.*?^}$/ms', $code, $match);
-		eval(str_replace(array("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency_draft.php');", "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency.php');"), '', $match[0]));
+		eval(str_replace(array("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency_doubt.php');", "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/draft_start_condition.php');", "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency_draft.php');", "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency.php');"), '', $match[0]));
 	}
 }
 
@@ -96,7 +100,9 @@ function change_currency_run_drafts()
 {
 	define('WS_FLOW_AI_PER_ANSWER', 2);
 	// The module it asks for is evaluated above already.
-	eval(substr(str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency.php');", '', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency_draft.php')), 5));
+	eval(substr(str_replace(array("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency_doubt.php');", "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency.php');"), '', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency_draft.php')), 5));
+	eval(substr(str_replace(array("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency.php');", "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_screen.php');"), '', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/draft_start_condition.php')), 5));
+	change_currency_run_load('flow_draft.php', array('ws_flow_draft_again'));
 	define('WS_SCHEDULED_DRAFT_MAX', 500);
 	change_currency_run_load('flow_draft.php', array('ws_flow_ai_propose', 'ws_flow_draft_proposal_row'));
 	change_currency_run_load('scheduled_draft.php', array('ws_scheduled_draft_ai_step', 'ws_scheduled_draft_ai_drafted', 'ws_scheduled_draft', 'ws_scheduled_draft_change', 'ws_scheduled_draft_tidy', 'ws_scheduled_draft_condition', 'ws_scheduled_draft_messages', 'ws_scheduled_draft_line'));
@@ -109,7 +115,7 @@ function change_currency_run_drafts()
 	function ws_scheduled_record_types() { return ws_change_types(); }
 	function ws_flow_record_get_fields() { return array('order' => array('fields' => array('total' => array('money', 'total', 'Total'), 'email' => array('text', 'email', 'E-mail'))), 'erp_invoice' => array('fields' => array('total' => array('money', 'grand_total', 'Total')))); }
 
-	change_currency_run_load('ai_ws_kinds.php', array('ws_ai_wk_cells_by_id'));
+	change_currency_run_load('ai_ws_kinds.php', array('ws_ai_wk_cell_sent', 'ws_ai_wk_cells_by_id'));
 	function ws_wtable_columns($table_id) { return array(5 => array('name' => 'Price', 'type' => 'money', 'options' => array('currency' => 'EUR')), 6 => array('name' => 'Code', 'type' => 'number', 'options' => array())); }
 
 	function ws_ai_request_channel_id($row, $asker) { return 3; }
@@ -125,9 +131,9 @@ function change_currency_run_drafts()
 	function ws_flows_ready() { return true; }
 	function ws_can_schedule($viewer) { return true; }
 	function ws_channel($id) { return null; }
-	function ws_flow_ai_proposal_change($args, $graph) { return array('type' => 'flow', 'action' => 'draft', 'reason' => $args['reason'], 'data' => $graph); }
-	function ws_flow_draft_proposal_input($change) { return array('ok' => true, 'error' => '', 'data' => array('name' => 'x', 'graph' => $change['data']), 'home' => 0, 'notes' => (($change['reason'] ?? '') !== '') ? array($change['reason']) : array()); }
-	function ws_flow_save_check($viewer, $data, $flow = null) { return array('ok' => true, 'sets' => array('name' => 'x', 'channel_id' => 0), 'graph' => $data['graph']); }
+	function ws_flow_ai_proposal_change($args, $graph) { return array('type' => 'flow', 'action' => 'draft', 'reason' => $args['reason'], 'name' => $args['name'], 'data' => $graph); }
+	function ws_flow_draft_proposal_input($change) { return array('ok' => true, 'error' => '', 'data' => array('name' => $change['name'] ?? 'x', 'graph' => $change['data']), 'home' => 0, 'notes' => (($change['reason'] ?? '') !== '') ? array($change['reason']) : array()); }
+	function ws_flow_save_check($viewer, $data, $flow = null) { return array('ok' => true, 'sets' => array('name' => $data['name'] ?? 'x', 'channel_id' => 0), 'graph' => $data['graph']); }
 	function ws_flow_ai_graph($args, $keys, $context) {
 		return array('ok' => true, 'graph' => array('nodes' => array_map(function ($box) {
 			return array('id' => $box['id'], 'kind' => $box['kind'], 'config' => $box['settings'] ?? array());
@@ -135,7 +141,7 @@ function change_currency_run_drafts()
 	}
 	function ws_flow_for($viewer, $id, $right) { return array('id' => $id, 'name' => 'x', 'channel_id' => 0, 'draft_rev' => 1, 'status' => 'live'); }
 	function ws_flow_graph_of($flow) { global $ask; return $ask['graph']; }
-	function ws_flow_patch_apply($graph, $ops, $keys) { return array('ok' => true, 'graph' => $graph, 'ops' => $ops, 'touched' => array()); }
+	function ws_flow_patch_apply($graph, $ops, $keys) { return array('ok' => true, 'graph' => $graph, 'ops' => $ops, 'touched' => array_column((array) $ops, 'id')); }
 
 	function ws_scheduled_draft_ready($viewer) { return true; }
 	function ws_scheduled_draft_lists($viewer, $channel_id) { return array('chains' => true, 'metrics' => ws_scheduled_metrics(), 'tomorrow' => '2026-11-03', 'repeats' => array('daily'), 'outcomes' => array('done'), 'priorities' => array(), 'digest' => array(), 'next' => array(), 'channels' => array(), 'people' => array(), 'events' => array(), 'today' => '', 'weekday' => '', 'now' => '', 'next_month' => '', 'here' => 3, 'self' => 1); }
@@ -214,6 +220,24 @@ switch ($ask['do'] ?? '') {
 		}
 		break;
 
+	// The sentences of a hundredths amount in a currency beside a line.
+	case 'doubts':
+		foreach ($ask['cases'] as $case) {
+			$out['doubts'][] = implode(' ', ws_change_currency_doubts(array(array('minor' => $case[1], 'own' => 'USD', 'said' => $case[2], 'converts' => true, 'field' => 'price')), $case[0], ws_change_currencies()));
+		}
+		break;
+
+	// The line of kept rows: each a ws_ai_changes row with its fields.
+	case 'kept':
+		function db_item($sql) { global $ask; return $ask['kept_request']; }
+		function db_value($sql) { global $ask; return json_encode($ask['config'] ?? array()); }
+		function ws_message($id) { global $ask; return array('body' => $ask['message']); }
+
+		foreach ($ask['rows'] as $name => $row) {
+			$out['lines'][$name] = ws_change_currency_doubt_line($row['row'] + array('request_id' => 4, 'record_id' => 3), $row['fields']);
+		}
+		break;
+
 	case 'bulk':
 		$out['bulks'] = array_map('ws_change_currency_bulk', $ask['bulks']);
 		break;
@@ -226,9 +250,16 @@ switch ($ask['do'] ?? '') {
 
 	case 'flow':
 		change_currency_run_drafts();
-		$state = array('request' => $ask['request']);
+		$state = array('request' => $ask['request']) + (array) ($ask['state'] ?? array());
 		$out['answer'] = ws_flow_ai_propose(array('requested_by' => 1), $state, $ask['args']);
 		$out['draft'] = $state['proposals']['flows'][0]['snapshot'] ?? null;
+
+		// The same answer goes on: more calls over the same state.
+		foreach ((array) ($ask['then'] ?? array()) as $args) {
+			$out['then'][] = ws_flow_ai_propose(array('requested_by' => 1), $state, $args);
+		}
+
+		$out['drafts'] = array_column((array) ($state['proposals']['flows'] ?? array()), 'snapshot');
 		break;
 
 	case 'answered':

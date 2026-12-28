@@ -38,6 +38,27 @@ function site_keeper_allow_test_full()
 
 // Whatever the plan holds stands on the card: a right that is not drawn
 // would be allowed unseen.
+function test_site_keeper_allow_card_says_what_it_does_not_touch()
+{
+	$duty = site_keeper_allow_test_duty(array('areas' => array('products' => 'apply'), 'tier3' => array('product.update.price', 'product.delete')));
+	$html = ws_keeper_allow_touch_html($duty);
+
+	pg_assert_same(4, substr_count($html, 'data-touch="'));
+	pg_assert_same(4, substr_count($html, ' checked'), 'each holds until a person turns it off');
+	pg_assert_same(array('prices' => array(ws_keeper_named('product.update.price'))), ws_keeper_allow_touch_held($duty));
+	pg_assert_contains(h(ws_keeper_named('product.update.price')), $html, 'a price named above is still held, and the line says so');
+	pg_assert_contains(' open', $html);
+
+	$off = ws_keeper_allow_touch_html(array('touch' => array('prices')) + $duty);
+	pg_assert_same(3, substr_count($off, ' checked'));
+	pg_assert_same(false, strpos($off, '<details class="pg-sub-fold" open'));
+	pg_assert_same('', ws_keeper_allow_touch_html(site_keeper_allow_test_duty(array('areas' => array('products' => 'read')))), 'a duty that only looks has none');
+
+	$facts = ws_keeper_allow_facts_html(array('id' => 1), array('touch' => array('prices')) + $duty, array('products'));
+	pg_assert_contains(h(lang('Legal pages')), $facts);
+	pg_assert_same(false, strpos($facts, h(lang('Prices, discounts and tax'))));
+}
+
 function test_site_keeper_allow_card_says_every_right()
 {
 	$html = ws_keeper_allow_duty_html(array('id' => 1, 'role' => 0), site_keeper_allow_test_full(), 'Writer');
@@ -70,6 +91,44 @@ function test_site_keeper_allow_every_act_of_its_own_is_a_switch()
 
 	pg_assert_same(4, substr_count($html, 'ws-keeper-weighs'), 'publishing, what weighs more and the outside switch stand on the tint');
 	pg_assert_contains(h(lang('On: what a visitor, a mail or a web page says can lead to a change, an answer or a published comment on your site that nobody has read before. Off: these wait for you. A new page waits for you either way.')), $html);
+}
+
+function test_site_keeper_allow_a_publication_names_its_place()
+{
+	eval('namespace PgKeeperAllowTest; ' . pg_test_function_source('ws_keeper_allow_changes_html') . ' function ws_assist_pn_form_name($id) { return ($id === 12) ? "Blog & more" : ""; }');
+	$html = \PgKeeperAllowTest\ws_keeper_allow_changes_html(site_keeper_allow_test_duty(array('areas' => array('records' => 'apply'), 'tier3' => array(WS_KEEPER_PUBLISH_NAME), 'scope' => array('records' => array('forms' => array(12))),
+		'because' => array(WS_KEEPER_PUBLISH_NAME => 'publish it'))));
+	pg_assert_contains(h(lang('Publishing')) . ': Blog &amp; more', $html, 'what and where');
+	pg_assert_contains('data-off="tier3" data-name="' . WS_KEEPER_PUBLISH_NAME . '"', $html, 'the same switch');
+	pg_assert_contains('whatever “Jobs that cannot be undone” says', $html, 'and what does not hold it');
+
+	$html = ws_keeper_allow_changes_html(site_keeper_allow_test_duty(array('areas' => array('records' => 'apply'), 'tier3' => array(WS_KEEPER_PUBLISH_NAME))));
+	pg_assert_false(strpos($html, 'whatever “Jobs') !== false, 'with no place named the switch does hold it');
+}
+
+// What it does after words from outside too stands under that switch, each
+// entry with its values and a switch that takes it away.
+function test_site_keeper_allow_shows_each_single_change_with_a_switch()
+{
+	$duty = site_keeper_allow_test_duty(array('areas' => array('products' => 'apply'), 'tier3' => array('product.update.enabled'), 'alone' => array(
+		array('name' => 'product.update.enabled', 'values' => array(false), 'words' => 'take "it" off sale'),
+		array('name' => 'stock.update.quantity', 'from' => 0, 'to' => 500, 'words' => 'between 0 and 500'))));
+	$card = ws_keeper_allow_duty_html(array('id' => 1, 'role' => 0), $duty, 'Writer');
+	$html = ws_keeper_allow_alone_html($duty);
+
+	pg_assert_contains($html, $card);
+	pg_assert_contains(h(ws_keeper_alone_head($duty)), $html);
+	pg_assert_true(strpos($card, 'data-on="outside_texts"') < strpos($card, 'data-off="alone"'), 'under the switch it goes with');
+	preg_match_all('/ checked data-off="alone" data-name="([^"]+)">/', $html, $found);
+	pg_assert_same(array('product.update.enabled', 'stock.update.quantity'), $found[1], 'on, as the duty asks for it');
+
+	foreach ($duty['alone'] as $entry) {
+		pg_assert_contains(h(ws_keeper_alone_text($entry)), $html);
+		pg_assert_contains(h($entry['words']), $html);
+	}
+
+	pg_assert_same('', ws_keeper_allow_alone_html(site_keeper_allow_test_full()), 'nothing where there is no list');
+	pg_assert_contains("kind === 'alone'", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/site_keeper.js'), 'and the script sends its name');
 }
 
 function test_site_keeper_allow_a_duty_that_only_looks_says_so()
@@ -114,6 +173,7 @@ function ws_model_agent_id_of($key) { return 0; }
 function ws_keeper_lists($viewer, $assistant, $model) { return array(); }
 function ws_keeper_allow($viewer, $mark, $off, $lists, $now, $trial, $on) { say('allow', array($mark, $off, $trial, $on)); return $GLOBALS['answer']; }
 function ws_keeper_setup_card_html($title, $help, $body, $foot) { return $body; }
+function ws_keeper_page_chosen($viewer, $plan, $sent, $off) { return array('plan' => (($sent === 'one') ? array('page' => 7) : array()) + $plan, 'off' => $off, 'error' => ($sent === 'bad') ? 'no such page' : ''); }
 PHP
 	. "\n" . preg_replace('/^<\?php|^\s*require_once\([^;]*\);$/m', '', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allow.php')) . "\n" . <<<'PHP'
 $fine = array('ok' => true, 'error' => '', 'stopped' => array());
@@ -128,6 +188,8 @@ echo json_encode(array(
 	'channel' => $run(array('channel_id' => 0) + $good, $fine),
 	'not_in'  => $run(array('channel_id' => 9) + $good, $fine),
 	'good'    => $run($good, $fine),
+	'page'    => $run(array('pages' => 'bad') + $good, $fine),
+	'chosen'  => $run(array('pages' => 'one') + $good, $fine),
 	'moved'   => $run(array('report_to' => 'a@example.test, c@example.test', 'channel_id' => 6) + $good, array('ok' => false, 'error' => 'later')),
 	'stopped' => $run($good, array('stopped' => array('a1' => 'why')) + $fine),
 ));
@@ -140,7 +202,7 @@ PHP
 
 	pg_assert_true(isset($ran['good']), substr((string) json_encode($ran), 0, 600));
 
-	foreach (array('old', 'shape', 'none', 'typo', 'nobody', 'channel', 'not_in') as $case) {
+	foreach (array('old', 'shape', 'none', 'typo', 'nobody', 'channel', 'not_in', 'page') as $case) {
 		pg_assert_true(isset($ran[$case][0]['error']), $case);
 		pg_assert_same(array(), $ran[$case][1], $case . ': nothing is proposed or allowed');
 	}
@@ -149,5 +211,19 @@ PHP
 	pg_assert_same(array(array('ok' => array('url' => 'site_keeper.php')), array(array('allow', array('m1', array('duties' => array('a1' => array('publish' => true))), true, array('a1'))))), $ran['good']);
 	pg_assert_same(array(array('propose', array(array('a@example.test', 'c@example.test'), 6, 2)), array('allow', array('m2', array('duties' => array('a1' => array('publish' => true))), true, array('a1')))), $ran['moved'][1], 'a new address is under the mark before it is allowed');
 	pg_assert_same(array('mark' => 'm2', 'error' => 'later'), $ran['moved'][0], 'and the page goes on with the mark that is good now');
+	pg_assert_same(array('propose', 'allow'), array_column($ran['chosen'][1], 0), 'a page to copy is under the mark before it is allowed');
 	pg_assert_contains('why', $ran['stopped'][0]['ok']['html'], 'a duty that does not start is not told as started');
+}
+
+// A right to publish the duty asked for and did not get stands open.
+function test_site_keeper_allow_a_withheld_right_to_publish_stands_open()
+{
+	$note = function ($code, $about) { return array('code' => $code, 'about' => $about); };
+	$notes = array($note('site', 'after_web'), $note('words', 'publish'), $note('idle', 'products'), $note('place', 'after_web'));
+	pg_assert_same(array($notes[0], $notes[3]), ws_keeper_allow_held($notes));
+
+	$html = ws_keeper_allow_duty_html(array('id' => 1), site_keeper_allow_test_duty(array('areas' => array('products' => 'read'), 'notes' => array($notes[0], $notes[2]))), 'W');
+	list($open, $fold) = explode('<details', $html, 2) + array('', '');
+	pg_assert_contains(h(ws_keeper_note_text($notes[0])), $open);
+	pg_assert_same(array(false, true), array(strpos($fold, h(ws_keeper_note_text($notes[0]))) !== false, strpos($fold, h(ws_keeper_note_text($notes[2]))) !== false), 'said once; the rest stays folded');
 }

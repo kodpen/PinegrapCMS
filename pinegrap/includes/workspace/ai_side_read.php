@@ -31,6 +31,9 @@ define('WS_SIDE_READ_LIST', 60000);
 /** Characters any other read brings. */
 define('WS_SIDE_READ_ONE', 12000);
 
+/** Characters, markup included, of a text read_record gives for a row of a list; the row then shows a part of them. */
+define('WS_SIDE_READ_RAW', 60000);
+
 /** Characters the side conversation holds before it is folded into notes. */
 define('WS_SIDE_READ_ROOM', 110000);
 
@@ -85,6 +88,7 @@ function ws_side_read_tool($tool)
 {
     return $tool('read_aside', 'Have many records or pages (more than about 15) read for one question, apart from this conversation: a reader with the reading tools goes through them and you get its summary, not the records. One at a time. For a sum, a count or an average of a period use read_report; over exactly the rows of a list (the last 50 orders) ask it here: the site adds them up, never the reader. Nothing is changed.', array(
         'question' => array('type' => 'string', 'description' => 'What to find out, complete in itself: the reader sees nothing of this conversation. Say which records or pages (kind, state, dates, ids), what to look for in each, and what to give back.'),
+        'judged_by' => array('type' => 'string', 'description' => 'Where records are to be picked out: the one yes-or-no question each is judged by, alone, such as "Does its description speak of a guarantee?" The site counts the yes by it. Which records to go through and what else to give back stay in question. Leave it out for a sum or a summary.'),
     ), array('question'));
 }
 
@@ -155,7 +159,7 @@ function ws_side_read_open($row, &$state, $args)
     $state['aside'] = array(
         'messages' => array(
             array('role' => 'system', 'content' => ws_side_read_system()),
-            array('role' => 'user', 'content' => implode("\n", array_merge($memory, array(ws_ai_moment_line()))) . "\n\nThe question:\n" . pg_ai_data_block('request', mb_substr($question, 0, 4000))),
+            array('role' => 'user', 'content' => implode("\n", array_merge($memory, array(ws_ai_moment_line()))) . "\n\n" . ws_side_read_asked($question, $args['judged_by'] ?? null)),
         ),
         'question' => $question,
         'turns'    => 0,
@@ -163,6 +167,23 @@ function ws_side_read_open($row, &$state, $args)
     );
 
     return array('opened' => 'The side read begins now. Its summary comes in the next message: wait for it before you answer.');
+}
+
+/**
+ * The question as the reader gets it, and apart from it what a record is
+ * judged by: of a question that also says what to go through and to count,
+ * every record is "one of those the question asks for". Pure.
+ *
+ * @param string $question
+ * @param mixed  $judged_by '' or null where the assistant named none
+ * @return string
+ */
+function ws_side_read_asked($question, $judged_by)
+{
+    $judged_by = is_scalar($judged_by) ? trim((string) preg_replace('/\s+/u', ' ', (string) $judged_by)) : '';
+
+    return "The question:\n" . pg_ai_data_block('request', mb_substr((string) $question, 0, 4000))
+        . (($judged_by !== '') ? "\n\nWhat each record is judged by. yes, no and rest of note_found answer this alone; that a record was looked at is no yes:\n" . pg_ai_data_block('judged by', mb_substr($judged_by, 0, 500)) : '');
 }
 
 /**
@@ -428,7 +449,7 @@ function ws_side_read_said($response, $turn)
  *
  * @param array $state by reference: seen, so a change may be proposed for what was read
  * @param array $aside by reference: card, outside
- * @return callable the tool's name and arguments in, its answer out
+ * @return callable the tool's name, its arguments and the characters read_record gives of a text in, its answer out
  */
 function ws_side_read_reader($row, &$state, &$aside)
 {
@@ -436,9 +457,11 @@ function ws_side_read_reader($row, &$state, &$aside)
     $as = (ws_assistant_window_of($row) === 'studio') ? ws_ai_studio_as_talk($row) : $row;
     $as['whole_rows'] = 1;
 
-    return function ($name, $args) use ($as, &$state, &$aside) {
+    return function ($name, $args, $most = 2000) use ($as, &$state, &$aside) {
+        $as['whole_texts'] = (int) $most;
         $pictures = $state['images_asked'] ?? null;
         $result = (array) ws_ai_permission_tool_run($as, $state, $name, $args);
+        ws_content_rules_answer_read($as, $state, $name, (array) $args, $result);
 
         // The reader sees no pictures, and the request asked for none.
         unset($state['images_asked']);
@@ -492,7 +515,11 @@ function ws_side_read_run($read, &$aside, $before, $name, $args, $until, $left)
         return $result;
     }
 
-    ws_side_read_uncut($aside, $name, $args);
+    // A text read_record cut was not read to its end.
+    if (empty($result['shortened'])) {
+        ws_side_read_uncut($aside, $name, $args);
+    }
+
     ws_side_read_opened($aside, $name, $args);
 
     foreach (ws_side_read_things($name, $args, $result) as $kind => $ids) {
@@ -724,8 +751,11 @@ function ws_side_read_told($summary, $failed, $count, $limit = false, $aside = a
         }
     }
 
+    $read .= ws_side_read_texts_left($lists);
+
     $unnoted = $found ? (array) ($aside['unnoted'] ?? array()) : array();
-    $read .= $unnoted ? ' ' . count($unnoted) . ' have no note: they were looked at, and the reader had nothing to say of them.' : '';
+    $read .= $unnoted ? ' ' . count($unnoted) . ' have no note: they were looked at, and the reader had nothing to say of them.'
+        . (!empty($aside['rest_left']) ? ' It called them part of the answer in one go, beside notes of its own that say yes, so the site did not count them: the answer is the records with a yes of their own.' : '') : '';
 
     $alike = count(array_filter($found, function ($one) {
         return isset($one['yes']) && ($one['note'] === '');

@@ -15,17 +15,29 @@
  * box, the tag's text in a talk's plain field. The line then carries the
  * tag as any tagged line does.
  *
+ * A row that is one of several picked carries the tags of them all, in the
+ * order of the list: the list says what is picked through pgRefPicked(row)
+ * on an element around its rows, which answers {refs: [{token, label,
+ * icon}], count: how many are picked}, or null for a row not among them. At
+ * most LIMIT go in; one notice says how many stayed behind.
+ *
  *   PGWsRefDrag.mark(node, kind, id, label, icon)
  *     Gives a row its tag; draggable only with a mouse (no drag on a touch
  *     screen; the # list and the row menu's "Ask the assistant" are the
  *     other roads). A row that drags already keeps its own drag. A row the
  *     server drew with data-pg-ref (pg_list_table_row_html()) is made
  *     draggable when the mouse first comes over it.
+ *     The link that opens the row's record carries the tag too.
  *   PGWsRefDrag.intoTalk(field, ref)
- *     Puts a tag ({token, label, icon}) into a talk's field: "Ask the
+ *     Puts a tag ({token, label, icon}), or those of gather(), into a
+ *     talk's field: "Ask the
  *     assistant" of a row's menu (workspace.js, or [data-pg-ref-ask] in a
  *     panel list's row menu), in the Assistant column
  *     (pgAssistantPanel.ask(), pg_assistant_panel.js).
+ *   PGWsRefDrag.gather(refs, count, first)
+ *     One ref of several picked records, as a drag carries them: the record
+ *     named first (else the first of the list) with refs, the tags that go
+ *     in, and left, how many of the count picked do not. Null without one.
  *   PGWsRefDrag.pure
  *     The pure parts, tested in tests/workspace_ref_drag_test.php.
  *
@@ -42,11 +54,16 @@
 (function () {
     'use strict';
 
-    // The drag type of a dragged record: its JSON {token, label, icon}.
+    // The drag type of a dragged record: its JSON {token, label, icon}, the
+    // row pressed. Of several picked it holds {refs, left} besides; a page
+    // that reads one record finds the pressed one as before.
     var TYPE = 'application/x-pg-ref';
 
     // A record tag of one kind and id, as the # list writes it.
     var TOKEN = /^<#([a-z][a-z_]{0,29}):([1-9][0-9]{0,9})>$/;
+
+    // How many records go into a box at a time.
+    var LIMIT = 10;
 
     // ── Pure parts ─────────────────────────────────────────────────────
 
@@ -64,9 +81,22 @@
         return TOKEN.test(made) ? made : '';
     }
 
-    // What a drop reads back from the drag, or null: one record tag and
-    // nothing else, its shown words (the tag itself without any) and an
-    // icon class.
+    // One record as a drag names it, or null: a record tag and nothing
+    // else, its shown words (the tag itself without any) and an icon class.
+    function readOne(got) {
+        if (!got || (typeof got.token !== 'string') || !TOKEN.test(got.token)) {
+            return null;
+        }
+
+        var label = (typeof got.label === 'string') ? got.label.replace(/\s+/g, ' ').trim() : '';
+        var iconName = (typeof got.icon === 'string') && /^bi-[a-z0-9-]{1,60}$/.test(got.icon) ? got.icon : '';
+
+        return { token: got.token, label: label || got.token, icon: iconName };
+    }
+
+    // What a drop reads back from the drag, or null: the record, and of
+    // several picked the ones that go in (each once, LIMIT at most) with the
+    // number that stayed behind.
     function parse(text) {
         var got = null;
 
@@ -76,14 +106,43 @@
             return null;
         }
 
-        if (!got || (typeof got.token !== 'string') || !TOKEN.test(got.token)) {
+        var one = readOne(got);
+
+        if (!one || !Array.isArray(got.refs)) {
+            return one;
+        }
+
+        var seen = {};
+
+        one.refs = got.refs.map(readOne).filter(function (each) {
+            if (!each || seen[each.token]) {
+                return false;
+            }
+
+            seen[each.token] = true;
+            return true;
+        }).slice(0, LIMIT);
+        one.left = Math.max(0, Math.floor(Number(got.left)) || 0);
+
+        return one;
+    }
+
+    function gather(refs, count, first) {
+        var kept = refs.slice(0, LIMIT);
+        var top = first || kept[0];
+
+        if (!kept.length) {
             return null;
         }
 
-        var label = (typeof got.label === 'string') ? got.label.replace(/\s+/g, ' ').trim() : '';
-        var iconName = (typeof got.icon === 'string') && /^bi-[a-z0-9-]{1,60}$/.test(got.icon) ? got.icon : '';
+        return { token: top.token, label: top.label, icon: top.icon, refs: kept, left: Math.max(0, count - kept.length) };
+    }
 
-        return { token: got.token, label: label || got.token, icon: iconName };
+    // The records of a ref that are not in a box yet, has(token) telling.
+    function missing(ref, has) {
+        return (ref.refs || [ref]).filter(function (one) {
+            return TOKEN.test(one.token || '') && !has(one.token);
+        });
     }
 
     // A plain box's text with the tag in place of the selection: a space
@@ -124,7 +183,7 @@
 
     // Whether a press on a tagged row starts the record's drag: with a
     // mouse, while a box on the page takes a record, and not on words the
-    // press selects (a message's text). A draggable row's words cannot be
+    // press selects (a message's text, a field's). A draggable row's words cannot be
     // selected, so the row drags only where a drop can land.
     function rowDrags(mouse, boxesShown, onWords) {
         return !!mouse && (boxesShown > 0) && !onWords;
@@ -175,6 +234,33 @@
 
     // ── Rows ───────────────────────────────────────────────────────────
 
+    // The record a row names, or null for a row with no tag.
+    function refOf(row) {
+        var tag = row.getAttribute('data-pg-ref');
+
+        return !tag ? null : {
+            token: tag,
+            label: row.getAttribute('data-pg-ref-label') || '',
+            icon: row.getAttribute('data-pg-ref-icon') || ''
+        };
+    }
+
+    // What a dragged row carries: every picked record when it is one of
+    // those, else its own; null with neither.
+    function carried(row) {
+        var own = refOf(row);
+
+        for (var node = row; node; node = node.parentElement) {
+            if (typeof node.pgRefPicked === 'function') {
+                var picked = node.pgRefPicked(row);
+
+                return picked ? gather(picked.refs, picked.count, own) : own;
+            }
+        }
+
+        return own;
+    }
+
     function mark(node, kind, id, label, iconName) {
         var tag = token(kind, id);
 
@@ -215,6 +301,9 @@
     // text. Its face, name and time still drag the message.
     var WORDS = '.ws-msg-body';
 
+    // A field in a row (a list's quick edit), whose text a press selects.
+    var FIELDS = 'input, textarea, select, [contenteditable="true"]';
+
     // Each press decides whether the row it lands on drags: the Assistant
     // column may have closed, or the channel's Board tab shows no box,
     // since the row was made draggable. A Board card keeps its own drag
@@ -226,9 +315,17 @@
             return;
         }
 
-        var words = event.target.closest(WORDS);
+        var words = event.target.closest(WORDS + ', ' + FIELDS);
 
         row.draggable = rowDrags(canDrag(), boxes().length, !!(words && row.contains(words)));
+
+        // A picture in the row (a product's, a person's face) would drag as
+        // a file of its own: the row, or the link around it, drags instead.
+        var picture = row.draggable ? event.target.closest('img') : null;
+
+        if (picture && row.contains(picture)) {
+            picture.draggable = false;
+        }
     }, true);
 
     // "Ask the assistant" of a panel list's row menu: the column opens with
@@ -243,36 +340,49 @@
 
         event.preventDefault();
 
-        var ref = parse(JSON.stringify({
-            token: row.getAttribute('data-pg-ref'),
-            label: row.getAttribute('data-pg-ref-label') || '',
-            icon: row.getAttribute('data-pg-ref-icon') || ''
-        }));
+        var ref = readOne(refOf(row));
 
         if (ref) {
             window.pgAssistantPanel.ask(ref, row.querySelector('[data-bs-toggle="menu"]'));
         }
     });
 
+    // Whether a link dragged inside a row stands for the row's record: the
+    // link that opens it (its name) or any other to the same address. The
+    // browser drags a link on its own, and a drop gave the address of the
+    // record's screen. A link elsewhere and one among a message's words do
+    // not stand for it.
+    function standsForRow(node, row) {
+        var link = node.closest(FIELDS + ', img, ' + WORDS) ? null : node.closest('a');
+        var opens = link ? row.querySelector('a[data-pg-open]') : null;
+
+        return !!opens && (opens.href === link.href);
+    }
+
     document.addEventListener('dragstart', function (event) {
-        var row = (event.target && event.target.closest) ? event.target.closest('[data-pg-ref]') : null;
+        // A row with no tag (a folder) may be one of several picked.
+        var row = (event.target && event.target.closest)
+            ? (event.target.closest('[data-pg-ref]') || event.target.closest('[draggable="true"]')) : null;
 
         if (!row || !event.dataTransfer || !canDrag()) {
             return;
         }
 
-        // A link, a picture or a button inside the row drags itself.
-        if ((event.target !== row) && event.target.closest('a, img, button, input, textarea, [contenteditable="true"]')) {
+        // Something inside the row that drags itself, and is not the record.
+        if ((event.target !== row) && !standsForRow(event.target, row)) {
             return;
         }
 
-        event.dataTransfer.setData(TYPE, JSON.stringify({
-            token: row.getAttribute('data-pg-ref'),
-            label: row.getAttribute('data-pg-ref-label') || '',
-            icon: row.getAttribute('data-pg-ref-icon') || ''
-        }));
+        var ref = carried(row);
 
-        if (event.dataTransfer.effectAllowed === 'uninitialized') {
+        if (!ref) {
+            return;
+        }
+
+        event.dataTransfer.setData(TYPE, JSON.stringify(ref));
+
+        // A link's own drag keeps every effect, for a tab or a bookmark.
+        if ((event.target === row) && (event.dataTransfer.effectAllowed === 'uninitialized')) {
             event.dataTransfer.effectAllowed = 'copy';
         }
     });
@@ -415,6 +525,16 @@
         }
 
         if (range && node.contains(range.startContainer)) {
+            // On a chip the caret goes after it: what lies inside a chip is
+            // not sent with the line.
+            var at = range.startContainer;
+            var chip = ((at.nodeType === 1) ? at : at.parentElement).closest('[data-token], [contenteditable="false"]');
+
+            if (chip && (chip !== node) && node.contains(chip)) {
+                range.setStartAfter(chip);
+                range.collapse(true);
+            }
+
             var selection = window.getSelection();
 
             selection.removeAllRanges();
@@ -425,18 +545,53 @@
         return false;
     }
 
+    // One notice for the picked records that did not go in.
+    function sayLeft(ref) {
+        if (ref.left && window.pgToast && t('as_left')) {
+            window.pgToast({ message: t('as_left').replace('{var:1}', String(ref.left)).replace('{var:2}', String(LIMIT)), variant: 'warning' });
+        }
+    }
+
     function intoRich(editor, ref, x, y) {
+        var there = Array.prototype.map.call(editor.node.querySelectorAll('[data-token]') || [], function (chip) {
+            return chip.getAttribute('data-token');
+        });
+        var records = missing(ref, function (tag) { return there.indexOf(tag) !== -1; });
+
         editor.node.focus();
+        sayLeft(ref);
+
+        if (!records.length) {
+            return;
+        }
 
         if (!caretAt(editor.node, x, y)) {
             editor.restore();
         }
 
-        // The # list's words: "#" before a record's label; a message's chip
-        // says "Message #12" itself.
-        var plain = (ref.label.charAt(0) === '#') || (ref.token.indexOf('<#message:') === 0);
+        // What was typed just before is a step of its own: an undo takes
+        // back the chip alone.
+        if (editor.history && editor.history.pending) {
+            editor.record();
+        }
 
-        editor.replaceTyped(0, { token: ref.token, shown: plain ? ref.label : '#' + ref.label, icon: ref.icon });
+        // The # list's words: "#" before a record's label; a message's chip
+        // says "Message #12" itself. Put in one after another without a
+        // pause, they are one step of undo.
+        records.forEach(function (one) {
+            var plain = (one.label.charAt(0) === '#') || (one.token.indexOf('<#message:') === 0);
+
+            editor.replaceTyped(0, { token: one.token, shown: plain ? one.label : '#' + one.label, icon: one.icon });
+        });
+    }
+
+    // Types text at the caret of the field with the focus.
+    function typed(text) {
+        try {
+            return document.execCommand('insertText', false, text);
+        } catch (error) {
+            return false;
+        }
     }
 
     function intoTalk(field, ref) {
@@ -444,18 +599,42 @@
             return;
         }
 
-        var start = (document.activeElement === field) ? field.selectionStart : field.value.length;
-        var end = (document.activeElement === field) ? field.selectionEnd : field.value.length;
-        var got = textInsert(field.value, start, end, ref.token);
+        var records = missing(ref, function (tag) { return field.value.indexOf(tag) !== -1; });
 
-        if (field.maxLength > 0 && got.value.length > field.maxLength) {
+        if (!records.length) {
+            field.focus();
+            sayLeft(ref);
             return;
         }
 
-        field.value = got.value;
+        // The press on the row took the focus from the field, which keeps its
+        // caret all the same. Words left selected in it stay: the tag goes
+        // in after them.
+        var at = field.selectionEnd;
+        var got = textInsert(field.value, at, at, records.map(function (one) { return one.token; }).join(' '));
+
+        if (field.maxLength > 0 && got.value.length > field.maxLength) {
+            field.focus();
+
+            if (window.pgToast && t('as_full')) {
+                window.pgToast({ message: t('as_full'), variant: 'warning' });
+            }
+
+            return;
+        }
+
         field.focus();
+        field.setSelectionRange(at, at);
+
+        // Typed in, so that the browser's undo takes it back; a value
+        // written over clears the field's undo steps.
+        if (!typed(got.value.slice(at, got.caret))) {
+            field.value = got.value;
+            field.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+
         field.setSelectionRange(got.caret, got.caret);
-        field.dispatchEvent(new Event('input', { bubbles: true }));
+        sayLeft(ref);
     }
 
     document.addEventListener('drop', function (event) {
@@ -488,5 +667,5 @@
         }
     }, true);
 
-    window.PGWsRefDrag = { mark: mark, intoTalk: intoTalk, pure: pure };
+    window.PGWsRefDrag = { mark: mark, intoTalk: intoTalk, gather: gather, pure: pure };
 })();

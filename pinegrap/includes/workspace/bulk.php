@@ -552,7 +552,14 @@ function ws_bulk_input($asker, $bulk, $for_proposal = false)
     );
 
     // Which records.
-    $scope = (string) ($bulk['scope'] ?? 'all');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_reach.php');
+    $refusal = ws_bulk_scope_refusal($bulk);
+
+    if ($refusal !== '') {
+        return $fail($refusal);
+    }
+
+    $scope = trim((string) ($bulk['scope'] ?? 'all'));
 
     if ($scope === 'group') {
         $group_id = (int) ($bulk['group_id'] ?? 0);
@@ -737,7 +744,6 @@ function ws_bulk_input($asker, $bulk, $for_proposal = false)
         return $fail(ws_bulk_reach_refusal((int) $match['total']));
     }
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_reach.php');
     $refusal = ($action === 'update') ? ws_bulk_empty_refusal($asker, $spec, $match['ids']) : '';
 
     if ($refusal !== '') {
@@ -953,7 +959,7 @@ function ws_bulk_new_value($spec, $field, $record)
             }
 
             if (in_array($field[0], array('money', 'int'), true)) {
-                $to = ws_change_value($field, (int) max(0, $number));
+                $to = ws_change_value($field, (int) round(max(0, $number)));
             } else {
                 $to = ws_change_value($field, ws_change_decimal_text(max(0, $number), (int) $field[1][2]));
             }
@@ -1325,6 +1331,16 @@ function ws_bulk_start($viewer, $change)
     }
 
     $match = ws_bulk_match($spec, $viewer);
+
+    // More may match than when the card was made: past the limit the rest
+    // would be left out unsaid, and nobody agreed to delete the new ones.
+    if (ws_bulk_reach_refusal((int) $match['total']) !== '') {
+        return array('ok' => false, 'error' => ws_bulk_reach_refusal((int) $match['total']));
+    }
+
+    if (($spec['action'] === 'delete') && isset($state['matched']) && ((int) $match['total'] > (int) $state['matched'])) {
+        return array('ok' => false, 'error' => lang(array('string' => '{var:1} records match now; the card said {var:2}. Nothing was deleted. Ask for it again to see them all.', 'vars' => array((int) $match['total'], (int) $state['matched']))));
+    }
 
     $state['ids'] = $match['ids'];
     $state['total'] = count($match['ids']);
@@ -1893,7 +1909,7 @@ function ws_bulk_finish($viewer, $change, $spec, $state)
         }
     }
 
-    $status = (((int) $state['done'] === 0) && ((int) $state['failed'] > 0)) ? 'failed' : 'applied';
+    $status = ws_bulk_ended_as($state, (int) ($change['assist_job_id'] ?? 0) > 0);
 
     db("UPDATE ws_ai_changes SET status = '" . $status . "', decision_message_id = '" . $decision_id . "',
             error = '" . e(mb_substr(implode(' · ', array_slice((array) $state['errors'], 0, 3)), 0, 250)) . "', decided_at = '" . time() . "'
@@ -1904,6 +1920,24 @@ function ws_bulk_finish($viewer, $change, $spec, $state)
     ws_task_taken_tell($state['taken'] ?? array(), (int) $viewer['id']);
 
     log_activity(lang(array('string' => 'a bulk change proposed in the Workspace was applied: {var:1} record{suffix:1} changed', 'vars' => (int) $state['done'], 'suffix' => ((int) $state['done'] === 1) ? '' : 's')), ws_person_name($viewer['id']));
+}
+
+/**
+ * How a bulk change that ran to its end stands. One that found nothing left to
+ * write says so in a window; a flow's job goes on by what was written, so
+ * there it was not applied, as a single change whose record went. Pure.
+ *
+ * @param array $state done, failed
+ * @param bool  $job   proposed by the job of a flow's assistant
+ * @return string applied | failed | stale
+ */
+function ws_bulk_ended_as($state, $job)
+{
+    if ((int) ($state['done'] ?? 0) > 0) {
+        return 'applied';
+    }
+
+    return ((int) ($state['failed'] ?? 0) > 0) ? 'failed' : ($job ? 'stale' : 'applied');
 }
 
 /**
@@ -1920,6 +1954,11 @@ function ws_bulk_continue($limit = 3)
 
     foreach ((array) db_values("SELECT id FROM ws_ai_changes WHERE action = 'bulk' AND status = 'applying' ORDER BY id LIMIT " . max(1, (int) $limit)) as $id) {
         ws_bulk_step((int) $id);
+    }
+
+    // An Undo of a card of work that was cut off is offered again.
+    if (pg_schema_has('ws_ai_changes', 'undone_at')) {
+        ws_bulk_work_undo_release(time());
     }
 }
 

@@ -6,15 +6,16 @@
  * back (includes/fn/record_likes.php).
  *
  *   POST page_id, record_id, action=like | unlike, token[, send_to]
- *        {"record_id": N, "liked": bool, "count": "N"}: the member's like
- *        and the record's likes after the change. A like already there, or
- *        an unlike of none, changes nothing and answers the same.
+ *        {"record_id": N, "liked": bool, "count": "N", "shown": "N"}: the
+ *        member's like and the record's likes after the change, also as
+ *        the page writes them ('' at none). A like already there, or an
+ *        unlike of none, changes nothing and answers the same.
  *
  * A POST sent with X-Requested-With: XMLHttpRequest is answered in JSON; any
  * other POST (a form, without a script) is sent back to its send_to field, a
  * path on the site. A refusal is {"error": <code>, "message": <sentence>}
  * with its status: method 405, request 400 or 413, session 403 (the token),
- * sign_in 403, not_found 404, off 403, own 403, rate 429, unavailable 503 (no
+ * sign_in 403, not_found 404, off 403, ended 403, own 403, rate 429, unavailable 503 (no
  * table yet), failed 500.
  *
  * @author      Erdal Güral (Kodpen)
@@ -119,8 +120,17 @@ $refusals = array(
     'sign_in' => array(lang('Please sign in to like this.'), 403),
     'not_found' => array(lang('Sorry, the item could not be found.'), 404),
     'off' => array(lang('Records on this page cannot be liked.'), 403),
+    'ended' => array(lang('Voting has ended.'), 403),
     'own' => array(lang('You cannot like your own record.'), 403),
 );
+
+// A page left open past the last day goes back to the record, which says that
+// the voting has ended where its control stood.
+if (($refusal === 'ended') && !$record_like_json) {
+    session_write_close();
+    header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path($_POST['send_to'] ?? ''));
+    exit();
+}
 
 if ($refusal !== '') {
     $answer = isset($refusals[$refusal]) ? $refusals[$refusal] : $refusals['not_found'];
@@ -151,6 +161,7 @@ if ($record_like_json) {
         'record_id' => $record_id,
         'liked' => $liked,
         'count' => pg_comment_like_count_text($count),
+        'shown' => pg_record_like_count_shown($count),
     ));
 }
 

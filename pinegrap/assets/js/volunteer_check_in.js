@@ -38,7 +38,14 @@
         hint.textContent = text || '';
     }
 
-    // Only a poster of this site's own check-in page is opened.
+    // The site's name without its www.
+    function bare(host) {
+        return host.replace(/^www\./, '');
+    }
+
+    // Only a poster of this site's own check-in page is opened. One printed
+    // with http, or with or without www, is of this site too: it is opened
+    // on the address this page has, where the volunteer is known.
     function posterUrl(raw) {
         var url;
 
@@ -48,7 +55,11 @@
             return '';
         }
 
-        return (url.origin === window.location.origin && url.pathname === page && url.searchParams.get('c')) ? url.href : '';
+        if (!/^https?:$/.test(url.protocol) || bare(url.host) !== bare(window.location.host) || url.pathname !== page || !url.searchParams.get('c')) {
+            return '';
+        }
+
+        return window.location.origin + url.pathname + url.search;
     }
 
     var scanner = window.PgQrScan.on(video, {

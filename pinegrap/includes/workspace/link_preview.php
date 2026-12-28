@@ -91,15 +91,17 @@ function ws_link_preview_ascii_url($url)
 {
     $url = (string) $url;
 
-    if (!preg_match('#^(https?://(?:[^/?\#@]*@)?)([^/?\#:]+)(.*)$#is', $url, $match)
-        || !preg_match('/[^\x00-\x7F]/', $match[2]) || !function_exists('idn_to_ascii')) {
+    if (!preg_match('/[^\x00-\x7F]/', $url)) {
         return $url;
     }
 
-    $variant = defined('INTL_IDNA_VARIANT_UTS46') ? INTL_IDNA_VARIANT_UTS46 : 0;
-    $host = @idn_to_ascii($match[2], defined('IDNA_NONTRANSITIONAL_TO_ASCII') ? IDNA_NONTRANSITIONAL_TO_ASCII : 0, $variant);
+    if (!function_exists('api_http_ascii_url')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/api/outbound/http.php');
+    }
 
-    return (is_string($host) && ($host !== '')) ? $match[1] . $host . $match[3] : $url;
+    $ascii = api_http_ascii_url($url);
+
+    return ($ascii !== '') ? $ascii : $url;
 }
 
 /**

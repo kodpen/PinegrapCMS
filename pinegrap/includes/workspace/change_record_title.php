@@ -288,7 +288,7 @@ function ws_change_attribute_title($axis)
 /**
  * The words the screens show for the values some kinds keep as they are
  * stored: a payment period, a carrier's service, a short link's destination,
- * a contact group's subscription type, a commission's status, the site's date
+ * a contact group's subscription type, a subscription's move, a commission's status, the site's date
  * and time format.
  *
  * @param string $type
@@ -309,6 +309,9 @@ function ws_change_stored_words($type)
 
         case 'short_link':
             return array('page' => lang('Page'), 'product_group' => lang('Product Group'), 'product' => lang('Product'), 'url' => lang('URL'), 'file' => lang('File'));
+
+        case 'subscription':
+            return ws_subscription_moves();
 
         case 'commission':
             return array('pending' => lang('Pending'), 'payable' => lang('Payable'), 'ineligible' => lang('Ineligible'), 'paid' => lang('Paid'));

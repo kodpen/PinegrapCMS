@@ -20328,6 +20328,11 @@
             K.api('ws_assist_undo_run', { job_id: record.job_id }).then(function (answer) {
                 K.toast(answer.text, answer.failed ? 'warning' : 'success');
 
+                // A run on which nothing changed is not drawn anew.
+                if (answer.failed) {
+                    button.disabled = false;
+                }
+
                 return K.api('ws_flow_run_get', { run_id: run.id });
             }).then(function (data) {
                 if (data && state.run && (state.run.id === run.id)) {
@@ -21946,16 +21951,9 @@
 
     // Cancel the run is asked as any question is (K.ask()), but its way out
     // reads Keep running: a second Cancel beside Cancel the run read as the
-    // same answer. ask() fills its dialog before it returns.
+    // same answer.
     function askCancel() {
-        var asked = K.ask(t('fl_run_cancel_ask'), t('fl_run_cancel'), true);
-        var back = document.querySelector('#ws-ask [data-ws-ask-cancel]');
-
-        if (back) {
-            back.textContent = t('fl_run_keep');
-        }
-
-        return asked;
+        return K.ask(t('fl_run_cancel_ask'), t('fl_run_cancel'), true, null, { cancel: t('fl_run_keep') });
     }
 
     function cancelRun(control) {

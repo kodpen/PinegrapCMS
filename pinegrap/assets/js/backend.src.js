@@ -422,6 +422,89 @@ window.pgSettingsKeptDue = function (record, pane, now) {
     return (age >= 0) && (age < 3600000);
 };
 
+// What a Site Settings pane posts when the settings moved on while it stood
+// open: a field changed on it as it stands, any other as the pane would be
+// drawn now, so a save puts back nothing another tab, another person or the
+// software itself changed meanwhile. Pure.
+//
+// drawn: {fields, names} of the pane as it arrived; held: the form's fields
+// once its own scripts had run (a mask spells a figure its own way); now: the
+// form's fields at the save; fresh: {fields, names} of the pane read again.
+// Fields are [{name, value}] as serializeArray() gives them; names holds every
+// control, a box that is off and posts nothing too.
+window.pgSettingsKeepOthers = function (drawn, held, now, fresh) {
+
+    var table = function (fields) {
+        var of = Object.create(null);
+
+        fields.forEach(function (field) {
+            (of[field.name] = of[field.name] || []).push(String(field.value));
+        });
+
+        return of;
+    };
+    var was = table(drawn.fields);
+    var before = table(held);
+    var mine = table(now);
+    var stored = table(fresh.fields);
+    var same = function (a, b, name) {
+        return JSON.stringify(a[name] || []) === JSON.stringify(b[name] || []);
+    };
+
+    // Drawn by another release: the save refuses it, and says so.
+    if (!same(was, stored, 'pg_settings_release')) {
+        return now;
+    }
+
+    // The columns of a record's rows (name[7][from][], name[7][to][]) only
+    // mean something together, and the mark of what a field was (name_was)
+    // belongs to its field.
+    var group = function (name) {
+        var rows = /^([^\[]+\[[^\]]*\]).*\[\]$/.exec(name);
+
+        return rows ? rows[1] : name.replace(/_was$/, '');
+    };
+    var changed = Object.create(null);
+
+    Object.keys(Object.assign({}, before, mine)).forEach(function (name) {
+        if (!same(before, mine, name)) {
+            changed[group(name)] = true;
+        }
+    });
+
+    var taken = Object.create(null);
+
+    fresh.names.forEach(function (name) {
+        if (!changed[group(name)] && !same(was, stored, name)) {
+            taken[name] = true;
+        }
+    });
+
+    var posted = [];
+    var put = function (name) {
+        (stored[name] || []).forEach(function (value) {
+            posted.push({ name: name, value: value });
+        });
+        taken[name] = false;
+    };
+
+    now.forEach(function (field) {
+        if (taken[field.name] === undefined) {
+            posted.push(field);
+        } else if (taken[field.name]) {
+            put(field.name);
+        }
+    });
+
+    Object.keys(taken).forEach(function (name) {
+        if (taken[name]) {
+            put(name);
+        }
+    });
+
+    return posted;
+};
+
 // Which folded row of a settings pane (includes/settings/fold.php) opens: the
 // first key asked that is a row of the pane, '' for none. The asks come in
 // their order of weight: the row holding what was asked for (a card, a field
@@ -14746,6 +14829,8 @@ var pgSettingsModal = (function () {
     var pane = '';              // the category on screen
     var dirty = false;
     var baseline = '';          // the whole pane, as it arrived
+    var arrived = null;         // the answer it was drawn from
+    var opened = [];            // and its fields once its scripts had run
     var held = null;            // the same, control by control
     var heldSet = null;         // and the membership question, asked often
     var gesture = 0;            // when a person last did something in here
@@ -16037,10 +16122,13 @@ var pgSettingsModal = (function () {
      * A shut TEXTAREA is still left alone: nothing fills one, and the code
      * fields are written into by the editor this software puts over them --
      * watching those would be fighting ourselves.
+     *
+     * An <output> (a slider's bubble) is in form.elements too. Only a script
+     * writes one, and putting it back replaces the elements inside it.
      */
     function keep(control) {
 
-        if (!held || (control.type === 'hidden') || heldSet.has(control)) {
+        if (!held || (control.type === 'hidden') || (control.type === 'output') || heldSet.has(control)) {
             return;
         }
 
@@ -17015,6 +17103,8 @@ window.pgCodeEditorReady = function (markup, done) {
         // having chosen it.
         touched = false;
         warned = false;
+        arrived = { html: response.html, modals: response.modals };
+        opened = $(form).serializeArray();
         baseline = snapshot();
         hold();
         setDirty(false);
@@ -17176,6 +17266,29 @@ window.pgCodeEditorReady = function (markup, done) {
 
 
     /**
+     * The fields a pane's answer draws, before any script runs over them, for
+     * window.pgSettingsKeepOthers(). Built in a document of its own, where no
+     * script runs and nothing is fetched.
+     */
+    function drawnFields(answer) {
+
+        var sheet = document.implementation.createHTMLDocument('');
+        var box = sheet.body.appendChild(sheet.createElement('form'));
+        var cards = box.appendChild(sheet.createElement('div'));
+        var extras = sheet.body.appendChild(sheet.createElement('div'));
+
+        cards.innerHTML = answer.html || '';
+        extras.innerHTML = answer.modals || '';
+        $(extras).children('.pg-sm-drawer').appendTo(box);
+
+        return {
+            fields: $(box).serializeArray(),
+            names: Array.from(new Set(Array.from(box.elements, function (control) { return control.name; }).filter(Boolean)))
+        };
+    }
+
+
+    /**
      * @param {?{name: string, value: string}} [button] as save()
      */
     function send(button) {
@@ -17203,12 +17316,31 @@ window.pgCodeEditorReady = function (markup, done) {
         setDirty(dirty);
         $(shell()).addClass('is-busy');
 
+        // The pane as it would be drawn now: what changed elsewhere while this
+        // one stood open is not written back. Without that answer the form is
+        // posted as it stands.
         $.ajax({
             url: endpoint,
-            method: 'POST',
-            data: $(form).serialize()
-                + (button ? ('&' + encodeURIComponent(button.name) + '=' + encodeURIComponent(button.value)) : ''),
+            data: { pane: pane, again: 1 },
             dataType: 'json'
+
+        }).then(null, function () {
+            return $.Deferred().resolve(null);
+
+        }).then(function (answer) {
+
+            var fields = $(form).serializeArray();
+
+            if (answer && (answer.status === 'success') && arrived) {
+                fields = window.pgSettingsKeepOthers(drawnFields(arrived), opened, fields, drawnFields(answer));
+            }
+
+            return $.ajax({
+                url: endpoint,
+                method: 'POST',
+                data: $.param(fields.concat(button ? [button] : [])),
+                dataType: 'json'
+            });
 
         }).done(function (response) {
 
@@ -18639,11 +18771,12 @@ window.pgSettingsRestore = function (form, data) {
         }
     }
 
-    // As the dialog's keep(): a hidden control and a shut textarea are
-    // written by this software (tokens, tag fields, code editors).
+    // As the dialog's keep(): a hidden control, an <output> and a shut
+    // textarea are written by this software (tokens, tag fields, a slider's
+    // bubble, code editors).
     function keep(control) {
 
-        if (!held || (control.type === 'hidden') || heldSet.has(control)) {
+        if (!held || (control.type === 'hidden') || (control.type === 'output') || heldSet.has(control)) {
             return;
         }
 

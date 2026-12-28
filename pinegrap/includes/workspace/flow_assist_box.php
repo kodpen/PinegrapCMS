@@ -30,6 +30,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 define('WS_ASSIST_INSTRUCTION_MAX', 4000);
 define('WS_ASSIST_MEMORY_MAX', 8000);
 
+/** The records of a tag one job is handed at most. */
+define('WS_ASSIST_MEMORY_RECORDS_MAX', 200);
+
 /** Records one run looks at: at most, and by default. */
 define('WS_ASSIST_RECORDS_MAX', 50);
 define('WS_ASSIST_RECORDS_DEFAULT', 20);
@@ -423,9 +426,13 @@ function ws_step_assist_problem_list($config, $name)
         $problems['assistant'] = lang(array('string' => 'The box {var:1} needs the assistant who does the job.', 'vars' => $name));
     }
 
+    // The ready texts: saving and publishing a flow check it too, and neither
+    // has the box's panel load them.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_templates_assist.php');
+
     if (ws_step_assist_blank($config['instruction'])) {
         $problems['instruction'] = lang(array('string' => 'The box {var:1} needs the instruction that says what to do.', 'vars' => $name));
-    } elseif (($config['mode'] !== 'list') && function_exists('ws_assist_ready_instructions') && ws_assist_ready_needs_records($config['instruction'], ws_assist_ready_instructions())) {
+    } elseif (($config['mode'] !== 'list') && ws_assist_ready_needs_records($config['instruction'], ws_assist_ready_instructions())) {
         // A ready text that speaks of one record ("Read the post") with no
         // list to hand it over: the run would fail with nothing to work on.
         $problems['instruction'] = lang(array('string' => 'The ready instruction of the box {var:1} works on records of a list: choose “Over a list” and its records, or name the record in the instruction.', 'vars' => $name));

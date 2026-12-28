@@ -13,7 +13,7 @@ module: event_ticket_fewer
 - First the order as it stands is worked out the same way. Where its lines do not come to its stored amounts, or a line keeps no rate, it is refused: "The amounts of this order cannot be worked out again". So is a delivery charge fitted to the total for the invoice (`pg_order_charges_settle_rates()`).
 
 ## When is it refused?
-- An invoice or delivery note: the sentence names the ERP's return, with "Open the invoice". A counter sale with the ERP on always has one.
+- An invoice or delivery note: the sentence names the two ways that void the tickets, with "Open the invoice": cancel the document and use "Fewer pieces" again, or a return recorded on the order (a web order's only once it is paid). Before, it named the ERP's return, which corrects the invoice alone: every ticket stayed valid and no place came back (#22781). A counter sale with the ERP on always has one.
 - Money received (a deposit, a part payment), a payment pending at a provider, a refund or a return.
 - A discount, an offer on any line, a gift card or store credit, a surcharge, an instalment charge, a marketplace order.
 - A ticket checked in, a single ticket, an affiliate's commission, a product that gives more than a place (stock, access, a membership, a bundle), a line that made several form records.

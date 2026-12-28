@@ -46,7 +46,8 @@ function site_keeper_gate_test_types()
 function site_keeper_gate_test_duty($changes = array())
 {
 	return ws_keeper_duty($changes + array('key' => 'a', 'can' => true, 'areas' => array('page_info' => 'apply', 'products' => 'apply', 'records' => 'apply', 'page_new' => 'apply', 'comments' => 'propose', 'workspace' => 'read'),
-		'reads' => array('contact'), 'wakes' => array(array('type' => 'at', 'repeat' => 'daily'))));
+		// The "Do not touch" lines have their own test (site_keeper_guards_test.php).
+		'touch' => array('prices'), 'reads' => array('contact'), 'wakes' => array(array('type' => 'at', 'repeat' => 'daily'))));
 }
 
 // What the keeper watches: kinds in no area that a duty names under its reads.
@@ -74,7 +75,8 @@ function site_keeper_gate_test_ask($duty, $type, $action, $fields = array(), $si
 
 	if (!$made) {
 		$made = true;
-		eval('namespace PgKeeperGateTest; ' . pg_test_function_source('ws_assist_gate') . '
+		eval('namespace PgKeeperGateTest; ' . pg_test_function_source('ws_assist_gate') . pg_test_function_source('ws_keeper_publishes_own') . '
+			function ws_keeper_own_draft($id, $duty) { return (\site_keeper_gate_test_state()["site"]["own"] ?? "") === $id . $duty; }
 			function ws_ai_viewer($id) { return array("id" => $id, "role" => 2, "member" => true); }
 			function ws_ai_readable_types($actor) { return array("page" => "Page", "product" => "Product", "form" => "Form", "order" => "Order", "contact" => "Contact") + array_fill_keys(\site_keeper_gate_test_watched(), "Watched"); }
 			function ws_change_types() { return \site_keeper_gate_test_types(); }
@@ -83,9 +85,10 @@ function site_keeper_gate_test_ask($duty, $type, $action, $fields = array(), $si
 			function ws_assist_job_settings($job) { $box = \ws_step_assist_normalize(array("areas" => array_fill_keys(array_keys(\ws_assist_area_rows()), "apply"), "tier3" => true, "publish" => true)); return \ws_keeper_job_is($job) ? \ws_keeper_job_settings($box, ws_keeper_job_duty($job)) : $box; }
 			function ws_assist_record_ref($actor, $type, $id) { return array("label" => "x"); }
 			function ws_change_allowed($viewer, $type, $id) { return true; }
-			function ws_assist_scope_reaches($scope, $type, $action, $id, $fields) { return true; }
+			function ws_assist_scope_reaches($scope, $type, $action, $id, $fields) { return empty(\site_keeper_gate_test_state()["site"]["elsewhere"]); }
 			function ws_assist_pn_own_draft($job, $id) { return true; }
 			function ws_outside_words_read($job) { return !empty(\site_keeper_gate_test_state()["site"]["outside"]); }
+			function ws_keeper_leaves_alone($duty, $type, $action, $id, $fields, $area = null) { return \ws_keeper_touch_of($type, $action, $fields, (string) $area, \site_keeper_gate_test_state()["site"]["page"] ?? array(), (array) ($duty["touch"] ?? array()), ws_change_types()); }
 			function ws_assist_gate_standing($job, $type, $action, $id, $fields) { return false; }');
 	}
 
@@ -270,6 +273,52 @@ function test_site_keeper_gate_the_sites_settings_only_lower()
 	pg_assert_same(false, WS_SITE_KEEPER_ALONE, 'it does not act alone yet');
 }
 
+// The site's switch for what cannot be undone is off: what a duty made itself
+// goes on the site where its permission names the place, and nothing else of
+// that weight does.
+function test_site_keeper_gate_its_own_record_is_published_whatever_the_switch_says()
+{
+	$done = site_keeper_gate_test_done();
+	$names = array('form.update.complete', 'product.update.price', 'page.update.address', 'page.delete');
+	$placed = site_keeper_gate_test_duty(array('tier3' => $names, 'scope' => array('records' => array('forms' => array(12))), 'publish' => true));
+	$own = array('tier3' => false, 'own' => '7d_a');
+
+	pg_assert_same($done, site_keeper_gate_test_ask($placed, 'form', 'update', array('complete'), $own), 'its own draft in the named collection');
+
+	foreach (array(
+		'another record'                  => array($placed, 'form', 'update', array('complete'), array('own' => '') + $own),
+		'another duty\'s draft'           => array($placed, 'form', 'update', array('complete'), array('own' => '7d_b') + $own),
+		'another collection'              => array($placed, 'form', 'update', array('complete'), array('elsewhere' => true) + $own),
+		'its text in the same change'     => array($placed, 'form', 'update', array('complete', 'answers'), $own),
+		'no collection named'             => array(site_keeper_gate_test_duty(array('tier3' => $names)), 'form', 'update', array('complete'), $own),
+		'the publication not allowed'     => array(site_keeper_gate_test_duty(array('scope' => array('records' => array('forms' => array(12))))), 'form', 'update', array('complete'), $own),
+		'a price'                         => array($placed, 'product', 'update', array('price'), $own),
+		'a page\'s address'               => array($placed, 'page', 'update', array('address'), $own),
+		'a deletion'                      => array($placed, 'page', 'delete', array(), $own),
+		'the site lets nobody apply'      => array($placed, 'form', 'update', array('complete'), array('ceiling' => 'propose') + $own),
+	) as $what => $asked) {
+		pg_assert_same('read', site_keeper_gate_test_ask($asked[0], $asked[1], $asked[2], $asked[3], $asked[4]), $what);
+	}
+
+	pg_assert_same('propose', site_keeper_gate_test_ask($placed, 'form', 'update', array('complete'), $own, null, 5), 'a person\'s job still asks');
+	pg_assert_same($done, site_keeper_gate_test_ask($placed, 'page_publish', 'update', array('live'), $own), 'a page it made never stood behind the switch');
+	pg_assert_same($done, site_keeper_gate_test_ask($placed, 'form', 'update', array('complete'), array('tier3' => true)), 'with the switch on any record there, as before');
+}
+
+function test_site_keeper_gate_leaves_alone_what_is_on_the_list()
+{
+	$duty = site_keeper_gate_test_duty(array('touch' => array(), 'tier3' => array('product.update.price')));
+	$ask = function ($duty, $type, $fields, $page = array()) {
+		return site_keeper_gate_test_ask($duty, $type, 'update', $fields, array('page' => $page));
+	};
+
+	pg_assert_same('read', $ask($duty, 'product', array('price')), 'a price named in the permission is behind the line all the same');
+	pg_assert_same(site_keeper_gate_test_done(), $ask(array('touch' => array('prices')) + $duty, 'product', array('price')), 'until a person takes it off');
+	pg_assert_same(site_keeper_gate_test_done(), $ask($duty, 'product', array('name')));
+	pg_assert_same(array('read', site_keeper_gate_test_done()), array($ask($duty, 'page', array('title'), array('legal' => true)), $ask($duty, 'page', array('title'))));
+	pg_assert_same('read', site_keeper_gate_test_ask($duty, 'page', 'read', array(), array('page' => array('legal' => true))), 'it is read as before');
+}
+
 function test_site_keeper_gate_says_why_by_name()
 {
 	$types = site_keeper_gate_test_types();
@@ -317,7 +366,7 @@ function test_site_keeper_gate_every_tool_is_held_or_not_given()
 	// Each asks the gate itself, or ends in a tool that does; the last is
 	// held to the duty's own addresses and tools.
 	$held = array('draw_3d', 'draw_canvas', 'draw_picture', 'edit_canvas', 'find_photos', 'find_post_homes', 'mark_checks', 'propose_change', 'propose_form', 'propose_page', 'propose_page_text', 'propose_record',
-		'read_3d_guide', 'read_canvas', 'read_file', 'read_flow', 'read_flow_runs', 'read_module', 'read_outside_source', 'read_posts', 'read_record', 'read_report', 'read_site', 'read_stuck_pages', 'read_watch', 'search_records', 'view_image', 'write_translation', 'write_document');
+		'read_3d_guide', 'read_canvas', 'read_file', 'read_flow', 'read_flow_runs', 'read_module', 'read_outside_source', 'read_page_as_visitor', 'read_posts', 'read_record', 'read_report', 'read_site', 'read_stuck_pages', 'read_watch', 'search_records', 'view_image', 'write_translation', 'write_document');
 	// A page's design asks the gate by its own area (ws_assist_design_run()).
 	$held = array_merge($held, array('read_page', 'find_components', 'find_collections', 'read_recipe', 'check_design', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css',
 		'page_rewrite', 'page_details', 'replace_text_many', 'place_component', 'bind_list', 'place_photo', 'draw_illustration', 'read_live_page', 'make_live_page', 'edit_live_page'));
@@ -325,7 +374,7 @@ function test_site_keeper_gate_every_tool_is_held_or_not_given()
 	$held[] = 'load_tools';
 	// Of the keeper alone: each changes no record of the site and refuses by
 	// its own checks.
-	$own = array('keeper_note', 'name_stuck_cause', 'set_wake');
+	$own = array('keeper_note', 'hand_over', 'name_stuck_cause', 'set_wake');
 	$held = array_merge($held, $own);
 	$not = array_keys(ws_keeper_tools_not());
 

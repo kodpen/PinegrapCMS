@@ -208,6 +208,12 @@ function test_site_keeper_permission_changed_words_need_the_whole_duty()
 
 	$told = $allow(array('reads' => array('order')) + $all, array('duties' => array('a' => array('reads' => array('booking')))));
 	pg_assert_same('Write what I say', $told['allowed']['duties'][0]['text'], 'what they turned off is not asked of them');
+
+	// What is put back is narrowed again to what the person may allow; a wake is
+	// named by its place in the plan that was shown.
+	$told = $allow(array('web' => false) + $all, array('duties' => array('a' => array('areas' => array('page_info' => 'propose'), 'reads' => array('contact', 'booking'), 'wakes' => array(0)))));
+	$duty = $told['allowed']['duties'][0];
+	pg_assert_same(array('Write', array('page.update.address'), 'propose', array('order'), 2), array($duty['text'], $allowed['duties'][0]['tier3'], $duty['areas']['page_info'], $duty['reads'], count($duty['wakes'])));
 }
 
 function test_site_keeper_permission_keeps_who_gave_what()
@@ -404,8 +410,9 @@ function ws_keeper_plan_duty($plan, $key) { return null; }
 function ws_keeper_plan_cut($plan, $holder) { return $plan; }
 function ws_keeper_holder($viewer, $lists) { return array(); }
 function ws_keeper_duty($duty) { return $duty; }
+function ws_keeper_page_carried($allowed, $plan) { return $plan; }
 function ws_keeper_plan_cut_new($allowed, $plan, $holder) { return $plan; }
-function plan($key, $more = array()) { return $more + array('assistant' => 'ai', 'report_to' => array('o@example.com'), 'report_channel' => 5, 'duties' => array(array('key' => $key, 'can' => false, 'areas' => array(), 'tier3' => array(), 'reads' => array(), 'web' => array(), 'publish' => false, 'outside_texts' => false, 'notes' => array(), 'web_search' => false, 'mcp' => array(), 'wakes' => array()))); }
+function plan($key, $more = array()) { return $more + array('assistant' => 'ai', 'report_to' => array('o@example.com'), 'report_channel' => 5, 'duties' => array(array('key' => $key, 'can' => false, 'areas' => array(), 'tier3' => array(), 'alone' => array(), 'reads' => array(), 'web' => array(), 'publish' => false, 'report' => 'summary', 'after_web' => false, 'at_night' => false, 'outside_texts' => false, 'notes' => array(), 'web_search' => false, 'mcp' => array(), 'wakes' => array()))); }
 function keys_allowed() { $plan = ws_keeper_permission(ws_site_keeper())['allowed']; return $plan ? array_column($plan['duties'], 'key') : null; }
 PHP
 	. "\n" . $source('site_keeper.php') . "\n" . $source('site_keeper_permission.php')
@@ -672,4 +679,19 @@ function test_site_keeper_permission_a_persons_switch()
 	// Turned on by a person who does not hold what stands.
 	$weak = $allow($propose(site_keeper_permission_test_keeper($allow($asked, array(), $holder))), array('a'), array('areas' => array('page_info' => 'propose')) + $holder, 2)['allowed']['duties'][0];
 	pg_assert_same(array('apply', false, true), array($weak['areas']['page_info'], $weak['outside_texts'], in_array(array('code' => 'right', 'about' => 'outside_texts'), $weak['notes'], true)), 'nobody gives more than they hold');
+}
+
+// A plan is held against its mark as it is read again: a text that was cut
+// at a space reads the same the second time.
+function test_site_keeper_permission_a_cut_name_keeps_its_mark()
+{
+	$duty = array('key' => 'a1', 'text' => 'Look', 'name' => str_repeat('a', 79) . ' and more', 'does' => 'Looks', 'can' => true);
+	$plan = ws_keeper_plan(array('v' => WS_KEEPER_PLAN_VERSION, 'assistant' => 'ai', 'duties' => array($duty)));
+
+	pg_assert_same(str_repeat('a', 79), $plan['duties'][0]['name']);
+	pg_assert_same($plan, ws_keeper_plan(json_decode(json_encode($plan), true)));
+
+	$keeper = array('id' => 3, 'living' => true, 'assistant' => 'ai', 'share' => 30, 'permission' => array());
+	$keeper['permission'] = json_decode(json_encode(array('v' => WS_KEEPER_PERMISSION_VERSION, 'rev' => 1) + ws_keeper_permission_propose($keeper, $plan, 1, 1000)), true);
+	pg_assert_true(ws_keeper_proposal($keeper, $keeper['permission']['proposed']['mark'], 1001) !== null, 'it can still be allowed');
 }

@@ -32,7 +32,7 @@ function ws_outside_words_inside()
         'starts'  => array('manual', 'schedule'),
         'boxes'   => array('constants'),
         'tools'   => array('propose_change', 'write_translation', 'propose_page_text', 'propose_form', 'propose_record', 'propose_page', 'mark_checks', 'ask_question',
-            'note_for_next_time', 'keeper_note', 'set_wake', 'load_tools', 'read_memory', 'read_flow', 'draw_picture', 'draw_canvas', 'read_canvas', 'edit_canvas', 'read_3d_guide', 'draw_3d',
+            'note_for_next_time', 'keeper_note', 'hand_over', 'set_wake', 'load_tools', 'read_memory', 'read_flow', 'draw_picture', 'draw_canvas', 'read_canvas', 'edit_canvas', 'read_3d_guide', 'draw_3d',
             'read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'page_details', 'replace_text_many', 'find_components',
             'find_collections', 'read_recipe', 'check_design', 'place_component', 'bind_list', 'place_photo', 'draw_illustration', 'make_live_page', 'edit_live_page',
             'write_document', 'propose_task', 'add_task_note', 'propose_scheduled_action', 'draft_post',
@@ -111,12 +111,21 @@ function ws_outside_words_start($run, $context, $graph, $instruction, $list)
     return false;
 }
 
-// Marks a job as one that knows words from outside.
-function ws_outside_words_mark($job)
+/**
+ * Marks a job as one that knows words from outside.
+ *
+ * @param array $job
+ * @param bool  $else they are not a web page's that the job's own list names
+ *                    (site_keeper_after_web.php)
+ * @param bool  $own  they are titles of the articles its duty wrote
+ */
+function ws_outside_words_mark($job, $else = true, $own = false)
 {
-    if (empty(json_decode((string) ($job['config'] ?? ''), true)['outside_words'])) {
-        ws_assist_config_change((int) $job['id'], function ($config) {
-            return array('outside_words' => 1) + $config;
+    $marks = array('outside_words' => 1) + ($else ? array('outside_else' => 1) : array()) + ($own ? array('outside_own' => 1) : array());
+
+    if (array_diff_key($marks, array_filter((array) json_decode((string) ($job['config'] ?? ''), true)))) {
+        ws_assist_config_change((int) $job['id'], function ($config) use ($marks) {
+            return $marks + $config;
         });
     }
 }

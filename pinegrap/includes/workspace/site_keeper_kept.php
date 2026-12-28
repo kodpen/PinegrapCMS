@@ -33,7 +33,7 @@ define('WS_KEEPER_HISTORY_SHOWN', 20);
  */
 function ws_keeper_kept_acts($duty)
 {
-    return array_merge(array_keys($duty['areas'], 'apply', true), $duty['publish'] ? array('publish') : array(), $duty['tier3'], $duty['outside_texts'] ? array('outside_texts') : array());
+    return array_merge(array_keys($duty['areas'], 'apply', true), $duty['publish'] ? array('publish') : array(), $duty['after_web'] ? array('after_web') : array(), $duty['at_night'] ? array('at_night') : array(), $duty['tier3'], $duty['outside_texts'] ? array('outside_texts') : array());
 }
 
 /**
@@ -56,7 +56,7 @@ function ws_keeper_kept_html($viewer, $keeper, $permission, $offered)
         if ($duty['can']) {
             $acts = ws_keeper_kept_acts($duty);
             $state = $acts ? lang('Applies') : (in_array('propose', $duty['areas'], true) ? lang('Proposes') : lang('Reads'));
-            $duties .= pg_sub_fold(ws_keeper_duty_called($duty), $state, ws_keeper_allow_facts_html($viewer, $duty, $acts));
+            $duties .= pg_sub_fold(ws_keeper_duty_called($duty), $state, ws_keeper_allow_facts_html($viewer, $duty, $acts) . ws_keeper_page_fact($duty));
         }
     }
 
@@ -66,7 +66,7 @@ function ws_keeper_kept_html($viewer, $keeper, $permission, $offered)
         . (($duties !== '') ? '<div class="ws-keeper-allow ws-keeper-kept">' . $duties . '</div>' : '')
         . ($history ? pg_sub_fold(lang('History'), (string) count($permission['history']), ws_keeper_history_html($viewer, $history, $names, count($permission['history']))) : '')
         . '<div><button type="button" class="pg-button pg-button-quiet" data-ws-keeper-do="ws_site_keeper_remove" data-title="' . h(lang('Remove the keeper?')) . '" data-message="'
-        . h(lang('Every run stops at once and its permission ends. What it changed stays. To have a keeper again you set up a new one.')) . '" data-confirm="' . h(lang('Remove the keeper')) . '" data-variant="danger"><i class="bi bi-trash" aria-hidden="true"></i>' . h(lang('Remove the keeper')) . '</button></div></section>';
+        . h(lang('Every run stops at once and its permission ends. What it changed stays, and what it left can be read here for 30 days. To have a keeper again you set up a new one.')) . '" data-confirm="' . h(lang('Remove the keeper')) . '" data-variant="danger"><i class="bi bi-trash" aria-hidden="true"></i>' . h(lang('Remove the keeper')) . '</button></div></section>';
 }
 
 /**
@@ -134,18 +134,29 @@ function ws_keeper_history_text($viewer, $item, $went)
         case 'scope':
             return lang(array('string' => '{var:1}: in fewer places than before', 'vars' => ws_keeper_named($item['about'])));
 
+        case 'template':
+            $text = ws_keeper_difference_text($viewer, $item);
+            break;
+
         case 'channel':
             $text = ws_scheduled_channel_said($viewer, ws_channel((int) $item['about']));
             break;
 
+        case 'alone':
+            $text = ws_keeper_difference_text($viewer, $item);
+            break;
+
         case 'publish':
+        case 'after_web':
+        case 'at_night':
         case 'outside_texts':
         case 'web_search':
             $text = ws_keeper_named($item['code']);
             break;
 
         default:
-            $text = in_array($item['code'], array('address', 'web', 'mcp'), true) ? (string) $item['about'] : ws_keeper_named($item['about']);
+            // A kind of entry that is more than a name says itself.
+            $text = is_array($item['about']) ? ws_keeper_difference_text($viewer, $item) : (in_array($item['code'], array('address', 'web', 'mcp'), true) ? (string) $item['about'] : ws_keeper_named($item['about']));
     }
 
     return ($text !== '') ? lang(array('string' => 'Taken away: {var:1}', 'vars' => $text)) : '';

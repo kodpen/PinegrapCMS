@@ -378,7 +378,7 @@ function ws_agent_door_double_words()
  * Does a save start an application agent's door afresh? Its last push error
  * and failure count belong to the door they were met at, so a new door kind,
  * address or token (a sealed one given, or '' for removed) clears them. A
- * model agent's error is its model's and is cleared by a call. Pure.
+ * model agent's error is its model's: ws_model_hold_clears(). Pure.
  *
  * @param array|null  $current     ws_agent_shape(), null for a new agent
  * @param array       $values      door_kind, door_url as they are saved
@@ -1219,7 +1219,7 @@ function ws_agent_save_check($input, $current, $taken, $user_names, $app_ids, $a
     // A call made with an application's key is answered as one agent, so a
     // second app agent on the same application never sees its own requests.
     if (($values['kind'] === 'app') && in_array($values['app_id'], array_map('intval', (array) $apps_taken), true)) {
-        return $fail(lang('Another agent already works through this application: give this agent its own application under Settings › API › Application Access.'), 'app_id');
+        return $fail(lang('Another agent already works through this application: give this agent its own application under System tools › Application Access.'), 'app_id');
     }
 
     if ($values['kind'] === 'model') {
@@ -1339,7 +1339,7 @@ function ws_agent_save($viewer, $values, $current, $key_sealed = null, $door_sea
         $sets[] = "door_secret_sealed = " . $sealed($door_sealed);
     }
 
-    if (ws_agent_door_error_clears($current, $values, $door_sealed)) {
+    if (ws_agent_door_error_clears($current, $values, $door_sealed) || ws_model_hold_clears($current, $values, $key_sealed)) {
         $sets[] = "door_failures = 0";
         $sets[] = "door_error = ''";
     }

@@ -50,6 +50,8 @@ function pg_contact_identity_message() { return 'A contact needs a name, a compa
 function pg_email_address_pasted($text) { return $text; }
 function pg_shop_money_step() { return 1; }
 function log_activity() {}
+function ws_change_delete_blocked() { return ''; }
+function ws_bulk_delete_allowed() { return true; }
 function ws_person_name() { return 'Ada'; }
 function ws_changes_ready() { return true; }
 function ws_message_touch() {}
@@ -141,6 +143,18 @@ function bulk_reach_part($file)
 	}
 }
 
+// The task list, page by page (ws_tasks_list()).
+function ws_tasks_list($viewer, $filters, &$more = null)
+{
+	$where = array_merge(array('t.id > ' . (int) ($filters['after'] ?? 0)), (array) ($filters['seen_sql'] ?? array()));
+	$rows = db_rows('SELECT t.id FROM ws_tasks t WHERE ' . implode(' AND ', $where) . ' ORDER BY t.id LIMIT ' . ((int) $filters['limit'] + 1));
+	$more = (count($rows) > $filters['limit']) ? $rows[$filters['limit'] - 1]['id'] : null;
+
+	return array_slice($rows, 0, $filters['limit']);
+}
+function ws_task($id) { return db_item('SELECT * FROM ws_tasks WHERE id = ' . (int) $id); }
+function ws_task_statuses() { return array('open' => 'Open'); }
+
 foreach (array('MAX' => 1000, 'STEP' => 40, 'AI_STEP' => 6, 'SAMPLE' => 5, 'ROWS' => 50, 'VALUES_MAX' => 500, 'CREATE_MAX' => 200, 'CREATE_STEP' => 10) as $name => $value) {
 	define('WS_BULK_' . $name, $value);
 }
@@ -153,7 +167,7 @@ function ws_bulk_generate($viewer, $spec, $ids) { return array_fill_keys($ids, a
 bulk_reach_load('changes.php', array('ws_change_field', 'ws_change_value_empty', 'ws_change_required_refusal', 'ws_change_money_decimal', 'ws_change_value', 'ws_change_current_value', 'ws_change_value_refusal'));
 bulk_reach_load('bulk_work.php', array('ws_bulk_work_types', 'ws_bulk_orders_is', 'ws_bulk_reminders_is', 'ws_bulk_pressed_is', 'ws_bulk_work_is', 'ws_bulk_work_changes', 'ws_bulk_work_find'));
 bulk_reach_load('bulk.php', array('ws_bulk_ready', 'ws_bulk_types', 'ws_bulk_create_types', 'ws_bulk_operations', 'ws_bulk_match', 'ws_bulk_input', 'ws_bulk_reach_refusal', 'ws_bulk_new_value',
-	'ws_bulk_sample', 'ws_bulk_summary', 'ws_bulk_present', 'ws_bulk_start', 'ws_bulk_step', 'ws_bulk_step_verdict', 'ws_bulk_save_state', 'ws_bulk_record_ids', 'ws_bulk_finish'));
+	'ws_bulk_sample', 'ws_bulk_summary', 'ws_bulk_present', 'ws_bulk_start', 'ws_bulk_step', 'ws_bulk_step_verdict', 'ws_bulk_save_state', 'ws_bulk_record_ids', 'ws_bulk_finish', 'ws_bulk_ended_as'));
 bulk_reach_part('bulk_reach.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_diff.php');
 
@@ -210,11 +224,44 @@ foreach (array('product' => array('name', 'keywords', 'price'), 'offer' => array
 	}
 }
 
+// Records named, their scope left out, given as all or not a scope: how many
+// would be reached, or the refusal.
+$reach = function ($bulk) use ($asker) {
+	$checked = ws_bulk_input($asker, $bulk + array('type' => 'product', 'action' => 'update', 'field' => 'price', 'operation' => 'percent', 'value' => 10));
+
+	return $checked['ok'] ? $checked['matched'] : $checked['error'];
+};
+$out['scope'] = array();
+
+foreach (array('ids' => array(2), 'ids text' => '2', 'search' => 'mug-2', 'group_id' => 5, 'filter' => array('search' => 'mug-2'), 'values' => array(2 => 900), 'rows' => '[{"id":2}]') as $name => $given) {
+	$selector = array(($name === 'ids text') ? 'ids' : $name => $given);
+	$out['scope'][$name] = array($reach($selector), $reach($selector + array('scope' => 'all')), $reach($selector + array('scope' => '', 'action' => 'delete')));
+}
+
+$out['scope kept'] = array(
+	$reach(array('scope' => 'selected', 'ids' => array(2))), $reach(array('scope' => 'ids', 'ids' => array(2), 'search' => 'mug')),
+	$reach(array('scope' => 'all', 'ids' => '', 'search' => ' ', 'group_id' => 0, 'values' => '{}', 'rows' => '[]', 'filter' => null)), $reach(array()),
+	$reach(array('scope' => 'all', 'operation' => 'values', 'values' => array(2 => 900))),
+);
+
 // A task's date left out of the call, and sent empty.
 $out['task'] = array(
 	ws_bulk_work_changes($asker, 'task', array('ids' => array(4), 'field' => 'due_date')),
 	ws_bulk_work_changes($asker, 'task', array('ids' => array(4), 'field' => 'due_date', 'value' => '')),
 );
+
+// A filter by department: ten tasks of one, listed after more of another than
+// one card takes.
+db('CREATE TABLE ws_tasks (id INTEGER PRIMARY KEY, department_id INT)');
+
+for ($i = 1; $i <= 620; $i++) {
+	db('INSERT INTO ws_tasks (department_id) VALUES (' . (($i > 610) ? 5 : 4) . ')');
+}
+
+$found = ws_bulk_work_find($asker, array('department_id' => '5'));
+$out['department'] = array('error' => $found['error'], 'ids' => $found['ids']);
+$out['no department'] = ws_bulk_work_find($asker, array('department_id' => '6'));
+$out['whole department'] = count(ws_bulk_work_find($asker, array('department_id' => '4'))['ids']);
 
 // The pages of searches, and bulk changes that name their ids.
 db("UPDATE contacts SET email_address = 'ada' || id || '@example.com'");
@@ -246,5 +293,26 @@ $listed = array('type' => 'contact', 'scope' => 'ids', 'ids' => $ten, 'of' => 30
 $out['card'] = ws_bulk_summary(ws_bulk_input($asker, $listed)['spec'], 10, true);
 $out['app'] = ws_bulk_summary(ws_bulk_input($asker, $listed, true)['spec'], 10, true);
 $out['looks in'] = ws_bulk_search_told(array('contact', 'product', 'offer', 'task'));
+
+// Records that came to match between the proposal and Apply.
+$late = function ($bulk, $between) use ($asker) {
+	db('DELETE FROM contacts WHERE id > 10000');
+	$checked = ws_bulk_input($asker, $bulk + array('operation' => 'set'));
+	db("INSERT INTO ws_ai_changes (fields, snapshot, status, decided_at) VALUES ('" . e(json_encode($checked['spec'])) . "', '" . e(json_encode(array('matched' => $checked['matched'], 'sample' => $checked['sample']))) . "', 'applying', 1)");
+	$id = (int) db_value('SELECT MAX(id) FROM ws_ai_changes');
+
+	for ($i = 1; $i <= abs($between); $i++) {
+		db(($between < 0) ? 'DELETE FROM contacts WHERE id = (SELECT MAX(id) FROM contacts)' : "INSERT INTO contacts (id, first_name, email_address) VALUES (" . (10000 + $i) . ", 'Late', 'late" . $i . "@example.com')");
+	}
+
+	return array('matched' => $checked['matched']) + ws_bulk_start($asker, db_item('SELECT * FROM ws_ai_changes WHERE id = ' . $id));
+};
+$all = array('type' => 'contact', 'action' => 'update', 'scope' => 'all', 'field' => 'office_location', 'value' => 'East');
+$out['late'] = array(
+	'update'      => $late($all, 5),
+	'update over' => $late($all, 1000),
+	'delete'      => $late(array('type' => 'contact', 'action' => 'delete', 'scope' => 'all'), 2),
+	'delete less' => $late(array('type' => 'contact', 'action' => 'delete', 'scope' => 'all'), -1),
+);
 
 print json_encode($out);

@@ -52,7 +52,7 @@ $pg_doors_db->exec("CREATE TABLE user (user_id INTEGER, user_username TEXT, user
 	INSERT INTO users_contact_groups_xref VALUES (5, 8);
 	CREATE TABLE aclfolder (aclfolder_user INTEGER, aclfolder_folder INTEGER, aclfolder_rights INTEGER, expiration_date TEXT);
 	CREATE TABLE folder (folder_id INTEGER, folder_parent INTEGER);
-	CREATE TABLE audit_log (id INTEGER PRIMARY KEY, entity_type TEXT, entity_id INTEGER, action TEXT, after_json TEXT, request_id TEXT);
+	CREATE TABLE audit_log (id INTEGER PRIMARY KEY, entity_type TEXT, entity_id INTEGER, action TEXT, after_json TEXT, request_id TEXT, label TEXT, created_at INTEGER);
 	INSERT INTO aclfolder VALUES (5, 1, 2, '0000-00-00'), (6, 1, 2, '0000-00-00');
 	INSERT INTO folder VALUES (1, 0);
 	INSERT INTO page VALUES (7, 'repair', 1);
@@ -109,6 +109,7 @@ function pg_submitted_form_field_writable($field, $office) { return true; }
 function pg_submitted_form_save_value($liveform, $form_id, $field) { db_q('INSERT INTO form_data (form_id, form_field_id, data, name) VALUES (?, ?, ?, ?)', array($form_id, $field['id'], (string) $liveform->get_field_value($field['id']), $field['name'])); }
 function pg_page_person_edit_access($page_id, $page_folder, $user_id, $role) { return ($role < 3) || pg_folder_edit_access($page_folder, $user_id, $role); }
 function pg_folder_hidden($id, $person = null) { return false; }
+function pg_audit($action, $type, $id, $before, $after, $label = '') { return (bool) db_q('INSERT INTO audit_log (entity_type, entity_id, action, label) VALUES (?, ?, ?, ?)', array($type, $id, $action, $label)); }
 function pg_form_page_sql($alias = 'page') { return '1 = 1'; }
 function generate_form_reference_code() { return 'ABC123'; }
 function check_if_pretty_urls_are_enabled($page_id) { return false; }

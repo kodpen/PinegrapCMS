@@ -796,6 +796,9 @@ function api_form_submission_present($row, $values) {
 		// A public record's own SEO score (includes/fn/seo_record.php), set
 		// by the handler beside the row; null when it has none.
 		'seo_score'         => isset($row['seo_score']) ? (int)$row['seo_score'] : null,
+		// How many members like the record (pg_record_like_counts()), set by
+		// the handler beside the row.
+		'like_count'        => isset($row['like_count']) ? (int)$row['like_count'] : 0,
 		'values'            => $values
 	);
 
@@ -1635,6 +1638,8 @@ function api_form_submissions_for($owner, $params) {
 
 	$tickets = pg_order_made_states($ids);
 
+	$likes = pg_record_like_counts($ids);
+
 	foreach ($rows as $row) {
 
 		$key = (int)$row['id'];
@@ -1646,6 +1651,8 @@ function api_form_submissions_for($owner, $params) {
 		$row['ticket'] = isset($tickets[$key]) ? $tickets[$key] : null;
 
 		$row['seo_score'] = isset($seo_scores[$key]) ? $seo_scores[$key] : null;
+
+		$row['like_count'] = isset($likes[$key]) ? $likes[$key] : 0;
 
 		$out[] = api_form_submission_present($row, api_form_submission_values_out($row, isset($values[$key]) ? $values[$key] : array(), false, $owner));
 
@@ -1745,6 +1752,10 @@ function api_form_submission_owned($form_id, $submission_id, $owner) {
 	$seo_scores = pg_seo_record_scores(array((int)$row['id']), true);
 
 	$row['seo_score'] = isset($seo_scores[(int)$row['id']]) ? $seo_scores[(int)$row['id']] : null;
+
+	$likes = pg_record_like_counts(array((int)$row['id']));
+
+	$row['like_count'] = isset($likes[(int)$row['id']]) ? $likes[(int)$row['id']] : 0;
 
 	return $row;
 
@@ -2097,6 +2108,9 @@ function api_form_submission_update($params) {
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_finish.php');
 	pg_form_status_keep($id, (string)$row['reference_code'], $row['complete'], $complete_after);
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_app_saves.php');
+	pg_form_app_saved($id, (string)$row['reference_code'], $app['name']);
 
 	log_activity(lang(array(
 		'string' => 'The submitted form ({var:1}) was changed through the API by the application {var:2} (key {var:3}).',
@@ -2649,6 +2663,9 @@ function api_form_submission_revision_restore($params) {
 		}
 
 		$revision_no = pg_record_revision_after($id, $revision_before, 'restore', (int)$app['owner']['id']);
+
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_app_saves.php');
+		pg_form_app_saved($id, (string)$row['reference_code'], $app['name']);
 
 		log_activity(lang(array(
 			'string' => 'Revision {var:1} of the submitted form ({var:2}) was restored through the API by the application {var:3} (key {var:4}).',
@@ -3814,6 +3831,9 @@ function api_form_submission_create($params) {
 
 	}
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_app_saves.php');
+	pg_form_app_saved((int)$created['id'], (string)$created['reference_code'], $app['name']);
+
 	if ($complete) {
 
 		pg_cf_quiz_rescore($created['id']);
@@ -4086,6 +4106,7 @@ function api_form_submission_schema() {
 		'preview_kind'      => 'string',
 		'answered'          => 'boolean',
 		'seo_score'         => 'integer?',
+		'like_count'        => 'integer',
 		'values'            => array(array(
 			'field_id' => 'integer',
 			'name'     => 'string',

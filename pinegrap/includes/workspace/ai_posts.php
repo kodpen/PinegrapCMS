@@ -296,7 +296,8 @@ function ws_ai_posts_draft_status($fields, $live = false)
  * publish whatever was sent, and complete false, so the record is saved
  * for later and never live. With $live, which only a flow box's own switch
  * passes (flow_post_box.php), the record is complete and the Status field
- * holds the option that publishes, again whatever was sent. A sentence for
+ * holds the option that publishes, again whatever was sent. A field left
+ * out holds its starting value, as "New post" gives it. A sentence for
  * the model when the values are not a set of field names. Pure.
  *
  * @param int     $home
@@ -354,6 +355,24 @@ function ws_ai_posts_draft_input($home, $values, $fields, $live = false)
             if (is_scalar($one)) {
                 $items[] = array('name' => $name, 'value' => (string) $one);
             }
+        }
+    }
+
+    // A field nothing was sent for starts as "New post" starts it. One held to
+    // a format (a date, a number) does not: its start is written the way the
+    // site writes it, which the API refuses with the whole draft.
+    foreach ($by_name as $name => $field) {
+        if (array_key_exists($name, $values) || ($name === $status['name']) || !empty($field['format']) || in_array((string) $field['type'], array('information', 'file upload', 'signature'), true)) {
+            continue;
+        }
+
+        $starts = ((string) ($field['default_value'] ?? '') !== '') ? array((string) $field['default_value'])
+            : array_column(array_filter((array) ($field['options'] ?? array()), function ($option) {
+                return !empty($option['selected']);
+            }), 'value');
+
+        foreach ($starts as $start) {
+            $items[] = array('name' => $name, 'value' => (string) $start);
         }
     }
 
@@ -764,9 +783,11 @@ function ws_ai_posts_refusal($done, $what)
  * The homes the person who asked may write in, the blog form first.
  *
  * @param array $caller ws_ai_posts_caller()
+ * @param int   $max
+ * @param int   $only   a form's page id to read that one alone, 0 for all
  * @return array[] ws_ai_posts_home_present(), with the fields kept as read
  */
-function ws_ai_posts_homes($caller)
+function ws_ai_posts_homes($caller, $max = WS_AI_POSTS_HOMES_MAX, $only = 0)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/blog_form.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/activitypub_outbox.php');
@@ -782,7 +803,7 @@ function ws_ai_posts_homes($caller)
             (SELECT COUNT(*) FROM forms WHERE forms.page_id = page.page_id AND forms.complete = '1') AS posts
         FROM page
         LEFT JOIN custom_form_pages ON custom_form_pages.page_id = page.page_id
-        WHERE " . pg_form_page_sql('page') . $binned . (($reach !== '') ? ' AND ' . $reach : '') . "
+        WHERE " . pg_form_page_sql('page') . $binned . (($reach !== '') ? ' AND ' . $reach : '') . (($only > 0) ? " AND page.page_id = '" . (int) $only . "'" : '') . "
         ORDER BY (page.page_id = '" . $blog . "') DESC, page.page_id ASC");
 
     $homes = array();
@@ -806,7 +827,7 @@ function ws_ai_posts_homes($caller)
         $home['__fields'] = $fields;
         $homes[$id] = $home;
 
-        if (count($homes) >= WS_AI_POSTS_HOMES_MAX) {
+        if (count($homes) >= (int) $max) {
             break;
         }
     }
@@ -817,21 +838,26 @@ function ws_ai_posts_homes($caller)
 /**
  * Every home the person who asked may read (or, with $write, write) posts
  * in: the forms through Pinegrap AI's forms scope, then the folders of
- * article pages through its pages scope, up to WS_AI_POSTS_HOMES_MAX.
+ * article pages through its pages scope, up to $max. A list longer than
+ * WS_AI_POSTS_HOMES_MAX keeps room for every folder read, however many forms
+ * stand before them.
  *
  * @param array $asker ws_viewer()
  * @param bool  $write
+ * @param int   $max
+ * @param int   $only  a home's id to read that one alone, 0 for all
  * @return array homes (id => home), caller (the forms', or null), error ('' when one kind was reachable),
  *               lacks (who lacks the forms permission: app, person or '')
  */
-function ws_ai_posts_all_homes($asker, $write)
+function ws_ai_posts_all_homes($asker, $write, $max = WS_AI_POSTS_HOMES_MAX, $only = 0)
 {
     $caller = ws_ai_posts_caller($asker, $write ? 'forms:write' : 'forms:read');
     $pages = ws_ai_posts_caller($asker, $write ? 'pages:write' : 'pages:read');
-    $homes = empty($caller['error']) ? ws_ai_posts_homes($caller) : array();
+    $homes = (empty($caller['error']) && ($only >= 0)) ? ws_ai_posts_homes($caller, $max, $only) : array();
+    $room = max($max - count($homes), ($max > WS_AI_POSTS_HOMES_MAX) ? WS_AI_POST_PAGES_FOLDERS_MAX : 0);
 
-    if (empty($pages['error']) && (count($homes) < WS_AI_POSTS_HOMES_MAX)) {
-        $homes += ws_ai_post_pages_homes($asker, WS_AI_POSTS_HOMES_MAX - count($homes));
+    if (empty($pages['error']) && ($room > 0) && ($only <= 0)) {
+        $homes += ws_ai_post_pages_homes($asker, $room, -$only);
     }
 
     return array(
@@ -974,6 +1000,28 @@ function ws_ai_posts_check($viewer, $caller, $home, $values)
     $done = ws_ai_posts_route_run('forms.submission_create', array('id' => (int) $home['home']), $input, $caller);
 
     return ($done['status'] === 200) ? '' : ws_ai_posts_refusal($done, 'The draft was not written');
+}
+
+/**
+ * Why an assistant may not write these values: it ticks a check box with one
+ * option, which is a person's own statement or consent. Left out, the box
+ * stays empty in the draft. Pure.
+ *
+ * @param array[] $fields api_form_fields_present()
+ * @param mixed   $values name => value
+ * @return string why not, or ''
+ */
+function ws_ai_posts_box_refusal($fields, $values)
+{
+    foreach ((array) $fields as $field) {
+        $given = is_array($values) ? ($values[(string) ($field['name'] ?? '')] ?? '') : '';
+
+        if ((($field['type'] ?? '') === 'check box') && (count((array) ($field['options'] ?? array())) === 1) && (trim(implode('', array_filter((array) $given, 'is_scalar'))) !== '')) {
+            return 'values: "' . $field['name'] . '" is a statement only a person ticks for themselves. Leave it out: the draft is written with it empty. Say in your answer that it is left empty.';
+        }
+    }
+
+    return '';
 }
 
 /**
@@ -1134,7 +1182,8 @@ function ws_ai_posts_tool_run($row, &$state, $name, $args, $asker)
         $values = $apart['values'];
     }
 
-    $written = ws_ai_posts_save($asker, $caller, $home, $values);
+    $refusal = ws_ai_posts_box_refusal($home['__fields'] ?? array(), $values);
+    $written = ($refusal !== '') ? array('error' => $refusal) : ws_ai_posts_save($asker, $caller, $home, $values);
 
     if (!empty($written['error'])) {
         return array('error' => $written['error']);
@@ -1320,21 +1369,22 @@ function ws_ai_posts_document_values($fields, $title, $text)
  * offers. A write reads its own, as the rights may have changed since.
  *
  * @param array $viewer ws_viewer()
+ * @param int   $max
  * @return array ws_ai_posts_all_homes()
  */
-function ws_ai_posts_writable($viewer)
+function ws_ai_posts_writable($viewer, $max = WS_AI_POSTS_HOMES_MAX)
 {
     static $read = array();
 
     $user = (int) ($viewer['id'] ?? 0);
 
-    if (!isset($read[$user])) {
-        $read[$user] = (($user > 0) && function_exists('ws_ai_app') && ws_ai_app())
-            ? ws_ai_posts_all_homes($viewer, true)
+    if (!isset($read[$user][$max])) {
+        $read[$user][$max] = (($user > 0) && function_exists('ws_ai_app') && ws_ai_app())
+            ? ws_ai_posts_all_homes($viewer, true, $max)
             : array('homes' => array(), 'caller' => null, 'error' => '', 'lacks' => ($user > 0) ? 'app' : 'person');
     }
 
-    return $read[$user];
+    return $read[$user][$max];
 }
 
 /**

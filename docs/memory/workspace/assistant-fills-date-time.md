@@ -16,7 +16,7 @@ description: An assistant fills a record's dates, times and one-answer choices; 
 ## Why was a published article seen by nobody?
 - Its page shows a record only with the live Status and from its `publish_date` on (News, Magazine; Podcast Network by a day). An assistant could fill neither on a stored record, so it was complete and unseen: its Status still a draft's, its date empty.
 - A record the Site keeper publishes (`ws_publish_change()`, asked in `ws_change_apply()` right before the write) gets the Status its page asks for, and the moment of the publication in an empty date. A date somebody set stays, a coming one too.
-- What it fills is part of the change (`answers`), so a taking back puts it back; the run's record names each with its value (line `shown_set`).
+- What it fills is part of the change (`answers`), so a taking back puts it back; the run's record names each with its value (line `shown_set`). `filled` on the change's `answers` holds the names of what it filled, apart from what the change wrote itself.
 - Which fields: those the record page's own filter names (`api_form_frame()`, `live_filters`): "is equal to" on a choice, "at most" now on a date. A list alone never names one: a list of past events would put today into an event's day.
 
 ## What happens to a card that waited over the update?

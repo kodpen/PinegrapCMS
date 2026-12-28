@@ -197,11 +197,13 @@ function pg_sw_submitter_name_sql($alias)
 // their field keeps printing what it printed before: submitter_name is
 // widget-only, order_number and paid tell of the order a form was paid with,
 // and a form that asks the visitor for an order number shows the answer.
-// style_designer.js keeps submitter_name in _SW_FORM_FIELD_WINS; it does not
-// offer the other two as record fields, so they need no entry there.
+// record_like_count is how many members like the record.
+// style_designer.js keeps submitter_name and record_like_count in
+// _SW_FORM_FIELD_WINS; it does not offer the other two as record fields, so
+// they need no entry there.
 function pg_sw_form_field_wins($name)
 {
-    return in_array(mb_strtolower((string)$name, 'UTF-8'), array('submitter_name', 'order_number', 'paid'), true);
+    return in_array(mb_strtolower((string)$name, 'UTF-8'), array('submitter_name', 'order_number', 'paid', 'record_like_count'), true);
 }
 
 // The standard fields a classic form view's layout reads for a form with
@@ -1329,12 +1331,12 @@ function _pg_sw_current_page_id()
 
 // The record statistics a form_list_view can order by, beside the built-ins
 // and the form's own fields: the detail page's counters and the record's
-// newest activity and star rating. They win over a form field of the same
+// newest activity, star rating and likes. They win over a form field of the same
 // name, as a standard field does in pg_sw_apply_tokens(). style_designer.js
 // keeps the same list in _SW_FORM_ORDER_COUNTERS.
 function pg_sw_form_order_counters()
 {
-    return array('number_of_views', 'number_of_comments', 'recent_views', 'newest_activity_date_and_time', 'comment_rating_average');
+    return array('number_of_views', 'number_of_comments', 'recent_views', 'newest_activity_date_and_time', 'comment_rating_average', 'record_like_count');
 }
 
 // The window of the recent_views order, in days: today and the days before
@@ -1375,6 +1377,12 @@ function pg_sw_counter_order_sql($field, $direction, $detail_page_id, $recent_da
     if ($field === 'comment_rating_average') return '';
 
     $dir = (strtoupper((string)$direction) === 'ASC') ? 'ASC' : 'DESC';
+
+    // How many members like the record (includes/fn/record_likes.php), counted
+    // from the rows: a like belongs to the record, not to the detail page.
+    if ($field === 'record_like_count') {
+        return pg_record_likes_ready() ? "(SELECT COUNT(*) FROM record_likes pg_ord_l WHERE pg_ord_l.form_id = forms.id) $dir" : '';
+    }
 
     // The same source as the ^^newest_activity_date_and_time^^ token and the
     // classic list's order: submitted_form_info.newest_comment_id. MAX()
@@ -2181,7 +2189,8 @@ function pg_sw_list_viewer_edits($custom_form_page_id)
 //   order_by_field      string  submitted_date_and_time | submitted_form_id |
 //                               number_of_views | number_of_comments |
 //                               recent_views | newest_activity_date_and_time |
-//                               comment_rating_average | form_fields.name (the record statistics need
+//                               comment_rating_average | record_like_count |
+//                               form_fields.name (the record statistics need
 //                               detail_page_id, whose counters and newest
 //                               comment they read: pg_sw_counter_order())
 //   order_by_direction  ASC | DESC (default DESC)
@@ -2953,7 +2962,8 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
     // A filter on a standard field needs that field's table joined too.
     // A standard name the form has its own field for is not selected, so the
     // token prints that field or nothing (pg_sw_yielded_standard_names()).
-    $standard_skip   = array_merge(array('reference_code', 'address_name'), pg_sw_form_yields($template_tokens, $custom_form_page_id));
+    $form_yields     = pg_sw_form_yields($template_tokens, $custom_form_page_id);
+    $standard_skip   = array_merge(array('reference_code', 'address_name'), $form_yields);
     $standard_sql    = pg_sw_standard_sql($template_tokens + $filter_sql['tokens'], $detail_page_id, $standard_skip);
 
     // 1. Pull submitted form rows (the `forms` table) for this custom form,
@@ -3041,6 +3051,11 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
     }
     pg_coll_ref_fill($refs, $by_form, $by_form_source);
 
+    // The members' likes of the records shown, when a card prints them and
+    // the form has no field of that name.
+    $like_counts = (isset($template_tokens['record_like_count']) && !in_array('record_like_count', $form_yields, true))
+        ? pg_record_like_counts($form_ids) : array();
+
     // 3. Render each submission by cloning the LOOP template and replacing tokens.
     //    An identifier this form does not answer is swept after the pass, so a
     //    raw "^^something^^" never leaks into the page.
@@ -3070,6 +3085,7 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
         $extra['__detail_url'] = $extra['form_item_view'];
         $extra['__filter_value'] = pg_sw_filter_value_html($filter_value);
         $extra['__result_count'] = $result_count_html;
+        if (isset($like_counts[$fid])) $extra['record_like_count'] = h(pg_record_like_count_shown($like_counts[$fid]));
         $extra += $paging_tokens;
         // Links to another page, valued from this record (its address as a
         // whole address, pg_sw_page_link_record_value()).
@@ -4430,6 +4446,8 @@ function pg_sw_list_detail_target($detail_page_id, $custom_form_page_id)
 //   access_control        — 'public' | 'submitter_only' | 'logged_in'
 //   show_field_labels     — bool: emit {field}__label tokens beside the values
 //   title_field, title_suffix — the page's <title> (pg_sw_record_title())
+//   likes                 — bool, default off: signed-in members like the
+//                           record (includes/fn/record_likes.php)
 //   filters               — the list widget's filters: a record outside them
 //                           is not found (pg_sw_record_passes_filters());
 //                           an e-mail page shows its record regardless, and
@@ -4483,8 +4501,13 @@ function _render_system_widget_form_item_view($custom_form_page_id, $tree_json, 
     // e-mail, or on another form, its buttons stay hidden (kb_votes.php).
     $_fiv_render_ctx = pg_sw_render_context();
     $kb_vote_open    = empty($_fiv_render_ctx['email']) && pg_kb_vote_form_open($custom_form_page_id);
+    // Members' likes: how this visitor likes, '' while the switch is off.
+    $like_page_id = (int)_pg_sw_current_page_id();
+    $like_mode    = pg_record_like_mode($cfg, $widget_id, $like_page_id, !empty($_fiv_render_ctx['email']));
     // The record template (loop_area) and the surround, drawn from a tree.
-    $draw = function ($tree) use ($kb_vote_open) {
+    $draw = function ($tree) use ($kb_vote_open, $like_mode, $like_page_id) {
+        // The like's control, count and conditions, before the marks below.
+        pg_record_like_bindings($tree, $like_mode, $like_page_id);
         // Visibility flag has_new_account, known once the record is read.
         _pg_sw_mark_visibility($tree);
         // The in-browser summary's button and box.
@@ -4513,7 +4536,8 @@ function _render_system_widget_form_item_view($custom_form_page_id, $tree_json, 
     $template_tokens = pg_sw_template_tokens($loop_template . $static_html) + pg_sw_page_link_tokens($page_links);
     // As on the list: a standard name the form has its own field for is not
     // selected (pg_sw_yielded_standard_names()).
-    $standard_skip   = array_merge(array('reference_code', 'address_name'), pg_sw_form_yields($template_tokens, $custom_form_page_id));
+    $form_yields     = pg_sw_form_yields($template_tokens, $custom_form_page_id);
+    $standard_skip   = array_merge(array('reference_code', 'address_name'), $form_yields);
     $standard_sql    = pg_sw_standard_sql($template_tokens, _pg_sw_current_page_id(), $standard_skip);
 
     // ?r[]=x is no reference, not an "Array to string conversion" warning.
@@ -4823,6 +4847,21 @@ function _render_system_widget_form_item_view($custom_form_page_id, $tree_json, 
         && pg_sw_feed_page_access(_pg_sw_current_page_id()) === 'public')
         ? pg_sw_ai_page_url($self_url) : '';
     $extra = array_merge($extra, pg_sw_ai_tokens($ai_page_url, $cfg));
+    // The record's likes, for a record the site shows (not one only staff
+    // see). A form's own field named record_like_count keeps the token.
+    $likes = array('count' => 0, 'liked' => false, 'ok' => false);
+    if ($like_mode !== '' && $found_and_allowed && !$staff_preview && pg_record_like_drawn($loop_template . $static_html)) {
+        $likes = pg_record_like_state($form_row);
+        // The end of the voting is told to the record's sender too.
+        $likes['ok'] = $likes['ok'] || ($like_mode === 'ended');
+    }
+    if ($like_mode !== '') {
+        $extra['pg_record_like_action']  = $likes['liked'] ? 'unlike' : 'like';
+        $extra['pg_record_like_pressed'] = $likes['liked'] ? 'true' : 'false';
+        if (!in_array('record_like_count', $form_yields, true)) {
+            $extra['record_like_count'] = h(pg_record_like_count_shown($likes['count']));
+        }
+    }
     // Links to another page, valued from the record, in the record template
     // and the surround alike. With no record to show every value is empty
     // and such a link opens the bare page.
@@ -4851,6 +4890,9 @@ function _render_system_widget_form_item_view($custom_form_page_id, $tree_json, 
         'submitted_this_session' => $found_and_allowed && in_array((string)$form_row['reference_code'], array_map('strval', $own_codes), true),
         'can_edit'               => $found_and_allowed && $extra['__edit_url'] !== '',
         'has_ai_links'           => $ai_page_url !== '',
+        // Read by the like's own marks while its switch is on.
+        'record_has_likes'       => $likes['count'] > 0,
+        'record_liked_by_me'     => $likes['liked'],
     );
     // The pencil on the record itself, for a design that places no Edit
     // button of its own: the designer on this page and record where the
@@ -4869,8 +4911,8 @@ function _render_system_widget_form_item_view($custom_form_page_id, $tree_json, 
     if ($found_and_allowed) {
         $rendered = pg_account_opening_alert(pg_account_opening_form_told((int)$form_row['id'])) . $rendered;
     }
-    if ($static === '') return _pg_sw_resolve_visibility($rendered, $flags);
-    return _pg_sw_resolve_visibility(str_replace('<!--pg-loop-slot-->', $rendered, $static), $flags);
+    $drawn = _pg_sw_resolve_visibility(($static === '') ? $rendered : str_replace('<!--pg-loop-slot-->', $rendered, $static), $flags + array('pg_record_like_ok' => $likes['ok']));
+    return ($like_mode === '') ? $drawn : pg_record_like_finish($drawn, $likes['count'] > 0, $likes['liked'], $like_mode === 'press' && $likes['ok']);
 }
 
 // Does $node stand for the no-record state of a form_item_view widget:
@@ -8437,7 +8479,8 @@ function _pg_sw_search_groups_read($group_ids)
 // The price of a product group's row as HTML, from its get_price_range().
 function _pg_sw_search_group_price($range)
 {
-    $tax_note = pg_tax_note_range_html($range);
+    // The groups found are variant sets.
+    $tax_note = pg_unit_price_range_html($range, 'select') . pg_tax_note_range_html($range);
     $range = pg_price_range_shown($range);
     if (empty($range['non_donation_products_exist'])) return '';
     $discounted = !empty($range['discounted_products_exist']);
@@ -10146,6 +10189,11 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     $order['gift_card_short'] = pg_order_gift_card_short_ready()
         ? (int)db_value("SELECT gift_card_short FROM orders WHERE id = '$oid_esc' LIMIT 1")
         : 0;
+    // Whose rest that is: an exchange's difference holds back the step
+    // "Payment Received" (pg_sw_order_paid_step_ts()).
+    $order['follows_kind'] = pg_schema_has('orders', 'follows_kind')
+        ? (string)db_value("SELECT follows_kind FROM orders WHERE id = '$oid_esc' LIMIT 1")
+        : '';
 
     // A complete bank transfer order whose money has not arrived reads as
     // "awaiting payment" ("partially paid" once a part came) to the customer,
@@ -10784,6 +10832,10 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_names.php');
         $_ov_tree_told .= pg_order_follow_buyer_html(array('id' => $order['id']), $current_user_id,
             pg_return_exchange_unplaced(is_array($_ov_returns) ? $_ov_returns['returns'] : array(), json_encode($tree_decoded)));
+    } elseif (!empty($sw_ctx['email'])) {
+        // What an exchange left to pay; the page's notice above says it too.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_names.php');
+        $_ov_tree_told .= pg_order_exchange_mail_html((int)$order['id']);
     }
     pg_transfer_html_into_tree($tree_decoded, $_ov_tree_told);
     // Before the gift card's line, which is made from one of these rows.

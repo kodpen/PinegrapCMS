@@ -1439,6 +1439,25 @@ function ws_step_starter_refusal($run, $kind, $config, $viewer_for = 'ws_change_
 }
 
 /**
+ * The values of one settled box: its sentence and outcome, its status
+ * unless it read one (a record's "status" is the record's, as the pickers
+ * offer it), and the values it kept. Pure.
+ *
+ * @param string   $text
+ * @param array    $step   outcome, status
+ * @param string[] $values what it kept, field => text
+ * @return array field => text
+ */
+function ws_step_box_values($text, $step, $values)
+{
+    return array(
+        'text'    => (string) $text,
+        'outcome' => (string) ($step['outcome'] ?? ''),
+        'status'  => (string) ($values['status'] ?? ($step['status'] ?? '')),
+    ) + $values;
+}
+
+/**
  * The values the boxes of a run so far give {{node.<id>.<field>}}: each
  * box's sentence, outcome and status, and the values it kept that are a
  * single number, text or yes/no. Pure.
@@ -1460,11 +1479,7 @@ function ws_step_node_values($rows)
             }
         }
 
-        $out[(string) $row['node_id']] = array(
-            'text'    => ws_flow_result_text($row['result'] ?? ''),
-            'outcome' => (string) ($row['outcome'] ?? ''),
-            'status'  => (string) ($row['status'] ?? ''),
-        ) + $values;
+        $out[(string) $row['node_id']] = ws_step_box_values(ws_flow_result_text($row['result'] ?? ''), $row, $values);
     }
 
     return $out;
@@ -1687,8 +1702,9 @@ function ws_step_fill_value($value, $target)
  * The values of a run with each moment given as UTC ISO text (the delay
  * box's waited_until, the moments of what started the run, such as an
  * event's start_at) written in the site's date and time format and
- * time zone, for a text people read. Conditions and machine readers keep the
- * ISO value. Pure but for the site's settings.
+ * time zone, and each day of what started it (last_order_date, due_date) in
+ * its date format, for a text people read. Conditions and machine readers
+ * keep the ISO value. Pure but for the site's settings.
  *
  * @param array $values ws_step_node_values()
  * @return array
@@ -1703,11 +1719,14 @@ function ws_step_values_local_times($values)
             $values[$box]['waited_until'] = ws_step_local_time($fields['waited_until'], $date, $time);
         }
 
-        // A field named for a moment (…_at) alone: a visitor's own words are
-        // never rewritten.
+        // A field named for a moment (…_at) or a day (…_date) alone: a
+        // visitor's own words are never rewritten.
         foreach ((($box === WS_STEP_TRIGGER) && is_array($fields)) ? $fields : array() as $key => $value) {
             if (is_string($value) && (substr((string) $key, -3) === '_at')) {
                 $values[$box][$key] = ws_step_local_time($value, $date, $time);
+            } elseif (is_string($value) && (substr((string) $key, -5) === '_date') && preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $value, $day)
+                && checkdate((int) $day[2], (int) $day[3], (int) $day[1])) {
+                $values[$box][$key] = date(pg_short_time_pattern('date'), mktime(12, 0, 0, (int) $day[2], (int) $day[3], (int) $day[1]));
             }
         }
     }

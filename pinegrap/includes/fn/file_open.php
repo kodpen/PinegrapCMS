@@ -1625,6 +1625,8 @@ function pg_file_open_attachment_shown($ask, $file_id, &$designed)
             form_fields.rss_field AS attachment_field_rss_field,
             form_fields.office_use_only AS attachment_field_office_use_only,
             forms.id,
+            forms.complete,
+            forms.reference_code,
             forms.user_id AS submitter_user_id,
             forms.form_editor_user_id
         FROM form_data
@@ -1727,13 +1729,13 @@ function pg_file_open_comment_record_shown($ask, $viewer, $comment)
 
     if ($classic) {
         $form_item_view = db_item(
-            "SELECT submitter_security
+            "SELECT submitter_security, submitted_form_editable_by_registered_user
             FROM form_item_view_pages
             WHERE
                 (page_id = '" . (int) $comment['page_id'] . "')
                 AND (collection = 'a')");
 
-        if (!is_array($form_item_view) || ($form_item_view['submitter_security'] != 1)) {
+        if (!is_array($form_item_view)) {
             return true;
         }
     }
@@ -1742,6 +1744,7 @@ function pg_file_open_comment_record_shown($ask, $viewer, $comment)
         "SELECT
             forms.id,
             forms.page_id AS custom_form_page_id,
+            forms.complete,
             forms.reference_code,
             forms.form_editor_user_id,
             forms.user_id AS submitter_user_id,
@@ -1749,6 +1752,11 @@ function pg_file_open_comment_record_shown($ask, $viewer, $comment)
         FROM forms
         LEFT JOIN page ON forms.page_id = page.page_id
         WHERE forms.id = '" . (int) $comment['item_id'] . "'");
+
+    if ($classic && ($form_item_view['submitter_security'] != 1)) {
+        return !is_array($submitted_form) || empty($submitted_form['id'])
+            || pg_file_open_classic_shown($ask, $viewer, $form_item_view, $submitted_form);
+    }
 
     if (!is_array($submitted_form) || empty($submitted_form['id'])) {
         return false;
@@ -1881,6 +1889,25 @@ function pg_file_open_record_own($viewer, $submitted_form, $page_id)
             || pg_file_open_record_watched($viewer, $page_id, $submitted_form['id']));
 }
 
+// Whether a classic form item view without submitter security shows the record
+// to the person (pg_classic_record_shown()).
+function pg_file_open_classic_shown($ask, $viewer, $form_item_view, $submitted_form)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_record_shown.php');
+
+    $sent = $viewer['session'] ? ($_SESSION['software']['submitted_form_reference_codes'] ?? null) : null;
+
+    return pg_classic_record_shown($form_item_view['submitter_security'], $submitted_form['complete'], array(
+        'sent_here'           => is_array($sent) && in_array((string) $submitted_form['reference_code'], $sent, true),
+        'user_id'             => $viewer['signed_in'] ? $viewer['id'] : 0,
+        'submitter_id'        => $submitted_form['submitter_user_id'],
+        'form_editor_user_id' => $submitted_form['form_editor_user_id'],
+        'staff'               => $viewer['signed_in'] && (($viewer['role'] < 3)
+            || (($viewer['row']['manage_forms'] == 'yes') && isset($submitted_form['custom_form_folder_id'])
+                && pg_file_open_can_edit($ask, $submitted_form['custom_form_folder_id']))),
+        'members_edit'        => ($form_item_view['submitted_form_editable_by_registered_user'] == 1)));
+}
+
 // Whether a classic form list view, or the item view it names, shows the
 // record's attachment to the person.
 function pg_file_open_list_shows($ask, $viewer, $form_list_view, $submitted_form)
@@ -1935,6 +1962,7 @@ function pg_file_open_list_shows($ask, $viewer, $form_list_view, $submitted_form
             form_item_view_pages.page_id,
             form_item_view_pages.layout,
             form_item_view_pages.submitter_security,
+            form_item_view_pages.submitted_form_editable_by_registered_user,
             page.page_folder AS folder_id
         FROM form_item_view_pages
         LEFT JOIN page ON form_item_view_pages.page_id = page.page_id
@@ -1950,7 +1978,7 @@ function pg_file_open_list_shows($ask, $viewer, $form_list_view, $submitted_form
     }
 
     if ($form_item_view['submitter_security'] != 1) {
-        return true;
+        return pg_file_open_classic_shown($ask, $viewer, $form_item_view, $submitted_form);
     }
 
     // Shown to the record's own people alone.

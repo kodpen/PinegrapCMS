@@ -9,6 +9,11 @@ description: The block page names the kind of refusal (ban with its end, rate, c
 - `other-429` (rule `concurrent`, the open-at-once cap) and `other` (a wrong key and the rest) keep the texts from before.
 - Owner (2026-11-13, agent channel message 2060, recorded on #9125): the five texts approved as written in English and Turkish; a ban without an end drops the time; the shield page stays English-only.
 
+## What does a program get?
+- JSON with the same status, `Retry-After` and reference, from the firewall and the ban shield alike (`pg_firewall_refusal_json()` in `includes/db_guard.php`, chosen by `pg_db_guard_answer_kind()`, #22627). Before, an API client or the panel's own call failed on parsing the page.
+- `integration.php`, `mcp.php`, `mcp_compact.php`: `{"error": {code, message, request_id, reference}}` with `X-Request-Id`. `api.php`, `X-Requested-With` or a JSON-only `Accept`: `{status: "error", error, message, reference}`.
+- The code is `rate_limited` (429) or `firewall_refused` (403, in `api_error_catalogue()`). The message is the page's sentence with the reference behind it; no rule is named.
+
 ## Where does a ban's end come from?
 - `waf_ban_end_for($ip, waf_ip_block_expiries($monitor))`: the latest end among the entries covering the address, 0 (no time shown) when one of them has none. Printed as `date('Y-m-d H:i T')`, the site's clock, like `pg_ban_shield_page()`.
 

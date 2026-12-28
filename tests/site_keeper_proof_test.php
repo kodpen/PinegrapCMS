@@ -276,6 +276,34 @@ PHP
 	pg_assert_same('Change #9: suitable', $out[9], 'the second check names the changes it was given');
 }
 
+// A run cut at its ceiling ends with the site's sentence, whose figures no
+// tool gave: it is not the assistant's and stands as it is.
+function test_site_keeper_proof_the_sites_own_sentence_of_a_cut_stands()
+{
+	$out = site_keeper_proof_test_run(<<<'PHP'
+function ws_ai_clean($text) { return trim($text); }
+function ws_assist_card_stop_reason($log) { return 'It stopped at 24000 tokens; it had spent 60050 TL.'; }
+require $pg_dir . '/includes/workspace/site_keeper_allowance.php';
+$row = array('assist_job_id' => 1, 'ai_state' => null);
+$stop = array('why' => 'share', 'looked' => 0);
+ws_assist_log(1, 'stopped', $stop); $log = array();
+$said = ws_keeper_cut_said($stop);
+$out[] = array(ws_keeper_words_said($row, $said) === $said, count($log));
+$out[] = ws_keeper_words_said($row, $said . ' It lost 900 TL.') === $said . ' It lost 900 TL.';
+$pdo->exec("UPDATE ws_assist_jobs SET log = ''");
+$out[] = ws_keeper_words_said($row, $said) === $said;
+PHP
+	);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(true, 0), $out[0] ?? $out);
+	pg_assert_same(false, $out[1], 'anything beside it is judged');
+	pg_assert_same(false, $out[2], 'the same words from an assistant whose run was not cut are judged');
+}
+
 function test_site_keeper_proof_mails_take_nothing_from_the_keeper()
 {
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_report.php');
@@ -350,6 +378,7 @@ function test_site_keeper_proof_no_tool_writes_words_unjudged()
 		'note_for_next_time' => 'the box\'s notes, not given to a keeper',
 		'name_stuck_cause' => 'writes the run\'s own record and the notebook, which no visitor meets',
 		'keeper_note'   => 'writes the keeper\'s own notebook, which no visitor meets, and refuses by its own checks',
+		'hand_over'     => 'judged by ws_keeper_unread_refused() as the task it makes',
 		'set_wake'      => 'the note keeps the notebook\'s rule, and the run it wakes never takes it as read',
 	);
 	// A picture, a canvas or a document is a file under the work card: it comes to a page
@@ -538,4 +567,18 @@ function test_site_keeper_proof_words_for_the_team_beside_a_change()
 	pg_assert_same(null, $about('edit_live_page', array('message_id' => 5, 'html' => '<p>Sold for 800 TL in all</p>')), 'a page keeps what stood on it');
 	pg_assert_same('amount', $about('edit_live_page', array('message_id' => 6, 'html' => '<p>Sold for 800 TL in all</p>')), 'another does not take it');
 	pg_assert_true(strpos(pg_test_function_source('ws_keeper_unread_refused'), 'ws_keeper_words_change($name, $args)') !== false);
+}
+
+// A matter given to a person claims no more than a change does.
+function test_site_keeper_proof_judges_what_is_handed_over()
+{
+	$source = pg_test_function_source('ws_keeper_unread_refused');
+	pg_assert_true(strpos($source, "\$name === 'hand_over'") < strpos($source, "(\$name !== 'propose_change')"));
+
+	$task = function ($text) {
+		return ws_keeper_change_unread(array('id' => 1), array(), array('order:3'), array('type' => 'task', 'action' => 'create', 'id' => 0, 'fields' => array('title' => 'Late parcel', 'description' => $text)))['about'] ?? null;
+	};
+	pg_assert_same(null, $task('Nothing moved for 3 days'));
+	pg_assert_same('amount', $task('It asks for 7,77 TL back'));
+	pg_assert_same('link', $task('See https://bad.example/pay'));
 }

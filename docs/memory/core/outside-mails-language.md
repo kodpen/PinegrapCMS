@@ -28,9 +28,8 @@ module: outside_mail_language
 | password reset, passkey code | account | staff: request's; others: page's, else site's |
 | event tickets (`pg_event_tickets_order_mail()`) | buyer | the order's, else the site's (was the panel's) |
 | `pg_order_complete()`'s other mails, a form's copy to its sender | buyer, sender | none held for the source language: built-in words in the panel's (#20179) |
-| cancellation, returns, stock notice, programmes, prototypes | buyer | right already |
 | accountant's pack, operator's notices, note code, mail test | staff's side | the panel's |
-| ERP invoice, quote, purchase order, reconciliation, overdue | account | right already |
+| cancellation, returns, stock notice, programmes, prototypes; ERP papers | reader | right already |
 | campaigns, form replies | contact | somebody's own words |
 | `pg_referral_mail_reward()` | customer | theirs (was the request's) |
 | designed welcome and reset pages (`widgets_account.php`) | account | staff: request's; others: page's, else site's (was the request's) |
@@ -39,8 +38,8 @@ module: outside_mail_language
 | `pg_account_address_tell_old()` | account | staff: the panel's; others: theirs |
 | `pg_fs_send_confirmation()` | subscriber | theirs, the page's first (was the request's) |
 
-## Do the links of a mail in the site's own language get a language folder?
-- No. `pg_tr_active()` answers false while the source language is held, as on the site's own page.
+## Do a mail's links open the page in its language?
+- The reset link does since #22687 (`/de/set-pass`), as the address proof did. In the site's own language there is no folder: `pg_tr_active()` answers false while the source language is held, as on the site's own page.
 
 ## How is a new call caught?
 - `tests/outside_mail_language_test.php` lists every function that calls `email()` and `lang()` without a language holder. A new one fails until it has a holder or a line there.

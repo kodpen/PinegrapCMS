@@ -190,6 +190,12 @@ if (!$_POST) {
             $liveform_document->add_warning($twice_warning);
         }
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_openings.php');
+
+        if (($opening_warning = erp_opening_twice_warning((int) $data['account_id'], (string) $data['issue_date'], 'invoice')) !== '') {
+            $liveform_document->add_warning(h($opening_warning));
+        }
+
         foreach (array_merge(erp_stock_sale_short_warnings((int) $result['invoice_id']), erp_stock_fraction_warnings((int) $result['invoice_id'])) as $stock_warning) {
             $liveform_document->add_warning($stock_warning);
         }

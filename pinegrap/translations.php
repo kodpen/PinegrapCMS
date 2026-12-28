@@ -764,7 +764,7 @@ if (($language !== '') && !$rows) {
         // (its file_translation rows), so Update lists none before that.
         . (($scope_stats['total'] === 0)
             ? (($group === 'pictures')
-                ? lang('No picture yet. A picture made in the Artifact Canvas whose words are text layers is listed here once a page that shows it is saved in the Visual Page Editor or opened in another language.')
+                ? lang('No picture yet. A picture made in the Artifact Canvas whose words are text layers is listed here once a page that shows it is saved in the Page Design Studio or opened in another language.')
                 : lang(array('string' => 'No text has been scanned yet. Press "{var:1}": the pages are read and their texts are listed here.', 'vars' => h($scan_button_label))))
             : lang('No text matches the filter.'))
         . '</div>';
@@ -1105,6 +1105,7 @@ $config = array(
         'accept_count'      => lang('{var} text(s) will be approved as written in the source language.'),
         'suspicious_same'   => lang('The translation is the same as the source text.'),
         'suspicious_length' => lang('The length of the translation is out of proportion to the source text.'),
+        'suspicious_beside' => lang('This may be the translation of the text before or after it.'),
         'details_used'      => lang('Used in:'),
         'details_earlier'   => lang('Earlier wording:'),
         'details_more'      => lang('and {var} more'),
@@ -1397,7 +1398,7 @@ echo pg_page_shell(array(
                         </button>
                     </div>
                     <div class="card-body pt-0 px-0 pg-tr-list">' . $output_index_note . (($group === 'ui') ? '<div class="small fg-secondary py-3 border-bottom"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>' . lang('The texts of the cookie window: the notice, its settings and what each cookie is for. This language has no language file, so the window is translated here; until a text is translated, the English wording is shown. The rest of the software\'s wording is not translated here.') . '</div>' : '')
-                        . (($group === 'pictures') ? '<div class="small fg-secondary py-3 border-bottom"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>' . lang('The texts of pictures made in the Artifact Canvas whose words are text layers. A picture is listed once a page that shows it is saved in the Visual Page Editor or opened in another language; a photo or an uploaded picture whose words are in its pixels is not. Once all of a language\'s texts are translated, its picture is drawn by itself: by an open panel, or, with nobody in the panel, by the server where it can. "Draw the waiting pictures" draws them now.') . ' ' . $picture_server_note . '</div>' : '')
+                        . (($group === 'pictures') ? '<div class="small fg-secondary py-3 border-bottom"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>' . lang('The texts of pictures made in the Artifact Canvas whose words are text layers. A picture is listed once a page that shows it is saved in the Page Design Studio or opened in another language; a photo or an uploaded picture whose words are in its pixels is not. Once all of a language\'s texts are translated, its picture is drawn by itself: by an open panel, or, with nobody in the panel, by the server where it can. "Draw the waiting pictures" draws them now.') . ' ' . $picture_server_note . '</div>' : '')
                         . $output_bulk . $output_rows . $output_selection_bar . '
                         ' . ($output_pagination !== '' ? '<div class="d-flex justify-content-center pt-5">' . $output_pagination . '</div>' : '') . '
                     </div>
@@ -1484,7 +1485,7 @@ echo pg_page_shell(array(
                             <input value="1" class="check pg-tr-review-all-flagged" type="checkbox" id="pg_tr_review_all_flagged"' . (($review_all_flagged > 0) ? '' : ' disabled="disabled"') . '/>
                             <label class="" for="pg_tr_review_all_flagged">' . lang('Approve the ones flagged suspicious as well') . ' <span class="opacity-75 pg-tr-review-all-flagged-count">' . (int) $review_all_flagged . '</span></label>
                         </div>
-                        <p class="small fg-secondary ms-7 mb-5">' . lang('An answer that repeats the source text, or whose length is out of proportion to it, is flagged suspicious.') . (($review_all_flagged > 0) ? ' <a href="' . h($url(array('filter' => 'suspicious', 'p' => 0))) . '">' . lang('Show the suspicious ones') . '</a>' : '') . '</p>
+                        <p class="small fg-secondary ms-7 mb-5">' . lang('An answer that repeats the source text, whose length is out of proportion to it, or that looks like the translation of the text before or after it is flagged suspicious.') . (($review_all_flagged > 0) ? ' <a href="' . h($url(array('filter' => 'suspicious', 'p' => 0))) . '">' . lang('Show the suspicious ones') . '</a>' : '') . '</p>
                         <p class="fw-semibold mb-0 pg-tr-review-all-count"></p>
                     </div>
                     <div class="dialog-footer">

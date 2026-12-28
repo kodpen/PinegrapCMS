@@ -1702,6 +1702,20 @@ function pg_order_gift_card_short_waits(array $order): bool
 }
 
 /**
+ * Whether an order made in exchange for a return still lacks a part of its
+ * payment, asked for or not. Its paid_at does not tell: that is the day it
+ * was made. Pure.
+ *
+ * @param array $order Row carrying follows_kind and gift_card_short (absent:
+ *                     no such order)
+ * @return bool
+ */
+function pg_order_exchange_unpaid(array $order): bool
+{
+    return ((string) ($order['follows_kind'] ?? '') === 'exchange') && ((int) ($order['gift_card_short'] ?? 0) > 0);
+}
+
+/**
  * Whether orders.gift_card_short exists (2026.11.0): before the upgrade no
  * order is known to wait for its gift cards.
  *
@@ -5483,6 +5497,40 @@ function pg_settings_surcharge_percentage($raw)
     $rate = parse_tax_rate($raw);
 
     return ($rate === NULL) ? '0' : $rate;
+}
+
+/**
+ * The figures of Site Settings > E-Commerce past their limit. Cut to it
+ * without a word, 300 days until an unpaid order is cancelled became 255 and
+ * a bonus of 1.500 percent became 100. A box left empty, or not posted, is
+ * fine.
+ *
+ * @param  array $post $_POST
+ * @return array field => refusal
+ */
+function pg_settings_commerce_figure_refusals($post)
+{
+    $refused = array();
+
+    foreach (array(
+        'ecommerce_offline_payment_cancel_days' => array(lang('Cancel unpaid bank transfer orders after'), 0, 255),
+        'ecommerce_gift_card_validity_days'     => array(lang('Validity length'), 0, 65535),
+    ) as $field => $rule) {
+        if (isset($post[$field]) && ($post[$field] !== '') && (pg_whole_number_in_range($post[$field], $rule[1], $rule[2]) === null)) {
+            $refused[$field] = lang(array('string' => '{var:1} must be a whole number from {var:2} to {var:3}.', 'vars' => $rule));
+        }
+    }
+
+    foreach (array(
+        'ecommerce_surcharge_percentage' => array(lang('Surcharge'), 'pg_parse_commission_rate'),
+        'credit_refund_bonus'            => array(lang('Bonus on refunds given as store credit'), 'pg_parse_amount'),
+    ) as $field => $rule) {
+        if (isset($post[$field]) && is_scalar($post[$field]) && ((float) $rule[1]($post[$field]) > 100)) {
+            $refused[$field] = lang(array('string' => '{var:1} must be from 0 to 100 percent.', 'vars' => array($rule[0])));
+        }
+    }
+
+    return $refused;
 }
 
 
@@ -11187,6 +11235,9 @@ function get_price_range($product_group_id, $discounted_product_prices, $read = 
     $market_range = null;
     // Whether one of the prices holds a tax the page says (pg_tax_note_range_html()).
     $holds_tax = false;
+    // The lowest price as it is shown, with its price per kilo, litre, metre
+    // or piece (pg_unit_price_lowest()).
+    $unit_price = null;
     $product_groups = array();
     if ($read !== null) {
         $product_groups = $read['groups'][$product_group_id] ?? array();
@@ -11229,6 +11280,7 @@ function get_price_range($product_group_id, $discounted_product_prices, $read = 
         }
         $number_of_products = $number_of_products + $price_range['number_of_products'];
         $holds_tax = $holds_tax || $price_range['holds_tax'];
+        $unit_price = pg_unit_price_lowest($unit_price, $price_range['unit_price']['price'] ?? null, $price_range['unit_price']['text'] ?? '');
         // if a discounted product exists in this product group, then remember that and store original price
         if ($price_range['discounted_products_exist'] == true) {
             $discounted_products_exist = true;
@@ -11269,8 +11321,10 @@ function get_price_range($product_group_id, $discounted_product_prices, $read = 
     $holds_tax = $holds_tax || pg_tax_note_due(array_column($products, 'id'));
     // loop through all products in order to get price range
     foreach ($products as $product) {
-        if (pg_market_pricing()) {
-            $market_range = pg_market_range_with($market_range, pg_product_price_shown($product['id'], $product['price']));
+        $shown = pg_product_price_shown($product['id'], $product['price'], $discounted_product_prices[$product['id']] ?? null);
+        $unit_price = pg_unit_price_lowest($unit_price, $shown['price'], pg_unit_price_of($product['id'], $shown['price']));
+        if ($shown['market']) {
+            $market_range = pg_market_range_with($market_range, $shown);
         }
         // remember that non-donation products exist
         $non_donation_products_exist = true;
@@ -11305,6 +11359,7 @@ function get_price_range($product_group_id, $discounted_product_prices, $read = 
         'discounted_products_exist' => $discounted_products_exist,
         'original_price' => $original_price,
         'holds_tax' => $holds_tax,
+        'unit_price' => $unit_price,
         'market' => $market_range
     );
     return $price_range;
@@ -11319,7 +11374,7 @@ function get_price_info($properties)
     if ($item['type'] == 'product group') {
         // in a market, the range of its prices there
         $item['price_range'] = pg_price_range_shown($item['price_range']);
-        $tax_note = pg_tax_note_range_html($item['price_range']);
+        $tax_note = pg_unit_price_range_html($item['price_range'], $item['display_type']) . pg_tax_note_range_html($item['price_range']);
         // if there are non-donation products in product group, then output price range
         if ($item['price_range']['non_donation_products_exist'] == true) {
             // if the smallest price and largest price are the same, then just output a price without a range

@@ -24,6 +24,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_past.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_page_facts.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_names.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_part_forms.php');
@@ -1406,9 +1407,10 @@ function get_order_receipt_content($properties) {
             if (pg_order_paid_with_method($payment_method, $card_type)) {
                 $output_credit_debit_card_information = h(lang('Paid with')) . ': ' . h($card_type) . '<br />';
             } elseif ($payment_method == 'Credit/Debit Card') {
+                // A renewal's order keeps neither: the card was given at the first order.
                 $output_credit_debit_card_information =
-                    h(lang('Card Type')) . ': ' . h($card_type) . '<br />
-                    ' . h(lang('Card Number')) . ': ' . $card_number . '<br />';
+                    (((string) $card_type !== '') ? h(lang('Card Type')) . ': ' . h($card_type) . '<br />' : '')
+                    . (((string) $card_number !== '') ? h(lang('Card Number')) . ': ' . $card_number . '<br />' : '');
             }
             
             $output_payment_information =
@@ -1475,7 +1477,7 @@ function get_order_receipt_content($properties) {
 
         return
             '<div class="software_order_receipt">
-                ' . pg_transfer_order_html($order_id) . pg_order_long_words_breakable($output) . $output_ad_event_id . '
+                ' . pg_order_exchange_mail_html($order_id) . pg_transfer_order_html($order_id) . pg_order_long_words_breakable($output) . $output_ad_event_id . '
             </div>';
 
     // Otherwise this is a custom layout.
@@ -2425,7 +2427,7 @@ function get_order_receipt_content($properties) {
 
         return
             '<div class="software_order_receipt">
-                ' . pg_transfer_order_html($order_id) . pg_order_long_words_breakable($content) . $output_ad_event_id . '
+                ' . pg_order_exchange_mail_html($order_id) . pg_transfer_order_html($order_id) . pg_order_long_words_breakable($content) . $output_ad_event_id . '
             </div>';
 
     }

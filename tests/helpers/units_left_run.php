@@ -63,7 +63,7 @@ function fresh($taken = 36, $order = array())
 	$order += array('type' => 'online', 'status' => 'complete', 'payment_method' => 'Credit Card', 'tracked' => 1, 'part' => 6);
 
 	foreach (array(
-		'CREATE TABLE products (id INT, inventory INT, inventory_quantity INT DEFAULT 0, preorder INT DEFAULT 0, preorder_date TEXT)',
+		'CREATE TABLE products (id INT, inventory INT, inventory_quantity INT DEFAULT 0, preorder INT DEFAULT 0, preorder_date TEXT, shippable INT DEFAULT 1)',
 		'CREATE TABLE orders (id INT, order_number TEXT, status TEXT, type TEXT, order_date INT, payment_method TEXT, erp_on_account INT)',
 		'CREATE TABLE ship_tos (id INT, order_id INT)',
 		'CREATE TABLE order_items (id INT, order_id INT, ship_to_id INT, product_id INT, product_name TEXT, quantity INT, shipped_quantity INT DEFAULT 0, show_shipped_quantity INT DEFAULT 0, stock_taken INT, preorder_date TEXT)',

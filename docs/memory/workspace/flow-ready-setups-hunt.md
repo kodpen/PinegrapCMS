@@ -22,7 +22,7 @@ description: Bug hunt of the ready setups of Flows quick setup and the flow temp
 
 ## What was left?
 - A task's title has a hole where the record's title is blank: the maker may not read the record, or the run has no contact. It is every flow text's, not the setups': issue #22505.
-- Not run: the setups and templates with an assistant (no Pinegrap AI on the sandbox), `restock`, `form_rows`, `first_week`, both win-backs.
+- The setups and templates with an assistant, `restock`, `first_week` and both win-backs were run in the second round (`flow-ready-setups-second-hunt.md`), which names the few still unrun, `form_rows` among them.
 
 ## How is it tried again?
 - Tests: `tests/workspace_flow_ready_hunt_test.php`. An event is announced with `pg_announce()`, taken by `ws_events_process()`, run by `ws_scheduled_run()`; a Wait is over when `wake_at` and `wait_key` both hold a past time.

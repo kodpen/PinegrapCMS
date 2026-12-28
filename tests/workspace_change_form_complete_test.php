@@ -70,6 +70,7 @@ function pg_record_revision_before($id) { return array('id' => $id); }
 function pg_record_revision_after($id, $before, $source, $user_id) { said('revision ' . $source); }
 function pg_form_status_keep($id, $code, $before, $after) { said('status ' . (int) $before . ' ' . (int) $after); }
 function pg_submitted_form_completed_actions($page_id, $id, $contact_id) { said('sent ' . $contact_id); }
+function ws_keeper_publishes_silently($user_id, $id) { return !empty($GLOBALS['site']['keeper']); }
 function pg_tr_records_saved($page_id, $user_id) { said('translated'); }
 function pg_record_sender($id) { return array('user_id' => 9); }
 function pg_record_sender_leave($id) { $GLOBALS['site']['contact'] = 88; said('sender left'); return array(); }
@@ -115,7 +116,7 @@ function take($file, array $names)
 
 take('/includes/fn/submitted_form_list_edit.php', array('pg_submitted_form_quick_missing', 'pg_submitted_form_complete_missing', 'pg_submitted_form_statements_of', 'pg_submitted_form_complete'));
 take('/includes/workspace/changes.php', array('ws_change_write_form', 'ws_change_value'));
-take('/includes/workspace/change_form_complete.php', array('ws_change_form_finishes', 'ws_change_form_completes', 'ws_change_form_given', 'ws_change_form_left', 'ws_change_form_complete_refusal', 'ws_change_form_complete_warning'));
+take('/includes/workspace/change_form_complete.php', array('ws_change_form_finishes', 'ws_change_form_completes', 'ws_change_form_given', 'ws_change_form_left', 'ws_change_form_file_road', 'ws_change_form_complete_refusal', 'ws_change_form_complete_warning'));
 take('/includes/workspace/change_picture.php', array('ws_cp_job_picture', 'ws_cp_form_given'));
 
 function record($complete = 0)
@@ -209,6 +210,22 @@ function test_change_form_complete_sends_once()
 	pg_assert_same(array(), array_values(array_filter($already['log'], function ($line) {
 		return (strpos($line, 'sent') === 0) || ($line === 'taken');
 	})), 'a record complete already sends nothing');
+}
+
+// The Site keeper puts a record it made on the site: the same status, revision
+// and languages, and nothing that writes to people.
+function test_change_form_complete_sends_nothing_for_the_keepers_own_record()
+{
+	$got = workspace_change_form_complete_test_run('
+		$site["keeper"] = true;
+		$out["written"] = write(array("complete" => true, "answers" => array("City" => "Ankara")));');
+
+	if ($got === null) {
+		return pg_assert_true(true, 'no second PHP here');
+	}
+
+	pg_assert_true($got['written']['ok'] ?? $got, 'completed');
+	pg_assert_same(array('taken', 'answer', 'address name', 'forms complete 1', 'revision workspace', 'status 0 1', 'translated', 'log'), $got['log'], 'no e-mail, no campaign');
 }
 
 function test_change_form_complete_sends_to_the_account_that_stays()
@@ -479,6 +496,12 @@ function test_change_form_complete_leaves_a_statement_to_the_person()
 		$out["screen"] = pg_submitted_form_complete(array("id" => 4, "page_id" => 6, "complete" => 0), 3, "edit", array("given" => array("2" => "Ankara")));
 		$out["proposed"] = ws_change_form_complete_refusal($ours, $values);
 		$out["other"] = ws_change_form_complete_refusal($ours, array("complete" => true));
+		$site["cover"] = 1;
+		$out["file"] = ws_change_form_complete_refusal($ours, $values);
+		$out["file_flow"] = ws_change_form_complete_refusal(array("complete" => 0) + record(), $values);
+		unset($site["cover"]);
+		$out["card"] = ws_change_form_complete_warning("update", $ours, $values);
+		$out["flow_card"] = ws_change_form_complete_warning("update", record(), $values);
 		$site["answers"]["6"] = "Yes";
 		$out["ticked"] = ws_change_form_left($ours, $values);
 		unset($site["answers"]["6"]);
@@ -494,6 +517,9 @@ function test_change_form_complete_leaves_a_statement_to_the_person()
 	pg_assert_same('I wrote this is required.', $got['screen'], 'and Convert Complete');
 	pg_assert_same('', $got['proposed'], 'an assistant is not');
 	pg_assert_same('City is required.', $got['other'], 'another required field still stops it');
+	pg_assert_same(array('Cover is required. Give one of the site\'s files by its id: files: {"Cover": {"id": FILE_ID}}.', 'Cover is required.'), array($got['file'], $got['file_flow']));
+	pg_assert_contains('This required box stays empty, as nobody ticks it for another person: I wrote this', $got['card'], 'the waiting card names it');
+	pg_assert_same(false, strpos($got['flow_card'], 'stays empty'), 'a flow\'s does not: it is asked for the box');
 	pg_assert_same(array(), $got['ticked'], 'the person ticked it: nothing is left to say');
 	pg_assert_same(array(true, array('6' => 'I wrote this')), array($got['written']['ok'], $got['written']['left']));
 	pg_assert_same(1, count(array_keys($got['log'], 'answer')), 'the box is not written, only the city');
@@ -514,7 +540,7 @@ function test_change_form_complete_doors()
 	$changes = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/changes.php');
 	$check = substr($changes, strpos($changes, "\n        case 'form':"), 3500);
 	pg_assert_true(strpos($check, 'ws_change_form_complete_refusal(') !== false, 'asked when it is proposed and when it is applied');
-	pg_assert_true(strpos($changes, 'ws_change_form_complete_warning(') !== false, 'the card says it');
+	pg_assert_contains('ws_change_form_complete_warning(', pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/change_card_warning.php'), 'the card says it');
 }
 
 // The two templates whose contributors make it, read from their own forms.

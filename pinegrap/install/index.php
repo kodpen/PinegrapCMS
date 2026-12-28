@@ -515,6 +515,34 @@ if ($url_path != '/') {
 
 }
 
+// The command line has no address to read the path from ("./", or the file's folder). A step
+// that draws a page writes the path into it, so the update takes the site's own, which init.php
+// keeps in the database for its jobs.
+if (($automated_upgrade_via == 'cli') && (defined('DB_HOST')) && (DB_HOST != '')) {
+
+	db::$con = @mysqli_connect(DB_HOST, DB_USERNAME, DB_PASSWORD, DB_DATABASE);
+
+	if (db::$con) {
+
+		$path_result = db_q("SELECT path FROM config LIMIT 1");
+
+		$path_row = $path_result ? mysqli_fetch_assoc($path_result) : null;
+
+		if ((isset($path_row['path'])) && (mb_substr($path_row['path'], 0, 1) == '/')) {
+
+			$url_path = $path_row['path'];
+
+		}
+
+		mysqli_close(db::$con);
+
+	}
+
+	// The upgrade opens its own connection further down.
+	db::$con = null;
+
+}
+
 define('PATH', $url_path);
 
 // prepare escaped version of path
@@ -2487,6 +2515,12 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 					// can be put back without the panel (output_install_update_rollback()).
 					$upgrade_rollback_offers = pg_hosted() ? array() : pg_update_rollback_offers(pg_update_backup_list(), $database_version, pg_code_version());
 
+					// Version 2026.4.2 removes the old dashboard's note, and the panel that showed it
+					// is closed by now: while the column is there, the note is shown here.
+					$upgrade_dashboard_note = db_value("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'dashboard' AND column_name = 'notes_widget_data'")
+						? pg_install_dashboard_note(db_value("SELECT notes_widget_data FROM dashboard LIMIT 1"))
+						: '';
+
 					$output_upgrade = pg_install_ui_upgrade(array(
 						'from' => $database_version,
 						'to' => $software_version,
@@ -2497,6 +2531,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 						'backup' => ($upgrade_preflight['backup_available'] == true),
 						'touches' => $upgrade_touches_database,
 						'changes' => $output_upgrade_changelog_rows,
+						'note' => $upgrade_dashboard_note,
 						'rollback' => pg_install_ui_rollback($upgrade_rollback_offers),
 						'radios' => $liveform->output_field(array(
 							'type' => 'radio',

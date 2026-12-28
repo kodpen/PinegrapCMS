@@ -177,13 +177,14 @@ function ws_events_catalog()
             );
         }
 
-        // A renewal is about its order; a failure or a cancellation about
-        // the customer's contact (ws_events_record_of()).
+        // A renewal is about its order; a failure, a cancellation or a skip
+        // about the customer's contact (ws_events_record_of()).
         if (function_exists('pg_subscriptions_ready') && pg_subscriptions_ready()) {
             $catalog += array(
                 'subscription.renewed'   => array('label' => lang('A subscription is renewed'), 'when' => lang('When a subscription is renewed'), 'record' => 'order', 'right' => 'ecommerce', 'filter' => ''),
                 'subscription.failed'    => array('label' => lang('A subscription renewal fails'), 'when' => lang('When a subscription renewal fails'), 'record' => 'contact', 'right' => 'ecommerce', 'filter' => ''),
                 'subscription.cancelled' => array('label' => lang('A subscription is cancelled'), 'when' => lang('When a subscription is cancelled'), 'record' => 'contact', 'right' => 'ecommerce', 'filter' => ''),
+                'subscription.skipped'   => array('label' => lang('A delivery of a subscription is skipped'), 'when' => lang('When a delivery of a subscription is skipped'), 'record' => 'contact', 'right' => 'ecommerce', 'filter' => ''),
             );
         }
 
@@ -1734,6 +1735,7 @@ function ws_events_fill_values($viewer, $event, $payload)
         '{{form_fields}}'   => '',
         '{{customer}}'      => '',
         '{{amount}}'        => '',
+        '{{amount_due}}'    => '',
         '{{record_status}}' => '',
         '{{actor}}'         => '',
         '{{message}}'       => '',
@@ -1775,14 +1777,15 @@ function ws_events_fill_values($viewer, $event, $payload)
 
     switch ($type) {
         case 'order':
-            $order = db_item("SELECT total, status, billing_first_name, billing_last_name, billing_company, billing_email_address, billing_country"
-                . (pg_order_charged_ready() ? ", charged_currency" : "") . " FROM orders WHERE id = '" . $id . "'");
+            $order = db_item("SELECT * FROM orders WHERE id = '" . $id . "'");
 
             if (is_array($order)) {
                 $statuses = ws_events_order_statuses();
                 $status = (($event === 'order.status_changed') && ((string) ($payload['status'] ?? '') !== '')) ? (string) $payload['status'] : (string) $order['status'];
                 $values['{{customer}}'] = ws_events_person_name($order['billing_company'], pg_person_name($order['billing_first_name'], $order['billing_last_name'], $order['billing_country']), pg_privacy_shown_address($order['billing_email_address']));
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/cash_on_delivery.php');
                 $values['{{amount}}'] = ws_order_money_out($order, (int) $order['total']);
+                $values['{{amount_due}}'] = ws_order_money_out($order, pg_order_amount_due($order));
                 $values['{{record_status}}'] = (string) ($statuses[$status] ?? $status);
             }
 

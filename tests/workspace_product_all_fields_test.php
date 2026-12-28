@@ -191,3 +191,13 @@ function test_workspace_product_a_code_is_never_cut()
 		pg_assert_true(strpos(ws_change_value_refusal($fields[$name], str_repeat('1', $longest + 1), $name), (string) $longest) !== false, 'the sentence names the limit');
 	}
 }
+
+// A code cut at its column is another product's code, or half of one.
+function test_workspace_product_a_sku_is_never_cut()
+{
+	$name = pg_test_ws_change_types()['product']['fields']['name'];
+
+	pg_assert_same(str_repeat('A', 100), ws_change_value($name, str_repeat('A', 100)), 'at its limit');
+	pg_assert_same(null, ws_change_value($name, str_repeat('A', 101)), 'past it');
+	pg_assert_contains('100', ws_change_value_refusal($name, str_repeat('A', 101), 'name'), 'the sentence names the limit');
+}

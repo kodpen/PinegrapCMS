@@ -102,8 +102,14 @@
         return days;
     }
 
-    function localToday() {
+    // The reader's day as the server counts it (their own time zone, else the
+    // site's), so "Today" here is the list's; the browser's without it.
+    function localToday(h) {
         var now = new Date();
+
+        if (h && h.today && h.today()) {
+            return h.today();
+        }
 
         return isoDay(new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())));
     }
@@ -1084,7 +1090,7 @@
         var h = ctx.h;
         var input = own || ctx.drawer.fields[key];
         var remind = own ? null : ctx.drawer.fields.remind;
-        var today = localToday();
+        var today = localToday(h);
         var focus = input.value || today;
         var view = focus.split('-').map(Number);
         var sheet = h.el('div', 'ws-tr-month');
@@ -1516,6 +1522,26 @@
         return repeat ? repeat.words() : '';
     }
 
+    // The quiet line under the chips of a repeating task: the next copy is
+    // made from this one, so a change of its people or description goes on to
+    // it. Null where no copy is made from this task, and for a reader.
+    function nextTakes(ctx) {
+        var h = ctx.h;
+        var repeat = ctx.drawer.fields.repeat;
+        var said = repeat ? repeat.takes() : '';
+
+        if (!said) {
+            return null;
+        }
+
+        var line = h.el('div', 'd-flex align-items-baseline gap-2 pt-2 pg-text-meta fg-secondary');
+
+        line.appendChild(h.icon('bi-arrow-repeat'));
+        line.appendChild(h.el('span', '', said));
+
+        return line;
+    }
+
     // The people's faces, then their first names.
     function peopleValue(ctx) {
         var h = ctx.h;
@@ -1562,7 +1588,7 @@
             case 'people':
                 return valueChip(ctx, key, '', peopleValue(ctx), opts('people'));
             case 'due':
-                return valueChip(ctx, key, 'bi-calendar3', task.due_label, opts('due', { tone: dueTone(task, localToday()) }));
+                return valueChip(ctx, key, 'bi-calendar3', task.due_label, opts('due', { tone: dueTone(task, localToday(ctx.h)) }));
             case 'due-add':
                 return valueChip(ctx, 'due', 'bi-calendar3', t('tr_due_add'), opts('due', { tone: 'add' }));
             case 'priority':
@@ -1631,6 +1657,12 @@
             gone.appendChild(ctx.h.icon('bi-bell-slash'));
             gone.appendChild(ctx.h.el('span', '', ctx.h.t('remind_removed_with_due')));
             wrap.appendChild(gone);
+        }
+
+        var takes = nextTakes(ctx);
+
+        if (takes) {
+            wrap.appendChild(takes);
         }
 
         return wrap;
@@ -3068,7 +3100,7 @@
             case 'people-add':
                 return valueChip(ctx, 'people', 'bi-person-plus', t('people'), opts('people', { tone: 'add' }));
             case 'due':
-                var today = localToday();
+                var today = localToday(ctx.h);
                 var time = (f.remind && f.remind.time && f.remind.time.value) ? ' ' + clockText(f.remind.time.value) : '';
 
                 return valueChip(ctx, key, 'bi-calendar3', dayText(values.due_date) + time,

@@ -110,6 +110,7 @@ function get_catalog_detail($properties) {
                 address_name,
                 price,
                 selection_type,
+                default_quantity,
                 shippable,
                 inventory,
                 " . pg_stock_web_sql('products') . " AS inventory_quantity,
@@ -197,7 +198,8 @@ function get_catalog_detail($properties) {
         $item['full_description'] = add_edit_button_for_images(str_replace(' ' , '_', $item['type']), $item['id'], $item['full_description'], 'full_description');
     }
 
-    $catalog_page = db_item(
+    // A detail page that no catalog page names has none: every key is empty.
+    $catalog_page = pg_catalog_detail_shop_page(db_item(
         "SELECT
             page.page_id AS id,
             page.page_name AS name,
@@ -205,7 +207,7 @@ function get_catalog_detail($properties) {
         FROM catalog_pages
         LEFT JOIN page ON catalog_pages.page_id = page.page_id
         WHERE catalog_pages.catalog_detail_page_id = '" . e($page_id) . "'
-        LIMIT 1");
+        LIMIT 1"));
 
     // If there is no product group selected for the catalog page,
     // then get top-level product group.
@@ -268,6 +270,7 @@ function get_catalog_detail($properties) {
                 products.image_name,
                 products.price,
                 products.selection_type,
+                products.default_quantity,
                 products.shippable,
                 products.inventory,
                 " . pg_stock_web_sql('products') . " AS inventory_quantity,
@@ -329,6 +332,14 @@ function get_catalog_detail($properties) {
 
         $products[$key] = $product;
 
+    }
+
+    // The number the quantity box starts with, in both layouts: the product's
+    // Default Quantity. What the visitor typed before an error stays.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_catalog.php');
+
+    if ($non_donation_products_exist && !$form->field_in_session('quantity')) {
+        $form->assign_field_value('quantity', pg_catalog_quantity_start($products));
     }
 
     // preorder_label of each product: "Pre-order, ships from <date>", or ''.
@@ -404,6 +415,32 @@ function get_catalog_detail($properties) {
                 $available_products_exist = true;
             }
         }
+    }
+
+    // The amount box of the donations whose amount the visitor types, above
+    // the button that adds to the cart; read before the page's messages are
+    // drawn.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_donation_box.php');
+    $amount_box = '';
+    $amount_asked = false;
+    $amount_products = array();
+
+    foreach ($products as $key => $product) {
+        $asked = pg_product_donation_asked($product);
+        $products[$key]['amount_asked'] = $asked;
+        $amount_products[$product['id']] = array('name' => pg_product_store_name($product['short_description'], $product['name']), 'asked' => $asked);
+        $amount_asked = $amount_asked || ($asked && (($product['inventory'] == 0) || ($product['inventory_quantity'] > 0) || ($product['backorder'] == 1)));
+    }
+
+    $amount_for = pg_product_donation_box_for($amount_products);
+
+    if ($amount_asked && $available_products_exist) {
+        $amount_box = pg_product_donation_box_html(array(
+            'id' => 'donation_amount_' . $page_id,
+            'for' => $amount_for,
+            'symbol' => VISITOR_CURRENCY_SYMBOL,
+            'code' => VISITOR_CURRENCY_CODE_FOR_OUTPUT,
+        ) + pg_product_donation_typed($_SESSION['software']['liveforms']['catalog_detail'][0] ?? null, array_column($products, 'id')));
     }
 
     // If there are details or if attributes are enabled,
@@ -609,15 +646,9 @@ function get_catalog_detail($properties) {
                                 continue;
                             }
 
-                            // If there is a sort order for this attribute, then set it.
-                            if ($product_group_attributes[$attribute['id']]) {
-                                $sort_order = $product_group_attributes[$attribute['id']]['sort_order'];
-
-                            // Otherwise just set the sort order to a really high number
-                            // so attributes appears at the bottom.
-                            } else {
-                                $sort_order = 9999999;
-                            }
+                            // Its place and default option in the group's list. One the
+                            // group does not list comes last, with nothing picked.
+                            $group_attribute = pg_catalog_group_attribute($product_group_attributes, $attribute['id']);
 
                             // Get all the options for this attribute, so we can include them in array.
                             $options = db_items(
@@ -690,11 +721,11 @@ function get_catalog_detail($properties) {
                             // We use array_values() below so that options is treated
                             // as an array instead of an object in js.
                             $attribute = array(
-                                'sort_order' => $sort_order,
+                                'sort_order' => $group_attribute['sort_order'],
                                 'id' => $attribute['id'],
                                 'label' => pg_product_attribute_title($attribute['label'], $attribute['name']),
                                 'enabled' => true,
-                                'default_option_id' => $product_group_attributes[$attribute['id']]['default_option_id'],
+                                'default_option_id' => $group_attribute['default_option_id'],
                                 'unselected' => $unselected,
                                 'options' => array_values($options));
 
@@ -797,7 +828,7 @@ function get_catalog_detail($properties) {
                     $product_skus = array();
 
                     foreach ($products as $product) {
-                        $product_label = h(pg_product_store_name($product['short_description'], $product['name'])) . ' (' . pg_product_price_output($product['id'], $product['price'], $product['discounted'], $product['discounted_price'], $output_product_list ? 'html' : 'plain_text') . ')';
+                        $product_label = h(pg_product_store_name($product['short_description'], $product['name'])) . ($product['amount_asked'] ? '' : ' (' . pg_product_price_output($product['id'], $product['price'], $product['discounted'], $product['discounted_price'], $output_product_list ? 'html' : 'plain_text') . ')');
 
                         // if inventory is enabled for the product,
                         // and the product is out of stock,
@@ -877,6 +908,7 @@ function get_catalog_detail($properties) {
                 
             $output_recipient_rows = '';
             $output_quantity_row = '';
+            $output_amount_row = '';
             $output_add_button = '';
             
             // if there are available products, then prepare recipient rows, quantity row, and add button
@@ -898,6 +930,14 @@ function get_catalog_detail($properties) {
                 }
 
                 $output_quantity_row = '';
+
+                if ($amount_box !== '') {
+                    $output_amount_row =
+                        '<tr id="amount_row">
+                            <td><strong><label for="donation_amount_' . $page_id . '">' . h(pg_sw_amount_label($amount_for)) . ':</label></strong></td>
+                            <td class="mobile_left">' . VISITOR_CURRENCY_SYMBOL . ' ' . $form->output_field(array('type'=>'text', 'inputmode'=>'decimal', 'autocomplete'=>'off', 'name'=>'donation_amount', 'id'=>'donation_amount_' . $page_id, 'size'=>'8', 'class'=>'software_input_text', 'style'=>'display: inline-block; width: auto; text-align: right')) . ' ' . h(VISITOR_CURRENCY_CODE_FOR_OUTPUT) . '</td>
+                        </tr>';
+                }
                 
                 // if non donation products exist, then output quantity row
                 if ($non_donation_products_exist == true) {
@@ -962,6 +1002,7 @@ function get_catalog_detail($properties) {
                         ' . $output_product_row . '
                         ' . $output_recipient_rows . '
                         ' . $output_quantity_row . '
+                        ' . $output_amount_row . '
                     </table>
                     ' . $output_button_container_start . $output_add_button . $output_back_button . $output_button_container_end . '
                 ' . $output_form_end;
@@ -1186,15 +1227,9 @@ function get_catalog_detail($properties) {
                                 continue;
                             }
 
-                            // If there is a sort order for this attribute, then set it.
-                            if ($product_group_attributes[$attribute['id']]) {
-                                $sort_order = $product_group_attributes[$attribute['id']]['sort_order'];
-
-                            // Otherwise just set the sort order to a really high number
-                            // so attributes appears at the bottom.
-                            } else {
-                                $sort_order = 9999999;
-                            }
+                            // Its place and default option in the group's list. One the
+                            // group does not list comes last, with nothing picked.
+                            $group_attribute = pg_catalog_group_attribute($product_group_attributes, $attribute['id']);
 
                             // Get all the options for this attribute, so we can include them in array.
                             $options = db_items(
@@ -1267,11 +1302,11 @@ function get_catalog_detail($properties) {
                             // We use array_values() below so that options is treated
                             // as an array instead of an object in js.
                             $attribute = array(
-                                'sort_order' => $sort_order,
+                                'sort_order' => $group_attribute['sort_order'],
                                 'id' => $attribute['id'],
                                 'label' => pg_product_attribute_title($attribute['label'], $attribute['name']),
                                 'enabled' => true,
-                                'default_option_id' => $product_group_attributes[$attribute['id']]['default_option_id'],
+                                'default_option_id' => $group_attribute['default_option_id'],
                                 'unselected' => $unselected,
                                 'options' => array_values($options));
 
@@ -1352,7 +1387,7 @@ function get_catalog_detail($properties) {
 
                     foreach ($products as $product) {
 
-                        $product['description'] = h(pg_product_store_name($product['short_description'], $product['name'])) . ' (' . pg_product_price_output($product['id'], $product['price'], $product['discounted'], $product['discounted_price'], $format) . ')';
+                        $product['description'] = h(pg_product_store_name($product['short_description'], $product['name'])) . ($product['amount_asked'] ? '' : ' (' . pg_product_price_output($product['id'], $product['price'], $product['discounted'], $product['discounted_price'], $format) . ')');
 
                         // if inventory is enabled for the product,
                         // and the product is out of stock,
@@ -1635,6 +1670,11 @@ function get_catalog_detail($properties) {
 
         $content = $form->prepare($content);
 
+        // The amount box, whatever the site's own layout file is.
+        if (($amount_box !== '') && preg_match('~<form\b[^>]*/catalog_detail\.php"~', $content, $found, PREG_OFFSET_CAPTURE)) {
+            $content = pg_product_donation_place($content, $amount_box, '/<(?:button|input)\b[^>]*\stype=["\']?submit\b/i', $found[0][1]);
+        }
+
         $form->remove();
 
         if ($item_picture_texts) {
@@ -1644,6 +1684,11 @@ function get_catalog_detail($properties) {
         if (pg_product_attribute_role_ids(PG_ATTRIBUTE_ROLE_VIEW)) {
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_view_shop.php');
             $content = pg_product_view_page($content, array_column($products, 'id'), $item_is_product ? $item['id'] : 0, PATH, PG_PRODUCT_VIEW_CLASSIC);
+        }
+
+        // Without a catalog page the layout's search box has nothing to search.
+        if (!$catalog_page['id']) {
+            $content = pg_catalog_detail_without_search($content);
         }
 
         return

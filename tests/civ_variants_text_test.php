@@ -371,6 +371,9 @@ function look() {
 		var l = form.querySelector('label[for="' + o.id + '"]');
 		seen.options[o.value] = [o.disabled, (l || o).textContent, l ? l.title : null, l ? l.className : null, (l && l.style.textDecoration) || ''];
 	});
+	// Which of the parts for one state of a product stand on the page.
+	seen.flags = {};
+	form.querySelectorAll('[data-pg-variant-flag]').forEach(function (el) { seen.flags[el.getAttribute('data-pg-variant-flag')] = !el.hidden; });
 	seen.chosen = form.querySelectorAll('[data-pg-civ-attr-chosen]').map(function (el) { return el.textContent; });
 	seen.said = status.length ? status[0].textContent : null;
 	var notice = form.querySelector('.pg-civ-picker-notice');
@@ -926,4 +929,30 @@ function test_civ_variants_newest_answer_counts()
 
 	$r = civ_variants_text_test_run(array(civ_variants_text_test_reply(1), null));
 	pg_assert_false($r['disabled'], 'no answer: the server checks the stock');
+}
+
+// A variant whose amount the visitor types shows the amount box in place of
+// the quantity box and no price, after the refresh from the API too.
+function test_civ_variants_amount_box()
+{
+	$priced = array('amount_asked' => '0');
+	$open = array('amount_asked' => '1', 'price_formatted' => '', 'price_range' => '', 'price_block_html' => '', 'price_text' => '');
+	$flag = function ($name) {
+		return array('tag' => 'div', 'attrs' => array('data-pg-variant-flag' => $name), 'kids' => array());
+	};
+	$run = civ_variants_text_test_run(array(civ_variants_text_test_reply(1), civ_variants_text_test_reply(2), civ_variants_text_test_reply(1)), array(
+		'variants' => array(1 => $priced, 2 => $open),
+		'more'     => array($flag('amount_asked'), $flag('quantity_asked')),
+		'picks'    => array('72', '71'),
+	));
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_false(isset($run['error']), $run['error'] ?? '');
+	pg_assert_same(array('amount_asked' => true, 'quantity_asked' => false), $run['steps'][0]['pick']['flags'], 'an amount');
+	pg_assert_same(array('amount_asked' => true, 'quantity_asked' => false), $run['steps'][0]['refresh']['flags'], 'still after the refresh');
+	pg_assert_same(array('html:'), array_values(array_unique(array_merge($run['steps'][0]['pick']['text:price_formatted'], $run['steps'][0]['refresh']['text:price_formatted']))), 'no price');
+	pg_assert_same(array('amount_asked' => false, 'quantity_asked' => true), $run['steps'][1]['pick']['flags'], 'and back');
 }

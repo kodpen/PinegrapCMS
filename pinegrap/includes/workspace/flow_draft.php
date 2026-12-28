@@ -1495,7 +1495,7 @@ function ws_flow_ai_catalogue_hints($catalogue, $subjects)
         'agent'    => 'asks an agent of the registry (agent_id) in the channel channel_id where it is allowed, writing @handle and the prompt there, and waits for its answer (answer, message_id); the agent acts within its own tier there; closes_in is the hours it waits before leaving on failed',
         'assist'   => 'hands an assistant a job over the site\'s records: it reads them and proposes changes that a person decides on a work card in the channel channel_id; instruction (values allowed) says what to do; by its areas it can also find a free photo or draw a picture or a design and put it on a post, a product or a page, write a document, propose a page\'s design, a live page, a task, a scheduled action or one change for many records; it makes no video; it leaves on changed, nothing, question, partial, rejected or failed and gives summary, report, items (a list a For each box goes through), titles and counts',
         'web'      => 'starts the flow when another system (a form service, a shop, an automation tool) posts to the flow\'s own web address; fields lists the body fields it reads, each {"key":"order_no","type":"text"} or type number, then read as {{trigger.KEY}}',
-        'record_get' => 'reads one record (record: order, product, contact, booking, task, form, a submitted form, cart_quote or erp_invoice) named by its id or one value such as {{trigger.record_id}}, with the owner\'s rights; it gives found (1, or 0 when the record is not there or out of reach) and the record\'s fields, such as email, status or total; with record form, page_id is the page of the form and each answer is then a value form_answer_FIELD_ID (for one that points at a record, a product or a page its code or id, with the title in form_answer_FIELD_ID_title), which a row_add writes into a column of its type; that row keeps the link to the submission, so its table needs a record link column',
+        'record_get' => 'reads one record (record: order, product, contact, booking, task, form, a submitted form, cart_quote or erp_invoice) named by its id or one value such as {{trigger.record_id}}, with the owner\'s rights; it gives found (1, or 0 when the record is not there or out of reach) and the record\'s fields, such as email, status or total, and an order\'s amount_due, what its buyer still has to pay (0 once paid): ask for a payment by it, never by total; {{amount_due}} in a text writes it with its currency for the order that started the flow; with record form, page_id is the page of the form and each answer is then a value form_answer_FIELD_ID (for one that points at a record, a product or a page its code or id, with the title in form_answer_FIELD_ID_title), which a row_add writes into a column of its type; that row keeps the link to the submission, so its table needs a record link column',
         'records_find' => 'finds the records of one kind (record, as record_get\'s) that meet its conditions, of those the owner may read, for a daily or weekly round over the site: where is a JSON list of up to 10 conditions, each {"column":"FIELD","op":"eq","value":"1"} with the ops of rows_get, joined by match all or any, none for every record; its fields are those record_get gives (money in units such as 12.5), each date field also as FIELD_age, whole days since it in the site\'s time zone (0 today, below 0 ahead; more than two days old is gt 2), low_stock (1 running low) on a product and overdue (1) on an erp_invoice; page_id, with record form, is the page of the one form; dir desc puts the newest first, asc the oldest; limit (1-50) is how many the list holds; sum is a money field to sum; it gives count (every record that met them), more (1 when there are more than count says), list, which a For each box goes through (list {{node.ID.list}}, fields such as record_id, email or total), sum, a text with one sum per currency, and sums, a list of currency and amount',
         'contact_group' => 'adds a contact to the contact group group_id (way add) or takes it out (way remove); only a group filled by hand; contact is the contact\'s id or one value such as {{trigger.contact_id}}, empty for the contact of the run\'s record; adding never changes the contact\'s marketing consent; it gives contact_id and changed (1, or 0 when the contact was already as asked)',
     );
@@ -2579,8 +2579,11 @@ function ws_flow_ai_propose($row, &$state, $args)
         return array('error' => 'A flow cannot be drafted for this request.');
     }
 
-    if (count((array) ($state['proposals']['flows'] ?? array())) >= WS_FLOW_AI_PER_ANSWER) {
-        return array('error' => 'At most ' . WS_FLOW_AI_PER_ANSWER . ' flows are drafted for one request. Answer with those.');
+    $drafts = array_values((array) ($state['proposals']['flows'] ?? array()));
+    $most = 'At most ' . WS_FLOW_AI_PER_ANSWER . ' flows are drafted for one request. Answer with those.';
+
+    if ((count($drafts) >= WS_FLOW_AI_PER_ANSWER) && (ws_flow_draft_again($drafts, $args['name'] ?? '', (int) ($args['flow_id'] ?? 0)) === null)) {
+        return array('error' => $most);
     }
 
     // An amount against the currency the person named it in.
@@ -2594,6 +2597,16 @@ function ws_flow_ai_propose($row, &$state, $args)
     }
 
     $args = $sums['args'];
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/draft_start_condition.php');
+    // Asked once: a model that then says what it leaves out is heard.
+    $unchecked = (((int) ($args['flow_id'] ?? 0) === 0) && empty($state['flow_start_asked'])) ? ws_draft_start_unchecked((string) ($state['request'] ?? ''), $args['boxes'] ?? null) : '';
+
+    if ($unchecked !== '') {
+        $state['flow_start_asked'] = 1;
+
+        return array('error' => $unchecked);
+    }
+
     // Where a new flow lives: the request's channel, or its task's.
     $here = ws_ai_request_channel_id($row, $asker);
     $catalogue = ws_flow_ai_catalogue();
@@ -2697,7 +2710,18 @@ function ws_flow_ai_propose($row, &$state, $args)
         $kept['snapshot']['converted'] = $converted;
     }
 
-    $state['proposals']['flows'][] = $kept;
+    // First of its notes: the person's sum, where an amount misses it.
+    $kept['snapshot']['notes'] = array_merge($sums['doubts'], $kept['snapshot']['notes']);
+
+    // A flow drafted again in the same answer takes the earlier one's place.
+    $again = ws_flow_draft_again($drafts, $kept['snapshot']['data']['name'] ?? '', ($flow !== null) ? (int) $flow['id'] : 0, ($patch !== null) ? (array) $patch['touched'] : null);
+
+    if (($again === null) && (count($drafts) >= WS_FLOW_AI_PER_ANSWER)) {
+        return array('error' => $most);
+    }
+
+    $drafts[($again === null) ? count($drafts) : $again] = $kept;
+    $state['proposals']['flows'] = $drafts;
     $outline = ws_flow_draft_outline($asker, ws_flow_graph_normalize($kept['snapshot']['data']['graph']), ($patch !== null) ? $patch['ops'] : null);
     $drawn = ws_flow_graph_normalize($kept['snapshot']['data']['graph']);
     $posts = array_merge(ws_flow_empty_notes($asker, $drawn), ws_step_post_box_draft_notes($drawn, ($patch !== null) ? $patch['touched'] : null));
@@ -2711,10 +2735,51 @@ function ws_flow_ai_propose($row, &$state, $args)
         'ok'       => true,
         'drafted'  => $said,
         'problems' => $problems,
-        'note'     => 'Drafted. It waits on a card under your answer; the person who asked presses Open as a flow on that card and publishes it on the canvas. Never send them to the Flows screen: the draft is not listed there until it is opened. Say that you drafted it, never that it is set up or running.' . $sums['told']
+        'note'     => 'Drafted. It waits on a card under your answer; the person who asked presses the button on that card and publishes it on the canvas. Never send them to the Flows screen: the draft is not listed there until it is opened. Say that you drafted it, never that it is set up or running.' . ws_draft_button_told() . $sums['told']
+            . (($again === null) ? '' : ' It takes the place of the one you drafted before in this answer: that one is gone, the person never sees it, and your answer does not speak of it. Another flow beside this one needs a name of its own.')
             // Whether a post goes live unread is not the model's to decide.
             . (empty($posts) ? '' : ' Say this too, in your own words: ' . implode(' ', $posts)),
     );
+}
+
+/**
+ * The draft of the same answer a flow is drafted again for: a new flow of the
+ * same name, or changes to the same flow that touch every box the earlier
+ * ones did, so that no part of an earlier draft is lost. Pure.
+ *
+ * @param array[]       $drafts  the flow drafts of the answer
+ * @param mixed         $name    of a new flow
+ * @param int           $flow_id the flow that is changed, 0 for a new one
+ * @param string[]|null $touched the boxes the changes touch, null when not
+ *                               known yet: any draft for that flow is meant
+ * @return int|null its place in the list
+ */
+function ws_flow_draft_again($drafts, $name, $flow_id, $touched = null)
+{
+    $named = function ($text) {
+        return is_scalar($text) ? mb_strtolower(trim((string) preg_replace('/\s+/u', ' ', (string) $text))) : '';
+    };
+
+    foreach ($drafts as $at => $draft) {
+        $snapshot = (array) ($draft['snapshot'] ?? array());
+        $of = (int) ($snapshot['base']['flow_id'] ?? 0);
+
+        if ($of !== (int) $flow_id) {
+            continue;
+        }
+
+        if ($of > 0) {
+            $before = (array) ($snapshot['touched'] ?? array());
+
+            if (($touched === null) || ($before && !array_diff($before, $touched))) {
+                return $at;
+            }
+        } elseif (($named($name) !== '') && ($named($name) === $named($snapshot['data']['name'] ?? ''))) {
+            return $at;
+        }
+    }
+
+    return null;
 }
 
 /**

@@ -2652,7 +2652,9 @@ function waf_rules()
         // - id: the end of the command, an option or an account ("; id 99812"
         //   is an order number);
         // - rm, cp: anything but a number ("; cp 28013 madrid", "; rm 204").
-        array('id' => 'rce-shell',    'cat' => 'rce', 'score' => 10,
+        // - the semicolon that ends an HTML entity is no separator
+        //   (waf_entity_copies()).
+        array('id' => 'rce-shell',    'cat' => 'rce', 'score' => 10, 'entities' => true,
               're'  => '/(?:&&|\$\(|`|%0[aA])\s*(?:ls|id|pwd|whoami|uname|wget|curl|nc|netcat|bash|sh|python|perl|ruby|chmod|chown|rm|mv|cp|nslookup|dig)[\d.]*(?:\s|$|[;|&`)])'
                      . '|(?:;|\|)\s*(?:'
                      . '(?:ls|pwd|whoami|uname|wget|nc|netcat|sh|chmod|chown|mv|nslookup)(?:\s|$|[;|&`)])'
@@ -2990,8 +2992,9 @@ function waf_read_past($rule_id, $value, $encoded, &$left = WAF_MAX_MENTIONS)
 /**
  * The addresses another service posts a person's words to as a form, each
  * with the file and the function that say whether the post carries that
- * service's signature. A webhook that sends JSON is not here: its raw body
- * is no form field, so the scan never sees it.
+ * service's proof: its signature, or the key of the flow it starts. A
+ * webhook that sends JSON is not here: its raw body is no form field, so the
+ * scan never sees it.
  *
  * @return array script name => array(file under the software directory, function)
  */
@@ -2999,6 +3002,7 @@ function waf_signed_form_scripts()
 {
     return array(
         'sms_webhook.php' => array('includes/fn/sms_inbox.php', 'pg_sms_webhook_signed'),
+        'flow_start.php'  => array('includes/workspace/flow_web_keyed.php', 'ws_flow_web_form_keyed'),
     );
 }
 
@@ -3008,7 +3012,7 @@ function waf_signed_form_scripts()
  * the service's customer wrote, and a refusal counted against the service's
  * own address and banned it.
  *
- * Only a signature that verifies opens this; the script's name, the sender's
+ * Only a proof that verifies opens this; the script's name, the sender's
  * address or the presence of a header does not. The query string, the
  * cookies and the headers are scanned all the same: the signature says
  * nothing about them. Asked at the init stage alone, where functions.php is
@@ -3291,12 +3295,63 @@ function waf_scan_request()
 }
 
 /**
+ * The forms of a value a rule with the key 'entities' reads. A rich text
+ * editor writes an ampersand as &amp; and may write a letter as an entity;
+ * the semicolon that ends it is no character of the text.
+ *
+ * A value holding a well-formed entity is replaced by two copies, each entity
+ * decoded once:
+ * - every entity stands as its character;
+ * - only a separator does (an ampersand, a semicolon, a bar, a backtick, a
+ *   dollar sign); any other entity keeps its ampersand and name and loses the
+ *   closing semicolon alone, so whatever else the value holds is read as it
+ *   was sent.
+ *
+ * An entity for a line feed, one that is not well formed and one that names
+ * no character keep their semicolon in both.
+ *
+ * @param array $values
+ * @return array
+ */
+function waf_entity_copies(array $values)
+{
+    $copies = array();
+
+    foreach ($values as $value) {
+        if (strpos($value, '&') === false) {
+            $copies[] = $value;
+            continue;
+        }
+
+        foreach (array(true, false) as $every) {
+            $copy = @preg_replace_callback('/&(?:#[xX][0-9a-fA-F]{1,6}|#[0-9]{1,7}|[a-zA-Z][a-zA-Z0-9]{1,31});/', function ($match) use ($every) {
+                $character = html_entity_decode($match[0], ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+                if (($character === $match[0]) || (strpbrk($character, "\r\n") !== false)) {
+                    return $match[0];
+                }
+
+                if ($every || (strpbrk($character, '&;|`$') !== false)) {
+                    return $character;
+                }
+
+                return substr($match[0], 0, -1) . "\x01";
+            }, $value);
+
+            $copies[] = is_string($copy) ? $copy : $value;
+        }
+    }
+
+    return array_values(array_unique($copies));
+}
+
+/**
  * Run the rule set over one value and add its hits to $result.
  *
  * $name is the target as waf_collect_targets() names it (BODY:message,
  * ARGS:q, REQUEST_URI); its prefix decides which scoped rules apply. A rule's
  * 'unless' pattern, when it matches the whole value, lets that rule pass the
- * value by. In a form field a rule reads past the honest mentions of
+ * value by; its 'entities' key has it read waf_entity_copies() of the value. In a form field a rule reads past the honest mentions of
  * waf_honest_mentions(), but only while nothing else in the value is refused
  * or suspected: beside another sign each mention counts in full.
  *
@@ -3339,7 +3394,14 @@ function waf_scan_value($name, $value, array &$result)
             continue;
         }
 
-        foreach ($variants as $variant) {
+        if (!empty($rule['entities'])) {
+            $entity_variants = isset($entity_variants) ? $entity_variants : waf_entity_copies($variants);
+            $read_variants = $entity_variants;
+        } else {
+            $read_variants = $variants;
+        }
+
+        foreach ($read_variants as $variant) {
             if (isset($rule['unless']) && (@preg_match($rule['unless'], $variant) === 1)) {
                 continue;
             }
@@ -3356,7 +3418,7 @@ function waf_scan_value($name, $value, array &$result)
 
             // Every form of the value has to read as honest, not only the
             // one that matched first.
-            foreach ($honest ? $variants : array() as $read) {
+            foreach ($honest ? $read_variants : array() as $read) {
                 $left = $form_text ? waf_read_past($rule['id'], $read, $decoded !== $value, $result['mentions_left']) : $read;
 
                 if (@preg_match($rule['re'], $left) !== 0) {
@@ -4374,6 +4436,11 @@ function waf_credential_params($script)
         'confirm_email_address.php' => array('s'),
         'open_paid_form.php'        => array('s'),
         'privacy_request.php'       => array('s'),
+        'privacy_download.php'      => array('s', 'n'),
+        'reorder.php'               => array('s'),
+        'feed.php'                  => array('f'),
+        'queue_kiosk.php'           => array('k'),
+        'queue_lobby.php'           => array('k'),
         'connect.php'               => array('code', 'state'),
         'get_oauth_token.php'       => array('code', 'state'),
         'certificate.php'           => array('code'),
@@ -5401,6 +5468,10 @@ function waf_shield_drain()
         // a live one for the same address and path share a row.
         $event_key = sha1($group['ip'] . '|ip-list-shield|block|iplist|' . $group['path']);
 
+        if (waf_log_repeat($event_key, $group['bucket'], $group['n'], $group['last'], 10, $group['reference'])) {
+            continue;
+        }
+
         @mysqli_query(
             db::$con,
             "INSERT INTO waf_log
@@ -5427,8 +5498,7 @@ function waf_shield_drain()
                  " . (int) $group['last'] . ")
              ON DUPLICATE KEY UPDATE
                 hit_count = hit_count + " . (int) $group['n'] . ",
-                last_seen = GREATEST(last_seen, " . (int) $group['last'] . "),
-                reference = IF('" . waf_escape($group['reference']) . "' = '', reference, '" . waf_escape($group['reference']) . "')"
+                last_seen = GREATEST(last_seen, " . (int) $group['last'] . ")" . waf_log_reference_set($group['reference'])
         );
     }
 }
@@ -5446,8 +5516,10 @@ function waf_sweep()
     // The row cap runs far more often than the rest of the sweep. Time-based
     // retention is the slow, tidy job; the cap is the safety valve, and a
     // safety valve checked once every two hundred requests is not a safety
-    // valve during a flood.
-    if (mt_rand(1, 20) === 1) {
+    // valve during a flood. A cap far above the default is checked less
+    // often: the walk to its cut-off is as long as the cap, and one check
+    // removes more rows than the requests between two can write.
+    if (mt_rand(1, max(20, (int) ((int) waf_setting('waf_log_max_rows', 20000) / 1000))) === 1) {
         waf_enforce_log_cap();
     }
 
@@ -5681,9 +5753,7 @@ function waf_upkeep_queries($now, $days, $cut_off, $expires, $slice)
  * Trim the log back to its configured maximum number of rows.
  *
  * Deliberately does NOT use COUNT(*): on InnoDB that is a full index scan,
- * and this runs on live requests. The primary key is auto-increment, so the
- * distance between MAX(id) and the cap gives a cut-off that is both accurate
- * enough and answerable from the index in constant time.
+ * and this runs on live requests. See waf_log_cap_cut_off().
  *
  * Retention by age cannot do this job on its own. Fourteen days of a quiet
  * site is a few hundred rows; fourteen days containing one determined
@@ -5706,6 +5776,11 @@ function waf_enforce_log_cap()
 /**
  * The newest id over the log's row cap, or 0 when nothing is over it.
  *
+ * The distance between the first and the last id is read from the index in
+ * constant time, and a log whose ids span no more than the cap cannot hold
+ * more rows than it. A wider span proves nothing, as ids have gaps: the row
+ * the cap falls on is then looked up, a walk no longer than the cap.
+ *
  * @return int
  */
 function waf_log_cap_cut_off()
@@ -5716,10 +5791,17 @@ function waf_log_cap_cut_off()
         return 0;
     }
 
-    $result = @mysqli_query(db::$con, "SELECT MAX(id) AS max_id FROM waf_log");
+    $result = @mysqli_query(db::$con, "SELECT MIN(id) AS min_id, MAX(id) AS max_id FROM waf_log");
     $row = $result ? @mysqli_fetch_assoc($result) : null;
 
-    return $row ? max(0, (int) $row['max_id'] - $max_rows) : 0;
+    if (!$row || (((int) $row['max_id'] - (int) $row['min_id']) < $max_rows)) {
+        return 0;
+    }
+
+    $result = @mysqli_query(db::$con, "SELECT id FROM waf_log ORDER BY id DESC LIMIT 1 OFFSET " . $max_rows);
+    $row = $result ? @mysqli_fetch_assoc($result) : null;
+
+    return $row ? (int) $row['id'] : 0;
 }
 
 function waf_escape($value)
@@ -5838,14 +5920,22 @@ function waf_log_event($action, $rule_id, $category, $score, $target, $matched)
     $now = time();
     $window_start = $now - ($now % WAF_LOG_WINDOW);
 
-    // One statement whether this is the first occurrence or the ten
-    // thousandth. On a repeat it touches a single row through the unique key
-    // and the table does not grow at all — which is the entire point: under
-    // a flood the log must stop being a write amplifier.
+    // A repeat updates its one row through the unique key and ends here, so
+    // under a flood the table does not grow at all: the log must not become
+    // a write amplifier.
     //
     // The sample columns are NOT overwritten on repeats. The first occurrence
     // is the useful one to keep, and rewriting five string columns on every
-    // blocked request would put the cost straight back.
+    // blocked request would put the cost straight back. Only the reference
+    // follows a refusal: the newest is the one its reader quotes.
+    $reference = in_array($action, array('block', 'rate'), true) ? waf_reference() : '';
+
+    if (waf_log_repeat($event_key, $window_start, 1, $now, (int) $score, $reference)) {
+        return;
+    }
+
+    // The first occurrence. The same event may have been written by another
+    // request since the line above, hence the duplicate branch.
     @mysqli_query(
         db::$con,
         "INSERT INTO waf_log
@@ -5872,9 +5962,49 @@ function waf_log_event($action, $rule_id, $category, $score, $target, $matched)
              " . $now . ")
          ON DUPLICATE KEY UPDATE
             hit_count = hit_count + 1,
-            last_seen = " . $now . ",
-            score = GREATEST(score, " . (int) $score . ")"
+            last_seen = GREATEST(last_seen, " . $now . "),
+            score = GREATEST(score, " . (int) $score . ")" . waf_log_reference_set($reference)
     );
+}
+
+/**
+ * Count a repeated event on the row it already has.
+ *
+ * Asked before the INSERT, not left to its duplicate branch: InnoDB takes a
+ * new id for every INSERT, the ones that end as an update too, so a flood
+ * of one event would leave a gap in the ids as long as the flood.
+ *
+ * @param string $event_key
+ * @param int    $window_start
+ * @param int    $hits      occurrences to add
+ * @param int    $last_seen
+ * @param int    $score
+ * @param string $reference the newest refusal's reference, '' keeps the row's
+ * @return bool false when the event has no row yet
+ */
+function waf_log_repeat($event_key, $window_start, $hits, $last_seen, $score, $reference)
+{
+    $updated = @mysqli_query(
+        db::$con,
+        "UPDATE waf_log SET
+            hit_count = hit_count + " . (int) $hits . ",
+            last_seen = GREATEST(last_seen, " . (int) $last_seen . "),
+            score = GREATEST(score, " . (int) $score . ")" . waf_log_reference_set($reference) . "
+         WHERE event_key = '" . waf_escape($event_key) . "' AND window_start = " . (int) $window_start
+    );
+
+    return $updated && (mysqli_affected_rows(db::$con) > 0);
+}
+
+/**
+ * The part of an update of a log row that stores a newer reference.
+ *
+ * @param string $reference '' keeps the row's own
+ * @return string
+ */
+function waf_log_reference_set($reference)
+{
+    return ((string) $reference === '') ? '' : ", reference = '" . waf_escape($reference) . "'";
 }
 
 /**
@@ -5906,9 +6036,19 @@ function waf_deny($status, $reference, $always = false)
     // A refused request is no AI fetch.
     waf_ai_fetch_state('cancel');
 
+    // The Site API, the MCP server and a script's call read JSON, not a page.
+    $answer = function_exists('pg_db_guard_answer_kind') ? pg_db_guard_answer_kind(PHP_SAPI, $_SERVER) : 'html';
+    $json = in_array($answer, array('api', 'json'), true);
+    $request_id = ($answer === 'api') ? pg_db_guard_request_id() : '';
+
     if (!headers_sent()) {
         http_response_code($status);
-        header('Content-Type: text/html; charset=utf-8');
+        header('Content-Type: ' . ($json ? 'application/json' : 'text/html') . '; charset=utf-8');
+
+        if ($answer === 'api') {
+            header('X-Request-Id: ' . $request_id);
+        }
+
         header('Cache-Control: no-store, no-cache, must-revalidate');
         waf_send_nosniff();
 
@@ -5933,10 +6073,15 @@ function waf_deny($status, $reference, $always = false)
     $end = ($kind === 'ban') ? waf_ban_end_for(waf_client_ip(), waf_ip_block_expiries(waf_mode() === 'monitor')) : 0;
 
     list($title, $body) = waf_deny_texts($kind, $end);
+    $reference_label = waf_text('Reference');
+
+    if ($json) {
+        echo pg_firewall_refusal_json($answer, $status, $body . ' ' . $reference_label . ': ' . $reference, $reference, $request_id);
+        exit();
+    }
 
     $body .= waf_deny_form_hint($kind, isset($_SERVER['REQUEST_METHOD']) ? $_SERVER['REQUEST_METHOD'] : '');
 
-    $reference_label = waf_text('Reference');
     $page_language = function_exists('lang') ? lang(array('info' => true)) : 'en';
 
     echo '<!DOCTYPE html><html lang="' . htmlspecialchars($page_language, ENT_QUOTES, 'UTF-8') . '"><head><meta charset="utf-8">'

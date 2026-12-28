@@ -54,6 +54,7 @@ function test_page_message_defuses_pipeline_markers()
 	pg_assert_same('<!-- pg-shared-ref:5-->', pg_defuse_page_message('<!--pg-shared-ref:5-->'));
 	pg_assert_same('<!-- pg-system-widget:7-->', pg_defuse_page_message('<!--PG-system-widget:7-->'));
 	pg_assert_same('<!-- pg-messages-placeholder-->', pg_defuse_page_message('<!--pg-messages-placeholder-->'));
+	pg_assert_same('<!-- pg-messages-placeholder:solid:1:eyJjbGFzcyI6IngifQ==-->', pg_defuse_page_message('<!--pg-messages-placeholder:solid:1:eyJjbGFzcyI6IngifQ==-->'));
 }
 
 // The region tags the page scans for are shown as text, opening and closing.

@@ -337,6 +337,7 @@ function ws_ai_agenda_calendar_refusal($action, $values, $taken = false, $events
 function ws_ai_agenda_form_answers_refusal($fields, $answers, $complete, $files = array())
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_fields.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_form_complete.php');
     $text = array();
 
     foreach ((array) $fields as $field) {
@@ -366,7 +367,8 @@ function ws_ai_agenda_form_answers_refusal($fields, $answers, $complete, $files 
             // Completing a stored one leaves a person's statement empty
             // (ws_change_form_left()): the way on for whoever cannot tick it.
             return lang(array('string' => '{var:1} is required.', 'vars' => $caption)) . (((string) $field['type'] === 'check box')
-                ? ' ' . lang('Add the submission with complete: false first and complete it afterwards: a single box is then left empty.') : '');
+                ? ' ' . lang('Add the submission with complete: false first and complete it afterwards: a single box is then left empty.')
+                : (((string) $field['type'] === 'file upload') ? ' ' . ws_change_form_file_road($field['name']) : ''));
         }
     }
 
@@ -1057,11 +1059,14 @@ function ws_ai_agenda_rows($viewer, $kind, $try, $id, $max)
     $staff = $rows ? pg_booking_agenda_staff() : array();
     // The rooms and devices it took, also one the customer is not told of.
     $rows = pg_booking_rows_took($rows);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_times.php');
+    $dayed = ws_ai_days_asked();
 
     foreach ($rows as $i => $row) {
         $rows[$i]['email'] = pg_privacy_shown_address($row['email'], 'words');
         $rows[$i]['staff'] = ((int) $row['staff_id'] === 0) ? lang('No staff member') : (string) ($staff[(int) $row['staff_id']]['name'] ?? '');
         $rows[$i]['start'] = date('Y-m-d H:i', (int) $row['start_at']);
+        $rows[$i] += $dayed ? array('start_weekday' => ws_ai_day_of($rows[$i]['start'])) : array();
         $rows[$i]['moves'] = pg_booking_agenda_moves_now($row, time());
         unset($rows[$i]['start_at'], $rows[$i]['end_at'], $rows[$i]['hold_until'], $rows[$i]['resources_told']);
     }

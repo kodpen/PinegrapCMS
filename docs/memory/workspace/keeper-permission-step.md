@@ -9,8 +9,8 @@ description: The step "Permission" of the Site keeper (site_keeper_allow.php): w
 
 ## Which acts have a switch?
 - Everything it does by itself, on, with the person's own words that asked for it: an area it changes at once (off: it proposes), publishing (off: a draft), each change that stands by its name. A switch only takes.
-- "May change the site, answer and publish after reading from outside" is last and off: only a person turns it on (`ws_keeper_person_switch()`), and its line says that such words can lead to a change, an answer or a published comment nobody has read; a new page waits for a person either way. The list of single changes allowed after such words goes under it.
-- Publishing, what weighs more and that switch stand on the warning tint.
+- "May change the site, answer and publish after reading from outside" is last and off: only a person turns it on (`ws_keeper_person_switch()`), and its line says that such words can lead to a change, an answer or a published comment nobody has read; a new page waits for a person either way. Under it stands the list of single changes made after such words all the same, a switch each, on (`ws_keeper_allow_alone_html()`, `site-keeper-alone-list.md`).
+- Publishing, what weighs more, that switch and the list stand on the warning tint.
 
 ## What is always in the open?
 - "It never touches these, whatever is allowed" (`ws_keeper_never_topics()`), and, while `WS_SITE_KEEPER_ALONE` is false, that for now every change waits on a card.
@@ -23,6 +23,12 @@ description: The step "Permission" of the Site keeper (site_keeper_allow.php): w
 
 ## What if a duty is allowed and does not start?
 - `ws_keeper_allow()` answers `stopped`, duty key => why, and the step shows it. Before, the reason was dropped: the screen said "set up" while every duty's flow stayed a draft, as the assistant was not in the channel (sandbox, 2026-12-27).
+
+## Where is "Do not touch"?
+- A fold a duty with the four lines of `ws_keeper_touch_lines()`, each on until a person turns it off for that duty (`on.touch`); one turned on again goes as `off.touch`. A line that holds back a change the duty has by its name (`product.update.price`) says so, and the fold stands open (`ws_keeper_allow_touch_held()`). "Permission" on the running screen names what is not touched.
+
+## Why did "Allow and start" say that the plan had changed, when nobody changed it?
+- A name cut at 80 characters kept the space it was cut at and lost it at the next reading, so the plan no longer had its mark and could never be allowed. `ws_scheduled_draft_line()` and `_text()` trim after the cut. Whatever a plan is read through has to give the same the second time.
 
 Tests: `tests/site_keeper_allow_test.php`, `tests/site_keeper_permission_test.php`.
 

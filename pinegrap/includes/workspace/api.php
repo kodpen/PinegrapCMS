@@ -385,6 +385,10 @@ function ws_openapi_objects()
         'WorkspacePersonCardClock'      => 'ws_api_person_card_clock_schema',
         'WorkspaceAiAllowance'          => 'ws_api_ai_allowance_schema',
         'WorkspaceSiteKeeper'           => 'ws_api_site_keeper_schema',
+        'WorkspaceKeeperDuties'         => 'ws_api_keeper_duties_schema',
+        'WorkspaceKeeperDuty'           => 'ws_api_keeper_duty_schema',
+        'WorkspaceKeeperNotebook'       => 'ws_api_keeper_notebook_schema',
+        'WorkspaceKeeperSaid'           => 'ws_api_keeper_said_schema',
         'WorkspaceRecordHit'            => 'ws_api_record_hit_schema',
         'WorkspacePostHome'             => 'ws_api_post_home_schema',
         'WorkspacePostDraft'            => 'ws_api_post_draft_schema',
@@ -2769,8 +2773,8 @@ function ws_api_routes()
             'dry_run' => true,
             'returns'     => 'WorkspaceRecurrence',
             'summary'     => 'Make a task repeat, change or stop its repeat',
-            'description' => 'A copy of the task is handed out to the same people for every date of the rule, whether or not the one before is finished. The rule counts from the task\'s due date (today when it has none); each copy opens as many days before its due date as the task starts before it (opens_date). frequency none stops the copies. The series ends by itself after end_date.',
-            'details'     => 'warnings says what the day a task with no date takes does to the people\'s days, as POST /workspace/tasks answers it; a clash with somebody\'s leave is refused with 422 on assignees unless force is sent by an owner who may override.',
+            'description' => 'A copy of the task is handed out for the dates of the rule, made from the newest copy: its people and description go on to the next. The rule counts from the task\'s due date (today when it has none); each copy opens as many days before its due date as the task starts before it (opens_date). frequency none stops the copies. The series ends by itself after end_date.',
+            'details'     => 'A date that comes while the newest copy is still open is passed over. What is changed on the newest copy for one time goes on to the later ones; notes are not copied. warnings says what the day a task with no date takes does to the people\'s days, as POST /workspace/tasks answers it; a clash with somebody\'s leave is refused with 422 on assignees unless force is sent by an owner who may override.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'frequency', 'in' => 'body', 'type' => 'enum', 'values' => array('daily', 'weekly', 'monthly', 'yearly', 'none'), 'required' => true),
@@ -2965,7 +2969,7 @@ function ws_api_routes()
             'returns'     => 'WorkspaceMyDay',
             'summary'     => 'The owner\'s day',
             'description' => 'What the owner has on their plate today, in one call: their open tasks due today or overdue, their running timer, today\'s plan items about them, the approval requests and read receipts waiting for their answer, the changes assistants proposed at their request still waiting (proposed_changes), and what was written to them lately (replies and mentions, read or not). The tasks, the timer and the plan items need tasks:read; without it they are empty and left_out names the scope.',
-            'details'     => 'proposed_changes are the changes waiting, in channels and on tasks, for the owner to apply or set aside. What was written to them lately: replies to their messages and mentions of them.',
+            'details'     => 'date is the site\'s day, the one plan_items are of; tasks_date is the owner\'s own day by their time zone, the one tasks_overdue, tasks_due_today and due are read by, as on My Tasks. proposed_changes are the changes waiting, in channels and on tasks, for the owner to apply or set aside. What was written to them lately: replies to their messages and mentions of them.',
             'params'      => array(),
         ),
 
@@ -4017,7 +4021,7 @@ function ws_api_routes()
     // (api_share_links.php), and what is left of the day's AI tokens
     // (api_ai_allowance.php), and the Site keeper's record
     // (api_site_keeper.php).
-    return ws_api_routes_for_request(array_merge($routes, ws_claude_api_routes(), ws_proposal_api_routes(), ws_assist_api_routes(), ws_wtable_api_routes(), ws_mail_api_routes(), ws_mail_draft_api_routes(), ws_saved_reply_api_routes(), ws_label_api_routes(), ws_task_field_api_routes(), ws_stage_api_routes(), ws_personal_plan_api_routes(), ws_note_group_api_routes(), ws_agent_api_routes(), ws_memory_api_routes(), ws_agent_request_api_routes(), ws_agent_instructions_api_routes(), ws_agent_door_api_routes(), ws_canvas_api_routes(), ws_page_api_routes(), ws_canvases_api_routes(), ws_person_card_api_routes(), ws_message_file_api_routes(), ws_office_file_api_routes(), ws_thread_close_api_routes(), ws_channel_access_api_routes(), ws_meeting_link_api_routes(), ws_call_api_routes(), ws_channel_note_api_routes(), ws_share_link_api_routes(), ws_ai_allowance_api_routes(), ws_site_keeper_api_routes()));
+    return ws_api_routes_for_request(array_merge($routes, ws_claude_api_routes(), ws_proposal_api_routes(), ws_assist_api_routes(), ws_wtable_api_routes(), ws_mail_api_routes(), ws_mail_draft_api_routes(), ws_saved_reply_api_routes(), ws_label_api_routes(), ws_task_field_api_routes(), ws_stage_api_routes(), ws_personal_plan_api_routes(), ws_note_group_api_routes(), ws_agent_api_routes(), ws_memory_api_routes(), ws_agent_request_api_routes(), ws_agent_instructions_api_routes(), ws_agent_door_api_routes(), ws_canvas_api_routes(), ws_page_api_routes(), ws_canvases_api_routes(), ws_person_card_api_routes(), ws_message_file_api_routes(), ws_office_file_api_routes(), ws_thread_close_api_routes(), ws_channel_access_api_routes(), ws_meeting_link_api_routes(), ws_call_api_routes(), ws_channel_note_api_routes(), ws_share_link_api_routes(), ws_ai_allowance_api_routes(), ws_site_keeper_api_routes(), ws_keeper_run_api_routes()));
 }
 
 /**

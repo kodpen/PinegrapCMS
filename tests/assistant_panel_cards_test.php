@@ -50,7 +50,7 @@ function test_assistant_cards_work_list()
 	pg_assert_same(3, $lines[0]['n'], 'the oldest go');
 
 	$rows = ws_talk_work_rows(array(array('tool' => 'read_report', 'ok' => true), array('tool' => 'propose_change', 'ok' => false)));
-	pg_assert_same(array(array('text' => 'Read a report', 'ok' => true), array('text' => 'Prepared a proposal', 'ok' => false)), $rows);
+	pg_assert_same(array(array('text' => 'Read a report', 'ok' => true), array('text' => 'Proposal not made', 'ok' => false)), $rows);
 	pg_assert_same('Used a tool', ws_talk_work_label('something_new'));
 
 	// Kept only for a request asked in a talk, after each of Pinegrap AI's
@@ -58,6 +58,33 @@ function test_assistant_cards_work_list()
 	pg_assert_contains('ws_channel_is_assistant_talk($channel)', pg_test_function_source('ws_talk_work_tool'));
 	pg_assert_contains("/data/assistant_talk/request-", pg_test_function_source('ws_talk_work_path'));
 	pg_assert_contains('ws_talk_work_tool($row, $name, $call[\'args\'], $result);', pg_test_function_source('ws_ai_step'));
+}
+
+// A proposing call says that a proposal was prepared only where one was.
+function test_assistant_cards_work_list_proposals()
+{
+	$rows = function ($name, $result) {
+		$line = ws_talk_work_line($name, array(), $result, 5);
+
+		return $line ? ws_talk_work_rows(array($line)) : array();
+	};
+	$made = array(array('text' => 'Prepared a proposal', 'ok' => true));
+	$not = array(array('text' => 'Proposal not made', 'ok' => false));
+
+	foreach (array('propose_task', 'propose_change', 'propose_bulk_change', 'propose_flow', 'propose_new_kind') as $name) {
+		pg_assert_same($made, $rows($name, array('ok' => true)), $name);
+		pg_assert_same($not, $rows($name, array('error' => 'x')), $name . ' refused');
+		pg_assert_same(array(), $rows($name, array('rules' => 'x', 'note' => 'y')), $name . ' answered with the rules of a kind');
+	}
+
+	pg_assert_same($made, $rows('propose_bulk_change', array('ok' => true, 'left_out' => 3)), 'rows left out: the card stands');
+
+	// Drafted in the step after the call, so nothing is prepared yet.
+	pg_assert_same(array(), $rows('propose_scheduled_action', array('ok' => true, 'note' => 'Not drafted yet')));
+	pg_assert_same($not, $rows('propose_scheduled_action', array('error' => 'x')));
+
+	// The other tools are worded as before.
+	pg_assert_same(array(array('text' => 'Wrote a document', 'ok' => false)), $rows('write_document', array('error' => 'x')));
 }
 
 function pg_test_talk_change($over = array())
@@ -127,6 +154,26 @@ function pg_test_talk_bulk_change($over = array(), $bulk = array())
 		'action' => 'bulk', 'action_label' => 'Bulk change', 'record_html' => '', 'record_label' => 'Every product', 'fields' => $fields,
 		'bulk' => array_merge(array('total' => 42, 'delete' => false, 'create' => false, 'progress' => null, 'mine' => true), $bulk),
 	), $over));
+}
+
+// One place says what a press asks first, for each door; a row of a card of
+// work brings its own sentence to the column.
+function test_assistant_cards_one_place_says_what_a_press_asks()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_card_warning.php');
+
+	pg_assert_same('', ws_change_press_asks(array('status' => 'pending')), 'a change with no warning');
+	pg_assert_same('It stays issued.', ws_change_press_asks(array('status' => 'pending', 'warning' => 'It stays issued.')));
+	pg_assert_same('', ws_change_press_asks(array('status' => 'applied', 'warning' => 'It stays issued.')), 'a decided one');
+	pg_assert_same('Gone for good. This changes 3 records at once. Go on?', ws_change_press_asks(array('status' => 'pending', 'action' => 'bulk', 'warning' => 'x', 'bulk' => array('total' => 3, 'empties' => 'Gone for good.'))));
+	pg_assert_same('2 steps. Go on?', ws_change_press_asks(array('status' => 'pending', 'action' => 'bulk', 'warning' => 'x', 'bulk' => array('total' => 2, 'work' => true, 'confirm' => '2 steps. Go on?'))));
+
+	$row = array('label' => '#1760', 'from' => '', 'to' => 'Invoice', 'html' => '', 'row' => 1, 'state' => '', 'mark' => '', 'why' => '');
+	$card = ws_talk_change_card(pg_test_talk_bulk_change(array('fields' => array($row + array('asks' => 'It stays issued.'), array('row' => 2) + $row)),
+		array('total' => 2, 'work' => true, 'each' => true, 'take_out' => true, 'said' => '', 'confirm' => '2 steps. Go on?')), '');
+	pg_assert_same('It stays issued.', $card['rows'][0]['asks'] ?? null, 'the row\'s own question');
+	pg_assert_true(!isset($card['rows'][1]['asks']), 'a row that asks nothing');
+	pg_assert_same('2 steps. Go on?', $card['confirm']);
 }
 
 function test_assistant_cards_bulk_change_card()
@@ -475,7 +522,7 @@ function test_assistant_cards_flow_draft()
 function test_assistant_cards_script()
 {
 	$bundles = pg_js_bundles();
-	pg_assert_same(array('assets/js/pg_assistant_ask.js', 'assets/js/pg_assistant_context.js', 'assets/js/pg_assistant_plans.js', 'assets/js/pg_assistant_memory.js', 'assets/js/pg_assistant_feedback.js', 'assets/js/pg_assistant_permission.js', 'assets/js/pg_assistant_setup.js', 'assets/js/pg_assistant_conversations.js', 'assets/js/pg_assistant_pieces.js', 'assets/js/pg_assistant_talk.js', 'assets/js/pg_assistant_chain.js', 'assets/js/pg_assistant_cards.js', 'assets/js/pg_assistant_watch.js', 'assets/js/pg_assistant_watch_switch.js', 'assets/js/pg_assistant_fill.js', 'assets/js/pg_assistant_panel.js'), $bundles['assets/js/pg_assistant.min.js'] ?? null);
+	pg_assert_same(array('assets/js/workspace_send_key.js', 'assets/js/pg_assistant_ask.js', 'assets/js/pg_assistant_context.js', 'assets/js/pg_assistant_plans.js', 'assets/js/pg_assistant_memory.js', 'assets/js/pg_assistant_feedback.js', 'assets/js/pg_assistant_permission.js', 'assets/js/pg_assistant_setup.js', 'assets/js/pg_assistant_conversations.js', 'assets/js/pg_assistant_pieces.js', 'assets/js/pg_assistant_talk.js', 'assets/js/pg_assistant_chain.js', 'assets/js/pg_assistant_cards.js', 'assets/js/pg_assistant_watch.js', 'assets/js/pg_assistant_watch_switch.js', 'assets/js/pg_assistant_fill.js', 'assets/js/pg_assistant_panel.js'), $bundles['assets/js/pg_assistant.min.js'] ?? null);
 
 	$cards = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_cards.js');
 

@@ -4,6 +4,7 @@
     "XML Sitemap": "Sitemap XML",
     "Xero gave a token but would not list its organisations: {var:1}": "Xero dio un token, pero no quiso mostrar sus organizaciones: {var:1}",
     "Xero gave no id.": "Xero no dio ningún id.",
+    "Xero has more than one invoice of this order: void the extra one there, then choose Try again.": "Xero tiene más de una factura de este pedido: anule allí la que sobra y elija Reintentar.",
     "Xero has to be connected again: {var:1}": "Hay que volver a conectar Xero: {var:1}",
     "Xero is not connected to this organisation.": "Xero no está conectado a esta organización.",
     "Xero keeps the site's books. Disconnect Xero first, then connect QuickBooks again.": "Xero lleva la contabilidad del sitio. Desconecte primero Xero y después vuelva a conectar QuickBooks.",
@@ -11,7 +12,9 @@
     "Xero organisation": "Organización de Xero",
     "Xero takes no record of this kind.": "Xero no admite registros de este tipo.",
     "Xero takes no withheld tax and no second tax on a line, so this invoice was not sent.": "Xero no admite retenciones ni un segundo impuesto en una línea, así que esta factura no se envió.",
+    "Xero tracks the item {var:1} as stock, so a line sent as one cannot go on it.": "Xero controla el artículo {var:1} como existencias, así que una línea enviada como uno no puede ir en él.",
     "Xero was connected to several organisations. Choose the one the site's sales go to under Connection details.": "Xero se conectó a varias organizaciones. Elija en Detalles de la conexión aquella a la que van las ventas del sitio.",
     "Xero was connected, but no organisation was allowed. Connect it again and choose the organisation the site's sales go to.": "Xero se conectó, pero no se autorizó ninguna organización. Vuelva a conectarlo y elija la organización a la que van las ventas del sitio.",
-    "Xero's call limit is nearly reached.": "El límite de llamadas de Xero está casi alcanzado."
+    "Xero's call limit is nearly reached.": "El límite de llamadas de Xero está casi alcanzado.",
+    "xAI does not train on what is sent through its API unless you allow it, and deletes it after 30 days; it does not promise the region it is processed in.": "xAI no entrena con lo que se envía a través de su API a menos que usted lo permita, y lo elimina después de 30 días; no garantiza la región en que se procesa."
 }

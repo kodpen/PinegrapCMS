@@ -141,18 +141,106 @@
         });
     }
 
+    // Whether a line may have been written although no usable answer came
+    // back: the connection broke, the answer was cut off, or a gateway gave
+    // up waiting (502, 504, a proxy's 52x). Pure.
+    function answerLost(xhr) {
+        var status = Number(xhr && xhr.status) || 0;
+
+        return (status < 300) || (status === 502) || (status === 504) || ((status >= 520) && (status < 530));
+    }
+
+    // Sends lines, each under a key of its own (workspace_send_key.js):
+    // without an answer a line goes once more by itself, and the same line
+    // sent again by hand goes under the same key, so the server answers with
+    // the line that is there and nothing is asked twice.
+    //
+    //   send(sign, request, go)  sign: what makes two lines the same one, as
+    //                            text; go(request) sends it as apiSend() does
+    //   forget()                 the next line is a new one, whatever it says
+    function lineKeys() {
+        var keeper = null;
+        var last = null;
+
+        return {
+            send: function (sign, request, go) {
+                if (!window.PGWsSendKey) {
+                    return go(request);
+                }
+
+                // Another line since: the words of the one before it, sent
+                // now, are written on purpose.
+                if (!keeper || (sign !== last)) {
+                    keeper = window.PGWsSendKey.keeper();
+                    last = sign;
+                }
+
+                var told = $.Deferred();
+
+                keeper.send(sign, function (key) {
+                    request.send_key = key;
+
+                    return new Promise(function (resolve, reject) {
+                        go(request).done(function (answer) {
+                            if (answer && (answer.status === "success")) {
+                                resolve(answer);
+                                return;
+                            }
+
+                            reject({lost: !!answer && (answer.code === "still_running"), answer: answer});
+                        }).fail(function (xhr) {
+                            reject({lost: answerLost(xhr), xhr: xhr});
+                        });
+                    });
+                }).then(function (answer) {
+                    told.resolve(answer);
+                }, function (error) {
+                    if (error && error.answer) {
+                        told.resolve(error.answer);
+                    } else {
+                        told.reject(error ? error.xhr : undefined);
+                    }
+                });
+
+                return told.promise();
+            },
+            forget: function () {
+                keeper = null;
+            }
+        };
+    }
+
+    // The words of the notes a canvas's line carries: they are part of what
+    // is asked, as its other fields are not. Pure.
+    function notesOf(request) {
+        try {
+            return JSON.parse(request.canvas || "{}").notes || [];
+        } catch (error) {
+            return [];
+        }
+    }
+
     // The talk's lines as rows, oldest first: a line, or a fold holding a
     // run of lines asked in another place than here. A line with no place
-    // stays with the run before it. The Workspace is a screen of the panel:
-    // its lines were asked in the same column. Pure.
+    // stays with the run before it, but for an assistant's own line that
+    // answers none of the run: an answer has its question's place, so this
+    // one tells of a note or a task, and its cards are not hidden there. The
+    // Workspace is a screen of the panel: its lines were asked in the same
+    // column. Pure.
     function rows(lines, here) {
         var out = [];
         var fold = null;
         var day = "";
+        var unplaced = false;
 
         lines.forEach(function (item) {
             if (item.day !== day) {
                 day = item.day;
+                fold = null;
+            }
+            if (item.mine) {
+                unplaced = !item.origin;
+            } else if (!item.origin && !unplaced && (item.mine === false) && !item.quiet) {
                 fold = null;
             }
 
@@ -244,6 +332,17 @@
         }
     }
 
+    // The answers whose fill has to be read again, the newest most of them:
+    // those with no report yet, and those another tab told of (told: line
+    // id => a number). Pure.
+    function fillsToRead(lines, told, most) {
+        return lines.filter(function (item) {
+            return !!item.fill && (!item.fill.result || !!told[item.id]);
+        }).map(function (item) {
+            return item.id;
+        }).slice(-most);
+    }
+
     // The lines in order, each id once.
     function merge(lines, more) {
         var seen = {};
@@ -320,6 +419,7 @@
         var sendFile = opts.send ? function (request) {
             return opts.send(request);
         } : apiSendFile;
+        var keys = opts.send ? null : lineKeys();
         var words = data.words || {};
         var aboutBox = holder.querySelector(".pg-assistant-about");
         var talkBox = holder.querySelector(".pg-assistant-talk");
@@ -704,7 +804,9 @@
             // What the holder's own place puts under an answer (the canvas:
             // the steps the answer ran on it).
             if (opts.under && !item.mine && !item.quiet) {
-                var own = opts.under(item);
+                var own = opts.under(item, function () {
+                    tellFilled(item.id);
+                });
                 if (own) {
                     node.appendChild(own);
                 }
@@ -2307,6 +2409,9 @@
                 work = got.work || [];
                 editing = null;
                 failed = false;
+                if (keys) {
+                    keys.forget();
+                }
                 replyTo = null;
                 drawReply();
                 notes = [];
@@ -2398,9 +2503,9 @@
             plus.addEventListener("click", fromDevice);
         }
 
-        picker.addEventListener("change", function () {
-            var file = (picker.files && picker.files[0]) ? picker.files[0] : null;
-
+        // A file from the computer, chosen with "+" or let go over the box
+        // (dropsFiles()): it waits for the next line.
+        function takeFile(file) {
             if (!file) {
                 return;
             }
@@ -2413,7 +2518,12 @@
             staged = file;
             drawFile("");
             field.focus();
+        }
+
+        picker.addEventListener("change", function () {
+            takeFile((picker.files && picker.files[0]) ? picker.files[0] : null);
         });
+        form.pgTakeFile = takeFile;
 
         function drawBox() {
             var joins = busy();
@@ -2620,6 +2730,9 @@
         // brought; so while the talk is behind.
         var refreshing = false;
         var refreshNext = "";
+        // The answers another tab filled or undid since they were read here.
+        var filledThere = {};
+        var filledCount = 0;
 
         function refresh(always) {
             var open = lines.filter(function (item) {
@@ -2643,7 +2756,11 @@
             var before = JSON.stringify(lines);
             var since = written;
             var pressed = presses;
-            send({action: "assistant_talk_sync", assistant: assistant.key, after_id: newest(), since: looked, again: open.concat(drawnOn(open)).join(","), questions: stack ? stack.stamp() : ""}).done(function (answer) {
+            var toldThen = Object.assign({}, filledThere);
+            var again = open.concat((open.length < 20) ? fillsToRead(lines, filledThere, 20).filter(function (id) {
+                return open.indexOf(id) < 0;
+            }).slice(open.length - 20) : []);
+            send({action: "assistant_talk_sync", assistant: assistant.key, after_id: newest(), since: looked, again: again.concat(drawnOn(again)).join(","), questions: stack ? stack.stamp() : ""}).done(function (answer) {
                 var got = (answer && answer.status === "success" && answer.data) ? answer.data : null;
 
                 if (got && moved(got)) {
@@ -2660,6 +2777,11 @@
                 caughtUp = since;
 
                 var brought = (got.again || []).concat(got.lines || []);
+                brought.forEach(function (item) {
+                    if (filledThere[item.id] === toldThen[item.id]) {
+                        delete filledThere[item.id];
+                    }
+                });
                 var after = designsNow(merge(brought, lines), brought);
                 after = takeReactions(after, got, pressed);
                 running = !!got.running;
@@ -2702,13 +2824,19 @@
         }
 
         // The tabs of one browser tell each other of a decision, of a New
-        // conversation and of a line sent; a tab entered again looks for
-        // itself (another browser, a phone).
+        // conversation, of a line sent and of a fill written or undone; a
+        // tab entered again looks for itself (another browser, a phone).
         var tabs = (!opts.send && window.BroadcastChannel) ? new window.BroadcastChannel("pg_assistant_talk") : null;
 
         function tellTabs() {
             if (tabs) {
                 tabs.postMessage(assistant.key);
+            }
+        }
+
+        function tellFilled(id) {
+            if (tabs) {
+                tabs.postMessage({filled: assistant.key, id: id});
             }
         }
 
@@ -2727,6 +2855,13 @@
                 if (event.data && (event.data.wrote === assistant.key) && (event.data.page !== PAGE) && live && !document.hidden) {
                     written++;
                     refresh();
+                }
+                if (event.data && (event.data.filled === assistant.key)) {
+                    filledThere[event.data.id] = ++filledCount;
+                    if (live && !document.hidden) {
+                        written++;
+                        refresh();
+                    }
                 }
                 if (event.data && (event.data.began === assistant.key)) {
                     // Out of sight nothing is asked: it is read when shown.
@@ -2899,7 +3034,12 @@
             plus.disabled = true;
             draw(false);
 
-            ((file && !file.library) ? sendFile(request, file) : send(request)).done(function (answer) {
+            var way = (file && !file.library) ? function (asked) { return sendFile(asked, file); } : send;
+            // What the screen shows may differ by the time it is sent again.
+            var sign = JSON.stringify([assistant.key, text, continues || 0, replying ? replying.id : 0, notesOf(request),
+                file ? [file.library || 0, file.name, file.size, file.lastModified, file.type] : null]);
+
+            (keys ? keys.send(sign, request, way) : way(request)).done(function (answer) {
                 var sent = (answer && answer.status === "success" && answer.data) ? answer.data : null;
 
                 // Taken up already, by another press or tab: the talk is
@@ -3125,6 +3265,43 @@
         };
     }
 
+    // Files from the computer over a talk's box: without this the browser
+    // opens the one let go. On the window, after the screen's own listeners
+    // on the document: the File Manager gives such a drag the no-drop sign
+    // everywhere outside its list.
+    function dropsFiles() {
+        function boxUnder(event) {
+            var box = (event.target && event.target.closest) ? event.target.closest(".pg-assistant-box") : null;
+            var types = (event.dataTransfer && event.dataTransfer.types) || [];
+
+            // A picture dragged off a page names a file too, beside its HTML:
+            // that one stays the browser's.
+            return (box && box.pgTakeFile && (Array.prototype.indexOf.call(types, "Files") !== -1)
+                && (Array.prototype.indexOf.call(types, "text/html") === -1)) ? box : null;
+        }
+
+        ["dragenter", "dragover"].forEach(function (name) {
+            window.addEventListener(name, function (event) {
+                if (boxUnder(event)) {
+                    event.preventDefault();
+                    event.dataTransfer.dropEffect = "copy";
+                }
+            });
+        });
+        window.addEventListener("drop", function (event) {
+            var box = boxUnder(event);
+
+            if (box) {
+                event.preventDefault();
+                box.pgTakeFile((event.dataTransfer.files || [])[0] || null);
+            }
+        });
+    }
+
+    if (window.addEventListener) {
+        dropsFiles();
+    }
+
     // Escape for the menu, list or box that stands open last in root and does
     // not hold the node besides. One that lost the focus (a press on its plain
     // text, or its focused button drawn again) never gets the key, and what
@@ -3153,5 +3330,5 @@
         }
     }
 
-    window.pgAssistantTalk = {mount: mount, send: apiSend, rows: rows, escapeOpen: escapeOpen};
+    window.pgAssistantTalk = {mount: mount, send: apiSend, lineKeys: lineKeys, rows: rows, escapeOpen: escapeOpen};
 })();

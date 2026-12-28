@@ -101,7 +101,7 @@ function test_workspace_change_erp_payment_asks_instead_of_guessing()
 		array('array("amount" => 5000, "cash_account_id" => 99)', 'This payment cannot go into till or bank account 99: it is not in use or does not take USD. The person says which one it is: Till (2), Bank (3), Euro bank (5).'),
 		array('array("amount" => 20000, "cash_account_id" => 3)', '20000 USD is more than the 15291 USD open'),
 		array('array("amount" => 5000, "cash_account_id" => 3, "currency" => "EUR")', 'The invoice is in USD, not in EUR'),
-		array('array("amount" => 5000, "cash_account_id" => 3, "doc_date" => "2027-05-01")', 'A day to come.'),
+		array('array("amount" => 5000, "cash_account_id" => 3, "doc_date" => "2099-05-01")', 'A day to come.'),
 	);
 
 	foreach ($cases as $case) {
@@ -492,7 +492,9 @@ function test_workspace_change_erp_payment_needs_the_cash_right()
 
 	// Asked as it is proposed, as a card is drawn and as a later step.
 	pg_assert_contains('ws_erp_payment_refused($asker', pg_test_function_source('ws_changes_input'));
-	pg_assert_contains('ws_erp_payment_refused($viewer', pg_test_function_source('ws_changes_map'));
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_card_warning.php');
+	pg_assert_contains('ws_erp_payment_refused($viewer', pg_test_function_source('ws_change_card_sees'));
+	pg_assert_contains('ws_change_card_sees($viewer', pg_test_function_source('ws_changes_map'));
 	pg_assert_contains('ws_erp_payment_refused($viewer', pg_test_function_source('ws_erp_payment_later'));
 }
 

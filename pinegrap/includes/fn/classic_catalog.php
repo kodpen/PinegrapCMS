@@ -6,8 +6,8 @@
  * same are told apart in a drop-down, and a variant set with every variant
  * off sale is treated as a product off sale. Also the product the options of
  * a posted add to cart form stand for, of a classic and of a designed page.
- * And how many matches of a search those pages print. Loaded by the pages
- * that use it.
+ * And how many matches of a search those pages print, and the number the
+ * product page's quantity box starts with. Loaded by the pages that use it.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -46,8 +46,9 @@ function pg_catalog_search_best(array $items)
 
 /**
  * What a list of catalog items asks for each of them, read together: the
- * address names, and the groups and products get_price_range() reads for a
- * product group.
+ * address names, the groups and products get_price_range() reads for a
+ * product group, and what the products' prices ask for
+ * (pg_market_prices_read()).
  *
  * @param array $items rows with type ('product group' or 'product') and id
  * @return array addresses (type => id => address name) and groups
@@ -73,6 +74,8 @@ function pg_catalog_items_read(array $items)
     if ($ids['product group']) {
         $read['groups'] = _pg_sw_search_groups_read(array_keys($ids['product group']));
     }
+
+    pg_market_prices_read($items);
 
     return $read;
 }
@@ -176,6 +179,69 @@ function pg_catalog_chosen_product_id(array $products, array $chosen)
     }
 
     return (count($matches) === 1) ? $matches[0] : 0;
+}
+
+/**
+ * The catalog page of a classic product page: the row of the page that names
+ * it as its detail page, or the same keys empty where none does. A site's own
+ * layout file prints its id too. Pure.
+ *
+ * @param mixed $row id, name, product_group_id; null or false without one
+ * @return array
+ */
+function pg_catalog_detail_shop_page($row)
+{
+    return (is_array($row) ? $row : array()) + array('id' => null, 'name' => null, 'product_group_id' => null);
+}
+
+/**
+ * The place and the default option of an attribute in a product group's own
+ * list. One the products carry and the group does not list comes after the
+ * others and has no default. Pure.
+ *
+ * @param array $listed the group's rows by attribute id
+ * @param int   $attribute_id
+ * @return array sort_order, default_option_id
+ */
+function pg_catalog_group_attribute(array $listed, $attribute_id)
+{
+    return array(
+        'sort_order'        => $listed[$attribute_id]['sort_order'] ?? 9999999,
+        'default_option_id' => $listed[$attribute_id]['default_option_id'] ?? 0,
+    );
+}
+
+/**
+ * A drawn product page without the search form of a catalog page it does not
+ * have: the form whose field would carry that page's id and is named "_query"
+ * without one. Plain string searches find the form's ends, as a pattern over
+ * a long page could reach the limit of the engine. Pure.
+ *
+ * @param string $html
+ * @return string
+ */
+function pg_catalog_detail_without_search($html)
+{
+    $from = 0;
+
+    while (preg_match('/\sname\s*=\s*["\']_query["\']/', $html, $field, PREG_OFFSET_CAPTURE, $from)) {
+        $at = $field[0][1];
+        $from = $at + strlen($field[0][0]);
+        $before = substr($html, 0, $at);
+        $open = strripos($before, '<form');
+        $close = stripos($html, '</form', $from);
+        $end = ($close !== false) ? strpos($html, '>', $close) : false;
+
+        // A field outside every form stays.
+        if (($open === false) || ($end === false) || (stripos($before, '</form', $open) !== false)) {
+            continue;
+        }
+
+        $html = substr($html, 0, $open) . substr($html, $end + 1);
+        $from = $open;
+    }
+
+    return $html;
 }
 
 /**
@@ -547,4 +613,25 @@ function pg_catalog_address_gone($page_type, $page_id)
     $group = db_item("SELECT id, enabled FROM product_groups WHERE address_name = '" . e(mb_substr($_GET['page'], $slash + 1)) . "'");
 
     return pg_catalog_group_refusal($group ?: null, $group ? (int) $group['id'] : 0, true) !== '';
+}
+
+/**
+ * The number the quantity box of the classic product page starts with: the
+ * Default Quantity of the product, or the one all products of a group agree
+ * on, as they share one box; else 1. A donation has no box. Pure.
+ *
+ * @param array $products rows with selection_type, default_quantity
+ * @return int
+ */
+function pg_catalog_quantity_start(array $products)
+{
+    $starts = array();
+
+    foreach ($products as $product) {
+        if (($product['selection_type'] ?? '') !== 'donation') {
+            $starts[pg_product_default_quantity($product['default_quantity'] ?? null)] = true;
+        }
+    }
+
+    return (count($starts) === 1) ? (int) key($starts) : 1;
 }

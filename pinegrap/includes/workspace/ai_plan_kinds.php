@@ -711,6 +711,95 @@ function ws_ai_pk_own_plan_now($viewer, $record, $values)
 }
 
 /**
+ * What an assistant sent for a new plan item or for the person's own status,
+ * as its card shows it: exactly what the save will write.
+ *
+ * @param array  $asker
+ * @param string $type
+ * @param string $action
+ * @param array  $fields field => value, not yet cleaned
+ * @return array error, fields
+ */
+function ws_ai_pk_sent($asker, $type, $action, $fields)
+{
+    if ((string) $action !== 'create') {
+        return array('error' => '', 'fields' => $fields);
+    }
+
+    if ((string) $type === 'plan_item') {
+        return ws_ai_pk_plan_sent($fields);
+    }
+
+    $zone = is_string($fields['until'] ?? null)
+        ? ws_person_status_zone_name((string) db_value("SELECT timezone FROM user WHERE user_id = '" . (int) ($asker['id'] ?? 0) . "'"))
+        : '';
+
+    return array('error' => '', 'fields' => ws_ai_pk_status_sent($fields, $zone));
+}
+
+/**
+ * A new plan item's fields: a time on a whole-day item, which the save would
+ * drop, is refused as on a change of one; an item with no start time shows
+ * the hour ws_event_save_check() gives it. Pure.
+ *
+ * @param array $fields
+ * @return array error, fields
+ */
+function ws_ai_pk_plan_sent($fields)
+{
+    $named = function ($field) use ($fields) {
+        return is_scalar($fields[$field] ?? null) && (trim((string) $fields[$field]) !== '');
+    };
+    $all_day = filter_var($fields['all_day'] ?? false, FILTER_VALIDATE_BOOLEAN) || in_array($fields['kind'] ?? '', array('leave', 'holiday'), true);
+
+    if ($all_day) {
+        return array('error' => ($named('start_time') || $named('end_time')) ? ws_ai_pk_plan_refusal('whole_day') : '', 'fields' => $fields);
+    }
+
+    // The empty item keeps its own refusal.
+    if (!empty($fields) && !$named('start_time')) {
+        $fields['start_time'] = '09:00';
+    }
+
+    return array('error' => '', 'fields' => $fields);
+}
+
+/**
+ * A new status's fields: a moment with an offset, as the reading tools tell
+ * one, on the person's own clock, which is how the save reads it; a chosen
+ * time leaves no other end, and a cleared status nothing beside it. Pure.
+ *
+ * @param array  $fields
+ * @param string $zone the person's
+ * @return array
+ */
+function ws_ai_pk_status_sent($fields, $zone)
+{
+    if (($fields['kind'] ?? '') === 'clear') {
+        return array('kind' => 'clear');
+    }
+
+    $until = trim(is_string($fields['until'] ?? null) ? $fields['until'] : '');
+
+    if ($until === '') {
+        return $fields;
+    }
+
+    unset($fields['end']);
+
+    if (preg_match('/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})$/i', $until)) {
+        try {
+            $fields['until'] = (new DateTime($until))->setTimezone(pg_timezone_object($zone))->format('Y-m-d H:i:s');
+        } catch (Exception $exception) {
+            // Left as it is: the check of the field refuses it.
+            return $fields;
+        }
+    }
+
+    return $fields;
+}
+
+/**
  * Why ws_ai_pk_plan_data() made no data, in the person's words.
  *
  * @param string $error a field, or whole_day

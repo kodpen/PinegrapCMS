@@ -3573,7 +3573,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
     // Whether the file has the menu's "Edit in Artifact Canvas".
     function itemCanvasDoor(item) {
         return (item.kind === 'file') && !item.erp && !item.backup && !item.closed && !item.short_link &&
-            (!!item.pptx_canvas || itemCanvasVideo(item) || (!!item.is_image && !!item.can_edit));
+            (!!item.pptx_canvas || itemCanvasVideo(item) || itemCanvasPdf(item) || (!!item.is_image && !!item.can_edit));
     }
 
     function openItemCanvas(item) {
@@ -7107,6 +7107,24 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         return { token: '<#' + item.kind + ':' + item.id + '>', label: String(item.name || ''), icon: (item.kind === 'page') ? 'bi-window' : 'bi-file-earmark' };
     }
 
+    // The tags of the picked items and how many are picked, in the order of
+    // the list; null for an item that is not one of them.
+    function assistantPicked(item) {
+        if (!item || !state.selection[itemKey(item)]) { return null; }
+
+        var picked = selectedItems();
+
+        return { refs: picked.map(assistantRef).filter(Boolean), count: picked.length };
+    }
+
+    // What "Ask the assistant" carries: the picked items' tags, else the
+    // item's own; null with none.
+    function assistantAsked(item) {
+        var picked = assistantPicked(item);
+
+        return (picked && window.PGWsRefDrag) ? window.PGWsRefDrag.gather(picked.refs, picked.count) : assistantRef(item);
+    }
+
     function assistantRefAttrs(item) {
         var ref = assistantRef(item);
 
@@ -9666,8 +9684,9 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                     html += menuItem('bi-send', L.ws_send, 'ws_send', multi || insideWorkspaceFolder());
                 }
                 // An MP4 or WebM opens in the Artifact Canvas too: known by its
-                // type here, the file itself is read on the click.
-                if (itemCanvasVideo(item)) {
+                // type here, the file itself is read on the click. So does a
+                // PDF the canvas saved.
+                if (itemCanvasVideo(item) || itemCanvasPdf(item)) {
                     html += menuItem(L.image_editor_icon, L.image_editor, 'image_editor', multi);
                 }
                 // A presentation opens as a design, as from its file window,
@@ -9709,8 +9728,8 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             }
 
             // Only on a screen that draws the Assistant column (output.php).
-            if (assistantRef(item) && window.pgAssistantPanel && document.body.classList.contains('pg-assistant-on')) {
-                html += menuItem('bi-stars', L.ask_assistant, 'ask_assistant', multi);
+            if (assistantAsked(item) && window.pgAssistantPanel && document.body.classList.contains('pg-assistant-on')) {
+                html += menuItem('bi-stars', L.ask_assistant, 'ask_assistant');
             }
 
             // A folder is edited here, with no screen of its own: renamed in
@@ -9887,6 +9906,11 @@ body.col-resizing { cursor: col-resize; user-select: none; }
     function itemCanvasVideo(item) {
         return item.kind === 'file' && item.can_edit && !item.backup && !item.short_link &&
             CANVAS_VIDEO_TYPES.indexOf(item.type) !== -1;
+    }
+
+    // A PDF of a canvas's scenes opens as that canvas; any other PDF does not.
+    function itemCanvasPdf(item) {
+        return !!item.artifact && !!item.can_edit && (item.type === 'pdf');
     }
 
     // Resize is offered while the image is wider or taller than the
@@ -10077,9 +10101,11 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             case 'tree_pin_toggle': if (node) { togglePin(node.id, node.name); } break;
             case 'ws_send': if (item) { openWsSend(item); } break;
             case 'ask_assistant':
-                if (assistantRef(item) && window.pgAssistantPanel) {
+                var asked = assistantAsked(item);
+
+                if (asked && window.pgAssistantPanel) {
                     // Focus comes back to the row when the column shuts.
-                    window.pgAssistantPanel.ask(assistantRef(item), document.querySelector('#explorer_content .explorer-item[data-kind="' + item.kind + '"][data-id="' + item.id + '"]'));
+                    window.pgAssistantPanel.ask(asked, document.querySelector('#explorer_content .explorer-item[data-kind="' + item.kind + '"][data-id="' + item.id + '"]'));
                 }
                 break;
             case 'where_used':
@@ -13888,6 +13914,12 @@ body.col-resizing { cursor: col-resize; user-select: none; }
     function attachDragHandlers() {
         var content = document.getElementById('explorer_content');
 
+        // The items picked, for a drag into a writing box
+        // (workspace_ref_drag.js).
+        content.pgRefPicked = function (element) {
+            return assistantPicked(findItem(element.getAttribute('data-kind'), element.getAttribute('data-id')));
+        };
+
         content.addEventListener('dragstart', function (event) {
             var element = event.target.closest('.explorer-item');
             if (!element) { return; }
@@ -13907,18 +13939,12 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             // While the browser is capturing the drag image and entering the
             // native drag loop, the page must hold still: restyling the
             // dragged tile or loading a preview here has frozen the tab on
-            // Windows. Selection is therefore updated a tick later, and the
-            // preview pane stays untouched until the drag ends.
+            // Windows. The preview pane stays untouched until the drag ends.
             dragPreviewHold = true;
 
-            var items;
-
-            if (state.selection[itemKey(item)]) {
-                items = selectedItems();
-            } else {
-                items = [item];
-                window.setTimeout(function () { if (dragState) { setSelection([item], item); } }, 0);
-            }
+            // One of the picked takes them all along; any other goes alone
+            // and leaves the picking as it was.
+            var items = state.selection[itemKey(item)] ? selectedItems() : [item];
 
             items = items.filter(function (selectedItem) {
                 if (selectedItem.kind === 'file') { return selectedItem.can_edit; }
@@ -17367,9 +17393,9 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
         var html = '';
 
-        // A video the image editor saved opens again as its project; any
-        // other MP4 or WebM as a new canvas holding it.
-        if (((kind === 'image') && file.on_disk && (file.type !== 'svg')) ||
+        // A video or PDF the image editor saved opens again as its project;
+        // any other MP4 or WebM as a new canvas holding it.
+        if (((kind === 'image') && file.on_disk && (file.type !== 'svg')) || ((kind === 'pdf') && file.on_disk && !!file.editor_project) ||
             ((kind === 'video') && file.on_disk && (CANVAS_VIDEO_TYPES.indexOf(file.type) !== -1))) {
             html += '<button type="button" class="pg-button pg-button-ghost pg-button-sm" data-file-tool="image_editor">' +
                 menuIcon(L.image_editor_icon, '') + '<span class="pg-btn-label">' + esc(L.image_editor) + '</span></button>';
@@ -18998,7 +19024,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
     window.addEventListener('keydown', function (event) {
         // A presentation shown full screen from the preview takes its own Escape.
         // The head's open menu closes first, by its own Escape.
-        if ((event.key !== 'Escape') || !quickLookIsOpen() || document.querySelector('.dialog[open], .drawer[open], .office-slides-present, #explorer_quicklook .pg-doc-head-menu:not([hidden])')) { return; }
+        if ((event.key !== 'Escape') || !quickLookIsOpen() || document.querySelector('dialog[open], .drawer[open], .office-slides-present, #explorer_quicklook .pg-doc-head-menu:not([hidden])')) { return; }
 
         event.preventDefault();
         event.stopPropagation();
@@ -19096,10 +19122,10 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         // to ask, and reading it would end the handler before any shortcut ran.
         if (event.target && event.target.closest && event.target.closest('input, textarea, select, [contenteditable]')) { return; }
 
-        // Any window that is open owns the keyboard. Naming the two that
-        // existed meant every window added afterwards quietly let Delete and
-        // the arrow keys through to the grid behind it.
-        if (document.querySelector('.dialog[open], .drawer[open]')) { return; }
+        // Any window that is open owns the keyboard, whatever its class: the
+        // Artifact Canvas is a <dialog> without Bootstrap's, and a rule that
+        // named the classes let Delete through to the file behind it.
+        if (document.querySelector('dialog[open], .drawer[open]')) { return; }
 
         var key = event.key;
         var selected = selectedItems();

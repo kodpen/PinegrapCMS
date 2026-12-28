@@ -38,6 +38,7 @@ require_once(dirname(__FILE__) . '/includes/api/app_permissions_view.php');
 require_once(dirname(__FILE__) . '/includes/api/app_guides.php');
 require_once(dirname(__FILE__) . '/includes/api/app_agent_setup.php');
 require_once(dirname(__FILE__) . '/includes/api/app_drawer_view.php');
+require_once(dirname(__FILE__) . '/includes/api/app_rate_note.php');
 require_once(dirname(__FILE__) . '/includes/api/app_window.php');
 require_once(dirname(__FILE__) . '/includes/api/app_agent_view.php');
 require_once(dirname(__FILE__) . '/includes/api/app_mail_send_view.php');
@@ -1673,6 +1674,17 @@ $mcp_compact = pg_oauth_mcp_compact_addresses();
 // text; true for an administrator, who gets the AI agent tab.
 $agent_ready = api_app_agent_ready($user);
 
+// The firewall's own limit an address meets, for the line under "Requests
+// per minute", with the way to it for whoever may open that screen.
+if (!defined('PG_SETTINGS_MENU')) {
+	define('PG_SETTINGS_MENU', true);
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/settings/registry.php');
+
+$rate_site_limit = api_app_rate_site_limit(waf_mode(), (int)waf_setting('waf_rate_limit', 1), (int)waf_setting('waf_rate_limit_requests', 300));
+$rate_site_url = pg_settings_may_open('firewall', $user) ? pg_settings_url('firewall') . '#pgset-limits' : '';
+
 if ($agent_ready) {
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 }
@@ -2505,13 +2517,14 @@ body.api-window-open .pg-chat-launcher { display: none !important; }
 	'permission_rows' => $permission_rows,
 	'hook_secret'     => $hook_secret_html,
 	'hook_bounds'     => $hook_bounds,
+	'rate_note'       => api_app_rate_note_html('d', $rate_site_limit, $rate_site_url),
 	'fields_script'   => get_date_picker_format() . pg_fields_script(),
 	'agent_tab'       => $agent_ready ? api_app_agent_tab_button() : '',
 	'agent_pane'      => $agent_ready ? api_app_agent_tab_html(ws_agent_roles(), $agent_channels, ws_agent_start_text($api_base_url)) : ''
 )) . '
 
 ' . api_app_new_view($start_cards, api_settings_permission_rows('scope', 'n_scope') . api_app_return_field_html('n') . api_app_mail_send_section_html('n'), $start_note, api_app_connect_step($new_credentials, $site_address, $guides, $start_cards),
-	$agent_ready ? api_app_agent_sheet_html(ws_agent_roles(), $agent_channels) : '') . api_app_new_data_html($start_cards, $new_typed, array_keys($app_data)) . api_app_new_script_tag() . api_app_mail_send_dialog_html();
+	$agent_ready ? api_app_agent_sheet_html(ws_agent_roles(), $agent_channels) : '', api_app_rate_note_html('n', $rate_site_limit, $rate_site_url)) . api_app_new_data_html($start_cards, $new_typed, array_keys($app_data)) . api_app_new_script_tag() . api_app_mail_send_dialog_html();
 
 echo '
 <script>

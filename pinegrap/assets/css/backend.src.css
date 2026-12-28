@@ -6131,6 +6131,11 @@ body.toolbar {
     width: 100%;
     border-left: 0;
   }
+  /* A notice shows over the column, which covers the screen here; its place
+     is written on the element (placeToastContainer()). */
+  body:has(.pg-assistant:not([hidden])) > #pg-toast-container {
+    z-index: 1045 !important;
+  }
 }
 .pg-assistant-head {
   flex: none;
@@ -48983,10 +48988,26 @@ body.workspace.workspace_site_keeper .ws-shell-main {
   flex-wrap: wrap;
   gap: 8px;
 }
+.ws-keeper-chips > [data-ws-keeper-again] {
+  max-width: 100%;
+  height: auto;
+  min-height: 28px;
+  padding-block: 4px;
+  line-height: 1.35;
+  text-align: start;
+  white-space: normal;
+}
 .ws-keeper-duties {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 16px;
+}
+.ws-keeper-lacks {
+  display: grid;
+  gap: 8px;
+}
+.ws-keeper-lacks:not(:has(> :not([hidden]))) {
+  position: absolute;
 }
 .ws-keeper-duties:empty {
   display: none;
@@ -49002,6 +49023,34 @@ body.workspace.workspace_site_keeper .ws-shell-main {
   width: 100%;
   min-height: 5rem;
   max-height: 20rem;
+}
+.ws-keeper-ending {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 8px;
+  margin-top: 12px;
+}
+/* The addresses a duty follows: an address with its remove button, and under
+   it whether its pictures may be used. */
+.ws-keeper-sources {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin-top: 12px;
+}
+.ws-keeper-source {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 8px;
+}
+.ws-keeper-source-tick {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.875rem;
 }
 .ws-keeper-times {
   display: grid;
@@ -49089,6 +49138,28 @@ body.workspace.workspace_site_keeper .ws-shell-main {
   max-width: 1040px;
   margin: 0 auto;
 }
+/* A removed keeper stands under whatever the screen shows. */
+.ws-keeper-left {
+  max-width: 1040px;
+  margin: 16px auto 0;
+}
+.ws-keeper-left [data-ws-keeper-left-body] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+@media (max-width: 575.98px) {
+  [data-ws-keeper-left-list] .pg-sub-fold-head {
+    flex-wrap: wrap;
+  }
+  [data-ws-keeper-left-list] .pg-sub-fold-state {
+    flex-basis: 60%;
+    white-space: normal;
+  }
+}
+.ws-keeper-left [data-ws-keeper-left-says]:empty {
+  position: absolute;
+}
 /* The line acts speak in is always there for a screen reader; empty it takes
    no room. */
 .ws-keeper-running > [data-ws-keeper-says]:empty {
@@ -49099,6 +49170,7 @@ body.workspace.workspace_site_keeper .ws-shell-main {
     grid-column: 1 / -1;
   }
 }
+.ws-keeper-left .pg-list-row-title,
 .ws-keeper-duty-row .pg-list-row-title {
   flex-shrink: 1;
   white-space: normal;
@@ -49131,6 +49203,65 @@ body.workspace.workspace_site_keeper .ws-shell-main {
 }
 .ws-keeper-share-row > .pg-input {
   width: 6rem;
+}
+/* The runs: a fold a run, its result at the end of its line. */
+.ws-keeper-runs-of {
+  width: auto;
+  max-width: 50%;
+}
+[data-ws-keeper-run] > .pg-sub-fold-head {
+  align-items: center;
+}
+[data-ws-keeper-run] .pg-sub-fold-chevron {
+  margin-inline-start: 0;
+}
+[data-ws-keeper-run-body] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.ws-keeper-run-words {
+  font-size: var(--pg-text-2);
+  overflow-wrap: anywhere;
+}
+.ws-keeper-share-row > .ws-keeper-why {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+}
+@media (max-width: 575.98px) {
+  [data-ws-keeper-run] > .pg-sub-fold-head {
+    flex-wrap: wrap;
+  }
+  [data-ws-keeper-run] .pg-sub-fold-name {
+    flex: 1 1 100%;
+  }
+  [data-ws-keeper-run] .pg-sub-fold-state {
+    white-space: normal;
+  }
+}
+/* The notebook: a line with what it is under it, its buttons at its end. */
+.ws-keeper-note-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ws-keeper-note-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 0;
+}
+.ws-keeper-note-row + .ws-keeper-note-row {
+  border-top: 1px solid var(--pg-border-color-translucent);
+}
+.ws-keeper-note-text {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--pg-text-2);
+  overflow-wrap: anywhere;
 }
 /* The permission as it stands, its changes and when the summary goes. */
 .ws-keeper-kept {
@@ -49682,6 +49813,9 @@ button.pg-var-chip:focus-visible {
 .connections-drawer > .drawer-body {
   gap: 0;
   padding: 0;
+}
+.connections-drawer-said {
+  margin: 16px 20px;
 }
 .connections-drawer > .drawer-footer {
   display: flex;
