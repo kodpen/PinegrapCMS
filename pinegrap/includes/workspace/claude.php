@@ -2352,7 +2352,8 @@ Work through the queue:
           object of market id => minor units, only the markets to change; null
           takes one off), address (the last part of its page's address, which
           no other product or product group has), barcode (only added,
-          never taken off), hs_code, origin_country (2-letter code),
+          never taken off), content (what one of it contains, an amount with
+          its unit such as "250 g", "0.75 l" or "6 piece"; "" takes it off), hs_code, origin_country (2-letter code),
           preorder_date (YYYY-MM-DD, the day it ships from; "" ends the
           pre-order), stock_by_location (an object of stock location id =>
           units there), shelf (an object of stock location id => shelf address,

@@ -98,6 +98,141 @@ function pg_product_content_parse($amount, $unit)
 }
 
 /**
+ * The unit a person or a sheet means: the one listed, whatever its case, or
+ * another way it is written in English or Turkish. Pure.
+ *
+ * @param mixed $unit
+ * @return string|false '' for none, false for a unit no content is given in
+ */
+function pg_product_content_unit($unit)
+{
+    // "SANTİM" in small letters keeps a dot of its own over the i.
+    $unit = rtrim(str_replace(array("\xcc\x87", '²', '³'), array('', '2', '3'), mb_strtolower(trim((string) $unit), 'UTF-8')), '. ');
+
+    if (($unit === '') || isset(pg_product_content_units()[$unit])) {
+        return $unit;
+    }
+
+    foreach (array(
+        'mg'    => array('milligram', 'milligrams', 'miligram'),
+        'g'     => array('gr', 'gram', 'grams', 'gramme', 'grammes'),
+        'kg'    => array('kgs', 'kilo', 'kilos', 'kilogram', 'kilograms'),
+        'ml'    => array('millilitre', 'millilitres', 'milliliter', 'milliliters', 'mililitre'),
+        'cl'    => array('centilitre', 'centilitres', 'centiliter', 'centiliters', 'santilitre'),
+        'l'     => array('lt', 'ltr', 'litre', 'litres', 'liter', 'liters'),
+        'cm'    => array('centimetre', 'centimetres', 'centimeter', 'centimeters', 'santimetre', 'santim'),
+        'm'     => array('mt', 'metre', 'metres', 'meter', 'meters'),
+        'm2'    => array('sqm', 'metrekare'),
+        'm3'    => array('cbm', 'metreküp'),
+        'piece' => array('pieces', 'pc', 'pcs', 'adet', 'ad', 'tane'),
+    ) as $listed => $written) {
+        if (in_array($unit, $written, true)) {
+            return $listed;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * A content as people and sheets write one, ready to store: the amount and
+ * its unit apart, or both in one text ("750 ml"). A single comma or point is
+ * the decimal sign, as in a weight; of two different ones the last is, and
+ * the other parts the thousands, as spaces do. pg_product_content_parse()
+ * has the last word on both. Pure.
+ *
+ * @param mixed $amount
+ * @param mixed $unit
+ * @return array|null|false as pg_product_content_parse() answers
+ */
+function pg_product_content_read($amount, $unit = '')
+{
+    foreach (array($amount, $unit) as $value) {
+        if (is_bool($value) || (($value !== null) && !is_scalar($value))) {
+            return false;
+        }
+    }
+
+    $amount = trim(str_replace(array("\xc2\xa0", "\xe2\x80\xaf"), ' ', (string) $amount));
+    $unit = pg_product_content_unit($unit);
+
+    if ($unit === false) {
+        return false;
+    }
+
+    if ($amount === '') {
+        return pg_product_content_parse('', $unit);
+    }
+
+    if (preg_match('/^((?:[0-9., ]*[0-9])(?:e[+-]?[0-9]{1,2})?) ?([^0-9., ].*)?$/iuD', $amount, $parts) !== 1) {
+        return false;
+    }
+
+    $own = pg_product_content_unit($parts[2] ?? '');
+
+    if (($own === false) || (($own !== '') && ($unit !== '') && ($own !== $unit))) {
+        return false;
+    }
+
+    $number = $parts[1];
+
+    // A sheet writes a very small or large figure with an exponent.
+    if (stripos($number, 'e') !== false) {
+        $number = is_numeric($number) ? sprintf('%.8F', (float) $number) : '';
+    }
+
+    $points = substr_count($number, '.');
+    $commas = substr_count($number, ',');
+    $at = ($points && $commas) ? max(strrpos($number, '.'), strrpos($number, ','))
+        : (($points + $commas === 1) ? strpos($number, $points ? '.' : ',') : strlen($number));
+    $whole = (string) substr($number, 0, $at);
+
+    if (preg_match('/^(?:[0-9]*|[0-9]{1,3}([ .,])[0-9]{3}(?:\1[0-9]{3})*)$/D', $whole) !== 1) {
+        return false;
+    }
+
+    $part = (string) substr($number, $at + 1);
+
+    return pg_product_content_parse((preg_replace('/[^0-9]/', '', $whole) ?: '0') . (($part === '') ? '' : '.' . $part), ($unit !== '') ? $unit : $own);
+}
+
+/**
+ * Both columns of a content, which are written together. Pure.
+ *
+ * @param array|null $content pg_product_content_parse()
+ * @return array column => value, content_amount null for none
+ */
+function pg_product_content_columns($content)
+{
+    return array('content_amount' => $content ? $content['amount'] : null, 'content_unit' => $content ? $content['unit'] : '');
+}
+
+/**
+ * The same as the SET list of an UPDATE. Pure.
+ *
+ * @param array $columns pg_product_content_columns()
+ * @return string
+ */
+function pg_product_content_set_sql($columns)
+{
+    return 'content_amount = ' . (($columns['content_amount'] === null) ? 'NULL' : "'" . $columns['content_amount'] . "'") . ", content_unit = '" . $columns['content_unit'] . "'";
+}
+
+/**
+ * A stored content in one text that is the same in every panel language and
+ * that pg_product_content_read() reads back: "0.75 l", "6 piece". Pure.
+ *
+ * @param array $product content_amount, content_unit
+ * @return string '' for none
+ */
+function pg_product_content_plain($product)
+{
+    $content = pg_product_content_parse($product['content_amount'] ?? null, $product['content_unit'] ?? null);
+
+    return $content ? $content['amount'] . ' ' . $content['unit'] : '';
+}
+
+/**
  * A product's price for one kilo, litre, metre, square metre, cubic metre or
  * piece: price x base / content, rounded once, half away from zero, to the
  * currency's smallest unit. Pure.
@@ -419,15 +554,13 @@ function pg_unit_price_range_html($range, $display_type)
 }
 
 /**
- * What a product contains, in words: "Content: 250 g".
+ * A content as people read it: "250 g", "4,2 m²", "6 pieces".
  *
- * @param array $product content_amount, content_unit
+ * @param array|null $content pg_product_content_parse()
  * @return string plain text, '' for none
  */
-function pg_product_content_text($product)
+function pg_product_content_figure($content)
 {
-    $content = pg_product_content_parse($product['content_amount'] ?? null, $product['content_unit'] ?? null);
-
     if (!$content) {
         return '';
     }
@@ -436,7 +569,19 @@ function pg_product_content_text($product)
     $figure = pg_format_number($content['amount'], ($point === false) ? 0 : strlen($content['amount']) - $point - 1);
     $sign = pg_product_content_units()[$content['unit']]['sign'];
 
-    return lang(array('string' => 'Content: {var:1}', 'vars' => array(($sign === '')
-        ? lang(array('string' => '{var:1} piece{suffix:1}', 'vars' => $figure, 'suffix' => ($content['amount'] === '1') ? '' : 's'))
-        : $figure . ' ' . $sign)));
+    return ($sign !== '') ? $figure . ' ' . $sign
+        : lang(array('string' => '{var:1} piece{suffix:1}', 'vars' => $figure, 'suffix' => ($content['amount'] === '1') ? '' : 's'));
+}
+
+/**
+ * What a product contains, in words: "Content: 250 g".
+ *
+ * @param array $product content_amount, content_unit
+ * @return string plain text, '' for none
+ */
+function pg_product_content_text($product)
+{
+    $figure = pg_product_content_figure(pg_product_content_parse($product['content_amount'] ?? null, $product['content_unit'] ?? null));
+
+    return ($figure === '') ? '' : lang(array('string' => 'Content: {var:1}', 'vars' => array($figure)));
 }

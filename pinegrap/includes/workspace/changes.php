@@ -249,6 +249,7 @@ function ws_change_types()
                 'image_alts'              => array('image_alts', array(100, 255), lang('Alt text'), '__image_alts'),
                 'options'                 => array('options', 20, lang('Options'), '__options'),
                 'compare_at_price'        => array('money', 2147483647, lang('Compare-at Price'), 'compare_at_price'),
+                'content'                 => array('content', 24, lang('Content'), 'content'),
                 'market_prices'           => array('market_prices', 50, lang('Prices by market'), '__market_prices'),
                 'address'                 => array('address', 255, lang('Catalog Name'), 'address_name'),
                 // The zones it ships to, the whole list; a new product that
@@ -1673,6 +1674,7 @@ function ws_change_value($field, $value)
             return ws_pr_value($field, $value);
 
         // Its country of origin, stock, shelves and a bundle's contents.
+        case 'content':
         case 'country':
         case 'stock_places':
         case 'shelves':

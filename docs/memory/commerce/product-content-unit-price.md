@@ -13,7 +13,7 @@ module: unit_price
 - `includes/fn/unit_price.php`, loaded by `functions.php`:
 - `pg_product_content_ready()`: the upgrade has added both columns. Ask it before a query names them.
 - `pg_product_content_units()`: each unit with its base and the power of ten between them.
-- `pg_product_content_parse($amount, $unit)`: `null` for none, `false` for a refusal, else amount (`'0.75'`, no closing zeros) and unit, ready to store. The amount is a plain decimal with a point; the product screen reads a typed comma itself (`product-content-screen.md`).
+- `pg_product_content_parse($amount, $unit)`: `null` for none, `false` for a refusal, else amount (`'0.75'`, no closing zeros) and unit, ready to store. The amount is a plain decimal with a point; the product screen reads a typed comma itself (`product-content-screen.md`), what a person typed elsewhere goes through `pg_product_content_read()` first (`product-content-doors.md`).
 - `pg_unit_price($price, $product, $step, $none)`: whole hundredths, or `null` for none; `$none` is then filled with why (`content`, `kind`, `price`, `base`, `under`, `over`).
 - `pg_unit_price_text($price_text, $unit)` gives "359.60 / kg", `pg_product_content_text($product)` gives "Content: 250 g".
 - What a page calls to write it beside a price: `unit-price-shop-window.md`; in the cart and as a binding: `unit-price-cart-line.md`.
@@ -30,4 +30,4 @@ module: unit_price
 - `pg_product_copy_extra_sql()`: Duplicate on Edit Product, Duplicate Product Group and the bulk Duplicate Products.
 - A variant added to a set takes it when all members have the same (`pg_variant_change_columns()`); else the card says they differ in Content.
 
-Related: docs/memory/commerce/product-duplicate.md, docs/memory/commerce/variant-set-later-changes.md
+Related: docs/memory/commerce/product-content-doors.md, docs/memory/commerce/product-duplicate.md, docs/memory/commerce/variant-set-later-changes.md

@@ -5602,6 +5602,8 @@ function ws_ai_changes_guide($asker, $channel_id, $told = null, $alone = false, 
                 return ' (the last part of its page\'s address, such as red-mug; no other product or product group may have it)';
             case 'zones':
                 return ' (a JSON list of shipping zone ids: the whole list, [] ships nowhere)';
+            case 'content':
+                return ' (an amount and its unit, such as 250 g, 0.75 l or 6 piece; "" for none)';
             case 'country':
                 return ' (2-letter country code, or "" for none)';
             case 'stock_places':
