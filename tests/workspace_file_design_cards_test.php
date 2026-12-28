@@ -24,6 +24,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_file_kinds.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/php_run.php');
 
 // A text file whose words could not be read is not written over: the card
 // could only show it as empty.
@@ -103,4 +104,56 @@ function test_ws_file_card_long_text_is_not_cut()
 		pg_assert_contains((string) $field[1], ws_change_value_refusal($field, $long, 'Content'), $name . ' says its limit');
 		pg_assert_same($field[1], strlen((string) ws_change_value($field, substr($long, 1))), $name . ' takes the most it may');
 	}
+}
+
+// A folder and a shared component are named on the card, not numbered.
+function test_ws_file_card_names_the_folder()
+{
+	$answers = pg_test_php_run(<<<'PHP'
+define('PG_FUNCTIONS_DIR', $pg_dir);
+define('PG_API_PANEL', true);
+function lang($text) { return is_array($text) ? $text['string'] : $text; }
+function e($text) { return addslashes((string) $text); }
+function pg_row_own_name($name, $id) { return $name; }
+function db_value($sql) {
+	$rows = array("folder_id = '7'" => 'Fotoğraflar', "FROM shared_components WHERE id = '5'" => 'Yaz duyurusu');
+	foreach ($rows as $part => $value) { if (strpos($sql, $part) !== false) { return $value; } }
+	return null;
+}
+// The two functions alone: the files they stand in need the whole site.
+foreach (array('change_page.php' => array('ws_page_reach_show', 'ws_page_reach_access_text'), 'ai_design_part_kinds.php' => array('ws_ai_dp_show')) as $file => $names) {
+	$source = str_replace("\r\n", "\n", file_get_contents($pg_dir . '/includes/workspace/' . $file));
+	foreach ($names as $name) {
+		$start = strpos($source, 'function ' . $name . '(');
+		eval(substr($source, $start, strpos($source, "\n}\n", $start) + 3 - $start));
+	}
+}
+function ws_page_reach_folder_access($id) { return array('type' => 'public'); }
+echo json_encode(array(
+	'page' => ws_page_reach_show('page', 'folder_id', 7),
+	'file' => ws_page_reach_show('file', 'folder_id', 7),
+	'gone' => ws_page_reach_show('file', 'folder_id', 8),
+	'other' => ws_page_reach_show('file', 'description', 'x'),
+	'component' => ws_ai_dp_show('auto_dialog', 'component_id', 5),
+	'no component' => ws_ai_dp_show('auto_dialog', 'component_id', 0),
+	'component gone' => ws_ai_dp_show('auto_dialog', 'component_id', 6),
+	'width' => ws_ai_dp_show('auto_dialog', 'width', 5),
+));
+PHP
+	);
+
+	if ($answers === null) {
+		return;
+	}
+
+	pg_assert_same(array(
+		'page' => 'Fotoğraflar · Anyone may open it',
+		'file' => 'Fotoğraflar · Anyone may open it',
+		'gone' => '#8',
+		'other' => null,
+		'component' => 'Yaz duyurusu',
+		'no component' => 'None',
+		'component gone' => '#6',
+		'width' => null,
+	), $answers);
 }

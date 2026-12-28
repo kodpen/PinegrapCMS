@@ -170,7 +170,8 @@ function ws_ai_dp_check($type, $action, $record, $values)
 
 /**
  * The words of an ad region's and an auto dialog's choices, as their
- * screens name them, and an ad's region by its name; null for the rest.
+ * screens name them, an ad's region and a dialog's shared component by its
+ * name; null for the rest.
  *
  * @param string $type
  * @param string $name
@@ -183,6 +184,12 @@ function ws_ai_dp_show($type, $name, $value)
         $region = (string) db_value("SELECT name FROM ad_regions WHERE id = '" . (int) $value . "'");
 
         return ($region !== '') ? $region : '#' . (int) $value;
+    }
+
+    if (($type === 'auto_dialog') && ($name === 'component_id')) {
+        $component = ((int) $value > 0) ? (string) db_value("SELECT name FROM shared_components WHERE id = '" . (int) $value . "'") : lang('None');
+
+        return ($component !== '') ? $component : '#' . (int) $value;
     }
 
     if (!in_array($type, array('ad_region', 'auto_dialog'), true) || !is_string($value)) {
