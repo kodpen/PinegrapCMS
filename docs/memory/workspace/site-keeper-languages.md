@@ -18,7 +18,8 @@ description: How a post of the Site keeper gets into the site's other languages 
 - The permission for translations, the second check and the words from outside hold as for any change. After a run that read the web it waits for a person: the right "Publishes after reading the web" takes languages only of a record made in the same run.
 
 ## What does the permission need?
-- A duty that translates and has no "Page information" gets it on "Reads" by the plan's check (`ws_keeper_duty_check()`, note `needs`), so the card shows it before Allow: without it each page's translation was refused and the run ended with nothing. The site's own limit stands above it. "Records" is not added for a record's translation: it would open the form's records to a duty nobody gave them to.
+- A duty that translates and has no "Page information" gets it on "Reads" by the plan's check (`ws_keeper_duty_check()`, note `needs`), so the card shows it before Allow: without it each page's translation was refused and the run ended with nothing. The site's own limit stands above it.
+- "Records" is not added: a reading cannot be narrowed to one collection (`scope` holds for an area that changes something), so it would open every form's records. The card says instead, open and before Allow, that posts cannot be translated (note `unread`, `ws_keeper_duty_settle()`); a writing duty reads its records already.
 
 ## Tried?
 - Sandbox, the News design in French with English added, 24 articles (confirmed 1, 2026-12-28): one article read in 0.01 s, the other 23 untouched, its rows the same as a scan of the whole form leaves; a note to the editors held back; nothing read while no widget includes the contents.

@@ -678,6 +678,15 @@ function ws_keeper_duty_settle($duty, $names)
         $duty['notes'][] = array('code' => 'idle', 'about' => 'outside_texts');
     }
 
+    // A page's or a record's translation is written once the run has opened it.
+    foreach (in_array('translations', $changes, true) ? array('page_info', 'records') : array() as $area) {
+        $line = array('code' => 'unread', 'about' => $area);
+
+        if ((($duty['areas'][$area] ?? 'off') === 'off') && !in_array($line, $duty['notes'], true)) {
+            $duty['notes'][] = $line;
+        }
+    }
+
     $duty['scope'] = array_intersect_key($duty['scope'], array_flip($changes));
     $duty['because'] = array_intersect_key($duty['because'], array_flip(array_merge(array_keys($duty['areas'], 'apply', true), $duty['tier3'], array_filter(array('publish', 'after_web', 'at_night'), function ($key) use ($duty) {
         return $duty[$key];

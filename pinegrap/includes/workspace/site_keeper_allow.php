@@ -297,8 +297,9 @@ function ws_keeper_allow_facts_html($viewer, $duty, $acts)
 }
 
 /**
- * The notes that say why a right to publish was not given: the duty then
- * does not do what its words ask, so they stand open on its card. Pure.
+ * The notes that say why a right to publish was not given, or what cannot be
+ * translated: the duty then does not do what its words ask, so they stand
+ * open on its card. Pure.
  *
  * @param array[] $notes code, about
  * @return array[]
@@ -306,7 +307,7 @@ function ws_keeper_allow_facts_html($viewer, $duty, $acts)
 function ws_keeper_allow_held($notes)
 {
     return array_values(array_filter($notes, function ($note) {
-        return in_array($note['about'] ?? '', array('publish', 'after_web'), true) && (($note['code'] ?? '') !== 'words');
+        return (($note['code'] ?? '') === 'unread') || (in_array($note['about'] ?? '', array('publish', 'after_web'), true) && (($note['code'] ?? '') !== 'words'));
     }));
 }
 

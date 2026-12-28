@@ -295,6 +295,11 @@ function ws_keeper_note_text($note)
         case 'needs':
             return lang(array('string' => '{var:1}: added to read, as a translation is written from the texts of the page.', 'vars' => $about));
 
+        case 'unread':
+            return (($note['about'] ?? '') === 'records')
+                ? lang('It cannot translate posts and other records, as it does not read the records. If it should, say in the duty that it reads them: it then reads the records of every form.')
+                : lang('It cannot translate pages, as it does not read the page information.');
+
         case 'alone_idle':
             return lang(array('string' => '{var:1}: it asks a person after reading from outside, as the duty does not make this change by itself.', 'vars' => $about));
 

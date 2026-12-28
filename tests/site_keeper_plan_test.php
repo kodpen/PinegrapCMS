@@ -325,6 +325,22 @@ function test_site_keeper_plan_a_translation_reads_its_page()
 	pg_assert_same('propose', $duty['areas']['page_info']);
 	pg_assert_same(false, in_array('needs', array_column($duty['notes'], 'code'), true));
 
+	// Records are not added: the card says what the duty cannot do without them.
+	$duty = site_keeper_plan_test_one($translates);
+	pg_assert_same(false, isset($duty['areas']['records']));
+	site_keeper_plan_test_has($duty, 'unread', 'records', 'said before it is allowed');
+	pg_assert_contains('cannot translate posts', ws_keeper_note_text(array('code' => 'unread', 'about' => 'records')));
+	pg_assert_contains('cannot translate pages', ws_keeper_note_text(array('code' => 'unread', 'about' => 'page_info')));
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allow.php');
+	pg_assert_same(array(array('code' => 'unread', 'about' => 'records')), ws_keeper_allow_held($duty['notes']), 'and it stands open on the card');
+	$reads = site_keeper_plan_test_one(array('areas' => $translates['areas'] + array('records' => 'read')) + $translates);
+	pg_assert_same(false, in_array('unread', array_column($reads['notes'], 'code'), true), 'nothing to say with both');
+
+	// The reading taken away again on the card is said too, and once.
+	$less = ws_keeper_plan_cut(ws_keeper_plan(array('v' => 1, 'duties' => array($duty))), site_keeper_plan_test_holder(array('areas' => array('translations' => 'apply'))))['duties'][0];
+	site_keeper_plan_test_has($less, 'unread', 'page_info', 'who allows it holds no page information');
+	pg_assert_same(2, count(array_keys(array_column($less['notes'], 'code'), 'unread', true)));
+
 	// Never above what the site lets an assistant do, and not for a duty that translates nothing.
 	pg_assert_same(false, isset(site_keeper_plan_test_one($translates, 'Every Monday write a blog post and publish it.', array('areas' => array('translations' => 'apply')))['areas']['page_info']));
 	pg_assert_same(false, isset(site_keeper_plan_test_one(array('areas' => array('comments' => 'read')))['areas']['page_info']));

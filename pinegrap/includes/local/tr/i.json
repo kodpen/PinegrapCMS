@@ -1827,6 +1827,8 @@
     "It cannot read these yet: {var:1}. The application “{var:2}” lacks the permission{suffix:1}: {var:3}.": "Şunları henüz okuyamıyor: {var:1}. “{var:2}” uygulamasında eksik yetki: {var:3}.",
     "It cannot sign in anywhere and needs no secret: Pinegrap AI runs inside this site.": "Hiçbir yerde oturum açamaz ve gizli anahtara ihtiyaç duymaz: Pinegrap AI bu sitenin içinde çalışır.",
     "It cannot take that step from where it is now.": "Şu anki durumundan bu adıma geçemez.",
+    "It cannot translate pages, as it does not read the page information.": "Sayfa bilgilerini okumadığı için sayfaları çeviremez.",
+    "It cannot translate posts and other records, as it does not read the records. If it should, say in the duty that it reads them: it then reads the records of every form.": "Kayıtları okumadığı için yazıları ve diğer kayıtları çeviremez. Çevirmesini istiyorsanız görevde kayıtları okuyacağını yazın: o zaman her formun kayıtlarını okur.",
     "It cannot work on tasks and notes, answer comments, watch the site's own alerts or delete anything.": "Görevler ve notlar üzerinde çalışamaz, yorum yanıtlayamaz, sitenin kendi uyarılarını izleyemez, hiçbir şeyi silemez.",
     "It carries the quieter buttons and the accents beside the brand colour.": "Marka renginin yanında daha sakin düğmeleri ve vurguları taşır.",
     "It changed its way of working": "Çalışma biçimini değiştirdi",
