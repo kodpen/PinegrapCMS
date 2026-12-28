@@ -2960,6 +2960,7 @@
     "While off, a visitor's comment waits for approval; the site staff always see it.": "Kapalıyken ziyaretçi yorumu onay bekler; site personeli onu her zaman görür.",
     "While off, the <code>register_remember_me</code> control and its label are not drawn. They are not drawn either when the site setting is off.": "Kapalıyken <code>register_remember_me</code> kontrolü ve etiketi çizilmez. Site ayarı kapalıysa da çizilmez.",
     "While off, the <code>remember_me</code> control and its label are not drawn. They are not drawn either when the site setting (Settings → Security → Remember Me) is off.": "Kapalıyken <code>remember_me</code> kontrolü ve etiketi çizilmez. Site ayarı (Ayarlar → Güvenlik → Beni Hatırla) kapalıysa da çizilmez.",
+    "While off, the <code>remember_me</code> control and its label are not drawn. They are not drawn either when the site setting (Site Settings › Accounts and sign-in › Remember me) is off.": "Kapalıyken <code>remember_me</code> kontrolü ve etiketi çizilmez. Site ayarı (Site Ayarları › Hesaplar ve Giriş › Beni hatırla) kapalıysa da çizilmez.",
     "While on the Pages": "Sayfalardayken",
     "While on the Panel": "Paneldeyken",
     "While on, Bind Data also offers each field's label, under \"{var}\".": "Açıkken Veri Bağla, \"{var}\" başlığı altında her alanın etiketini de sunar.",

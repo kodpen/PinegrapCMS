@@ -2201,6 +2201,7 @@
     "layers is a list of at most {var:1} texts and shapes.": "layers es una lista de {var:1} textos y formas como máximo.",
     "layers is words (texts and pictures apart from the art), split (a layer per element) or one.": "layers es words (los textos y las imágenes separados del dibujo), split (una capa por elemento) o one.",
     "layout for page ({var:1}) was modified": "se modificó la disposición de la página ({var:1})",
+    "layout, sections and look in the Page Design Studio": "disposición, secciones y aspecto en Page Design Studio",
     "layout, sections and look in the visual designer": "disposición, secciones y aspecto en el diseñador visual",
     "lb": "lb",
     "lbs": "lb",

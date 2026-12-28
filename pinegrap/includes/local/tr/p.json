@@ -1041,6 +1041,7 @@
     "Payment Installment cannot be bigger than accepted Installment!": "Taksit sayısı, kabul edilen taksit sayısından fazla olamaz!",
     "Payment Method": "Ödeme yöntemi",
     "Payment Methods": "Ödeme Yöntemleri",
+    "Payment Methods (radios — Site Settings › Ecommerce › Payment methods)": "Ödeme Yöntemleri (seçenek düğmeleri — Site Ayarları › E-Ticaret › Ödeme yöntemleri)",
     "Payment Methods (radios — site Settings → E-Commerce)": "Ödeme Yöntemleri (seçenek düğmeleri — site Ayarları → E-Ticaret)",
     "Payment Methods (radios)": "Ödeme Yöntemleri (seçenek düğmeleri)",
     "Payment Mode": "Ödeme modu",

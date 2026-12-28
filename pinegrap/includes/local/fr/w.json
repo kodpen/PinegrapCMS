@@ -2950,6 +2950,7 @@
     "While off, a visitor's comment waits for approval; the site staff always see it.": "Si désactivé, le commentaire d’un visiteur attend une approbation ; le personnel du site le voit toujours.",
     "While off, the <code>register_remember_me</code> control and its label are not drawn. They are not drawn either when the site setting is off.": "Si désactivé, le contrôle <code>register_remember_me</code> et son libellé ne sont pas affichés. Ils ne le sont pas non plus quand le paramètre du site est désactivé.",
     "While off, the <code>remember_me</code> control and its label are not drawn. They are not drawn either when the site setting (Settings → Security → Remember Me) is off.": "Si désactivé, le contrôle <code>remember_me</code> et son libellé ne sont pas affichés. Ils ne le sont pas non plus quand le paramètre du site (Paramètres → Sécurité → Se souvenir de moi) est désactivé.",
+    "While off, the <code>remember_me</code> control and its label are not drawn. They are not drawn either when the site setting (Site Settings › Accounts and sign-in › Remember me) is off.": "Si désactivé, le contrôle <code>remember_me</code> et son libellé ne sont pas affichés. Ils ne le sont pas non plus quand le paramètre du site (Paramètres du site › Comptes et connexion › Se souvenir de moi) est désactivé.",
     "While on the Pages": "Sur les pages",
     "While on the Panel": "Dans le panneau",
     "While on, Bind Data also offers each field's label, under \"{var}\".": "Si activé, Lier des données propose aussi le libellé de chaque champ, sous « {var} ».",
