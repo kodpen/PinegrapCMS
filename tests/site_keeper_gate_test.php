@@ -46,7 +46,8 @@ function site_keeper_gate_test_types()
 function site_keeper_gate_test_duty($changes = array())
 {
 	return ws_keeper_duty($changes + array('key' => 'a', 'can' => true, 'areas' => array('page_info' => 'apply', 'products' => 'apply', 'records' => 'apply', 'page_new' => 'apply', 'comments' => 'propose', 'workspace' => 'read'),
-		'reads' => array('contact'), 'wakes' => array(array('type' => 'at', 'repeat' => 'daily'))));
+		// The "Do not touch" lines have their own test (site_keeper_guards_test.php).
+		'touch' => array('prices'), 'reads' => array('contact'), 'wakes' => array(array('type' => 'at', 'repeat' => 'daily'))));
 }
 
 // What the keeper watches: kinds in no area that a duty names under its reads.
@@ -86,6 +87,7 @@ function site_keeper_gate_test_ask($duty, $type, $action, $fields = array(), $si
 			function ws_assist_scope_reaches($scope, $type, $action, $id, $fields) { return true; }
 			function ws_assist_pn_own_draft($job, $id) { return true; }
 			function ws_outside_words_read($job) { return !empty(\site_keeper_gate_test_state()["site"]["outside"]); }
+			function ws_keeper_leaves_alone($duty, $type, $action, $id, $fields, $area = null) { return \ws_keeper_touch_of($type, $action, $fields, (string) $area, \site_keeper_gate_test_state()["site"]["page"] ?? array(), (array) ($duty["touch"] ?? array()), ws_change_types()); }
 			function ws_assist_gate_standing($job, $type, $action, $id, $fields) { return false; }');
 	}
 
@@ -268,6 +270,20 @@ function test_site_keeper_gate_the_sites_settings_only_lower()
 	pg_assert_same('apply', ws_keeper_gate_level('apply', 'apply', true), 'at once when it acts alone');
 	pg_assert_same('propose', ws_keeper_gate_level('apply', 'apply', false), 'a card until then');
 	pg_assert_same(false, WS_SITE_KEEPER_ALONE, 'it does not act alone yet');
+}
+
+function test_site_keeper_gate_leaves_alone_what_is_on_the_list()
+{
+	$duty = site_keeper_gate_test_duty(array('touch' => array(), 'tier3' => array('product.update.price')));
+	$ask = function ($duty, $type, $fields, $page = array()) {
+		return site_keeper_gate_test_ask($duty, $type, 'update', $fields, array('page' => $page));
+	};
+
+	pg_assert_same('read', $ask($duty, 'product', array('price')), 'a price named in the permission is behind the line all the same');
+	pg_assert_same(site_keeper_gate_test_done(), $ask(array('touch' => array('prices')) + $duty, 'product', array('price')), 'until a person takes it off');
+	pg_assert_same(site_keeper_gate_test_done(), $ask($duty, 'product', array('name')));
+	pg_assert_same(array('read', site_keeper_gate_test_done()), array($ask($duty, 'page', array('title'), array('legal' => true)), $ask($duty, 'page', array('title'))));
+	pg_assert_same('read', site_keeper_gate_test_ask($duty, 'page', 'read', array(), array('page' => array('legal' => true))), 'it is read as before');
 }
 
 function test_site_keeper_gate_says_why_by_name()

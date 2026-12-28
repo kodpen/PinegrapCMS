@@ -8465,6 +8465,7 @@
     "An unknown function.": "Bilinmeyen işlev.",
     "An unknown surveyor": "Adı bilinmeyen bir haritacı",
     "An update changed EU VAT rates.": "Bir güncelleme AB KDV oranlarını değiştirdi.",
+    "An update changed what a duty works with, so it is paused until you look at it; the other duties go on": "Bir güncelleme bir görevin kullandığı araçları değiştirdi; siz bakana kadar duraklatıldı, diğer görevler sürüyor",
     "An update changed {var:1} EU VAT rate(s) used by Rates by the buyer's country.": "Bir güncelleme, Alıcının ülkesine göre oranlar ayarının kullandığı {var:1} AB KDV oranını değiştirdi.",
     "An update made zones cover whole countries.": "Bir güncelleme bölgelerin ülkelerin tamamını kapsamasını sağladı.",
     "An update made {var:1} zone(s) that list a country and none of its states cover the whole country.": "Bir güncelleme, bir ülkeyi seçip eyaletlerinden/illerinden hiçbirini seçmeyen {var:1} bölgenin ülkenin tamamını kapsamasını sağladı.",

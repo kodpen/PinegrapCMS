@@ -425,6 +425,7 @@ function ws_keeper_report_codes()
             'model_stopped'   => lang('The version of its assistant must not work unattended for now, so no duty starts'),
             'duty_paused'     => lang('A duty failed three times in a row and is paused; the other duties go on'),
             'duty_failed'     => lang('The duty could not finish'),
+            'tool_changed'    => lang('An update changed what a duty works with, so it is paused until you look at it; the other duties go on'),
         ),
         'did' => array(
             'changed'   => lang('Changed'),
@@ -452,7 +453,7 @@ function ws_keeper_report_codes()
  */
 function ws_keeper_report_own()
 {
-    return array('share_spent', 'allowance_unread', 'allowance_spent', 'licence_ended', 'assistant_unfit', 'model_stopped', 'duty_paused', 'duty_failed');
+    return array('share_spent', 'allowance_unread', 'allowance_spent', 'licence_ended', 'assistant_unfit', 'model_stopped', 'duty_paused', 'duty_failed', 'tool_changed');
 }
 
 /**
