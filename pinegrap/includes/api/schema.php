@@ -8376,9 +8376,9 @@ function api_schema() {
 			'scope'   => 'bookings:write',
 			'handler' => 'api_booking_rooms_update',
 			'dry_run' => true,
-			'returns' => 'BookingResource',
+			'returns' => 'BookingResourceChanged',
 			'summary' => 'Change a room or device',
-			'description' => 'Only the fields sent change. There is no delete: enabled false takes it out of use, and a service whose need has no other resource on then has no free time. Bookings already made keep it. For an owner who may open Site Settings.',
+			'description' => 'Only the fields sent change. There is no delete: enabled false takes it out of use, and a service whose need has no other resource on then has no free time. Bookings already made keep it: warnings then says how many stand at a time it can no longer be used, dry run included. For an owner who may open Site Settings.',
 			'details' => 'As its drawer in Site Settings, Bookings, with the same checks. Days out of use keep new bookings away; the bookings on those days stay. An owner with the user role is answered 403 forbidden.',
 			'params'  => array(
 				array('name' => 'id',              'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
