@@ -1211,7 +1211,8 @@ function pg_return_quantity_box($typed, $left)
  * of the delivery's, none above what is left on it.
  *
  * @param mixed $requested order item id => quantity
- * @param array $lines     order item id => name, returnable, gift_card
+ * @param array $lines     order item id => name, returnable, gift_card,
+ *                         kept_part (pg_return_kept_part_lines())
  * @return array ok, error, lines (order item id => quantity)
  */
 function pg_return_check_lines($requested, $lines)
@@ -1268,14 +1269,16 @@ function pg_return_check_lines($requested, $lines)
 
         $returnable = isset($lines[$id]['returnable']) ? (int) $lines[$id]['returnable'] : 0;
 
-        if (($count > $returnable) && !empty($lines[$id]['limited'])) {
-            return $refuse(pg_return_sent_refusal($lines[$id]));
-        }
-
         if ($count > $returnable) {
-            return $refuse(lang(array(
-                'string' => '{var:1}: at most {var:2} can be returned.',
-                'vars'   => array($name, $returnable))));
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_sent.php');
+
+            $error = !empty($lines[$id]['limited'])
+                ? pg_return_sent_refusal($lines[$id])
+                : lang(array(
+                    'string' => '{var:1}: at most {var:2} can be returned.',
+                    'vars'   => array($name, $returnable)));
+
+            return $refuse(trim($error . ' ' . pg_return_kept_part_text($lines[$id])));
         }
 
         $out[$id] = $count;
@@ -1531,7 +1534,8 @@ function pg_return_counter_goods($product, $shipping_on)
  *               returnable (0 on a gift card line; without $staff at most
  *               what was sent), exempt (pg_withdrawal_line_exempt(), read
  *               without $staff alone), sent, refunded, limited
- *               (pg_return_sent_lines()), and its pieces
+ *               (pg_return_sent_lines()), kept_part
+ *               (pg_return_kept_part_lines()), and its pieces
  *               (pg_return_pieces_lines())
  */
 function pg_return_order_lines($order_id, $ship_to_id = 0, $staff = false, $withdrawal_id = 0)
@@ -1612,7 +1616,7 @@ function pg_return_order_lines($order_id, $ship_to_id = 0, $staff = false, $with
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_sent.php');
 
-    return pg_return_pieces_lines(pg_return_sent_lines($order_id, $lines, $staff));
+    return pg_return_pieces_lines(pg_return_kept_part_lines($order_id, pg_return_sent_lines($order_id, $lines, $staff), $staff));
 }
 
 /**
@@ -2933,7 +2937,7 @@ function pg_return_customer_view($order_id, $format_date = null, $today = '')
         }
 
         foreach ($lines as $at => $line) {
-            $shown[$at] += array_intersect_key($line, array('forms' => 0, 'texts' => 0, 'pieces_held' => 0, 'sent' => 0, 'held' => 0, 'refunded' => 0));
+            $shown[$at] += array_intersect_key($line, array('forms' => 0, 'texts' => 0, 'pieces_held' => 0, 'sent' => 0, 'held' => 0, 'refunded' => 0, 'kept_part' => 0));
         }
 
         if ($left > 0) {
@@ -3055,7 +3059,7 @@ function pg_return_form_html($deliveries, $form)
                     . ' name="qty[' . $id . ']" value="' . h($box['value']) . '"' . ($box['invalid'] ? ' aria-invalid="true"' . (!empty($form['classic']) ? ' style="border: red 1px solid"' : '') : '')
                     . ' aria-label="' . h(lang(array('string' => 'How many to return: {var:1}', 'vars' => array((string) $line['name'])))) . '">';
             } else {
-                $cell = '<span class="small text-muted">' . h(pg_return_none_text($line)) . '</span>';
+                $cell = '<div class="small text-muted" style="white-space:normal">' . h(pg_return_none_text($line)) . '</div>';
             }
 
             $rows .= '<tr><td>' . h((string) $line['name']) . pg_return_sent_html($line, 'small text-muted') . pg_return_exempt_html($line, 'small text-muted') . pg_return_pieces_form_html($line, $mine ? ($sent['pieces'][$id] ?? array()) : array()) . '</td>'
@@ -5382,9 +5386,11 @@ function pg_return_staff_open($order_id, $type, $today)
     } elseif (!$deliveries) {
         // The closed returns that may be what is in the way.
         $kept = pg_return_kept_hint(pg_returns_of_order($order_id));
+        $part = pg_return_kept_part_names($lines);
         $empty = (((string) $type === 'local')
                 ? lang('Nothing on this counter sale can be returned: every item is already in a return or is not goods handed over at the counter.')
                 : lang('Nothing on this order can be returned: every item is already in a return or is not something that can be given back.'))
+            . (($part !== '') ? ' ' . $part : '')
             . (($kept !== '') ? ' ' . $kept : '');
     }
 
