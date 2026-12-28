@@ -889,6 +889,11 @@ function ws_assist_second_keep_own($row, $verdicts, $gone)
         }
     }
 
+    if (pg_user_id_is_keeper($job['actor_id'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_tell.php');
+        ws_keeper_checked_told($job, time());
+    }
+
     ws_message_touch((int) $job['message_id']);
     ws_assist_job_settle((int) $job['id']);
 }

@@ -725,7 +725,8 @@ function ws_keeper_run_ended($run, $state, $now)
     $keeper = ws_site_keeper();
     $key = ws_site_keeper_duty_of(ws_flow_run_graph($run));
     $job_id = (int) db_value("SELECT id FROM ws_assist_jobs WHERE run_id = '" . (int) $run['id'] . "' ORDER BY id DESC LIMIT 1");
-    $failed = ws_keeper_run_failed($state, (string) (ws_keeper_job_cut($job_id)['why'] ?? ''), $job_id, ws_keeper_agent_is(ws_assist_job($job_id)['assistant'] ?? ''));
+    $why = (string) (ws_keeper_job_cut($job_id)['why'] ?? '');
+    $failed = ws_keeper_run_failed($state, $why, $job_id, ws_keeper_agent_is(ws_assist_job($job_id)['assistant'] ?? ''));
 
     // Refused by the site again and again: as good as failed.
     if ($failed === false) {
@@ -743,6 +744,12 @@ function ws_keeper_run_ended($run, $state, $now)
     });
 
     if (!$marks || isset($marks['before']['paused'][$key]) || !isset($marks['after']['paused'][$key])) {
+        // The third one in a row is told with the pause below.
+        if ($failed && $marks && !isset($marks['after']['paused'][$key])) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_tell.php');
+            ws_keeper_failure_told($key, $job_id, $why === 'ceiling', $now);
+        }
+
         return;
     }
 

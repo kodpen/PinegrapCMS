@@ -334,6 +334,32 @@ function test_site_keeper_allowance_only_its_own_ceiling_is_a_failure()
 	}
 }
 
+// A duty that tells at once tells of its failed run too, once a day a kind;
+// the third in a row goes as the pause alone, and another duty is silent.
+function test_site_keeper_allowance_tells_a_failed_run_at_once()
+{
+	$out = site_keeper_allowance_test_run('
+		require $pg_dir . "/../tests/helpers/keeper_plan_run.php";
+		$duty = function ($key, $report) { return array("key" => $key, "name" => "Duty " . $key, "text" => "x", "can" => true, "report" => $report); };
+		keeper(array("permission" => json_encode(array("v" => 1, "allowed" => array("v" => 1, "report_to" => array("out@else.example"), "duties" => array($duty("a", "at_once"), $duty("b", "summary")))))));
+		$run = function ($key, $state, $kind, $log = "") use ($noon) { static $id = 0; $id++; $GLOBALS["mails"] = array();
+			job($noon, 10, array("run_id" => $id, "config" => json_encode(array("failed_by" => $kind)), "log" => $log));
+			ws_keeper_run_ended(array("id" => $id, "flow_id" => 1, "key" => $key), $state, $noon); return $GLOBALS["mails"]; };
+		$out = array($run("a", "failed", "right"), $run("a", "failed", "right"), $run("a", "failed", "right"), $run("b", "failed", "right"));
+		ws_keeper_stops_change(3, function () { return array("failed" => array(), "paused" => array(), "by" => array()); });
+		$cut = json_encode(array("kind" => "stopped", "values" => array("why" => "ceiling", "looked" => 0))) . "\n";
+		$out[] = $run("a", "done", "", $cut); $out[] = $run("a", "done", "", $cut);');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(1, 0, 1, 0, 0, 1), array_map('count', $out), json_encode($out));
+	pg_assert_contains('The duty could not finish: A record or a permission the job needs is not open to it.', $out[0][0]);
+	pg_assert_contains('A duty failed three times in a row', $out[2][0]);
+	pg_assert_contains('The job reached a limit.', $out[5][0], 'cut twice and no further than before');
+}
+
 // The third failure in a row pauses that duty alone, told once; one that
 // went well begins the count anew, and a wait changes nothing.
 function test_site_keeper_allowance_pauses_a_failing_duty()
