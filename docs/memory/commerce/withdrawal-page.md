@@ -5,7 +5,7 @@ module: withdrawal_page, withdrawal_online, withdrawal_receipt, guest_order_look
 ---
 
 ## How does a buyer withdraw from an order online?
-- On `withdraw.php`, standalone as `track_shipment.php` is; it works without JavaScript. The model of [[order-withdrawals]] says what may be named and writes the statement; the page proves the order first (`pg_withdrawal_opened_by()`), by the three doors of the plan's rules. A mail's link is `pg_withdrawal_signed_url()`, a page's `pg_withdrawal_page_url()`; the order number and address go through `pg_guest_order_lookup()`, which the parcel page uses too ([[guest-shipment-lookup]]).
+- On `withdraw.php`, standalone as `track_shipment.php` is; it works without JavaScript. The model of [[order-withdrawals]] says what may be named and writes the statement; the page proves the order first (`pg_withdrawal_opened_by()`), by the three doors of the plan's rules. A mail's link is `pg_withdrawal_signed_url()`, a page's `pg_withdrawal_page_url()`; the order number and address go through `pg_guest_order_lookup()`, which the parcel page uses too ([[guest-shipment-lookup]]); past the limit of an address each page names its own way on (`pg_withdrawal_lookup_many_text()`).
 
 ## How are the two steps kept to one statement?
 - Step one is `pg_withdrawal_check()`, step two `pg_withdrawal_create()`. Step two's form carries a mark (`once`); the session keeps which statement it made, so a second press answers with the first receipt long after the model's 60 seconds, also when pieces are left.

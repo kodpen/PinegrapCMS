@@ -182,6 +182,7 @@ foreach (array(array('9999', 'zoe@example.com'), array('1010', 'eve@example.com'
 $result['failures counted'] = count(db::$failed);
 db::$locked = 60;
 $result['limits'] = array(pg_guest_order_lookup('1010', 'zoe@example.com'), pg_guest_order_lookup('9999', 'zoe@example.com'));
+$result['many'] = array(pg_guest_order_lookup('1010', 'zoe@example.com', 'Own advice.')['error'], pg_withdrawal_lookup_many_text());
 db::$locked = 0;
 db::$throttled = true;
 $result['limits'][] = pg_guest_order_lookup('1010', 'zoe@example.com')['order_id'];

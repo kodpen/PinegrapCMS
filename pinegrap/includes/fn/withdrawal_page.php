@@ -236,6 +236,17 @@ function pg_withdrawal_door_html($number, $email, $error)
 }
 
 /**
+ * What the first step says after too many failed lookups with an address: the
+ * ways to this page that need no lookup.
+ *
+ * @return string plain text
+ */
+function pg_withdrawal_lookup_many_text()
+{
+    return lang('Too many unsuccessful lookups with this e-mail address. Please use the withdrawal link in an e-mail about your order, sign in and open your order page, or try again later.');
+}
+
+/**
  * One line of the order in step one: its pieces, then the box, or why there
  * is none. Pure but for lang().
  *

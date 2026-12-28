@@ -61,6 +61,9 @@ function test_withdrawal_page_lookup_tells_nothing()
 	pg_assert_same(5, $run['failures counted']);
 	pg_assert_same($run['limits'][0], $run['limits'][1], 'past the limit a right pair says nothing either');
 	pg_assert_same(array(0, 60, 0), array($run['limits'][0]['order_id'], $run['limits'][0]['retry_after'], $run['limits'][2]));
+	pg_assert_same(array('Own advice.', 'Too many unsuccessful lookups with this e-mail address. Please use the withdrawal link in an e-mail about your order, sign in and open your order page, or try again later.'), $run['many'],
+		'the parcel link of the shipping e-mail leads to no withdrawal');
+	pg_assert_contains('pg_withdrawal_lookup_many_text())', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/withdraw.php'));
 }
 
 function test_withdrawal_page_first_words()

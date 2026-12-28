@@ -42,7 +42,7 @@ function customer_mails_every_pack_builders()
 		'includes/fn/returns.php'                  => array('pg_return_address_text', 'pg_return_refund_mail_body', 'pg_return_send_refund_mail'),
 		'includes/fn/withdrawals.php'              => array('pg_withdrawal_exempt_reasons', 'pg_withdrawal_refusal'),
 		'includes/fn/withdrawal_links.php'         => array('pg_withdrawal_exempt_note'),
-		'includes/fn/withdrawal_page.php'          => array('pg_withdrawal_door_html', 'pg_withdrawal_line_html', 'pg_withdrawal_form_html', 'pg_withdrawal_confirm_html', 'pg_withdrawal_receipt_html'),
+		'includes/fn/withdrawal_page.php'          => array('pg_withdrawal_door_html', 'pg_withdrawal_lookup_many_text', 'pg_withdrawal_line_html', 'pg_withdrawal_form_html', 'pg_withdrawal_confirm_html', 'pg_withdrawal_receipt_html'),
 		'includes/fn/withdrawal_receipt.php'       => array('pg_withdrawal_receipt_rows', 'pg_withdrawal_receipt_body', 'pg_withdrawal_receipt_messages'),
 		'includes/fn/withdrawal_staff.php'         => array('pg_withdrawal_refused_messages'),
 		'includes/fn/guest_order_lookup.php'       => array('pg_guest_order_lookup'),
