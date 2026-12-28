@@ -1148,6 +1148,7 @@
     "Refused by the site": "Sitenin reddettiği",
     "Refused calls": "Reddedilen çağrılar",
     "Refused: not read in this run": "Reddedildi: bu çalışmada okunmadı",
+    "Refused: the site has an article on this subject": "Reddedildi: sitede bu konuda bir yazı var",
     "Refused: {var:1}.": "Reddedildi: {var:1}.",
     "Refuses 1 country": "1 ülkeyi reddeder",
     "Refuses forms from known spam addresses": "Bilinen spam adreslerinden gelen formları reddeder",

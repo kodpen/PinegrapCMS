@@ -280,18 +280,25 @@ function ws_assist_record_sentence($line, $context)
         case 'refused':
             $action = (string) ($values['action'] ?? '');
 
+            // A second article on a subject (site_keeper_articles.php).
+            if ((string) ($values['why'] ?? '') === 'twin') {
+                return array('text' => lang('Refused: the site has an article on this subject'), 'detail' => array((string) ($values['what'] ?? '')));
+            }
+
             // A claim of the Site keeper that rests on nothing its run read.
-            if ((string) ($values['why'] ?? '') === 'unread') {
+            if (in_array((string) ($values['why'] ?? ''), array('unread', 'unsaid'), true)) {
                 $about = array(
                     'record' => $title($values['record_type'] ?? '', $values['record_id'] ?? 0),
                     'link'   => (string) ($values['what'] ?? ''),
                     'number' => lang('a figure that stands in nothing it read'),
+                    'unlisted' => lang('a link to no content a visitor finds') . ': ' . (string) ($values['what'] ?? ''),
+                    'language' => lang('a link to content in another language') . ': ' . (string) ($values['what'] ?? ''),
                     'amount' => lang('a figure that stands in nothing it read'),
                     'source' => lang('a text from the web without its source'),
                     'found'  => lang('an address from a search that is not said to be unchecked'),
                 );
 
-                return array('text' => lang('Refused: not read in this run'), 'detail' => array_values(array_filter(array($about[(string) ($values['about'] ?? '')] ?? ''), 'strlen')));
+                return array('text' => ($values['why'] === 'unsaid') ? lang('Taken out of its report: not read in this run') : lang('Refused: not read in this run'), 'detail' => array_values(array_filter(array($about[(string) ($values['about'] ?? '')] ?? ''), 'strlen')));
             }
 
             // A making tool names no record (assist_making.php).
