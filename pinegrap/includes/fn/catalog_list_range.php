@@ -332,7 +332,7 @@ function pg_catalog_range_filter_html($attribute_id, $attribute, $look, $widget_
 
         return '<form method="get" class="pg-sw-yesno-filter">' . $look['hidden']
             . '<div class="form-check"><input class="form-check-input" type="checkbox" name="' . $param . '" value="' . (int) $look['value'] . '" id="' . $id . '"' . ($look['ticked'] ? ' checked' : '') . ' onchange="this.form.submit()">'
-            . '<label class="form-check-label" for="' . $id . '">' . h(rtrim($title, ': ')) . '</label></div>'
+            . '<label class="form-check-label" for="' . $id . '">' . h(pg_product_attribute_title_alone($title)) . '</label></div>'
             . '<noscript><button type="submit" class="btn btn-sm btn-outline-secondary">' . h(lang('Apply')) . '</button></noscript></form>';
     }
 
@@ -352,7 +352,7 @@ function pg_catalog_range_filter_html($attribute_id, $attribute, $look, $widget_
     }
 
     return '<div class="small fw-semibold mb-1">' . h($title) . '</div>'
-        . pg_catalog_range_form_html('pg-sw-range-filter', ' role="group" aria-label="' . h(rtrim($title, ': ')) . '"' . $data, $look['hidden'], '', array(
+        . pg_catalog_range_form_html('pg-sw-range-filter', ' role="group" aria-label="' . h(pg_product_attribute_title_alone($title)) . '"' . $data, $look['hidden'], '', array(
             array($param . '[min]', $look['min'], $look['low'], lang('Minimum')),
             array($param . '[max]', $look['max'], $look['high'], lang('Maximum')),
         ), (($look['unit'] === '') ? '' : '<span class="small text-muted" data-pg-unit>' . h($look['unit']) . '</span>'), $slider);
@@ -393,7 +393,7 @@ function pg_catalog_range_names($ids)
  */
 function pg_catalog_range_chip($attribute_id, $kind, $value, $title)
 {
-    $title = ($title === '') ? lang('Attribute') : pg_tr_data_text(rtrim($title, ': '), 'text', 'option');
+    $title = ($title === '') ? lang('Attribute') : pg_product_attribute_title_alone($title);
 
     if ($kind === PG_ATTRIBUTE_KIND_YESNO) {
         return $title;
