@@ -1095,6 +1095,9 @@ function pg_mcp_route_run($route, $arguments, $answer) {
 
 	}
 
+	// As the router: two updates of one record wait for each other.
+	api_update_lock($route, $values);
+
 	call_user_func($route['handler'], $values);
 
 	api_fail_server();
