@@ -174,6 +174,20 @@ function pg_order_proof_state_label($state)
     return $labels[(string) $state] ?? '';
 }
 
+/**
+ * The same as an order's screens and pages write it: on a cancelled order a
+ * line that would wait reads as closed, as nobody sends or answers a proof of
+ * it any more.
+ *
+ * @param string $state
+ * @param bool   $open pg_order_proof_order_open()
+ * @return string '' for a line without a proof
+ */
+function pg_order_proof_state_shown($state, $open)
+{
+    return (!$open && in_array((string) $state, array('to_send', 'sent'), true)) ? lang('Closed') : pg_order_proof_state_label($state);
+}
+
 /* ---------------------------------------------------------------------------
    Reading
    --------------------------------------------------------------------------- */

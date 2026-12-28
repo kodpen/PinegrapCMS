@@ -99,3 +99,15 @@ function test_order_proof_panel_takes_no_heic_photo()
 
 	pg_assert_contains('pg_order_proof_panel_heic_refusal($name, pg_file_reader_path($name))', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_proof_panel.php'), 'a file picked from Files as well');
 }
+
+function test_order_proof_panel_cancelled_order_waits_for_nothing()
+{
+	$proof = array('version' => '1', 'file_id' => '5', 'status' => 'sent', 'note' => '', 'sent_by' => '7', 'sent_at' => '1800000000', 'answered_by' => '0', 'answered_at' => '0', 'answer_name' => '', 'answer_note' => null);
+	$data = array('files' => array(), 'people' => array());
+
+	pg_assert_contains(lang('Waiting for proof approval'), pg_order_proof_version_html($proof, $data + array('open' => true)));
+
+	$html = pg_order_proof_version_html($proof, $data + array('open' => false));
+	pg_assert_false(strpos($html, lang('Waiting for proof approval')) !== false);
+	pg_assert_contains(lang('Closed'), $html);
+}

@@ -104,10 +104,15 @@ function pg_order_proof_head_pill($order_id)
  * The tone of a version's or a line's state. Pure.
  *
  * @param string $state
+ * @param bool   $open  the order takes answers
  * @return string
  */
-function pg_order_proof_tone($state)
+function pg_order_proof_tone($state, $open = true)
 {
+    if (!$open && in_array((string) $state, array('to_send', 'sent'), true)) {
+        return 'gray';
+    }
+
     $tones = array('to_send' => 'amber', 'sent' => 'amber', 'changes' => 'rose', 'approved' => 'teal');
 
     return $tones[(string) $state] ?? 'gray';
@@ -117,11 +122,12 @@ function pg_order_proof_tone($state)
  * The words of a version's state on its row.
  *
  * @param string $status order_item_proofs.status
+ * @param bool   $open   the order takes answers
  * @return string
  */
-function pg_order_proof_status_label($status)
+function pg_order_proof_status_label($status, $open = true)
 {
-    return ((string) $status === 'replaced') ? lang('Replaced by a newer version') : pg_order_proof_state_label($status);
+    return ((string) $status === 'replaced') ? lang('Replaced by a newer version') : pg_order_proof_state_shown($status, $open);
 }
 
 /**
@@ -129,7 +135,7 @@ function pg_order_proof_status_label($status)
  * words, and the answer under them.
  *
  * @param array $proof order_item_proofs row
- * @param array $data  files and people of pg_order_proof_panel_data()
+ * @param array $data  files, people and open of pg_order_proof_panel_data()
  * @return string HTML
  */
 function pg_order_proof_version_html(array $proof, array $data)
@@ -151,7 +157,7 @@ function pg_order_proof_version_html(array $proof, array $data)
     return '<li class="py-3 border-bottom">
         <div class="d-flex flex-wrap align-items-center gap-2">
             <strong class="pg-text-2 text-nowrap">' . h(lang(array('string' => 'Version {var:1}', 'vars' => array((int) $proof['version'])))) . '</strong>
-            ' . pg_pill(pg_order_proof_status_label($proof['status']), pg_order_proof_tone($proof['status'])) . '
+            ' . pg_pill(pg_order_proof_status_label($proof['status'], $data['open'] ?? true), pg_order_proof_tone($proof['status'], $data['open'] ?? true)) . '
         </div>
         <div class="text-break">' . ($file
             ? '<a class="pg-link-secondary" href="' . h(pg_file_page_address($file['name'])) . '" target="_blank" rel="noopener"><i class="bi bi-file-earmark me-1" aria-hidden="true"></i>' . h($file['title']) . '</a>'
@@ -211,7 +217,7 @@ function pg_order_proof_block($order_id, $order_item_id, $name)
         </div>';
     }
 
-    return '<div class="mt-4">' . pg_sub_fold(lang('Proof'), ($line['state'] !== '') ? pg_order_proof_state_label($line['state']) : lang('Not asked for'), $body, 'order_proof_' . (int) $order_item_id, $line['state'] !== '') . '</div>';
+    return '<div class="mt-4">' . pg_sub_fold(lang('Proof'), ($line['state'] !== '') ? pg_order_proof_state_shown($line['state'], $data['open']) : lang('Not asked for'), $body, 'order_proof_' . (int) $order_item_id, $line['state'] !== '') . '</div>';
 }
 
 /**

@@ -127,6 +127,26 @@ function test_order_proofs_buyer_mails()
 	pg_assert_same(array('cancelled', false, 'cancelled'), $run['cancelled'], 'the link, the mail and the answer end with the order');
 }
 
+function test_order_proofs_buyer_pages_of_a_cancelled_order()
+{
+	$closed = _order_proofs_buyer_run()['closed'];
+
+	pg_assert_same(array('Closed', 'Changes asked for in the proof', 'Proof approved', 'Closed'), $closed['labels'], 'nothing waits any more');
+	pg_assert_same(array('sent', 'changes', 'approved', 'to_send'), $closed['states'], 'the states stay as they are');
+	pg_assert_false(strpos($closed['classic'], 'Look at the proof and answer') !== false, 'no answer is asked for');
+	pg_assert_contains('See the proof', $closed['classic']);
+
+	foreach ($closed['pages'] as $html) {
+		pg_assert_same(1, substr_count($html, 'The order is cancelled, so its proofs are closed.'));
+
+		foreach (array('<form', 'Your piece is made', 'The shop sends you a new version', 'You get an e-mail') as $promise) {
+			pg_assert_false(strpos($html, $promise) !== false, $promise);
+		}
+	}
+
+	pg_assert_contains('Words', $closed['pages'][1], 'what was written stays to be read');
+}
+
 function test_order_proofs_buyer_reminder()
 {
 	$run = _order_proofs_buyer_run();

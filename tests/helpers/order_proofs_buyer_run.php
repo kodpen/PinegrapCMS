@@ -399,6 +399,20 @@ $mails();
 db::$con->exec("UPDATE orders SET status = 'cancelled' WHERE id = 10");
 $result['cancelled'] = array($state(101, $token(101), 0, 0), pg_order_proof_mail_sent($third), $answer(101, $third, 'approved', 'Ada'));
 
+// A cancelled order: a version that waited, one that came back, one that is
+// approved and a line nothing was sent for.
+db::$con->exec("INSERT INTO orders (id, status, order_number, reference_code, user_id, billing_email_address, legal_acceptance) VALUES (14, 'complete', 1014, 'R14', 9, 'ada@example.test', '')");
+db::$con->exec("INSERT INTO order_items (id, order_id, product_id, product_name, proof_required) VALUES (141, 14, 1, 'RNG-1', 1), (142, 14, 1, 'RNG-1', 1), (143, 14, 1, 'RNG-1', 1), (144, 14, 1, 'RNG-1', 1)");
+foreach (array(141, 142, 143) as $line_id) {
+	$last = pg_order_proof_send($line_id, 1, '', 7, $now)['proof']['id'];
+	if ($line_id > 141) {
+		pg_order_proof_answer($last, ($line_id === 142) ? 'changes' : 'approved', 'Ada', 'Words', 0, $now);
+	}
+}
+db::$con->exec("UPDATE orders SET status = 'cancelled' WHERE id = 14");
+$closed = pg_order_proof_buyer_rows(14, true);
+$result['closed'] = array('labels' => array_column($closed, 'label'), 'states' => array_column($closed, 'state'), 'classic' => pg_order_proofs_classic_block($closed), 'pages' => array_map($page, array(141, 142, 143, 144)));
+
 // Who opens the file: the link in the session ends with the order.
 $held = pg_order_proof_file_rows(array(1, 2, 0), function ($sql) { return db_items($sql); });
 $guest_viewer = pg_pfu_viewer(null, 0, 0);
