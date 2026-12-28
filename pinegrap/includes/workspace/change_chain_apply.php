@@ -253,7 +253,7 @@ function ws_change_chain_relay($row, $why = '')
         // whole step done.
         if ($laid['gone']) {
             return ($field[0] === 'answers')
-                ? lang(array('string' => 'The form has no text field named {var:1}. Its text fields are: {var:2}.', 'vars' => array(implode(', ', $laid['gone']), implode(', ', array_keys(ws_change_current_value($field, $record))))))
+                ? lang(array('string' => 'The form has no field named {var:1} that is filled here. The fields are: {var:2}.', 'vars' => array(implode(', ', $laid['gone']), implode(', ', array_keys(ws_change_current_value($field, $record))))))
                 : lang('A text of this change is no longer on the page. Ask the assistant again.');
         }
 

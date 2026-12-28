@@ -413,6 +413,7 @@ function take($file, $names = null, $script = '')
 }
 
 take('changes', array('ws_changes_input', 'ws_changes_store', 'ws_change_dismiss_check', 'ws_change_stood_on'), $argv[1]);
+take('answer_fields', array('ws_answers_now'), $argv[1]);
 take('assist_card', array('ws_assist_decide_all_takes'), $argv[1]);
 take('proposals', array('ws_proposal_changes_flat'), $argv[1]);
 // The scene and the tests call these files themselves.

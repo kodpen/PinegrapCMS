@@ -21,7 +21,7 @@ description: Try again from here on a card of several steps writes only what the
 - Order counts for pictures, a plan's steps and a field's choices: the card's order is kept if it moved entries, else the record's. What was added at the end stays at the end.
 
 ## What if the form lost the field meanwhile?
-- The step stays stopped and says which text field the form does not have; page words that are gone say so too. Laid without them the step would be called done.
+- The step stays stopped and says which field the form does not have; page words that are gone say so too. Laid without them the step would be called done.
 
 ## A reply after a step that corrected the address?
 - The reply was proposed to the old address: its press is refused once. The card then shows the corrected one and asks again, only if an applied update of the submission's answers in the same chain stands before it. A colleague's answer still stops it, and so does an address changed by hand.

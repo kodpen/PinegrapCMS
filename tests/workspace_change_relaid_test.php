@@ -190,7 +190,7 @@ db("UPDATE ws_ai_changes SET status = \'applied\' WHERE id = 1");
 return array_merge($out, array(press(1, "step", 2)[1], press(1, "again", 2)[1], $GLOBALS["did"]));');
 
 	if ($ran !== null) {
-		$says = 'The form has no text field named Phone. Its text fields are: Name, E-mail.';
+		$says = 'The form has no field named Phone that is filled here. The fields are: Name, E-mail.';
 		pg_assert_same(array(array($says, 'stopped', 0), array($says, 'stopped', 0), '222', array(), 'stopped', 'stopped', array()), $ran['out'], 'said, and never taken for done');
 	}
 }
