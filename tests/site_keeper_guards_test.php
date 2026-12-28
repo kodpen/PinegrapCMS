@@ -214,6 +214,12 @@ function test_site_keeper_guards_do_an_act_once()
 	pg_assert_same(array('', ''), array($key('product', 'update', 4, array('title' => 'A')), $key('page', 'delete', 4, array())));
 	pg_assert_same(array('', '', ''), array($key('task', 'create', 0, array('title' => 'Check the stock')), $key('note', 'create', 0, array('title' => 'A')), $key('calendar_event', 'create', 0, array('title' => 'A'))), 'a daily duty makes the same task every morning');
 
+	// An article just published is mended once and may be published again
+	// after it was taken back: none of that is a repeated act.
+	foreach (array(array('page_publish', array('published' => true)), array('page_text', array('text' => 'Mended')), array('form', array('complete' => true)), array('form', array('complete' => false))) as $case) {
+		pg_assert_same('', $key($case[0], 'update', 7, $case[1]), $case[0]);
+	}
+
 	pg_assert_same('', $key('channel_message', 'create', 0, array('text' => 'Good morning')), 'nor a message to the team');
 	pg_assert_true($key('contact', 'create', 0, array('title' => 'Mr', 'last_name' => 'A')) !== $key('contact', 'create', 0, array('title' => 'Mr', 'last_name' => 'B')), 'a salutation is no name');
 
