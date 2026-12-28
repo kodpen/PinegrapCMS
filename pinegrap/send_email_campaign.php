@@ -23,6 +23,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_hold.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_right.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_pick.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_merge_fields.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/session_release.php');
 
 // The window is drawn once and its script sends the next batches through the
 // JSON mode (?format=json), which answers {sent, total, done, error}. A JSON
@@ -30,6 +31,11 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_merge_fields.php');
 // page, and validate_email_access(), validate_token_field() and output_error()
 // print an HTML page, none of which the script can read.
 $send_json = (($_GET['format'] ?? '') === 'json');
+
+// The window is drawn without sending, so a slow mail server does not keep it
+// blank; its script asks for the first batch at once. Only the reload of a
+// browser without script (&batch=1) sends while it is drawn.
+$send_batch = $send_json || isset($_GET['batch']);
 
 // An ended session, a deleted or a disabled account leaves USER_LOGGED_IN
 // false. The text asks to send the campaign again rather than to reload: a
@@ -157,7 +163,7 @@ if (!$already_complete && ($type == 'manual') && (pg_email_campaign_sender_refus
     output_error_in_popup(h(pg_email_campaign_sender_refused_text()));
 }
 
-// The first batch goes out while the window is drawn, so the fields that
+// The first batch goes out as soon as the window is drawn, so the fields that
 // would reach the recipients as written are read first, and passed with
 // "Send anyway". A window that sends already asks nothing.
 $unfilled_shown = (isset($_GET['unfilled_shown']) && is_string($_GET['unfilled_shown'])) ? $_GET['unfilled_shown'] : '';
@@ -212,8 +218,16 @@ $query =
      LIMIT 10";
 $result = db_q($query, array((string) $_GET['id'])) or output_error('Query failed.');
 
+// Nobody is left to take, but another window or the campaign job is sending
+// some, or was cut off while it did: they are not undelivered, and the
+// campaign is not over. The window waits for them, and takes over a claim
+// left behind once it is freed.
+$number_of_held_email_recipients = ($retry_ready && !$already_complete && (mysqli_num_rows($result) === 0))
+    ? (int) db_value("SELECT COUNT(*) FROM email_recipients WHERE (email_campaign_id = '" . $id . "') AND (complete = '0') AND (claimed_at > 0)")
+    : 0;
+
 // if there is at least one e-mail recipient left
-if (!$already_complete && (mysqli_num_rows($result) > 0)) {
+if (!$already_complete && ((mysqli_num_rows($result) > 0) || ($number_of_held_email_recipients > 0))) {
     $email_recipients = array();
     
     // loop through e-mail recipients
@@ -221,7 +235,24 @@ if (!$already_complete && (mysqli_num_rows($result) > 0)) {
         $email_recipients[] = $row;
     }
 
-    if ($retry_ready) {
+    if (!$send_batch) {
+        $email_recipients = array();
+    }
+
+    // The mail server is waited for below: the same person's other screens
+    // are not kept waiting with it.
+    if ($send_json) {
+        pg_session_release();
+    }
+
+    $batch_started = microtime(true);
+    $batch_limit = (int) ini_get('max_execution_time');
+    $batch_seconds = pg_email_campaign_batch_seconds($batch_limit);
+    $number_sent = 0;
+    $number_refused = 0;
+    $last_refusal = '';
+
+    if ($retry_ready && $email_recipients) {
         $claim_token = pg_email_campaign_claim_token();
         $claim_ids = array_map('intval', array_column($email_recipients, 'id'));
 
@@ -240,6 +271,11 @@ if (!$already_complete && (mysqli_num_rows($result) > 0)) {
     }
     
     foreach ($email_recipients as $email_recipient) {
+
+        // The rest of the batch is released below and goes with the next one.
+        if ((microtime(true) - $batch_started) >= $batch_seconds) {
+            break;
+        }
 
         // Taken by a job run meanwhile, or the campaign was stopped: this
         // recipient is no longer this window's to send.
@@ -357,14 +393,20 @@ if (!$already_complete && (mysqli_num_rows($result) > 0)) {
 
         if ($retry_ready) {
 
+            $properties['answer_wait'] = pg_email_campaign_answer_wait($batch_limit, $batch_seconds);
+
             // The sender is told about an undeliverable message once, on the
             // last attempt, as in the job.
             $properties['notify_sender'] = (((int) $email_recipient['attempts'] + 1) >= pg_mail_max_attempts());
 
             if (!email($properties)) {
                 pg_email_campaign_record_failure($email_recipient['id'], $email_recipient['email_address'], $email_recipient['attempts'], $claim_token, $_SESSION['sessionusername']);
+                $number_refused++;
+                $last_refusal = pg_email_campaign_error_text(pg_mail_last_error(), $email_recipient['email_address']);
                 continue;
             }
+
+            $number_sent++;
 
         } else {
             email($properties);
@@ -412,7 +454,24 @@ if (!$already_complete && (mysqli_num_rows($result) > 0)) {
     $percent_complete = pg_email_campaign_send_summary($number_of_email_recipients, $number_of_completed_email_recipients, 0, 0)['percent'];
 
     if ($send_json) {
+        // A mail server that takes nothing: going on would spend an attempt of
+        // everybody left on the same outage, with the window showing nothing.
+        $send_stopped = '';
+
+        if (pg_email_campaign_server_refuses($number_sent, $number_refused, microtime(true) - $batch_started, $batch_seconds)) {
+            $send_stopped = lang(array(
+                'string' => 'Sending stopped because the mail server accepted none of the last {var:1} e-mail(s). The recipients not reached yet stay on the list: press Send Campaign again later to go on.',
+                'vars' => array(pg_format_number($number_refused, 0))))
+                . ' ' . pg_email_campaign_problem_line($last_refusal, $number_refused);
+        }
+
         send_email_campaign_json(array(
+            'error' => trim($send_stopped),
+            'waiting' => ($number_of_held_email_recipients > 0)
+                ? lang(array(
+                    'string' => 'The last {var:1} e-mail(s) are being sent from another window or by the scheduled task. If that was cut off, this window takes them over within 15 minutes.',
+                    'vars' => array(pg_format_number($number_of_held_email_recipients, 0))))
+                : '',
             'sent' => (int) $number_of_completed_email_recipients,
             'total' => (int) $number_of_email_recipients,
             'done' => false,
@@ -421,14 +480,14 @@ if (!$already_complete && (mysqli_num_rows($result) > 0)) {
             'count' => pg_format_number($number_of_completed_email_recipients, 0) . lang(' of ') . pg_format_number($number_of_email_recipients, 0)));
     }
 
-    // The next batch is requested by the script below, one second after the
+    // The batches are requested by the script below, each one second after the
     // previous answer, as the refresh did; without script the window still
     // reloads itself.
     $send_json_url = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/send_email_campaign.php?id=' . $id . '&format=json&token=' . urlencode((string) ($_SESSION['software']['token'] ?? ''));
 
     echo
     output_header_secure(array('title'=>lang('Send E-mail Campaign'),'icon'=>'campaign')) . '
-    <noscript><meta http-equiv="refresh" content="1;url=' . URL_SCHEME . h($_SERVER['HTTP_HOST']) . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/send_email_campaign.php?id=' . h(urlencode($_GET['id'])) . '&amp;unfilled_shown=' . h(urlencode($unfilled_shown)) . get_token_query_string_field() . '"></noscript>
+    <noscript><meta http-equiv="refresh" content="1;url=' . URL_SCHEME . h($_SERVER['HTTP_HOST']) . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/send_email_campaign.php?id=' . h(urlencode($_GET['id'])) . '&amp;batch=1&amp;unfilled_shown=' . h(urlencode($unfilled_shown)) . get_token_query_string_field() . '"></noscript>
     <nav id="header" class="navbar sticky-top rounded-0 navbar-expand border-bottom shadow-sm bg-body">
         <div class="container-fluid">
             <span class="navbar-text me-auto">' . lang('Send E-mail Campaign') . '</span>
@@ -452,7 +511,7 @@ if (!$already_complete && (mysqli_num_rows($result) > 0)) {
                     <div class="card-body pt-0">
                         <div id="campaign_sending">
                             <h3 id="campaign_send_heading" class="h5">' . lang('Sending Campaign Now') . '...</h3>
-                            <p>' . lang('Sending the e-mail message to each subscriber now.') . '</p>
+                            <p id="campaign_send_note">' . lang('Sending the e-mail message to each subscriber now.') . '</p>
 
                             <div class="d-flex align-items-center gap-3">
                                 <div class="progress flex-grow-1">
@@ -461,7 +520,7 @@ if (!$already_complete && (mysqli_num_rows($result) > 0)) {
                                 <span id="campaign_send_percent" class="fw-bold" aria-hidden="true">' . lang(array('string' => '{var:1}%', 'vars' => array($percent_complete))) . '</span>
                             </div>
                             <p id="campaign_send_count" class="h5 my-5">(' . pg_format_number($number_of_completed_email_recipients, 0) . lang(' of ') . pg_format_number($number_of_email_recipients, 0) . ')</p>
-                            <div class="alert theme-danger mb-0"><p>' . lang('If you close this window before sending ends, sending stops; Send Campaign resumes it where it stopped.') . '</p></div>
+                            <div id="campaign_send_keep_open" class="alert theme-danger mb-0"><p>' . lang('If you close this window before sending ends, sending stops; Send Campaign resumes it where it stopped.') . '</p></div>
                         </div>
                         <div id="campaign_sent" hidden>
                             <h3 id="campaign_sent_heading" class="h5">' . lang('Campaign Sent') . '.</h3>
@@ -490,6 +549,8 @@ if (!$already_complete && (mysqli_num_rows($result) > 0)) {
         var count = document.getElementById(\'campaign_send_count\');
         var status = document.getElementById(\'campaign_send_status\');
         var error = document.getElementById(\'campaign_send_error\');
+        var note = document.getElementById(\'campaign_send_note\');
+        var sending = note.textContent;
         var stop = document.getElementById(\'campaign_send_stop\');
         var close = document.getElementById(\'campaign_send_close\');
 
@@ -502,6 +563,10 @@ if (!$already_complete && (mysqli_num_rows($result) > 0)) {
             bar.setAttribute(\'aria-valuenow\', answer.percent);
             percent.textContent = answer.percent_text;
             count.textContent = \'(\' + answer.count + \')\';
+            var waiting = answer.waiting || sending;
+            if (note.textContent !== waiting) {
+                note.textContent = waiting;
+            }
             var step = Math.floor(answer.percent / 10);
             if (step !== announced) {
                 announced = step;
@@ -511,6 +576,12 @@ if (!$already_complete && (mysqli_num_rows($result) > 0)) {
 
         function fail(message) {
             bar.classList.remove(\'progress-bar-animated\');
+            document.getElementById(\'campaign_send_heading\').textContent = ' . json_encode(lang('Sending Stopped'), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';
+            document.getElementById(\'campaign_send_keep_open\').hidden = true;
+            note.hidden = true;
+            document.getElementById(\'campaign_send_header_close\').onclick = close.onclick;
+            stop.hidden = true;
+            close.hidden = false;
             error.querySelector(\'p\').textContent = message;
             error.hidden = false;
         }
@@ -554,6 +625,9 @@ if (!$already_complete && (mysqli_num_rows($result) > 0)) {
                 .then(function (response) { return response.json(); })
                 .then(function (answer) {
                     if (!answer || answer.error) {
+                        if (answer && answer.count) {
+                            show(answer);
+                        }
                         fail((answer && answer.error) ? answer.error : failed);
                         return;
                     }
@@ -561,13 +635,13 @@ if (!$already_complete && (mysqli_num_rows($result) > 0)) {
                     if (answer.done) {
                         finish(answer);
                     } else {
-                        setTimeout(next, 1000);
+                        setTimeout(next, answer.waiting ? 5000 : 1000);
                     }
                 })
                 .catch(function () { fail(failed); });
         }
 
-        setTimeout(next, 1000);
+        next();
     })();
     </script>' . output_footer_secure();
     

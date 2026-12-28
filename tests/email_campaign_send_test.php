@@ -162,3 +162,47 @@ function test_email_campaign_claim_token_is_hex()
 {
 	pg_assert_true(preg_match('/^[0-9a-f]{32}$/', pg_email_campaign_claim_token()) === 1);
 }
+
+// A host that gives a request thirty seconds: a batch starts its last message
+// after ten, and a silent mail server is given up before the request is cut.
+function test_email_campaign_batch_fits_the_request()
+{
+	pg_assert_same(10, pg_email_campaign_batch_seconds('30'));
+	pg_assert_same(15, pg_email_campaign_answer_wait('30', 10));
+	pg_assert_same(5, pg_email_campaign_batch_seconds(10), 'a short request still sends');
+	pg_assert_same(20, pg_email_campaign_batch_seconds(300), 'a long limit does not make a long request');
+	pg_assert_same(60, pg_email_campaign_answer_wait(300, 20));
+	pg_assert_same(20, pg_email_campaign_batch_seconds('0'), 'no limit');
+	pg_assert_same(60, pg_email_campaign_answer_wait('0', 20));
+}
+
+function test_email_campaign_stops_when_the_server_takes_nothing()
+{
+	pg_assert_true(pg_email_campaign_server_refuses(0, 10, 1.0, 10), 'ten refused, none accepted');
+	pg_assert_true(pg_email_campaign_server_refuses(0, 1, 15.2, 10), 'one that took all the time');
+	pg_assert_false(pg_email_campaign_server_refuses(0, 9, 1.0, 10), 'a few refused addresses');
+	pg_assert_false(pg_email_campaign_server_refuses(1, 24, 40.0, 10), 'one was accepted: the server works');
+	pg_assert_false(pg_email_campaign_server_refuses(0, 0, 40.0, 10), 'nothing was tried');
+}
+
+// The same reason is one reason, whoever it was given for.
+function test_email_campaign_error_leaves_the_address_out()
+{
+	$text = 'SMTP Error: The following recipients failed: Too many messages';
+
+	pg_assert_same($text, pg_email_campaign_error_text('SMTP Error: The following recipients failed: p1@shop.test: Too many messages', 'p1@shop.test'));
+	pg_assert_same('550 5.1.1 User unknown', pg_email_campaign_error_text('550 5.1.1 <P1@shop.test>: User unknown', 'p1@shop.test'));
+	pg_assert_same('Could not connect.', pg_email_campaign_error_text('Could not connect.', 'p1@shop.test'));
+	pg_assert_same('failed: ap1@shop.test: full', pg_email_campaign_error_text('failed: ap1@shop.test: full', 'p1@shop.test'), 'another address stays');
+	pg_assert_same('full', pg_email_campaign_error_text('full', ''));
+}
+
+// Recipients another window holds are not undelivered: the window waits.
+function test_email_campaign_window_waits_for_held_recipients()
+{
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/send_email_campaign.php');
+
+	pg_assert_contains("(mysqli_num_rows(\$result) > 0) || (\$number_of_held_email_recipients > 0)", $src);
+	pg_assert_contains("'waiting' =>", $src);
+	pg_assert_true(strpos($src, 'pg_session_release();') < strpos($src, 'email($properties)'), 'the session is let go before the mail server is waited for');
+}
