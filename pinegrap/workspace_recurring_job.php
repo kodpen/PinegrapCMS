@@ -144,6 +144,13 @@ if (ws_ready()) {
     pg_privacy_own_talks_sweep();
 }
 
+// What a removed Site keeper left, deleted for good after 30 days, with the
+// Workspace off too (includes/workspace/site_keeper_removed.php).
+if (ws_ready()) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_removed.php');
+    ws_keeper_removed_sweep(time());
+}
+
 // Workflow table rows and tables binned longer than the Recycle Bin's
 // days, deleted for good a few at a time (includes/workspace/wtable_bin.php).
 // Data tables are on with the Workspace off too (pg_data_enabled()).
