@@ -1,0 +1,182 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for what the start of a flow hands a job on a site with content rules
+ * (includes/workspace/content_rules.php): a message's text, a channel's name,
+ * a task's words and a mail count as the call that would have read them, only
+ * where the job's brief carries them, and the canvas names such a box.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
+require_once(__DIR__ . '/helpers/source_reader.php');
+
+/**
+ * content_rules.php's functions over a made-up Workspace: channel 1 is open,
+ * 2 private, 3 a direct message, 6 a discussion of channel 1, 7 one of 2.
+ * Task N stands in channel N, task 9 in none.
+ */
+function pg_test_trigger_brief_make()
+{
+	static $made = false;
+
+	if ($made) {
+		return;
+	}
+
+	$own = '
+		class S { public static $values = array(); }
+		function lang($text) { return is_array($text) ? strtr($text["string"], array("{var:1}" => $text["vars"][0])) : $text; }
+		function ws_content_rules() { return "Write short."; }
+		function ws_assist_site_settings() { return array("ceiling" => "apply"); }
+		function function_exists($name) { return true; }
+		function ws_step_trigger_values_for($owner, $context) { return S::$values; }
+		function ws_channel($id) {
+			$kinds = array(1 => "public", 2 => "private", 3 => "direct", 6 => "thread", 7 => "thread");
+			return isset($kinds[$id]) ? array("id" => $id, "kind" => $kinds[$id]) : null;
+		}
+		function ws_channel_is_thread($channel) { return is_array($channel) && ($channel["kind"] === "thread"); }
+		function ws_thread_parent_channel($channel) { return ws_channel($channel["id"] - 5); }
+		function ws_channel_is_assistant_talk($channel) { return false; }
+		function db_items($sql) {
+			$rows = array();
+			preg_match("/FROM ws_tasks WHERE id IN \\\\(([0-9, ]+)\\\\)/", $sql, $match);
+			foreach (array_map("intval", explode(",", $match[1])) as $id) {
+				$rows[] = array("id" => $id, "channel_id" => ($id === 9) ? 0 : $id);
+			}
+			return $rows;
+		}
+	';
+	$names = array('ws_content_rules_trigger_private', 'ws_content_rules_flow_warnings');
+	eval('namespace PgTestTriggerBrief;' . $own . implode("\n", pg_test_functions_followed($names, $own)));
+	$made = true;
+}
+
+/**
+ * Whether what started a run marks the job of a box.
+ *
+ * @param string  $instruction as the box holds it
+ * @param array   $context     ws_flow_run_context()
+ * @param array[] $nodes       other boxes of the graph
+ * @param array   $values      what the start gives, when not a word a field
+ * @return bool
+ */
+function pg_test_trigger_brief_counts($instruction, $context, $nodes = array(), $values = null)
+{
+	pg_test_trigger_brief_make();
+	\PgTestTriggerBrief\S::$values = $values ?? array_fill_keys(array('text', 'channel_name', 'author_name', 'author_id', 'channel_id', 'title', 'status',
+		'stage_name', 'task_field_4', 'subject', 'customer', 'record_id', 'record_title', 'cell_1', 'guest', 'name'), 'word');
+
+	return \PgTestTriggerBrief\ws_content_rules_trigger_private(array('id' => 5), $context, array('nodes' => $nodes), $instruction);
+}
+
+function pg_test_trigger_brief_mention($channel)
+{
+	return array('trigger' => 'mention', 'event' => 'workspace.flow.mentioned', 'event_payload' => array('channel_id' => $channel, 'message_id' => 8));
+}
+
+function pg_test_trigger_brief_task($id)
+{
+	return array('trigger' => 'event', 'event' => 'workspace.task.completed', 'event_payload' => array('id' => $id, 'channel_id' => $id));
+}
+
+function test_content_rules_trigger_brief_a_message_counts_by_its_channel()
+{
+	foreach (array(1 => false, 6 => false, 2 => true, 3 => true, 7 => true, 99 => true) as $channel => $counts) {
+		$context = pg_test_trigger_brief_mention($channel);
+		pg_assert_same($counts, pg_test_trigger_brief_counts('Write what {{trigger.text}} asks.', $context), 'the text, channel ' . $channel);
+		pg_assert_same($counts, pg_test_trigger_brief_counts('For {{trigger.channel_name}}.', $context), 'the name, channel ' . $channel);
+		pg_assert_false(pg_test_trigger_brief_counts('By {{trigger.author_name}}, {{trigger.author_id}}.', $context), 'the author alone, channel ' . $channel);
+	}
+
+	$join = array('trigger' => 'join', 'join_channel_id' => 2, 'newcomer' => 4);
+	pg_assert_true(pg_test_trigger_brief_counts('Joined {{trigger.channel_name}}', $join));
+	pg_assert_false(pg_test_trigger_brief_counts('Joined {{trigger.channel_name}}', array('join_channel_id' => 1) + $join));
+}
+
+function test_content_rules_trigger_brief_a_task_counts_by_its_own_rule()
+{
+	foreach (array(1 => false, 6 => false, 2 => true, 3 => true, 9 => true) as $task => $counts) {
+		foreach (array('title', 'stage_name', 'task_field_4') as $field) {
+			pg_assert_same($counts, pg_test_trigger_brief_counts('About {{trigger.' . $field . '}}', pg_test_trigger_brief_task($task)), $field . ' of task ' . $task);
+		}
+
+		pg_assert_false(pg_test_trigger_brief_counts('Task {{trigger.record_id}}, {{trigger.status}}', pg_test_trigger_brief_task($task)), 'its number and state');
+	}
+}
+
+function test_content_rules_trigger_brief_a_mail_counts_and_a_record_does_not()
+{
+	pg_assert_true(pg_test_trigger_brief_counts('{{trigger.subject}}', array('trigger' => 'event', 'event' => 'workspace.mail.received', 'event_payload' => array('channel_id' => 1))));
+	$guest = array('trigger' => 'event', 'event' => 'workspace.guest.message', 'event_payload' => array('channel_id' => 2));
+	pg_assert_true(pg_test_trigger_brief_counts('{{trigger.text}}', $guest));
+	pg_assert_false(pg_test_trigger_brief_counts('{{trigger.guest}}', $guest), 'who wrote it alone');
+	pg_assert_false(pg_test_trigger_brief_counts('{{trigger.name}}', array('trigger' => 'event', 'event' => 'page.created', 'event_payload' => array('id' => 2))));
+	pg_assert_false(pg_test_trigger_brief_counts('{{trigger.cell_1}}', array('trigger' => 'row', 'event_payload' => array('table_id' => 2))));
+}
+
+function test_content_rules_trigger_brief_only_what_the_brief_carries()
+{
+	$context = pg_test_trigger_brief_mention(2);
+	pg_assert_false(pg_test_trigger_brief_counts('Write a page.', $context), 'the instruction reads no value');
+	pg_assert_false(pg_test_trigger_brief_counts('{{trigger.text}}', $context, array(), array('text' => ' ')), 'the value came empty');
+	pg_assert_true(pg_test_trigger_brief_counts('{{trigger.text|none}}', $context), 'with a stand-in');
+
+	$box = function ($id, $rule, $a) {
+		return array('id' => $id, 'kind' => 'value', 'config' => array('rule' => $rule, 'a' => $a, 'b' => '', 'c' => ''));
+	};
+	pg_assert_true(pg_test_trigger_brief_counts('{{node.b.value}}', $context, array($box('a', 'upper', '{{trigger.text}}'), $box('b', 'trim', '{{node.a.value}}'))), 'worked out by two value boxes');
+	pg_assert_false(pg_test_trigger_brief_counts('{{node.a.value}}', $context, array($box('a', 'extract_number', '{{trigger.text}}'))), 'a number holds no words');
+	pg_assert_false(pg_test_trigger_brief_counts('Go.', $context, array($box('a', 'upper', '{{trigger.text}}'))), 'a value box nothing reads');
+	pg_assert_false(pg_test_trigger_brief_counts('{{node.a.value}}', $context, array($box('a', 'upper', '{{node.a.value}}'))), 'one that reads itself');
+
+	$set = array('id' => 's', 'kind' => 'set_variable', 'config' => array('name' => 'last', 'op' => 'set', 'value' => '{{trigger.text}}'));
+	pg_assert_true(pg_test_trigger_brief_counts('{{var.last}}', $context, array($set)), 'kept in a variable');
+	pg_assert_false(pg_test_trigger_brief_counts('{{var.other}}', $context, array($set)), 'another variable');
+}
+
+// The mark goes into the job's settings as it is written.
+function test_content_rules_trigger_brief_the_job_is_written_with_it()
+{
+	$start = pg_test_function_source('ws_assist_job_start');
+	pg_assert_contains("array('read_private' => 1)", $start);
+	pg_assert_true(strpos($start, 'ws_content_rules_trigger_private(') < strpos($start, 'INSERT INTO ws_assist_jobs'));
+}
+
+function test_content_rules_trigger_brief_the_canvas_names_the_box()
+{
+	pg_test_trigger_brief_make();
+	$said = function ($start, $instruction, $areas = array(), $assistant = 'ai') {
+		$box = array('id' => 'b', 'kind' => 'assist', 'config' => array('assistant' => $assistant, 'instruction' => $instruction, 'areas' => $areas + array('records' => 'apply', 'workspace' => 'off')));
+		$told = \PgTestTriggerBrief\ws_content_rules_flow_warnings(array('nodes' => array(array('id' => 'a') + $start, $box), 'edges' => array()));
+
+		return implode(' ', array_column($told, 'text'));
+	};
+	$mention = function ($channel) {
+		return array('kind' => 'mention', 'config' => array('channel_id' => $channel));
+	};
+	$task = function ($channel) {
+		return array('kind' => 'event', 'config' => array('event' => 'workspace.task.completed', 'channel_id' => $channel));
+	};
+	$handed = 'what starts the flow hands it';
+
+	pg_assert_contains($handed, $said($mention(2), '{{trigger.text}}'));
+	pg_assert_same('', $said($mention(1), '{{trigger.text}}'), 'an open channel');
+	pg_assert_same('', $said($mention(2), '{{trigger.author_name}}'), 'the author alone');
+	pg_assert_same('', $said($mention(2), '{{trigger.text}}', array('records' => 'propose')), 'it applies nothing by itself');
+	pg_assert_contains($handed, $said($task(2), '{{trigger.title}}'));
+	pg_assert_contains($handed, $said($task(0), '{{trigger.title}}'), 'a task of any channel may be a private one');
+	pg_assert_same('', $said($task(1), '{{trigger.title}}'));
+	pg_assert_contains($handed, $said(array('kind' => 'event', 'config' => array('event' => 'workspace.mail.received')), '{{trigger.subject}}'));
+	pg_assert_same('', $said(array('kind' => 'manual', 'config' => array()), '{{trigger.text}}'));
+}
