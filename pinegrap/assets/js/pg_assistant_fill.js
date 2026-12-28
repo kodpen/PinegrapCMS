@@ -1239,8 +1239,25 @@
     // Holds back what a field's own script would start while values are
     // written: a form sent, a page left, a window opened. Let go at the
     // person's first press or key, whose acts are their own. Answers the
-    // function that lets go.
+    // function that lets go. Two may hold at once (a fill, and the screen
+    // that follows its record): the last to let go frees the page.
+    var holding = null;
+
     function still() {
+        var hold = holding || (holding = {free: holdBack(), by: 0});
+        var on = true;
+
+        hold.by++;
+
+        return function () {
+            if (on && (--hold.by === 0)) {
+                hold.free();
+            }
+            on = false;
+        };
+    }
+
+    function holdBack() {
         var proto = window.HTMLFormElement ? window.HTMLFormElement.prototype : {};
         var was = {submit: proto.submit, request: proto.requestSubmit, open: window.open, fetch: window.fetch};
         var on = true;
@@ -1277,6 +1294,7 @@
                 return;
             }
             on = false;
+            holding = null;
             proto.submit = was.submit;
             if (was.request) {
                 proto.requestSubmit = was.request;

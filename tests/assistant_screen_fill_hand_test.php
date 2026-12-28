@@ -294,3 +294,43 @@ function test_assistant_screen_fill_hand_number_masks()
 	pg_assert_same('a@example.com', $got['mail']);
 	pg_assert_true(strpos($got['card'], 'LEFT 4comma: valuepart: valuemost: valuewords: value') !== false, $got['card']);
 }
+
+// What a field's script may not start is held back by two at once (a fill,
+// and the screen that follows its record): let go in any order the page
+// sends and opens again, and stays held until the last lets go.
+function test_assistant_screen_fill_hand_held_by_two()
+{
+	$got = assistant_screen_fill_hand_test_node('
+		const form = new window.HTMLFormElement(), works = () => [form.submit(), form.requestSubmit(), window.open()].join(" ");
+		const still = window.pgAssistantFill.still, out = {};
+		const one = still(), two = still();
+		out.held = works();
+		one(); one();
+		out.half = works();
+		two();
+		out.free = works();
+		const three = still(), four = still();
+		four(); three();
+		out.other = works();
+		const five = still(), six = still();
+		P.press(P.form);
+		out.press = works();
+		const seven = still();
+		five(); six();
+		out.later = works();
+		seven();
+		out.last = works();
+		return out;');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same('  ', $got['held']);
+	pg_assert_same('  ', $got['half']);
+	pg_assert_same('sent sent opened', $got['free']);
+	pg_assert_same('sent sent opened', $got['other']);
+	pg_assert_same('sent sent opened', $got['press'], 'at the first press of the person');
+	pg_assert_same('  ', $got['later'], 'let go by the press already');
+	pg_assert_same('sent sent opened', $got['last']);
+}
