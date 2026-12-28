@@ -245,6 +245,7 @@
     "Unpaid": "Sin pagar",
     "Unpaid Transfers": "Transferencias sin pagar",
     "Unpaid expenses": "Gastos sin pagar",
+    "Unpaid fee order ended": "Pedido de tarifa sin pagar finalizado",
     "Unpaid orders are cancelled automatically after {var:1} day(s), and this order is older than that.": "Los pedidos sin pagar se cancelan automáticamente después de {var:1} día(s), y este pedido es más antiguo.",
     "Unpin": "Desfijar",
     "Unpin one to pin another.": "Desfije uno para fijar otro.",

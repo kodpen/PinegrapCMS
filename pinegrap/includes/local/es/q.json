@@ -203,6 +203,7 @@
     "QuickBooks records money paid back on a credit memo only in its own screens: record this refund there.": "QuickBooks registra el dinero devuelto de una nota de crédito solo en sus propias pantallas: registre allí este reembolso.",
     "QuickBooks takes no record of this kind.": "QuickBooks no admite registros de este tipo.",
     "QuickBooks takes no withheld tax and no second tax on a line, so this invoice was not sent.": "QuickBooks no admite retenciones ni un segundo impuesto en una línea, así que esta factura no se envió.",
+    "QuickBooks tracks the item {var:1} as stock, so a line sent as one cannot go on it.": "QuickBooks controla el artículo {var:1} como existencias, así que una línea enviada como uno no puede ir en él.",
     "QuickBooks was connected, but the company could not be read: {var:1}": "QuickBooks se conectó, pero no se pudo leer la empresa: {var:1}",
     "QuickBooks' call limit is nearly reached.": "El límite de llamadas de QuickBooks está casi alcanzado.",
     "Quickly design and customize responsive mobile-first sites with Bootstrap.": "Diseñe y personalice rápidamente con Bootstrap sitios adaptables, pensados primero para el móvil.",
