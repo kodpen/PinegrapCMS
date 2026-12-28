@@ -2990,8 +2990,9 @@ function waf_read_past($rule_id, $value, $encoded, &$left = WAF_MAX_MENTIONS)
 /**
  * The addresses another service posts a person's words to as a form, each
  * with the file and the function that say whether the post carries that
- * service's signature. A webhook that sends JSON is not here: its raw body
- * is no form field, so the scan never sees it.
+ * service's proof: its signature, or the key of the flow it starts. A
+ * webhook that sends JSON is not here: its raw body is no form field, so the
+ * scan never sees it.
  *
  * @return array script name => array(file under the software directory, function)
  */
@@ -2999,6 +3000,7 @@ function waf_signed_form_scripts()
 {
     return array(
         'sms_webhook.php' => array('includes/fn/sms_inbox.php', 'pg_sms_webhook_signed'),
+        'flow_start.php'  => array('includes/workspace/flow_web_keyed.php', 'ws_flow_web_form_keyed'),
     );
 }
 
@@ -3008,7 +3010,7 @@ function waf_signed_form_scripts()
  * the service's customer wrote, and a refusal counted against the service's
  * own address and banned it.
  *
- * Only a signature that verifies opens this; the script's name, the sender's
+ * Only a proof that verifies opens this; the script's name, the sender's
  * address or the presence of a header does not. The query string, the
  * cookies and the headers are scanned all the same: the signature says
  * nothing about them. Asked at the init stage alone, where functions.php is
