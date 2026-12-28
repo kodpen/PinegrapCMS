@@ -221,3 +221,100 @@ function test_draft_currency_hundredth_units()
 	pg_assert_contains('whole units: send 400.', $told);
 	pg_assert_true(strpos($told, '40000') === false);
 }
+
+function draft_currency_test_price($value, $id = 'set')
+{
+	return array('id' => $id, 'kind' => 'change', 'settings' => array('record' => 'product', 'action' => 'update', 'id' => 3, 'fields' => array('price' => $value)));
+}
+
+// The boxes' settings by id, or why nothing was drafted.
+function draft_currency_test_boxes($request, $boxes, $currency = 'TRY', $one = false)
+{
+	$run = draft_currency_test_run(array('do' => 'flow', 'one' => $one, 'request' => $request, 'args' => array('currency' => $currency, 'boxes' => $boxes)));
+
+	return isset($run['answer']['error']) ? array('error' => $run['answer']['error'], 'draft' => $run['draft']) : array_column($run['draft']['data']['graph']['nodes'], 'config', 'id');
+}
+
+/** One sum in a condition and in a price: each refusal names both units, and only the right pair is drafted. */
+function test_draft_currency_hundredfold_beside_a_price()
+{
+	$request = 'Bir siparişin toplamı 400 TL\'yi geçerse PG-TEST-MUG ürününün fiyatını 400 TL yapan bir akış hazırla.';
+	$first = draft_currency_test_boxes($request, array(draft_currency_test_sales('400'), draft_currency_test_price('400')));
+	pg_assert_contains('set.price: the person wrote "400 TL"', $first['error'] ?? '');
+	pg_assert_contains('This field takes a whole number of hundredths, in every currency: send 40000.', $first['error'] ?? '');
+	pg_assert_contains('check takes whole units: 400 there is "400 TL".', $first['error'] ?? '', 'the condition keeps its figure');
+
+	$second = draft_currency_test_boxes($request, array(draft_currency_test_sales('40000'), draft_currency_test_price('40000')));
+	pg_assert_contains('check: the person wrote "400 TL", and this call sets a hundred times it.', $second['error'] ?? '');
+	pg_assert_contains('This setting takes whole units: send 400.', $second['error'] ?? '');
+	pg_assert_contains('set.price takes hundredths: 40000 there is "400 TL".', $second['error'] ?? '', 'the price keeps its figure');
+	pg_assert_same(null, $second['draft'], 'no card is made');
+
+	$right = draft_currency_test_boxes($request, array(draft_currency_test_sales('400'), draft_currency_test_price('40000')));
+	pg_assert_same(array('7.75', 775), array($right['check']['rule']['value'] ?? null, $right['set']['fields']['price'] ?? null), 'the issue\'s right values');
+
+	// A wrong figure beside it is told its unit alone.
+	$both = draft_currency_test_boxes($request, array(draft_currency_test_price('400'), draft_currency_test_sales('40000')));
+	pg_assert_contains('check takes whole units.', $both['error'] ?? '');
+
+	// Without the currency the units are told as well.
+	$bare = draft_currency_test_boxes($request, array(draft_currency_test_sales('400'), draft_currency_test_price('400')), '');
+	pg_assert_contains('set.price takes hundredths.', $bare['error'] ?? '');
+	$bare = draft_currency_test_boxes($request, array(draft_currency_test_sales('40000')), '');
+	pg_assert_contains('In whole units "400 TL" is 400.', $bare['error'] ?? '');
+}
+
+/** Every setting in whole units, in a shop with one currency too. */
+function test_draft_currency_hundredfold_doors()
+{
+	$read = array('id' => 'read', 'kind' => 'record_get', 'settings' => array('record' => 'order'));
+	$boxes = function ($value) use ($read) {
+		return array(
+			'count' => array(draft_currency_test_sales($value)),
+			'value' => array($read, array('id' => 'total', 'kind' => 'condition', 'settings' => array('rule' => array('type' => 'value', 'ref' => '{{node.read.total}}', 'op' => 'gt', 'value' => $value)))),
+			'find'  => array(array('id' => 'find', 'kind' => 'records_find', 'settings' => array('record' => 'order', 'where' => '[{"column":"total","op":"gt","value":"' . $value . '"}]'))),
+		);
+	};
+
+	foreach (array(true, false) as $one) {
+		foreach ($boxes('40000') as $name => $sent) {
+			pg_assert_contains('whole units: send 400.', draft_currency_test_boxes('400 dolar üzerinde haber ver', $sent, '', $one)['error'] ?? '', $name);
+		}
+
+		foreach ($boxes('400') as $name => $sent) {
+			pg_assert_true(!isset(draft_currency_test_boxes('400 dolar üzerinde haber ver', $sent, '', $one)['error']), $name . ': the right one');
+		}
+
+		$run = draft_currency_test_run(array('do' => 'scheduled', 'one' => $one, 'request' => 'Satış 400 dolar üzerindeyse yaz', 'draft' => draft_currency_test_scheduled(40000)));
+		pg_assert_same(null, $run['draft'], 'a scheduled action');
+		pg_assert_contains('a hundred times it', $run['told']);
+		pg_assert_contains('Call propose_scheduled_action again', $run['told']);
+	}
+
+	// A record's own price in a condition is in hundredths, a hundredth of it is refused in them.
+	$rule = function ($value) {
+		return array(array('id' => 'price', 'kind' => 'condition', 'settings' => array('rule' => array('type' => 'record', 'record' => 'product', 'id' => 3, 'field' => 'price', 'op' => 'lt', 'value' => $value))));
+	};
+	pg_assert_contains('send 40000', draft_currency_test_boxes('fiyat 400 dolar altındaysa yaz', $rule('400'), '')['error'] ?? '');
+	pg_assert_true(!isset(draft_currency_test_boxes('fiyat 400 dolar altındaysa yaz', $rule('40000'), '')['error']));
+
+	// Claude's answer and a flow's job come through the same check.
+	$change = array('type' => 'flow', 'action' => 'draft', 'currency' => 'TRY', 'data' => array('nodes' => array(array('id' => 'check', 'kind' => 'condition', 'config' => draft_currency_test_sales('40000')['settings']))));
+	pg_assert_contains('send 400.', draft_currency_test_run(array('do' => 'answered', 'request' => 'satış 400 TL yi geçerse', 'change' => $change))['refused']);
+}
+
+/** A sum the site would convert a second time makes no first, wrong card. */
+function test_draft_currency_converted_twice()
+{
+	$request = 'Bir siparişin toplamı 1.000 TL\'yi geçerse PG-TEST-MUG ürününün fiyatını 600 TL yapan bir akış hazırla.';
+	$wrong = draft_currency_test_boxes($request, array(draft_currency_test_sales('19.38'), draft_currency_test_price('60000')));
+	pg_assert_contains('check: the person wrote "1.000 TL"', $wrong['error'] ?? '');
+	pg_assert_contains('whole units: send 1000.', $wrong['error'] ?? '');
+	pg_assert_same(null, $wrong['draft'] ?? null);
+
+	$price = draft_currency_test_boxes($request, array(draft_currency_test_sales('1000'), draft_currency_test_price('1163')));
+	pg_assert_contains('send 60000.', $price['error'] ?? '');
+
+	$right = draft_currency_test_boxes($request, array(draft_currency_test_sales('1000'), draft_currency_test_price('60000')));
+	pg_assert_same(array('19.38', 1163), array($right['check']['rule']['value'] ?? null, $right['set']['fields']['price'] ?? null));
+}
