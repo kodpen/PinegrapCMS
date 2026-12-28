@@ -1180,6 +1180,10 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-432.md: Who ticks a required box that is a person's statement? (architect, 2026-12-28)
 - decisions-made-product-432.md: Which publish date has an article the keeper publishes? (architect, 2026-12-28)
 - decisions-made-product-432.md: Does a removed date of an event close a customer's own cancel? (architect, 2026-12-28, #22721)
+- decisions-made-product-433.md: How does a site's copyright line get the current year? (architect, 2026-12-28, #22734)
+- decisions-made-product-433.md: Does the update renew the year on pages already saved?
+- decisions-made-product-433.md: Do a kept page and an exported page follow the year?
+- decisions-made-product-433.md: What does a person's Dismiss of a Site keeper's change hold? (architect, 2026-12-28, #22743)
 - decisions-made-product-44.md: May a hero video play by itself? (owner, 2026-11-11, #8687)
 - decisions-made-product-44.md: Can a whole design be light, dark or follow the system? (owner, 2026-11-11, #8687)
 - decisions-made-product-45.md: Does the Kodpen API client go on before its release keys exist? (owner, 2026-11-11, #8755)
@@ -3731,6 +3735,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/site-keeper-duties.md: The Site keeper's duties as flows: how the stored permission makes them, which wake is the start box, the channel they report to, why nobody else lists, opens, saves, copies or runs one
 - workspace/site-keeper-gate.md: The Site keeper's permission at the gate of its jobs (site_keeper_gate.php): what is read and done, what the job's log says was not done, which tools a keeper is not given, who decides on a proposal
 - workspace/site-keeper-licence-answer.md: What the licence's daily answer may carry for the Site keeper: ai.unattended_stop, the model versions that must not run unattended, and how the site compares them (site_keeper_model.php)
+- workspace/site-keeper-look-after.md: After a run of the Site keeper published a post or a page, the site opens it as a signed-out visitor; the run mends once, else the publication is taken back by its own Undo
 - workspace/site-keeper-news-read.md: Site keeper, how the duty that follows sources reads one: a call without tools gives fields, the site checks each quote, the run sees the fields alone; ws_keeper_read_apart, no matter told twice
 - workspace/site-keeper-news.md: Site keeper, the ready duty that follows sources: the look before a run, what counts as new at a page or feed, the marks kept and when they move on, the person's list and picture tick
 - workspace/site-keeper-notebook.md: The Site keeper's notebook (site_keeper_notebook.php): one page a duty and one common page, what a line may hold, the mark of words from outside, the size, who reads, deletes and puts back a line
@@ -3860,6 +3865,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/workspace-flow-draft-card-window.md: The flow draft card (D8b #3032, V7a #3393, K3 #6630): a still picture at rest, a click or Enter opens the read-only Flows canvas in a 20 rem pane; the strip below with link and try
 - workspace/workspace-flow-layer.md: flowLayer() in workspace.js: the whole Flows editor in a full-screen layer over a channel; ways in, Add › New flow, bar, inert page, Escape, Close with flush
 - workspace/workspace-flows-adding.md: Recipe for a new flow box or start event, never one example: is it there already, then every place it is named (server, canvas, Pinegrap AI, bundle, tests)
+- workspace/workspace-flows-assist-abilities.md: What a flow's assistant can do beside changing records (pictures, 3D, documents, page designs, live pages, tasks), under which area, what a job never gets and why
 - workspace/workspace-flows-assist-answers.md: An assistant job's question answered on its card, and a decider's reply under the card as a further instruction: who is read, the replaced proposal, the cap of 5
 - workspace/workspace-flows-assist-area-keys.md: The fourteen areas of the assistant box's Permissions tab by key and label (Page information … Workspace): change kinds, actions, narrowing, default level
 - workspace/workspace-flows-assist-drawing.md: Pictures of the "Complete with an assistant" box's screens (workspace/flows-assist-drawing/): which picture shows which part, and the rule that a change to one of its screens opens its picture first
