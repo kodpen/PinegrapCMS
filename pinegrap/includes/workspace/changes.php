@@ -1783,6 +1783,14 @@ function ws_change_value_refusal($field, $value, $label)
             : lang(array('string' => '{var:1} is a figure with its unit, such as 30 cm or 12 in.', 'vars' => (string) $label));
     }
 
+    // A list names the entry that is wrong.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_list_refusal.php');
+    $entry = ws_change_list_refusal($field, $value, (string) $label);
+
+    if ($entry !== '') {
+        return $entry;
+    }
+
     // One of the few, and none was chosen.
     if (($field[0] === 'enum') && !is_array($value) && (trim((string) $value) === '')) {
         return lang(array('string' => '{var:1}: choose a value.', 'vars' => (string) $label));
