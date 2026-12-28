@@ -559,7 +559,7 @@ function pg_order_access_waiting($order_id)
  * What the receipt page, the receipt e-mail in both its halves and My
  * Account's order print in place of the products' own receipt messages: one
  * sentence while what the order sold is not open yet, the last day once it
- * has ended, or that the order is cancelled. A product's message is written
+ * has ended, or that it was refunded or the order cancelled. A product's message is written
  * for a purchase that is open ("Download now"), so it must not be shown
  * before or after that.
  *
@@ -585,6 +585,8 @@ function pg_order_access_line_messages($order_id)
 {
     $lines = db_items(
         "SELECT
+            order_items.id AS order_item_id,
+            order_items.quantity,
             order_items.product_id,
             products.grant_private_access,
             products.private_folder,
@@ -605,7 +607,30 @@ function pg_order_access_line_messages($order_id)
         $lines,
         $same ? array() : pg_order_access_waiting($order_id),
         (string) db_value("SELECT status FROM orders WHERE id = '$order_id'") === 'cancelled',
-        $same ? array() : pg_order_access_ended_folders($order_id, $lines));
+        $same ? array() : pg_order_access_ended_folders($order_id, $lines),
+        pg_order_access_refunded_products(pg_order_folder_access_held($lines, pg_credit_points_order_refunded($order_id)['returned'])));
+}
+
+/**
+ * The products that sell access and have no unit left on any line, once the
+ * refunds are counted. Pure.
+ *
+ * @param array $lines pg_order_folder_access_held() rows: product_id,
+ *                     quantity (the units held), grant_private_access,
+ *                     private_folder, membership_renewal
+ * @return array product id => true
+ */
+function pg_order_access_refunded_products(array $lines)
+{
+    $held = array();
+
+    foreach ($lines as $line) {
+        if ((!empty($line['grant_private_access']) && ((int) $line['private_folder'] > 0)) || ((int) $line['membership_renewal'] > 0)) {
+            $held[(int) $line['product_id']] = ($held[(int) $line['product_id']] ?? 0) + (int) $line['quantity'];
+        }
+    }
+
+    return array_fill_keys(array_keys($held, 0, true), true);
 }
 
 /**
@@ -682,9 +707,10 @@ function pg_order_access_ended_since($until, $order_date)
  * @param array $waiting   pg_order_access_waiting()
  * @param bool  $cancelled the order is cancelled
  * @param array $ended     pg_order_access_ended_folders()
+ * @param array $refunded  pg_order_access_refunded_products()
  * @return array product id => HTML
  */
-function pg_order_access_receipt_texts(array $lines, array $waiting, $cancelled, array $ended = array())
+function pg_order_access_receipt_texts(array $lines, array $waiting, $cancelled, array $ended = array(), array $refunded = array())
 {
     $text = $cancelled
         ? lang('This order was cancelled.')
@@ -709,6 +735,8 @@ function pg_order_access_receipt_texts(array $lines, array $waiting, $cancelled,
 
         if ($cancelled || $waits) {
             $sentence = $text;
+        } elseif (isset($refunded[$product_id])) {
+            $sentence = lang('The access you bought was refunded.');
         } elseif (isset($ended[$folder_id])) {
             $sentence = lang(array('string' => 'Your access to what you bought ended on {var:1}.', 'vars' => array(prepare_form_data_for_output($ended[$folder_id], 'date', false))));
         } else {

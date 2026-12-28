@@ -384,3 +384,23 @@ function test_order_access_receipt_places()
 		pg_assert_same($places, substr_count(order_access_account_test_source($path), 'pg_order_access_receipt_messages($order_id)'), $path);
 	}
 }
+
+// "Start here" is not what a refunded course says on its order.
+function test_order_access_refunded_product_says_so()
+{
+	$line = function ($product, $quantity, $folder, $days = 0) {
+		return array('product_id' => $product, 'quantity' => $quantity, 'grant_private_access' => ($folder > 0) ? '1' : '0', 'private_folder' => $folder, 'membership_renewal' => $days, 'order_receipt_message' => '<p>Start here</p>');
+	};
+
+	$lines = array($line('1', 0, '7'), $line('2', 1, '8'), $line('3', 0, '9'), $line('3', 1, '9'), $line('4', 0, '0', '30'), $line('5', 0, '0'));
+	$refunded = pg_order_access_refunded_products($lines);
+
+	pg_assert_same(array(1 => true, 4 => true), $refunded, 'no unit left on any line; goods without access say what they said');
+
+	$texts = pg_order_access_receipt_texts($lines, array(), false, array(7 => '2026-05-31'), $refunded);
+
+	pg_assert_contains(h(lang('The access you bought was refunded.')), $texts[1]);
+	pg_assert_same('', $texts[4], 'said once');
+	pg_assert_same(false, isset($texts[2]), 'the course that is kept');
+	pg_assert_contains(h(lang('This order was cancelled.')), pg_order_access_receipt_texts($lines, array(), true, array(), $refunded)[1]);
+}
