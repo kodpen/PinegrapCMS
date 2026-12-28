@@ -900,23 +900,84 @@ function _pg_shared_tree_html($sid, $sc_tree, $depth = 0, $ancestors = array())
 function _pg_shared_refs_replace($html, $own, $trees, $render)
 {
     $placed = array();
+    // The ids on the page so far: its own, then each drawn component's.
+    $taken = pg_html_ids($html);
+    $draw  = function ($part) use (&$taken) {
+        $part   = pg_shared_fresh_ids($part, $taken);
+        $taken += pg_html_ids($part);
+        return $part;
+    };
     return preg_replace_callback(
         '/(<!--pg-placement:[A-Za-z0-9_-]*-->)?(?:<!--pg-place:([A-Za-z0-9_-]*)-->)?<!--pg-shared-ref:(\d+)-->/',
-        function ($m) use ($own, $trees, $render, &$placed) {
+        function ($m) use ($own, $trees, $render, $draw, &$placed) {
             $sid = (int)$m[3];
             if (!isset($own[$sid])) return '';
             if ($own[$sid] === '<!--pg-system-widget:' . $sid . '-->') return $m[1] . $own[$sid];
-            if ($m[2] === '' || !isset($trees[$sid])) return $own[$sid];
+            if ($m[2] === '' || !isset($trees[$sid])) return $draw($own[$sid]);
             $key = $sid . ':' . $m[2];
             if (!isset($placed[$key])) {
                 $tree    = $trees[$sid];
                 $applied = pg_co_place_tree($tree, pg_co_place_decode($m[2]));
                 $placed[$key] = ($applied === pg_co_apply_options($tree, array())) ? $own[$sid] : call_user_func($render, $sid, $applied);
             }
-            return $placed[$key];
+            return $draw($placed[$key]);
         },
         $html
     );
+}
+
+// The element ids in $html: { id => true }.
+function pg_html_ids($html)
+{
+    if (!preg_match_all('/<[a-z][^<>]*?\sid="([^"]+)"/i', (string)$html, $m)) return array();
+    return array_fill_keys($m[1], true);
+}
+
+// A drawn component whose ids the page already holds ($taken), as a slider
+// or a tab list placed twice: its buttons name their target by id, and an id
+// found twice opens the first one. An id the component's own markup names (a
+// "#id" value, aria-controls, aria-labelledby, aria-describedby) takes a
+// free one and every such name follows; any other id (a section's anchor)
+// stays, and so does one the component's own style or script names. The
+// editor's twin for a copied element is _sdCopyFreshIds().
+function pg_shared_fresh_ids($html, $taken)
+{
+    $ids = array_intersect_key(pg_html_ids($html), $taken);
+    if (empty($ids)) return $html;
+
+    $own_code = preg_match_all('/<(script|style)\b.*?<\/\1\s*>/is', $html, $m) ? implode("\n", $m[0]) : '';
+    $refs = '/(\s(?:aria-(?:controls|labelledby|describedby)="|(?:href|data-[a-z-]+)="#))([^"]+)"/i';
+    $named = array();
+    if (preg_match_all($refs, $html, $m)) {
+        $named = array_fill_keys(preg_split('/\s+/', implode(' ', $m[2])), true);
+    }
+
+    $map  = array();
+    $held = $taken + pg_html_ids($html);
+    foreach (array_keys($ids) as $id) {
+        $id = (string)$id;
+        if (!isset($named[$id])) continue;
+        if ($own_code !== '' && preg_match('/(?<![\w-])' . preg_quote($id, '/') . '(?![\w-])/', $own_code)) continue;
+        $base = preg_replace('/_\d+$/', '', $id);
+        $k = 2;
+        while (isset($held[$base . '_' . $k])) $k++;
+        $map[$id] = $base . '_' . $k;
+        $held[$map[$id]] = true;
+    }
+    if (empty($map)) return $html;
+
+    // Tags only: a script's and a style's text stay as they are.
+    return preg_replace_callback('/<(script|style)\b.*?<\/\1\s*>|<[a-z][^<>]*>/is', function ($tag) use ($map, $refs) {
+        if (!empty($tag[1])) return $tag[0];
+        $out = preg_replace_callback('/(\sid=")([^"]+)"/i', function ($a) use ($map) {
+            return $a[1] . (isset($map[$a[2]]) ? $map[$a[2]] : $a[2]) . '"';
+        }, $tag[0]);
+        return preg_replace_callback($refs, function ($a) use ($map) {
+            return $a[1] . implode('', array_map(function ($t) use ($map) {
+                return isset($map[$t]) ? $map[$t] : $t;
+            }, preg_split('/(\s+)/', $a[2], -1, PREG_SPLIT_DELIM_CAPTURE))) . '"';
+        }, $out);
+    }, $html);
 }
 
 // ========================= SYSTEM WIDGET MARKER EXPANSION =======================================
@@ -2337,27 +2398,224 @@ function pg_page_off_site_folder_ids()
 }
 
 /**
- * The folder a draft goes back to when it is published: the one it was taken
- * from, while that folder still exists outside the recycle bin; the top
- * folder otherwise (a page moved into the drafts folder by hand has none).
+ * The folder a draft goes to when it is published: the one it was taken
+ * from; the top folder for a draft that never had one, and for one whose
+ * folder is in the Recycle Bin and was open to everybody; 0 when its folder
+ * is gone and was not, or nothing is known of it any more. Then a person
+ * chooses the folder first: a page is never published where more people can
+ * open it than in the folder it came from, unless a person chose that folder.
+ *
+ * @param int $page_id
+ * @return int folder id, 0 while a person has to choose one
  */
 function pg_page_draft_publish_folder($page_id)
 {
-    $page_id = (int)$page_id;
-    $folder  = pg_page_draft_ready() ? (int)db_value("SELECT folder_id FROM page_drafts WHERE page_id = '$page_id' LIMIT 1") : 0;
+    return pg_page_draft_publish_place($page_id)['folder'];
+}
 
-    if ($folder > 0 && $folder !== pg_page_draft_folder_id(false)
-        && db_value("SELECT COUNT(*) FROM folder WHERE folder_id = '$folder'")
-        && !in_array($folder, pg_recycle_bin_folder_ids(), true)) {
-        return $folder;
+/**
+ * pg_page_publish_place() of the folder a draft was taken from.
+ *
+ * @param int $page_id
+ * @return array folder, stored, gone
+ */
+function pg_page_draft_publish_place($page_id)
+{
+    $page_id = (int)$page_id;
+
+    return pg_page_publish_place(pg_page_draft_ready() ? (int)db_value("SELECT folder_id FROM page_drafts WHERE page_id = '$page_id' LIMIT 1") : 0);
+}
+
+/**
+ * Where a page meant for a folder is published.
+ *
+ * @param int $stored the folder; 0 or the Drafts folder: none was ever named
+ * @return array folder: where it goes, 0 when a person has to choose;
+ *               stored: the folder named, 0 for none; gone: that folder is
+ *               deleted or in the Recycle Bin
+ */
+function pg_page_publish_place($stored)
+{
+    $stored = (int)$stored;
+    if ($stored <= 0 || $stored === pg_page_draft_folder_id(false)) {
+        return array('folder' => pg_page_top_folder_id(), 'stored' => 0, 'gone' => false);
     }
 
+    $exists = (bool)db_value("SELECT COUNT(*) FROM folder WHERE folder_id = '$stored'");
+    if ($exists && !in_array($stored, pg_recycle_bin_folder_ids(), true)) {
+        return array('folder' => $stored, 'stored' => $stored, 'gone' => false);
+    }
+
+    return array('folder' => ($exists && pg_binned_folder_was_public($stored)) ? pg_page_top_folder_id() : 0, 'stored' => $stored, 'gone' => true);
+}
+
+/**
+ * The site's top folder.
+ *
+ * @return int
+ */
+function pg_page_top_folder_id()
+{
     return (int)db_value("SELECT folder_id FROM folder WHERE folder_parent = '0' ORDER BY folder_id LIMIT 1");
 }
 
 /**
+ * Whether everybody could open the pages of a folder that is in the Recycle
+ * Bin now: get_access_control_type() calls every binned folder private.
+ *
+ * @param int $folder_id
+ * @return bool
+ */
+function pg_binned_folder_was_public($folder_id)
+{
+    $rows = array();
+    foreach ((array)db_items("SELECT folder_id, folder_parent, folder_access_control_type FROM folder") as $row) {
+        $rows[(int)$row['folder_id']] = $row;
+    }
+    $came_from = array();
+    foreach ((array)db_items("SELECT item_id, original_parent_id FROM recycle_bin WHERE item_type = 'folder' ORDER BY id") as $row) {
+        $came_from[(int)$row['item_id']] = (int)$row['original_parent_id'];
+    }
+
+    return pg_binned_folder_type($rows, $came_from, $folder_id, pg_recycle_bin_folder_id()) === 'public';
+}
+
+/**
+ * The access type a binned folder had in its place: its own, else that of
+ * the nearest folder above it, where a folder sent to the bin itself stands
+ * under the one it was taken from. Pure.
+ *
+ * @param array $rows      folder id => folder_parent, folder_access_control_type
+ * @param array $came_from folder sent to the bin => the folder it stood in
+ * @param int   $folder_id
+ * @param int   $bin_id
+ * @return string '' when the way up is not known any more
+ */
+function pg_binned_folder_type($rows, $came_from, $folder_id, $bin_id)
+{
+    $current = (int)$folder_id;
+    $seen    = array();
+
+    while ($current > 0 && $current !== (int)$bin_id && isset($rows[$current]) && !isset($seen[$current])) {
+        $seen[$current] = true;
+        $type = (string)($rows[$current]['folder_access_control_type'] ?? '');
+        if ($type !== '') return $type;
+
+        $parent = (int)$rows[$current]['folder_parent'];
+        if ($parent === 0) return 'public';
+        $current = ($parent === (int)$bin_id) ? (int)($came_from[$current] ?? 0) : $parent;
+    }
+
+    return '';
+}
+
+/**
+ * What a publish says of a draft whose folder is gone: why the draft is not
+ * published, or that it goes to the top folder instead.
+ *
+ * @param array  $place pg_page_publish_place()
+ * @param string $name  the page's name
+ * @return array refusal, note: a sentence or ''
+ */
+function pg_page_publish_place_said($place, $name)
+{
+    $out = array('refusal' => '', 'note' => '');
+    if (empty($place['gone'])) return $out;
+
+    $gone = pg_page_gone_folder_name($place['stored']);
+    if ((int)$place['folder'] > 0) {
+        $top = pg_folder_shown_name($place['folder']);
+        $out['note'] = ($gone !== '')
+            ? lang(array('string' => 'The folder "{var:1}" is in the Recycle Bin, so the page "{var:2}" goes to the folder "{var:3}".', 'vars' => array($gone, $name, $top)))
+            : lang(array('string' => 'The folder of the page "{var:1}" is in the Recycle Bin, so the page goes to the folder "{var:2}".', 'vars' => array($name, $top)));
+    } else {
+        $out['refusal'] = ($gone !== '')
+            ? lang(array('string' => 'The draft "{var:1}" is not published: its folder "{var:2}" is in the Recycle Bin. Choose a folder for the page first.', 'vars' => array($name, $gone)))
+            : lang(array('string' => 'The draft "{var:1}" is not published: its folder is gone. Choose a folder for the page first.', 'vars' => array($name)));
+    }
+
+    return $out;
+}
+
+/**
+ * pg_page_publish_place_said() of a stored draft.
+ *
+ * @param int    $page_id
+ * @param string $name
+ * @return array refusal, note
+ */
+function pg_page_draft_folder_said($page_id, $name)
+{
+    if (!pg_page_draft_ready()) return array('refusal' => '', 'note' => '');
+
+    return pg_page_publish_place_said(pg_page_draft_publish_place($page_id), $name);
+}
+
+/**
+ * The own name of a folder in the Recycle Bin, '' for one deleted for good
+ * and for one the File Manager keeps from this person.
+ *
+ * @param int $folder_id
+ * @return string
+ */
+function pg_page_gone_folder_name($folder_id)
+{
+    $name = pg_folder_shown_name($folder_id);
+
+    return (($name === '') || ($name === '#' . (int)$folder_id)) ? '' : pg_row_own_name($name, (int)$folder_id);
+}
+
+/**
+ * The hint under a Folder field that stands empty, for a draft whose folder
+ * is gone; '' for every other page.
+ *
+ * @param int $page_id
+ * @return string
+ */
+function pg_page_draft_folder_hint($page_id)
+{
+    $place = pg_page_draft_publish_place($page_id);
+    if ($place['folder'] > 0) return '';
+    $gone = pg_page_gone_folder_name($place['stored']);
+
+    return ($gone !== '')
+        ? lang(array('string' => 'The folder "{var:1}" of this draft is in the Recycle Bin. Choose the folder the page is published to.', 'vars' => array($gone)))
+        : lang('The folder of this draft is gone. Choose the folder the page is published to.');
+}
+
+/**
+ * The drafts a person has to choose a folder for
+ * (pg_page_draft_publish_folder() answers 0), in two reads whatever the
+ * number of drafts, and one more a folder in the Recycle Bin.
+ *
+ * @return array page id => true
+ */
+function pg_page_drafts_unplaced()
+{
+    $draft = pg_page_draft_folder_id(false);
+    if ($draft <= 0) return array();
+
+    $out  = array();
+    $open = array();
+    foreach ((array)db_items(
+        "SELECT page.page_id, page_drafts.folder_id
+         FROM page
+         INNER JOIN page_drafts ON page_drafts.page_id = page.page_id
+         LEFT JOIN folder ON folder.folder_id = page_drafts.folder_id
+         WHERE page.page_folder = '$draft' AND page_drafts.folder_id > 0
+           AND (folder.folder_id IS NULL OR folder.folder_id IN (" . implode(', ', array_merge(array(0), array_map('intval', pg_recycle_bin_folder_ids()))) . "))") as $row) {
+        $folder = (int)$row['folder_id'];
+        if (!isset($open[$folder])) $open[$folder] = pg_page_publish_place($folder)['folder'] > 0;
+        if (!$open[$folder]) $out[(int)$row['page_id']] = true;
+    }
+
+    return $out;
+}
+
+/**
  * The folder whose rights decide about a page: the one a draft is published
- * to, and for every other page the one it sits in. Every screen, list and
+ * to (the top folder while a person has to choose one), and for every other
+ * page the one it sits in. Every screen, list and
  * picker asks this (or pg_page_judged_folder_sql(), pg_page_draft_judged_folders()),
  * so they agree on who may work on a draft.
  *
@@ -2368,7 +2626,7 @@ function pg_page_draft_publish_folder($page_id)
 function pg_page_judged_folder($page_id, $page_folder)
 {
     return (((int)$page_id > 0) && pg_page_is_draft($page_folder))
-        ? pg_page_draft_publish_folder($page_id)
+        ? (pg_page_draft_publish_folder($page_id) ?: pg_page_top_folder_id())
         : (int)$page_folder;
 }
 
@@ -2428,17 +2686,21 @@ function pg_page_view_access($page_id, $page_folder, $always_grant = false)
  */
 function pg_page_view_checker($always_grant = false)
 {
-    $folders = array();
-    $judged  = null;
+    $folders  = array();
+    $judged   = null;
+    $unplaced = null;
 
-    return function ($page_id, $page_folder) use ($always_grant, &$folders, &$judged) {
+    return function ($page_id, $page_folder) use ($always_grant, &$folders, &$judged, &$unplaced) {
         $page_folder = (int)$page_folder;
 
         if (pg_page_is_draft($page_folder)) {
             $person = pg_session_view_person();
-            if (($judged === null) && !empty($person['signed_in']) && ($person['role'] >= 3)) $judged = pg_page_draft_judged_folders();
+            if (($judged === null) && !empty($person['signed_in']) && ($person['role'] >= 3)) {
+                $judged   = pg_page_draft_judged_folders();
+                $unplaced = pg_page_drafts_unplaced();
+            }
 
-            return pg_page_draft_view_access($page_id, $page_folder, $person, $judged);
+            return pg_page_draft_view_access($page_id, $page_folder, $person, $judged, $unplaced);
         }
 
         if (!isset($folders[$page_folder])) $folders[$page_folder] = (bool)check_view_access($page_folder, $always_grant);
@@ -2466,14 +2728,17 @@ function pg_page_person_view_access($page_id, $page_folder, $person)
  * Who views a draft: a manager and above, whoever may edit the folder it is
  * published to, and whoever may view both that folder and the Drafts folder.
  * Never a visitor who is not signed in, however open the two folders are.
+ * While a person has to choose the folder there is none to view: then only
+ * the first, and whoever may edit the top folder.
  *
  * @param int        $page_id
  * @param int        $page_folder the Drafts folder
  * @param array      $person      as pg_folder_view_access() takes it
  * @param array|null $judged      pg_page_draft_judged_folders()
+ * @param array|null $unplaced    pg_page_drafts_unplaced()
  * @return bool
  */
-function pg_page_draft_view_access($page_id, $page_folder, $person, $judged = null)
+function pg_page_draft_view_access($page_id, $page_folder, $person, $judged = null, $unplaced = null)
 {
     if (empty($person['signed_in'])) return false;
 
@@ -2486,13 +2751,14 @@ function pg_page_draft_view_access($page_id, $page_folder, $person, $judged = nu
     // The folder a page is published to is never a Workspace one, so the rank
     // and the rights alone answer, on every page drawn.
     return pg_folder_edit_right($folder, $id, $role)
-        || (pg_folder_view_access($page_folder, $person) && pg_folder_view_access($folder, $person));
+        || (pg_folder_view_access($page_folder, $person) && pg_folder_view_access($folder, $person)
+            && (($unplaced === null) ? (pg_page_draft_publish_folder($page_id) > 0) : !isset($unplaced[(int)$page_id])));
 }
 
 /**
  * The folders a draft can be published to (every one but the Drafts folder
- * and the recycle bin with the folders under it), and the top folder, which
- * a draft goes to when its own is none of them.
+ * and the recycle bin with the folders under it), and the top folder, whose
+ * rights decide about a draft when its own is none of them.
  *
  * @return array 'offered' => folder ids, 'top' => folder id
  */
@@ -2576,8 +2842,8 @@ function pg_page_judged_folder_condition($folder_ids, $draft, $offered, $top)
     $own     = array_values(array_diff($folder_ids, array($draft)));
 
     // A draft without a folder to go to (no row, a folder that is gone or
-    // binned) goes to the top folder, so with the top folder kept only the
-    // drafts of the other folders are left out.
+    // binned) is judged by the top folder, so with the top folder kept only
+    // the drafts of the other folders are left out.
     if (in_array((int)$top, $folder_ids, true)) {
         $others = array_values(array_diff($offered, $folder_ids));
         $drafts = $others
@@ -2632,7 +2898,10 @@ function pg_page_draft_move($page_id, $on, $folder, $user_id = null)
         // A draft a prototype link holds until it is approved stays off the
         // site (pg_proto_approval_hold()); the caller reports it.
         if (function_exists('pg_proto_approval_hold') && pg_proto_approval_hold($page_id)) return false;
+        // One whose folder a person has to choose stays a draft too
+        // (pg_page_draft_folder_said()).
         $to = pg_page_draft_publish_folder($page_id);
+        if ($to <= 0) return false;
         db("UPDATE page SET page_folder = '$to', page_timestamp = UNIX_TIMESTAMP()$author" . ($sched ? ", publish_at = 0" : '') . "
             WHERE page_id = '$page_id'");
         db("DELETE FROM page_drafts WHERE page_id = '$page_id'");
@@ -2657,6 +2926,30 @@ function pg_designer_publish_check_reason($page)
     $reason = trim((string) preg_replace('/\s+/u', ' ', $reason));
 
     return mb_substr($reason, 0, 500, 'UTF-8');
+}
+
+/**
+ * Where a save puts a draft or a new page (pg_page_publish_place()): in the
+ * folder it names. A draft saved with the folder it was shown with, with none
+ * or with the Drafts folder (the stored folder a content-level save restores)
+ * keeps the one stored with it.
+ *
+ * @param int   $page_id    0 for a new page
+ * @param mixed $sent       the folder the save names
+ * @param array $draft_plan pg_designer_page_draft_plan()
+ * @return array|null folder, stored, gone; null for a page on the site
+ */
+function pg_designer_save_place($page_id, $sent, $draft_plan)
+{
+    if (empty($draft_plan['ready']) || (((int)$page_id > 0) && empty($draft_plan['was']))) return null;
+
+    $sent = is_scalar($sent) ? (int)$sent : 0;
+    if ((int)$page_id <= 0) return pg_page_publish_place($sent);
+
+    $place = pg_page_draft_publish_place($page_id);
+
+    return ($sent <= 0 || $sent === $place['folder'] || $sent === $place['stored'] || pg_page_is_draft($sent))
+        ? $place : pg_page_publish_place($sent);
 }
 
 /**
@@ -2819,13 +3112,15 @@ function pg_designer_held_note($held, $reasons)
  * @param array $user
  * @return array ok, error, changed, home (pages kept on the site as the home page),
  *               home_names (their names), held (drafts that stayed drafts because
- *               an experiment, a release bundle or a prototype link holds them),
- *               reasons (why, one sentence for each of them)
+ *               an experiment, a release bundle or a prototype link holds them,
+ *               or because a person has to choose their folder),
+ *               reasons (why, one sentence for each of them), notes (a sentence
+ *               for each page that went to the top folder, its own being gone)
  */
 function pg_designer_design_set_draft($style_id, $on, $user)
 {
     $style_id = (int)$style_id;
-    $out = array('ok' => false, 'error' => '', 'changed' => 0, 'home' => 0, 'home_names' => array(), 'held' => 0, 'reasons' => array());
+    $out = array('ok' => false, 'error' => '', 'changed' => 0, 'home' => 0, 'home_names' => array(), 'held' => 0, 'reasons' => array(), 'notes' => array());
 
     if (!pg_page_draft_ready()) {
         $out['error'] = lang('Drafts are not available on this site yet.');
@@ -2876,13 +3171,17 @@ function pg_designer_design_set_draft($style_id, $on, $user)
                 ? pg_experiment_variant_hold_message($pid, (string)$r['page_name']) : '';
             if ($hold !== '') { $out['held']++; $out['reasons'][] = $hold; continue; }
             $audit_before = pg_audit_fetch('page', $pid);
-            // So does one waiting for a prototype link's approval.
+            $said = pg_page_draft_folder_said($pid, (string)$r['page_name']);
+            // So does one waiting for a prototype link's approval, and one
+            // whose folder a person has to choose.
             if (!pg_page_draft_move($pid, false, (int)$r['page_folder'], $uid)) {
                 $out['held']++;
-                $out['reasons'][] = function_exists('pg_proto_approval_hold_message')
+                $hold = function_exists('pg_proto_approval_hold_message')
                     ? pg_proto_approval_hold_message($pid, (string)$r['page_name']) : '';
+                $out['reasons'][] = ($hold !== '') ? $hold : $said['refusal'];
                 continue;
             }
+            if ($said['note'] !== '') $out['notes'][] = $said['note'];
             pg_audit_record('update', 'page', $pid, $audit_before);
             log_activity(lang(array('string' => 'page ({var:1}) was published', 'vars' => array($r['page_name']))), $who);
         }
@@ -3743,11 +4042,17 @@ function pg_designer_load_pages($style_id, $style_name = '', $classic = false)
         // A draft is shown in the folder it is published to; its place in
         // the drafts folder is the state, not a folder the operator chose.
         $draft = pg_page_is_draft($r['page_folder']);
+        $place = $draft ? pg_page_draft_publish_place($r['page_id']) : null;
         $out[] = array(
             'page_id'               => (int)$r['page_id'],
             'page_name'             => (string)$r['page_name'],
             'page_type'             => (string)$r['page_type'],
-            'page_folder'           => $draft ? pg_page_draft_publish_folder($r['page_id']) : (int)$r['page_folder'],
+            // A folder that is gone is sent as it is stored, with the hint of
+            // its empty field, while a person has to choose another: a copy
+            // of the page then asks for one too.
+            'page_folder'           => $draft ? ($place['folder'] ?: $place['stored']) : (int)$r['page_folder'],
+            'page_folder_gone'      => ($draft && $place['folder'] <= 0) ? $place['stored'] : 0,
+            'page_folder_hint'      => $draft ? pg_page_draft_folder_hint($r['page_id']) : '',
             'page_draft'            => $draft ? 1 : 0,
             'page_title'            => (string)$r['page_title'],
             'page_meta_description' => (string)$r['page_meta_description'],
@@ -4521,6 +4826,18 @@ function pg_designer_save_page($style_id, $page, $user, $dry_run = false)
         }
     }
 
+    // The folder of a draft, or of a new page, may be gone. Published, the
+    // page then goes to the top folder only from a folder everybody could
+    // open; else a person chooses the folder first.
+    $place = pg_designer_save_place($page_id, isset($page['page_folder']) ? $page['page_folder'] : 0, $draft_plan);
+    if ($place && !$draft_plan['want']) {
+        $said = pg_page_publish_place_said($place, $name);
+        if ($said['refusal'] !== '') {
+            return array('ok' => false, 'page_id' => $page_id, 'errors' => array($said['refusal']), 'warnings' => $warnings);
+        }
+        if ($said['note'] !== '') $warnings[] = $said['note'];
+    }
+
     if ($dry_run) {
         return array('ok' => true, 'page_id' => $page_id, 'errors' => array(), 'warnings' => $warnings, 'draft' => $draft_plan['want']);
     }
@@ -4620,22 +4937,22 @@ function pg_designer_save_page($style_id, $page, $user, $dry_run = false)
     $folder      = (int)(isset($page['page_folder']) ? $page['page_folder'] : 0);
     // Folder 0 is no folder: the page would be invisible to the file
     // manager and could never be sent to (or restored from) the recycle bin.
-    if ($folder <= 0 || !db_value("SELECT COUNT(*) FROM folder WHERE folder_id = '$folder'")) {
-        $folder = (int)db_value("SELECT folder_id FROM folder WHERE folder_parent = '0' ORDER BY folder_id LIMIT 1");
+    // A page on the site whose sent folder is no more stays where it is.
+    if ($place) {
+        $folder = $place['folder'];
+    } elseif ($folder <= 0 || !db_value("SELECT COUNT(*) FROM folder WHERE folder_id = '$folder'")) {
+        $folder = ($page_id > 0) ? (int)db_value("SELECT page.page_folder FROM page INNER JOIN folder ON folder.folder_id = page.page_folder WHERE page.page_id = '$page_id'") : 0;
+        if ($folder <= 0) $folder = pg_page_top_folder_id();
     }
-    // The folder the editor sends is the one the page is published to. The
-    // drafts folder is not one: a save that names it (the stored folder a
-    // content-level save restores) keeps the folder the draft returns to.
+    // The folder the editor sends is the one the page is published to. A
+    // draft whose folder is gone keeps the gone one in page_drafts, so its
+    // publish still asks for another.
     $draft_return = 0;
     if ($draft_plan['ready']) {
-        if (pg_page_is_draft($folder)) {
-            $folder = ($page_id > 0)
-                ? pg_page_draft_publish_folder($page_id)
-                : (int)db_value("SELECT folder_id FROM folder WHERE folder_parent = '0' ORDER BY folder_id LIMIT 1");
-        }
+        if (!$place && pg_page_is_draft($folder)) $folder = pg_page_top_folder_id();
         $draft_folder = $draft_plan['want'] ? pg_page_draft_folder_id(true) : 0;
         if ($draft_folder > 0) {
-            $draft_return = $folder;
+            $draft_return = ($place && $place['stored'] > 0) ? $place['stored'] : $folder;
             $folder       = $draft_folder;
         }
     }

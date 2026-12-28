@@ -21,7 +21,7 @@ description: The task read page's saves (#12491): only the latest answer draws, 
 - A value chosen in a picker (day, person, priority, estimate, repeat, reminder) goes back to the stored one, its reason under the chips; a number typed for the estimate or a reminder goes with it.
 - A failed request says "Something went wrong. Please try again.", not the browser's English "Failed to fetch".
 - Why: before #17591 the page was drawn from the stored task alone and the typed words were gone.
-- A description somebody else changed meanwhile is not noticed: the last save wins.
+- Another value saved never writes the description back (`workspace-window-left-open.md`); only when two people both changed the description does the last save win.
 
 ## What does a refused tagged record show?
 - The store's sentence under the Tagged records search, with that part open; the focus comes back to the search (`data-ws-tr-key="refs"`). Before, the chip just went back without a word.

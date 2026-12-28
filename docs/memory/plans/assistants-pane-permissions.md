@@ -17,12 +17,12 @@ description: Plan assistants-pane in words: the Permissions row with seven acces
 
 ## What does the keeper's row show?
 - Not set up: one line of what it does, its duties as chips, quiet "Set up the Site keeper" (Site bekçisini kur), "How does this work?".
-- Running: its duties with rhythm and last result, the month's share of the site's allowance as a bar, "Open the Site keeper", "Pause".
+- Running: its duties with rhythm and last result, the day's share of the site's allowance as a bar, "Open the Site keeper", "Pause".
 - Where it is not offered: what `site-keeper-row.md` gives, nothing more.
 - Duties, permission, report and notebook stay on the keeper's own screen.
 
 ## What is the dashboard strip?
 - At the foot of the new dashboard's greeting card, under a line: the keeper's tile and name, then one of two.
-- Running: the pill "Running", one line (jobs run today, what they did, the next wake), the month's share as a bar with its figures, quiet "Open" (Aç).
+- Running: the pill "Running", one line (jobs run today, what they did, the next wake), the day's share as a bar with its figures, quiet "Open" (Aç).
 - Not set up: one line of what it does and "Set up the Site keeper".
 - For an administrator alone. Nothing is drawn where the keeper is not offered.

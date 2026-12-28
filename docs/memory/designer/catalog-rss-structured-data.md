@@ -11,7 +11,7 @@ description: RSS feeds and JSON-LD for system widget pages: _pg_ bridge function
 - `_pg_catalog_group_subtree_ids($root_ids)`: subtree expansion (shared).
 - `_pg_catalog_group_paths($root_id)`: `gid => "A > B > C"` (for `g:product_type`).
 - `_pg_catalog_product_group_paths($root_id)`: `pid => path` (deepest/most specific path wins).
-- `_pg_build_product_rss_item($product, $url, $extra)`: one `<item>`; `$extra`: `sale_price_cents`, `product_type`.
+- `_pg_build_product_rss_item($product, $url, $extra)`: one `<item>`; `$extra`: `sale_price_cents`, `product_type`, `gallery`, `content` (`commerce/unit-price-feeds.md`).
 - `_pg_build_catalog_listing_rss_parts()` / `_pg_build_catalog_item_rss_parts()`: channel parts.
 - `_pg_build_product_jsonld()` / `_pg_build_catalog_listing_jsonld()`: Product / ItemList JSON-LD; what a product page writes (gallery, category, priceValidUntil, breadcrumb): [[product-page-jsonld]].
 - What a list page's ItemList names (the products or records its widget shows): [[list-page-itemlist-jsonld]].
@@ -43,4 +43,4 @@ description: RSS feeds and JSON-LD for system widget pages: _pg_ bridge function
 - Every media field of a form record (enclosure plus Media RSS) and a product's gallery (`g:additional_image_link`): [[feed-pictures]].
 
 ## Does a feed item carry the record's full text?
-- By the RSS role "Content" (`rss_field = 'content'`): `<content:encoded>`, [[feed-full-text]] (PR #12931).
+- By the RSS role "Content" (`rss_field = 'content'`): [[feed-full-text]].

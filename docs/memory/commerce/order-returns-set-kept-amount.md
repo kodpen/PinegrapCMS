@@ -33,7 +33,7 @@ module: returns_kept
 - The paper stands. It is cancelled and issued again, as every issued invoice ([[erp-return-documents]]). Money already given back is not touched either.
 
 ## What does not change?
-- The customer's mails and My Account name the amount refunded, never the suggestion.
+- The customer's mails and My Account name the amount refunded, never the suggestion, and the parts kept ([[order-returns-set-kept-told]]).
 - Affiliate commissions: taken back only once the whole order's money is ([[order-returns-full-commission]]), so with a kept part they stay.
 - Marketplace orders get the same suggestion on the return's screen; what a marketplace refunds is its own.
 

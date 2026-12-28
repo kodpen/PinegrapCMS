@@ -96,7 +96,7 @@ function sale_flags_ask_test_run($call, $row, $may = true)
 			. 'function ws_agent_undo_ready() { return true; }'
 			. 'function ws_change_allowed($viewer, $type, $id = 0) { return db::$may; }'
 			. 'function ws_change_erp_readonly_refusal($viewer, $type) { return ""; }'
-			. 'function ws_change_proposer($change) { return ""; }'
+			. 'function ws_change_proposer($change) { return ""; } function ws_change_maker($change) { return "Claude"; }'
 			. 'function ws_assist_decide($viewer, $id, $decision) { return null; }'
 			. 'function ws_assist_decide_check($viewer, $change, $decision) { return null; }'
 			. 'function ws_assist_rn_apply_refusal($change) { return ""; }'

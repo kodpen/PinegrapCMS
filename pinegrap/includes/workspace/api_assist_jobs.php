@@ -1142,6 +1142,11 @@ function ws_assist_api_changes_propose($params)
     $sent = ws_api_proposal_sent($params);
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_outside.php');
 
+    if (ws_keeper_outside_is($job)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_article_fields.php');
+        $sent = ws_keeper_article_sent($job, $sent);
+    }
+
     foreach (ws_keeper_outside_is($job) ? ws_proposal_changes_flat($sent) : array() as $change) {
         ws_keeper_outside_call($job, 'propose_change', (array) $change);
     }

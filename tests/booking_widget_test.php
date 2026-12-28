@@ -414,3 +414,39 @@ function test_booking_widget_start_keeps_focus()
 	pg_assert_contains('Widget.prototype.show = function (step, focus, still)', $js, 'show() takes the focus flag');
 	pg_assert_contains('if (heading && focus !== false)', $js, 'the heading is focused unless told not to');
 }
+
+// The time kept, the time booked and the time being paid for name the site's
+// zone: the visitor may read them in another one.
+function test_booking_widget_kept_and_booked_time_name_the_zone()
+{
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_booking.js');
+
+	pg_assert_contains('when: self.whenText(day, answer.hold.label)', $js, 'the time kept');
+	pg_assert_same(2, substr_count($js, 'self.whenText(answer.when.day, answer.when.label)'), 'over an open payment and after it');
+	pg_assert_same(0, substr_count($js, 'self.dayLabel(day) + '), 'no line joins a day and a time by itself');
+
+	$start = strpos($js, 'Widget.prototype.whenText = ');
+	$end = ($start === false) ? false : strpos($js, "\n    };\n", $start);
+
+	if (!pg_assert_true($end !== false, 'pg_booking.js has whenText()') || !function_exists('exec')) {
+		return;
+	}
+
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		return;
+	}
+
+	$file = tempnam(sys_get_temp_dir(), 'pgbookwhen');
+	file_put_contents($file, "function Widget() {}\n" . substr($js, $start, $end - $start + 7)
+		. 'Widget.prototype.dayLabel = function (day) { return "<" + day + ">"; };' . "\n"
+		. 'var w = new Widget(); w.s = { zone: "Europe/Istanbul" }; var a = w.whenText("2027-03-14", "09:00");' . "\n"
+		. 'w.s = {}; console.log(JSON.stringify([a, w.whenText("2027-03-14", "09:00")]));' . "\n");
+	$out = array();
+	exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	unlink($file);
+	pg_assert_same(array('<2027-03-14> 09:00 (Europe/Istanbul)', '<2027-03-14> 09:00'), json_decode(implode("\n", $out), true));
+}

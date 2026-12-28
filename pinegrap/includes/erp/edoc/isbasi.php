@@ -164,6 +164,21 @@ function erp_edoc_isbasi_credentials($credentials = null)
 }
 
 /**
+ * The company these credentials work in: the user, the company pinned and
+ * the address they sign in at. A new password or key is the same company.
+ *
+ * @param array $credentials
+ * @return string  '' without a user name
+ */
+function erp_edoc_isbasi_company($credentials)
+{
+    $credentials = erp_edoc_isbasi_credentials((array) $credentials);
+
+    return ($credentials['username'] === '') ? ''
+        : mb_strtolower($credentials['username'], 'UTF-8') . '|' . $credentials['tenant_id'] . '|' . $credentials['entry_url'];
+}
+
+/**
  * Test or live, for the screens: an invoice sent from a test setup is not
  * a document anybody can hand to a customer, and the card says so.
  *

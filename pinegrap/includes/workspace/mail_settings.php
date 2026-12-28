@@ -815,6 +815,33 @@ function ws_mail_box_test($box)
 }
 
 /**
+ * Fills a mailbox's empty checking server with the one a test found. The
+ * test takes as long as the mail server does, so the settings are read again
+ * here and written only while they are still those: what somebody saved
+ * meanwhile stays, and a box that now names another server is left alone.
+ *
+ * @param array  $box         ws_mail_boxes row the test began with
+ * @param string $auth_server
+ * @return bool whether it was filled
+ */
+function ws_mail_box_auth_server_fill($box, $auth_server)
+{
+    $now = db_item("SELECT settings FROM ws_mail_boxes WHERE id = '" . (int) $box['id'] . "'");
+    $settings = is_array($now) ? ws_mail_box_settings($now) : array();
+
+    if (!is_array($now) || ((string) ($settings['auth_server'] ?? '') !== '')
+        || ((string) ($settings['host'] ?? '') !== (string) (ws_mail_box_settings($box)['host'] ?? ''))) {
+        return false;
+    }
+
+    $settings['auth_server'] = (string) $auth_server;
+
+    return (bool) db("UPDATE ws_mail_boxes SET settings = '" . e(json_encode($settings)) . "'
+            WHERE id = '" . (int) $box['id'] . "' AND BINARY settings = '" . e((string) $now['settings']) . "'")
+        && (mysqli_affected_rows(db::$con) > 0);
+}
+
+/**
  * What a failed check says, from the error code and the server's words.
  *
  * @param string $error
@@ -941,12 +968,7 @@ function ws_mail_settings_post($viewer, $action, $liveform, $input = null, $file
 
         // The receiving server named by the newest mail fills an empty
         // checking server; one an editor typed is never replaced.
-        $filled = $result['ok'] && ($result['auth_server'] !== '') && ((string) ($settings['auth_server'] ?? '') === '');
-
-        if ($filled) {
-            $settings['auth_server'] = $result['auth_server'];
-            $set .= ", settings = '" . e(json_encode($settings)) . "'";
-        }
+        $filled = $result['ok'] && ($result['auth_server'] !== '') && ws_mail_box_auth_server_fill($box, $result['auth_server']);
 
         db("UPDATE ws_mail_boxes SET " . $set . " WHERE id = '" . $box_id . "'");
 

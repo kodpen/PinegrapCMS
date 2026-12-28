@@ -362,10 +362,14 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
         $by_record[ws_assist_change_item($change, $items)][] = $change;
     }
 
+    // The Site keeper's flow is a duty: it carries the duty's name and its box none.
+    $title = (string) ($config['box_title'] ?? '');
+    $title = (($title === '') && pg_user_id_is_keeper($job['actor_id'] ?? 0)) ? (string) ($config['flow_name'] ?? '') : $title;
+
     $card = array(
         'job_id'    => (int) $job['id'],
         'state'     => $state,
-        'title'     => ((string) ($config['box_title'] ?? '') !== '') ? (string) $config['box_title'] : lang('Complete with an assistant'),
+        'title'     => ($title !== '') ? $title : lang('Complete with an assistant'),
         'pill'      => ws_assist_job_pill($job, $state, $counts, (int) ($job['proposed'] ?? 1) === 0),
         'progress'  => null,
         'line'      => '',

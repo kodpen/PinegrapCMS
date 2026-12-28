@@ -27,12 +27,12 @@ module: user_left_behind
 
 ## What does the question before disabling name?
 - Scheduled campaigns, put on hold at their hour (`email-campaign-scheduler-right.md`); before a delete too.
-- `pg_user_disable_question()`: running flows, scheduled messages and applications (Site API) stop until it is enabled again; bookings, customer visits and open tasks stay; other people's flows that name the person; then what the person still has. 
+- `pg_user_disable_question()`: running flows, scheduled messages and applications (Site API) stop until it is enabled again; bookings, customer visits, open tasks and the records they edit (Form Editor) stay; other people's flows that name the person; then what the person still has.
 - Counts are links: `user-held-records.md`.
 - `edit_user.php` puts it on the Save button (`data-confirm-content`) only while "Account enabled" is switched off.
 
 ## How does the list know before it asks?
-- `view_users.php` answers a post of `ask_delete` (token, selection) with the sentences as JSON. Delete Selected waits for it at most five seconds, then the usual question opens (the page's own `pgConfirm()` when there is a switch), without the sentence if none came.
+- `view_users.php` answers a post of `ask_delete` with the sentences as JSON. Delete Selected waits for it at most five seconds, then the usual question opens, without the sentence if none came.
 
 ## What is not covered?
 - The save's notice after disabling, and the recipients in both: `user-disabled-notice.md`. The bookings of a leave entered on the Workspace calendar: #18994.

@@ -75,6 +75,7 @@ function ws_keeper_wake_covers($old, $new)
  */
 function ws_keeper_plan_difference($old, $new)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_services.php');
     $out = array();
     $say = function ($code, $duty = null, $about = '', $to = '') use (&$out) {
         $out[] = array('code' => $code, 'duty' => $duty ? $duty['name'] : '', 'key' => $duty ? $duty['key'] : '', 'about' => $about, 'to' => $to);
@@ -115,6 +116,10 @@ function ws_keeper_plan_difference($old, $new)
 
             foreach ($duty['alone'] as $entry) {
                 $say('alone', $duty, $entry);
+            }
+
+            foreach (ws_keeper_services_new(null, $duty) as $name) {
+                $say('service', $duty, $name);
             }
 
             continue;
@@ -171,6 +176,10 @@ function ws_keeper_plan_difference($old, $new)
                     $say('mcp', $duty, $server['name'] . ': ' . $name);
                 }
             }
+        }
+
+        foreach (ws_keeper_services_new($was, $duty) as $name) {
+            $say('service', $duty, $name);
         }
 
         foreach (array_diff($duty['pictures'], $was['pictures']) as $about) {
@@ -293,6 +302,19 @@ function ws_keeper_note_text($note)
 
         case 'alone_range':
             return lang(array('string' => '{var:1}: it asks a person after reading from outside, as the duty does not say from where to where.', 'vars' => $about));
+
+        case 'needs':
+            return lang(array('string' => '{var:1}: added to read, as a translation is written from the texts of the page.', 'vars' => $about));
+
+        case 'untranslated':
+            return ((string) ($note['about'] ?? '') === '')
+                ? lang('It cannot translate posts and other records, as their contents are not in the translation. Turn on “Include the contents in translation” for each list and page that shows them.')
+                : lang(array('string' => '“{var:1}”: it cannot translate these, as their contents are not in the translation. Turn on “Include the contents in translation” for each list and page that shows them.', 'vars' => preg_replace('/^form:\d+ /', '', (string) $note['about'])));
+
+        case 'unread':
+            return (($note['about'] ?? '') === 'records')
+                ? lang('It cannot translate posts and other records, as it does not read the records. If it should, say in the duty that it reads them: it then reads the records of every form.')
+                : lang('It cannot translate pages, as it does not read the page information.');
 
         case 'alone_idle':
             return lang(array('string' => '{var:1}: it asks a person after reading from outside, as the duty does not make this change by itself.', 'vars' => $about));
@@ -434,6 +456,9 @@ function ws_keeper_difference_text($viewer, $item, $assistant = '')
         case 'web':
         case 'mcp':
             return lang(array('string' => 'A new source: {var:1}', 'vars' => $about));
+
+        case 'service':
+            return lang(array('string' => 'It may send what it knows to: {var:1}', 'vars' => (string) $item['about']));
 
         case 'pictures':
             return lang(array('string' => 'It may use the pictures of: {var:1}', 'vars' => ws_assist_outside_address_label($about)));

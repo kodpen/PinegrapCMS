@@ -16,7 +16,7 @@ module: audiences
 - `pg_audience_conditions()` is the catalogue (label, family, operators, value kind, table read).
 
 ## How is it turned into SQL?
-- `pg_audience_sql($rules, $now)` is pure: `array('sql' => 'SELECT contacts.id FROM contacts WHERE …', 'params' => …)` for `db_q()`. Each condition is one predicate on `contacts.id`: a column test or `IN` / `NOT IN` a sub-query; `all` joins with AND, `any` with OR. Every value is a `?`; a contact field is a name from the list, never the given text. No condition selects nobody (`WHERE 1 = 0`).
+- `pg_audience_sql($rules, $now)` is pure but for booking rules: `array('sql' => 'SELECT contacts.id FROM contacts WHERE …', 'params' => …)` for `db_q()`. Each condition is one predicate on `contacts.id`: a column test or `IN` / `NOT IN`; `all` joins with AND, `any` with OR. Every value is a `?`; a contact field's name comes from the list. No condition selects nobody (`WHERE 1 = 0`).
 - `pg_audience_count($rules)` runs a COUNT over it; null before the upgrade or on a failed query.
 
 ## What does each family read?

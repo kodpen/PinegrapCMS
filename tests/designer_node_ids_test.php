@@ -120,7 +120,8 @@ function test_designer_node_ids_wiring()
 	pg_assert_contains('_sdIssueWrapsOf(g.node)', $badges, 'a badge goes to the issue\'s own node');
 	pg_assert_false(strpos($badges, "canvasDoc.querySelector('.sd-wrap[data-sd-id=\"'") !== false, 'never the first element with the id');
 	pg_assert_contains('if (_sdFindNodeForEl(node._id, w) === node) out.push(w);', designer_node_ids_test_function($js, '_sdIssueWrapsOf'));
-	pg_assert_contains("if (parsed) _sdRaiseIdCounter(parsed);", $js, 'a loaded shared row raises the counter');
+	pg_assert_contains("if (parsed) _backfillIds(parsed);", $js, 'a loaded shared row raises the counter and gets the ids it lacks');
+	pg_assert_same(2, substr_count($js, 'if (p.tree) { _sdTreeObjects(p.tree); _backfillIds(p.tree);'), 'and so does a page the editor opens');
 	pg_assert_contains("_restoreShared(prev.shared);\n        nodeIdCounter = _sdIdFloor();", $js, 'undo keeps the counter above the shared trees');
 	pg_assert_contains("_restoreShared(nxt.shared);\n        nodeIdCounter = _sdIdFloor();", $js, 'redo too');
 	pg_assert_false(strpos($js, 'nodeIdCounter = reindex(tree);') !== false, 'no load sets the counter from the page tree alone');

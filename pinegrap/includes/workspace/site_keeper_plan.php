@@ -423,6 +423,10 @@ function ws_keeper_duty($duty)
         }
     }
 
+    // The services a person ticked (site_keeper_services.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_services.php');
+    $out['services'] = ws_keeper_services($duty['services'] ?? null, $out['mcp']);
+
     return $out;
 }
 
@@ -537,6 +541,7 @@ function ws_keeper_allows($duty, $type, $action, $fields = array(), $types = nul
 
 /**
  * Does an entry allow a tool of an MCP server as the server describes it now?
+ * Only a server a person ticked for the duty (site_keeper_services.php).
  * A tool that came later, or whose definition changed since a person allowed
  * it, is outside the permission. Pure.
  *
@@ -548,7 +553,7 @@ function ws_keeper_allows($duty, $type, $action, $fields = array(), $types = nul
 function ws_keeper_allows_tool($duty, $server_id, $tool)
 {
     foreach ((array) ($duty['mcp'] ?? array()) as $server) {
-        if ($server['id'] === (int) $server_id) {
+        if (($server['id'] === (int) $server_id) && in_array($server['id'], (array) ($duty['services'] ?? array()), true)) {
             return hash_equals((string) ($server['tools'][(string) ($tool['name'] ?? '')] ?? ''), ws_keeper_tool_hash($tool));
         }
     }
@@ -612,7 +617,7 @@ function ws_keeper_duty_box($duty, $types = null)
         'outside_texts' => $duty['can'] && $duty['outside_texts'],
         'web'        => $duty['can'] ? $duty['web'] : array(),
         'web_search' => $duty['can'] && $duty['web_search'],
-        'mcp'        => $duty['can'] ? array_column($duty['mcp'], 'id') : array(),
+        'mcp'        => $duty['can'] ? $duty['services'] : array(),
         // Of the kinds in no area the site's watchers are read by a key of
         // the box (watch_reads.php), which drops any other name.
         'reads'      => $duty['can'] ? $duty['reads'] : array(),
@@ -685,6 +690,15 @@ function ws_keeper_duty_settle($duty, $names)
     if ($duty['outside_texts'] && !in_array('apply', $duty['areas'], true)) {
         $duty['outside_texts'] = false;
         $duty['notes'][] = array('code' => 'idle', 'about' => 'outside_texts');
+    }
+
+    // A page's or a record's translation is written once the run has opened it.
+    foreach (in_array('translations', $changes, true) ? array('page_info', 'records') : array() as $area) {
+        $line = array('code' => 'unread', 'about' => $area);
+
+        if ((($duty['areas'][$area] ?? 'off') === 'off') && !in_array($line, $duty['notes'], true)) {
+            $duty['notes'][] = $line;
+        }
     }
 
     $duty['scope'] = array_intersect_key($duty['scope'], array_flip($changes));
@@ -949,6 +963,28 @@ function ws_keeper_duty_check($entry, $text, $lists, $ready = '')
             $reads[] = $type;
         } elseif (ws_assist_area_of($type, 'read') === '') {
             $note('unknown', $type);
+        }
+    }
+
+    // A translation is written from the texts of the page it opens, so without
+    // that reading each would be refused.
+    if (in_array($areas['translations'] ?? 'off', array('propose', 'apply'), true) && (($areas['page_info'] ?? 'off') === 'off') && (($lists['areas']['page_info'] ?? 'off') !== 'off')) {
+        $areas['page_info'] = 'read';
+        $note('needs', 'page_info');
+    }
+
+    // Records no widget includes in the translation have no texts to write: said
+    // of each collection the duty is narrowed to, else where none is included.
+    if (in_array($areas['translations'] ?? 'off', array('propose', 'apply'), true) && (($areas['records'] ?? 'off') !== 'off') && isset($lists['translated'])) {
+        $narrowed = (array) ($scope['records']['forms'] ?? array());
+
+        foreach (array_diff($narrowed, $lists['translated']) as $form) {
+            // Its number too, for the link of the card.
+            $note('untranslated', 'form:' . (int) $form . ' ' . ($lists['forms'][$form] ?? ''));
+        }
+
+        if (!$narrowed && !array_intersect(array_keys($lists['forms']), $lists['translated'])) {
+            $note('untranslated');
         }
     }
 

@@ -1226,13 +1226,17 @@ function api_push_config($params) {
 
 	api_push_load();
 
+	$app = api_current_app();
+
 	$key = pg_push_vapid_public_key();
 
+	// Answered for the caller's own device only, as the panel's twin
+	// (pg_panel_push_config()) does.
 	$known = false;
 
 	if (isset($params['endpoint']) && $params['endpoint'] !== '') {
 
-		$known = pg_push_subscription_exists($params['endpoint']);
+		$known = pg_push_subscription_exists($params['endpoint'], (int)$app['owner']['id']);
 
 	}
 

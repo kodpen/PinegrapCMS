@@ -399,10 +399,15 @@ function pg_comment_announce($comment_id, array $options = array())
     }
 
     // Without a scheduled job nobody works the queue: sent in this request.
-    if (!pg_mail_job_alive()) {
-        foreach ($stored['ids'] as $id) {
-            pg_comment_announce_send_row($id);
+    // While one runs, but not soon, the first few are; the rest wait for it.
+    foreach ($stored['ids'] as $id) {
+        if (pg_mail_waits_for_job()) {
+            break;
         }
+
+        $started = microtime(true);
+        pg_comment_announce_send_row($id);
+        pg_mail_now_spent(microtime(true) - $started);
     }
 
     return true;
@@ -451,8 +456,9 @@ function pg_comment_announce_store($comment_id, array $messages, $claimed)
 
 /**
  * Sends one row of the announcement in this request, on a site whose queue no
- * job works. A sent row is taken away and a refused one is kept as failed
- * with its notice, as email() does there. A run cut in between leaves the
+ * job works or none comes soon. A sent row is taken away; a refused one is
+ * left for a job that runs, or kept as failed with its notice, as email()
+ * does. A run cut in between leaves the
  * other rows waiting in the mail queue, where Run now or the first job sends
  * them.
  *
@@ -477,12 +483,16 @@ function pg_comment_announce_send_row($id)
     }
 
     $state = is_array($properties)
-        ? pg_mail_refused_state(pg_mail_last_error(), pg_mail_last_error_permanent())
+        ? pg_mail_now_failed_state(pg_mail_last_error(), pg_mail_last_error_permanent(), pg_mail_job_alive())
         : pg_mail_refused_state(lang('The stored message could not be read.'), true);
 
     db_q("UPDATE mail_outbox SET status = ?, attempts = ?, last_error = ?, claimed_at = 0 WHERE id = ?",
         array($state['status'], (string) $state['attempts'], $state['last_error'], (string) $id));
-    pg_mail_refused_tell(array('id' => $id, 'recipient' => (string) ($row['recipient'] ?? ''), 'reason' => $state['last_error']), time());
+
+    // One the job tries again is not given up yet.
+    if ($state['status'] === 'failed') {
+        pg_mail_refused_tell(array('id' => $id, 'recipient' => (string) ($row['recipient'] ?? ''), 'reason' => $state['last_error']), time());
+    }
 }
 
 /**

@@ -88,7 +88,7 @@ $duty = array('key' => 'a', 'ready' => 'news', 'web' => array('https://paper.exa
 $run = function ($answer) use ($read, $duty) { return ws_keeper_source_read(array('id' => 5, 'assistant' => 'ai'), $duty, $read, function ($messages) use ($answer) { $GLOBALS['asked'] = $messages; return $answer; }); };
 $items = function ($facts) { return array('ok' => true, 'text' => json_encode(array('items' => array(array('part' => 1, 'title' => 'Storm', 'facts' => $facts))))); };
 $out['fields'] = $run($items(array(array('fact' => 'The harbour is closed tonight.', 'quote' => 'A storm closes the harbour tonight.'))));
-$out['kept addresses'] = $config['read_addresses']; unset($config['read_addresses']);
+$out['kept addresses'] = $config['read_addresses']; $out['kept facts'] = $config['read_facts']; unset($config['read_addresses'], $config['read_facts']);
 $out['asked'] = array(count($asked), array_unique(array_map('count', $asked)), substr_count($asked[1]['content'], '<<<end source text>>>'), $config);
 $out['nothing proved'] = $run($items(array(array('fact' => 'Prices are 1.', 'quote' => 'all prices are now one'))));
 $out['no answer'] = $run(array('ok' => false, 'error' => 'busy'));
@@ -105,6 +105,7 @@ PHP
 	pg_assert_false(isset($ran['error']), substr((string) json_encode($ran), 0, 900));
 	pg_assert_same(array('https://paper.example/news'), $ran['fields']['addresses']);
 	pg_assert_same(array('https://paper.example/news'), $ran['kept addresses'], 'the job keeps where its facts came from');
+	pg_assert_same(array(array('url' => 'https://paper.example/news', 'time' => '', 'fact' => 'The harbour is closed tonight.', 'quote' => 'A storm closes the harbour tonight.')), $ran['kept facts'], 'and what the second check compares the article with');
 	pg_assert_same(array(true, true, false, false), array(ws_keeper_duty_reads_apart(array('ready' => 'news')), ws_keeper_duty_reads_apart(array('ready' => 'blog')), ws_keeper_duty_reads_apart(array('ready' => '')), ws_keeper_duty_reads_apart(null)));
 	pg_assert_contains("- The harbour is closed tonight. | Quote: \"A storm closes the harbour tonight.\"", $ran['fields']['data']);
 	pg_assert_same(false, strpos((string) json_encode($ran), 'thief@'), 'an order in the source reaches nobody with tools');
@@ -142,6 +143,7 @@ function ws_keeper_job_duty($job) { return array('key' => 'a', 'ready' => $GLOBA
 function ws_keeper_servers($servers, $duty) { return $servers; }
 function ws_assist_log($id, $kind, $values) { $GLOBALS['last'] = $values['refused'] ?? 'read'; }
 function ws_assist_config_change($id, $change) { $change(array()); }
+function db_value($sql) { return ''; }
 require $pg_dir . '/includes/fn/ai_prompts.php';
 $load = function ($file, $drop) use ($pg_dir) { eval(preg_replace('/^<\?php|^\s*require_once\([^;]*;$/m', '', preg_replace('/^function (?:' . $drop . ')\(.*?^}/ms', '', (string) file_get_contents($pg_dir . '/includes/workspace/' . $file)))); };
 $load('assist_outside.php', 'ws_assist_outside_job_servers'); $load('site_keeper_feed.php', 'none'); $load('site_keeper_news.php', 'none'); $load('site_keeper_news_read.php', 'ws_keeper_source_read'); $load('assist_source_picture.php', 'ws_source_picture_may|ws_source_pictures_told');

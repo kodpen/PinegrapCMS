@@ -566,6 +566,7 @@
     "Give {var:1}'s application this permission?": "{var:1} asistanının uygulamasına bu izin verilsin mi?",
     "Give {var}": "{var} bağışla",
     "Give {{trigger.newcomer_name}} a first small job": "{{trigger.newcomer_name}} kişisine küçük bir ilk iş verin",
+    "Give “{var:1}” the permission{suffix:1} {var:2}?": "“{var:1}” uygulamasına şu izin verilsin mi: {var:2}?",
     "Given": "Verildi",
     "Given and not yet paid": "Verilmiş, henüz ödenmemiş",
     "Given back": "Geri verilen",

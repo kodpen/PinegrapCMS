@@ -1035,10 +1035,11 @@ function file_loads_index()
 
 	// The shipped design templates are read in one place, by a path in a
 	// variable (_pg_tpl_include()): what that place loads is there for them.
-	$door = file_loads_file('includes/fn/designer.php')['names']['_pg_tpl_include'][0][1] ?? array();
+	$door = null;
 
 	foreach (file_loads_files() as $file) {
 		if (strpos($file, 'includes/design_templates/') === 0) {
+			$door = $door ?? (file_loads_file('includes/fn/designer.php')['names']['_pg_tpl_include'][0][1] ?? array());
 			$index['loaded_by'][$file][] = array('includes/fn/designer.php', '_pg_tpl_include', $door, 0, PHP_INT_MAX);
 		}
 	}

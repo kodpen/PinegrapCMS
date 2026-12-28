@@ -249,7 +249,7 @@ function test_lang_files_cache_only_with_opcache()
 	$code = 'define("PG_FUNCTIONS_DIR", ' . var_export(PG_FUNCTIONS_DIR, true) . '); require PG_FUNCTIONS_DIR . "/includes/fn/lang_files.php"; echo json_encode(array(pg_lang_cache_useful(), pg_lang_cache_path("tr") !== null, pg_lang_cache_path("tr", "/x") !== null, extension_loaded("Zend OPcache")));';
 
 	foreach (array('0' => false, '1' => true) as $value => $wanted) {
-		$answer = json_decode((string) exec(escapeshellarg(PHP_BINARY) . ' -d opcache.enable=1 -d opcache.enable_cli=' . $value . ' -r ' . escapeshellarg($code)), true);
+		$answer = json_decode((string) exec(escapeshellarg(PHP_BINARY) . ' -d opcache.enable=1 -d opcache.file_cache_only=0 -d opcache.enable_cli=' . $value . ' -r ' . escapeshellarg($code)), true);
 
 		pg_assert_true(is_array($answer), 'the process answers');
 		pg_assert_same($wanted && $answer[3], $answer[0], 'opcache.enable_cli=' . $value);
@@ -634,7 +634,7 @@ echo json_encode($out);';
 	$answers = array();
 
 	foreach (array('0', '1') as $value) {
-		$answers[] = json_decode((string) exec(escapeshellarg(PHP_BINARY) . ' -d opcache.enable=1 -d opcache.enable_cli=' . $value . ' -r ' . escapeshellarg($code)), true);
+		$answers[] = json_decode((string) exec(escapeshellarg(PHP_BINARY) . ' -d opcache.enable=1 -d opcache.file_cache_only=0 -d opcache.enable_cli=' . $value . ' -r ' . escapeshellarg($code)), true);
 	}
 
 	pg_assert_same('Kaydet', $answers[0][0] ?? null, 'read without OPcache');

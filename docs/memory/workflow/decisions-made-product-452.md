@@ -19,5 +19,5 @@ description: Decisions made, product part 452 (2026-12-28): the owner's yes to t
 - Four stops: Off, Reads, Proposes, Without asking. What may be done without asking does not widen: where no such leave exists the stop is a lock.
 
 ## Where does the dashboard show the Site keeper? (owner, 2026-12-28)
-- Owner (2026-12-28): "site bekçisi yeni panodaki ilk widgetin en altında kullanımı çıktı versin açıksa, açık değilse site bekçisi kur düğmesi olsun". A strip at the foot of the new dashboard's greeting card: running, what it did today and the month's share; not set up, "Set up the Site keeper".
-- Architect's reading, for the owner to correct: "kullanımı" is today's work and the month's use of the site's allowance; the strip shows to an administrator alone; nothing is drawn where the keeper is not offered.
+- Owner (2026-12-28): "site bekçisi yeni panodaki ilk widgetin en altında kullanımı çıktı versin açıksa, açık değilse site bekçisi kur düğmesi olsun". A strip at the foot of the new dashboard's greeting card: running, what it did today and the day's share; not set up, "Set up the Site keeper".
+- Architect's reading, for the owner to correct: "kullanımı" is today's work and today's use of its share; the strip shows to an administrator alone; nothing is drawn where the keeper is not offered.

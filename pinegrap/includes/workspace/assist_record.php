@@ -66,6 +66,7 @@ function ws_assist_record_tile($kind, $values)
         'question'    => array('bi-question-lg', 'violet'),
         'answered'    => array('bi-reply', ''),
         'waiting'     => array('bi-hourglass-split', ''),
+        'waits_tick'  => array('bi-hourglass-split', ''),
         'queued'      => array('bi-hourglass', ''),
         'decided'     => array('bi-x-lg', ''),
         'approved'    => array('bi-check2', 'teal'),
@@ -82,6 +83,7 @@ function ws_assist_record_tile($kind, $values)
         'wake_set'    => array('bi-alarm', ''),
         'box_left'    => array('bi-square', 'amber'),
         'shown_set'   => array('bi-calendar-check', ''),
+        'not_translated' => array('bi-translate', 'amber'),
         'rule_offered' => array('bi-lightbulb', 'amber'),
         'rule_added'  => array('bi-bookmark-plus', 'teal'),
         'passed'      => array('bi-arrow-left-right', 'amber'),
@@ -305,6 +307,10 @@ function ws_assist_record_sentence($line, $context)
                 return array('text' => lang('Not done: a person turned the same proposal down before'), 'detail' => array());
             }
 
+            if ((string) ($values['why'] ?? '') === 'site_fields') {
+                return array('text' => lang('Left out: these fields of an article are the site\'s to set'), 'detail' => array_map('strval', array_values((array) ($values['names'] ?? array()))));
+            }
+
             if ((string) ($values['why'] ?? '') === 'waits') {
                 return array('text' => lang('Not done: the same proposal waits for a person already'), 'detail' => array());
             }
@@ -315,6 +321,10 @@ function ws_assist_record_sentence($line, $context)
 
             if ((string) ($values['why'] ?? '') === 'full') {
                 return array('text' => lang('Not done: too many proposals of this duty wait for a person'), 'detail' => array());
+            }
+
+            if ((string) ($values['why'] ?? '') === 'service') {
+                return array('text' => lang('Not done: the connected service is not ticked in the permission'), 'detail' => array_values(array_map('strval', (array) ($values['names'] ?? array()))));
             }
 
             if ((string) ($values['why'] ?? '') === 'approval') {
@@ -439,7 +449,7 @@ function ws_assist_record_sentence($line, $context)
             $detail[] = lang(array('string' => '{var:1} proposal{suffix:1}', 'vars' => $pending, 'suffix' => $plural($pending)));
 
             if ((int) ($values['until'] ?? 0) > 0) {
-                $detail[] = lang(array('string' => 'decide by {var:1}', 'vars' => pg_short_time_text((int) $values['until'], 'day_and_time')));
+                $detail[] = lang(array('string' => 'decide by {var:1}', 'vars' => pg_short_time_text((int) $values['until'], (date('Y', (int) $values['until']) === date('Y')) ? 'day_and_time' : 'date_and_time')));
             }
 
             return array('text' => lang('Waiting for a decision'), 'detail' => $detail);
@@ -510,6 +520,13 @@ function ws_assist_record_sentence($line, $context)
 
             return array('text' => lang('Filled at the publication, so that the page shows it'), 'detail' => $detail);
 
+        // An article whose contents no widget includes in the translation.
+        case 'not_translated':
+            $detail[] = $title($values['record_type'] ?? '', $values['record_id'] ?? 0);
+            $detail[] = lang('Its contents are not in the translation. Turn on “Include the contents in translation” for each list and page that shows them.');
+
+            return array('text' => lang('Stays in one language'), 'detail' => $detail);
+
         // A required statement of a person a submission was completed without.
         case 'box_left':
             $detail[] = $title($values['record_type'] ?? '', $values['record_id'] ?? 0);
@@ -575,6 +592,10 @@ function ws_assist_record_sentence($line, $context)
 
         case 'wake_set':
             return array('text' => lang('Set a single wake'), 'detail' => array_values(array_filter(array(pg_short_time_text((int) ($values['at'] ?? 0)), ((string) ($values['note'] ?? '') !== '') ? '"' . (string) $values['note'] . '"' : ''))));
+
+        // Its request goes on at the next tick (assist_carry.php).
+        case 'waits_tick':
+            return array('text' => lang('Waits for the next scheduled run'), 'detail' => array());
 
         case 'note':
         case 'rule_offered':
