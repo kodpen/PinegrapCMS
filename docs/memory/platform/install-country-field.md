@@ -6,7 +6,7 @@ module: install_country
 
 ## What does the first step ask?
 - "Language and country": the language tiles, under them "Country", a select of the 240 countries named in the chosen language and in its order, and one line that says what the site starts with. Before, only the language was asked and it chose the region. The step line still says "Language".
-- "Restore a backup instead" hides the field, and a backup and the classic sample site bring their own country: posted for them it is neither checked nor used.
+- "Restore a backup instead" hides the field, and a backup and the classic sample site bring their own country: posted for them it is not checked, and only the classic site's legal documents read it (`commerce/order-legal-documents-install.md`).
 
 ## Which country is chosen at first?
 - `pg_install_country_suggest()` (`install-region-built.md`), worked out for every offered language. Another language suggests again (`PGInstall.countryFor()`) until the person changes the select. A browser whose first language names a region (`en-US`) suggests that country under every language.
