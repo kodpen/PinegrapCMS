@@ -121,3 +121,21 @@ function test_api_app_agent_view_refused_values_come_back()
 	pg_assert_contains('fillTyped(', $script, 'the tab takes them after it opens');
 	pg_assert_contains('var TYPED = null', api_app_agent_script(array(), 5), 'none by default');
 }
+
+// A save of the AI agent tab opens the window again, over the page's notice:
+// at 390 px it covers the page, so a taken handle left no reason to see.
+function test_api_app_agent_view_the_window_says_what_the_save_answered()
+{
+	$said = api_app_agent_said(array('Another agent has @a&amp;b.'), array(), 'handle');
+
+	pg_assert_same(array('message' => 'Another agent has @a&b.', 'focus' => 'da_handle', 'done' => ''), $said, 'plain text at the field');
+	pg_assert_same('', api_app_agent_said(array('x'), array(), 'app_id')['focus'], 'a field the tab does not draw');
+	pg_assert_same(array('message' => 'One. Two.', 'focus' => '', 'done' => 'Saved.'), api_app_agent_said(array('One.', 'Two.'), array('Saved.')), 'a refused channel beside what was written');
+
+	$script = api_app_agent_script(array(), 5, null, $said);
+
+	pg_assert_contains('var SAID = {"message":"Another agent has @a\\u0026b.","focus":"da_handle"', $script, 'handed to the script');
+	pg_assert_contains('focus: SAID ? SAID.focus', $script, 'the window marks the field');
+	pg_assert_contains('id="da_done"', api_app_agent_tab_html(array(), array(), ''), 'the line for what was written');
+	pg_assert_contains("\$_SESSION['software']['api_agent_said']", (string) file_get_contents(PG_FUNCTIONS_DIR . '/api_settings.php'), 'read by the screen');
+}

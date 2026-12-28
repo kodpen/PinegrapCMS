@@ -1721,6 +1721,11 @@ $agent_typed = isset($_SESSION['software']['api_agent_typed']) ? $_SESSION['soft
 
 unset($_SESSION['software']['api_agent_typed']);
 
+// What the AI agent save answered, for the window that opens again over the page (read once).
+$agent_said = isset($_SESSION['software']['api_agent_said']) ? $_SESSION['software']['api_agent_said'] : null;
+
+unset($_SESSION['software']['api_agent_said']);
+
 // What a refused Save of the window typed (api_app_drawer_typed()), read once: the
 // window opens again on the tab of the fault with it.
 $drawer_typed = isset($_SESSION['software']['api_drawer_typed']) && is_array($_SESSION['software']['api_drawer_typed']) ? $_SESSION['software']['api_drawer_typed'] : null;
@@ -3332,4 +3337,4 @@ echo '
 	window.pgApiOpenApp = openApp;
 
 })();
-</script>' . api_app_return_script() . api_app_mail_send_script($_SESSION['sessionusername']) . ($agent_ready ? api_app_agent_script(api_app_agent_tab_data($app_data, $user), $agent_back, $agent_typed) : '') . output_footer();
+</script>' . api_app_return_script() . api_app_mail_send_script($_SESSION['sessionusername']) . ($agent_ready ? api_app_agent_script(api_app_agent_tab_data($app_data, $user), $agent_back, $agent_typed, $agent_said) : '') . output_footer();

@@ -166,6 +166,7 @@ function api_app_agent_tab_html($roles, $channels, $start_text) {
 	return '
 			<div class="tab-pane fade" id="d_agent" role="tabpanel" aria-labelledby="d_agent_label">
 				<div class="alert theme-warning py-3 px-5 small mb-5" id="da_refused" hidden></div>
+				<div class="alert theme-success py-3 px-5 small mb-5" id="da_done" role="status" hidden></div>
 				<div id="da_body">
 					<div class="pg-card-inner mb-5">
 						<div class="pg-card-inner-row">
@@ -290,8 +291,10 @@ function api_app_agent_setup_post($user, $app_id, $post, $liveform) {
 
 	if (!$ok['ok']) {
 		$liveform->add_error(h($ok['error']));
-		// The tab opens again with what was typed, not the saved agent.
+		// The tab opens again with what was typed, not the saved agent, and
+		// the sentence at its field: the page's notice lies under the window.
 		$_SESSION['software']['api_agent_typed'] = api_app_agent_typed($posted);
+		$_SESSION['software']['api_agent_said'] = api_app_agent_said(array(h($ok['error'])), array(), $ok['field']);
 		return;
 	}
 
@@ -304,6 +307,27 @@ function api_app_agent_setup_post($user, $app_id, $post, $liveform) {
 	foreach ($messages['errors'] as $error) {
 		$liveform->add_error($error);
 	}
+
+	$_SESSION['software']['api_agent_said'] = api_app_agent_said($messages['errors'], $messages['notices']);
+
+}
+
+// What the window says about the tab's save once it opens again: message
+// (the refusals, plain text), focus (the id of the tab's field at fault, ''
+// when it draws none, so the message goes to the top of the window) and
+// done (what was written). $errors and $notices are escaped, as the
+// liveform takes them. Pure.
+function api_app_agent_said($errors, $notices, $field = '') {
+
+	$plain = function ($sentences) {
+		return html_entity_decode(implode(' ', $sentences), ENT_QUOTES, 'UTF-8');
+	};
+
+	return array(
+		'message' => $plain($errors),
+		'focus'   => in_array($field, array('handle', 'name', 'role', 'door_url'), true) ? 'da_' . $field : '',
+		'done'    => $plain($notices)
+	);
 
 }
 
@@ -356,8 +380,9 @@ function api_app_agent_typed($posted) {
 // window opened (the pg:api-app-open event), shows the push address with a
 // push door, filters the channels, shows the sheet's agent fields while its
 // card is picked, and opens the tab again after its save, with $typed
-// (api_app_agent_typed()) in the fields when that save was refused.
-function api_app_agent_script($data, $back_id, $typed = null) {
+// (api_app_agent_typed()) in the fields when that save was refused and what
+// the save answered, $said (api_app_agent_said()).
+function api_app_agent_script($data, $back_id, $typed = null, $said = null) {
 
 	return '
 <script>
@@ -365,6 +390,7 @@ function api_app_agent_script($data, $back_id, $typed = null) {
 	var AGENTS = ' . json_encode((object)$data, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS) . ';
 	var BACK = ' . (int)$back_id . ';
 	var TYPED = ' . json_encode(is_array($typed) ? $typed : null, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS) . ';
+	var SAID = ' . json_encode(is_array($said) ? $said : null, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS) . ';
 	var pane = document.getElementById("d_agent");
 	var tab = document.getElementById("d_agent_label");
 
@@ -398,6 +424,7 @@ function api_app_agent_script($data, $back_id, $typed = null) {
 		var row = AGENTS[app.id];
 		tab.hidden = !row;
 		tab.disabled = !row;
+		document.getElementById("da_done").hidden = true;
 		if (!row) { return; }
 		var agent = row.agent;
 		var refused = document.getElementById("da_refused");
@@ -472,7 +499,12 @@ function api_app_agent_script($data, $back_id, $typed = null) {
 
 	if (BACK && window.pgApiOpenApp) {
 		window.addEventListener("load", function () {
-			window.pgApiOpenApp(BACK, {tab: "#d_agent"});
+			window.pgApiOpenApp(BACK, {tab: "#d_agent", focus: SAID ? SAID.focus : "", message: SAID ? SAID.message : ""});
+			if (SAID && SAID.done) {
+				var done = document.getElementById("da_done");
+				done.textContent = SAID.done;
+				done.hidden = false;
+			}
 			if (TYPED) { fillTyped(TYPED); window.pgAppWindow.paint(); }
 		});
 	}
