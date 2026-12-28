@@ -246,3 +246,16 @@ function test_ws_design_card_passed_time_acts_at_once()
 	pg_assert_same($on, _ws_file_design_card_note($card(array('publish_at' => '2020-01-01 09:00')), true, array('unpublish_at' => 4070908800)), 'its time to come off is ahead');
 	pg_assert_same($off, _ws_file_design_card_note($card(array('publish_at' => '')), false, array('unpublish_at' => 1577869200)), 'the time the page holds counts');
 }
+
+// A picture moved from a card takes its languages' pictures along, as one
+// moved in the File Manager does.
+function test_ws_file_card_move_takes_the_languages_along()
+{
+	$source = pg_test_function_source('ws_change_write_file');
+	$update = strpos($source, 'db("UPDATE files SET " . implode(');
+	$follow = strpos($source, 'pg_picture_tr_follow(array($id))');
+
+	pg_assert_true($update !== false, 'the row is written');
+	pg_assert_true(($follow !== false) && ($follow > $update), 'the languages\' pictures follow once the row lies in its new folder');
+	pg_assert_true(strpos($source, "/includes/fn/picture_translation.php'") !== false, 'the functions are read');
+}

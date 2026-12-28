@@ -10049,6 +10049,12 @@ function ws_change_write_file($viewer, $action, $record, $values)
     db("UPDATE files SET " . implode(', ', $parts) . ", timestamp = UNIX_TIMESTAMP(), user = '" . (int) $viewer['id'] . "'
         WHERE id = '" . $id . "' LIMIT 1");
 
+    // A moved picture's languages go along, as in the file manager.
+    if (array_key_exists('folder_id', $values)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_translation.php');
+        pg_picture_tr_follow(array($id));
+    }
+
     ws_change_log(lang(array('string' => 'File ({var:1}) was changed in the Workspace, on Claude\'s proposal.', 'vars' => (string) $record['name'])));
 
     return array('ok' => true, 'error' => '', 'id' => $id);
