@@ -102,6 +102,7 @@ function test_site_keeper_run_routes_one_single_wake()
 	pg_assert_same(array(200, array('note' => 'Kept.')), $set[0]);
 	pg_assert_same(array('set_wake', $args, true), $set[1], 'by the door of the site\'s own runner, which names the duty itself');
 	pg_assert_same(array(422, 'at', 'Waits already.'), site_keeper_run_routes_test_call('ws_api_keeper_wake', $args, array('done' => array('error' => 'Waits already.')))[0]);
+	pg_assert_same(array(422, 'note', 'No.'), site_keeper_run_routes_test_call('ws_api_keeper_wake', $args, array('done' => array('error' => 'No.', 'field' => 'note')))[0], 'the field it is about');
 }
 
 function test_site_keeper_run_routes_a_trial_keeps_nothing()

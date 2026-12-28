@@ -8,6 +8,7 @@ description: Undo of a new page an agent or a job made at once (page_new, #22293
 
 ## Which new records go back now?
 - `ws_agent_undo_compares_nothing()`: a kind with `delete` none of whose fields names a column is undone as a `delete` with no fields, under its own check. `page_new` is the only such kind of the catalogue.
+- A record of a collection (`record_new`) has no `delete` and stays. "Undo this run" takes the article off the site and says that its draft stays and where it is deleted; it was counted as "1 could not be undone" before.
 - A kind with only some columnless fields stays without an Undo on what it made: `menu_item` (`menu_id`), `folder` (`parent_id`), `file` of a canvas (`agent-canvas-save.md`). A task's steps: `task_whole.php`.
 
 ## How is a published new page undone?
