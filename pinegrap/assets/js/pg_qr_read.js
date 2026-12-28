@@ -1604,9 +1604,11 @@
     /* ---- The whole picture ---- */
 
     // One look at the picture: marks found with a square of this radius
-    // around each pixel as the measure of dark and light.
+    // around each pixel as the measure of dark and light. A code whose text is
+    // left out (null) is given only when no other one is read.
     function look(picture, sums, radius) {
         var ink = inkPixels(picture, sums, radius);
+        var without = null;
 
         // Dark on light first, then light on dark.
         for (var sign = 1; sign >= -1; sign -= 2) {
@@ -1619,12 +1621,16 @@
                 if (found) {
                     found.inverted = (sign < 0);
 
-                    return found;
+                    if (found.text !== null) {
+                        return found;
+                    }
+
+                    without = without || found;
                 }
             }
         }
 
-        return null;
+        return without;
     }
 
     function answer(found, factor) {

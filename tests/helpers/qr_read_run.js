@@ -168,6 +168,25 @@ var parts = {
         });
     },
 
+    // The first code with each of the others beside it, on either side.
+    beside: function () {
+        codes.slice(1).forEach(function (other) {
+            [[180, 460], [460, 180]].forEach(function (places) {
+                var one = picture.draw(codes[0].rows, { width: 640, height: 480, quad: picture.turned(places[0], 240, 180, 2) });
+                var two = picture.draw(other.rows, { width: 640, height: 480, quad: picture.turned(places[1], 240, 200, -1) });
+                var found = reader.read(one.map(function (level, i) { return Math.min(level, two[i]); }), 640, 480);
+
+                out.pictures++;
+
+                if (found && (found.text === codes[0].text)) {
+                    out.read++;
+                } else {
+                    out.faults.push('beside ' + name(other) + ': ' + (found ? found.text : 'not read'));
+                }
+            });
+        });
+    },
+
     // Frames as a phone's camera gives them, and how long each takes.
     frames: function () {
         out.ms = {};

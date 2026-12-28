@@ -190,11 +190,10 @@ function test_qr_read_spoiled_corner()
 	}
 }
 
-function test_qr_read_codes_of_other_makers()
+// The codes of tests/fixtures/qr_read/other_makers.json with their rows.
+function qr_read_test_other_makers()
 {
 	$codes = json_decode((string) file_get_contents(__DIR__ . '/fixtures/qr_read/other_makers.json'), true);
-	$known = 0;
-
 	foreach ($codes as &$code) {
 		$bits = '';
 
@@ -207,17 +206,40 @@ function test_qr_read_codes_of_other_makers()
 		foreach (str_split(substr($bits, 0, $code['size'] * $code['size']), $code['size']) as $row) {
 			$code['rows'][] = array_map('intval', str_split($row));
 		}
-
-		$known += ($code['text'] !== null) ? 1 : 0;
 	}
 
 	unset($code);
 
+	return $codes;
+}
+
+function test_qr_read_codes_of_other_makers()
+{
+	$codes = qr_read_test_other_makers();
+	$known = count(array_filter(array_column($codes, 'text'), 'is_string'));
 	$result = qr_read_test_run('makers', $codes);
 
 	if ($result !== null) {
 		pg_assert_same(24, $known, 'codes with a text');
 		pg_assert_same($known, $result['read'], 'read');
+	}
+}
+
+// The code left out was found first, and the one beside it was not looked for.
+function test_qr_read_a_code_beside_one_left_out()
+{
+	$codes = array(qr_read_test_code(1, 'M'));
+
+	foreach (qr_read_test_other_makers() as $code) {
+		if ($code['text'] === null) {
+			$codes[] = $code;
+		}
+	}
+
+	$result = qr_read_test_run('beside', $codes);
+
+	if ($result !== null) {
+		pg_assert_same(12, $result['read'], 'six codes left out, on either side');
 	}
 }
 
