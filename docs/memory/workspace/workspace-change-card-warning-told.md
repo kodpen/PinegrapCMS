@@ -1,6 +1,6 @@
 ---
 name: workspace-change-card-warning-told
-description: The warning of a waiting change card is told to the assistant with propose_change's answer (card_warns), from the function that makes the card's sentence; who is told, contact values, the limit, what has none
+description: A waiting change card's warning is told to the assistant with propose_change's answer (card_warns), made by the card's own function; who is told, contact values, the limit, what has none
 ---
 
 ## How does the assistant know what the card of its change warns of?
