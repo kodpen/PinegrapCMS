@@ -17,7 +17,7 @@ description: ERP purchase orders (10.58): own table and series, the line key tha
 
 ## How is the status kept?
 - `open` and `sent` (e-mailed, or marked by hand) are set; `partial` and `received` are stored but read from the purchase invoices: `erp_event_invoice()` calls `erp_purchase_order_refresh_for_invoice()` → `erp_purchase_order_refresh()` when a purchase invoice is issued or cancelled. Any other code that writes an order-linked invoice must fire it. `erp.purchase_order.received` is announced once (a guarded update).
-- Refusals shared by screen and API: `erp_purchase_order_status_refusal()`, `erp_purchase_order_invoice_refusal()`. Changed after it was sent or part came in: `erp-purchase-order-changed-later.md`.
+- Refusals shared by screen and API: `erp_purchase_order_status_refusal()`, `erp_purchase_order_invoice_refusal()`. Later changes: `erp-purchase-order-changed-later.md`.
 
 ## How is an invoice made from an order?
 - Only `erp_purchase_order_to_invoice()`: a purchase invoice draft dated today for what has not come and is not on another draft, at the order's prices. One draft per delivery. Built by `erp_purchase_order_invoice_data()`. Announced as `erp.purchase_order.invoiced`; a save as `.changed` (else the audit trail misses them).
@@ -27,5 +27,5 @@ description: ERP purchase orders (10.58): own table and series, the line key tha
 
 ## What does the order's document say about its status?
 - A cancelled order prints `label.cancelled` under the title (`invoice.is_cancelled`, set by `erp_invoice_document_data()` from the source row's status). Every quantity carries its unit's name (`lines[].unit_name`, `erp_waybill_unit_label()`), on the PDF and on the screen's tables (#5504, #5505).
-- An order whose goods have all come (`received`) is not e-mailed or marked sent again: `erp_purchase_order_status_refusal($order, 'sent')`, by which the screen hides the form too (#5505).
+- A `received` order is not sent again: `erp_purchase_order_status_refusal($order, 'sent')`, by which the screen hides the form too (#5505).
 - The screen's `pg_screen_toolbar()` shows supplier, dates and status in the grow slot, status moves in ⋮; the e-mail answer is drawn in the `#erp-mail` card. The editor hides the sales-only Campaign % column (#5506).
