@@ -9409,7 +9409,7 @@ function ws_change_write_erp_quote($viewer, $action, $record, $values)
             'vars'   => (string) ($record['full_number'] ?? ''),
         )));
 
-        return array('ok' => true, 'error' => '', 'id' => (int) $record['id'], 'invoice_id' => (int) $made['invoice_id']);
+        return array('ok' => true, 'error' => '', 'id' => (int) $record['id'], 'invoice_id' => (int) $made['invoice_id'], 'notice' => (string) ($made['notice'] ?? ''));
     }
 
     if ($action !== 'create') {
