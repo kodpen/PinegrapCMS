@@ -630,6 +630,8 @@ function ws_keeper_allow($viewer, $mark, $off, $lists, $now, $trial = true, $on 
     log_activity(lang('the Site keeper\'s permission was given'));
 
     // Turned on here, a step that rested goes on.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_emergency.php');
+
     if (ws_keeper_emergency_asked($on)) {
         ws_keeper_emergency_wake();
     }

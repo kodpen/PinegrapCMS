@@ -242,6 +242,7 @@ function ws_assistant_window_starters()
         'ws_claude_summary_queue_write'  => 'a channel\'s summary is written on a schedule; no person asks',
         'ws_digest_ai_queue_for'         => 'the daily digest is written on a schedule with its own tools',
         'ws_keeper_digest_post'          => 'a row for the digest the Site keeper\'s job wrote; nothing is asked',
+        'ws_keeper_emergency_card'       => 'a row for the Site keeper\'s own card on closing the site; nothing is asked',
         'ws_assist_request_add'          => 'a flow\'s assistant job has the tools its box allows (ws_assist_job_tools())',
         'ws_assist_followup_add'         => 'a flow\'s assistant job has the tools its box allows (ws_assist_job_tools())',
         'ws_assist_job_begin'            => array('job'),

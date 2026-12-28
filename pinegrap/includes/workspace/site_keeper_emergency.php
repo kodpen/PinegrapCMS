@@ -347,7 +347,8 @@ function ws_keeper_emergency_card($viewer, $code, $alone, $now)
         return '<@user:' . (int) $id . '>';
     }, ws_site_keeper_administrators()));
 
-    db_q("INSERT INTO ws_ai_requests (channel_id, message_id, requested_by, status, agent, created_at, answered_at) VALUES (?, 0, ?, 'answered', 'keeper', ?, ?)",
+    list($pv_column, $pv_value) = pg_ai_prompt_version_insert();
+    db_q("INSERT INTO ws_ai_requests (channel_id, message_id, requested_by, status, agent, created_at, answered_at" . $pv_column . ") VALUES (?, 0, ?, 'answered', 'keeper', ?, ?" . $pv_value . ")",
         array((int) $channel['id'], PG_SITE_KEEPER_ID, (int) $now, (int) $now));
     $request_id = (int) mysqli_insert_id(db::$con);
     $sent = ($request_id > 0) ? ws_message_send($viewer, $channel, trim($people . ' ' . lang(array('string' => 'The site raised an alert: {var:1}', 'vars' => $alert)) . '. '
