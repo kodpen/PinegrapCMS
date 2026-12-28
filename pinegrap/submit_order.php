@@ -738,18 +738,21 @@ function submit_order($type) {
         $vat_notice = pg_vat_order_recheck($_SESSION['ecommerce']['order_id'] ?? 0);
 
         // Nor is an order sold without tax on a certificate that ran out, or
-        // holds nowhere it goes. The box is off when the page comes back.
+        // holds nowhere it goes, or with it where one holds at the address of
+        // this submit. The page comes back with the box as the order has it.
         if ($vat_notice === '') {
             $vat_notice = pg_checkout_exempt_settle($_SESSION['ecommerce']['order_id'] ?? 0);
+            $tax_exempt = db_value("SELECT tax_exempt FROM orders WHERE id = '" . (int) ($_SESSION['ecommerce']['order_id'] ?? 0) . "'");
 
             if ($vat_notice !== '') {
-                $liveform->assign_field_value('tax_exempt', '');
+                $liveform->assign_field_value('tax_exempt', $tax_exempt ? '1' : '');
             }
+        } else {
+            $tax_exempt = 0;
         }
 
         if ($vat_notice !== '') {
             $liveform->add_notice(h($vat_notice));
-            $tax_exempt = 0;
         }
     }
 
