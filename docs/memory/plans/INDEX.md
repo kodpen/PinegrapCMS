@@ -158,6 +158,7 @@
 - product-attribute-kinds-shop.md: What the shop's pages do in the plan product-attribute-kinds: selectors by kind on the product page, dots on a list's cards and filter, the view switch, what leaves the shop
 - product-attribute-kinds-steps.md: Steps AK1-AK11 of the plan product-attribute-kinds: the model, the attribute form, the two product pages, the list, Edit Product, the view switch, what leaves the shop, pictures
 - product-attribute-kinds.md: Plan (owner 2026-12-25): product attributes get a kind (colour, swatch, buttons), a use (choice, quality, a way to look at the product) and a meaning; pictures get an order and an alt text
+- product-unit-price.md: Plan (owner 2026-12-28, poll 614, #19491): a product's content amount and unit, and the price per kilo, litre, metre or piece beside its price; steps UP1-UP7
 - qr-reader-own.md: Plan (owner 2026-12-24, poll 433): a QR reader of our own in JavaScript, no library, first for the event door on iPhone Safari, made so other screens can use it; steps QR1-QR4
 - record-likes.md: Plan (owner 2026-12-28, polls 614 and 615, #19378): a signed-in member likes a record once; the count on the record page and in lists, a list ordered by likes; steps RL1-RL4
 - release-signing-keys-second-signature.md: Plan release-signing-keys: why a release carries a second, post-quantum signature (SLH-DSA-SHA2-192s, checked in plain PHP) beside the curve; what PHP can verify, the size
