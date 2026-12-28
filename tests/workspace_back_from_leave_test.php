@@ -147,7 +147,7 @@ function db_items($sql) { return array(); }
 function db_value($sql) { global $event; return (strpos($sql, "ends_at") !== false) ? $event["ends_at"] : 0; }
 function db_values($sql) { return array(); }
 function ws_person_name($id) { return ""; }
-function ws_day_label($day) { return $day; }
+function ws_day_label_told($day) { return $day; }
 function pg_short_time_text($at, $parts) { return date("H:i", $at); }
 require $pg_dir . "/includes/workspace/notify.php";
 $row = array("id" => 5, "kind" => "meeting_soon", "actor_id" => 0, "channel_id" => 0, "message_id" => 0, "task_id" => 0, "event_id" => 9, "created_at" => 1);
