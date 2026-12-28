@@ -34,6 +34,6 @@ module: assistant_panel
 - The Context figure does not count the list of fields.
 
 ## Tests?
-- `tests/assistant_screen_fill_test.php`.
+- `tests/assistant_screen_fill_test.php`; beside a person who types: `tests/assistant_screen_fill_hand_test.php` on `tests/helpers/assistant_fill_page.js`, a small page with a fast clock.
 
 Related: assistant-screen-fill-writer.md, assistant-screen-fill-product.md, assistant-screen-view.md, assistant-screen-look.md, ui/assistant-panel-cards.md

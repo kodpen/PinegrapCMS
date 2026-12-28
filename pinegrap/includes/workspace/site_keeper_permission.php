@@ -127,6 +127,9 @@ function ws_keeper_plan_over($allowed, $plan)
             $duty['notes'][] = array('code' => 'person', 'about' => 'outside_texts');
         }
 
+        // A person's figure too, never the plan's.
+        $duty['publish_day'] = $was ? $was['publish_day'] : 1;
+
         // Nor are the "Do not touch" lines a person took off.
         $duty['touch'] = ($was && ($was['text'] === $duty['text'])) ? $was['touch'] : array();
 
@@ -273,7 +276,8 @@ function ws_keeper_texts($list)
 function ws_keeper_permission_propose($keeper, $plan, $by, $now)
 {
     $permission = ws_keeper_permission($keeper);
-    $plan = ws_keeper_plan_over($permission['allowed'], $plan);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_page.php');
+    $plan = ws_keeper_plan_over($permission['allowed'], ws_keeper_page_carried($permission['allowed'], $plan));
     $base = ws_keeper_permission_base($keeper);
     $permission['proposed'] = array('plan' => $plan, 'mark' => ws_keeper_mark($plan, $base, $now), 'base' => $base, 'by' => (int) $by, 'at' => (int) $now);
 

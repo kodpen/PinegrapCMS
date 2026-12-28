@@ -5,7 +5,7 @@ module: ops_alerts
 ---
 
 ## What is there?
-- `ws_keeper_tell_now()` sends the mail at once: what it saw, what it did, what waits for a person. Its caller loads the Workspace's `bootstrap.php`, `site_keeper.php`, `site_keeper_plan.php` and this file; nothing calls it yet and nothing runs by itself. The summary and the mail of the trial week's last day are the step's second part (SK9b).
+- `ws_keeper_tell_now()` sends the mail at once: what it saw, what it did, what waits for a person. Its caller loads the Workspace's `bootstrap.php`, `site_keeper.php`, `site_keeper_plan.php` and this file: the keeper's own stops (`ws_keeper_stop_tell()`) and a run (`site-keeper-tell.md`). The summary and the mail of the trial week's last day are the step's second part (SK9b).
 - It answers `sent` and `why`, a code: no_keeper, no_address, not_allowed, empty (no line the site knows), told, failed.
 
 ## What may a mail say?

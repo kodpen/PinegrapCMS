@@ -14,7 +14,7 @@ description: The 'moves_money' route mark and its per-path form: no money move f
 - A route marked `'makes_media'` (the voice message) is closed the same way, with its own code: `api-makes-media.md`.
 - Unchanged: the REST API answers a marked route to every caller its scope allows.
 - Why: Claude's directory accepts no connector that transfers money (`claude-connector-form.md`). Tested in `tests/mcp_compact_test.php`.
-- Marked: `returns.update`, `orders.labels.create/cancel`, `orders.create`, `gift_cards.create/update/delete/delete_post`, `customers.credit.issue/void`, `customers.subscriptions.resume`, `commissions.update`, `erp.cash_transfers.create`, `erp.cheques.create/step`, `erp.expenses.pay`, `erp.receipts.create/cancel`, `campaigns.sms.schedule`.
+- Marked: `returns.update`, `orders.labels.create/cancel`, `orders.create`, `gift_cards.create/update/delete/delete_post`, `customers.credit.issue/void`, `customers.subscriptions.resume/unskip`, `commissions.update`, `erp.cash_transfers.create`, `erp.cheques.create/step`, `erp.expenses.pay`, `erp.receipts.create/cancel`, `campaigns.sms.schedule`.
 - The test pins this list and fails for an unmarked route running a marked one's handler.
 
 ## What is `'moves_money_path' => true`?

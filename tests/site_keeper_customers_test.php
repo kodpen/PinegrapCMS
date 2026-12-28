@@ -1,0 +1,238 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for how little of a customer reaches the Site keeper
+ * (site_keeper_customers.php): records about people by a closed list, a
+ * visitor's text covered and cut, and nobody else's answers touched.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+if (!defined('PG_API_PANEL')) {
+	define('PG_API_PANEL', true);
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_customers.php');
+require_once(__DIR__ . '/helpers/source_reader.php');
+
+// An order by its number, state, sums and lines; a contact by its number.
+function test_site_keeper_customers_a_record_by_its_closed_list()
+{
+	$order = array('tag' => '<#order:7>', 'name' => 'Order 1042', 'about' => 'Ayşe Yılmaz · 120', 'status' => 'Complete', 'last_changed' => 'by Ayşe Yılmaz',
+		'fields' => array('status' => 'complete', 'notes' => 'Ring me on 0532 123 45 67 or ayse@shop.com', 'staff_note' => 'Call back', 'new_field' => 'Ayşe'), 'lines' => array(array('name' => 'Plate', 'quantity' => 2)));
+	$told = ws_keeper_answer_of('read_record', array('type' => 'order', 'id' => 7), $order);
+
+	pg_assert_same(array('name', 'tag', 'status', 'lines', 'fields'), array_keys($told));
+	pg_assert_same('Order 1042', $told['name'], 'the number people know it by');
+	pg_assert_same(array('status' => 'complete', 'notes' => 'Ring me on [covered] or [covered]'), $told['fields']);
+	pg_assert_same($order['lines'], $told['lines']);
+	pg_assert_false((bool) preg_match('/Ay|0532|shop/u', json_encode($told, JSON_UNESCAPED_UNICODE)));
+
+	$found = array('results' => array(array('tag' => '<#contact:3>', 'name' => 'Ayşe Yılmaz', 'about' => 'ayse@shop.com', 'orders' => 4, 'details' => array('first_name' => 'Ayşe', 'opt_in' => 1)),
+		array('tag' => '<#page:9>', 'name' => 'About us', 'about' => '')), 'matched' => 'a');
+	$told = ws_keeper_answer_of('search_records', array('type' => 'all'), $found);
+	pg_assert_same(array('tag' => '<#contact:3>', 'orders' => 4, 'details' => array('opt_in' => 1)), $told['results'][0]);
+	pg_assert_same($found['results'][1], $told['results'][1], 'a page keeps its name');
+}
+
+// Every kind that is about a person is on the list, or named here.
+function test_site_keeper_customers_every_kind_is_placed()
+{
+	$site = array('product', 'product_group', 'offer', 'calendar_event', 'file', 'page', 'menu', 'calendar', 'email_campaign', 'style', 'common_region', 'design_region', 'login_region', 'short_link');
+	pg_assert_same(array(), array_values(array_diff(array_keys(ws_record_kinds()), array_keys(ws_keeper_customer_kinds()), $site)), 'a new kind of record: about a person, or the site\'s own');
+}
+
+function test_site_keeper_customers_a_visitors_text_is_covered()
+{
+	foreach (array(
+		'Card 4111 1111 1111 1111 please'       => 'Card [covered] please',
+		'My number is 10000000146, thanks'      => 'My number is [covered], thanks',
+		'Pay to DE89 3704 0044 0532 0130 00'    => 'Pay to [covered]',
+		'Call +90 532 123 45 67 today'          => 'Call [covered] today',
+		'Call 05321234567'                      => 'Call [covered]',
+		'Order 1042 of 2026-12-27 cost 1.250,00' => 'Order 1042 of 2026-12-27 cost 1.250,00',
+		'Tracking 12345678901'                  => 'Tracking 12345678901',
+	) as $text => $told) {
+		pg_assert_same($told, ws_keeper_visitor_text($text));
+	}
+
+	pg_assert_same('[covered]', ws_keeper_visitor_text('My password is Kestane42!'), 'what cannot be covered goes whole');
+	pg_assert_same(601, mb_strlen(ws_keeper_visitor_text(str_repeat('şu ', 400))));
+}
+
+// A list of comments: the parts named for a person go, the words are marked.
+function test_site_keeper_customers_lists_leave_people_out()
+{
+	$told = ws_keeper_answer_of('read_site', array('kind' => 'comments'), array('data' => array(array('id' => 4, 'name' => 'Jo Doe', 'author' => 'Jo Doe', 'email' => 'jo@doe.com', 'billing_phone' => '1', 'ip_address' => '1.2.3.4', 'message' => 'Nice', 'address' => '/blog/a'))));
+	pg_assert_same(array('id' => 4, 'message' => 'Nice', 'address' => '/blog/a'), $told['data'][0]);
+	pg_assert_contains('never a request', $told['visitors']);
+
+	$pages = array('rows' => array(array('id' => 1, 'author' => 'Team', 'text' => 'Call 05321234567')));
+	pg_assert_same($pages, ws_keeper_answer_of('read_site', array('kind' => 'pages'), $pages), 'the site\'s own words pass whole');
+	pg_assert_same(array('ok' => true), ws_keeper_answer_of('keeper_note', array(), array('ok' => true)));
+}
+
+// One place for every tool of every job, and only the keeper's is changed.
+function test_site_keeper_customers_stands_where_every_answer_passes()
+{
+	pg_assert_contains('return ws_keeper_answer($row, $name, (array) $args, ws_ai_permission_tool_asked(', pg_test_function_source('ws_ai_permission_tool_run'));
+	pg_assert_same(array('email' => 'a@b.co'), ws_keeper_answer(array('assist_job_id' => 0), 'read_site', array(), array('email' => 'a@b.co')));
+	pg_assert_contains("pg_user_id_is_keeper(\$job['actor_id'] ?? 0)", pg_test_function_source('ws_keeper_answer'));
+}
+
+/**
+ * An object of the API with every text saying where it stands.
+ */
+function site_keeper_customers_test_sample($shape, $path, $deep = 0)
+{
+	if (is_string($shape)) {
+		$name = rtrim($shape, '?[]');
+		$of = api_openapi_objects()[$name] ?? '';
+
+		if (($of !== '') && function_exists($of) && ($deep < 4)) {
+			return site_keeper_customers_test_sample($of(), $path, $deep + 1);
+		}
+
+		return $path;
+	}
+
+	$out = array();
+
+	foreach ((array) $shape as $key => $value) {
+		$out[$key] = site_keeper_customers_test_sample($value, is_int($key) ? $path : $path . '.' . $key, $deep);
+	}
+
+	return $out;
+}
+
+// Every kind read_site and read_module give, as the API declares it: of the
+// notes only those a visitor wrote or was told.
+function test_site_keeper_customers_no_note_of_the_team_in_any_reading()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_reads.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_module_reads.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/api/schema.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/api/openapi.php');
+
+	foreach (glob(PG_FUNCTIONS_DIR . '/includes/api/resources/*.php') as $file) {
+		require_once($file);
+	}
+
+	$schema = api_schema();
+	$ends = array_column($schema['endpoints'] ?? $schema, null, 'id');
+	$left = array();
+	$seen = 0;
+
+	foreach (array('read_site' => ws_ai_reads_catalogue(), 'read_module' => ws_ai_module_reads_catalogue()) as $tool => $kinds) {
+		foreach ($kinds as $kind => $read) {
+			foreach (array('list', 'get') as $way) {
+				$returns = $ends[$read[$way]]['returns'] ?? null;
+
+				if (!$returns || !ws_outside_words_tool($tool, array('kind' => $kind))) {
+					continue;
+				}
+
+				$one = site_keeper_customers_test_sample(is_array($returns) ? ($returns['list'] ?? $returns) : $returns, $kind);
+				$told = ws_keeper_visitor_part(($way === 'list') ? array('note' => 'the tool', 'data' => array($one)) : $one, $kind);
+				$seen++;
+
+				if ($way === 'list') {
+					pg_assert_same('the tool', $told['note'], $kind);
+					$told = $told['data'];
+				}
+
+				array_walk_recursive($told, function ($text, $key) use (&$left) {
+					if (is_string($key) && preg_match('/note|comment|remark|memo|internal|office/i', $key)) {
+						$left[$text] = 1;
+					}
+				});
+			}
+		}
+	}
+
+	pg_assert_true($seen > 30, 'the kinds were read');
+	$left = array_keys($left);
+	sort($left);
+	pg_assert_same(array(
+		'order_proofs.proofs.answer_note', 'order_proofs.proofs.note', 'orders.notes', 'returns.customer_note', 'returns.decision_note', 'withdrawals.note',
+	), $left, 'a note that is new here: the team\'s, or named in ws_keeper_notes_told()');
+}
+
+// The same for what the API's document does not declare, and for read_record.
+function test_site_keeper_customers_no_note_of_the_team_elsewhere()
+{
+	foreach (array('invoices', 'waybills', 'quotes', 'purchase_orders', 'cheques', 'accounts', 'task_parts', 'my_day', 'a_new_kind') as $kind) {
+		$told = ws_keeper_visitor_part(array('data' => array(array('id' => 1, 'notes' => 'x', 'internal_note' => 'x', 'staff_note' => 'x', 'comments' => array('x'), 'account_title' => 'x'))), $kind);
+		pg_assert_same(array('data' => array(array('id' => 1))), $told, $kind);
+	}
+
+	foreach (array_keys(ws_keeper_customer_kinds()) as $type) {
+		$record = array('tag' => 't', 'note' => 'team', 'staff_note' => 'team', 'fields' => array('staff_note' => 'team', 'note' => 'team', 'internal_note' => 'team', 'comments' => 'team', 'description' => 'team'));
+		pg_assert_false(strpos(json_encode(ws_keeper_customer_record($record, $type)), 'team'), $type);
+	}
+}
+
+// The tools' answer has the shape these tests give it.
+function test_site_keeper_customers_the_tools_wrap_what_they_read()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_reads.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_module_reads.php');
+
+	foreach (array('ws_ai_reads_read', 'ws_ai_module_reads_read') as $function) {
+		pg_assert_contains("return array('kind' => \$key, 'read' => ws_ai_", pg_test_function_source($function), $function);
+	}
+}
+
+// The commenter, the buyer who withdraws, the account of an invoice.
+function test_site_keeper_customers_a_name_that_is_a_person()
+{
+	foreach (array('comments' => 'name', 'withdrawals' => 'name', 'bookings' => 'name', 'submission_replies' => 'name', 'accounts' => 'title', 'invoices' => 'title', 'waybills' => 'title') as $kind => $part) {
+		$one = array('id' => 1, $part => 'Jo Doe');
+		$rows = array('has_more' => false, 'data' => array($one));
+		pg_assert_same(array('id' => 1), ws_keeper_visitor_part($one, $kind), $kind . ' by a route');
+		pg_assert_same(array('has_more' => false, 'data' => array(array('id' => 1))), ws_keeper_visitor_part($rows, $kind), $kind . ' in a list of a route');
+		// As ws_ai_reads_read() and ws_ai_module_reads_read() answer it.
+		pg_assert_same(array('kind' => $kind, 'read' => array('id' => 1), 'drafts_note' => 'the tool'), ws_keeper_visitor_part(array('kind' => $kind, 'read' => $one, 'drafts_note' => 'the tool'), $kind), $kind . ' read by the tool');
+		pg_assert_same(array('id' => 1), ws_keeper_visitor_part(array('kind' => $kind, 'read' => $rows), $kind)['read']['data'][0], $kind . ' in a list of the tool');
+	}
+
+	pg_assert_same(array('items' => array(array('name' => 'Plate')), 'shipments' => array(array('method' => array('name' => 'Parcel')))),
+		ws_keeper_visitor_part(array('items' => array(array('name' => 'Plate')), 'shipments' => array(array('name' => 'Jo Doe', 'method' => array('name' => 'Parcel')))), 'orders'));
+}
+
+// A form record: no answer for office use only, none that fills a contact.
+function test_site_keeper_customers_a_form_gives_the_visitors_words_alone()
+{
+	$fields = array(1 => array('id' => 1, 'office_use_only' => '0', 'contact_field' => ''), 2 => array('id' => 2, 'office_use_only' => '1', 'contact_field' => ''), 3 => array('id' => 3, 'office_use_only' => '0', 'contact_field' => 'first_name'));
+	$values = array();
+
+	foreach (array(1 => 'Where is it?', 2 => 'Difficult', 3 => 'Jo', 4 => 'gone') as $id => $value) {
+		$values[] = array('field_id' => $id, 'name' => 'f' . $id, 'value' => $value);
+	}
+
+	$told = ws_keeper_visitor_part(array('data' => array(array('id' => 8, 'values' => $values))), 'form_submissions', $fields);
+	pg_assert_same(array($values[0]), $told['data'][0]['values']);
+	$rows = array('id' => 8, 'values' => array(array('field_id' => 1, 'rows' => array(array('id' => 2, 'values' => $values)))));
+	pg_assert_same(array($values[0]), ws_keeper_visitor_part($rows, 'form_submissions', $fields)['values'][0]['rows'][0]['values'], 'a row of a table of answers too');
+	pg_assert_contains('ws_keeper_form_fields($result)', pg_test_function_source('ws_keeper_answer_of'));
+}
+
+// The record in hand of a list comes in the first message, not by a tool.
+function test_site_keeper_customers_the_record_in_hand_is_cut_too()
+{
+	foreach (array('ws_assist_start', 'ws_assist_claude_brief') as $function) {
+		$source = pg_test_function_source($function);
+		$cut = strpos($source, "ws_keeper_answer(\$row, 'read_record'");
+		pg_assert_true(($cut !== false) && ($cut < strpos($source, 'ws_assist_record_brief(')), $function);
+	}
+}

@@ -12,10 +12,11 @@ module: qr
 - The browser's `BarcodeDetector` where it knows `qr_code`; else the product's own `PgQrRead` (`pg_qr_read.js`), loaded when the camera is first opened. A `BarcodeDetector` that fails five frames in a row (Android without Google's service) is left for the own reader.
 - About five frames a second. A frame that takes longer than its place skips the next ones; frames never queue.
 - The own reader is given the square middle of the frame, the part the screen shows, at 640 pixels at most.
+- The own reader reads versions 1 to 40 (#22591). Kanji and character sets it does not know are left out, never a wrong text.
 - It finds one code a picture. A new text is therefore looked for again with the found code painted over, so that "Several tickets in view" is said on an iPhone too.
 
 ## When is a text new?
-- One showing is one text, however long it is held. Out of view for two seconds, it is a new one. Another code is new at once.
+- One showing is one text, however long it is held. Out of view for two seconds and for two frames read without it, it is a new one: on a phone whose frame takes longer than two seconds the time alone would give a held ticket again and again (#22591). Another code is new at once.
 - The screen's `found` callback answers `false` while it is busy: the text is offered again. `again(ms)` offers a text still in view once more (no answer came).
 
 ## When is the camera let go?
@@ -27,4 +28,4 @@ module: qr
 
 Test: `tests/qr_scan_test.php` (Node), `tests/event_check_in_door_test.php`.
 
-Related: docs/memory/core/qr-code-generator.md, docs/memory/commerce/event-tickets-check-in.md, docs/memory/core/volunteer-hours.md
+Related: docs/memory/core/qr-reader-hunt.md, docs/memory/core/qr-code-generator.md, docs/memory/commerce/event-tickets-check-in.md, docs/memory/core/volunteer-hours.md

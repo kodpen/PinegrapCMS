@@ -549,6 +549,7 @@ function ws_flow_event_outputs()
         'subscription.renewed'   => $subscription,
         'subscription.failed'    => $subscription,
         'subscription.cancelled' => $subscription,
+        'subscription.skipped'   => array_merge($subscription, array($value('skipped_date', 'text', lang('Delivery left out')))),
         'product.review.created' => array($value('item_id', 'number', lang('Product')), $value('rating', 'number', lang('Rating')), $coded('status', 'review_status', lang('Status'))),
         'form.paid'              => array($value('reference_code', 'text', lang('Reference code')), $value('contact_id', 'number', lang('Contact')), $order),
         'inventory.changed'      => array($value('product_id', 'number', lang('Product')), $value('quantity', 'number', lang('Quantity'))),

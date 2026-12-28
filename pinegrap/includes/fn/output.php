@@ -7081,6 +7081,25 @@ function pg_general_hostname_posted($raw)
     return trim(substr($hostname, 0, $cut));
 }
 
+/**
+ * Why a new Hostname cannot be kept, '' when it can: every link in a mail
+ * and the sitemap start with it, and none opens with a space, an @ or a comma
+ * in it. One already stored stops no save of another field. Pure but for
+ * lang().
+ *
+ * @param string $hostname pg_general_hostname_posted()
+ * @param string $stored   the Hostname as it is
+ * @return string
+ */
+function pg_general_hostname_refusal($hostname, $stored)
+{
+    if (($hostname === '') || ($hostname === $stored) || preg_match('/^(?:\[[0-9a-f:.]+\]|[\p{L}\p{N}\p{M}._-]+)(?::[0-9]{1,5})?$/iuD', $hostname)) {
+        return '';
+    }
+
+    return lang('Type the Hostname as the site\'s name alone, for example www.example.com: links in e-mails would not open with this one.');
+}
+
 // What the key field warns about the site name ($hostname, HOSTNAME_SETTING):
 // 'local' when only this machine or its network knows it (it still spends a
 // site right), 'none' when it is no site name at all (every check fails),

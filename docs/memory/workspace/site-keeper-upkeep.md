@@ -10,7 +10,7 @@ description: How the Site keeper's notebook is kept clean (site_keeper_upkeep.ph
 
 ## Which lines go?
 - A repeat (the one with the mark of words from outside stays), a line a newer one of its kind and matter replaced, a wait for a cancelled order or a closed task, a line whose record the keeper can no longer read, the page of a duty taken out.
-- Stay: a decision when its record closes, how far a run looked, a line a person put back.
+- Stay: a decision when its record closes, how far a run looked, a line a person put back or corrected.
 - Architect (2026-12-27): neither the site nor a run drops a lesson; only a person does. A removed duty's lessons stay on its page.
 - While the keeper is paused its records cannot be read, so nothing goes for what they say.
 - An ended keeper's lines go as a whole, lessons too, unless a person keeps them for a new one (`site-keeper-removed.md`).

@@ -506,7 +506,7 @@ $qp_desks_html = '<form id="qp_desks_form" action="edit_queue_place.php" method=
                 </div>
                 <button type="button" class="btn-close ms-auto" data-bs-dismiss="drawer" aria-label="' . h(lang('Close')) . '"></button>
             </div>
-            <div class="drawer-body flex-grow-1 overflow-auto">
+            <div class="drawer-body flex-grow-1 overflow-auto">' . ((isset($_GET['add']) || ($qp_edit_desk !== null)) ? (string) $liveform->output_errors() : '') . '
                 <div class="form-field mb-5"><label class="form-label pg-field-label" for="qp_desk_name">' . h(lang('Name')) . '</label><input type="text" class="pg-input" id="qp_desk_name" name="desk_name" maxlength="100" required placeholder="' . h(lang('Desk 1')) . '" value="' . h($qp_desk_shown['name']) . '"></div>
                 <div class="pg-field-label">' . h(lang('Services it serves')) . '</div>' . $qp_desk_boxes . '
             </div>
@@ -518,8 +518,8 @@ $qp_desks_html = '<form id="qp_desks_form" action="edit_queue_place.php" method=
     </dialog>';
 
 // Add a number: the service, then the person's details, all optional. After
-// a refusal (?number=1) it opens with the boxes as typed, left in the form. On a
-// phone it is then lower, so the reason stands above it.
+// a refusal (?number=1) it opens with the boxes as typed, left in the form
+// and the reason above them.
 $qp_number_typed = array();
 
 foreach (array_keys(pg_waiting_number_typed(array())) as $field) {
@@ -550,7 +550,7 @@ $qp_number_lines = array(
     'email' => lang('For a person at the counter. With an e-mail address they get the messages.'),
 );
 $qp_number_line = $qp_number_lines[pg_waiting_notice_asks($qp_place['settings']['notices'], $qp_refusals)] ?? lang('For a person at the counter.');
-$qp_number_html = '<dialog class="drawer drawer-end" id="qp_number_add" aria-labelledby="qp_number_add_title" style="width:min(480px,100%);--pg-drawer-height:' . (isset($_GET['number']) ? '60vh' : '80vh') . '" data-pg-queue-empty' . (isset($_GET['number']) ? ' data-open="1"' : '') . '>
+$qp_number_html = '<dialog class="drawer drawer-end" id="qp_number_add" aria-labelledby="qp_number_add_title" style="width:min(480px,100%);--pg-drawer-height:80vh" data-pg-queue-empty' . (isset($_GET['number']) ? ' data-open="1"' : '') . '>
         <form method="post" action="edit_queue_place.php" class="d-flex flex-column h-100">
             ' . get_token_field() . '<input type="hidden" name="id" value="' . $qp_id . '"><input type="hidden" name="view" value="' . $qp_view . '">
             <div class="drawer-header">
@@ -560,7 +560,7 @@ $qp_number_html = '<dialog class="drawer drawer-end" id="qp_number_add" aria-lab
                 </div>
                 <button type="button" class="btn-close ms-auto" data-bs-dismiss="drawer" aria-label="' . h(lang('Close')) . '"></button>
             </div>
-            <div class="drawer-body flex-grow-1 overflow-auto">
+            <div class="drawer-body flex-grow-1 overflow-auto">' . (isset($_GET['number']) ? (string) $liveform->output_errors() : '') . '
                 <div class="form-field mb-5"><label class="form-label pg-field-label" for="qp_number_service">' . h((lang(array('string' => 'Service (booked)', 'if_known' => true)) ?? lang('Service'))) . '</label><select class="pg-input" id="qp_number_service" name="service">' . $qp_number_boxes . '</select></div>'
                 . ($qp_place['settings']['party_size'] ? $qp_number_field('party_size', 'number', lang('How many people come'), ' min="1" max="' . PG_WAITING_PARTY_MAX . '" step="1"') : '')
                 . $qp_number_field('name', 'text', lang('Name (optional)'), ' maxlength="100"')

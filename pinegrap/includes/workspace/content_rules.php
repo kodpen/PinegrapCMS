@@ -51,7 +51,10 @@ function ws_content_rules_clean($text)
 {
     $text = is_scalar($text) ? mb_convert_encoding((string) $text, 'UTF-8', 'UTF-8') : '';
     $text = str_replace(array("\r\n", "\r"), "\n", $text);
-    $text = trim((string) preg_replace('/[^\P{Cc}\n\t]/u', '', $text));
+    $text = (string) preg_replace('/[^\P{Cc}\n\t]/u', '', $text);
+    // A pasted no-break or zero-width space counts as one: a field that looks
+    // empty holds no rules.
+    $text = (string) preg_replace('/^[\s\p{Z}\x{200B}\x{2060}\x{FEFF}]+|[\s\p{Z}\x{200B}\x{2060}\x{FEFF}]+$/uD', '', $text);
     $joined = class_exists('Normalizer') ? Normalizer::normalize($text, Normalizer::FORM_C) : false;
 
     return is_string($joined) ? $joined : $text;
@@ -73,6 +76,44 @@ function ws_content_rules_check($text)
     }
 
     return array('ok' => true, 'text' => $text, 'error' => '');
+}
+
+/**
+ * What a save of the settings does with the text it posts, which every save
+ * of that screen carries: a text posted as it was drawn changes nothing, so
+ * one written meanwhile on another screen stays, and two that were both
+ * changed do not replace each other unseen. Pure but for lang().
+ *
+ * @param mixed      $text   the posted text
+ * @param mixed|null $was    ws_content_rules_drawn() of the text as it was
+ *                           drawn, null from a form without it
+ * @param string     $stored ws_content_rules()
+ * @return array ok, text (null when nothing is to be written), error
+ */
+function ws_content_rules_posted($text, $was, $stored)
+{
+    $checked = ws_content_rules_check($text);
+    $drawn = ws_content_rules_drawn($checked['text']);
+    $now = ws_content_rules_drawn($stored);
+
+    if (($drawn === $now) || ($drawn === $was)) {
+        return array('ok' => true, 'text' => null, 'error' => '');
+    }
+
+    if ($checked['ok'] && is_string($was) && ($was !== $now)) {
+        return array('ok' => false, 'text' => null, 'error' => lang('Somebody else changed the content rules after this page was opened. Open the page again to read them, then add your change.'));
+    }
+
+    return $checked;
+}
+
+/**
+ * @param string $text
+ * @return string what the card's form keeps of the text it drew
+ */
+function ws_content_rules_drawn($text)
+{
+    return sha1((string) $text);
 }
 
 /**
@@ -445,7 +486,7 @@ function ws_content_rules_private_call($name, $args)
     $of = $args[((string) $name === 'read_module') ? 'kind' : 'type'] ?? '';
     $of = is_scalar($of) ? strtolower(trim((string) $of)) : '';
 
-    return (in_array((string) $name, array('read_record', 'search_records'), true) && in_array($of, array('note', 'mail', 'message', 'channel'), true))
+    return (in_array((string) $name, array('read_record', 'search_records'), true) && in_array($of, array('note', 'plan', 'mail', 'message', 'channel'), true))
         || (((string) $name === 'read_module') && in_array($of, array('plan_items', 'plan_board', 'my_day', 'memory', 'decisions'), true));
 }
 
@@ -488,6 +529,44 @@ function ws_content_rules_private_read($request_id, $set = null)
 }
 
 /**
+ * Notes what the answer of a tool gave the model: private material, for the
+ * request and for its job, and words from outside, which keep a memory from
+ * being written unseen. For every road a model's call is run by: a call of a
+ * turn, one written into the words of an answer, a side read's.
+ *
+ * @param array  $row    ws_ai_requests
+ * @param array  $state  the conversation's, by reference
+ * @param string $name   the tool
+ * @param array  $args
+ * @param mixed  $result what it answered
+ */
+function ws_content_rules_answer_read($row, &$state, $name, $args, $result)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_memory_write.php');
+    ws_memory_outside_seen((int) $row['id'], $name, $args, $result);
+
+    if (ws_content_rules_private_found($name, $result)) {
+        $state['read_private'] = 1;
+        ws_content_rules_private_read((int) $row['id'], true);
+    }
+
+    ws_content_rules_job_read($row, $state, $name, $args, $result);
+}
+
+/**
+ * Whether a search answered with a note or a plan item, which a search of
+ * every kind may. Pure.
+ *
+ * @param string $name
+ * @param mixed  $result
+ * @return bool
+ */
+function ws_content_rules_private_found($name, $result)
+{
+    return ((string) $name === 'search_records') && (preg_match('/#(?:note|plan):[0-9]/', (string) json_encode($result)) === 1);
+}
+
+/**
  * Notes that a flow's job read private material, for every later call and
  * step of the job: what it read in one process it may write in another. Kept
  * on the job (config.read_private), as a long log folds its lines.
@@ -511,7 +590,7 @@ function ws_content_rules_job_read($row, &$state, $name, $args, $result)
 
 /**
  * Whether a tool of a job gave private material: a private call that was
- * answered, a file (a message's), a search that found a note. Pure.
+ * answered, a file (a message's), a search that found a note or a plan. Pure.
  *
  * @param string $name
  * @param array  $args
@@ -525,7 +604,7 @@ function ws_content_rules_job_read_is($name, $args, $result)
     }
 
     return ws_content_rules_private_call($name, (array) $args) || in_array((string) $name, array('read_file', 'view_image'), true)
-        || (((string) $name === 'search_records') && (strpos((string) json_encode($result), '#note:') !== false));
+        || ws_content_rules_private_found($name, $result);
 }
 
 /**
@@ -564,7 +643,8 @@ function ws_content_rules_job_unseen($assistant)
 /**
  * Whether a job's words for visitors wait because it knows words from outside
  * (outside_words.php): not where its box's own switch lets them, which reaches
- * no assistant whose reads are not seen here.
+ * no assistant whose reads are not seen here, and not while a run of the Site
+ * keeper mends what it has just published, the only record it may write then.
  *
  * @param array  $job       ws_assist_jobs
  * @param string $assistant
@@ -576,9 +656,10 @@ function ws_content_rules_job_outside($job, $assistant)
         return false;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_look_after.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
 
-    return ws_outside_words_read($job);
+    return !ws_keeper_look_mending(json_decode((string) ($job['config'] ?? ''), true) ?: array()) && ws_outside_words_read($job);
 }
 
 /**
@@ -839,7 +920,8 @@ function ws_content_rules_card_html($text, $admin)
     <div id="pgset-ws-content-rules" class="pg-set-card">
         <div class="card">
             <div class="card-header bg-reset border-0 pg-title-section">' . h(lang('Content rules')) . '</div>
-            <div class="card-body">
+            <div class="card-body">' . ($admin ? '
+                <input type="hidden" name="ws_content_rules_was" value="' . ws_content_rules_drawn($text) . '">' : '') . '
                 <label class="pg-field-label" for="ws_content_rules">' . h(lang('What to keep in posts, pages and product texts')) . '</label>
                 <textarea class="pg-input" name="ws_content_rules" id="ws_content_rules" rows="8" aria-describedby="ws_content_rules-help"' . ($admin ? '' : ' disabled') . '>' . h($text) . '</textarea>
                 <div class="pg-field-help" id="ws_content_rules-help">' . h(lang(array('string' => 'Every assistant reads this before it writes what visitors read. It gives nobody a right. Up to {var:1} characters.', 'vars' => number_format(WS_CONTENT_RULES_MAX)))) . ' ' . h(lang('It is sent to the assistants\' providers: do not write a password or anything secret here.')) . ' ' . h(lang('Name here too the subjects that are never written about and what is never promised to a customer.')) . '</div>'

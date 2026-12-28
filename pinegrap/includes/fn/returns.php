@@ -7801,19 +7801,7 @@ function pg_return_remind_refunds($today = '')
  */
 function pg_return_reminder_job_switch_on()
 {
-    if (!function_exists('pg_cron_dispatch_list') || !defined('JOB_DISPATCH_ENABLED') || !JOB_DISPATCH_ENABLED) {
-        return false;
-    }
-
-    $list = pg_cron_dispatch_list();
-
-    if (in_array('return_reminder_job', $list, true)) {
-        return true;
-    }
-
-    $list[] = 'return_reminder_job';
-
-    db("UPDATE config SET job_dispatch = '" . e(implode(',', $list)) . "'");
-
-    return true;
+    // Once the job has run it was in the list: gone from it, a person switched
+    // it off, and the next return does not bring it back.
+    return pg_cron_job_join('return_reminder_job', pg_cron_job_ran('return_reminder_job'));
 }

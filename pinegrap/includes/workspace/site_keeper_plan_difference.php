@@ -140,6 +140,11 @@ function ws_keeper_plan_difference($old, $new)
             }
         }
 
+        // Another page to copy is another making.
+        if (($duty['template'] > 0) && ($was['template'] !== $duty['template'])) {
+            $say('template', $duty, $duty['template']);
+        }
+
         foreach (array('publish', 'outside_texts', 'web_search') as $key) {
             if ($duty[$key] && !$was[$key]) {
                 $say($key, $duty);
@@ -383,6 +388,11 @@ function ws_keeper_difference_text($viewer, $item, $assistant = '')
 
         case 'scope':
             return lang(array('string' => '{var:1}: in more places than before', 'vars' => $about));
+
+        case 'template':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_page.php');
+
+            return lang(array('string' => 'Its new pages are copies of: {var:1}', 'vars' => ws_keeper_page_called((int) $item['about'])));
 
         case 'publish':
             return lang('It may publish');

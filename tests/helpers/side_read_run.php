@@ -98,6 +98,9 @@ function ws_ai_http($method, $path, $payload = null, $timeout = 15)
 	return array('json' => array('choices' => array(array('message' => $message))));
 }
 
+// What an answer marks is content_rules.php's.
+function ws_content_rules_answer_read($row, &$state, $name, $args, $result) {}
+
 // The site: the list has the short description, the record the long texts,
 // and products 41 to 43 speak of a warranty in one of those alone.
 function ws_ai_permission_tool_run($row, &$state, $name, $args)

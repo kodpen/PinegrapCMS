@@ -87,6 +87,34 @@ function test_workspace_scheduled_convert_drawings_have_no_problems()
 	}
 }
 
+// The action told its owner nothing of a run that went well, and told of a
+// failure itself (ws_scheduled_report()): its flow adds no line per run.
+function test_workspace_scheduled_convert_keeps_the_owner_as_quiet()
+{
+	$starts = array(
+		'schedule' => array(array('type' => 'at', 'date' => '2026-11-02', 'time' => '09:00', 'repeat' => 'daily', 'every' => 1)),
+		'manual'   => array(array('type' => 'trigger')),
+		'event'    => array(array('type' => 'event', 'event' => 'order.created', 'status' => '', 'page_id' => 0, 'channel_id' => 0)),
+		'join'     => array(array('type' => 'join', 'channel_id' => 9)),
+	);
+
+	foreach ($starts as $name => $rules) {
+		$drawn = ws_flow_graph_normalize(ws_flow_graph_from_scheduled(array('name' => $name, 'rules' => $rules,
+			'action' => array('type' => 'post', 'channel_id' => 4, 'body' => 'Hello'), 'follow' => array()), array(), 5)['graph']);
+
+		pg_assert_same('every', ws_flow_tell_of($drawn), $name . ': a flow a person draws of it tells every run');
+
+		$quiet = ws_scheduled_convert_quiet($drawn);
+
+		pg_assert_same('never', ws_flow_tell_of($quiet), $name);
+		pg_assert_same($quiet, ws_flow_graph_normalize($quiet), $name . ': the store keeps the choice');
+		pg_assert_same(array(), ws_flow_problems($quiet), $name);
+	}
+
+	pg_assert_same(null, ws_scheduled_convert_quiet(null));
+	pg_assert_contains('ws_scheduled_convert_quiet(', ws_scheduled_convert_test_source('ws_scheduled_convert_drawing'));
+}
+
 // Taken with the run lock, owned by the creator with no home channel, the
 // anchor written last on a row still without a flow, undone otherwise; the
 // driver converts before it runs anything.

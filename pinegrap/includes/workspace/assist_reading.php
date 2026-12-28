@@ -48,6 +48,7 @@ function ws_assist_reading_rows()
         'read_stuck_pages'       => 'page_design',
         'find_post_homes'        => 'records',
         'read_posts'             => 'records',
+        'read_page_as_visitor'   => 'page_info',
         'read_flow'              => 'workspace',
         'read_flow_runs'         => 'workspace',
         'list_mail'              => 'workspace',
@@ -166,10 +167,14 @@ function ws_assist_reading_groups()
             'words' => array('rapor', 'report', 'ziyaretçi', 'visitor', 'trafik', 'traffic', 'satışlar', 'sales', 'ciro', 'revenue', 'istatistik', 'statistic', 'analiz', 'analytic',
                 'performans', 'performance', 'dönüşüm oran', 'conversion', 'arama terim', 'search term', 'vitals'),
         ),
+        // With read_page_as_visitor (ai_drawn_page.php): a job is about pages
+        // often, so its words name the visitor, not the page.
         'site' => array(
-            'tools' => array('read_site'),
-            'about' => 'store and content lists',
-            'words' => array('envanter', 'inventory', 'hediye kart', 'gift card', 'komisyon', 'commission', 'kısa link', 'short link', 'kargo yöntem', 'shipping method'),
+            'tools' => array('read_site', 'read_page_as_visitor'),
+            'named' => array('read_site'),
+            'about' => 'store, content, visitor view',
+            'words' => array('ziyaretçi gözüyle', 'ziyaretçi olarak', 'ziyaretçinin gördüğü', 'as a visitor', 'visitors see', 'visitor sees',
+                'envanter', 'inventory', 'hediye kart', 'gift card', 'komisyon', 'commission', 'kısa link', 'short link', 'kargo yöntem', 'shipping method'),
         ),
         'watch' => array(
             'tools' => array('read_watch'),
@@ -331,6 +336,7 @@ function ws_assist_reading_tools($row, $job, $actor)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/watch_reads.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/page_mending.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_drawn_page.php');
 
     $tool = function ($name, $description, $properties, $required) {
         return array('type' => 'function', 'function' => array(
@@ -354,6 +360,7 @@ function ws_assist_reading_tools($row, $job, $actor)
         ws_watch_tools($tool, ws_assist_reading_kinds($job, 'read_watch', ws_watch_offered($job, ws_assist_job_settings($job)['reads'] ?? array(), $actor))),
         ws_mend_tools($tool, ws_mend_job_duty($job)),
         ws_ai_posts_tools($tool, $asked, $actor),
+        array(ws_ai_drawn_page_tool($tool)),
         ws_mail_ai_offered($asked, $actor) ? ws_mail_ai_tools($tool) : array(),
         ws_search_ai_offered($asked, $actor) ? ws_search_ai_tools($tool) : array(),
         ws_runs_ai_tools($tool, ws_runs_ai_flows_offered($asked, $actor), false)
@@ -458,6 +465,7 @@ function ws_assist_reading_run($row, &$state, $job, $name, $args)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_drawn_page.php');
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_record_tags.php');
 
@@ -506,6 +514,13 @@ function ws_assist_reading_run($row, &$state, $job, $name, $args)
             $read = ws_content_look_tool_run($asked, $state, $name, $args, $actor);
             break;
 
+        // The request itself, as its job tells who reads the answer.
+        case 'read_page_as_visitor':
+            $read = ws_ai_drawn_page_tool_run($row, $actor, $args, function ($page) use ($job) {
+                return ws_assist_reading_page_held($job, $page);
+            });
+            break;
+
         case 'list_mail':
         case 'read_mail_conversation':
             $read = !ws_mail_ai_offered($asked, $actor) ? array('error' => 'E-mails cannot be read here.')
@@ -533,6 +548,28 @@ function ws_assist_reading_run($row, &$state, $job, $name, $args)
     }
 
     return $read;
+}
+
+/**
+ * Why a job does not read a page as a visitor meets it, '' when it may: the
+ * page has to be the job's to read as a record, and a draft or a page in the
+ * Recycle Bin is met by no visitor. Its own draft neither: a drawn page holds
+ * other people's words, after which the job publishes nothing. Who else reads the answer is asked by the
+ * reader itself (ws_ai_drawn_page_refused()).
+ *
+ * @param array $job
+ * @param array $page ws_ai_drawn_page_row()
+ * @return string
+ */
+function ws_assist_reading_page_held($job, $page)
+{
+    $folder = (int) $page['page_folder'];
+
+    if (pg_page_is_draft($folder) || pg_folder_binned($folder)) {
+        return WS_AI_DRAWN_PAGE_NONE;
+    }
+
+    return (ws_assist_gate($job, 'page', 'read', (int) $page['page_id']) === 'off') ? 'Outside the job\'s permission: this page cannot be read in this job. Leave it and go on.' : '';
 }
 
 /**
@@ -571,6 +608,7 @@ function ws_assist_reading_label($tool, $kind)
         'view_image'             => lang('A picture in a message'),
         'find_post_homes'        => lang('Posts'),
         'read_posts'             => lang('Posts'),
+        'read_page_as_visitor'   => lang('A page as a visitor sees it'),
         'read_flow'              => lang('Flows'),
         'read_flow_runs'         => lang('Flow runs'),
         'list_mail'              => lang('E-mails'),

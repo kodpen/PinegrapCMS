@@ -324,10 +324,11 @@ function ws_ai_post_pages_change($home, $values)
  *
  * @param array $viewer ws_viewer()
  * @param int   $max
+ * @param int   $only   a folder id to read that one alone, 0 for all
  * @return array[] home id => ws_ai_posts_home_present() with folder, template,
  *                 ids, __fields, __places, __title_keys, __body_key
  */
-function ws_ai_post_pages_homes($viewer, $max)
+function ws_ai_post_pages_homes($viewer, $max, $only = 0)
 {
     if (!function_exists('ws_change_allowed') || !ws_change_allowed($viewer, 'page_new', 0)) {
         return array();
@@ -349,7 +350,7 @@ function ws_ai_post_pages_homes($viewer, $max)
         WHERE " . pg_page_visual_design_sql('page.') . "
             AND page.page_home <> 'yes' AND page.page_style > 0
             AND folder.folder_parent > 0
-            AND page.page_folder NOT IN (" . implode(',', $off) . ")
+            AND page.page_folder NOT IN (" . implode(',', $off) . ")" . (($only > 0) ? ' AND page.page_folder = \'' . (int) $only . '\'' : '') . "
         GROUP BY page.page_folder, folder.folder_name, page.page_style
         HAVING n >= " . (int) WS_AI_POST_PAGES_MIN . "
         ORDER BY n DESC, page.page_folder ASC
