@@ -3832,6 +3832,7 @@
     "{var:1}: it is empty.": "{var:1}: boş.",
     "{var:1}: it lies outside the artboard.": "{var:1}: tuvalin dışında duruyor.",
     "{var:1}: it wakes every time, as what it should be narrowed to was not found.": "{var:1}: her seferinde uyanır, çünkü daraltılacağı yer bulunamadı.",
+    "{var:1}: its articles lie on {var:2}. List that address too, and they are read.": "{var:1}: yazıları {var:2} adresinde duruyor. O adresi de listeye ekleyin, okunurlar.",
     "{var:1}: its fixed value no longer fits the column, the site does not set it; Save clears it": "{var:1}: sabit değeri artık sütuna uymuyor, site bunu yazmıyor; Kaydet onu temizler",
     "{var:1}: kept by the buyer, of {var:2}": "{var:1}: alıcıda kalan, {var:2} adetten",
     "{var:1}: left on MyISAM: {var:2}": "{var:1}: MyISAM'da bırakılanlar: {var:2}",
