@@ -90,7 +90,7 @@ function guest_page_language_test_others()
 		'custom_form.php' => $action, 'cart_action.php' => $action, 'add_to_cart.php' => $action,
 		'submit_order.php' => $action, 'get_express_order.php' => $action, 'email_a_friend.php' => $action, 'add_comment.php' => $action,
 		'cancel_order.php' => $action, 'retrieve_order.php' => $action, 'order_history_retrieve_order.php' => $action,
-		'reorder.php' => $action, 'address_suggest.php' => $action, 'comment_like.php' => $action, 'comment_own.php' => $action,
+		'reorder.php' => $action, 'address_suggest.php' => $action, 'comment_like.php' => $action, 'comment_own.php' => $action, 'record_like.php' => $action,
 		'course_action.php' => $action, 'passkey.php' => $action, 'sms_code.php' => $action, 'stock_notify.php' => $action,
 		'wishlist.php' => $action, 'get_set_password.php' => $action,
 		'volunteer_check_in.php' => $panel,

@@ -436,6 +436,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_ws_profile_past();        // 11.0.447
 	upgrade_2026_11_0_page_trouble_kinds();     // 11.0.448
 	upgrade_2026_11_0_booking_service_place();  // 11.0.449
+	upgrade_2026_11_0_record_likes();           // 11.0.450
 
 }
 
@@ -16214,5 +16215,23 @@ function upgrade_2026_11_0_booking_service_place() {
 	install_add_column('booking_services', 'place', "VARCHAR(255) NOT NULL DEFAULT ''");
 
 	install_note(lang('Bookings: a service can be given its own place in Settings, Bookings. Its bookings name it in the e-mails, on the booking page and in the calendar file; a service without one names the organization address, as before.'));
+
+}
+
+// 11.0.450 - A signed-in member's like of a record (includes/fn/
+// record_likes.php, record_like.php). record_likes holds one row a member and
+// record (forms.id); the primary key counts a record's likes, idx_user finds
+// an account's for its data export and its deletion. No data is moved.
+function upgrade_2026_11_0_record_likes() {
+
+	install_create_table('record_likes', "CREATE TABLE record_likes (
+		form_id           INT UNSIGNED NOT NULL,
+		user_id           INT UNSIGNED NOT NULL,
+		created_timestamp INT UNSIGNED NOT NULL DEFAULT 0,
+		PRIMARY KEY (form_id, user_id),
+		KEY idx_user (user_id, created_timestamp)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+	install_note('Records: the likes signed-in members give a record now have a table of their own. No page of the site changes.');
 
 }
