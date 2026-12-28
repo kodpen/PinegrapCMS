@@ -1197,6 +1197,7 @@ function ws_search_ai_records($asker, &$state, $type, $query, $args)
  */
 function ws_search_ai_records_seen($asker, $type, $ids, $limit, $on_range = array())
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_times.php');
     $tokens = array();
     $seen = array();
 
@@ -1225,7 +1226,7 @@ function ws_search_ai_records_seen($asker, $type, $ids, $limit, $on_range = arra
         }
 
         $item = array('tag' => '<#' . $type . ':' . (int) $token['id'] . '>', 'name' => (string) $ref['label'],
-            'about' => trim($ref['meta'] . (($ref['status'] !== '') ? ' · ' . $ref['status'] : ''), ' ·'));
+            'about' => trim(ws_ai_ref_about($ref) . (($ref['status'] !== '') ? ' · ' . $ref['status'] : ''), ' ·'));
 
         if ($type === 'task') {
             $task = $tasks[(int) $token['id']] ?? null;
@@ -1239,7 +1240,7 @@ function ws_search_ai_records_seen($asker, $type, $ids, $limit, $on_range = arra
         }
 
         if (isset($repeats[(int) $token['id']])) {
-            $item['repeats'] = $repeats[(int) $token['id']];
+            $item['repeats'] = ws_ai_days_asked() ? ws_ai_days_named($repeats[(int) $token['id']]) : $repeats[(int) $token['id']];
         }
 
         if (isset($on_range[(int) $token['id']])) {
@@ -1369,7 +1370,7 @@ function ws_search_ai_shop_records($asker, &$state, $type, $query, $args)
             }
 
             $item = array('tag' => '<#' . $type . ':' . (int) $row['id'] . '>', 'name' => (string) $ref['label'],
-                'about' => trim($ref['meta'] . (($ref['status'] !== '') ? ' · ' . $ref['status'] : ''), ' ·'));
+                'about' => trim(ws_ai_ref_about($ref) . (($ref['status'] !== '') ? ' · ' . $ref['status'] : ''), ' ·'));
             $item += ws_search_ai_shop_figures($type, $row);
 
             $found[] = $item;
