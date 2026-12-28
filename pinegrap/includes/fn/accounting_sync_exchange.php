@@ -100,15 +100,15 @@ function pg_accounting_sync_exchange_first_ids(array $order_ids)
 }
 
 /**
- * What the pieces of a return came to, by tax rate and gift card product, at
- * the first order's lines. Earlier returned pieces of a line are counted
+ * What the pieces of a return came to, by tax rate and account
+ * (pg_accounting_sync_part_key()), at the first order's lines. Earlier returned pieces of a line are counted
  * before them, so all of a line's pieces together make the line. Pure.
  *
  * @param array $order  pg_accounting_sync_xero_order() of the first order, with
  *                      step (pg_order_money_step())
  * @param array $pieces order line id => quantity
  * @param array $given  order line id => quantities returned earlier
- * @return array "rate id|gift card" => gross, tax
+ * @return array "rate id|role" => gross, tax
  */
 function pg_accounting_sync_exchange_goods(array $order, array $pieces, array $given = array())
 {
@@ -129,8 +129,7 @@ function pg_accounting_sync_exchange_goods(array $order, array $pieces, array $g
             $back[$name] = (int) $part[0]['amount'];
         }
 
-        $key = pg_accounting_sync_tax_local_id($line['tax_rate'] ?? 0) . '|'
-            . (in_array((int) ($line['product_id'] ?? 0), $order['gift_card_products'], true) ? '1' : '0');
+        $key = pg_accounting_sync_part_key($line, $order['gift_card_products']);
         $goods[$key] = array('gross' => ($goods[$key]['gross'] ?? 0) + $back['gross'], 'tax' => ($goods[$key]['tax'] ?? 0) + $back['tax']);
     }
 
@@ -146,7 +145,7 @@ function pg_accounting_sync_exchange_goods(array $order, array $pieces, array $g
  * @param array $left   pg_accounting_sync_exchange_goods(), lowered
  * @param int   $amount minor units
  * @param array $order  the order the goods are of
- * @return array list of tax_rate_id, gift_card, amount, tax
+ * @return array list of tax_rate_id, role, amount, tax
  */
 function pg_accounting_sync_exchange_take(array &$left, $amount, array $order)
 {
@@ -157,14 +156,13 @@ function pg_accounting_sync_exchange_take(array &$left, $amount, array $order)
     foreach (($from_goods > 0) ? pg_accounting_sync_share_out($from_goods, $grosses) : array() as $key => $share) {
         $tax = ($share === $grosses[$key]) ? $left[$key]['tax'] : (int) round($left[$key]['tax'] * $share / $grosses[$key]);
         $left[$key] = array('gross' => $grosses[$key] - $share, 'tax' => $left[$key]['tax'] - $tax);
-        list($rate_id, $gift_card) = explode('|', (string) $key);
-        $parts[$key] = array('tax_rate_id' => (int) $rate_id, 'gift_card' => ($gift_card === '1'), 'amount' => $share, 'tax' => $tax);
+        $parts[$key] = pg_accounting_sync_part($key, $share) + array('tax' => $tax);
     }
 
     $above = max(0, (int) $amount) - $from_goods;
 
     foreach (($above > 0) ? pg_accounting_sync_refund_parts($above, $order['lines'], $order['gift_card_products']) : array() as $part) {
-        $key = $part['tax_rate_id'] . '|' . ($part['gift_card'] ? '1' : '0');
+        $key = $part['tax_rate_id'] . '|' . $part['role'];
         $parts[$key] = $parts[$key] ?? array('amount' => 0, 'tax' => 0) + $part;
         $parts[$key]['amount'] += $part['amount'];
         $parts[$key]['tax'] += pg_accounting_sync_xero_tax_inside($part['amount'], $part['tax_rate_id']);
@@ -335,7 +333,7 @@ function pg_accounting_sync_refund_return_id(array $refund)
  *
  * @param array $refund order_refunds row
  * @param array $order  pg_accounting_sync_xero_order()
- * @return array list of tax_rate_id, gift_card, amount, tax
+ * @return array list of tax_rate_id, role, amount, tax
  */
 function pg_accounting_sync_refund_shares(array $refund, array $order)
 {
@@ -358,22 +356,21 @@ function pg_accounting_sync_refund_shares(array $refund, array $order)
  *
  * @param array $order  pg_accounting_sync_xero_order() of the exchange order
  * @param int   $amount
- * @return array list of tax_rate_id, gift_card, amount, tax
+ * @return array list of tax_rate_id, role, amount, tax
  */
 function pg_accounting_sync_exchange_sale_back(array $order, $amount)
 {
     $left = array();
 
     foreach ($order['lines'] as $line) {
-        $key = pg_accounting_sync_tax_local_id($line['tax_rate'] ?? 0) . '|'
-            . (in_array((int) ($line['product_id'] ?? 0), $order['gift_card_products'], true) ? '1' : '0');
+        $key = pg_accounting_sync_part_key($line, $order['gift_card_products']);
         $left[$key] = array('gross' => ($left[$key]['gross'] ?? 0) + pg_accounting_sync_line_gross($line),
             'tax' => ($left[$key]['tax'] ?? 0) + (int) ($line['tax_total'] ?? 0));
     }
 
     foreach ((array) db_items("SELECT * FROM order_refunds WHERE order_id = '" . (int) $order['order']['id'] . "' AND amount_cents > 0 ORDER BY id") as $refund) {
         foreach (pg_accounting_sync_refund_shares($refund, $order) as $part) {
-            $key = $part['tax_rate_id'] . '|' . ($part['gift_card'] ? '1' : '0');
+            $key = $part['tax_rate_id'] . '|' . $part['role'];
 
             if (isset($left[$key])) {
                 $left[$key] = array('gross' => max(0, $left[$key]['gross'] - $part['amount']), 'tax' => max(0, $left[$key]['tax'] - $part['tax']));
@@ -387,12 +384,13 @@ function pg_accounting_sync_exchange_sale_back(array $order, $amount)
 /**
  * The record an exchange order's row is, for one state of the order.
  *
+ * @param array  $target service, company
  * @param array  $sale  pg_accounting_sync_xero_order() of the exchange order
  * @param string $state 's' standing, 'c' cancelled
  * @return array|null order, amount, date, note, lines, gift_card_products;
  *                    null when the first order is gone
  */
-function pg_accounting_sync_exchange_document(array $sale, $state)
+function pg_accounting_sync_exchange_document(array $target, array $sale, $state)
 {
     $order = $sale['order'];
     $amount = pg_order_return_paid($order);
@@ -402,6 +400,8 @@ function pg_accounting_sync_exchange_document(array $sale, $state)
         return null;
     }
 
+    $first = pg_accounting_sync_order_as_booked($target, $first);
+    $sale = pg_accounting_sync_order_as_booked($target, $sale);
     $key = 'exchange:' . (int) $order['id'];
     $held = $amount;
 
@@ -435,7 +435,7 @@ function pg_accounting_sync_exchange_document(array $sale, $state)
 /**
  * The lines of some parts. Pure.
  *
- * @param array  $parts list of tax_rate_id, gift_card, amount, tax
+ * @param array  $parts list of tax_rate_id, role, amount, tax
  * @param array  $order the order they are of
  * @param string $text
  * @return array lines with amount (tax inside) and tax_total
@@ -451,8 +451,9 @@ function pg_accounting_sync_exchange_lines(array $parts, array $order, $text)
     foreach ($parts as $part) {
         $lines[] = array(
             // A gift card product's part goes back off the Gift cards account.
-            'product_id'  => $part['gift_card'] ? $card : 0,
-            'sale_line'   => $part['gift_card'] ? ($cards_sold[0] ?? null) : null,
+            'product_id'  => ($part['role'] === 'gift_card') ? $card : 0,
+            'on_behalf'   => ($part['role'] === 'on_behalf') ? 1 : 0,
+            'sale_line'   => ($part['role'] === 'gift_card') ? ($cards_sold[0] ?? null) : null,
             'description' => (string) $text,
             'quantity'    => 1,
             'amount'      => $part['amount'],
@@ -531,7 +532,7 @@ function pg_accounting_sync_exchange_send(array $context, array $row, $service)
         }
 
         $making = ($made !== '') ? $made : $state;
-        $document = pg_accounting_sync_exchange_document($sale, $making);
+        $document = pg_accounting_sync_exchange_document($context['target'], $sale, $making);
 
         if ($document === null) {
             return pg_accounting_sync_xero_refused(lang('The order is gone.'));

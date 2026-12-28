@@ -1366,6 +1366,7 @@
     "Lines in the file": "Dosyadaki satırlar",
     "Lines kept {var:1} year{suffix:1}": "Satırlar {var:1} yıl saklanır",
     "Lines left out, as they were written after reading words from outside the team: {var:1}": "Ekip dışından gelen sözler okunduktan sonra yazıldığı için dosyaya alınmayan satır: {var:1}",
+    "Lines marked \"Paid on the customer's behalf\" go to this current liability or current asset account, apart from the sales. Until one is chosen only documents with such a line wait.": "\"Müşteri adına ödenen\" olarak işaretli satırlar, satışlardan ayrı olarak bu kısa vadeli borç veya dönen varlık hesabına gider. Hesap seçilene kadar yalnızca böyle satırı olan belgeler bekler.",
     "Lines of Code": "Kod Satırı",
     "Lines of invoices": "Fatura satırları",
     "Lines of open carts": "Açık sepetlerin satırları",

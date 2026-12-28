@@ -44,13 +44,13 @@ function test_accounting_sync_hunt2_refund_parts()
 	);
 
 	pg_assert_same(array(
-		array('tax_rate_id' => 0, 'gift_card' => true, 'amount' => 5000),
-		array('tax_rate_id' => 20000, 'gift_card' => false, 'amount' => 12000),
+		array('tax_rate_id' => 0, 'role' => 'gift_card', 'amount' => 5000),
+		array('tax_rate_id' => 20000, 'role' => 'income', 'amount' => 12000),
 	), pg_accounting_sync_refund_parts(17000, $lines, array(7)), 'a whole refund: the card\'s part back off the Gift cards account, the goods\' off income');
 
 	$parts = pg_accounting_sync_refund_parts(1000, $lines, array(7));
 	pg_assert_same(1000, array_sum(array_column($parts, 'amount')), 'a part refund shared to the cent');
-	pg_assert_same(array(true, false), array_column($parts, 'gift_card'), 'shared by what each part of the sale came to');
+	pg_assert_same(array('gift_card', 'income'), array_column($parts, 'role'), 'shared by what each part of the sale came to');
 
 	// A gift card product and goods at the same rate are two parts.
 	$same = array(
@@ -58,11 +58,11 @@ function test_accounting_sync_hunt2_refund_parts()
 		array('product_id' => 3, 'line_total' => 5000, 'discount_amount' => 0, 'tax_total' => 0, 'tax_rate' => 0),
 	);
 	pg_assert_same(array(
-		array('tax_rate_id' => 0, 'gift_card' => true, 'amount' => 2500),
-		array('tax_rate_id' => 0, 'gift_card' => false, 'amount' => 2500),
+		array('tax_rate_id' => 0, 'role' => 'gift_card', 'amount' => 2500),
+		array('tax_rate_id' => 0, 'role' => 'income', 'amount' => 2500),
 	), pg_accounting_sync_refund_parts(5000, $same, array(7)), 'same rate, two accounts');
 
-	pg_assert_same(array(array('tax_rate_id' => 20000, 'gift_card' => false, 'amount' => 600)),
+	pg_assert_same(array(array('tax_rate_id' => 20000, 'role' => 'income', 'amount' => 600)),
 		pg_accounting_sync_refund_parts(600, array($lines[1]), array()), 'no gift card product: as before, one part a rate');
 	pg_assert_same(array(), pg_accounting_sync_refund_parts(0, $lines, array(7)), 'nothing refunded: no part');
 
