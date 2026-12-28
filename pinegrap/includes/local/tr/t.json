@@ -2944,6 +2944,7 @@
     "The application is missing these permissions: {var:1}": "Uygulamada şu izinler eksik: {var:1}",
     "The application it reads and writes through, with that application's permissions.": "Okuyup yazdığı uygulama, o uygulamanın izinleriyle.",
     "The application it writes through is not active.": "Yazarken kullandığı uygulama etkin değil.",
+    "The application keeps this outside the duty too: every assistant that works with it, and whoever holds its key, can then read these.": "Uygulama bu izni görevin dışında da taşır: onunla çalışan her asistan ve anahtarını elinde tutan herkes bunları okuyabilir.",
     "The application key \"{name}\" was created on {date}.": "\"{name}\" uygulama anahtarı {date} tarihinde oluşturuldu.",
     "The application lacks {var:1}, which an event subscription needs. Give it that permission first.": "Uygulamada olay aboneliğinin gerektirdiği {var:1} izni yok. Önce bu izni verin.",
     "The application lacks {var:1}, which reads the data of {var:2}. Give it that permission first.": "Uygulamada {var:2} verisini okuyan {var:1} izni yok. Önce bu izni verin.",

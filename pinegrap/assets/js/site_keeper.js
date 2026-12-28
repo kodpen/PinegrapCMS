@@ -373,6 +373,8 @@
 
     var plan = root.querySelector('[data-ws-keeper-allow]');
 
+    gives();
+
     if (plan) {
         permission();
         return;
@@ -576,6 +578,8 @@
             }
         });
 
+        // Another assistant may have been chosen on the step before.
+        full();
         held();
 
         var title = root.querySelector('[data-ws-keeper-step="' + step + '"] h2');
@@ -592,9 +596,7 @@
         root.querySelector('[data-ws-keeper-own]').disabled = (ready.length >= Number(list.getAttribute('data-max')));
 
         // What a duty may not read is said once it is picked.
-        root.querySelectorAll('[data-ws-keeper-lacks]').forEach(function (one) {
-            one.hidden = ready.indexOf(one.getAttribute('data-ws-keeper-lacks')) === -1;
-        });
+        lacks(ready, chosen());
 
         marked();
     }
@@ -791,6 +793,56 @@
         var radio = root.querySelector('[name="ws_keeper_assistant"]:checked');
 
         return radio ? radio.value : '';
+    }
+
+    // The lines of what these duties cannot read with this assistant.
+    function lacks(ready, assistant) {
+        root.querySelectorAll('[data-ws-keeper-lacks]').forEach(function (one) {
+            one.hidden = (ready.indexOf(one.getAttribute('data-ws-keeper-lacks')) === -1)
+                || (one.getAttribute('data-assistants').split(' ').indexOf(assistant) === -1);
+        });
+    }
+
+    // "Give the permission" of such a line, after a yes; the lines come back
+    // as they are then.
+    function gives() {
+        root.addEventListener('click', function (event) {
+            var button = event.target.closest('[data-ws-keeper-give]');
+
+            if (!button) {
+                return;
+            }
+
+            window.pgConfirm({ title: button.getAttribute('data-title'), message: button.getAttribute('data-message'), confirmText: button.textContent.trim(), variant: 'primary', afterClose: true }).then(function (yes) {
+                if (!yes) {
+                    return;
+                }
+
+                var place = button.closest('[data-ws-keeper-lacks-of]');
+                var failed = function (message) {
+                    button.disabled = false;
+                    speak(button.closest('[data-ws-keeper-lacks]').querySelector('[data-ws-keeper-give-says]'), message || button.getAttribute('data-failed'), 'theme-danger');
+                };
+
+                button.disabled = true;
+                window.pgTokenFetch({ action: 'assistant_permission_give', duty: button.getAttribute('data-ws-keeper-give'), assistant: button.getAttribute('data-assistant'), app: button.getAttribute('data-app') }).then(function (answer) {
+                    if (!answer || (answer.status !== 'success')) {
+                        failed(answer && answer.message);
+                        return;
+                    }
+
+                    place.innerHTML = answer.data.html;
+
+                    if (place.hasAttribute('data-assistant')) {
+                        lacks(place.getAttribute('data-ws-keeper-lacks-of').split(' '), place.getAttribute('data-assistant'));
+                    } else {
+                        full();
+                    }
+                }, function () {
+                    failed('');
+                });
+            });
+        });
     }
 
     // The ready duties the chosen assistant cannot do are named, not offered;
