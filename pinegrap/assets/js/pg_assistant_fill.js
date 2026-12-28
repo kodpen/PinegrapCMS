@@ -738,13 +738,15 @@
         if ((el.maxLength > 0) && (value.length > el.maxLength)) {
             return "long";
         }
-        if (value === "") {
-            return "";
-        }
 
         var copy = el.cloneNode(false);
 
         copy.value = value;
+        if (value === "") {
+            // A colour or a slider is never empty: the browser puts black or
+            // the middle there.
+            return (copy.value === "") ? "" : "value";
+        }
         if ((copy.value !== value) && !((el.type === "number") && (copy.value !== "") && (parseFloat(copy.value) === parseFloat(value))) && (copy.value !== value.toLowerCase())) {
             return "value";
         }

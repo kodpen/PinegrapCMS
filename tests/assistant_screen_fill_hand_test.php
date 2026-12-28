@@ -334,3 +334,20 @@ function test_assistant_screen_fill_hand_held_by_two()
 	pg_assert_same('  ', $got['later'], 'let go by the press already');
 	pg_assert_same('sent sent opened', $got['last']);
 }
+
+// A colour and a slider cannot be empty: cleared they keep what they hold and
+// are named as not filled; a field that can be empty is cleared.
+function test_assistant_screen_fill_hand_cleared()
+{
+	$got = assistant_screen_fill_hand_test_node('
+		const list = [P.field("shade", "#ff0000", {type: "color"}), P.field("level", "10", {type: "range"}), P.field("count", "4", {type: "number"}), P.field("note", "old"), P.field("other", "#ff0000", {type: "color"})];
+		const card = await P.done(P.fill(P.look(), [["shade", ""], ["level", ""], ["count", ""], ["note", ""], ["other", "#00ff00"]]));
+		return {card: card, now: list.map((one) => one.value)};');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array('#ff0000', '10', '', '', '#00ff00'), $got['now']);
+	pg_assert_true(strpos($got['card'], 'LEFT 2shade: valuelevel: value') !== false, $got['card']);
+}

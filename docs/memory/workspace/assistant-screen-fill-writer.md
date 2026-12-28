@@ -10,7 +10,7 @@ module: assistant_panel
 
 ## How is a value written?
 - Through the field's own setter and its events: `pgChips`, `pgCombobox`, `pgDatePicker`, `pgDateTimeField`, `pgPicker.set()` (a record its server answer lets be chosen, by id or exact name), the editor's `setData()`; a check box or radio by `click()`, as its script may listen to that alone; the rest by value with `input` and `change`.
-- A plain field is asked first on a copy (`takes()`: pattern, range, step, length). Money takes `1234.56` or the box's own way; `1.234` on a box of two decimals is refused, not guessed. A box with a number mask (`integer`, `decimal`) is read the same way and asked for the same number afterwards, as the mask makes 125 of 12,5.
+- A plain field is asked first on a copy (`takes()`: pattern, range, step, length). So is an empty value: a colour and a slider cannot be empty (a browser puts black or the middle), so clearing one is refused and named on the card. Money takes `1234.56` or the box's own way; `1.234` on a box of two decimals is refused, not guessed. A box with a number mask (`integer`, `decimal`) is read the same way and asked for the same number afterwards, as the mask makes 125 of 12,5.
 - Site Settings puts back what nobody typed: each write is told to `pgSettingsAdopt()` before its events.
 - `still()` holds back what a field's script would start (a form sent, `window.open`, leaving by script where the browser has the Navigation API) until the person's first press or key. Two may hold at once (`pg_record_follow.js` too): the last one frees the page.
 

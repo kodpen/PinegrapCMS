@@ -85,7 +85,11 @@ class Node {
 		(children || []).forEach((child) => this.appendChild(child));
 	}
 	get value() { return this.options ? ((this.options[this.selectedIndex] || {}).value || "") : this.kept; }
-	set value(text) { this.kept = this.mask ? this.mask(String(text)) : String(text); }
+	set value(text) {
+		const said = this.mask ? this.mask(String(text)) : String(text);
+		// A colour and a slider are never empty: a browser puts its own value.
+		this.kept = ((this.type === "color") && !/^#[0-9a-f]{6}$/i.test(said)) ? "#000000" : (((this.type === "range") && (said.trim() === "" || isNaN(said))) ? "50" : said);
+	}
 	get selectedIndex() { return this.options.findIndex((option) => option.selected); }
 	set selectedIndex(at) { this.options.forEach((option, index) => { option.selected = index === at; }); }
 	get parentElement() { return this.parentNode; }
