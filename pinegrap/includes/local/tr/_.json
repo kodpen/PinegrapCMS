@@ -1995,6 +1995,7 @@
     "{var:1} is not a command.": "{var:1} bir komut değil.",
     "{var:1} is not a date and time. Send ISO 8601 with an offset or Z, or a unix time.": "{var:1} bir tarih ve saat değil. Farkı ya da Z ile ISO 8601 veya unix zamanı gönderin.",
     "{var:1} is not a date: {var:2}": "{var:1} bir tarih değil: {var:2}",
+    "{var:1} is not a field of a variant: it takes {var:2}. What it does not take is given to the whole set, or to the product once it is made.": "{var:1} bir varyantın alanı değil: varyant şunları alır: {var:2}. Almadığı bilgi setin tamamına ya da oluşturulduktan sonra ürüne verilir.",
     "{var:1} is not a field of this condition type.": "{var:1} bu koşul türünün bir alanı değil.",
     "{var:1} is not a field of this result type.": "{var:1} bu sonuç türünün bir alanı değil.",
     "{var:1} is not a field of upsell.": "{var:1}, upsell alanlarından biri değil.",

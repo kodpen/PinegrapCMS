@@ -2216,6 +2216,15 @@ function ws_change_variant_rows($value, $limit, $label = 'variants')
             return lang(array('string' => '{var:1} is a list of variant objects.', 'vars' => $label));
         }
 
+        // Named, not dropped: the variant would be made without it.
+        $taken = array('name', 'short_description', 'gtin', 'barcode', 'attributes', 'price', 'quantity', 'compare_at_price', 'images');
+
+        foreach (array_diff_key($entry, array_flip($taken)) as $name => $unknown) {
+            if (($unknown !== null) && ($unknown !== '')) {
+                return lang(array('string' => '{var:1} is not a field of a variant: it takes {var:2}. What it does not take is given to the whole set, or to the product once it is made.', 'vars' => array($where . '.' . $name, implode(', ', $taken))));
+            }
+        }
+
         $row = array();
 
         foreach (array('name' => (int) $limit[1], 'short_description' => (int) $limit[1], 'gtin' => 50, 'barcode' => 100) as $name => $longest) {
