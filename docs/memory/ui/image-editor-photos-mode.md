@@ -15,6 +15,7 @@ module: image_editor
 - The photos shown stay until an answer replaces them, so a refused search takes none away; they answer the earlier word, so no next page is offered under them.
 - A refused first page is asked again when the mode is shown again, e.g. from Frame back to Photos: the kept answer if there is one, else one call. Before #16527 the stale busy line stayed and nothing was asked.
 - A refused next page keeps the photos shown, puts the state under them and keeps More photos, which asks that page again. Before #16527 More photos was hidden and the page could not be retried.
+- Words typed and not asked yet stand in the state (`typed`, `timer`), so a photo that lands meanwhile loses none. Escape empties a filled field; every other key reaches the editor (Ctrl+S saves).
 - A tile press places the photo (`placeOpenverse()`), selects the layer and stays in Photos; the tile is busy (`aria-busy`) while the full size loads.
 
 ## Where is the code and the test?

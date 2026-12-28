@@ -197,3 +197,37 @@ JS
 
 	pg_assert_same(array(false, array(false, true), array(true, true), array(true, false), array(false, false)), $r);
 }
+
+// The free photos' search: words typed while a photo lands (which draws the
+// panel again) stay in the field and are searched once; Escape clears a
+// filled field and reaches the editor from an empty one, as Ctrl+S does.
+function test_image_editor_side_panel_photo_search()
+{
+	$r = image_editor_side_panel_run(array('', '_layers', '_artboard', '_openverse'), <<<'JS'
+var e = editor(), out = {}, timers = {}, n = 0, asked = [];
+global.setTimeout = function (fn) { timers[++n] = fn; return n; };
+global.clearTimeout = function (id) { delete timers[id]; };
+var tick = function () { Object.keys(timers).forEach(function (id) { var fn = timers[id]; delete timers[id]; fn(); }); };
+Editor.inits.forEach(function (fn) { fn.call(e); });
+e.wordRow = function () { return document.createElement('div'); };
+e.importApi = function () { return false; };
+e.loadOpenverse = function () { asked.push(e.openverse.search || e.openverse.topic); };
+var draw = function () { Editor.panels.photos.call(e, document.createElement('div')); return e.openverse.find; };
+var f = draw();
+asked = [];
+f.value = 'moun'; f.fire('input');
+f = draw(); out.kept = f.value;
+f.value += 'tain'; f.fire('input');
+tick(); out.asked = asked.slice(); out.shown = draw().value;
+f = e.openverse.find; out.escape = !!f.fire('keydown', { key: 'Escape' }).stopped; out.save = !!f.fire('keydown', { key: 's', ctrlKey: true }).stopped;
+f.value = ''; out.empty = !!f.fire('keydown', { key: 'Escape' }).stopped;
+console.log(JSON.stringify(out));
+JS
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same(array('kept' => 'moun', 'asked' => array('mountain'), 'shown' => 'mountain', 'escape' => true, 'save' => false, 'empty' => false), $r);
+}
