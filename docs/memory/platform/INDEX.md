@@ -688,6 +688,7 @@
 - short-link-redirects.md: Redirects are short link options (2026.11.0, 11.0.12): answer 0/301/302, * patterns tried only at 404, loop checks on every entry point; names in short-link-names.md. [decision: decisions-made-product-299.md]
 - sign-in-cookie-per-install.md: An install in a subfolder keeps a sign-in of its own: the name and path of its sign-in cookie, the one reader and writer, and how a sign-in from before the update is taken over
 - signature-drawings-left.md: Site Settings, Maintenance scan, Tools offers the signature drawings no record points at: which files it looks at, what counts as pointing, how they go to the bin, who may [decision: here]
+- signed-update-hunt.md: Bug hunt of an honest site taking a release with two signatures (#22707), panel and Download Assistant: what was run on a made-up release, the faults fixed, what is left
 - site-copy-warning.md: A backup restored at another address - the warning on the installer's result and in General settings that lists what the copy still sends, and the remote backup copy that waits there.
 - site-icon-hunt.md: Bug hunt of the site icon and the installed panel's icon (2026-12-08): favicon, apple-touch-icon, site.webmanifest, manifest.php, manifest_icon.php; what it fixed, what read clean, what was left
 - site-icon.md: The site icon (favicon sizes, apple-touch-icon, site.webmanifest): setting in config_text, sizes drawn by the image engine, router addresses, head links.

@@ -2177,7 +2177,7 @@
     "The Open Membership paid each month and renewed for you, so your desk is waiting every month; pause or cancel it from your account.": "La Membresía abierta se paga cada mes y se renueva por usted, así que su puesto le espera todos los meses; páusela o cancélela desde su cuenta.",
     "The OpenAI feed needs the seller name on every product; enter it below.": "El feed de OpenAI necesita el nombre del vendedor en cada producto; introdúzcalo abajo.",
     "The OpenSSL extension is not available, so the downloaded certificates cannot be checked.": "La extensión OpenSSL no está disponible, por lo que no se pueden comprobar los certificados descargados.",
-    "The OpenSSL of this server cannot verify the signature of the update (it lacks the P-384 curve), so nothing was installed.": "El OpenSSL de este servidor no puede verificar la firma de la actualización (le falta la curva P-384), por lo que no se instaló nada.",
+    "The OpenSSL of this server cannot verify the signature of the update (it lacks the P-384 curve), so nothing was installed. Ask your hosting provider to update OpenSSL, then run the update again.": "El OpenSSL de este servidor no puede verificar la firma de la actualización (le falta la curva P-384), por lo que no se instaló nada. Pida a su proveedor de alojamiento que actualice OpenSSL y vuelva a ejecutar la actualización.",
     "The Orangery": "El invernadero",
     "The Orbit O3 chip edits 4K video and plays the newest games without getting warm in the hand.": "El chip Orbit O3 edita video 4K y ejecuta los juegos más nuevos sin calentarse en la mano.",
     "The Orbit One phone from the front and the back": "El teléfono Orbit One por delante y por detrás",

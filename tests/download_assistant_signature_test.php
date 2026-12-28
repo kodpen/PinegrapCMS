@@ -354,3 +354,58 @@ function test_download_assistant_signature_digest_follows_the_curve()
 	pg_assert_same(0, da_signature_verify($manifest, $sign(OPENSSL_ALGO_SHA256), $public), 'P-384 with SHA-256 does not');
 	pg_assert_same('unverifiable', da_signature_verify($manifest, $sign(OPENSSL_ALGO_SHA384), $public, array('prime256v1')), 'an OpenSSL without P-384');
 }
+
+// The site's opcode cache still holds the replaced files: it is cleared once
+// the package is unpacked and before anything opens the upgrade screen, or
+// the previous version's upgrade screen runs over the new files.
+function test_download_assistant_clears_the_opcode_cache()
+{
+	download_assistant_signature_test_load();
+
+	$answer = da_clear_opcache(array('/nowhere/file.php'));
+
+	pg_assert_same(array('running', 'cleared'), array_keys($answer));
+	pg_assert_same(pg_update_clear_opcache(array('/nowhere/file.php')), $answer, 'the panel\'s twin answers the same');
+
+	$file = dirname(PG_FUNCTIONS_DIR) . '/download_assistant.php';
+	$answers = array();
+
+	foreach (array(0, 1) as $on) {
+		$answers[] = exec(escapeshellarg(PHP_BINARY) . ' -d opcache.enable=1 -d opcache.enable_cli=' . $on . ' -r '
+			. escapeshellarg('define("DA_FUNCTIONS_ONLY", true); include $argv[1]; echo json_encode(array(extension_loaded("Zend OPcache"), da_clear_opcache(array())));') . ' ' . escapeshellarg($file));
+	}
+
+	if (strpos((string) $answers[1], '[true,') === 0) {
+		pg_assert_contains('"cleared":false}', $answers[0], 'the cache is off');
+		pg_assert_contains('{"running":true,"cleared":true}', $answers[1], 'the cache runs');
+	}
+
+	$source = (string) file_get_contents($file);
+	$extract = strpos($source, '$extracted = $zip->extractTo($root);');
+	$clear = strpos($source, '    da_clear_opcache(array_map(');
+	$upgrade = strpos($source, "/install/index.php?automated_upgrade=true');");
+
+	pg_assert_true($extract !== false && $clear !== false && $extract < $clear && $clear < $upgrade, 'after the unpacking, before the upgrade screen');
+}
+
+// Without cURL an answer cut short is no answer: read as whole, it would be
+// told as a signature that does not verify.
+function test_download_assistant_stream_answer_cut_short()
+{
+	download_assistant_signature_test_load();
+
+	$meta = function (array $headers, $timed_out = false) {
+		return array('timed_out' => $timed_out, 'wrapper_data' => array_merge(array('HTTP/1.1 200 OK'), $headers));
+	};
+
+	pg_assert_true(da_stream_whole($meta(array('Content-Length: 5')), 5));
+	pg_assert_true(da_stream_whole($meta(array('content-length:5')), 5), 'a header in small letters');
+	pg_assert_false(da_stream_whole($meta(array('Content-Length: 5')), 4), 'the line dropped');
+	pg_assert_false(da_stream_whole($meta(array('Content-Length: 5'), true), 5), 'timed out');
+	pg_assert_true(da_stream_whole($meta(array()), 5), 'no length told');
+	pg_assert_true(da_stream_whole(array(), 5), 'nothing told');
+
+	$source = (string) file_get_contents(dirname(PG_FUNCTIONS_DIR) . '/download_assistant.php');
+
+	pg_assert_same(3, substr_count($source, 'da_stream_whole('), 'the small files and the package both ask');
+}

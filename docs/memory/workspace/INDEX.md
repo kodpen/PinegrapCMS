@@ -234,11 +234,13 @@
 - assistant-claude-request-reads.md: Claude's general reads and writes over the API name the request they are made for (request=<id>), public channels alone without it; who is not touched, what a record kept back answers (#21837) [decision: here]
 - assistant-claude-wider-place.md: A write of Claude's into a place more people read than the one it was asked in: the parameter wider, what counts as wider, never outside the team, the line left behind [decision: here]
 - assistant-contact-values.md: Which contact values (e-mail, telephone, address, tax number, bank account) an assistant is told where others or a guest read its answer: proposals, briefs, every reading tool; the one list [decision: here]
+- assistant-content-cards-hunt.md: Bug hunt of the content changes an assistant proposes on a card (pages, menus, short links, folders, groups, glossary, campaigns): fixed, read clean, left
 - assistant-context-figure.md: The Context figure of a talk: what the next step sends against the assistant's window, the conversation's own limit beside it, why it is an estimate, what the ring names, what it costs
 - assistant-conversation-continued.md: A past conversation with an assistant goes on, with the same assistant or another: what Continue writes, what is told and read of the parts before, what stays closed, what counts as read
 - assistant-conversation-deleted-requests.md: Which proposals and tool-call inputs a deleted conversation takes with it, and why a lot with no request looks nothing up by the request's number: 0 is a real request_id
 - assistant-conversation-deleted.md: A person deletes a conversation with an assistant for good (Delete, /delete, Delete all conversations): what goes, what stays, which tables name a line, and why in that order. [decision: here]
 - assistant-conversations-readers.md: The readers of a person's conversations with their assistants over all their talks: the list and its pages, the parts as spans, the name, the one of now, whose it is
+- assistant-day-boards-tables-hunt.md: Bug hunt (2026-12-28, #22659) of what an assistant proposes about a person's day and a team's boards and tables: seven faults fixed, what read clean, what was left
 - assistant-design-3d-drawings.md: 3D drawings on the canvases of a talk and a channel: draw_canvas with drawing, edit_canvas with drawing3d, on and redraw, what a person set by hand, limits, pixels as files
 - assistant-design-card-newest.md: Why a design's card in an assistant's talk shows the version a later sentence, an undo or a save made, wherever the card stands; the requests it takes
 - assistant-design-card.md: A design the assistant draws in a talk (AC9): the canvas tools in a talk, its hidden line, the design's card, Download of a design, a video and a document [decision: here]
@@ -254,6 +256,7 @@
 - assistant-give-up-explanation.md: An assistant's explanation of why it gave a request up (fail) reaches the person whole; only the column ws_ai_requests.error is cut, at a word's end (#21929)
 - assistant-hundredfold-refused.md: A flow's condition a hundred times the sum the person named ("40000" for "400 TL"), or a sum sent converted already, is refused; how a refusal names the unit of each setting
 - assistant-hundredth-refused.md: A proposed amount that is a hundredth of the sum the person wrote (400 for "400 TL", 31 for "fiyatı 31 yap") is refused: what counts as a sum, what passes, one currency, a job
+- assistant-hundredth-said.md: The line "You wrote 400 TL; this sets ₺4.00" on a proposed change's card where the check for a hundredth cannot tell which sum is meant, and the same told to the model
 - assistant-hundredth-words.md: Which words and dates beside a sum count as a figure in the check for a hundredth ("on" as ten or as the English preposition, "bir güncelleme", "at 9", "5 January"), and what each lets pass
 - assistant-invoice-read-order-waits.md: An assistant reading a sales invoice, or told a talk that named one, learns that its order waits for the payment (order_waiting), so no till is asked for (#22300, #22406, #22498)
 - assistant-job-goes-on.md: A job that goes on by itself after "Apply all" or "For this job" under a leave: when, what stops it and the sentence it says, why two tabs start one round, "Go on" without a leave
@@ -365,6 +368,7 @@
 - assistant-studio-own-plans.md: "Read my plans" in the Page Design Studio's Assistant tab: where its switch and its sign stand, when read_my_plans is given there, who sees a proposal that may hold a plan's words
 - assistant-studio-records.md: Records read and proposed from the Page Design Studio's Assistant tab: the tools load_tools brings there, what each list costs, where a record's card stands, which button does what
 - assistant-subscription-moves.md: The change kind subscription: an assistant proposes a skip, its take back, pause, resume or cancel of a customer's subscription; the day it names, its scopes, always asked, the history's name
+- assistant-table-row-cells.md: The cells of a table row an assistant proposes (table_row): how a column and a value are written, what the card and the decision show, what the press writes, why a refusal is worded as it is
 - assistant-talk-ask-hunt.md: Bug hunt of asking in an assistant talk: the fault fixed (Pinegrap AI answered a talk's later question first), what is sound, the Studio tab's bell question answered [decision: here]
 - assistant-talk-ask.md: ws_messages.asked_place holds either the place a talk was asked from or the word unattended. Asking in a talk with an assistant: no name needed, refusals, the answer, the queue of a talk [decision: here]
 - assistant-talk-canvas-checks.md: What change_canvas and canvas-steps refuse: a step's fields and values, a layer by id or name, a step that changes nothing, a font, an alignment or a fill the canvas passes over
