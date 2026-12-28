@@ -6833,11 +6833,18 @@ function _pg_node_title_attrs($props)
 //   • $sizing                — the Display & Sizing props
 //                              (_build_node_sizing_attrs()'s style).
 //   • _attrs.style           — user-typed style="..." in the Attrs panel.
-// Returns ' style="..."' (leading space, ready to splice) or '' when nothing.
+// _compose_inline_css() returns the bare value; _compose_inline_style()
+// ' style="..."' (leading space, ready to splice) or '' when nothing.
 // The parts are not escaped by the caller: the attribute is escaped here,
 // once. The editor's HTML writes the same through _sdNodeStyle() in
 // assets/js/style_designer.js; the canvas applies the parts in this order.
 function _compose_inline_style($props, $extra = '', $sizing = '')
+{
+    $css = _compose_inline_css($props, $extra, $sizing);
+    return ($css === '') ? '' : ' style="' . h($css) . '"';
+}
+
+function _compose_inline_css($props, $extra = '', $sizing = '')
 {
     $parts = array();
     if (!empty($props['fontFamily'])) {
@@ -6858,8 +6865,7 @@ function _compose_inline_style($props, $extra = '', $sizing = '')
     }
     $u = _user_attr_value($props, 'style');
     if ($u !== '') $parts[] = trim($u, '; ');
-    if (!$parts) return '';
-    return ' style="' . h(implode(';', $parts)) . '"';
+    return implode(';', $parts);
 }
 
 function _render_component_html($props, $pad, $kids = '')
@@ -7938,6 +7944,7 @@ function _render_content_html($props, $pad, $kids = '')
             $msg_cls   = !empty($props['cssClass']) ? (string)$props['cssClass'] : '';
             // Alert look and dismiss button (pg_messages_settings()).
             $msg_set   = pg_messages_settings($props);
+            $msg_set['style'] = _compose_inline_css($props, '', $sz_style);
             $msg_parts = array();
             $msg_consume_targets = array();  // [[lf_name, lf_idx], …]
 

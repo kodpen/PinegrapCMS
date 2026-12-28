@@ -175,3 +175,28 @@ JS
 		pg_assert_same(0, preg_match('/my-look|color:red|mine/', $html), $type . ' prints none of its look');
 	}
 }
+
+// The style of a Messages element reaches the visitor's box, after the look's.
+function test_designer_widget_part_messages_box_takes_its_style()
+{
+	$plain = pg_messages_alert_html('error', '<p>a</p>', array('look' => '', 'dismiss' => true));
+	pg_assert_false(strpos($plain, 'style='), 'no style, no attribute');
+	pg_assert_same($plain, pg_messages_alert_html('error', '<p>a</p>', array('look' => '', 'dismiss' => true, 'style' => '')), 'an empty style changes nothing');
+	pg_assert_contains(' style="color:red;font-family:&quot;A&quot;"', pg_messages_alert_html('error', '', array('style' => 'color:red;font-family:"A"')), 'escaped once');
+	$solid = pg_messages_alert_html('notice', '', array('look' => 'solid', 'dismiss' => true, 'style' => 'color:red'));
+	pg_assert_same(1, substr_count($solid, 'style='), 'one style attribute');
+	pg_assert_contains('--bs-link-hover-color-rgb:255,255,255;color:red"', $solid, 'the element\'s own after the look\'s');
+
+	$kept = isset($_SESSION) ? $_SESSION : null;
+	$_SESSION = array('software' => array('liveforms' => array('hunt' => array(0 => array('notices' => array('Saved'))))));
+	$html = _render_tree_node(array('type' => 'content', 'props' => array(
+		'contentType' => 'messages', 'formName' => 'hunt', 'inlineStyle' => 'color: red;', 'width' => '50%',
+		'_attrs' => array(array('name' => 'style', 'value' => 'letter-spacing:2px')),
+	), 'children' => array()), 0);
+	if ($kept === null) {
+		unset($_SESSION);
+	} else {
+		$_SESSION = $kept;
+	}
+	pg_assert_contains(' style="color: red;width:50%;letter-spacing:2px" role="alert"', $html, 'the page writes the element\'s style on the box');
+}
