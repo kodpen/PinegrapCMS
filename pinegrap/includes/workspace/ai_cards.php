@@ -277,9 +277,9 @@ function ws_ai_card_change_whole($change, $asker = null)
         $rows[] = ws_change_card_row_told($type, $field, ws_ai_money_card_value($value, $type, (string) $field));
     }
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_money_left.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_told.php');
 
-    return ws_ai_card_view('c' . $id, 'change', $title, (string) ($change['status'] ?? '') . ws_order_money_state_told($change), (string) ($change['reason'] ?? ''), $rows);
+    return ws_ai_card_view('c' . $id, 'change', $title, ws_talk_card_state($change), (string) ($change['reason'] ?? ''), $rows);
 }
 
 /**
@@ -468,7 +468,7 @@ function ws_ai_card_read($asker, $channel, $handle, $others = false)
     $floor = ws_channel_floor((int) $channel['id']);
 
     if ($parsed['letter'] === 'c') {
-        $change = db_item("SELECT id, channel_id, message_id, requested_by, record_type, action, record_id, fields, reason, snapshot, status FROM ws_ai_changes WHERE id = '" . (int) $parsed['id'] . "'");
+        $change = db_item("SELECT id, channel_id, message_id, requested_by, record_type, action, record_id, fields, reason, snapshot, status, error, chain_position FROM ws_ai_changes WHERE id = '" . (int) $parsed['id'] . "'");
 
         if (!is_array($change) || !ws_ai_card_in_talk($change, $channel, $floor)) {
             return null;
@@ -478,7 +478,7 @@ function ws_ai_card_read($asker, $channel, $handle, $others = false)
         if (!is_array($asker) || !ws_change_values_read($asker, $change)) {
             // A flow draft holds the number of its flow in its snapshot.
             $about = ((string) $change['record_type'] === 'flow') ? ws_flow_draft_about(json_decode((string) $change['snapshot'], true)) : (int) $change['record_id'];
-            $change = array('fields' => '', 'reason' => '', 'snapshot' => '', 'record_id' => $about) + $change;
+            $change = array('fields' => '', 'reason' => '', 'error' => '', 'snapshot' => '', 'record_id' => $about) + $change;
         }
 
         return ws_ai_card_change_whole(ws_ai_card_told($change, $others), $asker);

@@ -450,3 +450,25 @@ function test_workspace_ai_money_told_by_the_tools_not_the_api()
 	pg_assert_contains("'_shown'] = ws_money_out(", pg_test_function_source('ws_ai_record_present'));
 	pg_assert_false(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api_claude.php'), 'ws_ai_money'), 'the API answers as before');
 }
+
+// A later turn knows why a step did not run, and that others of the same job wait.
+function test_workspace_ai_money_a_step_that_failed_says_why_later()
+{
+	$step = function ($position, $status, $error) {
+		return array('id' => 4, 'record_type' => 'contact', 'action' => 'update', 'record_id' => 1, 'fields' => '', 'status' => $status, 'error' => $error, 'chain_position' => $position);
+	};
+
+	foreach (array('ws_talk_card', 'ws_ai_card_change_whole') as $told) {
+		pg_assert_same('applied, step 1 of one job', $told($step(1, 'applied', ''))['state'], $told);
+		pg_assert_same('stale, step 2 of one job, not done because: The record changed.', $told($step(2, 'stale', 'The record changed.'))['state'], $told);
+		pg_assert_same('pending, step 3 of one job', $told($step(3, 'pending', ''))['state'], $told);
+		pg_assert_same('failed, not done because: No stock.', $told($step(0, 'failed', 'No stock.'))['state'], 'a single card');
+		pg_assert_same('pending', $told($step(0, 'pending', ''))['state'], 'a card like any other');
+	}
+
+	foreach (array('assistant_talk_told.php', 'ai_cards.php') as $file) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file);
+		pg_assert_contains('status, error, chain_position FROM ws_ai_changes', $source, $file);
+		pg_assert_contains("'error' => ''", $source, 'no reason to one who may not open the record');
+	}
+}

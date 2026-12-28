@@ -201,10 +201,33 @@ function ws_talk_cut($text, $max, $flat = false)
 }
 
 /**
+ * How a card stands, as a later turn tells it: its state, which step of one
+ * job it is and, for one that did not run, the reason the card shows, so the
+ * assistant says why and what is still open instead of guessing. Pure but for
+ * the order's money.
+ *
+ * @param array $change status, error, chain_position, and what
+ *                      ws_order_money_state_told() reads
+ * @return string
+ */
+function ws_talk_card_state($change)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_money_left.php');
+
+    $status = (string) ($change['status'] ?? '');
+    $step = (int) ($change['chain_position'] ?? 0);
+    $error = in_array($status, array('failed', 'stale', 'dismissed'), true) ? trim((string) ($change['error'] ?? '')) : '';
+
+    return $status . ws_order_money_state_told($change)
+        . (($step > 0) ? ', step ' . $step . ' of one job' : '')
+        . (($error !== '') ? ', not done because: ' . $error : '');
+}
+
+/**
  * A card (a ws_ai_changes row) as a turn tells it: a title, its state and
  * its rows ("field: value"). Pure.
  *
- * @param array $change id, record_type, action, record_id, fields, status
+ * @param array $change id, record_type, action, record_id, fields, status, error, chain_position
  * @return array title, state, rows, handle ('' without an id)
  */
 function ws_talk_card($change)
@@ -237,11 +260,9 @@ function ws_talk_card($change)
         $rows[] = ws_change_card_row_told((string) ($change['record_type'] ?? ''), $field, ws_talk_cut(ws_ai_money_card_value($value, (string) ($change['record_type'] ?? ''), (string) $field), 160, true));
     }
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_money_left.php');
-
     return array(
         'title'  => trim((string) ($change['action'] ?? '') . ' ' . (string) ($change['record_type'] ?? '') . (($id > 0) ? ' #' . $id : '')),
-        'state'  => (string) ($change['status'] ?? '') . ws_order_money_state_told($change),
+        'state'  => ws_talk_card_state($change),
         'rows'   => $rows,
         // The name read_card reads it back by (ai_cards.php).
         'handle' => function_exists('ws_ai_card_handle') ? ws_ai_card_handle('c', (int) ($change['id'] ?? 0)) : '',
@@ -743,9 +764,9 @@ function ws_talk_told_turns($asker, $channel, $before = 0)
 
     $cards = array();
 
-    foreach ($answers ? (array) db_items("SELECT id, message_id, requested_by, record_type, action, record_id, fields, snapshot, status FROM ws_ai_changes
+    foreach ($answers ? (array) db_items("SELECT id, message_id, requested_by, record_type, action, record_id, fields, snapshot, status, error, chain_position FROM ws_ai_changes
         WHERE " . $in . " AND message_id IN (" . implode(',', $answers) . ") ORDER BY id") : array() as $change) {
-        $cards[(int) $change['message_id']][] = ws_talk_card(ws_change_values_read($asker, $change) ? $change : array('fields' => '') + $change);
+        $cards[(int) $change['message_id']][] = ws_talk_card(ws_change_values_read($asker, $change) ? $change : array('fields' => '', 'error' => '') + $change);
     }
 
     foreach ($answers ? (array) db_items("SELECT * FROM ws_ai_drafts
