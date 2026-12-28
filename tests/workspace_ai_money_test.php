@@ -382,6 +382,16 @@ function test_workspace_ai_money_a_card_tells_every_amount()
 	pg_assert_contains(ws_ai_money_text(500), $rules);
 }
 
+// Two currencies with one sign are told apart.
+function test_workspace_ai_money_a_shared_sign_names_its_currency()
+{
+	$signs = array('USD' => '$', 'CAD' => '$', 'EUR' => '€');
+	pg_assert_same(' CAD', ws_ai_money_code('CAD', $signs, 'USD'));
+	pg_assert_same('', ws_ai_money_code('EUR', $signs, 'USD'));
+	pg_assert_same('', ws_ai_money_code('USD', $signs, 'USD'));
+	pg_assert_same('', ws_ai_money_code('GBP', $signs, 'USD'), 'one with no sign carries its code already');
+}
+
 // An account's balance names who owes whom, and a limit of nothing is none.
 function test_workspace_ai_money_an_account_says_who_owes()
 {

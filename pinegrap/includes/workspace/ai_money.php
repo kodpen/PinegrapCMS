@@ -163,7 +163,40 @@ function ws_ai_money_in_base($kind, $name)
  */
 function ws_ai_money_text($minor, $currency = '', $symbols = null)
 {
-    return ws_order_money_out(array('charged_currency' => (string) $currency), (int) round((float) $minor), $symbols);
+    $text = ws_order_money_out(array('charged_currency' => (string) $currency), (int) round((float) $minor), $symbols);
+
+    return $text . (((string) $currency !== '') ? ws_ai_money_code((string) $currency, $symbols) : '');
+}
+
+/**
+ * The code to write after an amount whose currency has the sign of the
+ * store's own ("$100.00 CAD" where the store sells in USD): alone it would be
+ * told as the store's. Pure when the signs are given.
+ *
+ * @param string     $currency
+ * @param array|null $symbols  code => symbol; null reads the store's currencies
+ * @param string     $base     the store's own code, '' for this store's
+ * @return string ' CAD', or '' where the sign tells it
+ */
+function ws_ai_money_code($currency, $symbols = null, $base = '')
+{
+    $currency = pg_order_currency_code($currency);
+    $base = pg_order_currency_code(($base !== '') ? $base : (defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : ''));
+
+    if (($currency === '') || ($base === '') || ($currency === $base)) {
+        return '';
+    }
+
+    if ($symbols === null) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency.php');
+        $symbols = array_map(function ($row) {
+            return $row['symbol'];
+        }, ws_change_currencies());
+    }
+
+    $own = trim((string) ($symbols[$currency] ?? ''));
+
+    return (($own !== '') && ($own === trim((string) ($symbols[$base] ?? '')))) ? ' ' . $currency : '';
 }
 
 /**
