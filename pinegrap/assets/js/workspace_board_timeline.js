@@ -1038,9 +1038,7 @@
                 return;
             }
 
-            // The click after the drop opens nothing.
-            bar.setAttribute('data-moved', '1');
-            window.setTimeout(function () { bar.removeAttribute('data-moved'); }, 0);
+            noClick(bar, !!event);
 
             if (done.way === 'row') {
                 taken.end(!!event && (event.type !== 'pointercancel'), false);
@@ -1099,6 +1097,8 @@
             bar.addEventListener(name, function (event) {
                 if (drag && (event.pointerId === drag.id)) {
                     end(event);
+                } else if (!drag && bar.hasAttribute('data-moved')) {
+                    noClick(bar, true);
                 }
             });
         });
@@ -1176,6 +1176,16 @@
             }
 
             save(done.mode, moved(row.span, done.mode, done.delta));
+        }
+    }
+
+    // The click that follows a drag opens nothing. After Esc (over: false)
+    // the button is still down: the click comes only once it is let go.
+    function noClick(node, over) {
+        node.setAttribute('data-moved', '1');
+
+        if (over) {
+            window.setTimeout(function () { node.removeAttribute('data-moved'); }, 0);
         }
     }
 
@@ -1340,9 +1350,7 @@
                 return;
             }
 
-            // The click after the drop opens nothing.
-            pane.setAttribute('data-moved', '1');
-            window.setTimeout(function () { pane.removeAttribute('data-moved'); }, 0);
+            noClick(pane, !!event);
             row.end(!!event && (event.type !== 'pointercancel'), false);
         }
 
@@ -1367,8 +1375,15 @@
             drag.started = true;
             row.to(event.clientX, event.clientY);
         });
-        pane.addEventListener('pointerup', end);
-        pane.addEventListener('pointercancel', end);
+        ['pointerup', 'pointercancel'].forEach(function (name) {
+            pane.addEventListener(name, function (event) {
+                if (drag) {
+                    end(event);
+                } else if (pane.hasAttribute('data-moved')) {
+                    noClick(pane, true);
+                }
+            });
+        });
     }
 
     // Pointing at a row or a bar marks the row in both panes and lifts the
@@ -1636,6 +1651,7 @@
         dayDate: dayDate,
         moveRequest: moveRequest,
         steer: steer,
+        carryByTitle: carryByTitle,
         barNode: barNode,
         daysText: daysText,
         freshState: freshState,

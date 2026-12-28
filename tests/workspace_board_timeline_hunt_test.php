@@ -95,3 +95,37 @@ bar.fire('pointerup', { clientX: 160, clientY: 100, pointerId: 1, type: 'pointer
 
 	pg_assert_same(array('2026-12-17'), $out['dates'], 'the day under the finger that took the bar is saved, not one counted from the second finger');
 }
+
+function test_workspace_board_timeline_esc_then_letting_go_opens_nothing()
+{
+	// The browser sends a click once the button comes up, however long after Esc.
+	$code = "var esc = null, opened = 0, later = [];
+document.addEventListener = function (name, listener) { esc = (name === 'keydown') ? listener : esc; };
+window.setTimeout = function (run) { later.push(run); return later.length; };
+var tick = function () { later.splice(0).forEach(function (run) { run(); }); };
+ctx.open = function () { opened++; };
+var node = NODE;
+node.fire('pointerdown', { button: 0, clientX: 100, clientY: 100, pointerId: 1, pointerType: 'mouse' });
+node.fire('pointermove', { clientX: 100 + DX, clientY: 100 + DY, pointerId: 1 });
+esc({ key: 'Escape', preventDefault: function () {}, stopPropagation: function () {} }); tick();
+var marked = node.hasAttribute('data-moved');
+node.fire('pointerup', { clientX: 160, clientY: 100, pointerId: 1, type: 'pointerup' });
+var atUp = node.hasAttribute('data-moved'); tick();
+ctx.state.said = [marked, atUp, node.hasAttribute('data-moved')].join();";
+	$ways = array(
+		'the dates' => array('bar', 60, 0),
+		'the row'   => array('bar', 0, 45),
+		'the title' => array('(T.carryByTitle(ctx, root, { row: { item: item, span: T.span(item), column: cols[0] }, bar: bar, pane: pane, lane: lane, group: 0, top: 36 }), pane)', 0, 45),
+	);
+
+	foreach ($ways as $name => $way) {
+		$out = workspace_board_timeline_carry(1, str_replace(array('NODE', 'DX', 'DY'), $way, $code));
+
+		if ($out === null) {
+			return;
+		}
+
+		pg_assert_same('true,true,false', $out['said'], $name . ' put back with Esc: the click of the button coming up is kept from opening the task, the next one is not');
+		pg_assert_same(array(array(), array()), array($out['sent'], $out['dates']), $name . ': nothing is saved');
+	}
+}
