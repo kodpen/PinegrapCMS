@@ -29,6 +29,8 @@ function pg_install_owed_keys()
     return array(
         'old_address',
         'lost_key',
+        'old_server',
+        'secure_mode_off',
         'legal_documents',
         'secure_settings',
         'image_preview',
@@ -176,6 +178,8 @@ function pg_install_owed_pending($owed)
     $applies = array(
         'old_address' => !$starter && !empty($owed['moved']['hostname']),
         'lost_key' => !$starter && !empty($owed['key_missing']),
+        'old_server' => !$starter && !empty($owed['old_server']),
+        'secure_mode_off' => !$starter && !empty($owed['secure_mode_off']),
         'legal_documents' => $starter,
         'secure_settings' => $starter,
         'image_preview' => $starter,
@@ -369,6 +373,19 @@ function pg_install_owed_step($key, array $owed)
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/encryption_key.php');
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_key_check.php');
             pg_site_key_lost_mend((string) pg_encryption_key_config_key((string) @file_get_contents(PG_FUNCTIONS_DIR . '/data/config.php')));
+            break;
+
+        // A backup set up on another server at its own address: both servers may run.
+        case 'old_server':
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_outside.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_copy.php');
+            pg_site_copy_note_same();
+            break;
+
+        // The restore switched Secure Mode off: General settings says so until it is answered.
+        case 'secure_mode_off':
+            pg_config_text_save('secure_mode_off_by_restore', '1');
+            log_activity(lang('The restore turned Secure Mode off, because the server was opened over http.'), '');
             break;
 
         // The texts, products and addresses of a new site are samples: search engines come in

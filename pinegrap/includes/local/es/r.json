@@ -1399,6 +1399,7 @@
     "Reminds you at {var:1}": "Se lo recuerda a las {var:1}",
     "Remote": "Remoto",
     "Remote Team Culture": "Cultura de equipos remotos",
+    "Remote backup copies": "Copias de seguridad remotas",
     "Remote copy": "Copia remota",
     "Remote hash reference is invalid JSON.": "La referencia remota de hash no es JSON válido.",
     "Remove": "Quitar",

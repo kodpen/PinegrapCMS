@@ -224,6 +224,10 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/settings_fields.php');
         pg_site_copy_seen();
     }
 
+    if (post_value('secure_mode_off_seen') === '1') {
+        pg_config_text_save('secure_mode_off_by_restore', '');
+    }
+
     // Pinegrap AI sends this key to its gateway (includes/workspace/ai.php).
     // What the gateway said about the old key is forgotten with it: a key it
     // turned down is otherwise never asked about again.

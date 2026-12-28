@@ -1465,6 +1465,7 @@
     "Both the application key and the secret are required.": "Uygulama anahtarı ve gizli anahtarın ikisi de gereklidir.",
     "Both versions convert at the same rate so far.": "Şimdiye kadar iki sürüm de aynı oranda dönüşüm sağlıyor.",
     "Both ways": "Her iki yön",
+    "Both write to the same place, and each deletes the other's older ones.": "İkisi de aynı yere yazar ve her biri diğerinin eskilerini siler.",
     "Bots": "Botlar",
     "Bots not in the allowed list will receive a 403 response, reducing server load and preventing visitor count inflation.": "İzin verilen listede olmayan botlar 403 yanıtı alır; bu sayede sunucu yükü azalır ve ziyaretçi sayısı şişmesi önlenir.",
     "Botswana": "Botsvana",

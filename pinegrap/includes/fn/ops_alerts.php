@@ -150,6 +150,13 @@ function pg_ops_alert_codes()
             'type'  => 'error',
             'url'   => 'settings_security.php#pgset-encryption',
         ),
+        // Told once, by a restore on another server at the site's own address
+        // (pg_site_copy_note_same()).
+        'old_server' => array(
+            'label' => lang('The old server may still be running'),
+            'type'  => 'warning',
+            'url'   => 'settings_general.php#pgset-server',
+        ),
         'payment_notice' => array(
             'label' => lang('A payment service reported a payment to check'),
             'type'  => 'warning',

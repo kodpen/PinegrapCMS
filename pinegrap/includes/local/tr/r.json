@@ -1403,6 +1403,7 @@
     "Reminds you at {var:1}": "{var:1} tarihinde hatırlatır",
     "Remote": "Uzaktan",
     "Remote Team Culture": "Uzaktan Ekip Kültürü",
+    "Remote backup copies": "Uzak yedek kopyaları",
     "Remote copy": "Uzak kopya",
     "Remote hash reference is invalid JSON.": "Uzak karma referansı geçersiz JSON içeriyor.",
     "Remove": "Kaldır",

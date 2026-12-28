@@ -6682,6 +6682,10 @@ else {
 			? array('hostname' => (string) $install_old_address['hostname'], 'path' => (string) $install_old_address['path'])
 			: null;
 
+		$install_restore['owed']['old_server'] = ($install_address_moved == false) && !empty($install_restore['new_server']);
+
+		$install_restore['owed']['secure_mode_off'] = !empty($install_restore['secure_mode_off']);
+
 		$install_restore['owed']['key_missing'] = !empty($install_restore['key_missing']);
 
 		$install_restore_save();
@@ -7010,9 +7014,11 @@ http://' . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/';
 
 			$install_moved_from = $install_restore['owed']['moved'];
 
+			$install_copy_list = pg_site_copy_list(pg_site_copy_facts());
+
 			$install_result_copy = pg_install_ui_copy(
-				pg_outside_address($install_moved_from['hostname'], $install_moved_from['path']),
-				pg_site_copy_list(pg_site_copy_facts()),
+				pg_site_copy_sentence(pg_outside_address($install_moved_from['hostname'], $install_moved_from['path']), count($install_copy_list) === 0),
+				$install_copy_list,
 				PATH . SOFTWARE_DIRECTORY . '/');
 
 			$install_result_moved = pg_address_move_lines($install_moved_from['hostname'], pg_address_move_left($install_moved_from['hostname'], (string) $_SERVER['HTTP_HOST']));
@@ -7028,6 +7034,13 @@ http://' . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/';
 			}
 
 			$install_result_moved = array_map('h', $install_result_moved);
+
+		} elseif (!empty($install_restore['owed']['old_server'])) {
+
+			// On another server at its own address: the old one may still run.
+			$install_copy_list = pg_site_copy_list(pg_site_copy_facts() + pg_site_copy_shared_facts());
+
+			$install_result_copy = pg_install_ui_copy(pg_site_copy_same_sentence(count($install_copy_list) === 0), $install_copy_list, PATH . SOFTWARE_DIRECTORY . '/');
 
 		}
 

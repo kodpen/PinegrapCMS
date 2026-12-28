@@ -1465,6 +1465,7 @@
     "Both the application key and the secret are required.": "La clave de la aplicación y el secreto son obligatorios.",
     "Both versions convert at the same rate so far.": "Ambas versiones convierten al mismo ritmo hasta ahora.",
     "Both ways": "Ambos sentidos",
+    "Both write to the same place, and each deletes the other's older ones.": "Ambos escriben en el mismo lugar y cada uno borra las más antiguas del otro.",
     "Bots": "Bots",
     "Bots not in the allowed list will receive a 403 response, reducing server load and preventing visitor count inflation.": "Los bots que no estén en la lista de permitidos recibirán una respuesta 403, lo que reduce la carga del servidor y evita inflar el recuento de visitantes.",
     "Botswana": "Botsuana",

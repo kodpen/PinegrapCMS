@@ -15,6 +15,7 @@ description: Bug hunt of a whole site moved to another server, path and address 
 - Without the old key an authenticator app's right code was refused with "check the time on your phone": `restore-site-key.md`.
 - Without the old key: dead links in new messages, paid orders without tickets, signatures called edited, applications cut off unsaid: `restore-without-key-mends.md`.
 - The call relay was left out of calls unsaid (Site Settings › Channels now names it), and an assistant on the site's own model server was said to have its key refused: it was sent none.
+- The old server still running at the same address was not mentioned: `site-copy-warning.md`.
 - The last screen names the scheduled task, which does not move (`pg_install_restore_scheduler_line()`).
 - Scheduled jobs said that recurring products work without the Recurring payments job; it renews the store's own subscriptions.
 
@@ -24,7 +25,6 @@ description: Bug hunt of a whole site moved to another server, path and address 
 - Site links, canonical, short link patterns, robots.txt; 75 panel screens in a folder; the scheduled task; a purchase (the next order number follows); Secure Mode turned on from the panel later; the Hostname set back.
 
 ## What was left?
-- A restore under the same Hostname says nothing of the old server that is still up: the warning is for another address only (`site-copy-warning.md`).
 
 ## What was not tried?
 - The Site keeper: it is not open yet (`WS_SITE_KEEPER_OPEN`); its late wakes were read in `workspace/site-keeper-wakes.md` alone. The "files changed" check cannot be quiet on a checkout (#22866).
