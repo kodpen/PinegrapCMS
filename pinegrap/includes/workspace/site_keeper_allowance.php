@@ -665,6 +665,12 @@ function ws_keeper_run_ended($run, $state, $now)
     $job_id = (int) db_value("SELECT id FROM ws_assist_jobs WHERE run_id = '" . (int) $run['id'] . "' ORDER BY id DESC LIMIT 1");
     $failed = ws_keeper_run_failed($state, (string) (ws_keeper_job_cut($job_id)['why'] ?? ''), $job_id);
 
+    // Refused by the site again and again: as good as failed.
+    if ($failed === false) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_proof.php');
+        $failed = ws_keeper_refused_many($job_id);
+    }
+
     // Nor does a run count that a pause ended before it had a job.
     if (($key === '') || ($failed === null) || !$keeper || ($failed && !ws_site_keeper_acts($keeper))) {
         return;

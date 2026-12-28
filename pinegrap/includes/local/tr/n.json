@@ -3966,6 +3966,7 @@
     "Not reached yet": "Sırası gelmedi",
     "Not reached: the trial stopped first.": "Ulaşılmadı: deneme önce durdu.",
     "Not read from a server": "Bir sunucudan okunmuyor",
+    "Not read in this run": "Bu çalışmada okunmadı",
     "Not read yet": "Henüz okunmadı",
     "Not read yet.": "Henüz okunmadı.",
     "Not read, as the items of the list take no such field: {var:1} and {var:2} more.": "Okunmadı, çünkü listenin öğeleri böyle bir alan almıyor: {var:1} ve {var:2} tane daha.",
