@@ -353,7 +353,8 @@ function pg_subscription_change_delivered($product_id, $address, $first)
 /**
  * What a subscription is charged with another product or quantity, without
  * writing anything. The line is the one a renewal would read from the changed
- * row, so the quote's split into price and tax is the renewal order's.
+ * row on the day of the next charge, so the quote's split into price and tax
+ * is the renewal order's.
  *
  * @param array $row        the subscriptions row
  * @param int   $product_id
@@ -371,7 +372,7 @@ function pg_subscription_change_quote($row, $product_id, $quantity)
     $tried[$id] = array('product_id' => (int) $product_id, 'quantity' => (int) $quantity);
 
     try {
-        $first = pg_subscription_renewal_first_order($changed);
+        $first = pg_subscription_renewal_first_order($changed, pg_subscription_rate_day($row));
     } finally {
         unset($tried[$id]);
     }

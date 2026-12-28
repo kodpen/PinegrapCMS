@@ -1128,11 +1128,12 @@ function pg_subscription_renewal_io()
  * (pg_subscription_price_today()) with the last renewal order's line, what
  * pg_subscription_renewal_figures() splits the amount by.
  *
- * @param array $row the subscriptions row
+ * @param array       $row the subscriptions row
+ * @param string|null $day Y-m-d of the charge, today when omitted
  * @return array|null order, item, vat (pg_subscription_vat_state(), or
  *                    pg_subscription_exemption_state() for one sold tax-exempt)
  */
-function pg_subscription_renewal_first_order($row)
+function pg_subscription_renewal_first_order($row, $day = null)
 {
     $page_column = pg_schema_has('orders', 'checkout_page_id');
     $currency_columns = (pg_order_charged_ready() ? ', charged_currency, charged_rate' : '')
@@ -1162,7 +1163,7 @@ function pg_subscription_renewal_first_order($row)
 
     $order = pg_tax_exempt_line_order($order, $item['tax_total']);
     $item['include_tax'] = (int) ($order['prices_include_tax'] ?? 0);
-    $item['today'] = pg_subscription_price_today($row, date('Y-m-d'));
+    $item['today'] = pg_subscription_price_today($row, $day ?? date('Y-m-d'));
     $item = pg_subscription_address_tax_places($row, $item);
 
     if ($item['today'] !== null) {
@@ -2754,6 +2755,22 @@ function pg_subscription_price_comparable($row, $base = null)
 }
 
 /**
+ * The day whose tax rates count for a subscription: the charge's own, for a
+ * notice the next charge's, as a rate may be known before it begins. Pure.
+ *
+ * @param array       $row        the subscriptions row (next_charge_at)
+ * @param string|null $charge_day Y-m-d of the charge, null for the next one
+ * @param string|null $today      Y-m-d, today when omitted
+ * @return string Y-m-d, never a day that has passed
+ */
+function pg_subscription_rate_day($row, $charge_day = null, $today = null)
+{
+    $next = (int) ($row['next_charge_at'] ?? 0);
+
+    return max(($today === null) ? date('Y-m-d') : (string) $today, (string) ($charge_day ?? (($next > 0) ? date('Y-m-d', $next) : '')));
+}
+
+/**
  * What the store charges today for a subscription's product: its price for
  * this customer (pg_subscription_customer_price()), and the tax rate the cart takes for the address it goes to (the one chosen for
  * it, else the first order's recipient, else the billing one). For a
@@ -2761,10 +2778,11 @@ function pg_subscription_price_comparable($row, $base = null)
  * price stands for the product's (pg_subscription_own_today()). Null when
  * the first order, its recipient or the product is gone.
  *
- * @param array       $row        the subscriptions row (id, amount, currency)
- * @param string|null $charge_day Y-m-d of the charge a tax exemption is asked
- *                                for; null for the charge a price notice given
- *                                now is about
+ * @param array       $row        the subscriptions row (id, amount, currency,
+ *                                next_charge_at)
+ * @param string|null $charge_day Y-m-d of the charge the tax is asked for; null
+ *                                for the charge a price notice given now is
+ *                                about (pg_subscription_rate_day())
  * @return array|null price (minor units), rate (percent), step (the smallest
  *                    unit of the order's money), include_tax (whether the
  *                    first order's prices hold their tax) and own_rate (the
@@ -2803,9 +2821,10 @@ function pg_subscription_price_today($row, $charge_day = null)
         $sale['product_id'] = $sale['own_product_id'];
     }
 
+    $rate_day = pg_subscription_rate_day($row, $charge_day);
     $today = array(
         'price' => (string) $sale['price'],
-        'rate'  => pg_subscription_tax_rate_today($sale, date('Y-m-d')),
+        'rate'  => pg_subscription_tax_rate_today($sale, $rate_day),
         'step'  => max(pg_order_money_step((int) $sale['order_id']), pg_currency_minor_step(((string) ($row['currency'] ?? '') !== '') ? $row['currency'] : (defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : ''))),
     );
 
@@ -2819,14 +2838,14 @@ function pg_subscription_price_today($row, $charge_day = null)
     if ($vat !== null) {
         $today['vat'] = $vat;
         $today['free_rate'] = $today['rate'];
-        $today['taxed_rate'] = pg_subscription_tax_rate_today(pg_subscription_tax_order($sale, $vat, ''), date('Y-m-d'));
+        $today['taxed_rate'] = pg_subscription_tax_rate_today(pg_subscription_tax_order($sale, $vat, ''), $rate_day);
         $today['rate'] = $today[($vat['status'] === 'ended') ? 'taxed_rate' : 'free_rate'];
     } elseif (pg_vat_order_tax_mode($sale['tax_exempt'], (string) ($sale['vat_id'] ?? '')) === 'exempt') {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_exemption.php');
 
         $today['exemption'] = pg_subscription_exemption_today($sale, $row, $charge_day);
         $today['free_rate'] = $today['rate'];
-        $today['taxed_rate'] = pg_subscription_tax_rate_today(array('tax_exempt' => '0') + $sale, date('Y-m-d'));
+        $today['taxed_rate'] = pg_subscription_tax_rate_today(array('tax_exempt' => '0') + $sale, $rate_day);
         $today['rate'] = $today[($today['exemption']['status'] === 'ended') ? 'taxed_rate' : 'free_rate'];
     }
 

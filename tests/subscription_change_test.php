@@ -88,6 +88,17 @@ function test_subscription_change_quote_is_what_the_renewal_charges()
 	}
 }
 
+// A country's rate may be known before it begins.
+function test_subscription_tax_is_the_rate_of_the_charge_day()
+{
+	$row = array('next_charge_at' => strtotime('2027-01-20 10:00:00'));
+
+	pg_assert_same('2027-01-20', pg_subscription_rate_day($row, null, '2027-01-05'), 'a quote and a notice look at the next charge');
+	pg_assert_same('2027-01-05', pg_subscription_rate_day($row, '2027-01-05', '2027-01-05'), 'a renewal at its own day');
+	pg_assert_same('2027-02-01', pg_subscription_rate_day($row, null, '2027-02-01'), 'a paused one whose day has passed');
+	pg_assert_same('2027-01-05', pg_subscription_rate_day(array('next_charge_at' => 0), null, '2027-01-05'));
+}
+
 function test_subscription_change_quote_needs_todays_price()
 {
 	$item = array('price' => '1000', 'quantity' => 2, 'tax_total' => '0', 'tax_rate' => '0.000', 'include_tax' => 0);
