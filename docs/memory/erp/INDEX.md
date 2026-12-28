@@ -139,6 +139,7 @@
 - erp-file-map.md: Where ERP work lives, part 1: the core (entry, money, ledger, accounts, settlement, orders, invoices, waybills, documents, aging, e-documents, API seam). Part 2: erp-file-map-features.md.
 - erp-fine-account-price.md: An account's own price finer than a hundredth (0.085 a word): how the Account prices screen reads, stores and writes it, which readers get the exact price, what the shop does with it [decision: here]
 - erp-fine-stock-cost.md: The cost of stock finer than a hundredth in the ERP (a screw at 0.0085): how a move, the average and the last cost keep it, which function every reader asks, the base move
+- erp-fine-unit-price-hunt.md: Unit prices finer than a hundredth read through every document, service, file, API and assistant door of the ERP (2026-12-28): the one fault found, what read clean, what was not run
 - erp-fine-unit-price-lines.md: A document line priced finer than a hundredth (0.085) in the ERP: the editor, the save, line_data, the printed document, every copy of the line, what providers and the API get
 - erp-fine-unit-price-model.md: The ERP unit price and stock cost finer than a hundredth (0.085, 0.0085): the five *_fine columns, the functions that read, store, multiply and write such a price, and their script twins
 - erp-fine-unit-price-services.md: A line priced finer than a hundredth (0.085) at Paraşüt, İşbaşı, Xero, QuickBooks and in the ERP Export files, and on an incoming e-invoice: who takes the decimals, when it goes as one piece

@@ -167,7 +167,7 @@ function test_comment_likes_schema_step_adds_the_table_and_the_count_through_the
 	pg_assert_contains('if (install_pass_spent() && !install_column_exists(\'comments\', $column)) {', $step, 'the copy waits for a pass with budget');
 	pg_assert_true(stripos($step, 'ALTER TABLE') === false, 'no ALTER of its own');
 	pg_assert_true(strpos($step, 'db(') === false, 'no raw statement');
-	pg_assert_true(preg_match("/install_note\\('[^']+'\\);\\s*\$/", $step) === 1, 'ends with a note for the operator');
+	pg_assert_true(preg_match("/install_note\\(.+\\);\\s*\$/", $step) === 1, 'ends with a note for the operator');
 }
 
 function test_comment_likes_the_table_is_one_of_the_software_tables()

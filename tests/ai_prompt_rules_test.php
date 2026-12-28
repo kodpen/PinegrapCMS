@@ -99,6 +99,11 @@ function test_ai_prompt_rules_profiles()
 	$app = pg_ai_prompt_rules('app');
 	pg_assert_same(1, count(array_diff($assistant, $app)), 'an application is not told how the site words an answer');
 	pg_assert_same(array(), array_diff($app, $assistant), 'and nothing else differs');
+	$job = pg_ai_prompt_rules('job');
+	pg_assert_same(count($assistant), count($job));
+	pg_assert_same(1, count(array_diff($assistant, $job)), 'a job is told one line in other words');
+	pg_assert_same(false, strpos(implode("\n", $job), 'a person decides'), 'its permissions may apply a change');
+	pg_assert_contains('you only propose: never write that something was done', implode("\n", $job));
 	pg_assert_same(array_slice($writer, 1, 3), array_slice($assistant, 1, 3), 'the same three shared lines after the first');
 	pg_assert_same($writer, pg_ai_prompt_rules(), 'a writer when nothing is said');
 	pg_assert_same($writer, pg_ai_prompt_rules('anything else'), 'a writer for an unknown profile');
@@ -225,7 +230,7 @@ function test_ai_prompt_version()
 
 	pg_assert_true(preg_match('/^r[0-9a-f]{8}$/', $version) === 1, 'an r and eight hex digits: ' . $version);
 	pg_assert_same($version, pg_ai_prompt_version(), 'the same on every call');
-	pg_assert_same('r' . substr(sha1(implode("\n", array_merge(pg_ai_prompt_rules('writer', ''), pg_ai_prompt_rules('assistant', '')))), 0, 8), $version, 'taken from both profiles\' lines, so a changed rule changes it');
+	pg_assert_same('r' . substr(sha1(implode("\n", array_merge(pg_ai_prompt_rules('writer', ''), pg_ai_prompt_rules('assistant', ''), pg_ai_prompt_rules('job', '')))), 0, 8), $version, 'taken from the profiles\' lines, so a changed rule changes it');
 	pg_assert_true(strlen($version) <= 16, 'fits a short column');
 }
 

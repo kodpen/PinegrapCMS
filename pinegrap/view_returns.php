@@ -90,7 +90,11 @@ if (($filter !== 'open') && ($filter !== 'all') && (pg_return_status($filter) ==
 }
 
 $ready = pg_returns_ready();
-$rows = $ready ? pg_returns_panel_rows(pg_return_filter_statuses($filter)) : array();
+
+// Marked refunded with an exchange that was cancelled since, or was replaced by a cheaper one.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_exchange_order.php');
+$owing = $ready ? pg_return_exchange_owing_ids() : array();
+$rows = $ready ? pg_returns_panel_rows(pg_return_filter_statuses($filter), PG_RETURN_PANEL_LIMIT, ($filter === 'open') ? $owing : array()) : array();
 $reasons = pg_return_reasons();
 $today = date('Y-m-d');
 $list_rows = array();
@@ -142,7 +146,8 @@ foreach ($rows as $row) {
             'items' => pg_list_cell(h(lang(array('string' => '{var:1} item(s)', 'vars' => array($quantity)))) . (($names !== array()) ? '<div class="small fg-secondary text-wrap">' . h(implode(', ', $names)) . '</div>' : ''), 'align-middle', array('data-pg-sort-value' => $quantity)),
             'reason' => pg_list_cell(h(isset($reasons[(string) $row['reason']]) ? $reasons[(string) $row['reason']] : '')),
             'status' => pg_list_cell('<span class="' . h(pg_return_panel_badge_class($status)) . '">' . h(pg_return_status_label($status)) . '</span>'
-                . (pg_return_without_goods($row) ? '<div class="small fg-secondary">' . h(lang('Without the goods')) . '</div>' : '')),
+                . (pg_return_without_goods($row) ? '<div class="small fg-secondary">' . h(lang('Without the goods')) . '</div>' : '')
+                . (in_array($id, $owing, true) ? '<div class="small fg-secondary text-wrap">' . h(lang('Money still owed')) . '</div>' : '')),
             // The moment of the request and the refund's last day carry
             // their values for "Export this view to Excel".
             'requested' => pg_list_cell_export(pg_list_cell(h(pg_return_time_text($row['requested_at'])), 'align-middle', array('data-pg-sort-value' => (int) $row['requested_at'])), 'datetime', (int) $row['requested_at'] ?: null),
@@ -218,7 +223,7 @@ echo
                 'secondary' => pg_withdrawal_tabs_html(false),
                 'search'  => array(
                     pg_list_table_search_box('view_returns'),
-                    pg_filter_select('status', pg_return_filter_options(pg_return_status_counts()), $filter, array('label' => lang('Status'), 'action' => 'view_returns.php', 'id' => 'status')),
+                    pg_filter_select('status', pg_return_filter_options(pg_return_status_counts(), count($owing)), $filter, array('label' => lang('Status'), 'action' => 'view_returns.php', 'id' => 'status')),
                 ),
             )) . '
             ' . $output_goods . '

@@ -124,3 +124,38 @@ echo json_encode(array(install_told(), install_notes("2026.11.0")));');
 	pg_assert_same(array('2026.11.0' => array(array('for people', 'tell'), array('to do', 'do'))), $run[0]);
 	pg_assert_same(array('for people', 'to do', 't.c added', 't.c already exists', 'lacks a table', 'goes on'), $run[1], 'under an error all of them stand, as before');
 }
+
+// What an owner reads after the update is in the site's language: a note of
+// the open version that is no technical line goes through lang().
+function test_update_told_notes_of_the_open_version_are_translated()
+{
+	$tokens = token_get_all((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php'));
+	$told = 0;
+
+	foreach ($tokens as $index => $token) {
+		if (!is_array($token) || ($token[0] !== T_STRING) || ($token[1] !== 'install_note')) {
+			continue;
+		}
+
+		$call = '';
+		$depth = 0;
+
+		for ($i = $index + 1; isset($tokens[$i]); $i++) {
+			$call .= is_array($tokens[$i]) ? $tokens[$i][1] : $tokens[$i];
+			$depth += ($tokens[$i] === '(') ? 1 : (($tokens[$i] === ')') ? -1 : 0);
+
+			if ($depth === 0) {
+				break;
+			}
+		}
+
+		if (preg_match("/, 'work'\\)$/", $call)) {
+			continue;
+		}
+
+		$told++;
+		pg_assert_contains('lang(', $call, 'line ' . $token[2] . ': through lang(), or the kind work');
+	}
+
+	pg_assert_true($told > 0);
+}
