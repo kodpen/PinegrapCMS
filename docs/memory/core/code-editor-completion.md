@@ -16,5 +16,8 @@ description: Code editor completion (pg_code_editor.js): css/js sources inside a
 - `autocompletion({ override })` holds 16 slot sources; slot i runs the i-th source of `state.languageDataAt('autocomplete', pos)` (same sources, same order as without override), then the rankers. Override is the only way to rank the engine's own options.
 - Each slot first calls `syntaxTree(state).resolveInner(0, 0)`. `resolveInner()` starts from the node it found last (a per-tree cache in @lezer/common 1.5.3); after a lookup at a `style=""`/`on…=""` value it stays on the `AttributeValue` and never enters the CSS or JS mounted over it, so the CSS source offered nothing there. A `<style>` block is not affected.
 
+## What happens when the completion is asked before the text is parsed?
+- The engine parses for 20 ms (at most 3,000 characters) when an editor opens and goes on in the background, so the syntax tree may end before the cursor. The slots never ask a source on such a tree: they finish the parse up to the cursor within a short limit, or offer nothing until the background parse got there (issue #23112).
+
 ## How is it tested?
 - `tests/code_editor_completion_test.php` runs the facade's language and completion blocks under Node on the bundle (a fake `document.body.style` gives the engine's CSS property list). The list and swatch drawing need a real view: checked once in Chromium.
