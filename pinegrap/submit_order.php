@@ -738,18 +738,21 @@ function submit_order($type) {
         $vat_notice = pg_vat_order_recheck($_SESSION['ecommerce']['order_id'] ?? 0);
 
         // Nor is an order sold without tax on a certificate that ran out, or
-        // holds nowhere it goes. The box is off when the page comes back.
+        // holds nowhere it goes, or with it where one holds at the address of
+        // this submit. The page comes back with the box as the order has it.
         if ($vat_notice === '') {
             $vat_notice = pg_checkout_exempt_settle($_SESSION['ecommerce']['order_id'] ?? 0);
+            $tax_exempt = db_value("SELECT tax_exempt FROM orders WHERE id = '" . (int) ($_SESSION['ecommerce']['order_id'] ?? 0) . "'");
 
             if ($vat_notice !== '') {
-                $liveform->assign_field_value('tax_exempt', '');
+                $liveform->assign_field_value('tax_exempt', $tax_exempt ? '1' : '');
             }
+        } else {
+            $tax_exempt = 0;
         }
 
         if ($vat_notice !== '') {
             $liveform->add_notice(h($vat_notice));
-            $tax_exempt = 0;
         }
     }
 
@@ -783,6 +786,14 @@ function submit_order($type) {
 
     $recurring_transaction = false;
 
+    // The day the lines are split by: a payment's return finishes the total
+    // its payment was started for, which held no recurring line that starts
+    // since. It is not asked for again at another total: the line's first
+    // payment is taken by its subscription.
+    $total_at = pg_order_return_total_at((int) ($_SESSION['ecommerce']['order_id'] ?? 0), (string) ($_GET['mode'] ?? ''), $_SESSION['ecommerce']['payment_state'] ?? array(), $_POST);
+    $total_at = pg_order_charged_at($total_at, $products, time());
+    $total_day = date('Y-m-d', $total_at);
+
     // Loop through all ordered products to determine if they are non-recurring
     // or recurring.
     foreach ($products as $product) {
@@ -792,7 +803,7 @@ function submit_order($type) {
             ($product['recurring'] == 0)
             ||
             (
-                ($product['recurring_start_date'] <= date('Y-m-d'))
+                ($product['recurring_start_date'] <= $total_day)
                 && ((ECOMMERCE_CREDIT_DEBIT_CARD == false) || (ECOMMERCE_PAYMENT_GATEWAY != 'ClearCommerce'))
             )
         ) {
@@ -1114,7 +1125,7 @@ function submit_order($type) {
 
                 if (
                     ($later_start_driver !== '')
-                    && pg_subscription_checkout_starts_later_only($products, pg_payment_recurring_mode($later_start_driver), ($nonrecurring_transaction == TRUE), date('Y-m-d'),
+                    && pg_subscription_checkout_starts_later_only($products, pg_payment_recurring_mode($later_start_driver), ($nonrecurring_transaction == TRUE), $total_day,
                         pg_payment_can($later_start_driver, 'save_card'))
                 ) {
                     $liveform->mark_error('payment_method', lang('Nothing is charged today, so your card cannot be saved for the subscription. Please choose today as the start date.'));
@@ -2089,7 +2100,7 @@ function submit_order($type) {
                             $legal_types_ticked(),
                             pg_auth_request_address(),
                             $_SERVER['HTTP_USER_AGENT'] ?? '',
-                            time(),
+                            $total_at,
                             pg_tr_active() ? pg_tr_language() : '',
                             pg_legal_documents_enabled() || pg_legal_kvkk_enabled(),
                             pg_legal_acceptance_source()),
@@ -3483,8 +3494,10 @@ function submit_order($type) {
         $special_offer_values = array('special_offer_code' => $key_code['offer_code']);
     }
     
-    // set order date
-    $order_date = time();
+    // set order date: the total's own moment when a recurring line that is not
+    // in it has started since (pg_order_charged_at())
+    $completed_at = time();
+    $order_date = pg_order_charged_at($total_at, $products, $completed_at);
 
     // Unset any existing auto-registration info, from a previous order.  This is important because
     // a user might be submitting multiple orders on behalf of multiple customers, and we don't
@@ -3649,13 +3662,13 @@ function submit_order($type) {
     $order_method = (string) $liveform->get_field_value('payment_method');
     $order_paid_at = pg_order_card_was_charged($order_method, $nonrecurring_transaction, ($payment_driver !== '') ? $payment_driver : (string) ECOMMERCE_PAYMENT_GATEWAY,
             (string) $payment_status, defined('ECOMMERCE_PAYMENT_GATEWAY_TRANSACTION_TYPE') && (ECOMMERCE_PAYMENT_GATEWAY_TRANSACTION_TYPE == 'Authorize'))
-        ? (int) $order_date
-        : pg_order_checkout_paid_at($order_method, (string) $transaction_id, (string) $payment_status, (int) $order_date);
+        ? $completed_at
+        : pg_order_checkout_paid_at($order_method, (string) $transaction_id, (string) $payment_status, $completed_at);
 
     // The first order placed on an uncharged card opens the reading of them,
     // before its own e-mails are made.
     if (($order_method === 'Credit/Debit Card') && ((string) $transaction_id === '') && ($order_paid_at === 0) && ($total > 0)) {
-        pg_card_charge_open((int) $order_date);
+        pg_card_charge_open($completed_at);
     }
 
     // The ad services' purchase rows with the buyer's ids (consent read
@@ -3684,7 +3697,7 @@ function submit_order($type) {
         + (pg_schema_has('orders', 'prices_include_tax') ? array('prices_include_tax' => $include_tax) : array())
         + $special_offer_values
         + array(
-            'last_modified_timestamp' => $order_date,
+            'last_modified_timestamp' => $completed_at,
             'transaction_id' => $transaction_id,
             'paid_at' => $order_paid_at,
             'authorization_code' => $authorization_code,
@@ -3884,7 +3897,7 @@ function submit_order($type) {
                 
                 // if the recurring start date for the order item is less than or equal to today,
                 // then the order item was included in non-recurring transaction, so determine actual start date for profile
-                if ($product['recurring_start_date'] <= date('Y-m-d')) {
+                if ($product['recurring_start_date'] <= $total_day) {
                     switch ($product['recurring_payment_period']) {
                         case 'Monthly':
                             $start_date = date($start_date_format, pg_calendar_days_later(30));

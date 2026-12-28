@@ -1021,6 +1021,11 @@ function ws_keeper_sentence_unread($said, $told, $kept, $words)
  */
 function ws_keeper_words_said($row, $text)
 {
+    // The second check answers by the numbers of the changes it was given.
+    if (ws_assist_second_is($row)) {
+        return (string) $text;
+    }
+
     $job = ws_assist_job((int) $row['assist_job_id']);
     $state = json_decode((string) ($row['ai_state'] ?? ''), true);
     $told = ws_keeper_told_add((array) ($state['keeper_told'] ?? array()), '', false);

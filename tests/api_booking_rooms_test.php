@@ -380,7 +380,7 @@ function test_api_booking_rooms_writes_are_refused_without_the_right()
 		return;
 	}
 
-	$routes = array('create' => 'bookings.resources.create', 'update' => 'bookings.resources.update', 'patch' => 'bookings.resources.update', 'needs' => 'bookings.services.needs');
+	$routes = array('create' => 'bookings.resources.create', 'update' => 'bookings.resources.update', 'patch' => 'bookings.resources.update', 'rename' => 'bookings.resources.update', 'needs' => 'bookings.services.needs');
 
 	foreach (array('rest', 'mcp') as $road) {
 		foreach ($routes as $call => $route) {
@@ -401,6 +401,9 @@ function test_api_booking_rooms_writes_are_refused_without_the_right()
 
 			$full = $out['full'][$road][$call];
 			pg_assert_same(array(($call === 'create') ? 201 : 200, '', true), array($full['status'], $full['code'], $full['written']), $of . ': a manager\'s key writes');
+			pg_assert_same(in_array($call, array('update', 'patch'), true)
+				? array('Bookings already made in {var:1} for a time it can no longer be used: {var:2}. They still stand and the customers were told nothing: look at them in Bookings. [Room 1, 2]')
+				: null, $full['warnings'], $of . ': the bookings left in a room switched off are told, and nothing else is');
 		}
 	}
 }

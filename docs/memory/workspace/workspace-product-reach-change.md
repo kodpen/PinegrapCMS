@@ -14,7 +14,7 @@ module: product_parts
 - `zone_ids` (kind zones, `__zone_ids`), Allowed Zones: the whole list; empty is no zone, a create without it gets every zone (`commerce/product-shipping-zones-default.md`).
 
 ## What is checked, for whom?
-- `ws_pr_check()` from `ws_change_check()` (proposal and apply, so as the person who applies it): each picture a file the image picker offers that person (`pg_picker_where_for()` of kind image); each option of its attribute; a variant set member keeps its set's hold (`pg_variant_set_member_check()`); each market exists.
+- `ws_pr_check()` from `ws_change_check()` (proposal and apply, so as the person who applies it): each picture a file the image picker offers that person (`pg_picker_where_for()` of kind image); each option of its attribute; a variant set member whose choice changes keeps its set's hold (`pg_variant_set_sets_to_hold()`; #22560); each market exists.
 
 ## Which tier?
 - Pictures, options, catalog name 2; zones 3 (`change-tier-fields.md`); compare-at price and prices by market 3: `ws_change_money_kinds()` (money, market_prices) in `ws_change_tier()` and `ws_assist_change_tier()`.
