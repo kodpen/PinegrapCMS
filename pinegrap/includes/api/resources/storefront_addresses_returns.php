@@ -161,6 +161,15 @@ function api_storefront_customer_address_save($params) {
 
 	}
 
+	$state = api_storefront_state_kept($params, $fields, $stored['country'] ?? '', $stored['state'] ?? '', $errors);
+
+	if ($state !== null) {
+
+		$params['state'] = $state;
+		$fields['state'] = api_storefront_address_fields()['state'];
+
+	}
+
 	require_once(PG_FUNCTIONS_DIR . '/liveform.class.php');
 
 	$form = new liveform('update_address_book');
@@ -203,6 +212,38 @@ function api_storefront_customer_address_save($params) {
 	api_storefront_address_log($user_id);
 
 	api_ok(api_storefront_address_present(api_storefront_address_row($user_id, $saved)), ($id > 0) ? 200 : 201);
+
+}
+
+// The state an address is to keep after a change: its code where the shop lists
+// the country's states. The website offers them as a list, and taxes and
+// shipping zones compare codes. null: the state is not touched. A state that
+// is on no list is refused in $errors when the call brings it, or brings the
+// country it is not of; one kept from before blocks no other change.
+function api_storefront_state_kept($params, $fields, $stored_country, $stored_state, &$errors) {
+
+	$country = isset($fields['country']) ? $params['country'] : (string)$stored_country;
+	$state = isset($fields['state']) ? $params['state'] : (string)$stored_state;
+	$changed = ($country !== (string)$stored_country) || ($state !== (string)$stored_state);
+
+	if (($country === '') || ($state === '') || (!isset($fields['state']) && !$changed) || in_array('country', array_column($errors, 'field'), true)) {
+
+		return null;
+
+	}
+
+	$code = pg_state_code_among(api_rows("SELECT states.code, states.name FROM states
+		INNER JOIN countries ON countries.id = states.country_id
+		WHERE countries.code = '" . escape($country) . "'
+		ORDER BY states.id ASC"), $state);
+
+	if (($code === null) && $changed) {
+
+		$errors[] = api_field_error('state', 'invalid', lang('The state is not one of the country\'s states in the store.'));
+
+	}
+
+	return $code;
 
 }
 
