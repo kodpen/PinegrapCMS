@@ -159,6 +159,7 @@
 - assist-upkeep-hunt.md: Bug hunt of the assistant's site upkeep (assist-upkeep, comment and redirect kinds): five faults fixed, one issue opened, what read clean, what was left
 - assistant-3d-drawings-budget.md: What an assistant reads, calls and is told so that it draws in 3D within its eight model calls, and what the first trial with the model behind Pinegrap AI showed (2026-12-24) [decision: decisions-made-product-336.md]
 - assistant-3d-loops.md: An assistant makes a 3D drawing move: seconds of draw_3d, the way address of a talk's pieces, what lands on the open canvas and on a talk's design, where no loop can be made, a redraw
+- assistant-agenda-cards-hunt.md: Bug hunt of the calendar, booking and room changes an assistant proposes on a card (#22704): what was fixed, what read clean, what was left
 - assistant-answer-census.md: Census of what an assistant answer carries (each change card, a task, a picture, a link button) on each place it is drawn: finished there, a link on, or a dead end with its bug issue [decision: here]
 - assistant-answer-counts.md: Pinegrap AI's answer held against the proposals that are kept (AA1): which new record a call goes on, one card for a repeated one, what is left out, told once, the server's line under it
 - assistant-answer-inner.md: What is taken out of an assistant's answer before it is read (AT5): a card's id (c33), a bare record id, a half sentence taken back, a UTC time; what stays; where the filter runs
@@ -248,6 +249,7 @@
 - assistant-draft-start-condition.md: "Tell me of orders over 5.000 TL" asked of Pinegrap AI: a condition on the record that starts a flow is handed from propose_scheduled_action to a ready setup or propose_flow, never left out
 - assistant-everyday-words.md: Which everyday Turkish and English words bring tool groups and the rules of a kind of change to Pinegrap AI's first step, which must not match, and the fields a request starts without
 - assistant-feedback-draft.md: "Feedback to Kodpen": draft_feedback puts an editable Send feedback draft under an answer of a person's talk; only the person's press sends it, through feedback_send
+- assistant-file-design-cards-hunt.md: Bug hunt of the file and design changes an assistant proposes on a card (ai_file_kinds.php, ai_design_kinds.php, ai_design_part_kinds.php): what was read, fixed, left
 - assistant-files-cards-hunt.md: Bug hunt of the files an assistant reads and the cards of its talk (ai_files.php, ai_cards.php, api_claude_talk.php, #17686), 2026-12-22: eight faults fixed, what read clean, what was left
 - assistant-give-up-explanation.md: An assistant's explanation of why it gave a request up (fail) reaches the person whole; only the column ws_ai_requests.error is cut, at a word's end (#21929)
 - assistant-hundredfold-refused.md: A flow's condition a hundred times the sum the person named ("40000" for "400 TL"), or a sum sent converted already, is refused; how a refusal names the unit of each setting
@@ -1004,6 +1006,7 @@
 - site-keeper-restore.md: The way back of a large change of the Site keeper (site_keeper_restore.php): past 50 records in a run only what "Undo this run" can put back is written, and why a page design needs no rule here
 - site-keeper-row.md: The Site keeper's own row (ws_site_keepers): one a site, its states set up, paused and ended, who reads and changes it, the one function that says whether it is offered, GET /workspace/site-keeper [decision: here]
 - site-keeper-second.md: The Site keeper's second check before a write (site_keeper_second.php), one mail a matter to a customer, and what the quiet hours hold and a tick writes (site_keeper_held.php) [decision: here]
+- site-keeper-shown.md: The Site keeper is given a form record visitors read (an article, a post) whole, and cannot change a field it is not given; what the second check is not shown (site_keeper_shown.php)
 - site-keeper-single-wakes.md: The Site keeper's single wakes (site_keeper_single_wakes.php, ws_site_keeper_wakes): the tool set_wake and its limits, one for a matter, taken once, a note's outside-words mark, pause and end [decision: here]
 - site-keeper-site-text.md: Which published posts of the site are no reading from outside for the Site keeper (site_keeper_site_text.php), how that is proved, and the narrowed content list [decision: here]
 - site-keeper-summary.md: The Site keeper's summary by e-mail (site_keeper_summary.php): when it is due, how each figure is counted, what was not done and why, the month against the estimate, the trial week's mail [decision: here]

@@ -357,6 +357,7 @@
 - currency-keep-my-rate.md: The switch "Keep my rate" on a currency (currencies.keep_rate): what the exchange rate update leaves alone, what the ERP, marketplaces and feeds read then, a new base, code before the column [decision: here]
 - currency-names-display.md: Stored currency names shown through pg_currency_label() in the panel language; the currency list's rate with the panel's separators (#4430)
 - currency-rate-eight-decimals.md: currencies.exchange_rate is DECIMAL(18,8) from 2026.11.0 (#16195): eight-decimal rounders, the largest rate 9,999,999,999, how the list shows a rate; stored rates are not rewritten [decision: here]
+- curtain-maker-hunt.md: Bug hunt of a firm that measures, sews and hangs curtains and blinds (2026-12-28, #22787), from the first enquiry to the hung curtain; no fault found, what read clean, what was not walked
 - customer-accounts-addresses-hunt.md: Bug hunt area 37, the shop customer's account (2026-11-24): address book, order history ownership, guest orders, erasure; what was fixed, the issue opened, what read clean [decision: decisions-made-product-109.md]
 - customer-and-shipping-reports-speed.md: Speed of the Customers Report, the Shipping Report and Returns on a shop with a million orders: which reads were heavy, how they are read, the figures on MySQL 8.4 and MariaDB, what stays slow
 - customer-back-after-years-hunt.md: Bug hunt (2026-12-23) of a customer back after two years: old cart, saved lines, addresses, orders and gift cards in a shop that changed; what was fixed, what read clean
@@ -1039,6 +1040,7 @@
 - print-order-shipping-card.md: The printed order (print_order.php) prints one shipping card per real recipient above its items, empty rows hidden, every parcel with its carrier [decision: decisions-made-product-12.md, decisions-made-product-6.md]
 - print-shop-files-hunt.md: Bug hunt of a print shop (2026-12-24): the customer's print file from product page to order, the proof to approve, order again a year later, erasure and sweep; what was fixed, clean, left
 - print-views-hunt.md: Bug hunt of what the panel prints (2026-12-11, PR #15103): printed order, packing slip, customer's invoice, barcode label, printed lists; the faults fixed, what read clean, what went to an issue
+- printed-to-order-hunt.md: Bug hunt of a shop that prints each shirt, mug and poster after it is ordered (2026-12-28, #22702): variants, proof, blanks, exchange, sent again, parcels and papers walked as one; fixed, clean, left
 - privacy-erase-store-credit.md: What the personal data erasure does with a person's store credit: void with one retry, user_id cleared only on cards at 0, a card that lost the race keeps its owner (#10261)
 - private-page-notice.md: The notice on Edit Product and the product group form that names the page that keeps the record closed: when it shows, to whom, what it says of Drafts and the bin, what it costs
 - produce-wholesaler-hunt.md: Bug hunt of a fruit and vegetable wholesaler who sells by the box to restaurants and grocers (2026-12-25, #20422): nightly prices, repeat orders, buying, short picks, credits, the season's end [decision: decisions-made-product-351.md]
