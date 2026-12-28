@@ -64,7 +64,7 @@ function pg_maintenance_cron_job_line($name)
         case 'email_campaign_job':
             return lang('Sends the e-mail campaigns that are ready, and the ones scheduled for later.');
         case 'recurring_payment_job':
-            return lang('Acts on a recurring payment profile that was suspended, cancelled or has expired.');
+            return lang('Charges subscriptions that fall due from the stored card and handles PayPal profiles that ended.');
         case 'membership_job':
             return lang('Warns members before their membership expires and takes expired ones out of the group.');
         case 'update_exchange_rates':
@@ -256,8 +256,8 @@ function pg_maintenance_cron_notes($name)
             ));
         case 'recurring_payment_job':
             return array(array(
-                'title' => lang('Only for stopped payment profiles'),
-                'text'  => lang('Recurring products work without it: the payment gateway charges them. It needs the payment gateway PayPal Payments Pro.'),
+                'title' => lang('Needed when the store charges subscriptions'),
+                'text'  => lang('Without it no subscription on the Subscriptions screen is renewed. PayPal Payments Pro charges its own profiles; for them it only acts on those that were suspended, cancelled or have expired.'),
             ));
         case 'membership_job':
             return array(array(

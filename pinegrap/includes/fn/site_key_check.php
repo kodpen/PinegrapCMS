@@ -247,9 +247,11 @@ function pg_site_key_refusal($key, $verdict)
  * What the site that was put in place cannot do without the key of the one
  * its backup was taken from, for the last screen.
  *
+ * @param int   $two_step people whose codes come from an authenticator app
+ * @param array $lost     pg_site_key_lost()
  * @return string[]
  */
-function pg_site_key_missing_lines($two_step = 0)
+function pg_site_key_missing_lines($two_step = 0, array $lost = array())
 {
     $lines = array(
         lang('The encryption key of the site the backup was taken from is not on this server, so the passwords and keys stored in it (mail, payments, connected accounts, two-step sign-in) cannot be read here. Enter them again on their settings screens.'),
@@ -262,7 +264,136 @@ function pg_site_key_missing_lines($two_step = 0)
         array_splice($lines, 1, 0, array(lang(array('string' => '{var:1} person(s) sign in with codes from an authenticator app, which cannot be checked here. Each signs in with a recovery code and sets the app up again, or an administrator resets two-step verification on the person\'s user screen. If you are one of them and have no recovery code, restore the backup with the key.', 'vars' => array(number_format((int) $two_step))))));
     }
 
+    return array_merge($lines, pg_site_key_lost_lines($lost));
+}
+
+/**
+ * When the site was put in place without the key its values were sealed with,
+ * as a time: a seal from before it proves nothing here, and is no sign of a
+ * change either.
+ */
+if (!defined('PG_SITE_KEY_LOST_ROW')) {
+    define('PG_SITE_KEY_LOST_ROW', 'site_key_lost_at');
+}
+
+/**
+ * What was made with the key that is gone and only its mark is kept, so
+ * nobody can enter it again on a screen: counted for the last screen.
+ *
+ * @return array 'marks' => label => count, 'links' => kind => count
+ *               (pg_encryption_key_link_counts()), 'signatures' => int,
+ *               'tickets' => bool the event tickets got a new key
+ */
+function pg_site_key_lost()
+{
+    $counts = pg_encryption_key_reset_counts(array('config' => array()) + pg_encryption_key_reset_source());
+    $labels = pg_encryption_key_reset_labels();
+    $marks = array();
+
+    foreach (array('api_apps', 'oauth_clients', 'devices', 'storefront', 'personal_calendars', 'ebay_deletion') as $area) {
+        if (!empty($counts[$area])) {
+            $marks[$labels[$area]] = $counts[$area];
+        }
+    }
+
+    $rows = function ($table, $column, $where) {
+        return pg_schema_has($table, $column) ? (int) db_value('SELECT COUNT(*) FROM ' . $table . ' WHERE ' . $where) : 0;
+    };
+
+    $flows = $rows('config_text', 'value', "name LIKE 'ws\\_flow\\_web\\_%' AND value LIKE '%:%'");
+
+    if ($flows > 0) {
+        $marks[lang('Web addresses that start a flow')] = $flows;
+    }
+
+    return array(
+        'marks'      => $marks,
+        'links'      => pg_encryption_key_link_counts(time()),
+        'signatures' => $rows('form_signatures', 'seal', "seal <> ''") + $rows('erp_signatures', 'seal', "seal <> ''"),
+        'tickets'    => $rows('event_tickets', 'id', '1') > 0,
+    );
+}
+
+/**
+ * pg_site_key_lost() in sentences, only for what the site has. Pure but for
+ * lang().
+ *
+ * @param array $lost
+ * @return string[]
+ */
+function pg_site_key_lost_lines(array $lost)
+{
+    $lines = array();
+
+    if (!empty($lost['marks'])) {
+        $parts = array();
+
+        foreach ($lost['marks'] as $label => $count) {
+            $parts[] = $label . ' (' . number_format((int) $count) . ')';
+        }
+
+        $lines[] = lang(array('string' => 'These were made with the old key and no longer work: {var:1}. Make a new secret or address for each on its own screen; devices and shoppers sign in again.', 'vars' => array(implode(', ', $parts))));
+    }
+
+    $links = pg_encryption_key_link_text(isset($lost['links']) ? (array) $lost['links'] : array());
+
+    if ($links !== '') {
+        $lines[] = $links . ' ' . lang('The next message to each person carries a link that works.');
+    }
+
+    if (!empty($lost['signatures'])) {
+        $lines[] = lang(array('string' => '{var:1} signature(s) on forms and quotes were sealed with the old key, so this site can no longer show that their records are unchanged. Keep the old site\'s data/config.php as long as you need them as proof.', 'vars' => array(number_format((int) $lost['signatures']))));
+    }
+
+    if (!empty($lost['tickets'])) {
+        $lines[] = lang('Event tickets already given are still accepted at the door, but their page no longer shows the code to scan. New orders get tickets as before.');
+    }
+
     return $lines;
+}
+
+/**
+ * Puts right what a site without its earlier key can put right by itself, once
+ * its versions are done: the links written from now on open, completed orders
+ * give tickets again, and a seal made with the earlier key is known as such.
+ *
+ * @param string   $key the site's key as config.php holds it: the request that
+ *                      wrote it may still run with another
+ * @param int|null $now
+ * @return bool
+ */
+function pg_site_key_lost_mend($key, $now = null)
+{
+    $key = (string) $key;
+
+    if (!pg_encryption_key_is_own($key)) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_tickets.php');
+
+    $done = pg_encryption_key_links_remake('', $key);
+
+    if (pg_config_text(PG_EVENT_TICKETS_KEY_SETTING) !== '') {
+        $done = pg_event_tickets_key_make(true, $key) && $done;
+    }
+
+    return pg_config_text_save(PG_SITE_KEY_LOST_ROW, (string) (($now === null) ? time() : (int) $now)) && $done;
+}
+
+/**
+ * Whether a seal that does not check was made before the site lost its key, so
+ * that it says nothing about the record.
+ *
+ * @param int         $sealed_at
+ * @param string|null $lost_at the stored row, null reads it
+ * @return bool
+ */
+function pg_site_key_seal_unknown($sealed_at, $lost_at = null)
+{
+    $lost_at = ($lost_at === null) ? pg_config_text(PG_SITE_KEY_LOST_ROW) : (string) $lost_at;
+
+    return ctype_digit($lost_at) && ((int) $sealed_at > 0) && ((int) $sealed_at <= (int) $lost_at);
 }
 
 /**

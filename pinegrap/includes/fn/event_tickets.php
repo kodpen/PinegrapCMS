@@ -348,7 +348,7 @@ function pg_event_tickets_switch_save($on)
     }
 
     if ($on) {
-        pg_event_tickets_key_make();
+        pg_event_tickets_key_make(!pg_event_tickets_switch_on());
     }
 
     return (bool) pg_config_text_save(PG_EVENT_TICKETS_SWITCH, $on ? '1' : '');
@@ -412,27 +412,33 @@ function pg_event_tickets_key()
 
 /**
  * Makes the tickets key once: 32 random bytes, sealed with the site's key.
- * Only a missing row takes it (pg_config_text_claim()), so a key that exists
- * never changes; it is made when the switch is saved on, never during an
- * order's completion.
+ * Only a missing row takes it (pg_config_text_claim()), so a key that can be
+ * read never changes; it is made when the switch is saved on, never during an
+ * order's completion. One that does not open is replaced only when asked, for
+ * a site restored without its key or a switch turned on again: no ticket is
+ * lost by that, as the door looks a code up by its hash.
  *
+ * @param bool        $replace  whether a key that does not open makes way
+ * @param string|null $site_key null is ENCRYPTION_KEY
  * @return bool whether a key is there afterwards
  */
-function pg_event_tickets_key_make()
+function pg_event_tickets_key_make($replace = false, $site_key = null)
 {
     if (!function_exists('pg_config_text_claim')) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/config_text.php');
     }
 
-    if (pg_config_text(PG_EVENT_TICKETS_KEY_SETTING) !== '') {
+    $stored = pg_config_text(PG_EVENT_TICKETS_KEY_SETTING);
+
+    if (($stored !== '') && (!$replace || (pg_event_tickets_key_open($stored, $site_key) !== ''))) {
         return true;
     }
 
-    if (!defined('ENCRYPTION_KEY') || ((string) ENCRYPTION_KEY === '')) {
+    if (($site_key === null) && (!defined('ENCRYPTION_KEY') || ((string) ENCRYPTION_KEY === ''))) {
         return false;
     }
 
-    return pg_config_text_claim(PG_EVENT_TICKETS_KEY_SETTING, '', pg_event_tickets_key_seal(bin2hex(random_bytes(32))))
+    return pg_config_text_claim(PG_EVENT_TICKETS_KEY_SETTING, $stored, pg_event_tickets_key_seal(bin2hex(random_bytes(32)), $site_key))
         || ((string) db_value("SELECT value FROM config_text WHERE name = '" . e(PG_EVENT_TICKETS_KEY_SETTING) . "'") !== '');
 }
 

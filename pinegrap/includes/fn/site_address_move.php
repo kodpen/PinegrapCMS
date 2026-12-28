@@ -423,6 +423,7 @@ function pg_address_move_left($old_host, $new_host, $since = 0)
     $left['apps'] = $made('api_apps', 'created_timestamp', "status = 'active'");
     $left['calendars'] = $made('ws_calendar_feeds', 'updated_at');
     $left['product_feeds'] = ($since > 0) ? 0 : pg_address_move_product_feeds();
+    $left['flows'] = ($since > 0) ? 0 : pg_address_move_count("SELECT COUNT(*) FROM config_text WHERE name LIKE 'ws\\_flow\\_web\\_%' AND value LIKE '%:%'");
 
     return $left;
 }
@@ -515,6 +516,10 @@ function pg_address_move_lines($old_host, $left)
 
     if ($left['product_feeds'] > 0) {
         $lines[] = lang(array('string' => '{var:1} product feed(s) are read from the old address: give the platforms the new addresses shown on Product feeds.', 'vars' => array(number_format($left['product_feeds']))));
+    }
+
+    if ($left['flows'] > 0) {
+        $lines[] = lang(array('string' => '{var:1} flow(s) start when an outside program calls their web address, and that program still calls the old one: copy the new address from each flow into that program.', 'vars' => array(number_format($left['flows']))));
     }
 
     return $lines;

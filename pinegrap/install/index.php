@@ -6682,6 +6682,8 @@ else {
 			? array('hostname' => (string) $install_old_address['hostname'], 'path' => (string) $install_old_address['path'])
 			: null;
 
+		$install_restore['owed']['key_missing'] = !empty($install_restore['key_missing']);
+
 		$install_restore_save();
 
 		if ($install_cli == false) {
@@ -7029,6 +7031,12 @@ http://' . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/';
 
 		}
 
+		if (!empty($install_restore['new_server'])) {
+
+			array_unshift($install_result_moved, h(pg_install_restore_scheduler_line()));
+
+		}
+
 		if (!empty($install_restore['secure_mode_off'])) {
 
 			array_unshift($install_result_moved, h(pg_install_restore_plain_line()));
@@ -7039,7 +7047,7 @@ http://' . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/';
 
 			require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_key_check.php');
 
-			$install_result_moved = array_merge($install_result_moved, array_map('h', pg_site_key_missing_lines(pg_address_move_count("SELECT COUNT(*) FROM user_mfa WHERE (enabled_at > 0) AND (totp_secret <> '')"))));
+			$install_result_moved = array_merge($install_result_moved, array_map('h', pg_site_key_missing_lines(pg_address_move_count("SELECT COUNT(*) FROM user_mfa WHERE (enabled_at > 0) AND (totp_secret <> '')"), pg_site_key_lost())));
 
 		}
 

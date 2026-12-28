@@ -1702,6 +1702,7 @@
     "Event start": "Evento",
     "Event summary": "Resumen del evento",
     "Event tickets": "Entradas para eventos",
+    "Event tickets already given are still accepted at the door, but their page no longer shows the code to scan. New orders get tickets as before.": "Las entradas de eventos ya entregadas se siguen aceptando en la puerta, pero su página ya no muestra el código que se escanea. Los pedidos nuevos reciben entradas como antes.",
     "Event tickets key": "Clave de entradas para eventos",
     "Event time": "Hora del evento",
     "Event title": "Título del evento",

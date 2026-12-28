@@ -104,7 +104,7 @@ function test_site_address_move_is_called()
 
 function site_address_move_left($changes = array())
 {
-	return array_merge(array('replace' => array(), 'open' => array(), 'passkeys' => 0, 'push' => 0, 'followers' => 0, 'services' => 0, 'apps' => 0, 'calendars' => 0, 'product_feeds' => 0, 'search_console' => false), $changes);
+	return array_merge(array('replace' => array(), 'open' => array(), 'passkeys' => 0, 'push' => 0, 'followers' => 0, 'services' => 0, 'apps' => 0, 'calendars' => 0, 'product_feeds' => 0, 'flows' => 0, 'search_console' => false), $changes);
 }
 
 function test_site_address_move_says_what_is_left()
@@ -122,7 +122,7 @@ function test_site_address_move_says_what_is_left()
 	pg_assert_true(strpos($lines[0], 'Page Regions (3), Ads (1)') !== false, 'with the places and their counts');
 	pg_assert_true(strpos($lines[1], 'Menu Items (2)') !== false, 'a menu is opened by hand');
 
-	foreach (array('passkeys', 'push', 'followers', 'services', 'apps', 'calendars', 'product_feeds') as $kind) {
+	foreach (array('passkeys', 'push', 'followers', 'services', 'apps', 'calendars', 'product_feeds', 'flows') as $kind) {
 		pg_assert_same(1, count(pg_address_move_lines('test.example.com', site_address_move_left(array($kind => 4)))), $kind . ' has a line');
 	}
 

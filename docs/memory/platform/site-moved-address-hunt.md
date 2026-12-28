@@ -22,7 +22,7 @@ module: site_address_move
 - `pg_address_move_lines()`: one line per kind, only when something is there. The restore's result screen prints the same lines.
 - Places Find & Replace changes (Page Regions, Submitted Forms with the blog posts, Products …) and places opened one by one (Pages, Visual Designs, Menu Items, Short Links …), each with its count. `pg_address_move_places()` uses Find & Replace's own conditions; the Recycle Bin is left out.
 - `pg_address_move_places()` is the list; a new text column people write gets its row there.
-- Passkeys (bound to the domain by the browser), push subscriptions, applications of the site API, calendar subscriptions, product feeds, Fediverse followers, a Search Console property of the old host, and services that call the site (webhook and callback addresses).
+- Passkeys (bound to the domain by the browser), push subscriptions, applications of the site API, calendar subscriptions, product feeds, flows started by a web address, Fediverse followers, a Search Console property of the old host, and services that call the site (webhook and callback addresses).
 
 ## What is said when the site comes back to its own address?
 

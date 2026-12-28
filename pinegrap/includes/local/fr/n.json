@@ -272,6 +272,7 @@
     "Needed for the site to work, so they cannot be turned off.": "Nécessaires au fonctionnement du site, ils ne peuvent donc pas être désactivés.",
     "Needed only for labels that already have a pickup booked: a second pickup may be charged again.": "Nécessaire seulement pour les étiquettes dont l’enlèvement est déjà réservé : un deuxième enlèvement peut être facturé de nouveau.",
     "Needed when the reason is \"Another reason\".": "Nécessaire quand le motif est « Une autre raison ».",
+    "Needed when the store charges subscriptions": "Nécessaire si la boutique débite des abonnements",
     "Needed when you ask for changes.": "Nécessaire quand vous demandez des modifications.",
     "Needs": "Besoins",
     "Needs Pinegrap AI": "Nécessite Pinegrap AI",

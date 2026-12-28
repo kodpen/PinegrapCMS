@@ -147,6 +147,14 @@ function pg_install_restore_plain_line()
     return lang('The backup is of a site in Secure Mode (HTTPS), but this server was opened over http, so Secure Mode is off here: with it on, the control panel could not be opened. Once the address answers over https, sign in there and turn on Secure Mode in Site Settings > Firewall and HTTPS.');
 }
 
+// What a backup cannot bring to another server: the line of the server's own
+// scheduler. Without it nothing planned runs, and the old one's last runs, read
+// from the backup, look as if it did. Pure but for lang().
+function pg_install_restore_scheduler_line()
+{
+    return lang('The scheduled task does not move with a backup: until you add it on this server, nothing planned runs here, such as queued e-mail, subscription payments, flows and backups. Site Settings › Updates and maintenance › Scheduled jobs shows the command to copy.');
+}
+
 // The installation screen asks the administrator's e-mail address and
 // password once (with show/hide); the server's checks compare each with its
 // confirm field. A post without a confirm field takes the value it confirms,

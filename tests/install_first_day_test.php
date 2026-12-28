@@ -445,3 +445,12 @@ function test_install_posted_from_screen()
 
 	pg_assert_true(($back !== false) && (strpos($source, 'pg_install_posted_from_screen($_POST)', $back) !== false), 'a refused post from the screen is answered in its frame, not redirected');
 }
+
+function test_install_restore_scheduler_line_on_a_new_server_alone()
+{
+	pg_assert_contains('until you add it on this server', pg_install_restore_scheduler_line());
+
+	$installer = (string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php');
+
+	pg_assert_same(1, preg_match("/if \\(!empty\\(\\\$install_restore\\['new_server'\\]\\)\\) \\{\\s+array_unshift\\(\\\$install_result_moved, h\\(pg_install_restore_scheduler_line\\(\\)\\)\\);/", $installer));
+}

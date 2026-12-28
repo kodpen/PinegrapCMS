@@ -158,8 +158,8 @@ function test_event_tickets_own_key_sealed_with_the_site_key()
 	pg_assert_contains("\$config_text('event_tickets', 'event_tickets_key', 'iv')", $reseal, 'a key reset seals it again');
 
 	$module = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/event_tickets.php');
-	pg_assert_same(1, substr_count($module, 'pg_event_tickets_key_make();'), 'made in one place only');
-	pg_assert_contains("pg_config_text_claim(PG_EVENT_TICKETS_KEY_SETTING, ''", $module, 'only a missing row takes it');
+	pg_assert_same(1, substr_count($module, 'pg_event_tickets_key_make(!pg_event_tickets_switch_on());'), 'made in one place only, over an unreadable one only as the switch goes on');
+	pg_assert_contains("(\$stored !== '') && (!\$replace || (pg_event_tickets_key_open(", $module, 'a key that opens never makes way');
 }
 
 function test_event_tickets_deleted_with_the_order()

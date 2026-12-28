@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_key_check.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/encryption_key.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/install_owed.php');
 
 function pg_test_site_key_sources()
 {
@@ -147,4 +149,49 @@ function test_site_key_check_is_renewed_by_every_dump()
 	}
 
 	pg_assert_same(2, $roads);
+}
+
+function test_site_key_lost_lines_name_only_what_there_is()
+{
+	pg_assert_same(3, count(pg_site_key_missing_lines()), 'a site without such things reads the three lines alone');
+	pg_assert_same(array(), pg_site_key_lost_lines(array('marks' => array(), 'links' => array(), 'signatures' => 0, 'tickets' => false)));
+
+	$lines = pg_site_key_missing_lines(0, array('marks' => array('API application secrets' => 2, 'Signed-in devices' => 1200), 'links' => array('volunteer' => 4), 'signatures' => 7, 'tickets' => true));
+
+	pg_assert_same(7, count($lines));
+	pg_assert_contains('API application secrets (2), Signed-in devices (1,200)', $lines[3]);
+	pg_assert_contains('volunteers with a link (4)', $lines[4]);
+	pg_assert_contains('The next message to each person carries a link that works.', $lines[4]);
+	pg_assert_contains('7 signature(s)', $lines[5]);
+	pg_assert_contains('still accepted at the door', $lines[6]);
+}
+
+// A seal from before the key was lost proves nothing; one made since, or on a site that never
+// lost its key, still tells an edited record.
+function test_site_key_seal_unknown_only_before_the_loss()
+{
+	pg_assert_true(pg_site_key_seal_unknown(1000, '2000'));
+	pg_assert_false(pg_site_key_seal_unknown(2001, '2000'), 'sealed with the new key');
+	pg_assert_false(pg_site_key_seal_unknown(1000, ''), 'the key was never lost');
+	pg_assert_false(pg_site_key_seal_unknown(0, '2000'), 'a record without a time');
+	pg_assert_false(pg_site_key_seal_unknown(1000, 'soon'));
+}
+
+// Without the link hashes made again, a volunteer's next message carries a link that opens
+// nothing, and without a new tickets key a paid order gets no ticket.
+function test_site_key_lost_is_mended_as_a_step_owed()
+{
+	$owed = pg_install_owed_new('', array(), 1, false, null, 1000);
+	$owed['key_missing'] = true;
+
+	pg_assert_same(array('lost_key'), pg_install_owed_pending($owed));
+
+	$owed['key_missing'] = false;
+	pg_assert_same(array(), pg_install_owed_pending($owed), 'the key is here');
+
+	$mend = pg_test_function_source('pg_site_key_lost_mend', PG_FUNCTIONS_DIR . '/includes/fn/site_key_check.php');
+
+	pg_assert_contains("pg_encryption_key_links_remake('', \$key)", $mend);
+	pg_assert_contains('pg_event_tickets_key_make(true, $key)', $mend);
+	pg_assert_false(pg_site_key_lost_mend(''), 'nothing is made with no key');
 }

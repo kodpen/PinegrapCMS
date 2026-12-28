@@ -28,6 +28,7 @@ function pg_install_owed_keys()
 {
     return array(
         'old_address',
+        'lost_key',
         'legal_documents',
         'secure_settings',
         'image_preview',
@@ -174,6 +175,7 @@ function pg_install_owed_pending($owed)
 
     $applies = array(
         'old_address' => !$starter && !empty($owed['moved']['hostname']),
+        'lost_key' => !$starter && !empty($owed['key_missing']),
         'legal_documents' => $starter,
         'secure_settings' => $starter,
         'image_preview' => $starter,
@@ -359,6 +361,14 @@ function pg_install_owed_step($key, array $owed)
                 pg_site_copy_note($owed['moved']['hostname'], $owed['moved']['path']);
                 pg_address_move_keep($owed['moved']['hostname']);
             }
+            break;
+
+        // A backup set up without its key: what the site can make again by itself. The key is
+        // read from the file, as the command line's request began before it was written.
+        case 'lost_key':
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/encryption_key.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_key_check.php');
+            pg_site_key_lost_mend((string) pg_encryption_key_config_key((string) @file_get_contents(PG_FUNCTIONS_DIR . '/data/config.php')));
             break;
 
         // The texts, products and addresses of a new site are samples: search engines come in
