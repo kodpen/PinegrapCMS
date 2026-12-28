@@ -783,7 +783,7 @@ function ws_change_types()
             'fields'   => array(
                 'description' => array('text', 255, lang('Description'), 'description'),
                 'folder_id'   => array('int', array(1, 2147483647), lang('Folder'), 'folder'),
-                'content'     => array('long', defined('WS_FILE_TEXT_MAX') ? WS_FILE_TEXT_MAX : 524288, lang('Content'), 'content'),
+                'content'     => array('long', defined('WS_FILE_TEXT_MAX') ? WS_FILE_TEXT_MAX : 524288, lang('Content'), 'content', 'whole'),
             ),
             'create'   => array(
                 'canvas' => array('int', array(1, 2147483647), lang('Canvas'), ''),
@@ -1368,6 +1368,10 @@ function ws_change_value($field, $value)
                 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_note.php');
 
                 return pg_order_note_text($value, (int) $field[1]);
+            }
+
+            if ((($field[4] ?? '') === 'whole') && (mb_strlen(trim(str_replace("\r\n", "\n", (string) $value))) > (int) $field[1])) {
+                return null;
             }
 
             return trim(mb_substr(str_replace("\r\n", "\n", (string) $value), 0, (int) $field[1]));

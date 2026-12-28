@@ -74,3 +74,33 @@ function test_ws_design_card_cut_text_is_told()
 
 	pg_assert_contains('ws_ai_dp_cut_line(', pg_test_function_source('ws_ai_dp_rows'), 'each row goes through it');
 }
+
+// A text too long for its place is refused: cut in silence, a file or a
+// region would end in the middle of a sentence or a tag.
+function test_ws_file_card_long_text_is_not_cut()
+{
+	$types = ws_change_types();
+	$fields = array(
+		array('file', 'content'),
+		array('channel_file', 'content'),
+		array('message_file', 'content'),
+		array('ad', 'content'),
+		array('ad', 'caption'),
+		array('common_region', 'content'),
+	);
+
+	foreach ($fields as $place) {
+		$field = $types[$place[0]]['fields'][$place[1]] ?? null;
+
+		if ($field === null) {
+			$field = (ws_ai_dp_kinds() + ws_ai_wf_kinds())[$place[0]]['fields'][$place[1]];
+		}
+
+		$name = $place[0] . '.' . $place[1];
+		$long = str_repeat('a', $field[1] + 1);
+
+		pg_assert_true(ws_change_value($field, $long) === null, $name . ' is not cut');
+		pg_assert_contains((string) $field[1], ws_change_value_refusal($field, $long, 'Content'), $name . ' says its limit');
+		pg_assert_same($field[1], strlen((string) ws_change_value($field, substr($long, 1))), $name . ' takes the most it may');
+	}
+}

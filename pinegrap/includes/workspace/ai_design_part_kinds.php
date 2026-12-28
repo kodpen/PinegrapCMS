@@ -41,8 +41,8 @@ function ws_ai_dp_kinds()
         'ad' => $kind(lang('Ad'), 'ads', array(
             'name'         => $name(lang(array('string' => '{var:1} Name', 'vars' => lang('Ad')))),
             'ad_region_id' => array('int', array(1, 2147483647), lang('Ad Region'), 'ad_region_id'),
-            'content'      => array('long', 200000, lang('Ad Content'), 'content'),
-            'caption'      => array('long', 200000, lang('Caption'), 'caption'),
+            'content'      => array('long', 200000, lang('Ad Content'), 'content', 'whole'),
+            'caption'      => array('long', 200000, lang('Caption'), 'caption', 'whole'),
             'label'        => array('text', 255, lang('Label'), 'label'),
             'sort_order'   => array('int', $pixels, lang('Sort Order'), 'sort_order'),
         ), 'A new one names name and ad_region_id (search_records type ad_region). content and caption are HTML; label is its tab and sort_order its place in a dynamic region, 0 for random'),
@@ -76,7 +76,7 @@ function ws_ai_dp_kinds()
 
         'common_region' => $kind(lang('Common Region'), 'cregion', array(
             'name'    => array('text', 100, lang('Common Region Name'), 'cregion_name'),
-            'content' => array('long', 200000, lang('Content'), 'cregion_content'),
+            'content' => array('long', 200000, lang('Content'), 'cregion_content', 'whole'),
         ), 'content is HTML shown on every page whose style places the region by its name. One drawn by a shared component keeps its content in the Page Design Studio and is not deleted', array('hint' => 'text on every page', 'key' => 'cregion_id', 'names' => array('cregion_name'), 'tier3' => array('name'))),
     );
 }
