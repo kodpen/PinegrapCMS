@@ -1,0 +1,84 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * A data table's row an assistant proposes to change: an empty cell can be
+ * filled and a full one cleared, a row that holds a record can be changed,
+ * only the cells named are written, two columns of one name are told apart,
+ * a value goes back as it was read, a refusal says which column and why, and
+ * the card shows each cell in people's words
+ * (tests/helpers/table_row_change_run.php).
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+// What a scene returns (out), the cells the store was given (sent, null when
+// none were) and those the row holds after (cells).
+function workspace_ai_table_row_cells_test_run($scene)
+{
+	$lines = array();
+	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/table_row_change_run.php') . ' ' . escapeshellarg('global $world; ' . $scene) . ' 2>&1', $lines);
+	$text = implode("\n", $lines);
+
+	return json_decode($text, true) ?: array('out' => $text, 'sent' => $text, 'cells' => $text);
+}
+
+function test_an_assistants_table_row_change_fills_an_empty_cell()
+{
+	$run = workspace_ai_table_row_cells_test_run('return apply(propose(array("Note" => "Call back")));');
+	pg_assert_same('ok', $run['out'], 'the row has no note yet');
+	pg_assert_same('Call back', $run['cells']['19'] ?? null, 'it has one now');
+
+	$run = workspace_ai_table_row_cells_test_run('return apply(propose(array("customer" => "")));');
+	pg_assert_same('ok', $run['out'], 'the name in another letter case, an empty text');
+	pg_assert_false(isset($run['cells']['11']), 'the cell is cleared');
+}
+
+function test_an_assistants_table_row_change_writes_only_the_cells_named()
+{
+	$run = workspace_ai_table_row_cells_test_run('return apply(propose(array("Customer" => "Beta", "Stage" => "New")));');
+	pg_assert_same('ok', $run['out'], 'the row holds a record in another column');
+	pg_assert_same(array('11' => 'Beta'), $run['sent'], 'what the flows are told changed: not the stage, which stays');
+	pg_assert_same(array('kind' => 'order', 'id' => 5), $run['cells']['13'] ?? null, 'the record stays');
+}
+
+function test_an_assistants_table_row_change_is_stale_only_by_its_own_cells()
+{
+	$run = workspace_ai_table_row_cells_test_run('$f = propose(array("Customer" => "Beta")); $world["cells"]["15"] = 1; $a = apply($f); $f = propose(array("Customer" => "Gamma")); $world["cells"]["11"] = "Delta"; return array($a, apply($f));');
+	pg_assert_same('ok', $run['out'][0] ?? null, 'somebody changed another cell');
+	pg_assert_contains('The record changed', $run['out'][1] ?? '', 'somebody changed this one');
+	pg_assert_same('Delta', $run['cells']['11'] ?? null, 'and theirs is not written over');
+}
+
+function test_an_assistants_table_row_change_sets_a_record()
+{
+	foreach (array('<#order:6>', 'order:6') as $as) {
+		$run = workspace_ai_table_row_cells_test_run('return apply(propose(array("Order" => "' . $as . '")));');
+		pg_assert_same(array('13' => array('kind' => 'order', 'id' => 6)), $run['sent'], $as);
+	}
+}
+
+function test_an_assistants_table_row_change_takes_a_value_as_people_write_it()
+{
+	$run = workspace_ai_table_row_cells_test_run('return apply(propose(array("Weight" => "1.234,56", "Price" => array("minor_units" => 9900, "amount" => "99.00"), "Stage" => "won")));');
+	pg_assert_same(array('12' => 's2', '14' => 1234.56, '15' => 9900), $run['sent'], 'a decimal comma, an amount as it was read, a label in another case');
+}
+
+function test_an_assistants_table_row_refusal_says_which_column_and_why()
+{
+	$run = workspace_ai_table_row_cells_test_run('return array(propose(array("Price" => "12,50")), propose(array("Stage" => "Lost")), propose(array("Total" => "5")), propose(array("Colour" => "red")));');
+	pg_assert_contains('Price: An amount is a whole number of minor units', $run['out'][0] ?? '', 'the amount');
+	pg_assert_contains('Choices: New, Won.', $run['out'][1] ?? '', 'the choices there are');
+	pg_assert_contains('Total: ', $run['out'][2] ?? '', 'a cell that is worked out');
+	pg_assert_contains('The table has no column Colour. Its columns are: Customer, Stage', $run['out'][3] ?? '', 'the columns there are');
+
+	$run = workspace_ai_table_row_cells_test_run('$world["write"] = false; return propose(array("Colour" => "red"));');
+	pg_assert_same('changes[0]: There is no such table, or you may not change it.', $run['out'], 'a person who may not change the table');
+}

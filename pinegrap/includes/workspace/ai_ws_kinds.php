@@ -131,7 +131,7 @@ function ws_ai_wk_kinds()
             ),
             // A new row goes to the table's bin like any row.
             'create_reversible' => true,
-            'guide'    => 'cells is a JSON object of column name => value, as read_record gives them (money in minor units, a date as YYYY-MM-DD, a status by its label or key, a person by user id). A new row takes table_id (a table_id read_record or search_records gave); a change only the columns named',
+            'guide'    => 'cells is a JSON object of column name => value, the names as read_record gives them (money in minor units, a number with a point for its decimals, a date as YYYY-MM-DD, a status by its label or key, a person by user id, a record as its tag, a list one item a line, an empty text to clear a cell). A new row takes table_id (a table_id read_record or search_records gave); a change only the columns named',
         );
     }
 
@@ -262,10 +262,116 @@ function ws_ai_wk_kinds()
 }
 
 /**
- * A row's stored cells by column name, each as one line of text: the shape
- * the cells field of a table_row change compares against. A list is its
- * items one a line, a status its choice's label, an empty cell left out,
- * a column without a name "column ID". Pure.
+ * The name each column of a table goes by in a change and in what an
+ * assistant reads: its own, or "column ID" where it has none, shares it with
+ * another column or bears a bare number, which names no field. Pure.
+ *
+ * @param array $columns column id => column (name, type)
+ * @return array column id => name
+ */
+function ws_ai_wk_cell_names($columns)
+{
+    $own = array();
+    $names = array();
+
+    foreach ((array) $columns as $column_id => $column) {
+        $own[(string) $column_id] = trim((string) ($column['name'] ?? ''));
+    }
+
+    $times = array_count_values(array_map('mb_strtolower', $own));
+
+    foreach ($own as $column_id => $name) {
+        $plain = ($name !== '') && !is_numeric($name) && (mb_strlen($name) <= 100) && ($times[mb_strtolower($name)] === 1) && !preg_match('/^column \d+$/i', $name);
+        $names[(string) $column_id] = $plain ? $name : ('column ' . (int) $column_id);
+    }
+
+    return $names;
+}
+
+/**
+ * One stored cell as the line of text a change holds: a list one item a
+ * line, a status by its choice's label, a record as kind:id, '' for an empty
+ * cell. ws_ai_wk_cell_sent() reads each of them back. Pure.
+ *
+ * @param array $column type, options
+ * @param mixed $value  as the store keeps it
+ * @return string
+ */
+function ws_ai_wk_cell_text($column, $value)
+{
+    $type = (string) ($column['type'] ?? '');
+
+    if (is_array($value) && ($type === 'link') && isset($value['kind'], $value['id'])) {
+        return (string) $value['kind'] . ':' . (int) $value['id'];
+    }
+
+    if (is_array($value)) {
+        return implode("\n", array_map(function ($item) {
+            return is_scalar($item) ? (string) $item : json_encode($item);
+        }, $value));
+    }
+
+    if (($type === 'status') && is_scalar($value)) {
+        foreach ((array) ($column['options']['choices'] ?? array()) as $choice) {
+            if (is_array($choice) && ((string) ($choice['key'] ?? '') === (string) $value) && ((string) ($choice['label'] ?? '') !== '')) {
+                return (string) $choice['label'];
+            }
+        }
+    }
+
+    // As the answers of a change are kept (ws_change_value()).
+    return trim(str_replace("\r\n", "\n", (string) $value));
+}
+
+/**
+ * A cell as an assistant sends it, in the store's own shape: a status's
+ * label as its key, a record's tag or kind:id as the two, a row and an
+ * amount as read_record shows them, a figure with a decimal comma. What
+ * reads as none of them is left as it is, for the store to refuse. Pure but
+ * for the site's decimal mark.
+ *
+ * @param array $column type, options
+ * @param mixed $value
+ * @return mixed
+ */
+function ws_ai_wk_cell_sent($column, $value)
+{
+    $type = (string) ($column['type'] ?? '');
+
+    if (($type === 'money') && is_array($value) && isset($value['minor_units'])) {
+        return $value['minor_units'];
+    }
+
+    if (!is_string($value)) {
+        return $value;
+    }
+
+    $text = trim($value);
+
+    if ($type === 'status') {
+        foreach ((array) ($column['options']['choices'] ?? array()) as $choice) {
+            $label = is_array($choice) ? trim((string) ($choice['label'] ?? '')) : '';
+
+            if (($label !== '') && (mb_strtolower($label) === mb_strtolower($text))) {
+                return (string) ($choice['key'] ?? $value);
+            }
+        }
+    } elseif (($type === 'link') && preg_match('/^(?:<#([a-z_]{1,32}):([0-9]{1,10})>|([a-z_]{1,32}):([0-9]{1,10}))$/', $text, $parts)) {
+        return array('kind' => ($parts[1] !== '') ? $parts[1] : $parts[3], 'id' => (int) (($parts[1] !== '') ? $parts[2] : $parts[4]));
+    } elseif (($type === 'row') && preg_match('/^row id ([0-9]{1,10})$/i', $text, $parts)) {
+        return $parts[1];
+    } elseif (($type === 'number') && (strpos($text, ',') !== false)) {
+        return ws_wtable_import_number($text) ?? $value;
+    }
+
+    return $value;
+}
+
+/**
+ * A row's stored cells by the names of ws_ai_wk_cell_names(), each as one
+ * line of text: the shape the cells field of a table_row change compares
+ * against. An empty cell is there too, so that one may be filled; a column
+ * that is worked out is not. Pure.
  *
  * @param array $columns column id => column (name, type)
  * @param array $cells   column id => stored value
@@ -275,29 +381,10 @@ function ws_ai_wk_cells_named($columns, $cells)
 {
     $out = array();
 
-    foreach ((array) $columns as $column_id => $column) {
-        $value = $cells[(string) $column_id] ?? null;
-
-        // A list one item a line, as the store takes a list back; a status
-        // by the label its choice shows.
-        if (is_array($value)) {
-            $value = implode("\n", array_map(function ($item) {
-                return is_scalar($item) ? (string) $item : json_encode($item);
-            }, $value));
-        } elseif ((($column['type'] ?? '') === 'status') && is_scalar($value)) {
-            foreach ((array) ($column['options']['choices'] ?? array()) as $choice) {
-                if (is_array($choice) && ((string) ($choice['key'] ?? '') === (string) $value) && ((string) ($choice['label'] ?? '') !== '')) {
-                    $value = (string) $choice['label'];
-                }
-            }
+    foreach (ws_ai_wk_cell_names($columns) as $column_id => $name) {
+        if (ws_wtable_type_stores((string) ($columns[$column_id]['type'] ?? ''))) {
+            $out[$name] = ws_ai_wk_cell_text($columns[$column_id], $cells[(string) $column_id] ?? null);
         }
-
-        if (($value === null) || ((string) $value === '')) {
-            continue;
-        }
-
-        $name = trim((string) ($column['name'] ?? ''));
-        $out[($name !== '') ? $name : ('column ' . (int) $column_id)] = (string) $value;
     }
 
     return $out;
@@ -305,8 +392,9 @@ function ws_ai_wk_cells_named($columns, $cells)
 
 /**
  * Cells named by column name turned into the store's column ids, the name
- * matched without regard to case ("column ID" names a column by its id).
- * A status column takes its choice's label as well as its key. Pure.
+ * matched without regard to case ("column ID" names a column by its id, and
+ * alone names one of two that share a name), each value in the store's shape
+ * (ws_ai_wk_cell_sent()). Pure but for the site's decimal mark.
  *
  * @param array $columns column id => column (name, type, options)
  * @param array $named   name => value
@@ -315,9 +403,17 @@ function ws_ai_wk_cells_named($columns, $cells)
 function ws_ai_wk_cells_by_id($columns, $named)
 {
     $ids = array();
+    $shared = array();
 
     foreach ((array) $columns as $column_id => $column) {
-        $ids[mb_strtolower(trim((string) ($column['name'] ?? '')))] = (string) $column_id;
+        $name = mb_strtolower(trim((string) ($column['name'] ?? '')));
+        $shared[$name] = isset($ids[$name]);
+        $ids[$name] = (string) $column_id;
+    }
+
+    $ids = array_diff_key($ids, array_filter($shared), array('' => ''));
+
+    foreach (array_keys((array) $columns) as $column_id) {
         $ids['column ' . (int) $column_id] = (string) $column_id;
     }
 
@@ -333,24 +429,91 @@ function ws_ai_wk_cells_by_id($columns, $named)
             continue;
         }
 
-        $column = $columns[$id] ?? array();
-
-        if ((($column['type'] ?? '') === 'status') && is_string($value)) {
-            foreach ((array) ($column['options']['choices'] ?? array()) as $choice) {
-                $label = is_array($choice) ? (string) ($choice['label'] ?? '') : '';
-
-                if (($label !== '') && (mb_strtolower($label) === mb_strtolower(trim($value)))) {
-                    $value = (string) ($choice['key'] ?? $value);
-
-                    break;
-                }
-            }
-        }
-
-        $cells[$id] = $value;
+        $cells[$id] = ws_ai_wk_cell_sent($columns[$id] ?? array(), $value);
     }
 
     return array('cells' => $cells, 'unknown' => $unknown);
+}
+
+/**
+ * The cells of a table_row change as it keeps them: under the table's own
+ * column names and as the row will read back, so that what the card shows,
+ * what is compared and what is written are one. A value the store refuses
+ * stays as it was sent, and is refused by the row's own check. Pure but for
+ * the site's decimal mark.
+ *
+ * @param array $columns column id => column
+ * @param array $cells   column id => value (ws_ai_wk_cells_by_id())
+ * @return array name => text
+ */
+function ws_ai_wk_cells_kept($columns, $cells)
+{
+    $names = ws_ai_wk_cell_names($columns);
+    $out = array();
+
+    foreach ((array) $cells as $column_id => $value) {
+        $column = $columns[$column_id];
+        $checked = ws_wtable_cell_check($column, $value);
+
+        if ($checked['ok']) {
+            $out[$names[$column_id]] = ws_ai_wk_cell_text($column, $checked['value']);
+        } else {
+            $out[$names[$column_id]] = is_scalar($value) ? (string) $value : json_encode($value, JSON_UNESCAPED_UNICODE);
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * The cells an assistant sent for a table row, made ready for the change
+ * (ws_ai_wk_cells_kept()). A name the table has no column for is refused
+ * with the ones it has, told only to who may change the table.
+ *
+ * @param array      $asker
+ * @param array|null $record null for a new row
+ * @param array      $fields the change's fields as they were sent
+ * @return array error, fields
+ */
+function ws_ai_wk_cells_taken($asker, $record, $fields)
+{
+    $cells = $fields['cells'] ?? null;
+    $cells = is_string($cells) ? json_decode($cells, true) : $cells;
+    $table_id = is_array($record) ? (int) ($record['table_id'] ?? 0) : (int) (is_scalar($fields['table_id'] ?? 0) ? ($fields['table_id'] ?? 0) : 0);
+
+    if (!is_array($cells) || empty($cells) || ($table_id <= 0)) {
+        return array('error' => '', 'fields' => $fields);
+    }
+
+    $table = ws_wtable($table_id);
+
+    if (!$table || !ws_wtable_may(ws_wtable_access($asker, $table), 'write')) {
+        return array('error' => lang('There is no such table, or you may not change it.'), 'fields' => $fields);
+    }
+
+    $columns = ws_wtable_columns($table_id);
+    $sent = ws_ai_wk_cells_by_id($columns, $cells);
+
+    if (!empty($sent['unknown'])) {
+        return array('error' => lang(array('string' => 'The table has no column {var:1}. Its columns are: {var:2}.', 'vars' => array(implode(', ', $sent['unknown']), implode(', ', array_keys(ws_ai_wk_cells_named($columns, array())))))), 'fields' => $fields);
+    }
+
+    $computed = array_filter(array_keys($sent['cells']), function ($column_id) use ($columns) {
+        return !ws_wtable_type_stores((string) ($columns[$column_id]['type'] ?? ''));
+    });
+
+    if (!empty($computed)) {
+        return array('error' => ws_ai_wk_table_refusal(array('errors' => array_fill_keys($computed, 'computed')), $columns), 'fields' => $fields);
+    }
+
+    $kept = ws_ai_wk_cells_kept($columns, $sent['cells']);
+
+    // A new row has nothing to empty.
+    if (!is_array($record)) {
+        $kept = array_filter($kept, 'strlen') ?: $kept;
+    }
+
+    return array('error' => '', 'fields' => array('cells' => $kept) + $fields);
 }
 
 /**
@@ -505,7 +668,7 @@ function ws_ai_wk_check($viewer, $type, $action, $record, $values)
                 ? ws_wtable_row_create_check($viewer, $table, array('cells' => $cells['cells']))
                 : ws_wtable_row_update_check($viewer, $table, ws_wtable_row((int) $table['id'], (int) $record['id']), array('cells' => $cells['cells'], 'revision' => (int) ($record['revision'] ?? 0)));
 
-            return $checked['ok'] ? '' : ws_ai_wk_table_refusal($checked);
+            return $checked['ok'] ? '' : ws_ai_wk_table_refusal($checked, ws_wtable_columns((int) $table['id']));
 
         case 'flow_state':
             $flow = ws_flow_for($viewer, (int) ($record['id'] ?? 0), 'view');
@@ -592,18 +755,42 @@ function ws_ai_wk_answer_refusal($error)
 }
 
 /**
- * A data table's refusal in the table screen's words.
+ * A data table's refusal in the table screen's words; cells refused one by
+ * one name their column, and what it takes where the screen's words are for
+ * a hand at its boxes.
  *
- * @param array $result a ws_wtable_*_check() refusal
+ * @param array $result  a ws_wtable_*_check() refusal
+ * @param array $columns column id => column
  * @return string
  */
-function ws_ai_wk_table_refusal($result)
+function ws_ai_wk_table_refusal($result, $columns = array())
 {
-    if (function_exists('ws_wtable_screen_refusal_text')) {
-        return ws_wtable_screen_refusal_text($result);
+    if (!function_exists('ws_wtable_screen_refusal_text')) {
+        return lang(array('string' => 'Refused: {var:1}.', 'vars' => (string) ($result['error'] ?? '')));
     }
 
-    return lang(array('string' => 'Refused: {var:1}.', 'vars' => (string) ($result['error'] ?? '')));
+    $names = ws_ai_wk_cell_names($columns);
+    $lines = array();
+
+    foreach ((array) ($result['errors'] ?? array()) as $column_id => $code) {
+        if (!isset($names[$column_id])) {
+            continue;
+        }
+
+        $words = ws_wtable_screen_error_text((string) $code);
+
+        if ($code === 'not_minor_units') {
+            $words = lang('An amount is a whole number of minor units, such as 1250 for 12.50.');
+        } elseif ($code === 'not_date') {
+            $words = lang('A date is YYYY-MM-DD.');
+        } elseif ($code === 'not_status') {
+            $words .= ' ' . lang(array('string' => 'Choices: {var:1}.', 'vars' => implode(', ', array_column((array) ($columns[$column_id]['options']['choices'] ?? array()), 'label'))));
+        }
+
+        $lines[] = $names[$column_id] . ': ' . $words;
+    }
+
+    return $lines ? implode(' ', $lines) : ws_wtable_screen_refusal_text($result);
 }
 
 /* ---------------------------------------------------------------------------
@@ -637,7 +824,7 @@ function ws_change_write_table_row($viewer, $action, $record, $values)
     }
 
     if (empty($done['ok'])) {
-        return array('ok' => false, 'error' => ws_ai_wk_table_refusal($done), 'id' => 0);
+        return array('ok' => false, 'error' => ws_ai_wk_table_refusal($done, ws_wtable_columns((int) $table['id'])), 'id' => 0);
     }
 
     return array('ok' => true, 'error' => '', 'id' => $id);

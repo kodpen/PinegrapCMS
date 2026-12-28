@@ -4533,6 +4533,17 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
             $foreign = $sent['named'];
         }
 
+        // A table row's cells, by its table's own columns (ai_ws_kinds.php).
+        if ($type === 'table_row') {
+            $sent = ws_ai_wk_cells_taken($asker, $record, $fields);
+
+            if ($sent['error'] !== '') {
+                return $refuse($sent['error']);
+            }
+
+            $fields = $sent['fields'];
+        }
+
         // Reference tags an assistant wrote where a field holds plain words.
         if (!$typed && ($action !== 'delete')) {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_plain_fields.php');
