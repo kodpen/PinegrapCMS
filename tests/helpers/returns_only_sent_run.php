@@ -247,6 +247,8 @@ db::$con->exec('DELETE FROM products WHERE id = 2');
 $out['exempt_gone'] = ask(array(12 => 1))[0];
 $lids('donation');
 $out['exempt_donation'] = ask(array(11 => 1))[1];
+db::$con->exec("UPDATE products SET withdrawal_exempt = 'purchase' WHERE id = 1");
+$out['exempt_purchase'] = ask(array(11 => 1));
 
 shop(array(), array(9 => 'T1'), 3, 'lines:11=24', 3000);
 db::$asked = array();

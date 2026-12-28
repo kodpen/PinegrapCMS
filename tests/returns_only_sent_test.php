@@ -179,4 +179,5 @@ function test_returns_only_sent_a_line_without_the_right_needs_a_fault()
 	pg_assert_same(array(true, '', 1), $run('exempt_staff'));
 	pg_assert_same(true, $run('exempt_gone'), 'a deleted product\'s line keeps the right');
 	pg_assert_contains('A donation or a payment on an account, not a purchase', $run('exempt_donation'));
+	pg_assert_same(array(true, '', 1), $run('exempt_purchase'), 'marked as a purchase: the buyer has the right');
 }

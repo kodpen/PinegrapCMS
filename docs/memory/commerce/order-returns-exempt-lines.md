@@ -10,7 +10,7 @@ module: return_exempt
 - Its last day is that of every other line of the delivery. A product has no period of its own.
 
 ## Who answers?
-- `pg_withdrawal_line_exempt()` says whether the line has the right: the product's mark of today, a donation and a payment on an account too. A line whose product is deleted keeps the right. It holds with the online withdrawal function switched off as well.
+- `pg_withdrawal_line_exempt()` says whether the line has the right: the product's mark of today, a donation and a payment on an account too, unless marked as a `purchase`. A line whose product is deleted keeps the right. It holds with the online withdrawal function switched off as well.
 - `includes/fn/return_exempt.php` puts it to the reason, for both order pages of My Account, the storefront API and `customer_rules` of `POST /orders/{id}/returns`. `pg_return_order_lines()` gives each line `exempt`, without `$staff` alone.
 - Staff, and an app that records for the shop, take any return as before.
 
