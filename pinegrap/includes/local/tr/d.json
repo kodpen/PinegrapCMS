@@ -691,7 +691,7 @@
     "Deleted records": "Silinen kayıtlar",
     "Deleted row": "Silinmiş satır",
     "Deleted rows ({var:1})": "Silinmiş satırlar ({var:1})",
-    "Deleted since this was proposed, so Apply leaves the tag out: {var:1}": "Öneriden sonra silindi, bu yüzden Uygula etiketi dışarıda bırakır: {var:1}",
+    "Deleted since this was proposed, so Apply leaves it out: {var:1}": "Öneriden sonra silindiği için Uygula bunu dışarıda bırakır: {var:1}",
     "Deleted since, so they do not come back: {var:1}.": "O zamandan beri silindikleri için geri gelmezler: {var:1}.",
     "Deleted since, so they do not come back: {var}.": "O zamandan beri silindikleri için geri gelmezler: {var}.",
     "Deleted table": "Silinmiş tablo",

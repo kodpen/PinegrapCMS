@@ -2,8 +2,8 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * A proposed task whose tagged record was deleted for good
- * (includes/workspace/change_gone.php): it is made without that tag, the card
+ * A proposed task whose tagged record, label or blocking task was deleted for
+ * good (includes/workspace/change_gone.php): it is made without it, the card
  * says so before the press and the answer after it.
  *
  * @author      Erdal Güral (Kodpen)
@@ -40,6 +40,14 @@ if (!function_exists("ws_bulk_work_open")) { function ws_bulk_work_open($spec, $
 $pdo = $GLOBALS["pdo"];
 $pdo->exec("CREATE TABLE products (id INTEGER PRIMARY KEY, name TEXT)");
 $pdo->exec("INSERT INTO products VALUES (229, \'Cup\'), (230, \'Plate\')");
+$pdo->exec("CREATE TABLE ws_labels (id INTEGER PRIMARY KEY, channel_id INTEGER, name TEXT)");
+$pdo->exec("INSERT INTO ws_labels VALUES (5, 0, \'Urgent\'), (6, 0, \'Later\'), (7, 9, \'Secret\')");
+$pdo->exec("CREATE TABLE ws_tasks (id INTEGER PRIMARY KEY, title TEXT)");
+$pdo->exec("INSERT INTO ws_tasks VALUES (71, \'Blocker\'), (72, \'Other\')");
+$GLOBALS["tables"] = array("label" => "ws_labels", "task" => "ws_tasks");
+if (!function_exists("ws_task_number")) { function ws_task_number($id) { return "T-" . $id; } }
+if (!function_exists("ws_change_label_names")) { function ws_change_label_names($ids) { return implode(", ", $ids); } }
+if (!function_exists("ws_label_can_read")) { function ws_label_can_read($viewer, $channel_id) { return (int) $channel_id === 0; } }
 $ref = function ($label) { return array("label" => $label, "known" => true, "meta" => ""); };
 $GLOBALS["refs"] = array("product:229" => $ref("Cup"), "product:230" => $ref("Plate"));
 $cup = function () {
@@ -49,6 +57,8 @@ $cup = function () {
 $GLOBALS["kinds"]["task"] = array("label" => "Task", "tag" => "task", "actions" => array("create", "update"), "names" => array("title"), "fields" => array(
 	"title" => array("text", 200, "Title", "title"),
 	"refs"  => array("task_refs", 20, "Tagged records", ""),
+	"labels" => array("ids", "label", "Labels", ""),
+	"blocked_by" => array("ids", "task", "Cannot start until these are done", ""),
 ), "check" => function ($record, $values, $action) {
 	return ws_task_whole_refs_refusal(array("id" => 1), $values["refs"] ?? array());
 }, "write" => function ($record, $values, $action) {
@@ -121,7 +131,7 @@ $cup();
 return array(is_array($ids), $before, $told(1), $told(2), $told(1, array("hidden" => true)));');
 
 	if ($ran !== null) {
-		$says = 'Deleted since this was proposed, so Apply leaves the tag out: ';
+		$says = 'Deleted since this was proposed, so Apply leaves it out: ';
 		pg_assert_same(array(true, array(''), array($says . 'Product “Cup”'), array($says . 'Product'), array('')), $ran['out']);
 	}
 }
@@ -137,13 +147,13 @@ $card = function ($person) { return ws_change_tags_told(array("id" => $person, "
 return array($done["ok"], $done["error"], $done["warnings"] ?? null, $after["status"], json_decode($after["fields"], true), $card(1), $card(2));');
 
 	if ($ran !== null) {
-		pg_assert_same(array(true, '', array('Left out of the task, as the tagged record was deleted: Product “Cup”'), 'applied'), array_slice($ran['out'], 0, 4), json_encode($ran));
+		pg_assert_same(array(true, '', array('Left out of the task, as it was deleted: Product “Cup”'), 'applied'), array_slice($ran['out'], 0, 4), json_encode($ran));
 		pg_assert_same(array('title', 'refs'), array_column($ran['out'][4], 'name'));
 		pg_assert_same(array('product:230'), $ran['out'][4][1]['to']);
-		pg_assert_same('Left out of the task, as the tagged record was deleted: Product “Cup”', $ran['out'][5][0]['note'], 'its card goes on saying it');
-		pg_assert_same('Left out of the task, as the tagged record was deleted: Product', $ran['out'][6][0]['note']);
+		pg_assert_same('Left out of the task, as it was deleted: Product “Cup”', $ran['out'][5][0]['note'], 'its card goes on saying it');
+		pg_assert_same('Left out of the task, as it was deleted: Product', $ran['out'][6][0]['note']);
 		pg_assert_same(array('{"title":"Order more","refs":["product:230"]}'), $ran['did']);
-		pg_assert_contains('Left out of the task, as the tagged record was deleted: Product', implode("\n", $ran['told']));
+		pg_assert_contains('Left out of the task, as it was deleted: Product', implode("\n", $ran['told']));
 		pg_assert_false(strpos(implode("\n", $ran['told']), 'Cup'), 'the channel reads the kind');
 	}
 }
@@ -180,7 +190,7 @@ $refs = array("name" => "refs", "from" => array("product:230"), "to" => array("p
 return array($at(array("product:230"), array($refs)), $at(array("product:230"), array($refs, array("name" => "title", "to" => "T"))), $at(array("product:229"), array($refs)));');
 
 	if ($ran !== null) {
-		pg_assert_same(array(array('product:229'), array(), 'The tagged record was deleted, and the tag was all this change adds: Product “Cup”'), $ran['out'][0]);
+		pg_assert_same(array(array('product:229'), array(), 'What this change adds was deleted: Product “Cup”'), $ran['out'][0]);
 		pg_assert_same(array(array('product:229'), array('title' => 'T'), ''), $ran['out'][1]);
 		pg_assert_same(array(), $ran['out'][2][0], 'a tag the task holds stays');
 	}
@@ -196,5 +206,48 @@ return ws_change_tags_gone(array("id" => 1), array("product:230", "page:4", "pro
 
 	if ($ran !== null) {
 		pg_assert_same(array(), $ran['out']);
+	}
+}
+
+function test_workspace_change_tag_gone_a_label_and_a_blocking_task()
+{
+	$ran = pg_test_tag_gone('
+$make = function ($fields) {
+	$checked = ws_changes_input(array(array("type" => "task", "action" => "create", "fields" => array("title" => "Later") + $fields)), 1, 3);
+	return $checked["ok"] ? ws_changes_store(array("id" => 1, "channel_id" => 3, "requested_by" => 1), 9, $checked["rows"]) : $checked["error"];
+};
+$made = array($make(array("labels" => array(5, 6), "blocked_by" => array(71))), $make(array("labels" => array(7))));
+$before = $told(1);
+db("DELETE FROM ws_labels WHERE id IN (5, 7)");
+db("DELETE FROM ws_tasks WHERE id = 71");
+$after = array($told(1), $told(2));
+$done = ws_change_apply(array("id" => 1, "role" => 0), 1);
+return array($made, $before, $after, $done["ok"], $done["error"], $done["warnings"] ?? null, array_column(json_decode($row(1)["fields"], true), "to", "name"));');
+
+	if ($ran !== null) {
+		$says = 'Deleted since this was proposed, so Apply leaves it out: ';
+		pg_assert_same(array('', ''), $ran['out'][1], json_encode($ran));
+		pg_assert_same(array($says . 'Label “Urgent”, Task “T-71”', $says . 'Label'), $ran['out'][2][0], 'a label its asker may not read has no name');
+		pg_assert_same(array($says . 'Label, Task', $says . 'Label'), $ran['out'][2][1]);
+		pg_assert_same(array(true, '', array('Left out of the task, as it was deleted: Label “Urgent”, Task “T-71”')), array_slice($ran['out'], 3, 3), json_encode($ran));
+		pg_assert_same(array('title' => 'Later', 'labels' => array(6)), $ran['out'][6]);
+		pg_assert_same(array('{"title":"Later","labels":[6]}'), $ran['did']);
+	}
+}
+
+function test_workspace_change_tag_gone_a_label_added_to_a_task_there()
+{
+	$ran = pg_test_tag_gone('
+$at = function ($fields) {
+	$left = ws_change_tags_left(array("id" => 1), array("requested_by" => 1), array("__labels" => array(6)), $fields, array_column($fields, "to", "name"));
+	return array($left["gone"], $left["values"], $left["error"]);
+};
+$labels = array("name" => "labels", "from" => array(6), "to" => array(6, 5));
+db("DELETE FROM ws_labels WHERE id = 5");
+return array($at(array($labels)), $at(array(array("to" => array()) + $labels)));');
+
+	if ($ran !== null) {
+		pg_assert_same(array(array('labels:5'), array(), 'What this change adds was deleted: Label'), $ran['out'][0], json_encode($ran));
+		pg_assert_same(array(array(), array('labels' => array()), ''), $ran['out'][1], 'a list that is emptied stays so');
 	}
 }

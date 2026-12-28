@@ -9,8 +9,8 @@
  * A record in a Recycle Bin is still there: it can be restored before the
  * press, so its card keeps Apply, whose refusal says where the record is.
  *
- * And a proposed task whose tagged record was deleted for good: it is made
- * without that tag, which its card says before the press and after it
+ * And a proposed task whose tagged record, label or blocking task was deleted
+ * for good: it is made without it, which its card says before the press and after it
  * (ws_change_tags_told(), ws_change_tags_left()).
  *
  * @author      Erdal Güral (Kodpen)
@@ -194,11 +194,12 @@ function ws_change_gone_steps($steps, $gone)
 }
 
 /* ---------------------------------------------------------------------------
-   A tag of a proposed task whose record is gone
+   A tag, a label or a blocking task of a proposed task that is gone
    --------------------------------------------------------------------------- */
 
 /**
- * The table and the key each kind a task is tagged with is kept in. Pure.
+ * The table and the key each kind a task is tagged with is kept in, and its
+ * labels and the tasks it waits for, by the name of their field. Pure.
  *
  * @return array[] kind => table, key
  */
@@ -225,7 +226,28 @@ function ws_change_tag_tables()
         'file'           => array('files', 'id'),
         'page'           => array('page', 'page_id'),
         'message'        => array('ws_messages', 'id'),
+        'labels'         => array('ws_labels', 'id'),
+        'blocked_by'     => array('ws_tasks', 'id'),
     );
+}
+
+/**
+ * What one field of a proposed task points at, as "kind:id": its tags as they
+ * are, its labels and the tasks it waits for by the name of the field. Pure.
+ *
+ * @param string $name  the field
+ * @param mixed  $value
+ * @return string[] by the place in the list; none for any other field
+ */
+function ws_change_tags_of($name, $value)
+{
+    if (!in_array($name, array('refs', 'labels', 'blocked_by'), true) || !is_array($value)) {
+        return array();
+    }
+
+    return ($name === 'refs') ? array_filter($value, 'is_string') : array_map(function ($id) use ($name) {
+        return $name . ':' . (int) $id;
+    }, array_filter($value, 'is_numeric'));
 }
 
 /**
@@ -265,17 +287,17 @@ function ws_change_tags_gone($viewer, $refs)
         }
     }
 
-    if (!$away) {
-        return array();
-    }
-
-    $known = ws_refs_resolve($viewer, ws_task_ref_tokens(array_map(function ($ref) {
+    // A label and a task are gone with their row; a tag may resolve further.
+    $tags = array_filter($away, function ($ref) {
+        return !in_array(explode(':', $ref, 2)[0], array('labels', 'blocked_by'), true);
+    });
+    $known = $tags ? ws_refs_resolve($viewer, ws_task_ref_tokens(array_map(function ($ref) {
         return '<#' . $ref . '>';
-    }, $away)));
+    }, array_values($tags)))) : array();
 
-    return array_values(array_filter($away, function ($ref) use ($known) {
-        return !empty($known[$ref]['gone']);
-    }));
+    return array_values(array_filter($away, function ($ref, $index) use ($known, $tags) {
+        return !isset($tags[$index]) || !empty($known[$ref]['gone']);
+    }, ARRAY_FILTER_USE_BOTH));
 }
 
 /**
@@ -290,13 +312,14 @@ function ws_change_tags_words($refs, $names = array())
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_kinds.php');
 
-    $kinds = ws_wtable_kind_types(null);
+    $kinds = array('message' => array('label' => lang('Message')), 'labels' => array('label' => lang('Label')), 'blocked_by' => array('label' => lang('Task')))
+        + ws_wtable_kind_types(null);
     $words = array();
     $count = array();
 
     foreach ($refs as $ref) {
         $kind = explode(':', $ref, 2)[0];
-        $label = ($kind === 'message') ? lang('Message') : (string) ($kinds[$kind]['label'] ?? lang('Record'));
+        $label = (string) ($kinds[$kind]['label'] ?? lang('Record'));
         $name = trim((string) ($names[$ref] ?? ''));
         $word = ($name !== '') ? $label . ' “' . $name . '”' : $label;
         $words[$word] = $word;
@@ -316,13 +339,13 @@ function ws_change_tags_words($refs, $names = array())
  */
 function ws_change_tags_out($words)
 {
-    return lang(array('string' => 'Left out of the task, as the tagged record was deleted: {var:1}', 'vars' => $words));
+    return lang(array('string' => 'Left out of the task, as it was deleted: {var:1}', 'vars' => $words));
 }
 
 /**
  * The fields of a proposed task with the names of its tagged records, as the
  * person who asked reads them now: a record deleted later has none left to
- * read. Only kinds whose name is no person's.
+ * read. Only kinds whose name is no person's; a task by its number.
  *
  * @param array  $fields       of a change, or of a change to many (rows)
  * @param string $type         its record type
@@ -346,12 +369,32 @@ function ws_change_tags_named($fields, $type, $requested_by)
     }
 
     foreach ($fields as $index => $item) {
-        if (!is_array($item) || (($item['name'] ?? '') !== 'refs')) {
+        if (!is_array($item) || !($all = ws_change_tags_of((string) ($item['name'] ?? ''), $item['to'] ?? null))) {
             continue;
         }
 
-        $refs = array_values(array_filter((array) ($item['to'] ?? array()), function ($ref) {
-            return is_string($ref) && in_array(explode(':', $ref, 2)[0], array('product', 'product_group', 'offer', 'page', 'calendar_event'), true);
+        if ($item['name'] === 'blocked_by') {
+            foreach ($all as $ref) {
+                $fields[$index]['tag_names'][$ref] = ws_task_number((int) explode(':', $ref, 2)[1]);
+            }
+
+            continue;
+        }
+
+        if ($item['name'] === 'labels') {
+            $asker = ws_change_viewer_for_id($requested_by);
+
+            foreach ($asker ? (array) db_items("SELECT id, channel_id, name FROM ws_labels WHERE id IN (" . implode(',', array_map('intval', array_filter($item['to'], 'is_numeric'))) . ")") : array() as $label) {
+                if (ws_label_can_read($asker, (int) $label['channel_id'])) {
+                    $fields[$index]['tag_names']['labels:' . (int) $label['id']] = (string) $label['name'];
+                }
+            }
+
+            continue;
+        }
+
+        $refs = array_values(array_filter($all, function ($ref) {
+            return in_array(explode(':', $ref, 2)[0], array('product', 'product_group', 'offer', 'page', 'calendar_event'), true);
         }));
         $asker = $refs ? ws_change_viewer_for_id($requested_by) : null;
         $known = $asker ? ws_refs_resolve($asker, ws_task_ref_tokens(array_map(function ($ref) {
@@ -374,7 +417,7 @@ function ws_change_tags_named($fields, $type, $requested_by)
  *
  * @param array $viewer
  * @param array $change ws_ai_changes
- * @param array $item   the field "refs" of it
+ * @param array $item   a field of it
  * @return array "kind:id" => name
  */
 function ws_change_tags_names($viewer, $change, $item)
@@ -383,7 +426,7 @@ function ws_change_tags_names($viewer, $change, $item)
         return array();
     }
 
-    $kinds = ws_ref_types($viewer);
+    $kinds = ws_ref_types($viewer) + array('labels' => true, 'blocked_by' => true);
 
     return array_filter((array) ($item['tag_names'] ?? array()), function ($ref) use ($kinds) {
         return isset($kinds[explode(':', $ref, 2)[0]]);
@@ -391,63 +434,73 @@ function ws_change_tags_names($viewer, $change, $item)
 }
 
 /**
- * A change to a task without its tags whose record is gone. A tag the task
- * holds already is none this change adds.
+ * A change to a task without the tags, labels and blocking tasks that are
+ * gone. One the task holds already is none this change adds.
  *
  * @param array      $viewer
  * @param array      $change ws_ai_changes
  * @param array|null $record the task as it is, null for a new one
  * @param array[]    $fields the change's
  * @param array      $values field => value
- * @return array fields, values, gone (the tags left out), words (for this
- *               reader), error (the tag was all the change did)
+ * @return array fields, values, gone ("kind:id" of what is left out), words
+ *               (for this reader), error (it was all the change did)
  */
 function ws_change_tags_left($viewer, $change, $record, $fields, $values)
 {
     $out = array('fields' => $fields, 'values' => $values, 'gone' => array(), 'words' => '', 'error' => '');
+    $added = array();
+    $names = array();
 
     foreach ($fields as $index => $item) {
-        if (!is_array($item) || (($item['name'] ?? '') !== 'refs') || !is_array($values['refs'] ?? null)) {
+        $name = is_array($item) ? (string) ($item['name'] ?? '') : '';
+        $added[$index] = array_diff(ws_change_tags_of($name, $values[$name] ?? null), ws_change_tags_of($name, $record['__' . $name] ?? null));
+    }
+
+    $gone = array_filter($added) ? ws_change_tags_gone($viewer, array_merge(...array_values($added))) : array();
+
+    if (!$gone) {
+        return $out;
+    }
+
+    foreach ($fields as $index => $item) {
+        if (!($mine = array_intersect($added[$index], $gone))) {
             continue;
         }
 
-        $held = (array) ($record['__refs'] ?? array());
-        $gone = ws_change_tags_gone($viewer, array_diff($values['refs'], $held));
-
-        if (!$gone) {
-            return $out;
-        }
-
-        $left = array_values(array_diff($values['refs'], $gone));
-        $out['gone'] = $gone;
-        $out['words'] = ws_change_tags_words($gone, ws_change_tags_names($viewer, $change, $item));
-        $out['values']['refs'] = $out['fields'][$index]['to'] = $left;
+        $name = (string) $item['name'];
+        $held = (array) ($record['__' . $name] ?? array());
+        $left = array_values(array_diff_key($values[$name], $mine));
+        $names += array_intersect_key((array) ($item['tag_names'] ?? array()), array_flip($mine));
+        $out['gone'] = array_merge($out['gone'], array_values($mine));
+        $out['values'][$name] = $out['fields'][$index]['to'] = $left;
         unset($out['fields'][$index]['tag_names']);
 
         // Nothing of the field is left to write.
         if (!array_diff($left, $held) && !array_diff($held, $left)) {
-            unset($out['values']['refs'], $out['fields'][$index]);
-            $out['fields'] = array_values($out['fields']);
+            unset($out['values'][$name], $out['fields'][$index]);
         }
+    }
 
-        // Kept with what is written, on whichever field is first: the card
-        // goes on saying it.
-        if ($out['fields']) {
-            $out['fields'][0]['tags_out'] = $gone;
-            $out['fields'][0]['tag_names'] = array_intersect_key((array) ($item['tag_names'] ?? array()), array_flip($gone));
-        }
+    $out['fields'] = array_values($out['fields']);
+    $out['words'] = ws_change_tags_words($out['gone'], ws_change_tags_names($viewer, $change, array('tag_names' => $names)));
 
-        if (($record !== null) && !$out['values']) {
-            $out['error'] = lang(array('string' => 'The tagged record was deleted, and the tag was all this change adds: {var:1}', 'vars' => $out['words']));
-        }
+    // Kept with what is written, on whichever field is first: the card goes
+    // on saying it.
+    if ($out['fields']) {
+        $out['fields'][0]['tags_out'] = $out['gone'];
+        $out['fields'][0]['tag_names'] = $names;
+    }
+
+    if (($record !== null) && !$out['values']) {
+        $out['error'] = lang(array('string' => 'What this change adds was deleted: {var:1}', 'vars' => $out['words']));
     }
 
     return $out;
 }
 
 /**
- * The cards of proposed tasks that tag a record deleted since: what Apply
- * leaves out, and once applied what was left out. One that would add nothing
+ * The cards of proposed tasks that name a record, a label or a blocking task
+ * deleted since: what Apply leaves out, and once applied what was left out. One that would add nothing
  * else offers Dismiss alone, as a change whose record is gone.
  *
  * @param array   $viewer
@@ -468,7 +521,7 @@ function ws_change_tags_told($viewer, $rows, $out)
             $done[(int) $row['id']] = ws_change_tags_out(ws_change_tags_words((array) ($first['tags_out'] ?? array()), ws_change_tags_names($viewer, $row, $first)));
         }
 
-        if (((string) $row['record_type'] !== 'task') || !ws_change_gone_asked($row) || (strpos((string) $row['fields'], '"refs"') === false)) {
+        if (((string) $row['record_type'] !== 'task') || !ws_change_gone_asked($row) || !preg_match('/"(refs|labels|blocked_by)"/', (string) $row['fields'])) {
             continue;
         }
 
@@ -484,10 +537,13 @@ function ws_change_tags_told($viewer, $rows, $out)
         foreach ($open as $one) {
             $values = array_column(array_filter((array) ($one['fields'] ?? array()), 'is_array'), 'to', 'name');
 
-            if (is_array($values['refs'] ?? null)) {
-                $refs = array_merge($refs, $values['refs']);
+            $named = array_merge(array_values(ws_change_tags_of('refs', $values['refs'] ?? null)), array_values(ws_change_tags_of('labels', $values['labels'] ?? null)),
+                array_values(ws_change_tags_of('blocked_by', $values['blocked_by'] ?? null)));
+
+            if ($named) {
+                $refs = array_merge($refs, $named);
                 $new = (string) ($one['action'] ?? ($bulk ? ($spec['action'] ?? '') : ($row['action'] ?? ''))) === 'create';
-                $parts[(int) $row['id']][] = array('change' => $row, 'bulk' => $bulk, 'id' => $new ? 0 : (int) ($one['id'] ?? 0), 'fields' => $one['fields'], 'values' => $values);
+                $parts[(int) $row['id']][] = array('change' => $row, 'bulk' => $bulk, 'id' => $new ? 0 : (int) ($one['id'] ?? 0), 'fields' => $one['fields'], 'values' => $values, 'named' => $named);
             }
         }
     }
@@ -502,7 +558,7 @@ function ws_change_tags_told($viewer, $rows, $out)
         $mine = array();
 
         foreach ($of as $part) {
-            $record = (($part['id'] > 0) && array_intersect($part['values']['refs'], $gone)) ? ws_change_record('task', $part['id']) : null;
+            $record = (($part['id'] > 0) && array_intersect($part['named'], $gone)) ? ws_change_record('task', $part['id']) : null;
             $left = ws_change_tags_left($viewer, $part['change'], $record, $part['fields'], $part['values']);
             $mine = array_merge($mine, $left['gone']);
 
@@ -516,7 +572,7 @@ function ws_change_tags_told($viewer, $rows, $out)
         }
 
         if ($mine) {
-            $words[$id] = lang(array('string' => 'Deleted since this was proposed, so Apply leaves the tag out: {var:1}', 'vars' => ws_change_tags_words(array_values(array_unique($mine)), $names)));
+            $words[$id] = lang(array('string' => 'Deleted since this was proposed, so Apply leaves it out: {var:1}', 'vars' => ws_change_tags_words(array_values(array_unique($mine)), $names)));
         }
     }
 

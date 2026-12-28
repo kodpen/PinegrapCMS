@@ -209,7 +209,10 @@ function ws_change_value($field, $value)
 	$ids = array_values(array_filter(array_map('intval', is_array($value) ? $value : explode(',', (string) $value))));
 
 	foreach ($ids as $id) {
-		if (!ws_change_record($field[1], $id)) {
+		// A scene may keep the rows of a kind in the product's own table.
+		$table = $GLOBALS['tables'][$field[1]] ?? '';
+
+		if (($table !== '') ? !db_item("SELECT id FROM " . $table . " WHERE id = " . $id) : !ws_change_record($field[1], $id)) {
 			return null;
 		}
 	}

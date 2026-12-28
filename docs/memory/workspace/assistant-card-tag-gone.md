@@ -1,11 +1,11 @@
 ---
 name: assistant-card-tag-gone
-description: A proposed task whose tagged record was deleted for good is made without that tag: said on the card before the press and after it, by the name a person knows (#22844)
+description: A proposed task whose tagged record, label or blocking task was deleted for good is made without it, which the card says before the press and after it, by the name a person knows (#22844, #22876)
 module: assistant_panel
 ---
 
 ## What happens to a proposed task whose tagged record was deleted for good?
-- Apply makes the task without that tag. The card says before the press "Deleted since this was proposed, so Apply leaves the tag out: Product “Cup”", on a card of one change, on a step of a chain and on a card of many tasks; after the press the applied card (and the answer to the press, the API's too) says that the tag was left out; a decision that may name the task says it by its kind. Before, the whole task was refused with "The record product:229 could not be found." and lost (issue #22844).
+- Apply makes the task without that tag. The card says before the press "Deleted since this was proposed, so Apply leaves it out: Product “Cup”", on a card of one change, on a step of a chain and on a card of many tasks; after the press the applied card (and the answer to the press, the API's too) says that the tag was left out; a decision that may name the task says it by its kind. Before, the whole task was refused with "The record product:229 could not be found." and lost (issue #22844).
 - `includes/workspace/change_gone.php`: `ws_change_tags_gone()` says which are gone, `ws_change_tags_told()` puts the sentence on the cards, `ws_change_tags_left()` takes them out as the change is laid (`ws_change_apply_record_check()`), so the API's dry run, a chain, "Try again from here" and "Approve all" follow.
 - A change to a task that is there: only a tag it adds is looked at. When that tag was all the change did, a card of one change offers Dismiss alone and says why.
 - What was left out stays with the applied change (`tags_out` and its `tag_names`, on the first field): `ws_change_tags_told()` writes the note of the applied card from it. The panel's talk and the channel's script show no `warnings` of a press, so the card is where it is read (tried 2026-12-28).
@@ -22,7 +22,9 @@ module: assistant_panel
 - It never cost the record: it is written and shows as "Deleted record".
 
 ## A label or a "blocked by" task that was deleted?
-- Not covered: the press is refused as if the record had changed (issue #22876).
+- The same functions: `labels` and `blocked_by` are read as `labels:5` and `blocked_by:71` (`ws_change_tags_of()`), gone when their row is. A label is said by its name if the asker may read it, a task by its number, never its title.
+- They are taken out before the comparison that says "The record changed after …" in `ws_change_apply_record_check()`: a deleted id reads there as a changed record. Before, that refused the whole new task (issue #22876).
+- Not covered: the people (`assignees`) and the other fields of the kind `ids`, of a task or of any other record.
 
 Tests: `tests/workspace_change_tag_gone_test.php`.
 

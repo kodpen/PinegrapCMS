@@ -5242,8 +5242,8 @@ function ws_change_store_row($request, $message_id, $row, $made)
     $row['snapshot'] = ws_content_rules_stamp($request, $row);
     $snapshot = ($row['snapshot'] !== null) ? json_encode($row['snapshot'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR) : null;
 
-    // What a task is tagged with, by name: its record may be deleted before
-    // the press.
+    // What a task is tagged with, by name, and its labels: they may be deleted
+    // before the press.
     if ($row['type'] === 'task') {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_gone.php');
         $row['fields'] = ws_change_tags_named($row['fields'], 'task', (int) $request['requested_by']);
@@ -6699,6 +6699,21 @@ function ws_change_apply_record_check($viewer, $change)
     $fields = is_array($fields) ? $fields : array();
     $values = array();
 
+    // A tag, a label or a blocking task of a task that was deleted since costs
+    // that alone, and is no change of the record.
+    $tags = array('gone' => array(), 'words' => '');
+
+    if (($type === 'task') && ($action !== 'delete')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_gone.php');
+        $tags = ws_change_tags_left($viewer, $change, $record, $fields, array_column($fields, 'to', 'name'));
+
+        if ($tags['error'] !== '') {
+            return $fail($tags['error']);
+        }
+
+        $fields = $tags['fields'];
+    }
+
     // Made against other values than the record holds now: somebody changed it
     // meanwhile, and their change is not written over (nor deleted).
     foreach ($fields as $item) {
@@ -6820,21 +6835,6 @@ function ws_change_apply_record_check($viewer, $change)
         }
 
         $values = $pressed['values'];
-    }
-
-    // A tag of a task whose record was deleted since costs the tag alone.
-    $tags = array('gone' => array(), 'words' => '');
-
-    if (($type === 'task') && ($action !== 'delete')) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_gone.php');
-        $tags = ws_change_tags_left($viewer, $change, $record, $fields, $values);
-
-        if ($tags['error'] !== '') {
-            return $fail($tags['error']);
-        }
-
-        $fields = $tags['fields'];
-        $values = $tags['values'];
     }
 
     $ask = function () use ($viewer, $type, $action, $record, $values) {
@@ -7191,7 +7191,7 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
         $warnings[] = $bookings['text'];
     }
 
-    // The tags left out: by name to who applied it, by kind in the decision.
+    // What was left out: by name to who applied it, by kind in the decision.
     // The change keeps what was written.
     if (!empty($laid['tags_gone'])) {
         $warnings[] = ws_change_tags_out($laid['tags_words']);
