@@ -1511,7 +1511,8 @@ function pg_return_counter_goods($product, $shipping_on)
  *               product_id, name, code,
  *               quantity, price, shipped_quantity, held, gift_card,
  *               returnable (0 on a gift card line; without $staff at most
- *               what was sent), sent, refunded, limited
+ *               what was sent), exempt (pg_withdrawal_line_exempt(), read
+ *               without $staff alone), sent, refunded, limited
  *               (pg_return_sent_lines()), and its pieces
  *               (pg_return_pieces_lines())
  */
@@ -1522,6 +1523,8 @@ function pg_return_order_lines($order_id, $ship_to_id = 0, $staff = false, $with
     if ($staff) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_tickets.php');
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawals.php');
     $ship_to_id = (int) $ship_to_id;
 
     $rows = db_items(
@@ -1540,7 +1543,8 @@ function pg_return_order_lines($order_id, $ship_to_id = 0, $staff = false, $with
             products.selection_type,
             products.membership_renewal,
             products.grant_private_access,
-            products.recurring" . (pg_schema_has('products', 'gives_tickets') ? ",
+            products.recurring" . ((!$staff && pg_schema_has('products', 'withdrawal_exempt')) ? ",
+            products.withdrawal_exempt" : "") . (pg_schema_has('products', 'gives_tickets') ? ",
             products.gives_tickets" : "") . (pg_event_tickets_ready() ? ",
             EXISTS (SELECT 1 FROM event_tickets WHERE event_tickets.order_item_id = order_items.id) AS tickets_issued" : "") . ",
             order_items.calendar_event_id,
@@ -1584,6 +1588,7 @@ function pg_return_order_lines($order_id, $ship_to_id = 0, $staff = false, $with
             'withdrawn'        => isset($withdrawn[$id]),
             'gift_card'        => $gift_card,
             'returnable'       => pg_return_returnable($row['quantity'], $line_held, $gift_card),
+            'exempt'           => array_key_exists('withdrawal_exempt', $row) ? pg_withdrawal_line_exempt($row) : '',
         );
     }
 
@@ -2151,6 +2156,17 @@ function pg_return_create_check($order_id, $ship_to_id, $quantities, $reason, $n
         }
 
         return $refuse($checked['error'], 'lines', 'items');
+    }
+
+    // A product without the right of withdrawal comes back for the shop's
+    // fault alone.
+    if ($by_customer) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_exempt.php');
+        $exempt = pg_return_exempt_refusal($checked['lines'], $order_lines, $result['reason']);
+
+        if ($exempt !== '') {
+            return $refuse($exempt, 'line_exempt', 'items');
+        }
     }
 
     $result['ok'] = true;
@@ -2885,7 +2901,7 @@ function pg_return_customer_view($order_id, $format_date = null, $today = '')
 
         foreach ($lines as $line) {
             $left += $line['returnable'];
-            $shown[] = array('id' => $line['id'], 'name' => (string) pg_tr_data_text((string) $line['name']), 'quantity' => $line['quantity'], 'returnable' => $line['returnable'], 'gift_card' => !empty($line['gift_card']));
+            $shown[] = array('id' => $line['id'], 'name' => (string) pg_tr_data_text((string) $line['name']), 'quantity' => $line['quantity'], 'returnable' => $line['returnable'], 'gift_card' => !empty($line['gift_card']), 'exempt' => (string) ($line['exempt'] ?? ''));
         }
 
         foreach ($lines as $at => $line) {
@@ -2972,6 +2988,7 @@ function pg_return_form_html($deliveries, $form)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_sent.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_exempt.php');
 
     $several = (count($deliveries) > 1);
     $sent = (isset($form['sent']) && is_array($form['sent'])) ? $form['sent'] : array();
@@ -2987,7 +3004,9 @@ function pg_return_form_html($deliveries, $form)
         $chosen = $mine ? (string) $sent['reason'] : '';
         $options = '<option value="">' . h(lang('Choose a reason')) . '</option>';
 
-        foreach (pg_return_reasons() as $code => $label) {
+        $reasons = pg_return_exempt_reasons((array) $delivery['lines']);
+
+        foreach ($reasons as $code => $label) {
             $options .= '<option value="' . h($code) . '"' . ((($chosen !== '') && ((string) $code === $chosen)) ? ' selected' : '') . '>' . h($label) . '</option>';
         }
 
@@ -3011,7 +3030,7 @@ function pg_return_form_html($deliveries, $form)
                 $cell = '<span class="small text-muted">' . h(pg_return_none_text($line)) . '</span>';
             }
 
-            $rows .= '<tr><td>' . h((string) $line['name']) . pg_return_sent_html($line, 'small text-muted') . pg_return_pieces_form_html($line, $mine ? ($sent['pieces'][$id] ?? array()) : array()) . '</td>'
+            $rows .= '<tr><td>' . h((string) $line['name']) . pg_return_sent_html($line, 'small text-muted') . pg_return_exempt_html($line, 'small text-muted') . pg_return_pieces_form_html($line, $mine ? ($sent['pieces'][$id] ?? array()) : array()) . '</td>'
                 . '<td class="text-end">' . (int) $line['quantity'] . '</td>'
                 . '<td class="text-end">' . $cell . $wish . '</td></tr>';
         }
@@ -3041,8 +3060,8 @@ function pg_return_form_html($deliveries, $form)
             . '<select class="form-select" id="pg-ov-return-reason-' . $ship_to_id . '" name="reason" required>' . $options . '</select></div>'
             . '<div class="mb-3"><label for="pg-ov-return-note-' . $ship_to_id . '" class="form-label small fw-semibold">' . h(lang('Note (optional)')) . '</label>'
             . '<textarea class="form-control" id="pg-ov-return-note-' . $ship_to_id . '" name="note" rows="2" maxlength="' . PG_RETURN_NOTE_MAX . '"'
-            . ' aria-describedby="pg-ov-return-note-help-' . $ship_to_id . '">' . ($mine ? h((string) $sent['note']) : '') . '</textarea>'
-            . '<div id="pg-ov-return-note-help-' . $ship_to_id . '" class="form-text">' . h(lang('Needed when the reason is "Another reason".')) . '</div></div>'
+            . (isset($reasons['other']) ? ' aria-describedby="pg-ov-return-note-help-' . $ship_to_id . '"' : '') . '>' . ($mine ? h((string) $sent['note']) : '') . '</textarea>'
+            . (isset($reasons['other']) ? '<div id="pg-ov-return-note-help-' . $ship_to_id . '" class="form-text">' . h(lang('Needed when the reason is "Another reason".')) . '</div>' : '') . '</div>'
             . '<button type="submit" class="btn btn-outline-primary"><i class="bi bi-arrow-return-left me-1" aria-hidden="true"></i>' . h(lang('Request a return')) . '</button>'
             . '</form>';
     }

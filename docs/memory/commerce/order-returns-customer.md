@@ -7,7 +7,7 @@ description: Customer side of returns in My Account's order view: the switch, __
 - While "Customers can ask for a return from their account" (Site Settings › E-Commerce › Store) is on: `config_text` row `customer_returns`, `pg_customer_returns_on()`, off until switched on; `pg_returns_customer_enabled()` asks for the tables too.
 - Step 11.0.381 copied a true `ECOMMERCE_ORDER_RETURNS_ALLOWED` (data/config.php) into it. Off is written `'0'`, so a rerun keeps it.
 - Only the signed-in owner, on a `complete`/`exported` order, per delivery whose goods left and whose window is open, while something is left on a line: `pg_return_customer_view()`, the same rules `pg_return_create()` applies to source `customer`.
-- Scope: order-returns-scope.md. Staff answer the requests on the panel (PR #808): commerce/order-returns-panel.md.
+- No right of withdrawal: a fault only ([[order-returns-exempt-lines]]). Scope: order-returns-scope.md. Staff: order-returns-panel.md.
 
 ## What does the order view widget give?
 - `__returns`: every request with its status badge, lines, reason, both notes, the carrier and return code once approved, the tracking number, the refund due date ([[return-payment-not-recorded]]: none before a payment), the customer's moves. `__return_form`: one form per delivery, a quantity box per line, at most what is left of those sent ([[order-returns-only-what-was-sent]]), the reason, a note. HTML from `pg_returns_list_html()` / `pg_return_form_html()` (pure, `tests/returns_test.php`).

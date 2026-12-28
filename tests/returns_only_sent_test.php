@@ -162,3 +162,21 @@ function test_returns_only_sent_staff_are_told_on_the_return()
 		pg_assert_contains('pg_return_sent_html(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $screen), $screen);
 	}
 }
+
+// A product without the right of withdrawal (includes/fn/return_exempt.php).
+function test_returns_only_sent_a_line_without_the_right_needs_a_fault()
+{
+	$run = 'returns_only_sent_test_run';
+	$why = 'No right of withdrawal for Lid: Made to order or personalised. It can be returned if it arrived damaged, is faulty, is the wrong item or is not as described.';
+
+	pg_assert_same(returns_only_sent_test_left(60, 4, 2), $run('exempt_left'), 'still offered');
+	pg_assert_same(array(array(11 => '', 12 => 'made_to_order', 13 => ''), array(11 => '', 12 => '', 13 => '')), $run('exempt_read'), 'not read for staff');
+	pg_assert_same(array(false, $why, 0), $run('exempt_mind'));
+	pg_assert_same(array(false, $why, 0), $run('exempt_mind_beside'), 'beside goods that may go back');
+	pg_assert_same(array(true, '', 1), $run('exempt_mind_other_line'));
+	pg_assert_same(array(true, '', 2), $run('exempt_fault'));
+	pg_assert_same(array(false, true), $run('exempt_app'), 'an app held to the customer\'s rules, one that records for the shop');
+	pg_assert_same(array(true, '', 1), $run('exempt_staff'));
+	pg_assert_same(true, $run('exempt_gone'), 'a deleted product\'s line keeps the right');
+	pg_assert_contains('A donation or a payment on an account, not a purchase', $run('exempt_donation'));
+}

@@ -1562,7 +1562,7 @@ function api_schema() {
 				array('name' => 'reason',     'in' => 'body', 'type' => 'enum', 'values' => array_keys(pg_return_reasons()), 'required' => true, 'description' => 'Why the goods go back.'),
 				array('name' => 'note',       'in' => 'body', 'type' => 'string', 'max_length' => 2000, 'description' => 'The customer\'s words. Required with reason other.'),
 				array('name' => 'notify',     'in' => 'body', 'type' => 'bool', 'description' => 'true sends the customer the "we received your return request" mail My Account sends. Left out it does not.'),
-				array('name' => 'customer_rules', 'in' => 'body', 'type' => 'bool', 'description' => 'true holds the request to the customer\'s rules, as My Account does: the goods have left, a delivery date is known, the return period is open, and no more of a line goes back than was sent, less what a refund of the order\'s lines gave back. For an app acting for the customer. Left out, the request is recorded as staff record it.')
+				array('name' => 'customer_rules', 'in' => 'body', 'type' => 'bool', 'description' => 'true holds the request to the customer\'s rules, as My Account does: the goods have left, a delivery date is known, the return period is open, and no more of a line goes back than was sent, less what a refund of the order\'s lines gave back, and a product without the right of withdrawal comes back only as damaged, faulty, wrong_item or not_as_described. For an app acting for the customer. Left out, the request is recorded as staff record it.')
 			)
 		),
 

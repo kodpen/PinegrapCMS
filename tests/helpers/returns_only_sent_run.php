@@ -100,7 +100,7 @@ function db_item($sql) { $rows = db_items($sql); return $rows ? $rows[0] : null;
 function db_value($sql) { $row = db_item($sql); return $row ? reset($row) : ''; }
 function db_values($sql) { return array_map('current', db_items($sql)); }
 
-$modules = array('order_follow_counts', 'order_line_title', 'returns', 'return_pieces', 'units_to_send', 'store_credit_points', 'return_sent', 'return_exchange');
+$modules = array('order_follow_counts', 'order_line_title', 'withdrawals', 'returns', 'return_exempt', 'return_pieces', 'units_to_send', 'store_credit_points', 'return_sent', 'return_exchange');
 
 foreach ($modules as $module) {
 	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php'));
@@ -122,7 +122,7 @@ function shop(array $sent = array(), array $parcels = array(), $days = 3, $refun
 
 	foreach (array(
 		"CREATE TABLE orders (id INT, status TEXT, type TEXT, order_date INT)",
-		"CREATE TABLE products (id INT, short_description TEXT, gift_card INT DEFAULT 0, shippable INT DEFAULT 1, selection_type TEXT DEFAULT '', membership_renewal INT DEFAULT 0, grant_private_access INT DEFAULT 0, recurring INT DEFAULT 0)",
+		"CREATE TABLE products (id INT, short_description TEXT, gift_card INT DEFAULT 0, shippable INT DEFAULT 1, selection_type TEXT DEFAULT '', membership_renewal INT DEFAULT 0, grant_private_access INT DEFAULT 0, recurring INT DEFAULT 0, withdrawal_exempt TEXT DEFAULT '')",
 		"CREATE TABLE gift_cards (id INT, order_item_id INT)",
 		"CREATE TABLE calendar_events (id INT, reservations INT)",
 		"CREATE TABLE order_items (id INT, order_id INT, ship_to_id INT, product_id INT, product_name TEXT, product_title TEXT DEFAULT '', quantity INT, price INT DEFAULT 100, shipped_quantity INT DEFAULT 0, show_shipped_quantity INT DEFAULT 0, saved_for_later INT DEFAULT 0, calendar_event_id INT DEFAULT 0)",
@@ -163,9 +163,9 @@ function left($staff = false)
 	return array_map('intval', array_column(pg_return_order_lines(5, 0, $staff), 'returnable', 'id'));
 }
 
-function ask($quantities, array $options = array('source' => 'customer', 'user_id' => 7))
+function ask($quantities, array $options = array('source' => 'customer', 'user_id' => 7), $reason = 'changed_mind')
 {
-	$done = pg_return_create(5, 9, $quantities, 'changed_mind', '', $options);
+	$done = pg_return_create(5, 9, $quantities, $reason, '', $options);
 
 	return array($done['ok'], $done['error'], (int) db_value('SELECT COALESCE(SUM(quantity), 0) FROM order_return_items'));
 }
@@ -223,6 +223,32 @@ $out['tracked_refunded_before'] = left();
 shop(array(), array(9 => 'T1'), 3, 'lines:11=24', 3000);
 $out['tracked_refunded_after'] = left();
 
+// The lids carry no right of withdrawal: a fault alone brings them back, for
+// the customer and for an app held to the customer's rules.
+$customer = array('source' => 'customer', 'user_id' => 7);
+$lids = function ($kind = '') {
+	shop();
+	db::$con->exec("UPDATE products SET withdrawal_exempt = 'made_to_order' WHERE id = 2");
+	db::$con->exec("UPDATE products SET selection_type = '" . $kind . "' WHERE id = 1");
+};
+$lids();
+$out['exempt_left'] = left();
+$out['exempt_read'] = array(array_column(pg_return_order_lines(5), 'exempt', 'id'), array_column(pg_return_order_lines(5, 0, true), 'exempt', 'id'));
+$out['exempt_mind'] = ask(array(12 => 1));
+$out['exempt_mind_beside'] = ask(array(11 => 1, 12 => 1));
+$out['exempt_mind_other_line'] = ask(array(11 => 1, 12 => 0));
+$out['exempt_fault'] = ask(array(12 => 1), $customer, 'faulty');
+$lids();
+$out['exempt_app'] = array(ask(array(12 => 1), array('source' => 'api', 'user_id' => 1, 'customer_rules' => true))[0], ask(array(12 => 1), array('source' => 'api', 'user_id' => 1))[0]);
+$lids();
+$out['exempt_staff'] = ask(array(12 => 1), array('source' => 'panel', 'user_id' => 1));
+$lids();
+db::$con->exec('DELETE FROM products WHERE id = 2');
+$out['exempt_gone'] = ask(array(12 => 1))[0];
+$lids('donation');
+$out['exempt_donation'] = ask(array(11 => 1))[1];
+
+shop(array(), array(9 => 'T1'), 3, 'lines:11=24', 3000);
 db::$asked = array();
 left();
 $out['queries'] = count(db::$asked);
