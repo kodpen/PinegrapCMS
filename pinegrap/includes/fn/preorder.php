@@ -914,18 +914,43 @@ function pg_preorder_order_waiting_since_sql($days, $now)
 }
 
 /**
+ * A condition on an order line sold on pre-order: its product, or one of
+ * those its bundle was sold with, has a day on or after $day now. The line
+ * keeps the day it was sold with, so goods put off for months would else be
+ * looked for by a day long past. Never NULL.
+ *
+ * @param  string    $day   YYYY-MM-DD
+ * @param  string    $line  the line's name in the query, trusted SQL
+ * @param  bool|null $parts as pg_preorder_line_waits_sql()
+ * @return string
+ */
+function pg_preorder_line_moved_sql($day, $line = 'order_items', $parts = null)
+{
+    $parts = ($parts === null) ? pg_schema_has('order_item_components') : $parts;
+
+    return "(" . $line . ".preorder_date IS NOT NULL
+            AND (EXISTS (SELECT 1 FROM products AS moved
+                    WHERE moved.id = " . $line . ".product_id AND moved.preorder_date >= '" . e($day) . "')" . ($parts ? "
+                OR EXISTS (SELECT 1 FROM order_item_components AS moved_part
+                    INNER JOIN products AS moved ON moved.id = moved_part.product_id
+                    WHERE moved_part.order_item_id = " . $line . ".id AND moved.preorder_date >= '" . e($day) . "')" : '') . "))";
+}
+
+/**
  * A condition on an order line joined with its order: the order was placed
  * in the last $days, or the line was sold on pre-order for a day in them or
- * still ahead and the order is no older than PG_PREORDER_ORDER_DAYS.
+ * still ahead and the order is no older than PG_PREORDER_ORDER_DAYS. A day
+ * moved since the sale counts as the line's (pg_preorder_line_moved_sql()).
  *
  * @param  int       $days
  * @param  int       $now
  * @param  string    $order the order's name in the query, trusted SQL
  * @param  string    $line  the line's name in the query, trusted SQL
  * @param  bool|null $ready null reads pg_order_item_preorder_ready()
+ * @param  bool|null $parts as pg_preorder_line_waits_sql()
  * @return string
  */
-function pg_preorder_line_recent_sql($days, $now, $order = 'orders', $line = 'order_items', $ready = null)
+function pg_preorder_line_recent_sql($days, $now, $order = 'orders', $line = 'order_items', $ready = null, $parts = null)
 {
     $since = (int) $now - ((int) $days * 86400);
     $recent = $order . ".order_date >= " . $since;
@@ -934,7 +959,10 @@ function pg_preorder_line_recent_sql($days, $now, $order = 'orders', $line = 'or
         return $recent;
     }
 
-    return "(" . $recent . " OR (" . $line . ".preorder_date >= '" . date('Y-m-d', $since) . "' AND "
+    $day = date('Y-m-d', $since);
+
+    return "(" . $recent . " OR ((" . $line . ".preorder_date >= '" . $day . "' OR "
+        . pg_preorder_line_moved_sql($day, $line, $parts) . ") AND "
         . $order . ".order_date >= " . ((int) $now - (PG_PREORDER_ORDER_DAYS * 86400)) . "))";
 }
 
