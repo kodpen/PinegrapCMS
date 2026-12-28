@@ -444,6 +444,11 @@ function get_form_item_view($properties) {
             // (pg_submitted_form_keeps_stored()).
             $was_names = array();
             $field_kinds = pg_coll_field_kinds((int) $custom_form_page_id);
+
+            // The signature its sender still owes a form saved for later.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_finish.php');
+            $to_sign = pg_form_finish_to_sign($submitted_form['id'], $fields, $submitted_form['complete'], $user['id'] ?? 0, $submitted_form['submitter_id']);
+            $signature_drawn = false;
             
             // loop through the fields in order to determine if we should output them
             foreach ($fields as $field) {
@@ -501,7 +506,8 @@ function get_form_item_view($properties) {
                         $field['cols'] = '';
                     }
                     
-                    if ($field['label'] && $field['required']) {
+                    // The signature pad marks a required field itself.
+                    if ($field['label'] && $field['required'] && ($field['type'] != 'signature')) {
                         $field['label'] .= '*';
                     }
                     
@@ -723,6 +729,18 @@ function get_form_item_view($properties) {
                             $file_upload_exists = true;
                             
                             break;
+
+                        case 'signature':
+                            if (in_array((int) $field['id'], $to_sign, true)) {
+                                $output_fields .=
+                                    '<tr' . $row_class . '>
+                                        <td colspan="2" style="vertical-align: top">' . pg_signature_field($field, $submitted_form['id']) . '</td>
+                                    </tr>';
+
+                                $signature_drawn = true;
+                            }
+
+                            break;
                             
                         case 'date':
                             $output_fields .=
@@ -826,7 +844,7 @@ function get_form_item_view($properties) {
                         <button type="button" name="cancel" value="Cancel" onclick="javascript:history.go(-1);" class="software_input_submit_secondary cancel_button">' . lang('Cancel') . '</button>
                         ' . $output_delete_button . '
                     </div>
-                </form>';
+                </form>' . ($signature_drawn ? pg_signature_includes() : '');
             
             $liveform->remove_form();
             

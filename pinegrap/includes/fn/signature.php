@@ -726,7 +726,10 @@ function pg_signature_file_name($form_id, $form_field_id)
 // (PG_SIGNATURE_TYPED_PREFIX), and the server draws the picture. The script
 // shows the button, as nothing here works without it; the box itself has no
 // name attribute.
-function pg_signature_field($field)
+//
+// $form_id is the record the pad is drawn for on its sender's edit form, whose
+// liveform is kept under that record.
+function pg_signature_field($field, $form_id = 0)
 {
     if (!is_array($field)) {
         $field = db_item("SELECT * FROM form_fields WHERE id = '" . e((int) $field) . "' LIMIT 1");
@@ -754,6 +757,10 @@ function pg_signature_field($field)
             new liveform((string) $page_id),
             new liveform('add_submitted_form', $page_id),
         );
+
+        if ((int) $form_id > 0) {
+            $forms = array(new liveform('edit_submitted_form', $form_id));
+        }
 
         foreach ($forms as $form) {
             $stored = $form->get_field($id);
