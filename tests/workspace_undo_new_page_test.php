@@ -36,6 +36,7 @@ function workspace_undo_new_page_test_run($scenario)
 	$code = '';
 
 	foreach (array(
+		'change_made_undo.php' => array('ws_made_undo_is'),
 		'agent_tiers.php'     => array('ws_agent_undo_reverse', 'ws_agent_undo_compares_nothing', 'ws_agent_undo_kinds', 'ws_agent_undo_stamps', 'ws_agent_undo_touched', 'ws_agent_undo_filled', 'ws_agent_undo_open', 'ws_agent_change_undo_check', 'ws_agent_change_undo'),
 		'assist_page_new.php' => array('ws_assist_pn_check', 'ws_assist_pn_own_publishing', 'ws_assist_pn_undo_held', 'ws_assist_pn_record_of', 'ws_assist_pn_undo_publishing', 'ws_change_write_page_new', 'ws_change_write_page_publish'),
 		'assist_card.php'     => array('ws_assist_undo_run', 'ws_assist_undo_run_offered', 'ws_assist_undo_run_text', 'ws_assist_card_plural'),

@@ -6524,6 +6524,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
         $by_agent = in_array((string) ($row['applied_by_kind'] ?? 'user'), ws_agent_undo_kinds(), true);
         $can_undo = !empty($can_post[$place]) && $sees && ws_agent_undo_open($row, time(), $types)
             && (ws_agent_undo_reverse($row, $types) !== null) && ws_change_allowed($viewer, $type, (int) $row['record_id']);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_made_undo.php');
 
         // The undo of a new page would be refused: the reason stands under
         // the change in place of the button.
@@ -6654,6 +6655,8 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
             'proposer'     => $proposer,
             'by_agent'     => $by_agent,
             'can_undo'     => $can_undo,
+            // What the Undo asks first of a record with no Recycle Bin.
+            'undo_asks'    => $can_undo ? ws_made_undo_asks($row) : '',
             'undone_by'    => (string) ($people[(int) ($row['undone_by'] ?? 0)]['name'] ?? ''),
             'undone'       => ((int) ($row['undone_at'] ?? 0) > 0) ? ws_time_label($row['undone_at']) : '',
         );
@@ -10942,7 +10945,9 @@ function ws_change_write_task($viewer, $action, $record, $values)
 {
     // A new task, made as New task makes it, by the person who applies it.
     if ($action === 'create') {
-        $made = ws_task_whole_create($viewer, $values);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_room.php');
+        $room = ws_keeper_room($viewer);
+        $made = ws_task_whole_create($viewer, (($room > 0) && empty($values['channel_id'])) ? array('channel_id' => array($room)) + $values : $values);
 
         if ($made['ok']) {
             ws_change_log(lang(array('string' => 'Task {var:1} was made in the Workspace, on an assistant\'s proposal.', 'vars' => ws_task_number($made['id']))));
@@ -11059,7 +11064,8 @@ function ws_change_write_note($viewer, $action, $record, $values)
     // Its version is kept and the others who keep it are told, as on the
     // notes screen; the text is the assistant's whole new one, so what the
     // note held is kept even when the person saved it a moment ago.
-    $saved = ws_note_save($viewer, ws_ai_ws_note_data($action, $record, $values) + array('keep_before' => 1));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_room.php');
+    $saved = ws_note_save($viewer, ws_ai_ws_note_data($action, $record, $values) + array('keep_before' => 1), ($action === 'create') ? ws_keeper_room($viewer) : 0);
 
     if (!$saved['ok']) {
         return array('ok' => false, 'error' => $saved['error'], 'id' => 0);

@@ -186,7 +186,9 @@ function test_workspace_agent_undo_reverse()
 	$create = ws_agent_undo_reverse(workspace_agent_undo_test_row('product', 'create', array(array('name' => 'name', 'from' => '', 'to' => 'New'))), $t);
 	pg_assert_same(array('action' => 'delete', 'fields' => array(array('name' => 'name', 'from' => 'New', 'to' => ''))), $create, 'a new record is deleted');
 
-	pg_assert_same(null, ws_agent_undo_reverse(workspace_agent_undo_test_row('note', 'create', array(array('name' => 'title', 'from' => '', 'to' => 'N'))), $t), 'a kind that cannot delete');
+	pg_assert_same(array('action' => 'delete', 'fields' => array()), ws_agent_undo_reverse(workspace_agent_undo_test_row('note', 'create', array(array('name' => 'title', 'from' => '', 'to' => 'N'))), $t), 'a new note goes by its own rule (workspace_made_undo_test.php)');
+	$t['label'] = array('actions' => array('create', 'update')) + $t['product'];
+	pg_assert_same(null, ws_agent_undo_reverse(workspace_agent_undo_test_row('label', 'create', array(array('name' => 'name', 'from' => '', 'to' => 'N'))), $t), 'a kind that cannot delete');
 	pg_assert_same(null, ws_agent_undo_reverse(workspace_agent_undo_test_row('product', 'update', array(array('name' => 'price', 'from' => 1, 'to' => 2))), $t), 'tier 3 is irreversible');
 	pg_assert_same(null, ws_agent_undo_reverse(workspace_agent_undo_test_row('product', 'update', array(array('name' => 'tags', 'from' => '', 'to' => array(1)))), $t), 'a value the record does not keep');
 	pg_assert_same(null, ws_agent_undo_reverse(workspace_agent_undo_test_row('product', 'update', array(array('name' => 'name', 'from' => 'A', 'to' => 'B')), array('record_id' => 0)), $t));

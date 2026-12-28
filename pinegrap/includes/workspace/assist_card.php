@@ -696,8 +696,9 @@ function ws_assist_card_row($state, $title, $type, $record_id, $change, $entry, 
     $by = $seen ? (array('product_new' => 'name', 'page_new' => 'title', 'record_new' => 'answers', 'task_note' => 'text')[$type] ?? '') : '';
 
     // Another without a record is named by its own words: a task by its
-    // title, a note by its text, many records by what is done to them.
-    if ($seen && ((int) $record_id === 0) && ((string) ($entry['record_label'] ?? '') !== '')) {
+    // title, a note by its text, many records by what is done to them. So is
+    // a made one whose item kept no title (a note of the Workspace).
+    if ($seen && (((int) $record_id === 0) || ((string) $title === '')) && ((string) ($entry['record_label'] ?? '') !== '')) {
         $row['title'] = (string) $entry['record_label'];
     }
 
@@ -1012,6 +1013,9 @@ function ws_assist_card_change_row($state, $title, $type, $change, $entry, $sees
             $row['line'] = (string) $change['error'] . (($row['line'] !== '') ? ' · ' . $row['line'] : '');
         }
 
+        // A record with no Recycle Bin says so before it goes.
+        $row['undo_asks'] = (string) ($entry['undo_asks'] ?? '');
+
         // A person's own yes that goes back (ws_agent_undo_asked()).
         if (empty($entry['by_agent']) && !empty($entry['can_undo'])) {
             $row['buttons'][] = 'undo';
@@ -1196,7 +1200,8 @@ function ws_assist_card_row_html($row, $pill)
 
         if ($button === 'undo') {
             $label = lang(array('string' => 'Undo the change to {var:1}', 'vars' => $row['title']));
-            $side .= '<button type="button" class="pg-button pg-button-ghost pg-button-sm" data-ws-assist="undo" data-change="' . (int) $row['change'] . '" aria-label="' . h($label) . '">'
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_card_warning.php');
+            $side .= '<button type="button" class="pg-button pg-button-ghost pg-button-sm" data-ws-assist="undo" data-change="' . (int) $row['change'] . '"' . ws_change_asks_attribute($row['undo_asks'] ?? '') . ' aria-label="' . h($label) . '">'
                 . '<i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>' . h(lang('Undo')) . '</button>';
             continue;
         }
@@ -2075,7 +2080,7 @@ function ws_assist_card_js_strings()
         'assist_stopped'     => lang('The job stops once the record in hand is done.'),
         'assist_gone'        => lang('This change is no longer on the card.'),
         'assist_undo_run'    => lang('Undo this run'),
-        'assist_undo_ask'    => ws_js_template('Undo the {var:1} change{suffix:1} this run applied? A record changed since stays as it is.', 1),
+        'assist_undo_ask'    => ws_js_template('Undo the {var:1} change{suffix:1} this run applied? A record changed since stays as it is.', 1) . ' ' . lang('A new note or calendar event it made is deleted for good.'),
         'assist_undone'      => lang('The change was undone.'),
         'assist_answered'    => lang('The answer went to the assistant.'),
     );

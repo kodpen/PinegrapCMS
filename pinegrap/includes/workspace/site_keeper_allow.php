@@ -299,6 +299,7 @@ function ws_keeper_allow_facts_html($viewer, $duty, $acts)
     }
 
     $proposes = array_keys($duty['areas'], 'propose', true);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_room.php');
 
     return '<dl class="ws-keeper-facts">'
         . $row(lang('What I do'), h($duty['does']))
@@ -309,6 +310,7 @@ function ws_keeper_allow_facts_html($viewer, $duty, $acts)
         . $row(lang('Read outside the site'), h(implode(', ', array_merge($outside, $duty['web'])) . (($duty['web'] && ws_keeper_duty_reads_apart($duty)) ? ' · ' . lang('each reading costs one more call to the assistant') : '')))
         . ($duty['pictures'] ? $row(lang('Whose pictures I may use'), h(implode(', ', array_map('ws_assist_outside_address_label', $duty['pictures'])))) : '')
         . $row(lang('What I propose, and you decide'), $named($proposes))
+        . $row(lang('In the Workspace'), implode('<br>', array_map('h', ws_keeper_room_said($duty))))
         . (($acts !== null) ? $row($acts ? lang('What I do by myself') : lang('What I change'), $acts ? $named($acts) : h($proposes ? lang('Nothing by myself.') : lang('Nothing. I only look and tell you.'))) : '')
         . (($acts !== null) ? $row(lang('What I also do after reading from outside'), implode('<br>', array_map(function ($entry) {
             return h(ws_keeper_alone_text($entry));
