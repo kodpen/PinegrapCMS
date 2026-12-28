@@ -20,9 +20,9 @@ description: An agent's SVG taken apart into a layer per element on the server (
 
 ## How is a box measured without a browser?
 - The editor measures with `getBBox()`; `ws_canvas_split_bbox()` works it out from the geometry (fill, no stroke, own transform not applied): rect, image, circle, ellipse, line, points, a path exactly (curves to their turning points, arcs to their extremes, flags written together).
-- A group through its children's transforms, a `use` as the element it names plus x, y, a symbol's viewBox fitted to the use's width and height (else the symbol's, else 100%) by its `preserveAspectRatio` (#13638); `display:none` draws nothing.
+- A group through its children's transforms, a `use` as the element it names plus x, y, a symbol's viewBox fitted to the use's width and height (else the symbol's, else 100%) by its `preserveAspectRatio` (#13638); a nested `svg` is a box; `display:none` draws nothing.
 - Text is an estimate: half its size a letter, a sans serif's ascent 0.905 and descent 0.212 of the size, moved by `text-anchor`, a `tspan` with its own x or y a run of its own, its `dx`/`dy` (px or em) moving its first letters (#13638). The browser's box differs by some pixels; it matters only for a text that stays an svg layer (`agent-canvas-split-parts.md`).
 
 ## How do the two sides stay together?
 - `tests/fixtures/canvas_split/chart.svg` and `chart.json`: the boxes the editor's `svgLayers()` measured in Chromium for the sanitized file. `tests/workspace_agent_canvas_split_test.php` checks the PHP split against them and runs the model under Node (`M.svgTransform()`, `M.svgPlace()`, `M.svgMatrix()`, `M.svgOwnBox()`, the fixture's places) against the ports.
-- A change to either side's measure or placement redoes the fixture from the browser: load `pg_image_editor.min.js` in a page and call `PgImageEditor.parts.Editor.prototype.svgLayers.call({}, sanitizedSvg)`.
+- A change to a measure or placement redoes the fixture: load `pg_image_editor.min.js` in a page and call `PgImageEditor.parts.Editor.prototype.svgLayers.call({}, sanitizedSvg)`.

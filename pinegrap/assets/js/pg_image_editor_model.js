@@ -5618,10 +5618,43 @@
         return (String(value || '').match(/[-+]?(?:[0-9]*\.[0-9]+|[0-9]+\.?)(?:e[-+]?[0-9]+)?/gi) || []).map(Number);
     }
 
+    // The length attributes a drawing's elements are placed and sized by, and
+    // what their percentages are of: the width (0), the height (1) or the
+    // diagonal (2).
+    var SVG_LENGTHS = { x: 0, x1: 0, x2: 0, cx: 0, fx: 0, rx: 0, dx: 0, width: 0, y: 1, y1: 1, y2: 1, cy: 1, fy: 1, ry: 1, dy: 1, height: 1, r: 2, 'stroke-width': 2, 'stroke-dashoffset': 2 };
+
+    // A length attribute (or a list of them) with its units and percentages
+    // as plain numbers, a percentage as its share of whole; what is no such
+    // length (ems, words), and a percentage where whole is null, as it is.
+    function svgPlain(value, whole) {
+        value = String((value === undefined) || (value === null) ? '' : value);
+
+        if (!/[0-9](?:%|px|pt|pc|in|cm|mm)/i.test(value)) {
+            return value;
+        }
+
+        var units = { '': 1, px: 1, pt: 4 / 3, pc: 16, 'in': 96, cm: 96 / 2.54, mm: 96 / 25.4 }, known = true;
+        var out = value.trim().split(/[\s,]+/).map(function (one) {
+            var m = /^([-+]?[0-9]*\.?[0-9]+(?:e[-+]?[0-9]+)?)(%|px|pt|pc|in|cm|mm)?$/i.exec(one), unit = m ? (m[2] || '').toLowerCase() : '';
+
+            if (!m || ((unit === '%') && ((whole === null) || (whole === undefined)))) {
+                known = false;
+
+                return '';
+            }
+
+            return String(Math.round(Number(m[1]) * ((unit === '%') ? whole / 100 : units[unit]) * 1e6) / 1e6);
+        });
+
+        return known ? out.join(' ') : value;
+    }
+
     // An SVG root's artboard (w, h, whole pixels within the editor's sizes)
     // and the matrix from its user space (the view box) to the artboard;
-    // the view box fits centred, keeping its ratio.
-    function svgRoot(width, height, viewBox) {
+    // the view box fits as preserveAspectRatio (ratio) says: centred, keeping
+    // its ratio, unless told otherwise. view: the width and height its
+    // percentages are of.
+    function svgRoot(width, height, viewBox, ratio) {
         var vb = svgNumbers(viewBox), w = svgLength(width), h = svgLength(height);
 
         vb = ((vb.length === 4) && (vb[2] > 0) && (vb[3] > 0)) ? vb : null;
@@ -5638,12 +5671,122 @@
         var aw = Math.round(clamp(w, SIZE_MIN, SIZE_MAX)), ah = Math.round(clamp(h, SIZE_MIN, SIZE_MAX));
 
         if (!vb) {
-            return { w: aw, h: ah, m: scale(aw / w, ah / h) };
+            return { w: aw, h: ah, m: scale(aw / w, ah / h), view: [w, h] };
         }
 
-        var k = Math.min(aw / vb[2], ah / vb[3]);
+        var fit = /^\s*(none|x(Min|Mid|Max)Y(Min|Mid|Max))(?:\s+(meet|slice))?\s*$/.exec(String(ratio || '')) || ['', '', 'Mid', 'Mid'];
+        var kx = aw / vb[2], ky = ah / vb[3], share = { Min: 0, Mid: 0.5, Max: 1 };
 
-        return { w: aw, h: ah, m: mul(translate((aw - vb[2] * k) / 2, (ah - vb[3] * k) / 2), mul(scale(k), translate(-vb[0], -vb[1]))) };
+        if (fit[1] === 'none') {
+            return { w: aw, h: ah, m: [kx, 0, 0, ky, -vb[0] * kx, -vb[1] * ky], view: [vb[2], vb[3]] };
+        }
+
+        var k = (fit[4] === 'slice') ? Math.max(kx, ky) : Math.min(kx, ky);
+
+        return { w: aw, h: ah, m: [k, 0, 0, k, (aw - vb[2] * k) * share[fit[2]] - vb[0] * k, (ah - vb[3] * k) * share[fit[3]] - vb[1] * k], view: [vb[2], vb[3]] };
+    }
+
+    // Presentation attributes a root passes down to its children; those that
+    // are of the drawing as a whole.
+    var SVG_INHERITED = ['fill', 'fill-opacity', 'fill-rule', 'stroke', 'stroke-width', 'stroke-opacity', 'stroke-linecap', 'stroke-linejoin',
+        'stroke-miterlimit', 'stroke-dasharray', 'stroke-dashoffset', 'font-family', 'font-size', 'font-weight', 'font-style', 'font-variant',
+        'font-stretch', 'text-anchor', 'color', 'clip-rule', 'visibility', 'letter-spacing', 'word-spacing', 'text-decoration',
+        'dominant-baseline', 'direction', 'writing-mode', 'paint-order', 'shape-rendering', 'text-rendering', 'image-rendering',
+        'marker-start', 'marker-mid', 'marker-end', 'color-interpolation-filters'];
+    var SVG_WHOLE = ['opacity', 'clip-path', 'mask', 'filter'];
+
+    // The look a drawing's root gives it (name => value): its presentation
+    // attributes, over them the rules of the style sheet that name the root
+    // itself (by its id, its classes or both), over those its style
+    // attribute.
+    function svgRootLook(attributes, css) {
+        var names = SVG_INHERITED.concat(SVG_WHOLE), id = String(attributes.id || ''), classes = String(attributes['class'] || '').trim().split(/\s+/), look = {};
+        var put = function (text) {
+            String(text || '').split(';').forEach(function (declaration) {
+                var at = declaration.indexOf(':'), name = declaration.slice(0, Math.max(0, at)).trim().toLowerCase();
+                var value = declaration.slice(at + 1).replace(/!\s*important\s*$/i, '').trim();
+
+                if (value && (names.indexOf(name) >= 0)) {
+                    look[name] = value;
+                }
+            });
+        };
+
+        names.forEach(function (name) {
+            if ((attributes[name] !== undefined) && (attributes[name] !== null)) {
+                look[name] = String(attributes[name]);
+            }
+        });
+
+        var re = /([^{}]+)\{([^{}]*)\}/g, rule;
+        var ofRoot = function (selector) {
+            var at = selector.trim(), scope = '#' + id;
+
+            // The sanitizer writes a rule on a class of the root under the
+            // root's id too ("#id .icon").
+            if (id && (at.indexOf(scope) === 0)) {
+                var rest = at;
+
+                while (rest.indexOf(scope) === 0) {
+                    rest = rest.slice(scope.length);
+                }
+                at = /^\s/.test(rest) ? rest.trim() : at;
+            }
+
+            var m = at && /^(?:#([a-zA-Z0-9_-]+))?((?:\.[a-zA-Z0-9_-]+)*)$/.exec(at);
+
+            return !!m && (!m[1] || (m[1] === id)) && m[2].split('.').every(function (c) { return !c || (classes.indexOf(c) >= 0); });
+        };
+
+        while ((rule = re.exec(String(css || ''))) !== null) {
+            if (rule[1].split(',').some(ofRoot)) {
+                put(rule[2]);
+            }
+        }
+
+        put(attributes.style);
+
+        return look;
+    }
+
+    // An opacity as written (a number or a percentage) from 0 to 1, 1 for
+    // anything else.
+    function svgOpacity(value) {
+        var m = /^\s*([0-9]*\.?[0-9]+)\s*(%?)\s*$/.exec(String((value === undefined) || (value === null) ? '' : value));
+
+        return m ? Math.min(1, Number(m[1]) / (m[2] ? 100 : 1)) : 1;
+    }
+
+    // Whether a style attribute, or a rule of the style sheets, sets a
+    // property: it goes over the attribute of that name.
+    function svgStyled(style, css, name) {
+        var bodies = [String(style || '')], re = /\{([^{}]*)\}/g, m;
+
+        while ((m = re.exec(String(css || ''))) !== null) {
+            bodies.push(m[1]);
+        }
+
+        return bodies.some(function (body) {
+            return body.split(';').some(function (declaration) { return declaration.split(':')[0].trim().toLowerCase() === name; });
+        });
+    }
+
+    // A paint as the colour control knows it: '#rrggbb', 'transparent' for
+    // none, anything else (a gradient, a named colour) as it is.
+    function svgSwatch(value) {
+        var c = shadowHex(value);
+
+        return (value === 'none') ? 'transparent' : (c ? c.hex : String(value || ''));
+    }
+
+    // The opacity an element of these attributes gets with its layer's
+    // (share) on it, and whether it must be written into the style
+    // attribute: one there, or in a rule, goes over the attribute.
+    function svgFade(attributes, css, share) {
+        var own = svgOpacity(svgRootLook(attributes, css).opacity), plain = svgOpacity(attributes.opacity);
+        var styled = svgRootLook({ id: attributes.id, 'class': attributes['class'], style: attributes.style }, css).opacity !== undefined;
+
+        return { value: Math.round(share * (styled ? own : plain) * 1000) / 1000, style: styled };
     }
 
     // A transform attribute as a matrix.
@@ -6305,12 +6448,14 @@
         return map;
     }
 
-    // An attribute value with its references renamed: a whole "#id" (href)
-    // and every url(#id) (fill, clip-path, filter, a style attribute).
-    function svgRenameValue(value, map) {
+    // An attribute value with its references renamed: a whole "#id" of a link
+    // (link is false for an attribute that is no href, where it is a colour
+    // such as #add) and every url(#id) (fill, clip-path, filter, a style
+    // attribute).
+    function svgRenameValue(value, map, link) {
         var s = String(value === undefined || value === null ? '' : value), whole = /^\s*#([^\s]+)\s*$/.exec(s);
 
-        if (whole && Object.prototype.hasOwnProperty.call(map, whole[1])) {
+        if ((link !== false) && whole && Object.prototype.hasOwnProperty.call(map, whole[1])) {
             return '#' + map[whole[1]];
         }
 
@@ -6368,6 +6513,7 @@
         svgPlace: svgPlace, svgMatrix: svgMatrix, svgMatrixText: svgMatrixText, svgEscape: svgEscape, svgFile: svgFile,
         svgIdMap: svgIdMap, svgRenameValue: svgRenameValue, svgRenameCss: svgRenameCss, svgFit: svgFit,
         svgReach: svgReach, svgFrame: svgFrame,
+        SVG_INHERITED: SVG_INHERITED, SVG_WHOLE: SVG_WHOLE, SVG_LENGTHS: SVG_LENGTHS, svgPlain: svgPlain, svgRootLook: svgRootLook, svgOpacity: svgOpacity, svgFade: svgFade, svgStyled: svgStyled, svgSwatch: svgSwatch,
         svgWordFace: svgWordFace, svgFontFacts: svgFontFacts
     };
 
