@@ -706,9 +706,10 @@
         }
         partLines(main, column, out, open);
 
-        // Neighbouring repeats (a button drawn twice for two widths) once.
+        // A button or link drawn twice for two widths once; two equal rows,
+        // messages or fields are two.
         return joined(fitHelp(out.filter(function (line, index) {
-            return (index === 0) || (line !== out[index - 1]);
+            return (index === 0) || (line !== out[index - 1]) || !/^(Button|Link): /.test(line);
         })), focusLine(column));
     }
 

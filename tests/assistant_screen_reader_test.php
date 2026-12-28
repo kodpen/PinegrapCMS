@@ -465,3 +465,19 @@ function test_assistant_screen_reader_icon_with_a_label()
 
 	pg_assert_same(array('yes' => 'Yes', 'none' => 'A'), $got);
 }
+
+// A button drawn twice for two widths is told once; two equal rows of a
+// table are two rows.
+function test_assistant_screen_reader_equal_rows()
+{
+	$got = assistant_screen_reader_test_read('el("button", {}, ["Save"]), el("button", {}, ["Save"]),'
+		. '(function () { var row = function () { var made = el("tr", {}, [el("td", {}, ["Mug"]), el("td", {}, ["2"])]); made.cells = made.childNodes; return made; };'
+		. ' var table = el("table", {}, [row(), row()]); table.rows = table.childNodes; return table; })()');
+
+	if ($got === null) {
+		pg_assert_true(true, 'node is not available');
+		return;
+	}
+
+	pg_assert_same(array('Screen: Create Product', 'Button: Save', 'Table (2 rows shown)', 'Row: Mug | 2', 'Row: Mug | 2'), $got);
+}
