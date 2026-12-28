@@ -365,7 +365,7 @@ function ws_customer_followup_open($viewer, $channel, $request, $dry = false)
     return array('ok' => true, 'error' => '', 'field' => '', 'away' => $made['away'], 'task' => array(
         'id'        => (int) $made['task_id'],
         'number'    => ws_task_number($made['task_id']),
-        'due_label' => is_array($task) ? ws_task_due_label($task) : '',
+        'due_label' => is_array($task) ? ws_task_due_label($task, ws_task_reader_today()) : '',
     ));
 }
 
@@ -419,6 +419,6 @@ function ws_contact_followup_open($viewer, $contact_id, $request, $dry = false)
     return array('ok' => true, 'error' => '', 'field' => '', 'task' => array(
         'id'        => (int) $made['task_id'],
         'number'    => ws_task_number($made['task_id']),
-        'due_label' => is_array($task) ? ws_task_due_label($task) : '',
+        'due_label' => is_array($task) ? ws_task_due_label($task, ws_task_reader_today()) : '',
     ));
 }

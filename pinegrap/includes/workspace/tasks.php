@@ -328,6 +328,18 @@ function ws_task_reader_today()
 }
 
 /**
+ * A task as a panel answers it to the person who asked: its due text and
+ * "overdue" by their own day, as in the list the answer is drawn into.
+ *
+ * @param array $task ws_tasks row
+ * @return array ws_task_brief()
+ */
+function ws_task_brief_reader($task)
+{
+    return ws_task_brief(array('_ws_today' => ws_task_reader_today()) + $task, ws_task_assignee_ids($task['id']));
+}
+
+/**
  * Task rows with what ws_task_brief() reads beside the row handed in, read
  * for all of them at once: the time spent, the open tasks they wait for,
  * the proposals waiting, labels, files, fields and parents.
@@ -2542,7 +2554,7 @@ function ws_task_card_html($viewer, $task, $assignees)
         return '<div class="ws-task-card ws-task-card-hidden">' . h(ws_task_number($task['id'])) . '</div>';
     }
 
-    $brief = ws_task_brief($task, $assignees);
+    $brief = ws_task_brief(array('_ws_today' => ws_task_reader_today()) + $task, $assignees);
     $can_edit = ws_can_edit_task($viewer, $task, $assignees);
 
     $people = '';

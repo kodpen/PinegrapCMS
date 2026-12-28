@@ -160,3 +160,24 @@ PHP
 		pg_assert_contains('<span class="ws-subtask-due">Today</span>', (string) ($answer['tag'] ?? json_encode($answer)), $pair[1]);
 	}
 }
+
+// A task due "Today" in the list turned to "Tomorrow" or "overdue" once it was
+// moved, labelled or put to another status there: the answer that draws it
+// again read the site's day, as did its card in the conversation.
+function test_workspace_reader_time_zone_answer_after_an_action()
+{
+	pg_assert_contains("array('_ws_today' => ws_task_reader_today()) + \$task", pg_test_function_source('ws_task_brief_reader'));
+	pg_assert_contains("array('_ws_today' => ws_task_reader_today()) + \$task", pg_test_function_source('ws_task_card_html'), 'the card in a channel');
+
+	$actions = str_replace("\r\n", "\n", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php'));
+
+	foreach (array('ws_task_stage', 'ws_task_place', 'ws_task_labels', 'ws_task_status') as $action) {
+		$from = (int) strpos($actions, "case '" . $action . "':");
+		$body = substr($actions, $from, (int) strpos($actions, "\n        case '", $from + 10) - $from);
+		pg_assert_contains('ws_task_brief_reader(', $body, $action);
+		pg_assert_false(strpos($body, 'ws_task_brief(') !== false, $action . ' words the task by the reader\'s day alone');
+	}
+
+	pg_assert_contains('ws_task_due_label($task, ws_task_reader_today())', pg_test_function_source('ws_customer_followup_open'), 'Remind me on a customer');
+	pg_assert_contains('ws_task_due_label($task, ws_task_reader_today())', pg_test_function_source('ws_contact_followup_open'), 'Remind me on a contact');
+}
