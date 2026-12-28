@@ -36,7 +36,7 @@ function pg_test_trigger_brief_make()
 	}
 
 	$own = '
-		class S { public static $marked = array(); }
+		class S { public static $marked = array(); public static $assistant = "ai"; }
 		function lang($text) { return is_array($text) ? strtr($text["string"], array("{var:1}" => $text["vars"][0])) : $text; }
 		function ws_content_rules() { return "Write short."; }
 		function ws_assist_site_settings() { return array("ceiling" => "apply"); }
@@ -55,7 +55,7 @@ function pg_test_trigger_brief_make()
 			if (strpos($sql, "FROM ws_assist_jobs WHERE run_id = \'70\'") !== false) {
 				foreach (S::$marked as $node => $mark) {
 					if (strpos($sql, "\'" . $node . "\'") !== false) {
-						$rows[] = array("config" => $mark ? "{\"read_private\":1}" : "{}");
+						$rows[] = array("assistant" => S::$assistant, "config" => $mark ? "{\"read_private\":1}" : "{}");
 					}
 				}
 				return $rows;
@@ -179,6 +179,15 @@ function test_content_rules_trigger_brief_a_result_counts_by_what_its_box_read()
 		pg_assert_same($counts, pg_test_trigger_brief_counts('{{var.last}}', $quiet, array($job, $box('s', 'set_variable', array('name' => 'last', 'value' => '{{node.j.answer}}'))), null, $gave), 'kept in a variable, mark ' . $mark);
 	}
 
+	// A job whose assistant's reads are not seen here counts without a mark.
+	\PgTestTriggerBrief\S::$marked = array('j' => 0);
+	foreach (array('claude' => true, 'agent:4' => true, 'model:2' => false, 'mcp:3' => false, 'ai' => false) as $assistant => $counts) {
+		\PgTestTriggerBrief\S::$assistant = $assistant;
+		pg_assert_same($counts, pg_test_trigger_brief_counts('{{node.j.summary}}', $quiet, array($job), null, $gave), 'the result of a job of ' . $assistant);
+		pg_assert_false(pg_test_trigger_brief_counts('{{node.j.outcome}}', $quiet, array($job), null, $gave), 'its outcome, ' . $assistant);
+	}
+	\PgTestTriggerBrief\S::$assistant = 'ai';
+
 	\PgTestTriggerBrief\S::$marked = array('j' => 1);
 	pg_assert_false(pg_test_trigger_brief_counts('Go.', $quiet, array($job), null, $gave), 'the instruction carries nothing of it');
 	pg_assert_false(pg_test_trigger_brief_counts('{{node.j.count}} {{node.j.outcome}}', $quiet, array($job), null, $gave), 'a number and an outcome');
@@ -243,6 +252,9 @@ function test_content_rules_trigger_brief_the_canvas_names_the_box()
 	};
 	pg_assert_contains($handed, $second('ai', 'read', '{{node.b.summary}}'));
 	pg_assert_same('', $second('ai', 'off', '{{node.b.summary}}'), 'the first reads no Workspace');
+	pg_assert_contains($handed, $second('claude', 'off', '{{node.b.summary}}'), 'what Claude reads is not seen here');
+	pg_assert_contains($handed, $second('agent:4', 'off', '{{node.b.summary}}'));
+	pg_assert_same('', $second('claude', 'off', '{{node.b.outcome}}'));
 	pg_assert_same('', $second('mcp:3', 'read', '{{node.b.summary}}'), 'an MCP agent reads nothing here');
 	pg_assert_same('', $second('ai', 'read', 'Write a page.'), 'its result is not carried');
 }

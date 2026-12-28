@@ -1042,8 +1042,8 @@ function ws_content_rules_brief_sources($graph, $instruction, $values = null)
 /**
  * Whether a job's brief carries private material: a value with words in it
  * that what started the run hands it, by the place it stands in, or the result
- * of a box before it: of a job that is marked itself, or an answer given in a
- * channel, by that channel.
+ * of a box before it: of a job that is marked itself or whose assistant's reads
+ * are not seen here, or an answer given in a channel, by that channel.
  *
  * @param array  $context     ws_flow_run_context(): trigger, event, event_payload, join_channel_id
  * @param array  $graph       the run's graph
@@ -1087,8 +1087,8 @@ function ws_content_rules_brief_private($context, $graph, $instruction, $values,
         return true;
     }
 
-    foreach ($jobs ? (array) db_items("SELECT config FROM ws_assist_jobs WHERE run_id = '" . (int) $run_id . "' AND node_id IN (" . implode(', ', $jobs) . ")") : array() as $job) {
-        if (ws_content_rules_job_private($job)) {
+    foreach ($jobs ? (array) db_items("SELECT assistant, config FROM ws_assist_jobs WHERE run_id = '" . (int) $run_id . "' AND node_id IN (" . implode(', ', $jobs) . ")") : array() as $job) {
+        if (ws_content_rules_job_private($job) || ws_content_rules_job_unseen($job['assistant'])) {
             return true;
         }
     }
@@ -1100,7 +1100,8 @@ function ws_content_rules_brief_private($context, $graph, $instruction, $values,
  * Whether a box's brief may carry private material, known before any run: by
  * the channel the start listens in, of any channel where a private one is
  * among them, and by the boxes whose results its instruction carries, an
- * assistant's that may read the Workspace or one answered in a private channel.
+ * assistant's that may read the Workspace or whose reads are not seen here, or
+ * one answered in a private channel.
  *
  * @param array $graph  ws_flow_graph_normalize()
  * @param array $config the box's, with its instruction
@@ -1124,8 +1125,10 @@ function ws_content_rules_brief_may($graph, $config)
     foreach ($sources['boxes'] as $node) {
         $of = (array) ($node['config'] ?? array());
 
+        $assistant = (string) ($of['assistant'] ?? '');
+
         // An MCP agent's job reads nothing here.
-        if (($node['kind'] === 'assist') ? ((strpos((string) ($of['assistant'] ?? ''), 'mcp:') !== 0) && (($of['areas']['workspace'] ?? 'read') !== 'off'))
+        if (($node['kind'] === 'assist') ? (ws_content_rules_job_unseen($assistant) || ((strpos($assistant, 'mcp:') !== 0) && (($of['areas']['workspace'] ?? 'read') !== 'off')))
             : (in_array($node['kind'], array('agent', 'approval'), true) && !ws_content_rules_channel_open((int) ($of['channel_id'] ?? 0)))) {
             return true;
         }
