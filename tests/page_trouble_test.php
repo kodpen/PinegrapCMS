@@ -248,6 +248,36 @@ function test_page_trouble_script_counts_rage_within_a_second()
 	}
 }
 
+// With a mouse the second click in a row selects a word, the third the
+// paragraph; tests/js/page_trouble_clicks.js asks a real browser.
+function test_page_trouble_script_counts_clicks_that_select_a_text()
+{
+	$burst = 'function press(e, n, text) { listeners.dmousedown[0]({ detail: n, clientX: 5, clientY: 5 }); selection = text; tap(e, { detail: n }); pass(200); }
+		function burst(e) { press(e, 1, ""); press(e, 2, "Our"); press(e, 3, "Our services"); } ';
+	$title = array(array('main', 'title', '', 'Our services'));
+
+	foreach (array(
+		'burst(heading); pass(1100);' => array('d' => 'desktop', 'x' => $title),
+		'press(heading, 1, ""); press(heading, 2, "Our"); pass(1100);' => array('d' => 'desktop', 'x' => $title),
+		'burst(words); pass(1100);' => array('d' => 'desktop', 'x' => array(array('main', 'text', '', ''))),
+		'heading.pointer = true; burst(heading); pass(1100);' => array('d' => 'desktop', 'r' => $title, 'x' => $title),
+		'words.pointer = true; burst(words); pass(1100);' => array('d' => 'desktop', 'r' => array(array('main', 'text', '', 'Dear Jane')), 'x' => array(array('main', 'text', '', 'Dear Jane'))),
+		'press(heading, 1, "Our services"); pass(1100);' => 'nothing',
+		'selection = "Dear Jane"; press(heading, 1, ""); pass(1100);' => 'nothing',
+		'heading.pointer = true; selection = "Dear Jane"; burst(heading); pass(1100);' => 'nothing',
+		'press(heading, 1, ""); press(heading, 2, "Our"); selection = "Our services"; pass(1100);' => 'nothing',
+		'press(heading, 1, ""); selection = "Our services"; tap(heading, { detail: 2, clientX: 90 }); pass(1100);' => 'nothing',
+	) as $code => $expected) {
+		$out = page_trouble_test_run($burst . $code . ' out = stuck();');
+
+		if ($out === null) {
+			return;
+		}
+
+		pg_assert_same($expected, $out, $code);
+	}
+}
+
 function test_page_trouble_script_counts_a_dead_click()
 {
 	$out = page_trouble_test_run('[heading, picture, words, send].forEach(function (e) { tap(e); pass(1100); }); tap(picture); pass(1100); out = stuck();');

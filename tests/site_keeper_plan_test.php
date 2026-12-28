@@ -364,7 +364,7 @@ function test_site_keeper_plan_cut_each_right()
 		$most = end($offered);
 
 		foreach (array('off', 'read', 'propose', 'apply') as $held) {
-			$all = ws_keeper_plan(array('v' => 1, 'duties' => array(array('key' => 'a', 'can' => true, 'wakes' => array(array('type' => 'at', 'repeat' => 'daily')), 'reads' => array('order'), 'areas' => array($area => $most)))));
+			$all = ws_keeper_plan(array('v' => 1, 'duties' => array(array('key' => 'a', 'ready' => 'mend_pages', 'can' => true, 'wakes' => array(array('type' => 'at', 'repeat' => 'daily')), 'reads' => array('order'), 'areas' => array($area => $most)))));
 			$got = ws_keeper_plan_cut($all, site_keeper_plan_test_holder(array('areas' => array($area => $held) + $areas)))['duties'][0]['areas'][$area] ?? 'off';
 			pg_assert_same(ws_assist_area_level_kept($area, $held), $got, $area . ' is no more than ' . $held);
 		}
@@ -494,4 +494,18 @@ function test_site_keeper_plan_a_changed_tool_is_outside_the_permission()
 	pg_assert_false(ws_keeper_allows_tool($duty, 3, $tool), 'another server');
 	pg_assert_false(ws_keeper_allows_tool(null, 2, $tool), 'no entry');
 	pg_assert_false(ws_keeper_allows_tool(ws_keeper_duty(array('mcp' => array(array('id' => 2, 'tools' => array('x' => 'y'))))), 2, array()), 'a tool without a name');
+}
+
+function test_site_keeper_plan_guesses_a_run_by_the_records_it_opens()
+{
+	$most = array('records' => 50, 'tokens' => 100000);
+	$guess = function ($type, $kinds, $counts) use ($most) {
+		return ws_keeper_tokens_guess(array(array('type' => $type)), $kinds, $counts, $most);
+	};
+
+	pg_assert_same(100000, $guess('at', array('order'), array('order' => 5000)), 'never over what a run may take');
+	pg_assert_same(30 * WS_KEEPER_RECORD_TOKENS, $guess('at', array('order', 'comment'), array('order' => 30, 'comment' => 4, 'page' => 5000)), 'of what it reads');
+	pg_assert_same(WS_KEEPER_RUN_TOKENS_GUESS, $guess('at', array('order'), array('order' => 6)), 'a small site keeps the least');
+	pg_assert_same(WS_KEEPER_RUN_TOKENS_GUESS, $guess('event', array('order'), array('order' => 5000)), 'an event is about one record');
+	pg_assert_same(WS_KEEPER_RUN_TOKENS_GUESS, ws_keeper_tokens_guess(array(), array(), array(), array()));
 }

@@ -5420,7 +5420,7 @@ function test_workspace_flows_canvas_problem_goes_to_its_field()
 		($fields[0] ?? '') . "\n" . <<<'JS'
 var job = { id: 'job', kind: 'assist', config: { memory: { kind: 'tag' } } };
 var out = {};
-['assistant', 'instruction', 'memory', 'channel', 'records', 'other'].forEach(function (field) {
+['assistant', 'instruction', 'memory', 'channel', 'deciders', 'records', 'other'].forEach(function (field) {
     out[field] = problemPlace({ node: 'job', field: field }, job);
 });
 out.post = problemPlace({ node: 'p', field: 'channel' }, { id: 'p', kind: 'post', config: {} });
@@ -5435,6 +5435,7 @@ JS
 	}
 
 	pg_assert_same(array('tab' => 'limits', 'refocus' => 'assist-report-job'), $result['channel'], 'the report channel: Limits and approval');
+	pg_assert_same(array('tab' => 'limits', 'refocus' => 'assist-deciders-job'), $result['deciders'], 'who decides: Limits and approval');
 	pg_assert_same(array('tab' => 'settings', 'refocus' => 'assist-who-job'), $result['assistant']);
 	pg_assert_same(array('tab' => 'settings', 'refocus' => 'assist-instruction-job'), $result['instruction']);
 	pg_assert_same(array('tab' => 'settings', 'refocus' => 'assist-memory-pick-job assist-memory-add-job assist-memory-tag-job'), $result['memory']);
@@ -5449,6 +5450,7 @@ JS
 	}
 
 	pg_assert_contains("report.id = 'assist-report-' + node.id;", $limits);
+	pg_assert_contains("var id = 'assist-deciders-' + node.id;", $limits, 'drawn with that id (field())');
 	pg_assert_contains("report.setAttribute('data-refocus', report.id);", $limits);
 
 	// The list's "Go to the box", the tab's mark and the box's mark lead there.

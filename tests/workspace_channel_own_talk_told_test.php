@@ -52,7 +52,7 @@ function workspace_channel_own_talk_load()
 		. 'function ws_ai_answer_own_talk_says($row) { return "OWN TALK SENTENCE"; }';
 
 	foreach (array('ws_talk_choice_channel', 'ws_talk_request_assistant', 'ws_talk_channel_read_refused', 'ws_talk_channel_read', 'ws_talk_channel_told_lines',
-		'ws_talk_channel_told_parts', 'ws_viewer_answers_others', 'ws_ai_answer_readers_rule') as $function) {
+		'ws_talk_channel_told_parts', 'ws_viewer_answers_others', 'ws_change_told_channel', 'ws_ai_answer_readers_rule') as $function) {
 		$source .= "\n" . pg_test_function_source($function);
 	}
 
@@ -70,6 +70,9 @@ function workspace_channel_own_talk_channels()
 		60 => array('id' => 60, 'kind' => 'assistant', 'assistant' => 'ai', 'created_by' => 6),
 	);
 }
+
+// What the rule says of a public channel no guest reads.
+const WCOT_PUBLIC = ' (a public channel is open to the team\'s members, not to the world, and no guest reads this one)';
 
 // What the request of person 5 is told: the talk that may be read (0 for
 // none), the line of the system text and the lines beside the channel.
@@ -126,7 +129,8 @@ function test_workspace_channel_own_talk_not_told_otherwise()
 				pg_assert_same(0, $talk, $case . ': no talk is open');
 				pg_assert_same('', $told, $case . ': nothing is said of it');
 				pg_assert_same('- Others read this answer too, so you are given what all of them may read: this place and the public channels. Something may have been left out; you are not told whether or what, so never guess at it or say that there is more.'
-					. ' When you did not find what was asked for, say so and end with this sentence, in the language of the request: "OWN TALK SENTENCE"', $rule, $case . ': the rule as it was');
+					. ' Only when you did not find what was asked for, say so and end with this sentence, put into the language of the request when that is another one: "OWN TALK SENTENCE" An answer that gives what was asked for ends without it.',
+					str_replace(WCOT_PUBLIC, '', $rule), $case . ': the rule as it was');
 			}
 		}
 	}

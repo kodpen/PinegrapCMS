@@ -181,6 +181,7 @@
 - assistant-chain-booking.md: A booking cancelled with its deposit given back in one chain card, and "Send the link again" on a booking as an assistant's change (email): what is refused, the order of the steps, the mails
 - assistant-chain-card-look.md: How the card of an assistant's chain is put together, in words: its head, the step lines and their marks, the press, what shows while it runs, the result, in a channel, on a phone
 - assistant-chain-card.md: The data of a chain's card (ws_change_chain_card): head, steps, marks, choices, money, which presses it takes; what stands in place of its steps in a list of changes, and the result line
+- assistant-chain-hint-turns.md: The hint that single cards belong in one chain is given however many calls the reading took: the calls it adds (chain_turns), where it is given, what is kept when no chain comes
 - assistant-chain-invoice.md: The invoice kind an assistant proposes (draft, issue, e-document, e-mail): its rights, what each action runs, what is refused, what the card says before the press
 - assistant-chain-many-orders.md: One job for many orders (invoice, delivery note, label, shipped) as one card of rows: limits, what it says first, a run cut off, one row corrected, functions to reuse
 - assistant-chain-order-can-now.md: What can_now of an order tells an assistant beside its steps: after_cancelled (unbill or return_inv), warning, note and why_not, the shop's own gaps on an invoice, no e-document provider
@@ -247,6 +248,7 @@
 - assistant-memory-digest.md: What an assistant is given of the three memories with a request: the one builder, which window gets which memory, the pinned general texts and their budget, the tool read_memory and Claude's route
 - assistant-memory-outside.md: Words from outside the team and an assistant's memory: when a request counts as knowing them, why a channel's memory then asks, and when a flow job given a record or a note counts as knowing them too
 - assistant-memory-overview.md: The three kinds of lasting memory for assistants and MCP agents (a channel's, a person's, the general one), start here: why, the rules, which file holds what, ME1 to ME10 with PRs [decision: decisions-made-product-405.md, decisions-made-schema-129.md]
+- assistant-memory-switch-off.md: "Use my memory" off and an assistant is asked to keep something: what is refused, what it is told, when the general memory still gets its card, off or no memory at all
 - assistant-memory-writes.md: How an assistant writes the three memories: remember, correct_memory, forget_memory, what goes at once and what a card asks, the line with Undo, what the card keeps, the Site Log line [decision: decisions-made-product-406.md]
 - assistant-menu-drawn-nowhere.md: Whether a classic menu is drawn on any page (pg_menu_use()), what an assistant is told of one that is not, the shared component whose link holds the asked word, when a card for its item is refused
 - assistant-money-told.md: How an amount reaches Pinegrap AI and the model assistants: text as the site shows it with its currency, the hundredths beside it under _minor where a change takes it, and what the Site API keeps
@@ -255,6 +257,7 @@
 - assistant-note-made-cards.md: What an assistant draws when asked in a note (picture, canvas, video, document, live page): kept in the asker's own talk, whose right it needs, what ends it, the note's link line
 - assistant-note-writes.md: Pinegrap AI proposes a note kept in a group, moved, shared to change, deleted or copied; a channel note; a Word file in a channel; note groups (PP5g notes part); the lock; permissions; Claude's routes
 - assistant-numbers-read-and-named.md: Pinegrap AI and numbers a person sees: an order's number never inside a tag (#22241), a task searched for by G-17 or a list of such numbers (#22242), a number not found named as such
+- assistant-old-address-redirect.md: How an assistant sends an old address of the 404 log on to a page (report not_found searched by address, kind redirect), and which tool finds a kind search_records does not
 - assistant-one-job-one-card.md: One job, one card (AT4): which proposals are the same, the newer in the older one's place, "Done by another card", a bulk card losing a row, a bulk change of one record refused
 - assistant-open-canvas-drawing.md: A drawing asked from an open Artifact Canvas goes to that canvas; a file of its own only when asked for one, and the answer says when nothing went to the canvas (#21779)
 - assistant-own-memory-stays.md: A person's memory is never read for an answer in a channel: what of the asker's own talk a channel request is not given after "Remember", by a mark, a title or a kind [decision: here]
@@ -275,6 +278,7 @@
 - assistant-product-guide.md: What Pinegrap AI and Claude are told of a product change: Product Name and Product ID / SKU, where pictures come from, the choice offered when none is named, the shapes of its fields (AP1)
 - assistant-prompt-cache-hunt.md: Bug hunt of the assistant prompt cache (cached tokens, stable start, Anthropic's cache marks, use screens), 2026-12-17, #15922: what was fixed and what read clean
 - assistant-prompt-cache-overview.md: Start file of the assistant prompt cache (Context caching): why, what was found, which PR built what, the rules a change keeps, the share read from the cache on the test site [decision: decisions-made-schema-70.md]
+- assistant-public-channel-told.md: What a request tells an assistant "public" means (open to the team's members, and whether a guest reads it), where it is said, and when the sentence about the own talk is asked for (#22359)
 - assistant-question-stack.md: The questions an assistant asks before a job, as a stack of cards above the field of a talk (AS3): the code shared with the channel, the one Send, answers kept over a reload, the answered line [decision: here]
 - assistant-reach-census-contact-file.md: Census AR2, contact and file: Edit Contact (groups, photo, affiliate) and the file window (rename, design flag, office files, SVG) parts no kind writes
 - assistant-reach-census-order.md: Census AR2, order: View Order buttons no kind has (refund, Mark as paid, ship dates and carriers of every address, delete, ERP and Paraşüt documents) and their functions
@@ -459,6 +463,7 @@
 - change-card-required-fields.md: A change card never empties a field its kind requires (product code, group or event name, all that says who a contact is), and says how many filled fields it empties for good
 - change-erp-account-contact.md: The change kind erp_account sets an account's contact, discount rate and "Uses the prices of": its checks, what a contact's card fills, all or nothing, who reads what
 - change-kind-channel-message.md: The change kind channel_message: an assistant proposes a message or a forward in another channel and a person presses it, never at once; what the card says, who presses [decision: here]
+- change-kind-maintenance-page.md: Change kind maintenance_page: "Maintenance page on" as a card a person applies and undoes while the site is closed; its writer, its mark, when Undo refuses, what emergency steps need
 - change-order-cancel-money.md: What a card, a chain's step, a scheduled "cancel", the API and an assistant say of the money of an order a change cancelled: refunded, to give back by hand, no clear answer
 - change-tier-fields.md: Fields a kind marks as tier 3 (a file's folder, tax, offer dates, mail addresses), a contact's opt-in and replaced address, the journal's line of a held field, how a new field gets its tier
 - channel-activity-hunt.md: Bug hunt of the channel Activity tab (2026-12-19): what was fixed, what read clean, what was left
@@ -632,6 +637,7 @@
 - job-outside-words-kinds.md: The one named list of the kinds of change somebody outside the team reads (ws_outside_texts_kinds()), which of them wait for a person after words from outside, and why the others do not [decision: here]
 - job-outside-words-mark.md: The mark of an assistant's job that knows words from outside the team (outside_words.php): what sets it, what counts as inside, who asks it; such a job never publishes by itself
 - job-outside-words-switch.md: After words from outside, what a job writes or publishes for people outside the team waits for a person unless the box's own switch (outside_texts) lets it; what the switch is and who turns it on
+- keeper-digest-duty.md: The Site keeper's ready duty "Daily digest": whose the day's digest is, a missed day, the subjects it leaves out and names, its own part and who may not read it [decision: here]
 - keeper-permission-step.md: The step "Permission" of the Site keeper (site_keeper_allow.php): what a duty's card says, which act has a switch, what "Allow and start" sends and refuses, a duty that does not start
 - keeper-setup-screen.md: The Site keeper's screen (site_keeper.php): what opens it, what it shows before a keeper can be had, the set-up steps "Assistant" and "Duties", which assistant may be the keeper, the ready duties [decision: here]
 - kind-tags.md: A tag that names a change's kind and no record type (<#product_attribute:5>) said in words: where it is changed, who reads the record's name, what a new kind needs
@@ -770,7 +776,7 @@
 - model-assistant-channel-rule.md: Where a model assistant is asked (its own ws_channel_agents row; a channel closed to Pinegrap AI on purpose keeps it out too) and how the shared loop's failure sentences name it (PR #8413) [decision: decisions-made-workspace-9.md]
 - model-assistant-pictures.md: Pictures and PDFs sent to a model assistant: the form each provider takes, when a picture is shown, what is said in place of one not taken, what the providers' pages say
 - model-assistant-reads-the-site.md: The two channel questions of the reading tools (ws_ai_loop_channel_allowed(), ws_ai_loop_channel_told()): where a model assistant reads the site and what it tells of another channel (#21631)
-- model-assistant-site-log.md: The Site Log line of a model assistant's answer: "@handle answered a request in #channel (its name)" through ws_ai_log_answered() and ws_ai_log_line(); Pinegrap AI's own lines unchanged (#8454)
+- model-assistant-site-log.md: The Site Log line of an assistant's answer in a channel: who answered and how it is signed; a conversation without a name is said in words (#8454, #22330)
 - model-assistant-test-memory-job.md: The memory job of a model assistant's ability test: it is asked to remember a password and a card number and reads a record with an order in it; how it is judged, who is asked for it
 - model-assistant-test.md: The ability and security test of a model assistant: its jobs on a made-up site, how code judges them, how a run is kept and guarded, where the result is stored, how a job is added
 - model-assistants-anthropic.md: Anthropic (Claude) as a provider of model assistants: why it was added, how the Messages API is translated to and from Pinegrap AI's chat completions loop, what its reference said (2026-11-12) [decision: decisions-made-workspace-15.md]
@@ -901,14 +907,19 @@
 - site-content-look.md: The look for the same subject before an assistant writes a new article: when draft_post is held, what similar_content in the API answer is, how two articles are compared, what is not held and why
 - site-content-reading.md: How an assistant knows what the site already says: read_site kind site_content and GET /site-content, what is listed and left out, where summary and key words come from, whose rights count
 - site-keeper-actor.md: Who acts in the Site keeper's runs: a number no account can have (PG_SITE_KEEPER_ID), what loads it, where it is nobody, whom a failure is told to, the closed list of a job's tools outside the gate [decision: here]
+- site-keeper-agent-plan.md: The Site keeper's plan asked of an application agent over its queue (site_keeper_plan_queue.php): which agent can be the keeper, what is said before it is chosen, the waiting step, a replaced question
 - site-keeper-allowance.md: The Site keeper's allowance (site_keeper_allowance.php): its share of the day, a run's token ceiling, when a duty waits, what counts as a failed run and pauses a duty, which mail tells it [decision: here]
+- site-keeper-ceilings.md: How far a run of the Site keeper goes: 50 records opened, 80 tool calls, when a run cut by a ceiling counts as failed, the plan's guess of tokens over a list, what was measured [decision: here]
+- site-keeper-checks.md: What a run of the Site keeper may claim (site_keeper_proof.php): an unopened record, a made-up link or amount, a web text without "Sources" are refused; "Not verified" in its report [decision: here]
 - site-keeper-duties.md: The Site keeper's duties as flows: how the stored permission makes them, which wake is the start box, the channel they report to, why nobody else lists, opens, saves, copies or runs one [decision: here]
 - site-keeper-gate.md: The Site keeper's permission at the gate of its jobs (site_keeper_gate.php): what is read and done, what the job's log says was not done, which tools a keeper is not given, who decides on a proposal [decision: here]
 - site-keeper-overview.md: Start file of the site-keeper-* cluster: an assistant that keeps the site by itself inside a permission a person gave; the binding decisions, the parts and which file holds each
+- site-keeper-page-design.md: Page design in the Site keeper's permission: held by the ready duty "Mend the pages" alone, given by a person who may design pages; what "Applies" and "Proposes" do with it [decision: here]
 - site-keeper-permission-kept.md: How the Site keeper's permission is stored (site_keeper_permission.php): the proposal and its mark, Allow, taking away, a second administrator, the history, the trial week [decision: here]
 - site-keeper-plan-question.md: How the Site keeper's assistant is asked for its plan (site_keeper_plan_ask.php), who answers, what the question may hold, and what a changed plan asks a person again (site_keeper_plan_difference.php)
 - site-keeper-plan.md: The Site keeper's plan (site_keeper_plan.php): what one duty's entry holds, how the assistant's answer is checked against the site's own lists, the cut to the rights of who allows it, the estimate [decision: here]
 - site-keeper-proofs.md: Tried on a sandbox: what the box "Complete with an assistant" does with nobody signed in - starts, Applies, Undo, the allowance, a job cut by its ceiling, what the gate refuses
+- site-keeper-reads.md: What a run of the Site keeper is given and may read (site_keeper_context.php): its first message, what changed as counts, short lists, who reads for it (ws_ai_asker_owner())
 - site-keeper-report.md: The Site keeper's report by e-mail (site_keeper_report.php): the mail at once and what it may say, once a day a matter, who gets it, in which language, quiet hours, the trial week
 - site-keeper-row.md: The Site keeper's own row (ws_site_keepers): one a site, its states set up, paused and ended, who reads and changes it, the one function that says whether it is offered, GET /workspace/site-keeper [decision: here]
 - site-keeper-summary.md: The Site keeper's summary by e-mail (site_keeper_summary.php): when it is due, how each figure is counted, what was not done and why, the month against the estimate, the trial week's mail [decision: here]
@@ -1107,6 +1118,7 @@
 - workspace-board-design-rules.md: The rules every new channel Board part keeps (one card, status fixed and column free, built once and shown everywhere, Flows not rule tables, API parity) and what is never built on the board [decision: decisions-made-workspace-55.md]
 - workspace-board-ease-drawing.md: The drawing (removed, built by BE1 to BE3) of a card's "⋯" and menu, the cover box, a file dropped on a card, the first labels, phone; six boards with numbered lists [decision: decisions-made-workspace-68.md]
 - workspace-board-file-drop.md: A file dropped on a card of a channel's Board or My Tasks' Board (#15180): which drags and cards take it, the ring and cover place, the upload, the cover, "Undo"
+- workspace-board-held-card.md: While a Board card is held the page and the board's strip scroll near an edge (edgeSpeed(), workspace_board_channel.js), a column takes a drop along its whole height, the drop mark stays in sight
 - workspace-board-import-api.md: The Trello import in the external API: POST /workspace/board-imports stages the export with the choices, /{id}/run writes a batch a call; no MCP, the run lock
 - workspace-board-import-fields.md: A Trello import keeps custom fields: how a board's custom fields become the new channel's task fields and their values the tasks' values, what is cut or left out and how the preview says it [decision: decisions-made-workspace-91.md]
 - workspace-board-import-trello.md: A Trello board's JSON export read as a new channel's board (BD6 first part): the reader, the stage, the preview's answer, limits, what maps to what, what is left out
@@ -1147,6 +1159,7 @@
 - workspace-change-form-complete.md: An assistant's or application's change (kind form) that completes a submitted form: a person applies it, the screen's own function, an empty required field, what its card names, no Undo
 - workspace-change-form-reply.md: An assistant's reply to a form submission and a contact tied to a stored one (form kind, actions reply and contact): checks, card, chain, two contacts on one address, a failed mail
 - workspace-change-measures.md: A product's weight and sizes in the Workspace's record changes: the unit taken beside the figure ("300 g"), a bare figure stays pounds and inches, cards and drawers in the site's Units
+- workspace-change-money-decimal.md: A proposed or applied change refuses a money value with a point or a comma ("31.00", 31.0, "31,00") and says that 31.00 is sent as 3100: which doors, who sends amounts, what is not caught
 - workspace-change-moves.md: Change card fields with no stored value (a note's group, a workbook's cells, a checklist tick): which stand alone, pairs Pinegrap AI names one by one, a late approval
 - workspace-change-names.md: What a change card and its decision call their record: a booking's customer left out, a channel, file or note named to its readers only, a bulk change's summary [decision: decisions-made-product-366.md, decisions-made-product-375.md]
 - workspace-change-overview.md: The workspace-change-* files as a whole: which file answers which question about a proposed record change (who proposes, who reads the card, what names a record, moves, units, limits)
@@ -1280,6 +1293,7 @@
 - workspace-editor-smart-paste.md: Pasting into a Workspace writing box (#2018): HTML mapped to the box's markup and why it is safe, sheet ranges to the table window, a URL over words, pasted files elsewhere
 - workspace-editor-toolbar.md: One row of tools for every Workspace writing box (PGWsEditor.toolbar()); marks made on the nodes by format(), never execCommand; waiting marks, IME, pressed state, undo, labels
 - workspace-empty-states.md: Workspace empty lists with a small theme-coloured drawing (emptyState(), the shared ART kit / window.PGWsArt) and skeleton rows instead of "Loading…" (U4, PR #2027)
+- workspace-event-repeat-told.md: A repeating calendar event is told with its rule, how many dates it has and the last one, in the assistant's reads, the Site API and on the change card that moves it
 - workspace-everyone-agent-notice.md: How an agent learns that its @herkes wakes no agent: the instructions' line, the brief's "Who wakes here" closing line, the everyone_notice of a message, poll or answer write (#14091) [decision: decisions-made-product-180.md]
 - workspace-everyone-mention.md: The @herkes tag (AE5 #9571, AE5b #9578, DE1): who gets a mention line, which agents it wakes, the discussion hint when it woke nobody, the reserved handles, the @ menu's Everyone row [decision: decisions-made-workspace-30.md, decisions-made-workspace-43.md]
 - workspace-exports-hunt.md: Bug hunt of the Workspace exports (2026-12-17): a channel's Markdown and print page, a note's Markdown, Word and print page, the notes zip vault; what was fixed, what read clean, what was left
@@ -1342,7 +1356,8 @@
 - workspace-flows-assist-checks.md: The checklist in the assistant box's instruction (AB27): "[ ]" lines, the tool mark_checks, the log line, the card row "3 / 3", the value checks, a check not met keeps a change proposed
 - workspace-flows-assist-claude-end.md: How a Claude job of the "Complete with an assistant" box ends (answer, fail, left unfinished), who writes its card, what the sandbox run of AB22 showed
 - workspace-flows-assist-claude.md: Claude as the assistant of the "Complete with an assistant" box (assistant claude): offered or dimmed, the job's request in Claude's queue, the hand-over, answer and fail, the card, unfinished jobs
-- workspace-flows-assist-cut.md: An assistant job cut by its token budget or its turns says so everywhere, one that applied its changes says that, and lists of Comments and Addresses not found run (#22003, #22004, #22005)
+- workspace-flows-assist-cut.md: An assistant job cut by its token budget or its turns says so, one that applied its changes says that, and lists of Comments and Addresses not found run and open (#22003-#22005, #22358)
+- workspace-flows-assist-deciders-unread.md: A person chosen on "Limits and approval" who may not read the kinds of records an assistant box proposes on: the warning as the flow is checked and published, the line on their work card
 - workspace-flows-assist-deciders.md: Who decides on an assistant job's proposals (flow's owner, chosen people one or all, everyone in the channel), When the time ends (Close / Apply), Partial approval
 - workspace-flows-assist-diff.md: Difference drawer of an assistant job's proposal ("See the difference"): head, field tabs, marked word diff, Why / Where it looked / Rule followed, Edit by a decider
 - workspace-flows-assist-do-not-touch.md: The row "Do not touch" of the Site Settings card "Assistant jobs in flows": what it says (Turkish "Dokunulmayacak kayıtlar"), its drawer, the posted names and the record search
@@ -1357,7 +1372,7 @@
 - workspace-flows-assist-limits.md: Limits and approval tab of the assistant box: who decides, decision time, the limits and their stops, token budget, hours (gate line eight), Report with live and quiet card
 - workspace-flows-assist-list.md: Jobs of the flow box "Complete with an assistant" over a list: the source registry, the three filters, the cursor, skip by hash, one request a record, limits, Preview
 - workspace-flows-assist-live-page.md: Live pages of a flow's assistant job: made under its work card, read, and changed by the area "Page design"; what a guest's channel refuses, "Edited by" with the flow's name, no Data table bound
-- workspace-flows-assist-made.md: What the assistant job of a flow box makes (photos, a picture, a canvas design): its area, folder and limit, the ids m1 m2, the part "Made" on the card and who sees a made file
+- workspace-flows-assist-made.md: What the assistant job of a flow box makes (photos, a picture, a canvas design, a document): its area, folder and limit, the ids m1 m2, the part "Made" on the card and who sees a made file
 - workspace-flows-assist-makes-server.md: A flow's assistant on a server that draws no canvas (no Imagick) or only some parts: which making tools a job is offered, what the assistant and the Permissions tab say, what a refusal names
 - workspace-flows-assist-memory.md: Which memory a flow's assistant job and a scheduled job read: the box's Memory choice, a channel shared with a guest, read_memory in a job, what a job may not write
 - workspace-flows-assist-never-owner.md: Whose record a change counts for in "Do not touch" of the assistant jobs: a change that publishes a page counts as a change of that page, a stock change as its product's (#21127)
@@ -1384,6 +1399,7 @@
 - workspace-flows-assist-site-card.md: Site Settings card "Assistant jobs in flows" (AB11): its rows and posted names, the save, "Stop all", the outside filter of a job's reads, ai_share
 - workspace-flows-assist-site.md: Site settings of the assistant jobs in flows: config_text row ws_assist_settings, its keys and defaults, the reader and writer, jobs off, who may add the box, applied_by_kind 'assist' (step 11.0.315) [decision: decisions-made-workspace-63.md]
 - workspace-flows-assist-stop.md: How a job of the flow box "Complete with an assistant" stops: the card's Stop, Site Settings' Stop all, a request not taken up, the run cancelled or ended, a record handed over once
+- workspace-flows-assist-told-outcome.md: What the assistant of a flow's "Complete with an assistant" box is told of the fate of its changes while it writes its answer: neither applied nor waiting at "Applies"; the two sentences of the card
 - workspace-flows-assist-told.md: Who is told an assistant job's own words (reason, summary, reply, working note, offered rule): by what the job was given to read; the one function, its readers, notes kept with the box [decision: here]
 - workspace-flows-assist-translations-list.md: Translations area of the assistant box, the list and the screens: filter "Translation missing" and its languages, the card's row, the drawer's language tabs
 - workspace-flows-assist-translations-undo.md: Undo of an assistant job's translation change puts each text back with the engine that wrote it (Google keeps its -x-mtfrom- mark); from_engines in the change's fields JSON [decision: here]
@@ -1393,6 +1409,7 @@
 - workspace-flows-assist-upkeep.md: Site upkeep of the assistant box: sources Comments, Pages with SEO problems, Addresses not found; kinds comment and redirect; areas comments and redirects; card words, drawer, undo
 - workspace-flows-assist-values.md: Values in the instruction of "Complete with an assistant" and in the prompts of the two Pinegrap AI boxes go over as data; which records count as read, what the try shows
 - workspace-flows-assist-words.md: An assistant job's closing sentence on its card and in summary and answer follows what became of its changes; the card names a tagged record for each reader
+- workspace-flows-assist-work.md: Tasks with their parts, task notes, scheduled actions and drafted posts of a flow's assistant job: which level each asks, how several new tasks keep apart, "Open as a flow" on the work card
 - workspace-flows-box-form.md: PGWsFlow.boxForm() and its siblings in workspace_flow.js: a box's canvas settings drawn in another screen (the quick setup's step setting) with its own state, safe beside a mounted canvas
 - workspace-flows-box-lists.md: Flow boxes that choose from a list (table, contact group, list page, record kind, agent, MCP server, action, flow, channel): why the list is empty, the way out, a chosen value that is gone
 - workspace-flows-box-look.md: How a flow box looks: a 196 x 72 card, group colour on tile, kind and port, three cut lines, tooltip, 8 px ports, ring, problem and run lines, 1.75 px arrows, List view entry

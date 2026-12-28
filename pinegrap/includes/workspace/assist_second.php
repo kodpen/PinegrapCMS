@@ -557,7 +557,7 @@ function ws_assist_second_ask($job, $row)
     $config = json_decode((string) $job['config'], true);
     $second = is_array($config) ? ws_step_assist_second_normalize($config['second'] ?? null, (string) $job['assistant'])['assistant'] : '';
     $ids = ($second !== '') ? array_map('intval', (array) db_values("SELECT id FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "'
-        AND request_id = '" . (int) $row['id'] . "' AND status = 'pending' ORDER BY id")) : array();
+        AND request_id = '" . (int) $row['id'] . "' AND status = 'pending' AND record_type <> 'flow' ORDER BY id")) : array();
 
     if (empty($ids)) {
         return false;

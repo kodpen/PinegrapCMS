@@ -39,6 +39,7 @@ function ws_change_currencies()
 	return empty($ask['one']) ? $shop : array_slice($shop, 0, 1, true);
 }
 
+function ws_change_money_decimal($value) { return is_float($value) || (is_string($value) && (strpbrk($value, '.,') !== false)); }
 function pg_shop_currency_code() { return 'USD'; }
 function pg_number_separators() { return array('decimal' => '.', 'thousands' => ','); }
 function pg_shop_money_step() { return 1; }

@@ -39,6 +39,7 @@ function ws_change_bin_of($type)
             return ws_change_recycle_ready() ? 'site' : '';
 
         case 'short_link':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_content_kinds.php');
             ws_ai_content_short_link_load();
 
             return pg_short_link_recycle_ready() ? 'site' : '';

@@ -9,7 +9,7 @@ module: bookings
 - `slot_at` = copy of `start_at`, NULL on a cancelled row; UNIQUE `idx_staff_slot (staff_id, lane, slot_at)` (NULLs never collide; #6135). `lane` is 0 with a staff member ([[booking-without-staff]]).
 - A cancel writes `status = 'cancelled', slot_at = NULL`, a reschedule moves `start_at`, `end_at`, `slot_at`, each in one UPDATE (1062: "just taken"). `idx_start (start_at)` serves the agenda.
 - Readers call `pg_booking_ready()` first. Retention: [[booking-retention]].
-- Deposits (11.0.169): `booking_services.deposit`/`deposit_product_id`, `bookings.order_id`/`paid_at`; a paid deposit confirms the booking ([[booking-deposits]]).
+- Deposits (11.0.169): `booking_services.deposit`/`deposit_product_id`, `bookings.order_id`/`paid_at`; a paid deposit confirms the booking ([[booking-deposits]]). `place` (11.0.449): [[booking-service-place]].
 
 ## How are hours stored?
 - `hours`: `{"1":[["09:00","13:00"],["14:00","18:00"]],…}`, ISO weekday 1 (Mon) to 7, wall-clock in the site zone, `"24:00"` ends the day. `exceptions`: `{"2026-12-24":[["09:00","12:00"]],"2026-12-25":[]}`; an empty list is a day off. `pg_booking_hours_clean()` / `pg_booking_exceptions_clean()` drop bad ranges and merge overlapping or touching ones.

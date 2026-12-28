@@ -16,7 +16,7 @@ module: seo_draft
 ## How does the draft reach the renderer?
 - `pg_seo_draft_override()` holds page_id, `page_tree_code` (`generate_style_code_from_tree()` of the gated tree, the page's style body classes), title, description, keywords, noindex/nofollow. `get_page_content()` applies it with `pg_seo_draft_apply()` (pure: only those fields, only that page, a column the row lacks stays absent) and only while `pg_seo_rendering()` is on: a visitor never reads a draft.
 - The tree passes `_validate_and_clean_tree_json()`, `pg_designer_gate_tree()` (`includes/designer_access.php`, the save's permission gate, also used by `pg_designer_save_page()`) and `_sanitize_dynamic_placeholders()`: what is rendered is what Save would write, so a content-level operator's custom_php never runs.
-- System widgets draw from the editor's trees and settings (`pg_designer_preview_override_rows()` into `pg_sw_preview_overrides()`, as the Preview) for a designer only; a content-level operator's draft draws the stored widgets.
+- System widgets draw from the editor's trees and settings (`pg_designer_preview_override_rows()` into `pg_sw_preview_overrides()`, as the Preview) for a designer only; a content-level operator's draft draws the stored widgets. Compare's draft also sends the changed shared components (`designer-compare-placed-components.md`).
 - `$_SESSION` is lent empty for the render and put back. The request is still the signed-in `api.php` call, so constants set by `initialize_user()` stay; the Preview draws under the same limit.
 
 ## What does the editor send?

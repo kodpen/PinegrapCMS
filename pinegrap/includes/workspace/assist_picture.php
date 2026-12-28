@@ -124,7 +124,12 @@ function ws_assist_picture_list($job_id)
 {
     $config = json_decode((string) db_value("SELECT config FROM ws_assist_jobs WHERE id = '" . (int) $job_id . "'"), true);
 
-    return array_column(ws_assist_made_done($config), null, 'id') + array_column((array) ($config['photos'] ?? array()), null, 'id');
+    // A document it wrote is no picture.
+    $made = array_filter(ws_assist_made_done($config), function ($one) {
+        return (string) $one['kind'] !== 'document';
+    });
+
+    return array_column($made, null, 'id') + array_column((array) ($config['photos'] ?? array()), null, 'id');
 }
 
 /**

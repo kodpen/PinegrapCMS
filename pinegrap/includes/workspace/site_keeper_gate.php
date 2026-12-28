@@ -252,12 +252,14 @@ function ws_keeper_tools_not()
 {
     return array(
         'ask_question'           => 'nobody is there to answer: a keeper never asks',
-        'load_tools'             => 'brings the readings that are not given yet',
         'read_memory'            => 'the memory is people\'s; a keeper\'s own comes with its notebook',
         'note_for_next_time'     => 'the notes come with the keeper\'s notebook',
         'search_messages'        => 'a channel\'s messages are no part of the area Workspace: they are named by themselves',
         'list_mail'              => 'people\'s mail is in no permission',
         'read_mail_conversation' => 'people\'s mail is in no permission',
+        'propose_task'           => 'gives somebody work: a keeper\'s plan cannot name it yet',
+        'add_task_note'          => 'writes to the people of a task: a keeper\'s plan cannot name it yet',
+        'propose_scheduled_action' => 'asks a person to open it: a keeper\'s plan cannot name it yet',
     );
 }
 
@@ -298,7 +300,9 @@ function ws_keeper_call_refused($job, &$state, $name, $args)
         return 'There is no tool named ' . $name . ' in this job. Go on without it; nobody can be asked.';
     }
 
-    return '';
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_proof.php');
+
+    return ws_keeper_unread_refused($job, $state, $name, $args);
 }
 
 /**

@@ -221,7 +221,7 @@ function test_workspace_flow_assist_diff_html()
 	pg_assert_true(strpos($html['foot'], 'correct') === false, 'having the assistant correct it is a later step');
 
 	$hidden = ws_assist_diff_html(array('tabs' => array(), 'hidden' => true, 'reason' => '', 'looked' => array(), 'rule' => '', 'url' => '', 'may_apply' => false, 'may_dismiss' => false, 'may_edit' => false) + $data);
-	pg_assert_contains('You may not read records of this kind', $hidden['body']);
+	pg_assert_contains('You may not read this record', $hidden['body']);
 	pg_assert_true(strpos($hidden['body'], 'ws-diff-cols') === false);
 	pg_assert_true(strpos($hidden['foot'], 'data-ws-diff="apply"') === false);
 	pg_assert_true(strpos($hidden['foot'], 'data-ws-diff="edit"') === false);

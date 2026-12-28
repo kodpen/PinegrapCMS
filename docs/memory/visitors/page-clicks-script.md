@@ -14,7 +14,7 @@ module: page_clicks
 - Each element once a page view, at most 20. The deepest tenth (`tenth()`) is measured on the window's `load` (at once when the script runs after it), on scroll (200 ms) from then on, and when sent. Not before the load: the deferred script ran before the pictures had a height, and on a short page then every view counted as read to the end (the tenth only grows).
 
 ## What else does it watch?
-- Rage clicks, dead clicks and forms left, sent as `ct` (`page-trouble-counts.md`). With them the served script is 11.7 KB (5.2 KB gzip); before, 6.9 KB (3.1 KB).
+- Rage clicks, dead clicks and forms left, sent as `ct` (`page-trouble-counts.md`). With them the served script is 12.0 KB (5.3 KB gzip); before, 6.9 KB (3.1 KB).
 
 ## How is it sent?
 - Once, on `visibilitychange` hidden or `pagehide`; a page back from the back-forward cache sends nothing more. Fields `cp`, `cs`, `c` = JSON `{d, t, e}` (`visitors/page-clicks.md` has the server side).

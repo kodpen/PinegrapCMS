@@ -245,6 +245,9 @@ function ws_ai_wk_kinds()
     // about a task (talk_work.php).
     $kinds += ws_ai_tw_kinds();
 
+    // The maintenance page turned on (change_maintenance.php).
+    $kinds += ws_mp_kinds();
+
     // Notes and note groups (ai_note_kinds.php).
     if (function_exists('ws_ai_nk_kinds')) {
         $kinds += ws_ai_nk_kinds();

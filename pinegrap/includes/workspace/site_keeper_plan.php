@@ -45,6 +45,9 @@ define('WS_KEEPER_NOTES_MAX', 60);
 define('WS_KEEPER_RUN_TOKENS_MIN', 1000);
 define('WS_KEEPER_RUN_TOKENS_GUESS', 20000);
 
+/** Tokens a record opened in a run, for a duty over a list: how it was measured stands in site-keeper-ceilings.md. */
+define('WS_KEEPER_RECORD_TOKENS', 2500);
+
 /** Runs a day an event is counted for when the assistant gives none, and the most. */
 define('WS_KEEPER_EVENTS_DAY_GUESS', 10);
 define('WS_KEEPER_EVENTS_DAY_MAX', 1000);
@@ -251,6 +254,21 @@ function ws_keeper_key($key)
 }
 
 /**
+ * Whether a duty may hold an area at all. A page's design is held by the
+ * ready duty "Mend the pages" alone, whatever another duty's words ask. Every
+ * plan, a stored one too, is read through ws_keeper_duty(), which asks here.
+ * Pure.
+ *
+ * @param string $area
+ * @param string $ready the ready duty it was made from, '' for a written one
+ * @return bool
+ */
+function ws_keeper_area_open($area, $ready)
+{
+    return ((string) $area !== 'page_design') || ((string) $ready === 'mend_pages');
+}
+
+/**
  * One entry as the plan keeps it: every key there, each value of its kind, a
  * missing or unknown one the least it can be. Pure.
  *
@@ -314,7 +332,7 @@ function ws_keeper_duty($duty)
     foreach (ws_assist_area_rows() as $area => $row) {
         $level = is_string($duty['areas'][$area] ?? null) ? $duty['areas'][$area] : 'off';
 
-        if ($row['ready'] && ($level !== 'off') && in_array($level, ws_assist_area_levels($area), true)) {
+        if ($row['ready'] && ($level !== 'off') && in_array($level, ws_assist_area_levels($area), true) && ws_keeper_area_open($area, $out['ready'])) {
             $out['areas'][$area] = $level;
         }
     }
@@ -641,12 +659,31 @@ function ws_keeper_plan_check($answer, $duties, $lists, $assistant, $report_to =
 
     foreach (array_values((array) $duties) as $at => $duty) {
         $entry = $found[$at + 1] ?? null;
-        $checked = ($entry === null) ? array('notes' => array(array('code' => 'silent', 'about' => ''))) : ws_keeper_duty_check($entry, (string) ($duty['text'] ?? ''), $lists);
+        $checked = ($entry === null) ? array('notes' => array(array('code' => 'silent', 'about' => ''))) : ws_keeper_duty_check($entry, (string) ($duty['text'] ?? ''), $lists, (string) ($duty['ready'] ?? ''));
         $checked = array('key' => $duty['key'] ?? '', 'text' => $duty['text'] ?? '', 'ready' => $duty['ready'] ?? '') + $checked;
         $out[] = ($entry === null) ? $checked : ws_keeper_duty_settle(ws_keeper_duty($checked), $lists['tier3']);
     }
 
     return ws_keeper_plan(array('v' => WS_KEEPER_PLAN_VERSION, 'assistant' => $assistant, 'report_to' => $report_to, 'report_channel' => $channel, 'duties' => $out));
+}
+
+/**
+ * The site's own guess of a run's tokens, where the assistant gives none: a
+ * duty that wakes at a time goes through the records of what it reads, as
+ * many as a run may open. Pure.
+ *
+ * @param array    $wakes  ws_keeper_wake()s
+ * @param string[] $kinds  ws_keeper_news_of()
+ * @param array    $counts kind => records on the site
+ * @param array    $most   records and tokens a run may take
+ * @return int
+ */
+function ws_keeper_tokens_guess($wakes, $kinds, $counts, $most)
+{
+    $timed = in_array('at', array_column($wakes, 'type'), true);
+    $records = $timed ? min((int) ($most['records'] ?? 0), (int) max(array_merge(array(0), array_values(array_intersect_key($counts, array_flip($kinds)))))) : 0;
+
+    return max(WS_KEEPER_RUN_TOKENS_GUESS, min((int) ($most['tokens'] ?? 0), $records * WS_KEEPER_RECORD_TOKENS));
 }
 
 /**
@@ -657,7 +694,7 @@ function ws_keeper_plan_check($answer, $duties, $lists, $assistant, $report_to =
  * @param array  $lists ws_keeper_lists()
  * @return array what ws_keeper_duty() takes, without key, text and ready
  */
-function ws_keeper_duty_check($entry, $text, $lists)
+function ws_keeper_duty_check($entry, $text, $lists, $ready = '')
 {
     $notes = array();
     $note = function ($code, $about = '') use (&$notes) {
@@ -682,6 +719,11 @@ function ws_keeper_duty_check($entry, $text, $lists)
 
         if (($most === null) || !in_array($level, ws_assist_levels(), true)) {
             $note('unknown', $area);
+            continue;
+        }
+
+        if (!ws_keeper_area_open($area, $ready)) {
+            $note('duty', $area);
             continue;
         }
 
@@ -870,10 +912,12 @@ function ws_keeper_duty_check($entry, $text, $lists)
     }
 
     $tokens = ws_scheduled_draft_int($entry['tokens'] ?? 0);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_context.php');
+    $guess = ws_keeper_tokens_guess($wakes, ws_keeper_news_of($areas, $reads), $lists['counts'] ?? array(), $lists['run'] ?? array());
 
     return array(
         'can'     => (($entry['can'] ?? true) !== false),
-        'publish' => $publish, 'web_search' => $search, 'guess' => ($tokens <= 0), 'tokens_run' => max(0, $tokens),
+        'publish' => $publish, 'web_search' => $search, 'guess' => ($tokens <= 0), 'tokens_run' => ($tokens > 0) ? $tokens : $guess,
         'notes'   => $notes, 'because' => $because, 'areas' => $areas, 'scope' => $scope, 'tier3' => $tier3, 'reads' => $reads,
         'wakes'   => $wakes, 'web' => $web, 'mcp' => $mcp,
     ) + array_intersect_key($entry, array_flip(array('name', 'does', 'cannot', 'report', 'events_day')));

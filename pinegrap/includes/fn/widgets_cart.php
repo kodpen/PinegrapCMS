@@ -717,6 +717,7 @@ function _apply_shopping_cart_bindings(&$node, $context)
     // The same split: names, values, limits and whether a field is required
     // are the system's, row by row (pg_sw_cart_form_control()); a field box
     // without one of its controls gets it back.
+    pg_widget_load('part_forms');
     if (pg_sw_list_is_sourced($node) && $node['props']['source'] === 'cart.item_form_fields') {
         pg_sw_cart_form_restore($node);
     }
@@ -729,9 +730,11 @@ function _apply_shopping_cart_bindings(&$node, $context)
     // system's (pg_sw_cart_schedule_control()); a schedule without a
     // control the gateway requires gets it back.
     if (pg_sw_list_is_sourced($node) && $node['props']['source'] === 'cart.item_schedule') {
+        pg_widget_load('cart_lists');
         pg_sw_cart_schedule_restore($node, pg_cart_schedule_rules());
     }
     if (isset($bindings['value']) && pg_sw_cart_schedule_control_spec($bindings['value']) !== null) {
+        pg_widget_load('cart_lists');
         pg_sw_cart_schedule_control($node, isset($context['cart_form_id']) ? (string)$context['cart_form_id'] : '', pg_cart_schedule_rules());
     }
 
@@ -2233,7 +2236,10 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
     // The rows of the cart's lists (widgets_lists_cart.php), filed only when
     // the tree drew one.
     $_cart_lists = pg_sw_list_wanted('cart');
-    if ($_cart_lists) pg_sw_list_publish('cart', pg_sw_list_cart_rows($items, $_cart_offers, $_cart_periods));
+    if ($_cart_lists) {
+        pg_widget_load('cart_lists');
+        pg_sw_list_publish('cart', pg_sw_list_cart_rows($items, $_cart_offers, $_cart_periods));
+    }
 
     // ── Static tokens ──────────────────────────────────────────────────────
     // Currency-bearing tokens are NOT h()'d (entity preservation, see note
@@ -4599,6 +4605,8 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         // cart's lines and the offers, gift cards and recipients, read and
         // filed only when the tree drew a list of them.
         if (pg_sw_list_wanted('cart')) {
+            pg_widget_load('cart_lists');
+            pg_widget_load('checkout_lists');
             $_eo_token = isset($_SESSION['software']['token']) ? (string)$_SESSION['software']['token'] : '';
             $_eo_back  = isset($_SERVER['REQUEST_URI']) ? (string)$_SERVER['REQUEST_URI'] : '';
             pg_sw_list_publish('cart', pg_sw_list_cart_rows(pg_sw_list_checkout_cart_items($items, $_eo_fmt,
@@ -4610,6 +4618,7 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         }
         $_eo_checkout = pg_sw_list_wanted('checkout');
         if ($_eo_checkout) {
+            pg_widget_load('checkout_lists');
             $_eo_gc_on = defined('ECOMMERCE_GIFT_CARD') && ECOMMERCE_GIFT_CARD == true;
             pg_sw_list_publish('checkout', pg_sw_list_checkout_rows(array(
                 'offers'      => isset($_eo_checkout['checkout.offers']) ? pg_sw_list_checkout_applied_offers($order_id) : array(),
@@ -5079,6 +5088,7 @@ function _pg_render_cart_item_recurring_schedule($row, $lf, $form_attr)
 {
     $s = _pg_cart_recurring_schedule($row, $lf);
     if ($s === null) return '';
+    pg_widget_load('cart_lists');
     $rules = pg_cart_schedule_rules();
     $names = $s['names'];
     $invalid = function ($k) use ($s) { return $s['invalid'][$k] ? ' is-invalid' : ''; };
@@ -5338,6 +5348,7 @@ function _pg_cart_shipping_relabel(&$node, &$labelled, &$amounts)
 // The starter's summary row, as a row of the table or list it stands in.
 function _pg_cart_shipping_starter_row($kind)
 {
+    pg_widget_load('starters');
     if ($kind !== 'tr') {
         $row = _pg_st_cart_sum_row(lang('Shipping'), '__cart_shipping');
         if ($kind === 'li') $row['props']['tag'] = 'li';

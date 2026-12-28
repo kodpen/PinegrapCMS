@@ -680,7 +680,7 @@ function ws_change_place_reached($viewer, $type, $row)
  */
 function ws_change_channel_read()
 {
-    return array('note_copy', 'setting', 'own_status', 'own_quiet_hours');
+    return array('note_copy', 'setting', 'maintenance_page', 'own_status', 'own_quiet_hours');
 }
 
 /**
@@ -766,6 +766,20 @@ function ws_change_values_read($viewer, $row)
 }
 
 /**
+ * Whether a person holds the right a kind of record is read by; a kind that
+ * has none is read record by record. What the work card hides a change's
+ * values by, and what a flow's check names a decider by. Pure.
+ *
+ * @param array  $viewer
+ * @param string $right the kind's right (ws_change_types())
+ * @return bool
+ */
+function ws_change_right_held($viewer, $right)
+{
+    return ((string) $right === '') || !empty($viewer[$right]);
+}
+
+/**
  * Whether a reader sees a proposed change's values: they hold the kind's
  * right, or, for a kind that has none, may open the record the change is on
  * or reach the place it is made in; the person who asked too, once there is a
@@ -782,7 +796,7 @@ function ws_change_values_read($viewer, $row)
  */
 function ws_change_sees($viewer, $type, $right, $row)
 {
-    if (((string) $right !== '') && empty($viewer[$right])) {
+    if (!ws_change_right_held($viewer, $right)) {
         return false;
     }
 
@@ -869,7 +883,7 @@ function ws_change_sees($viewer, $type, $right, $row)
  */
 function ws_change_sees_many($viewer, $type, $right, $row)
 {
-    if (((string) $right !== '') && empty($viewer[$right])) {
+    if (!ws_change_right_held($viewer, $right)) {
         return false;
     }
 
@@ -990,7 +1004,7 @@ function ws_change_decision_kind_alone($type)
 function ws_change_decision_kinds()
 {
     return array(
-        'named'  => array('setting'),
+        'named'  => array('setting', 'maintenance_page'),
         'site'   => array(
             'page', 'page_new', 'page_text', 'page_publish', 'page_restore', 'page_times', 'review_date', 'form_new', 'file', 'comment', 'translation',
         ),
@@ -1052,7 +1066,7 @@ function ws_change_decision_kept($type)
 
 /**
  * Whether the number of a kind's record names it to a person: not that of an
- * e-mail conversation, nor of a person's own status, quiet hours and plan.
+ * e-mail conversation, nor of the one maintenance page, nor of a person's own status, quiet hours and plan.
  * Pure.
  *
  * @param string $type
@@ -1060,7 +1074,7 @@ function ws_change_decision_kept($type)
  */
 function ws_change_decision_numbered($type)
 {
-    return !in_array((string) $type, array('mail_reply', 'mail_state'), true) && !in_array((string) $type, ws_ai_pk_own_kinds(), true);
+    return !in_array((string) $type, array('mail_reply', 'mail_state', 'maintenance_page'), true) && !in_array((string) $type, ws_ai_pk_own_kinds(), true);
 }
 
 /**

@@ -37,6 +37,9 @@ define('WS_KEEPER_DAY_TOKENS_MAX', 1000000000);
 define('WS_KEEPER_RUN_TOKENS', 100000);
 define('WS_KEEPER_RUN_TIMES', 3);
 
+/** Tokens a run of an application agent counts as where its duty has no estimate. */
+define('WS_KEEPER_DUTY_TOKENS', 20000);
+
 /** Failed runs in a row that pause a duty. */
 define('WS_KEEPER_FAILED_RUNS', 3);
 
@@ -166,6 +169,19 @@ function ws_keeper_day_base($assistant, $quota, $limit, $spent, $setting)
  */
 function ws_keeper_spent($assistant, $from)
 {
+    // What an application agent uses is on its own account and never seen
+    // here: each run counts as the estimate a person was shown.
+    if (ws_keeper_agent_is($assistant)) {
+        $spent = 0;
+
+        foreach ((array) db_items("SELECT config FROM ws_assist_jobs WHERE actor_id = '" . PG_SITE_KEEPER_ID . "' AND assistant = '" . e((string) $assistant) . "'
+            AND trial = 0 AND started_at >= '" . (int) $from . "'") as $job) {
+            $spent += (int) (json_decode((string) $job['config'], true)['token_budget'] ?? 0) ?: WS_KEEPER_DUTY_TOKENS;
+        }
+
+        return $spent;
+    }
+
     if (!ws_ai_tokens_ready()) {
         return 0;
     }
@@ -193,6 +209,8 @@ function ws_keeper_allowance($keeper, $now)
     $quota = ($assistant === 'ai') ? pg_ai_quota() : null;
     $model = (strpos($assistant, 'model:') === 0) ? (int) substr($assistant, 6) : 0;
     $limit = (($model > 0) && ws_model_agent_row($model)) ? ws_agent_token_limit($model) : null;
+    // No limit is known of an application agent that is there: the setting holds.
+    $limit = (ws_keeper_agent_is($assistant) && ws_assist_agent_row($assistant)) ? 0 : $limit;
     $base = ws_keeper_day_base($assistant, $quota, $limit, ($limit > 0) ? ws_agent_month_tokens($model) : 0, $settings['day_tokens']);
     $starts_at = (int) strtotime('today', (int) $now);
     $share = max(1, min(100, (int) $keeper['share']));
@@ -218,6 +236,10 @@ function ws_keeper_day_said($allowance, $assistant)
     }
 
     $tokens = pg_format_number($allowance['day'], 0);
+
+    if (ws_keeper_agent_is($assistant)) {
+        return lang(array('string' => 'Up to {var:1} tokens a day, counted by the estimate of each duty. This site cannot count what the agent uses; its cost is on the agent\'s own account.', 'vars' => $tokens));
+    }
 
     return ((string) $assistant === 'ai') ? lang(array('string' => 'Up to {var:1} tokens a day.', 'vars' => $tokens))
         : lang(array('string' => 'Up to {var:1} tokens a day on your own key.', 'vars' => $tokens));
@@ -366,6 +388,17 @@ function ws_keeper_stop_tell($keeper, $code, $about, $duty, $now)
 // ----------------------------------------------------------------------------
 
 /**
+ * Is an assistant an application agent, which works outside this site? Pure.
+ *
+ * @param string $assistant
+ * @return bool
+ */
+function ws_keeper_agent_is($assistant)
+{
+    return (bool) preg_match('/^agent:[1-9][0-9]*$/D', (string) $assistant);
+}
+
+/**
  * The most one run of a duty spends: three times the estimate the person was
  * shown, at most the setting, never less than the estimate. Pure.
  *
@@ -407,8 +440,13 @@ function ws_keeper_job_stop($job, $changes, $now)
         $spent = ws_ai_tokens_ready() ? (int) db_value("SELECT COALESCE(SUM(tokens_in + tokens_out), 0) FROM ws_ai_requests
             WHERE assist_job_id = '" . (int) $job['id'] . "' AND requested_by = '" . PG_SITE_KEEPER_ID . "'") : 0;
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_context.php');
+        $full = ($spent >= $ceiling) ? array() : ws_keeper_context_full($job);
+
         if ($spent >= $ceiling) {
             $values = array('why' => 'ceiling', 'ceiling' => $ceiling, 'spent' => $spent);
+        } elseif ($full) {
+            $values = $full;
         } elseif ($allowance['spent']) {
             $values = array('why' => 'share');
         }
@@ -478,8 +516,10 @@ function ws_keeper_cut_said($cut)
     $figure = function ($name) use ($cut) {
         return pg_format_number((int) ($cut[$name] ?? 0), 0);
     };
-    $why = (($cut['why'] ?? '') === 'ceiling')
-        ? lang(array('string' => 'It stopped at its ceiling of {var:1} tokens; it had spent {var:2}.', 'vars' => array($figure('ceiling'), $figure('spent'))))
+    $of = (string) ($cut['of'] ?? '');
+    $why = (($cut['why'] ?? '') === 'ceiling') ? (($of === 'records') ? lang(array('string' => 'It stopped at its ceiling of {var:1} opened records.', 'vars' => $figure('ceiling')))
+        : (($of === 'calls') ? lang(array('string' => 'It stopped at its ceiling of {var:1} tool calls.', 'vars' => $figure('ceiling')))
+        : lang(array('string' => 'It stopped at its ceiling of {var:1} tokens; it had spent {var:2}.', 'vars' => array($figure('ceiling'), $figure('spent'))))))
         : ws_assist_card_stop_reason(array(array('kind' => 'stopped', 'values' => $cut)));
 
     return $why . ' ' . (((int) ($cut['looked'] ?? 0) < 1) ? lang('It had opened no record yet.')
@@ -595,15 +635,18 @@ function ws_keeper_run_failed($state, $why, $job_id)
 }
 
 /**
- * Whether a run cut by its own ceiling counts as a failure of its duty: each
- * does. Pure.
+ * Whether a run cut by its own ceiling, of tokens, records or tool calls,
+ * counts as a failure of its duty: only when it did not move on.
  *
  * @param int $job_id its job
  * @return bool
  */
 function ws_keeper_cut_failed($job_id)
 {
-    return (int) $job_id > 0;
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_context.php');
+    $job = ws_assist_job((int) $job_id);
+
+    return $job && !ws_keeper_moved_on($job);
 }
 
 /**
@@ -621,6 +664,12 @@ function ws_keeper_run_ended($run, $state, $now)
     $key = ws_site_keeper_duty_of(ws_flow_run_graph($run));
     $job_id = (int) db_value("SELECT id FROM ws_assist_jobs WHERE run_id = '" . (int) $run['id'] . "' ORDER BY id DESC LIMIT 1");
     $failed = ws_keeper_run_failed($state, (string) (ws_keeper_job_cut($job_id)['why'] ?? ''), $job_id);
+
+    // Refused by the site again and again: as good as failed.
+    if ($failed === false) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_proof.php');
+        $failed = ws_keeper_refused_many($job_id);
+    }
 
     // Nor does a run count that a pause ended before it had a job.
     if (($key === '') || ($failed === null) || !$keeper || ($failed && !ws_site_keeper_acts($keeper))) {

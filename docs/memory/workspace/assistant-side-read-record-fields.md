@@ -8,7 +8,7 @@ description: Where a side read finds a field its list does not show: more_fields
 - Before, the sheet also carried `read_site`'s own sentence "Read them with read_record", so the reader gave up on 125 products (#22194, PR #22200).
 
 ## And the ids, once the rows are put away?
-- The end of a list tells them in runs, "1725 to 1686" (`ids_to_open_one`, 600 characters at most), and the notes after a fold as well. While rows lie on the table no record can be opened, so they are told once, at the end.
+- The end of a list tells them in runs, "1725 (5040) to 1686 (5001)", an order by its number too: the notes name the number, and a bare id was taken for another order (`ids_to_open_one`, 600 characters at most), and the notes after a fold as well. While rows lie on the table no record can be opened, so they are told once, at the end.
 
 ## How does an order's delivery address come?
 - `delivery_addresses` of `GET /orders`, given only when `fields` names it: one query for the page (`api_orders_addresses()`), a list with the shipment's id. The side read asks for it on the first page, for the sheet, and on every page when the reader names it or a part of it (`delivery_addresses.zip`).

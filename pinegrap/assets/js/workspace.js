@@ -5379,12 +5379,16 @@
             }
         }, { passive: true });
 
-        node.addEventListener('touchend', function () {
-            if (timer) {
-                clearTimeout(timer);
-                timer = null;
-            }
-        }, { passive: true });
+        // A long press the browser takes for a drag of the node opens no menu
+        // over it: the touch is cancelled then.
+        ['touchend', 'touchcancel', 'dragstart'].forEach(function (name) {
+            node.addEventListener(name, function () {
+                if (timer) {
+                    clearTimeout(timer);
+                    timer = null;
+                }
+            }, { passive: true });
+        });
 
         // The tap that ends a long press is not also a click on the node.
         node.addEventListener('click', function (event) {
@@ -14148,6 +14152,7 @@
             // The drawer form parts in look A (formParts).
             form: formParts,
             openTask: function (taskId) { taskDrawer.open(taskId, null, taskDrawer.onSaved); },
+            flowOpened: flowOpened,
             // The task drawer and the plan item form, each calling done()
             // after a save, for a screen that draws them again (My calendar).
             taskDrawer: function (taskId, defaults, done) { taskDrawer.open(taskId, defaults || null, done); },

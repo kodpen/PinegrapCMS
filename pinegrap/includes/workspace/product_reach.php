@@ -210,7 +210,7 @@ function ws_pr_prices_value($value, $limit)
             continue;
         }
 
-        if (!is_numeric($price) || ((float) $price != (int) $price) || ((int) $price < 0) || ((float) $price > 2147483647)) {
+        if (ws_change_money_decimal($price) || !is_numeric($price) || ((float) $price != (int) $price) || ((int) $price < 0) || ((float) $price > 2147483647)) {
             return null;
         }
 

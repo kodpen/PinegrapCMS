@@ -17,4 +17,4 @@ description: Bug hunt of the flow box "Complete with an assistant" (flow_assist_
 ## What is left for another task?
 - The API's flow save (`api_flows.php`) was not read here: an open hunt PR held it.
 
-Related: docs/memory/workspace/workspace-flows-assist-box.md, docs/memory/workspace/workspace-flows-assist-deciders.md (the deciders checked at publishing: this file)
+Related: docs/memory/workspace/workspace-flows-assist-box.md, docs/memory/workspace/workspace-flows-assist-deciders.md (the deciders checked at publishing: this file), docs/memory/workspace/workspace-flows-assist-deciders-unread.md (a decider who may not read the records)
