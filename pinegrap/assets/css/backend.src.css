@@ -50945,6 +50945,10 @@ button.pg-var-chip:focus-visible {
   display: grid;
   gap: 16px;
 }
+/* The settings' question on the Summary step keeps the installer's label size. */
+.pg-install-body legend.form-label {
+  font-size: var(--pg-text-2);
+}
 .pg-install-grid {
   display: grid;
   gap: 16px;
