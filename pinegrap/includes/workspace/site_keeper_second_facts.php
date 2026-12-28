@@ -154,33 +154,36 @@ function ws_keeper_facts_writers($records)
 }
 
 /**
- * The records a job opened. Pure.
+ * The records a job opened, less those it had opened when its check was given
+ * no facts, as there were none behind them. What it opened later counts, and
+ * so does one whose text is another since.
  *
  * @param array|null $config
  * @return string[] "kind:id"
  */
 function ws_keeper_facts_opened($config)
 {
-    return array_merge(array_map('strval', (array) ($config['keeper']['opened'] ?? array())), array_map(function ($id) {
+    $clean = (array) ($config['second_clean'] ?? array());
+    $opened = array_merge(array_map('strval', (array) ($config['keeper']['opened'] ?? array())), array_map(function ($id) {
         return 'form:' . (int) $id;
     }, (array) ($config['own_web'] ?? array())));
+
+    return array_values(array_filter(array_unique($opened), function ($record) use ($clean) {
+        return !isset($clean[$record]) || ($clean[$record] !== ws_keeper_facts_record_mark($record));
+    }));
 }
 
 /**
- * Was all a job wrote checked with no facts behind it, or does it hold facts of
- * its own? Then nothing it opened is asked: there was none, or the check asks a
- * quote of every claim already. Pure.
+ * The mark of an article's or a page's text, '' for a record of another kind.
  *
- * @param array|null $config
- * @return bool
+ * @param string $record "kind:id"
+ * @return string
  */
-function ws_keeper_facts_ends($config)
+function ws_keeper_facts_record_mark($record)
 {
-    $given = array_map(function ($mark) {
-        return explode(':', (string) $mark)[0];
-    }, (array) ($config['second_given'] ?? array()));
+    list($kind, $id) = explode(':', $record . ':');
 
-    return !empty($config['read_facts']) || ($given && !array_diff($given, array(ws_keeper_facts_marked(array()))));
+    return in_array($kind, array('form', 'page'), true) ? ws_keeper_facts_text_mark($kind, (int) $id) : '';
 }
 
 /**
@@ -219,7 +222,8 @@ function ws_keeper_facts_jobs($job, $changes)
         }
 
         $next = array_filter($new, function ($one) {
-            return !ws_keeper_facts_ends($one['config']);
+            // With facts of its own the check asks a quote of every claim already.
+            return empty($one['config']['read_facts']);
         });
     }
 
@@ -274,7 +278,7 @@ function ws_keeper_facts_mark($job, $change)
 /**
  * The mark of a record's text as it is stored.
  *
- * @param string $type form | page_publish
+ * @param string $type form, or a kind of a page
  * @param int    $id
  * @return string
  */
@@ -335,7 +339,20 @@ function ws_keeper_facts_given_keep($job, $changes, $given)
         }
     }
 
-    return (bool) ws_assist_config_change((int) $job['id'], function ($config) use ($marks) {
+    $clean = array();
+
+    // As the facts were read: what is opened while the check is asked counts.
+    foreach (($given === array()) ? ws_keeper_facts_opened(json_decode((string) $job['config'], true)) : array() as $record) {
+        $clean[$record] = ws_keeper_facts_record_mark($record);
+    }
+
+    $clean = array_filter($clean);
+
+    return (bool) ws_assist_config_change((int) $job['id'], function ($config) use ($marks, $clean) {
+        if ($clean) {
+            $config['second_clean'] = $clean + (array) ($config['second_clean'] ?? array());
+        }
+
         $config['second_given'] = $marks + (array) ($config['second_given'] ?? array());
 
         return $config;

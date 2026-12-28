@@ -12,7 +12,7 @@ description: A yes of the Site keeper's second check opens a publication only wi
 ## Whose facts stand behind a change?
 - `ws_keeper_facts_jobs()`: the job itself, the jobs whose applied changes stand in the record, and the jobs that wrote what any of these opened: what a run opened counts as behind what it writes.
 - An article is made by a `record_new` row and changed by `form` rows, a page by `page_new` and three more kinds: the journal is asked for all of a family, or the writing run is missed.
-- From an opened record's writer the way goes on to what that one opened, until a job with facts of its own (the check then asks a quote of every claim) or one whose check had no facts behind it (`ws_keeper_facts_ends()`). After 60 jobs the facts count as missing.
+- From an opened record's writer the way goes on to what that one opened, until a job with facts of its own (the check then asks a quote of every claim). Records a job had opened when its check was given no facts (`second_clean` in its config, each with the mark of its text) are not followed again; what it opened after that check, or a text changed since, is. After 60 jobs the facts count as missing.
 - One of them without its facts, or gone: reason `sources`. One done by an assistant that works outside: reason `agent`. So a duty that opens an article written before facts were kept waits for a person.
 
 ## Tried?

@@ -146,6 +146,7 @@ function test_site_keeper_second_facts_missing_ask_no_check()
 	$ran = pg_test_php_run('define("PG_FUNCTIONS_DIR", $pg_dir); define("PG_TEST_RUNNER", 1); require $pg_dir . "/../tests/helpers/function_text.php";' . "\n" . <<<'PHP'
 function ws_keeper_held_act($change) { return ($change['record_type'] === 'form') ? 'publish' : ''; }
 function ws_keeper_own_rows($id) { return array('rows' => $GLOBALS['text'] ?? 'text'); }
+function ws_keeper_page_rows($id) { return $GLOBALS['text'] ?? 'text'; }
 function db_items($sql) {
 	if (strpos($sql, 'assist_job_id AS id') === false) { return (strpos($sql, 'FROM ws_ai_changes') !== false) ? $GLOBALS['changes'] : array(); }
 	preg_match('/record_type IN \(([^)]*)\) AND c.record_id IN \(([\d,]+)\)/', $sql, $of);
@@ -198,7 +199,12 @@ $out['its facts are not there'] = $ask(array('form'), array(50 => $web(3, '{"rea
 $rows = array(50 => array(array('kind' => 'record_new', 'id' => 3, 'assistant' => 'agent:3', 'config' => '{}')));
 $out['its writer works outside'] = ws_keeper_facts_why($job, array('record_type' => 'form', 'record_id' => 1));
 $out['opened by the run before it'] = $ask(array('form'), array(50 => $web(3, $opens(array('form:51'))), 51 => $web(5, $facts('c', 4))));
-$out['one checked with none ends the way'] = $ask(array('form'), array(50 => $web(3, $opens(array('form:51'), array('second_given' => array(9 => ws_keeper_facts_marked(array()) . ':t')))), 51 => $web(5, '{"read_apart":1}')));
+$out['one checked with none ends the way'] = $ask(array('form'), array(50 => $web(3, $opens(array('form:51'), array('second_clean' => array('form:51' => 'text')))), 51 => $web(5, '{"read_apart":1}')));
+$out['what it opened was written anew'] = $ask(array('form'), array(50 => $web(3, $opens(array('form:51'), array('second_clean' => array('form:51' => 'as it was')))), 51 => $web(5, '{"read_apart":1}')));
+$out['one that opened more after its check'] = $ask(array('form'), array(50 => $web(3, $opens(array('form:51', 'form:52'), array('second_clean' => array('form:51' => 'text'), 'second_given' => array(9 => ws_keeper_facts_marked(array()) . ':t')))), 51 => $web(5, '{"read_apart":1}'), 52 => $web(6, '{"read_apart":1}')));
+$job['config'] = $opens(array('form:70', 'product:7')); $ask(array('form'), array()); $out['kept what was open at a check with none'] = $kept['second_clean'] ?? null;
+$kept = array(); $ask(array('form'), array(70 => $web(3, $facts('a', 5)))); $out['not at one with facts'] = $kept['second_clean'] ?? null;
+$job['config'] = $opens(array('form:50', 'page:60'));
 $out['one with facts of its own ends it too'] = $ask(array('form'), array(50 => $web(3, $opens(array('form:51'), json_decode($facts('d', 3), true))), 51 => $web(5, '{"read_apart":1}')));
 $long = array(); foreach (range(50, 250) as $n) { $long[$n] = $web($n, $opens(array('form:' . ($n + 1)))); }
 $out['a way without an end'] = $ask(array('form'), $long);
@@ -214,7 +220,7 @@ PHP
 	if ($ran !== null) {
 		pg_assert_same(array('each fits, both do not' => array(false, 'asked with 16'), 'beside a page of a gone job' => 'asked with 5', 'marked' => array(array(1), true), 'read since' => false, 'no mark without them' => '', 'not kept, not asked' => false, 'an article of a gone job' => false,
 			'a new article from an opened draft' => 'asked with 5', 'and its mark is no empty one' => true, 'published' => 'asked with 7', 'its facts are not there' => false, 'its writer works outside' => 'agent', 'opened by the run before it' => 'asked with 4',
-			'one checked with none ends the way' => 'asked with 0', 'one with facts of its own ends it too' => 'asked with 3', 'a way without an end' => false, 'the text changed since' => false, 'no publication' => 'asked with 0'), $ran);
+			'one checked with none ends the way' => 'asked with 0', 'what it opened was written anew' => false, 'one that opened more after its check' => false, 'kept what was open at a check with none' => array('form:70' => 'text'), 'not at one with facts' => null, 'one with facts of its own ends it too' => 'asked with 3', 'a way without an end' => false, 'the text changed since' => false, 'no publication' => 'asked with 0'), $ran);
 	}
 }
 
