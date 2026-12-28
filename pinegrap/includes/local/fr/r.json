@@ -1496,6 +1496,8 @@
     "Remove the filter of column {1}": "Retirer le filtre de la colonne {1}",
     "Remove the filter: {var:1}": "Retirer le filtre : {var:1}",
     "Remove the frame": "Retirer le cadre",
+    "Remove the keeper": "Retirer le gardien",
+    "Remove the keeper?": "Retirer le gardien ?",
     "Remove the kind: {var:1}": "Retirer le type : {var:1}",
     "Remove the layer": "Retirer le calque",
     "Remove the link": "Retirer le lien",
