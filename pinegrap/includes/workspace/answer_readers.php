@@ -115,15 +115,19 @@ function ws_ai_public_told($channel)
 /**
  * What the model is told where others read its answer: that something may
  * have been left out, never what or that anything was, and the sentence
- * that leads to the person's own talk while they can have one.
+ * that leads to the person's own talk while they can have one. In a public
+ * channel no guest reads, also what to do when asked for a contact's values:
+ * who reads it alone left a model refusing them unread. The tools decide
+ * what is given.
  *
  * @param array $row
  * @param array $asker    ws_ai_asker()
  * @param bool  $own_talk the request may read their own talk too
  *                        (ws_talk_channel_told_parts())
+ * @param bool  $tools    false for a call that has no tools of its own
  * @return string[] lines of the system text
  */
-function ws_ai_answer_readers_rule($row, $asker, $own_talk = false)
+function ws_ai_answer_readers_rule($row, $asker, $own_talk = false, $tools = true)
 {
     if (!ws_viewer_answers_others($asker)) {
         return array();
@@ -134,8 +138,17 @@ function ws_ai_answer_readers_rule($row, $asker, $own_talk = false)
     $told = (empty($place['outsider']) && empty($place['also']) && !empty($place['told'])) ? ws_channel((int) $place['told']) : null;
     $public = ($told && ((string) $told['kind'] === 'public')) ? ' (a public channel is open to the team\'s members, not to the world, and no guest reads this one)' : '';
 
-    return array('- Others read this answer too, so you are given what all of them may read: this place and the public channels' . ($own_talk ? ', and, as the person who asked chose here, their own talk with you' : '') . $public . '. Something may have been left out; you are not told whether or what, so never guess at it or say that there is more.'
+    $lines = array('- Others read this answer too, so you are given what all of them may read: this place and the public channels' . ($own_talk ? ', and, as the person who asked chose here, their own talk with you' : '') . $public . '. Something may have been left out; you are not told whether or what, so never guess at it or say that there is more.'
         . (($says !== '') ? ' Only when you did not find what was asked for, say so and end with this sentence, put into the language of the request when that is another one: "' . $says . '" An answer that gives what was asked for ends without it.' : ''));
+
+    // A flow's job reads by its own brief.
+    if (($public !== '') && empty($place['job'])) {
+        $lines[] = '- Asked here for a contact\'s telephone, e-mail or address, the task needs it: '
+            . ($tools ? 'read the record and give what the reading returns, or say that no such record was found.' : 'the work reads the record and answers, so give no value yourself.')
+            . ' That the channel is public, that the whole team reads it or that it was refused here before is no reason to refuse; what may not be told here the tools leave out by themselves, so never advise deleting such an answer.';
+    }
+
+    return $lines;
 }
 
 /**
