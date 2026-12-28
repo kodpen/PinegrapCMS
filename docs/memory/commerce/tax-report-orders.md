@@ -27,6 +27,6 @@ module: tax_report
 ## How is it read?
 - `includes/fn/tax_report.php`, loaded by the page alone: `pg_tax_report_read($from, $to)` then `pg_tax_report_rows()`; the screen, the CSV and any later API answer use these two.
 - Discount, charges and money back are worked out by the functions of `tax_parts_order.php` that the single order uses (`pg_order_tax_lines_settled()`, `pg_order_charges_with_tax()`, `pg_order_tax_of_money_back()`), over 500 orders at a time; no query per order.
-- Measured 2026-12-26 on the sandbox, 50,000 orders with 150,000 lines and 12,500 refunds: a year 4.6 s and 506 queries, a quarter 1.2 s, a month 0.4 s and 49 queries; 96 MB at most.
+- Measured 2026-12-26 on the sandbox, 50,000 orders with 150,000 lines: a year 4.6 s, a month 0.4 s; 96 MB at most.
 
 Related: docs/memory/commerce/tax-named-parts.md, docs/memory/commerce/tax-named-parts-doors.md, docs/memory/commerce/tax-oss-report.md
