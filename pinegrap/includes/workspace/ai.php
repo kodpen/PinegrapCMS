@@ -3075,6 +3075,12 @@ function ws_ai_finish_answer($row, $state, $text, $steps, $content = '', $call_i
             ws_design_browser_stored($row, $state);
         }
 
+        // What a run of the Site keeper says is to be told at once.
+        if (((int) ($row['assist_job_id'] ?? 0) > 0) && !empty($state['answer_args']['tell'])) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_tell.php');
+            ws_keeper_answer_told($row, $state, time());
+        }
+
         return 'done';
     }
 
