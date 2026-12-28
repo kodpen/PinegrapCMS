@@ -971,7 +971,8 @@ function ws_recurrence_save($viewer, $task, $data, $before = null)
     }
 
     $rule = $check['rule'];
-    $series = ws_recurrence($task['recurrence_id'] ?? 0);
+    $read_series_id = (int) ($task['recurrence_id'] ?? 0);
+    $series = ws_recurrence($read_series_id);
     $active = $series && ((string) $series['status'] === 'active');
     $now = time();
 
@@ -1084,9 +1085,11 @@ function ws_recurrence_save($viewer, $task, $data, $before = null)
 
         // Two saves of the same task at once both read no running series and
         // both insert one: only the first to tie it to the task keeps its
-        // series, the other is taken back, or each would hand out copies.
+        // series, the other is taken back, or each would hand out copies. The
+        // task may have been read again since (a day given to it), with the
+        // other's series on it: what counts is the series read at the start.
         db("UPDATE ws_tasks SET recurrence_id = '" . $series_id . "', updated_at = '" . $now . "'
-            WHERE " . ws_recurrence_attach_where($task['id'], $task['recurrence_id'] ?? 0));
+            WHERE " . ws_recurrence_attach_where($task['id'], $read_series_id));
 
         if (mysqli_affected_rows(db::$con) !== 1) {
             db("DELETE FROM ws_task_recurrences WHERE id = '" . $series_id . "'");
