@@ -687,7 +687,7 @@ $ap_reviewers_html = '<form id="aprog_reviewers_form" action="edit_application_p
         . '<div class="pg-list-row-head"><h2 class="pg-list-row-title mb-0" id="aprog_conflicts_title">' . h(lang('Conflicts')) . '<span class="pg-count">' . substr_count($ap_conflict_lines, 'pg-gather-line"') . '</span></h2></div>'
         . '<div class="pg-list-row-text">' . h(lang('Reviewers who know an applicant; the application goes to another reviewer.')) . '</div>'
         . '<div class="pg-gather">' . $ap_conflict_lines . '</div></div></section>' : '')
-    . '<dialog class="drawer drawer-end" id="aprog_reviewer_add" aria-labelledby="aprog_reviewer_add_title" style="width:min(480px,100%)"' . (isset($_GET['add']) ? ' data-open="1"' : '') . '>
+    . '<dialog class="drawer drawer-end" id="aprog_reviewer_add" aria-labelledby="aprog_reviewer_add_title" style="width:min(480px,100%);--pg-drawer-height:85vh"' . (isset($_GET['add']) ? ' data-open="1"' : '') . '>
         <form method="post" action="edit_application_program.php" class="d-flex flex-column h-100">
             ' . get_token_field() . '<input type="hidden" name="id" value="' . $ap_id . '"><input type="hidden" name="view" value="reviewers"><input type="hidden" name="reviewer_kind" value="' . ($ap_juror_typed ? 'juror' : 'user') . '" data-pg-ap-kind>
             <div class="drawer-header">
@@ -841,7 +841,7 @@ if ($ap_view === 'entries') {
     // Where a save of this tab goes back to.
     $ap_place_fields = '<input type="hidden" name="category" value="' . h($ap_category) . '"><input type="hidden" name="query" value="' . h($ap_query) . '"><input type="hidden" name="page" value="' . $ap_drawn['page'] . '">';
     $ap_note_drawer = function ($id, $title, $line, $button, $submit) use ($ap_id, $ap_place_fields) {
-        return '<dialog class="drawer drawer-end" id="' . $id . '" aria-labelledby="' . $id . '_title" style="width:min(480px,100%)">
+        return '<dialog class="drawer drawer-end" id="' . $id . '" aria-labelledby="' . $id . '_title" style="width:min(480px,100%);--pg-drawer-height:70vh">
         <form method="post" action="edit_application_program.php" class="d-flex flex-column h-100">
             ' . get_token_field() . '<input type="hidden" name="id" value="' . $ap_id . '"><input type="hidden" name="view" value="entries">' . $ap_place_fields . '<input type="hidden" name="entry_id" value="" data-pg-ap-note-entry>
             <div class="drawer-header">
@@ -1002,7 +1002,7 @@ if ($ap_view === 'decisions') {
         . '<thead><tr><th scope="col"><input type="checkbox" class="pg-checkbox" aria-label="' . h(lang('Tick all on this page')) . '" title="' . h(lang('Tick all on this page')) . '" data-pg-ap-tick-all></th><th scope="col">' . h((lang(array('string' => 'Application (to a programme)', 'if_known' => true)) ?? lang('Application'))) . '</th><th scope="col">' . h(lang('Category')) . '</th><th scope="col" class="text-end">' . h(lang('Score')) . '</th><th scope="col">' . h(lang('Decision')) . '</th><th scope="col">' . h(lang('Status')) . '</th><th scope="col"><span class="visually-hidden">' . h(lang('Actions')) . '</span></th></tr></thead>'
         . '<tbody>' . $ap_rows . '</tbody></table></section>'
         . pg_application_list_pager_html($ap_list_url, $ap_view_part, $ap_drawn)
-        . '<dialog class="drawer drawer-end" id="aprog_send" aria-labelledby="aprog_send_title" style="width:min(560px,100%)">
+        . '<dialog class="drawer drawer-end" id="aprog_send" aria-labelledby="aprog_send_title" style="width:min(560px,100%);--pg-drawer-height:88vh">
         <form method="post" action="edit_application_program.php" class="d-flex flex-column h-100">
             ' . get_token_field() . '<input type="hidden" name="id" value="' . $ap_id . '"><input type="hidden" name="view" value="decisions">' . $ap_place_fields . '<input type="hidden" name="mail_shown" value="' . pg_application_mail_shown(pg_application_mail_sendable_rows($ap_queue, $ap_program['texts'])) . '">
             <div class="drawer-header">
