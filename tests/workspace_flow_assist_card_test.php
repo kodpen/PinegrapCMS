@@ -218,6 +218,23 @@ function test_workspace_flow_assist_card_waiting()
 	pg_assert_contains('aria-label="Approve the change to Page 1"', $html);
 }
 
+// A yes that a person's own card asks about first asks on the work card too.
+function test_workspace_flow_assist_card_yes_carries_its_question()
+{
+	list($changes, $entries) = workspace_flow_assist_card_test_changes(array(workspace_flow_assist_card_test_change(1, 'pending'), workspace_flow_assist_card_test_change(2, 'pending')));
+	$entries[101] += array('status' => 'pending', 'warning' => 'It keeps its number & stays.');
+	$entries[102] += array('status' => 'pending', 'warning' => '');
+	$card = ws_assist_card_data(workspace_flow_assist_card_test_job(array('status' => 'waiting')), workspace_flow_assist_card_test_items(array(array('proposed'), array('proposed'))), $changes, $entries, workspace_flow_assist_card_test_reader(), 2000);
+	$html = ws_assist_card_html($card);
+
+	pg_assert_contains('data-ws-assist="apply" data-change="101" data-asks="It keeps its number &amp; stays."', $html);
+	pg_assert_contains('data-ws-assist="apply" data-change="102" title=', $html, 'nothing to ask, no question');
+	pg_assert_same(1, substr_count($html, 'data-asks='), 'only the yes asks');
+
+	$script = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_assist.js');
+	pg_assert_same(2, substr_count($script, 'asksFirst(shown.h, button, shown.node)') + substr_count($script, 'asksFirst(h, button, row)'), 'the row and the drawer');
+}
+
 // A reader who may decide none sees each row's state and whom it waits
 // for, and no button but See the difference.
 function test_workspace_flow_assist_card_reader_decides_none()
@@ -412,7 +429,7 @@ function test_workspace_flow_assist_card_decide_all()
 	});
 
 	pg_assert_same(array(1, 3, 4), $decided, 'only what the check lets through is decided');
-	pg_assert_same(array('done' => 2, 'waiting' => 0, 'left' => 2, 'failed' => 1), $counts);
+	pg_assert_same(array('done' => 2, 'waiting' => 0, 'left' => 2, 'failed' => 1, 'nothing' => 0, 'writing' => 0, 'refused' => 0), $counts);
 	pg_assert_same('2 changes applied. 1 could not be applied: the record changed meanwhile. 2 left for others to decide.', ws_assist_decide_all_text(true, 2, 2, 1));
 	pg_assert_same('1 change dismissed.', ws_assist_decide_all_text(false, 1, 0, 0));
 
@@ -424,7 +441,7 @@ function test_workspace_flow_assist_card_decide_all()
 		return ($id === 3) ? true : 'waiting';
 	});
 
-	pg_assert_same(array('done' => 1, 'waiting' => 2, 'left' => 0, 'failed' => 0), $waits);
+	pg_assert_same(array('done' => 1, 'waiting' => 2, 'left' => 0, 'failed' => 0, 'nothing' => 0, 'writing' => 0, 'refused' => 0), $waits);
 	pg_assert_same('2 approved, waiting for the other deciders.', ws_assist_decide_all_text(true, 0, 0, 0, 2), 'nothing applied is not said');
 	pg_assert_same('1 change applied. 2 approved, waiting for the other deciders.', ws_assist_decide_all_text(true, 1, 0, 0, 2));
 	pg_assert_same('0 changes applied.', ws_assist_decide_all_text(true, 0, 0, 0, 0));
@@ -580,4 +597,19 @@ function test_workspace_flow_assist_card_run_ended_keeps_proposals_decidable()
 	// While the job works a proposal is only shown.
 	$working = ws_assist_card_data(workspace_flow_assist_card_test_job(), workspace_flow_assist_card_test_items(array(array('proposed'))), array($change), array(101 => $entry), workspace_flow_assist_card_test_reader(), 2000);
 	pg_assert_same(array(), $working['rows'][0]['buttons']);
+}
+
+function test_workspace_flow_assist_card_a_new_record_goes_by_its_title()
+{
+	$fields = array(
+		array('name' => 'form', 'label' => 'Collection', 'to' => 'News'),
+		array('name' => 'answers', 'label' => 'Section', 'to' => 'Science'),
+		array('name' => 'answers', 'label' => 'Headline', 'to' => 'A new rose'),
+	);
+
+	pg_assert_same('A new rose', ws_assist_card_new_name($fields, 'answers', array('Headline')));
+	pg_assert_same('Science', ws_assist_card_new_name($fields, 'answers', array()), 'a form without a title field');
+	pg_assert_same('Science', ws_assist_card_new_name(array_slice($fields, 0, 2), 'answers', array('Headline')), 'a title its reader is not shown');
+	pg_assert_same('', ws_assist_card_new_name($fields, 'title', array()));
+	pg_assert_same(array(), ws_assist_card_title_labels(array('record_type' => 'product_new', 'fields' => '')));
 }

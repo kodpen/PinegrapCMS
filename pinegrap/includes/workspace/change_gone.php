@@ -6,8 +6,8 @@
  * proposal: its card says so and offers Dismiss alone, as Apply could only
  * answer that the record is gone (ws_change_apply_record_check()).
  *
- * A record in a Recycle Bin is still there: it can be restored before the
- * press, so its card keeps Apply, whose refusal says where the record is.
+ * A record in a Recycle Bin is still there and can be restored, so its card
+ * waits on with Apply (change_binned.php).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com

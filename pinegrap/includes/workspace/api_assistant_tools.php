@@ -453,7 +453,8 @@ function ws_api_post_drafts_create($params)
 
         // The checks the write makes itself, so that a dry run meets the same
         // refusals.
-        $refusal = ws_ai_posts_check($viewer, $all['caller'], $home, $params['values']);
+        $refusal = ws_ai_posts_box_refusal($home['__fields'] ?? array(), $params['values']);
+        $refusal = ($refusal !== '') ? $refusal : ws_ai_posts_check($viewer, $all['caller'], $home, $params['values']);
 
         if ($refusal !== '') {
             api_fail_validation($refusal, 'values');

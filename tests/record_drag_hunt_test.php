@@ -77,7 +77,7 @@ function newField(value, start, end, max) {
 }
 function node(matches, parent, attributes) {
     var made = {
-        parent: parent || null, attributes: attributes || {}, draggable: true, nodeType: 1,
+        parent: parent || null, parentElement: parent || null, attributes: attributes || {}, draggable: true, nodeType: 1,
         closest: function (selector) {
             var parts = selector.split(',').map(function (one) { return one.trim(); });
             for (var at = made; at; at = at.parent) {
@@ -369,4 +369,171 @@ JS;
 	), $answer, implode("\n", $lines));
 	pg_assert_true(strpos($source, 'form.pgTakeFile = takeFile;') !== false, 'the box takes it as "+" does');
 	pg_assert_true(strpos($source, 'takeFile((picker.files && picker.files[0])') !== false, 'one road for both');
+}
+
+// One of several picked rows carries them all, in the list's order, ten at
+// most, with how many stay behind; the row pressed stands at the top of the
+// drag, where a page that reads one record finds it. A row that is not
+// picked goes alone, and an untagged one that is picked carries the others.
+function test_record_drag_hunt_the_picked_go_together()
+{
+	$answer = record_drag_hunt_run("
+		function drag(target) {
+			var set = {};
+			fire('dragstart', { target: target, dataTransfer: { effectAllowed: 'copyMove', setData: function (type, text) { set[type] = text; } } });
+			return set['application/x-pg-ref'] ? JSON.parse(set['application/x-pg-ref']) : null;
+		}
+		function brief(got) { return got && [got.token, (got.refs || []).map(function (one) { return one.token; }), got.left || 0]; }
+		var list = node(['.list']);
+		var picked = [];
+		var refs = [];
+		var count = 0;
+		list.pgRefPicked = function (row) { return (picked.indexOf(row) === -1) ? null : { refs: refs, count: count }; };
+		function row(id) { return node(['[data-pg-ref]'], list, { 'data-pg-ref': '<#product:' + id + '>', 'data-pg-ref-label': 'P' + id }); }
+		var two = row(2);
+		var folder = node(['[draggable=\"true\"]'], list);
+		picked = [two, folder];
+		refs = [1, 2].map(function (id) { return { token: '<#product:' + id + '>', label: 'P' + id, icon: '' }; });
+		count = 3;
+		out.two = brief(drag(two));
+		out.folder = brief(drag(folder));
+		out.beside = brief(drag(row(9)));
+		refs = [];
+		for (var i = 1; i < 13; i++) { refs.push({ token: '<#product:' + i + '>', label: 'P' + i, icon: '' }); }
+		count = 12;
+		picked = [row(12)];
+		out.many = brief(drag(picked[0]));
+		refs = [];
+		count = 1;
+		picked = [folder];
+		out.none = brief(drag(folder));
+	");
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same(array('<#product:2>', array('<#product:1>', '<#product:2>'), 1), $answer['two'] ?? null, 'both, and the one with no tag counted');
+	pg_assert_same(array('<#product:1>', array('<#product:1>', '<#product:2>'), 1), $answer['folder'] ?? null, 'grabbed by the one with no tag');
+	pg_assert_same(array('<#product:9>', array(), 0), $answer['beside'] ?? null, 'a row beside the picking goes alone');
+	pg_assert_same('<#product:12>', $answer['many'][0] ?? null, 'the row pressed for a page that reads one');
+	pg_assert_same(10, count($answer['many'][1] ?? array()), 'ten at most');
+	pg_assert_same('<#product:10>', $answer['many'][1][9] ?? null, 'the first ten of the list');
+	pg_assert_same(2, $answer['many'][2] ?? null, 'two stay behind');
+	pg_assert_true(array_key_exists('none', $answer) && $answer['none'] === null, 'nothing with a tag, no drag of records');
+}
+
+// Several tags go into a talk's field in one step of undo; one already
+// there is not put in twice; what stayed behind is said once.
+function test_record_drag_hunt_several_land_in_the_field()
+{
+	$answer = record_drag_hunt_run("
+		document.getElementById = function (id) {
+			return (id !== 'assistant_panel') ? null : { getAttribute: function (name) {
+				return (name === 'data-pg-ref-words') ? JSON.stringify({ as_left: 'Left {var:1} of {var:2}' }) : null;
+			} };
+		};
+		var several = window.PGWsRefDrag.gather([1, 2, 3].map(function (id) { return { token: '<#file:' + id + '>', label: 'F' + id, icon: '' }; }), 5);
+		var field = newField('Look at <#file:2> now', 17, 17);
+		window.PGWsRefDrag.intoTalk(field, several);
+		out.value = field.value;
+		out.typed = document.typed.length;
+		out.toasts = toasts.map(function (one) { return one.message; });
+		window.PGWsRefDrag.intoTalk(field, several);
+		window.PGWsRefDrag.intoTalk(field, { token: '<#file:3>', label: 'F3', icon: '' });
+		out.again = field.value;
+		out.typedAgain = document.typed.length;
+	");
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same('Look at <#file:2> <#file:1> <#file:3> now', $answer['value'] ?? null, 'the two that were not there');
+	pg_assert_same(1, $answer['typed'] ?? null, 'typed in once');
+	pg_assert_same(array('Left 2 of 10'), $answer['toasts'] ?? null, 'one notice');
+	pg_assert_same($answer['value'] ?? null, $answer['again'] ?? null, 'none twice');
+	pg_assert_same(1, $answer['typedAgain'] ?? null, 'nothing typed');
+}
+
+// The same in a channel's box, where each record is a chip.
+function test_record_drag_hunt_several_land_in_a_channel_box()
+{
+	$answer = record_drag_hunt_run("
+		window.getSelection = function () { return {}; };
+		var chips = ['<#task:2>'];
+		var rich = node(['.ws-rich'], null, { contenteditable: 'true' });
+		rich.focus = function () {};
+		rich.querySelectorAll = function () { return chips.map(function (token) { return node([], null, { 'data-token': token }); }); };
+		rich.wsEditor = {
+			node: rich, history: { pending: false }, restore: function () {}, record: function () {},
+			replaceTyped: function (count, item) { chips.push(item.token + item.shown); }
+		};
+		var box = node(['.ws-composer']);
+		box.opens = rich;
+		box.getClientRects = function () { return [1]; };
+		document.querySelectorAll = function (selector) { return (selector === '.ws-composer') ? [box] : []; };
+		var several = window.PGWsRefDrag.gather([1, 2, 3].map(function (id) { return { token: '<#task:' + id + '>', label: 'T' + id, icon: '' }; }), 3);
+		fire('drop', {
+			target: node([], box), clientX: 1, clientY: 1, preventDefault: function () {}, stopPropagation: function () {},
+			dataTransfer: { types: ['application/x-pg-ref'], getData: function () { return JSON.stringify(several); } }
+		});
+		out.chips = chips;
+		out.toasts = toasts.length;
+	");
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same(array('<#task:2>', '<#task:1>#T1', '<#task:3>#T3'), $answer['chips'] ?? null, 'a chip for each that was not there');
+	pg_assert_same(0, $answer['toasts'] ?? null, 'nothing stayed behind, nothing is said');
+}
+
+// Who tells the drag what is picked: the list driver, the File Manager and
+// the messages being chosen. Dragging an item beside the picking does not
+// change the picking.
+function test_record_drag_hunt_the_picking_is_told()
+{
+	$list = (string) @pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_list_table.js');
+	$explorer = (string) @pg_test_read_source(PG_FUNCTIONS_DIR . '/view_folders.php');
+	$workspace = (string) @pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$panel = (string) @pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
+
+	pg_assert_true(strpos($list, 'root.pgRefPicked = function (row)') !== false, 'a panel list');
+	pg_assert_true(strpos($explorer, 'content.pgRefPicked = function (element)') !== false, 'the File Manager');
+	pg_assert_true(strpos($workspace, 'self.pane.pgRefPicked = function (node)') !== false, 'messages being chosen');
+	pg_assert_false(strpos($explorer, 'if (dragState) { setSelection([item], item); }') !== false, 'the picking stays as it was');
+	pg_assert_true(strpos($panel, "'as_left' => lang('Left out: {var:1}.") !== false, 'the column brings the notice');
+}
+
+// Let go over a chip already in the box, the records land after it: a chip
+// is sent as its own tag alone, so one put inside it would be lost.
+function test_record_drag_hunt_never_lands_inside_a_chip()
+{
+	$answer = record_drag_hunt_run("
+		window.getSelection = function () { return { removeAllRanges: function () {}, addRange: function (range) { out.at = range.at; } }; };
+		var rich = node(['.ws-rich'], null, { contenteditable: 'true' });
+		rich.focus = function () {};
+		rich.wsEditor = { node: rich, history: { pending: false }, restore: function () {}, record: function () {}, replaceTyped: function () {} };
+		var chip = node(['[data-token]'], rich);
+		var box = node(['.ws-composer']);
+		box.opens = rich;
+		box.getClientRects = function () { return [1]; };
+		document.querySelectorAll = function (selector) { return (selector === '.ws-composer') ? [box] : []; };
+		document.caretRangeFromPoint = function () {
+			return { startContainer: { nodeType: 3, parent: chip, parentElement: chip }, at: 'inside', setStartAfter: function (one) { this.at = (one === chip) ? 'after' : 'elsewhere'; }, collapse: function () {} };
+		};
+		rich.querySelectorAll = function () { return []; };
+		fire('drop', {
+			target: node([], box), clientX: 1, clientY: 1, preventDefault: function () {}, stopPropagation: function () {},
+			dataTransfer: { types: ['application/x-pg-ref'], getData: function () { return JSON.stringify(ref); } }
+		});
+	");
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same('after', $answer['at'] ?? null, 'the caret goes after the chip');
 }
