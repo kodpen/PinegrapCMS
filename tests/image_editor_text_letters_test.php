@@ -153,3 +153,34 @@ function test_image_editor_text_letters_page_language()
 	pg_assert_same(null, $result['stage'], 'the stage has it from the page');
 	pg_assert_same('tr', $result['file'], 'a saved SVG says it');
 }
+
+// A picture fill whose file is gone: the letters stay in the text's colour
+// on the stage as in the save, and the stage is drawn again when that is
+// known.
+function test_image_editor_text_letters_lost_picture()
+{
+	$result = image_editor_looks_hunt_node('
+		var images = [], drawn = 0;
+		global.Image = function () { images.push(this); };
+		var l = Object.assign(M.textDefaults(), { type: "text", text: "Sea", color: "#123456", x: 0, y: 0, rot: 0, opacity: 1, pic: { fileId: 5, src: "/gone.jpg" } });
+		var e = fake([l]), type = Editor.layerTypes.text;
+		e.loadTextFont = function () {};
+		e.renderView = function () { drawn++; };
+		var before = !!find(type.node.call(e, l), "image");
+		type.node.call(e, l);
+		var asked = images.length;
+		images[0].onerror(new Error("404"));
+		setTimeout(function () {
+			var n = type.node.call(e, l);
+			console.log(JSON.stringify({ before: before, asked: asked, drawn: drawn, after: !!find(n, "image"), fill: find(n, "text").getAttribute("fill") }));
+		}, 5);');
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_true(!isset($result['error']), 'the stage draws: ' . (isset($result['error']) ? $result['error'] : ''));
+	pg_assert_same(array(true, 1), array($result['before'], $result['asked']), 'the picture is shown while it loads, asked for once');
+	pg_assert_same(1, $result['drawn'], 'the stage is drawn again when it does not load');
+	pg_assert_same(array(false, '#123456'), array($result['after'], $result['fill']), 'the letters are in the text\'s colour');
+}

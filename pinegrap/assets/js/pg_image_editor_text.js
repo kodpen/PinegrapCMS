@@ -354,7 +354,16 @@
             return outer;
         }
 
-        var fill = M.textFill(l), paint = (fill.kind === 'grad') || (fill.kind === 'pic');
+        var fill = M.textFill(l), paint;
+
+        // A picture that does not load leaves the letters in the text's
+        // colour, as in the save (drawLetters()).
+        if ((fill.kind === 'pic') && this.pictureLost(fill.pic.src)) {
+            fill = { kind: 'color', color: l.color || '#000000' };
+        }
+
+        paint = (fill.kind === 'grad') || (fill.kind === 'pic');
+
         // A saved SVG is shown on computers with other fonts: it keeps the
         // weight chosen and forbids a made-up bold itself (svgText()).
         var inFile = !!this.svgWriting;
@@ -512,6 +521,23 @@
 
         return outer;
     }
+
+    // Whether the picture at src was asked for and did not load. The first
+    // call asks for it, and draws the stage again when it does not come.
+    Editor.prototype.pictureLost = function (src) {
+        var self = this, lost = this.lostPictures = this.lostPictures || {};
+
+        if (lost[src] === undefined) {
+            lost[src] = false;
+            this.picture(src).catch(function () {
+                lost[src] = true;
+                self.layersDirty = true;
+                self.renderView();
+            });
+        }
+
+        return lost[src];
+    };
 
     // The flat colour a splice's moved fill takes: the splice's own, the
     // text's colour for a hollow text (which has no fill to move), else
