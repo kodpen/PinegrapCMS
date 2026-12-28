@@ -32,7 +32,7 @@ function workspace_tag_short_reader_run($readers, $kinds)
 {
 	$sources = '';
 
-	foreach (array('ws_refs_resolve', 'ws_order_ref_label', 'ws_order_ref_kept_sql', 'ws_viewer_filled', 'ws_form_title_from_sql') as $name) {
+	foreach (array('ws_refs_resolve', 'ws_refs_task_day', 'ws_order_ref_label', 'ws_order_ref_kept_sql', 'ws_viewer_filled', 'ws_form_title_from_sql') as $name) {
 		$sources .= preg_replace('/^\s*require_once\(.*$/m', '', pg_test_function_source($name)) . "\n";
 	}
 

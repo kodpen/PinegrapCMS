@@ -2092,6 +2092,25 @@ function ws_refs_page_status($viewer, $row, $waiting)
 }
 
 /**
+ * The day the due day of a tagged task is worded by: the reader's own, as My
+ * Tasks says it, when the tag is drawn for the person signed in to the panel.
+ * ws_task_reader_today() knows the person signed in, not whom a tag is drawn
+ * for, so everybody else keeps the site's day: an assistant answering them,
+ * an application, cron, and a colleague whose line is written in this
+ * person's request.
+ *
+ * @param array $viewer
+ * @return string Y-m-d, '' for the site's day (ws_task_due_label())
+ */
+function ws_refs_task_day($viewer)
+{
+    $own = !defined('PG_API_ENTRY') && defined('USER_LOGGED_IN') && USER_LOGGED_IN && ((int) ($viewer['id'] ?? 0) === (int) USER_ID)
+        && empty($viewer['of_request']) && !isset($viewer['answers_in']) && !isset($viewer['record_scopes']);
+
+    return $own ? ws_task_reader_today() : '';
+}
+
+/**
  * What each tag in a set looks like to this reader.
  *
  * One query per type, however many messages the tags came from.
@@ -2746,13 +2765,17 @@ function ws_refs_resolve($viewer, $tokens)
             $assignees = ws_task_assignees_map(array_keys($ids['task']));
         }
 
+        $task_day = ws_refs_task_day($viewer);
+
         foreach ($rows as $row) {
             $id = (int) $row['id'];
 
             if (ws_can_see_task($viewer, $row, $assignees[$id] ?? array())) {
+                $due_label = ws_task_due_label($row, $task_day);
+
                 $put('task', $id, ws_task_number($id) . ' · ' . $row['title'], $base . 'workspace_tasks.php?task=' . $id,
-                    ws_task_due_label($row), ws_task_status_label($row['status']), true, 'bi-check2-square');
-                $finish('task', $id, ws_task_due_label($row), $row['status']);
+                    $due_label, ws_task_status_label($row['status']), true, 'bi-check2-square');
+                $finish('task', $id, $due_label, $row['status']);
             } else {
                 $put('task', $id, ws_task_number($id), '', '', '', false, 'bi-check2-square');
             }
