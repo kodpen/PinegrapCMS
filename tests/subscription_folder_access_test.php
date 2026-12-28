@@ -85,6 +85,15 @@ function test_subscription_folder_access_paid_in_full_closes_nothing()
 		'beside_paid_in_full' => array('ended', array(20 => ''))));
 }
 
+function test_subscription_folder_access_paid_in_full_goes_on_counting()
+{
+	_subscription_folder_access_check(array(
+		'refund_beside_paid_in_full' => array('ended', array(20 => '')),
+		'refund_beside_ended'        => array('ended', array()), // a refund removes the row
+		'end_beside_paid_before'     => array('ended', array(20 => '')),
+	));
+}
+
 function test_subscription_folder_access_leaves_what_other_purchases_give()
 {
 	_subscription_folder_access_check(array(

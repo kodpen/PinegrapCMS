@@ -78,7 +78,7 @@ function db_item($sql) { return db_items($sql)[0] ?? null; }
 function db_value($sql) { $row = db_item($sql); return $row ? reset($row) : ''; }
 
 \pg_test_functions_define(array(
-	'includes/fn/order_completion.php' => array('pg_order_complete_line_folder_access', 'pg_order_folder_access_lines', 'pg_order_folder_access_restored'),
+	'includes/fn/order_completion.php' => array('pg_order_complete_line_folder_access', 'pg_order_folder_access_lines', 'pg_order_folder_access_cancelled', 'pg_order_folder_access_restored'),
 	'includes/fn/subscriptions.php' => array('pg_subscription_set_status'),
 	'includes/fn/subscriptions_account.php' => array('pg_subscription_cancelled_ends_run'),
 	'includes/fn/subscription_renewal.php' => array('pg_subscription_renewal_plan', 'pg_subscription_renewal_save', 'pg_subscription_renewal_hold_end_plan'),
@@ -212,6 +212,23 @@ order(8, array(81 => 1));
 insert('subscriptions', array('id' => 2, 'order_id' => 8, 'order_item_id' => 81, 'user_id' => 7, 'status' => 'active', 'period' => 'month', 'next_charge_at' => 0, 'retry_count' => 0, 'created_at' => time()));
 pg_subscription_set_status(2, 'ended');
 $out['beside_paid_in_full'] = told();
+
+// Order 8 is cancelled and refunded beside subscription 1, which had ended
+// before: every payment made, or payments left.
+foreach (array('refund_beside_paid_in_full' => 2, 'refund_beside_ended' => 12) as $story => $payments) {
+	shop(array('status' => 'ended', 'ended_at' => 1), $payments);
+	order(8, array(81 => 4));
+	db_q("UPDATE orders SET status = 'cancelled' WHERE id = 8");
+	pg_order_folder_access_cancelled(db_item('SELECT * FROM orders WHERE id = 8'));
+	$out[$story] = told();
+}
+
+// Another subscription ends beside one paid in full before.
+shop(array('status' => 'ended', 'ended_at' => 1), 2);
+order(8, array(81 => 1));
+insert('subscriptions', array('id' => 2, 'order_id' => 8, 'order_item_id' => 81, 'user_id' => 7, 'status' => 'active', 'period' => 'month', 'next_charge_at' => 0, 'retry_count' => 0, 'created_at' => time()));
+pg_subscription_set_status(2, 'ended');
+$out['end_beside_paid_before'] = told();
 
 // What else gives the folder.
 shop();
