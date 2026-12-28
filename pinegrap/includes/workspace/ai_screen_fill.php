@@ -989,7 +989,9 @@ function ws_ai_fill_check($look, $given)
  * @param array      $look   ws_ai_fill_look_of()
  * @param array      $fields ws_ai_fill_check()'s
  * @return array|null look, screen, title, fields: [key, label, type,
- *                    value]; null when the whole is too long
+ *                    value, look: the one it was given on, which tells the
+ *                    browser what the person changed since]; null when the
+ *                    whole is too long
  */
 function ws_ai_fill_merge($before, $look, $fields)
 {
@@ -999,13 +1001,13 @@ function ws_ai_fill_merge($before, $look, $fields)
     if (is_array($before) && (strstr((string) ($before['look'] ?? ''), '-', true) === $page)) {
         foreach ((array) ($before['fields'] ?? array()) as $row) {
             if (isset($look['fields'][$row['key'] ?? ''])) {
-                $rows[$row['key']] = $row;
+                $rows[$row['key']] = $row + array('look' => (string) $before['look']);
             }
         }
     }
 
     foreach ($fields as $key => $value) {
-        $rows[$key] = array('key' => (string) $key, 'label' => $look['fields'][$key]['label'], 'type' => $look['fields'][$key]['type'], 'value' => $value);
+        $rows[$key] = array('key' => (string) $key, 'label' => $look['fields'][$key]['label'], 'type' => $look['fields'][$key]['type'], 'value' => $value, 'look' => $look['look']);
     }
 
     if ((count($rows) > WS_AI_FILL_MOST) || (strlen((string) json_encode($rows, JSON_UNESCAPED_UNICODE)) > WS_AI_FILL_TOTAL * 2)) {

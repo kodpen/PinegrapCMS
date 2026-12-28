@@ -371,6 +371,35 @@ function ws_pf_route_names()
 }
 
 /**
+ * Why a product's code is refused, or '': one another product holds, as its
+ * code or as a barcode, in the Recycle Bin too, as the product screen refuses
+ * it. A code sent back unchanged is not looked up, so a catalogue that
+ * already holds one twice still takes the change.
+ *
+ * @param string     $action
+ * @param array|null $record
+ * @param array      $values
+ * @param callable   $lookup pg_product_name_holder()
+ * @return string
+ */
+function ws_pf_code_refusal($action, $record, $values, $lookup = 'pg_product_name_holder')
+{
+    $name = trim((string) ($values['name'] ?? ''));
+
+    if (!in_array($action, array('create', 'update'), true) || ($name === '')) {
+        return '';
+    }
+
+    if (($action === 'update') && ($name === trim((string) ($record['name'] ?? '')))) {
+        return '';
+    }
+
+    $holder = $lookup($name, ($action === 'update') ? (int) ($record['id'] ?? 0) : 0);
+
+    return $holder ? pg_product_name_taken_text($name, $holder) : '';
+}
+
+/**
  * Why a bundle's tracking or price cannot be written, or ''. Its tracking
  * and a price summed from its components are worked out from them: either
  * would stand until a component's next change, and tracking switched off

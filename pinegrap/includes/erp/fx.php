@@ -204,6 +204,35 @@ function erp_fx_store_currencies()
 }
 
 /**
+ * The currencies allowed, as a save of the Accounting settings stores them:
+ * the ticked ones, then the stored codes that had no box to tick (the base,
+ * and a code the store does not list). Dropped, a store with only its base
+ * currency lost its whole list to a save of anything else, and a currency
+ * listed afterwards was not allowed. Pure.
+ *
+ * @param array  $ticked the posted codes
+ * @param array  $listed the codes the store lists beside the base, upper case
+ * @param string $stored config.erp_fx_currencies as it is
+ * @return array codes, upper case
+ */
+function erp_fx_codes_to_store($ticked, $listed, $stored)
+{
+    $codes = array();
+
+    foreach (array(array($ticked, true), array(explode(',', $stored), false)) as $source) {
+        foreach ($source[0] as $code) {
+            $code = is_scalar($code) ? strtoupper(trim((string) $code)) : '';
+
+            if (preg_match('/^[A-Z]{3}$/D', $code) && (in_array($code, $listed, true) === $source[1]) && !in_array($code, $codes, true)) {
+                $codes[] = $code;
+            }
+        }
+    }
+
+    return $codes;
+}
+
+/**
  * The foreign currencies a document may be drawn in.
  *
  * The configured list less the base, and only codes the store's currency table

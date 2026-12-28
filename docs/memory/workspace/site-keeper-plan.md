@@ -37,7 +37,7 @@ description: The Site keeper's plan (site_keeper_plan.php): what one duty's entr
 - The scheduler's rule without its first day, or an event of the site; at most 3 a duty. A flow has one start box; the others have rows of their own (`site-keeper-wakes.md`).
 
 ## How is it estimated?
-- `ws_keeper_plan_estimate()`: runs are counted from the wakes, tokens a run are the assistant's guess. Duties are laid on the days of the week in order; one that lifts the heaviest day over the share does not fit.
+- `ws_keeper_plan_estimate()`: runs are counted from the wakes, the tokens are the assistant's or site's guess. Duties are laid on the week's days in order; one that lifts the heaviest day over the share does not fit.
 
 ## What can no duty do today?
 - No area changes an order. "Watch the site" reads alerts, firewall counts, backups, missing pages, jobs, under `reads` (`watch-reads.md`); "Watch security": `keeper-security-duty.md`.

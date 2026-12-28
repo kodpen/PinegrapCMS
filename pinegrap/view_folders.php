@@ -3573,7 +3573,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
     // Whether the file has the menu's "Edit in Artifact Canvas".
     function itemCanvasDoor(item) {
         return (item.kind === 'file') && !item.erp && !item.backup && !item.closed && !item.short_link &&
-            (!!item.pptx_canvas || itemCanvasVideo(item) || (!!item.is_image && !!item.can_edit));
+            (!!item.pptx_canvas || itemCanvasVideo(item) || itemCanvasPdf(item) || (!!item.is_image && !!item.can_edit));
     }
 
     function openItemCanvas(item) {
@@ -9666,8 +9666,9 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                     html += menuItem('bi-send', L.ws_send, 'ws_send', multi || insideWorkspaceFolder());
                 }
                 // An MP4 or WebM opens in the Artifact Canvas too: known by its
-                // type here, the file itself is read on the click.
-                if (itemCanvasVideo(item)) {
+                // type here, the file itself is read on the click. So does a
+                // PDF the canvas saved.
+                if (itemCanvasVideo(item) || itemCanvasPdf(item)) {
                     html += menuItem(L.image_editor_icon, L.image_editor, 'image_editor', multi);
                 }
                 // A presentation opens as a design, as from its file window,
@@ -9887,6 +9888,11 @@ body.col-resizing { cursor: col-resize; user-select: none; }
     function itemCanvasVideo(item) {
         return item.kind === 'file' && item.can_edit && !item.backup && !item.short_link &&
             CANVAS_VIDEO_TYPES.indexOf(item.type) !== -1;
+    }
+
+    // A PDF of a canvas's scenes opens as that canvas; any other PDF does not.
+    function itemCanvasPdf(item) {
+        return !!item.artifact && !!item.can_edit && (item.type === 'pdf');
     }
 
     // Resize is offered while the image is wider or taller than the
@@ -17367,9 +17373,9 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
         var html = '';
 
-        // A video the image editor saved opens again as its project; any
-        // other MP4 or WebM as a new canvas holding it.
-        if (((kind === 'image') && file.on_disk && (file.type !== 'svg')) ||
+        // A video or PDF the image editor saved opens again as its project;
+        // any other MP4 or WebM as a new canvas holding it.
+        if (((kind === 'image') && file.on_disk && (file.type !== 'svg')) || ((kind === 'pdf') && file.on_disk && !!file.editor_project) ||
             ((kind === 'video') && file.on_disk && (CANVAS_VIDEO_TYPES.indexOf(file.type) !== -1))) {
             html += '<button type="button" class="pg-button pg-button-ghost pg-button-sm" data-file-tool="image_editor">' +
                 menuIcon(L.image_editor_icon, '') + '<span class="pg-btn-label">' + esc(L.image_editor) + '</span></button>';

@@ -6,6 +6,7 @@ description: Who is told an assistant job's own words (reason, summary, reply, w
 ## What is the rule?
 - Architect (2026-12-26): a job's own words go by what the job read. Whoever may read all of it is told them; whoever lacks a right it read by is not, the flow's owner too. Where the reads do not settle it, only who may open the run or decides on the job. The figures, the state and the rows go to every reader as before.
 - `ws_assist_told($viewer, $job)` in `includes/workspace/assist_told.php` is the one function (tests `tests/workspace_assist_told_test.php`). A new place that reads the words for somebody asks it, beside `ws_assist_records_open()` for the records the job lists.
+- Not for the Site keeper's jobs: `keeper-run-words.md`.
 
 ## What does a job keep of its reads?
 - Its config's `read`: `type:id` for one record, the permission for a list, a search or a report, `other` for all else (over 200 entries `other` alone). `ws_assist_told_keep()` writes it before the tool runs; `ws_assist_told_start()` begins it with the run's record, and with `other` when the instruction takes values of the run or memory is chosen. A second try starts from the first one's list.

@@ -12,7 +12,7 @@ description: view_waf_log.php likely false positive evidence and Allow/Remove ac
 
 ## How is the reference number handled?
 - `waf_reference()` is `static` per request, so the code on the block page equals the code in the log row. Before, it was generated at deny time and stored nowhere: the visitor got a code the operator could not look up.
-- Column `waf_log.reference`; searchable in the log screen.
+- Column `waf_log.reference`; searchable in the log screen. A row holds one code: that of the newest refusal it counts (`block`, `rate`), as `waf_shield_drain()` writes it. It once kept the first, and a reader refused twice quoted a code nobody found (#22627).
 
 ## Which period does the log screen show?
 - `?range=1|7|30` days, 7 by default; the select is `pg_filter_select()`, which compares as text. PHP holds the numeric keys of the periods as integers, so a strict compare with `$range` marked no option and the select always read "Last 24 hours" over a 7-day list (#2061).
