@@ -161,14 +161,14 @@ function test_legal_documents_default_templates()
 	pg_assert_same('', pg_legal_document_default_template('../preinfo', 'tr'), 'no path');
 }
 
-// A Turkish starter site starts with the documents switched on; any other
-// language and a restored backup (no starter language) start off.
+// A new site in Türkiye starts with the documents switched on; any other
+// country and a restored backup (no country) start off.
 function test_legal_documents_on_for_new_site()
 {
-	pg_assert_true(pg_legal_documents_on_for_new_site('tr'), 'Turkish starter');
-	pg_assert_true(pg_legal_documents_on_for_new_site(' TR '), 'case and spaces');
-	pg_assert_false(pg_legal_documents_on_for_new_site('en'), 'English starter');
-	pg_assert_false(pg_legal_documents_on_for_new_site('de'), 'another language');
+	pg_assert_true(pg_legal_documents_on_for_new_site('TR'), 'Türkiye');
+	pg_assert_true(pg_legal_documents_on_for_new_site(' tr '), 'case and spaces');
+	pg_assert_false(pg_legal_documents_on_for_new_site('US'), 'the United States');
+	pg_assert_false(pg_legal_documents_on_for_new_site('DE'), 'another country');
 	pg_assert_false(pg_legal_documents_on_for_new_site(''), 'a backup');
 	pg_assert_false(pg_legal_documents_on_for_new_site(null), 'nothing');
 }
@@ -185,10 +185,10 @@ function test_legal_documents_install_switches_on_after_upgrades()
 	$upgrades = strpos($source, 'install_run_upgrades($versions, $installed_version_key');
 	$run = strpos($source, 'pg_install_owed_run($install_restore');
 	$done = strpos($source, "add_install_step(pg_install_end_title(lang('The installation is complete')");
-	$seed = strpos($owed, 'pg_legal_documents_on_for_new_site(pg_install_owed_legal_language($owed))');
+	$seed = strpos($owed, 'pg_legal_documents_on_for_new_site(pg_install_owed_legal_country($owed))');
 
 	pg_assert_true($upgrades !== false, 'the upgrades of a new site');
-	pg_assert_true($seed !== false, 'the language chosen at the installation decides');
+	pg_assert_true($seed !== false, 'the country of the new site decides');
 	pg_assert_true(($run > $upgrades) && ($run < $done), 'after the upgrades, before the end');
 	pg_assert_same(1, substr_count($source . $owed, 'UPDATE config SET ecommerce_legal_documents = 1'), 'one write');
 	pg_assert_contains("install_column_exists('config', 'ecommerce_legal_documents')", substr($owed, $seed, 400), 'only where the column is');
