@@ -20,6 +20,7 @@ module: order_send_again, order_send_again_make
 ## What goes along with a line?
 - The answers of its product form. With a form per piece (a name engraved on each cup) staff tick which pieces, as many as the quantity.
 - A changed address drops the first delivery's own form answers: they were given for the old address.
+- No new proof is asked for its goods; staff may still send one ([[order-line-proofs-model]]).
 
 ## Why does a double press make one order?
 - The form carries the newest order that already followed (`send_again_seen`). The press takes a named lock on the order, compares, and opens the order made since instead of making another.

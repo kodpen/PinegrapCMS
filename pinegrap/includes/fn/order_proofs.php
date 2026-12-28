@@ -443,6 +443,8 @@ function pg_order_proof_line($order_item_id)
  * Marks the lines of an order whose products need a proof now. Called once,
  * as the order completes (pg_order_complete_lines()); only a line inserted into
  * a complete order brings its mark (pg_order_proof_line_mark_sql()). A set goes by its own mark, not by its parts'.
+ * An order sent again (orders.follows_kind resend_*) gets none: its goods had
+ * left the shop once, so their proof is behind them. Staff may still send one.
  *
  * @param int $order_id
  */
@@ -452,11 +454,13 @@ function pg_order_proof_mark_lines($order_id)
         return;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
+
     db_q(
         "UPDATE order_items
         SET proof_required = 1
         WHERE
-            (order_id = ?)" . pg_order_item_active_sql() . "
+            (order_id IN (SELECT orders.id FROM orders WHERE (orders.id = ?)" . pg_order_gave_sql() . "))" . pg_order_item_active_sql() . "
             AND (product_id IN (SELECT products.id FROM products WHERE products.proof_required = 1))",
         array((int) $order_id));
 }
