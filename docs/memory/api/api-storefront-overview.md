@@ -14,7 +14,7 @@ description: Start here for the storefront API (/storefront/*): what a call may 
 
 ## Which file tells what?
 - The cart and its token: [[api-storefront-cart]]; the shipping: [[api-storefront-cart-shipping]]; codes tried: [[api-storefront-coupon-limit]].
-- The checkout: [[api-storefront-checkout]]; its amounts, ways to pay and documents: [[api-storefront-checkout-totals]]; placing the order: [[api-storefront-confirm]].
+- The checkout: [[api-storefront-checkout]]; its amounts, ways to pay and documents: [[api-storefront-checkout-totals]] (tax number and exemption: [[api-storefront-checkout-tax]]); placing the order: [[api-storefront-confirm]].
 - A repeated call: [[api-storefront-idempotency-key]].
 - Where a shopper may come back to after a payment: [[api-storefront-return-hosts]].
 - The customer: [[api-storefront-customer-token]], [[api-storefront-customer-account]], [[api-storefront-customer-addresses-returns]].

@@ -4358,7 +4358,11 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
 
             // Claude's draft must be one the person can publish: what stops
             // it goes back with the answer refused, to be fixed or left out.
-            $unpublishable = $drafts ? ws_flow_draft_answer_refusal($drafted['row']['snapshot']['data']['graph'] ?? array()) : '';
+            // An application's may be unfinished, but not start on an event
+            // this site does not offer.
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_draft_start.php');
+            $drawn = $drafted['row']['snapshot']['data']['graph'] ?? array();
+            $unpublishable = $drafts ? ws_flow_draft_answer_refusal($drawn, null, null, $asker) : ws_flow_draft_start_refusal($drawn, $asker);
 
             if ($unpublishable !== '') {
                 return $refuse($unpublishable);
@@ -5190,6 +5194,11 @@ function ws_change_store_row($request, $message_id, $row, $made)
     $row['snapshot'] = ws_content_rules_stamp($request, $row);
     $snapshot = ($row['snapshot'] !== null) ? json_encode($row['snapshot'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR) : null;
 
+    if (($job_id > 0) && ($row['action'] === 'create')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_posts.php');
+        $row['fields'] = ws_keeper_marked_fields($job_id, $row);
+    }
+
     $written = db("INSERT INTO ws_ai_changes (request_id, channel_id, message_id, " . ($on_task ? 'task_id, ' : '') . "requested_by, record_type, action, record_id, fields, reason, snapshot, created_at" . (($job_id > 0) ? ', assist_job_id' : '') . ")
         VALUES (
             '" . (int) $request['id'] . "',
@@ -5694,6 +5703,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_difference.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_plain_fields.php');
 
     $types = ws_change_types();
     $people_ids = array();
@@ -5760,6 +5770,13 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
             if ($field && ($field[0] === 'ids') && !empty($types[$field[1]]['tag'])) {
                 foreach ((array) $item['to'] as $id) {
                     $tokens[] = array('type' => $types[$field[1]]['tag'], 'id' => (int) $id);
+                }
+            }
+
+            // The records its text names.
+            if ($field && ws_plain_field_draws_tags((string) $row['record_type'], (string) $item['name'], $field)) {
+                foreach (array($item['from'] ?? '', $item['to'] ?? '') as $text) {
+                    $tokens = array_merge($tokens, is_string($text) ? ws_tokens(ws_loose_tags_read($text)) : array());
                 }
             }
 
@@ -5928,8 +5945,9 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
             continue;
         }
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_card_warning.php');
         $right = $types[$type]['right'];
-        $sees = ws_change_sees($viewer, $type, $right, $row);
+        $sees = ws_change_card_sees($viewer, $type, $right, $row);
         $asker = ((int) $row['requested_by'] === (int) $viewer['id']);
 
         // The one who asked may apply it only with a right to this very record
@@ -5937,18 +5955,10 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
         $may = $asker && $sees && ws_change_allowed($viewer, $type, (int) $row['record_id']);
         $may = $may && (ws_order_documents_refused($viewer, $type, (string) $row['action']) === '');
 
-        // Money received is shown to, and recorded by, who holds the cash right.
-        if (($type === 'erp_invoice') && ((string) $row['action'] === 'payment')) {
-            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_payment.php');
-            $sees = $sees && (ws_erp_payment_refused($viewer, $type, 'payment') === '');
-            $may = $may && $sees;
-        }
-
         $fields = json_decode((string) $row['fields'], true);
         $fields = is_array($fields) ? $fields : array();
         $items = array();
         $names = array();
-        $cancels = false;
         $note_task = 0;
 
         // A sales quote's lines are written in its own currency; a variant
@@ -5974,10 +5984,6 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
 
             if ($field === null) {
                 continue;
-            }
-
-            if (($type === 'order') && ($name === 'status') && (($item['to'] ?? '') === 'cancelled')) {
-                $cancels = true;
             }
 
             // What names the record, for a new one or one that is gone.
@@ -6049,6 +6055,12 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
             if (ws_change_is_submission($type) && ($field[0] === 'answers')) {
                 $items = array_merge($items, ws_change_answer_rows($action, $item, $form_id, ($uncut > 0) ? 0 : 300));
                 continue;
+            }
+
+            // The records a text names, by their names.
+            if (ws_plain_field_draws_tags($type, $name, $field)) {
+                $item['from'] = ws_plain_field_named($item['from'] ?? null, $refs);
+                $item['to'] = ws_plain_field_named($item['to'] ?? null, $refs);
             }
 
             // A step on a record its chain has yet to make knows no old value.
@@ -6205,73 +6217,8 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
 
         $pending = ($row['status'] === 'pending');
 
-        // How the customer hears of a booking's move (change_booking_move.php),
-        // what closing a day does (change_calendar_day.php).
-        $warning = ($sees && ($row['status'] === 'pending')) ? ws_booking_move_warning($type, (int) $row['record_id'], $values) . ws_change_calendar_day_warning($type, $viewer, $values) : '';
-
-        if ($sees && $cancels) {
-            $warning = trim(lang('Cancelling tries to refund the payment and e-mails the customer.')
-                . (($row['status'] === 'pending') ? ' ' . trim(ws_order_restock_warning((int) $row['record_id'], $values) . ' ' . ws_order_booking_warning($viewer, (int) $row['record_id'])) : ''));
-        } elseif ($sees && $pending && ($type === 'booking') && ($warning === '')) {
-            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_booking_chain.php');
-            $warning = ws_booking_chain_warning($action, (int) $row['record_id'], $values);
-        } elseif ($sees && ($type === 'order') && ($action === 'ship') && function_exists('ws_order_ship_mail_warning')) {
-            $warning = ws_order_ship_mail_warning((int) $row['record_id']);
-        } elseif ($sees && $pending && ws_order_document_is($type, $action)) {
-            $warning = ws_order_documents_warning($viewer, $action, (int) $row['record_id'], $values);
-        } elseif ($sees && $pending && ($type === 'subscription')) {
-            $warning = ws_subscription_warning(ws_subscription_row((int) $row['record_id']), $values);
-        } elseif ($sees && $pending && ($type === 'erp_invoice')) {
-            $warning = ws_erp_invoice_warning($row);
-        } elseif ($sees && $pending && in_array($type . ':' . $action, array('return:create', 'return:label'), true)) {
-            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_return_open.php');
-            $warning = ($action === 'create') ? ws_return_open_warning($values, (int) $row['requested_by']) : ws_return_label_warning(ws_change_record('return', (int) $row['record_id']));
-        } elseif ($sees && $pending && ($type . ':' . $action === 'return:return_inv')) {
-            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_return_money.php');
-            $warning = ws_return_invoice_warning($viewer, (array) ws_change_record('return', (int) $row['record_id']));
-        } elseif ($sees && $pending && ($type . ':' . $action === 'return:update') && (($values['method'] ?? '') === 'credit')) {
-            $warning = lang('The customer\'s account gets the store credit in place of the money, and nothing goes back the way it was paid.');
-        } elseif ($sees && ($type === 'calendar_event') && ($action === 'update') && ($row['status'] === 'pending')) {
-            $warning = ws_change_calendar_event_dates_warning((int) $row['record_id'], $values);
-        } elseif ($sees && ($row['status'] === 'pending') && ws_pr_goes_on_sale($type, $action, $values)) {
-            $warning = lang('The product goes on sale in the shop as soon as this is applied.');
-        } elseif ($sees && $pending && ($type === 'variant_set') && ($action === 'update')) {
-            $warning = ws_change_vs_warning((int) $row['record_id'], $values);
-        } elseif ($sees && $pending && ($action === 'update') && (($renamed = ws_ai_setting_renamed($type, (int) $row['record_id'], (string) (array_column($fields, 'from', 'name')['name'] ?? ''), $values)) !== '')) {
-            $warning = $renamed;
-        } elseif ($sees && $pending && ($type === 'form') && (($action === 'reply') || ($action === 'contact'))) {
-            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_form_reply.php');
-            $warning = ws_change_form_reply_warning($viewer, $action, (int) $row['record_id'], $values);
-        } elseif ($sees && $pending && $moves) {
-            $warning = ws_quote_warning($action, (int) $row['record_id']);
-        } elseif ($sees && $pending && ($type === 'form') && (($action === 'create') || (($action === 'update') && array_key_exists('complete', $values)))) {
-            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_form_complete.php');
-            $warning = ws_change_form_complete_warning($action, ($action === 'create') ? null : ws_change_record('form', (int) $row['record_id']), $values);
-        } elseif ($sees && $pending && (ws_ai_tw_warning($type) !== '')) {
-            $warning = ws_ai_tw_warning($type);
-        } elseif ($sees && $pending && (ws_ai_nk_message_warning($type, $values) !== '')) {
-            $warning = ws_ai_nk_message_warning($type, $values);
-        } elseif ($sees && $pending && ($type === 'erp_account')) {
-            $warning = ($action === 'remind') ? ws_erp_reminder_warning() : ws_change_ea_warning($viewer, $action, (int) $row['record_id'], $fields);
-        } elseif ($sees && ($board['warning'] !== '')) {
-            $warning = $board['warning'];
-        } elseif ($sees && ($action === 'delete')) {
-            $bin = ws_change_bin_of($type);
-            $warning = ($bin !== '')
-                ? ws_change_bin_said($bin)
-                : (!ws_change_deleted_kept($viewer, $type, $right) ? lang('This deletes the record for good.')
-                    : (empty(ws_change_decision_left_out($type))
-                    ? lang('This deletes the record for good. What it held stays on this card and in the decision.')
-                    : lang('This deletes the record for good. What it held stays on this card.')));
-        }
-
-        $warning = trim($warning . ' ' . (($sees && $pending) ? ws_change_empties_line($row, $types, $fields) : ''));
-        $warning = trim($warning . ' ' . (($sees && $pending) ? ws_flow_unread_turned_on($row) : ''));
-
-        if ($sees && $pending && ($type === 'menu_item')) {
-            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_menu_use.php');
-            $warning = trim(ws_ai_menu_use_card_line($action, (int) $row['record_id'], $values) . ' ' . $warning);
-        }
+        // Said to the assistant too, as it proposes (ws_change_card_warns()).
+        $warning = ws_change_card_warning($viewer, $row, $types, $fields, $sees, $board);
 
         // What the person chooses at the press, and what they chose. A box
         // whose deciders are named writes for all of them: none of them sets it.
@@ -8582,6 +8529,8 @@ function ws_change_write_order($viewer, $action, $record, $values)
             // Its one-use key code stays with the order that used it since.
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_key_code.php');
             $notice = trim($notice . ' ' . pg_order_key_code_elsewhere_text((int) $record['id']));
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_staff.php');
+            $notice = trim($notice . ' ' . pg_withdrawal_restored_text((int) $record['id']));
         } else {
             // Only while the order still has the status it was read with: a
             // cancellation that came in between is not written over by hand.

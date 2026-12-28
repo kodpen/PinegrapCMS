@@ -23,7 +23,7 @@ require_once(__DIR__ . '/helpers/php_run.php');
 
 function site_keeper_running_test_band($more = array(), $use = array())
 {
-	return ws_keeper_band_html($more + array('on' => true, 'name' => '<b>Writer</b>', 'trial' => '', 'waits' => false, 'offered' => true, 'stop' => '', 'day' => 'Up to 300 tokens a day.', 'people' => null,
+	return ws_keeper_band_html($more + array('on' => true, 'name' => '<b>Writer</b>', 'trial' => '', 'waits' => false, 'offered' => true, 'stop' => '', 'next' => null, 'day' => 'Up to 300 tokens a day.', 'people' => null,
 		'allowance' => $use + array('from' => 'setting', 'day' => 300, 'used' => 60, 'share' => 30)));
 }
 
@@ -76,6 +76,26 @@ function test_site_keeper_running_band_says_its_state()
 	pg_assert_contains('aria-valuenow="0"', site_keeper_running_test_band(array(), array('day' => 0, 'used' => 0)));
 }
 
+// The time comes from the engine's own rows; a duty a person or its failures
+// paused keeps its row there and still does not wake.
+function test_site_keeper_running_names_the_next_wake_of_what_can_wake()
+{
+	$wakes = array('a1' => 20000, 'b2' => 15000, 'c3' => 9000, 'gone' => 11000);
+	$duties = array(array('key' => 'a1'), array('key' => 'b2'), array('key' => 'c3'), array('key' => 'd4'));
+
+	pg_assert_same(array('b2' => 15000, 'a1' => 20000), ws_keeper_wakes_ahead($wakes, $duties, array(), 10000), 'the soonest first; one already due and one not allowed are left out');
+	pg_assert_same(array('a1' => 20000), ws_keeper_wakes_ahead($wakes, $duties, array('b2' => 1), 10000));
+	pg_assert_same(array(), ws_keeper_wakes_ahead(array(), $duties, array(), 10000));
+
+	$said = h(lang(array('string' => 'Next wake: {var:1}', 'vars' => pg_short_time_text(20000))));
+	pg_assert_contains($said, ws_keeper_duty_row_html(array('id' => 1), site_keeper_running_test_duty(), null, null, '', 20000, 10000));
+	pg_assert_same(false, strpos(ws_keeper_duty_row_html(array('id' => 1), site_keeper_running_test_duty(), null, null, '', 0, 10000), $said));
+
+	$band = site_keeper_running_test_band(array('next' => array('at' => 20000, 'name' => '<i>Watch</i>')));
+	pg_assert_contains($said . ' · &lt;i&gt;Watch&lt;/i&gt;', $band);
+	pg_assert_same(false, strpos(site_keeper_running_test_band(), 'ws-keeper-next'));
+}
+
 function test_site_keeper_running_an_old_figure_is_no_failed_reading()
 {
 	pg_assert_same('', ws_keeper_running_stop('', array('from' => 'licence')));
@@ -87,7 +107,7 @@ function test_site_keeper_running_an_old_figure_is_no_failed_reading()
 function test_site_keeper_running_row_says_what_paused_a_duty()
 {
 	$row = function ($paused, $last = null, $week = null, $duty = array()) {
-		return ws_keeper_duty_row_html(array('id' => 1), site_keeper_running_test_duty($duty), $last, $week, $paused, 10000);
+		return ws_keeper_duty_row_html(array('id' => 1), site_keeper_running_test_duty($duty), $last, $week, $paused, 0, 10000);
 	};
 	$new = $row('');
 
@@ -100,6 +120,11 @@ function test_site_keeper_running_row_says_what_paused_a_duty()
 		pg_assert_contains(h(lang($said)), $html);
 		pg_assert_same(array(0, 1), array(substr_count($html, 'ws_site_keeper_duty_pause'), substr_count($html, 'ws_site_keeper_duty_resume')));
 	}
+
+	// The worth of the week stands with it, only where the duty made records.
+	$read = h(lang('Readings of the records it made') . ': ' . pg_format_number(12, 0));
+	pg_assert_contains($read, $row('', null, array('runs' => 1, 'changes' => 1, 'waits' => 0, 'readings' => 12)));
+	pg_assert_same(false, strpos($row('', null, array('runs' => 1, 'changes' => 1, 'waits' => 0)), h(lang('Readings of the records it made'))));
 
 	$ran = $row('', array('status' => 'done', 'outcome' => 'changed', 'applied' => 2, 'at' => 9400), array('runs' => 5, 'changes' => 2, 'waits' => 1));
 	pg_assert_contains('pg-tone-teal', $ran);
@@ -123,13 +148,15 @@ function ws_keeper_trial_end($viewer, $now) { return said(array('trial')); }
 function ws_keeper_allowance_save($viewer, $input, $now) { return said(array('share', $input)); }
 function ws_keeper_duty_pause($viewer, $key, $now) { return said(array('pause', $key)); }
 function ws_keeper_duty_resume($viewer, $key, $now) { return said(array('resume', $key)); }
+function ws_keeper_report_save($viewer, $fields, $now) { return said(array('report', $fields)); }
 function ws_keeper_narrow($viewer, $off, $now) { return said(array('narrow', $off)); }
 PHP
 	. "\n" . preg_replace('/^<\?php|^\s*require_once\([^;]*\);$/m', '', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_running.php')) . "\n" . <<<'PHP'
 $answer = array('ok' => true, 'error' => '');
 $out = array();
 foreach (array(array('state', array('on' => true)), array('state', array('on' => false)), array('trial_end', array()), array('share', array('value' => '40')), array('duty_pause', array('key' => 'a')),
-	array('duty_resume', array('key' => 'a')), array('duty_remove', array('key' => 'a')), array('duty_remove', array('key' => array('a'))), array('else', array())) as $one) {
+	array('duty_resume', array('key' => 'a')), array('duty_remove', array('key' => 'a')), array('duty_remove', array('key' => array('a'))), array('remove', array()),
+	array('report', array('every' => 'daily', 'day' => array(1), 'hour' => '7', 'to' => 'x@example.test')), array('else', array())) as $one) {
 	$out[] = ws_keeper_running_action('ws_site_keeper_' . $one[0], array(), $one[1], 5);
 }
 $answer = array('ok' => false, 'error' => 'no'); $out[] = ws_keeper_running_action('ws_site_keeper_trial_end', array(), array(), 5);
@@ -141,7 +168,7 @@ PHP
 		return;
 	}
 
-	pg_assert_same(array('ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'Invalid action.', 'no'), $ran[0] ?? $ran);
+	pg_assert_same(array('ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'Invalid action.', 'no'), $ran[0] ?? $ran);
 	pg_assert_same(array(array('move', 'set_up'), array('move', 'paused'), array('trial'), array('share', array('share' => '40')), array('pause', 'a'), array('resume', 'a'),
-		array('narrow', array('duties' => array('a' => true))), array('narrow', array('duties' => array('' => true))), array('trial')), $ran[1] ?? null);
+		array('narrow', array('duties' => array('a' => true))), array('narrow', array('duties' => array('' => true))), array('move', 'ended'), array('report', array('every' => 'daily', 'hour' => '7')), array('trial')), $ran[1] ?? null);
 }

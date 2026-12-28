@@ -5,7 +5,7 @@
  * Tests for a subscription moved on an assistant's proposal, the change kind
  * subscription (includes/workspace/change_subscription.php): which moves it
  * takes, the day a skip and its take back name, what the card says before
- * the press, and that a person is asked every time.
+ * the press and the assistant is told of it, and that a person is asked every time.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -98,4 +98,32 @@ function test_workspace_change_subscription_warning()
 	pg_assert_same('', ws_subscription_warning(workspace_change_subscription_test_row(), array('move' => 'skip', 'date' => '2097-01-31')));
 	pg_assert_same(lang('Nothing is charged until the subscription is resumed. The customer is not e-mailed.'), ws_subscription_warning(workspace_change_subscription_test_row(), array('move' => 'pause')));
 	pg_assert_same(lang('Nothing more is charged and the subscription ends; the customer is e-mailed. This cannot be undone.'), ws_subscription_warning(workspace_change_subscription_test_row(array('status' => 'past_due')), array('move' => 'cancel')), 'a payment is due: it ends at once');
+}
+
+// The assistant that proposes the move is told the sentence of its card.
+function test_workspace_change_subscription_warning_is_told()
+{
+	$script = '
+		define("WORKSPACE_ENABLED", true);
+		define("ECOMMERCE", true);
+		db::$con = true;
+		array_push($GLOBALS["has"], "ws_channels", "ws_messages", "subscriptions", "subscriptions.card_ref", "subscription_events", "subscription_events.remote_event_id");
+		require_once(PG_FUNCTIONS_DIR . "/includes/workspace/change_card_warning.php");
+		require_once(PG_FUNCTIONS_DIR . "/includes/workspace/ai_kind_files.php");
+		t_db("CREATE TABLE subscriptions (id INTEGER PRIMARY KEY, user_id INT, status TEXT, period TEXT, retry_count INT, next_charge_at INT, created_at INT, order_item_id INT, order_id INT, product_id INT, card_ref TEXT)");
+		t_db("CREATE TABLE IF NOT EXISTS order_items (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, recurring_start_date TEXT)");
+		t_db("CREATE TABLE subscription_events (id INTEGER PRIMARY KEY, subscription_id INT, kind TEXT, detail TEXT)");
+		t_db("INSERT INTO subscriptions VALUES (7, 17, \'active\', \'monthly\', 0, " . mktime(10, 0, 0, 2, 28, 2097) . ", 1, 0, 0, 0, \'\')");
+		$change = array("type" => "subscription", "action" => "update", "record_id" => 7, "fields" => array(array("name" => "move", "from" => "", "to" => "pause")));
+		return array("told" => ws_change_card_warns(array("id" => 1, "requested_by" => 1, "channel_id" => 4), array($change), ws_change_viewer_for_id(1)));';
+	$output = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/change_form_reply_run.php') . ' ' . escapeshellarg($script) . ' 2>&1');
+	$got = json_decode($output, true);
+
+	pg_assert_true(is_array($got), 'ran: ' . substr($output, 0, 900));
+
+	if (!is_array($got) || !empty($got['skipped'])) {
+		return;
+	}
+
+	pg_assert_same(array('Nothing is charged until the subscription is resumed. The customer is not e-mailed.'), $got['out']['told']);
 }

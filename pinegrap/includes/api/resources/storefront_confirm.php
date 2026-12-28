@@ -198,6 +198,18 @@ function api_storefront_confirm_check($order_id, $credit, $hold) {
 
 }
 
+// Holds the gift cards and the store credit the order spends until the call
+// ends, so that another order spending them waits and reads what is left.
+// False when another order holds them.
+function api_storefront_confirm_cards($order_id, $credit) {
+
+	pg_credit_checkout_choose($order_id, $credit);
+	pg_credit_checkout_sync($order_id);
+
+	return pg_order_gift_card_use_lock(pg_order_gift_cards_applied($order_id));
+
+}
+
 // Places the order and answers it. Under pg_storefront_with_cart(), on a cart
 // api_storefront_cart_open() holds: a second call waits for this one and then
 // finds the cart ordered.
@@ -224,7 +236,14 @@ function api_storefront_confirm_place($shopper, $params) {
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_restored_shipping.php');
 	$closed = (ECOMMERCE_SHIPPING == true) ? pg_cart_checkout_shipping_check($order_id) : array();
 
+	$held = api_storefront_confirm_cards($order_id, $credit);
 	$checkout = api_storefront_checkout_state($order_id, array(), $credit);
+
+	if (!$held) {
+
+		api_storefront_confirm_refuse('order_refused', lang('Another order is using the same gift card or store credit right now. Please submit the order again in a moment.'), $checkout);
+
+	}
 
 	if (!empty($closed)) {
 

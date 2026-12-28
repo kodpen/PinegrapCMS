@@ -61,6 +61,9 @@
     // A bar's tone by its task's status; rose only says "starts too early".
     var STATUS_TONES = { todo: 'gray', doing: 'blue', waiting: 'amber', done: 'teal', cancelled: 'gray' };
 
+    // Where a part's name is kept (part()).
+    var PART = 'data-ws-btl-part';
+
     // ── Pure parts ──
 
     // A Y-m-d date as a day number (days since 1970-01-01), null for none.
@@ -150,6 +153,12 @@
         return { groups: groups, undated: undated };
     }
 
+    // Whether days start on or before the end of another task's days: a
+    // finished task has ended, whatever day it was due.
+    function startsBefore(days, other, otherDays) {
+        return (other.open !== false) && (days.start <= otherDays.end);
+    }
+
     // The task waited for that the item starts on or before the end of,
     // null when none: such a bar "starts too early".
     function tooEarly(item, byId) {
@@ -164,7 +173,7 @@
             var other = byId[id];
             var days = other ? span(other) : null;
 
-            if (days && (own.start <= days.end)) {
+            if (days && startsBefore(own, other, days)) {
                 found = other;
             }
 
@@ -400,13 +409,71 @@
         return { action: 'ws_task_save', series: false, data: { task_id: item.id, due_date: dayDate(next.end) } };
     }
 
+    // The bar that has the focus after a drawing (0: none): the one it is on
+    // now (had), else the one the keys moved, unless the reader went on
+    // elsewhere on the page meanwhile.
+    function focusAfter(movedId, had, elsewhere) {
+        return elsewhere ? 0 : (had || movedId);
+    }
+
     // ── Drawing ──
 
     // What stays across redraws of one board: folded groups, "No date"
     // open (null until its fold is used) and how many of its rows show, the
-    // day at the grid's left edge.
+    // day at the grid's left edge, the moves being saved (task id: its new
+    // days, done once the server has them).
     function freshState() {
-        return { folded: {}, noDateOpen: null, noDateShown: NO_DATE_PAGE, leftDay: null, leftScale: '', focusId: 0 };
+        return { folded: {}, noDateOpen: null, noDateShown: NO_DATE_PAGE, leftDay: null, leftScale: '', focusId: 0, focusPart: '', saving: {} };
+    }
+
+    // A row on the days being saved for it: the cards still carry the old
+    // ones until the board is read again.
+    function savingRow(state, row) {
+        var move = state.saving[row.item.id];
+
+        return move ? { item: row.item, span: move.days, column: row.column } : row;
+    }
+
+    // The board was read again: the cards carry the days saved by then.
+    function settle(state) {
+        Object.keys(state.saving).forEach(function (id) {
+            if (state.saving[id].done) {
+                delete state.saving[id];
+            }
+        });
+    }
+
+    // The parts pressed or reached with the keys have a name that stays when
+    // they are drawn again: the one that had the focus gets it back.
+    function part(node, name) {
+        node.setAttribute(PART, name);
+    }
+
+    function focusedPart(host) {
+        var node = document.activeElement;
+
+        return (node && host.contains(node)) ? (node.getAttribute(PART) || '') : '';
+    }
+
+    function refocus(root, ctx) {
+        var name = ctx.state.focusPart;
+        var active = document.activeElement;
+
+        ctx.state.focusPart = '';
+
+        if (!name || (active && (active !== document.body))) {
+            return;
+        }
+
+        Array.prototype.some.call(root.querySelectorAll('[' + PART + ']'), function (node) {
+            if (node.getAttribute(PART) !== name) {
+                return false;
+            }
+
+            node.focus({ preventScroll: true });
+
+            return true;
+        });
     }
 
     function locale() {
@@ -425,16 +492,46 @@
         return new Date(day * DAY_MS);
     }
 
+    function yearOf(day) {
+        return dateOf(day).getUTCFullYear();
+    }
+
+    // Day, month and year, for a day of another year than today's.
+    function dated(ctx) {
+        ctx.fmt.dated = ctx.fmt.dated || formatter({ day: 'numeric', month: 'short', year: 'numeric' });
+
+        return ctx.fmt.dated;
+    }
+
+    // A day in words: "25 Nov", of another year "25 Nov 2027".
+    function dayText(ctx, day) {
+        return ((yearOf(day) === yearOf(ctx.today)) ? ctx.fmt.short : dated(ctx)).format(dateOf(day));
+    }
+
+    // Two days in words: "25 Nov – 28 Nov"; with a day of another year as the
+    // panel's other ranges: a year both share once, else each its own, in the
+    // language's own order ("25 Jan – 7 Feb 2027", "28 Dec 2026 – 3 Jan 2027").
+    function spanText(ctx, start, end) {
+        if ((yearOf(start) === yearOf(ctx.today)) && (yearOf(end) === yearOf(ctx.today))) {
+            return dayText(ctx, start) + ' – ' + dayText(ctx, end);
+        }
+
+        if (dated(ctx).formatRange) {
+            // The browser puts thin spaces around the dash.
+            return dated(ctx).formatRange(dateOf(start), dateOf(end)).replace(/\u2009/g, ' ');
+        }
+
+        return dated(ctx).format(dateOf(start)) + ' – ' + dated(ctx).format(dateOf(end));
+    }
+
     // The words of a task's days: "25 Nov – 28 Nov", "Due 30 Nov", "25 Nov";
     // a task starting the day it is due reads that day once, as due.
     function daysText(ctx, item, days) {
-        var short = ctx.fmt.short;
-
         if (!days.one && (days.start !== days.end)) {
-            return short.format(dateOf(days.start)) + ' – ' + short.format(dateOf(days.end));
+            return spanText(ctx, days.start, days.end);
         }
 
-        return (dayNumber(item.due_date) !== null) ? ctx.t('cb_tl_due', short.format(dateOf(days.end))) : short.format(dateOf(days.start));
+        return (dayNumber(item.due_date) !== null) ? ctx.t('cb_tl_due', dayText(ctx, days.end)) : dayText(ctx, days.start);
     }
 
     function lateText(ctx, item) {
@@ -456,7 +553,8 @@
     }
 
     // The whole view into host. ctx: k, t, data (ws_channel_board by
-    // status), scale, open(item), state (freshState()).
+    // status), scale, open(item), state (freshState()), and what a move asks
+    // of the board: hold(), near(), still(), place(), move(), again().
     function draw(host, ctx) {
         var k = ctx.k;
         var narrow = !!(window.matchMedia && window.matchMedia('(max-width: 767.98px)').matches);
@@ -475,6 +573,8 @@
             (column.items || []).forEach(function (item) { ctx.byId[item.id] = item; });
         });
 
+        ctx.state.focusPart = ctx.state.focusPart || focusedPart(host);
+
         while (host.firstChild) {
             host.removeChild(host.firstChild);
         }
@@ -489,6 +589,7 @@
             empty.appendChild(k.el('span', '', ctx.t('cb_tl_empty_line')));
             root.appendChild(empty);
             noDate(root, ctx, sorted.undated, true);
+            refocus(root, ctx);
             return;
         }
 
@@ -499,6 +600,7 @@
         }
 
         noDate(root, ctx, sorted.undated, false);
+        refocus(root, ctx);
     }
 
     // The task pane and the grid.
@@ -528,6 +630,7 @@
             var folded = !!ctx.state.folded[key];
             var head = k.button('ws-btl-group');
 
+            part(head, 'group:' + key);
             head.setAttribute('aria-expanded', folded ? 'false' : 'true');
             head.appendChild(k.icon(folded ? 'bi-chevron-right' : 'bi-chevron-down', 'ws-btl-chevron'));
             head.appendChild(columnDot(ctx, group.column));
@@ -546,12 +649,14 @@
                 return;
             }
 
-            group.rows.forEach(function (row) {
+            group.rows.forEach(function (read) {
+                var row = savingRow(ctx.state, read);
                 var item = row.item;
                 var paneRow = k.button('ws-btl-row' + ((item.status === 'done') ? ' is-done' : ''));
                 var lane = k.el('div', 'ws-btl-lane');
                 var person = face(ctx, item, '22px');
 
+                part(paneRow, 'row:' + item.id);
                 paneRow.appendChild(k.el('span', 'ws-btl-number', item.number));
                 paneRow.appendChild(k.el('span', 'ws-btl-title', item.title));
 
@@ -612,6 +717,9 @@
         var today = k.button('pg-button pg-button-sm', ctx.t('cb_tl_today'));
         var next = k.button('pg-icon-button pg-icon-button-sm ws-btl-nav', '', 'bi-chevron-right', ctx.t('cb_tl_next'));
 
+        part(back, 'back');
+        part(today, 'today');
+        part(next, 'next');
         back.addEventListener('click', function () { right.scrollBy({ left: -STEPS[ctx.scale] * w, behavior: 'smooth' }); });
         next.addEventListener('click', function () { right.scrollBy({ left: STEPS[ctx.scale] * w, behavior: 'smooth' }); });
         today.addEventListener('click', function () { right.scrollTo({ left: todayLeft(ctx, right, w, origin), behavior: 'smooth' }); });
@@ -858,18 +966,16 @@
     // The words of a mark while it moves, as its pill reads them: both
     // days, "Due 30 Nov" or "Start 24 Nov".
     function pillText(ctx, item, mode, next) {
-        var short = ctx.fmt.short;
-
         if (next.one) {
             return daysText(ctx, item, next);
         }
 
         if (mode === 'end') {
-            return ctx.t('cb_tl_due', short.format(dateOf(next.end)));
+            return ctx.t('cb_tl_due', dayText(ctx, next.end));
         }
 
         if (mode === 'start') {
-            return ctx.t('cb_tl_start', short.format(dateOf(next.start)));
+            return ctx.t('cb_tl_start', dayText(ctx, next.start));
         }
 
         return daysText(ctx, item, next);
@@ -895,9 +1001,12 @@
         // The row taken up or down, by the pointer or the keys.
         var taken = mayPlace(ctx, item) ? carry(ctx, root, mark) : null;
 
-        // A move is being saved: the dates it was drawn from are old until
-        // the board is read again, so another move waits.
-        var busy = false;
+        // A move is being saved: the dates of the card are old until the
+        // board is read again, so another move waits, also on the bar a new
+        // drawing puts here meanwhile.
+        function busy() {
+            return !!ctx.state.saving[item.id];
+        }
 
         if (!mayMove(item)) {
             bar.addEventListener('keydown', function (event) {
@@ -914,12 +1023,14 @@
         }
 
         // The mark drawn at next, the dashed outline at its old place and
-        // the pill under it.
+        // the pill under it. The board waits while the dates are in hand: a
+        // new drawing would take the bar from under the pointer or the keys.
         function show(mode, next) {
             var box = boxOf(next);
             var text = pillText(ctx, item, mode, next);
 
             if (!ghost) {
+                ctx.still(item);
                 ghost = k.el('span', 'ws-btl-ghost' + (row.span.one ? ' is-one' : ''));
                 ghost.style.left = mark.box.left + 'px';
                 ghost.style.width = mark.box.width + 'px';
@@ -961,21 +1072,37 @@
             }
         }
 
+        // Let go without a save.
+        function leave() {
+            putBack();
+            ctx.still(null);
+        }
+
         function save(mode, next) {
             var request = moveRequest(item, row.span, mode, next);
 
             if (!request) {
-                putBack();
+                leave();
                 return;
             }
 
-            // Nothing saved (refused, called off, failed): it goes back.
-            busy = true;
+            var move = { days: next, done: false };
+
+            ctx.state.saving[item.id] = move;
             ctx.move(request, function () {
-                busy = false;
+                // Nothing saved (refused, called off, failed): it goes back.
+                delete ctx.state.saving[item.id];
                 ctx.state.focusId = 0;
                 putBack();
+
+                // Another drawing of it stands on the board by now.
+                if (bar.isConnected === false) {
+                    ctx.again();
+                }
+            }, function () {
+                move.done = true;
             });
+            ctx.still(null);
         }
 
         function onKeyEsc(event) {
@@ -997,9 +1124,7 @@
                 return;
             }
 
-            // The click after the drop opens nothing.
-            bar.setAttribute('data-moved', '1');
-            window.setTimeout(function () { bar.removeAttribute('data-moved'); }, 0);
+            noClick(bar, !!event);
 
             if (done.way === 'row') {
                 taken.end(!!event && (event.type !== 'pointercancel'), false);
@@ -1007,7 +1132,7 @@
             }
 
             if (!event || (event.type === 'pointercancel')) {
-                putBack();
+                leave();
                 return;
             }
 
@@ -1017,16 +1142,18 @@
         bar.addEventListener('pointerdown', function (event) {
             var grip = event.target.closest('.ws-btl-grip');
 
-            if ((event.button !== 0) || keyed || busy || (taken && taken.held())) {
+            // A second finger takes nothing: the first one's days would be
+            // counted from it.
+            if ((event.button !== 0) || (event.isPrimary === false) || drag || keyed || busy() || (taken && taken.held())) {
                 return;
             }
 
-            drag = { x: event.clientX, y: event.clientY, started: false, way: '', grip: !!grip, mode: row.span.one ? 'bar' : (grip ? (grip.classList.contains('is-start') ? 'start' : 'end') : 'bar') };
+            drag = { id: event.pointerId, x: event.clientX, y: event.clientY, started: false, way: '', grip: !!grip, mode: row.span.one ? 'bar' : (grip ? (grip.classList.contains('is-start') ? 'start' : 'end') : 'bar') };
             bar.setPointerCapture(event.pointerId);
             document.addEventListener('keydown', onKeyEsc, true);
         });
         bar.addEventListener('pointermove', function (event) {
-            if (!drag) {
+            if (!drag || (event.pointerId !== drag.id)) {
                 return;
             }
 
@@ -1052,20 +1179,35 @@
             bar.classList.add('is-dragging');
             show(drag.mode, moved(row.span, drag.mode, snapDays(event.clientX - drag.x, w)));
         });
-        bar.addEventListener('pointerup', end);
-        bar.addEventListener('pointercancel', end);
+        ['pointerup', 'pointercancel'].forEach(function (name) {
+            bar.addEventListener(name, function (event) {
+                if (drag && (event.pointerId === drag.id)) {
+                    end(event);
+                } else if (!drag && bar.hasAttribute('data-moved')) {
+                    noClick(bar, true);
+                }
+            });
+        });
 
         bar.addEventListener('keydown', function (event) {
             var step = keyMove(event.key, event.shiftKey, event.altKey);
+            var press = (event.key === 'Enter') || (event.key === ' ');
 
-            if (taken && !busy && !drag && taken.key(event, keyed)) {
+            // Held down, Enter and Space are one press; Space, which takes
+            // the row, waits while the dates are being saved.
+            if (press && (event.repeat || (taken && (event.key === ' ') && busy()))) {
+                event.preventDefault();
+                return;
+            }
+
+            if (taken && !busy() && !drag && taken.key(event, keyed)) {
                 return;
             }
 
             if (step) {
                 event.preventDefault();
 
-                if (busy) {
+                if (busy()) {
                     return;
                 }
 
@@ -1091,11 +1233,11 @@
                 event.preventDefault();
                 window.clearTimeout(timer);
                 keyed = null;
-                putBack();
+                leave();
                 return;
             }
 
-            if ((event.key === 'Enter') || (event.key === ' ')) {
+            if (press) {
                 event.preventDefault();
                 flush();
                 ctx.open(item);
@@ -1128,6 +1270,16 @@
             }
 
             save(done.mode, moved(row.span, done.mode, done.delta));
+        }
+    }
+
+    // The click that follows a drag opens nothing. After Esc (over: false)
+    // the button is still down: the click comes only once it is let go.
+    function noClick(node, over) {
+        node.setAttribute('data-moved', '1');
+
+        if (over) {
+            window.setTimeout(function () { node.removeAttribute('data-moved'); }, 0);
         }
     }
 
@@ -1292,9 +1444,7 @@
                 return;
             }
 
-            // The click after the drop opens nothing.
-            pane.setAttribute('data-moved', '1');
-            window.setTimeout(function () { pane.removeAttribute('data-moved'); }, 0);
+            noClick(pane, !!event);
             row.end(!!event && (event.type !== 'pointercancel'), false);
         }
 
@@ -1319,8 +1469,15 @@
             drag.started = true;
             row.to(event.clientX, event.clientY);
         });
-        pane.addEventListener('pointerup', end);
-        pane.addEventListener('pointercancel', end);
+        ['pointerup', 'pointercancel'].forEach(function (name) {
+            pane.addEventListener(name, function (event) {
+                if (drag) {
+                    end(event);
+                } else if (pane.hasAttribute('data-moved')) {
+                    noClick(pane, true);
+                }
+            });
+        });
     }
 
     // Pointing at a row or a bar marks the row in both panes and lifts the
@@ -1430,7 +1587,7 @@
                     return;
                 }
 
-                var clash = to.row.span.start <= from.row.span.end;
+                var clash = startsBefore(to.row.span, from.row.item, from.row.span);
                 var x2 = to.box.left;
                 var path = document.createElementNS(ns, 'path');
                 var head = document.createElementNS(ns, 'polygon');
@@ -1463,7 +1620,7 @@
 
         weeks(entries, ctx.today, ctx.data.first_day).forEach(function (week) {
             var head = k.el('div', 'ws-btl-week-head');
-            var dates = ctx.fmt.short.format(dateOf(week.start)) + ' – ' + ctx.fmt.short.format(dateOf(week.start + 6));
+            var dates = spanText(ctx, week.start, week.start + 6);
 
             head.appendChild(k.el('span', '', week.kind ? ctx.t('cb_tl_week_' + week.kind) : dates));
 
@@ -1482,6 +1639,7 @@
                 var late = lateText(ctx, item);
                 var person = face(ctx, item, '26px');
 
+                part(line, 'row:' + item.id);
                 line.appendChild(columnDot(ctx, row.column));
                 mid.appendChild(k.el('span', 'ws-btl-week-title', item.title));
 
@@ -1516,6 +1674,7 @@
         var shown = noDateShown(ctx.state, open);
         var fold = k.button('ws-btl-nodate');
 
+        part(fold, 'nodate');
         fold.setAttribute('aria-expanded', shown ? 'true' : 'false');
         fold.appendChild(k.icon(shown ? 'bi-chevron-down' : 'bi-chevron-right', 'ws-btl-chevron'));
         fold.appendChild(k.el('span', '', ctx.t('cb_tl_no_date')));
@@ -1537,6 +1696,7 @@
             var chip = k.el('span', 'ws-btl-chip');
             var person = face(ctx, item, '22px');
 
+            part(line, 'row:' + item.id);
             line.appendChild(k.el('span', 'ws-btl-number', item.number));
             line.appendChild(k.el('span', 'ws-btl-title', item.title));
             chip.appendChild(columnDot(ctx, entry.column));
@@ -1554,7 +1714,10 @@
         if (undated.length > ctx.state.noDateShown) {
             var more = k.button('pg-button pg-button-quiet pg-button-sm ws-btl-more', ctx.t('cb_tl_more'));
 
+            part(more, 'more');
             more.addEventListener('click', function () {
+                // On to the first row it brings.
+                ctx.state.focusPart = 'row:' + undated[ctx.state.noDateShown].item.id;
                 ctx.state.noDateShown += NO_DATE_PAGE;
                 draw(root.parentNode, ctx);
             });
@@ -1587,10 +1750,17 @@
         dropBetween: dropBetween,
         dayDate: dayDate,
         moveRequest: moveRequest,
+        focusAfter: focusAfter,
+        focusedPart: focusedPart,
         steer: steer,
+        carryByTitle: carryByTitle,
         barNode: barNode,
+        dayText: dayText,
+        spanText: spanText,
         daysText: daysText,
         freshState: freshState,
+        savingRow: savingRow,
+        settle: settle,
         noDateShown: noDateShown,
         draw: draw
     };

@@ -193,7 +193,7 @@ function ws_keeper_question_brief($row)
     $duties = ws_keeper_question_of($row)['duties'];
     $messages = ws_keeper_ask_messages($duties, $facts['lists'], ws_ai_request_language(implode("\n", array_column($duties, 'text'))));
 
-    api_ok(array('request_id' => (int) $row['id'], 'text' => ws_keeper_question_text($messages, (int) $row['id'])));
+    api_ok(array('request_id' => (int) $row['id'], 'text' => ws_keeper_question_text($messages, (int) $row['id']), 'files' => array()));
 }
 
 /**

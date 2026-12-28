@@ -12,6 +12,7 @@ module: charges_untaxed
 ## Who counts?
 - One answer: `pg_recipient_pays_no_tax()`: the box, a reverse charge for that address, an address in no zone and on no list, or a zone of 0 % that taxes none of its goods (`zero-rate-zone-pays-no-tax.md`). Each recipient for itself, by its own goods.
 - Not goods of 0 % at home, or an address not known yet: charged as typed.
+- An exchange order (`orders.follows_order_id`): the recipients whose lines have no tax, as in the first order. Asked by the certificates of today it charged the delivery with tax once the certificate had ended (PR #22550).
 
 ## And the card surcharge and the instalment charge?
 - Nothing is taken out of them. They are a percentage of what is paid, and that is without tax already: 3 % of 107.06 is 3.21, the own buyer's 3.82 less its tax. Taking it out again would charge 2.70. A gift card lowers them as it lowers anybody's.

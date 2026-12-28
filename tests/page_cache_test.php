@@ -597,6 +597,13 @@ function test_page_cache_beacon_inject()
 	pg_assert_contains('"prerenderingchange"', $out);
 	pg_assert_true(substr($out, -14) === '</body></html>', 'the end of the page stays');
 
+	pg_assert_false(strpos($out, 'pgPageView'), 'no form of the page waits for it');
+
+	// pg_form_values.js asks for its values once this call is answered.
+	$form = '<html><body><form><input type="hidden" name="pg_kept" value="1"></form></body></html>';
+	$out = pg_page_cache_beacon_inject($form, '{"page_id":5}', 'abc', '/pinegrap/page_view.php');
+	$held = strpos($out, 'window.pgPageView=fetch(u,');
+	pg_assert_true(($held !== false) && ($held < strpos($out, 'navigator.sendBeacon')), 'a kept form can wait for the answer');
 	pg_assert_same('<p>no body</p>', pg_page_cache_beacon_inject('<p>no body</p>', '{"page_id":5}', 'abc', '/x'), 'no </body>');
 	pg_assert_same($html, pg_page_cache_beacon_inject($html, '{"page_id":5}', '', '/x'), 'no signature');
 
@@ -624,7 +631,7 @@ function test_page_cache_request_dirties()
 	pg_assert_false(pg_page_cache_request_dirties('OPTIONS', 'integration.php', false, true));
 	pg_assert_false(pg_page_cache_request_dirties('POST', 'submit_form.php', false, false), 'a visitor');
 
-	foreach (array('page_view.php', 'api.php', 'chat.php', 'workspace_tasks.php', 'workspace.php', 'software_update_check.php', 'wishlist.php', 'stock_notify.php', 'address_suggest.php', 'consent_answer.php', 'track_shipment.php', 'withdraw.php', 'proof.php', 'course_action.php', 'privacy_request.php', 'comment_like.php', 'form_values.php') as $script) {
+	foreach (array('page_view.php', 'api.php', 'chat.php', 'workspace_tasks.php', 'workspace.php', 'software_update_check.php', 'wishlist.php', 'stock_notify.php', 'address_suggest.php', 'consent_answer.php', 'track_shipment.php', 'withdraw.php', 'proof.php', 'course_action.php', 'privacy_request.php', 'comment_like.php', 'record_like.php', 'form_values.php') as $script) {
 		pg_assert_false(pg_page_cache_request_dirties('POST', $script, true, false), $script);
 	}
 }

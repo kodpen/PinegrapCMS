@@ -331,18 +331,39 @@ function pg_product_attribute_number_option($typed, $options, $comma = null)
 }
 
 /**
+ * Whether an option is new or says another thing than the stored one: another
+ * label, or a value where it was the 'No Thanks' option. Pure.
+ *
+ * @param array|null $stored label, no_value; null for a new one
+ * @param array      $option label, no_value
+ * @return bool
+ */
+function pg_product_attribute_option_touched($stored, $option)
+{
+    return ($stored === null) || (trim((string) $stored['label']) !== trim((string) $option['label']))
+        || (!empty($stored['no_value']) && empty($option['no_value']));
+}
+
+/**
  * Why an attribute of this kind cannot have these options, '' when it can. A
- * label stored before stops only a change of the kind.
+ * label stored before stops only a change of the kind. A 'No Thanks' option
+ * says that a product has none of them, so it is neither a second answer to a
+ * yes or no nor held to be a number.
  *
  * @param string    $kind
- * @param array     $options every option it ends up with: label, touched
- *                           (new or renamed), amount where one was given
+ * @param array     $options every option it ends up with: label, no_value,
+ *                           touched (pg_product_attribute_option_touched()),
+ *                           amount where one was given
  * @param bool      $all     hold the untouched ones too: the kind is new
  * @param bool|null $comma
  * @return string plain text
  */
 function pg_product_attribute_options_refusal($kind, $options, $all, $comma = null)
 {
+    $options = array_filter($options, function ($option) {
+        return empty($option['no_value']);
+    });
+
     if ($kind === PG_ATTRIBUTE_KIND_YESNO) {
         return ((count($options) > 1) && ($all || in_array(true, array_column($options, 'touched'), true)))
             ? lang('An attribute of the kind yes or no has one option: a product either has it or not.') : '';
@@ -522,7 +543,7 @@ function pg_product_attribute_settings_write($attribute_id, $sent, $options = nu
     $before = pg_product_attribute_settings(true)[$attribute_id] ?? pg_product_attribute_settings_of(array());
     $stored = array_map(function ($option) {
         return $option + array('touched' => false);
-    }, !pg_product_attribute_several_ready() ? array() : (array) db_items("SELECT id, label FROM product_attribute_options WHERE product_attribute_id = '" . $attribute_id . "' ORDER BY sort_order, id"));
+    }, !pg_product_attribute_several_ready() ? array() : (array) db_items("SELECT id, label, no_value FROM product_attribute_options WHERE product_attribute_id = '" . $attribute_id . "' ORDER BY sort_order, id"));
     $options = ($options instanceof Closure) ? $options() : $options;
     $plan = pg_product_attribute_settings_plan($attribute_id, $before, $sent, ($options === null) ? $stored : $options);
     $changed = array_diff_assoc($plan['after'], $before);

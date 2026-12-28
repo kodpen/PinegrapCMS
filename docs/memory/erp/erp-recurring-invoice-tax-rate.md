@@ -15,6 +15,7 @@ description: Which tax rate a repeating invoice's line takes: the product's rate
 
 ## What if the product is gone?
 - A deleted product, or one in the Recycle Bin: the line keeps the stored rate, the invoice is still written (and issued), and `last_error` names the line.
+- A product marked as paid on the customer's behalf after the repeat was started has lost its own rate, and the zone's is not its rate: an unmarked line keeps the stored rate, as with a deleted product, and `last_error` names it. Without this the customer of a 10 % line was billed the zone's 20 %. A line marked itself follows nothing (PR #22468).
 - A line with a withholding code whose product goes to 0 % is refused (withholding needs VAT): the date stays and `last_error` says why.
 
 ## What does the Repeating invoices screen show?

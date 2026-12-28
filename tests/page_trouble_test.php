@@ -470,6 +470,138 @@ function test_page_trouble_script_sends_a_form_left_after_the_clicks()
 	pg_assert_same(array('Phone'), array_column(json_decode($out[1]['f']['ct'], true)['f'], 3));
 }
 
+// The label of a radio button, or of one of several check boxes, is the answer.
+function test_page_trouble_script_never_names_the_answer_picked()
+{
+	$form = page_trouble_test_form() . ' var set = real("FIELDSET", {}, form), legend = real("LEGEND", {}, set, "Do you smoke?"), boxes = [];
+	function box(type, name, answer) { var b = real("INPUT", { type: type, name: name }, set); b.type = type; b.form = form; b.checked = true; b.labels = [real("LABEL", {}, set, answer)]; boxes.push(b); return b; }
+	set.querySelector = function () { return legend; }; set.querySelectorAll = function () { return boxes; }; form.elements = boxes;
+	function left() { away(); return JSON.parse(beacons[0].f.ct).f[0][3]; }';
+
+	foreach (array(
+		'var yes = box("radio", "smoke", "Yes, every day"); box("radio", "smoke", "No"); type(yes, "1"); out = left();' => array('Do you smoke?', 'the legend of the question'),
+		'var tea = box("checkbox", "drinks[]", "Tea"); box("checkbox", "drinks[]", "Beer"); type(tea, "1"); out = left();' => array('Do you smoke?', 'one of several check boxes'),
+		'var first = box("radio", "smoke", "Yes"); box("radio", "drink", "No"); type(first, "1"); out = left();' => array('smoke', 'a legend over several questions names none of them'),
+		'var alone = box("radio", "440", "Yes"); set.tagName = "DIV"; type(alone, "1"); out = left();' => array('440', 'the number of its row, which the server names'),
+		'var terms = box("checkbox", "terms", "I accept the terms"); type(terms, "1"); out = left();' => array('I accept the terms', 'a check box that stands alone is the field itself'),
+	) as $code => $expected) {
+		$out = page_trouble_test_run($form . $code);
+
+		if ($out === null) {
+			return;
+		}
+
+		pg_assert_same($expected[0], $out, $expected[1]);
+	}
+}
+
+// A label can show what was typed or the name of the file picked.
+function test_page_trouble_script_names_a_field_before_its_label_repeats_what_was_typed()
+{
+	$out = page_trouble_test_run(page_trouble_test_form() . ' var label = real("LABEL", {}, form, "Budget"); phone.labels = [label];
+		type(phone, "7"); label.innerText = "Budget 7"; type(phone, "75"); label.innerText = "Budget 75"; away(); out = beacons;');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('Budget'), array_column(json_decode($out[0]['f']['ct'], true)['f'], 3));
+}
+
+// "Found 3 results for: jane doe" says what the visitor typed.
+function test_page_trouble_script_keeps_no_words_of_the_address()
+{
+	foreach (array(
+		array('?query=Jane+DOE&page=2', 'Found 3 results for: jane doe', ''),
+		array('?query=J%C3%BCrgen', "Results for\n  J\u{00FC}rgen", ''),
+		array('?q=100%', 'Sold 100%', ''),
+		array('?page=2&sort=', '2 rooms by the sea', '2 rooms by the sea'),
+		array('', 'Our services', 'Our services'),
+	) as $case) {
+		$out = page_trouble_test_run('window.location.search = ' . json_encode($case[0]) . '; heading.innerText = ' . json_encode($case[1]) . '; tap(heading); pass(1001); out = stuck();');
+
+		if ($out === null) {
+			return;
+		}
+
+		pg_assert_same(array(array('main', 'title', '', $case[2])), $out['x'], $case[1]);
+	}
+}
+
+// A theme's wrapper that closes the menu listens to every click of the page.
+function test_page_trouble_script_takes_no_wrapper_s_handler_for_the_element_s()
+{
+	$handler = 'doc.documentElement.scrollWidth = 1400; var kept = null;
+		window.jQuery = function () { return { closest: function () { return []; } }; }; window.jQuery._data = function (n) { return n === kept ? { click: [{}] } : null; };
+		kept = place; place.offsetWidth = 1400; place.offsetHeight = HEIGHT; tap(heading); pass(1001); out = stuck();';
+	$out = page_trouble_test_run(str_replace('HEIGHT', '3900', $handler));
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('d' => 'desktop', 'x' => array(array('main', 'title', '', 'Our services'))), $out, 'a handler on the whole page');
+	pg_assert_same('nothing', page_trouble_test_run(str_replace('HEIGHT', '600', $handler)), 'a handler on the card it stands in');
+}
+
+// A form whose own script refuses it was not sent, whatever its submit event.
+function test_page_trouble_script_counts_a_form_its_script_refused()
+{
+	$send = ' type(phone, "x"); form.querySelector = function (s) { return (WRONG && s.indexOf("input:invalid") >= 0) ? phone : null; };
+		var sending = { target: form }; listeners.dsubmit[0](sending); sending.defaultPrevented = HELD; pass(1); away(); out = [beacons[0].f.ct || null];';
+	$out = page_trouble_test_run(page_trouble_test_form() . str_replace(array('WRONG', 'HELD'), 'true', $send));
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('Phone'), array_column(json_decode((string) $out[0], true)['f'] ?? array(), 3), 'held back over a wrong field');
+	pg_assert_same(array(null), page_trouble_test_run(page_trouble_test_form() . str_replace(array('WRONG', 'HELD'), array('false', 'true'), $send)), 'a script sends it itself');
+	pg_assert_same(array(null), page_trouble_test_run(page_trouble_test_form() . str_replace(array('WRONG', 'HELD'), array('true', 'false'), $send)), 'the browser sends it');
+}
+
+// Arrows are clicked fast to get somewhere, not because they fail.
+function test_page_trouble_script_counts_no_arrow_as_rage()
+{
+	foreach (array('"data-pg-scroll": "next"', '"data-pg-qty-action": "inc"', '"data-slide": "next"', '"data-vc-arrow": "next"', '"class": "slick-arrow"') as $attribute) {
+		$out = page_trouble_test_run('var arrow = real("BUTTON", { type: "button", ' . $attribute . ' }, place, "Next"); tap(arrow); tap(arrow); tap(arrow); out = stuck();');
+
+		if ($out === null) {
+			return;
+		}
+
+		pg_assert_same('nothing', $out, $attribute);
+	}
+
+	pg_assert_same('nothing', page_trouble_test_run('var viewer = real("DIV", { "class": "pgl-overlay pgl-open", role: "dialog" }, null), zoom = real("BUTTON", { type: "button" }, viewer, "Zoom in"); tap(zoom); tap(zoom); tap(zoom); out = stuck();'), 'the picture viewer');
+}
+
+// A design that loads its own jQuery stands beside the software's copy.
+function test_page_trouble_script_asks_both_copies_of_jquery()
+{
+	$out = page_trouble_test_run('var none = function () { return { closest: function () { return []; } }; }, own = function () { return { closest: function () { return []; } }; };
+		none._data = function () { return null; }; own._data = function (n) { return n === heading ? { click: [{}] } : null; };
+		window.jQuery = none; window.software_$ = own; tap(heading); pass(1001); out = stuck();');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same('nothing', $out);
+}
+
+// Safari gives a box, a slider or a file button no focus when it is clicked.
+function test_page_trouble_script_counts_a_box_that_took_no_focus()
+{
+	$out = page_trouble_test_run(page_trouble_test_form() . ' phone.type = "checkbox"; phone.checked = true; doc.activeElement = null; listeners.dinput[0]({ target: phone, isTrusted: true }); away(); out = [beacons[0].f.ct || null];');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('Phone'), array_column(json_decode((string) $out[0], true)['f'] ?? array(), 3));
+}
+
 // The script and the server hold the same lines: what one sends the other reads.
 function test_page_trouble_server_reads_what_the_script_sends()
 {

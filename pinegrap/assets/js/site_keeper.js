@@ -27,20 +27,29 @@
     }
 
     // Asks the panel, with the button at rest until the answer: a page to go
-    // to, or why not.
+    // to, what was done where the page stays, or why not.
     function send(button, says, body) {
-        function failed(answer) {
+        function rest() {
             button.disabled = false;
             button.removeAttribute('aria-busy');
+        }
+
+        function failed(answer) {
+            rest();
             says((answer && answer.message) || (button.getAttribute('data-lost') || root.getAttribute('data-lost')), 'theme-danger', answer);
         }
 
         button.disabled = true;
         button.setAttribute('aria-busy', 'true');
         window.pgTokenFetch(body).then(function (answer) {
-            if (answer && (answer.status === 'success') && answer.data.html) {
+            if (answer && (answer.status === 'success') && answer.data.part) {
+                part(answer.data);
+            } else if (answer && (answer.status === 'success') && answer.data.html) {
                 root.innerHTML = answer.data.html;
                 root.querySelector('h2').focus();
+            } else if (answer && (answer.status === 'success') && answer.data.said) {
+                rest();
+                says(answer.data.said, 'theme-success');
             } else if (answer && (answer.status === 'success')) {
                 window.location.assign(answer.data.url);
             } else {
@@ -51,12 +60,154 @@
         });
     }
 
+    // One card of a running keeper drawn anew, its folds open as they were.
+    function part(data) {
+        var card = root.querySelector('[data-ws-keeper-part="' + data.part + '"]');
+        var open = Array.prototype.map.call(card.querySelectorAll('details[open]'), function (one) {
+            return one.id;
+        });
+        var next = document.createElement('div');
+
+        next.innerHTML = data.html;
+        next = next.firstElementChild;
+        next.querySelectorAll('details').forEach(function (one) {
+            one.open = open.indexOf(one.id) !== -1;
+        });
+        card.replaceWith(next);
+        next.querySelector('h2').focus({ preventScroll: true });
+        speak(root.querySelector('[data-ws-keeper-says]'), data.said, 'theme-success');
+    }
+
     function speak(place, message, tone) {
         var line = document.createElement('div');
 
         line.className = tone ? 'alert ' + tone + ' small py-3 mb-0' : 'pg-text-2';
         line.textContent = message;
         place.replaceChildren.apply(place, message ? [line] : []);
+    }
+
+    // The list of runs: a run is read as it is opened first, and again after
+    // an act on it.
+    function runs() {
+        var list = root.querySelector('[data-ws-keeper-run-list]');
+        var of = root.querySelector('[data-ws-keeper-runs-of]');
+        var asked = 0;
+
+        function told(message, tone) {
+            speak(root.querySelector('[data-ws-keeper-says]'), message, tone);
+        }
+
+        function read(fold, body, button) {
+            var place = fold.querySelector('[data-ws-keeper-run-body]');
+
+            body.key = fold.getAttribute('data-ws-keeper-run');
+            fold.setAttribute('data-reads', '');
+
+            if (button) {
+                button.disabled = true;
+            }
+
+            window.pgTokenFetch(body).then(function (answer) {
+                var fine = answer && (answer.status === 'success');
+
+                fold.removeAttribute('data-reads');
+
+                if (fine) {
+                    place.innerHTML = answer.data.html;
+                    fold.setAttribute('data-read', '');
+                } else if (button) {
+                    button.disabled = false;
+                } else {
+                    speak(place, (answer && answer.message) || root.getAttribute('data-lost'), 'theme-danger');
+                }
+
+                if (button) {
+                    told(fine ? answer.data.said : ((answer && answer.message) || root.getAttribute('data-lost')), fine ? 'theme-success' : 'theme-danger');
+                    fold.querySelector('summary').focus();
+                }
+            }, function () {
+                fold.removeAttribute('data-reads');
+
+                if (button) {
+                    button.disabled = false;
+                    told(root.getAttribute('data-lost'), 'theme-danger');
+                } else {
+                    speak(place, root.getAttribute('data-lost'), 'theme-danger');
+                }
+            });
+        }
+
+        function more(before, older) {
+            var mine = ++asked;
+
+            window.pgTokenFetch({ action: 'ws_site_keeper_runs', duty: of ? of.value : '', before: before }).then(function (answer) {
+                var next = document.createElement('div');
+                var first;
+
+                if (mine !== asked) {
+                    return;
+                }
+
+                if (!answer || (answer.status !== 'success')) {
+                    told((answer && answer.message) || root.getAttribute('data-lost'), 'theme-danger');
+                    return;
+                }
+
+                next.innerHTML = answer.data.html;
+                first = next.querySelector('summary');
+
+                if (older) {
+                    older.remove();
+                } else {
+                    list.replaceChildren();
+                }
+
+                list.append.apply(list, Array.prototype.slice.call(next.childNodes));
+
+                if (older && first) {
+                    first.focus();
+                }
+            }, function () {
+                told(root.getAttribute('data-lost'), 'theme-danger');
+            });
+        }
+
+        // A fold tells its opening to itself alone.
+        list.addEventListener('toggle', function (event) {
+            if (event.target.open && event.target.matches('[data-ws-keeper-run]') && !event.target.hasAttribute('data-read') && !event.target.hasAttribute('data-reads')) {
+                read(event.target, { action: 'ws_site_keeper_run' });
+            }
+        }, true);
+
+        // The one a card's link leads to stands open already.
+        list.querySelectorAll('[data-ws-keeper-run][open]:not([data-read])').forEach(function (fold) {
+            read(fold, { action: 'ws_site_keeper_run' });
+            fold.scrollIntoView({ block: 'center' });
+        });
+
+        list.addEventListener('click', function (event) {
+            var older = event.target.closest('[data-ws-keeper-runs]');
+            var undo = event.target.closest('[data-assist-undo-run]');
+            var why = event.target.closest('[data-ws-keeper-run-why]');
+
+            if (older) {
+                more(older.getAttribute('data-ws-keeper-runs'), older.closest('[data-ws-keeper-older]'));
+            } else if (undo) {
+                window.pgConfirm({ title: list.getAttribute('data-undo-title'), message: list.getAttribute('data-undo-message'), confirmText: undo.textContent.trim(), variant: 'danger', afterClose: true }).then(function (yes) {
+                    if (yes) {
+                        read(undo.closest('details'), { action: 'ws_site_keeper_run_undo' }, undo);
+                    }
+                });
+            } else if (why) {
+                read(why.closest('details'), { action: 'ws_site_keeper_run_why', value: why.closest('div').querySelector('input').value }, why);
+            }
+        });
+
+        if (of) {
+            of.addEventListener('change', function () {
+                more(0, null);
+            });
+        }
     }
 
     // A keeper at work: a press or the switch sends its act, a question first
@@ -74,9 +225,15 @@
             };
             var body = { action: control.getAttribute('data-ws-keeper-do'), key: control.getAttribute('data-key') || '', on: control.checked === true };
 
+            var form = control.closest('[data-ws-keeper-form]');
+
             if (field) {
                 body.value = document.getElementById(field).value;
             }
+
+            (form ? form.querySelectorAll('[name]') : []).forEach(function (one) {
+                body[one.name] = one.value;
+            });
 
             if (!control.hasAttribute('data-title')) {
                 send(control, says, body);
@@ -103,9 +260,13 @@
                 act(button);
             }
         });
+        runs();
         root.addEventListener('change', function (event) {
             if (event.target.matches('input[data-ws-keeper-do]')) {
                 act(event.target);
+            } else if (event.target.name === 'every') {
+                // A daily summary has no day of the week.
+                root.querySelector('[data-ws-keeper-of="day"]').hidden = event.target.value === 'daily';
             }
         });
     }
@@ -172,7 +333,7 @@
                     return;
                 }
 
-                off[key] = { areas: {}, tier3: [] };
+                off[key] = { areas: {}, tier3: [], alone: [] };
                 card.querySelectorAll('[data-off]:not(:checked)').forEach(function (box) {
                     var kind = box.getAttribute('data-off');
 
@@ -180,6 +341,8 @@
                         off[key].areas[box.getAttribute('data-name')] = 'propose';
                     } else if (kind === 'tier3') {
                         off[key].tier3.push(box.getAttribute('data-name'));
+                    } else if (kind === 'alone') {
+                        off[key].alone.push(box.getAttribute('data-name'));
                     } else {
                         off[key][kind] = true;
                     }
@@ -269,7 +432,16 @@
     }
 
     function full() {
-        root.querySelector('[data-ws-keeper-own]').disabled = (boxes().length >= Number(list.getAttribute('data-max')));
+        var ready = boxes().map(function (box) {
+            return box.getAttribute('data-ready');
+        });
+
+        root.querySelector('[data-ws-keeper-own]').disabled = (ready.length >= Number(list.getAttribute('data-max')));
+
+        // What a duty may not read is said once it is picked.
+        root.querySelectorAll('[data-ws-keeper-lacks]').forEach(function (one) {
+            one.hidden = ready.indexOf(one.getAttribute('data-ws-keeper-lacks')) === -1;
+        });
     }
 
     function add(ready, label, text) {

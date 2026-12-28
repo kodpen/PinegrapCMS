@@ -1811,11 +1811,11 @@ var software = {
             // A textarea or a one-line input: the server wires either.
             var message = form.find('[name="message"]');
 
-            // The browser checks the required message before the submit
-            // event, so an empty post never locks the button.
+            // A second press is held by pg_send_once.js. The button is not
+            // disabled: a press without a connection sends nothing, and the
+            // form is sent again once the connection is back.
             form.on('submit', function() {
                 submitted = true;
-                form.find('[data-pg-comment-submit]').prop('disabled', true);
             });
 
             // Once something is typed, leaving the page without sending it
@@ -2407,12 +2407,10 @@ var software = {
         });
 
         // A page the browser restores from its back/forward cache (the
-        // error page's "Go back") would keep these buttons and the comment
-        // form's locked.
+        // error page's "Go back") would keep these buttons locked.
         software_$(window).on('pageshow', function(event) {
             if (event.originalEvent && event.originalEvent.persisted) {
                 software_$(small_forms).find(submits).prop('disabled', false);
-                software_$('form[data-pg-comment-form]').find('[data-pg-comment-submit]').prop('disabled', false);
             }
         });
     },

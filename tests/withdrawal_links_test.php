@@ -132,7 +132,8 @@ function test_withdrawal_links_products_without_the_right()
 
 	pg_assert_same(array('noted' => 50, 'queries' => 2), $run['cart'], 'a cart of 100 lines: its products, then their marks');
 	pg_assert_contains('No right of withdrawal', $run['products']['marked']);
-	pg_assert_same(array('', '', '', ''), array_values(array_slice($run['products'], 1)));
+	pg_assert_same(array('', '', '', ''), array_values(array_slice($run['products'], 1, 4)));
+	pg_assert_contains('No right of withdrawal', $run['products']['donation'], 'no purchase');
 }
 
 function test_withdrawal_links_off_shows_and_reads_nothing()

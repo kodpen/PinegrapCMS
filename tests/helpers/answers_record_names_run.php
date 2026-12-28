@@ -178,7 +178,7 @@ foreach (array('ws_ai_moment_line' => 'now', 'ws_ai_team_text' => 'people', 'ws_
 	}
 }
 
-foreach (array('ws_ai_briefing_people_parts', 'ws_ai_memory_parts', 'ws_brief_people_parts', 'ws_ai_task_files_told', 'ws_ai_briefing_head', 'ws_agent_brief_tool_lines',
+foreach (array('ws_ai_briefing_people_parts', 'ws_ai_memory_parts', 'ws_brief_people_parts', 'ws_ai_task_files_told', 'ws_ai_earlier_documents', 'ws_ai_briefing_head', 'ws_agent_brief_tool_lines',
 	'ws_agent_waited_messages', 'ws_file_group_brief_lines', 'ws_agent_loop_guard_lines', 'ws_ai_briefing_rules', 'ws_claude_page_place_told') as $function) {
 	if (!function_exists($function)) {
 		eval('function ' . $function . '() { return array(); }');

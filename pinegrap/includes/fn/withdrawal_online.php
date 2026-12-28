@@ -110,7 +110,7 @@ function pg_withdrawal_open_order_id($now)
                 . ($shipping_on ? "" : "
                 OR EXISTS (SELECT 1 FROM order_items WHERE (order_items.order_id = orders.id) AND (order_items.ship_to_id = 0))") . ")
             AND EXISTS (SELECT 1 FROM order_items LEFT JOIN products ON products.id = order_items.product_id
-                WHERE (order_items.order_id = orders.id) AND (COALESCE(products.withdrawal_exempt, '') = ''))
+                WHERE (order_items.order_id = orders.id) AND (COALESCE(products.withdrawal_exempt, '') = '') AND (COALESCE(products.selection_type, '') != 'donation'))
         ORDER BY orders.id DESC
         LIMIT " . (PG_WITHDRAWAL_OPEN_ASKED + 1));
 

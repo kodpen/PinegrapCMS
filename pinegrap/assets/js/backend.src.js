@@ -5630,7 +5630,7 @@ function pg_bell_row(row, draw) {
         + pg_bell_time(row, 'pg-list-row-time pg-bell-time')
         + '<span class="pg-unread-dot pg-bell-dot pg-bell-dot-head"></span>'
         + '</div>'
-        + ((text !== '') ? '<p class="pg-list-row-text pg-bell-excerpt">' + text + '</p>' : '')
+        + ((text !== '') ? '<p class="pg-list-row-text pg-bell-excerpt"' + (row.unwatched ? ' data-pg-secret=""' : '') + '>' + text + '</p>' : '')
         + ((fold_count > 1) ? pg_bell_fold_button(id, fold_count) : '')
         + (((button !== '') || (place !== ''))
             ? '<div class="pg-list-row-actions">' + button + ((place !== '') ? '<span class="pg-list-row-place pg-bell-place">' + place + '</span>' : '') + '</div>'
@@ -7058,7 +7058,7 @@ function init_product_attribute_options(properties) {
         var box = $('#product_attribute_sample').empty();
 
         if (title) {
-            box.append($('<strong>').text(title + ':'));
+            box.append($('<strong>').text(title.replace(/[\s:]+$/, '') + ':'));
         }
 
         $('.option', form).each(function () {

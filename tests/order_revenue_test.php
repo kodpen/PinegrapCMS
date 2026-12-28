@@ -61,6 +61,7 @@ function db_value($sql) { $rows = db_items($sql); return $rows ? reset($rows[0])
 function db($sql) { $GLOBALS['pdo']->exec(sqlite_sql($sql)); }
 function pg_schema_has($table, $column = '') { return $GLOBALS['ready'] || !in_array($column, array('return_paid', 'exchange_order_id'), true); }
 function escape($text) { return addslashes($text); }
+function pg_order_line_given_back_sql($line) { return ''; }
 function pg_site_time_sql($sql) { return $sql; }
 require $pg_dir . '/includes/fn/order_currency.php';
 require $pg_dir . '/includes/fn/order_return_paid.php';
@@ -168,7 +169,9 @@ function test_order_exchange_line_amounts_take_the_tax_out_of_the_price()
 {
 	$row = array('price' => 12000, 'sold' => 2, 'tax_total' => 4000, 'units' => 1, 'subtotal' => 24000, 'discount' => 2400, 'prices_include_tax' => 1, 'kept_amount' => 0);
 
-	pg_assert_same(array('line' => 10000, 'net' => 8800), pg_order_exchange_line_amounts($row));
+	// 120.00 with 20.00 of tax inside, 10 % off: the buyer paid 108.00, of it 90.00 for the goods.
+	pg_assert_same(array('line' => 10000, 'net' => 9000), pg_order_exchange_line_amounts($row));
+	pg_assert_same(array('line' => 12000, 'net' => 10800), pg_order_exchange_line_amounts(array('tax_total' => 4800, 'prices_include_tax' => 0) + $row), 'tax on top');
 	pg_assert_same(array('line' => 0, 'net' => 0), pg_order_exchange_line_amounts(array('kept_amount' => 99999) + $row), 'never below nothing');
 	pg_assert_same(array('line' => 0, 'net' => 0), pg_order_exchange_line_amounts(array('price' => 0, 'tax_total' => 0) + $row), 'a free line');
 }

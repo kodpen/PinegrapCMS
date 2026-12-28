@@ -5,7 +5,7 @@ description: What a run of the Site keeper is given and may read (site_keeper_co
 
 ## What does a run start with?
 - Its duty's text, today's date, the record whose event woke it, where the run before stood if it was cut (a record's number, never its title), what changed since the duty last looked, and what the site holds it to. Nothing else: no memory entry, no other duty, no earlier run's words (`read_module` kind `decisions` is refused too).
-- Places for the note of a single wake, the duty's notebook page and the common page: `ws_keeper_wake_given()`. The two pages come from the notebook (`site-keeper-notebook.md`), with a sentence on how full the duty's page is; the note is empty until single wakes come. Each is cut at the page size, is data, and "proves nothing".
+- Places for the note of a single wake, the duty's notebook page and the common page: `ws_keeper_wake_given()`. The two pages come from the notebook (`site-keeper-notebook.md`), with a sentence on how full the duty's page is, the note from the wake (`site-keeper-single-wakes.md`). Each is cut at the page size, is data, and "proves nothing".
 
 ## How is "changed since the last run" counted?
 - `ws_keeper_news()`: for each kind the duty reads (orders, form records, comments, products, pages, contacts; `ws_keeper_news_kinds()`) a count and the newest 20 numbers. A new kind is a row there.

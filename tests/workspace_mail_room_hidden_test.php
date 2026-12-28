@@ -142,6 +142,8 @@ function workspace_mail_room_hidden_test_readers()
 		// talk's lines, as a key does; a room's lines by
 		// ws_runs_ai_channel_reached().
 		'includes/workspace/runs_ai.php::ws_runs_ai_inbox'                 => array('own'),
+		// The channel the Site keeper reports to, by its id.
+		'includes/workspace/assist_making.php::ws_assist_made_closed'     => array('id'),
 		// A person's talk with one assistant, by the kind; deleting the
 		// second of two made at once, by its id.
 		'includes/workspace/assistant_talk.php::ws_talk_ids'               => array('talk'),
@@ -158,7 +160,8 @@ function workspace_mail_room_hidden_test_readers()
 		'includes/workspace/search_ai.php::ws_search_ai_talks_sql'         => array('talk'),
 		'includes/workspace/assistant_conversation_delete.php::ws_conversation_delete_talk' => array('talk', 'key:folder_id', 'talk'),
 		'includes/workspace/assistant_conversation_delete.php::ws_conversation_delete_files_free' => array('talk'),
-		'includes/workspace/assistant_talk_continue.php::ws_conversation_continue_in' => array('talk', 'talk'),
+		'includes/workspace/assistant_conversations.php::ws_conversation_later' => array('talk'),
+		'includes/workspace/assistant_talk_continue.php::ws_conversation_continue_in' => array('talk'),
 		// The files in a talk folder of the person's own, by the kind; the
 		// line New conversation wrote, by the talk's rows already read.
 		'includes/workspace/assistant_conversations_view.php::ws_conversation_files_seen' => array('talk'),

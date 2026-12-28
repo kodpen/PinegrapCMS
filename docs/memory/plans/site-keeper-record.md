@@ -24,7 +24,7 @@ description: Steps SK1 and SK1b of plans/site-keeper.md: the table ws_site_keepe
 
 ## Which channel does the keeper report in?
 - Architect (2026-12-27), met by SK2: the box "Complete with an assistant" must report to a channel, where its work card and proposals stand. One channel for the whole keeper, chosen by the administrator at the set-up beside "Report to", kept in the record's report text; no column. None chosen: no duty is made, and the reason is said. A changed channel is asked again by SK4.
-- A private one is suggested. The administrator who chooses it must be able to read it; a channel a guest may read cannot be chosen; a team's public channel may, with one line that every member will see the cards.
+- A private one is suggested. The administrator who chooses it must be able to read it; a channel a guest may read cannot be chosen; a team's public channel may, with one line that every member will see that it ran; its words are the administrators' (`workflow/decisions-made-product-421.md`).
 - Asked at each run: a channel that is gone, archived or opened to guests takes no card; the duties pause, the report goes by mail, the administrators get the alert at once.
 - The keeper is no member: it reads there its own cards and the presses on them, and no other private channel. What a member writes there is no duty and no instruction; "Tell the keeper" comes with SK17.
 - A card carries the record's kind and number and a link that asks the reader's own right, no customer's name or address for a member who may not open the record. A press on a proposal goes by the record's own right.

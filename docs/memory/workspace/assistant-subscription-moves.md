@@ -13,7 +13,7 @@ description: The change kind subscription: an assistant proposes a skip, its tak
 - A card may wait past a charge. The next delivery is then another one, so the press is refused with the new day instead of leaving out a delivery nobody asked about.
 
 ## Who applies it?
-- A person with the shop's right (`ecommerce`), every time: classed asks in `ws_talk_leave_kinds()`, `ask_always`, every field tier 3, no undo. The card and its dialog say what the press does, in the Subscriptions screen's own sentences.
+- A person with the shop's right (`ecommerce`), every time: classed asks in `ws_talk_leave_kinds()`, `ask_always`, every field tier 3, no undo. The card and its dialog say what the press does, in the Subscriptions screen's own sentences (`ws_subscription_warning()`, called from `ws_change_card_warning()`, so the assistant is told them too as it proposes).
 - `customers:read` and `customers:write` for the application (`ws_ai_store_scopes()`).
 
 ## What does the press run?

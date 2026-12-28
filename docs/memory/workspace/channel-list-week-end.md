@@ -7,7 +7,7 @@ module: list_period
 ## On which day does a channel's week end?
 - By the language, as on My Tasks: Saturday in English, Sunday in Turkish and German (`pg_list_period_week_first_day()`, `core/language-first-day.md`). Before, always on Sunday, so a task due on Sunday stood under "Later" on My Tasks and in "Due this week" on the channel.
 - `ws_channel_board_date_bucket()` is `ws_task_due_group()` (tasks.php), so a task has one group on both. `ws_channel_board_week_end()` gives the same end as a date to the SQL twins, the List's read and the dropped card.
-- "Today" stays the site's day on a channel, the reader's on My Tasks.
+- "Today" is the reader's day on both (`workspace-channel-board-today.md`).
 
 ## Which due date does a card dropped on a date column get?
 - Today: today. This week: tomorrow. Later: the first day of the next week (Sunday in English, Monday in Turkish). No due date: none.

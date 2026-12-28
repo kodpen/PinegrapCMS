@@ -171,7 +171,7 @@ function ws_keeper_upkeep($now)
     $keeper = ws_site_keeper();
     $living = !empty($keeper['living']);
     $old = array_map('intval', (array) db_values("SELECT id FROM ws_channel_memory WHERE user_id = '" . PG_SITE_KEEPER_ID . "' AND expires_at = 0"
-        . ($living ? " AND created_at < '" . (int) $keeper['created_at'] . "'" : '')));
+        . ($living ? " AND created_at < '" . ws_keeper_lines_from($keeper) . "'" : '')));
     ws_keeper_lines_remove($old, 'keeper', $now);
     $was = pg_config_text(WS_KEEPER_UPKEEP_ROW);
 

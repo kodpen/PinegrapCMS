@@ -2357,7 +2357,7 @@ function pg_page_cache_beacon_read($payload)
  * Puts the beacon into a page, just before its last </body>: one inline
  * script that posts the payload, its signature and document.referrer to
  * page_view.php with navigator.sendBeacon, or fetch with keepalive where
- * that is missing. A page the browser prerenders posts once it is shown
+ * that is missing and on a page with a kept form. A page the browser prerenders posts once it is shown
  * (document.prerendering, prerenderingchange). Nothing without a signature
  * or a </body>.
  *
@@ -2387,8 +2387,15 @@ function pg_page_cache_beacon_inject($html, $payload, $signature, $url)
         return $html;
     }
 
+    // On a first visit this call starts the session, and so does the call for
+    // the values of a kept form: that one waits for this one's answer, which
+    // sendBeacon() does not tell (assets/js/pg_form_values.js).
+    $answered = (strpos($html, 'name="pg_kept"') === false) ? '' : 'if(window.fetch&&window.Request&&"keepalive" in Request.prototype){'
+        . 'window.pgPageView=fetch(u,{method:"POST",body:d,keepalive:true,credentials:"same-origin"})["catch"](function(){});return;}';
+
     $script = '<script>(function(){function g(){try{var u=' . $url_js . ',d=new FormData();'
         . 'd.append("p",' . $payload_js . ');d.append("s",' . $signature_js . ');d.append("r",document.referrer||"");'
+        . $answered
         . 'if(navigator.sendBeacon&&navigator.sendBeacon(u,d)){return;}'
         . 'if(window.fetch){fetch(u,{method:"POST",body:d,keepalive:true,credentials:"same-origin"});}'
         . '}catch(e){}}'
@@ -2428,8 +2435,8 @@ function pg_page_cache_referer($raw)
  * user or an API client. Left out: the beacon, api.php (decided per action,
  * pg_page_cache_panel_dirties()), the chat and the update check, which poll,
  * the favourites, whose hearts a page's script fills in for each visitor,
- * a back-in-stock request, which no page shows, a like of a comment, whose
- * count a stored page shows again after the TTL, and the workspace, whose
+ * a back-in-stock request, which no page shows, a like of a comment or
+ * a record, whose count a stored page shows again after the TTL, and the workspace, whose
  * page and product changes are announced (pg_page_cache_announce_dirties()).
  * An API client's POST /batch only reads (pg_page_cache_api_path_reads()),
  * and its rehearsal writes nothing (pg_page_cache_api_rehearsal()).
@@ -2461,7 +2468,7 @@ function pg_page_cache_request_dirties($method, $script, $signed_in, $api_client
         return false;
     }
 
-    if (in_array($script, array('page_view.php', 'api.php', 'chat.php', 'software_update_check.php', 'wishlist.php', 'stock_notify.php', 'address_suggest.php', 'sms_code.php', 'consent_answer.php', 'track_shipment.php', 'withdraw.php', 'proof.php', 'course_action.php', 'privacy_request.php', 'comment_like.php'), true)
+    if (in_array($script, array('page_view.php', 'api.php', 'chat.php', 'software_update_check.php', 'wishlist.php', 'stock_notify.php', 'address_suggest.php', 'sms_code.php', 'consent_answer.php', 'track_shipment.php', 'withdraw.php', 'proof.php', 'course_action.php', 'privacy_request.php', 'comment_like.php', 'record_like.php'), true)
         || (strpos($script, 'workspace') === 0)) {
         return false;
     }

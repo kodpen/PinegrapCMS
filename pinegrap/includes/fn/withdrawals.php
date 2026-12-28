@@ -148,17 +148,34 @@ function pg_withdrawal_exempt_conditions()
 
 /**
  * Why a line of an order carries no right of withdrawal: the mark its product
- * has at this moment, for orders already placed too. A line whose product is
- * gone has the right, as no mark can be read. Whatever says that a buyer has
- * the right or not asks here. Pure.
+ * has at this moment, for orders already placed too, or that it is no
+ * purchase. A donation and a payment on an account are one kind of product,
+ * the one whose amount the buyer types. A line whose product is gone has the
+ * right, as nothing can be read. Whatever says that a buyer has the right or
+ * not asks here. Pure.
  *
  * @param array $line the line joined with its product (LEFT JOIN):
- *                    withdrawal_exempt
- * @return string a code of pg_withdrawal_exempt_reasons(), '' for the right
+ *                    withdrawal_exempt, selection_type
+ * @return string a code pg_withdrawal_line_reason() words, '' for the right
  */
 function pg_withdrawal_line_exempt($line)
 {
-    return trim((string) ($line['withdrawal_exempt'] ?? ''));
+    $mark = trim((string) ($line['withdrawal_exempt'] ?? ''));
+
+    return (($mark === '') && (($line['selection_type'] ?? '') === 'donation')) ? 'no_purchase' : $mark;
+}
+
+/**
+ * The words of pg_withdrawal_line_exempt(). "no_purchase" is none of
+ * pg_withdrawal_exempt_reasons(): those are exceptions inside a purchase,
+ * which a product is marked with. Pure but for lang().
+ *
+ * @param string $code
+ * @return string plain text
+ */
+function pg_withdrawal_line_reason($code)
+{
+    return ($code === 'no_purchase') ? lang('A donation or a payment on an account, not a purchase') : (pg_withdrawal_exempt_reasons()[$code] ?? (string) $code);
 }
 
 /**
@@ -175,7 +192,7 @@ function pg_withdrawal_sent_goods_have_right($order_id)
     }
 
     $lines = (array) db_items(
-        "SELECT order_items.id, products.withdrawal_exempt
+        "SELECT order_items.id, products.withdrawal_exempt, products.selection_type
         FROM order_items
         LEFT JOIN products ON products.id = order_items.product_id
         WHERE (order_items.order_id = '" . (int) $order_id . "') AND (order_items.ship_to_id > 0)" . pg_order_item_active_sql('order_items'));
@@ -357,10 +374,12 @@ function pg_withdrawal_line_period($from, $order_end, $delivery, $today)
  * theirs and by the return requests that hold goods. A return opened from a
  * statement is about the same pieces, so of the two the larger counts. So it
  * is with the pieces the order screen refunded by lines, which may have
- * answered a statement; only a return that paid money names others. Pure.
+ * answered a statement; only a return that paid money names others. A
+ * statement its returns answered holds what they hold: one that is closed
+ * with nothing sent gives its pieces back. Pure.
  *
  * @param array $statements rows: withdrawal_id, status, order_item_id,
- *                          quantity
+ *                          quantity, staff_note ('' where returns answered it)
  * @param array $returns    rows: withdrawal_id (0 for a return of its own),
  *                          order_item_id, quantity, and what
  *                          pg_return_holds_goods() reads
@@ -372,9 +391,12 @@ function pg_withdrawal_taken(array $statements, array $returns, array $refunds =
 {
     $stated = array();
     $sent_back = array();
+    $has_return = array_flip(array_map('intval', array_column($returns, 'withdrawal_id')));
 
     foreach ($statements as $row) {
-        if (pg_withdrawal_status_holds($row['status'])) {
+        $by_returns = ((string) $row['status'] === 'handled') && ((string) ($row['staff_note'] ?? '') === '') && isset($has_return[(int) $row['withdrawal_id']]);
+
+        if (pg_withdrawal_status_holds($row['status']) && !$by_returns) {
             $stated[(int) $row['order_item_id']][(int) $row['withdrawal_id']] = (int) $row['quantity'];
         }
     }
@@ -461,7 +483,7 @@ function pg_withdrawal_state_of_lines(array $lines)
  *               until (the last day, '' while it is not known), estimated
  *               (bool), lines: order line id => id, ship_to_id, product_id,
  *               name, code (the SKU), quantity, taken, left, exempt (a code
- *               of pg_withdrawal_exempt_reasons() or ''), until, estimated,
+ *               of pg_withdrawal_line_exempt() or ''), until, estimated,
  *               open (its period runs), can (the pieces that can be named)
  */
 function pg_withdrawal_order_state($order_id, $today = '')
@@ -566,7 +588,8 @@ function pg_withdrawal_taken_of_order($order_id, $with_refunds = true, $except =
                 order_withdrawal_items.withdrawal_id,
                 order_withdrawal_items.order_item_id,
                 order_withdrawal_items.quantity,
-                order_withdrawals.status
+                order_withdrawals.status,
+                order_withdrawals.staff_note
             FROM order_withdrawals
             INNER JOIN order_withdrawal_items ON order_withdrawal_items.withdrawal_id = order_withdrawals.id
             WHERE (order_withdrawals.order_id = '" . (int) $order_id . "')" . (((int) $except > 0) ? " AND (order_withdrawals.id != '" . (int) $except . "')" : "")),
@@ -790,7 +813,7 @@ function pg_withdrawal_check_lines($statement, array $lines)
         $line = $lines[$id];
 
         if ($line['exempt'] !== '') {
-            return $refuse('line_exempt', array($line['name'], pg_withdrawal_exempt_reasons()[$line['exempt']] ?? $line['exempt']));
+            return $refuse('line_exempt', array($line['name'], pg_withdrawal_line_reason($line['exempt'])));
         }
 
         if (!$line['open']) {
@@ -1197,6 +1220,22 @@ function pg_withdrawal_settle($id, $status, $user_id, $note, $now)
     return (bool) db_q(
         "UPDATE order_withdrawals SET status = ?, handled_at = ?, handled_by = ?, staff_note = ?, updated_at = ? WHERE (id = ?) AND (status = 'received')",
         array((string) $status, (int) $now, max(0, (int) $user_id), (string) $note, (int) $now, (int) $id))
+        && ((int) mysqli_affected_rows(db::$con) === 1);
+}
+
+/**
+ * Takes an answer back, while it is still the one that was read.
+ *
+ * @param int    $id
+ * @param string $note the note of that answer
+ * @param int    $now
+ * @return bool false when the statement was changed in the meantime
+ */
+function pg_withdrawal_wait_again($id, $note, $now)
+{
+    return (bool) db_q(
+        "UPDATE order_withdrawals SET status = 'received', handled_at = 0, handled_by = 0, staff_note = '', updated_at = ? WHERE (id = ?) AND (status = 'handled') AND (staff_note = ?)",
+        array((int) $now, (int) $id, (string) $note))
         && ((int) mysqli_affected_rows(db::$con) === 1);
 }
 

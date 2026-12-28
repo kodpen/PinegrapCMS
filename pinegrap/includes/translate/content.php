@@ -2541,7 +2541,8 @@ function pg_tr_seed_keys(array $rows, $wording)
  * description metas, then the worded attributes of the whole page in one
  * pass, so an element marked translate="no" keeps its subtree's attributes
  * even when a script or a code block stands inside it. The structured data
- * of a product variant (window.pgCivVariants) is translated in its script;
+ * of a product variant (window.pgCivVariants, and the choices of the classic
+ * product page, software.init_product_attributes()) is translated in its script;
  * other scripts, styles, code and text areas are left alone.
  *
  * What it swaps is counted as data (pg_tr_render_scope()): a database text
@@ -2587,7 +2588,7 @@ function pg_tr_render_db_pass($content)
         // A protected block keeps its content; its own tag's worded
         // attributes (a text area's placeholder) are drawn with the rest.
         if (($i % 3) === 1) {
-            $out .= (stripos($part, 'pgCivVariants') !== false) ? pg_tr_render_json_strings($part) : $part;
+            $out .= preg_match('~pgCivVariants|software\.init_product_attributes\(~i', $part) ? pg_tr_render_json_strings($part) : $part;
             continue;
         }
 

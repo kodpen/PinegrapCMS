@@ -319,6 +319,29 @@ function test_workspace_file_readers_a_file_a_user_may_only_view()
 	}
 }
 
+// What is drawn for an answer uses only files that answer may tell of.
+function test_workspace_file_readers_drawn_from()
+{
+	$run = _workspace_file_readers_run(pg_test_function_source('ws_ai_made_from_open') . '
+		file_put_contents(PG_FUNCTIONS_DIR . "/includes/workspace/answer_readers.php", "<?php\n");
+		function ws_ai_asker($row, $asker) { return array("answers_in" => $row["place"] + array("told" => 0, "outsider" => false, "task" => 0, "request" => 0)) + $asker; }
+		foreach (array("own talk" => array("alone" => true, "channel" => 22), "open" => array("alone" => false, "channel" => 10), "in" => array("alone" => false, "channel" => 12)) as $where => $place) {
+			$out[$where] = array_values(array_filter(array("channel_open", "channel_in", "talk_2", "private", "channel_out"), function ($name) use ($place, $people, $files) {
+				return ws_ai_made_from_open($people[2], array("place" => $place), $files[$name]);
+			}));
+		}');
+
+	if ($run !== null) {
+		pg_assert_same(array('channel_open', 'channel_in', 'talk_2', 'private'), $run['own talk'], 'the own talk');
+		pg_assert_same(array('channel_open', 'private'), $run['open'], 'a channel of the team');
+		pg_assert_same(array('channel_open', 'channel_in', 'private'), $run['in'], 'a private channel');
+	}
+
+	foreach (array('ws_talk_picture_draw', 'ws_talk_video_make') as $function) {
+		pg_assert_contains('ws_ai_made_from_open($asker, $row, ', pg_test_function_source($function), $function . '()');
+	}
+}
+
 // Fifty tags cost what one does, for whoever asks and wherever.
 function test_workspace_file_readers_ask_once_for_a_page_of_tags()
 {

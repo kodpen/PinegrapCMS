@@ -64,6 +64,12 @@ function test_withdrawal_opens_its_return()
 	pg_assert_same(array('withdrawal_missing', 'lines'), $run['without a statement'], 'a return of this source takes nothing without its statement');
 }
 
+function test_withdrawal_return_closed_frees_its_pieces()
+{
+	pg_assert_same(array(array(1, 1), array(1, 1), array(3, 3), array(1, 1)), _withdrawal_staff_run()['answered by its return'],
+		'held by the open return and by a closed one whose parcel left; free once it is closed with nothing sent; held where staff answered with a note');
+}
+
 function test_withdrawal_two_people_at_once()
 {
 	$run = _withdrawal_staff_run();
@@ -92,6 +98,22 @@ function test_withdrawal_cancellation_answers_it()
 	pg_assert_same(array('changed', 1, 'handled', 0), $run['cancelled'], 'no return of a cancelled order; answered once');
 	pg_assert_same(array(true, 'received', 0, 'received'), $run['a part elsewhere'], 'a part refunded or sent back of an order that stands');
 	pg_assert_contains('pg_withdrawals_order_cancelled($order_id, $user_id);', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php'), 'from every door of the cancellation');
+}
+
+function test_withdrawal_restore_lets_it_wait_again()
+{
+	$run = _withdrawal_staff_run()['restored'];
+
+	pg_assert_same(array(array(0, 'handled'), ''), array($run[1], $run[2]), 'answered before this cancellation: it stays');
+	pg_assert_same(array(1, 'received'), $run[3]);
+	pg_assert_same(array('0', '0', ''), array_map('strval', $run[4]));
+	pg_assert_same(array('audit: update order_withdrawal 1', 'log: Withdrawal 1 from order 1005 waits for an answer again: the order was restored.'), $run[5], 'no event: the buyer stated nothing new');
+	pg_assert_same(array($run[0], true, array(0, 'received')), $run[6], 'the money is due from the first statement');
+	pg_assert_same(array(0, 'handled'), $run[7], 'what a person answered stays');
+
+	foreach (array('includes/fn/ecommerce.php' => 'pg_withdrawals_order_restored($order_id, $cancelled_order[\'cancelled_at\'] ?? 0);', 'view_order.php' => 'pg_withdrawal_restored_text($order_id)', 'includes/workspace/changes.php' => 'pg_withdrawal_restored_text((int) $record[\'id\'])') as $file => $call) {
+		pg_assert_contains($call, (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file));
+	}
 }
 
 function test_withdrawal_refused()
@@ -124,6 +146,7 @@ function test_withdrawal_page_while_the_shop_is_off()
 	pg_assert_same(array(false, true, false, true, false, true), $run['off, kept no'], 'kept, and looked for again after the period, a new order and a delivery date changed');
 	pg_assert_same(array(100, 0), $run['a hundred with nothing left']);
 	pg_assert_same(true, $run['one more than asked'], 'never no while orders were not asked');
+	pg_assert_same(0, $run['donations alone'], 'not taken as open, however many');
 	pg_assert_same(array(false, true, false, false), $run['off, the last day'], 'kept for the hour, then open on the last day, and closed the day after');
 	pg_assert_same(array(false, false, array(false, false, '')), array($run['off, no right'], $run['off, a marketplace'], $run['off, switch off']));
 }

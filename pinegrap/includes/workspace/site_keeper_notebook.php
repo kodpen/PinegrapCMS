@@ -41,6 +41,9 @@ define('WS_KEEPER_PAGE_FULL', 80);
 /** The seconds a removed line can be put back in, as ws_memory_sweep() keeps it. */
 define('WS_KEEPER_REMOVED_KEPT', 30 * 86400);
 
+/** The row of config_text that says whose notebook a new keeper took over: keeper, from. */
+define('WS_KEEPER_KEPT_ROW', 'ws_site_keeper_kept');
+
 /**
  * What a line of the keeper's own may be. Pure.
  *
@@ -95,8 +98,25 @@ function ws_keeper_line_tags($line)
 }
 
 /**
+ * The second from which on lines are this keeper's: its set-up, or that of
+ * the removed keeper whose notebook a person kept for it
+ * (ws_keeper_notebook_keep()).
+ *
+ * @param array $keeper ws_site_keeper()
+ * @return int
+ */
+function ws_keeper_lines_from($keeper)
+{
+    $kept = json_decode((string) pg_config_text(WS_KEEPER_KEPT_ROW), true);
+    $mine = is_array($kept) && ((int) ($kept['keeper'] ?? 0) === (int) $keeper['id']) && ((int) ($kept['from'] ?? 0) > 0);
+
+    return $mine ? min((int) $kept['from'], (int) $keeper['created_at']) : (int) $keeper['created_at'];
+}
+
+/**
  * The lines of the keeper the site has, the oldest first. One written before
- * this keeper was set up is another keeper's and is left out.
+ * this keeper was set up is another keeper's and is left out, unless a person
+ * kept that notebook for it.
  *
  * @param array|null  $keeper  ws_site_keeper()
  * @param string|null $page    a duty's key, '' the common page, null for all
@@ -109,7 +129,7 @@ function ws_keeper_lines($keeper, $page = null, $removed = false)
         return array();
     }
 
-    return array_map('ws_keeper_line', (array) db_items("SELECT * FROM ws_channel_memory WHERE user_id = '" . PG_SITE_KEEPER_ID . "' AND created_at >= '" . (int) $keeper['created_at'] . "'
+    return array_map('ws_keeper_line', (array) db_items("SELECT * FROM ws_channel_memory WHERE user_id = '" . PG_SITE_KEEPER_ID . "' AND created_at >= '" . ws_keeper_lines_from($keeper) . "'
         AND expires_at " . ($removed ? '>' : '=') . " 0" . (($page !== null) ? " AND project = '" . e((string) $page) . "'" : '') . " ORDER BY id LIMIT 5000"));
 }
 

@@ -17,8 +17,7 @@ description: The Site keeper's screen (site_keeper.php): what opens it, what it 
 - The reports go first to the address of who sets it up; a plan that is there keeps its own addresses and channel.
 
 ## Which assistant may be the keeper?
-- `ws_site_keeper_assistant_refusal()` (`site_keeper.php`), asked by the screen, by "Continue" and by `ws_site_keeper_create()`: a model assistant whose test holds for the model it runs on, no outside agent.
-- Architect (2026-12-27): Pinegrap AI, which has no test on the site yet, is let in only as a stand-in while `WS_SITE_KEEPER_ALONE` is false: `WS_SITE_KEEPER_UNTESTED`, one line, held by a test. The step that brings its test empties it. Its card says "No test yet".
+- `ws_site_keeper_assistant_refusal()` (`site_keeper.php`), asked by the screen, by "Continue" and by `ws_site_keeper_create()`: a model assistant whose test holds for the model it runs on, Pinegrap AI once it passed the same test (`keeper-test-pinegrap-ai.md`), an application agent under its own rules (`ws_site_keeper_agent_refusal()`).
 - An assistant that is not tested shows "Run the test", which opens its test's card in the list; `ws-model-test-done` of the card's script draws the list again once one more can be chosen. One that lacks a key leads to its settings.
 
 ## How fast is it? (sandbox, 2026-12-27)
@@ -28,6 +27,10 @@ description: The Site keeper's screen (site_keeper.php): what opens it, what it 
 - `field-sizing: content` on a textarea in a grid: one long word made the page 1,528 px wide on a phone. The track is `minmax(0, 1fr)` and the field `width: 100%`.
 
 The step "Permission": `keeper-permission-step.md`.
+
+## What if a watch duty may not read something?
+- "Watch the site" and "Watch security" read with Pinegrap AI's application, the site's model assistants too. It is made without `system:read` and `site_log:read` (`api_assistant_scopes_left_out()`), so once the duty is picked a line names what it cannot read, the permission by its label and "Application Access" (`ws_keeper_setup_lacking()`). The set-up gives no permission by itself.
+- `ws_keeper_ready_watches()` holds which kinds of `ws_watch_kinds()` each duty looks at: a kind added to a duty's text is added there.
 
 Tests: `tests/site_keeper_screen_test.php`, `tests/site_keeper_record_test.php`.
 

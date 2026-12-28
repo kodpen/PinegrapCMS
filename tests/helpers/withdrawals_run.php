@@ -112,7 +112,7 @@ foreach (array(
 	"CREATE TABLE order_returns (id INTEGER PRIMARY KEY, order_id INT, status TEXT, shipped_at INT DEFAULT 0, received_at INT DEFAULT 0, refunded_at INT DEFAULT 0, refund_amount INT DEFAULT 0, withdrawal_id INT DEFAULT 0)",
 	"CREATE TABLE order_refunds (id INTEGER PRIMARY KEY, order_id INT, refund_type TEXT, notes TEXT)",
 	"CREATE TABLE order_return_items (return_id INT, order_item_id INT, quantity INT)",
-	"CREATE TABLE order_withdrawals (id INTEGER PRIMARY KEY, order_id INT, user_id INT, name TEXT, email TEXT, whole INT, note TEXT, source TEXT, language TEXT, status TEXT, submitted_at INT, updated_at INT)",
+	"CREATE TABLE order_withdrawals (id INTEGER PRIMARY KEY, order_id INT, user_id INT, name TEXT, email TEXT, whole INT, note TEXT, source TEXT, language TEXT, status TEXT, staff_note TEXT, submitted_at INT, updated_at INT)",
 	"CREATE TABLE order_withdrawal_items (id INTEGER PRIMARY KEY, withdrawal_id INT, order_item_id INT, quantity INT)",
 	"INSERT INTO products (id, short_description, withdrawal_exempt, shippable, selection_type) VALUES (1, 'Mug', '', 1, 'quantity'), (2, 'Ring', 'made_to_order', 1, 'quantity'), (3, 'Song', '', 0, 'quantity')",
 	"INSERT INTO orders VALUES (10, 'complete', 'online', " . $day . "), (11, 'incomplete', 'online', " . $day . "), (12, 'cancelled', 'online', " . $day . "), (13, 'complete', 'local', " . $day . "), (14, 'exported', 'marketplace', " . $day . "), (15, 'exported', 'online', " . $day . ")",
@@ -224,6 +224,9 @@ db::$con->exec("UPDATE products SET withdrawal_exempt = '' WHERE id = 2");
 $result['mark taken off'] = $lines();
 db::$con->exec("UPDATE products SET withdrawal_exempt = 'dated' WHERE id = 2");
 $result['mark set'] = $lines();
+// A donation or a payment on an account is no purchase, marked or not.
+db::$con->exec("UPDATE products SET withdrawal_exempt = '', selection_type = 'donation' WHERE id = 2");
+$result['donation'] = $lines();
 db::$con->exec("DELETE FROM products WHERE id = 2");
 $result['product gone'] = $lines();
 $result['ordered'] = array(pg_withdrawal_product_ordered(1), pg_withdrawal_product_ordered(3), pg_withdrawal_product_ordered(4), pg_withdrawal_product_ordered(0));

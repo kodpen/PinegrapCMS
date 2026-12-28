@@ -292,11 +292,11 @@ function ws_ai_chain_told($row, $state, $type, $action, $fields, $id = 0)
     $tag = (($tag !== '') && ((int) $id > 0)) ? ', <#' . $tag . ':' . (int) $id . '>,' : '';
 
     if ((string) $type === 'task') {
-        return 'When the request also asks to change the record this task is about, they are one chain and not two cards: call propose_change with action chain, every change in the order asked for, this task among them as type task, action create, with the record\'s tag in its description or refs. Its card takes the place of this one. ';
+        return 'When the request also asks to change the record this task is about, they are one chain and not two cards: call propose_change with action chain, every change in the order asked for, this task among them as type task, action create, with the record\'s tag in its refs. Its card takes the place of this one. ';
     }
 
     return 'Before you answer: does the request ask for more, on this record or on what hangs on it? Then it is one chain and not cards of their own: call propose_change now with action chain, every change in the order asked for, this one among them. Its card takes the place of this one. '
-        . 'A task about the record is a step of it: type task, action create, the record\'s tag' . $tag . ' in its description or refs. Only a task about something else goes with propose_task; a task only written in the answer cannot be opened. ';
+        . 'A task about the record is a step of it: type task, action create, the record\'s tag' . $tag . ' in its refs. Only a task about something else goes with propose_task; a task only written in the answer cannot be opened. ';
 }
 
 /**
@@ -672,6 +672,8 @@ function ws_ai_propose_chain($row, &$state, $args)
     $cards = ws_change_cards_fields_told($checked['rows'], true, ws_change_told_to_others($row));
     // It holds the answer of the same turn back (ws_ai_holds_answer()).
     $apart = ws_ai_apart_told($row, $state);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_card_warning.php');
+    $asker = ws_ai_viewer((int) $row['requested_by']);
 
     return array(
         'ok' => true,
@@ -679,7 +681,7 @@ function ws_ai_propose_chain($row, &$state, $args)
         'card' => $cards,
         'words' => ws_change_card_told_note($cards),
         'note' => 'Proposed, not done: the ' . count($steps) . ' steps are shown under your answer, and the person who asked applies them one after another.' . $went . $named['told'] . (($apart !== '') ? '' : ws_ai_chain_beside_told($alone) . ' Then call answer, saying that you propose them.'),
-    ) + (($apart !== '') ? array('mend' => $apart) : array()) + ws_off_sale_told($checked['rows'], ws_ai_viewer((int) $row['requested_by']));
+    ) + (($apart !== '') ? array('mend' => $apart) : array()) + ws_off_sale_told($checked['rows'], $asker) + ws_change_card_warns_answer($row, $checked['rows'], $asker);
 }
 
 /**

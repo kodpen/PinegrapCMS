@@ -14,6 +14,9 @@ description: One list of ready setups and flow templates for the Site API, its M
 - Every row also has `kind` (setup, template), `area` (a key of `ws_flow_quick_areas()`), `asks` (what is left to give, a line each) and `url` (a setup's address on the Flows screen). `graph` is null in the short form, and for a setup whose start or condition value is still to be chosen.
 - `asks` of a setup are the sentences of the graph's own check, those the quick setup's Summary shows; of a template, the labels of its setup panel. An amount asked names its currency, and Pinegrap AI reads `amount` beside it (`workspace-flows-amount-currency.md`).
 
+## What if a setup and a template share a key?
+- The second is never reached: `ws_flow_ready_ai()` answers the first entry of the key. The template's key was `win_back` like the setup's and is `win_back_steps`. Held by `test_flow_ready_hunt_no_template_has_a_setups_key` (#22474).
+
 ## Who is offered what?
 - A person: what the screen offers them. A role-3 member gets setups of their own boxes and no template; who builds no flows gets nothing.
 - An application, in the one list: only what works with records its scopes read (`ws_flow_ready_records()`: the start's record, what boxes read or count). The older whole list of templates is not narrowed, so no client loses a row.

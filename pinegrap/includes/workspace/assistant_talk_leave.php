@@ -344,8 +344,10 @@ function ws_talk_leave_stands($leave, $owner_id, $asker_id)
 
 /**
  * A line taken into a run ends the leave "For this job" of its job: it was
- * given for the work as it was asked then. The card asks again under the
- * newest answer. A leave taken back and a "No" stay as they are.
+ * given for the work as it was asked then. So does one no step read, before
+ * a change of its answer is applied (ws_talk_leave_apply()). The card asks
+ * again under the newest answer. A leave taken back and a "No" stay as they
+ * are.
  *
  * @param array $row ws_ai_requests
  * @return bool no such leave stands now
@@ -513,7 +515,8 @@ function ws_talk_job_waiting($channel_id, $ids)
  * of a person's approval: a change the person could not make themselves is
  * refused there and stays a proposal. With $first_id, the job's leave is
  * read again before each change: taken back meanwhile, the one being
- * applied finishes and the next waits. A change refused here keeps the
+ * applied finishes and the next waits. A line written since the leave was
+ * given that no step read ends it the same way. A change refused here keeps the
  * refusal's sentence in its request's work file (refused), which its card
  * says (ws_talk_cards_refused()).
  *
@@ -529,6 +532,7 @@ function ws_talk_leave_apply($viewer, $rows, $one = false, $first_id = 0)
         return 0;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_added.php');
     $types = ws_change_types();
     $applied = 0;
 
@@ -537,8 +541,18 @@ function ws_talk_leave_apply($viewer, $rows, $one = false, $first_id = 0)
             continue;
         }
 
-        if (((int) $first_id > 0) && !ws_talk_leave_stands(ws_talk_leave_clean(ws_talk_work_file((int) $first_id)['leave'] ?? null), (int) $viewer['id'], (int) $viewer['id'])) {
-            break;
+        if ((int) $first_id > 0) {
+            $leave = ws_talk_leave_clean(ws_talk_work_file((int) $first_id)['leave'] ?? null);
+
+            if (!ws_talk_leave_stands($leave, (int) $viewer['id'], (int) $viewer['id'])) {
+                break;
+            }
+
+            // A line no step read may take the change back: its card asks.
+            if (ws_talk_added_unread((int) $row['request_id'], $leave['at'])) {
+                ws_talk_leave_ended_by_line(array('id' => (int) $first_id) + $row);
+                break;
+            }
         }
 
         $done = ws_change_apply($viewer, (int) $row['id'], 'assist');
