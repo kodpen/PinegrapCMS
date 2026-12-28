@@ -7591,6 +7591,7 @@
     "The money may have been sent all the same. {var:1} through {var:2} is not sent again, and no other refund of this order is, until it is known: open the order, where the refund waits to be asked about or settled.": "Para yine de gönderilmiş olabilir. Sonuç belli olana kadar {var:1} tutarı {var:2} üzerinden yeniden gönderilmez, bu sipariş için başka iade de yapılmaz: siparişi açın, iade orada sorgulanmayı veya sonuçlandırılmayı bekliyor.",
     "The money of this booking has already been given back. Propose its cancellation on its own.": "Bu randevunun parası zaten geri verildi. İptalini tek başına önerin.",
     "The money of this order was given as store credit.": "Bu siparişin parası mağaza kredisi olarak verildi.",
+    "The money of this order was paid back already. Mark the refund as processed instead.": "Bu siparişin parası zaten geri ödendi. Bunun yerine iadeyi yapıldı olarak işaretleyin.",
     "The money of this order went back already, so the return cannot pay for another one.": "Bu siparişin parası zaten geri ödendi, bu yüzden iade başka bir siparişi karşılayamaz.",
     "The money was not taken": "Para alınmadı",
     "The money went out: record it only": "Para gitti: yalnızca kaydet",

@@ -184,3 +184,14 @@ function test_product_form_order_pages_ask_the_answers()
 
 	pg_assert_same(0, pg_product_form_order_pieces(0, 'One Form per Quantity', 3), 'no line');
 }
+
+function test_product_form_pieces_csv_marks_a_piece_given_back()
+{
+	require_once(__DIR__ . '/../pinegrap/includes/fn/order_made_state.php');
+
+	$rows = array(pfp_test_row(1, 7, 'allergy', 'Nuts'), pfp_test_row(2, 7, 'allergy', 'Gluten'));
+
+	pg_assert_same('"","allergy","given_back"' . "\n" . '"","Nuts",""' . "\n" . '"","Gluten","yes"' . "\n",
+		pg_product_form_pieces_csv($rows, '"",', array('quantity' => 2, 'units' => array(2))));
+	pg_assert_same('"","allergy"' . "\n" . '"","Nuts"' . "\n" . '"","Gluten"' . "\n", pg_product_form_pieces_csv($rows, '"",'), 'an order with nothing back keeps its columns');
+}
