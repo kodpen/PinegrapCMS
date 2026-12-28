@@ -5319,6 +5319,12 @@ function ws_ai_channel_context($viewer, $channel, $limit = 40, $per = 800, $budg
     $per = max(100, (int) $per);
     $budget = max(0, (int) $budget);
     $rows = ws_messages_page($channel['id'], 0, $limit);
+    // Messages of this conversation before the ones read, for the line that
+    // says so: without it the newest are taken for all there are.
+    $older = $rows && (bool) db_value("SELECT id FROM ws_messages
+        WHERE channel_id = '" . (int) $channel['id'] . "' AND id < '" . (int) min(array_column($rows, 'id')) . "'
+            AND id > '" . (int) ws_channel_floor($channel['id']) . "' AND deleted_at = 0
+        LIMIT 1");
     $decided_limit = ($budget > 0) ? 5 : 10;
     $decided = (array) db_items("SELECT * FROM ws_messages
         WHERE channel_id = '" . (int) $channel['id'] . "' AND kind IN ('decision', 'note') AND deleted_at = 0
@@ -5459,13 +5465,13 @@ function ws_ai_channel_context($viewer, $channel, $limit = 40, $per = 800, $budg
     if ($rest !== null) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_answer_shapes.php');
 
-        return ws_ai_answer_channel($out, $lines, $open, $rest);
+        return ws_ai_answer_channel($out, $lines, $open, $rest, WS_AI_ANSWER_ROOM, $older);
     }
 
     $out[] = 'Latest messages (oldest first):';
 
-    if ($left_out > 0) {
-        $out[] = '(' . $left_out . ' earlier messages are left out; ' . $more . '.)';
+    if (($left_out > 0) || $older) {
+        $out[] = '(' . ($older ? 'Earlier messages' : $left_out . ' earlier messages') . ' are left out; ' . $more . '.)';
     }
 
     return implode("\n", array_merge($out, $lines, $open));
