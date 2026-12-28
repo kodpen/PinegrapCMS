@@ -1919,7 +1919,10 @@ function erp_bank_open_invoice_finder($lines)
  * Turkish İ, I, ı and i are one letter (pg_list_search_fold()), and ş, ç, ğ,
  * ö and ü become their ASCII letter, because banks write names in capitals
  * and often without Turkish letters ("MUSTERI"); the circumflex of â, î and
- * û is dropped the same way. Runs of space are one space.
+ * û is dropped the same way. A full stop after a letter is read away, as
+ * banks write "LTD STI" and "AS" for "Ltd. Şti." and "A.Ş.": between single
+ * letters nothing stands for it, elsewhere a space. Runs of space are one
+ * space.
  * Never used for a line's stored key (erp_bank_line_key()).
  *
  * @param string $text
@@ -1931,7 +1934,10 @@ function erp_bank_name_fold($text)
 
     // The circumflex of â, î and û goes too: banks never write it, so a
     // name such as "Kâğıt" was never found in "KAGIT".
-    return strtr($text, array('ş' => 's', 'ç' => 'c', 'ğ' => 'g', 'ö' => 'o', 'ü' => 'u', 'â' => 'a', 'î' => 'i', 'û' => 'u'));
+    $text = strtr($text, array('ş' => 's', 'ç' => 'c', 'ğ' => 'g', 'ö' => 'o', 'ü' => 'u', 'â' => 'a', 'î' => 'i', 'û' => 'u'));
+    $text = preg_replace(array('/(?<!\p{L})(\p{L})\.(?=\p{L}(?!\p{L}))/u', '/(?<=\p{L})\./u', '/ {2,}/'), array('$1', ' ', ' '), $text);
+
+    return trim((string) $text);
 }
 
 /**
