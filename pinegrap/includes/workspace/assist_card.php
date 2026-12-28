@@ -1623,7 +1623,8 @@ function ws_assist_undo_run($viewer, $job_id)
         }
     }
 
-    if (($done === 0) && empty($reasons) && ($drafts === 0)) {
+    // A draft that stays is told beside what was undone; alone it is nothing done.
+    if (($done === 0) && empty($reasons)) {
         return array('ok' => false, 'error' => lang('Nothing of this run can be undone any more.'), 'done' => 0, 'failed' => 0, 'text' => '');
     }
 

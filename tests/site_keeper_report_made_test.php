@@ -168,6 +168,6 @@ function test_site_keeper_report_made_says_what_could_not_be_checked()
 {
 	$lines = function ($why) { return implode("\n", site_keeper_report_made_test_call('ws_keeper_made_parts', array(site_keeper_report_made_test_item(array('unseen' => $why))))[0]['lines']); };
 
-	pg_assert_contains(ws_keeper_look_why_said('door'), $lines('door'));
-	pg_assert_same(false, strpos($lines(''), ws_keeper_look_why_said('door')));
+	pg_assert_contains(ws_keeper_look_why_said('shut'), $lines('shut'));
+	pg_assert_same(false, strpos($lines(''), ws_keeper_look_why_said('shut')));
 }
