@@ -83,3 +83,52 @@ function test_workspace_reader_time_zone_counts_late_tasks_by_the_readers_day()
 	pg_assert_contains('ws_task_due_label($task, $tasks_day)', $dashboard, 'the task handed over');
 	pg_assert_contains('ws_events_between($today, $today)', $dashboard, 'the calendar keeps the site\'s day');
 }
+
+// "/task Call Ayşe today" stored the site's day: for a person already on the
+// next one the new task stood under Overdue, for one behind it under
+// Tomorrow.
+function test_workspace_reader_time_zone_typed_day_is_the_readers()
+{
+	foreach (workspace_reader_time_zone_pairs() as $pair) {
+		$answer = workspace_reader_time_zone_run($pair[0], $pair[1], <<<'PHP'
+require_once($pg_dir . '/includes/workspace/commands.php');
+require_once($pg_dir . '/includes/workspace/task_work.php');
+require_once($pg_dir . '/includes/workspace/meetings.php');
+$days = ws_command_suggestions('en');
+$own = new DateTime('now', new DateTimeZone(USER_TIMEZONE));
+$item = ws_checklist_item_task_fields('Call the printer tomorrow', 7, array());
+$answer = array(
+	'own' => $own->format('Y-m-d'),
+	'after' => $own->modify('+1 day')->format('Y-m-d'),
+	'site' => date('Y-m-d'),
+	'item' => $item['due_date'],
+	'tasks' => $days['task_dates'][0],
+	'plans' => $days['dates'][0],
+	'own_label' => ws_day_label(ws_task_reader_today()),
+	'site_label' => ws_day_label(date('Y-m-d')),
+);
+PHP
+		);
+
+		if ($answer === null) {
+			return;
+		}
+
+		pg_assert_false(isset($answer['error']), (string) ($answer['error'] ?? ''));
+		pg_assert_true($answer['own'] !== $answer['site'], 'the pair is on two days');
+		pg_assert_same($answer['after'], $answer['item'], 'an item\'s "tomorrow" follows the day of ' . $pair[1]);
+		pg_assert_same(array('value' => 'today', 'meta' => $answer['own_label'], 'top' => true), $answer['tasks'], 'the day offered after /task');
+		pg_assert_same(array('value' => 'today', 'meta' => $answer['site_label'], 'top' => true), $answer['plans'], 'a plan\'s day stays the site\'s');
+	}
+}
+
+// Each place that reads a task's day out of words, and the script that shows
+// the day a word means.
+function test_workspace_reader_time_zone_every_typed_task_day()
+{
+	pg_assert_contains('ws_command_parse_task($text, ws_task_reader_today())', pg_test_function_source('ws_command_task'), '/task');
+	pg_assert_contains('ws_command_parse_task($rest, ws_task_reader_today())', pg_test_function_source('ws_command_task_suggest'), 'the line under it');
+	pg_assert_contains("ws_task_date_value(\$task['due_date']), ws_task_reader_today())", pg_test_function_source('ws_command_run_postpone'), '/postpone');
+	pg_assert_contains('ws_command_parse_task($text, ws_task_reader_today())', pg_test_function_source('ws_meeting_action_task'), 'a meeting\'s action item');
+	pg_assert_contains("(argument.entry.key === 'task') || (argument.entry.key === 'postpone')", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js'), 'the days offered');
+}

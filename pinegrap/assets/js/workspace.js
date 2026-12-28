@@ -31062,6 +31062,9 @@
             var argument = self.argument;
             var source = self.argumentSource(argument);
             var values = BOOT.command_values || {};
+            // A task's day counts from the reader's own today, the others from
+            // the site's (ws_command_suggestions()).
+            var dates = ((argument.entry.key === 'task') || (argument.entry.key === 'postpone')) ? (values.task_dates || values.dates) : values.dates;
             var typed = foldText(query);
             var first = query.charAt(0);
 
@@ -31102,7 +31105,7 @@
                         }
                     } else if (arg.suggest === 'dates') {
                         if ((first !== '~') && (first !== '!')) {
-                            rows = rows.concat(fixed(values.dates, 'bi-calendar-event'));
+                            rows = rows.concat(fixed(dates, 'bi-calendar-event'));
                         }
                     } else if (arg.suggest === 'estimates') {
                         if (!query) {
@@ -31126,7 +31129,7 @@
             }
 
             if (source === 'dates') {
-                show(fixed(values.dates, 'bi-calendar-event'));
+                show(fixed(dates, 'bi-calendar-event'));
                 return;
             }
 
