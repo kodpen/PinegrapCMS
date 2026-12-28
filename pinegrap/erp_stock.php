@@ -92,11 +92,14 @@ foreach ($moves as $move) {
     $name = (trim((string) $move['product_name']) !== '') ? (string) $move['product_name'] : (string) $move['product_sku'];
     $document = (trim((string) $move['full_number']) !== '') ? (string) $move['full_number'] : ('#' . (int) $move['invoice_id']);
     $cost_texts = erp_stock_move_cost_texts($move, $costless);
+    // A make's move names no invoice.
+    $output_document = ((int) $move['invoice_id'] > 0)
+        ? '<a class="pg-link-body-emphasis" href="edit_erp_invoice.php?id=' . (int) $move['invoice_id'] . '">' . h($document) . '</a>' : '—';
 
     $output_moves .= '
         <tr>
             <td class="align-middle text-nowrap" data-sort="' . h(str_replace('-', '', (string) $move['doc_date'])) . sprintf('%07d', (int) $move['id'] % 10000000) . '">' . h(prepare_form_data_for_output((string) $move['doc_date'], 'date')) . '</td>
-            <td class="align-middle text-nowrap"><a class="pg-link-body-emphasis" href="edit_erp_invoice.php?id=' . (int) $move['invoice_id'] . '">' . h($document) . '</a></td>
+            <td class="align-middle text-nowrap">' . $output_document . '</td>
             <td class="align-middle">' . h($kinds[(string) $move['kind']] ?? (string) $move['kind']) . '</td>
             <td class="align-middle"><a class="pg-link-body-emphasis" href="erp_stock.php?product_id=' . (int) $move['product_id'] . '#erp_stock_moves">' . h($name) . '</a></td>
             <td class="align-middle" data-sort="' . sprintf('%.4F', (((string) $move['direction'] === 'in') ? 1 : -1) * (float) $move['quantity']) . '">' . h(erp_stock_effect_text($move)) . '</td>

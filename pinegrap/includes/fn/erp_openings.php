@@ -551,9 +551,23 @@ function erp_openings_screen($user)
 }
 
 /**
+ * Whether a product has goods from a make that was not undone: its average
+ * holds their cost, though a make sets no last_move_id.
+ *
+ * @param string $product_id  SQL: the column or the number of the product
+ * @return string  SQL condition
+ */
+function erp_openings_made_sql($product_id)
+{
+    return "EXISTS (SELECT 1 FROM erp_stock_moves made
+        WHERE made.product_id = " . $product_id . " AND made.kind = 'make_in'
+          AND NOT EXISTS (SELECT 1 FROM erp_stock_moves undoing WHERE undoing.reverses_id = made.id))";
+}
+
+/**
  * The FROM and WHERE of the products whose stock has no purchase behind it:
- * they track stock, wait in no Recycle Bin and no purchase invoice has set
- * their last cost. A bundle's cost is its parts', so it is not asked for one:
+ * they track stock, wait in no Recycle Bin, no purchase invoice has set
+ * their last cost and no make brought them in. A bundle's cost is its parts', so it is not asked for one:
  * its row stays only while a cost typed before can be taken away.
  *
  * @param string $search  Part of the name or of a code (pg_product_search_sql())
@@ -563,7 +577,7 @@ function erp_openings_costs_sql($search = '')
 {
     return "FROM products p
         LEFT JOIN erp_product_costs c ON c.product_id = p.id
-        WHERE p.inventory = '1' AND COALESCE(c.last_move_id, 0) = 0" . pg_catalog_bin_live_sql('p')
+        WHERE p.inventory = '1' AND COALESCE(c.last_move_id, 0) = 0 AND NOT " . erp_openings_made_sql('p.id') . pg_catalog_bin_live_sql('p')
         . (pg_bundles_ready() ? ' AND (p.bundle = 0 OR COALESCE(' . pg_stock_cost_sql('avg_cost', 'c') . ', 0) > 0)' : '')
         . (((string) $search !== '') ? ' AND ' . pg_product_search_sql($search, 'p') : '');
 }
@@ -633,8 +647,9 @@ function erp_openings_costs_read($posted, array $products)
 
 /**
  * Write the opening costs. A row whose last_move_id is not 0 has been costed
- * by a purchase since the form was opened and is left as it is; the first
- * purchase after an opening cost is averaged with it (erp_stock_record()).
+ * by a purchase since the form was opened and is left as it is, as one a make
+ * has costed is; the first purchase after an opening cost is averaged with it
+ * (erp_stock_record()).
  *
  * @param array $costs  product id => exact price
  * @return bool
@@ -648,6 +663,14 @@ function erp_openings_costs_save(array $costs)
     $fine = pg_stock_cost_fine();
 
     foreach ($costs as $product_id => $cost) {
+        // A cost row is locked by the make that writes it, so the row is
+        // locked before the makes are asked for.
+        db_item("SELECT product_id FROM erp_product_costs WHERE product_id = '" . (int) $product_id . "' FOR UPDATE");
+
+        if ((int) db_value("SELECT " . erp_openings_made_sql("'" . (int) $product_id . "'")) === 1) {
+            continue;
+        }
+
         $pair = erp_price_pair($cost);
         $saved = ((string) $cost !== '0')
             ? erp_query("INSERT INTO erp_product_costs (product_id, avg_cost, " . ($fine ? 'avg_cost_fine, ' : '') . "updated_at)
