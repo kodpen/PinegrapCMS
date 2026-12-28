@@ -48,6 +48,7 @@ if (!defined('PG_ERP_ENTRY')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
 
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_line_event.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/books_start.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/on_behalf.php');
 
@@ -177,7 +178,8 @@ function erp_order_charged_items($order, $items, $clearcommerce = null)
  *
  * @param array     $order           Order row
  * @param array     $items           order_items rows (saved_for_later already excluded), with
- *                                   product_selection_type (products.selection_type)
+ *                                   product_selection_type (products.selection_type); a document's
+ *                                   from erp_order_items_with_events()
  * @param bool|null $charges_taxed   The shipping and the surcharges hold tax; null asks the
  *                                   store (erp_shipping_taxed())
  * @param bool      $settle_charges  Lower a charge that leaves a rate out of reach
@@ -207,7 +209,7 @@ function erp_order_lines($order, $items, $charges_taxed = null, $settle_charges 
 
         $lines[] = array(
             'product_id' => (int) $item['product_id'],
-            'description' => (string) ($item['short_description'] ?: $item['product_name']),
+            'description' => erp_order_line_description($item),
             'quantity' => $quantity,
             'unit_code' => 'C62',
             'unit_price' => $unit_price,
@@ -1505,6 +1507,7 @@ function erp_invoice_from_order_locked($order_id, $options = array())
             : erp_notice_key('no_contact'));
     }
 
+    $items = erp_order_items_with_events($order, $items);
     $built = erp_order_lines($order, $items, null, true);
 
     // A product paid on the customer's behalf makes its line one, unless the
