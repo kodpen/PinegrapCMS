@@ -480,8 +480,14 @@
     // the menu) says nothing of the element. One added with
     // addEventListener() is not to be seen; what it changes is.
     function handled(el) {
-        var jq = root.jQuery || root.software_$;
+        // The site's own copy of jQuery and the software's, each with its own
+        // handlers.
+        return [root.jQuery, root.software_$].some(function (jq) {
+            return handledBy(jq, el);
+        });
+    }
 
+    function handledBy(jq, el) {
         for (var node = el; node; node = node.parentNode) {
             var outer = (node === doc) || (node === doc.body) || (node === doc.documentElement) || wraps(node);
             var kept = (jq && jq._data) ? jq._data(node, 'events') : null;

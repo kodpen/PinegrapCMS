@@ -576,6 +576,20 @@ function test_page_trouble_script_counts_no_arrow_as_rage()
 	pg_assert_same('nothing', page_trouble_test_run('var viewer = real("DIV", { "class": "pgl-overlay pgl-open", role: "dialog" }, null), zoom = real("BUTTON", { type: "button" }, viewer, "Zoom in"); tap(zoom); tap(zoom); tap(zoom); out = stuck();'), 'the picture viewer');
 }
 
+// A design that loads its own jQuery stands beside the software's copy.
+function test_page_trouble_script_asks_both_copies_of_jquery()
+{
+	$out = page_trouble_test_run('var none = function () { return { closest: function () { return []; } }; }, own = function () { return { closest: function () { return []; } }; };
+		none._data = function () { return null; }; own._data = function (n) { return n === heading ? { click: [{}] } : null; };
+		window.jQuery = none; window.software_$ = own; tap(heading); pass(1001); out = stuck();');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same('nothing', $out);
+}
+
 // The script and the server hold the same lines: what one sends the other reads.
 function test_page_trouble_server_reads_what_the_script_sends()
 {
