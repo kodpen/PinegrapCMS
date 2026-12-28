@@ -197,3 +197,47 @@ function ws_keeper_publication_undone($change, $now)
 
     return true;
 }
+
+/**
+ * Is a change the publication of a post by a run of the keeper's alone, which a
+ * person may take back? Completing any other record has no Undo, as it writes
+ * to people. Pure.
+ *
+ * @param array $change ws_ai_changes row
+ * @return bool
+ */
+function ws_keeper_publication_own($change)
+{
+    $fields = json_decode((string) ($change['fields'] ?? ''), true);
+
+    return ((string) ($change['record_type'] ?? '') === 'form') && ((string) ($change['action'] ?? '') === 'update') && ((string) ($change['applied_by_kind'] ?? '') === 'assist')
+        && pg_user_id_is_keeper($change['requested_by'] ?? 0) && ((int) ($change['assist_job_id'] ?? 0) > 0)
+        && is_array($fields) && (array_column($fields, 'name') === array('complete')) && ws_keeper_change_publishes($change);
+}
+
+/**
+ * Tells of a publication by mail once it was looked at as a visitor: of a run
+ * that knew words from outside always, whatever its duty's report says, as
+ * nobody read them before; of any other where its duty tells at once.
+ *
+ * @param array  $job    ws_assist_jobs row
+ * @param array  $change ws_ai_changes row
+ * @param string $state  live | back (taken back, it was broken) | left (broken, and it stays)
+ * @param int    $now
+ * @return array ws_keeper_tell_now(); why "summary" where the duty's summary tells it
+ */
+function ws_keeper_publication_told($job, $change, $state, $now)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_tell.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
+
+    if (!ws_outside_words_read($job) && !ws_keeper_tells(ws_keeper_job_duty($job))) {
+        return array('sent' => false, 'why' => 'summary');
+    }
+
+    $type = ((string) $change['record_type'] === 'page_publish') ? 'page' : 'post';
+
+    return ws_keeper_tell_duty(preg_replace('/^d_/', '', (string) $job['node_id']), array(
+        'saw' => array(array('code' => 'article_' . $state, 'type' => $type, 'id' => (int) $change['record_id']))), $now);
+}

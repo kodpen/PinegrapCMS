@@ -421,6 +421,9 @@ function ws_keeper_report_codes()
             'model_stopped'   => lang('The version of its assistant must not work unattended for now, so no duty starts'),
             'duty_paused'     => lang('A duty failed three times in a row and is paused; the other duties go on'),
             'duty_failed'     => lang('The duty could not finish'),
+            'article_live'    => lang('Published by itself. Undo on its card takes it back and pauses the duty'),
+            'article_back'    => lang('Published by itself and taken back, as it was broken for a visitor. The duty is paused'),
+            'article_left'    => lang('Published by itself; something on it is broken for a visitor'),
         ),
         'did' => array(
             'changed'   => lang('Changed'),
@@ -448,7 +451,7 @@ function ws_keeper_report_codes()
  */
 function ws_keeper_report_own()
 {
-    return array('share_spent', 'allowance_unread', 'allowance_spent', 'licence_ended', 'assistant_unfit', 'model_stopped', 'duty_paused', 'duty_failed');
+    return array('share_spent', 'allowance_unread', 'allowance_spent', 'licence_ended', 'assistant_unfit', 'model_stopped', 'duty_paused', 'duty_failed', 'article_live', 'article_back', 'article_left');
 }
 
 /**
@@ -502,7 +505,7 @@ function ws_keeper_report_sentences($lines, $codes, $numbers)
 {
     $kinds = array(
         'order' => lang('Order'), 'product' => lang('Product'), 'page' => lang('Page'), 'comment' => lang('Comment'), 'form' => lang('Form submission'),
-        'task' => lang('Task'), 'contact' => lang('Contact'), 'file' => lang('File'), 'booking' => lang('Booking'),
+        'post' => lang('Post'), 'task' => lang('Task'), 'contact' => lang('Contact'), 'file' => lang('File'), 'booking' => lang('Booking'),
     );
     $alerts = pg_ops_alert_codes();
     $groups = array();
@@ -638,7 +641,12 @@ function ws_keeper_tell_now($keeper, $matter, $trial_until, $now, $only = '')
     $duty = ws_keeper_report_duties($keeper)[(string) ($matter['duty'] ?? '')] ?? '';
     $trial = ((int) $trial_until > (int) $now);
 
-    $done = ws_keeper_report_send($keeper, function () use ($lines, $numbers, $duty, $trial, $more) {
+    $published = !array_filter($lines['saw'], function ($line) {
+        return strpos($line['code'], 'article_') !== 0;
+    }) && !$more;
+
+    $done = ws_keeper_report_send($keeper, function () use ($lines, $numbers, $duty, $trial, $more, $published) {
+        $title = $published ? lang('The Site keeper published by itself') : lang('The Site keeper saw something unusual');
         $codes = ws_keeper_report_codes();
         $saw = $more ? array(lang('More is in the panel')) : ws_keeper_report_sentences($lines['saw'], $codes['saw'], $numbers);
         $parts = array(array('title' => lang('What it saw'), 'lines' => $saw));
@@ -661,7 +669,7 @@ function ws_keeper_tell_now($keeper, $matter, $trial_until, $now, $only = '')
 
         return array(
             lang(array('string' => '{var:1}: {var:2}', 'vars' => array(ws_keeper_report_site(), ($more && ($duty !== '')) ? $duty : reset($saw)))),
-            ws_keeper_report_html(lang('The Site keeper saw something unusual'), $parts, $trial),
+            ws_keeper_report_html($title, $parts, $trial),
         );
     }, $only);
 
