@@ -6,7 +6,9 @@
  * whoever runs the erasure to settle first. An order takes its buyer from
  * the contact on it, and the erasure takes the contact off: an order not
  * invoiced by then leaves the list "Orders without an Invoice" and no
- * invoice can be issued for it any more.
+ * invoice can be issued for it any more. A deposit still held stays on the
+ * account, which then says "Deleted customer": it can be given back, but
+ * nothing says to whom.
  *
  * Loaded where it is needed (require_once), not by functions.php.
  *
@@ -23,19 +25,35 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 /**
  * Reads it. Before the erasure writes.
  *
- * @param array $scope order_ids, see pg_privacy_erase_scope()
+ * @param array $scope order_ids and account_ids, see pg_privacy_erase_scope()
  * @return array the scope with to_invoice (order id => its number as a
- *               person reads it); empty while the ERP module is off
+ *               person reads it) and held_deposits (text: how much is
+ *               held; receipts: the ids of the receipts it came with), one
+ *               for each account and currency; both empty while the ERP module is off
  */
 function pg_privacy_open_books_scope(array $scope)
 {
     $scope['to_invoice'] = array();
+    $scope['held_deposits'] = array();
 
     if (!defined('ERP_ENABLED') || !ERP_ENABLED) {
         return $scope;
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+
+    $rows = erp_held_deposit_rows($scope['account_ids']);
+
+    foreach (erp_held_deposit_sums($rows) as $account_id => $currencies) {
+        foreach ($currencies as $code => $sum) {
+            $scope['held_deposits'][] = array(
+                'text'     => implode('', erp_held_deposit_staff_texts(array($code => $sum['amount']))),
+                'receipts' => array_column(array_filter($rows, function ($row) use ($account_id, $code) {
+                    return ($row['account_id'] === $account_id) && ($row['currency'] === (string) $code);
+                }), 'cash_id'),
+            );
+        }
+    }
 
     if (!pg_schema_has('orders', 'erp_invoice_id') || !pg_schema_has('erp_accounts', 'contact_id')) {
         return $scope;
@@ -74,30 +92,54 @@ function pg_privacy_orders_to_invoice_sql($orders, array $facts)
 /**
  * What the erasure says of it before it runs, each record linked. Pure.
  *
- * @param array $scope to_invoice
+ * @param array $scope to_invoice, held_deposits
  * @return string '' for none
  */
 function pg_privacy_open_books_html(array $scope)
 {
+    $html = '';
     $orders = (array) ($scope['to_invoice'] ?? array());
 
-    if (!$orders) {
-        return '';
+    if ($orders) {
+        $links = array();
+
+        foreach (array_slice($orders, 0, 100, true) as $id => $number) {
+            $links[] = '<a href="view_order.php?id=' . (int) $id . '">' . h($number) . '</a>';
+        }
+
+        $html .= _pg_privacy_open_books_line(lang('Not invoiced yet: after the erasure no invoice can be issued for these orders, and they leave the list of orders without an invoice. Invoice them first.'), $links, count($orders));
     }
 
-    $links = array();
+    foreach ((array) ($scope['held_deposits'] ?? array()) as $held) {
+        $links = array();
 
-    foreach (array_slice($orders, 0, 100, true) as $id => $number) {
-        $links[] = '<a href="view_order.php?id=' . (int) $id . '">' . h($number) . '</a>';
+        foreach (array_slice($held['receipts'], 0, 100) as $id) {
+            $links[] = '<a href="erp_receipt.php?id=' . (int) $id . '">' . h(lang(array('string' => 'Receipt #{var:1}', 'vars' => (int) $id))) . '</a>';
+        }
+
+        $html .= _pg_privacy_open_books_line($held['text'] . ' ' . lang('After the erasure the account no longer says whose deposit it is. Give it back first.'), $links, count($held['receipts']));
     }
 
-    if (count($orders) > 100) {
-        $links[] = h(lang(array('string' => 'and {var:1} more', 'vars' => array(pg_format_number(count($orders) - 100, 0)))));
+    return $html;
+}
+
+/**
+ * One sentence with the records it is about. Pure.
+ *
+ * @param string $text
+ * @param array  $links HTML of the first of them
+ * @param int    $count of all of them
+ * @return string
+ */
+function _pg_privacy_open_books_line($text, array $links, $count)
+{
+    if ($count > count($links)) {
+        $links[] = h(lang(array('string' => 'and {var:1} more', 'vars' => array(pg_format_number($count - count($links), 0)))));
     }
 
     return '
                 <div class="card-body">
-                    <div>' . h(lang('Not invoiced yet: after the erasure no invoice can be issued for these orders, and they leave the list of orders without an invoice. Invoice them first.')) . '</div>
+                    <div>' . h($text) . '</div>
                     <div class="pg-text-meta d-flex flex-wrap gap-3">' . implode(' ', $links) . '</div>
                 </div>';
 }

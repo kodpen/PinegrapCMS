@@ -4,7 +4,7 @@
  *
  * Tests for what an erasure says beforehand of the books it leaves open
  * (includes/fn/privacy_open_books.php): the orders nobody can invoice once
- * the contact is gone from them.
+ * the contact is gone from them, and the deposits still held.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_bridge.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_open_books.php');
+require_once(__DIR__ . '/helpers/php_run.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 // The orders named are exactly the ones that are on the list "Orders without
@@ -81,6 +82,57 @@ function test_privacy_open_books_says_it_with_links()
 	pg_assert_contains('and 3 more', $many, 'the rest as a number');
 }
 
+// A deposit is said with its amount and the receipt it is given back from,
+// also when no order waits.
+function test_privacy_open_books_says_a_held_deposit()
+{
+	$html = pg_privacy_open_books_html(array('held_deposits' => array(
+		array('text' => 'Deposit held: 200 & 5.', 'receipts' => array(4, 9)),
+		array('text' => 'Deposit held: 30 EUR.', 'receipts' => array(11)),
+	)));
+	pg_assert_contains('Deposit held: 200 &amp; 5. After the erasure', $html, 'how much');
+	pg_assert_same(2, substr_count($html, 'Give it back first.'), 'each account and currency by itself');
+
+	foreach (array(4, 9, 11) as $id) {
+		pg_assert_contains('<a href="erp_receipt.php?id=' . $id . '">Receipt #' . $id . '</a>', $html, 'its receipt');
+	}
+}
+
+// The deposits are those of the person's accounts, the part still held.
+function test_privacy_open_books_reads_held_deposits()
+{
+	$run = pg_test_php_run(<<<'PHP'
+define('PG_FUNCTIONS_DIR', sys_get_temp_dir() . '/pg_open_books_' . getmypid());
+define('ERP_ENABLED', true);
+mkdir(PG_FUNCTIONS_DIR . '/includes/erp', 0700, true);
+file_put_contents(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php', '<?php');
+function pg_schema_has($table, $column) { return false; }
+function erp_held_deposit_rows($ids) {
+	$all = array(
+		array('account_id' => 3, 'cash_id' => 4, 'currency' => 'GBP', 'left' => 200),
+		array('account_id' => 3, 'cash_id' => 6, 'currency' => 'EUR', 'left' => 50),
+		array('account_id' => 3, 'cash_id' => 9, 'currency' => 'GBP', 'left' => 100),
+		array('account_id' => 5, 'cash_id' => 12, 'currency' => 'GBP', 'left' => 700));
+	return array_values(array_filter($all, function ($row) use ($ids) { return in_array($row['account_id'], $ids, true); }));
+}
+function erp_held_deposit_sums($rows) { $sums = array(); foreach ($rows as $row) { $sums[$row['account_id']][$row['currency']]['amount'] = ($sums[$row['account_id']][$row['currency']]['amount'] ?? 0) + $row['left']; } return $sums; }
+function erp_held_deposit_staff_texts($amounts) { return array(key($amounts) . ' ' . current($amounts)); }
+require $pg_dir . '/includes/fn/privacy_open_books.php';
+echo json_encode(pg_privacy_open_books_scope(array('order_ids' => array(), 'account_ids' => array(3)))['held_deposits']);
+unlink(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+rmdir(PG_FUNCTIONS_DIR . '/includes/erp');
+rmdir(PG_FUNCTIONS_DIR . '/includes');
+rmdir(PG_FUNCTIONS_DIR);
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array(array('text' => 'GBP 300', 'receipts' => array(4, 9)), array('text' => 'EUR 50', 'receipts' => array(6))), $run, 'the deposits of account 3 alone');
+}
+
 // The erasure reads it before it writes, and both screens draw it before it
 // runs and not after.
 function test_privacy_open_books_is_read_and_drawn()
@@ -91,4 +143,5 @@ function test_privacy_open_books_is_read_and_drawn()
 	pg_assert_true($read < strpos($state, "\$result['tables'] = pg_privacy_erase_run(\$scope, false)"), 'before it writes');
 	pg_assert_contains("\$done ? '' : pg_privacy_vat_unshown_html(\$scope) . pg_privacy_open_books_html(\$scope)", pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/privacy_names_left.php'), 'drawn before the erasure alone');
 	pg_assert_contains("!empty(\$dry['scope']['to_invoice'])", pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/privacy_requests.php'), 'the Answer tab draws the card for it alone');
+	pg_assert_contains("!empty(\$dry['scope']['held_deposits'])", pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/privacy_requests.php'), 'and for a deposit alone');
 }
