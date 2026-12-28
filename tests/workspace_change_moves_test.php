@@ -60,7 +60,7 @@ function test_workspace_change_moves_are_fields()
 
 	foreach (ws_change_moves() as $type => $names) {
 		foreach ($names as $name) {
-			pg_assert_true(preg_match("/'" . $name . "' +=> array\\(.*, ''\\),/", pg_test_function_source($sources[$type])) === 1, $type . ' ' . $name);
+			pg_assert_true(preg_match("/'" . $name . "' +=> array\\(.*, ''(, 'whole')?\\),/", pg_test_function_source($sources[$type])) === 1, $type . ' ' . $name);
 		}
 	}
 }
