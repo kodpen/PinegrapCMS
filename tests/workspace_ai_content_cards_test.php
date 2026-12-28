@@ -49,7 +49,11 @@ function _workspace_ai_content_cards_run($script)
 			return $out;
 		};
 		';
+	// Before PHP 8 escapeshellarg() drops letters the C locale does not know.
+	$locale = setlocale(LC_CTYPE, 0);
+	setlocale(LC_CTYPE, 'C.UTF-8');
 	$output = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/change_form_reply_run.php') . ' ' . escapeshellarg($before . $script) . ' 2>&1');
+	setlocale(LC_CTYPE, $locale);
 	$got = json_decode($output, true);
 	pg_assert_true(is_array($got), 'ran: ' . substr($output, 0, 900));
 
@@ -107,7 +111,7 @@ function test_workspace_ai_content_cards_a_name_the_reader_may_not_see_stays_a_n
 function test_workspace_ai_content_cards_the_link_a_menu_item_loses_is_shown_and_comes_back()
 {
 	$out = _workspace_ai_content_cards_run('
-		$item = function ($id) { return array_values(t_item("SELECT link_page_id, link_url FROM menu_items WHERE id = " . (int) $id)); };
+		$item = function ($id) { $row = t_item("SELECT link_page_id, link_url FROM menu_items WHERE id = " . (int) $id); return array((int) $row["link_page_id"], $row["link_url"]); };
 		$out = array();
 		foreach (array("page" => array(20, array("url" => "/company")), "url" => array(23, array("page_id" => 8)), "short" => array(22, array("url" => "www.example.com"))) as $case => $change) {
 			$id = $propose("menu_item", "update", $change[0], $change[1]);
