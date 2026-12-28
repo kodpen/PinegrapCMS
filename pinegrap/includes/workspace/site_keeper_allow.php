@@ -129,6 +129,33 @@ function ws_keeper_allow_changes_html($duty)
 }
 
 /**
+ * What stands under the switches of a duty that writes: how many it publishes
+ * by itself in a day and, on a site where an application or an assistant can
+ * write posts, why some of them wait for a person.
+ *
+ * @param array $duty ws_keeper_duty()
+ * @return string HTML
+ */
+function ws_keeper_allow_publishing_html($duty)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_publish.php');
+    $id = 'ws-keeper-day-' . $duty['key'];
+    $html = '';
+
+    if (ws_keeper_duty_publishes($duty)) {
+        $html .= '<div class="ws-keeper-share"><label class="pg-field-label" for="' . h($id) . '">' . h(lang('How many I publish by myself in a day')) . '</label>'
+            . '<div class="ws-keeper-share-row"><input type="number" class="pg-input" id="' . h($id) . '" min="1" max="' . WS_KEEPER_PUBLISH_DAY_MAX . '" step="1" inputmode="numeric" value="' . (int) $duty['publish_day'] . '" aria-describedby="' . h($id) . '-line" data-ws-keeper-day></div>'
+            . '<p class="pg-text-meta mb-0" id="' . h($id) . '-line">' . h(lang('An article over this number waits as a draft until the next day.')) . '</p></div>';
+    }
+
+    if (in_array($duty['areas']['records'] ?? 'off', array('propose', 'apply'), true) && ((int) db_value('SELECT COUNT(*) FROM api_apps') > 0)) {
+        $html .= '<p class="pg-text-meta mb-0">' . h(lang('Applications and assistants can write posts on this site. After I read a post that one of them may have written, what I publish waits for you, unless I have the right to publish after reading the web.')) . '</p>';
+    }
+
+    return $html;
+}
+
+/**
  * What a duty is, as facts under their names: what it does, when it wakes,
  * what it reads and proposes, how it tells. Reads the catalogues.
  *
@@ -188,6 +215,7 @@ function ws_keeper_allow_duty_html($viewer, $duty, $assistant)
         . '<div data-ws-keeper-may-body>'
         . ws_keeper_allow_facts_html($viewer, $duty, ($changes === '') ? array() : null)
         . (($changes !== '') ? '<div class="pg-group-label ws-keeper-may-label">' . h(lang('What I do by myself')) . '</div><div class="pg-set-fold">' . $changes . '</div>' : '')
+        . ws_keeper_allow_publishing_html($duty)
         . (($notes) ? pg_sub_fold(lang('What was left out, and why'), (string) count($notes), '<ul class="mb-0 ps-5">' . implode('', array_map(function ($note) {
             return '<li>' . h($note) . '</li>';
         }, $notes)) . '</ul>') : '')

@@ -191,3 +191,22 @@ function test_site_keeper_publish_the_second_check_reads_the_article()
 	pg_assert_contains('judge the article', $text);
 	pg_assert_true(ws_keeper_second_text(array('text' => 'Write.'), '', array(), array(5 => array('type' => 'form', 'article' => ws_keeper_second_cut(array(array('name' => 'b', 'data' => str_repeat("<p>\"é\"</p>\n", 9000))), WS_KEEPER_SECOND_CHARS - 4000)))) !== '', 'a long one is still handed over');
 }
+
+function test_site_keeper_publish_the_figure_a_person_writes()
+{
+	$plan = ws_keeper_plan(array('v' => WS_KEEPER_PLAN_VERSION, 'duties' => array(array('key' => 'a', 'can' => true), array('key' => 'b', 'can' => true, 'publish_day' => 4))));
+	$days = function ($off) use ($plan) {
+		return array_column(ws_keeper_plan_figures($plan, $off)['duties'], 'publish_day');
+	};
+	pg_assert_same(array(3, 4), $days(array('duties' => array('a' => array('publish_day' => '3')))));
+	pg_assert_same(array(1, WS_KEEPER_PUBLISH_DAY_MAX), $days(array('duties' => array('a' => true, 'b' => array('publish_day' => 900)))));
+
+	foreach (array(null, array(), 'x', array('duties' => 'x'), array('duties' => array('b' => array('publish_day' => -2))), array('duties' => array('b' => array('publish_day' => array(5)))), array('duties' => array('b' => array('publish_day' => 'many')))) as $off) {
+		pg_assert_same(array(1, 4), $days($off), json_encode($off));
+	}
+
+	$duty = array('key' => 'a', 'can' => true, 'areas' => array('records' => 'apply'), 'tier3' => array('form.update.complete'));
+	pg_assert_same(true, ws_keeper_duty_publishes(ws_keeper_duty($duty)));
+	pg_assert_same(false, ws_keeper_duty_publishes(ws_keeper_duty(array('areas' => array('records' => 'propose')) + $duty)));
+	pg_assert_same(false, ws_keeper_duty_publishes(ws_keeper_duty(array('tier3' => array()) + $duty)));
+}

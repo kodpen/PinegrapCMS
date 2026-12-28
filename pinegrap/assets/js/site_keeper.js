@@ -189,6 +189,12 @@
                 }
 
                 off[key] = { areas: {}, tier3: [] };
+
+                // The person's own figure, sent beside what is taken.
+                if (card.querySelector('[data-ws-keeper-day]')) {
+                    off[key].publish_day = Number(card.querySelector('[data-ws-keeper-day]').value) || 0;
+                }
+
                 card.querySelectorAll('[data-off]:not(:checked)').forEach(function (box) {
                     var kind = box.getAttribute('data-off');
 

@@ -24,6 +24,17 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
+ * May a duty put a post or a page on the site by itself? Pure.
+ *
+ * @param array $duty ws_keeper_duty()
+ * @return bool
+ */
+function ws_keeper_duty_publishes($duty)
+{
+    return !empty($duty['can']) && (!empty($duty['publish']) || ((($duty['areas']['records'] ?? '') === 'apply') && in_array('form.update.complete', (array) ($duty['tier3'] ?? array()), true)));
+}
+
+/**
  * Does a change put a post or a page on the site? Pure.
  *
  * @param string $type
