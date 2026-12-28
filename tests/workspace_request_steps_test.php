@@ -862,7 +862,7 @@ function ws_ai_card_view($handle, $kind, $title, $state, $text, $rows) { return 
 foreach ($called as $name) { if (!function_exists($name) && !preg_match('/^function ' . $name . '\(/m', $own)) { eval('function ' . $name . '() { return null; }'); } }
 eval($own);
 outside('INSERT INTO ws_note_shares (note_id, user_id) VALUES (20, 5)');
-outside("CREATE TABLE ws_ai_changes (id INT, request_id INT DEFAULT 0, channel_id INT DEFAULT 11, message_id INT DEFAULT 61, requested_by INT, record_type TEXT DEFAULT 'note', action TEXT DEFAULT 'update', record_id INT, fields TEXT, reason TEXT DEFAULT 'Reasonwords', chain_position INT DEFAULT 0, snapshot TEXT DEFAULT '', status TEXT DEFAULT 'failed', error TEXT DEFAULT 'Refusalwords', decided_by INT DEFAULT 0, decided_at INT DEFAULT 0, decision_message_id INT DEFAULT 0, created_at INT DEFAULT 0, task_id INT DEFAULT 0, assist_job_id INT DEFAULT 0)");
+outside("CREATE TABLE ws_ai_changes (id INT, undone_at INT DEFAULT 0, request_id INT DEFAULT 0, channel_id INT DEFAULT 11, message_id INT DEFAULT 61, requested_by INT, record_type TEXT DEFAULT 'note', action TEXT DEFAULT 'update', record_id INT, fields TEXT, reason TEXT DEFAULT 'Reasonwords', chain_position INT DEFAULT 0, snapshot TEXT DEFAULT '', status TEXT DEFAULT 'failed', error TEXT DEFAULT 'Refusalwords', decided_by INT DEFAULT 0, decided_at INT DEFAULT 0, decision_message_id INT DEFAULT 0, created_at INT DEFAULT 0, task_id INT DEFAULT 0, assist_job_id INT DEFAULT 0)");
 outside('INSERT INTO ws_ai_changes (id, requested_by, record_id, fields) VALUES (1, 5, 20, \'[{"name":"title","from":"Oldwords","to":"Newwords"}]\'), (2, 5, 0, \'[{"name":"title","from":null,"to":"Madewords"}]\')');
 $read = function () {
 	$out = array();

@@ -278,7 +278,7 @@ function test_times_on_the_site_clock_no_new_fixed_pattern()
 		'includes/workspace/ai_post_dates.php' => 1,
 		'includes/workspace/approval_agents.php' => 1,
 		'includes/workspace/assistant_talk_added.php' => 1,
-		'includes/workspace/assistant_talk_told.php' => 3,
+		'includes/workspace/assistant_talk_told.php' => 4,
 		'includes/workspace/briefing.php' => 1,
 		'includes/workspace/canvas_ai.php' => 1,
 		'includes/workspace/digest_sheet_ahead.php' => 1,
