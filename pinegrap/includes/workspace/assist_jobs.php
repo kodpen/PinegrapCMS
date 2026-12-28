@@ -2868,14 +2868,7 @@ function ws_assist_request_failed($row, $reason)
     $item = ((string) $job['mode'] === 'list') ? ws_assist_request_item($row) : null;
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/fail_words.php');
 
-    // A list keeps a record's reason on its item; the job's error is the
-    // last request's once every record failed.
-    if (!$item) {
-        db("UPDATE ws_assist_jobs SET error = '" . e(ws_fail_short($reason)) . "' WHERE id = '" . (int) $job['id'] . "'");
-    }
-
     ws_assist_request_tokens($row);
-    ws_assist_log((int) $job['id'], 'failed', array('error' => ws_fail_short($reason)), $item ? (int) $item['id'] : 0);
 
     // Refused for its tokens (a model assistant's month, Pinegrap AI's day):
     // the job is left unfinished rather than failed, a list's records left
@@ -2886,6 +2879,23 @@ function ws_assist_request_failed($row, $reason)
     $refusal = ($model && function_exists('ws_agent_token_refusal')) ? ws_agent_token_refusal($model) : '';
     $spent = ws_assist_tokens_spent($refusal, $ai && function_exists('pg_ai_quota') ? pg_ai_quota() : null)
         || ($ai && !pg_user_id_is_keeper($job['actor_id']) && ws_assist_site_ai_spent());
+
+    // A run the keeper's pause or its ceiling ended did not fail: the stop is
+    // its reason. The paused keeper is no asker any more, so the request says
+    // that somebody left the workspace.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allowance.php');
+    $cut = (!$item && !$spent) ? ws_keeper_job_stop($job, null, time()) : '';
+    $reason = ($cut !== '') ? ws_keeper_cut_said(ws_keeper_job_cut($job['id'])) : (string) $reason;
+
+    // A list keeps a record's reason on its item; the job's error is the
+    // last request's once every record failed.
+    if (!$item) {
+        db("UPDATE ws_assist_jobs SET error = '" . e(ws_fail_short($reason)) . "' WHERE id = '" . (int) $job['id'] . "'");
+    }
+
+    if ($cut === '') {
+        ws_assist_log((int) $job['id'], 'failed', array('error' => ws_fail_short($reason)), $item ? (int) $item['id'] : 0);
+    }
 
     // The kind of the failure, for whoever is not told the reason itself.
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_told.php');
@@ -2898,12 +2908,7 @@ function ws_assist_request_failed($row, $reason)
     });
 
     if (!$item) {
-        // A run the keeper's pause ended did not fail either.
-        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allowance.php');
-
-        if (!$spent) {
-            ws_keeper_job_stop($job, null, time());
-        } else {
+        if ($spent) {
             ws_assist_log((int) $job['id'], 'stopped', array('why' => 'tokens'));
         }
 
