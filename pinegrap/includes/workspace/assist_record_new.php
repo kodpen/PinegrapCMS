@@ -1113,7 +1113,7 @@ function ws_assist_rn_diff_html($data, $change, $labels, $where)
         . '<div class="ws-diff-head-side"><span class="pg-pill pg-tone-violet">' . h(lang('New')) . '</span></div></div>';
 
     if (!empty($data['hidden'])) {
-        $body = '<p class="pg-text-2 ws-diff-empty">' . h(lang('You may not read records of this kind, so the values are not shown.')) . '</p>';
+        $body = '<p class="pg-text-2 ws-diff-empty">' . h(lang('You may not read this record, so the values are not shown.')) . '</p>';
     } else {
         $list = '';
 

@@ -766,6 +766,20 @@ function ws_change_values_read($viewer, $row)
 }
 
 /**
+ * Whether a person holds the right a kind of record is read by; a kind that
+ * has none is read record by record. What the work card hides a change's
+ * values by, and what a flow's check names a decider by. Pure.
+ *
+ * @param array  $viewer
+ * @param string $right the kind's right (ws_change_types())
+ * @return bool
+ */
+function ws_change_right_held($viewer, $right)
+{
+    return ((string) $right === '') || !empty($viewer[$right]);
+}
+
+/**
  * Whether a reader sees a proposed change's values: they hold the kind's
  * right, or, for a kind that has none, may open the record the change is on
  * or reach the place it is made in; the person who asked too, once there is a
@@ -782,7 +796,7 @@ function ws_change_values_read($viewer, $row)
  */
 function ws_change_sees($viewer, $type, $right, $row)
 {
-    if (((string) $right !== '') && empty($viewer[$right])) {
+    if (!ws_change_right_held($viewer, $right)) {
         return false;
     }
 
@@ -869,7 +883,7 @@ function ws_change_sees($viewer, $type, $right, $row)
  */
 function ws_change_sees_many($viewer, $type, $right, $row)
 {
-    if (((string) $right !== '') && empty($viewer[$right])) {
+    if (!ws_change_right_held($viewer, $right)) {
         return false;
     }
 
