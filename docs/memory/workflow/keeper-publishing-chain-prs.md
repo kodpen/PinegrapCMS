@@ -1,6 +1,6 @@
 ---
 name: keeper-publishing-chain-prs
-description: Until KP4 of plans/site-keeper-publishes-alone.md has landed, a PR of that chain may start from the head of the ready PR it stands on: the conditions, what the merger checks, why
+description: Until KP4 of the plan site-keeper-publishes-alone has landed, a PR of that chain may start from the head of the ready PR it stands on: the conditions, what the merger checks, why
 ---
 
 ## What is allowed, and for which PRs?
