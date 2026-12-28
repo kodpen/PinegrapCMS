@@ -251,7 +251,10 @@ $out['vat_then_unknown'] = sent('update', array('tax_number' => 'FRBAD'), $tax);
 S::$checks = 0;
 $out['vat_not_asked_again'] = array(sent('update', array('city' => 'Lyon'), $tax), S::$checks);
 $out['vat_moved'] = sent('update', array('country' => 'DE'), $tax);
+$out['mark_moved'] = S::$mark;
 $out['exempt_said'] = sent('update', array('tax_exempt' => true), $tax);
+
+$out['mark_said'] = S::$mark;
 
 // What an exemption stands on is asked again before the tax is taken.
 S::$pdo->exec('CREATE TABLE ship_tos (id INT, order_id INT, country TEXT, state TEXT)');

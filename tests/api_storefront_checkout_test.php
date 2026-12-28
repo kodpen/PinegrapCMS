@@ -228,6 +228,17 @@ function test_storefront_checkout_asks_again_what_an_exemption_stands_on()
 	pg_assert_same(array(array('settle', 'open', 'taxed'), array()), $taken['rehearsed'], 'a rehearsal asks no service');
 }
 
+// The website keeps for the visit that the box was left empty. A call that
+// changes the address asks nobody, so its answer must not be taxed by it: the
+// next call would answer without tax.
+function test_storefront_checkout_address_turns_no_certificate_off()
+{
+	$run = _storefront_checkout_run();
+
+	pg_assert_same(null, $run['mark_moved'], 'the customer said nothing');
+	pg_assert_same(array('by' => 'hand'), $run['mark_said'], 'what was said stays');
+}
+
 function test_storefront_checkout_reverse_charge_stands_on_its_number()
 {
 	$run = _storefront_checkout_run();

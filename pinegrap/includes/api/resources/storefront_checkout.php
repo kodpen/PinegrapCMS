@@ -513,6 +513,16 @@ function api_storefront_checkout_tax_write($order_id, $params, $order, $values, 
 	$form->assign_field_value('tax_number', $number);
 	$form->assign_field_value('billing_country', $country);
 	$exempt = (int)pg_vat_checkout_apply($form, $asked, $order_id);
+
+	// An empty box is kept as the customer's answer for the visit. A call has
+	// no visit: kept for the rest of this one, it would tax a customer whose
+	// certificate exempts them in the next.
+	if ((pg_checkout_exempt_mark($order_id)['by'] ?? '') === 'no') {
+
+		pg_checkout_exempt_mark($order_id, array());
+
+	}
+
 	$told = array();
 
 	foreach (pg_vat_checkout_notices_take($form) as $notice) {
