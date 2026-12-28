@@ -1372,6 +1372,7 @@
     "A flow can hold at most {var:1} rules for leaving it.": "Bir akışta en çok {var:1} çıkış kuralı olabilir.",
     "A flow can hold at most {var:1} variables.": "Bir akış en fazla {var:1} değişken tutabilir.",
     "A flow cannot start itself.": "Bir akış kendini başlatamaz.",
+    "A flow cannot start on {var:1} on this site as it is set up.": "Site şu anki ayarlarıyla {var:1} olayında bir akış başlatamaz.",
     "A flow has one box that starts it.": "Bir akışı tek bir kutu başlatır.",
     "A flow holds at most {var:1} boxes; rows left out: {var:2}.": "Bir akış en çok {var:1} kutu tutar: {var:2} satır dışarıda bırakıldı.",
     "A flow is a path through the pages, with a name and a link of its own.": "Akış, sayfalar arasında adı ve kendi bağlantısı olan bir yoldur.",
