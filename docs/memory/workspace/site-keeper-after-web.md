@@ -22,7 +22,7 @@ description: The Site keeper's right "Publishes after reading the web" (site_kee
 - A page's draft of an earlier run counts as the run's one thing when the journal says that this duty made it and the page is as the keeper left it (`wrote.rows`, `ws_keeper_page_rows()`).
 
 ## And in the quiet hours?
-- A publication waits as a proposal (`quiet` in `ws_keeper_held_more()`), whatever right it goes by, unless the duty has `at_night`. Nothing applies it when the hours end, and a later run cannot take an article of a run that read the web for its own: it stays on its card for a person.
+- `at_night` of a duty lets it publish in them (`ws_keeper_publish_why()`, `site-keeper-posts.md`). Else it waits; an article of a run that read the web stays on its card for a person, as a later run cannot take it for its own.
 
 ## What is left?
 - Known: words planted in a listed source can colour the one article itself.

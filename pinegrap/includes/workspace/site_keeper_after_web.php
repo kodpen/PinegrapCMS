@@ -371,24 +371,6 @@ function ws_keeper_after_web_holds($duty, $job, $change)
 }
 
 /**
- * Does a change put something on the site: a page's draft published, a
- * record completed? Pure.
- *
- * @param array $change
- * @return bool
- */
-function ws_keeper_after_web_puts_live($change)
-{
-    foreach (ws_keeper_after_web_kinds() as $kind) {
-        if ((string) $change['record_type'] === $kind['type']) {
-            return !empty(array_column((array) json_decode((string) $change['fields'], true), 'to', 'name')[$kind['field']]);
-        }
-    }
-
-    return false;
-}
-
-/**
  * Is a record one whose completion writes to nobody: a record of a
  * collection, with no mail, no staff notice and no campaign?
  *

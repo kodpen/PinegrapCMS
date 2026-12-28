@@ -353,7 +353,7 @@ function test_site_keeper_allowance_pauses_a_failing_duty()
 	pg_assert_same(1, count($out['mails']));
 	pg_assert_same(1, $out['marks']['failed']['b']);
 	pg_assert_same(array('a'), array_keys($out['marks']['paused']));
-	pg_assert_same(array('failed' => array(), 'paused' => array(), 'by' => array()), $out['other']);
+	pg_assert_same(array('failed' => array(), 'paused' => array(), 'by' => array(), 'undone' => array()), $out['other']);
 	pg_assert_same(array(), $out['marks']['by'], 'no person paused it');
 }
 
@@ -380,10 +380,10 @@ function test_site_keeper_allowance_a_person_pauses_one_duty()
 		return;
 	}
 
-	$none = array('failed' => array(), 'paused' => array(), 'by' => array());
+	$none = array('failed' => array(), 'paused' => array(), 'by' => array(), 'undone' => array());
 	pg_assert_same('', $out['before']);
 	pg_assert_same(array(false, false, array()), $out['refused'], 'an administrator alone, and a duty that is allowed');
-	pg_assert_same(array(array('ok' => true, 'error' => ''), false, array('failed' => array(), 'paused' => array('a' => 50), 'by' => array('a' => 7))), $out['pause']);
+	pg_assert_same(array(array('ok' => true, 'error' => ''), false, array('failed' => array(), 'paused' => array('a' => 50), 'by' => array('a' => 7), 'undone' => array())), $out['pause']);
 	pg_assert_same(array('duty_held', '', null, 'A person paused this duty.'), $out['run']);
 	pg_assert_same(array(true, $none, ''), $out['on']);
 }

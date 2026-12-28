@@ -21,7 +21,7 @@ description: What a run of the Site keeper may claim (site_keeper_proof.php): an
 - A page read from outside is a source. An address in a search tool's answer is one only as a value or a line of its own, stands under "Sources" alone with the words "found by a search, not checked" beside it, and never in a report.
 
 ## When is a run with refusals a failed one?
-- From 5 refusals (`refusals` of the settings in `site-keeper-ceilings.md`), Architect (2026-12-27): `ws_keeper_refused_many()`. Three such runs in a row pause the duty as three failed ones do.
+- From 5 refusals (`refusals` of the settings in `site-keeper-ceilings.md`), Architect (2026-12-27): `ws_keeper_refused_many()`. Only a refused change or act counts. A sentence of the report that became "Not verified", or a line taken out of a mail, does not: its log line says `unsaid`, and the summary counts it apart ("Sentences not verified"). Three such runs in a row pause the duty as three failed ones do.
 
 ## What do these checks rest on?
 - They ask what a change rests on, not whether it is wise. That what visitors read waits for a person once a run read words from outside is the rule of `job-outside-words-switch.md`; a duty's box never sets that switch by itself (a test holds it). An answer to a comment waits by that rule too (`ws_outside_texts_kinds()`).

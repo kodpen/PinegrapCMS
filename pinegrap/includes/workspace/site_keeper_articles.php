@@ -1,0 +1,227 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Workspace - what the Site keeper keeps to when it writes for the site: the
+ * site's voice, read by each run whose duty writes what visitors or customers
+ * read; links that lead to content a visitor finds, in the article's own
+ * language; and no second article on a subject the site already has. What is
+ * there comes from the site's own list of its content
+ * (includes/fn/site_content.php).
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_context.php');
+
+// ----------------------------------------------------------------------------
+// The voice
+// ----------------------------------------------------------------------------
+
+/**
+ * How the site speaks and what it never writes or promises: its Content
+ * rules. The one reader of it for the keeper, its second check and its screen.
+ *
+ * @return string '' while the site has written none
+ */
+function ws_keeper_voice()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
+
+    return ws_content_rules();
+}
+
+/**
+ * The voice as the keeper's screen shows it: its first lines, whether there is
+ * more, and the setting it is written in.
+ *
+ * @param string $voice ws_keeper_voice()
+ * @param int    $most  lines shown
+ * @return array lines (string[]), more (bool), url
+ */
+function ws_keeper_voice_shown($voice, $most = 3)
+{
+    $lines = array_values(array_filter(array_map('trim', preg_split('/\R/u', (string) $voice)), 'strlen'));
+
+    return array(
+        'lines' => array_map(function ($line) {
+            return (mb_strlen($line) > 160) ? rtrim(mb_substr($line, 0, 160)) . '…' : $line;
+        }, array_slice($lines, 0, $most)),
+        'more'  => count($lines) > $most,
+        'url'   => 'settings_workspace_assistants.php#pgset-ws-content-rules',
+    );
+}
+
+/**
+ * Does a duty write what visitors or customers read? Pure.
+ *
+ * @param array|null $duty ws_keeper_job_duty()
+ * @return bool
+ */
+function ws_keeper_duty_writes($duty)
+{
+    foreach (is_array($duty) ? (array) ($duty['areas'] ?? array()) : array() as $area => $level) {
+        if (in_array($level, array('propose', 'apply'), true) && !in_array($area, array('redirects', 'review_dates', 'workspace'), true)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * The voice as a run is told it, none where the duty writes nothing. Pure.
+ *
+ * @param array|null $duty
+ * @param string     $voice ws_keeper_voice()
+ * @return string[]
+ */
+function ws_keeper_voice_lines($duty, $voice)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
+
+    return ws_keeper_duty_writes($duty) ? ws_content_rules_lines($voice, 'job') : array();
+}
+
+// ----------------------------------------------------------------------------
+// No second article
+// ----------------------------------------------------------------------------
+
+/**
+ * The new article a call writes: the collection it goes to (0 for a page) and
+ * its texts; null for a call that writes none. Pure.
+ *
+ * @param string $name
+ * @param array  $args
+ * @return array|null home, values
+ */
+function ws_keeper_article_new($name, $args)
+{
+    $list = function ($value) {
+        $value = is_string($value) ? json_decode($value, true) : $value;
+
+        return is_array($value) ? $value : array();
+    };
+
+    if ($name === 'propose_page') {
+        $title = is_scalar($args['title'] ?? null) ? trim((string) $args['title']) : '';
+        $words = implode(' ', array_filter($list($args['words'] ?? null), 'is_string'));
+
+        return ($title === '') ? null : array('home' => 0, 'values' => array('title' => $title, 'text' => $words));
+    }
+
+    if (($name === 'propose_change') && (($args['action'] ?? '') === 'create')) {
+        $args = array('type' => $args['type'] ?? '') + $list($args['fields'] ?? null);
+    } elseif ($name !== 'propose_record') {
+        return null;
+    }
+
+    $values = $list($args['answers'] ?? null);
+
+    return ((($args['type'] ?? '') === 'record_new') && $values) ? array('home' => is_scalar($args['form'] ?? null) ? (int) $args['form'] : 0, 'values' => $values) : null;
+}
+
+/**
+ * The refusal of a new article on a subject the site already has, with its
+ * line in the run's log; '' for any other call.
+ *
+ * @param array  $job
+ * @param string $name
+ * @param array  $args
+ * @return string what the assistant is told
+ */
+function ws_keeper_twin_refused($job, $name, $args)
+{
+    $new = ws_keeper_article_new($name, $args);
+
+    if (!$new) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_content_look.php');
+    $there = ws_content_look_home($new['home'], $new['values']);
+
+    if (!$there) {
+        return '';
+    }
+
+    ws_assist_log((int) $job['id'], 'refused', array('why' => 'twin', 'what' => mb_substr((string) $there[0]['url'], 0, 200)));
+
+    return 'Not written: the site already has an article on this subject. Read it and renew it where it needs it, or choose another subject. It is at ' . $there[0]['url'] . '.';
+}
+
+// ----------------------------------------------------------------------------
+// Links between articles
+// ----------------------------------------------------------------------------
+
+/**
+ * Why an article may not link to an address of the site: 'unlisted' for one
+ * that is no content a visitor finds, 'language' for content in another
+ * language than the article's, '' where it may. Pure but for $at.
+ *
+ * @param string   $link
+ * @param string   $language the article's (pg_site_content_language())
+ * @param callable $at       ws_keeper_content_at()
+ * @return string
+ */
+function ws_keeper_article_link($link, $language, $at)
+{
+    $there = $at($link);
+
+    if (!$there) {
+        return 'unlisted';
+    }
+
+    $known = array('tr', 'en');
+
+    return (in_array($language, $known, true) && in_array($there['language'], $known, true) && ($there['language'] !== $language)) ? 'language' : '';
+}
+
+/**
+ * What stands at an address of the site, as its content list has it; a
+ * product, a group and a file have no language. Null for an address that is
+ * not in the list.
+ *
+ * @param string $item  the path below the site (pg_link_parse())
+ * @return array|null language (null for none), title
+ */
+function ws_keeper_content_at($item)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_content.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/short_link_answer.php');
+    $languages = pg_tr_prefix_map();
+    $split = pg_link_split_language($item, $languages);
+    $name = (string) $split['item'];
+
+    if ($name === '') {
+        return array('language' => null, 'title' => '');
+    }
+
+    $folders = pg_site_content_folders();
+    $rows = pg_site_content_open(pg_site_content_rows($folders, '(search_items.url = ? OR search_items.url = ?)', array(encode_url_path($name), $name), 'ORDER BY search_items.id DESC LIMIT 1', '', 700), $folders);
+
+    if ($rows) {
+        $row = pg_site_content_present(reset($rows));
+
+        // The site gives its translation under the language's own address.
+        return array('language' => ((string) $split['language'] !== '') ? (string) $languages[$split['language']] : (string) $row['language'], 'title' => (string) $row['title']);
+    }
+
+    $target = pg_short_link_address_target($name);
+
+    if ($target && ($target['script'] === 'file')) {
+        return array('language' => null, 'title' => '');
+    }
+
+    $slug = (strpos($name, '/') !== false) ? e(trim((string) substr($name, strpos($name, '/') + 1), '/')) : '';
+
+    return (($slug !== '') && (((int) db_value("SELECT COUNT(*) FROM products WHERE address_name = '" . $slug . "' AND enabled = '1'") > 0)
+        || ((int) db_value("SELECT COUNT(*) FROM product_groups WHERE address_name = '" . $slug . "' AND enabled = '1'") > 0))) ? array('language' => null, 'title' => '') : null;
+}

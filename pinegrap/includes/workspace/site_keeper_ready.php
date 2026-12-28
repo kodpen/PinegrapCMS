@@ -53,7 +53,7 @@ function ws_keeper_ready_duties()
         'blog' => array(
             'icon'  => 'bi-pencil-square',
             'label' => lang('Write a blog post'),
-            'text'  => lang('Every Monday at 10:00, write one blog post on a subject our visitors look for, with links to related pages of the site. Add it to the site as a draft; I publish it myself.'),
+            'text'  => lang('Every Monday at 10:00, write one blog post in each of the site\'s languages, on a subject our visitors look for and no post treats yet. Follow the Content rules, give it a picture and link it to related pages of the site. Publish it once it is ready, or propose that where the site asks a person; when it is on the site, propose a link to it in one older post that fits.'),
         ),
         'catalogue' => array(
             'icon'  => 'bi-box-seam',

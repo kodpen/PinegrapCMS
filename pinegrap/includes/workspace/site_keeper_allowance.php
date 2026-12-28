@@ -589,7 +589,8 @@ function ws_keeper_stops_after($stops, $key, $failed, $now)
  *
  * @param int $keeper_id another keeper's marks count as none
  * @return array text, stops (failed: key => runs, paused: key => since,
- *               by: key => who paused it, none for its failures)
+ *               by: key => who paused it, undone: key => the publication
+ *               taken back that did, neither for its failures)
  */
 function ws_keeper_stops($keeper_id)
 {
@@ -598,7 +599,7 @@ function ws_keeper_stops($keeper_id)
     $mine = is_array($kept) && ((int) ($kept['keeper'] ?? 0) === (int) $keeper_id);
     $stops = array();
 
-    foreach (array('failed', 'paused', 'by') as $name) {
+    foreach (array('failed', 'paused', 'by', 'undone') as $name) {
         $stops[$name] = ($mine && is_array($kept[$name] ?? null)) ? array_map('intval', $kept[$name]) : array();
     }
 
@@ -708,6 +709,34 @@ function ws_keeper_run_ended($run, $state, $now)
 }
 
 /**
+ * What paused a duty. Pure.
+ *
+ * @param array  $stops ws_keeper_stops()['stops']
+ * @param string $key
+ * @return string '' | person | undone | failed
+ */
+function ws_keeper_paused_by($stops, $key)
+{
+    if (!isset($stops['paused'][$key])) {
+        return '';
+    }
+
+    return isset($stops['by'][$key]) ? 'person' : (isset($stops['undone'][$key]) ? 'undone' : 'failed');
+}
+
+/** What paused a duty, in words. Pure but for lang(). */
+function ws_keeper_paused_said($by)
+{
+    $said = array(
+        ''       => '',
+        'person' => lang('A person paused this duty.'),
+        'undone' => lang('What this duty published was taken back, so it is paused until you let it go on.'),
+    );
+
+    return $said[(string) $by] ?? lang('This duty failed several times in a row and is paused.');
+}
+
+/**
  * A person pauses one duty: it starts no more, and a run at work stops before
  * its next step (ws_keeper_job_stop()). The others go on.
  *
@@ -761,7 +790,7 @@ function ws_keeper_duty_resume($viewer, $key, $now)
 
     $keeper = ws_site_keeper();
     $marks = $keeper ? ws_keeper_stops_change($keeper['id'], function ($stops) use ($key) {
-        unset($stops['paused'][$key], $stops['failed'][$key], $stops['by'][$key]);
+        unset($stops['paused'][$key], $stops['failed'][$key], $stops['by'][$key], $stops['undone'][$key]);
 
         return $stops;
     }) : null;

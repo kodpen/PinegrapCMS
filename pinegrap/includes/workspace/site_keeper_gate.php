@@ -310,6 +310,20 @@ function ws_keeper_call_refused($job, &$state, $name, $args)
         return 'There is no tool named ' . $name . ' in this job. Go on without it; nobody can be asked.';
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_articles.php');
+    $twin = ws_keeper_twin_refused($job, $name, $args);
+
+    if ($twin !== '') {
+        return $twin;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_publish.php');
+    $waits = ws_keeper_publish_refused($job, $name, $args, time());
+
+    if ($waits !== '') {
+        return $waits;
+    }
+
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_proof.php');
 
     return ws_keeper_unread_refused($job, $state, $name, $args);

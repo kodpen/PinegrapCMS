@@ -1249,6 +1249,8 @@ function ws_agent_undo_said($viewer, $change, $channel, $body)
     if (((int) ($change['assist_job_id'] ?? 0) > 0) && function_exists('ws_assist_job')) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_lesson.php');
         ws_keeper_lesson($viewer, $change, time());
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_publish.php');
+        ws_keeper_publication_undone($change, time());
     }
 
     // Proposed on a task: its card says it.

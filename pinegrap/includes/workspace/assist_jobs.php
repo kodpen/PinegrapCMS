@@ -2076,6 +2076,13 @@ function ws_assist_start($row, $asker)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
     $rules = ws_content_rules_start($instruction, 'job');
 
+    // The Site keeper's duty that writes for visitors or customers reads them
+    // whatever its words say (site_keeper_articles.php).
+    if ($keeper && !$rules) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_articles.php');
+        $rules = ws_keeper_voice_lines(ws_keeper_job_duty($job), ws_keeper_voice());
+    }
+
     $state = array(
         'messages'    => array(
             array('role' => 'system', 'content' => ws_assist_system_prompt($asker, ws_ai_readable_types($asker), (bool) $item)),
@@ -2178,7 +2185,14 @@ function ws_assist_tool_run($row, &$state, $name, $args)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
 
     if (ws_outside_words_tool($name, (array) $args)) {
-        ws_outside_words_mark($job, !ws_keeper_after_web_reads($job, $name, (array) $args));
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_own_draft.php');
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_site_text.php');
+
+        // What the Site keeper itself wrote, or only staff did, is not from outside.
+        if (!ws_keeper_own_opened($job, $name, (array) $args) && !ws_keeper_site_read($job, $name, $args)) {
+            ws_outside_words_mark($job, !ws_keeper_after_web_reads($job, $name, (array) $args));
+        }
     }
 
     // A turn of a list works on its record in hand; another is only read.
@@ -2481,8 +2495,21 @@ function ws_assist_tool_run($row, &$state, $name, $args)
         case 'read_file': case 'view_image': case 'read_module': case 'read_report': case 'read_site': case 'read_watch': case 'find_post_homes': case 'read_posts':
         case 'read_flow': case 'read_flow_runs': case 'list_mail': case 'read_mail_conversation': case 'search_messages':
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_reading.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_content.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_site_text.php');
 
-            return ws_assist_reading_run($row, $state, $job, $name, $args);
+            try {
+                $read = ws_assist_reading_run($row, $state, $job, $name, $args);
+            } finally {
+                // Set for this one reading (ws_keeper_site_read()).
+                $narrowed = (pg_site_content_narrow() !== null);
+
+                if ($narrowed) {
+                    pg_site_content_narrow(null);
+                }
+            }
+
+            return ($narrowed && empty($read['error'])) ? array('listed' => WS_KEEPER_SITE_LISTED) + (array) $read : $read;
     }
 
     return array('error' => 'There is no tool named ' . $name . ' in this job.');

@@ -321,13 +321,13 @@ function ws_keeper_made_already($job, $change)
  */
 function ws_keeper_held_more($job, $change, $duty, $now, $last)
 {
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_report.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_own_draft.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_before.php');
 
-    if (empty($duty['at_night']) && ws_keeper_after_web_puts_live($change) && (ws_keeper_held_until('publish', $now) > (int) $now)) {
-        return 'quiet';
-    }
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_publish.php');
+    $why = ws_keeper_own_held($job, $change) ?: ws_keeper_before_held($change);
 
-    return '';
+    return (($why === '') && ws_keeper_change_publishes($change)) ? ws_keeper_publish_held((string) $job['node_id'], $duty, $now, (int) $change['id']) : $why;
 }
 
 /**
@@ -338,7 +338,7 @@ function ws_keeper_held_more($job, $change, $duty, $now, $last)
  * @param array $change ws_ai_changes row
  * @param int   $now
  * @param bool  $last   right before the write, the change taken already
- * @return string '' | proposes (the duty only proposes this) | stopped | assistant | trial | permission | words | open | made | unread | changed | replaced
+ * @return string '' | proposes (the duty only proposes this) | stopped | assistant | trial | permission | words | open | made | unread | changed | replaced | own | embed | links | twin | quiet | day
  */
 function ws_keeper_apply_why($job, $change, $now, $last = false)
 {
@@ -421,7 +421,12 @@ function ws_keeper_why_said($why)
         'changed'    => lang('Somebody changed the record after the job read it.'),
         'replaced'   => lang('A person changed what the Site keeper wrote here before, so it only proposes.'),
         'open'       => lang('Somebody has this page open in the editor.'),
-        'quiet'      => lang('It is the quiet hours, and this duty does not publish in them.'),
+        'own'        => lang('Only a draft that is still as the Site keeper wrote it goes on the site by itself.'),
+        'embed'      => lang('The article holds a script, a form or an embedded page.'),
+        'twin'       => lang('The site has another article on this subject by now.'),
+        'links'      => lang('A link in this article leads to nothing a visitor finds any more.'),
+        'quiet'      => lang('The site publishes nothing in its quiet hours.'),
+        'day'        => lang('This duty has published as many today as it may by itself.'),
         'made'       => lang('Another run of the Site keeper has just made the same record.'),
     );
 
@@ -530,10 +535,14 @@ function ws_keeper_written($job, $change)
     $id = (int) ($row['record_id'] ?? 0);
     $now = array_intersect_key(($id > 0) ? (array) ws_keeper_record_marks($type, $id, ws_change_types()) : array(), array_flip(ws_assist_change_fields($change)));
 
-    // The whole page as it was left (ws_keeper_after_web_draft()).
     $rows = array();
 
-    if (in_array($type, array('page_new', 'page', 'page_text', 'page_publish'), true) && ($id > 0)) {
+    // What proves later that it is as this run left it. Kept with the entry
+    // alone: the run's own marks (keeper_read) hold the record's fields.
+    if (in_array($type, array('record_new', 'form'), true) && ($id > 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_own_draft.php');
+        $rows = ws_keeper_own_rows($id);
+    } elseif (in_array($type, array('page_new', 'page', 'page_text', 'page_publish'), true) && ($id > 0)) {
         $rows = array('rows' => ws_keeper_page_rows($id));
     }
 
