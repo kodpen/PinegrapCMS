@@ -37,7 +37,7 @@ function test_import_check_counts_what_the_run_does()
         return;
     }
 
-    foreach (array('no_item_page', 'reasons', 'page', 'earlier', 'earlier_alone', 'earlier_no_item_page', 'earlier_deleted', 'earlier_page_deleted', 'earlier_page_deleted_alone', 'file_earlier') as $case) {
+    foreach (array('no_item_page', 'reasons', 'twice', 'page', 'earlier', 'earlier_alone', 'earlier_no_item_page', 'earlier_deleted', 'earlier_page_deleted', 'earlier_page_deleted_alone', 'file_earlier') as $case) {
         pg_assert_same($a[$case]['run'], $a[$case]['check'], $case . ': written, imported before, left out');
     }
 
@@ -240,4 +240,120 @@ function test_import_comments_go_to_a_designed_record_page()
     pg_assert_same(array(1, 0, 0), $a['designed']['run']['comment'], 'the run writes it');
     pg_assert_same(array(900, 'submitted_form', 7), array((int) $a['designed_comment']['page_id'], $a['designed_comment']['item_type'], (int) $a['designed_comment']['form']), 'on the page, for the record');
     pg_assert_same(array(1, 0, 0), $a['designed_later']['run']['comment'], 'a later file finds the page too');
+}
+
+// One item twice, one without a key, and 25 comments left out for one reason.
+function test_import_check_names_what_it_cannot_place()
+{
+    if (($a = pg_test_import_check()) === null) {
+        return;
+    }
+
+    pg_assert_same(array(1, 1, 1), $a['twice']['check']['record'], 'the second of two alike is there by then');
+    pg_assert_same('The file has this item twice; the first one is imported.', $a['twice_note']);
+
+    list($key, $comments) = $a['unplaced'];
+    pg_assert_same(array('record', 'The item has no source id.', 1, array('No key'), 0), array($key['kind'], $key['reason'], $key['count'], $key['names'], $key['more']));
+    pg_assert_same(array('comment', 'The post of this comment was not imported.', 25, 15), array($comments['kind'], $comments['reason'], $comments['count'], $comments['more']), 'the names are cut, the count is not');
+    pg_assert_same(PG_IMPORT_UNPLACED_NAMES, count($comments['names']));
+    pg_assert_same('x:comment:200', $comments['names'][0], 'without a title its key');
+    pg_assert_same(2, count($a['unplaced']), 'the item that is there already is not among them');
+}
+
+function test_import_unplaced_reasons_are_cut_with_the_count()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/importers.php');
+    $unplaced = array();
+
+    for ($i = 0; $i < PG_IMPORT_UNPLACED_GROUPS + 3; $i++) {
+        pg_import_unplaced_add($unplaced, array('kind' => 'product', 'source_key' => 'k' . $i), array('title' => 'P' . $i), 'Product ' . $i . ' holds it');
+    }
+
+    pg_assert_same(3, $unplaced['more']);
+    pg_assert_same(PG_IMPORT_UNPLACED_GROUPS, count(pg_import_unplaced_rows($unplaced)));
+    pg_assert_same(array(), pg_import_unplaced_rows(array()), 'a check made before the list was kept');
+}
+
+// The run finds on the site what it wrote a moment before; the check asks
+// its own memory of the file. No table is read for what is found there.
+function test_import_check_remembers_the_people_of_the_file()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/importers.php');
+    pg_import_writer_load('user');
+    $import = array('check' => pg_import_check_new());
+
+    foreach (array('contact' => 'email_address', 'user' => 'email') as $kind => $column) {
+        pg_assert_false(pg_import_check_address_held($import, $kind, 'ada@example.com'), $kind . ': not named yet');
+        $import['check']->addresses->$kind += array_flip(pg_email_spellings(array('Ada@Example.com')));
+        pg_assert_true(pg_import_check_address_held($import, $kind, 'ADA@example.com'), $kind . ': in another case');
+        pg_assert_false(pg_import_check_address_held($import, $kind, 'bob@example.com'), $kind . ': another address');
+        pg_assert_false(pg_import_check_address_held($import, $kind, ''), $kind . ': none');
+        pg_assert_false(pg_import_check_address_held(array(), $kind, 'ada@example.com'), $kind . ': the run asks the site');
+    }
+
+    pg_assert_same('An author before it in the file has the same e-mail address.', pg_import_precheck_user(array('data' => array('email' => 'ada@example.com')), $import));
+}
+
+function test_import_check_remembers_the_products_of_the_file()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/importers.php');
+    $import = array('check' => pg_import_check_new());
+    pg_import_check_keep($import['check'], array('kind' => 'product', 'source_key' => 'a', 'data' => array('type' => 'simple', 'sku' => 'MUG-1')));
+    pg_import_check_keep($import['check'], array('kind' => 'product', 'source_key' => 'b', 'data' => array('type' => 'variable', 'sku' => 'TEE', 'variants' => array(array('sku' => 'TEE-S'), array('sku' => 'TEE-M')))));
+
+    pg_assert_true(pg_import_check_code_held($import, 'mug-1 '), 'case and spaces do not count');
+    pg_assert_true(pg_import_check_code_held($import, 'TEE-M'), 'a variation');
+    pg_assert_false(pg_import_check_code_held($import, 'TEE'), 'the set is a group, no product');
+    pg_assert_false(pg_import_check_code_held($import, ''), 'no SKU');
+    pg_assert_false(pg_import_check_code_held(array(), 'MUG-1'), 'the run asks the site');
+    pg_assert_true(pg_import_check_made($import, 'product', 'A'), 'the key');
+    pg_assert_false(pg_import_check_made($import, 'record', 'a'), 'another kind');
+
+    // From the first text the database compares otherwise, all are compared so.
+    pg_assert_false(pg_import_check_code_held($import, 'ÇAY'));
+    pg_assert_true($import['check']->codes->weighed);
+    pg_assert_true(pg_import_check_code_held($import, 'mug-1') && pg_import_check_code_held($import, 'TEE-S'), 'those kept before are still found');
+    pg_import_check_add($import['check']->codes, 'ÇAY');
+    pg_assert_true(pg_import_check_code_held($import, 'çay'));
+}
+
+function test_import_check_asks_the_short_link_rules_of_a_redirect()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/importers.php');
+    pg_import_writer_load('redirect');
+    $check = pg_import_check_new();
+    $check->links = pg_short_link_prepare(array());
+    $check->asked = array_fill_keys(array('old', 'loop', 'shop/mug', 'taken', 'sitemap.xml'), true);
+    $check->taken = array(pg_short_link_key('taken') => true);
+    $ask = function ($from, $to) use ($check) {
+        return pg_import_redirect_problem($from, array('destination_type' => 'url', 'url' => $to), $check);
+    };
+
+    pg_assert_same('', $ask('old', '/new'));
+    pg_assert_same('', $ask('shop/mug', '/new'), 'its first part is no page');
+    pg_assert_true($ask('taken', '/new') !== '', 'a page, file or link has the name');
+    pg_assert_true($ask('sitemap.xml', '/new') !== '', 'the site answers it itself');
+    pg_assert_true($ask('old', '') !== '', 'no address to go to');
+
+    pg_import_redirect_check_keep($check, array('from' => '/old', 'to' => '/loop'));
+    pg_assert_true($ask('OLD', '/other') !== '', 'the file listed it before');
+
+    // The loop rule itself stays silent without a database, whose columns it
+    // asks first: here it is given the links the check hands it.
+    $loop = function ($from, $to) use ($check) {
+        return pg_short_link_redirect_problem(array('id' => 0, 'name' => $from, 'destination_type' => 'url', 'url' => $to), pg_import_redirect_check_links($check), '', '/');
+    };
+    pg_assert_true($loop('loop', '/loop') !== null, 'to itself');
+    pg_assert_true($loop('loop', '/old') !== null, 'the two lead to each other');
+    pg_assert_same(null, $loop('loop', '/new'), 'to neither');
+}
+
+// The names on the screen are an outside file's.
+function test_import_check_screen_escapes_the_names()
+{
+    $screen = str_replace("\r", '', (string) file_get_contents(PG_FUNCTIONS_DIR . '/import.php'));
+    $list = substr($screen, strpos($screen, '$unplaced ='), 1500);
+
+    pg_assert_contains("'<li>' . h(\$name) . '</li>'", $list);
+    pg_assert_contains("h(\$row['reason'])", $list);
 }

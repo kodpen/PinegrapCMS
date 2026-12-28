@@ -18,7 +18,7 @@ description: Rooms and devices over the Site API and MCP: the routes, a room's d
 - In a room's day such a staff member sees of another's booking only when it is: `id`, `status`, `service_name` and `staff_name` are null.
 
 ## Which checks do the writes share?
-- `pg_booking_resources_checked()`, `pg_booking_needs_checked()` and their saves (`includes/fn/booking_resource_settings.php`), the screen's own. The words of a refusal live in `pg_booking_resource_refusal_text()` and `pg_booking_need_refusal_text()`; the screen, the routes and the change cards read them there.
+- `pg_booking_resources_checked()`, `pg_booking_needs_checked()` and their saves (`includes/fn/booking_resource_settings.php`), the screen's own. The words of a refusal live in `pg_booking_resource_refusal_text()` and `pg_booking_need_refusal_text()`; the screen, the routes and the change cards read them there. An empty `needs` for a service no staff member takes is 422 (#22441).
 - `days_out_of_use` is sent as days (`day`, `last_day`, `open_hours`) and laid out as the drawer's rows (`api_booking_room_day_rows()`); what is no day becomes a row the screen's check refuses, so a slip never closes a whole day.
 - `position` counts from 1 and moves the others, as Move up and Move down do.
 

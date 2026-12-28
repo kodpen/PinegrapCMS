@@ -204,22 +204,40 @@ function ws_erp_payment_invoice_refusal($invoice)
 /**
  * What an invoice is short of: of a draft, the amount it will be issued at.
  *
- * @param array $invoice the erp_invoices row
+ * @param array $invoice the erp_invoices row; chain_paid: what the earlier
+ *                       steps of a chain being proposed bring in
  * @return int
  */
 function ws_erp_payment_open($invoice)
 {
+    $brought = (int) ($invoice['chain_paid'] ?? 0);
+
     if ((string) $invoice['status'] !== 'draft') {
-        return (int) erp_invoice_open_amount($invoice);
+        return max(0, (int) erp_invoice_open_amount($invoice) - $brought);
     }
 
     if (isset($invoice['will_total'])) {
-        return (int) $invoice['will_total'];
+        return max(0, (int) $invoice['will_total'] - $brought);
     }
 
     $lines = (array) db_items("SELECT * FROM erp_invoice_items WHERE invoice_id = '" . (int) $invoice['id'] . "' ORDER BY line_no ASC, id ASC");
 
-    return (int) (ws_erp_invoice_built($lines, (string) $invoice['currency'])['totals']['grand_total'] ?? 0);
+    return max(0, (int) (ws_erp_invoice_built($lines, (string) $invoice['currency'])['totals']['grand_total'] ?? 0) - $brought);
+}
+
+/**
+ * What the payments of a chain bring into an invoice up to a step, for the
+ * payment after it (chain_paid of ws_erp_payment_open()). Pure.
+ *
+ * @param array   $left   what the steps before leave (ws_change_chain_followed())
+ * @param array[] $fields the items of this step
+ * @return array
+ */
+function ws_erp_payment_chain_left($left, $fields)
+{
+    $seen = (array) (array_column($fields, 'seen', 'name')['amount'] ?? array());
+
+    return array('chain_paid' => (int) ($left['chain_paid'] ?? 0) + (int) ($seen['settles'] ?? 0)) + $left;
 }
 
 /**
@@ -395,7 +413,8 @@ function ws_erp_payment_fill($invoice, $list)
     $foreign = ($data['currency'] !== erp_base_currency());
     $seen = array('open' => $laid['open'], 'settles' => $laid['settles']) + ws_erp_payment_seen($invoice);
 
-    if ($foreign && ((string) $invoice['status'] !== 'draft')) {
+    // After another part of the same chain it is known only once that is in.
+    if ($foreign && ((string) $invoice['status'] !== 'draft') && empty($invoice['chain_paid'])) {
         $seen['base'] = (int) erp_home_receipt_base($data['invoice_id'], $data['account_id'], $data['currency'], $data['amount'], $data['exchange_rate'], 'credit');
     }
 
@@ -463,10 +482,12 @@ function ws_erp_payment_invoice_to_be($fields)
  * @param array $viewer
  * @param array $row    the step's, its values checked by their sort alone
  * @param array $wrote  the row of the step that writes the invoice
+ * @param array $left   what the payments between the two leave
+ *                      (ws_erp_payment_chain_left())
  * @return array error, row, raw (field => value, laid on the invoice again at
  *               the press)
  */
-function ws_erp_payment_later($viewer, $row, $wrote)
+function ws_erp_payment_later($viewer, $row, $wrote, $left = array())
 {
     $refusal = ws_erp_payment_refused($viewer, 'erp_invoice', 'payment');
 
@@ -475,7 +496,7 @@ function ws_erp_payment_later($viewer, $row, $wrote)
     }
 
     if ($refusal === '') {
-        $invoice = ws_erp_payment_invoice_to_be((array) $wrote['fields']);
+        $invoice = ws_erp_payment_invoice_to_be((array) $wrote['fields']) + $left;
         $refusal = ws_erp_payment_laid($invoice, array_column($row['fields'], 'to', 'name'))['error'];
     }
 

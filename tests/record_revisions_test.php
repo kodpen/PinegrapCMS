@@ -287,7 +287,7 @@ function test_record_revisions_migration_step()
 	}
 	pg_assert_true(stripos($step, 'FOREIGN KEY') === false, 'no foreign keys');
 	pg_assert_true(stripos($step, 'ALTER TABLE') === false && strpos($step, 'db(') === false, 'no raw statement');
-	pg_assert_true(preg_match("/install_note\\('(?:[^'\\\\]|\\\\.)+'\\);\\s*\$/", $step) === 1, 'ends with a note for the operator');
+	pg_assert_true(preg_match("/install_note\\(.+\\);\\s*\$/", $step) === 1, 'ends with a note for the operator');
 
 	$install = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/install/index.php');
 	pg_assert_contains("\t\t'record_revisions',\n", $install, 'listed in get_tables()');

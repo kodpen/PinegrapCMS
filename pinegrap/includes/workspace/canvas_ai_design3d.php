@@ -1004,7 +1004,7 @@ function ws_canvas_design3d_pixels($doc, array $context = array(), $seconds = WS
             continue;
         }
 
-        $picture = pg_drawing_3d_picture(substr($address, 10), $context);
+        $picture = pg_drawing_3d_picture(substr($address, 10), $context, 10);
 
         if ($picture['result'] !== 'ok') {
             return null;

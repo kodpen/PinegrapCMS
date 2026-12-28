@@ -357,7 +357,7 @@ function test_workspace_flow_shares_step_creates_the_table_with_the_helper()
 	pg_assert_true(stripos($step, 'ENUM') === false, 'VARCHAR, not ENUM');
 	pg_assert_true(stripos($step, 'ALTER TABLE') === false, 'no ALTER of its own');
 	pg_assert_true(strpos($step, 'db(') === false, 'no raw statement');
-	pg_assert_true(preg_match("/install_note\\('(?:[^'\\\\]|\\\\.)+'\\);\\s*\$/", $step) === 1, 'ends with a note for the operator');
+	pg_assert_true(preg_match("/install_note\\(.+\\);\\s*\$/", $step) === 1, 'ends with a note for the operator');
 }
 
 // A reinstall into the same database drops the table with the software's

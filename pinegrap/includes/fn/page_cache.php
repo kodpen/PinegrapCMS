@@ -2357,7 +2357,7 @@ function pg_page_cache_beacon_read($payload)
  * Puts the beacon into a page, just before its last </body>: one inline
  * script that posts the payload, its signature and document.referrer to
  * page_view.php with navigator.sendBeacon, or fetch with keepalive where
- * that is missing. A page the browser prerenders posts once it is shown
+ * that is missing and on a page with a kept form. A page the browser prerenders posts once it is shown
  * (document.prerendering, prerenderingchange). Nothing without a signature
  * or a </body>.
  *
@@ -2387,8 +2387,15 @@ function pg_page_cache_beacon_inject($html, $payload, $signature, $url)
         return $html;
     }
 
+    // On a first visit this call starts the session, and so does the call for
+    // the values of a kept form: that one waits for this one's answer, which
+    // sendBeacon() does not tell (assets/js/pg_form_values.js).
+    $answered = (strpos($html, 'name="pg_kept"') === false) ? '' : 'if(window.fetch&&window.Request&&"keepalive" in Request.prototype){'
+        . 'window.pgPageView=fetch(u,{method:"POST",body:d,keepalive:true,credentials:"same-origin"})["catch"](function(){});return;}';
+
     $script = '<script>(function(){function g(){try{var u=' . $url_js . ',d=new FormData();'
         . 'd.append("p",' . $payload_js . ');d.append("s",' . $signature_js . ');d.append("r",document.referrer||"");'
+        . $answered
         . 'if(navigator.sendBeacon&&navigator.sendBeacon(u,d)){return;}'
         . 'if(window.fetch){fetch(u,{method:"POST",body:d,keepalive:true,credentials:"same-origin"});}'
         . '}catch(e){}}'

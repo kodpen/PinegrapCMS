@@ -7,7 +7,7 @@ description: The readers of a person's conversations with their assistants over 
 - `includes/workspace/assistant_conversations.php` (#21329), not in `bootstrap.php`: the caller, with the module loaded, takes it by `require_once`. The screen: `ui/assistant-conversations-list.md`.
 
 ## How is a conversation named?
-- By its key: `12` is the kept one with that `ws_channel_eras` row (the newest part of a continued one), `now-7` the conversation of now of talk 7. Every function takes either; anything else reads as "not there".
+- By its key: `12` is that `ws_channel_eras` row (the newest part), `now-7` the conversation of now of talk 7; `begins` goes with it (`ws_conversation_moved()`). Every function takes either; anything else reads as "not there".
 - The one of now has no row, so no name and no pin.
 
 ## What does each function take and give?
@@ -24,10 +24,10 @@ description: The readers of a person's conversations with their assistants over 
 ## How are the parts linked?
 - `continues_id` counts only to a lower id, so no chain can turn round. A part gone or not of their talks ends the walk.
 - A part that another continues, or that a talk's `ws_channels.era_continues` names, is no row of its own.
-- Whoever writes the link: `pinned_at` is read from the newest part, so the new row takes it over from the one it continues; a key may name a part already continued (an old tab), and continuing it again would give two rows that share it.
+- Whoever writes the link: `pinned_at` is read from the newest part, so the new row takes it over from the one it continues; a key may name a part already continued (an old tab): `ws_conversation_later()` refuses it.
 
 ## How is the name made?
-- The first 80 characters of the person's first line on one line, tags as names, else its file's name. A row without one reads it the same way, one query for the page. The newest part that has a name gives it.
+- The first 80 characters of the person's first line on one line, tags as names, else its file's name. `ws_conversation_title()`: the newest part with a name gives it, else the oldest with words.
 - A first line that holds a tag is kept without a name: each read says the record as its reader may see it that day.
 
 ## Why a key for the next page, and what does a page cost?

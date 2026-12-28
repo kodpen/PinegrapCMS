@@ -351,6 +351,206 @@ function pg_tr_search_catalog_find($query, $limit = 100)
 }
 
 /**
+ * The texts a shop's search typed on a page in another language looks for,
+ * as the source search does (pg_product_search_where()): the whole text, and
+ * each word where several are typed. Pure.
+ *
+ * @param string $query
+ * @return array the text => as pg_tr_search_fold() compares it
+ */
+function pg_tr_search_shop_terms($query)
+{
+    $terms = array();
+
+    foreach (array_merge(array(pg_list_search_phrase($query)), pg_product_search_words($query)) as $term) {
+        $folded = trim((string) preg_replace('/\s+/u', ' ', pg_tr_search_fold($term)));
+
+        if ($folded !== '') {
+            $terms[$term] = $folded;
+        }
+    }
+
+    return $terms;
+}
+
+/**
+ * What one translated text finds in the shop's search: the product, the
+ * product group or the attribute option it belongs to, for each term it
+ * holds. Read are the fields the source search reads, so a text finds the
+ * same things in every language. Pure.
+ *
+ * @param array $row   owner_type, owner_id, field, text
+ * @param array $terms pg_tr_search_shop_terms()
+ * @return array of array(term, 'products' | 'groups' | 'options', id)
+ */
+function pg_tr_search_shop_row(array $row, array $terms)
+{
+    $base = preg_replace('~[@#].*$~', '', (string) $row['field']);
+    $id = (int) $row['owner_id'];
+
+    if ($row['owner_type'] === 'product') {
+        $kind = in_array($base, array('short_description', 'full_description', 'details', 'keywords', 'meta_description'), true) ? 'products' : '';
+    } elseif ($row['owner_type'] === 'product_group') {
+        $kind = in_array($base, array('name', 'short_description'), true) ? 'groups' : '';
+    } else {
+        $kind = preg_match('~^option:(\d+)$~', $base, $m) ? 'options' : '';
+        $id = $kind ? (int) $m[1] : 0;
+    }
+
+    if ($kind === '') {
+        return array();
+    }
+
+    $text = html_entity_decode(strip_tags((string) $row['text']), ENT_QUOTES, 'UTF-8');
+    $text = (string) preg_replace('/\s+/u', ' ', pg_tr_search_fold($text));
+    $hits = array();
+
+    foreach ($terms as $term => $folded) {
+        if (strpos($text, $folded) !== false) {
+            $hits[] = array((string) $term, $kind, $id);
+        }
+    }
+
+    return $hits;
+}
+
+/**
+ * Whether a field still holds the source text a translation was made of;
+ * where it does not, the page shows the field's new words and not the
+ * translation. Compared without markup and spaces. Pure.
+ *
+ * @param string $current the field as it is stored now, HTML or plain
+ * @param string $source  translation_strings.source_text
+ * @return bool
+ */
+function pg_tr_search_source_held($current, $source)
+{
+    $flat = function ($text) {
+        return (string) preg_replace('/[\s\x{00A0}]+/u', '', html_entity_decode($text, ENT_QUOTES, 'UTF-8'));
+    };
+    $source = $flat(strip_tags((string) $source));
+
+    // The second place is an attribute of the HTML (an alt text).
+    return ($source !== '')
+        && ((strpos($flat(strip_tags((string) $current)), $source) !== false) || (strpos($flat((string) $current), $source) !== false));
+}
+
+/**
+ * What the shop's search finds in the translated texts of a page served in
+ * another language, by its terms (pg_tr_search_shop_terms()). Every text of
+ * the catalog is looked at, 2,000 matches at a time. Which of the products
+ * and groups may be listed is the caller's to check.
+ *
+ * @param string $query
+ * @return array term => array('products' => ids, 'groups' => ids,
+ *               'options' => attribute option ids), a kind only when found
+ */
+function pg_tr_search_shop_find($query)
+{
+    $terms = pg_tr_search_shop_terms($query);
+    $words = pg_tr_search_words(pg_list_search_phrase($query));
+    $language = pg_tr_language();
+
+    if (($language === '') || !$terms || !$words) {
+        return array();
+    }
+
+    $found = array();
+    $after = 0;
+
+    do {
+        $rows = (array) db_items("SELECT u.id, u.owner_type, u.owner_id, u.field, u.seen_at, u.string_id, t.text
+                                  FROM translation_uses u
+                                  INNER JOIN translations t ON t.string_id = u.string_id AND t.language = '" . e($language) . "'
+                                  WHERE u.owner_type IN ('product', 'product_group', 'attribute')
+                                    AND u.id > '$after'
+                                    AND " . pg_tr_search_like_sql('t.text', $words) . "
+                                  ORDER BY u.id
+                                  LIMIT 2000");
+        $hits = array();
+
+        foreach ($rows as $key => $row) {
+            $after = (int) $row['id'];
+            $row_hits = pg_tr_search_shop_row($row, $terms);
+
+            if ($row_hits) {
+                $hits[$key] = $row_hits;
+            }
+        }
+
+        foreach (array_diff_key($hits, pg_tr_search_shop_stale(array_intersect_key($rows, $hits))) as $row_hits) {
+            foreach ($row_hits as $hit) {
+                $found[$hit[0]][$hit[1]][$hit[2]] = $hit[2];
+            }
+        }
+    } while (count($rows) === 2000);
+
+    return array_map(function ($kinds) { return array_map('array_values', $kinds); }, $found);
+}
+
+/**
+ * The rows of pg_tr_search_shop_find() whose field was changed after its
+ * texts were read and no longer holds the translated one: with no
+ * translation engine a save does not read an item again.
+ *
+ * @param array $rows key => id, owner_type, owner_id, field, seen_at, string_id
+ * @return array key => true
+ */
+function pg_tr_search_shop_stale(array $rows)
+{
+    $tables = array('product' => 'products', 'product_group' => 'product_groups', 'attribute' => 'product_attribute_options');
+    $asked = array();
+    $stale = array();
+
+    // An option has no time of its last change, so it is always looked at.
+    foreach ($tables as $type => $table) {
+        $ids = array();
+
+        foreach ($rows as $key => $row) {
+            if ($row['owner_type'] === $type) {
+                $ids[$key] = ($type === 'attribute') ? (int) substr($row['field'], strlen('option:')) : (int) $row['owner_id'];
+            }
+        }
+
+        if (!$ids) {
+            continue;
+        }
+
+        $changed = ($type === 'attribute') ? array() : (array) db_items("SELECT id, timestamp FROM $table WHERE id IN (" . implode(',', array_unique($ids)) . ")", 'id');
+
+        foreach ($ids as $key => $id) {
+            if (($type === 'attribute') || !isset($changed[$id]) || ((int) $changed[$id]['timestamp'] > (int) $rows[$key]['seen_at'])) {
+                $base = ($type === 'attribute') ? 'label' : preg_replace('~[@#].*$~', '', $rows[$key]['field']);
+                $asked[$type][$base][$key] = $id;
+            }
+        }
+    }
+
+    foreach ($asked as $type => $fields) {
+        foreach ($fields as $field => $ids) {
+            $strings = array();
+
+            foreach ($ids as $key => $id) {
+                $strings[] = (int) $rows[$key]['string_id'];
+            }
+
+            $sources = (array) db_items("SELECT id, source_text FROM translation_strings WHERE id IN (" . implode(',', array_unique($strings)) . ")", 'id');
+            $current = (array) db_items("SELECT id, $field AS text FROM {$tables[$type]} WHERE id IN (" . implode(',', array_unique($ids)) . ")", 'id');
+
+            foreach ($ids as $key => $id) {
+                $string_id = (int) $rows[$key]['string_id'];
+
+                if (!isset($current[$id], $sources[$string_id]) || !pg_tr_search_source_held($current[$id]['text'], $sources[$string_id]['source_text'])) {
+                    $stale[$key] = true;
+                }
+            }
+        }
+    }
+
+    return $stale;
+}
+
+/**
  * The record a form_records use belongs to, from its field
  * ("r<record>:<form field>", maybe "#n" or "@n#n" after it); 0 when the
  * field names none. Pure.

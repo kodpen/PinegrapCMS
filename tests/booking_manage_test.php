@@ -228,3 +228,49 @@ function test_booking_manage_prints_the_booking_alone()
 	$move = strpos($page, 'if ($bm_engine !== null) {');
 	pg_assert_true(strpos($page, "\$bm_content .= '</section>';", (int) $move) < strpos($page, "if (\$bm_rights['cancel']) {", (int) $move), 'closed before the cancel');
 }
+
+// The shop hands a booking over while its customer sends a move: the row the
+// customer's page read names the member before, whose free times were checked.
+function test_booking_manage_move_after_a_hand_over_is_refused()
+{
+	$source = str_replace(array('mysqli_affected_rows(db::$con)', 'mysqli_errno(db::$con)'), array('$GLOBALS["affected"]', '0'), pg_test_function_source('pg_booking_manage_move'))
+		. "\n" . pg_test_function_source('pg_booking_insert_answer') . "\n" . pg_test_function_source('pg_booking_end_at');
+
+	$out = pg_test_php_run('
+		define("PG_FUNCTIONS_DIR", $pg_dir);
+		class db { public static $con; }
+		$GLOBALS["stored"] = array("id" => 5, "staff_id" => 3, "status" => "confirmed", "start_at" => 1800000000);
+		$GLOBALS["told"] = 0;
+		function pg_booking_staff_lock($id) { return true; }
+		function pg_booking_staff_unlock($id) {}
+		function pg_booking_clear_expired_hold() {}
+		function pg_booking_rows_near() { return array(); }
+		function pg_booking_busy_from_rows() { return array(); }
+		function pg_booking_overlaps() { return false; }
+		function pg_booking_takes_resources() { return false; }
+		function pg_booking_ready() { return false; }
+		function pg_schema_has() { return false; }
+		function pg_booking_changed() { $GLOBALS["told"]++; }
+		function pg_booking_staff_bell() {}
+		function db_q($sql, $values) {
+			list($set, $where) = explode("WHERE", $sql);
+			preg_match_all("/(\\w+) = \\?/", $where, $asked);
+			$given = array_combine($asked[1], array_slice($values, substr_count($set, "?")));
+			$GLOBALS["affected"] = 1;
+			foreach ($given as $column => $value) {
+				if ((string) $GLOBALS["stored"][$column] !== (string) $value) {
+					$GLOBALS["affected"] = 0;
+				}
+			}
+			return true;
+		}
+		' . $source . '
+		$row = array("service_id" => 1) + $GLOBALS["stored"];
+		$out = array(pg_booking_manage_move($row, array("length_minutes" => 60), 1800090000, 1799991000), $GLOBALS["told"]);
+		$GLOBALS["stored"]["staff_id"] = 4;
+		$out[] = pg_booking_manage_move($row, array("length_minutes" => 60), 1800090000, 1799991000);
+		$out[] = $GLOBALS["told"];
+		echo json_encode($out);');
+
+	pg_assert_same(array('ok', 1, 'changed', 1), $out, 'the member it was handed to was never asked');
+}

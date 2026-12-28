@@ -22,6 +22,9 @@ module: booking_resources, booking_resource_settings
 - Before any write, in the drawer of the box: a resource without a name or with another's name (case ignored; twins stored earlier refuse nothing until renamed), a bad day row, a need with nothing chosen, one resource in two needs of a service (the key is `(service_id, resource_id)`), an id that is no resource, too many needs.
 - Unchanged resources, needs and services are not written (`pg_booking_settings_services_to_write()`): each save posts every service. Before, 60 unchanged services were 120 UPDATEs.
 
+## What does a save say of bookings already made?
+- A room closed for new days or hours, or switched off, with requested or confirmed bookings ahead then: a warning with its name and their number (`pg_booking_resources_left_warnings()`, #22441). They stand; the agenda marks them.
+
 ## Why are the drawers empty until opened?
 - A stored room's drawer holds its values as JSON; the boxes are drawn once (`data-pg-booking-resource-boxes`) and copied in at the first opening, so an unopened room posts nothing. Needs wait in a `<template>`; the options stand once and are copied into each select.
 - On the settings page a drawer typed in before a refused save is drawn in full, for its boxes to be filled again by name.

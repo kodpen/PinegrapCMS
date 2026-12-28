@@ -163,6 +163,117 @@ function ws_keeper_links_in($text)
     }, $out), 'strlen')));
 }
 
+/**
+ * The numbers of records a text names: three digits or more after a #,
+ * and digits beside a word for an order, an invoice, a quote, a booking, a
+ * return or a form entry, where "#", "no", "number" or the like stands between
+ * them or the number has four digits or more. A year beside such a word, a
+ * quantity (1000 TL, 1000 or more), a phone number, a date and an amount
+ * written with separators are none. Pure.
+ *
+ * @param string $text may hold HTML
+ * @return array[] text, key (ws_keeper_figure_key())
+ */
+function ws_keeper_record_numbers_in($text)
+{
+    $text = html_entity_decode((string) preg_replace('/<[@#][a-z_]+:\d+>/', ' ', (string) $text), ENT_QUOTES, 'UTF-8');
+    // Quotes and emphasis around a number, and the capital İ no pattern folds.
+    $text = str_replace(array('İ', '№'), array('i', '#'), ws_keeper_plain($text));
+    $text = (string) preg_replace('/[\x{200B}-\x{200D}\x{2060}\x{FEFF}"“”„«»*`_]|[\'‘’](?=\d)|(?<=\d)[\'‘’](?!\p{L})/u', '', $text);
+    $text = (string) preg_replace(array(
+        '/(?<!\d)(?:\d{4}-\d{1,2}-\d{1,2}|\d{1,2}[.\/]\d{1,2}[.\/]\d{2,4}|\d{1,2}:\d{2}(?::\d{2})?)(?!\d)/',
+        // A phone number: + or 0 or a bracket, then groups.
+        '/(?<!\d)(?:\+|0|\()\d[\d()]*(?:[\h.\-()\/]+\d{2,4}){2,}(?!\d)/u',
+    ), ' ; ', $text);
+
+    // Turkish and German words go on after their stem; the last two lines are Spanish and French.
+    $word = '(?:sipari[şs]|fatura|teklif|rezervasyon|randevu|iade|başvuru)\p{L}*|form\h+kay\p{L}*'
+        . '|(?:bestellung|bestellnummer|bestellnr|auftr[aä]g|rechnung|angebot|buchung|reservierung|r(?:ü|ue)cksendung|retoure|einsendung|eintr[aä]g)\p{L}*'
+        . '|orders?|invoices?|quot(?:e|ation)s?|bookings?|reservations?|returns?|entry|entries|submissions?'
+        . '|pedidos?|facturas?|presupuestos?|cotizaci(?:ón|ones)|reservas?|devoluci(?:ón|ones)|env[íi]os?'
+        . '|commandes?|factures?|devis|réservations?|retours?|soumissions?';
+    $named = '(?:numara\p{L}*|number|nummer|numéro|número|núm|num|no|nr|n\h?\.?\h?[°ºo]|id|reference|referans\p{L}*|referenz|référence|referencia|ref|code|kod\p{L}{0,3})(?!\p{L})\.?';
+    // A quantity after such a word: 1000 TL, 1000 g, 1000 or more.
+    $much = '(?!\h*(?:[₺$€£¥%]|(?:TL|TRY|USD|EUR|GBP|lira|euros?|dolar|dollars?|g|gr|kg|km|m|cm|mm|lt?|ml|adet|kişi|gün|pieces?|items?|units?|rows?|people|days?|stück|tage|piezas?|unidades|pièces?|unités'
+        . '|(?:or|and|ve|veya|und|oder|o|y|ou|et)\h+(?:more|up|above|over|üzeri|üstü|daha|mehr|más|plus)|üzeri|üstü)(?!\p{L})))';
+    $out = array();
+    $take = function ($numbers, $named) use (&$out) {
+        preg_match_all('/\d+/', $numbers, $each);
+
+        foreach ($each[0] as $number) {
+            if ($named || ((strlen($number) >= 4) && !preg_match('/^(?:19|20)\d\d$/', $number))) {
+                $out[ws_keeper_figure_key($number)] = array('text' => $number, 'key' => ws_keeper_figure_key($number));
+            }
+        }
+    };
+
+    preg_match_all('/(?<![\p{L}\p{N}])(' . $word . ')(?!\p{L})(?:[\'’]\p{L}+|(?<=nr)\.)?\h*:?\h*(?:(?:with|mit|con|avec)\h+)?(' . $named . ')?\h*(?:(?:is|ist|est|es)(?!\p{L})|[:=–-])?\h*\(?\h*(#?)\h*'
+        . '(\d+(?:\h*(?:[,;&]|(?:and|or|ve|veya|und|oder|y|o|et|ou)(?!\p{L}))\h*#?\d{4,})*)(?![\p{L}\p{N}]|[.,:\/]\d)(' . $much . ')?/ui', $text, $found, PREG_SET_ORDER);
+
+    foreach ($found as $one) {
+        $by_name = ($one[2] !== '') || ($one[3] !== '') || (bool) preg_match('/(?:nummer|nr)$/i', $one[1]);
+
+        if ($by_name || isset($one[5])) {
+            $take($one[4], $by_name);
+        }
+    }
+
+    // In English a number before the word in the singular counts nothing.
+    preg_match_all('/(?<![\p{L}\p{N}.,#])(\d{4,})\h+(?:order|invoice|quote|booking|reservation|return|entry|submission)(?!\p{L})/ui', $text, $found);
+
+    foreach ($found[1] as $number) {
+        $take($number, false);
+    }
+
+    preg_match_all('/(?<![\p{L}\p{N}.,])(\d+)\h*(?:numaral[ıi]|no[\'’]?lu)\h+(?:' . $word . ')/ui', $text, $found, PREG_SET_ORDER);
+
+    foreach ($found as $one) {
+        $take($one[1], true);
+    }
+
+    preg_match_all('/(?<![\w&\/(])#\h?(\d{3,})(?![\p{L}\p{N}])/u', $text, $found);
+
+    foreach ($found[1] as $number) {
+        $out[ws_keeper_figure_key($number)] = array('text' => '#' . $number, 'key' => ws_keeper_figure_key($number));
+    }
+
+    return array_values($out);
+}
+
+/**
+ * The addresses of the site written as plain text: a slash at the start of a
+ * word, then a name; and any address without its scheme (www.shop.example,
+ * shop.example/a). None is what stands in a code or style element, a link's
+ * own address (ws_keeper_links_in()) and a unit (50 € /month). Pure.
+ *
+ * @param string $text may hold HTML or Markdown
+ * @return string[]
+ */
+function ws_keeper_paths_in($text)
+{
+    $text = (string) preg_replace(array('~```.*?```|<(style|script|code|pre)\b.*?</\1\s*>~is', '~\]\([^)]*\)~',
+        '~</?(?:a|abbr|b|em|i|mark|s|small|span|strong|sub|sup|u)\b[^>]*>~i', '~</?[a-z!][^>]*>~i'), array(' ', '] ', '', "\n"), (string) $text);
+    $text = html_entity_decode($text, ENT_QUOTES, 'UTF-8');
+    $unit = '(?:night|gece|nacht|noche|nuit|month|mo|year|yr|day|week|hour|person|piece|pc|kg|lt|ay|yıl|gün|hafta|saat|adet|kişi|monat|jahr|tag|woche|stunde|stück|mois|an|jour|mes|año|día|hora)';
+    $text = (string) preg_replace('~((?:[\d₺$€£¥%]|(?<!\p{L})(?:TL|TRY|USD|EUR|GBP|lira|euros?|dolar|dollars?|km|person|kişi|pers))\h*)/' . $unit . '(?![\p{L}\p{N}/_-])~ui', '$1', $text);
+    $rest = '[^\s<>"\'“”„‘’«»()\[\]{}|*`]';
+    preg_match_all('~(?:(?<![^\s"\'“”„‘’«(\[*_`])|(?<=\p{L}{2}:))/(?=[\d_-]*\p{L})[\p{L}\d]' . $rest . '+'
+        . '|(?<![\p{L}\p{N}@/.:_-])(?:www\.(?:[\p{L}\d-]+\.)+\p{L}{2,}(?:/' . $rest . '*)?|(?:(?:[\p{L}\d-]+\.)+(?:com|net|org|edu|gov|info|biz|app|dev|shop|store|online|site|example|(?!js|md|py|ts|cs)[a-z]{2})|localhost)(?::\d+)?/' . $rest . '+)~ui', $text, $found, PREG_OFFSET_CAPTURE);
+
+    $out = array();
+
+    foreach ($found[0] as list($path, $at)) {
+        $path = rtrim($path, '.,;:!?…_');
+
+        // "Red /blue": one plain word after a word and a space is a choice, no address.
+        if (!preg_match('~^/\p{L}+$~u', $path) || !preg_match('~[\p{L}\p{N}]\h+\z~u', mb_strcut(substr($text, 0, $at), -12))) {
+            $out[$path] = $path;
+        }
+    }
+
+    return array_values($out);
+}
+
 /** An address as it is compared: no scheme, no www, no closing slash. Pure. */
 function ws_keeper_link_key($link)
 {
@@ -173,20 +284,27 @@ function ws_keeper_link_key($link)
 // What a run was told
 // ----------------------------------------------------------------------------
 
+/** The addresses in plain text as keys. Pure. */
+function ws_keeper_path_keys($text)
+{
+    return array_fill_keys(array_map('ws_keeper_link_key', ws_keeper_paths_in($text)), 1);
+}
+
 /**
  * Adds a text to what a run was told: every figure and address of a text the
  * site or its team wrote, of any other only what is a value by itself. Pure.
  *
  * @param array  $told figures, links, numbers (of the opened records),
  *                     names, own (record => its text's figures and links),
- *                     web (figures), sources (address => page | found)
+ *                     web (figures), sources (address => page | found),
+ *                     paths (addresses of the site in plain text)
  * @param string $text
  * @param bool   $whole
  * @return array
  */
 function ws_keeper_told_add($told, $text, $whole)
 {
-    $told = (array) $told + array('figures' => array(), 'links' => array(), 'numbers' => array(), 'names' => array(), 'own' => array(), 'web' => array(), 'sources' => array());
+    $told = (array) $told + array('figures' => array(), 'links' => array(), 'numbers' => array(), 'names' => array(), 'own' => array(), 'web' => array(), 'sources' => array(), 'paths' => array());
 
     if ($whole || ws_keeper_value_like($text)) {
         $told['figures'] = array_slice($told['figures'] + ws_keeper_figure_keys($text), 0, WS_KEEPER_TOLD_MAX, true);
@@ -194,6 +312,12 @@ function ws_keeper_told_add($told, $text, $whole)
 
     if ($whole) {
         $told['links'] = array_slice($told['links'] + array_fill_keys(array_map('ws_keeper_link_key', ws_keeper_links_in($text)), 1), 0, WS_KEEPER_TOLD_MAX, true);
+    }
+
+    // One that is a value by itself, as in the list of addresses not found, may
+    // be named in the report, whoever asked for it.
+    if ($whole || preg_match('~^/\p{L}\S{1,250}$~u', (string) $text)) {
+        $told['paths'] = array_slice($told['paths'] + ws_keeper_path_keys($text), 0, WS_KEEPER_TOLD_MAX, true);
     }
 
     return $told;
@@ -233,7 +357,7 @@ function ws_keeper_told_by($told, $name, $args, $result, $opened)
     }
 
     // What the run itself wrote is no reading.
-    if (!in_array($name, array('read_record', 'search_records', 'read_page'), true) && (ws_assist_reading_of($name) === null)) {
+    if (!in_array($name, array('read_record', 'search_records', 'read_page', 'read_live_page'), true) && (ws_assist_reading_of($name) === null)) {
         return $told;
     }
 
@@ -245,6 +369,16 @@ function ws_keeper_told_by($told, $name, $args, $result, $opened)
             $texts[] = (string) $value;
         }
     });
+
+    $own_of = function ($text) {
+        return array('figures' => array_slice(ws_keeper_figure_keys($text), 0, 200, true),
+            'links' => array_slice(array_fill_keys(array_map('ws_keeper_link_key', ws_keeper_links_in($text)), 1), 0, 200, true),
+            'paths' => array_slice(ws_keeper_path_keys($text), 0, 200, true));
+    };
+
+    if (($name === 'read_live_page') && is_scalar($args['message_id'] ?? null)) {
+        $told['own']['live_page:' . (int) $args['message_id']] = $own_of(implode("\n", $texts));
+    }
 
     foreach ($opened as $record) {
         $type = explode(':', $record)[0];
@@ -258,9 +392,7 @@ function ws_keeper_told_by($told, $name, $args, $result, $opened)
         }
 
         if (count($opened) === 1) {
-            $text = implode("\n", $texts);
-            $told['own'][$record] = array('figures' => array_slice(ws_keeper_figure_keys($text), 0, 200, true),
-                'links' => array_slice(array_fill_keys(array_map('ws_keeper_link_key', ws_keeper_links_in($text)), 1), 0, 200, true));
+            $told['own'][$record] = $own_of(implode("\n", $texts));
         }
     }
 
@@ -427,7 +559,56 @@ function ws_keeper_unopened($type, $action, $id, $fields, $opened, $types)
     return array_values(array_diff(array_unique(array_merge($named, $tags[1])), $opened));
 }
 
-/** Every text of a change's values, a line each. Pure. */
+/**
+ * The first number of a record a text names that the run was not told, null
+ * for none. Pure.
+ *
+ * @param string $text
+ * @param array  $told
+ * @param array  $own  further figures that stand, as keys
+ * @return array|null text, key
+ */
+function ws_keeper_number_unread($text, $told, $own = array())
+{
+    $known = $told['figures'] + $own;
+
+    foreach ($told['numbers'] as $keys) {
+        $known += $keys;
+    }
+
+    foreach (ws_keeper_record_numbers_in($text) as $one) {
+        if (!isset($known['k' . $one['key']])) {
+            return $one;
+        }
+    }
+
+    return null;
+}
+
+/**
+ * The first address in plain text that is not on the site for any visitor nor,
+ * elsewhere, one the run was told of; '' for none.
+ *
+ * @param string $text
+ * @param array  $told ws_keeper_told_add()
+ * @param array  $own  addresses that stand all the same, as keys
+ * @return string
+ */
+function ws_keeper_path_unread($text, $told, $own)
+{
+    foreach (ws_keeper_paths_in($text) as $path) {
+        $key = ws_keeper_link_key($path);
+        $here = ($path[0] === '/');
+
+        if (!isset($own[$key]) && ($here || !isset($told['paths'][$key])) && !ws_keeper_link_stands(($here ? '' : '//') . $path, $told)) {
+            return $path;
+        }
+    }
+
+    return '';
+}
+
+/** Every text of a change's values, a line each; a colour is none. Pure. */
 function ws_keeper_change_texts($fields)
 {
     $texts = array();
@@ -436,8 +617,8 @@ function ws_keeper_change_texts($fields)
 
         return is_array($read) ? $read : $value;
     }, (array) $fields);
-    array_walk_recursive($fields, function ($value) use (&$texts) {
-        if (is_string($value) && preg_match('/\D/', $value)) {
+    array_walk_recursive($fields, function ($value, $name) use (&$texts) {
+        if (is_string($value) && preg_match('/\D/', $value) && !(preg_match('/colou?r|background|border|fill|stroke|shadow/i', (string) $name) && preg_match('/^#[0-9a-f]{3,8}$/i', $value))) {
             $texts[] = $value;
         }
     });
@@ -469,6 +650,37 @@ function ws_keeper_design_change($name, $args)
     }
 
     return array('type' => 'page_text', 'action' => 'update', 'id' => $args['page_id'] ?? 0, 'fields' => array_diff_key($args, array('page_id' => 1, 'node' => 1)));
+}
+
+/**
+ * A call that writes words for the team beside a change, as the change it is
+ * judged as: a document under the work card, a live page in the report
+ * channel. Null for any other. Of a page's replacements what it puts in
+ * counts, not what it finds. Pure.
+ *
+ * @param string $name
+ * @param array  $args
+ * @return array|null type, action, id, fields
+ */
+function ws_keeper_words_change($name, $args)
+{
+    $words = array('write_document' => array('title', 'text'), 'make_live_page' => array('name', 'text', 'html'), 'edit_live_page' => array('html', 'replacements'));
+
+    if (!isset($words[(string) $name])) {
+        return null;
+    }
+
+    $fields = array_intersect_key((array) $args, array_flip($words[(string) $name]));
+
+    if (isset($fields['replacements'])) {
+        $list = is_string($fields['replacements']) ? json_decode($fields['replacements'], true) : $fields['replacements'];
+        $fields['replacements'] = is_array($list) ? array_values(array_filter(array_map(function ($one) {
+            return is_array($one) ? ($one['replace'] ?? null) : null;
+        }, $list), 'is_string')) : (string) $fields['replacements'];
+    }
+
+    // Read before (ws_keeper_told_by()), the page keeps what stands on it.
+    return array('type' => ($name === 'write_document') ? 'note' : 'live_page', 'action' => 'create', 'id' => (int) (is_scalar($args['message_id'] ?? null) ? $args['message_id'] : 0), 'fields' => $fields);
 }
 
 /** A text without its tags, what stands in their attributes with them. Pure. */
@@ -527,7 +739,7 @@ function ws_keeper_found_words()
  * @param array    $told   what the run was told
  * @param string[] $opened kind:id
  * @param array    $change type, action, id, fields
- * @return array|null about (record | link | amount | source | found), what
+ * @return array|null about (record | link | number | amount | source | found), what
  */
 function ws_keeper_change_unread($job, $told, $opened, $change)
 {
@@ -551,7 +763,8 @@ function ws_keeper_change_unread($job, $told, $opened, $change)
     $text = ws_keeper_change_texts($fields);
     // A record's text keeps what stands in it. An answer to a comment is a new
     // text: what the visitor wrote is not the site's to say.
-    $own = (($type !== 'comment') ? ($told['own'][$tag . ':' . (int) $change['id']] ?? null) : null) ?: array('figures' => array(), 'links' => array());
+    $own = (($type !== 'comment') ? ($told['own'][$tag . ':' . (int) $change['id']] ?? null) : null) ?: array();
+    $own += array('figures' => array(), 'links' => array(), 'paths' => array());
 
     // What was read outside is named under "Sources" and nowhere else.
     $listed = array_map('ws_keeper_link_key', ws_keeper_links_in(ws_keeper_sources_part($text)));
@@ -567,6 +780,19 @@ function ws_keeper_change_unread($job, $told, $opened, $change)
         } elseif (!ws_keeper_link_stands($link, $told, $own['links'])) {
             return array('about' => 'link', 'what' => $link);
         }
+    }
+
+    // A redirect names the address that is no more, a page the one it gets.
+    $path = ($type === 'redirect') ? '' : ws_keeper_path_unread(ws_keeper_change_texts(array_diff_key($fields, array('address' => 1))), $told, $own['paths']);
+
+    if ($path !== '') {
+        return array('about' => 'link', 'what' => $path);
+    }
+
+    $number = ws_keeper_number_unread($text, $told, $own['figures'] + ($sourced ? $told['web'] : array()) + array('k' . (int) $change['id'] => 1));
+
+    if ($number) {
+        return array('about' => 'number', 'what' => $number['text']);
     }
 
     $unsaid = ws_keeper_found_unsaid(ws_keeper_sources_part($text), $told['sources']);
@@ -608,7 +834,7 @@ function ws_keeper_change_unread($job, $told, $opened, $change)
  */
 function ws_keeper_unread_refused($job, $state, $name, $args)
 {
-    $design = ws_keeper_design_change($name, $args);
+    $design = ws_keeper_design_change($name, $args) ?: ws_keeper_words_change($name, $args);
 
     if (!$design && ($name !== 'propose_change')) {
         return '';
@@ -637,6 +863,7 @@ function ws_keeper_unread_refused($job, $state, $name, $args)
             $said = array(
                 'record' => 'the record <#' . $unread['what'] . '> was not opened. Open it with read_record first, or leave it out.',
                 'link'   => 'the address ' . mb_substr($unread['what'], 0, 200) . ' is not on the site for any visitor, nor one you read. Leave it out, or take one from read_site kind site_content.',
+                'number' => 'the number ' . $unread['what'] . ' names a record you did not read. Leave it out, or open the record that has it.',
                 'amount' => 'the amount ' . $unread['what'] . ' stands in nothing you read. Leave it out, or read the record that has it.',
                 'source' => 'the text uses what you read on the web without its source. End it with "Sources" and the address you read.',
                 'found'  => 'the address ' . mb_substr($unread['what'], 0, 200) . ' was found by a search and not opened. Write beside it, on its line: ' . ws_keeper_found_words() . '.',
@@ -689,6 +916,10 @@ function ws_keeper_sentence_unread($said, $told, $kept, $words)
         }
     }
 
+    if (ws_keeper_path_unread($said, $told, $told['paths']) !== '') {
+        return array('about' => 'link', 'what' => ws_keeper_path_unread($said, $told, $told['paths']));
+    }
+
     $numbered = '/(?<![\p{L}\p{N}])(\p{L}{3,})\h*(?:no|number|numarası|id)?[.:]?\h*#?\h*(\d+)(?![\p{L}\p{N}]|[.,:]\d)|(?<![\p{L}\p{N}])#?(\d+)\h*(?:numaralı|no\'?lu|nolu)\h+(\p{L}{3,})/ui';
     preg_match_all($numbered, $said, $found, PREG_SET_ORDER);
 
@@ -699,6 +930,12 @@ function ws_keeper_sentence_unread($said, $told, $kept, $words)
         if (($kind !== '') && !isset($told['numbers'][$kind]['k' . $number])) {
             return array('about' => 'record', 'what' => $kind . ':' . $number);
         }
+    }
+
+    $number = ws_keeper_number_unread(str_replace(array_values($told['names']), ' ', $said), $told);
+
+    if ($number) {
+        return array('about' => 'number', 'what' => $number['text']);
     }
 
     // The names of the records it opened may hold numbers.

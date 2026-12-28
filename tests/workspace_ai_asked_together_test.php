@@ -132,7 +132,7 @@ return array(
 
 	list($change, $held, $job, $secret, $gone, $task, $once, $error, $new) = $out;
 	pg_assert_contains('call propose_change now with action chain, every change in the order asked for, this one among them', $change);
-	pg_assert_contains('the record\'s tag, <#order:7>, in its description', $change);
+	pg_assert_contains('the record\'s tag, <#order:7>, in its refs', $change);
 	pg_assert_contains('Only a task about something else goes with propose_task', $change);
 	pg_assert_contains('send the whole chain again with this as a step', $held);
 	pg_assert_same(array('', '', ''), array($job, $secret, $gone), 'a job, and a kind or a deletion that is never a step');

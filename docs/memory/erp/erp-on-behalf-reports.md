@@ -28,5 +28,9 @@ description: How Profit and loss, Profitability, an order's Profit card, the VAT
 - A section "Paid on the customer's behalf" by kind and rate, a sheet of its own in the Excel file, a badge on the document. Its sales are not among those at 0%, its input tax is not deductible and not a cost either. A sales line that is marked but carries tax stays in the rates: that tax is declared.
 - The accountant's file has the same rows under its VAT sheet; the Expenses sheet says "No, paid on the customer's behalf" where the tax is not deductible.
 
+## What does the expense list show?
+- "Spent in the period" counts a marked expense and says how much of it was passed on; "Cost to the business" leaves it out, as Profit and loss does (`erp_profit_on_behalf_expense_list()`). The row carries the pill, and the Excel file says why the tax is not taken back, in the accountant's words (`erp_on_behalf_tax_back_words()`). Before PR #22468 the card counted it as a cost and nothing on the list named the mark.
+- The dashboard's "Expenses this month" is Profit and loss's figure, without the marked ones; the list it opens tells the difference.
+
 ## What does the API give?
 - Profit and loss report: `on_behalf` {count, invoiced, paid_on, still_to_pay_on}; `still_to_pay_on` is negative when paid ahead. VAT report: `on_behalf`, rows as `rates`. An order's profit and Profitability: `on_behalf_invoiced`, null where a report of one product cannot tell it. A figure that was there keeps its name and meaning.
