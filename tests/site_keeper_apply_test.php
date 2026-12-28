@@ -133,10 +133,10 @@ function test_site_keeper_apply_the_right_after_the_web_passes_the_words_alone()
 function test_site_keeper_apply_every_reason_has_its_words()
 {
 	preg_match_all('/(?:\\? |return |: )\'([a-z]+)\'/', pg_test_function_source('ws_keeper_apply_why') . pg_test_function_source('ws_keeper_record_moved') . pg_test_function_source('ws_keeper_held_more') . pg_test_function_source('ws_keeper_own_held') . pg_test_function_source('ws_keeper_before_held') . pg_test_function_source('ws_keeper_held_why') . pg_test_function_source('ws_keeper_facts_why'), $found);
-	$codes = array_diff(array_unique($found[1]), array('proposes', 'publish', 'second_waits'));
+	$codes = array_diff(array_unique($found[1]), array('proposes', 'publish', 'second_waits', 'agent', 'apart', 'sources')); // the last three: site_keeper_second_facts_test.php
 	sort($codes);
 
-	pg_assert_same(array('address', 'agent', 'apart', 'assistant', 'broken', 'changed', 'day', 'embed', 'large', 'links', 'made', 'mailed', 'open', 'own', 'permission', 'quiet', 'repeated', 'replaced', 'second', 'sources', 'stopped', 'trial', 'twin', 'unchecked', 'unread', 'unseen', 'words'), $codes);
+	pg_assert_same(array('address', 'assistant', 'broken', 'changed', 'day', 'embed', 'large', 'links', 'made', 'mailed', 'open', 'own', 'permission', 'quiet', 'repeated', 'replaced', 'second', 'stopped', 'trial', 'twin', 'unchecked', 'unread', 'unseen', 'words'), $codes);
 
 	foreach ($codes as $code) {
 		pg_assert_true(ws_keeper_why_said($code) !== '', $code);

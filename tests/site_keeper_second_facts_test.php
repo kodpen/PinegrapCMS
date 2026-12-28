@@ -266,6 +266,18 @@ function test_site_keeper_second_facts_every_tool_of_a_run_is_on_the_list()
 	});
 }
 
+function test_site_keeper_second_facts_every_reason_has_its_words()
+{
+	preg_match_all("/(?:\\? |return |: )'([a-z]+)'/", pg_test_function_text('includes/workspace/site_keeper_second_facts.php', 'ws_keeper_facts_why') . pg_test_function_text('includes/workspace/site_keeper_second.php', 'ws_keeper_held_why'), $found);
+	$codes = array_values(array_intersect(array('agent', 'apart', 'sources'), $found[1]));
+	pg_assert_same(array('agent', 'apart', 'sources'), $codes);
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_apply.php');
+
+	foreach ($codes as $code) {
+		pg_assert_true(ws_keeper_why_said($code) !== '', $code);
+	}
+}
+
 function test_site_keeper_second_facts_what_an_answer_showed()
 {
 	$shown = function ($name, $args, $result) { $out = ws_keeper_facts_shown($name, $args, $result); return array($out['shown'], $out['named']); };

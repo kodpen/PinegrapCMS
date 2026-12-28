@@ -22,7 +22,8 @@ description: A yes of the Site keeper's second check opens a publication only wi
 - `none` on purpose though words can stand there: a picture, a stranger's words under a photo, page names beside figures of a report, menus.
 
 ## Tried?
-- On a sandbox with stand-in answers (confirmed 1, 2026-12-28): written by run 1 and published by run 2, with an edit of another page beside it; a new article from an opened draft; one run that writes and publishes; facts read after the check was asked; a run that listed pages, products and menus and read no source is still published. A text changed while its checked publication waits for the quiet hours: where the same run wrote it, only the mark stops it; an earlier run's draft is refused by the permission before (`ws_keeper_own_draft()`).
+- On a sandbox with stand-in answers (confirmed 1, 2026-12-28): written by run 1 and published by run 2, with an edit of another page beside it; a new article from an opened draft; one run that writes and publishes; facts read after the check was asked; a run that listed pages, products and menus and read no source is still published.
+- A text changed while its checked publication waits for the quiet hours: where the same run wrote it, only the mark stops it; an earlier run's draft is refused by the permission before (`ws_keeper_own_draft()`).
 
 Tests: `tests/site_keeper_second_facts_test.php`, `tests/site_keeper_second_test.php`.
 Related: docs/memory/workspace/site-keeper-second-facts.md, docs/memory/workspace/site-keeper-own-draft.md

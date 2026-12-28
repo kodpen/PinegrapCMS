@@ -195,7 +195,7 @@ function ws_keeper_facts_ways()
             'propose_change', 'write_translation', 'propose_page_text', 'propose_form', 'propose_record', 'propose_page', 'propose_task', 'propose_scheduled_action', 'propose_bulk_change',
             'mark_checks', 'ask_question', 'add_task_note', 'draft_post', 'write_document', 'make_live_page', 'edit_live_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css',
             'page_rewrite', 'page_details', 'replace_text_many', 'place_component', 'bind_list', 'place_photo', 'draw_illustration',
-            'note_for_next_time', 'keeper_note', 'hand_over', 'name_stuck_cause', 'set_wake', 'load_tools', 'answer', 'fail',
+            'note_for_next_time', 'keeper_note', 'hand_over', 'name_stuck_cause', 'set_wake', 'propose_rhythm', 'load_tools', 'answer', 'fail',
         ),
     )) + array(
         'read_module' => $of(array(
