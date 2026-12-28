@@ -343,3 +343,30 @@ function test_subscription_change_by_the_shop_writes_the_goods_and_the_notice()
 	$set(array('mails' => function () { return false; }), $made);
 	pg_assert_same(array('mail' => array(7, 56, 'price_notice', 'active', 'active')), $made[5], 'the price mail when the shop sends none about a change');
 }
+
+// Asked for without the screen: what is not given stays, by the field.
+function test_subscription_change_shop_answers_keep_what_is_not_given()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_change_shop.php');
+
+	$fields = array(
+		array('id' => 8, 'name' => 'grind', 'type' => 'pick list', 'multiple' => 0),
+		array('id' => 9, 'name' => 'extras', 'type' => 'check box', 'multiple' => 0),
+		array('id' => 10, 'name' => 'read', 'type' => 'information', 'multiple' => 0),
+	);
+	$dealt = array(
+		array('form_field_id' => 8, 'data' => 'bean', 'quantity_number' => 1),
+		array('form_field_id' => 9, 'data' => 'a', 'quantity_number' => 1),
+		array('form_field_id' => 9, 'data' => 'b', 'quantity_number' => 1),
+	);
+	$name = 'order_item_7_quantity_number_';
+
+	pg_assert_same(array($name . '1_form_field_8' => 'bean', $name . '1_form_field_9' => array('a', 'b')), pg_subscription_change_shop_answers($fields, $dealt, array(), 7, 2)['post']);
+
+	$given = pg_subscription_change_shop_answers($fields, $dealt, array(array('field_id' => 8, 'unit' => 2, 'value' => 'fine'), array('field_id' => 9, 'value' => 'c')), 7, 2);
+	pg_assert_same(array(), $given['errors']);
+	pg_assert_same(array('fine', array('c'), 'bean'), array($given['post'][$name . '2_form_field_8'], $given['post'][$name . '1_form_field_9'], $given['post'][$name . '1_form_field_8']));
+
+	pg_assert_same(3, count(pg_subscription_change_shop_answers($fields, $dealt, array(array('field_id' => 10, 'value' => 'x'), array('field_id' => 8, 'unit' => 3, 'value' => 'x'), array('field_id' => 99, 'value' => 'x')), 7, 2)['errors']), 'no field of the product, or no such piece');
+}
+

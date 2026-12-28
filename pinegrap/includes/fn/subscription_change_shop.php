@@ -153,3 +153,141 @@ function pg_subscription_change_shop_scripts(array $blocks)
 
     return ($script !== '') ? $script . pg_fields_script() : '';
 }
+
+/* ---------------------------------------------------------------------------
+   A change asked for without the screen (the API, the assistant)
+   --------------------------------------------------------------------------- */
+
+/**
+ * A change as the screen's form would post it, checked and priced, with
+ * nothing written. Answers that are not given stay as the renewals carry
+ * them, by the field or by its name.
+ *
+ * @param int        $id
+ * @param int        $product_id 0 for the one renewed now
+ * @param int        $quantity   0 for the one renewed now
+ * @param array|null $given      field_id, unit (1 when left out) and value;
+ *                               a field with several choices once a choice
+ * @return array result ('' when it can be saved, same when it changes
+ *               nothing, else a refusal's code or answers) and errors; row,
+ *               product, quantity, same, effect and post
+ *               (pg_subscription_change_posted()) once the goods are priced
+ */
+function pg_subscription_change_shop_plan($id, $product_id, $quantity, $given = null)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
+
+    $refused = function ($code, $product = null) {
+        return array('result' => $code, 'errors' => array(pg_subscription_change_refusal_text($code, $product)));
+    };
+
+    if (!pg_subscriptions_ready() || !pg_subscription_line_ready()) {
+        return $refused('not_found');
+    }
+
+    $io = pg_subscription_change_io();
+    $row = call_user_func($io['read'], (int) $id);
+
+    if (!is_array($row)) {
+        return $refused('not_found');
+    }
+
+    $code = pg_subscription_change_refusal($row);
+
+    if ($code !== '') {
+        return $refused($code);
+    }
+
+    $product_id = ((int) $product_id > 0) ? (int) $product_id : (int) $row['change_product_id'];
+    $quantity = ((int) $quantity > 0) ? (int) $quantity : (int) $row['change_quantity'];
+    $product = call_user_func($io['product'], $row, $product_id);
+    $code = pg_subscription_change_line_refusal($row, $product, $quantity);
+
+    if ($code !== '') {
+        return $refused($code, $product);
+    }
+
+    $same = pg_subscription_change_is_same($row, $product_id, $quantity);
+    $quote = $same ? array('amount' => (int) $row['amount']) : call_user_func($io['quote'], $row, $product_id, $quantity);
+
+    if (!is_array($quote)) {
+        return $refused('gone');
+    }
+
+    $fields = pg_subscription_change_fields($product);
+    $pieces = $fields ? pg_product_form_pieces($product['form_quantity_type'], $quantity, 0) : 0;
+    $filled = pg_subscription_change_shop_answers($fields, pg_subscription_change_answers_dealt(pg_subscription_change_answers_now($row), $fields), (array) $given, $id, $pieces);
+    $plan = array(
+        'result'   => ($same && !$given) ? 'same' : '',
+        'errors'   => $filled['errors'],
+        'row'      => $row,
+        'product'  => $product,
+        'quantity' => $quantity,
+        'same'     => $same,
+        'effect'   => pg_subscription_change_effect($row, (int) $quote['amount'], !$same),
+        'post'     => array('product' => $product_id, 'quantity' => $quantity, 'amount' => (int) $quote['amount'], 'day' => date('Y-m-d', (int) $row['next_charge_at'])) + $filled['post'],
+    );
+
+    if (!$plan['errors'] && $fields && ($plan['result'] === '')) {
+        $plan['errors'] = pg_subscription_change_answers_posted($fields, pg_subscription_change_options($fields), $id, $pieces, $plan['post'])['errors'];
+    }
+
+    $plan['result'] = $plan['errors'] ? 'answers' : $plan['result'];
+
+    return $plan;
+}
+
+/**
+ * The answers of a change as the form posts them: those given over those the
+ * renewals carry. Pure but for lang().
+ *
+ * @param array $fields pg_subscription_change_fields()
+ * @param array $dealt  pg_subscription_change_answers_dealt()
+ * @param array $given  field_id, unit and value
+ * @param int   $id     the subscription
+ * @param int   $pieces how many pieces have a form
+ * @return array post and errors (plain text)
+ */
+function pg_subscription_change_shop_answers(array $fields, array $dealt, array $given, $id, $pieces)
+{
+    $types = array_column($fields, 'type', 'id');
+    $values = array();
+    $errors = array();
+    $name = function ($unit, $field_id) use ($id) {
+        return 'order_item_' . (int) $id . '_quantity_number_' . (int) $unit . '_form_field_' . (int) $field_id;
+    };
+
+    foreach ($dealt as $answer) {
+        if ($answer['data'] !== '') {
+            $values[$name($answer['quantity_number'], $answer['form_field_id'])][] = $answer['data'];
+        }
+    }
+
+    $new = array();
+
+    foreach ($given as $answer) {
+        $field_id = (int) ($answer['field_id'] ?? 0);
+        $unit = (int) ($answer['unit'] ?? 1);
+
+        if (!isset($types[$field_id]) || in_array((string) $types[$field_id], array('information', 'file upload'), true) || ($unit < 1) || ($unit > (int) $pieces)) {
+            $errors[] = lang(array('string' => 'The product has no field {var:1} for piece {var:2}.', 'vars' => array($field_id, $unit)));
+            continue;
+        }
+
+        $new[$name($unit, $field_id)][] = (string) ($answer['value'] ?? '');
+    }
+
+    $several = array();
+
+    foreach ($fields as $field) {
+        $several[(int) $field['id']] = !empty($field['multiple']) || ((string) $field['type'] === 'check box');
+    }
+
+    $post = array();
+
+    foreach ($new + $values as $key => $list) {
+        $post[$key] = $several[(int) substr($key, strrpos($key, '_') + 1)] ? $list : end($list);
+    }
+
+    return array('post' => $post, 'errors' => array_values(array_unique($errors)));
+}

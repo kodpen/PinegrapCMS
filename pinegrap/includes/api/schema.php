@@ -4936,6 +4936,45 @@ function api_schema() {
 		),
 
 		array(
+			'id'      => 'customers.subscriptions.choices',
+			'method'  => 'GET',
+			'path'    => '/customers/{id}/subscriptions/{subscription_id}/choices',
+			'scope'   => 'customers:read',
+			'handler' => 'api_customers_subscriptions_choices',
+			'returns' => array('list' => 'SubscriptionChoice'),
+			'summary' => 'What a subscription can be changed to',
+			'description' => 'The products for POST /customers/{id}/subscriptions/{subscription_id}/change, the ones the customer is offered in My Account: on sale in the same product group, renewed at the same period, deliverable to the subscription\'s address and in stock. current is the one renewed now. Empty while the subscription cannot be changed. 404 for a subscription that is not this customer\'s.',
+			'details' => 'answer_fields are the fields of the product\'s form with the values a choice takes in options; answers_by_unit says that each piece has answers of its own. The answers given so far are not listed.',
+			'params'  => array(
+				array('name' => 'id',              'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'subscription_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
+			)
+		),
+
+		array(
+			'id'      => 'customers.subscriptions.change',
+			'method'  => 'POST',
+			'path'    => '/customers/{id}/subscriptions/{subscription_id}/change',
+			'scope'   => 'customers:write',
+			'moves_money' => true,
+			'handler' => 'api_customers_subscriptions_change',
+			'dry_run' => true,
+			'returns' => 'SubscriptionChange',
+			'summary' => 'Change a subscription\'s product, quantity or answers',
+			'description' => 'Counts from the next charge on; nothing is charged now. A higher amount is told to the customer first: the new goods go at the old amount until new_amount_date, at least 14 days ahead. dry_run says it before. 422 for what cannot be chosen; 409 subscription_move_refused while a payment is due, on the charge day, once cancelled, or when amount or date is no longer the one you saw; 404 for a subscription that is not this customer\'s.',
+			'details' => 'What is left out stays as it is; an answer carries over to the other product by the field\'s name. The price is this customer\'s own, with today\'s tax, and no discount or shipping. amount_stays: a set number of payments ends before a higher amount could begin. The customer is e-mailed when the site has a campaign profile for it. changed is false when it already reads so. Written to the subscription\'s history under this application\'s name. Not announced.',
+			'params'  => array(
+				array('name' => 'id',              'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'subscription_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'product_id',      'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'From GET /customers/{id}/subscriptions/{subscription_id}/choices.'),
+				array('name' => 'quantity',        'in' => 'body', 'type' => 'int', 'min' => 1, 'max' => 999),
+				array('name' => 'answers',         'in' => 'body', 'type' => 'list', 'of' => array('field_id' => 'integer', 'unit' => 'integer', 'value' => 'string'), 'max_items' => 500, 'description' => 'Objects of {field_id, unit, value}: unit is the piece, 1 when left out. A date is YYYY-MM-DD, a time HH:MM, a date and time YYYY-MM-DD HH:MM. A field with multiple true repeats its field_id once a choice.'),
+				array('name' => 'amount',          'in' => 'body', 'type' => 'int', 'min' => 0, 'description' => 'The amount dry_run said (new_amount when it is not null, else amount). Another one now: 409, nothing is changed.'),
+				array('name' => 'date',            'in' => 'body', 'type' => 'string', 'max_length' => 10, 'description' => 'YYYY-MM-DD: the day of next_charge_at as you read it, in the site\'s time zone. Another day now: 409.')
+			)
+		),
+
+		array(
 			'id'      => 'customers.create',
 			'method'  => 'POST',
 			'path'    => '/customers',

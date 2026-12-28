@@ -886,6 +886,7 @@ function api_customer_subscriptions_select_sql() {
 			s.next_charge_at, s.retry_count, s.card_last4, s.created_at, s.updated_at, s.cancelled_at, s.ended_at,
 			" . pg_subscription_skip_facts_sql() . ",
 			" . pg_subscription_product_code_sql() . " AS product_name,
+			COALESCE(" . (pg_subscription_line_ready() ? 's.quantity, ' : '') . "oi.quantity) AS line_quantity,
 			COALESCE(u.user_contact, 0) AS customer_id,
 			TRIM(CONCAT(COALESCE(o.billing_first_name, ''), ' ', COALESCE(o.billing_last_name, ''))) AS customer_name,
 			" . pg_subscription_customer_email_sql() . " AS customer_email
@@ -935,6 +936,8 @@ function api_subscription_present($row, $order_data = false) {
 		'id'             => (int)$row['id'],
 		'product_id'     => (int)$row['product_id'],
 		'product_name'   => (string)$row['product_name'],
+		// How many each renewal holds; null when the first order's line is gone.
+		'quantity'       => ((int)($row['line_quantity'] ?? 0) > 0) ? (int)$row['line_quantity'] : null,
 		'order_id'       => (int)$row['order_id'],
 		// The number people know the order by; 0 is an order not completed.
 		'order_number'   => ($order_data && ((int)($row['order_number'] ?? 0) > 0)) ? (string)$row['order_number'] : null,
@@ -978,6 +981,7 @@ function api_subscription_schema() {
 		'id'             => 'integer',
 		'product_id'     => 'integer',
 		'product_name'   => 'string',
+		'quantity'       => 'integer?',
 		'order_id'       => 'integer',
 		'order_number'   => 'string?',
 		'customer_id'    => 'integer?',
@@ -1220,6 +1224,213 @@ function api_subscription_address_refuse($code) {
 	}
 
 	api_fail(409, 'subscription_move_refused', pg_subscription_address_refusal_text($code));
+
+}
+
+// What a subscription can be changed to: the products the customer is offered
+// in My Account, each with its quantities and the fields of its form.
+function api_customers_subscriptions_choices($params) {
+
+	$row = api_customer_subscription_row_or_fail($params);
+
+	$now = pg_subscription_line_ready() ? call_user_func(pg_subscription_change_io()['read'], (int)$row['id']) : null;
+
+	$out = array();
+
+	if (is_array($now) && (pg_subscription_change_refusal($now) === '')) {
+
+		foreach (pg_subscription_change_products($now) as $product) {
+
+			$out[] = api_subscription_choice_present($product, (int)$product['id'] === (int)$now['change_product_id']);
+
+		}
+
+	}
+
+	api_ok_list($out, max(1, count($out)), null);
+
+}
+
+function api_subscription_choice_present($product, $current) {
+
+	list($least, $most) = pg_subscription_change_quantity_range($product);
+
+	$fields = pg_subscription_change_fields($product);
+
+	$options = pg_subscription_change_options($fields);
+
+	$out = array();
+
+	foreach ($fields as $field) {
+
+		if (in_array((string)$field['type'], array('information', 'file upload'), true)) {
+
+			continue;
+
+		}
+
+		$out[] = array(
+			'field_id' => (int)$field['id'],
+			'label'    => ((string)$field['label'] !== '') ? (string)$field['label'] : (string)$field['name'],
+			'type'     => (string)$field['type'],
+			'required' => !empty($field['required']),
+			'multiple' => !empty($field['multiple']) || ((string)$field['type'] === 'check box'),
+			'options'  => array_column(isset($options[(int)$field['id']]) ? $options[(int)$field['id']] : array(), 'value')
+		);
+
+	}
+
+	return array(
+		'product_id'      => (int)$product['id'],
+		'product_name'    => pg_product_store_name($product['short_description'], $product['name']),
+		'current'         => (bool)$current,
+		'quantity_min'    => (int)$least,
+		'quantity_max'    => (int)$most,
+		'answers_by_unit' => ((int)$product['form'] === 1) && ((string)$product['form_quantity_type'] === 'One Form per Quantity'),
+		'answer_fields'   => $out
+	);
+
+}
+
+function api_subscription_choice_schema() {
+
+	return array(
+		'product_id'      => 'integer',
+		'product_name'    => 'string',
+		'current'         => 'boolean',
+		'quantity_min'    => 'integer',
+		'quantity_max'    => 'integer',
+		'answers_by_unit' => 'boolean',
+		'answer_fields'   => 'SubscriptionChoiceField[]'
+	);
+
+}
+
+function api_subscription_choice_field_schema() {
+
+	return array(
+		'field_id' => 'integer',
+		'label'    => 'string',
+		'type'     => 'string',
+		'required' => 'boolean',
+		'multiple' => 'boolean',
+		'options'  => 'string[]'
+	);
+
+}
+
+// Changes the product, the quantity or the form answers from the next charge
+// on. The rules, the amount and the write are those of the Subscriptions
+// screen, an amount that goes up told two weeks ahead included.
+function api_customers_subscriptions_change($params) {
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_change_shop.php');
+
+	$row = api_customer_subscription_row_or_fail($params);
+
+	if (!isset($params['product_id']) && !isset($params['quantity']) && !isset($params['answers'])) {
+
+		api_fail_validation(lang('Send at least one of product_id, quantity and answers.'));
+
+	}
+
+	$plan = pg_subscription_change_shop_plan((int)$row['id'], (int)($params['product_id'] ?? 0), (int)($params['quantity'] ?? 0), $params['answers'] ?? null);
+
+	if (!in_array($plan['result'], array('', 'same'), true)) {
+
+		api_subscription_change_refuse($plan['result'], $plan['errors']);
+
+	}
+
+	$seen = api_subscription_change_present($plan, true);
+
+	// Another amount or day than the caller looked at is a question to ask
+	// again, never a change.
+	if ((isset($params['amount']) && ((int)$params['amount'] !== (int)($seen['new_amount'] ?? $seen['amount'])))
+		|| (isset($params['date']) && ((string)$params['date'] !== '') && ((string)$params['date'] !== $plan['post']['day']))) {
+
+		api_subscription_change_refuse('amount', array(pg_subscription_change_refusal_text('amount')));
+
+	}
+
+	$changed = ($plan['result'] === '');
+
+	api_dry_run_stop('changed', 'subscription_change', api_subscription_change_present($plan, $changed));
+
+	if ($changed) {
+
+		$saved = pg_subscription_change_posted(null, (int)$row['id'], $plan['post'], api_subscription_move_detail(api_current_app()));
+
+		$changed = ($saved['result'] === 'done');
+
+		if (!$changed && ($saved['result'] !== 'same')) {
+
+			api_subscription_change_refuse($saved['result'], $saved['errors']);
+
+		}
+
+	}
+
+	api_ok(api_subscription_change_present($plan, $changed));
+
+}
+
+function api_subscription_change_refuse($code, $errors) {
+
+	$fields = array('product' => 'product_id', 'currency' => 'product_id', 'quantity' => 'quantity', 'stock' => 'quantity', 'answers' => 'answers');
+
+	if ($code === 'not_found') {
+
+		api_fail_not_found(lang('Subscription'));
+
+	}
+
+	if (isset($fields[$code])) {
+
+		api_fail_validation(implode(' ', $errors), $fields[$code]);
+
+	}
+
+	api_fail(409, 'subscription_move_refused', implode(' ', $errors));
+
+}
+
+// What the change answers, and what its rehearsal says.
+function api_subscription_change_present($plan, $changed) {
+
+	$effect = $plan['effect'];
+
+	return array(
+		'id'              => (int)$plan['row']['id'],
+		'product_id'      => (int)$plan['product']['id'],
+		'product_name'    => pg_product_store_name($plan['product']['short_description'], $plan['product']['name']),
+		'quantity'        => (int)$plan['quantity'],
+		'changed'         => (bool)$changed,
+		'next_charge_at'  => api_time($plan['row']['next_charge_at']),
+		'amount'          => (int)$effect['charged'],
+		'currency'        => (string)$plan['row']['currency'],
+		'new_amount'      => ($effect['from'] > 0) ? (int)$effect['amount'] : null,
+		'new_amount_date' => ($effect['from'] > 0) ? date('Y-m-d', $effect['from']) : null,
+		'amount_stays'    => (bool)$effect['ends']
+	);
+
+}
+
+function api_subscription_change_schema() {
+
+	return array(
+		'id'              => 'integer',
+		'product_id'      => 'integer',
+		'product_name'    => 'string',
+		'quantity'        => 'integer',
+		'changed'         => 'boolean',
+		'next_charge_at'  => 'datetime?',
+		'amount'          => 'integer',
+		'currency'        => 'string',
+		'new_amount'      => 'integer?',
+		'new_amount_date' => 'date?',
+		'amount_stays'    => 'boolean'
+	);
 
 }
 
