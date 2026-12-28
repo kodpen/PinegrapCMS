@@ -86,7 +86,10 @@ if ($view['state'] === 'open') {
     $card .= '<table class="table pg-cart-quote-lines"><thead><tr><th scope="col">' . h(lang('Product')) . '</th><th scope="col" class="text-end">' . h(lang('Quantity')) . '</th></tr></thead><tbody>';
 
     foreach ($view['lines'] as $line) {
-        $card .= '<tr><td>' . pg_rtl_isolate(h($line['name'])) . '</td><td class="text-end">' . h(pg_format_number($line['quantity'], 0)) . '</td></tr>';
+        $cut = ($line['quantity'] < $line['asked'])
+            ? '<div class="pg-cart-quote-fine">' . h(pg_cart_quote_cut_text($line['quantity'], $line['asked'])) . '</div>'
+            : '';
+        $card .= '<tr><td>' . pg_rtl_isolate(h($line['name'])) . $cut . '</td><td class="text-end">' . h(pg_format_number($line['quantity'], 0)) . '</td></tr>';
     }
 
     $card .= '</tbody></table>';
@@ -110,7 +113,7 @@ if ($view['state'] === 'open') {
     }
 } elseif ($view['state'] === 'ordered') {
     $card .= '<h1 class="pg-cart-quote-title">' . h(lang('Your cart quote')) . '</h1>'
-        . '<p class="pg-cart-quote-meta">' . h(lang('This cart quote has already been ordered.')) . '</p>' . pg_mail_link_shop_html();
+        . '<p class="pg-cart-quote-meta">' . h(pg_cart_quote_ordered_text($view)) . '</p>' . pg_mail_link_shop_html();
 } elseif (($view['state'] === 'expired') || ($view['state'] === 'cancelled')) {
     $card .= '<h1 class="pg-cart-quote-title">' . h(lang('Your cart quote')) . '</h1>'
         . '<p class="pg-cart-quote-meta">' . h(pg_cart_quote_ended_text($view, date(pg_sw_default_date_format('date'), (int) $view['valid_until']))) . '</p>' . pg_mail_link_shop_html();

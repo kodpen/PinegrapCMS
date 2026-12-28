@@ -75,12 +75,16 @@ function pg_form_app_saved($form_id, $reference_code, $app)
  * each part of a run writes.
  *
  * @param int    $page_id the form's page
- * @param string $run     the run's own mark
+ * @param string $run     the run's own mark; '' for a line of its own
  * @param int    $from    when it began
  * @return bool whether the line stands
  */
 function pg_form_import_kept($page_id, $run, $from)
 {
+    // Two runs of one mark would share a line, whose time then reaches from
+    // the first to the last.
+    $run = ((string) $run === '') ? bin2hex(random_bytes(8)) : $run;
+
     return pg_form_app_line('import', 'form_records', (int) $page_id, array('from' => (int) $from), substr(sha1((string) $run), 0, 16));
 }
 

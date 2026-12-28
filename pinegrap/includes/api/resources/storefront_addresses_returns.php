@@ -399,16 +399,25 @@ function api_storefront_returns_present($view, $rows, $titles, $reasons, $site) 
 		$row = $rows[$at];
 		$items = array();
 
-		foreach (array_values($row['items']) as $item) {
+		foreach (array_values($row['items']) as $index => $item) {
 
 			$line = (int)$item['order_item_id'];
+			$kept = array();
+
+			// The parts of a set the shopper kept, in the order of the row's lines.
+			foreach (isset($shown['lines'][$index]['kept']) ? $shown['lines'][$index]['kept'] : array() as $part) {
+
+				$kept[] = array('product_id' => (int)$part['product_id'], 'name' => (string)$part['name'], 'quantity' => (int)$part['units']);
+
+			}
 
 			$items[] = array(
 				'order_item_id' => $line,
 				'name'          => isset($titles[$line]) ? $titles[$line] : (string)$item['name'],
 				'quantity'      => (int)$item['quantity'],
 				'exchange_product_id' => !empty($item['exchange_product_id']) ? (int)$item['exchange_product_id'] : null,
-				'exchange'      => !empty($item['exchange']) ? (string)$item['exchange'] : null
+				'exchange'      => !empty($item['exchange']) ? (string)$item['exchange'] : null,
+				'kept'          => $kept
 			);
 
 		}
@@ -696,7 +705,8 @@ function api_storefront_return_schema() {
 			'name'          => 'string',
 			'quantity'      => 'integer',
 			'exchange_product_id' => 'integer?',
-			'exchange'      => 'string?'
+			'exchange'      => 'string?',
+			'kept'          => array(array('product_id' => 'integer', 'name' => 'string', 'quantity' => 'integer'))
 		)),
 		'reason'            => 'string',
 		'reason_label'      => 'string',

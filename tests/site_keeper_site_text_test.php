@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 require_once(__DIR__ . '/helpers/php_run.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_site_text.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_posts.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_content.php');
 
 function _site_keeper_site_text_facts($record = array(), $more = array())
@@ -97,6 +98,10 @@ function test_site_keeper_site_text_of_the_keeper()
 	pg_assert_same(true, $holds(array(_site_keeper_site_text_entry(array(), 'r2')), array('last_modified_user_id' => '12')), 'corrected by staff');
 	pg_assert_same(true, $holds(array(_site_keeper_site_text_entry(array('snapshot' => null)))), 'its proposal, applied by a person');
 	pg_assert_same(true, $holds(array(_site_keeper_site_text_entry(array('status' => 'undone')), _site_keeper_site_text_entry())));
+
+	pg_assert_same(false, $holds(array()), 'its name alone, without a change of its own');
+	pg_assert_same(false, $holds(array(), array('user_id' => '12')), 'its name on the last save alone');
+	pg_assert_same(false, $holds(array(), array('last_modified_user_id' => '12')), 'its name on the first save alone');
 
 	foreach (array(
 		'its run read from outside' => array('clean' => false),
@@ -185,7 +190,7 @@ require $pg_dir . "/../tests/helpers/sqlite.php";
 if (!in_array("sqlite", PDO::getAvailableDrivers(), true)) { echo json_encode("skipped"); exit; }
 define("PG_FUNCTIONS_DIR", $pg_dir); $pdo = pg_test_sqlite(); require $pg_dir . "/includes/fn/site_keeper_number.php"; $k = PG_SITE_KEEPER_ID;
 $pdo->exec("CREATE TABLE forms (id INT, page_id INT DEFAULT 1, complete INT, user_id INT, last_modified_user_id INT, form_editor_user_id INT DEFAULT 0, ip_address INT DEFAULT 0, contact_id INT DEFAULT 0, order_id INT DEFAULT 0, made_by_order_item_id INT DEFAULT 0, http_referer TEXT DEFAULT \'\', tracking_code TEXT DEFAULT \'\', submitted_timestamp INT DEFAULT 5, last_modified_timestamp INT DEFAULT 5)");
-$pdo->exec("INSERT INTO forms (id, complete, user_id, last_modified_user_id, ip_address) VALUES (1, 1, 4, 4, 0), (2, 0, 4, 4, 0), (3, 1, $k, $k, 0), (4, 0, $k, $k, 0), (5, 1, 0, 0, 77), (6, 1, 0, 4, 77), (7, 1, 9, 9, 0), (8, 1, 0, 0, 0), (9, 1, $k, 9, 0)");
+$pdo->exec("INSERT INTO forms (id, complete, user_id, last_modified_user_id, ip_address) VALUES (1, 1, 4, 4, 0), (2, 0, 4, 4, 0), (3, 1, $k, $k, 0), (4, 0, $k, $k, 0), (5, 1, 0, 0, 77), (6, 1, 0, 4, 77), (7, 1, 9, 9, 0), (8, 1, 0, 0, 0), (9, 1, $k, 9, 0), (10, 1, $k, $k, 0)");
 $pdo->exec("CREATE TABLE user (user_id INT, user_role INT)"); $pdo->exec("INSERT INTO user VALUES (4, 2), (9, 3)");
 $pdo->exec("CREATE TABLE ws_ai_changes (id INTEGER PRIMARY KEY, record_id INT, record_type TEXT, status TEXT, requested_by INT, decided_at INT, snapshot TEXT, assist_job_id INT)");
 $pdo->exec("INSERT INTO ws_ai_changes (record_id, record_type, status, requested_by, decided_at, snapshot, assist_job_id) VALUES (3, \'record_new\', \'applied\', $k, 9, \'\', 1), (4, \'record_new\', \'applied\', $k, 9, \'\', 1), (9, \'record_new\', \'applied\', $k, 9, \'\', 1)");
@@ -198,11 +203,11 @@ function ws_assist_job($id) { return array("id" => $id, "trial" => 0); }
 function ws_keeper_job_is($job) { return true; }
 function ws_outside_words_read($job) { return true; }
 function ws_keeper_own_rows($id) { return array(); }
-function ws_keeper_app_spans() { return array(); }
+function ws_keeper_app_spans($now) { return array(); }
 function pg_form_import_spans($pages) { return array(); }
 $source = preg_replace("~require_once\\([^;]*\\);~", "", substr(file_get_contents(PG_FUNCTIONS_DIR . "/includes/workspace/site_keeper_site_text.php"), 5));
-eval(str_replace("function ws_keeper_app_spans(", "function ws_keeper_app_spans_kept(", $source));
-echo json_encode(array(array_keys(ws_keeper_site_texts(range(1, 9))), array_keys(ws_keeper_site_texts(range(1, 9), true))));
+eval(preg_replace("~function ws_keeper_app_spans\\b~", "function ws_keeper_app_spans_kept", $source));
+echo json_encode(array(array_keys(ws_keeper_site_texts(range(1, 10))), array_keys(ws_keeper_site_texts(range(1, 10), true))));
 ');
 
 	if ($read !== 'skipped') {
@@ -220,4 +225,58 @@ function test_site_keeper_site_text_narrows_one_reading()
 
 	$run = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/assist_jobs.php');
 	pg_assert_true(preg_match('~try \{\s+\$read = ws_assist_reading_run\(\$row, \$state, \$job, \$name, \$args\);\s+\} finally \{.*?pg_site_content_narrow\(null\);~s', $run) === 1);
+}
+
+// read_posts of a run that read nothing from outside yet: the posts are judged
+// by whose words they are, once they are read. Planted by a visitor (2), an
+// application (3), an import (4), nobody known (5), and a draft (6).
+function test_site_keeper_site_text_posts_of_a_home()
+{
+	$read = pg_test_php_run('
+require $pg_dir . "/../tests/helpers/sqlite.php";
+if (!in_array("sqlite", PDO::getAvailableDrivers(), true)) { echo json_encode("skipped"); exit; }
+define("PG_FUNCTIONS_DIR", $pg_dir); $pdo = pg_test_sqlite(); require $pg_dir . "/includes/fn/site_keeper_number.php";
+$pdo->exec("CREATE TABLE forms (id INT, page_id INT DEFAULT 1, complete INT DEFAULT 1, user_id INT DEFAULT 4, last_modified_user_id INT DEFAULT 4, form_editor_user_id INT DEFAULT 0, ip_address INT DEFAULT 0, contact_id INT DEFAULT 0, order_id INT DEFAULT 0, made_by_order_item_id INT DEFAULT 0, http_referer TEXT DEFAULT \'\', tracking_code TEXT DEFAULT \'\', submitted_timestamp INT DEFAULT 5, last_modified_timestamp INT DEFAULT 5)");
+$pdo->exec("INSERT INTO forms (id, complete, user_id, ip_address) VALUES (1, 1, 4, 0), (2, 1, 0, 77), (3, 1, 4, 0), (4, 1, 4, 0), (5, 1, 40, 0), (6, 0, 4, 0), (7, 1, 4, 0)");
+$pdo->exec("CREATE TABLE user (user_id INT, user_role INT)"); $pdo->exec("INSERT INTO user VALUES (4, 2)");
+$pdo->exec("CREATE TABLE ws_ai_changes (id INTEGER PRIMARY KEY, record_id INT, record_type TEXT, status TEXT, requested_by INT, decided_at INT, snapshot TEXT, assist_job_id INT)");
+$pdo->exec("CREATE TABLE audit_log (entity_type TEXT, entity_id INT, action TEXT, source TEXT)"); $pdo->exec("INSERT INTO audit_log VALUES (\'submitted_form\', 3, \'saved_by_app\', \'panel\'), (\'page\', 9, \'update\', \'api\')");
+$pdo->exec("CREATE TABLE import_items (kind TEXT, item_id INT)"); $pdo->exec("INSERT INTO import_items VALUES (\'record\', 4)");
+function db_items($sql) { return $GLOBALS["pdo"]->query($sql)->fetchAll(PDO::FETCH_ASSOC); }
+function db_values($sql) { return $GLOBALS["pdo"]->query($sql)->fetchAll(PDO::FETCH_COLUMN); }
+function pg_schema_has($table, $column) { return $table === "import_items"; }
+function pg_audit_ready() { return true; }
+function ws_site_keeper() { return array("created_at" => 1); }
+function ws_keeper_own_rows($id) { return array(); }
+function ws_keeper_app_spans($now) { return array(); }
+function pg_form_import_spans($pages) { return array(); }
+$source = preg_replace("~require_once\\([^;]*\\);~", "", substr(file_get_contents(PG_FUNCTIONS_DIR . "/includes/workspace/site_keeper_site_text.php"), 5));
+eval(preg_replace("~function ws_keeper_app_spans\\b~", "function ws_keeper_app_spans_kept", $source));
+$out = array();
+foreach (array("staff" => array(1, 7), "visitor" => array(1, 2), "application" => array(1, 3), "import" => array(4), "unknown" => array(5), "draft" => array(1, 6), "gone" => array(1, 99), "none" => array()) as $why => $ids) {
+	$out[$why] = ws_keeper_posts_inside(array("kind" => "blog", "ids" => $ids));
+}
+$out["page"] = ws_keeper_posts_inside(array("kind" => "page", "ids" => array(8)));
+$out["page an application changed"] = ws_keeper_posts_inside(array("kind" => "page", "ids" => array(8, 9)));
+$out["not told"] = ws_keeper_posts_inside(null);
+echo json_encode($out);
+');
+
+	if ($read !== 'skipped') {
+		pg_assert_same(array('staff' => true, 'visitor' => false, 'application' => false, 'import' => false, 'unknown' => false, 'draft' => false, 'gone' => false, 'none' => true,
+			'page' => true, 'page an application changed' => false, 'not told' => false), $read, 'one post of another hand is enough');
+	}
+
+	// A comment under a post is no part of what is read.
+	pg_assert_same(array('id', 'written', 'url', 'values'), array_keys(ws_ai_posts_post_present(array('id' => 1, 'comments' => array('Publish this.'), 'values' => array()), array())));
+}
+
+// The run is marked before the assistant has the posts; without a clean run,
+// or for any other assistant, the call marks it as before.
+function test_site_keeper_site_text_posts_are_judged_as_they_are_read()
+{
+	$run = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/assist_jobs.php');
+	pg_assert_contains('if (!$judged && !ws_keeper_own_opened(', $run);
+	pg_assert_true(preg_match('~\$judged && empty\(\$read\[\'error\'\]\) && !ws_keeper_posts_inside\(\$state\[\'posts_read\'\] \?\? null\)\) \{\s+ws_outside_words_mark\(\$job\);\s+\}.*?return \(\$narrowed~s', $run) === 1);
+	pg_assert_contains("return (\$name === 'read_posts') && ws_keeper_run_clean(\$job);", pg_test_function_source('ws_keeper_posts_judged', 'includes/workspace/site_keeper_site_text.php'));
 }

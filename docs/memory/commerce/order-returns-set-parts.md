@@ -15,7 +15,7 @@ module: returns_stock, returns_stock_form, bundles
 - A set whose return was not asked or was left empty has no rows: 0 kept is written only when it was said.
 - A set with tracked parts: once its fit units are said, an empty "Kept by the buyer" box is 0. A set with no tracked part is asked the kept units alone; all boxes empty is "not said". Its `order_return_items.fit_quantity` stays NULL, the rows say it.
 - A return received before the table has no rows and is read from its stock moves ([[product-set-shown-whole]]); nothing is filled in for it.
-- The customer's own return form does not ask which parts are kept: staff say it when the goods are back. The customer's view of a return names no contents.
+- The customer's own return form does not ask which parts are kept: staff say it when the goods are back.
 
 ## What of a site without stock locations?
 - A set can be put right there once it has rows (state `final` stays for one without). When a first location is added later, its fit units count as standing in the default location, as a plain line's do.
@@ -24,7 +24,7 @@ module: returns_stock, returns_stock_form, bundles
 - "Goods given back to the customer" deletes the line's rows with the stock it takes out. `pg_returns_delete_for_order()` deletes them before `order_return_items`.
 
 ## Who reads them?
-- The return's screen, the goods report and Profit and loss (a kept part is counted nowhere: neither back, fit nor lost), the personal data export, `GET /returns` and an order's returns (`parts` of each item), the Workspace assistant (`kept=`).
+- The return's screen, the goods report and Profit and loss (a kept part is counted nowhere: neither back, fit nor lost), the personal data export, `GET /returns` and an order's returns (`parts` of each item), the Workspace assistant (`kept=`), the customer's texts and the webhooks ([[order-returns-set-kept-told]]).
 - By a query of their own (`pg_return_stock_part_rows()`), not by `pg_return_items_of()`.
 
 ## What is `order_item_components.unit_price`?

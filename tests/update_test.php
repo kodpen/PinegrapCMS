@@ -109,6 +109,14 @@ function test_update_check_error_text()
 	pg_assert_contains('28', $curl, 'the cURL number');
 	pg_assert_contains('Operation timed out', $curl, 'the cURL message');
 
+	// A name that is not found, a refused connection and a silent one are what
+	// a host's firewall looks like: the owner reads what to ask the host for.
+	foreach (array(6, 7, 28) as $errno) {
+		pg_assert_contains('Ask your host to allow outgoing HTTPS connections to api.kodpen.com.', pg_update_check_error_text(array('error' => 'curl_error', 'curl_errno' => $errno, 'curl_error' => 'x')), 'cURL ' . $errno . ' says what to ask the host for');
+	}
+
+	pg_assert_false(strpos(pg_update_check_error_text(array('error' => 'curl_error', 'curl_errno' => 60, 'curl_error' => 'x')), 'Ask your host') !== false, 'a certificate has its own sentence');
+
 	foreach (array('curl_missing', 'curl_error', 'http_error', 'invalid_response', 'checks_off') as $error) {
 		$text = pg_update_check_error_text(array('error' => $error));
 

@@ -246,6 +246,49 @@ function pg_products_import_withdrawal_kind($row, $position, $kind_position, $na
     return ($kind !== '') ? $kind : (string) db_value("SELECT selection_type FROM products WHERE name = '" . e($name) . "'");
 }
 
+// The two columns of a product's content, written together.
+function pg_products_import_content_columns()
+{
+    return array('content_amount', 'content_unit');
+}
+
+// What a row says its product contains: 'columns' as they are written, null
+// when the row says nothing (an empty cell leaves the product as it is), or
+// false when the cells are no content. An amount of 0 takes the content off.
+// The amount cell may hold its unit too ("750 ml"); a cell left out or empty
+// is completed by what the product has ($stored; empty for a new one). Pure.
+function pg_products_import_content($row, $column_names, $stored)
+{
+    $cells = array();
+
+    foreach (pg_products_import_content_columns() as $column) {
+        $position = array_search($column, $column_names, true);
+        $cells[] = ($position === false) ? '' : trim((string) ($row[$position] ?? ''));
+    }
+
+    list($amount, $unit) = $cells;
+
+    if (($amount === '') && ($unit === '')) {
+        return null;
+    }
+
+    if (preg_match('/^0+([.,]0+)?$/D', $amount) === 1) {
+        return pg_product_content_columns(null);
+    }
+
+    if ($amount === '') {
+        $amount = trim((string) ($stored['content_amount'] ?? ''));
+    }
+
+    $content = pg_product_content_read($amount, $unit);
+
+    if (!$content && ($unit === '')) {
+        $content = pg_product_content_read($amount, $stored['content_unit'] ?? '');
+    }
+
+    return $content ? pg_product_content_columns($content) : false;
+}
+
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_pictures.php');
 
 // What a row's image_name cell writes: 'cell' ('' leaves the stored picture)

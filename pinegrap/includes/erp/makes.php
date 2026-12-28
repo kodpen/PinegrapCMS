@@ -632,6 +632,54 @@ function erp_make_save(array $input, $user_id = 0)
 }
 
 /**
+ * What one unit of a make's product cost. Pure.
+ *
+ * @param int   $cost_total
+ * @param float $quantity
+ * @return string  an exact price
+ */
+function erp_make_unit_cost($cost_total, $quantity)
+{
+    return erp_price_from_units(($quantity > 0) ? erp_stock_cost_kept((int) $cost_total * 10000 / $quantity) : 0, 6);
+}
+
+/**
+ * The makes that stock movements belong to.
+ *
+ * An invoice line can have the number of a make's item, so the caller hands
+ * in the line_id of moves of the kinds make_out, make_in and make_undo only.
+ *
+ * @param int[] $item_ids  erp_stock_moves.line_id
+ * @return array  item id => array(id, number ("Make 12"))
+ */
+function erp_makes_of_items(array $item_ids)
+{
+    $item_ids = array_unique(array_filter(array_map('intval', $item_ids)));
+    $makes = array();
+
+    if (!$item_ids || !erp_make_ready()) {
+        return $makes;
+    }
+
+    foreach ((array) db_items("SELECT id, make_id FROM erp_make_items WHERE id IN (" . implode(',', $item_ids) . ")") as $item) {
+        $makes[(int) $item['id']] = array('id' => (int) $item['make_id'], 'number' => erp_make_number($item['make_id']));
+    }
+
+    return $makes;
+}
+
+/**
+ * The name of a make.
+ *
+ * @param int $id
+ * @return string
+ */
+function erp_make_number($id)
+{
+    return lang(array('string' => 'Make {var:1}', 'vars' => (int) $id));
+}
+
+/**
  * A make with its products.
  *
  * @param int $id
@@ -647,7 +695,7 @@ function erp_make($id)
     }
 
     $make['id'] = (int) $make['id'];
-    $make['number'] = lang(array('string' => 'Make {var:1}', 'vars' => $make['id']));
+    $make['number'] = erp_make_number($make['id']);
     $make['currency'] = erp_base_currency();
     $make['cost_total'] = 0;
     $make['out'] = $make['in'] = array();
@@ -663,7 +711,7 @@ function erp_make($id)
             'product_name' => (string) $item['product_name'],
             'quantity' => $quantity,
             'cost_total' => $cost,
-            'unit_cost' => erp_price_from_units(($quantity > 0) ? erp_stock_cost_kept($cost * 10000 / $quantity) : 0, 6),
+            'unit_cost' => erp_make_unit_cost($cost, $quantity),
         );
         $make['cost_total'] += ($side === 'in') ? $cost : 0;
     }

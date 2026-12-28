@@ -110,6 +110,71 @@ function pg_booking_phone_contacts($phone)
 }
 
 /**
+ * pg_booking_phone_contacts() of several numbers. A few are asked one by one;
+ * for more every contact with a number is read once, as each question reads
+ * the whole table.
+ *
+ * @param string[] $phones
+ * @return array the number as pg_phone_search_national() writes it => contacts rows
+ */
+function pg_booking_phone_contacts_of(array $phones)
+{
+    $found = array();
+    // The last seven digits, however the number is written: a quick look
+    // before the exact comparison.
+    $ends = array();
+
+    foreach ($phones as $phone) {
+        $national = pg_phone_search_national((string) $phone);
+
+        if ($national !== '') {
+            $found[$national] = array();
+            $ends[substr($national, -7)] = true;
+        }
+    }
+
+    if (count($found) <= 5) {
+        foreach (array_keys($found) as $national) {
+            $found[$national] = pg_booking_phone_contacts((string) $national);
+        }
+
+        return $found;
+    }
+
+    $columns = pg_booking_phone_columns();
+    $after = 0;
+
+    do {
+        $rows = (array) db_items(
+            "SELECT id, first_name, last_name, company, " . implode(', ', $columns) . "
+            FROM contacts
+            WHERE (id > " . $after . ") AND ((" . implode(" <> '') OR (", $columns) . " <> ''))
+            ORDER BY id
+            LIMIT 5000");
+
+        foreach ($rows as $row) {
+            $after = (int) $row['id'];
+            $numbers = array();
+
+            foreach ($columns as $column) {
+                if (isset($ends[substr((string) preg_replace('/\D/', '', (string) $row[$column]), -7)])) {
+                    $numbers[pg_phone_search_national((string) $row[$column])] = true;
+                }
+            }
+
+            foreach (array_keys($numbers) as $national) {
+                // As many as pg_booking_phone_contacts() reads.
+                if (isset($found[$national]) && (count($found[$national]) < 200)) {
+                    $found[$national][] = $row;
+                }
+            }
+        }
+    } while (count($rows) === 5000);
+
+    return $found;
+}
+
+/**
  * The best fit of these contacts for a booking, the oldest of several. Pure.
  *
  * @param array $booking  name, email, phone
@@ -166,6 +231,66 @@ function pg_booking_ids_by_phone(array $contacts)
     }
 
     return array_values($ids);
+}
+
+/**
+ * Whether a booking a person's account made is somebody else's: it carries
+ * another e-mail address and a name none of the person's contacts has. The
+ * first name has to differ, as a family shares the last one and a marriage
+ * changes it. Pure.
+ *
+ * @param array    $booking  name, email
+ * @param array[]  $contacts the person's contacts: first_name, last_name
+ * @param string[] $emails   the person's addresses
+ * @return bool
+ */
+function pg_booking_is_anothers(array $booking, array $contacts, array $emails)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_deposits.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_messages.php');
+
+    $email = trim((string) ($booking['email'] ?? ''));
+
+    if (($email === '') || !$contacts || array_intersect(pg_email_spellings(array($email)), pg_email_spellings($emails))) {
+        return false;
+    }
+
+    $first = pg_booking_name_split($booking['name'] ?? '')['first_name'];
+
+    foreach ($contacts as $contact) {
+        $name = trim(($contact['first_name'] ?? '') . ' ' . ($contact['last_name'] ?? ''));
+
+        if (!pg_person_told_apart($first, $contact['first_name'] ?? '') || !pg_booking_names_differ($booking['name'] ?? '', $name)) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
+ * The bookings these accounts made for somebody else
+ * (pg_booking_is_anothers()).
+ *
+ * @param int[]    $user_ids
+ * @param array[]  $contacts
+ * @param string[] $emails
+ * @return int[] booking ids
+ */
+function pg_booking_ids_of_others(array $user_ids, array $contacts, array $emails)
+{
+    $user_ids = array_filter(array_map('intval', $user_ids));
+
+    if (!$user_ids || !$contacts || !pg_booking_ready()) {
+        return array();
+    }
+
+    return array_map('intval', array_column(array_filter(
+        (array) db_items("SELECT id, name, email FROM bookings WHERE (user_id IN (" . implode(', ', $user_ids) . ")) AND (email <> '')"),
+        function ($booking) use ($contacts, $emails) {
+            return pg_booking_is_anothers($booking, $contacts, $emails);
+        }
+    ), 'id'));
 }
 
 /**

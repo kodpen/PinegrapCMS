@@ -152,6 +152,7 @@ function pg_submitted_form_completing_sends($page, $id, $contact) { return $GLOB
 $fn = file_get_contents($pg_dir . '/includes/workspace/site_keeper_after_web.php');
 $fn = str_replace('function ws_keeper_after_web_apart($duty)', 'function ws_keeper_after_web_apart($duty) { return $GLOBALS["apart"]; } function ws_keeper_after_web_apart_kept($duty)', $fn);
 $fn = preg_replace('~require_once\([^;]*/(?:site_keeper_gate|site_keeper_site_text|site_keeper_posts|outside_words|site_content)\.php\'\);~', '', $fn);
+$fn = str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_articles_read.php');", "", $fn);
 $fn = str_replace('function ws_keeper_after_web_told()', 'function ws_keeper_after_web_told() { return $GLOBALS["told"]; } function ws_keeper_after_web_told_kept()', $fn);
 function ws_keeper_own_web_draft($duty, $job, $id) { return ($GLOBALS['own_web'] ?? 0) === (int) $id; }
 eval(str_replace(array("require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list_edit.php');", "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_own_draft.php');"), '', substr($fn, 5)));
@@ -340,8 +341,9 @@ function site_keeper_after_web_test_calls($script)
 		function ws_assist_gate() { return "apply"; }
 		function ws_keeper_own_opened() { return false; }
 		function ws_keeper_site_texts($ids, $titles = false) { $GLOBALS["asked"][] = $titles; return array_intersect_key($GLOBALS["texts"], array_flip($ids)); }
+		function ws_keeper_articles_read($job, $rows) { $GLOBALS["apart_rows"] = array_keys($rows); return array("facts" => "F"); }
 		function ws_keeper_post_title($id) { return "Lamp " . $id; }
-		function pg_site_content_folders() { return array(); } function pg_site_content_rows() { return array(); } function pg_site_content_open() { return array(array("url" => "/a")); } function pg_site_content_present($row) { return $row; }
+		function pg_site_content_folders() { return array(); } function pg_site_content_at($folders, $address, $end = false) { return $end ? array("url" => "/a") : null; } function pg_site_content_present($row) { return $row; }
 		function pg_site_content_narrow($rows) { $GLOBALS["narrow"] = $rows; }
 		function pg_ai_data_block($name, $text) { return $text; }
 		function ws_keeper_run_clean($job) { return empty(json_decode(db_value("SELECT config FROM ws_assist_jobs"), true)["outside_words"]); }
@@ -349,6 +351,7 @@ function site_keeper_after_web_test_calls($script)
 		eval($bare("outside_words.php", "function ws_outside_words_inside()", "/**\n * Whether a job begins"));
 		eval($bare("outside_words.php", "function ws_outside_words_mark(", "\n}\n") . "\n}");
 		eval($bare("site_keeper_site_text.php", "function ws_keeper_site_read(", "\n}\n") . "\n}");
+		eval($bare("site_keeper_site_text.php", "function ws_keeper_posts_judged(", "\n}\n") . "\n}");
 		$door = $bare("assist_jobs.php", "\$articles = pg_user_id_is_keeper(", "// A turn of a list works");
 		eval("function door(\$job, \$name, \$args) { " . $door . " return null; }");
 		$job["actor_id"] = PG_SITE_KEEPER_ID;
@@ -365,7 +368,7 @@ function test_site_keeper_after_web_stands_the_duties_own_order_of_calls()
 	$out = site_keeper_after_web_test_calls('
 		$call("read_outside_source", array("source" => "list")); $out["listed"] = json_decode(db_value("SELECT config FROM ws_assist_jobs"), true);
 		$source(); $call("find_post_homes", array("about" => "Lamps")); $out["homes"] = $open(); $out["said"] = array(ws_keeper_after_web_said($duty), ws_keeper_after_web_said(array("after_web" => false) + $duty));
-		$found = $call("search_records", array("type" => "form", "query" => "lamp 5")); $out["found"] = $found["articles"]; $out["others"] = $found["others"]; $out["none"] = $call("search_records", array("type" => "form", "query" => "chair"))["articles"];
+		$found = $call("search_records", array("type" => "form", "query" => "lamp 5")); $out["found"] = $found["articles"]; $out["others"] = array($found["others"], $apart_rows, $found["facts"]); $out["none"] = $call("search_records", array("type" => "form", "query" => "chair"))["articles"];
 		$out["posts"] = $call("read_posts", array("home" => 12))["articles"]; $call("read_site", array("kind" => "site_content")); $out["narrow"] = $narrow; $out["node"] = array_values(array_unique($asked));
 		$out["article"] = $open(); $did("record_new", "create", 50); $out["publish"] = $holds("form", "update", 50, array("complete" => true));');
 
@@ -376,13 +379,38 @@ function test_site_keeper_after_web_stands_the_duties_own_order_of_calls()
 	pg_assert_same(array('outside_words' => 1, 'outside_own' => 1), $out['listed'], 'known as words, so no other right acts on them');
 	pg_assert_same(array(true, true, true), array($out['homes'], $out['article'], $out['publish']));
 	pg_assert_same("1970-01-02 Lamp 51 | /a\n1970-01-02 Lamp 50 | /a", $out['found'], 'title, address and day; not the one of another hand, nor another form\'s');
-	pg_assert_contains('Draw its cover with draw_picture. Looking for photos', $out['said'][0]);
+	pg_assert_contains('Draw its cover with draw_picture; where you have no such tool, take a photo by its number', $out['said'][0]);
 	pg_assert_same('', $out['said'][1]);
 	pg_assert_contains('ws_keeper_after_web_said($duty)', pg_test_function_source('ws_keeper_wake_brief'));
-	pg_assert_same(array(53), $out['others'], 'another hand\'s is a number');
+	pg_assert_same(array(array(53), array(53), 'F'), $out['others'], 'another hand\'s is a number, and goes to the reader apart');
 	pg_assert_same(array('', $out['found']), array($out['none'], $out['posts']));
-	pg_assert_same(array('read_outside_source', 'find_post_homes', 'read_site', 'search_records', 'read_posts'), ws_keeper_after_web_named());
+	pg_assert_same(array('read_outside_source', 'find_post_homes', 'read_site', 'search_records', 'read_posts', 'find_photos'), ws_keeper_after_web_named());
 	pg_assert_same(array('ws_keeper_site_titles', array(true)), array($out['narrow'], $out['node']));
+}
+
+// A record of another hand is listed by its number: nothing typed into it is in
+// the listing, however it is searched, and the right stays. Its facts are the
+// reader's apart (site_keeper_articles_read_test.php).
+function test_site_keeper_after_web_tells_nothing_typed_into_a_record_of_another_hand()
+{
+	$out = site_keeper_after_web_test_calls('
+		$source(); $pdo->exec("UPDATE forms SET address_name = \'marker-address\', reference_code = \'MARKERCODE\' WHERE id = 53");
+		$ask = function () use ($call) { return array($call("search_records", array("type" => "form", "query" => "Lamp 53")), $call("search_records", array("type" => "form", "query" => "lamp")), $call("read_posts", array("home" => 12))); };
+		$out["told"] = $ask(); $out["open"] = $open(); $texts[53] = true; $out["ours"] = $ask();');
+
+	if ($out === null) {
+		return;
+	}
+
+	foreach ($out['told'] as $told) {
+		pg_assert_same(array('facts', 'articles', 'others', 'note'), array_keys($told));
+		pg_assert_same('F', $told['facts']);
+		pg_assert_same(array(53), $told['others']);
+		pg_assert_same(0, preg_match('/Lamp 53|marker/i', json_encode($told)));
+	}
+
+	pg_assert_same(true, $out['open']);
+	pg_assert_contains('Lamp 53', $out['ours'][0]['articles'], 'the same record once it is proved to be the site\'s own');
 }
 
 // Every other reading closes it, whatever came before.
@@ -400,14 +428,14 @@ function test_site_keeper_after_web_each_other_reading_closes_it()
 		'a server'               => array('read_outside_source', array('source' => 'mcp')),
 		'a visitor\'s report'    => array('read_watch', array('kind' => 'site_alerts', 'id' => 4)),
 		'a picture'              => array('view_image', array('id' => 4)),
-		'a look for photos'      => array('find_photos', array('query' => 'lamp')),
 		'a file'                 => array('read_file', array('id' => 4)),
 		'a tool of tomorrow'     => array('read_something', array()),
 	);
 	$out = site_keeper_after_web_test_calls('
 		foreach (json_decode(' . var_export(json_encode($calls), true) . ', true) as $name => $one) { $knows(array()); $source(); $before = $open(); $said = $call($one[0], $one[1]); $out[$name] = array($before, $said, $open()); }
-		$knows(array()); $duty["mcp"] = array(array("name" => "Finder")); $source(); $call("read_outside_source", array("source" => "list")); $out["names a server"] = $open();
-		$knows(array()); $duty["mcp"] = array(); $duty["after_web"] = false; $source(); $out["no right"] = $call("search_records", array("type" => "form"));');
+		$knows(array()); $source(); $call("find_photos", array("q" => "lamp")); $out["photos"] = $open();
+		$knows(array()); $duty["mcp"] = array(array("name" => "Finder")); $duty["services"] = array(2); $source(); $call("read_outside_source", array("source" => "list")); $out["names a server"] = $open();
+		$knows(array()); $duty["services"] = array(); $source(); $call("read_outside_source", array("source" => "list")); $out["waits"] = $open(); $knows(array()); $duty["mcp"] = array(); $duty["after_web"] = false; $source(); $out["no right"] = $call("search_records", array("type" => "form"));');
 
 	if ($out === null) {
 		return;
@@ -417,7 +445,9 @@ function test_site_keeper_after_web_each_other_reading_closes_it()
 		pg_assert_same(array(true, null, false), $out[$name], $name);
 	}
 
+	pg_assert_same(true, $out['photos'], 'a photo by its number');
 	pg_assert_same(false, $out['names a server'], 'a list with a server\'s own words');
+	pg_assert_same(true, $out['waits'], 'a server without its tick is not in the list');
 	pg_assert_same(null, $out['no right'], 'a duty without the right reads as before');
 }
 
@@ -428,6 +458,7 @@ function test_site_keeper_after_web_a_draft_that_stays_says_why()
 	pg_assert_same(lang(array('string' => 'It stays a draft and is not on the site: {var:1}', 'vars' => 'My statement is required.')), ws_keeper_after_web_stays_said('changes[0]: My statement is required.'));
 	pg_assert_same(lang('It stays a draft and is not on the site.'), ws_keeper_after_web_stays_said(''));
 	pg_assert_contains('ws_keeper_after_web_stays(', pg_test_function_source('ws_keeper_after_web_follow'));
+	pg_assert_contains('$config[\'second_given\'][(int) $row[\'id\']] = ', pg_test_function_source('ws_keeper_after_web_follow'), 'the yes for the draft goes on with what the check was given');
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_card.php');
 	$row = function ($error, $sees) {

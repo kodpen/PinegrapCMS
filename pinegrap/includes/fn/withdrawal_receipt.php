@@ -291,8 +291,8 @@ function pg_withdrawal_receipt_send($id)
         if ($which === 'given') {
             $done = $handed;
 
-            // With no job to work the queue it was sent here and now.
-            if ($handed && !pg_mail_job_alive()) {
+            // Not left for the job: it was sent here and now.
+            if ($handed && !pg_mail_last_queued()) {
                 pg_withdrawal_receipt_sent(0, 'sent', $message['outcome_ref']);
             }
         }

@@ -74,6 +74,7 @@ function workspace_note_lock_readers()
 		'includes/fn/image.php'                     => 'none: folder ids for image cleanup, no text',
 		'includes/explorer/recycle_bin.php'         => 'none: the folder ids kept from the bin, no text',
 		'includes/fn/note_docx.php'                 => 'ws_note_lock_closed(',
+		'includes/fn/site_address_move.php'         => 'none: writes the site\'s new address into the file links after a move, answers a count, no title and no text',
 		'includes/fn/user_left_behind.php'          => 'none: counts notes before an account is deleted, no text',
 		'includes/fn/privacy.php'                   => 'none: names the table for the erasure',
 		'includes/fn/privacy_inventory.php'         => 'none: names the table and counts its rows',

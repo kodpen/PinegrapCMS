@@ -104,7 +104,7 @@ function test_site_address_move_is_called()
 
 function site_address_move_left($changes = array())
 {
-	return array_merge(array('replace' => array(), 'open' => array(), 'passkeys' => 0, 'push' => 0, 'followers' => 0, 'services' => 0, 'search_console' => false), $changes);
+	return array_merge(array('replace' => array(), 'open' => array(), 'passkeys' => 0, 'push' => 0, 'followers' => 0, 'services' => 0, 'apps' => 0, 'calendars' => 0, 'product_feeds' => 0, 'flows' => 0, 'search_console' => false), $changes);
 }
 
 function test_site_address_move_says_what_is_left()
@@ -122,11 +122,75 @@ function test_site_address_move_says_what_is_left()
 	pg_assert_true(strpos($lines[0], 'Page Regions (3), Ads (1)') !== false, 'with the places and their counts');
 	pg_assert_true(strpos($lines[1], 'Menu Items (2)') !== false, 'a menu is opened by hand');
 
-	foreach (array('passkeys', 'push', 'followers', 'services') as $kind) {
+	foreach (array('passkeys', 'push', 'followers', 'services', 'apps', 'calendars', 'product_feeds', 'flows') as $kind) {
 		pg_assert_same(1, count(pg_address_move_lines('test.example.com', site_address_move_left(array($kind => 4)))), $kind . ' has a line');
 	}
 
 	pg_assert_same(1, count(pg_address_move_lines('test.example.com', site_address_move_left(array('search_console' => true)))), 'Search Console has a line');
+}
+
+// A picture put into a Workspace note is stored with the site's full address:
+// after a move the note asked the old server for it.
+function test_site_address_move_note_files()
+{
+	if (!function_exists('pg_address_move_note')) {
+		pg_assert_true(false, 'pg_address_move_note() is there');
+		return;
+	}
+
+	$note = function ($body, $old_path = '/', $new_path = '/') {
+		return pg_address_move_note($body, 'test.example.com', $old_path, 'https://www.shop.test', $new_path, function ($name) {
+			return in_array($name, array('plan.jpg', 'fiyat listesi ş.pdf'), true);
+		});
+	};
+
+	pg_assert_same('a ![plan](https://www.shop.test/plan.jpg) b', $note('a ![plan](http://test.example.com/plan.jpg) b'), 'a picture');
+	pg_assert_same('[Liste](https://www.shop.test/fiyat%20listesi%20%C5%9F.pdf)', $note('[Liste](https://test.example.com/fiyat%20listesi%20%C5%9F.pdf)'), 'a file with an encoded name');
+	pg_assert_same('![plan](https://www.shop.test/new/plan.jpg)', $note('![plan](http://test.example.com/dev/plan.jpg)', '/dev/', '/new/'), 'its folder too');
+
+	foreach (array(
+		'[the old shop](https://test.example.com/shop)',
+		'https://test.example.com/plan.jpg',
+		'![plan](https://test.example.com.tr/plan.jpg)',
+		'![plan](https://cdn.example.com/plan.jpg)',
+		'![plan](https://test.example.com/a/plan.jpg)',
+	) as $kept) {
+		pg_assert_same($kept, $note($kept), $kept . ' is no file link of this site');
+	}
+}
+
+// A site set up on a new server under a passing address and then given its own
+// again: the save said its passkeys and subscribers no longer worked there.
+function test_site_address_move_home_again()
+{
+	if (!function_exists('pg_address_move_home_since')) {
+		pg_assert_true(false, 'pg_address_move_home_since() is there');
+		return;
+	}
+
+	$record = pg_address_move_record('Www.Shop.test', 1700000000);
+
+	pg_assert_same(1700000000, pg_address_move_home_since($record, 'www.shop.test'), 'back home');
+	pg_assert_same(0, pg_address_move_home_since($record, 'shop.test'), 'without www. it is another host to a passkey');
+	pg_assert_same(0, pg_address_move_home_since($record, 'new.shop.test'), 'another address');
+	pg_assert_same(0, pg_address_move_home_since('', 'www.shop.test'), 'no move on record');
+	pg_assert_same(0, pg_address_move_home_since(pg_address_move_record('', 1700000000), ''), 'no address');
+}
+
+// The places the lines count follow Find & Replace's: a blog post is a submitted form.
+function test_site_address_move_counts_submitted_forms()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/site_address_move.php');
+
+	pg_assert_true(strpos($source, "array('form_data', '1', array('data'), lang('Submitted Forms'), 'replace')") !== false, 'blog posts and collection records');
+
+	foreach (array('calendar_events', 'custom_form_pages', 'order_preview_pages', 'express_order_pages', 'login_regions') as $table) {
+		pg_assert_true(strpos($source, "array('" . $table) !== false, $table . ' holds texts people write');
+	}
+
+	foreach (array('includes/settings/general.save.php', 'install/index.php') as $place) {
+		pg_assert_true(strpos(file_get_contents(PG_FUNCTIONS_DIR . '/' . $place), 'pg_address_move_notes(') !== false, $place . ' moves the notes');
+	}
 }
 
 function test_site_address_move_search_console_property()

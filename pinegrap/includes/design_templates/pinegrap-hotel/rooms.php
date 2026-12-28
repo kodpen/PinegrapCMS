@@ -85,7 +85,7 @@ $room_filter_bar = function () use ($el, $link, $span, $query, $room_type_titles
     };
     return $el('nav', 'mb-4', lang('Filters'), array(
         $chips(lang('Kind of room'), 'type', $room_type_titles),
-        $chips(lang('View'), 'room_view', $view_titles),
+        $chips(lang('Room view'), 'room_view', $view_titles),
     ));
 };
 
@@ -237,7 +237,7 @@ $room_widgets = array(
             $field('ht-room-name', lang('Name'), pg_cf_with_role($input('ht-room-name', 'text', 'name', 'off'), 'title')),
             $row(array(
                 $col(array($field('ht-room-type', lang('Kind of room'), pg_cf_with_role($select('ht-room-type', 'type', lang('Choose a kind of room…'), $room_type_titles), 'category'))), '6'),
-                $col(array($field('ht-room-view', lang('View'), $select('ht-room-view', 'view', lang('Choose a view…'), $view_titles))), '6'),
+                $col(array($field('ht-room-view', lang('Room view'), $select('ht-room-view', 'view', lang('Choose a view…'), $view_titles))), '6'),
                 $col(array($field('ht-room-guests', lang('Guests'), $room_number('ht-room-guests', 'guests', 1), 'mb-3', lang('The most guests the room sleeps.'))), '6'),
                 $col(array($field('ht-room-size', lang('Size (m²)'), $room_number('ht-room-size', 'size', 1))), '6'),
             ), '3'),

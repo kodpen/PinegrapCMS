@@ -35,7 +35,8 @@ define('WS_FORWARD_TOLD_LEAST', 60);
  *
  * @param array   $viewer
  * @param array[] $rows   ws_messages rows (id, deleted_at)
- * @return array[] message id => copies (author, time, text, file)
+ * @return array[] message id => copies (author, time, text, file, and from,
+ *                 the channel it was forwarded from, which is told to nobody)
  */
 function ws_forwards_told($viewer, $rows)
 {
@@ -75,10 +76,40 @@ function ws_forwards_told($viewer, $rows)
             'text'   => ($kind === 'guest')
                 ? trim(ws_plain_text($viewer, $copy['words']['text'], $refs, false, true)) : ws_ai_text($viewer, $copy['words']['text'], $refs),
             'file'   => (string) $copy['file_name'],
+            'from'   => (int) $copy['source_channel_id'],
         );
     }
 
     return $out;
+}
+
+/**
+ * The channels the copies told of these messages were forwarded from, for
+ * what judges a request by them (ws_content_rules_told()). Pure.
+ *
+ * @param array[]     $forwarded ws_forwards_told()
+ * @param string|null $text      what is told in the end; null for all
+ * @param string[][]  $lines     lists of lines by message id, where a text
+ *                               may leave some of them out
+ * @return int[]
+ */
+function ws_forward_told_from($forwarded, $text = null, $lines = array())
+{
+    $from = array();
+
+    foreach ((array) $forwarded as $id => $copies) {
+        $told = ($text === null);
+
+        foreach ($told ? array() : $lines as $list) {
+            $told = $told || (isset($list[$id]) && (strpos((string) $text, (string) $list[$id]) !== false));
+        }
+
+        if ($told) {
+            $from = array_merge($from, array_map('intval', array_column($copies, 'from')));
+        }
+    }
+
+    return array_values(array_unique($from));
 }
 
 /**

@@ -13,13 +13,17 @@ description: The Site keeper is given a form record visitors read (an article, a
 - Whose words it is says `site-keeper-site-text.md` alone, by the record's number and before it is read: only what staff or the keeper wrote is not from outside.
 - A draft the same duty wrote and nobody touched since (`ws_keeper_own_draft()`) is on no page yet and comes whole too, every field: else a later run would put it on the site unread.
 
+- Its texts by id (`translations`, which `write_translation` asks for) come for the same fields: a use `r<record>:<field>` of `translation_uses` names its field (`ws_keeper_shown_texts()`). They were dropped once, so no post reached a second language (#22936).
+
 ## What can it not change?
 - A field it is not given: `ws_keeper_change_not_given()`, asked in `ws_keeper_unread_refused()` before the other questions. The refusal names the field and says that a person changes it. A new record replaces nobody's words and is not asked; what an action takes and nothing stores (a refund's amount) is no such field.
+- Nor write a translation of a text it is not given: the refusal names "text <id>".
 - Orders and contacts are in no area of a permission, so the gate alone keeps them as they are; this rule holds if one ever is.
 
 ## What of the second check?
 - It gets those fields as "changed" without their text, of a new contact too, and such a change waits for a person: `unseen`, before a verdict is looked at (`ws_keeper_held_why()`).
 - A change of a form record keeps every answer before and after. `ws_keeper_second_fields()` leaves those that differ, so an unchanged answer is neither shown nor taken for a change.
+- The duty of the job goes along, so it is shown the text of that duty's own draft. Such a change gets there only with the duty's switch for words from outside; without it `own` holds it before.
 
 ## What was tried?
 - Sandbox, stand-in provider, a magazine design (confirmed 2, 2026-12-28): a body of 2,837 bytes with a phone number read, renewed, applied by a person and read back the same byte for byte; a note to the editors, which the page does not draw, neither told nor changeable; with the page for members or private, the record not complete, dated 2099 or not live: nothing told, nothing changeable. HTML is cleaned on saving as ever: a bare `&` becomes `&amp;`.

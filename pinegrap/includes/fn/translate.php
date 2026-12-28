@@ -589,7 +589,7 @@ function pg_tr_script_url($url, $language = null)
 function pg_tr_visitor_scripts()
 {
     return array(
-        'index.php', 'registration_entrance.php', 'registration_confirmation.php', 'membership_entrance.php',
+        'index.php', 'registration_entrance.php', 'registration_confirmation.php', 'membership_entrance.php', 'membership_confirmation.php',
         'forgot_password.php', 'set_password.php', 'change_password.php', 'mfa.php', 'device_limit.php', 'logout.php',
         'my_account.php', 'my_account_profile.php', 'account_security.php', 'email_preferences.php', 'update_address_book.php',
         'confirm_account_address.php', 'confirm_email_address.php', 'confirm_membership.php', 'confirm_sign_up.php', 'confirm_subscription.php', 'privacy_request.php', 'booking_manage.php', 'tickets.php',

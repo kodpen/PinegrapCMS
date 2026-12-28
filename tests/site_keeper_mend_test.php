@@ -223,7 +223,7 @@ PHP
 	. "\n" . preg_replace('/^\s*require_once\(.+\);$/m', '', site_keeper_mend_test_functions('assist_design.php', array('ws_assist_design_write')) . "\n" . site_keeper_mend_test_functions('site_keeper_mend.php', array('ws_keeper_mend_kept'))) . "\n" . <<<'PHP'
 $job = array('id' => 5, 'assistant' => 'ai');
 $go = function ($do) { $GLOBALS['log'] = $GLOBALS['closed'] = $GLOBALS['asked'] = array(); $do(); return array($GLOBALS['log'], $GLOBALS['closed'], $GLOBALS['asked']); };
-foreach (array('open', 'cause', 'never', 'person', 'trial', 'words', '') as $held) { $out[$held] = $go(function () use ($job) { ws_keeper_mend_kept($job, 3, 7, false, 1); }); }
+foreach (array('open', 'cause', 'never', 'person', 'trial', 'words', 'dismissed', '') as $held) { $out[$held] = $go(function () use ($job) { ws_keeper_mend_kept($job, 3, 7, false, 1); }); }
 $out['rules'] = $go(function () use ($job) { ws_keeper_mend_kept($job, 3, 7, true, 1); });
 $second = ''; $out['unchecked'] = $go(function () use ($job) { ws_keeper_mend_kept($job, 3, 7, false, 1); });
 $out['not kept'] = $go(function () use ($job) { ws_keeper_mend_not($job, 0, 7, 'failed', 'x'); });
@@ -240,7 +240,7 @@ PHP
 		pg_assert_same(array(array('not_done ' . $why), array(3), array()), $out[$why], $why);
 	}
 
-	foreach (array('trial', 'words') as $why) {
+	foreach (array('trial', 'words', 'dismissed') as $why) {
 		pg_assert_same(array(array('not_applied keeper_' . $why), array(), array()), $out[$why], $why . ': stays on its card');
 	}
 

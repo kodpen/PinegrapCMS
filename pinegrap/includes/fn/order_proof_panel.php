@@ -179,14 +179,14 @@ function pg_order_proof_version_html(array $proof, array $data)
  * @param int    $order_id
  * @param int    $order_item_id
  * @param string $name the line's name, plain text
- * @return string HTML, '' for a cart, before the upgrade, and for a line of a
- *                cancelled order that never had a proof
+ * @return string HTML, '' for a cart, before the upgrade, and for a closed line
+ *                or one of a cancelled order that never had a proof
  */
 function pg_order_proof_block($order_id, $order_item_id, $name)
 {
     $data = pg_order_proof_panel_data($order_id);
-    $line = $data['lines'][(int) $order_item_id] ?? array('state' => '', 'waits' => false, 'given_back' => false, 'proofs' => array());
-    $data['open'] = $data['open'] && !$line['given_back'];
+    $line = $data['lines'][(int) $order_item_id] ?? array('state' => '', 'waits' => false, 'given_back' => false, 'booking_over' => false, 'proofs' => array());
+    $data['open'] = $data['open'] && (pg_order_proof_line_closed($line) === '');
 
     if (!$data['ready'] || (!$data['open'] && !$line['proofs'])) {
         return '';

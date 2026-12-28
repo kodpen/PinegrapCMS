@@ -434,6 +434,192 @@ function pg_mail_job_alive()
     return $alive;
 }
 
+// Whether the runs of one job say that the next one is near: the last one
+// lies within fifteen minutes and none of the three gaps before it is longer
+// than seventeen (a job every fifteen minutes, with room for a longer run). A
+// job that ran ten minutes ago may as well come once an hour, and an order's
+// e-mails would wait for it. Three gaps, so two runs by hand beside an hourly
+// job do not make it a frequent one, while a job every five minutes may miss
+// a run or two. An unknown run or a gap below zero (the clock was set back)
+// says nothing, and then nothing waits. $runs: unix times, newest first
+// (pg_cron_kept_runs()). Pure.
+function pg_mail_job_comes_soon(array $runs, $now)
+{
+    $runs = array_map('intval', array_values($runs));
+
+    if ((count($runs) < 4) || (abs((int) $now - $runs[0]) > 900)) {
+        return false;
+    }
+
+    for ($index = 0; $index < 3; $index++) {
+        $gap = $runs[$index] - $runs[$index + 1];
+
+        if (($runs[$index + 1] <= 0) || ($gap < 0) || ($gap > 1020)) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+// pg_mail_job_comes_soon() for this site, asked once per request. Each of the
+// two jobs is judged by its own runs.
+function pg_mail_job_soon()
+{
+    static $soon = null;
+
+    if ($soon !== null) {
+        return $soon;
+    }
+
+    $soon = false;
+
+    if (!pg_mail_job_alive()) {
+        return $soon;
+    }
+
+    $names = array();
+
+    foreach (array('job', 'mail_job') as $job) {
+        $names[$job] = array_merge(array($job), array_reverse(array_keys(pg_cron_kept_runs($job))));
+    }
+
+    $at = array();
+
+    foreach ((array) db_items("SELECT job_name, last_run_at FROM cron_runs WHERE job_name IN ('" . implode("', '", array_merge($names['job'], $names['mail_job'])) . "')") as $row) {
+        $at[$row['job_name']] = (int) $row['last_run_at'];
+    }
+
+    foreach ($names as $kept) {
+        $runs = array_map(function ($name) use ($at) {
+            return isset($at[$name]) ? $at[$name] : 0;
+        }, $kept);
+
+        $soon = $soon || pg_mail_job_comes_soon($runs, time());
+    }
+
+    return $soon;
+}
+
+// Whether one request sends another message itself while a job runs, but not
+// soon: up to five, and none once ten seconds went into them. A mail server
+// that does not answer takes fifteen (pg_smtp_tls_waits()), so it holds the
+// visitor once, not once a message. Pure.
+function pg_mail_now_room($count, $seconds)
+{
+    return ((int) $count < 5) && ((float) $seconds < 10);
+}
+
+// What this request sent itself in place of the queue: array(messages,
+// seconds). $seconds adds one message, false starts again from none.
+function pg_mail_now_spent($seconds = null)
+{
+    static $spent = array(0, 0.0);
+
+    if ($seconds === false) {
+        $spent = array(0, 0.0);
+    } elseif ($seconds !== null) {
+        $spent = array($spent[0] + 1, $spent[1] + (float) $seconds);
+    }
+
+    return $spent;
+}
+
+// Whether a message of this request is handed to the job rather than sent in
+// it: the job comes soon, the message may wait for a job that runs at all
+// ($may_wait), or the request sent its share itself. Never while no job runs.
+function pg_mail_waits_for_job($may_wait = false)
+{
+    if (!pg_mail_job_alive()) {
+        return false;
+    }
+
+    $spent = pg_mail_now_spent();
+
+    return $may_wait || pg_mail_job_soon() || !pg_mail_now_room($spent[0], $spent[1]);
+}
+
+// Whether the last email() asked to queue its message left it in the queue
+// (or among the refused ones) instead of sending it.
+function pg_mail_last_queued($set = null)
+{
+    static $queued = false;
+
+    if ($set !== null) {
+        $queued = (bool) $set;
+    }
+
+    return $queued;
+}
+
+// How a message that did not leave where it was sent at once is stored: a job
+// that runs, though not soon, tries it again; without one, or refused for
+// good, pg_mail_refused_state(). Pure.
+function pg_mail_now_failed_state($error, $permanent, $job_alive)
+{
+    if ($job_alive && !$permanent) {
+        return array('status' => 'queued', 'attempts' => 1, 'last_error' => pg_mail_clip($error, 500));
+    }
+
+    return pg_mail_refused_state($error, $permanent);
+}
+
+// What email() does with 'queue' => true, or 'wait' for a message that may
+// wait for any job that runs: hand it to the job, or send it now where no job
+// comes soon, so nothing waits on a queue for an hour or for good.
+// $keep_refused: pg_mail_refused_mode(). Returns email()'s answer.
+function pg_mail_queue_or_send(array $properties, $keep_refused, $queue)
+{
+    $job_alive = pg_mail_job_alive();
+    $stored = pg_mail_waits_for_job($queue === 'wait') && (pg_mail_enqueue($properties) > 0);
+
+    if (!$stored) {
+        $message = $properties;
+
+        // The job tries again what may still go: the server gets less time to
+        // answer, and the sender is told now only of a failure for good.
+        if ($job_alive) {
+            $message['sent_again'] = true;
+
+            if (!isset($message['notify_sender']) || $message['notify_sender']) {
+                $message['notify_sender'] = 'permanent';
+            }
+        }
+
+        $started = microtime(true);
+        $sent = email($message);
+
+        if ($job_alive) {
+            pg_mail_now_spent(microtime(true) - $started);
+        }
+
+        if ($sent) {
+            pg_mail_last_queued(false);
+
+            return true;
+        }
+
+        $error = pg_mail_last_error();
+        $permanent = pg_mail_last_error_permanent();
+        $stored = $job_alive && !$permanent && (pg_mail_enqueue($properties, pg_mail_now_failed_state($error, $permanent, $job_alive)) > 0);
+
+        if (!$stored) {
+            $kept = $keep_refused && (pg_mail_keep_refused($properties, $error, $permanent) > 0);
+            pg_mail_last_queued($kept);
+
+            if (!$kept || ($keep_refused !== 'handed')) {
+                return false;
+            }
+        }
+    }
+
+    pg_mail_last_queued(true);
+    pg_mail_last_error('');
+    pg_mail_last_error_permanent(false);
+
+    return true;
+}
+
 // Write a message to the queue. Returns the row id, or 0 when it could not be
 // written - the caller then sends the message itself. $state, when given
 // (pg_mail_refused_state()), is what the row starts as in place of a message
@@ -669,7 +855,7 @@ function pg_mail_refused_again($recipient, $ref, $since)
 
         // Refused once more with no job to try it later: it goes back to
         // failed, as it was kept, rather than wait for a run nobody starts.
-        if ($outcome === 'unsent') {
+        if (($outcome === 'unsent') && !pg_mail_job_alive()) {
             db_q("UPDATE mail_outbox SET status = 'failed', attempts = 0, send_after = 0 WHERE (id = ?) AND (status = 'queued')", array((int) $row['id']));
         }
 
@@ -711,10 +897,51 @@ function pg_mail_source_kind(array $properties)
     return (isset($properties['type']) && is_string($properties['type']) && ($properties['type'] !== '')) ? (string) $properties['type'] : 'system';
 }
 
+// The queued and sent messages about records, whoever they went to: the
+// notice of a submission or an order to the staff holds the sender's name,
+// address and answers. $about: 'form' and 'order' => the records' ids.
+// 'source' is read as pg_mail_properties_encode() writes it; a quote inside
+// the message's own text is escaped there, so no text can match.
+function pg_mail_about_ids(array $about)
+{
+    $about = array_filter(array_intersect_key($about, array('form' => 0, 'order' => 0)));
+
+    if (!$about || !pg_mail_queue_ready()) {
+        return array();
+    }
+
+    $rows = db_items(
+        "SELECT id, mail_type, status, SUBSTRING_INDEX(SUBSTRING_INDEX(properties, CONCAT('\"source\":\"', mail_type, ':'), -1), '\"', 1) AS about
+        FROM mail_outbox
+        WHERE (mail_type IN ('" . implode("', '", array_keys($about)) . "')) AND (properties LIKE CONCAT('%\"source\":\"', mail_type, ':%'))
+        ORDER BY id");
+
+    return pg_mail_about_pick((array) $rows, $about);
+}
+
+// The rows of pg_mail_about_ids() that are about these records. An order's
+// message that still waits is left out: it may be somebody else's ticket or
+// key, and it goes out first. Pure.
+function pg_mail_about_pick(array $rows, array $about)
+{
+    $ids = array();
+
+    foreach ($rows as $row) {
+        $kind = (string) $row['mail_type'];
+        $waits = ($kind === 'order') && in_array($row['status'], array('queued', 'sending'), true);
+
+        if (!$waits && in_array((int) $row['about'], array_map('intval', $about[$kind] ?? array()), true)) {
+            $ids[] = (int) $row['id'];
+        }
+    }
+
+    return $ids;
+}
+
 // Sends a queued or failed message again (the Sends list's Retry). A message
 // being sent is left alone and a sent one is not sent again. While no
-// scheduled job works the queue, nothing would pick it up, so it is sent now
-// on its own. Returns 'queued', '' when no row changed, or, for the send
+// scheduled job works the queue, or none comes soon, it is sent now on its
+// own. Returns 'queued', '' when no row changed, or, for the send
 // made now, pg_mail_queue_retry_outcome().
 function pg_mail_queue_retry($id)
 {
@@ -731,11 +958,13 @@ function pg_mail_queue_retry($id)
         return '';
     }
 
-    if (pg_mail_job_alive()) {
+    if (pg_mail_waits_for_job()) {
         return 'queued';
     }
 
+    $started = microtime(true);
     $sent = pg_mail_queue_run(1, 20, $id)['sent'];
+    pg_mail_now_spent(microtime(true) - $started);
 
     return pg_mail_queue_retry_outcome($sent, (string) db_value("SELECT status FROM mail_outbox WHERE id = '" . $id . "'"));
 }

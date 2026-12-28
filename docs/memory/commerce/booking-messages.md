@@ -21,7 +21,7 @@ module: booking_messages
 - `pg_booking_ics()` (pure): METHOD:PUBLISH, one VEVENT, UID ([[booking-calendar-uid]]), UTC times, SEQUENCE `updated_at - created_at`, STATUS CONFIRMED / TENTATIVE / CANCELLED. RFC 5545 escaping, CRLF, folded at 75 octets.
 
 ## Which SMS go out?
-- Events `booking_confirmed`, `booking_reminder`, `booking_rescheduled`, `booking_cancelled` in `pg_sms_message_events()`, kind `booking` (not commercial) in `pg_sms_kinds()`, off until switched on, on the SMS card once the tables exist (`pg_sms_message_event_shown(…, $booking_on)`). To `bookings.phone`; fields store, name, service, resource, date, time, manage_url.
+- Events `booking_confirmed`, `booking_reminder`, `booking_rescheduled`, `booking_cancelled` in `pg_sms_message_events()`, kind `booking` (not commercial) in `pg_sms_kinds()`, off until switched on, on the SMS card once the tables exist (`pg_sms_message_event_shown(…, $booking_on)`). To `bookings.phone`; fields store, name, service, resource, date, time, zone, manage_url, contact; built-in texts name the zone.
 - Reference `booking:<id>:<event>:<start_at>`: a moved booking is told again, a repeat is not. A reminder's names its hours (`reminder-2h`): `sms_outbox.reference` is unique (#10399). A move's adds `:<updated_at>`, so one moved back to an earlier start is told.
 
 ## How do reminders go once without a column?

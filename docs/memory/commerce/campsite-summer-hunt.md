@@ -28,7 +28,7 @@ module: event_check_in, event_check_in_list
 
 ## What was left?
 - Missing features, no faults: a least stay, arrival on Saturdays only, a price by the day inside one stay, "check in all" for a family.
-- Not tried: a cabin freed by a move and its waiting list, a quote accepted and paid online, the template's request with a signature, closing the site's pages until spring.
+- Not tried: a quote accepted and paid online, the template's request with a signature, closing the site's pages until spring.
 
 Tests: `tests/event_check_in_list_test.php`.
 

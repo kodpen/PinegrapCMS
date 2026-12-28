@@ -16,7 +16,7 @@ module: merchant_center_push
 - `pg_merchant_map_refresh()`: one row per product `pg_product_feed_products()` yields and `pg_product_feed_google_row()` accepts; `remote_code` = product id (the feed's offerId). Run on account write and by `product_feed_job.php` daily; a failed catalogue read changes nothing; a product that left the feed loses its row and queue rows.
 
 ## How is a change sent?
-- Connector `connectors/merchant_center.php`: `push_stock_price` posts `productInputs:insert?dataSource=<supplement>` one product at a time with the feed's values (`pg_merchant_push_item()`: stored price, offer price only when lower, feed availability; switched off, or flagged out of stock without back orders = out of stock), only what the account's switches allow (`pg_merchant_push_input()`). Not `mp_product_row()`'s tax-inclusive price.
+- Connector `connectors/merchant_center.php`: `push_stock_price` posts `productInputs:insert?dataSource=<supplement>` one product at a time with the feed's values (`pg_merchant_push_item()`: stored price, offer price only when lower, feed availability; switched off, or flagged out of stock without back orders = out of stock; content: `unit-price-feeds.md`), only what the account's switches allow (`pg_merchant_push_input()`). Not `mp_product_row()`'s tax-inclusive price.
 - A feed priced in a market is pushed in its currency with the feed's figure (`pg_product_feed_priced()`).
 - The daily feed job queues every product pushed before at priority 9 (`pg_merchant_requeue_pushed()`): the supplement beats the fetch. `salePriceEffectiveDate` ends it before.
 - An offer's start or end queues too (`offer-prices-look.md`).
@@ -27,6 +27,6 @@ module: merchant_center_push
 - A "Google Merchant Center" card in edit mode once an account row exists (`pg_merchant_product_card()`): last push time, queued, last error, or "not in the Google feed". "Send to Merchant Center" posts a form drawn outside the product form; `edit_product.php` calls `pg_merchant_product_push()` = `mp_enqueue($id, 'stock_price', 1)`, no network call, and saves nothing else.
 
 ## What is not verified?
-- Tests: `tests/merchant_center_push_test.php`. Live calls: not run.
+- Live calls. Tests: `tests/merchant_center_push_test.php`.
 
 Related: docs/memory/commerce/merchant-center.md, docs/memory/commerce/marketplace-outbound-layer.md

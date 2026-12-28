@@ -11,7 +11,7 @@ module: erp_opening_change
 
 ## When is it refused?
 - While the period lock covers its old or its new day (`erp_lock_refusal()` for both; the till's rule is `erp-till-opening-lock.md`).
-- Once money covers any of it. No record ties a receipt to an opening: settlements link money to invoices only, and money no document has taken covers the opening first. So what is covered is the opening less what the account's position holds beside its open documents, on its side (`erp_account_open_deposits()` of the other direction).
+- Once money covers any of it. No record ties a receipt to an opening in one amount: settlements link money to invoices and to lines only, and money no document has taken covers the opening first. So what is covered is the opening less what the account's position holds beside its open documents, on its side (`erp_account_open_deposits()` of the other direction).
 - The refusal names the receipts (`erp_open_deposit_rows()`, `erp_open_deposit_pick()`): allocate them to an invoice or cancel them first. A return or another entry has no receipt to name and is told as such. The form says it before anything is typed, with its boxes disabled; the account is locked and asked again at the save.
 
 ## Which rate does it take?
@@ -21,7 +21,7 @@ module: erp_opening_change
 - One Site Log line, so one of the ERP audit trail too: account, old day, side, amount and rate, the new ones, and who changed it.
 
 ## Is it aged?
-- No. The aging report ages invoices by their due dates; an opening has none and is named under the report. The opening screens say so. An opening of several lines, each with its old document's number and due date, needs a schema step and waits for the owner.
+- In one amount, no: it has no due date and is named under the aging report. Entered in lines, each line is aged by its due date (`erp-opening-balance-lines.md`).
 
 ## What does the API do?
 - `erp.accounts.update` takes `opening_balance` and `opening_date`, either alone, with the same checks before anything on the card is written (dry run too). An account without an opening entry is refused.

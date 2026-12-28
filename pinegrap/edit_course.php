@@ -146,6 +146,7 @@ if ($course_view === 'learners') {
                 'member' => pg_list_cell('<a href="edit_user.php?id=' . $learner['user_id'] . '">' . h($learner['name']) . '</a>'),
                 'email' => pg_list_cell(h($learner['email'])),
                 'enrolled' => pg_list_cell_export(pg_list_cell(($learner['enrolled'] !== '') ? h(get_absolute_time(array('timestamp' => strtotime($learner['enrolled'] . ' 12:00:00'), 'type' => 'date', 'format' => 'plain_text', 'timezone_type' => 'site'))) : '', 'align-middle', array('data-pg-sort-value' => str_replace('-', '', $learner['enrolled']))), 'date', (string) $learner['enrolled']),
+                'access' => pg_course_access_cell($learner['access_ends'], date('Y-m-d')),
                 // The file writes the lessons done; "of N" is the course's count.
                 'done' => pg_list_cell_export(pg_list_cell(h(lang(array('string' => '{var:1} of {var:2}', 'vars' => array($learner['done'], $learner['lessons'])))), 'align-middle', array('data-pg-sort-value' => $learner['done'])), 'number', (int) $learner['done']),
                 'last' => ($learner['last_at'] > 0) ? pg_list_table_when_cell($learner['last_at']) : pg_list_cell('<span class="pg-text-meta">' . h(lang('Not started yet')) . '</span>', 'align-middle', array('data-pg-sort-value' => 0)),
@@ -161,6 +162,7 @@ if ($course_view === 'learners') {
             'member' => array('heading' => lang('Member')),
             'email' => array('heading' => lang('E-mail')),
             'enrolled' => array('heading' => lang('Enrolled'), 'kind' => 'date'),
+            'access' => array('heading' => lang('Access ends on'), 'kind' => 'date'),
             'done' => array('heading' => lang('Lessons done'), 'kind' => 'number'),
             'last' => array('heading' => lang('Last activity'), 'kind' => 'date'),
             'completed' => array('heading' => lang('Completed'), 'kind' => 'date'),

@@ -6,7 +6,8 @@
  * (includes/workspace/assistant_talk_screen_view.php tells it). One value
  * a line, in this order: the screen's name, the open dialog or drawer, then
  * the screen's headings (a card's header and an open section's title too),
- * a folded section by its title alone, a table's visible rows, each field's
+ * a folded section by its title alone, a table's visible rows (the first
+ * ROWS in full, the rest by id and name while there is room), each field's
  * label and value as typed (unsaved too; a rich text field's words, chips)
  * with the help line the screen draws for it, buttons and links by label,
  * notices, the messages of a Workspace conversation that stand in view (who,
@@ -42,7 +43,7 @@
     }
 
     // The server's ceiling (WS_TALK_SCREEN_VIEW_MAX), a value's length,
-    // and the rows read of one table.
+    // and the rows of one table read in full.
     var MAX = 12000;
     var VALUE = 300;
     var ROWS = 50;
@@ -52,6 +53,10 @@
     // marked or not (a safety net beside data-pg-secret).
     var SECRET_NAME = /(secret|token|(api|private|access|subscription|licen[cs]e|signing)[_-]?key|passw|passcode|pwd|otp|one-time-code|recovery[_-]?code|verification[_-]?number|cvv|cvc|csc|iban|(card|cc)[_-]?number)/i;
     var UNREAD = "(not read)";
+    // A row told by its record alone.
+    var NAMED = "Row by name: ";
+    // The columns of a panel list that name its record.
+    var NAME_COLUMN = /^((\w+_)?name|title|short_description)$/;
     // A letter or a digit of any script: what a sign alone (/, ·) has not.
     var LETTER = /[\p{L}\p{N}]/u;
     // The last element outside the column that had the focus: typing in the
@@ -372,7 +377,8 @@
     // others from the top (a form's plainest fields stand at its top), then
     // the longest texts: a figure or an empty state is short.
     function fitHelp(lines) {
-        var over = lines.join("\n").length - (MAX - 200);
+        // The rows told by name come after, in the room that is left.
+        var over = lines.filter(function (line) { return line.indexOf(NAMED) !== 0; }).join("\n").length - (MAX - 200);
         var told = {};
 
         function drop(test) {
@@ -416,6 +422,38 @@
         return secretPart(cell) ? UNREAD : words(cell, 120);
     }
 
+    function hasWords(text) {
+        return !!text.replace(/[\s|]/g, "");
+    }
+
+    // A row by its record alone: the id its list gave it (data-pg-id), its
+    // first cell that says something, no picture's, the cells of the list's
+    // name columns (a products list opens with the SKU and names the product
+    // in its fourth) and the record's label (data-pg-ref-label) when the row
+    // draws it. A table without such marks tells its first two cells.
+    function rowName(row) {
+        var id = clean(row.getAttribute("data-pg-id"), 40);
+        var label = clean(row.getAttribute("data-pg-ref-label"), 60).replace(/\u2026$/, "");
+        var cells = Array.prototype.filter.call(row.cells, function (cell) {
+            return shown(cell) && !/^(image|picture)$/.test(cell.getAttribute("data-pg-col") || "");
+        }).map(function (cell) {
+            return {name: NAME_COLUMN.test(cell.getAttribute("data-pg-col") || ""), text: secretPart(cell) ? UNREAD : words(cell, 60)};
+        }).filter(function (cell) {
+            return hasWords(cell.text);
+        });
+        var parts = cells.filter(function (cell, index) {
+            return (index === 0) || cell.name || (!id && (index === 1));
+        }).map(function (cell) { return cell.text; });
+
+        if (label && !parts.some(function (text) { return text.indexOf(label) >= 0; }) && cells.some(function (cell) { return cell.text.indexOf(label) >= 0; })) {
+            parts.push(label);
+        }
+
+        return (id ? [id] : []).concat(parts).filter(function (text, index, all) {
+            return all.indexOf(text) === index;
+        }).join(" | ");
+    }
+
     function tableLines(table, out) {
         var caption = table.caption ? words(table.caption, 120) : (table.getAttribute("aria-label") || "");
         var head = table.tHead ? table.tHead.rows[0] : null;
@@ -423,8 +461,10 @@
         var rows = Array.prototype.filter.call(table.rows, function (row) {
             return (row !== head) && (!table.tHead || !table.tHead.contains(row)) && shown(row);
         });
+        var size = 0;
+        var at = ROWS;
 
-        out.push("Table" + (caption ? ": " + clean(caption, 120) : "") + " (" + rows.length + " rows shown" + ((rows.length > ROWS) ? ", the first " + ROWS + " read here" : "") + ")");
+        out.push("Table" + (caption ? ": " + clean(caption, 120) : "") + " (" + rows.length + " rows shown" + ((rows.length > ROWS) ? ", the first " + ROWS + " in full here, the others by " + (rows[ROWS].getAttribute("data-pg-id") ? "id and name" : "their first cells") + " alone" : "") + ")");
         if (head) {
             out.push("Columns: " + Array.prototype.map.call(head.cells, function (cell) {
                 return secretPart(cell) ? "" : words(cell, 60);
@@ -433,15 +473,70 @@
         rows.slice(0, ROWS).forEach(function (row) {
             var text = Array.prototype.map.call(row.cells, cellText).join(" | ");
 
-            if (text.replace(/[\s|]/g, "")) {
+            if (hasWords(text)) {
                 out.push("Row: " + text);
             }
         });
-        if (rows.length > ROWS) {
-            // Said as rows of the screen, or a record that is in none of the
-            // rows above is taken for one that the screen does not show.
-            out.push("Rows not read: " + (rows.length - ROWS) + " more rows stand on the screen below these, so a record missing above may still be on it");
+        // No more names than the whole text could hold: a list scrolled far
+        // down has thousands of rows.
+        for (; (at < rows.length) && (size < MAX); at++) {
+            var name = rowName(rows[at]);
+
+            if (name) {
+                out.push(NAMED + name);
+                size += NAMED.length + name.length + 1;
+            }
         }
+        if (at < rows.length) {
+            out.push(notRead(rows.length - at));
+        }
+    }
+
+    // Said as rows of the screen, or a record that is in none of the rows
+    // above is taken for one that the screen does not show.
+    function notRead(count) {
+        return "Rows not read: " + count + " more rows stand on the screen below these, so a record missing above may still be on it";
+    }
+
+    // The rows told by name take the room everything else leaves, from the
+    // top; those without room are counted as not read. room: the characters
+    // the text may have.
+    function fitNames(lines, room) {
+        var named = function (line) { return line.indexOf(NAMED) === 0; };
+        var kept = [];
+        var left = 0;
+
+        if (!lines.some(named)) {
+            return lines;
+        }
+
+        // Each table's line of rows not read has its room, said or not.
+        lines.forEach(function (line, index) {
+            room -= !named(line) ? line.length + 1 : (((index === 0) || !named(lines[index - 1])) ? notRead(1).length + 6 : 0);
+        });
+        lines.forEach(function (line, index) {
+            var count = /^Rows not read: (\d+) /.exec(line);
+
+            if (named(line)) {
+                if (!left && (line.length < room)) {
+                    kept.push(line);
+                    room -= line.length + 1;
+                } else {
+                    left++;
+                }
+                if (left && !/^(Row by name|Rows not read): /.test(lines[index + 1] || "")) {
+                    kept.push(notRead(left));
+                    left = 0;
+                }
+            } else if (count && left) {
+                kept.push(notRead(left + Number(count[1])));
+                left = 0;
+            } else {
+                kept.push(line);
+            }
+        });
+
+        return kept;
     }
 
     // A message as its reader sees it: who and when, then its words and
@@ -710,9 +805,11 @@
 
         // A button or link drawn twice for two widths once; two equal rows,
         // messages or fields are two.
-        return joined(fitHelp(out.filter(function (line, index) {
+        var focused = focusLine(column);
+
+        return joined(fitNames(fitHelp(out.filter(function (line, index) {
             return (index === 0) || (line !== out[index - 1]) || !/^(Button|Link): /.test(line);
-        })), focusLine(column));
+        })), MAX - 16 - (focused ? focused.length + 1 : 0)), focused);
     }
 
     // "Also as a picture": one frame of this tab, through the browser's own
@@ -1000,7 +1097,7 @@
     window.pgAssistantWatch = {
         read: read,
         // The reader's parts, for its tests.
-        told: {words: words, name: nameOf, shown: shown, secret: secretField, joined: joined, label: labelOf, help: helpLines, fitHelp: fitHelp, clean: clean, html: htmlWords, message: messageLine},
+        told: {words: words, name: nameOf, shown: shown, secret: secretField, joined: joined, label: labelOf, help: helpLines, fitHelp: fitHelp, fitNames: fitNames, clean: clean, html: htmlWords, message: messageLine},
         // The same rules for the module that fills the fields
         // (pg_assistant_fill.js): the open dialogs, the editor over a field
         // and whether a field is on the screen.

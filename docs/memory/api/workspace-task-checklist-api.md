@@ -14,6 +14,7 @@ description: GB2 (#14228) a task's own checklist item by item in the API and MCP
 - `POST /workspace/tasks/{id}/check` {item, checked}: the drawer's box. An item following an open or done sub-task is 422; one of a cancelled sub-task is accepted. `ws_task_check_set_check()` is shared by the panel's `ws_task_tick` and the dry run; the tick is stored under the owner's user id whatever the caller.
 - A change announces `workspace.task.updated` with changed `ticks` (`ws_task_check_set()`); a call asking for what the item already is (`ws_api_task_checklist_tick_changes()`, the dry run's `changes`) writes nothing, keeps the item's `by`/`at` and announces nothing. Before, every call stored a new tick and announced.
 - `POST /workspace/tasks/{id}/items` {text, 500 at most}: "Add an item" in the drawer. `ws_task_item_add_check()` builds the new description (after the last item, or at the end with an open code block closed) and runs `ws_task_update_check()`; the save is `ws_task_update()` with `ws_api_writer_app_id()`, so it announces `workspace.task.updated`.
+- Items added to one task at the same moment (an assistant's parallel calls, two people) go in one after the other: `ws_task_item_add()` reads the task again under a lock of its own (#22922). Before, all were answered 201 and one in ten was gone.
 - Both answer `WorkspaceTaskChecklist` (task_id, the two counts, items, checklist_message_id), scope `tasks:write`, dry run, MCP tools. A task the owner cannot change is 403, a refused item or text 422.
 
 ## Why are the handlers not named ws_api_task_check?

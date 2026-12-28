@@ -164,7 +164,7 @@ function test_order_form_array_scripts_single_values()
 	pg_assert_true(($fields !== false) && ($fields < strpos($source, 'FROM products')), 'catalog detail: fields before the product query');
 
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/order_form.php');
-	$fields = strpos($source, "pg_liveform_single_values(\$liveform, array('page_id', 'product_id', 'quantity', 'ship_to', 'add_name'));");
+	$fields = strpos($source, "pg_liveform_single_values(\$liveform, array('page_id', 'product_id', 'quantity', 'donation_amount', 'ship_to', 'add_name'));");
 	pg_assert_true(($fields !== false) && ($fields < strpos($source, 'FROM order_form_pages')), 'order form: fields before the page query');
 	pg_assert_contains("pg_liveform_single_values(\$liveform, array('product_' . \$product['id'], 'donation_' . \$product['id'], 'recurring_payment_period_' . \$product['id'], 'recurring_number_of_payments_' . \$product['id'], 'recurring_start_date_' . \$product['id']));", $source, 'order form: list layout fields');
 

@@ -22,7 +22,7 @@ module: privacy, calendar_event_changed, mail
 - Receipts and staff mails hold no health answers.
 
 ## What was left?
-- A profile switched to a flow starts a run for each order line, so its reminder can still come twice; read in the code, not tried.
+- A flow starts a run for each order line; its reminder came twice and now goes once a date (`workspace/workspace-flows-email-record-person.md`).
 - A record made by Submit Form cannot name the reserved date: a product for each turn, with the turn as fixed text, does.
 - A product's form checks no age against a group; a designed form has rules.
 - The staff copy of a receipt in Communication › Sends keeps the buyer's name after an erasure.

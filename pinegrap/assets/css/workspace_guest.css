@@ -159,6 +159,7 @@ body.pg-guest {
   color: var(--pg-fg-2);
 }
 
+.pg-guest-note-again,
 .pg-guest-note-closed {
   display: flex;
   flex-direction: column;
@@ -167,6 +168,7 @@ body.pg-guest {
   color: var(--pg-fg-body);
 }
 
+.pg-guest-note-again > .bi,
 .pg-guest-note-closed .bi {
   font-size: 2rem;
   color: var(--pg-fg-2);

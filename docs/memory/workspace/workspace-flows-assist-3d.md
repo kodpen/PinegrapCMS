@@ -19,6 +19,10 @@ description: A flow's assistant job draws in 3D for the designs it makes: read_3
 ## What becomes of a design that is not kept?
 - The drawing's own picture file beside it is taken away and the count of placed drawings goes back (`ws_assist_drawing_undo()`).
 
+## Why was every cover on a 3D drawing refused to the Site keeper (#22938)?
+- "In the layer with id "l0", type "image" this server cannot draw the picture": the drawing's picture lies beside the design in the report channel's folder, which the keeper may not open, and the readers that draw a design asked `pg_file_refused()`.
+- Now `ws_assist_making_files()` (`path`) and `ws_assist_drawing_settle()` ask `ws_assist_made_closed()` for what the job made and for the pictures its design holds. Any other file, one of the keeper's other jobs too, is asked with `pg_file_refused()`. A person's job was never refused: who posts in a channel opens its folder.
+
 ## What is a job not offered?
 - A loop (`seconds`) and an object that turns (`turning`): they are made over minutes for a page or a canvas somebody has open.
 - Where the site cannot draw in 3D, an instruction that names it gets one sentence with the reason in the job's first message (`ws_assist_drawing_closed_line()`), so the answer says it and no flat picture is passed off as one.

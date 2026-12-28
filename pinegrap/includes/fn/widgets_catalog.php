@@ -3120,6 +3120,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
             // Physical
             '__weight'              => pg_sw_entity_measure($p['weight'] ?? '', 'weight'),
             '__weight_with_unit'    => pg_sw_entity_measure($p['weight'] ?? '', 'weight', true),
+        ) + pg_unit_price_tokens($pid, $price_cents) + array(
             '__shippable'           => !empty($p['shippable']) ? '1' : '0',
             '__taxable'             => !empty($p['taxable'])  ? '1' : '0',
 
@@ -3180,6 +3181,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
 
         // The card of this product's rating, bundle and row state.
         $rendered = _pg_catalog_card_for($_pg_cards, $rating['__rating_count'] !== '', _pg_catalog_bundle_flags($bundle), $_pg_row_flags);
+        $values = pg_unit_price_once($rendered, $values);
         // Longest tokens first so '^^foo_bar^^' isn't truncated by '^^foo^^';
         // a format after a token is read (pg_sw_fill_longest()).
         $rendered = pg_sw_fill_longest($rendered, $values);
@@ -3686,7 +3688,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
                             if ($_price === $_pg_folded['min']) $_pg_lowest = pg_unit_price_lowest($_pg_lowest, $_price, pg_unit_price_of($_pid, $_price));
                         }
                     }
-                    $_pg_grp_price[(int)$_root] = $_pg_folded + array('tax_note' => pg_unit_price_markup($_pg_lowest['text'] ?? '') . pg_tax_note_html(array_keys($_seen)));
+                    $_pg_grp_price[(int)$_root] = $_pg_folded + array('unit_price' => $_pg_lowest['text'] ?? '', 'tax_note' => pg_unit_price_markup($_pg_lowest['text'] ?? '') . pg_tax_note_html(array_keys($_seen)));
                 }
             }
             $g_rows = '';
@@ -3757,6 +3759,8 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
                     '__price_min'         => $_pg_gp ? number_format($_pg_min_cents / 100, 2, '.', '') : '',
                     '__price_max'         => $_pg_gp ? number_format($_pg_max_cents / 100, 2, '.', '') : '',
                     '__price_range'       => $_pg_range_str,
+                    '__unit_price'        => html_entity_decode($_pg_gp['unit_price'] ?? '', ENT_QUOTES | ENT_HTML5, 'UTF-8'),
+                    '__content'           => '',   // each product of the group has its own
                     // Discount tokens — parity with the product loop so a
                     // designer's "indirim" markup works on group cards too.
                     '__has_discount'             => $_pg_grp_disc ? '1' : '0',
@@ -3784,6 +3788,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
                 // no rating or bundle state.
                 $g_rendered = empty($_pg_cards['row_flagged']) ? $loop_template_group
                     : _pg_catalog_card_for($_pg_cards, false, array('no_rating' => false, 'is_bundle' => false, 'has_bundle_saving' => false), $_pg_g_flags);
+                $g_values = pg_unit_price_once($g_rendered, $g_values);
                 // Longest keys first so '__short_description' is replaced before '__description'.
                 $g_rendered = pg_sw_fill_longest($g_rendered, $g_values);
                 // Product-only tokens (inventory, mpn, gallery, …) have no answer
@@ -7323,6 +7328,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                     // version here: the page's output does not reach it.
                     $_p_image_url   = pg_file_page_address((string)$_vr['product_image'], $base_path);
                     $_p_tax_note    = pg_unit_price_html($_pid, $_p_disc_cents) . pg_tax_note_html($_pid) . pg_withdrawal_exempt_note_html($_pid);
+                    $_p_unit_price  = pg_unit_price_tokens($_pid, $_p_disc_cents);
                     $_p_rating      = _pg_catalog_rating_values($_vr['product_rating_avg'], $_vr['product_rating_count']);
                     // Plain text stays raw: pg_civ_variants.js writes a value
                     // as text unless its key holds markup (HTML_FIELDS there:
@@ -7352,6 +7358,8 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                         // The price to pay as plain text, for the words said
                         // when the variant is picked.
                         'price_text'      => pg_shown_money_text($_p_disc_cents, $currency_symbol),
+                        'unit_price'      => $_p_unit_price['__unit_price'],
+                        'content'         => $_p_unit_price['__content'],
                         'original_price'           => number_format($_p_orig_cents / 100, 2, '.', ''),
                         'original_price_cents'     => $_p_orig_cents,
                         'original_price_formatted' => pg_shown_money($_p_orig_cents, $currency_symbol),
@@ -8085,6 +8093,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
             // Physical
             '__weight'               => pg_sw_entity_measure($p['weight'] ?? '', 'weight'),
             '__weight_with_unit'     => pg_sw_entity_measure($p['weight'] ?? '', 'weight', true),
+        ) + pg_unit_price_tokens($p_id, $price_cents) + array(
             '__shippable'            => !empty($p['shippable']) ? '1' : '0',
             '__taxable'              => !empty($p['taxable'])   ? '1' : '0',
 
@@ -8282,6 +8291,18 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
     // (widgets_parts.php), which the old content type, section binding and
     // tokens are given before this render. Never auto-injected.
 
+    // A design that writes the unit price itself has none under its prices,
+    // for a variant picked neither (unit_price_placed in the script).
+    if (pg_unit_price_placed($loop_template . $static_html)) {
+        $values = pg_unit_price_once($loop_template . $static_html, $values);
+        if (!empty($variant_data['products'])) {
+            $variant_data['unit_price_placed'] = 1;
+            foreach ($variant_data['products'] as $_civ_i => $_civ_row) {
+                $variant_data['products'][$_civ_i] = pg_unit_price_once($loop_template . $static_html, $_civ_row);
+            }
+        }
+    }
+
     // ── Apply tokens to template + static_html (single render, NO loop) ──
     // Longest keys first so '^^__out_of_stock_message^^' is replaced before
     // '^^__out_of_stock^^' (prefix-safe replacement order).
@@ -8444,7 +8465,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
         $_civ_v_base = (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/')
                      . (defined('OUTPUT_SOFTWARE_DIRECTORY') ? OUTPUT_SOFTWARE_DIRECTORY : 'software')
                      . '/assets/js/';
-        $_civ_v_v   = '25';  // bump on pg_civ_variants.js source changes
+        $_civ_v_v   = '26';  // bump on pg_civ_variants.js source changes
         $_civ_variant_script = pg_civ_variants_script($variant_data)
             . '<script src="' . h($_civ_v_base) . 'pg_civ_variants.js?v=' . $_civ_v_v . '" defer></script>';
     }
@@ -9006,6 +9027,8 @@ function _pg_catalog_product_group_paths($root_id)
 //   'gallery'          — gallery file names (_pg_product_rss_galleries()) for
 //                        <g:additional_image_link>; given only under the
 //                        Structured data switch
+//   'content'          — the product's row of pg_unit_price_feed_products()
+//                        for <g:unit_pricing_measure>
 // A donation with an open amount has no price to name, and a feed item may
 // not go without one or say 0.00: no item ('').
 function _pg_build_product_rss_item($product, $detail_url, $extra = array())
@@ -9023,9 +9046,11 @@ function _pg_build_product_rss_item($product, $detail_url, $extra = array())
     // Offer-driven sale price. Only emitted when it actually undercuts the
     // sticker price, so a same-value offer doesn't produce a pointless tag.
     $sale_price = '';
+    $paid_cents = (int)$product['price'];
     if (isset($extra['sale_price_cents'])) {
         $_sale_cents = (int)round($extra['sale_price_cents']);
         if ($_sale_cents > 0 && $_sale_cents < (int)$product['price']) {
+            $paid_cents = $_sale_cents;
             $sale_price = '<g:sale_price>' . sprintf('%01.2f', $_sale_cents / 100) . ' ' . h($currency_code) . '</g:sale_price>';
         }
     }
@@ -9066,7 +9091,7 @@ function _pg_build_product_rss_item($product, $detail_url, $extra = array())
             <description>' . h($description) . '</description>
             ' . $image_link . '
             <g:price>' . $price_decimal . ' ' . h($currency_code) . '</g:price>
-            ' . $sale_price . '
+            ' . $sale_price . pg_unit_price_google_xml($extra['content'] ?? null, $paid_cents, $currency_code) . '
             <g:condition>new</g:condition>
             <g:id>' . (int)$product['id'] . '</g:id>
             ' . $category . '
@@ -9219,6 +9244,7 @@ function _pg_build_catalog_listing_rss_parts($page_id, $page_name, $widget)
         // No picture whose file was deleted and no placeholder, asked once for the feed.
         $products = pg_shop_rows_pictures_given($products);
         $_gallery = _pg_product_rss_galleries(array_column($products, 'id'));
+        $_contents = pg_unit_price_feed_products(array_column($products, 'id'));
         foreach ($products as $product) {
             $_pid = (int)$product['id'];
             $items .= _pg_build_product_rss_item(
@@ -9228,6 +9254,7 @@ function _pg_build_catalog_listing_rss_parts($page_id, $page_name, $widget)
                     'sale_price_cents' => isset($_disc[$_pid]) ? $_disc[$_pid] : null,
                     'product_type'     => isset($_paths[$_pid]) ? $_paths[$_pid] : '',
                     'gallery'          => isset($_gallery[$_pid]) ? $_gallery[$_pid] : array(),
+                    'content'          => $_contents[$_pid] ?? null,
                 )
             );
         }
@@ -9265,6 +9292,7 @@ function _pg_build_catalog_item_rss_parts($page_id, $page_name, $widget)
             'sale_price_cents' => isset($_disc[$_pid]) ? $_disc[$_pid] : null,
             'product_type'     => isset($_paths[$_pid]) ? $_paths[$_pid] : '',
             'gallery'          => isset($_gallery[$_pid]) ? $_gallery[$_pid] : array(),
+            'content'          => pg_unit_price_feed_products(array($_pid))[$_pid] ?? null,
         ));
         $title  = _pg_product_rss_title($product);
     }
@@ -9359,6 +9387,7 @@ function _pg_build_product_jsonld($product, $canonical_url, $rating_shown = fals
         'category'          => pg_product_jsonld_category($product_id, $category_root),
         'meanings'          => pg_product_jsonld_meanings($product_id),
         'price_valid_until' => $price['valid_until'],
+        'unit_price'        => pg_product_jsonld_unit_price($product_id, $price),
     ));
 }
 

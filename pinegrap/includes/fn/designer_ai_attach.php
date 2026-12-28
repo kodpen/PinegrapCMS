@@ -421,6 +421,9 @@ function pg_design_ai_attach_top_folder($name, $user)
             return $fail;
         }
 
+        // The tree of this request was read before it: without it a file put
+        // there would count as closed to visitors.
+        $GLOBALS['ws_person_asks'] = (int) ($GLOBALS['ws_person_asks'] ?? 0) + 1;
         log_activity(lang(array('string' => 'folder ({var:1}) was created', 'vars' => array($name))), isset($_SESSION['sessionusername']) ? $_SESSION['sessionusername'] : '');
     }
 

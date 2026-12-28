@@ -325,6 +325,21 @@ function ws_assist_picture_choose($row, &$state, $job, $photo)
     $source = is_string($photo['source'] ?? null) ? $photo['source'] : '';
     $own = is_string($photo['id'] ?? null) ? trim($photo['id']) : '';
     $end = ' Nothing was proposed.';
+    $apart = null;
+
+    // The Site keeper names a photo by the number it was given.
+    if (pg_user_id_is_keeper($job['actor_id'] ?? 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_photo.php');
+        $closed = ws_keeper_photo_closed($job);
+        $apart = ($closed === '') ? ws_keeper_photo_found((int) $job['id'], $photo['id'] ?? null) : null;
+
+        if (!$apart) {
+            return array('error' => ($closed !== '') ? $closed . $end : ws_assist_picture_missing());
+        }
+
+        $source = 'openverse';
+        $own = (string) $apart['id'];
+    }
 
     if ($source === 'unsplash') {
         return array('error' => 'A photo of unsplash is shown only with its credit beside it, which a record has no place for; use one of openverse.' . $end);
@@ -358,7 +373,7 @@ function ws_assist_picture_choose($row, &$state, $job, $photo)
 
     $record = $found['record'];
 
-    if (!empty($record['creditRequired'])) {
+    if (!empty($record['creditRequired']) || ($apart && (ws_keeper_photo_licence($record) === ''))) {
         return array('error' => 'This photo is shown only with its credit beside it, which a record has no place for; choose another one.' . $end);
     }
 
@@ -374,6 +389,12 @@ function ws_assist_picture_choose($row, &$state, $job, $photo)
     $alt = pg_site_photos_alt($title, '');
     $one = array('source' => $source, 'photo' => $own, 'title' => mb_substr($title, 0, 200), 'alt' => $alt, 'credit' => ws_canvas_photo_layer_credit($source, $record),
         'thumb' => (string) $record['thumb']);
+
+    // Its title stays outside: the words the job looked for stand for it.
+    if ($apart) {
+        $one = array('title' => (string) $apart['q'], 'alt' => (string) $apart['q'], 'apart' => 1) + $one;
+    }
+
     $id = '';
     $kept = ws_assist_config_change((int) $job['id'], function ($config) use ($one, &$id) {
         $photos = array_values((array) ($config['photos'] ?? array()));
@@ -561,7 +582,7 @@ function ws_assist_pictures_lay($viewer, $change, $laid)
 
             $put[$id] = $one;
             $from[] = (string) ($one['from'] ?? '');
-            $said[] = $one['name'] . (($one['credit'] !== '') ? ' (' . $one['credit'] . ')' : '');
+            $said[] = $one['name'] . ((($one['credit'] !== '') && empty($one['apart'])) ? ' (' . $one['credit'] . ')' : '');
         }
 
         if ($put) {
@@ -751,7 +772,7 @@ function ws_assist_picture_put($job_id, $id, $user, $until, $shape = 'many')
 
     $size = ($shape === 'places') ? @getimagesize(pg_file_local_copy($file_id)) : false;
 
-    return array('id' => $id, 'name' => $name, 'alt' => (string) ($one['alt'] ?? ''), 'credit' => ws_assist_picture_credit($one), 'from' => (string) ($one['from'] ?? ''),
+    return array('id' => $id, 'name' => $name, 'alt' => (string) ($one['alt'] ?? ''), 'credit' => ws_assist_picture_credit($one), 'from' => (string) ($one['from'] ?? ''), 'apart' => !empty($one['apart']),
         'file_id' => $file_id, 'url' => PATH . encode_url_path($name), 'width' => (int) ($size[0] ?? 0), 'height' => (int) ($size[1] ?? 0));
 }
 
@@ -775,6 +796,11 @@ function ws_assist_picture_credit($one)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_photos.php');
+
+    if (!empty($one['apart'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_photo.php');
+        $one['credit'] = ws_keeper_photo_credit($one['credit']);
+    }
 
     return ws_canvas_ai_photo_load() ? ws_canvas_photo_credit_line($one['credit']) : '';
 }
@@ -833,6 +859,12 @@ function ws_assist_picture_fetched($one, $folder, $user, $until)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_photos.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_photos.php');
+
+    // The file is named by the title.
+    if (!empty($one['apart'])) {
+        $found['record']['title'] = (string) $one['alt'];
+    }
+
     $file = ws_canvas_ai_photo_as($user, function () use ($found, $folder, $user) {
         return pg_site_photos_file($found['record'], (int) $folder, $user);
     });

@@ -6,7 +6,9 @@
  * the work this copy sends out as the other site does, each with the screen
  * that switches it off. The installer's result shows it, and Site Settings >
  * General until "Got it" is pressed. Nothing is switched off or held here;
- * the work that waits by itself is includes/fn/site_outside.php.
+ * the work that waits by itself is includes/fn/site_outside.php. A backup set
+ * up at its own address on another server gets the same list, as the old
+ * server may still run.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -19,16 +21,19 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
- * The work that is on, in the order it is read: name, what goes out, and
+ * The work that is on, what costs money first: name, what goes out, and
  * where it is switched off, a settings pane with its card or a screen. Pure.
  *
- * @param array $facts pg_site_copy_facts(): sender => whether it is on and
- *                     can run here
+ * @param array $facts pg_site_copy_facts(), with pg_site_copy_shared_facts()
+ *                     at the same address: sender => whether it is on and can
+ *                     run here
  * @return array[] key, icon, name, line, pane, section, screen
  */
 function pg_site_copy_list(array $facts)
 {
     $senders = array(
+        'subscriptions' => array('arrow-repeat', lang('Recurring payments'), lang('Cards are charged when a payment falls due.'), '', 'view_subscriptions.php'),
+        'labels'        => array('box-seam', lang('Shipping labels'), lang('A label is made when an order is paid.'), 'commerce', 'pgset-shipping'),
         'mail'          => array('envelope', lang('E-mail'), lang('Queued and new messages are sent.'), 'email', 'pgset-mail-system'),
         'sms'           => array('phone', lang('SMS'), lang('Messages go to people\'s phones.'), 'contact', 'pgset-sms'),
         'whatsapp'      => array('whatsapp', lang('WhatsApp'), lang('Messages go to people\'s phones.'), 'contact', 'pgset-whatsapp'),
@@ -37,14 +42,16 @@ function pg_site_copy_list(array $facts)
         'webhooks'      => array('broadcast', lang('Webhooks'), lang('What happens here is sent to the connected systems.'), '', 'api_settings.php'),
         'chat'          => array('chat-dots', lang('Chat notifications'), lang('What happens here is written to the connected channels.'), 'maintenance', 'pgset-chat-notify'),
         'marketplaces'  => array('shop', lang('Marketplaces'), lang('This copy\'s stock and prices are sent, and orders are fetched.'), '', 'marketplace_settings.php'),
-        'subscriptions' => array('arrow-repeat', lang('Recurring payments'), lang('Cards are charged when a payment falls due.'), '', 'view_subscriptions.php'),
-        'labels'        => array('box-seam', lang('Shipping labels'), lang('A label is made when an order is paid.'), 'commerce', 'pgset-shipping'),
         'iys'           => array('patch-check', lang('İYS'), lang('Permissions are reported and fetched.'), 'contact', 'pgset-iys'),
         'mailboxes'     => array('inbox', lang('Mailboxes'), lang('Messages are moved in the mailbox once they are read.'), 'email', 'pgset-ws-mail'),
         'mailchimp'     => array('people', lang('MailChimp'), lang('Products and orders are sent.'), '', 'connections.php?service=mailchimp'),
         'fediverse'     => array('globe', lang('Fediverse account'), lang('What is published here is sent to the followers.'), 'fediverse', 'pgset-fediverse'),
         'search'        => array('search', lang('Search engines'), lang('They may list this copy too.'), 'seo', 'pgset-seo'),
         'indexnow'      => array('lightning', lang('IndexNow'), lang('Changed pages are reported to search engines.'), '', 'connections.php?service=indexnow'),
+        'backup_copies' => array('hdd-stack', lang('Remote backup copies'), lang('Both write to the same place, and each deletes the other\'s older ones.'), 'maintenance', 'pgset-backup'),
+        'file_store'    => array('cloud', lang('File storage'), lang('Files are stored and deleted in the same place.'), 'maintenance', 'pgset-storage'),
+        'assistants'    => array('cpu', lang('AI assistants'), lang('Both servers give them the scheduled work, and it is paid twice.'), '', 'workspace_flows.php'),
+        'calendars'     => array('calendar3', lang('Calendars'), lang('Tasks are written into people\'s own calendars.'), '', 'workspace_my_calendar.php'),
     );
 
     $list = array();
@@ -139,6 +146,68 @@ function pg_site_copy_facts()
 }
 
 /**
+ * What two servers at one address share besides: at another address this
+ * work waits by itself (pg_outside_waits()), at the same one it does not.
+ *
+ * @return array sender => bool
+ */
+function pg_site_copy_shared_facts()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/file_storage.php');
+
+    $remote = false;
+
+    // Read here: pg_backup_settings() keeps what it read before a restore.
+    if (pg_schema_has('config', 'backup_remote_type')) {
+        $row = db_item("SELECT backup_remote_type, backup_remote_settings FROM config");
+        $type = is_array($row) ? pg_backup_remote_type($row['backup_remote_type']) : '';
+
+        // Settings that do not open read as none were made.
+        $remote = ($type !== '') && (pg_backup_remote_decode((string) $row['backup_remote_settings'])[$type] !== pg_backup_remote_normalize($type, array()));
+    }
+
+    return array(
+        'backup_copies' => $remote,
+        'file_store'    => pg_file_storage_running('to'),
+        'assistants'    => pg_site_copy_assistants(),
+        'calendars'     => pg_site_copy_opens('connect_accounts', 'secret', "provider = 'service' AND external_id LIKE 'ws\\_calsync:%'"),
+    );
+}
+
+/**
+ * Whether a flow that starts at a time gives work to an assistant that can
+ * answer here: Pinegrap AI, or one whose key opens. A flow an event starts
+ * runs on the server the event came to.
+ *
+ * @return bool
+ */
+function pg_site_copy_assistants()
+{
+    if (!pg_schema_has('ws_flows') || !pg_schema_has('ws_scheduled_actions', 'flow_id') || !pg_schema_has('ws_agents', 'key_sealed') || !pg_schema_has('config', 'ws_ai_enabled')
+        || !db_value("SELECT s.id FROM ws_scheduled_actions s INNER JOIN ws_flows f ON f.id = s.flow_id AND f.status = 'live'
+            INNER JOIN ws_flow_versions v ON v.id = f.version_id
+            WHERE s.status = 'active' AND s.next_run_at > 0 AND v.graph LIKE '%\"kind\":\"assist\"%' LIMIT 1")) {
+        return false;
+    }
+
+    if (db_value("SELECT ws_ai_enabled FROM config")) {
+        return true;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/ai_connections.php');
+
+    foreach ((array) db_items("SELECT provider, key_sealed FROM ws_agents WHERE kind = 'model' AND status = 'active'") as $agent) {
+        $sealed = explode(':', (string) $agent['key_sealed'], 2);
+
+        if (((count($sealed) === 2) && ((string) decode_ssl_keys($sealed[0], $sealed[1]) !== '')) || (pg_ai_connection_key($agent['provider']) !== '')) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
  * Whether one of the rows a sender works from holds a secret that opens
  * with this site's key. All rows of a site are sealed with one key; a few
  * are tried because a value of the older form may open to garbage or be
@@ -219,6 +288,71 @@ function pg_site_copy_from()
 function pg_site_copy_note($old_host, $old_path)
 {
     pg_config_text_save('site_copy_from', pg_outside_address($old_host, $old_path));
+    pg_config_text_save('site_copy_same', '');
+}
+
+/**
+ * A backup was set up on another server at its own address: the old server
+ * may still run. The bell names the work both do, as long as its row holds.
+ *
+ * @return void
+ */
+function pg_site_copy_note_same()
+{
+    // The warning of an earlier restore may have come with the backup: the latest one stands.
+    pg_site_copy_seen();
+    pg_config_text_save('site_copy_same', '1');
+
+    create_notification(array(
+        'action'      => 'ops',
+        'type'        => 'warning',
+        'title'       => pg_site_copy_same_bell(array_column(pg_site_copy_list(pg_site_copy_facts() + pg_site_copy_shared_facts()), 'name')),
+        'order_total' => 'old_server',
+        'user'        => 'system',
+    ));
+}
+
+/**
+ * Whether the warning of an old server at this address stands: until "Got it".
+ *
+ * @return bool
+ */
+function pg_site_copy_same()
+{
+    return pg_config_text('site_copy_same') === '1';
+}
+
+/**
+ * The bell's sentence, inside the title column's 256 characters: names at
+ * the end give way. Pure but for lang().
+ *
+ * @param string[] $names of pg_site_copy_list()
+ * @return string
+ */
+function pg_site_copy_same_bell(array $names)
+{
+    for ($count = count($names); $count > 0; $count--) {
+        $text = lang(array('string' => 'Turn off the old server or its scheduled task. While it runs, both servers do this work: {var:1}.', 'vars' => array(implode(', ', array_slice($names, 0, $count)) . (($count < count($names)) ? ' …' : ''))));
+
+        if (mb_strlen($text) <= 256) {
+            return $text;
+        }
+    }
+
+    return pg_site_copy_same_sentence(true);
+}
+
+/**
+ * The sentence over the list at the same address. Pure but for lang().
+ *
+ * @param bool $empty nothing is on the list
+ * @return string
+ */
+function pg_site_copy_same_sentence($empty)
+{
+    return $empty
+        ? lang('This site was set up on another server from its backup. If the old server is still running, turn it off or remove its scheduled task.')
+        : lang('This site was set up on another server from its backup. If the old server is still running, turn it off or remove its scheduled task: until then both do the work below.');
 }
 
 /**
@@ -229,6 +363,7 @@ function pg_site_copy_note($old_host, $old_path)
 function pg_site_copy_seen()
 {
     pg_config_text_save('site_copy_from', '');
+    pg_config_text_save('site_copy_same', '');
 }
 
 /**

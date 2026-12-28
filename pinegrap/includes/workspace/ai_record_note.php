@@ -88,8 +88,9 @@ function ws_ai_record_note($type, $id, $fields, $reads)
 }
 
 /**
- * read_record's answer with the sentence beside it; a refusal, and an answer
- * that carries a note of its own, as they are. Pure.
+ * read_record's answer with the sentence beside it, and an order's with its
+ * ship-by day while something of it waits to be sent; a refusal, and an answer
+ * that carries a note of its own, as they are. Pure but for an order.
  *
  * @param array  $present
  * @param string $type
@@ -101,6 +102,11 @@ function ws_ai_record_noted($present, $type, $id, $reads)
 {
     if (isset($present['error']) || isset($present['note'])) {
         return $present;
+    }
+
+    if ((string) $type === 'order') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/watch_orders.php');
+        $present += array_filter(array('ship_by' => ws_watch_order_ship_by($id)));
     }
 
     return $present + array('note' => ws_ai_record_note($type, $id, isset($present['fields']), $reads));

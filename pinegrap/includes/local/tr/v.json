@@ -621,6 +621,7 @@
     "Visitors by landing page": "Giriş sayfasına göre ziyaretçiler",
     "Visitors by source": "Kaynağa göre ziyaretçiler",
     "Visitors by {var:1}": "{var:1} bazında ziyaretçi",
+    "Visitors can open the form of the page “{page}”.": "Ziyaretçiler “{page}” sayfasının formunu açabilir.",
     "Visitors can switch between monthly and weekly; Day with times and the upcoming view are fixed.": "Ziyaretçiler aylık ve haftalık arasında geçiş yapabilir; Saatleriyle gün ve yaklaşan etkinlikler görünümü sabittir.",
     "Visitors cannot open the pages; administrators can.": "Ziyaretçiler sayfaları açamaz; yöneticiler açabilir.",
     "Visitors cannot open this file; choose a picture everyone may see.": "Ziyaretçiler bu dosyayı açamaz; herkesin görebileceği bir resim seçin.",

@@ -24,7 +24,7 @@ module: contact_duplicates
 - No other door merges contacts, and the Site API, the Workspace and Pinegrap AI list no duplicates.
 
 ## What does it cost?
-- 100,000 contacts: the page took 0.65 s (4,000 rows, 91 MB) with addresses alone and takes 1.35 s (6,250 rows, 161 MB). One query reads the phones; only contacts whose last six digits somebody else has are read in full.
+- 100,000 contacts, all duplicates printed at once: 0.65 s (4,000 rows, 91 MB) with addresses alone, 1.35 s (6,250 rows, 161 MB) with phones; a page is now at most about 2,000 rows (`ui/contact-list-duplicates-view.md`). One query reads the phones; only contacts whose last six digits somebody else has are read in full.
 
 Test: `tests/contact_duplicates_test.php`.
 

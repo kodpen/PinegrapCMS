@@ -28,7 +28,9 @@ require_once(__DIR__ . '/helpers/source_reader.php');
 function pg_pb_field_names_drawn()
 {
 	$source = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/product_builder.php');
-	preg_match_all('/\nfunction (pg_pb_render_[a-z_]+)\(/', $source, $functions);
+	// The Content row is drawn by a function of its own file.
+	$source .= (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/includes/fn/product_content_screen.php');
+	preg_match_all('/\nfunction (pg_pb_render_[a-z_]+|pg_content_row)\(/', $source, $functions);
 
 	$names = array();
 	foreach ($functions[1] as $function) {
@@ -77,6 +79,9 @@ function test_product_builder_field_names_unchanged()
 		'compare_at_price_was',
 		'contact_group_id',
 		'container_required',
+		'content_amount',
+		'content_enabled',
+		'content_unit',
 		'default_quantity',
 		'details',
 		'email_bcc',

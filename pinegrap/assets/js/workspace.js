@@ -1481,7 +1481,7 @@
 
     // One request with the token the page holds now.
     function apiOnce(action, data, options) {
-        var payload = { action: action, token: CFG.token };
+        var payload = { action: action, token: CFG.token, page_person: window.software_user || 0 };
 
         Object.keys(data || {}).forEach(function (key) {
             payload[key] = data[key];
@@ -1505,6 +1505,8 @@
                 var error = new Error((json && json.message) ? json.message : t('error_generic'));
                 error.field = json ? json.field : '';
                 error.code = (json && json.code) ? json.code : '';
+                // The page is another account's: the server's words say so.
+                error.other = !!(json && json.other);
                 // The first request still runs: its answer is not known yet.
                 error.lost = (error.code === 'still_running');
                 error.stale = !!(json && json.stale);
@@ -1583,6 +1585,7 @@
 
         form.append('action', action);
         form.append('token', CFG.token);
+        form.append('page_person', window.software_user || 0);
         Object.keys(fields || {}).forEach(function (key) {
             form.append(key, fields[key]);
         });
@@ -1617,6 +1620,7 @@
                     : ((xhr.status === 413 || xhr.status === 404) ? t('upload_too_large_server') : t('error_generic')));
 
                 error.code = (json && json.code) ? json.code : '';
+                error.other = !!(json && json.other);
                 error.lost = (error.code === 'still_running');
                 reject(error);
             });
@@ -28884,7 +28888,7 @@
         sendFailed: function (error) {
             if (error && (error.code === 'session')) {
                 this.flushDraft();
-                toast(t('send_signed_out'), 'danger');
+                toast((error.other || (error.answer && error.answer.other)) ? error.message : t('send_signed_out'), 'danger');
                 return;
             }
 
@@ -41358,18 +41362,22 @@
             });
         }
 
-        // The lines that ask Claude are sent when one of them is finished with
-        // Enter; the same line is never asked twice.
-        function askClaude() {
-            var tokens = assistantTokens();
+        // The names a line may ask by when typed by hand: @ai and @claude
+        // where the site knows them, connected or not (the server then says
+        // how to set them up), and the model assistants' handles.
+        function assistantNames() {
+            return { ai: !!BOOT.ai, claude: !!BOOT.claude, handles: (BOOT.models || []).map(function (model) { return model.handle; }), fold: foldText };
+        }
 
-            if (!current || !field || !tokens.length) {
+        // A line that asks an assistant is sent when Enter has ended it;
+        // before: the text up to where Enter was pressed
+        // (workspace_note_ask.js). The same line is never asked twice.
+        function askClaude(before) {
+            if (!current || !field) {
                 return;
             }
 
-            var lines = field.value().split('\n').filter(function (line) {
-                return tokens.some(function (token) { return line.indexOf(token) !== -1; });
-            });
+            var lines = window.PGWsNoteAsk.ended(before, field.value(), assistantTokens(), assistantNames());
 
             if (!lines.length) {
                 return;
@@ -43849,12 +43857,10 @@
                 // A picture pasted into the note is attached, as a dropped one.
                 pasteFiles: function (files) { attach(files); },
                 onKeydown: function (event) {
-                    if (event.key === 'Enter' && !event.shiftKey && assistantTokens().length) {
-                        setTimeout(function () {
-                            if (field && assistantTokens().some(function (token) { return field.value().indexOf(token) !== -1; })) {
-                                askClaude();
-                            }
-                        }, 0);
+                    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && (BOOT.claude || BOOT.ai || (BOOT.models || []).length)) {
+                        var before = field.rich.markupBefore();
+
+                        setTimeout(function () { askClaude(before); }, 0);
                     }
 
                     return false;

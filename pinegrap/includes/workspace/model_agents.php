@@ -1807,7 +1807,9 @@ function ws_model_agent_lack($agent, $read = null)
         $key = $read['keys'][(string) $agent['provider']] ?? '';
     }
 
-    if ($provider['key'] && ($key === '')) {
+    // A server of the site's own may ask for no key; one that was given and does
+    // not open is still missed, or the server would be said to refuse it.
+    if (($key === '') && ($provider['key'] || (!isset($agent['key_plain']) && ((string) ($agent['key_sealed'] ?? '') !== '')))) {
         return 'key';
     }
 
@@ -1885,6 +1887,13 @@ function ws_model_agent_blocked($agent)
  */
 function ws_model_request_stale($row, $agent, $now)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_carry.php');
+
+    // Nobody has gone on with it: the next carrier does.
+    if ($agent && ws_request_waits_carrier($row, $now)) {
+        return false;
+    }
+
     $since = max((int) ($row['sent_at'] ?? 0), (int) ($row['claimed_at'] ?? 0));
     $waits = $agent && ((int) ($agent['door_failures'] ?? 0) > 0) && ((int) ($agent['door_last_knock'] ?? 0) >= $since);
 
@@ -1920,7 +1929,27 @@ function ws_model_watchdog()
         });
     }
 
-    ws_model_requests_cancel(ws_model_queue_expired_where($now), lang('The assistant did not take it within a day.'), false);
+    // One reason for each assistant: what it lacks, such as a key that this
+    // server cannot open, is what the reader can put right.
+    $expired = ws_model_queue_expired_where($now);
+
+    foreach ((array) db_values("SELECT DISTINCT agent FROM ws_ai_requests WHERE " . $expired . " LIMIT 50") as $value) {
+        ws_model_requests_cancel($expired . " AND agent = '" . e($value) . "'", ws_model_expired_text(ws_model_agent_row(ws_model_agent_id_of($value))), false);
+    }
+}
+
+/**
+ * Why a request that waited a day was closed: what its assistant lacks, when
+ * it lacks something.
+ *
+ * @param array|null $agent the raw row, null for one that was removed
+ * @return string
+ */
+function ws_model_expired_text($agent)
+{
+    $lacks = $agent ? ws_model_agent_missing($agent) : '';
+
+    return lang('The assistant did not take it within a day.') . (($lacks !== '') ? ' ' . $lacks : '');
 }
 
 /**
@@ -2065,6 +2094,7 @@ function ws_model_agent_steps($agent, $budget)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agent_activity.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_answer_model.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_carry.php');
 
     $value = 'model:' . (int) $agent['id'];
     $started = time();
@@ -2115,6 +2145,7 @@ function ws_model_agent_steps($agent, $budget)
         // Asked with "Think deeply": its calls carry the provider's own
         // setting (ws_model_http()). Cleared also when the step throws.
         ws_ai_thinking(ws_talk_think_of($row));
+        $began = time();
 
         try {
             $step = ws_request_carry(function () use ($row) {
@@ -2124,6 +2155,7 @@ function ws_model_agent_steps($agent, $budget)
             ws_ai_thinking(false);
         }
 
+        ws_request_worked($row, time() - $began);
         ws_ai_usage_request(0);
         // A line that came too late for the closed request is asked now.
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_added.php');

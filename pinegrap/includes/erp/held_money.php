@@ -420,6 +420,20 @@ function erp_held_money_histories($account_id, $as_of)
     $documents = (array) db_items("SELECT i.id, i.direction, i.currency, i.exchange_rate, i.issue_date, i.grand_total, i.order_id, " . erp_aging_due_sql('i') . " AS effective_due " . $docs);
     $gone = erp_own_debt_cancelled($account_id, $as_of);
 
+    // A line of the opening balance is open from the day the books start until
+    // money is put on it, as in erp_aging_unallocated().
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_opening_lines.php');
+    $lines = erp_opening_lines_rows(" AND t.account_id = '" . $account_id . "'", $as_of);
+
+    foreach ($lines as $line) {
+        $documents[] = array('id' => -(int) $line['id'], 'direction' => ((string) $line['direction'] === 'credit') ? 'purchase' : 'sales', 'issue_date' => $line['doc_date'],
+            'grand_total' => $line['amount'], 'order_id' => 0) + $line;
+    }
+
+    $credits = array_merge($credits, $lines ? (array) db_items("SELECT -CAST(s.opening_txn_id AS SIGNED) AS invoice_id, s.doc_date AS day, SUM(s.amount) AS amount FROM "
+        . pg_erp_settlement_days_sql("e.doc_date <= '" . $day . "' AND e.opening_txn_id IN (" . implode(',', array_map('intval', array_column($lines, 'id'))) . ')') . " s
+        GROUP BY s.opening_txn_id, s.doc_date") : array());
+
     foreach ($gone as $doc) {
         $credits[] = array('invoice_id' => $doc['id'], 'day' => $doc['gone_on'], 'amount' => $doc['grand_total']);
     }
