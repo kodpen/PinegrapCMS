@@ -75,11 +75,11 @@ function ws_answer_order_numbers_said($text, $asker, $rows)
  * The same for the orders the request's side reads looked at
  * (ws_side_read_order_numbers()), which are known by id and number as a
  * card's are; and a tag that opens an order nobody read, with its own number
- * behind it (ws_answer_number_twice_said()). An id the request read as an
- * order is never taken for a number.
+ * behind it (ws_answer_number_twice_said()). An id the request was given as
+ * an order's is never taken for a number.
  *
  * @param array  $row   ws_ai_requests row
- * @param array  $state asides_done, seen
+ * @param array  $state asides_done, seen, messages
  * @param string $text
  * @return string
  */
@@ -96,7 +96,7 @@ function ws_answer_aside_numbers_said($row, $state, $text)
     }
 
     foreach ($read as $id => $number) {
-        if (!isset($read[(int) $number]) && !in_array('order:' . (int) $number, $seen, true)) {
+        if (!isset($read[(int) $number]) && !in_array('order:' . (int) $number, $seen, true) && !ws_answer_order_id_given($state, (int) $number)) {
             $rows[] = array('id' => $id, 'number' => $number);
         }
     }
@@ -114,9 +114,33 @@ function ws_answer_aside_numbers_said($row, $state, $text)
 }
 
 /**
+ * Whether what the assistant was told names an order by this id: the order_id
+ * of a return or a gift card, which is no tag and so not in seen. Pure.
+ *
+ * @param array $state messages
+ * @param int   $id
+ * @return bool
+ */
+function ws_answer_order_id_given($state, $id)
+{
+    foreach ((array) ($state['messages'] ?? array()) as $message) {
+        $content = $message['content'] ?? '';
+        $content = is_string($content) ? $content : (string) json_encode($content);
+
+        // Beside the id: the quotes of JSON, with their escapes in a text of it.
+        if ((($message['role'] ?? '') !== 'assistant') && preg_match('/(?<!purchase_)order[_ ]id[\\\\"\':=\s]{1,12}' . (int) $id . '(?![0-9])/i', $content)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
  * <#order:1746> (1746), where 1746 is the number of one order that was read
  * and the id of another record: the number written twice says which was
- * meant. Each tag is judged by what stands right behind it; one whose order
+ * meant. It may be called a number there and be followed by more: "(no. 1746)",
+ * "(1746, $520.00)". Each tag is judged by what stands right behind it; one whose order
  * has that number itself stays, and so does one whose order cannot be opened.
  *
  * @param string     $text
@@ -126,7 +150,7 @@ function ws_answer_aside_numbers_said($row, $state, $text)
  */
 function ws_answer_number_twice_said($text, $asker, $rows)
 {
-    $twice = '/<#order:([0-9]{1,10})>(?=[*_]{0,3}[ \x{00A0}]?\(#?\1\))/u';
+    $twice = '/<#order:([0-9]{1,10})>(?=[*_]{0,3}[ \x{00A0}]?\((?i:(?:order|sipariş|number|numara|no|nr)[.:]{0,2} ?){0,2}#?\1(?:\)|[,;] ))/u';
 
     if (!$asker || !preg_match_all($twice, (string) $text, $tags)) {
         return (string) $text;

@@ -112,6 +112,21 @@ require $pg_dir . "/includes/workspace/order_number_tags.php";
 echo json_encode(ws_answer_aside_numbers_said(array("requested_by" => 7), ' . var_export($state, true) . ', ' . var_export($text, true) . '));');
 }
 
+// Another id, another kind of id or the assistant's own words name no order.
+function test_ids_that_are_not_the_orders_do_not_hold_a_tag_back()
+{
+	foreach (array(array('tool', '{"order_id":17460,"id":1746}'), array('tool', '{"order_id":31746}'), array('tool', '{"purchase_order_id":1746}'), array('assistant', '{"order_id":1746}')) as $message) {
+		pg_assert_same('<#order:1048> (1746)', pg_test_order_number_twice('<#order:1746> (1746)', array('messages' => array(array('role' => $message[0], 'content' => $message[1])))), $message[1]);
+	}
+}
+
+function test_the_number_behind_a_tag_may_be_called_one()
+{
+	foreach (array('(no. 1746)', '(No: 1746)', '(number 1746)', '(order #1746)', '(sipariş no 1746)', '(numara 1746)', '(1746, $520.00)', '(1746; NL)') as $behind) {
+		pg_assert_same('<#order:1048> ' . $behind, pg_test_order_number_twice('<#order:1746> ' . $behind));
+	}
+}
+
 // The id 1746 is a cart nobody read: the number behind the tag says which
 // order was meant.
 function test_a_tag_with_its_own_number_behind_it_opens_that_order()
@@ -134,10 +149,23 @@ function test_a_tag_that_opens_an_order_stays_where_it_is_not_certain()
 	$same('<#order:1746> (17461)', 'a longer number');
 	$same('<#order:1746> (1746 $)', 'an amount');
 	$same("<#order:1746>\n(1746)", 'on another line');
+	$same('<#order:1746> (id 1746)', 'said to be the id');
+	$same('<#order:1746> (1746,50 $)', 'an amount with a comma');
+	$same('1746 <#order:1746>', 'before the tag');
+	$same('| <#order:1746> | 1746 |', 'in a cell of its own, which may be a column of ids');
+	$same('<#order:1746> 1746', 'without brackets');
 	$same('<#invoice:1746> (1746), <#erp_quote:1746> (1746)', 'an invoice and a quote');
 	$same($twice, 'the record was read by the request too', array('seen' => array('order:1048', 'order:1746')));
 	$same($twice, 'it was looked at, without a trace of its tag', array('asides_done' => array(array('orders' => array(1048 => '1746', 1746 => '1800')))));
 	$same($twice, 'what was read first is no longer known', array('seen' => array_map(function ($id) { return 'product:' . $id; }, range(1, 500))));
+
+	// Named by its id in another record that was read: a return, as it came,
+	// inside a text of JSON, and in the words of a side read.
+	foreach (array('{"id":3,"order_id":1746,"order_number":"1800"}', '{"rows":"{\\"order_id\\":\\"1746\\"}"}', 'The return of order id 1746 is open.', '{"exchange_order_id": 1746}') as $said) {
+		$same($twice, 'the assistant was given that id: ' . $said, array('messages' => array(array('role' => 'tool', 'content' => $said))));
+		$same('<#order:1746>', 'and the order is gone: ' . $said, array('messages' => array(array('role' => 'user', 'content' => array(array('type' => 'text', 'text' => $said))))), array(1048 => '1746'));
+	}
+
 	$same($twice, 'two orders of one number', array('asides_done' => array(array('orders' => array(1048 => '1746')), array('orders' => array(1050 => '1746')))), array(1048 => '1746', 1050 => '1746', 1746 => ''));
 	$same($twice, 'the order meant may not be opened', array(), array(1746 => ''));
 	$same($twice, 'its id is its number as well', array(), array(1048 => '1746', 1746 => '1746'));
