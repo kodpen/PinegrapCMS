@@ -1,6 +1,6 @@
 ---
 name: decisions-made-product-419
-description: Decisions made, product part 419 (2026-12-28): a new US site's shipping samples, a new site's legal documents by its country, the canvas lock and a layer's look, a bank statement's other currencies
+description: Decisions made, product part 419 (2026-12-28): a new US site's shipping samples, legal documents by country, the canvas lock, a bank statement's other currencies, the bell of a proof answer
 ---
 
 ## Where are the rules and the other parts?
@@ -22,5 +22,8 @@ description: Decisions made, product part 419 (2026-12-28): a new US site's ship
 ## What becomes of a bank statement's lines in another currency? (architect, 2026-12-28, #22510)
 - The column screen offers a Currency column. One rule for it and for a currency in the amount's own cell: lines of another currency than the account's are left out, counted and named by currency before the person confirms; a file with no line in the account's currency is refused with both currencies named. An empty cell is the account's currency; the balance is checked over the lines kept.
 - Why not refuse the file whole: the file of an account with several currencies is common and honest.
+
+## Does the bell of a proof answer carry the buyer's words? (architect, 2026-12-28, #22453)
+- No. It says which answer it was ("Proof approved", "Proof to change") with the order's number; the buyer's own text stays on the order, one press away. Why: a bell row would outlive an erasure of that person. The rule it belongs to: `decisions-made-product-416.md`.
 
 Related: docs/memory/platform/install-region-shipping.md, docs/memory/commerce/order-legal-documents-install.md, docs/memory/ui/image-editor-layers.md, docs/memory/erp/erp-bank-statement-column-guess.md
