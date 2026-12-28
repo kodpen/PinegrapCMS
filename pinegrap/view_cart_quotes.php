@@ -102,7 +102,9 @@ foreach ($rows as $row) {
         $output_contact = $contact_label;
     }
 
-    $output_order = ((int) $row['order_id'] > 0) && ($state === 'ordered')
+    $order_gone = ($state === 'ordered') ? pg_cart_quote_order_gone_text($row['order_status']) : '';
+    $output_order = ($order_gone !== '') ? '<br><span class="small fg-secondary">' . h($order_gone) . '</span>' : '';
+    $output_order .= ($row['order_status'] !== null) && ($state === 'ordered')
         ? '<div class="small"><a href="view_order.php?id=' . (int) $row['order_id'] . '">' . h(lang('Open the order')) . '</a></div>'
         : '';
 

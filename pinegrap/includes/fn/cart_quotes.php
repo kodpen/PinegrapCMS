@@ -801,7 +801,8 @@ function pg_cart_quote_cart_products($order_id)
  * @param string $token
  * @return array state (open | ordered | expired | cancelled | invalid),
  *               lines (list of name, quantity, asked), skipped (count), valid_until,
- *               dates of an open one (pg_cart_quote_dates_html())
+ *               dates of an open one (pg_cart_quote_dates_html()),
+ *               order_cancelled of an ordered one
  */
 function pg_cart_quote_view($token)
 {
@@ -813,6 +814,10 @@ function pg_cart_quote_view($token)
 
     $state = pg_cart_quote_state($quote, time());
     $view = array('state' => $state, 'lines' => array(), 'skipped' => 0, 'valid_until' => (int) $quote['valid_until']);
+
+    if ($state === 'ordered') {
+        $view['order_cancelled'] = ((string) db_value("SELECT status FROM orders WHERE id = '" . (int) $quote['order_id'] . "'") === 'cancelled');
+    }
 
     if ($state !== 'open') {
         return $view;
@@ -848,6 +853,35 @@ function pg_cart_quote_ended_text(array $view, $date)
     return ((($view['state'] ?? '') === 'expired') && ((int) ($view['valid_until'] ?? 0) > 0))
         ? lang(array('string' => 'This link worked until {var:1}. Ask for a new one, or choose the products in the shop.', 'vars' => (string) $date))
         : lang('This cart quote can no longer be used.');
+}
+
+/**
+ * What the link's page says of a quote that was ordered. Pure but for lang().
+ *
+ * @param array $view pg_cart_quote_view() (order_cancelled)
+ * @return string
+ */
+function pg_cart_quote_ordered_text(array $view)
+{
+    return empty($view['order_cancelled'])
+        ? lang('This cart quote has already been ordered.')
+        : lang('The order placed from this cart quote was cancelled. Ask for a new link, or choose the products in the shop.');
+}
+
+/**
+ * What the list says of the order placed from a quote when it no longer
+ * stands, '' while it does. Pure but for lang().
+ *
+ * @param string|null $status orders.status, null for an order that is gone
+ * @return string
+ */
+function pg_cart_quote_order_gone_text($status)
+{
+    if ($status === null) {
+        return lang('The order was deleted.');
+    }
+
+    return ($status === 'cancelled') ? lang('The order was cancelled.') : '';
 }
 
 /**
@@ -1210,10 +1244,11 @@ function pg_cart_quote_panel_rows($contact_id = 0, $limit = PG_CART_QUOTE_PANEL_
         $where[] = "q.id = '" . (int) $quote_id . "'";
     }
 
-    $rows = (array) db_items("SELECT q.*, c.id AS contact_found, c.first_name, c.last_name, c.company, c.business_country, u.user_username AS creator
+    $rows = (array) db_items("SELECT q.*, c.id AS contact_found, c.first_name, c.last_name, c.company, c.business_country, u.user_username AS creator, o.status AS order_status
         FROM cart_quotes AS q
         LEFT JOIN contacts AS c ON c.id = q.contact_id
         LEFT JOIN user AS u ON u.user_id = q.created_by
+        LEFT JOIN orders AS o ON o.id = q.order_id
         " . ($where ? "WHERE " . implode(" AND ", $where) : "") . "
         ORDER BY q.id DESC
         LIMIT " . max(1, (int) $limit));

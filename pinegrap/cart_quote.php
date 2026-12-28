@@ -113,7 +113,7 @@ if ($view['state'] === 'open') {
     }
 } elseif ($view['state'] === 'ordered') {
     $card .= '<h1 class="pg-cart-quote-title">' . h(lang('Your cart quote')) . '</h1>'
-        . '<p class="pg-cart-quote-meta">' . h(lang('This cart quote has already been ordered.')) . '</p>' . pg_mail_link_shop_html();
+        . '<p class="pg-cart-quote-meta">' . h(pg_cart_quote_ordered_text($view)) . '</p>' . pg_mail_link_shop_html();
 } elseif (($view['state'] === 'expired') || ($view['state'] === 'cancelled')) {
     $card .= '<h1 class="pg-cart-quote-title">' . h(lang('Your cart quote')) . '</h1>'
         . '<p class="pg-cart-quote-meta">' . h(pg_cart_quote_ended_text($view, date(pg_sw_default_date_format('date'), (int) $view['valid_until']))) . '</p>' . pg_mail_link_shop_html();

@@ -564,3 +564,16 @@ function test_cart_quote_says_a_quantity_it_cuts()
 	pg_assert_same('Only 3 of 5 pieces can be ordered now.', pg_cart_quote_cut_text(3, 5), 'the link page, beside the name');
 	pg_assert_contains('pg_cart_quote_cut_text(', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/cart_quote.php'), 'the page says it');
 }
+
+function test_cart_quote_says_when_its_order_no_longer_stands()
+{
+	pg_assert_same('This cart quote has already been ordered.', pg_cart_quote_ordered_text(array('order_cancelled' => false)));
+	pg_assert_contains('was cancelled', pg_cart_quote_ordered_text(array('order_cancelled' => true)), 'the link page');
+	pg_assert_same('', pg_cart_quote_order_gone_text('complete'));
+	pg_assert_same('', pg_cart_quote_order_gone_text('exported'));
+	pg_assert_same('The order was cancelled.', pg_cart_quote_order_gone_text('cancelled'));
+	pg_assert_same('The order was deleted.', pg_cart_quote_order_gone_text(null));
+
+	pg_assert_contains('pg_cart_quote_ordered_text(', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/cart_quote.php'), 'the page asks');
+	pg_assert_contains('pg_cart_quote_order_gone_text(', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_cart_quotes.php'), 'the list asks');
+}
