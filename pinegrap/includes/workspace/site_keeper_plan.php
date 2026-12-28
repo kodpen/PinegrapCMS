@@ -713,7 +713,7 @@ function ws_keeper_news_duty($checked, $sources, $pictures = array())
 /**
  * The site's own guess of a run's tokens, where the assistant gives none: a
  * duty that wakes at a time goes through the records of what it reads, as
- * many as a run may open. Pure.
+ * many as a run may open. It takes the place of a lower figure too. Pure.
  *
  * @param array    $wakes  ws_keeper_wake()s
  * @param string[] $kinds  ws_keeper_news_of()
@@ -958,6 +958,9 @@ function ws_keeper_duty_check($entry, $text, $lists, $ready = '')
     $tokens = ws_scheduled_draft_int($entry['tokens'] ?? 0);
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_context.php');
     $guess = ws_keeper_tokens_guess($wakes, ws_keeper_news_of($areas, $reads), $lists['counts'] ?? array(), $lists['run'] ?? array());
+    // The assistant cannot know what the site sends with every turn (its
+    // instructions, the tools, the notebook): a figure under the guess is none.
+    $tokens = ($tokens < $guess) ? 0 : $tokens;
 
     return array(
         'can'     => (($entry['can'] ?? true) !== false),
@@ -1060,7 +1063,7 @@ function ws_keeper_plan_cut($plan, $holder)
  * A plan with what it costs: each duty's runs and tokens on the heaviest day
  * it wakes, and whether it still fits the keeper's share of the day beside
  * the duties before it. The runs are counted from the wakes, the tokens of a
- * run are the assistant's guess. Pure.
+ * run are the assistant's guess or the site's, whichever is higher. Pure.
  *
  * @param array $plan  ws_keeper_plan()
  * @param int   $share the keeper's tokens a day, 0 when not known

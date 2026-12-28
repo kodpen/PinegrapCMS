@@ -445,7 +445,11 @@ function ws_keeper_run_late($job, $now)
  */
 function ws_keeper_run_ceiling($estimate, $most)
 {
-    return ((int) $estimate > 0) ? max((int) $estimate, min((int) $estimate * WS_KEEPER_RUN_TIMES, (int) $most)) : (int) $most;
+    // A duty allowed with a lower figure than a run needs keeps it in its
+    // flow: its run goes as far as one of the least figure.
+    $estimate = ((int) $estimate > 0) ? max(WS_KEEPER_DUTY_TOKENS, (int) $estimate) : 0;
+
+    return ($estimate > 0) ? max($estimate, min($estimate * WS_KEEPER_RUN_TIMES, (int) $most)) : (int) $most;
 }
 
 /**
