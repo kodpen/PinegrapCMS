@@ -19412,7 +19412,7 @@ const StyleDesigner = (function () {
                     eo_billing:                _sdT('Billing Block — the whole form (filled by the backend)'),
                     eo_billing_country_select: _sdT('Country List — <select> (filled by the backend — 240 countries)'),
                     eo_payment:                _sdT('Payment Block — the whole block (filled by the backend)'),
-                    eo_payment_methods:        _sdT('Payment Methods (radios — site Settings → E-Commerce)'),
+                    eo_payment_methods:        _sdT('Payment Methods (radios — Site Settings › Ecommerce › Payment methods)'),
                     eo_installment:            _sdT('Instalment Picker (iyzico BIN lookup — filled once the card number is entered)'),
                     eo_terms:                  _sdT('Terms Acceptance (LEGACY — the new tree uses a real checkbox + a Bootstrap modal)'),
                     eo_saved_cart_link:        _sdT('Saved Cart Link (the visitor can return to the cart with the order #)'),
@@ -48026,7 +48026,7 @@ const StyleDesigner = (function () {
                 // right-panel "Express Order Settings" controls the buttons /
                 // labels. Bindable sections (designer-draggable section nodes)
                 // are not supported yet.
-                _sourceInfoHtml = _sdT('The cart, billing, payment and totals are rendered on the server. Customize the labels from <strong>Express Order Settings</strong> in the right-hand panel. The payment methods come from site Settings → E-Commerce → Payment.');
+                _sourceInfoHtml = _sdT('The cart, billing, payment and totals are rendered on the server. Customize the labels from <strong>Express Order Settings</strong> in the right-hand panel. The payment methods come from Site Settings › Ecommerce › Payment methods.');
             } else if (_isFormListView || _isFormItemView) {
                 // Form dropdown — populated lazily once _customFormsCache is filled.
                 // Form list view AND form item view both use the same source
@@ -49006,7 +49006,7 @@ const StyleDesigner = (function () {
                             '<input type="checkbox" class="sd-sw-inp" id="sd-sw-lf-remember-me" data-sw-id="' + sid + '"' + (_lfShowRememberMe ? ' checked' : '') + '>' +
                             '<span class="sd-sw-track"><span class="sd-sw-thumb"></span></span>' +
                         '</label>' +
-                        '<div style="font-size:.66rem;color:#888;margin-top:3px">' + _sdT('While off, the <code>remember_me</code> control and its label are not drawn. They are not drawn either when the site setting (Settings → Security → Remember Me) is off.') + '</div>'
+                        '<div style="font-size:.66rem;color:#888;margin-top:3px">' + _sdT('While off, the <code>remember_me</code> control and its label are not drawn. They are not drawn either when the site setting (Site Settings › Accounts and sign-in › Remember me) is off.') + '</div>'
                     ) +
                     row(_sdT('Forgot password page'),
                         '<select class="form-control form-control-sm" id="sd-sw-lf-forgot-page" data-sw-id="' + sid + '">' + _lfForgotOpts + '</select>' +

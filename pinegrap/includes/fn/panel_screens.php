@@ -33,6 +33,8 @@ function pg_panel_search_viewer_gates($user)
 
     $role = (int) $user['role'];
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/messages_area.php');
+
     $gate = pg_panel_search_chip_gates(array(
         'role'                     => $role,
         'create_pages'             => !empty($user['create_pages']),
@@ -54,6 +56,13 @@ function pg_panel_search_viewer_gates($user)
         'shipping_module'          => defined('ECOMMERCE_SHIPPING') && (ECOMMERCE_SHIPPING == true),
         'dynamic_regions_module'   => defined('DYNAMIC_REGIONS') && (DYNAMIC_REGIONS == true),
         'not_found_log_ready'      => ($role < 3) && pg_not_found_log_ready(),
+        'imports_ready'            => ($role < 3) && pg_schema_has('imports'),
+        'courses_on'               => ($role < 3) && function_exists('pg_course_switch_on') && pg_course_ready() && pg_course_switch_on(),
+        'pick_waves_ready'         => (ECOMMERCE === true) && pg_pick_waves_ready(),
+        'volunteers'               => ($role < 3) ? pg_volunteer_ready() : pg_volunteer_coordinator((int) $user['id']),
+        'flows'                    => pg_flows_user_may($user),
+        'data_tables'              => pg_data_user_may($user),
+        'incoming_mail'            => pg_messages_mail_visible($user),
     ));
 
     $gate['content_review'] = $gate['folders'] && function_exists('pg_content_review_ready') && pg_content_review_ready();
@@ -67,13 +76,20 @@ function pg_panel_search_viewer_gates($user)
 // "Create {var:1}" label takes that noun), icon, url (under the software
 // folder, or a "#" fragment for a dialog of the header), keys, and
 // after_settings for the chips listed after the settings ones. The guide's
-// panel topic (includes/fn/agent_guide_panel.php) reads the same list.
+// panel topic (includes/fn/agent_guide_panel.php) reads the same list and,
+// held to its bytes, leaves the rows marked more to the search box.
 function pg_panel_search_screens()
 {
     $rows = array(
         array('folders', 'Pages', 'Pages', 'bi-file-earmark-text', 'view_pages.php', array('sayfa', 'sayfalar', 'page', 'pages', 'say')),
         array('add_page', 'Pages', 'Create {var:1}', 'bi-file-earmark-plus', 'add_page.php', array('sayfa ekle', 'sayfa olustur', 'page add', 'yeni sayfa', 'add page', 'create page', 'sayfaekle'), 'Page'),
         array('folders', 'Pages', 'File Manager', 'bi-folder2', 'view_folders.php', array('klasor', 'klasör', 'folder', 'fol', 'kla', 'dosya', 'yonetici', 'file', 'manager')),
+        array('folders', 'Pages', 'Page Design Studio', 'bi-magic', 'view_system_styles.php', array('sayfa tasarim', 'studyo', 'stüdyo', 'tasarimlar', 'tasarım', 'studio', 'designs', 'design template', 'sablon', 'şablon', 'page editor', 'visual editor', 'visual page editor', 'visual designer', 'gorsel tasarim'), 'more' => true),
+        array('manage', 'Pages', 'Translations', 'bi-translate', 'translations.php', array('ceviri', 'çeviri', 'ceviriler', 'cevir', 'translate', 'translation', 'translated'), 'more' => true),
+        array('imports', 'Pages', 'Import from another platform', 'bi-box-arrow-in-down', 'import.php', array('ice aktar', 'içe aktar', 'wordpress', 'woocommerce', 'shopify', 'import', 'tasima', 'taşıma', 'migrate'), 'more' => true),
+        array('courses', 'Pages', 'Courses', 'bi-mortarboard', 'view_courses.php', array('kurs', 'kurslar', 'egitim', 'eğitim', 'course', 'lesson', 'ders'), 'more' => true),
+        array('flows', 'Automation', 'Automation flows', 'bi-diagram-3', 'workspace_flows.php', array('akis', 'akış', 'akislar', 'otomasyon', 'automation', 'flow', 'workspace flows', 'workflow'), 'more' => true),
+        array('data_tables', 'Automation', 'Data tables', 'bi-table', 'workspace_wtables.php', array('veri tablo', 'tablo', 'tablolar', 'table', 'data table', 'workflow table'), 'more' => true),
         array('manage', 'Pages', 'Short Links', 'bi-link-45deg', 'view_short_links.php', array('kisa link', 'kisa', 'short', 'link', 'kis')),
         array('not_found_log', 'Pages', '404 Log', 'bi-sign-dead-end', 'view_not_found_log.php', array('404', 'bulunamadi', 'bulunamayan', 'not found', 'kirik link', 'broken link', 'yonlendirme', 'redirect')),
         array('manage', 'Pages', 'Search and audits', 'bi-activity', 'search_audits.php', array('arama dizini', 'dizin', 'search index', 'index', 'denetim', 'audit', 'seo', 'tarama', 'yapi', 'structure')),
@@ -84,6 +100,11 @@ function pg_panel_search_screens()
         array('folders', 'Files', 'Files', 'bi-folder2-open', 'view_folders.php?view=files', array('dosya', 'dosyalar', 'file', 'files', 'fil', 'dos')),
         array('folders', 'Files', 'Add File', 'bi-file-earmark-arrow-up', 'view_folders.php?view=files&upload=1', array('dosya yukle', 'dosya ekle', 'upload', 'add file', 'yukle')),
         array('orders', 'Store', 'Orders', 'bi-receipt', 'view_orders.php', array('siparis', 'siparisler', 'order', 'orders', 'ord', 'sip')),
+        array('ecommerce', 'Store', 'Returns', 'bi-arrow-return-left', 'view_returns.php', array('iade', 'iadeler', 'return', 'returns', 'customer return', 'refund', 'rma'), 'more' => true),
+        array('ecommerce', 'Store', 'Delivery problems', 'bi-truck', 'view_delivery_problems.php', array('teslimat', 'teslimat sorun', 'delivery', 'delivery problem', 'late parcel', 'geciken'), 'more' => true),
+        array('pick_waves', 'Store', 'Pick waves', 'bi-basket2', 'view_pick_waves.php', array('toplama', 'toplama dalga', 'pick', 'picking', 'paketleme'), 'more' => true),
+        array('ecommerce', 'Store', 'Cart quotes', 'bi-cart3', 'view_cart_quotes.php', array('sepet teklif', 'fiyat teklif', 'quote', 'quotes', 'cart quote'), 'more' => true),
+        array('ecommerce', 'Store', 'Subscriptions', 'bi-arrow-repeat', 'view_subscriptions.php', array('abone', 'abonelik', 'abonelikler', 'subscription', 'recurring'), 'more' => true),
         array('ecommerce', 'Store', 'Products', 'bi-box-seam', 'view_products.php', array('urun', 'urunler', 'product', 'products', 'pro', 'uru')),
         array('ecommerce', 'Store', 'Create {var:1}', 'bi-box-seam', 'add_product.php', array('urun ekle', 'urun olustur', 'add product', 'create product', 'yeni urun', 'urunek'), 'Product'),
         array('ecommerce', 'Store', 'Supplier feeds', 'bi-cloud-download', 'view_supplier_feeds.php', array('tedarikci', 'tedarikçi', 'xml', 'supplier', 'feed', 'besleme', 'stok senkron', 'bayi')),
@@ -103,6 +124,7 @@ function pg_panel_search_screens()
         array('ecommerce', 'Store', 'States/Provinces', 'bi-geo-alt', 'view_states.php', array('iller', 'eyalet', 'eyaletler', 'sehir', 'şehir', 'state', 'province', 'seh')),
         // A right of its own: a role 3 user may hold it without manage_ecommerce.
         array('order_reports', 'Store', 'Order Reports', 'bi-bar-chart', 'view_order_reports.php', array('siparis rapor', 'order report', 'rapor sip', 'raporord')),
+        array('order_reports', 'Store', 'Customers Report', 'bi-people', 'view_customer_report.php', array('musteri rapor', 'müşteri rapor', 'customer report', 'customers report'), 'more' => true),
         array('visitors', 'Visitors', 'Visitors', 'bi-speedometer', 'visitors.php', array('ziyaretci', 'ziyaretçi', 'visitors', 'genel bakis', 'overview', 'trafik', 'traffic', 'kaynak', 'kanal')),
         array('visitors', 'Visitors', 'Visitor Reports', 'bi-people', 'view_visitor_reports.php', array('ziyaretci', 'ziyaretçi', 'visitor', 'visit', 'zia', 'rap')),
         array('visitors', 'Visitors', 'Visitor Report', 'bi-graph-up', 'view_visitor_report.php', array('ziyaret rapor', 'visitor report', 'rapor ziy', 'ziyrapor')),
@@ -112,15 +134,27 @@ function pg_panel_search_screens()
         array('contacts', 'Contacts', 'Contacts', 'bi-people', 'view_contacts.php', array('kisi', 'kişi', 'contact', 'rehber', 'con', 'kis', 'reh')),
         array('contacts', 'Contacts', 'Add Contact', 'bi-person-plus', 'add_contact.php', array('kisi ekle', 'add contact', 'yeni kisi', 'kisieki')),
         array('contacts', 'Contacts', 'Contact Groups', 'bi-people-fill', 'view_contact_groups.php', array('grup kisi', 'contact group', 'kisigrup')),
+        array('volunteers', 'Contacts', 'Volunteers', 'bi-person-heart', 'view_volunteer_programmes.php', array('gonullu', 'gönüllü', 'volunteer'), 'more' => true),
+        array('manage', 'Contacts', 'Personal data export', 'bi-person-down', 'privacy_export.php', array('kisisel veri', 'kişisel veri', 'kvkk', 'gdpr', 'personal data', 'data export'), 'more' => true),
+        array('manage', 'Contacts', 'Personal data erasure', 'bi-person-x', 'privacy_erase.php', array('kisisel veri', 'kişisel veri', 'kvkk', 'gdpr', 'personal data', 'erase', 'unutulma'), 'more' => true),
+        array('manage', 'Contacts', 'Privacy centre', 'bi-shield-lock', 'privacy_centre.php', array('gizlilik', 'gizlilik merkezi', 'privacy', 'privacy center', 'kvkk', 'gdpr'), 'more' => true),
         array('users', 'Users', 'Users', 'bi-person-gear', 'view_users.php', array('kullanici', 'kullanıcı', 'user', 'usr', 'kul')),
         array('users', 'Users', 'Add User', 'bi-person-plus', 'add_user.php', array('kullanici ekle', 'add user', 'yeni kullanici', 'kullanicieki')),
         array('campaigns', 'Email', 'Email Campaigns', 'bi-megaphone', 'view_email_campaigns.php', array('kampanya', 'mail', 'email', 'campaign', 'kamp')),
         array('campaigns', 'Email', 'Add Email Campaign', 'bi-megaphone', 'add_email_campaign.php', array('kampanya ekle', 'add campaign', 'kampanyaekle')),
+        array('incoming_mail', 'Email', 'Incoming e-mail', 'bi-envelope', 'messages_mail.php', array('gelen', 'gelen e-posta', 'incoming', 'incoming mail', 'incoming email', 'inbox', 'mailbox'), 'more' => true),
+        array('campaigns', 'Email', 'Automatic sends', 'bi-diagram-3', 'messages_automatic.php', array('otomatik gonderim', 'otomatik gönderim', 'automatic send', 'automatic email'), 'more' => true),
+        array('campaigns', 'Email', 'Templates', 'bi-card-text', 'messages_templates.php', array('mesaj sablon', 'mesaj şablon', 'sablon', 'şablon', 'message template', 'email template', 'e-mail template'), 'more' => true),
+        array('campaigns', 'Email', 'Sends', 'bi-send', 'messages_sends.php', array('gonderimler', 'gönderimler', 'send', 'sent'), 'more' => true),
+        array('manage', 'Email', 'Surveys', 'bi-emoji-smile', 'messages_surveys.php', array('anket', 'anketler', 'survey', 'nps'), 'more' => true),
+        array('manage', 'Email', 'Channels', 'bi-broadcast', 'messages_channels.php', array('kanal', 'kanallar', 'channel', 'sms', 'whatsapp', 'bildirim'), 'more' => true),
         array('calendars', 'Calendars', 'Calendars', 'bi-calendar3', 'view_calendars.php', array('takvim', 'calendar', 'tak', 'cal')),
         array('forms', 'Forms', 'Submitted Forms', 'bi-ui-checks', 'view_submitted_forms.php', array('form', 'gonderilen', 'submitted', 'frm', 'gon')),
+        array('forms', 'Forms', 'Application programmes', 'bi-clipboard-check', 'view_application_programs.php', array('basvuru', 'başvuru', 'program', 'application programme', 'application program'), 'more' => true),
         array('menus', 'Menus', 'Menus', 'bi-menu-button', 'view_menus.php', array('menu', 'men')),
         array('ads', 'Ads', 'Ads', 'bi-badge-ad', 'view_ads.php', array('reklam', 'ad', 'ads', 'rek')),
         array('design', 'Design', 'Experiments', 'bi-bar-chart-line', 'experiments.php', array('deney', 'deneyler', 'ab test', 'a/b', 'experiment', 'experiments', 'varyant', 'variant')),
+        array('design', 'Design', 'Bundles', 'bi-collection', 'page_bundles.php', array('surum paketi', 'yayin paketi', 'release bundle', 'page bundle'), 'more' => true),
         array('design', 'Design', 'Page Styles', 'bi-window', 'view_styles.php', array('stil', 'stiller', 'style', 'styles', 'stl')),
         array('design', 'Design', 'Create {var:1}', 'bi-window-plus', 'add_custom_style.php', array('stil ekle', 'stil olustur', 'add style', 'create style', 'yeni stil', 'stilekle'), 'Page Style'),
         array('design', 'Design', 'Themes', 'bi-palette', 'view_themes.php', array('tema', 'theme', 'them', 'tem')),
@@ -148,6 +182,7 @@ function pg_panel_search_screens()
             'url'            => $row[4],
             'keys'           => $row[5],
             'noun'           => isset($row[6]) ? $row[6] : '',
+            'more'           => !empty($row['more']),
             'after_settings' => in_array($row[1], array('Design', 'Help'), true),
         );
     }
@@ -194,6 +229,8 @@ function pg_panel_search_chip_gates($rights)
         'calendar' => false, 'ad_region' => false, 'ecommerce_module' => false, 'orders_open' => false,
         'calendars_module' => false, 'forms_module' => false, 'ads_module' => false,
         'shipping_module' => false, 'dynamic_regions_module' => false, 'not_found_log_ready' => false,
+        'imports_ready' => false, 'courses_on' => false, 'pick_waves_ready' => false,
+        'volunteers' => false, 'flows' => false, 'data_tables' => false, 'incoming_mail' => false,
     ), (array) $rights);
 
     $role = (int) $r['role'];
@@ -224,6 +261,14 @@ function pg_panel_search_chip_gates($rights)
         'menus'           => ($role < 2),
         'design'          => ($role < 2),
         'dynamic_regions' => ($role < 1) && $r['dynamic_regions_module'],
+        'imports'         => $below_user && $r['imports_ready'],
+        'courses'         => $below_user && $r['courses_on'],
+        'pick_waves'      => $r['ecommerce_module'] && $r['pick_waves_ready'] && ($below_user || $r['manage_ecommerce']),
+        // The menu rows' own checks, which read more than the role.
+        'volunteers'      => (bool) $r['volunteers'],
+        'flows'           => (bool) $r['flows'],
+        'data_tables'     => (bool) $r['data_tables'],
+        'incoming_mail'   => (bool) $r['incoming_mail'],
         'help'            => true,
     );
 }

@@ -145,8 +145,8 @@ function ws_assist_areas()
 {
     $words = array(
         'page_info'    => array(lang('Page information'), lang('title, description, search')),
-        'page_text'    => array(lang('Page text'), lang('the words in the visual designer')),
-        'page_design'  => array(lang('Page design'), lang('layout, sections and look in the visual designer')),
+        'page_text'    => array(lang('Page text'), lang('the words in the Page Design Studio')),
+        'page_design'  => array(lang('Page design'), lang('layout, sections and look in the Page Design Studio')),
         'page_new'     => array(lang('New page'), lang('always opened as a draft')),
         'records'      => array(lang('Blog and collection records'), lang('update, new record')),
         'form_new'     => array(lang('Creating forms and fields'), ''),
