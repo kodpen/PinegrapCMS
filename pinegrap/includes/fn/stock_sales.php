@@ -316,6 +316,22 @@ function pg_stock_put_back_units($table, $row_id, $product_id, $units, $location
 
     pg_stock_put_back_record($table, $row_id, $units, $held);
 
+    // The orders that already wait take the units first, as they take goods
+    // that come in: one freed unit on open sale would also end a pre-order
+    // that is still owed. Not while the line's own order stands (it is about
+    // to be deleted, or a marketplace drops one line of it): the order would
+    // take back what it gives.
+    $table_name = ($table === 'order_item_components') ? 'order_item_components' : 'order_items';
+    $status = (string) db_value("SELECT orders.status FROM " . $table_name . " INNER JOIN orders ON orders.id = " . $table_name . ".order_id WHERE " . $table_name . ".id = '" . (int) $row_id . "'");
+
+    if ($status === 'cancelled') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_waiting.php');
+
+        if ((pg_stock_give_waiting($product_id, $before) > 0) && ($location !== null)) {
+            $location['quantity'] = (int) (pg_stock_rows($product_id)[$location['id']] ?? 0);
+        }
+    }
+
     db("UPDATE products SET out_of_stock = '0' WHERE (id = '" . $product_id . "') AND (inventory_quantity > 0) AND (out_of_stock != '0')");
 
     // Back on sale: the stored lists that say sold out are made old, also
