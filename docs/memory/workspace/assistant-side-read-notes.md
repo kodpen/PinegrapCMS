@@ -20,7 +20,7 @@ description: How a side read's notes reach the answer: the conversation begins a
 
 ## How is a record named in the list?
 - An order, invoice, quote, waybill or receipt by its tag and its number, `- <#order:1055> number 1750, yes: …` (`ws_side_read_row_named()`). As `1055 (1750)` the number was put into the tag: 26 of 26 orders read "Deleted record" (#22412). A record with a name stays `41 (CGB-76)`, which is shorter; where the name is digits alone it has its tag too.
-- A tag with a number in it all the same: `assistant-numbers-read-and-named.md`.
+- A tag with a number in it all the same: `assistant-order-number-in-tag.md`.
 
 ## What reaches the request?
 - The site's counts, then the notes, those with yes first, then the reader's words. It is told to answer from the list and not from what the reader says of its own reading, and to give all those with yes, none left out by a rule of its own (it had said that no district is used abroad).

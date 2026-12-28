@@ -13,10 +13,7 @@ description: Pinegrap AI and numbers a person sees: an order's number never insi
 - The other searches and reads give the tag beside the number (`assistant-record-numbers.md`).
 
 ## What is put right in an answer that still has such a tag?
-- `ws_answer_order_numbers_said()` (`includes/workspace/order_number_tags.php`), before the answer is stored: a tag of an order the asker cannot open or that does not exist, whose number is the number of exactly one order of the card made with this answer, gets that order's id.
-- The orders a side read of the same request looked at are taken in the same way (`ws_answer_aside_numbers_said()`, from `orders` in `$state['asides_done']`), before the answer is handed over (#22412).
-- A tag that opens an order is never touched: it may be the right one. So a number that is also the id of another order the asker may open is kept out by the sentence alone.
-- A later answer without a card or a side read of its own is left as it is.
+- See `assistant-order-number-in-tag.md`.
 
 ## How is a task searched for by its number?
 - `includes/workspace/task_numbers.php`: `ws_task_number_asked()` reads `G-17` in every panel language's letter; `ws_task_numbers_asked()` reads one or a list (`G-10, G-13 and G-17`, `#10, #13`, `10, 13`).
@@ -33,6 +30,6 @@ description: Pinegrap AI and numbers a person sees: an order's number never insi
 - Orders: `#1731` alone is read; several are searched for one at a time. Calendar events and plan items show no number.
 
 ## Where is it tested?
-- `tests/workspace_ai_task_numbers_test.php`, `tests/workspace_order_number_tags_test.php`, `tests/workspace_bulk_work_told_test.php`.
+- `tests/workspace_ai_task_numbers_test.php`, `tests/workspace_bulk_work_told_test.php`.
 
-Related: docs/memory/workspace/assistant-bulk-card-told.md, docs/memory/workspace/workspace-search-words.md, docs/memory/workspace/assistant-record-numbers.md
+Related: docs/memory/workspace/assistant-order-number-in-tag.md, docs/memory/workspace/assistant-bulk-card-told.md, docs/memory/workspace/workspace-search-words.md, docs/memory/workspace/assistant-record-numbers.md
