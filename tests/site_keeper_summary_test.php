@@ -243,19 +243,20 @@ function test_site_keeper_summary_goes_once_and_misses_nothing()
 	pg_assert_same('', $out['new']);
 }
 
-// What the duty's ended runs published and what still stands, each record once.
+// What went live in the period and still stands, each record once; one of a
+// run that still waits for a person too, and one of a duty with no ended run.
 function test_site_keeper_summary_knows_what_was_published()
 {
 	$out = site_keeper_summary_test_run('
 		$actor = array("actor_id" => PG_SITE_KEEPER_ID);
-		$run = job("a", $noon - 60, $actor); $late = job("a", $noon + 5, $actor); $trial = job("a", $noon - 60, $actor + array("trial" => 1)); $person = job("a", $noon - 60);
-		$add = function ($job, $type, $id, $field, $status = "applied") use ($pdo) { $pdo->prepare("INSERT INTO ws_ai_changes (assist_job_id, record_type, action, record_id, status, fields, applied_by_kind, decided_at) VALUES (?, ?, \'update\', ?, ?, ?, \'assist\', 1)")->execute(array($job, $type, $id, $status, json_encode(array(array("name" => $field, "to" => true))))); };
+		$run = job("a", $noon - 60, $actor); $late = job("a", $noon - 60, $actor); $open = job("c", 0, $actor + array("status" => "waiting", "flow_id" => 8)); $trial = job("a", $noon - 60, $actor + array("trial" => 1)); $person = job("a", $noon - 60);
+		$add = function ($job, $type, $id, $field, $status = "applied", $at = 0) use ($pdo, $noon) { $pdo->prepare("INSERT INTO ws_ai_changes (assist_job_id, record_type, action, record_id, status, fields, applied_by_kind, decided_at) VALUES (?, ?, \'update\', ?, ?, ?, \'assist\', ?)")->execute(array($job, $type, $id, $status, json_encode(array(array("name" => $field, "to" => true))), $at ?: $noon - 60)); };
 		$add($run, "form", 5, "complete"); $add($run, "form", 5, "complete"); $add($run, "page_publish", 5, "published"); $add($run, "form", 6, "title"); $add($run, "form", 7, "complete", "undone");
-		foreach (array($late, $trial, $person) as $other) { $add($other, "form", 8, "complete"); }
+		foreach (array($trial, $person) as $other) { $add($other, "form", 8, "complete"); } $add($late, "form", 9, "complete", "applied", $noon); $add($late, "form", 10, "complete", "applied", $noon - 101); $add($open, "form", 11, "complete");
 		foreach (ws_keeper_made_into(array("a" => array("runs" => 1), "b" => array("runs" => 1)), $noon - 100, $noon) as $key => $did) { $out[$key] = array_map(function ($change) { return $change["record_type"] . $change["record_id"]; }, $did["published"] ?? array()); }');
 
 	if ($out !== null) {
-		pg_assert_same(array('a' => array('form5', 'page_publish5'), 'b' => array()), $out);
+		pg_assert_same(array('a' => array('form5', 'page_publish5'), 'b' => array(), 'c' => array('form11')), $out);
 	}
 }
 

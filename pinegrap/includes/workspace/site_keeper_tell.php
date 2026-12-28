@@ -94,16 +94,25 @@ function ws_keeper_tell_lines($saw, $alerts)
 
 /**
  * What became of a run's changes, as lines of a mail: written, published, or
- * waiting for a person.
+ * waiting for a person. An article the site has not looked at yet is told by
+ * its look (ws_keeper_look_after()), as it may still be taken back; the run's
+ * yes is then about it.
  *
  * @param int $job_id
- * @return array did, waits, run
+ * @return array did, waits, run, tell false where something is left to its look
  */
 function ws_keeper_tell_changes($job_id)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_held.php');
-    $out = array('did' => array(), 'waits' => array(), 'run' => (int) $job_id);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_look_after.php');
+    $owed = array();
+
+    foreach (ws_keeper_look_owed(array('id' => (int) $job_id)) as $change) {
+        $owed[(((string) $change['record_type'] === 'form') ? 'form' : 'page') . ':' . (int) $change['record_id']] = true;
+    }
+
+    $out = array('did' => array(), 'waits' => array(), 'run' => (int) $job_id) + ($owed ? array('tell' => false) : array());
 
     foreach ((array) db_items("SELECT id, record_type, record_id, action, fields, status FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job_id . "' AND status IN ('applied', 'pending') ORDER BY id") as $change) {
         // A page's publication, a new product and a new record are told as
@@ -112,6 +121,10 @@ function ws_keeper_tell_changes($job_id)
         $line = array('type' => ($type === 'record') ? 'form' : $type, 'id' => (int) $change['record_id']);
 
         if ((string) $change['status'] === 'applied') {
+            if (isset($owed[$line['type'] . ':' . $line['id']])) {
+                continue;
+            }
+
             $act = ws_keeper_held_act($change);
             $out['did'][] = array('code' => ($act === 'publish') ? 'published' : (($act === 'customer_mail') ? 'mailed' : 'changed')) + $line;
         } else {
@@ -161,7 +174,7 @@ function ws_keeper_answer_told($row, $state, $now)
         return null;
     }
 
-    return ws_keeper_tell_duty($told['duty'], array('tell' => true, 'saw' => $told['saw']) + ws_keeper_tell_changes((int) $job['id']), $now);
+    return ws_keeper_tell_duty($told['duty'], ws_keeper_tell_changes((int) $job['id']) + array('tell' => true, 'saw' => $told['saw']), $now);
 }
 
 /**
@@ -186,7 +199,7 @@ function ws_keeper_checked_told($job, $now)
         return $config;
     });
 
-    return ws_keeper_tell_duty((string) $told['duty'], array('tell' => true, 'saw' => (array) $told['saw']) + ws_keeper_tell_changes((int) $job['id']), $now);
+    return ws_keeper_tell_duty((string) $told['duty'], ws_keeper_tell_changes((int) $job['id']) + array('tell' => true, 'saw' => (array) $told['saw']), $now);
 }
 
 /**

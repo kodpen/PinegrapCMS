@@ -78,9 +78,24 @@ function ws_keeper_made_sources($read, $listed)
 }
 
 /**
+ * A pattern of what a mail program turns into a link by itself: an address
+ * with its scheme, a mail address, a host by its name. "Node.js" and a
+ * file's name are none. Pure.
+ *
+ * @return string without its delimiters (~), for the modifiers iu
+ */
+function ws_keeper_made_link_pattern()
+{
+    return '(?:(?:[a-z][a-z0-9+.-]*://|(?:mailto|tel|javascript|data):)[^\s()\[\]]*|[^\s()\[\]]+@[^\s()\[\]]+|(?<![\p{L}\p{N}.-])(?:[\p{L}\p{N}_-]+[.。．｡])+'
+        . '(?!(?:js|jsx|ts|tsx|cs|css|php|html?|xml|json|csv|txt|pdf|docx?|xlsx?|pptx?|jpe?g|png|gif|exe|dll)(?![\p{L}\p{N}-]))\p{L}[\p{L}\p{N}-]+(?:[:/?#][^\s()\[\]]*)?)';
+}
+
+/**
  * A public title as it may stand in a mail: one line of plain text without
  * a web or mail address, a quotation mark that closes its own or an unseen
- * character, '' where no letter or figure is left. Pure.
+ * character. An address beside the title goes alone; one inside it would
+ * leave a torn sentence, so there is no title then, nor where no letter or
+ * figure is left. Pure.
  *
  * @param mixed $title
  * @return string
@@ -88,11 +103,15 @@ function ws_keeper_made_sources($read, $listed)
 function ws_keeper_made_title_clean($title)
 {
     $text = html_entity_decode(strip_tags((string) $title), ENT_QUOTES, 'UTF-8');
-    $text = (string) preg_replace(array('/[\s\p{Z}]+/u', '/\p{C}+/u'), array(' ', ''), $text);
-    $text = (string) preg_replace(array('~\S*[a-z][a-z0-9+.-]*:/\S*~iu', '/\S*@\S*/u', '~\S*[\p{L}\p{N}-]\.\p{L}{2,}\S*~u'), '', $text);
-    $text = trim((string) preg_replace('/ +/', ' ', strtr($text, array('“' => "'", '”' => "'", '„' => "'", '"' => "'", '«' => "'", '»' => "'"))));
+    $text = trim((string) preg_replace(array('/[\s\p{Z}]+/u', '/\p{C}+/u'), array(' ', ''), $text));
+    $link = ws_keeper_made_link_pattern();
+    $text = trim((string) preg_replace(array('~\s*[(\[]\s*' . $link . '\s*[)\]]~iu', '~\s+[-–—|·]\s+' . $link . '$~iu', '~^' . $link . '\s*[-–—|·]\s+~iu', '~^(?:[\p{L}\p{N}-]+\.)+\p{L}{2,}:\s+~u'), '', $text));
 
-    return preg_match('/[\p{L}\p{N}]/u', $text) ? mb_substr($text, 0, WS_KEEPER_MADE_TITLE) : '';
+    if (!preg_match('/[\p{L}\p{N}]/u', $text) || preg_match('~' . $link . '~iu', $text)) {
+        return '';
+    }
+
+    return mb_substr(strtr($text, array('“' => "'", '”' => "'", '„' => "'", '"' => "'", '«' => "'", '»' => "'")), 0, WS_KEEPER_MADE_TITLE);
 }
 
 /**
@@ -160,7 +179,7 @@ function ws_keeper_made_changes($where, $most = 500)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_look_after.php');
     $out = array();
 
-    foreach ((array) db_items("SELECT c.id, c.record_type, c.record_id, c.action, c.fields, c.applied_by_kind, c.decided_at, j.id AS job_id, j.node_id, j.config
+    foreach ((array) db_items("SELECT c.id, c.record_type, c.record_id, c.action, c.fields, c.applied_by_kind, c.decided_at, j.id AS job_id, j.node_id, j.flow_id, j.config
         FROM ws_ai_changes c INNER JOIN ws_assist_jobs j ON j.id = c.assist_job_id
         WHERE j.actor_id = '" . PG_SITE_KEEPER_ID . "' AND j.trial = 0 AND c.status = 'applied' AND c.record_type IN ('form', 'page_publish') AND " . $where . "
         ORDER BY c.id DESC LIMIT " . (int) $most) as $change) {
@@ -220,7 +239,9 @@ function ws_keeper_made_said($changes)
 }
 
 /**
- * What the runs that ended in a period published, for the summary.
+ * What went live in a period, for the summary: by the moment it did, so an
+ * article of a run that still waits for a person is named as well, and one
+ * whose look never came.
  *
  * @param array $figures ws_keeper_figures()
  * @param int   $from
@@ -229,12 +250,12 @@ function ws_keeper_made_said($changes)
  */
 function ws_keeper_made_into($figures, $from, $to)
 {
-    foreach (ws_keeper_made_changes("j.finished_at >= '" . (int) $from . "' AND j.finished_at < '" . (int) $to . "'") as $change) {
+    foreach (ws_keeper_made_changes("c.decided_at >= '" . (int) $from . "' AND c.decided_at < '" . (int) $to . "'") as $change) {
         $key = (string) preg_replace('/^d_/', '', (string) $change['node_id']);
 
-        if (isset($figures[$key])) {
-            $figures[$key]['published'][] = $change;
-        }
+        // A duty none of whose runs has ended yet.
+        $figures += array($key => array('runs' => 0, 'changes' => 0, 'waits' => 0, 'refused' => 0, 'tokens' => 0, 'reasons' => array(), 'flow_id' => (int) $change['flow_id']));
+        $figures[$key]['published'][] = $change;
     }
 
     return $figures;

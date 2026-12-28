@@ -13,13 +13,14 @@ description: The Site keeper's words for an article or page it published (site_k
 - The one exception to "none of the assistant's words": such a run read no customer's record, and the title is public already.
 - Only for what the keeper published by itself and a visitor can open when the mail is built. Taken off meanwhile: kind and number. Approved by a person: "Published in “Blog”" or "A page was published".
 - Read from the record's Title field (a page's title), never from the run's answer, and quoted under the site's own word.
-- `ws_keeper_made_title_clean()`: one line, 120 characters, no markup, no web or mail address, no quotation mark that closes ours. A name with a dot, as "Node.js", goes with the addresses. Nothing left: the sentence without a title.
+- `ws_keeper_made_title_clean()`: one line, 120 characters, no markup, no quotation mark that closes ours, and nothing a mail program links by itself. An address beside the title goes alone; one inside it would tear it, so the sentence without a title stands. "Node.js 24 is out" stays.
 
 ## Where do the other words come from?
 - A source is named as it stands in the permission's list, and only where the run read under it (`read_addresses` of the job). An address found elsewhere is not named.
 
 ## When is it sent?
 - `ws_keeper_tell_now()` with a line `published` of a `form` or `page` under `did`: no line under `saw` and no yes of the run is needed.
+- The run's own mail leaves out an article whose look is still owed (`ws_keeper_tell_changes()`), as it may be taken back; its look tells it. Where no look ever comes, the summary names it, by the moment it went live.
 - Each publication is claimed by itself: a second article of the same day is told, one told before is not repeated.
 
 ## What of one that could not be looked at?
