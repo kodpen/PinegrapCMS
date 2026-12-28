@@ -5814,6 +5814,36 @@
             return plainOf(head.cloneContents());
         },
 
+        // The markup of what is written before the caret, its last line as
+        // it stands there ('' at the start of a line).
+        markupBefore: function () {
+            var range = selectionRange();
+
+            if (!range || !this.node.contains(range.startContainer)) {
+                return '';
+            }
+
+            var head = document.createRange();
+
+            head.setStart(this.node, 0);
+            head.setEnd(range.startContainer, range.startOffset);
+
+            // A sign stands at the caret while the text is written out:
+            // serialize() takes the empty line at an end away.
+            var copy = head.cloneContents();
+            var spot = copy;
+
+            for (var up = range.startContainer; up !== this.node; up = up.parentNode) {
+                if (up.nodeType === 1 && spot.lastChild) {
+                    spot = spot.lastChild;
+                }
+            }
+
+            spot.appendChild(document.createTextNode('\uE000'));
+
+            return serialize(copy, false).replace(/\uE000/g, '');
+        },
+
         // Replaces the characters just typed (a "@ay" being picked) with a
         // chip, or with text.
         replaceTyped: function (count, item) {
