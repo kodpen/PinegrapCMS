@@ -205,3 +205,21 @@ function test_image_editor_svg_root_import_keeps_no_percentage()
 	pg_assert_same(array(800, 400), array($got['w'], $got['h']), 'the canvas has the file\'s size');
 	pg_assert_true(($got['layers'][0]['w'] > 530) && ($got['layers'][0]['h'] > 399), 'a background of 100% covers the drawing when it is taken apart');
 }
+
+// The opacity a saved element carries: its own times its layer's, written
+// where nothing of its style goes over it.
+function test_image_editor_svg_root_saved_opacity()
+{
+	$cases = array(
+		array(array(), '', 0.5), array(array('opacity' => '0.5'), '', 0.5), array(array('style' => 'fill:red;opacity:0.8'), '', 0.5),
+		array(array('class' => 'k', 'opacity' => '1'), '.k{opacity:50%}', 0.5), array(array('class' => 'k'), '.k{fill:red}', 0.25),
+	);
+	$node = image_editor_svg_root_node('svgFade', $cases);
+
+	if ($node !== null) {
+		pg_assert_same(array(
+			array('value' => 0.5, 'style' => false), array('value' => 0.25, 'style' => false), array('value' => 0.4, 'style' => true),
+			array('value' => 0.25, 'style' => true), array('value' => 0.25, 'style' => false),
+		), $node, 'an element\'s own opacity, however it is written, is kept with the layer\'s');
+	}
+}

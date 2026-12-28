@@ -5757,6 +5757,16 @@
         return m ? Math.min(1, Number(m[1]) / (m[2] ? 100 : 1)) : 1;
     }
 
+    // The opacity an element of these attributes gets with its layer's
+    // (share) on it, and whether it must be written into the style
+    // attribute: one there, or in a rule, goes over the attribute.
+    function svgFade(attributes, css, share) {
+        var own = svgOpacity(svgRootLook(attributes, css).opacity), plain = svgOpacity(attributes.opacity);
+        var styled = svgRootLook({ id: attributes.id, 'class': attributes['class'], style: attributes.style }, css).opacity !== undefined;
+
+        return { value: Math.round(share * (styled ? own : plain) * 1000) / 1000, style: styled };
+    }
+
     // A transform attribute as a matrix.
     function svgTransform(value) {
         var m = [1, 0, 0, 1, 0, 0], re = /(matrix|translate|scale|rotate|skewX|skewY)\s*\(([^)]*)\)/g, f;
@@ -6481,7 +6491,7 @@
         svgPlace: svgPlace, svgMatrix: svgMatrix, svgMatrixText: svgMatrixText, svgEscape: svgEscape, svgFile: svgFile,
         svgIdMap: svgIdMap, svgRenameValue: svgRenameValue, svgRenameCss: svgRenameCss, svgFit: svgFit,
         svgReach: svgReach, svgFrame: svgFrame,
-        SVG_INHERITED: SVG_INHERITED, SVG_WHOLE: SVG_WHOLE, SVG_LENGTHS: SVG_LENGTHS, svgPlain: svgPlain, svgRootLook: svgRootLook, svgOpacity: svgOpacity,
+        SVG_INHERITED: SVG_INHERITED, SVG_WHOLE: SVG_WHOLE, SVG_LENGTHS: SVG_LENGTHS, svgPlain: svgPlain, svgRootLook: svgRootLook, svgOpacity: svgOpacity, svgFade: svgFade,
         svgWordFace: svgWordFace, svgFontFacts: svgFontFacts
     };
 

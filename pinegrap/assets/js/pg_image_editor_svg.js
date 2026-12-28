@@ -42,13 +42,22 @@
         return new XMLSerializer().serializeToString(node);
     }
 
+    function attributesOf(node) {
+        var out = {};
+
+        Array.prototype.forEach.call(node.attributes, function (a) { out[a.name] = a.value; });
+
+        return out;
+    }
+
+    // The text of the style sheets in a parsed drawing or definitions.
+    function sheetsOf(node) {
+        return node ? Array.prototype.map.call(node.querySelectorAll('style'), function (n) { return n.textContent; }).join('\n') : '';
+    }
+
     // The look a parsed drawing's root gives it (M.svgRootLook()).
     function rootLook(root) {
-        var attributes = {}, css = Array.prototype.map.call(root.querySelectorAll('style'), function (n) { return n.textContent; }).join('\n');
-
-        Array.prototype.forEach.call(root.attributes, function (a) { attributes[a.name] = a.value; });
-
-        return M.svgRootLook(attributes, css);
+        return M.svgRootLook(attributesOf(root), sheetsOf(root));
     }
 
     // Which attribute says that an element's own lengths, or its content's,
@@ -1388,8 +1397,9 @@
     // ---- saving ----
 
     // An SVG layer as written to the file: its element with the layer's
-    // matrix as its own transform, so it opens again as the same kind.
-    function svgSaveNode(l) {
+    // matrix as its own transform, so it opens again as the same kind. css:
+    // the document's style sheets.
+    function svgSaveNode(l, css) {
         var n = markupNode(l.markup);
 
         if (!n) {
@@ -1422,9 +1432,13 @@
         });
 
         if ((l.opacity !== undefined) && (l.opacity < 1)) {
-            var own = n.hasAttribute('opacity') ? Number(n.getAttribute('opacity')) : 1;
+            var fade = M.svgFade(attributesOf(n), css, l.opacity);
 
-            n.setAttribute('opacity', String(Math.round(l.opacity * (isNaN(own) ? 1 : own) * 1000) / 1000));
+            if (fade.style) {
+                n.style.setProperty('opacity', String(fade.value));
+            } else {
+                n.setAttribute('opacity', String(fade.value));
+            }
         }
 
         return n;
@@ -1461,7 +1475,7 @@
     // which the style the server writes from this.svgMotion (M.svgMotion())
     // animates.
     Editor.prototype.svgText = function () {
-        var self = this, a = this.doc.artboard, nodes = [], saved = [], apart = {}, masks = {};
+        var self = this, a = this.doc.artboard, nodes = [], saved = [], apart = {}, masks = {}, css = sheetsOf(markupNode(this.doc.svgDefs || '<defs/>'));
 
         // A text layer then keeps its own weight in the file (textNode()).
         this.svgWriting = true;
@@ -1479,7 +1493,7 @@
             // layer does (M.clipApart()) the masks go around the layer's
             // moving group below.
             var own = !l.hidden && !!self.clipNode && M.clipApart(self.doc, l);
-            var n = l.hidden ? null : ((l.type === 'svg') ? svgSaveNode(M.groupLook(l)) : self.layerNode(M.groupLook(l), own ? [] : undefined));
+            var n = l.hidden ? null : ((l.type === 'svg') ? svgSaveNode(M.groupLook(l), css) : self.layerNode(M.groupLook(l), own ? [] : undefined));
 
             apart[l.id] = own;
 
