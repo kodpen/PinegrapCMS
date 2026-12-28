@@ -2005,6 +2005,7 @@
     "A list of hours goes with this invoice. It stays as it was made, whatever is changed on the hours.": "Bu faturayla birlikte bir saat listesi gidiyor. Saatlerde ne değişirse değişsin, hazırlandığı gibi kalır.",
     "A list of hours was attached to invoice {var:1}": "{var:1} faturasına saat listesi eklendi",
     "A list of items in one framed box; the items can be links.": "Tek bir çerçeveli kutudaki öğe listesi; öğeler bağlantı olabilir.",
+    "A list of one product shows the new product in place of \"{var:1}\" ({var:2}): a new product stands first in its group. The order is changed on the screen of the product group \"{var:3}\".": "Tek ürünlük bir liste \"{var:1}\" yerine yeni ürünü gösterir ({var:2}): yeni ürün, grubunda ilk sırada durur. Sıra, \"{var:3}\" ürün grubunun ekranından değiştirilir.",
     "A list of rules that run on their own": "Kendiliğinden çalışan kuralların listesi",
     "A list of several items does not fit one value.": "Birkaç öğeli bir liste tek değere sığmaz.",
     "A list of tabs down the side; each tab shows its own picture with a short caption.": "Yanda alt alta sekmeler; her sekme kendi görselini kısa bir açıklamayla gösterir.",
