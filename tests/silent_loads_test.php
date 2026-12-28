@@ -76,3 +76,10 @@ function test_silent_loads_style_holder_in_the_bin()
 {
 	pg_assert_same(array('Summer', 'Winter'), silent_loads_test_run('holder'));
 }
+
+// The scan's own answers draw its rows again without the settings screen:
+// a manager with no right to the Workspace settings was offered them.
+function test_silent_loads_scan_offers_what_the_person_may_open()
+{
+	pg_assert_same(array(true, false), silent_loads_test_run('scan'));
+}
