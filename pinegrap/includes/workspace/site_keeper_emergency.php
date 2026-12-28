@@ -162,6 +162,7 @@ function ws_keeper_emergency_held($facts)
  */
 function ws_keeper_emergency_facts($keeper, $code)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_maintenance.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_actor.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_permission.php');

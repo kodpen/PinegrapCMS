@@ -5,9 +5,9 @@
  * Workspace - the step "Permission" of the Site keeper's set-up: the plan
  * the site keeps, one card a duty in plain words, and "Allow and start". What
  * a duty would do by itself is a switch each, with the person's own words
- * that asked for it; a switch only takes, but for the one that a person alone
- * turns on (ws_keeper_person_switch()). The browser sends the proposal's mark
- * and the switches, never the plan.
+ * that asked for it; a switch only takes, but for the ones a person alone
+ * turns on (ws_keeper_person_switch(), the emergency steps). The browser
+ * sends the proposal's mark and the switches, never the plan.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
