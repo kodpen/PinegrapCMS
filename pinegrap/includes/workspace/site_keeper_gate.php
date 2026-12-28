@@ -232,6 +232,12 @@ function ws_keeper_tell_not_done($job, $type, $action, $record_id, $fields)
         $told['why'] = ws_outside_words_read($job) ? 'words' : 'site';
     }
 
+    // Nor what people undid in two runs of the duty.
+    if (($told['why'] === 'site') && $duty && ((string) $action !== 'read')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_lesson.php');
+        $told['why'] = ws_keeper_paused($duty['key'], $type, $action) ? 'undone' : $told['why'];
+    }
+
     foreach (ws_assist_log_lines((string) db_value("SELECT log FROM ws_assist_jobs WHERE id = '" . (int) $job['id'] . "'")) as $line) {
         if (((string) ($line['kind'] ?? '') === 'not_done') && ((array) ($line['values'] ?? array()) == $told)) {
             return;
@@ -252,8 +258,8 @@ function ws_keeper_tools_not()
 {
     return array(
         'ask_question'           => 'nobody is there to answer: a keeper never asks',
-        'read_memory'            => 'the memory is people\'s; a keeper\'s own comes with its notebook',
-        'note_for_next_time'     => 'the notes come with the keeper\'s notebook',
+        'read_memory'            => 'the memory is people\'s; a keeper\'s own is its notebook',
+        'note_for_next_time'     => 'a keeper writes its notebook with keeper_note',
         'search_messages'        => 'a channel\'s messages are no part of the area Workspace: they are named by themselves',
         'list_mail'              => 'people\'s mail is in no permission',
         'read_mail_conversation' => 'people\'s mail is in no permission',

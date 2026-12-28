@@ -54,6 +54,9 @@ function pg_privacy_own_memory_readers(array $users, $sent_to)
  */
 function pg_privacy_own_memory_export(array $user_ids, array $readers)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
+    $user_ids = array_values(array_diff(array_map('intval', $user_ids), array(PG_SITE_KEEPER_ID)));
+
     if (!$user_ids || !pg_schema_has('ws_channel_memory', 'user_id')) {
         return array('rows' => array(), 'truncated' => false);
     }

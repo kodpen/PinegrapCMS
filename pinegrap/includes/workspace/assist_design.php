@@ -101,6 +101,29 @@ function ws_assist_design_tools($row, $job, $actor)
 }
 
 /**
+ * Whether read_page would read a page for a job: the gate it asks
+ * (ws_assist_design_run()) and whether the job is given the tool at all. A
+ * review by the second pair of eyes is not.
+ *
+ * @param array $job
+ * @param int   $page_id
+ * @return bool
+ */
+function ws_assist_design_reads($job, $page_id)
+{
+    if (ws_assist_gate($job, 'page', 'read', $page_id, array(), 'page_design') === 'off') {
+        return false;
+    }
+
+    $review = (int) db_value("SELECT COUNT(*) FROM ws_ai_requests WHERE assist_job_id = '" . (int) $job['id'] . "' AND status = 'running'
+        AND note_text LIKE '" . e(WS_ASSIST_SECOND_MARK) . "%'");
+
+    return ($review === 0) && in_array('read_page', array_map(function ($tool) {
+        return $tool['function']['name'];
+    }, ws_assist_design_tools(array('assist_job_id' => (int) $job['id']), $job, ws_ai_viewer((int) $job['actor_id']))), true);
+}
+
+/**
  * The changes of an answer as the job's limit counts them: each record's,
  * and each page's design as one. Pure.
  *

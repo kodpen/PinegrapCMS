@@ -955,7 +955,8 @@ function ws_change_twins_listed($cards)
  * and what happens to the waiting cards of earlier answers it does the work
  * of. They change as the answer is stored (ws_change_twins_stored()), so the
  * words are bound to that: until then nothing of them is gone. A bulk card's
- * rows are counted over every proposal of the answer.
+ * rows are counted over every proposal of the answer. A second proposal
+ * under the same key leaves nothing of the first: no card of it is stored.
  *
  * @param array   $request the ws_ai_requests row
  * @param array[] $rows    ws_changes_input() rows, or a proposed task's own
@@ -968,6 +969,13 @@ function ws_change_twins_listed($cards)
 function ws_change_twins_told($request, $rows, &$state = array(), $key = '')
 {
     $out = ' One card stands for it now: do not propose the same again, neither with this tool nor with another.';
+
+    // A task without a name shares its key with the next one.
+    if ($rows && isset($state['proposals']['changes'][$key])) {
+        $out .= isset($state['twins_stood'][$key]) ? ' What you proposed for it earlier in this answer is gone: the person never sees it, only the card as it is now, so do not speak of it in your answer.' : '';
+        $state['twins_stood'][$key] = 1;
+    }
+
     $new = array();
     $types = array();
 

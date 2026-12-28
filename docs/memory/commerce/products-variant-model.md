@@ -14,6 +14,7 @@ description: products/product_groups access and price units, the no-separate-var
 - `product_groups_attributes_xref` (product_group_id, attribute_id, default_option_id, sort_order): the group's axis order. It has NO unique key: the same attribute can be linked to a group twice (it is in the sample catalogue). Read each attribute once per group.
 - `products_images_xref`: the pictures beside the main one (`products.image_name`), in the order of `sort_order, id`, read with `pg_product_more_images()` and written with `pg_product_images_write()` (`product-pictures-order-alt.md`).
 - `product_attributes` (`name` = internal, `label` = shown to customer) / `product_attribute_options` (`no_value` = the "nothing selected" row, NOT a variant).
+- An attribute marked "A product can have several of these" (`product_attributes.several`; owner 2026-12-24, poll 442, #19415) is a quality of the product, never an axis: a product holds several of its options, no selector shows it and no variant set is told apart by it (`product-attribute-several.md`). Left out on purpose: a price, stock or picture by such an option (those belong to variants) and a link from an option to a product.
 
 ## Which title is an attribute shown by?
 - The label, or the name without one: always through `pg_product_attribute_title()`; "Title: option" through `pg_product_attribute_choice_text()` (`product-attribute-title.md`).

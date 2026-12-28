@@ -245,6 +245,10 @@ function ws_assist_record_sentence($line, $context)
                 return array('text' => lang('Not done: words from outside were read'), 'detail' => array());
             }
 
+            if ((string) ($values['why'] ?? '') === 'undone') {
+                return array('text' => lang('Not done: people undid this kind of change twice'), 'detail' => array());
+            }
+
             if ((string) ($values['why'] ?? '') === 'site') {
                 return array('text' => lang('Not done: the site\'s settings'), 'detail' => array());
             }
@@ -386,7 +390,7 @@ function ws_assist_record_sentence($line, $context)
             // A publication kept for a person (ws_assist_pn_held_why()), and what
             // the Site keeper's run was cut before (ws_keeper_job_stop()).
             $why = array('ceiling' => lang('the run stopped at its ceiling first'), 'share' => lang('the Site keeper\'s share of the day was used up first'),
-                'paused' => lang('the Site keeper was paused first'), 'not_own' => lang('this job did not make the draft'), 'outside_words' => lang('it read words from outside, so a person publishes it'));
+                'paused' => lang('the Site keeper was paused first'), 'duty_held' => lang('a person paused this duty first'), 'not_own' => lang('this job did not make the draft'), 'outside_words' => lang('it read words from outside, so a person publishes it'));
 
             if (isset($why[(string) ($values['why'] ?? '')])) {
                 $detail[] = $why[(string) $values['why']];

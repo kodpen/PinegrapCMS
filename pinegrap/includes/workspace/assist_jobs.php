@@ -212,7 +212,15 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
     // The Site keeper's job: no more than its permission names. What is asked
     // of a person every time is done at once where it is named there.
     $keeper = ws_keeper_job_is($job);
-    $allowed = $keeper ? ws_keeper_gate_allows(ws_keeper_job_duty($job), $type, $action, array_map('strval', (array) $fields), $area, $types) : '';
+    $duty = $keeper ? ws_keeper_job_duty($job) : null;
+    $allowed = $keeper ? ws_keeper_gate_allows($duty, $type, $action, array_map('strval', (array) $fields), $area, $types) : '';
+
+    // Undone by people in two runs of the duty (site_keeper_lesson.php).
+    if ($duty && $change) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_lesson.php');
+        $allowed = ws_keeper_paused($duty['key'], $type, $action) ? ws_assist_level_min($allowed, 'read') : $allowed;
+    }
+
     $facts['person'] = $facts['person'] && !in_array($allowed, array('propose', 'apply'), true);
 
     // A job that knows words from outside publishes nothing by itself, the
@@ -334,7 +342,13 @@ function ws_assist_job_tools($row, $types)
     $more = array_merge(ws_assist_reading_tools($row, $job, $actor), ws_assist_making_tools($job), ws_assist_design_tools($row, $job, $actor), ws_assist_live_tools($job, $actor),
         ws_assist_work_tools($row, $job, $actor), ws_assist_bulk_tools($job));
 
-    return array_merge($tools, $keeper ? ws_keeper_tools_given($more) : $more);
+    if (!$keeper) {
+        return array_merge($tools, $more);
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_notebook.php');
+
+    return array_merge($tools, ws_keeper_tools_given($more), array(ws_keeper_note_tool()));
 }
 
 /**
@@ -2079,6 +2093,37 @@ function ws_assist_start($row, $asker, $logs = true)
 }
 
 /**
+ * What a job is told of a call its gate refused (from ws_assist_tool_run()).
+ * read_record of a page asks the areas of a page's details and texts; where
+ * the page's design is open to the job, read_page reads that same page, so
+ * the job is led there. The job's rules say to leave what is outside its
+ * permission: this sentence does not say so.
+ *
+ * @param array  $job
+ * @param string $name   the tool that was refused
+ * @param string $action read, or the change's
+ * @param string $type
+ * @param int    $id
+ * @return string
+ */
+function ws_assist_refused_told($job, $name, $action, $type, $id)
+{
+    if (($name === 'read_record') && ($type === 'page') && ($id > 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
+
+        if (ws_assist_design_reads($job, $id)) {
+            // The page tools come by the instruction's words or load_tools,
+            // which the Site keeper's job is not given.
+            return 'read_record does not read a page in this job, read_page does: call read_page with page_id ' . $id . ' and go on with the job.'
+                . (ws_keeper_job_is($job) ? '' : ' If you were not given read_page, load it with load_tools first.');
+        }
+    }
+
+    return 'Outside the job\'s permission: this ' . (($action === 'read') ? 'record cannot be read' : 'change cannot be proposed') . ' in this job. Leave it and go on.';
+}
+
+/**
  * Runs a tool of a job (from ws_ai_tool_run()) behind the gate. A refusal
  * answers the model with the reason and keeps a refused line; the job goes
  * on. null hands search_records back to the shared tool, whose search runs
@@ -2134,7 +2179,7 @@ function ws_assist_tool_run($row, &$state, $name, $args)
             ws_assist_log((int) $job['id'], 'refused', array('tool' => $name, 'record_type' => $type, 'action' => $action, 'record_id' => $id) + ws_assist_held($job, $type, $action, $id, $fields));
         }
 
-        return array('error' => 'Outside the job\'s permission: this ' . (($action === 'read') ? 'record cannot be read' : 'change cannot be proposed') . ' in this job. Leave it and go on.');
+        return array('error' => ws_assist_refused_told($job, $name, $action, $type, $id));
     };
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making.php');
@@ -2387,6 +2432,12 @@ function ws_assist_tool_run($row, &$state, $name, $args)
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_trial.php');
 
             return empty($job['trial']) ? ws_assist_notes_run($job, $args) : ws_assist_trial_held($job, $name, $args);
+
+        case 'keeper_note':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_trial.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_notebook.php');
+
+            return empty($job['trial']) ? ws_keeper_note_run($job, $args, time()) : ws_assist_trial_held($job, $name, $args);
 
         case 'propose_form': return ws_assist_fn_tool_run($row, $state, $args);
 

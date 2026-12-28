@@ -155,6 +155,183 @@ function test_change_currency_unsaid()
 	}, array('USD' => $shop['USD'])), 'a shop with one currency');
 }
 
+/**
+ * A hundredth of the sum a person wrote, in a shop with one currency and in
+ * one with three: refused with the value to send, and nothing else is.
+ */
+function test_change_currency_hundredth()
+{
+	$many = change_currency_test_shop();
+	$one = array('USD' => $many['USD']);
+	$ask = function ($request, $minors, $shop, $said = '', $own = 'USD') {
+		$amounts = array_map(function ($minor) use ($said, $own) {
+			return array('minor' => $minor, 'own' => $own, 'said' => $said, 'converts' => $own === 'USD', 'field' => 'price');
+		}, (array) $minors);
+
+		return ws_change_currency_unsaid($amounts, $request, function () {
+			return array();
+		}, $shop);
+	};
+
+	$said = $ask('PG-TEST-MUG ürününün fiyatını 400 TL yap.', 400, $many, 'TRY');
+	pg_assert_contains('"400 TL"', $said, 'the words of the person');
+	pg_assert_contains('send 40000', $said, 'and the value to send');
+	pg_assert_same('', $ask('PG-TEST-MUG ürününün fiyatını 400 TL yap.', 40000, $many, 'TRY'), 'the right one passes');
+	pg_assert_contains('"400 TL" is 40000', $ask('fiyatını 400 TL yap', 400, $many), 'told with the currency that is missing');
+
+	foreach (array('one' => $one, 'many' => $many) as $name => $shop) {
+		// The sum, the wrong amount, the right one.
+		foreach (array(
+			array('<#product:206> ürününün fiyatını 31,00 dolar yap.', 31, 3100),
+			array('<#product:206> ürününün fiyatını 31 dolar yap.', 31, 3100),
+			array('Set the price of <#product:206> to $31.00.', 31, 3100),
+			array('$1,250.50 olsun', 1251, 0),
+			array('5 bin dolar', 5000, 500000),
+			array('<#product:4> fiyatını 400 dolar yap', 400, 40000),
+			array('4 ürünün fiyatını 400 dolar yap', 400, 40000),
+			array('4 Ocak için fiyat 400 dolar', 400, 40000),
+			array('PG-4 fiyatını 400 dolar yap', 400, 40000),
+			array('fiyatı 100 dolar yap', 100, 10000),
+			// No currency named: the shop's own.
+			array('fiyatı 31 yap', 31, 3100),
+			array('PG-TEST-MUG fiyatını 31,50 yap', 0, 3150),
+			array('<#product:206> ürününün fiyatını lütfen 31 olarak güncelle', 31, 3100),
+			array('fiyatı 40\'tan 31\'e düşür', 31, 3100),
+			array('Make the price 31', 31, 3100),
+			array('Set the price of the blue mug PG-7 to 31, please', 31, 3100),
+			array('Change the price from 40 to 31', 31, 3100),
+			array("Name: Mug\nPrice: 31\nStock: 400", 31, 3100),
+			array('fiyat 1.000 olsun', 1000, 100000),
+			array('stok 400, fiyat 31', 31, 3100),
+		) as $case) {
+			if ($case[1] && $case[2]) {
+				pg_assert_contains('send ' . $case[2], $ask($case[0], $case[1], $shop), $name . ': ' . $case[0]);
+			}
+
+			pg_assert_same('', $ask($case[0], $case[2], $shop), $name . ': ' . $case[2] . ' beside ' . $case[0]);
+		}
+
+		// Rightful amounts, whose hundredfold may stand in the line.
+		foreach (array(
+			array('fiyatı 4 dolar yap', 400),
+			array('fiyatı 0,31 dolar yap', 31),
+			array('Set the price to $0.31', 31),
+			array('fiyatı 31 sent yap', 31),
+			array('fiyatı 400 dolar değil 4 dolar yap', 400),
+			array('400 dolarlık ürünü 4 yap', 400),
+			array('400 dolarlık ürünü 4e indir', 400),
+			array('400 dolar değil dört dolar', 400),
+			array('400 dolar değil, fiyatı dört yap', 400),
+			array('Not $400, make it four dollars', 400),
+			array('1.000 dolar', 100),
+			array('400 adet kupanın fiyatını 4 yap', 400),
+			array('400 adet kupa ekle, fiyatı dosyadaki gibi', 400),
+			array('Stoğu 400 yap, fiyatı kayıttaki gibi kalsın', 400),
+			array('fiyatı aynı kalsın stoğu 400 yap', 400),
+			array('fiyatı 400 olan ürünleri tablodaki fiyata çek', 400),
+			array('Add 400 mugs at the price in the file', 400),
+			array('set the price of 400 mugs as in the file', 400),
+			array('PG-400 ürününün fiyatını kayıttaki gibi yap', 400),
+			array('<#product:400> fiyatını dosyadaki gibi yap', 400),
+			array('400 numaralı ürünün fiyatını dosyadan al', 400),
+			array('fiyatı %10 indir', 10),
+			array('400 dolarlık ürünün yüzde 1 i kadar indirim', 400),
+			array('400 dolarlık üründe %99 indirim', 400),
+			array('10 % cheaper than $40', 3600),
+			array('100 adet kupa toplam 400 dolar, birim fiyatını yaz', 400),
+			array('evet', 400),
+			array('', 400),
+		) as $case) {
+			pg_assert_same('', $ask($case[0], $case[1], $shop), $name . ': ' . $case[1] . ' beside ' . $case[0]);
+		}
+
+		// The person's sum is set by another amount of the call: the small
+		// one is a figure of the record sent along.
+		pg_assert_same('', $ask('limiti 400 dolar yap', array(40000, 400), $shop), $name . ': beside the right one');
+	}
+
+	// A shop with one currency is asked nothing about another.
+	pg_assert_same('', $ask('fiyatı 400 TL yap', 40000, $one));
+	pg_assert_same('', $ask('fiyatı 400 TL yap', 400, $one));
+
+	// A figure in another currency that the model turned into the shop's.
+	pg_assert_same('', $ask('fiyatı 400 TL yap, dolar olarak', 400, $many, 'USD'));
+
+	// A box of a drafted flow has its own unit.
+	$box = ws_change_currency_unsaid(array(array('minor' => 400, 'own' => 'USD', 'said' => '', 'converts' => true, 'field' => 'check', 'whole' => true, 'mend' => ' Box words.')), 'satış 400 doları geçerse', function () {
+		return array();
+	}, $one);
+	pg_assert_contains('whole units: send 400.', $box);
+	pg_assert_true(strpos($box, 'send 40000') === false, 'a setting in whole units takes no hundredths');
+}
+
+/** Amounts are hundredths in a currency without decimals and in one of three. */
+function test_change_currency_hundredth_other_decimals()
+{
+	foreach (array('JPY' => array('Japanese Yen', '¥', array('fiyatı 5000 JPY yap', '¥5,000', 'fiyatı 5000 yap'), 5000, 500000), 'KWD' => array('Kuwaiti Dinar', 'KD', array('fiyatı 31.000 KWD yap', '31 KWD', 'fiyatı 31 yap'), 31, 3100)) as $code => $case) {
+		$shop = array($code => array('name' => $case[0], 'symbol' => $case[1], 'rate' => '1'));
+
+		foreach (array($shop, $shop + change_currency_test_shop()) as $currencies) {
+			foreach ($case[2] as $request) {
+				$ask = function ($minor) use ($code, $request, $currencies) {
+					return ws_change_currency_unsaid(array(array('minor' => $minor, 'own' => $code, 'said' => '', 'converts' => true, 'field' => 'price')), $request, function () {
+						return array();
+					}, $currencies);
+				};
+				pg_assert_contains((string) $case[4], $ask($case[3]), $request);
+				pg_assert_same('', $ask($case[4]), $request);
+			}
+		}
+	}
+}
+
+/** Through the door each tool calls, with one currency and with more. */
+function test_change_currency_hundredth_doors()
+{
+	$price = function ($minor) {
+		return array(array('type' => 'product', 'action' => 'update', 'id' => 3, 'fields' => array('price' => $minor)));
+	};
+
+	foreach (array(true, false) as $one) {
+		$ask = array('do' => 'refuse', 'one' => $one, 'request' => '<#product:3> ürününün fiyatını 31 dolar yap', 'sets' => array(
+			'wrong' => $price(31),
+			'text'  => $price('31'),
+			'right' => $price(3100),
+			'chain' => array(array('chain' => $price(31))),
+			'bulk'  => array(array('type' => 'product', 'action' => 'bulk', 'bulk' => array('field' => 'price', 'operation' => 'set', 'value' => 31))),
+			'raise' => array(array('type' => 'product', 'action' => 'bulk', 'bulk' => array('field' => 'price', 'operation' => 'percent', 'value' => 31))),
+			'name'  => array(array('type' => 'product', 'action' => 'update', 'id' => 3, 'fields' => array('name' => '31'))),
+		));
+		$run = change_currency_test_run($ask)['refused'];
+
+		foreach (array('wrong', 'text', 'chain', 'bulk') as $name) {
+			pg_assert_contains('send 3100', $run[$name], $name);
+		}
+
+		foreach (array('right', 'raise', 'name') as $name) {
+			pg_assert_same('', $run[$name], $name);
+		}
+
+		// A job is held against its instruction; an answer to its question
+		// counts beside it.
+		$job = array('requested_by' => 0, 'assist_job_id' => 9, 'message_id' => 0, 'note_text' => $ask['request']);
+		pg_assert_contains('send 3100', change_currency_test_run(array('row' => $job) + $ask)['refused']['wrong']);
+		pg_assert_same('', change_currency_test_run(array('row' => array('message_id' => 5, 'note_text' => '0,31 olsun') + $job) + $ask)['refused']['wrong']);
+		pg_assert_contains('send 3100', change_currency_test_run(array('row' => array('message_id' => 5, 'note_text' => 'Evet') + $job) + $ask)['refused']['wrong']);
+	}
+}
+
+/** A job is given its instruction as the words its amounts are held against. */
+function test_change_currency_job_wired()
+{
+	$start = pg_test_function_source('ws_assist_start');
+	pg_assert_contains("\$instruction = (string) (\$config['instruction'] ?? '');", $start);
+	pg_assert_contains("'request'     => \$instruction,", $start);
+	pg_assert_contains('ws_ai_propose_change($row, $state, $args)', pg_test_function_source('ws_assist_tool_run'));
+	pg_assert_contains('ws_ai_propose_chain($row, $state, $args)', pg_test_function_source('ws_assist_tool_run'));
+	pg_assert_contains('ws_ai_propose_change($row, $state, $args)', pg_test_function_source('ws_assist_trial_propose'));
+}
+
 function test_change_currency_converts()
 {
 	$done = change_currency_test_run(array('do' => 'apply', 'changes' => array(
@@ -265,4 +442,26 @@ function test_change_currency_wired()
 	pg_assert_contains('ws_change_currency_answer_refusal($row,', pg_test_function_source('ws_api_claude_fields_named'), 'and so does Claude\'s answer');
 	pg_assert_contains('ws_change_currency_rows($fields)', pg_test_function_source('ws_changes_map'), 'the card tells it');
 	pg_assert_contains('ws_change_currency_rows($list)', pg_test_function_source('ws_change_card_told'), 'and the model reads the same row');
+}
+
+/** An outside agent's job: through its own route and in an MCP answer. */
+function test_change_currency_hundredth_outside_job()
+{
+	foreach (array(array('one' => true), array('one' => false), array('trial' => true), array('dry' => true)) as $way) {
+		$run = change_currency_test_run($way + array('do' => 'job', 'config' => array('instruction' => '<#product:3> fiyatını 31 dolar yap'), 'follow' => '0,31 olsun', 'fields' => array(array('price' => 31), array('price' => 3100))));
+
+		foreach (array('api', 'mcp') as $door) {
+			pg_assert_contains('send 3100', $run[$door][0], $door . ': a hundredth is refused');
+			pg_assert_same('kept', $run[$door][1], $door . ': the right amount is kept');
+			pg_assert_same('kept', $run[$door][2], $door . ': the smaller sum stands in the answer to its question');
+		}
+	}
+
+	// A rehearsal and a trial are refused alike, and nothing is held or kept.
+	$route = pg_test_function_source('ws_assist_api_changes_propose');
+	$at = strpos($route, 'ws_change_currency_job_refusal($job, null, $sent)');
+
+	foreach (array('GET_LOCK', 'api_dry_run_requested()', '!empty($job[\'trial\'])', 'ws_changes_store(', 'ws_assist_log(') as $later) {
+		pg_assert_true(($at !== false) && ($at < strpos($route, $later)), 'before ' . $later);
+	}
 }

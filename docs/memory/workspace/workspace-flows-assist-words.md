@@ -22,6 +22,7 @@ description: An assistant job's closing sentence on its card and in summary and 
 ## How is a tagged record named?
 - On the card a tag in the closing sentence, a row's line, a question or "Its last reply" reads as its name for each reader (`ws_assist_words_named()`), by the rights a message's tag follows: who may not open the record reads its kind. One read for a page of cards (#22267).
 - A value that leaves the card holds no names of records: in `summary`, `answer` and `questions` a # tag reads as a word of its kind ("a product", `ws_plain_refs_neutral()`), so two products of one sentence read alike. A mentioned person keeps their name (`ws_assist_words_values()`).
+- A tag the model wrote with `&lt;` or without its brackets is kept as the tag it is, and any tag goes where the name the job's person may read stands beside it (`ws_loose_tags_read()`, `kind-tags.md`). The card's sentence and questions, and the box's values, read words kept before the same way. A list row's line does not: it also holds a record's values (#22395).
 
 Tests: `tests/workspace_flow_assist_words_test.php`, `tests/workspace_answers_record_names_test.php` (the reader's rights).
 

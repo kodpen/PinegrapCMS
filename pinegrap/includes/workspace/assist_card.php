@@ -238,6 +238,9 @@ function ws_assist_card_stop_reason($log, $name = '')
 
         case 'paused':
             return lang('The Site keeper was paused.');
+
+        case 'duty_held':
+            return lang('A person paused this duty.');
     }
 
     return lang('The job ended before its list did.');

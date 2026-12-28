@@ -2891,6 +2891,12 @@ function ws_ai_final($row, $state, $model)
         $text = pg_design_ai_channel_words($text);
     }
 
+    // An order's number inside a tag, where a side read looked at that order.
+    if (!empty($state['asides_done'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/order_number_tags.php');
+        $text = ws_answer_aside_numbers_said($row, $state, $text);
+    }
+
     $agreed = ws_ai_new_agreed($row, $state, $text, null, $settled);
     $result = ws_ai_deliver($row, $agreed['text'], $agreed['proposals']);
 
@@ -2926,6 +2932,12 @@ function ws_ai_finish_answer($row, $state, $text, $steps, $content = '', $call_i
     $text = ws_ai_strip_text_calls($text);
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_request_asks.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_chain_apart.php');
+
+    // An order's number inside a tag, where a side read looked at that order.
+    if (!empty($state['asides_done'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/order_number_tags.php');
+        $text = ws_answer_aside_numbers_said($row, $state, $text);
+    }
 
     // What a canvas, a live page or the open screen took is no proposal, and
     // a model may count it as one.
@@ -7503,7 +7515,10 @@ function ws_ai_tool_run($row, &$state, $name, $args)
         $done = function_exists('ws_assist_tool_run') ? ws_assist_tool_run($row, $state, $name, $args) : array('error' => 'The job is no longer open.');
 
         if ($done !== null) {
-            return $done;
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_record_tags.php');
+
+            // The order a read invoice waits for may be proposed as well.
+            return ($name === 'read_record') ? ws_ai_rt_seen($state, $done) : $done;
         }
     }
 
@@ -7881,6 +7896,9 @@ function ws_ai_tool_run($row, &$state, $name, $args)
 
             if (empty($present['error'])) {
                 ws_ai_seen_add($state, '<#' . $type . ':' . (int) ($args['id'] ?? 0) . '>');
+                // And the order an invoice waits for.
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_record_tags.php');
+                ws_ai_rt_seen($state, $present);
             }
 
             if (in_array($type, array('order', 'erp_quote'), true)) {
@@ -8108,9 +8126,11 @@ function ws_ai_task_words($asker, $task, $refs = null)
  * @param array  $asker
  * @param string $type
  * @param int    $id
+ * @param array|null $scopes the permissions of the key that reads for Claude; null for
+ *                           Pinegrap AI's own tools
  * @return array
  */
-function ws_ai_record_present($asker, $type, $id)
+function ws_ai_record_present($asker, $type, $id, $scopes = null)
 {
     // A kind of change and the tag it is shown with may be named apart
     // (user / user_account): the tag is read, the kind's fields shown.
@@ -8222,6 +8242,12 @@ function ws_ai_record_present($asker, $type, $id)
             if ($change_type === 'page') {
                 $out += ws_ai_page_open_to(ws_change_page_access($record));
             }
+        }
+
+        // Whose payment an invoice's is.
+        if ($record && ($change_type === 'erp_invoice')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_payment.php');
+            $out += ws_erp_payment_record_told($record, $asker, $scopes);
         }
     }
 
