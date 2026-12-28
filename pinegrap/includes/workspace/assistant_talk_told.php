@@ -367,6 +367,9 @@ function ws_talk_turn_whole($turn)
         foreach (array_slice((array) $card['rows'], 0, WS_TALK_TOLD_ROWS) as $row) {
             $text .= "\n  - " . $row;
         }
+
+        $left = count((array) $card['rows']) - WS_TALK_TOLD_ROWS;
+        $text .= ($left > 0) ? "\n  (and " . $left . ' more on the card)' : '';
     }
 
     return $text;
@@ -405,7 +408,8 @@ function ws_talk_turn_line($turn)
         $done[] = (isset($turn['by']) ? '(' . ws_talk_cut($turn['by'], 60, true) . ') ' : '') . 'answered "' . ws_talk_cut($turn['answer'], WS_TALK_TOLD_DONE, true) . '"';
     }
 
-    return '- ' . ws_talk_turn_head($turn) . ': "' . ws_talk_cut($turn['words'], WS_TALK_TOLD_WORDS, true) . '" -> ' . implode('; ', array_slice($done, 0, 3));
+    return '- ' . ws_talk_turn_head($turn) . ': "' . ws_talk_cut($turn['words'], WS_TALK_TOLD_WORDS, true) . '" -> ' . implode('; ', array_slice($done, 0, 3))
+        . ((count($done) > 3) ? '; and ' . (count($done) - 3) . ' more card' . ((count($done) > 4) ? 's' : '') : '');
 }
 
 /**
