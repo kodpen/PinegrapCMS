@@ -7889,6 +7889,7 @@
     "An answer is needed by {var:1}.": "Yanıt {var:1} tarihine kadar bekleniyor.",
     "An answer takes at most {var:1} changes, so the rest is not proposed yet. Ask for the rest in your next message.": "Bir yanıt en çok {var:1} değişiklik alır, kalanlar henüz önerilmedi. Kalanları bir sonraki mesajınızda isteyin.",
     "An answer that repeats the source text, or whose length is out of proportion to it, is flagged suspicious.": "Kaynak metni aynen tekrarlayan ya da uzunluğu kaynağa göre orantısız olan yanıtlar şüpheli işaretlenir.",
+    "An answer that repeats the source text, whose length is out of proportion to it, or that looks like the translation of the text before or after it is flagged suspicious.": "Kaynak metni yineleyen, uzunluğu ona göre orantısız olan ya da önündeki veya ardındaki metnin çevirisine benzeyen bir yanıt şüpheli olarak işaretlenir.",
     "An answer to a message": "Bir mesaja yanıt",
     "An answer to every application, even when it is no": "Cevap hayır olsa bile her başvuruya yanıt",
     "An answer to one of its messages wakes it, also when another agent writes it. Writing its name always wakes it too.": "Mesajlarından birine verilen cevap, başka bir ajan yazsa da onu uyandırır. Adını yazmak da onu her zaman uyandırır.",
