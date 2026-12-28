@@ -7,7 +7,7 @@ description: The Site keeper's right "Publishes after reading the web" (site_kee
 - Architect (2026-12-28): a run that read the web may do one thing by itself: publish one new article or page in the collection or folder the permission names, with its pictures and languages. No other record, no mail, no change of an older text; links only to its sources and the site.
 - `after_web` of a duty: quoted from its words, of the weight of tier 3 (the site's own switch for that holds it), dropped where the area is not narrowed (`place`). It is not `outside_texts`, which stays a person's.
 - Architect (2026-12-28): giving it, or the plain right to publish, sets the duty's report to `at_once` (`ws_keeper_plan_over()`); a person may choose the summary afterwards.
-- It can be given and used only where the duty reads its listed sources by the call without tools (`ws_keeper_after_web_apart()`, which asks `site_keeper_news_read.php`): the run sees facts with quotes, never a source's words. Without that file no duty can have it.
+- It can be given and used only where the duty reads its listed sources by the call without tools (`ws_keeper_after_web_apart()`, which asks `site_keeper_news_read.php`): the run sees facts with quotes, never a source's words. Without that file no duty can have it. `WS_KEEPER_AFTER_WEB_OPEN` is false besides, so nobody can give it yet.
 
 ## What does the guard ask?
 - `ws_keeper_after_web_holds()`, a closed list, asked before "words" is answered: in `ws_keeper_apply_why()`, `ws_content_rules_stamp()` and `ws_assist_pn_held_why()`; `ws_keeper_after_web_publishes()` in `ws_assist_gate()`.

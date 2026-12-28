@@ -27,6 +27,11 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+/** Whether the right can be given and used at all; one line, held by a test. */
+if (!defined('WS_KEEPER_AFTER_WEB_OPEN')) {
+    define('WS_KEEPER_AFTER_WEB_OPEN', false);
+}
+
 /**
  * Does this duty read its listed sources by the call without tools, so that
  * its run sees facts with their quotes and never a source's own words? Only
@@ -41,7 +46,7 @@ function ws_keeper_after_web_apart($duty)
     $file = PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_news_read.php';
     $asks = 'ws_keeper_duty_reads_apart';
 
-    if (!is_array($duty) || !is_file($file)) {
+    if (!WS_KEEPER_AFTER_WEB_OPEN || !is_array($duty) || !is_file($file)) {
         return false;
     }
 

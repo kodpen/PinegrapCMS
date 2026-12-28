@@ -54,6 +54,8 @@ function test_site_keeper_after_web_is_asked_for_in_the_duties_own_words()
 	pg_assert_true(ws_keeper_note_text(array('code' => 'later', 'about' => 'after_web')) !== '');
 	pg_assert_false(ws_keeper_after_web_apart(array('ready' => 'write_post')), 'no duty but one that reads so');
 	pg_assert_false(ws_keeper_after_web_apart(null));
+	pg_assert_false(WS_KEEPER_AFTER_WEB_OPEN, 'opened by one line of its own, never by a reader that comes');
+	pg_assert_contains('!WS_KEEPER_AFTER_WEB_OPEN', pg_test_function_source('ws_keeper_after_web_apart'));
 	pg_assert_contains('!ws_keeper_after_web_apart($duty)', pg_test_function_source('ws_keeper_after_web_holds'), 'nor used');
 	pg_assert_contains('!ws_keeper_after_web_apart($duty)', pg_test_function_source('ws_keeper_after_web_publishes'));
 	$duty = site_keeper_after_web_test_checked(array('scope' => array()));
