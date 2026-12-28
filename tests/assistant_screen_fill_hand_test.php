@@ -111,6 +111,48 @@ function test_assistant_screen_fill_hand_box_pressed_by_the_fill()
 	pg_assert_true($got['on'], 'written once more: ' . $got['card']);
 }
 
+// A contact put into a mailing group: the group's own switch for its e-mails
+// goes off with it and stands on again after Undo. Who was in the group keeps
+// their answer, and a person's own tick brings the switch as it was drawn.
+function test_assistant_screen_fill_hand_mailing_group()
+{
+	$got = assistant_screen_fill_hand_test_node('
+		const group = (id, inside) => {
+			const box = P.node("input", {type: "checkbox", name: "contact_group_" + id, value: "1", checked: inside});
+			const mail = P.node("input", {type: "checkbox", name: "contact_group_opt_in_" + id, value: "1", checked: true});
+			const row = P.node("div", Object.assign({"data-pg-contact-group-opt-in": ""}, inside ? {} : {"data-gone": ""}), [mail]);
+			const cell = P.form.appendChild(P.node("div", {"data-pg-contact-group": ""}, [box, row]));
+			box.defaultChecked = inside;
+			cell.addEventListener("change", () => { if (box.checked) { delete row.attributes["data-gone"]; } else { row.attributes["data-gone"] = ""; } });
+			return {box: box, mail: mail, say: () => [box.checked, mail.checked]};
+		};
+		const added = group(7, false), own = group(8, true), byHand = group(9, false);
+		const item = P.fill(P.look(), [["contact_group_7", "on"], ["contact_group_8", "on"]]);
+		await P.done(item);
+		const out = {filled: [added.say(), own.say()]};
+		byHand.box.click();
+		out.hand = byHand.say();
+		await P.undo(item);
+		out.undone = [added.say(), own.say(), byHand.say()];
+		added.box.click();
+		out.later = added.say();
+		const again = P.fill(P.look(), [["contact_group_8", "off"]]);
+		await P.done(again);
+		await P.done(P.fill(P.look(), [["contact_group_8", "on"]]));
+		out.back = own.say();
+		return out;');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array(array(true, false), array(true, true)), $got['filled'], 'off with the group, and kept for who was in it');
+	pg_assert_same(array(true, true), $got['hand'], 'the person\'s own tick');
+	pg_assert_same(array(array(false, true), array(true, true), array(true, true)), $got['undone']);
+	pg_assert_same(array(true, true), $got['later'], 'added by hand after the Undo');
+	pg_assert_same(array(true, true), $got['back'], 'taken out and put back by fills');
+}
+
 // A value given on an earlier look is not written over what the person
 // changed before the later one.
 function test_assistant_screen_fill_hand_changed_between_two_looks()

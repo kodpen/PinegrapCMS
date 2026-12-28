@@ -1057,6 +1057,36 @@
         });
     }
 
+    // The switches turned off below, until their group is taken off again.
+    var mailOff = [];
+
+    // A contact put into a mailing group by a fill: that group's own switch
+    // for its e-mails comes up turned on, a yes nobody gave, so it goes off.
+    // A contact who was in the group as the screen was opened keeps their
+    // answer. With the group taken off again (an Undo) the switch stands as
+    // the screen drew it, for a person who adds the group by hand.
+    function mailingSwitch(el) {
+        var cell = el.closest("[data-pg-contact-group]");
+        var row = cell ? cell.querySelector("[data-pg-contact-group-opt-in]") : null;
+        var box = row ? row.querySelector("input") : null;
+
+        if (!box || (box === el)) {
+            return;
+        }
+
+        var at = mailOff.indexOf(box);
+
+        if (el.checked && !el.defaultChecked && box.checked) {
+            press(box);
+            mailOff.push(box);
+        } else if (!el.checked && (at >= 0)) {
+            mailOff.splice(at, 1);
+            if (!box.checked) {
+                press(box);
+            }
+        }
+    }
+
     function write(ref, value) {
         var el = ref.el;
         var why = "";
@@ -1079,6 +1109,7 @@
             if (el.checked !== (value === "on")) {
                 press(el);
                 why = (el.checked === (value === "on")) ? "" : "value";
+                mailingSwitch(el);
             }
 
             return Promise.resolve(why);
@@ -1160,6 +1191,7 @@
         case "checkbox":
             if (el.checked !== value) {
                 press(el);
+                mailingSwitch(el);
             }
             break;
         case "radio":

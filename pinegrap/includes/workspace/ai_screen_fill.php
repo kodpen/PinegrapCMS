@@ -1073,9 +1073,9 @@ function ws_ai_fill_check($look, $given)
 
         $out['fields'][$key] = $value['value'];
 
-        // The group's own opt-in shows under it then, switched on.
+        // The writer turns the group's own opt-in off (mailingSwitch()).
         if (!empty($field['mailing']) && ($value['value'] === 'on')) {
-            $out['unsure'][$key] = 'is written, and shows the group\'s own switch for its e-mails, which stands on: tell the person that it is theirs to leave on or turn off before they save';
+            $out['unsure'][$key] = 'is written; where that puts the contact into the group, the group\'s own switch for its e-mails under it is turned off: say so, and that the person turns it on if the contact agreed to them';
         }
 
         if ($field['choices'] && !$field['more']) {
