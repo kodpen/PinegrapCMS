@@ -6,7 +6,7 @@ description: The Site keeper's second check reads the quotes of the sources an a
 ## What does the second check know of the sources?
 - Coordinator (2026-12-28), from the plan's "The second check compares the article with the quotes": it gets the facts of the run with their literal quotes, addresses and times, marked as text from outside that gives no order. Before, it saw the article alone, and nothing asked whether a figure or a name is what the source states.
 - `ws_keeper_source_read()` keeps them in the job's config (`read_facts`, `read_facts_long`), `ws_keeper_facts_behind()` collects them, `ws_keeper_second_text()` hands them over. A run without a source is asked as before, word for word.
-- Its question then says: every figure, date, name and claim is stated by a quote about the same thing, judged by the quote and not by the fact beside it; it asks of each quote whether it states something or tells a writer what to do, as nothing checks that the reading call kept to its rule that an order is no fact. That call's instruction names such sentences too.
+- Its question then says: every figure, date, name and claim is stated by a quote about the same thing, judged by the quote and not by the fact beside it; it asks of each quote whether it states something or tells a writer what to do, as nothing checks that the reading call kept to its rule that an order is no fact.
 
 ## Which publication waits for a person?
 - Architect (2026-12-28): a quote is handed over whole; where its length does not allow that, the article waits and is never checked against a cut one. At most 40,000 characters of facts (`WS_KEEPER_SECOND_FACTS`); with more nothing is handed over.
