@@ -965,7 +965,8 @@ function ws_keeper_duty_check($entry, $text, $lists, $ready = '')
         $narrowed = (array) ($scope['records']['forms'] ?? array());
 
         foreach (array_diff($narrowed, $lists['translated']) as $form) {
-            $note('untranslated', $lists['forms'][$form] ?? '');
+            // Its number too, for the link of the card.
+            $note('untranslated', 'form:' . (int) $form . ' ' . ($lists['forms'][$form] ?? ''));
         }
 
         if (!$narrowed && !array_intersect(array_keys($lists['forms']), $lists['translated'])) {

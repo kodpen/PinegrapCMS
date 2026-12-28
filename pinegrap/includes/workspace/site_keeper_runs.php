@@ -224,6 +224,11 @@ function ws_keeper_run_html($viewer, $keeper, $job, $offered)
     $summary = $shown['told'] ? trim((string) $job['summary']) : '';
     $id = 'ws-keeper-why-' . (int) $job['id'];
     $kicker = implode(' · ', array_filter(array(ws_keeper_run_woke((string) ($config['keeper_run']['wake'] ?? '')), lang(array('string' => 'Run number {var:1}', 'vars' => (int) $job['run_id']))), 'strlen'));
+    $kept = array_values(array_filter(ws_assist_log_lines((string) $job['log']), function ($line) {
+        return (string) $line['kind'] === 'not_translated';
+    }));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_languages.php');
+    $place = $kept ? ws_keeper_translated_link($viewer, (int) db_value("SELECT page_id FROM forms WHERE id = '" . (int) ($kept[0]['values']['record_id'] ?? 0) . "'")) : '';
     $refused = ws_keeper_run_wanted_more(ws_assist_log_lines((string) $job['log']));
 
     return (isset($cut['looked']) ? '<div class="alert theme-warning small py-3 mb-0">' . h($shown['told'] ? ws_keeper_cut_said($cut) : ws_assist_card_stop_reason(array(array('kind' => 'stopped', 'values' => $cut)))) . '</div>' : '')
@@ -231,6 +236,7 @@ function ws_keeper_run_html($viewer, $keeper, $job, $offered)
             . (ws_outside_words_read($job) ? '<div class="pg-text-meta mt-1"><i class="bi bi-chat-left-quote" aria-hidden="true"></i> ' . h(lang('Written after reading words from outside your team')) . '</div>' : '') . '</div>' : '')
         . ((!$shown['told'] && ((string) $job['summary'] !== '')) ? '<p class="pg-text-2 mb-0">' . h(lang('It read records you may not open, so what it wrote is not shown.')) . '</p>' : '')
         . ws_assist_record_html($shown['record'], $kicker)
+        . (($place !== '') ? '<p class="pg-text-2 mb-0">' . h(lang('What it published stays in one language, as its contents are not in the translation.')) . $place . '</p>' : '')
         . (($refused && $offered) ? '<p class="pg-text-2 mb-0">' . h(lang('It wanted something its permission does not hold.')) . ' <a href="site_keeper.php?step=2">' . h(lang('Change the duties')) . '</a></p>' : '')
         . (ws_keeper_run_undone($viewer, $keeper, (int) $job['id']) ? '<div><label class="pg-field-label" for="' . $id . '">' . h(lang('Why did you undo it?')) . '</label><div class="ws-keeper-share-row"><input type="text" class="pg-input ws-keeper-why" id="' . $id . '" maxlength="300" aria-describedby="' . $id . '-help">'
             . '<button type="button" class="pg-button pg-button-quiet" data-ws-keeper-run-why="' . (int) $job['id'] . '">' . h(lang('Save')) . '</button></div><p class="pg-field-help mb-0" id="' . $id . '-help">' . h(lang('It stands in the notebook, and the next runs of the duty read it.')) . '</p></div>' : '');

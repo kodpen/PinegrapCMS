@@ -66,6 +66,18 @@ function test_site_keeper_languages_the_record_says_what_is_not_included()
 	pg_assert_contains("case 'not_translated':", pg_test_function_source('ws_assist_record_sentence'));
 }
 
+// The place it is turned on, for who may change the design alone.
+function test_site_keeper_languages_the_link_to_the_switch()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allow.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_runs.php');
+	$source = pg_test_function_source('ws_keeper_translated_url');
+	pg_assert_contains('!pg_designer_is_full($viewer)', $source);
+	pg_assert_true(strpos($source, 'pg_designer_is_full(') < strpos($source, 'pg_sw_widget_pages('), 'asked before any page is looked for');
+	pg_assert_contains('ws_keeper_translated_link(', pg_test_function_source('ws_keeper_allow_duty_html'));
+	pg_assert_contains('ws_keeper_translated_link(', pg_test_function_source('ws_keeper_run_html'));
+}
+
 // By the function "Update translations" reads a scope with, never the form's
 // other records and never the whole site.
 function test_site_keeper_languages_one_reader_for_the_button_and_the_keeper()

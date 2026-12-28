@@ -64,6 +64,56 @@ function ws_keeper_texts_collect($type, $id, $job_id = 0)
 }
 
 /**
+ * Where a person includes a form's records in the translation: the page that
+ * draws its records, a visitor's before others and one record's before a
+ * list's, in the designer. Only for
+ * who may change the design; '' for anybody else and where no page draws them.
+ *
+ * @param array $viewer
+ * @param int   $form   the form's page id
+ * @return string unescaped address
+ */
+function ws_keeper_translated_url($viewer, $form)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/designer_access.php');
+
+    if (((int) $form <= 0) || !pg_designer_is_full($viewer)) {
+        return '';
+    }
+
+    pg_tr_load();
+
+    $pages = array();
+
+    foreach (array('form_item_view', 'form_list_view') as $type) {
+        $pages = array_merge($pages, pg_sw_widget_pages($type, function ($config) use ($form) {
+            return pg_tr_widget_record_form(json_encode($config), false) === (int) $form;
+        }));
+    }
+
+    // Mails and staff pages draw the same records: a visitor's page first.
+    $page = pg_sw_first_viewable_page($pages, function ($folder) {
+        return get_access_control_type($folder) === 'public';
+    }) ?: ($pages[0] ?? null);
+
+    return $page ? OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_system_style.php?id=' . (int) $page['page_style'] . '&page=' . (int) $page['page_id'] : '';
+}
+
+/**
+ * The link of ws_keeper_translated_url().
+ *
+ * @param array $viewer
+ * @param int   $form
+ * @return string HTML, '' for none
+ */
+function ws_keeper_translated_link($viewer, $form)
+{
+    $url = ws_keeper_translated_url($viewer, $form);
+
+    return ($url !== '') ? ' <a href="' . h($url) . '">' . h(lang('Open the page that shows them')) . '</a>' : '';
+}
+
+/**
  * Did a job of the keeper's make a record, whoever pressed Apply?
  *
  * @param int $id forms.id

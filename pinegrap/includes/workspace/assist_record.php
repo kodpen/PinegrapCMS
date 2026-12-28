@@ -495,7 +495,7 @@ function ws_assist_record_sentence($line, $context)
         // An article whose contents no widget includes in the translation.
         case 'not_translated':
             $detail[] = $title($values['record_type'] ?? '', $values['record_id'] ?? 0);
-            $detail[] = lang('No list on the site includes these contents in the translation. Turn that on in the settings of the list that shows them.');
+            $detail[] = lang('Its contents are not in the translation. Turn on “Include the contents in translation” for each list and page that shows them.');
 
             return array('text' => lang('Stays in one language'), 'detail' => $detail);
 

@@ -297,8 +297,8 @@ function ws_keeper_note_text($note)
 
         case 'untranslated':
             return ((string) ($note['about'] ?? '') === '')
-                ? lang('It cannot translate posts and other records, as no list on the site includes its contents in the translation. Turn that on in the settings of the list that shows them.')
-                : lang(array('string' => '“{var:1}”: it cannot translate these, as no list on the site includes them in the translation. Turn that on in the settings of the list that shows them.', 'vars' => (string) $note['about']));
+                ? lang('It cannot translate posts and other records, as their contents are not in the translation. Turn on “Include the contents in translation” for each list and page that shows them.')
+                : lang(array('string' => '“{var:1}”: it cannot translate these, as their contents are not in the translation. Turn on “Include the contents in translation” for each list and page that shows them.', 'vars' => preg_replace('/^form:\d+ /', '', (string) $note['about'])));
 
         case 'unread':
             return (($note['about'] ?? '') === 'records')

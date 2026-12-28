@@ -315,7 +315,7 @@ function test_site_keeper_plan_says_which_contents_are_not_in_translation()
 {
 	$entry = array('areas' => array('translations' => array('level' => 'propose'), 'records' => array('level' => 'propose'), 'page_info' => 'read'), 'scope' => array('translations' => array('languages' => array('tr')), 'records' => array('forms' => array(12))));
 	$text = 'Every Monday write a blog post and publish it.';
-	site_keeper_plan_test_has(site_keeper_plan_test_one($entry, $text, array('translated' => array(14))), 'untranslated', 'Blog', 'the collection by its name');
+	site_keeper_plan_test_has(site_keeper_plan_test_one($entry, $text, array('translated' => array(14))), 'untranslated', 'form:12 Blog', 'the collection, with its number for the link');
 	pg_assert_same(false, in_array('untranslated', array_column(site_keeper_plan_test_one($entry, $text, array('translated' => array(12)))['notes'], 'code'), true));
 
 	// Not narrowed: said where no collection at all is included.
@@ -324,9 +324,9 @@ function test_site_keeper_plan_says_which_contents_are_not_in_translation()
 	pg_assert_same(false, in_array('untranslated', array_column(site_keeper_plan_test_one($open, $text, array('translated' => array(14)))['notes'], 'code'), true));
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allow.php');
-	$note = array('code' => 'untranslated', 'about' => 'Blog');
+	$note = array('code' => 'untranslated', 'about' => 'form:12 Blog');
 	pg_assert_same(array($note), ws_keeper_allow_held(array($note)), 'open on the card');
-	pg_assert_contains('Blog', ws_keeper_note_text($note));
+	pg_assert_contains('“Blog”', ws_keeper_note_text($note), 'its name alone is said');
 }
 
 // A translation is written from the page the run opened, so the plan holds
