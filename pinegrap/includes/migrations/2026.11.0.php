@@ -440,6 +440,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_ws_site_keeper_wakes();   // 11.0.451
 	upgrade_2026_11_0_erp_makes();              // 11.0.452
 	upgrade_2026_11_0_product_content();        // 11.0.453
+	upgrade_2026_11_0_subscription_line();      // 11.0.454
 
 }
 
@@ -4225,6 +4226,8 @@ function upgrade_2026_11_0_subscriptions() {
 		cancelled_at    INT UNSIGNED NOT NULL DEFAULT 0,
 		ended_at        INT UNSIGNED NOT NULL DEFAULT 0,
 		address_book_id INT UNSIGNED NULL DEFAULT NULL,
+		quantity        INT UNSIGNED NULL DEFAULT NULL,
+		line_answers    MEDIUMTEXT NULL DEFAULT NULL,
 		PRIMARY KEY (id),
 		KEY idx_user (user_id),
 		KEY idx_status_next_charge (status, next_charge_at),
@@ -16354,5 +16357,17 @@ function upgrade_2026_11_0_product_content() {
 		}
 
 	}
+
+}
+
+// 11.0.454 - The line of its own a subscription is renewed by once it is
+// changed: subscriptions.quantity, and subscriptions.line_answers, the
+// product form's answers as JSON. NULL is no change: the first order's line
+// holds, as for every row before this step. The product is
+// subscriptions.product_id. No row is filled.
+function upgrade_2026_11_0_subscription_line() {
+
+	install_add_column('subscriptions', 'quantity', "INT UNSIGNED NULL DEFAULT NULL");
+	install_add_column('subscriptions', 'line_answers', "MEDIUMTEXT NULL DEFAULT NULL");
 
 }
