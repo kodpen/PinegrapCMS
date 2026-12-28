@@ -218,3 +218,29 @@ function test_settings_maintenance_cron_card()
 	pg_assert_same(false, strpos($card, "pg_settings_drawer('cron_jobs'"), 'the long instructions drawer is gone');
 	pg_assert_same(false, strpos($card, 'pg_code_editor_attach(array(\'id\' => \'cron_job_general_dispatch\''), 'the command is a line, not an editor');
 }
+
+// A screen that waits for a job says so when nothing runs it, and leads the
+// person who may switch it on to its row; while it runs, nothing is said.
+function test_settings_maintenance_cron_unkept_note()
+{
+	foreach (array('ok', 'aside') as $state) {
+		pg_assert_same('', pg_maintenance_cron_unkept_note(array('state' => $state, 'last' => 5), 'Order profit'), $state);
+	}
+
+	pg_assert_same('Nothing is worked out here: no server task runs the scheduled job "Order profit".', pg_maintenance_cron_unkept_note(array('state' => 'task', 'last' => 0), 'Order profit'));
+	pg_assert_same('Nothing is worked out here: the scheduled job "Order profit" is switched off.', pg_maintenance_cron_unkept_note(array('state' => 'off', 'last' => 0), 'Order profit'));
+	pg_assert_same('Nothing is worked out here: the general job is not running.', pg_maintenance_cron_unkept_note(array('state' => 'general', 'last' => 0), 'Order profit'));
+
+	$html = pg_maintenance_cron_unkept_html('No "task"', '?pane=maintenance&x=1');
+
+	pg_assert_contains('No &quot;task&quot; <a href="?pane=maintenance&amp;x=1">Scheduled jobs</a>', $html, 'the way to the switch');
+	pg_assert_same('No &quot;task&quot;', pg_maintenance_cron_unkept_html('No "task"', ''), 'no link for a person without that screen');
+	pg_assert_same('', pg_maintenance_cron_unkept_html('', 'x'));
+}
+
+function test_settings_maintenance_cron_unkept_screens()
+{
+	foreach (array('erp_stock_plan.php' => 'erp_stock_plan_job', 'erp_profitability.php' => 'erp_order_profit_job') as $screen => $job) {
+		pg_assert_contains("pg_maintenance_cron_unkept_now('" . $job . "'", (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $screen), $screen . ' asks whether its job runs');
+	}
+}
