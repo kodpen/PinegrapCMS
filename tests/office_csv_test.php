@@ -282,7 +282,7 @@ function test_office_csv_offers_only_what_the_server_reads()
 		. ' echo json_encode(array(function_exists("iconv"), array_column($read["csv_sets"], "encoding"), $read["csv"]["encoding"], pg_office_csv_other_set("utf-8")["encoding"]));';
 	$file = tempnam(sys_get_temp_dir(), 'pgcst');
 	file_put_contents($file, $script);
-	$answer = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' -d disable_functions=iconv ' . escapeshellarg($file) . ' 2>&1');
+	$answer = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' -d opcache.enable_cli=0 -d disable_functions=iconv ' . escapeshellarg($file) . ' 2>&1');
 	unlink($file);
 	$out = json_decode($answer, true);
 
