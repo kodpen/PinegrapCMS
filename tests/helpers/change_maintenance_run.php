@@ -114,9 +114,9 @@ begin();
 $out['record'] = ws_mp_record(1);
 $out['other id'] = ws_mp_record(2);
 $pressed = press();
-$out['on'] = array($pressed['ok'], state(), db::$told, db::$audit, count(db::$log), db_value("SELECT COUNT(*) FROM config_text WHERE name = 'design_later'"), (int) db_item('SELECT * FROM config')['last_modified_user_id']);
+$out['on'] = array($pressed['ok'], state(), db::$told, db::$audit, count(db::$log), (int) db_value("SELECT COUNT(*) FROM config_text WHERE name = 'design_later'"), (int) db_item('SELECT * FROM config')['last_modified_user_id']);
 $out['on twice'] = array(press()['ok'], state());
-$out['undo'] = array(undo($pressed)['ok'], state(), db::$audit, count(db::$log), db_value('SELECT COUNT(*) FROM config_text'));
+$out['undo'] = array(undo($pressed)['ok'], state(), db::$audit, count(db::$log), (int) db_value('SELECT COUNT(*) FROM config_text'));
 $out['undo twice'] = array(undo($pressed)['ok'], state());
 
 begin();
@@ -163,7 +163,7 @@ $out['already on'] = array(press()['ok'], state(), db::$audit);
 begin();
 db::$broken = 'UPDATE config';
 $failed = press();
-$out['row not written'] = array($failed['ok'], $failed['error'] !== '', isset($failed['undo']), state(), db::$audit, db::$log, db_value("SELECT COUNT(*) FROM config_text WHERE name = 'maintenance_mark'"));
+$out['row not written'] = array($failed['ok'], $failed['error'] !== '', isset($failed['undo']), state(), db::$audit, db::$log, (int) db_value("SELECT COUNT(*) FROM config_text WHERE name = 'maintenance_mark'"));
 
 begin();
 db::$broken = 'REPLACE INTO config_text';
@@ -179,7 +179,7 @@ $out['undo again'] = array(undo($pressed)['ok'], state());
 begin();
 $row = ws_mp_record(1);
 by_hand(1, 0);
-$out['closed by hand at the press'] = array(ws_change_write_maintenance_page(array('id' => 5, 'role' => 2), 'update', $row, array('on' => 1))['ok'], state(), db_value("SELECT COUNT(*) FROM config_text WHERE name = 'maintenance_mark'"));
+$out['closed by hand at the press'] = array(ws_change_write_maintenance_page(array('id' => 5, 'role' => 2), 'update', $row, array('on' => 1))['ok'], state(), (int) db_value("SELECT COUNT(*) FROM config_text WHERE name = 'maintenance_mark'"));
 
 $out['open'] = ws_mp_check(array('role' => 0), array('__on' => 1), array('on' => 0)) !== '';
 $out['member'] = ws_mp_check(array('role' => 3), array('__on' => 0), array('on' => 1)) !== '';
