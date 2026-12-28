@@ -2024,17 +2024,39 @@
 
     // One modal reused for every question the screens ask. askUp holds from
     // its show until its hidden event: while it fades out it is no longer
-    // open, yet it cannot be opened again.
+    // open, yet it cannot be opened again. A question asked meanwhile waits
+    // in askQueue, and askUp holds on until none is left there.
     var dialog = null;
     var askUp = false;
+    var askQueue = [];
+
+    // Opens the question that waited longest. On to the one after it where
+    // its dialog did not open.
+    function askNext() {
+        askUp = false;
+
+        while (askQueue.length && !askUp) {
+            askQueue.shift()();
+        }
+    }
 
     // options.info: a notice with nothing to cancel (a link already made)
     // shows only its OK button; options.cancel names the other answer
     // where it is a choice of its own, not a cancel. options.answers: the
     // ways a yes may go, [{ value, label, help, fill }], each a button over
     // its sentence in place of OK; the answer is the value of the one pressed.
+    // Asked while another question is open or closing, it opens after that
+    // one: a caller cannot count on the dialog being its own when this returns.
     function ask(message, okLabel, danger, details, options) {
         var run = options && options.run;
+
+        if (askUp) {
+            return new Promise(function (resolve, reject) {
+                askQueue.push(function () {
+                    ask(message, okLabel, danger, details, options).then(resolve, reject);
+                });
+            });
+        }
 
         return new Promise(function (resolve) {
             if (!dialog) {
@@ -2053,8 +2075,14 @@
                 pgUI.dialog.on(dialog, 'show', function () {
                     askUp = true;
                 });
+                // The next question only after this event has run its course:
+                // the focus is back where it was and this answer is handled.
                 pgUI.dialog.on(dialog, 'hidden', function () {
-                    askUp = false;
+                    if (askQueue.length) {
+                        window.setTimeout(askNext, 0);
+                    } else {
+                        askUp = false;
+                    }
                 });
             }
 
