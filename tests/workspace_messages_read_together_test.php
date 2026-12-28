@@ -94,7 +94,7 @@ function table($name, $columns, $texts = '') {
 function put($table, $values) { $GLOBALS['pdo']->exec('INSERT INTO ' . $table . ' (' . implode(', ', array_keys($values)) . ") VALUES ('" . implode("', '", array_map('e', $values)) . "')"); }
 
 table('user', 'user_id user_role manage_workspace manage_workspace_assign manage_workspace_board manage_workspace_settings user_contact user_online_timestamp', 'user_username user_email timezone');
-table('contacts', 'id file_id', 'first_name last_name image'); table('ws_profiles', 'user_id excluded day_minutes workdays', 'title quiet_hours status');
+table('contacts', 'id file_id', 'first_name last_name business_country image'); table('ws_profiles', 'user_id excluded day_minutes workdays', 'title quiet_hours status');
 table('ws_channels', 'id owner_user_id contact_id department_id last_message_id last_message_at archived_at created_by created_at folder_id group_id era_floor agent_channel assistant voice_access claude_access', 'name kind topic summary icon color');
 table('ws_channel_members', 'channel_id user_id last_read_id joined_at pinned', 'role notify');
 table('ws_messages', 'id channel_id parent_id sender_id task_id file_id marked_by marked_at edited_at deleted_at created_at touched_at locked via_client_id asked_place', 'sender_kind kind body file_name marked_by_kind file_group');

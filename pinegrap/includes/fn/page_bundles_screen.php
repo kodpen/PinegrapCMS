@@ -269,13 +269,13 @@ function pg_page_bundle_people($user_ids)
     $names = array();
 
     $rows = db_items(
-        "SELECT user.user_id, user.user_username, contacts.first_name, contacts.last_name
+        "SELECT user.user_id, user.user_username, contacts.first_name, contacts.last_name, contacts.business_country
         FROM user
         LEFT JOIN contacts ON contacts.id = user.user_contact
         WHERE user.user_id IN (" . implode(',', $ids) . ")");
 
     foreach ((array) $rows as $row) {
-        $names[(int) $row['user_id']] = pg_user_display_name($row['first_name'], $row['last_name'], (string) $row['user_username']);
+        $names[(int) $row['user_id']] = pg_user_display_name($row['first_name'], $row['last_name'], (string) $row['user_username'], $row['business_country']);
     }
 
     return $names;

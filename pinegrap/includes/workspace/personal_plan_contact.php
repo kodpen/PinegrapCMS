@@ -409,11 +409,9 @@ function ws_personal_plans_export($contact_ids, $limit)
     $owners = array_values(array_unique(array_map('intval', array_column($plans, 'user_id'))));
 
     if (!empty($owners)) {
-        foreach ((array) db_items("SELECT u.user_id, u.user_username, c.first_name, c.last_name FROM user u
+        foreach ((array) db_items("SELECT u.user_id, u.user_username, c.first_name, c.last_name, c.business_country FROM user u
             LEFT JOIN contacts c ON c.id = u.user_contact WHERE u.user_id IN (" . implode(',', $owners) . ")") as $user) {
-            // First and last name of the user's contact, else the username.
-            $name = trim(trim((string) $user['first_name']) . ' ' . trim((string) $user['last_name']));
-            $names[(int) $user['user_id']] = ($name !== '') ? $name : (string) $user['user_username'];
+            $names[(int) $user['user_id']] = pg_user_display_name($user['first_name'], $user['last_name'], $user['user_username'], $user['business_country']);
         }
     }
 
