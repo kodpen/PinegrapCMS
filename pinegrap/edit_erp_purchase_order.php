@@ -88,6 +88,9 @@ if ($_POST) {
         $liveform->remove_form();
         $liveform = new liveform('edit_erp_purchase_order');
         $liveform->add_notice(h(lang(array('string' => 'Purchase order {var:1} saved.', 'vars' => $order['full_number']))));
+        if (!empty($result['resend'])) {
+            $liveform->add_warning(h(lang('This order went to the supplier before the change, and they still have it as it was. E-mail it again so that they deliver the changed order.')));
+        }
         go($self_url);
     }
 

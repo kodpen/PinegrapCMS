@@ -250,6 +250,33 @@ function erp_purchase_order_shown_hash($order)
 }
 
 /**
+ * Whether two states of an order read the same on the paper the supplier
+ * gets. The exchange rate is ours and is not on it; of a line only what is
+ * printed counts, as its fields are stored in no fixed order.
+ *
+ * @param array $before erp_purchase_orders columns
+ * @param array $after
+ * @return bool
+ */
+function erp_purchase_order_same_paper($before, $after)
+{
+    $paper = function ($order) {
+        $lines = array();
+        foreach (erp_purchase_order_lines($order) as $line) {
+            $printed = array();
+            foreach (array('product_id', 'description', 'quantity', 'unit_code', 'unit_price', 'discount_amount', 'tax_rate', 'line_total') as $field) {
+                $printed[] = (string) ($line[$field] ?? '');
+            }
+            $lines[] = $printed;
+        }
+
+        return erp_purchase_order_shown_hash(array('exchange_rate' => '', 'line_data' => serialize($lines)) + $order);
+    };
+
+    return $paper($before) === $paper($after);
+}
+
+/**
  * Save a new purchase order, which takes its number, or rewrite one that can
  * still be changed (erp_purchase_order_editable()).
  *
@@ -260,7 +287,9 @@ function erp_purchase_order_shown_hash($order)
  * @param string $shown_hash  erp_purchase_order_shown_hash() of the order the
  *                            form was opened on; '' for a caller that has none
  * @return array ['success' => bool, 'order_id' => int, 'full_number' => string, 'error' => string, 'field' => string],
- *               and 'changed_meanwhile' => true when somebody saved it since
+ *               'changed_meanwhile' => true when somebody saved it since,
+ *               and on a rewritten order 'resend' => bool: it went to the
+ *               supplier before and no longer reads as they have it
  */
 function erp_purchase_order_save($data, $order_id, $user_id, $shown_hash = '')
 {
@@ -386,7 +415,16 @@ function erp_purchase_order_save($data, $order_id, $user_id, $shown_hash = '')
             return $fail($error);
         }
 
-        return array('success' => true, 'order_id' => (int) $order_id, 'full_number' => (string) $existing['full_number'], 'error' => '', 'field' => '');
+        $resend = ((int) $existing['sent_at'] > 0) && !erp_purchase_order_same_paper($existing, array(
+            'account_id' => (int) $header['account_id'],
+            'issue_date' => $header['issue_date'],
+            'expected_date' => $expected_date,
+            'currency' => $header['currency'],
+            'line_data' => json_encode($lines, JSON_UNESCAPED_UNICODE),
+            'notes' => $header['notes'],
+        ));
+
+        return array('success' => true, 'order_id' => (int) $order_id, 'full_number' => (string) $existing['full_number'], 'error' => '', 'field' => '', 'resend' => $resend);
     }
 
     $series = erp_purchase_order_series();
