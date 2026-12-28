@@ -577,3 +577,16 @@ function test_cart_quote_says_when_its_order_no_longer_stands()
 	pg_assert_contains('pg_cart_quote_ordered_text(', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/cart_quote.php'), 'the page asks');
 	pg_assert_contains('pg_cart_quote_order_gone_text(', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_cart_quotes.php'), 'the list asks');
 }
+
+function test_cart_quote_link_is_shown_with_a_copy_button()
+{
+	$url = 'https://shop.example/cart_quote.php?t=' . str_repeat('a', 43);
+	$html = pg_cart_quote_link_html($url);
+
+	pg_assert_contains('data-pg-copy-source="cart_quote_link" data-pg-copy-field', $html, 'the button copies the box');
+	pg_assert_same(1, substr_count($html, $url), 'the address stands in the box marked as a secret alone');
+
+	foreach (array('add_cart_quote.php', 'view_cart_quotes.php') as $file) {
+		pg_assert_contains('pg_cart_quote_link_html(', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file), $file);
+	}
+}

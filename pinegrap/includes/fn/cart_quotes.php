@@ -1136,6 +1136,19 @@ function pg_cart_quote_url($token)
 }
 
 /**
+ * A quote's link as the notice shows it, the one time it can: the address
+ * with its copy button. The box alone holds the address, marked as a secret.
+ *
+ * @param string $url pg_cart_quote_url()
+ * @return string HTML
+ */
+function pg_cart_quote_link_html($url)
+{
+    return '<div class="mt-5 d-flex align-items-center gap-2"><input data-pg-secret type="text" class="form-control" id="cart_quote_link" readonly value="' . h($url) . '" aria-label="' . h(lang('Cart quote link')) . '">'
+        . '<span class="pg-copy">' . pg_copy_button('', lang('Copy the link'), 'cart_quote_link', true) . '</span></div>';
+}
+
+/**
  * The end of the day a "valid until" date names, in the site's zone: the link
  * works through that whole day. Pure but for the zone.
  *

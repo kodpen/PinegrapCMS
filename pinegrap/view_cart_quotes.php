@@ -52,7 +52,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($token !== '') {
             log_activity(lang(array('string' => 'cart quote {var:1} was given a new link', 'vars' => '#' . $quote_id)));
             $liveform->add_notice(h(lang('The cart quote has a new link; the old one no longer works. Copy it now: it is not shown again.'))
-                . '<div class="mt-5"><input data-pg-secret type="text" class="form-control" readonly value="' . h(pg_cart_quote_url($token)) . '" aria-label="' . h(lang('Cart quote link')) . '"></div>');
+                . pg_cart_quote_link_html(pg_cart_quote_url($token)));
         } else {
             $liveform->mark_error('_error', h(lang('Only an open cart quote can be given a new link.')));
         }
