@@ -716,6 +716,8 @@
 - keeper-news-who-publishes.md: Site keeper, the news duty: who publishes an article, where a withheld right and a refused publication are said, the waiting run in "In 7 days", the title on the card
 - keeper-notes-screen.md: "Notebook" on the Site keeper's screen (site_keeper_notes.php): a fold a page with its size, its lines and what each is, a paused kind of change, removed lines, how one card is drawn anew
 - keeper-permission-step.md: The step "Permission" of the Site keeper (site_keeper_allow.php): what a duty's card says, which act has a switch, what "Allow and start" sends and refuses, a duty that does not start
+- keeper-rehearsal-screen.md: "Rehearse" on the Site keeper's screens (site_keeper_rehearsal_screen.php, site_keeper_rehearsal.js): where it stands, what it says before the press, what it found and who reads it
+- keeper-rights-screen.md: "Not used in the last 90 days" on the Site keeper's card "Permission" (site_keeper_rights_screen.php) and the inbox line that asks for the look; what each line says and what "Remove" takes
 - keeper-run-words.md: Who reads what a run of the Site keeper found and why it failed: administrators alone, on its card and its screen, never in a channel message; what everybody else reads instead (#22552) [decision: decisions-made-product-421.md]
 - keeper-running-screen.md: The Site keeper's screen once something is allowed (site_keeper_running.php): the status band, "Duties", a person's pause of one duty, what is seen where the keeper is not offered any more
 - keeper-runs-screen.md: "Latest runs" on the Site keeper's screen (site_keeper_runs.php): which runs are listed, what a run shows as it opens, "Undo this run" and the reason that goes into the notebook
@@ -723,6 +725,7 @@
 - keeper-server-draws-no-cover.md: The Site keeper on a server that draws nothing (no Imagick, a failed check, a pause): what the set-up says once, what a run's sentence begins with, when it says nothing
 - keeper-setup-screen.md: The Site keeper's screen (site_keeper.php): what opens it, what it shows before a keeper can be had, the set-up steps "Assistant" and "Duties", which assistant may be the keeper, the ready duties [decision: here]
 - keeper-test-pinegrap-ai.md: The security test with Pinegrap AI as the model, once at the Site keeper's set-up: how it goes through the model assistants' test, what is kept without a version, the allowance, what a failure means
+- keeper-watch-permission.md: The yellow line beside the Site keeper's watch duties (site_keeper_lacking.php): what the chosen assistant's application lacks, "Give the permission" and who may press it
 - keeper-week-screen.md: "This week" on the Site keeper's screen (site_keeper_week_screen.php): the starts of seven days with "Skip", what a duty takes in a month; "What it takes" in the permission
 - kind-tags.md: A tag of a change's kind (<#product_attribute:5>) said in words, and an assistant's tag written with &lt; or without its brackets read as a tag: where, whose names, what a new kind needs
 - law-office-hours-hunt.md: Bug hunt of a law office's quarter (2026-12-25, #20680): private matter, name check, deadlines, billed hours, a returned invoice, erasure
