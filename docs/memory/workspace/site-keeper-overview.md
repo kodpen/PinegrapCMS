@@ -20,7 +20,7 @@ description: Start file of the site-keeper-* cluster: an assistant that keeps th
 ## Which file holds what?
 - The record, its states and who may change it, the row in Site Settings › Assistants and agents: `site-keeper-row.md`.
 - What it writes down for its next run: `site-keeper-notebook.md`; how that is kept clean, and the lesson from an Undo: `site-keeper-upkeep.md`.
-- Who acts in its runs, and whom a failure is told to: `site-keeper-actor.md`.
+- Who acts in its runs, who hears of a failure: `site-keeper-actor.md`.
 - What a plan holds, its check, the cut to a person's rights, the estimate: `site-keeper-plan.md`.
 - How the assistant is asked for the plan, and what a changed plan asks again: `site-keeper-plan-question.md`.
 - Propose, Allow, taking away, the history, the trial week: `site-keeper-permission-kept.md`.
@@ -30,10 +30,10 @@ description: Start file of the site-keeper-* cluster: an assistant that keeps th
 - What it may spend, what cuts a run, what pauses a duty: `site-keeper-allowance.md`.
 - The mail at once: `site-keeper-report.md`; the summary by mail: `site-keeper-summary.md`.
 - The ready duty "Daily digest" and whose the day's digest is: `keeper-digest-duty.md`; the ready duty "Watch security": `keeper-security-duty.md`.
-- What a run is given and reads: `site-keeper-reads.md`; its ceilings of records and calls, what a cut run counts as: `site-keeper-ceilings.md`.
+- What a run is given and reads: `site-keeper-reads.md`; its ceilings, what a cut run counts as: `site-keeper-ceilings.md`.
 - What a run may claim, and what is refused: `site-keeper-checks.md`.
-- The wakes a run sets itself, and "Waiting wakes": `site-keeper-single-wakes.md`.
-- What was tried of the box "Complete with an assistant" with nobody signed in: `site-keeper-proofs.md`.
+- The wakes a run sets itself: `site-keeper-single-wakes.md`.
+- The assistant's box tried with nobody signed in: `site-keeper-proofs.md`.
 
 ## How is a new part added?
 - A new right goes into the plan (`ws_keeper_plan()`), the cut (`site_keeper_plan.php`), the difference (`site_keeper_plan_difference.php`), narrowing (`ws_keeper_plan_narrow()`) and the gate in one PR; one the gate does not ask is no right.
