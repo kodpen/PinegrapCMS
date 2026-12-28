@@ -26,13 +26,13 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
 
 /**
  * What a job of the keeper keeps of its run as it begins; nothing for a job
- * of anybody else. Pure but for the row given.
+ * of anybody else. Pure but for the row given and the record that woke it.
  *
  * @param array      $run     ws_flow_runs row
  * @param array      $actor   the run's actor
  * @param string     $node_id the box, which names the duty
  * @param array|null $keeper  ws_site_keeper()
- * @return array keeper_run (duty, rev, wake), or none
+ * @return array keeper_run (duty, rev, wake), ws_keeper_words_start(); or none
  */
 function ws_keeper_run_config($run, $actor, $node_id, $keeper)
 {
@@ -40,11 +40,17 @@ function ws_keeper_run_config($run, $actor, $node_id, $keeper)
         return array();
     }
 
+    // Words of a known other hand its text is filled with, before it opens anything.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_whose_words.php');
+    $woken = ((string) (ws_flow_run_context($run)['trigger'] ?? '') === 'event');
+    $box = $woken ? (array_column((array) (ws_flow_run_graph($run)['nodes'] ?? array()), 'config', 'id')[(string) $node_id] ?? array()) : array();
+    $words = ws_keeper_words_start($run, (string) ($box['instruction'] ?? ''));
+
     return array('keeper_run' => array(
         'duty' => (string) $node_id,
         'rev'  => ws_keeper_permission($keeper)['rev'],
         'wake' => mb_substr((string) ($run['start_key'] ?? ''), 0, 100),
-    ));
+    )) + $words;
 }
 
 /**

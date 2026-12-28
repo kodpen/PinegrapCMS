@@ -23,6 +23,11 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 define('WS_KEEPER_WORDS_LEFT_OUT', 'Titles, names and descriptions that came from outside the site are left out; the record\'s number stands.');
 
+// A changed side of the audit trail (audit_log.after_json) with no words in it:
+// every field a number, a date, a yes or no, or emptied. A side too large to
+// keep its values, a secret or a list of its own is none of them.
+define('WS_KEEPER_WORDS_NONE', '^[{]("[^"]+": ?("[-0-9.,: ]*"|-?[0-9.]+|null|true|false),? ?)+[}]$');
+
 /**
  * The lists looked through: tool => kind => what a row is about. Pure.
  *
@@ -181,8 +186,8 @@ function ws_keeper_words_clean($answer, $kind, $own)
 
 /**
  * Of these pages, products, groups or files, those known to come from another
- * hand: a line of the audit trail of an application, of a member or of a
- * visitor who made it; what an assistant that knew words from outside wrote
+ * hand: a line of the audit trail of an application that brought words
+ * (WS_KEEPER_WORDS_NONE), of a member or of a visitor who made it; what an assistant that knew words from outside wrote
  * with no person's yes; the site importer's list; a supplier feed's rows; a
  * file somebody sent in. What left no such mark is not seen here.
  *
@@ -219,7 +224,7 @@ function ws_keeper_words_foreign($kind, $ids)
     }
 
     $asked = pg_audit_ready() ? array("SELECT entity_id FROM audit_log WHERE entity_type = '" . $kind . "' AND entity_id IN (" . $in . ")
-        AND (source = 'api' OR (source = 'site' AND action = 'create') OR (source IN ('panel', 'site') AND user_id IN (" . $others . ")))") : array();
+        AND ((source = 'api' AND (action <> 'update' OR COALESCE(after_json, '') NOT REGEXP '" . WS_KEEPER_WORDS_NONE . "')) OR (source = 'site' AND action = 'create') OR (source IN ('panel', 'site') AND user_id IN (" . $others . ")))") : array();
 
     if (($kind !== 'product_group') && pg_schema_has('import_items', 'kind')) {
         $asked[] = "SELECT item_id FROM import_items WHERE kind = '" . $kind . "' AND item_id IN (" . $in . ")";
@@ -238,6 +243,30 @@ function ws_keeper_words_foreign($kind, $ids)
     }
 
     return array_values(array_unique($out));
+}
+
+/**
+ * The marks of a run whose duty an event began, where its text is filled with
+ * values of a record known to be of another hand. A run without them opens
+ * that record itself, or not. Pure but for the function given.
+ *
+ * @param array         $run     ws_flow_runs row
+ * @param string        $text    the duty's, its values not filled
+ * @param callable|null $foreign kind, ids => the ids of another hand
+ * @return array outside_words, outside_else, or none
+ */
+function ws_keeper_words_start($run, $text, $foreign = null)
+{
+    $context = ws_flow_run_context($run);
+
+    if (((string) ($context['trigger'] ?? '') !== 'event') || !preg_match(WS_STEP_VALUE_PATTERN, (string) $text)) {
+        return array();
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_jobs.php');
+    list($kind, $id) = explode(':', ws_assist_started_record($context)) + array('', 0);
+
+    return call_user_func($foreign ?: 'ws_keeper_words_foreign', $kind, array((int) $id)) ? array('outside_words' => 1, 'outside_else' => 1) : array();
 }
 
 /**

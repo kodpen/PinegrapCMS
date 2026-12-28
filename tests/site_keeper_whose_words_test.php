@@ -152,3 +152,35 @@ function test_site_keeper_whose_words_an_opened_record_is_judged()
 		pg_assert_same(array(), ws_keeper_words_opened($call[0], $call[1], $page));
 	}
 }
+
+function test_site_keeper_whose_words_of_an_applications_line()
+{
+	$none = function ($side) {
+		return preg_match('/' . WS_KEEPER_WORDS_NONE . '/', $side) === 1;
+	};
+
+	foreach (array('{"inventory_quantity":4}', '{"price":"8000","enabled":true,"sale":null}', '{"start":"2026-12-28 10:00:00","weight":"1.5"}', '{"title":""}') as $side) {
+		pg_assert_true($none($side), 'figures alone bring no words: ' . $side);
+	}
+
+	foreach (array('', '{}', '[]', '{"title":"Lamp"}', '{"price":"8000","short_description":"A \\"red\\" lamp"}', '{"full_description":{"truncated":true,"length":9000,"start":"A lamp"}}',
+		'{"truncated":true,"fields":["price"]}', '{"code":"***"}', '{"a":1,"b":[1,2]}') as $side) {
+		pg_assert_false($none($side), 'words, or a line that does not tell: ' . $side);
+	}
+}
+
+function test_site_keeper_whose_words_of_what_woke_the_run()
+{
+	$foreign = function ($kind, $ids) {
+		return ($kind === 'product') ? array_values(array_intersect($ids, array(3))) : array();
+	};
+	$run = function ($id, $trigger = 'event') {
+		return array('context' => json_encode(array('trigger' => $trigger, 'event' => 'product.updated', 'event_payload' => array('product_id' => $id))));
+	};
+	$text = 'Look at {{trigger.name}} again.';
+
+	pg_assert_same(array('outside_words' => 1, 'outside_else' => 1), ws_keeper_words_start($run(3), $text, $foreign), 'known another\'s: waits from its start');
+	pg_assert_same(array(), ws_keeper_words_start($run(4), $text, $foreign), 'not known');
+	pg_assert_same(array(), ws_keeper_words_start($run(3), 'Look at the product again.', $foreign), 'no value of it in the text');
+	pg_assert_same(array(), ws_keeper_words_start($run(3, 'schedule'), $text, $foreign), 'a duty at its time');
+}
