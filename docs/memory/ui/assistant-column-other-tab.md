@@ -20,7 +20,7 @@ module: assistant_panel
 
 ## How do the reactions under a line already drawn follow?
 - `assistant_talk_open` and `assistant_talk_sync` say the `moment` they read at (the server's clock, taken before anything is read); the next `assistant_talk_sync` sends it as `since`, and `reacted` answers the lines up to `after_id` whose reactions may have changed since: `{id, reactions}`, an empty list where the last one went (`ws_talk_reacted()`, `assistant_talk_view.php`, over `ws_messages_touched()`).
-- So the 👀 of a question and the ✅ of its answer come with the reading that brings them: no request more, one indexed query more. A failed request loses its 👀; a stopped one keeps it, as the server does.
+- So the 👀 of a question and the ✅ of its answer come with the reading that brings them: no request more (three readings of a 6 s job before and now), one indexed query more. A failed request loses its 👀; a stopped one keeps it, as the server does.
 - `takeReactions()` changes the lines it knows and adds none. While a press of the person's is on its way, or came after the reading was sent, it takes nothing and the moment stays: the next reading brings it, or one `refresh(true)` where none is due.
 - The whole channel view has its own reading for this (`ws_sync`, `since_ts` and `changed`).
 
@@ -39,6 +39,6 @@ module: assistant_panel
 - The words being typed, the caret, a selection and a talk scrolled up stay as they are.
 
 ## Test?
-- `tests/assistant_column_place_test.php`. PR #22272.
+- `tests/assistant_column_place_test.php` (PR #22272), `tests/assistant_reactions_follow_test.php` (PR #22380).
 
 Related: assistant-column-place-kept.md, workspace/assistant-job-goes-on.md
