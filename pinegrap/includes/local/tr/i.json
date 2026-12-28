@@ -2283,6 +2283,7 @@
     "Its answer lacked a figure it had to read.": "Yanıtında okuması gereken bir rakam eksikti.",
     "Its application cannot change pages yet": "Uygulaması henüz sayfaları değiştiremiyor",
     "Its assistant has not passed its test, or its model changed since, so no duty starts": "Asistanı testini geçmedi ya da sonradan modeli değişti; bu yüzden hiçbir görev başlamıyor",
+    "Its assistant's service has answered no run for a day or longer; the duties go on by themselves once it answers": "Asistanının servisi bir gündür veya daha uzun süredir hiçbir çalıştırmaya yanıt vermedi; servis yanıt verince görevler kendiliğinden sürer",
     "Its body classes \"{var:1}\" go on its pages.": "Gövde sınıfları \"{var:1}\" sayfalarına geçer.",
     "Its box changed and it was not edited.": "Kutusu değişti ve kendisi düzenlenmedi.",
     "Its box was deleted in the sketch; what was written in it goes with it.": "Kutusu çizimden silindi; içine yazılanlar da onunla gider.",
