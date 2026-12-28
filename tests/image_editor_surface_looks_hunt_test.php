@@ -272,3 +272,22 @@ function test_image_editor_surface_parts_under_one_opacity()
 	pg_assert_same(array(array('image', 0.5, array('fill1', 'stroke1'))), $r['half']);
 	pg_assert_same(array(array('fill', 1, array()), array('stroke', 1, array())), $r['full']);
 }
+
+// A picture's colours (duotone, a filter) are its own: its inner light and
+// an empty frame keep theirs, on the stage as in the file.
+function test_image_editor_surface_colour_leaves_light()
+{
+	$r = image_editor_surface_node(
+		'var duo = { filter: "mono" }, box = { vw: 100, vh: 100, d: "M0 0H100V100H0Z", pw: 10, ph: 10, zoom: 1, fx: 0, fy: 0 };'
+		. 'function at(l) { var e = fake([l]), w = make("g"), pic, up = [], n; w.appendChild(e.layerNode(l)); pic = w.querySelector("image"); for (n = pic; n && (n !== w); n = n.parentNode) { if (/pgie-ladj/.test(n.getAttribute("filter") || "")) { up.push("colour"); } if (/pgie-lt/.test(n.getAttribute("filter") || "")) { up.push("light"); } } return [up, w.all().filter(function (c) { return /pgie-ladj/.test(c.getAttribute("filter") || ""); }).length]; }'
+		. 'out({ lit: at(layer("image", Object.assign({ innerLight: { light: 50, shade: 50, size: 10, angle: 0 } }, duo))), frame: at(layer("frame", Object.assign({}, box, duo))), empty: at(layer("frame", Object.assign({}, box, duo, { src: "", pw: 0, ph: 0 }))) });'
+	);
+
+	if (!$r) {
+		return;
+	}
+
+	pg_assert_same(array(array('colour', 'light'), 1), $r['lit'], 'coloured first, lit over it');
+	pg_assert_same(array(array('colour'), 1), $r['frame']);
+	pg_assert_same(0, $r['empty'][1], 'nothing to colour');
+}
