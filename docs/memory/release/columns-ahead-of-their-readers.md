@@ -6,7 +6,6 @@ description: Columns and one index that 2026.11.0 adds before the code that read
 ## Which columns of 2026.11.0 are there before the code that reads them?
 | Column | Poll | The job that reads it |
 |---|---|---|
-| `products.content_amount`, `products.content_unit` | 614 | the price per kilo or litre beside a price in the shop window, then the product screen; until then only a copy carries them (`commerce/product-content-unit-price.md`) |
 | `subscriptions.quantity`, `subscriptions.line_answers` | 614 | a subscription's own line, read by its renewal, its price notice and its names (`commerce/subscriptions-own-line.md`) |
 | index `orders.idx_contact` | 453 | the readers of a contact's orders; no job has to follow |
 

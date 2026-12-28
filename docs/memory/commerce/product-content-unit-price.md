@@ -13,8 +13,8 @@ module: unit_price
 - `includes/fn/unit_price.php`, loaded by `functions.php`:
 - `pg_product_content_ready()`: the upgrade has added both columns. Ask it before a query names them.
 - `pg_product_content_units()`: each unit with its base and the power of ten between them.
-- `pg_product_content_parse($amount, $unit)`: `null` for none, `false` for a refusal, else amount (`'0.75'`, no closing zeros) and unit, ready to store. The amount is a plain decimal with a point; a screen reads a typed comma itself.
-- `pg_unit_price($price, $product, $step)`: whole hundredths, or `null` for none.
+- `pg_product_content_parse($amount, $unit)`: `null` for none, `false` for a refusal, else amount (`'0.75'`, no closing zeros) and unit, ready to store. The amount is a plain decimal with a point; the product screen reads a typed comma itself (`product-content-screen.md`).
+- `pg_unit_price($price, $product, $step, $none)`: whole hundredths, or `null` for none; `$none` is then filled with why (`content`, `kind`, `price`, `base`, `under`, `over`).
 - `pg_unit_price_text($price_text, $unit)` gives "359.60 / kg", `pg_product_content_text($product)` gives "Content: 250 g".
 - What a page calls to write it beside a price: `unit-price-shop-window.md`.
 
