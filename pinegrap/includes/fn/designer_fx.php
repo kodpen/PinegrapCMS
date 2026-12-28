@@ -419,7 +419,7 @@ function pg_offcanvas_responsive_css()
 {
     $css = '';
     foreach (array('sm' => 576, 'md' => 768, 'lg' => 992, 'xl' => 1200, 'xxl' => 1400) as $bp => $from) {
-        $css .= '@media (min-width:' . $from . 'px){.offcanvas.offcanvas-' . $bp . '.offcanvas-' . $bp . '{'
+        $css .= '@media (min-width:' . $from . 'px){.offcanvas.offcanvas-' . $bp . '.offcanvas-' . $bp . '{' /* @pg-site-output */
             . 'position:static;width:auto;height:auto;max-width:none;max-height:none;color:inherit;visibility:visible;transform:none;transition:none}}';
     }
     return $css;
@@ -434,7 +434,7 @@ function pg_offcanvas_responsive_css()
  */
 function pg_offcanvas_responsive_inject($content)
 {
-    if (!preg_match('/\sclass="(?=[^"]*\boffcanvas-(?:sm|md|lg|xl|xxl)(?![\w-]))(?:[^"]*\s)?offcanvas(?=[\s"])/', $content)) return $content;
+    if (!preg_match('/\sclass="(?=[^"]*\boffcanvas-(?:sm|md|lg|xl|xxl)(?![\w-]))(?:[^"]*\s)?offcanvas(?=[\s"])/', $content)) return $content; /* @pg-site-output */
     if (strpos($content, 'id="pg-offcanvas-css"') !== false) return $content;
 
     $style = '<style id="pg-offcanvas-css">' . pg_offcanvas_responsive_css() . '</style>' . "\n";
