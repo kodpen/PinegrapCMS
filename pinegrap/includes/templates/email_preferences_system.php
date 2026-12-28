@@ -47,6 +47,9 @@ if (!defined('PG_INIT_LOADED')) {
 				<label>
 				<input type="checkbox" name="contact_group_<?=$contact_group['id']?>" value="1" class="software_input_checkbox">
 				<?=h($contact_group['name'])?>
+				<?php if ($contact_group['description']): ?>
+				- <?=h($contact_group['description'])?>
+				<?php endif ?>
 				</label>
 			</div>
 			<?php endforeach ?>
