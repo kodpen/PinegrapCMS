@@ -789,9 +789,10 @@ function ws_step_post_box_parts($prompt, $values, $name = null)
  * @param string  $today    YYYY-MM-DD
  * @param string  $refused
  * @param string  $rules    ws_content_rules_writer()
+ * @param string  $by       the date field the site's list stands by, '' for none
  * @return array chat messages
  */
-function ws_step_post_box_messages($home, $posts, $prompt, $text, $language, $today, $refused = '', $rules = '')
+function ws_step_post_box_messages($home, $posts, $prompt, $text, $language, $today, $refused = '', $rules = '', $by = '')
 {
     $names = array('name' => 1, 'label' => 1, 'type' => 1, 'role' => 1, 'rich_text' => 1, 'required' => 1, 'options' => 1);
     $fills = array();
@@ -831,6 +832,9 @@ function ws_step_post_box_messages($home, $posts, $prompt, $text, $language, $to
             ? 'The place has no post yet: write by its fields, in ' . $language . ' unless the instruction asks for another language. '
             : 'The block posts holds the newest posts of the place, a body as its shape: write the new one in the same shape, length, tone and language, on its own subject. ')
         . 'A rich text field takes clean HTML (p, h2, h3, ul, ol, li, strong, em, a, blockquote; no h1, no class, no picture); any other field takes plain text. A choice field takes one of its options exactly, several as a list. A field with choices takes the value of the choice whose label fits. A field with a format takes exactly that (decimal is a plain number with a point, no unit). Today is ' . $today . '. Fill every required field, and leave out a field you have nothing for. '
+        . (isset($fills[$by])
+            ? 'The site lists the posts newest first by its field ' . json_encode($by, $flags) . ': when that is the day of the post itself, give today there; when it is the day of an event, only the day the instruction or the values give. '
+            : '')
         . 'Invent no facts, prices, names or dates the instruction and the values do not give. '
         . 'Answer with one JSON object and nothing else: {"values": {"field name": "its value"}}, the field names as the block fields gives them.'
         . "\nRules:\n" . implode("\n", pg_ai_prompt_rules('writer')) . $rules;
@@ -1054,7 +1058,7 @@ function ws_step_post_box_call($step, $run, $node)
     $home = ws_step_post_box_choices($ready['home'], ws_step_post_box_choices_of($ready['owner']));
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
     $reply = pg_ai_chat(ws_step_post_box_messages($home, $read['posts'], (string) ($kept['prompt'] ?? ''), (string) ($kept['text'] ?? ''),
-        function_exists('ws_ai_site_language_name') ? ws_ai_site_language_name() : 'English', date('Y-m-d'), (string) ($kept['refused'] ?? ''), ws_content_rules_writer()), array(
+        function_exists('ws_ai_site_language_name') ? ws_ai_site_language_name() : 'English', date('Y-m-d'), (string) ($kept['refused'] ?? ''), ws_content_rules_writer(), (string) ($read['by'] ?? '')), array(
         'temperature' => 0.5,
         'max_tokens'  => WS_STEP_POST_BOX_TOKENS,
     ));

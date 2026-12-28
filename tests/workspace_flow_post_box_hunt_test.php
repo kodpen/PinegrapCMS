@@ -207,3 +207,19 @@ function test_workspace_flow_post_box_hunt_refusal_kept()
 		pg_assert_same(array(), $GLOBALS['wfpbh_extra'], $case . ', nothing refused before');
 	}
 }
+
+// The date field the site's own list stands by: without it a live post is
+// the last of the list, so the model is told of it.
+function test_workspace_flow_post_box_hunt_list_date()
+{
+	$home = wfpbh_home(array(wfpbh_field('published on', 'date', array('format' => 'YYYY-MM-DD'))));
+	$system = function ($by) use ($home) {
+		return ws_step_post_box_messages($home, array(), 'Write.', '', 'English', '2026-12-28', '', '', $by)[0]['content'];
+	};
+
+	pg_assert_contains('newest first by its field "published on"', $system('published on'));
+	pg_assert_contains('give today there', $system('published on'));
+	pg_assert_false(strpos($system(''), 'newest first by') !== false, 'a list that stands by no field');
+	pg_assert_false(strpos($system('gone'), 'newest first by') !== false, 'a field the box does not fill');
+	pg_assert_contains("(string) (\$read['by'] ?? '')", pg_test_function_source('ws_step_post_box_call'));
+}
