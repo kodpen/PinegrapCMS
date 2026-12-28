@@ -98,6 +98,10 @@ function test_site_keeper_site_text_of_the_keeper()
 	pg_assert_same(true, $holds(array(_site_keeper_site_text_entry(array('snapshot' => null)))), 'its proposal, applied by a person');
 	pg_assert_same(true, $holds(array(_site_keeper_site_text_entry(array('status' => 'undone')), _site_keeper_site_text_entry())));
 
+	pg_assert_same(false, $holds(array()), 'its name alone, without a change of its own');
+	pg_assert_same(false, $holds(array(), array('user_id' => '12')), 'its name on the last save alone');
+	pg_assert_same(false, $holds(array(), array('last_modified_user_id' => '12')), 'its name on the first save alone');
+
 	foreach (array(
 		'its run read from outside' => array('clean' => false),
 		'the keeper before this'    => array('decided_at' => '899'),
@@ -185,7 +189,7 @@ require $pg_dir . "/../tests/helpers/sqlite.php";
 if (!in_array("sqlite", PDO::getAvailableDrivers(), true)) { echo json_encode("skipped"); exit; }
 define("PG_FUNCTIONS_DIR", $pg_dir); $pdo = pg_test_sqlite(); require $pg_dir . "/includes/fn/site_keeper_number.php"; $k = PG_SITE_KEEPER_ID;
 $pdo->exec("CREATE TABLE forms (id INT, page_id INT DEFAULT 1, complete INT, user_id INT, last_modified_user_id INT, form_editor_user_id INT DEFAULT 0, ip_address INT DEFAULT 0, contact_id INT DEFAULT 0, order_id INT DEFAULT 0, made_by_order_item_id INT DEFAULT 0, http_referer TEXT DEFAULT \'\', tracking_code TEXT DEFAULT \'\', submitted_timestamp INT DEFAULT 5, last_modified_timestamp INT DEFAULT 5)");
-$pdo->exec("INSERT INTO forms (id, complete, user_id, last_modified_user_id, ip_address) VALUES (1, 1, 4, 4, 0), (2, 0, 4, 4, 0), (3, 1, $k, $k, 0), (4, 0, $k, $k, 0), (5, 1, 0, 0, 77), (6, 1, 0, 4, 77), (7, 1, 9, 9, 0), (8, 1, 0, 0, 0), (9, 1, $k, 9, 0)");
+$pdo->exec("INSERT INTO forms (id, complete, user_id, last_modified_user_id, ip_address) VALUES (1, 1, 4, 4, 0), (2, 0, 4, 4, 0), (3, 1, $k, $k, 0), (4, 0, $k, $k, 0), (5, 1, 0, 0, 77), (6, 1, 0, 4, 77), (7, 1, 9, 9, 0), (8, 1, 0, 0, 0), (9, 1, $k, 9, 0), (10, 1, $k, $k, 0)");
 $pdo->exec("CREATE TABLE user (user_id INT, user_role INT)"); $pdo->exec("INSERT INTO user VALUES (4, 2), (9, 3)");
 $pdo->exec("CREATE TABLE ws_ai_changes (id INTEGER PRIMARY KEY, record_id INT, record_type TEXT, status TEXT, requested_by INT, decided_at INT, snapshot TEXT, assist_job_id INT)");
 $pdo->exec("INSERT INTO ws_ai_changes (record_id, record_type, status, requested_by, decided_at, snapshot, assist_job_id) VALUES (3, \'record_new\', \'applied\', $k, 9, \'\', 1), (4, \'record_new\', \'applied\', $k, 9, \'\', 1), (9, \'record_new\', \'applied\', $k, 9, \'\', 1)");
@@ -198,11 +202,11 @@ function ws_assist_job($id) { return array("id" => $id, "trial" => 0); }
 function ws_keeper_job_is($job) { return true; }
 function ws_outside_words_read($job) { return true; }
 function ws_keeper_own_rows($id) { return array(); }
-function ws_keeper_app_spans() { return array(); }
+function ws_keeper_app_spans($now) { return array(); }
 function pg_form_import_spans($pages) { return array(); }
 $source = preg_replace("~require_once\\([^;]*\\);~", "", substr(file_get_contents(PG_FUNCTIONS_DIR . "/includes/workspace/site_keeper_site_text.php"), 5));
-eval(str_replace("function ws_keeper_app_spans(", "function ws_keeper_app_spans_kept(", $source));
-echo json_encode(array(array_keys(ws_keeper_site_texts(range(1, 9))), array_keys(ws_keeper_site_texts(range(1, 9), true))));
+eval(preg_replace("~function ws_keeper_app_spans\\b~", "function ws_keeper_app_spans_kept", $source));
+echo json_encode(array(array_keys(ws_keeper_site_texts(range(1, 10))), array_keys(ws_keeper_site_texts(range(1, 10), true))));
 ');
 
 	if ($read !== 'skipped') {
