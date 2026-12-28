@@ -125,3 +125,15 @@ function test_folder_settings_default_names_the_inherited_style()
 	pg_assert_contains("'Default: {var:1} (from the parent folder)'", $handler);
 	pg_assert_contains('data-role="open-access"', pg_test_access_drawer_source('view_folders.php'), 'rights holders link to the drawer');
 }
+
+// The inherited badge names a right that opens the folder: a bought right on
+// a parent folder is none once its last day has passed.
+function test_folder_access_inherited_right_open()
+{
+	$right = function ($rights, $day) {
+		return pg_explorer_folder_right_open(array('aclfolder_rights' => $rights, 'expiration_date' => $day), '2026-12-28');
+	};
+
+	pg_assert_same(array(true, true, false, true), array($right('1', '0000-00-00'), $right('1', '2026-12-28'), $right('1', '2026-12-27'), $right('2', '2026-12-27')));
+	pg_assert_contains("} elseif (pg_explorer_folder_right_open(", pg_test_access_drawer_source('includes/explorer/handle_folder_access.php'));
+}

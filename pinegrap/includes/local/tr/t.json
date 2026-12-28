@@ -2514,6 +2514,7 @@
     "The access token lacks the permission {var:1}. Generate it again with whatsapp_business_messaging and whatsapp_business_management.": "Erişim anahtarında {var:1} izni eksik. Anahtarı whatsapp_business_messaging ve whatsapp_business_management izinleriyle yeniden oluşturun.",
     "The access token was not issued for this address.": "Erişim jetonu bu adres için verilmemiş.",
     "The access token's system user has no access to this WhatsApp Business account or number.": "Erişim anahtarının sistem kullanıcısının bu WhatsApp Business hesabına ya da numarasına erişimi yok.",
+    "The access you bought was refunded.": "Satın aldığınız erişimin ücreti iade edildi.",
     "The accessibility check did not run.": "Erişilebilirlik denetimi çalışmadı.",
     "The accessibility check needs the software upgrade and the PHP DOM extension.": "Erişilebilirlik denetimi için yazılım güncellemesi ve PHP DOM eklentisi gerekir.",
     "The accessibility checks run on the page once it is saved.": "Erişilebilirlik denetimleri sayfa kaydedildikten sonra çalışır.",
