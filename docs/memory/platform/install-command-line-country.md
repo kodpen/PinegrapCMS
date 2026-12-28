@@ -9,7 +9,7 @@ module: install_country
 - `PG_INSTALL_COUNTRY` (two letters) and `PG_INSTALL_TIMEZONE`, both optional, are posted as `install_country` and `install_timezone`; without them the language's home country and that country's time zone.
 - `later` is the one value. All 57 shipped templates have widgets whose layouts the editor's JavaScript builds (`pg_design_template_starter_kinds()`), so none installs without a browser; a test fails when one does, and its key could then be taken.
 - Refused before anything is written, by name: another value of any of the three, and `PG_INSTALL_STARTER` set together with `PG_INSTALL_DESIGN` (the classic sample keeps its own region). An empty variable is not set, as Docker passes it.
-- Without `PG_INSTALL_DESIGN` nothing changed: `english_default` as before; a country or time zone given is checked and a `note:` line says the classic sample site does not use it.
+- Without `PG_INSTALL_DESIGN` nothing changed: `english_default` as before; a country or time zone given is checked, and a `note:` line says the classic sample site keeps its own; of the two, the country alone decides whether its checkout asks for the Turkish legal documents.
 - Docker: `docker-compose.yml` hands the three to the install service, empty when not set.
 
 ## How was it checked?
