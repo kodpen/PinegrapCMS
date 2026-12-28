@@ -12,7 +12,7 @@ module: privacy_workspace_names, privacy_names_left
 
 ## What is listed instead?
 - What people wrote or named: a channel's name, topic and summary, messages, forwards, voice transcripts, questions to the assistant, MCP calls, tasks and their notes, every memory (of a person's own only whose it is: `person-assistant-memory-privacy.md`), blocked senders (the block goes on working), and guests of other rooms with exactly this name. Kinds: `pg_privacy_ws_names_left_kinds()`.
-- Each kind but the guests is read for the person's e-mail address and phone numbers as well as the name (#PRNO): "call back ada@…, 0532 …" in a task names nobody. Before, only the memory was, so such a task or message stayed without being listed. A number is known only where the person's record gives it with a country.
+- Each kind but the guests is read for the person's e-mail address and phone numbers as well as the name (#22922): "call back ada@…, 0532 …" in a task names nobody. Before, only the memory was, so such a task or message stayed without being listed. A number is known only where the person's record gives it with a country.
 - "… left the channel: the account was deleted" outside the person's rooms is listed too: no id ties it to them.
 - The kinds are linked for Manager and above; a private channel is named by its number alone and opens only to its members.
 

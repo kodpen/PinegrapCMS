@@ -22,7 +22,7 @@ description: If-Match on an update of the external API: 412 precondition_failed 
 - In `api_run()` right before the handler: after the scope check, validation, the dry-run offer and the idempotency replay. A retry of a change that went through therefore gets its first answer, not a 412. A dry run is checked too.
 - The read and the update stand under the record's lock (below). A save on a panel screen between them is not caught; the Conventions text (topic ETag and If-Match) says so.
 
-## What do two updates of one record at the same moment do? (#PRNO)
+## What do two updates of one record at the same moment do? (#22922)
 - They wait for each other, over REST and MCP: `api_update_lock()` before the If-Match check, one `GET_LOCK()` named by the path with this call's values (`api_update_lock_key()`, `includes/api/preconditions.php`), given back at the request's end; after ten seconds the update goes on without it.
 - Symptom fixed: two applications (or one assistant's two parallel calls) each corrected another field, both were answered 200 and one correction was gone, in 9 to 17 of 20 tries. The handlers of memory records, plan entries, contact groups, auto dialogs and campaign profiles read the row and write all its columns back.
 - Tasks, channels, campaigns, products, offers, pages, calendar events and saved replies write only what was sent; notes answer 409. An update with no record in its path (`/storefront/customer`) takes no lock.
