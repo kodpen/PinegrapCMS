@@ -5369,6 +5369,11 @@ function ws_ai_channel_context($viewer, $channel, $limit = 40, $per = 800, $budg
     $out = array();
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
     $out[] = 'Channel: #' . $channel['name'] . ' (' . ws_ai_public_told($channel) . ', <#channel:' . (int) $channel['id'] . '>)';
+    $people = ws_ai_channel_people_told($viewer, $channel);
+
+    if ($people !== '') {
+        $out[] = $people;
+    }
 
     if (trim((string) ($channel['topic'] ?? '')) !== '') {
         $out[] = 'Topic: ' . ws_ai_text($viewer, (string) $channel['topic'], $refs, 300);

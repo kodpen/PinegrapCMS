@@ -468,7 +468,7 @@ function ws_ai_card_read($asker, $channel, $handle, $others = false)
     $floor = ws_channel_floor((int) $channel['id']);
 
     if ($parsed['letter'] === 'c') {
-        $change = db_item("SELECT id, channel_id, message_id, requested_by, record_type, action, record_id, fields, reason, snapshot, status, error, chain_position FROM ws_ai_changes WHERE id = '" . (int) $parsed['id'] . "'");
+        $change = db_item("SELECT id, channel_id, message_id, requested_by, record_type, action, record_id, fields, reason, snapshot, status, error, chain_position, decided_at, undone_at FROM ws_ai_changes WHERE id = '" . (int) $parsed['id'] . "'");
 
         if (!is_array($change) || !ws_ai_card_in_talk($change, $channel, $floor)) {
             return null;

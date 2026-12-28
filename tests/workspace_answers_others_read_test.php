@@ -26,6 +26,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_files.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_answer_shapes.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_channel_cards.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 // The product's functions over rows of $GLOBALS['waor']: tasks and notes
@@ -65,6 +66,7 @@ function ws_ai_answers_made_told($viewer, $rows, $per, $whole) { return array();
 function ws_ai_author($row, $mail = array()) { return 'Ada'; }
 function ws_ai_text($viewer, $text, $refs = null, $limit = 0) { return $text; }
 function ws_ai_public_told($channel) { return 'public'; }
+function ws_ai_channel_people_told($viewer, $channel) { return 'In this channel (1 of the team'; }
 function ws_tasks_list($viewer, $args) {
 	$rows = array();
 	for ($i = 1; $i <= min(given('tasks'), $args['limit']); $i++) { $rows[] = array('id' => $i, 'number' => 'T-' . $i, 'title' => 'Pack', 'status' => 'todo', 'assignees' => array()); }
@@ -234,4 +236,17 @@ function test_workspace_answers_others_read_a_card_says_when_it_was_decided()
 	pg_assert_contains('undone on 2026-12-28 10:12', ws_talk_card(array('status' => 'undone', 'undone_at' => $at + 3600) + $card)['state']);
 	pg_assert_same('opened on 2026-12-28 09:12', ws_ai_card_task_told(array('status' => 'accepted', 'decided_at' => $at))['state']);
 	pg_assert_contains('chain_position, decided_at, undone_at FROM ws_ai_changes', pg_test_function_source('ws_talk_told_turns'));
+}
+
+function test_workspace_answers_others_read_who_is_in_the_channel()
+{
+	pg_assert_same('In this channel (2 of the team): Ada, Can.', ws_ai_channel_people_line(array('Ada', 'Can'), 2, false));
+	pg_assert_same('In this channel (32 of the team, the others may open it): Ada, Can and 30 more.', ws_ai_channel_people_line(array('Ada', 'Can'), 32, true));
+	pg_assert_same('In this channel (4 of the team); their names are not told where a guest reads.', ws_ai_channel_people_line(array(), 4, false));
+	pg_assert_same('', ws_ai_channel_people_line(array(), 0, true));
+
+	// The reader's right to the channel comes before any read of its people.
+	$body = pg_test_function_source('ws_ai_channel_people_told');
+	pg_assert_true(strpos($body, '!ws_can_read_channel($viewer, $channel)') < strpos($body, 'ws_channel_members'));
+	pg_assert_contains('In this channel (1 of the team', workspace_answers_others_read_context(array()));
 }
