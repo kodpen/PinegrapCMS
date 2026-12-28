@@ -93,3 +93,15 @@ function test_return_event_date_on_a_withdrawal()
 	pg_assert_same('Mug', pg_withdrawal_line_name('Mug', ''), 'a line without a date as before');
 	pg_assert_contains('pg_return_event_lines(', pg_test_function_source('pg_withdrawal_line_names'));
 }
+
+// The assistant is told which night a line is, and the card names it to the
+// person who presses: a chosen line is an id there, nothing they can check.
+function test_return_event_date_on_the_assistants_return()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/change_return_open.php');
+	$now = substr($source, strpos($source, 'function ws_return_open_now('));
+	$card = substr($source, strpos($source, 'function ws_return_open_lines_text('), strpos($source, 'function ws_return_open_now(') - strpos($source, 'function ws_return_open_lines_text('));
+
+	pg_assert_contains("pg_withdrawal_line_name(\$line['name'], \$line['event'] ?? '')", $now);
+	pg_assert_contains('pg_withdrawal_line_names(array_keys($quantities))', $card);
+}
