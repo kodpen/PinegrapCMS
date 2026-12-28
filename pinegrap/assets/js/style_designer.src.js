@@ -12202,7 +12202,7 @@ const StyleDesigner = (function () {
             var isNavTabs = (node.props.tag === 'ul' || node.props.tag === 'nav') &&
                 (tCls.indexOf('nav-tabs') !== -1 || tCls.indexOf('nav-pills') !== -1 || tCls.indexOf('nav-underline') !== -1);
             var isTabContent = node.props.tag === 'div' && tCls.indexOf('tab-content') !== -1;
-            var tPar = findParent(node, tree);
+            var tPar = _sdParentNode(node);
             if (isNavTabs) {
                 navNode = node;
                 if (tPar && tPar.children) {
@@ -12274,7 +12274,7 @@ const StyleDesigner = (function () {
 
         } else if (type === 'carousel-slide') {
             // The indicators are a sibling of the Slides node in the carousel.
-            var _carouselParent = findParent(node, tree);
+            var _carouselParent = _sdParentNode(node);
             var _indNode = null, _carId = '';
             if (_carouselParent) {
                 (_carouselParent.children || []).forEach(function(c) {
@@ -12320,7 +12320,7 @@ const StyleDesigner = (function () {
             if (selectedNode) {
                 var _encCell = getEnclosingCells([selectedNode]);
                 if (_encCell.length > 0) {
-                    var _cellParent = findParent(_encCell[0], tree);
+                    var _cellParent = _sdParentNode(_encCell[0]);
                     if (_cellParent && _cellParent.children) {
                         _colIdx = _cellParent.children.indexOf(_encCell[0]);
                     }
@@ -12356,7 +12356,8 @@ const StyleDesigner = (function () {
 
         if (newNode) {
             selectedNode = newNode;
-            expandAncestors(newNode, tree);
+            _sdOwnerDirty(newNode);
+            expandAncestorsAnywhere(newNode);
             render();
             updateCtxBar();
         }
@@ -12438,7 +12439,7 @@ const StyleDesigner = (function () {
 
     /* @pg-site-output */
     function wrapNode(node, wrapTag, wrapCls) {
-        var par = findParent(node, tree);
+        var par = _sdParentNode(node);
         if (!par) return;
         var idx = par.children.indexOf(node);
         if (idx === -1) return;
@@ -12447,7 +12448,7 @@ const StyleDesigner = (function () {
     }
 
     function unwrapNode(node) {
-        var par = findParent(node, tree);
+        var par = _sdParentNode(node);
         if (!par) return;
         var idx = par.children.indexOf(node);
         if (idx === -1) return;
@@ -12489,7 +12490,7 @@ const StyleDesigner = (function () {
         if (!nodes || nodes.length < 2) return { ok: false, dir: null };
         if (!nodes.every(function(n) { return n.type === 'semantic' && (n.props.tag === 'td' || n.props.tag === 'th'); })) return { ok: false, dir: null };
         var infos = nodes.map(function(n) {
-            var tr = findParent(n, tree);
+            var tr = _sdParentNode(n);
             if (!tr || !tr.props || tr.props.tag !== 'tr') return null;
             var idx = tr.children ? tr.children.indexOf(n) : -1;
             return idx === -1 ? null : { node: n, tr: tr, colIdx: idx };
@@ -12504,8 +12505,8 @@ const StyleDesigner = (function () {
         }
         // Same column → rowspan
         if (infos.every(function(c) { return c.colIdx === infos[0].colIdx; })) {
-            var rPar = findParent(infos[0].tr, tree);
-            if (!rPar || !infos.every(function(c) { return findParent(c.tr, tree) === rPar; })) return { ok: false, dir: null };
+            var rPar = _sdParentNode(infos[0].tr);
+            if (!rPar || !infos.every(function(c) { return _sdParentNode(c.tr) === rPar; })) return { ok: false, dir: null };
             var rowIdxs = infos.map(function(c) { return rPar.children.indexOf(c.tr); }).sort(function(a,b){ return a-b; });
             var rok = true;
             for (var j = 1; j < rowIdxs.length; j++) { if (rowIdxs[j] !== rowIdxs[j-1]+1) { rok=false; break; } }
@@ -12540,13 +12541,14 @@ const StyleDesigner = (function () {
             }
             selectedNode = firstCell; selectedNodes = [];
         }
+        _sdOwnerDirty(selectedNode);
         render(); renderProperties();
     }
 
     /* @pg-site-output */
     function splitCell(node) {
         if (!node || !node.props) return;
-        var tr = findParent(node, tree);
+        var tr = _sdParentNode(node);
         if (!tr || !tr.props || tr.props.tag !== 'tr') return;
         var colspan = _cellAttr(node, 'colspan'), rowspan = _cellAttr(node, 'rowspan');
         if (colspan <= 1 && rowspan <= 1) return;
@@ -12558,7 +12560,7 @@ const StyleDesigner = (function () {
             for (var ci = 1; ci < colspan; ci++) tr.children.splice(colIdx + ci, 0, createNode('semantic', { tag: cellTag }, []));
         }
         if (rowspan > 1) {
-            var rPar = findParent(tr, tree);
+            var rPar = _sdParentNode(tr);
             if (rPar) {
                 var trIdx = rPar.children.indexOf(tr);
                 for (var ri2 = 1; ri2 < rowspan; ri2++) {
@@ -12568,6 +12570,7 @@ const StyleDesigner = (function () {
             }
         }
         selectedNode = node; selectedNodes = [];
+        _sdOwnerDirty(node);
         render(); renderProperties();
     }
 
@@ -64781,6 +64784,25 @@ const StyleDesigner = (function () {
         return _findParentInShared(node);
     }
 
+    // Only the parent node of it, or null.
+    function _sdParentNode(node) {
+        var at = _sdAnyParent(node);
+        return at ? at.parent : null;
+    }
+
+    // The node `id` of the tree that holds `node`: the page's, or the
+    // widget's or component's around it (their ids can repeat).
+    function _sdNodeBeside(node, id) {
+        var sid = _resolveSharedSid(node);
+        return findNodeById(id, sid ? _sharedCache[sid].tree : tree);
+    }
+
+    // The widget or component that holds `node` has something to save.
+    function _sdOwnerDirty(node) {
+        var sid = _resolveSharedSid(node);
+        if (sid) _sharedDirty[sid] = true;
+    }
+
     // Where a palette item added without a drag (a double-click, the command
     // palette) goes, for the drop payload `payload`: { parent, sibling,
     // after, sid } — the insertCtx shape _swInsertRef() takes — or null when
@@ -71648,7 +71670,7 @@ const StyleDesigner = (function () {
                 }
                 // Radio: deactivate siblings of the same type in the same parent
                 if (this.checked && radioType) {
-                    var par = findParent(tgt, tree);
+                    var par = _sdParentNode(tgt);
                     if (par && par.children) {
                         par.children.forEach(function(sib) {
                             if (sib._id === tgt._id) return;
@@ -71675,20 +71697,21 @@ const StyleDesigner = (function () {
             cb.addEventListener('change', function() {
                 if (!selectedNode) return;
                 var tableId = this.getAttribute('data-table-responsive');
-                var tableNode = findNodeById(tableId, tree);
+                var tableNode = _sdNodeBeside(selectedNode, tableId);
                 if (!tableNode) return;
                 saveState();
                 if (this.checked) {
                     wrapNode(tableNode, 'div', 'table-responsive');
                 } else {
                     // Parent must be the table-responsive wrapper
-                    var wPar = findParent(tableNode, tree);
+                    var wPar = _sdParentNode(tableNode);
                     if (wPar && wPar.type === 'semantic' && wPar.props.tag === 'div' &&
                         (wPar.props.cssClass || '').split(/\s+/).indexOf('table-responsive') !== -1) {
                         unwrapNode(wPar);
                     }
                 }
                 selectedNode = tableNode;
+                _sdOwnerDirty(tableNode);
                 render(); renderProperties();
             });
         });
@@ -71697,7 +71720,7 @@ const StyleDesigner = (function () {
         document.querySelectorAll('#sd-properties [data-split-cell]').forEach(function(btn) {
             btn.addEventListener('click', function() {
                 var cellId = this.getAttribute('data-split-cell');
-                var n = findNodeById(cellId, tree);
+                var n = _sdNodeBeside(selectedNode, cellId);
                 if (n) splitCell(n);
             });
         });

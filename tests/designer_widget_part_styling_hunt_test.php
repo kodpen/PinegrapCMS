@@ -248,3 +248,61 @@ JS
 		pg_assert_same(array('abc', 'abc', 'xyz', 'ad', 'xa'), $got, 'siblings give the range in a widget as on the page; others the two clicked');
 	}
 }
+
+// The table settings looked for the cell's row and the table's wrapper in the
+// page's own tree: in a widget's table Merge stayed off, Split and Responsive
+// changed nothing and a new column always came last.
+function test_designer_widget_part_table_settings_work_in_a_widget()
+{
+	$source = file_get_contents(dirname(__DIR__) . '/pinegrap/assets/js/style_designer.src.js');
+	$helpers = '';
+	foreach (array('_sdParentNode', '_sdNodeBeside', '_sdOwnerDirty') as $name) {
+		if (strpos($source, '    function ' . $name . '(') !== false) {
+			$helpers .= _test_part_style_cut('    function ' . $name . '(');
+		}
+	}
+	foreach (array('findParent(node, root)', '_findParentInShared(node)', '_sdAnyParent(node)', '_nodeInTree(', '_resolveSharedSid(node)',
+		'findNodeById(', 'wrapNode(', 'unwrapNode(', '_cellAttr(', 'canMergeCells(', 'mergeCells(', 'splitCell(', 'getEnclosingCells(', 'addCompositeChild(') as $name) {
+		$helpers .= _test_part_style_cut('    function ' . $name);
+	}
+	$got = _test_part_style_node($helpers . <<<'JS'
+function _parentIndexFor() { return null; }
+function render() {} function renderProperties() {} function saveState() {} function updateCtxBar() {}
+function expandAncestors() {} function expandAncestorsAnywhere() {} function _sdT(s) { return s; }
+var made = 0;
+function createNode(type, props, kids) { return { _id: 'n' + (++made), type: type, props: props, children: kids || [] }; }
+function tag(id, t, kids) { return { _id: id, type: 'semantic', props: { tag: t }, children: kids || [] }; }
+function table() { return tag('t', 'table', [
+	tag('r1', 'tr', [tag('a', 'td'), tag('b', 'td'), tag('c', 'td')]),
+	tag('r2', 'tr', [tag('d', 'td'), tag('e', 'td'), tag('f', 'td')])]); }
+function activeTree() { return mode ? _sharedCache[7].tree : tree; }
+var mode, tree, _sharedCache, _sharedDirty, selectedNode, selectedNodes;
+function run(inWidget) {
+	mode = inWidget; made = 0; _sharedDirty = {}; selectedNodes = [];
+	var t = table(), root = tag('root', 'div', [t]);
+	tree = inWidget ? tag('page', 'div') : root;
+	_sharedCache = inWidget ? { 7: { tree: root } } : {};
+	var row = t.children[0], ids = function () { return row.children.map(function (c) { return c._id; }).join(''); };
+	var out = [canMergeCells([row.children[0], row.children[1]]).dir, canMergeCells([row.children[0], t.children[1].children[0]]).dir];
+	mergeCells([row.children[0], row.children[1]]);
+	out.push(ids(), JSON.stringify(row.children[0].props._attrs));
+	splitCell(row.children[0]);
+	out.push(ids(), row.children[0].props._attrs.length);
+	selectedNode = row.children[0];
+	addCompositeChild(t, 'table-col');
+	out.push(row.children.length, row.children[1].props.customName);
+	wrapNode(t, 'div', 'table-responsive');
+	out.push(root.children[0].props.cssClass);
+	unwrapNode(root.children[0]);
+	out.push(root.children[0]._id);
+	return [out, Object.keys(_sharedDirty).join()];
+}
+console.log(JSON.stringify([run(false), run(true)]));
+JS
+	);
+	if ($got !== null) {
+		pg_assert_same(array('col', 'row', 'ac', '[{"name":"colspan","value":"2"}]', 'an1c', 0, 4, 'Cell', 'table-responsive', 't'), $got[0][0], 'on the page');
+		pg_assert_same($got[0][0], $got[1][0], 'in a widget the same');
+		pg_assert_same('7', $got[1][1], 'the widget is saved');
+	}
+}
