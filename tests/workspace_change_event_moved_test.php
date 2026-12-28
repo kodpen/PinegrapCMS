@@ -49,6 +49,8 @@ function workspace_change_event_moved_test_write($values, $fails = '', $dates = 
 	}
 
 	$code = preg_replace('/^\s*require_once\(PG_FUNCTIONS_DIR[^\n]*\n/m', '', $code);
+	// No connection to read a new event's id from.
+	$code = str_replace('mysqli_insert_id(db::$con)', '7', $code);
 
 	$result = pg_test_php_run('$fails = ' . var_export($fails, true) . '; $dates = ' . var_export($dates, true) . ";\n" . <<<'PHP'
 $asked = array();

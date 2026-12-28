@@ -105,7 +105,7 @@ function test_privacy_open_books_reads_held_deposits()
 define('PG_FUNCTIONS_DIR', sys_get_temp_dir() . '/pg_open_books_' . getmypid());
 define('ERP_ENABLED', true);
 mkdir(PG_FUNCTIONS_DIR . '/includes/erp', 0700, true);
-file_put_contents(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php', '<?php');
+file_put_contents(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php', "<?php\n");
 function pg_schema_has($table, $column) { return false; }
 function erp_held_deposit_rows($ids) {
 	$all = array(

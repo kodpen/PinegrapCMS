@@ -141,6 +141,7 @@ $named = array(
 	'includes/workspace/change_plain_fields.php' => array('ws_plain_fields_refusal'),
 	'includes/workspace/kind_tags.php' => array('ws_answer_tags_said'),
 	'includes/workspace/answer_fields.php' => array('ws_answers_now'),
+	'includes/workspace/change_binned.php' => array('ws_change_binned_refusal', 'ws_change_bin_tables'),
 	'includes/workspace/answer_inner.php' => array('ws_answer_inner_said'),
 	'includes/workspace/refs.php' => array('ws_token_types_pattern'),
 	'includes/fn/name_search.php' => array('pg_name_search_column'),
