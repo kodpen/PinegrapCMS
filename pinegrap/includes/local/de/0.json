@@ -1,5 +1,6 @@
 {
     "0 for never; at most 7 more tries, 8 in all. The arrow on failed is taken once they are used.": "0 für nie; höchstens 7 weitere Versuche, insgesamt 8. Der Pfeil bei „fehlgeschlagen“ wird genommen, wenn sie aufgebraucht sind.",
+    "0 for never; at most 7 more tries, 8 in all. The arrow on failed is taken once they are used. Work that may have changed something already is not done again.": "0 für nie; höchstens 7 weitere Versuche, insgesamt 8. Der Pfeil bei Fehlschlag wird genommen, wenn sie aufgebraucht sind. Arbeit, die vielleicht schon etwas geändert hat, wird nicht noch einmal getan.",
     "0 for no limit.": "0 für kein Limit.",
     "0 for none": "0 für keine",
     "0 items": "0 Artikel",
@@ -174,6 +175,7 @@
     "1 option set for {var}": "1 Option für {var} gesetzt",
     "1 order": "1 Bestellung",
     "1 order of somebody else goes to a recipient with this name and this phone number or address. It may be another person.": "1 Bestellung von jemand anderem geht an einen Empfänger mit diesem Namen und dieser Telefonnummer oder Adresse. Es kann eine andere Person sein.",
+    "1 other product shows this picture and keeps its own text.": "1 anderes Produkt zeigt dieses Bild und behält seinen eigenen Text.",
     "1 other submitted form names it in a Reference field: it is not deleted, but it no longer shows this name.": "1 anderes gesendetes Formular nennt es in einem Referenzfeld: Es wird nicht gelöscht, zeigt diesen Namen aber nicht mehr.",
     "1 other submitted form names one of them in a Reference field: it is not deleted, but it no longer shows that name.": "1 anderes gesendetes Formular nennt eines davon in einem Referenzfeld: Es wird nicht gelöscht, zeigt diesen Namen aber nicht mehr.",
     "1 outgoing link": "1 ausgehender Link",
@@ -290,6 +292,7 @@
     "1 to 3 days": "1 bis 3 Tage",
     "1 to 3 hours": "1 bis 3 Stunden",
     "1 to 50, the most a For each box goes through. The count and the totals take every row that meets the conditions.": "1 bis 50, die Höchstzahl, die ein „Für jedes“-Baustein durchläuft. Die Anzahl und die Summen erfassen jede Zeile, die die Bedingungen erfüllt.",
+    "1 to 50. All records that meet the conditions are counted and summed, also those the list leaves out.": "1 bis 50. Alle Datensätze, die die Bedingungen erfüllen, werden gezählt und summiert, auch die, die die Liste auslässt.",
     "1 to 720 hours. Pinegrap AI is asked again every hour until it answers; with no answer by then the box leaves on failed.": "1 bis 720 Stunden. Pinegrap AI wird jede Stunde erneut gefragt, bis es antwortet; ohne Antwort bis dahin verlässt der Lauf den Baustein über „fehlgeschlagen“.",
     "1 to 720 hours. With no answer by then the box leaves on failed.": "1 bis 720 Stunden. Ohne Antwort bis dahin verlässt der Lauf den Baustein über „fehlgeschlagen“.",
     "1 to {var:1}. A person's message always wakes it and is not counted.": "1 bis {var:1}. Die Nachricht einer Person weckt ihn immer und wird nicht gezählt.",
