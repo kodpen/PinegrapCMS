@@ -321,6 +321,12 @@ function ws_keeper_made_already($job, $change)
  */
 function ws_keeper_held_more($job, $change, $duty, $now, $last)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_report.php');
+
+    if (empty($duty['at_night']) && ws_keeper_after_web_puts_live($change) && (ws_keeper_held_until('publish', $now) > (int) $now)) {
+        return 'quiet';
+    }
+
     return '';
 }
 
@@ -366,7 +372,8 @@ function ws_keeper_apply_why($job, $change, $now, $last = false)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
     $types = ws_change_types();
 
-    if (ws_keeper_outside_waits($duty, $change, ws_outside_words_read($kept), !empty(ws_assist_job_settings($kept)['outside_texts']), ws_content_rules_job_unseen((string) $kept['assistant']), $types)) {
+    if (ws_keeper_outside_waits($duty, $change, ws_outside_words_read($kept), !empty(ws_assist_job_settings($kept)['outside_texts']), ws_content_rules_job_unseen((string) $kept['assistant']), $types)
+        && !ws_keeper_after_web_holds($duty, $kept, $change)) {
         return 'words';
     }
 
@@ -414,6 +421,7 @@ function ws_keeper_why_said($why)
         'changed'    => lang('Somebody changed the record after the job read it.'),
         'replaced'   => lang('A person changed what the Site keeper wrote here before, so it only proposes.'),
         'open'       => lang('Somebody has this page open in the editor.'),
+        'quiet'      => lang('It is the quiet hours, and this duty does not publish in them.'),
         'made'       => lang('Another run of the Site keeper has just made the same record.'),
     );
 
@@ -488,6 +496,7 @@ function ws_keeper_apply($job, $actor, $change, $item)
 
         if ($done['ok']) {
             ws_keeper_written($job, $change);
+            ws_keeper_after_web_follow($job, $actor, $change, $item);
 
             return true;
         }
@@ -521,7 +530,14 @@ function ws_keeper_written($job, $change)
     $id = (int) ($row['record_id'] ?? 0);
     $now = array_intersect_key(($id > 0) ? (array) ws_keeper_record_marks($type, $id, ws_change_types()) : array(), array_flip(ws_assist_change_fields($change)));
 
-    db_q("UPDATE ws_ai_changes SET snapshot = ? WHERE id = ?", array(ws_keeper_marked_snapshot($row['snapshot'] ?? null, ws_keeper_mark_of($job, ws_site_keeper()) + array('wrote' => $now)), (int) $change['id']));
+    // The whole page as it was left (ws_keeper_after_web_draft()).
+    $rows = array();
+
+    if (in_array($type, array('page_new', 'page', 'page_text', 'page_publish'), true) && ($id > 0)) {
+        $rows = array('rows' => ws_keeper_page_rows($id));
+    }
+
+    db_q("UPDATE ws_ai_changes SET snapshot = ? WHERE id = ?", array(ws_keeper_marked_snapshot($row['snapshot'] ?? null, ws_keeper_mark_of($job, ws_site_keeper()) + array('wrote' => $now + $rows)), (int) $change['id']));
 
     ws_assist_config_change((int) $job['id'], function ($config) use ($type, $id, $now) {
         if (isset($config['keeper_read'][$type . ':' . $id])) {

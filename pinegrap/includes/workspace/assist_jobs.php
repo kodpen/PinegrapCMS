@@ -204,6 +204,14 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
     // of a person every time is done at once where it is named there.
     $keeper = ws_keeper_job_is($job);
     $duty = $keeper ? ws_keeper_job_duty($job) : null;
+    $publishes = $duty && $change && ws_keeper_after_web_publishes($duty, $job, $type, $action, $id, (array) $fields);
+
+    // Its own new article or page, by the right that names the place.
+    if ($publishes) {
+        $duty['tier3'][] = 'form.update.complete';
+        $facts = array('inside' => true, 'may_publish' => true, 'tier3_box' => true) + $facts;
+    }
+
     $allowed = $keeper ? ws_keeper_gate_allows($duty, $type, $action, array_map('strval', (array) $fields), $area, $types) : '';
 
     // Undone by people in two runs of the duty (site_keeper_lesson.php).
@@ -216,7 +224,7 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
 
     // A job that knows words from outside publishes nothing by itself, the
     // Site keeper's included.
-    if ($facts['publishes'] && $facts['may_publish'] && !$facts['person']) {
+    if ($facts['publishes'] && $facts['may_publish'] && !$facts['person'] && !$publishes) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
         $facts['person'] = ws_outside_words_read($job);
     }
@@ -1516,8 +1524,11 @@ function ws_assist_job_start($run, $step, $node, $actor, $action)
     // before (outside_words.php).
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
     $graph = ws_flow_run_graph($run);
-    $config += array_filter(array('outside_words' => (!empty(json_decode((string) $before['config'], true)['outside_words'])
+    $tried = (array) json_decode((string) $before['config'], true);
+    $config += array_filter(array('outside_words' => (!empty($tried['outside_words'])
         || ws_outside_words_start($run, ws_flow_run_context($run), $graph, (string) ($node['config']['instruction'] ?? ''), $list ? (string) (ws_assist_sources($actor)[$config['source']]['type'] ?? 'none') : '')) ? 1 : 0));
+    // Those of the try before were a listed web page's alone, or not.
+    $config += (!empty($config['outside_words']) && (empty($tried['outside_words']) || !empty($tried['outside_else']))) ? array('outside_else' => 1) : array();
 
     // The Site keeper's run: its duty, the permission it began under, its wake.
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_run.php');
@@ -2167,7 +2178,7 @@ function ws_assist_tool_run($row, &$state, $name, $args)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
 
     if (ws_outside_words_tool($name, (array) $args)) {
-        ws_outside_words_mark($job);
+        ws_outside_words_mark($job, !ws_keeper_after_web_reads($name, (array) $args));
     }
 
     // A turn of a list works on its record in hand; another is only read.

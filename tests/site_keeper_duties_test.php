@@ -33,7 +33,7 @@ function site_keeper_duties_test_at($repeat, $more = array())
 function site_keeper_duties_test_duty($more = array())
 {
 	return $more + array('key' => '9f2c41ab77de0315', 'text' => "Look at the products\nand mend their texts", 'name' => '', 'can' => true, 'assistant' => 'ai', 'tokens_run' => 5000,
-		'wakes' => array(site_keeper_duties_test_at('weekly', array('days' => array(1)))), 'areas' => array('products' => 'apply'), 'scope' => array(), 'publish' => false, 'outside_texts' => false,
+		'wakes' => array(site_keeper_duties_test_at('weekly', array('days' => array(1)))), 'areas' => array('products' => 'apply'), 'scope' => array(), 'after_web' => false, 'publish' => false, 'outside_texts' => false,
 		'tier3' => array(), 'reads' => array(), 'web' => array(), 'web_search' => false, 'mcp' => array());
 }
 

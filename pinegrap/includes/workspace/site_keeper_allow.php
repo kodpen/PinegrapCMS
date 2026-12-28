@@ -125,7 +125,12 @@ function ws_keeper_allow_changes_html($duty)
 
     if ($duty['after_web']) {
         $rows .= ws_keeper_allow_switch_html($id . 'after-web', 'amber', 'bi-newspaper', ws_keeper_named('after_web'),
-            $quoted('after_web', lang('I put the articles and pages I wrote myself on the site without asking you, also when I read the web for them. Nobody has read them before. Off: they wait for you.')), true, ' data-off="after_web"', true);
+            $quoted('after_web', lang('After reading the web addresses above I put one new article or page a run on the site, with nobody reading it before. I change nothing else then. Off: it waits for you.')), true, ' data-off="after_web"', true);
+    }
+
+    if ($duty['at_night']) {
+        $rows .= ws_keeper_allow_switch_html($id . 'at-night', 'blue', 'bi-moon', ws_keeper_named('at_night'),
+            $quoted('at_night', lang('Off: what would go on the site in the quiet hours waits for you.')), true, ' data-off="at_night"');
     }
 
     $person = ws_keeper_person_switch($duty);

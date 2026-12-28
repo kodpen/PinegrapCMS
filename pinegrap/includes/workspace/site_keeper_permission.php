@@ -142,7 +142,7 @@ function ws_keeper_plan_over($allowed, $plan)
  * @param mixed $off  duty key => true for the whole duty, or areas (key =>
  *                    the level it goes down to), and lists of what goes:
  *                    tier3, reads, web, alone (names), mcp (server ids), wakes (positions);
- *                    publish, after_web, outside_texts and web_search as true; report_to a list of
+ *                    publish, after_web, at_night, outside_texts and web_search as true; report_to a list of
  *                    addresses and report_channel true for the keeper's own
  * @return array ws_keeper_plan()
  */
@@ -177,7 +177,7 @@ function ws_keeper_plan_narrow($plan, $off)
             $duty[$key] = array_values(array_diff($duty[$key], ws_keeper_texts($less[$key] ?? null)));
         }
 
-        foreach (array('publish', 'after_web', 'outside_texts', 'web_search') as $key) {
+        foreach (array('publish', 'after_web', 'at_night', 'outside_texts', 'web_search') as $key) {
             $duty[$key] = $duty[$key] && empty($less[$key]);
         }
 

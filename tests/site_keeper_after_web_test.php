@@ -28,7 +28,7 @@ function site_keeper_after_web_test_checked($entry, $text = 'Research the web ev
 		'folders' => array(), 'languages' => array(), 'channels' => array(), 'mcp' => array(), 'search' => true, 'counts' => array(), 'run' => array());
 
 	return ws_keeper_plan_check(array('duties' => array($entry + array('duty' => 1, 'wakes' => array(array('type' => 'at', 'repeat' => 'daily')),
-		'areas' => array('records' => array('level' => 'apply', 'words' => 'write an article')), 'after_web' => array('words' => 'publish it without asking')))), array(array('key' => 'a1', 'text' => $text)), $lists, 'ai')['duties'][0];
+		'areas' => array('records' => array('level' => 'apply', 'words' => 'write an article')), 'scope' => array('records' => array('forms' => array(12))), 'after_web' => array('words' => 'publish it without asking')))), array(array('key' => 'a1', 'text' => $text)), $lists, 'ai')['duties'][0];
 }
 
 function test_site_keeper_after_web_is_asked_for_in_the_duties_own_words()
@@ -47,6 +47,10 @@ function test_site_keeper_after_web_is_asked_for_in_the_duties_own_words()
 	$duty = site_keeper_after_web_test_checked(array('areas' => array('records' => array('level' => 'propose'))));
 	pg_assert_false($duty['after_web'], 'nothing it writes by itself');
 	pg_assert_true(in_array(array('code' => 'idle', 'about' => 'after_web'), $duty['notes'], true));
+	$duty = site_keeper_after_web_test_checked(array('scope' => array()));
+	pg_assert_false($duty['after_web'], 'no collection named');
+	pg_assert_true(in_array(array('code' => 'place', 'about' => 'after_web'), $duty['notes'], true));
+	pg_assert_true(ws_keeper_note_text(array('code' => 'place', 'about' => 'after_web')) !== '');
 	pg_assert_false(ws_keeper_duty(array('key' => 'a1', 'after_web' => 1))['after_web'], 'only a plain yes');
 	pg_assert_false(ws_keeper_duty(array('key' => 'a1'))['after_web'], 'a permission from before has none');
 }
