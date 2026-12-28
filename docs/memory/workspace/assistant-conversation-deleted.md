@@ -6,7 +6,7 @@ description: A person deletes a conversation with an assistant for good (Delete,
 ## Where is it, and who may?
 - `includes/workspace/assistant_conversation_delete.php`, action `assistant_conversation_delete`: without `yes` it answers the question, with `yes` it deletes. Row menu, the list's "…", `/delete` (not in the Studio).
 - Only the person themself, through `ws_conversation_parts()`; a wrong key deletes nothing. The API, MCP and an assistant's request reach none of it.
-- Every sentence of the question is in `ws_conversation_delete_ask()`.
+- The question: `ws_conversation_delete_ask()`. A file gone already is not counted.
 
 ## What does the question owe the person?
 Architect (2026-12-27):
