@@ -472,8 +472,7 @@ function pg_subscription_change_customer($user_id, $id, array $post)
 
     unset($_SESSION['software']['subscription_change']);
 
-    $told = pg_subscription_change_is_same($row, (int) $product['id'], $quantity) ? pg_subscription_price_pending($row) : null;
-    $due = ($told && ((string) $told['date'] <= date('Y-m-d', (int) $row['next_charge_at']))) ? (int) $told['amount'] : $result['amount'];
+    $due = pg_subscription_change_is_same($row, (int) $product['id'], $quantity) ? pg_subscription_change_due($row) : $result['amount'];
 
     $name = pg_product_store_name($product['short_description'], $product['name']);
 
