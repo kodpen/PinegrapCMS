@@ -499,7 +499,7 @@
                 out.locked = true;
             }
 
-            return Object.assign(out, box);
+            return drawingState(l, Object.assign(out, box));
         });
 
         return { scope: svg.getAttribute('id') || '', defs: got.defs, parts: parts };
@@ -596,7 +596,7 @@
 
         this.askWords(l, standAlone(l), function (r, now) {
             // Its parts get the fields a broken drawing's parts have.
-            var bare = { type: 'svg', kind: 'g', imported: true, vb: now.vb, x: now.x, y: now.y, w: now.w, h: now.h, rot: now.rot, mirror: now.mirror, opacity: now.opacity };
+            var bare = drawingState(now, { type: 'svg', kind: 'g', imported: true, vb: now.vb, x: now.x, y: now.y, w: now.w, h: now.h, rot: now.rot, mirror: now.mirror, opacity: now.opacity });
 
             apart(self.wordsLaid(bare, r.layers, M.svgMatrix(now)).map(function (p) {
                 if (p.blend) {
@@ -635,6 +635,19 @@
         return (l.mirror || (Math.abs(kx - ky) > 0.005 * Math.max(kx, ky))) ? 'slant' : '';
     }
 
+    // Where the drawing l stands as a layer, given to a layer made of a piece
+    // of it (to): hidden, in its groups, with its motion. A shadow or a blend
+    // is of the drawing as a whole: on every piece it would fall on the others.
+    function drawingState(l, to) {
+        ['grp', 'gfx', 'hidden', 'anim', 'att'].forEach(function (f) {
+            if (l[f] !== undefined) {
+                to[f] = M.clone(l[f]);
+            }
+        });
+
+        return to;
+    }
+
     // The layers the server answered for the drawing l, m bringing their
     // space to the document: a text turned, sized and faded with l and in
     // its groups, with its motion; a drawing l itself with less in it, the
@@ -669,13 +682,8 @@
                 rot: round((((s.rot || 0) + turn + 540) % 360) - 180),
                 opacity: round(((s.opacity === undefined) ? 1 : s.opacity) * ((l.opacity === undefined) ? 1 : l.opacity))
             });
-            ['grp', 'gfx', 'hidden', 'anim', 'att'].forEach(function (f) {
-                if (l[f] !== undefined) {
-                    out[f] = M.clone(l[f]);
-                }
-            });
 
-            return out;
+            return drawingState(l, out);
         });
     }
 
@@ -698,7 +706,7 @@
         return Object.assign(l, { x: Math.round((cx - lay.w / 2) * 1e6) / 1e6, y: Math.round((cy - lay.h / 2) * 1e6) / 1e6, w: lay.w, h: lay.h });
     }
 
-    Editor.svgWords = { place: wordsPlace, fit: wordsFit, held: wordsHeld, notice: wordsNotice, taken: takenIds };
+    Editor.svgWords = { place: wordsPlace, fit: wordsFit, state: drawingState, held: wordsHeld, notice: wordsNotice, taken: takenIds };
 
     // The server's layers in the document's space (wordsPlace()), the texts
     // as the stage sets them.
