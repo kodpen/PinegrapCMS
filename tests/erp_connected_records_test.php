@@ -224,6 +224,31 @@ function test_erp_connected_records_open_account_is_its_own_wherever_it_stands()
 	pg_assert_same(array(array(70), $run[1], true), $run[4], 'from the first of them the last is left out, which is known');
 }
 
+// A picked contact that was deleted while the form was open: the refused form
+// comes back with the contact the account has, or none, and can be saved.
+function test_erp_connected_records_a_picked_contact_deleted_since_is_let_go()
+{
+	$run = erp_connected_records_run('class picked_form { public $value; public $errors = array(); function __construct($value) { $this->value = $value; } function get_field_value($name) { return $this->value; } function assign_field_value($name, $value) { $this->value = $value; } function mark_error($name, $text) { $this->errors[] = $name . ": " . $text; } }'
+		. ' require PG_FUNCTIONS_DIR . "/includes/erp/account_form.php";'
+		. ' foreach (array(array("99", 0), array("99", 5), array("6", 5), array("0", 5), array("99", 99)) as $case) { $form = new picked_form($case[0]); $out[] = array(erp_account_form_let_gone_contact_go($form, $case[1]), $form->value, $form->errors); }');
+
+	if ($run === null) {
+		return;
+	}
+
+	$gone = array('contact_id: The contact could not be found.');
+
+	pg_assert_same(array(true, '0', $gone), $run[0], 'a new account: no contact');
+	pg_assert_same(array(true, '5', $gone), $run[1], 'a stored account: the contact it has');
+	pg_assert_same(array(false, '6', array()), $run[2], 'a contact that is there is kept');
+	pg_assert_same(array(false, '0', array()), $run[3], 'and so is Unlink');
+	pg_assert_same(array(false, '99', array()), $run[4], 'the stored link of a deleted contact stops no save');
+
+	foreach (array('add_erp_account.php', 'edit_erp_account.php') as $file) {
+		pg_assert_contains('erp_account_form_let_gone_contact_go($liveform', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file . ' asks it');
+	}
+}
+
 function test_erp_connected_records_new_account_takes_what_was_left_empty()
 {
 	$run = erp_connected_records_run('$empty = array("title" => "T", "email" => "", "phone" => " ", "address" => "", "district" => "", "city" => "", "state" => "", "postcode" => "", "country_code" => "TR", "tax_number" => "", "tax_office" => "");'
