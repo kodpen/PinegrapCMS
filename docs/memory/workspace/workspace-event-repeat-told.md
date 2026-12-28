@@ -18,6 +18,9 @@ module: calendar_event_days
 - When the start or the end changes: "This event repeats daily: 3 dates in all, the last now on 12/30/2026. The change applies to all of them." (`ws_event_repeats_move_said()`, `includes/workspace/event_repeats.php`, through `ws_change_calendar_event_dates_warning()`). "Now", because the last date moves with the first. As with every card that has a warning, Apply asks once more with the same sentence.
 - The line about cancelled dates that take place again (`workspace-change-event-moved.md`) follows it. A change of the name or the text has no line.
 
+## What does the card of a deletion say?
+- "This event repeats: all its 3 dates are deleted, the last now on 12/30/2026.", before the line about the record deleted for good (`ws_event_repeats_delete_said()`, #22704).
+
 ## What is left as it was?
 - A change applied at once, without a card, keeps its decision message: it names cleared dates only.
 - How a range of days finds such an event by any of its dates: `workspace-event-search-any-date.md` (`search_records`), `api/api-calendar-events-window.md` (the Site API's list, `read_module`).
