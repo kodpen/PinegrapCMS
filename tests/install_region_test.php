@@ -252,6 +252,24 @@ function test_install_region_default_has_the_us_and_international_zones_and_meth
 	pg_assert_same(array('international'), $data['shipping_methods'][4]['zones']);
 }
 
+// The next day costs more than every slower method inside the United States, and abroad more
+// than that, for one product without weight points (the design templates' have none).
+function test_install_region_default_overnight_and_international_cost_the_most()
+{
+	$cost = array();
+
+	foreach (pg_install_region_data('default')['shipping_methods'] as $method) {
+		$cost[$method['name']['string']] = ($method['columns']['base_rate'] ?? 0) + ($method['columns']['item_rate'] ?? 0);
+	}
+
+	pg_assert_same(array(3600, 4600), array($cost['FEDEX Overnight'], $cost['International']), 'the base rate and 1.00 an item');
+
+	$slower = array_diff_key($cost, array('FEDEX Overnight' => 1, 'International' => 1));
+
+	pg_assert_same(5, count($slower));
+	pg_assert_true(max($slower) < $cost['FEDEX Overnight'], 'no slower method costs as much as the next day');
+}
+
 function test_install_region_tr_has_turkiye_and_international()
 {
 	$data = pg_install_region_data('tr');

@@ -148,7 +148,7 @@ function test_install_region_second_set_names_are_written_in_the_site_language()
 function test_install_region_second_set_the_older_files_write_the_same()
 {
 	$before = array(
-		'US' => '2c5c84654f4849df59e91cb04c643655',
+		'US' => 'c448805d8bd942d81256ed401a4e4f7c',
 		'TR' => '76a97da6473501612b833f2827c6596b',
 		'DE' => 'fa7092f774358e1b3f7962c13035a915',
 		'ES' => '10ea4925e303cf13096723468b5ea15e',

@@ -234,6 +234,7 @@ return array(
             'code' => 'FEDEX-OVERNIGHT',
             'columns' => array(
                 'primary_weight_rate' => 1325,
+                'base_rate' => 3500,
                 'item_rate' => 100,
                 'base_transit_days' => 1,
                 'street_address' => 1,
@@ -330,6 +331,7 @@ return array(
             'code' => 'INTL',
             'columns' => array(
                 'primary_weight_rate' => 965,
+                'base_rate' => 4500,
                 'item_rate' => 100,
                 'street_address' => 1,
                 'po_box' => 1,
