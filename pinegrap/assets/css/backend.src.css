@@ -49201,6 +49201,18 @@ body.workspace.workspace_site_keeper .ws-shell-main {
     white-space: normal;
   }
 }
+/* This week: a duty's state stands whole under its name on a phone. */
+@media (max-width: 575.98px) {
+  .ws-keeper-week > .pg-sub-fold > .pg-sub-fold-head {
+    flex-wrap: wrap;
+  }
+  .ws-keeper-week > .pg-sub-fold > .pg-sub-fold-head > .pg-sub-fold-name {
+    flex: 1 1 100%;
+  }
+  .ws-keeper-week > .pg-sub-fold > .pg-sub-fold-head > .pg-sub-fold-state {
+    white-space: normal;
+  }
+}
 /* The notebook: a line with what it is under it, its buttons at its end. */
 .ws-keeper-note-list {
   display: grid;

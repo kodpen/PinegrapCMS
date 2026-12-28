@@ -55,7 +55,7 @@ function ws_keeper_week_html($week, $cost, $on)
 
     return '<section class="pg-card ws-keeper-card" data-ws-keeper-part="week" aria-labelledby="ws-keeper-week"><div><h2 class="pg-title-section mb-0" id="ws-keeper-week" tabindex="-1">' . h(lang('This week')) . '</h2>'
         . '<p class="pg-text-2 mb-0">' . h($on ? lang('What it starts in the next seven days. You need to confirm nothing; skip what should not start.') : lang('The Site keeper is paused, so it starts nothing.')) . '</p></div>'
-        . (($folds !== '') ? '<div class="ws-keeper-allow ws-keeper-kept">' . $folds . '</div>' : '<p class="pg-text-2 mb-0">' . h(lang('It has no duty now, so it does nothing.')) . '</p>') . '</section>';
+        . (($folds !== '') ? '<div class="ws-keeper-allow ws-keeper-kept ws-keeper-week">' . $folds . '</div>' : '<p class="pg-text-2 mb-0">' . h(lang('It has no duty now, so it does nothing.')) . '</p>') . '</section>';
 }
 
 /**
