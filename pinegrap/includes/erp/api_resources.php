@@ -629,6 +629,8 @@ function erp_api_accounts_create($params)
         api_fail_validation($refusal, 'opening_date');
     }
 
+    $opening_rate = ($opening !== 0) ? erp_api_account_opening_rate($opening, $currency, $opening_date) : array();
+
     // The discount on everything is written by the panel's own save, after
     // the card.
     $discount_rate = isset($params['discount_rate']) ? erp_api_account_discount_rate($params['discount_rate']) : '';
@@ -665,12 +667,11 @@ function erp_api_accounts_create($params)
     }
 
     if ($opening !== 0) {
-        $opened = erp_account_open(array(
+        $opened = erp_account_open($opening_rate + array(
             'account_id' => $account_id,
             'amount' => $opening,
             'doc_date' => $opening_date,
             'currency' => $currency,
-            'exchange_rate' => 1,
             'created_by' => $owner['id'],
         ));
 
@@ -689,6 +690,66 @@ function erp_api_accounts_create($params)
     $row = db_item(erp_api_account_select((array) (api_current_app()['owner'] ?? array())) . " WHERE a.id = '" . $account_id . "' LIMIT 1");
 
     api_ok(erp_api_account_present($row), 201);
+}
+
+/**
+ * The rate an opening balance sent through the API is booked at, as the
+ * account form takes it: the recorded one of its day. Without one the request
+ * is refused before anything is written.
+ *
+ * @param int    $amount    Minor units, signed
+ * @param string $currency  The card's
+ * @param string $date      Y-m-d
+ * @return array  exchange_rate, exchange_rate_date, exchange_rate_source
+ */
+function erp_api_account_opening_rate($amount, $currency, $date)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/account_form.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_openings.php');
+
+    $rate = erp_openings_rate('', erp_fx_rate_for($currency, $date), $currency, $date);
+
+    if ($rate['error'] !== '') {
+        api_fail_validation($rate['error'], 'opening_date');
+    }
+
+    if (($refusal = erp_account_opening_refusal(abs((int) $amount), (float) $rate['rate'])) !== '') {
+        api_fail_validation($refusal, 'opening_balance');
+    }
+
+    return array('exchange_rate' => $rate['rate'], 'exchange_rate_date' => $rate['rate_date'], 'exchange_rate_source' => $rate['source']);
+}
+
+/**
+ * The opening entry of an account as a change request leaves it: the figure
+ * sent or the one it has, on the day sent or its own.
+ *
+ * @param int   $account_id
+ * @param array $params  opening_balance and opening_date, either or both
+ * @return array  erp_opening_change()'s $new
+ */
+function erp_api_account_opening_new($account_id, $params)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_opening_change.php');
+
+    $entry = erp_opening_entry($account_id);
+
+    if (!$entry) {
+        api_fail_validation(lang('This account has no opening balance yet.'), 'opening_balance');
+    }
+
+    $amount = isset($params['opening_balance'])
+        ? (int) $params['opening_balance']
+        : (int) $entry['amount'] * (((string) $entry['direction'] === 'credit') ? -1 : 1);
+    $date = isset($params['opening_date']) ? erp_api_day($params['opening_date']) : (string) $entry['doc_date'];
+    $rate = array_intersect_key($entry, array_flip(array('exchange_rate', 'exchange_rate_date', 'exchange_rate_source')));
+
+    // A rate typed by hand stays; a recorded one follows the day.
+    if (($date !== (string) $entry['doc_date']) && erp_fx_rate_source_recorded((string) $entry['exchange_rate_source'])) {
+        $rate = erp_api_account_opening_rate($amount, ((string) $entry['currency'] !== '') ? (string) $entry['currency'] : erp_base_currency(), $date);
+    }
+
+    return array('amount' => $amount, 'doc_date' => $date) + $rate;
 }
 
 /**
@@ -836,6 +897,13 @@ function erp_api_accounts_update($params)
         $changed[] = 'discount_rate';
     }
 
+    // And its opening balance, whose entry has rules of its own.
+    $opens = array_values(array_filter(array('opening_balance', 'opening_date'), function ($name) use ($params) {
+        return isset($params[$name]);
+    }));
+    $changed = array_merge($changed, $opens);
+    $opening = $opens ? erp_api_account_opening_new($account_id, $params) : array();
+
     if (empty($changed)) {
         api_fail_validation(lang('No writable field was sent.'));
     }
@@ -896,6 +964,12 @@ function erp_api_accounts_update($params)
         }
     }
 
+    // Asked before anything is written, so a refused opening changes nothing
+    // on the card.
+    if ($opens && (($checked = erp_opening_change($account_id, $opening, (int) $owner['id'], true))['error'] !== '')) {
+        api_fail_validation($checked['error'], ($checked['field'] === 'date') ? 'opening_date' : 'opening_balance');
+    }
+
     api_dry_run_stop('updated', 'erp_account', array(
         'id' => $account_id,
         'changed' => $changed,
@@ -932,6 +1006,10 @@ function erp_api_accounts_update($params)
         if (empty($discounted['success'])) {
             api_fail_validation((string) $discounted['error'], 'discount_rate');
         }
+    }
+
+    if ($opens && (($opened = erp_opening_change($account_id, $opening, (int) $owner['id']))['error'] !== '')) {
+        api_fail_validation($opened['error'], ($opened['field'] === 'date') ? 'opening_date' : 'opening_balance');
     }
 
     erp_api_log(lang(array(

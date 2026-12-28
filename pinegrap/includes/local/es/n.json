@@ -2591,6 +2591,8 @@
     "No open shopping carts.": "No hay carritos de compra abiertos.",
     "No open task is yours. Tasks handed to you show here, the nearest due date first.": "Ninguna tarea abierta es suya. Aquí se muestran las tareas que se le asignan, primero la de vencimiento más próximo.",
     "No open tasks.": "No hay tareas abiertas.",
+    "No opening balance matches.": "Ningún saldo inicial coincide.",
+    "No opening balance was entered yet.": "Todavía no se ha introducido ningún saldo inicial.",
     "No operations alert was sent in the last seven days.": "No se envió ninguna alerta de operaciones en los últimos siete días.",
     "No option is changed here.": "Aquí no se ha cambiado ninguna opción.",
     "No option is ticked yet.": "Aún no hay ninguna opción marcada.",

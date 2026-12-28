@@ -435,7 +435,7 @@ function erp_api_routes()
             'returns' => 'ErpAccount',
             'status' => 201,
             'summary' => 'Open an ERP account',
-            'description' => 'Opens one customer or supplier card. A tax_number already on an active card is refused with 422 and the existing id in the message: look first with GET /erp/accounts?tax_number= so one company is not opened twice. A customer (contact_id) already tied to another card is refused. opening_balance posts the opening entry in the same call (positive: the account owes the store); an opening_date in a locked period is refused before the card is opened. A dry run makes every check and opens nothing.',
+            'description' => 'Opens one customer or supplier card. A tax_number already on an active card is refused with 422 and the existing id in the message: look first with GET /erp/accounts?tax_number= so one company is not opened twice. A customer (contact_id) already tied to another card is refused. opening_balance posts the opening entry in the same call (positive: the account owes the store); an opening_date in a locked period, or without a recorded exchange rate for a card in another currency, is refused before the card is opened. A dry run makes every check and opens nothing.',
             'details' => 'An integration that syncs an accounting system looks the company up by tax_number before opening it. Send an Idempotency-Key so a retried call does not open two cards.',
             'params' => array(
                 array('name' => 'title', 'in' => 'body', 'type' => 'string', 'max_length' => 255, 'required' => true, 'description' => 'The name on the card: the person or the company.'),
@@ -474,8 +474,8 @@ function erp_api_routes()
             'dry_run' => true,
             'returns' => 'ErpAccount',
             'summary' => 'Change an ERP account',
-            'description' => 'Changes only the fields sent; the rest of the card stays as it is. The currency cannot be changed: a card with movements keeps the currency they were written in. contact_id null or 0 unties the customer record; a customer already tied to another card is refused. A price_account_id refusal (one hop only) is a 422 on that field. A dry run makes every check and its detail names the fields that would change.',
-            'details' => 'price_account_id makes the account buy at another account\'s prices; payment terms and credit limit stay its own, with the panel\'s one-hop checks. PATCH is accepted beside POST.',
+            'description' => 'Changes only the fields sent; the rest of the card stays as it is. The currency cannot be changed: a card with movements keeps the currency they were written in. contact_id null or 0 unties the customer record; a customer already tied to another card is refused. A price_account_id refusal (one hop only) is a 422 on that field. opening_balance and opening_date correct the opening entry. A dry run makes every check and its detail names the fields that would change.',
+            'details' => 'The opening entry can be corrected while no money covers any of it and its old and its new day are outside the locked period; the refusal names the receipts to free first. price_account_id makes the account buy at another account\'s prices; payment terms and credit limit stay its own, with the panel\'s one-hop checks. PATCH is accepted beside POST.',
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'title', 'in' => 'body', 'type' => 'string', 'max_length' => 255),
@@ -500,6 +500,8 @@ function erp_api_routes()
                 array('name' => 'language', 'in' => 'body', 'type' => 'string', 'max_length' => 16, 'description' => 'The language quotes, invoices without an order, purchase orders, payment reminders and reconciliation letters are written in, as one of the language codes the site is served in (its own included), such as en or pt-BR. Any other code is refused. Empty goes back to the site\'s own language.'),
                 array('name' => 'price_account_id', 'in' => 'body', 'type' => 'int', 'min' => 0, 'nullable' => true, 'description' => 'Uses the prices of: the account whose agreed prices and account discount this account buys at instead of its own; null or 0 uses its own. One hop only: refused when the chosen account uses another account\'s prices itself, or while other accounts use this account\'s prices.'),
                 array('name' => 'discount_rate', 'in' => 'body', 'type' => 'decimal', 'min' => 0, 'max' => 100, 'description' => 'The account\'s discount, as a percentage, on every product without a price or a discount agreed for it; 0 for none. Sales only.'),
+                array('name' => 'opening_balance', 'in' => 'body', 'type' => 'money', 'description' => 'The corrected opening balance, in minor units of the card currency. Positive: the account owes the store. Negative: the store owes the account. 0 when nothing was owed. An account without an opening entry is refused.'),
+                array('name' => 'opening_date', 'in' => 'body', 'type' => 'datetime', 'description' => 'The day the opening entry is dated instead of its own.'),
             ),
         ),
 
