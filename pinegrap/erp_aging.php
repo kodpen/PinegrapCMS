@@ -70,9 +70,9 @@ foreach ($folded['accounts'] as $account) {
     foreach (array_keys($buckets) as $key) {
         $amount = (int) $account['buckets'][$key];
         $output_cells .= '<td class="text-end' . (($amount > 0) ? '' : ' fg-secondary') . '" data-sort="' . $amount . '">'
-            . (($amount > 0)
+            . ((($amount > 0) && empty($account['lines']))
                 ? '<a href="erp_invoices.php?' . h($account_query . '&bucket=' . $key) . '" class="pg-link-body-emphasis">' . h(erp_money_out($amount)) . '</a>'
-                : h(erp_money_out(0)))
+                : h(erp_money_out(max(0, $amount))))
             . '</td>';
     }
 
@@ -93,9 +93,13 @@ foreach ($folded['accounts'] as $account) {
     $output_rows .=
         '<tr>
             <th scope="row" class="text-wrap" data-sort="' . h($account['label']) . '"><a href="edit_erp_account.php?id=' . $account_id . '" class="pg-link-body-emphasis">' . h($account['label']) . '</a>'
-                . '<div class="pg-text-meta fg-secondary">' . h(lang(array('string' => '{var:1} document(s)', 'vars' => (int) $account['count']))) . '</div></th>
+                . '<div class="pg-text-meta fg-secondary">' . h(lang(array('string' => '{var:1} document(s)', 'vars' => (int) $account['count']))) . (!empty($account['lines'])
+                    ? ' · <a href="erp_accounts.php?view=openings&amp;lines_of=' . $account_id . '">' . h(lang(array('string' => '{var:1} from the opening balance', 'vars' => (int) $account['lines']))) . '</a>'
+                    : '') . '</div></th>
             ' . $output_cells . '
-            <td class="text-end fw-bold" data-sort="' . (int) $account['total'] . '"><a href="erp_invoices.php?' . h($account_query . '&filter=open') . '" class="pg-link-body-emphasis">' . h(erp_money_out((int) $account['total'])) . '</a>'
+            <td class="text-end fw-bold" data-sort="' . (int) $account['total'] . '">' . (empty($account['lines'])
+                ? '<a href="erp_invoices.php?' . h($account_query . '&filter=open') . '" class="pg-link-body-emphasis">' . h(erp_money_out((int) $account['total'])) . '</a>'
+                : h(erp_money_out((int) $account['total'])))
                 . (($account['own_debt'] > 0) ? '<div class="pg-text-meta fg-secondary fw-normal">' . h(lang(array('string' => 'We owe, due: {var:1}', 'vars' => erp_money_out((int) $account['own_debt'])))) . '</div>' : '') . '</td>
             <td class="text-end' . (($account['unallocated'] > 0) ? '' : ' fg-secondary') . '" data-sort="' . (int) $account['unallocated'] . '">' . h(erp_money_out((int) $account['unallocated'])) . $output_unallocated_in . '</td>
         </tr>';
