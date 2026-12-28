@@ -40,6 +40,7 @@ function ws_keeper_running_html($viewer, $keeper, $now)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_kept.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_summary.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_wakes.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_worth.php');
 
     $permission = ws_keeper_permission($keeper);
     $allowance = ws_keeper_allowance($keeper, $now);
@@ -48,6 +49,8 @@ function ws_keeper_running_html($viewer, $keeper, $now)
     $stops = ws_keeper_stops($keeper['id'])['stops'];
     $ahead = $on ? ws_keeper_wakes_ahead(ws_site_keeper_next_wakes(), $permission['allowed']['duties'], $stops['paused'], $now) : array();
     $names = array_map('ws_keeper_duty_called', array_column($permission['allowed']['duties'], null, 'key'));
+    $from = (int) $now - 7 * 86400;
+    $week = ws_keeper_worth_into(ws_keeper_figures(PG_SITE_KEEPER_ID, $from, $now), array('readings' => ws_keeper_worth_readings(PG_SITE_KEEPER_ID, $from, $now, true)));
 
     return '<div class="ws-keeper-running" data-ws-keeper-running data-lost="' . h(lang('The connection was lost. Try again.')) . '">'
         . '<div role="status" data-ws-keeper-says></div>'
@@ -64,7 +67,7 @@ function ws_keeper_running_html($viewer, $keeper, $now)
             'day'       => ws_keeper_day_said($allowance, $keeper['assistant']),
             'people'    => ($keeper['assistant'] === 'ai') ? ws_keeper_people_left($keeper['share'], (int) (ws_assist_site_settings()['ai_share'] ?? 0)) : null,
         ))
-        . ws_keeper_duties_html($viewer, $permission['allowed'], ws_keeper_last_runs(), ws_keeper_figures(PG_SITE_KEEPER_ID, (int) $now - 7 * 86400, $now), $stops, $offered, $ahead, $now)
+        . ws_keeper_duties_html($viewer, $permission['allowed'], ws_keeper_last_runs(), $week, $stops, $offered, $ahead, $now)
         . ws_keeper_kept_html($viewer, $keeper, $permission, $offered)
         . ws_keeper_report_card_html($viewer, $keeper, $permission['allowed'], $offered)
         . '</div>';
@@ -208,7 +211,7 @@ function ws_keeper_duties_html($viewer, $plan, $last, $week, $stops, $offered, $
  * @param array      $viewer
  * @param array      $duty   ws_keeper_duty()
  * @param array|null $last   of ws_keeper_last_runs()
- * @param array|null $week   of ws_keeper_figures()
+ * @param array|null $week   of ws_keeper_figures(), with its readings (ws_keeper_worth_into())
  * @param string     $paused '' | person | failed, what paused it
  * @param int        $next   its next wake at a time of its own, 0 for none
  * @param int        $now
@@ -238,6 +241,10 @@ function ws_keeper_duty_row_html($viewer, $duty, $last, $week, $paused, $next, $
     if ($week && (($week['runs'] > 0) || ($week['waits'] > 0))) {
         $lines[] = lang(array('string' => 'In 7 days: {var:1} run{suffix:1}, {var:2} change{suffix:2}, {var:3} waiting for you', 'vars' => array($week['runs'], $week['changes'], $week['waits']),
             'suffix' => array(($week['runs'] === 1) ? '' : 's', ($week['changes'] === 1) ? '' : 's')));
+    }
+
+    if (isset($week['readings'])) {
+        $lines[] = lang('Readings of the records it made') . ': ' . pg_format_number($week['readings'], 0);
     }
 
     if (!$duty['can']) {

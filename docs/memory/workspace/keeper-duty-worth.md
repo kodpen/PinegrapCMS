@@ -5,7 +5,7 @@ description: What a duty of the Site keeper is worth (site_keeper_worth.php): th
 
 ## What is a duty's worth?
 - What it did for the site, counted from the site's own records, never from an assistant's words. A "Try" run counts nowhere.
-- Tokens and changes stand in the summary's own line (`site-keeper-summary.md`). "Readings of the records it made" (`ws_keeper_worth_readings()`): people's readings of the newest 500 records the duties created (`ws_ai_changes` record_new/create/applied with `submitted_form_view_stats`). That table counts by day, so a summary takes the days that are over: each day stands in one mail.
+- Tokens and changes stand in the summary's own line (`site-keeper-summary.md`). "Readings of the records it made" (`ws_keeper_worth_readings()`): people's readings of the newest 500 records the duties created (`ws_ai_changes` record_new/create/applied with `submitted_form_view_stats`). That table counts by day, so a summary takes the days that are over: each day stands in one mail. A duty's row on the screen says the same for its seven days, today included.
 
 ## Which figures have no source?
 - Readings of a page it made: the hourly page counters include crawlers. What a watch caught: no row says a finding was a duty's. Orders it moved on: no area lets a duty change an order. They are left out, not guessed.
