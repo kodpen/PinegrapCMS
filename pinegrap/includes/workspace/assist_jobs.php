@@ -3120,6 +3120,13 @@ function ws_assist_job_settle($job_id)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making.php');
     $held = json_decode((string) $job['config'], true);
     $counts['made'] = count(ws_assist_made_done($held)) + count(ws_assist_made_done($held, 'live_pages')) + count(ws_assist_made_done($held, 'posts')) + count((array) ($held['live_edits'] ?? array()));
+
+    // A picture drawn for an article that was refused is no change.
+    if (pg_user_id_is_keeper($job['actor_id']) && ($counts['made'] > 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/keeper_unused_picture.php');
+        $counts['made'] = ws_keeper_run_unused($held, ws_assist_log_lines((string) $job['log']), $counts) ? 0 : $counts['made'];
+    }
+
     $outcome = ws_assist_outcome($counts);
 
     // Each item's state from its changes.
@@ -3157,6 +3164,11 @@ function ws_assist_job_settle($job_id)
     }
 
     ws_assist_log((int) $job['id'], 'ended', array('outcome' => $outcome));
+
+    if (pg_user_id_is_keeper($job['actor_id'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/keeper_unused_picture.php');
+        ws_keeper_pictures_clear($job, $outcome);
+    }
 
     // "No card when there is nothing to do": the card of a job that ended
     // on nothing is taken away; the run's record keeps what it looked at. A
