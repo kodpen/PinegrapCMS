@@ -6073,6 +6073,12 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
                 continue;
             }
 
+            // A table row's cells, a row each under its column.
+            if ($field[3] === '__cells') {
+                $items = array_merge($items, ws_ai_wk_cell_rows($action, $item, (int) ($values['table_id'] ?? 0), (int) $row['record_id'], $viewer, ($uncut > 0) ? 0 : 300));
+                continue;
+            }
+
             // The records a text names, by their names.
             if (ws_plain_field_draws_tags($type, $name, $field)) {
                 $item['from'] = ws_plain_field_named($item['from'] ?? null, $refs);
@@ -7476,6 +7482,14 @@ function ws_change_decision_text(array $types, $type, $action, array $fields, ar
 
         if ($says === 'label') {
             $lines[] = ws_change_decision_label_line($field, $item['to'], $record);
+            continue;
+        }
+
+        if ($field[3] === '__cells') {
+            foreach (ws_ai_wk_cell_rows($action, $item, (int) ($record['table_id'] ?? ($values['table_id'] ?? 0)), $record_id, null, 120) as $cell) {
+                $lines[] = $cell['label'] . ': ' . (($action === 'update') ? '“' . $cell['from'] . '” → ' : '') . '“' . $cell['to'] . '”';
+            }
+
             continue;
         }
 

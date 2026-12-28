@@ -517,6 +517,90 @@ function ws_ai_wk_cells_taken($asker, $record, $fields)
 }
 
 /**
+ * A cell of a change in people's words: a person's name, an amount in its
+ * column's currency, Yes or No, a record by its name.
+ *
+ * @param array      $column type, options
+ * @param string     $text   ws_ai_wk_cell_text()
+ * @param array|null $viewer whose card it is; null for a posted sentence,
+ *                           where a record stays its tag
+ * @return string
+ */
+function ws_ai_wk_cell_words($column, $text, $viewer = null)
+{
+    $type = (string) ($column['type'] ?? '');
+    $checked = ws_wtable_cell_check($column, ws_ai_wk_cell_sent($column, (string) $text));
+    $value = $checked['value'];
+
+    if ($type === 'checkbox') {
+        return $value ? lang('Yes') : lang('No');
+    }
+
+    if (!$checked['ok'] || ($value === null)) {
+        return (string) $text;
+    }
+
+    if ($type === 'link') {
+        $tag = '<#' . $value['kind'] . ':' . $value['id'] . '>';
+
+        return is_array($viewer) ? ws_plain_text($viewer, $tag) : $tag;
+    }
+
+    if ($type === 'row') {
+        $texts = is_array($viewer) ? ws_wtable_link_texts($viewer, array('c' => $column), array(array('cells' => array('c' => $value)))) : array();
+
+        return (string) ($texts[$value] ?? ('#' . $value));
+    }
+
+    $shown = ws_wtable_screen_cell_text($column, $value, ($type === 'person') ? ws_people(array($value)) : array());
+
+    // A sentence is posted: what a message would read as a tag goes.
+    return is_array($viewer) ? $shown : ws_change_name_text($shown);
+}
+
+/**
+ * The cells a table_row change sets, one row each under its column's name.
+ *
+ * @param string     $action
+ * @param array      $item     from, to: name => text
+ * @param int        $table_id 0 to take it from the row
+ * @param int        $row_id
+ * @param array|null $viewer   ws_ai_wk_cell_words()
+ * @param int        $limit    characters of a value, 0 for all
+ * @return array[] name, label, from, to, html
+ */
+function ws_ai_wk_cell_rows($action, $item, $table_id, $row_id, $viewer, $limit)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_difference.php');
+
+    if ($table_id <= 0) {
+        $table_id = (int) db_value("SELECT table_id FROM ws_wtable_rows WHERE id = '" . (int) $row_id . "'");
+    }
+
+    $columns = ws_wtable_columns((int) $table_id);
+    $ids = array_flip(ws_ai_wk_cell_names($columns));
+    $from = (array) ($item['from'] ?? array());
+    $rows = array();
+
+    foreach ((array) ($item['to'] ?? array()) as $name => $text) {
+        $old = (string) ($from[$name] ?? '');
+
+        // An older card holds the row's other cells too.
+        if (($action === 'update') && ($old === (string) $text)) {
+            continue;
+        }
+
+        $column = $columns[$ids[$name] ?? ''] ?? array();
+        $row = array('name' => 'cells', 'label' => (string) $name, 'html' => '')
+            + ws_change_text_show(ws_change_text_stored(ws_ai_wk_cell_words($column, $old, $viewer), ws_ai_wk_cell_words($column, $text, $viewer)), $limit);
+        $row['from'] = ($action === 'update') ? $row['from'] : '';
+        $rows[] = $row;
+    }
+
+    return $rows;
+}
+
+/**
  * Why a flow cannot take this change as it is now: switched on only from
  * paused, off only from live, run only while live. Pure.
  *

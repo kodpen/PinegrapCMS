@@ -82,3 +82,17 @@ function test_an_assistants_table_row_refusal_says_which_column_and_why()
 	$run = workspace_ai_table_row_cells_test_run('$world["write"] = false; return propose(array("Colour" => "red"));');
 	pg_assert_same('changes[0]: There is no such table, or you may not change it.', $run['out'], 'a person who may not change the table');
 }
+
+function test_an_assistants_table_row_card_shows_each_cell_in_words()
+{
+	$run = workspace_ai_table_row_cells_test_run('$f = propose(array("Owner" => "", "Price" => 9900, "Paid" => "1", "Order" => ""));
+		return array(array_map(function ($row) { return array($row["label"], $row["from"], $row["to"]); }, ws_ai_wk_cell_rows("update", $f[0], 0, 7, array("id" => 1), 300)),
+			ws_change_decision_text(ws_change_types(), "table_row", "update", $f, array(), array("id" => 7, "table_id" => 4), 7, array("ok" => true))["lines"]);');
+	pg_assert_same(array(
+		array('Order', 'Order 5005', '(empty)'),
+		array('Price', '1,250.00 TRY', '99.00 TRY'),
+		array('Paid', 'No', 'Yes'),
+		array('Owner', 'Ada Example', '(empty)'),
+	), $run['out'][0] ?? $run['out'], 'the card: a row a cell, in the order of the columns');
+	pg_assert_same(array('Order: “<#order:5>” → “(empty)”', 'Price: “1,250.00 TRY” → “99.00 TRY”', 'Paid: “No” → “Yes”', 'Owner: “Ada Example” → “(empty)”'), $run['out'][1] ?? '', 'the line posted');
+}
