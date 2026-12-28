@@ -54,7 +54,7 @@ function ws_outside_words_tool($name, $args)
 {
     $inside = ws_outside_words_inside();
 
-    if (in_array((string) $name, array('read_record', 'search_records'), true)) {
+    if (in_array((string) $name, array('read_record', 'search_records', 'propose_bulk_change'), true)) {
         return !in_array(strtolower(trim((string) ($args['type'] ?? ''))), $inside['records'], true);
     }
 

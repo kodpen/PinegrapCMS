@@ -123,7 +123,7 @@ function test_ws_bulk_step_claims_a_create_row_before_writing_it()
 // names it with the ceiling.
 function test_ws_bulk_create_is_taught_to_the_assistants()
 {
-	$ai = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
+	$ai = pg_test_ws_bulk_create_code('ws_bulk_ai_tool');
 
 	pg_assert_contains("'enum' => array('update', 'delete', 'create')", $ai, 'the tool\'s actions');
 	pg_assert_contains("'rows'        => array('type' => 'string'", $ai, 'the tool\'s rows');
