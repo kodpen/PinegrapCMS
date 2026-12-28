@@ -59,6 +59,7 @@ function ws_keeper_allow_html($viewer, $keeper)
 
     $body = ($permission['allowed'] ? ws_keeper_allow_new_html($viewer, ws_keeper_plan_difference($permission['allowed'], $plan), $name) : '')
         . (($can && !WS_SITE_KEEPER_ALONE) ? '<div class="alert theme-primary small py-3 mb-0">' . h(lang('For now it changes nothing by itself: whatever it would change waits for you on a card.')) . '</div>' : '')
+        . ws_keeper_allow_agent_html($plan['assistant'], $can)
         . $cards
         . (($not !== '') ? '<div><div class="pg-group-label mb-3">' . h(lang('Left out: it cannot do these')) . '</div><div class="pg-card-inner">' . $not . '</div></div>' : '')
         . ($can ? ws_keeper_page_html($viewer, $plan) . ws_keeper_allow_never_html() . ws_keeper_allow_reports_html($viewer, $plan, ($keeper['allowed_at'] === 0)) : '');
@@ -68,6 +69,25 @@ function ws_keeper_allow_html($viewer, $keeper)
         '<div class="ws-keeper-allow" data-ws-keeper-allow data-mark="' . h($permission['proposed']['mark']) . '">' . $body . '</div>',
         '<a class="pg-button pg-button-ghost" href="site_keeper.php?step=2"><i class="bi bi-arrow-left" aria-hidden="true"></i>' . h(lang('Back')) . '</a>'
             . ($can ? '<button type="button" class="pg-button pg-button-fill" data-ws-keeper-start data-none="' . h(lang('Leave at least one duty on.')) . '" data-lost="' . h(lang('The connection was lost. Try again.')) . '">' . h(lang('Allow and start')) . '</button>' : ''));
+}
+
+/**
+ * Said once above the duties: what an assistant that works outside the site
+ * writes does not go on the site by itself.
+ *
+ * @param string  $assistant the plan's
+ * @param array[] $duties    those it can do
+ * @return string HTML, '' where no duty publishes or the site runs the assistant
+ */
+function ws_keeper_allow_agent_html($assistant, $duties)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_publish.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second_facts.php');
+    $publishes = array_filter($duties, function ($duty) {
+        return $duty['after_web'] || ws_keeper_duty_publishes($duty) || in_array('page_publish.update', $duty['tier3'], true);
+    });
+
+    return ($publishes && ws_keeper_facts_unseen($assistant)) ? '<div class="alert theme-primary small py-3 mb-0">' . h(lang('This assistant works outside the site, which cannot see what it read. The articles and pages it writes wait for you on a card; you put each on the site with one press.')) . '</div>' : '';
 }
 
 /**

@@ -193,3 +193,14 @@ PHP
 	pg_assert_same(array('propose', 'allow'), array_column($ran['chosen'][1], 0), 'a page to copy is under the mark before it is allowed');
 	pg_assert_contains('why', $ran['stopped'][0]['ok']['html'], 'a duty that does not start is not told as started');
 }
+
+// Said once, where such an assistant is given a duty that publishes.
+function test_site_keeper_allow_an_outside_assistants_articles_wait()
+{
+	$post = site_keeper_allow_test_duty(array('areas' => array('records' => 'apply'), 'tier3' => array('form.update.complete')));
+	$looks = site_keeper_allow_test_duty(array('areas' => array('products' => 'apply')));
+	$html = ws_keeper_allow_agent_html('agent:3', array($looks, $post, site_keeper_allow_test_full()));
+
+	pg_assert_same(1, substr_count($html, h(lang('This assistant works outside the site, which cannot see what it read. The articles and pages it writes wait for you on a card; you put each on the site with one press.'))));
+	pg_assert_same(array('', '', ''), array(ws_keeper_allow_agent_html('agent:3', array($looks)), ws_keeper_allow_agent_html('ai', array($post)), ws_keeper_allow_agent_html('model:2', array($post))), 'no duty publishes, or the site sees what its writer read');
+}

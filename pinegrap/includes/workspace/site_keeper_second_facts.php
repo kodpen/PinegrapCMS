@@ -144,17 +144,34 @@ function ws_keeper_facts_behind($job, $changes)
 }
 
 /**
+ * Does an assistant work outside this site and call in by a key? What it
+ * reads is not seen here. Pinegrap AI and a connected model are run by the
+ * site itself. Pure.
+ *
+ * @param string $assistant
+ * @return bool
+ */
+function ws_keeper_facts_unseen($assistant)
+{
+    return ((string) $assistant !== 'ai') && (strpos((string) $assistant, 'model:') !== 0);
+}
+
+/**
  * Why a change waits before the check is asked, by what it was written from.
  * Asked of what puts an article or a page on the site.
  *
  * @param array $job
  * @param array $change ws_ai_changes row
- * @return string '' | sources (the check cannot be given them) | apart (one source contradicts itself)
+ * @return string '' | agent (its writer works outside the site) | sources (the check cannot be given them) | apart (one source contradicts itself)
  */
 function ws_keeper_facts_why($job, $change)
 {
     if (ws_keeper_held_act($change) !== 'publish') {
         return '';
+    }
+
+    if (ws_keeper_facts_unseen((string) $job['assistant'])) {
+        return 'agent';
     }
 
     $facts = ws_keeper_facts_behind($job, array($change));
