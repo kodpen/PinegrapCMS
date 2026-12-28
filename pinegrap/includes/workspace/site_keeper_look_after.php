@@ -931,6 +931,11 @@ function ws_keeper_look_after($job, $mend = true)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_words.php');
     ws_assist_words_renew((int) $job['id']);
 
+    if (!$goes_on && !$broken) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_pages_changed.php');
+        ws_keeper_pages_told($job, time());
+    }
+
     return $goes_on || $broken;
 }
 
@@ -961,6 +966,9 @@ function ws_keeper_look_sweep($now)
             }
         }
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_pages_changed.php');
+    ws_keeper_pages_sweep($now);
 
     return $looked;
 }

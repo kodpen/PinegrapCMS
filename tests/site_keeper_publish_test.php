@@ -197,7 +197,7 @@ function test_site_keeper_publish_one_press_takes_it_back()
 function site_keeper_publish_test_told($outside, $report, $change = array(), $state = 'live')
 {
 	if (!function_exists('PgKeeperPublishTold\ws_keeper_publication_told')) {
-		eval('namespace PgKeeperPublishTold; class S { public static $outside; public static $report; } ' . pg_test_function_source('ws_keeper_publication_told') . '
+		eval('namespace PgKeeperPublishTold; class S { public static $outside; public static $report; } ' . implode('', array_map('pg_test_function_source', array('ws_keeper_publication_told', 'ws_keeper_own_told', 'ws_keeper_own_at_once'))) . '
 			function ws_outside_words_read($job) { return S::$outside; }
 			function ws_keeper_job_duty($job) { return array("report" => S::$report); }
 			function ws_keeper_tell_duty($key, $matter, $now) { return array($key, $matter); }');
