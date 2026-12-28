@@ -75,6 +75,7 @@ function ws_keeper_wake_covers($old, $new)
  */
 function ws_keeper_plan_difference($old, $new)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_services.php');
     $out = array();
     $say = function ($code, $duty = null, $about = '', $to = '') use (&$out) {
         $out[] = array('code' => $code, 'duty' => $duty ? $duty['name'] : '', 'key' => $duty ? $duty['key'] : '', 'about' => $about, 'to' => $to);

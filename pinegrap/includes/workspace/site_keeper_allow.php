@@ -321,6 +321,7 @@ function ws_keeper_allow_held($notes)
  */
 function ws_keeper_allow_duty_html($viewer, $duty, $assistant)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_services.php');
     $id = 'ws-keeper-allow-' . $duty['key'];
     $name = ($duty['name'] !== '') ? $duty['name'] : mb_substr($duty['text'], 0, 80);
     $changes = ws_keeper_allow_changes_html($duty);
