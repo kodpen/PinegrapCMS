@@ -163,7 +163,8 @@ function pg_order_view_line_fact($label, $value_html, $for = '', $strong = false
 /**
  * The lines of a placed order whose goods are not out yet: sold on pre-order,
  * the day still to come and not sent ahead of it. The day is the product's
- * own, so it follows one that was moved.
+ * own, so it follows one that was moved. A line given back whole waits for
+ * nothing.
  *
  * @param int  $order_id
  * @param bool $counter only the lines with no address, as a counter sale's:
@@ -187,6 +188,16 @@ function pg_order_view_preorders($order_id, $counter = false)
             AND order_items.shipped_quantity < order_items.quantity
             AND " . pg_preorder_line_waits_sql(pg_preorder_today())) as $line) {
         $notes[(int) $line['id']] = lang(array('string' => 'Pre-order, ships from {var:1}', 'vars' => array(pg_preorder_date_text(substr((string) $line['day'], 0, 10)))));
+    }
+
+    if ($notes) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_made_state.php');
+
+        foreach (pg_orders_units_back(array($order_id)) as $id => $line) {
+            if (count($line['units']) >= $line['quantity']) {
+                unset($notes[$id]);
+            }
+        }
     }
 
     return $notes;
