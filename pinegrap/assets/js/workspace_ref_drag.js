@@ -21,6 +21,7 @@
  *     other roads). A row that drags already keeps its own drag. A row the
  *     server drew with data-pg-ref (pg_list_table_row_html()) is made
  *     draggable when the mouse first comes over it.
+ *     The link that opens the row's record carries the tag too.
  *   PGWsRefDrag.intoTalk(field, ref)
  *     Puts a tag ({token, label, icon}) into a talk's field: "Ask the
  *     assistant" of a row's menu (workspace.js, or [data-pg-ref-ask] in a
