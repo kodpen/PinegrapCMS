@@ -1201,11 +1201,14 @@ function ws_talk_extras($viewer, $rows, $changes, $lines)
         $voices = ws_voice_talk_cards($made);
     }
 
-    // The requests with a piece still to be drawn: the open talk reads their
-    // answers again when it is (pg_assistant_talk.js).
+    // The requests with a piece still to be drawn, and a note's still at
+    // work: the open talk reads their answers again when it is done
+    // (pg_assistant_talk.js).
     $drawing = array_column(array_filter(ws_talk_pieces_read((int) $viewer['id']), function ($piece) {
         return (string) ($piece['state'] ?? '') === 'waiting';
-    }), 'request', 'request');
+    }), 'request', 'request') + array_column(array_filter($rows_of, function ($request) {
+        return ((int) $request['note_id'] > 0) && in_array((string) $request['status'], array('queued', 'sent', 'running'), true);
+    }), 'id', 'id');
     $refs = ws_refs_resolve($viewer, call_user_func_array('array_merge', array_merge(array(array()), array_values($tokens))));
     $icons = empty($changes) ? array() : ws_talk_change_icons($viewer);
     $screens = ws_talk_report_screens();

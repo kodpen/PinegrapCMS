@@ -218,6 +218,21 @@ function ws_ai_note_line_open($row)
 }
 
 /**
+ * Does a line of a person's talk stand for a request of a note still at
+ * work? More may come under it, so an open talk keeps reading until the
+ * request is answered.
+ *
+ * @param int    $user_id
+ * @param string $agent   the talk's assistant
+ * @return bool
+ */
+function ws_ai_note_line_grows($user_id, $agent)
+{
+    return (int) db_value("SELECT id FROM ws_ai_requests WHERE requested_by = '" . (int) $user_id . "' AND agent = '" . e((string) $agent) . "'
+        AND note_id > 0 AND reply_message_id > 0 AND status IN ('queued', 'sent', 'running') LIMIT 1") > 0;
+}
+
+/**
  * Runs a tool that makes, reads or changes something. A note's request runs
  * it as the asker's own talk's would; any other request's runs as it is.
  *

@@ -75,3 +75,29 @@ function test_assistant_windows_same_note_pieces_after_new_conversation()
 	pg_assert_contains("message_id > '9'", $GLOBALS['awsa']);
 	pg_assert_contains("(note_id > 0 AND reply_message_id > '9')", $GLOBALS['awsa']);
 }
+
+// A note's line in the talk is written with the first thing made; what comes
+// under it later is read by an open talk too.
+function test_assistant_windows_same_note_line_grows()
+{
+	assistant_windows_same_copy('awsb_', array('ws_ai_note_line_grows'), array(
+		'db_value' => '$GLOBALS["awsb"][] = func_get_arg(0); return $GLOBALS["awsb_id"];',
+		'e'        => 'return func_get_arg(0);',
+	));
+
+	$GLOBALS['awsb'] = array();
+	$GLOBALS['awsb_id'] = '7';
+	pg_assert_true(awsb_ws_ai_note_line_grows(3, 'ai'));
+	pg_assert_contains("requested_by = '3' AND agent = 'ai'", $GLOBALS['awsb'][0]);
+	pg_assert_contains('reply_message_id > 0', $GLOBALS['awsb'][0]);
+	$GLOBALS['awsb_id'] = false;
+	pg_assert_false(awsb_ws_ai_note_line_grows(3, 'ai'));
+
+	foreach (array('pg_assistant_talk_open', 'pg_assistant_talk_sync') as $name) {
+		$text = pg_test_function_text('includes/fn/assistant_panel.php', $name);
+		pg_assert_contains('ws_ai_note_line_grows(', $text, $name);
+		pg_assert_false(strpos($text, "|| \$pieces['waiting']") !== false, $name . ' keeps reading for a note too');
+	}
+
+	pg_assert_contains("(int) \$request['note_id'] > 0) && in_array((string) \$request['status']", pg_test_function_text('includes/workspace/assistant_talk_cards.php', 'ws_talk_extras'));
+}

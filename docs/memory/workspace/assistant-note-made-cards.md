@@ -27,7 +27,7 @@ description: What an assistant draws when asked in a note (picture, canvas, vide
 - "Draw again" and "Edit in Artifact Canvas" are the talk's own; "Draw again" asks in the talk, not in the note again.
 
 ## Which faults of the talk were met on the way?
-- An open talk never read an answer again once its picture or video was drawn: the card kept "Drawing the picture…" until a reload. A line carries `drawing`, and the talk reads it again when nothing waits any more.
+- An open talk never read an answer again once its picture or video was drawn: the card kept "Drawing the picture…" until a reload. A line carries `drawing`, and the talk reads it again when nothing waits any more; also for a note's request still at work (`ws_ai_note_line_grows()`), whose cards come under the line last.
 - The blank of a picture or a canvas had the drawn picture's address, so the browser kept it: a waiting one has an address of its own (`?v=p`, `?v=3p`), in the talk, a channel, a task and for a note.
 - A canvas a basic member drew in their own talk never got its picture: the take asked edit access to the talk's folder, which they only read.
 - A live page made in a talk was shown nowhere: it has a card with "Open page" (`ws_talk_page_cards()`, `livePage()` in `pg_assistant_cards.js`), without the data bridge of the channel's card.
@@ -35,4 +35,4 @@ description: What an assistant draws when asked in a note (picture, canvas, vide
 Code: `includes/workspace/assistant_note_cards.php`, loaded by `ws_ai_cards_load()`. Tests: `tests/assistant_note_cards_test.php`.
 
 Related: assistant-task-note-proposals.md, assistant-task-made-cards.md, assistant-background-pieces.md, ../plans/assistant-windows-same-tools.md
-- After New conversation the talk's work list tells of a note's piece by `reply_message_id` (`ws_talk_pieces_since()`).
+- After New conversation the talk's work list tells of a note's piece by `reply_message_id`.

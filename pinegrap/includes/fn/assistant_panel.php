@@ -696,8 +696,11 @@ function pg_assistant_talk_open($user, $request)
     $open = $talk ? ws_talk_added_open_now($viewer, $talk) : array();
     // A piece waiting to be drawn keeps the talk read (assistant_talk_pieces.php).
     $pieces = $talk ? ws_talk_pieces_sync((int) $viewer['id'], (int) $talk['id'], null) : array('waiting' => false, 'rows' => array());
-    $data['running'] = (count($open) > 0) || $pieces['waiting'];
-    $data['resting'] = (count($open) === 0) && $pieces['waiting'];
+    ws_ai_cards_load();
+    // So does a note's request whose line stands here (assistant_note_cards.php).
+    $waiting = $pieces['waiting'] || ($talk && ws_ai_note_line_grows((int) $viewer['id'], $key));
+    $data['running'] = (count($open) > 0) || $waiting;
+    $data['resting'] = (count($open) === 0) && $waiting;
     $data['work'] = array_merge(ws_talk_work_running($open), $pieces['rows']);
     // The assistant waits while its person edits the line that asked it.
     $data['held'] = ws_talk_held_name($open);
@@ -1109,12 +1112,15 @@ function pg_assistant_talk_sync($user, $request)
     // wait: their lines follow the work list's (assistant_talk_pieces.php).
     ws_talk_pieces_poll_run((int) $viewer['id']);
     $pieces = ws_talk_pieces_sync((int) $viewer['id'], (int) $talk['id'], $request['drawing'] ?? null);
+    ws_ai_cards_load();
+    // More may come under the line of a note's request still at work.
+    $waiting = $pieces['waiting'] || ws_ai_note_line_grows((int) $viewer['id'], $key);
     $data = array(
         'lines'   => $lines,
         'floor'   => ws_channel_floor((int) $talk['id']),
-        'running' => (count($open) > 0) || $pieces['waiting'] || (count($lines) < count($read)),
-        // Nothing but its pieces keeps the talk read: a new line may be asked.
-        'resting' => (count($open) === 0) && $pieces['waiting'] && (count($lines) >= count($read)),
+        'running' => (count($open) > 0) || $waiting || (count($lines) < count($read)),
+        // Nothing but its pieces or a note keeps the talk read: a new line may be asked.
+        'resting' => (count($open) === 0) && $waiting && (count($lines) >= count($read)),
         'work'    => array_merge(ws_talk_work_running($open), $pieces['rows']),
         'held'    => ws_talk_held_name($open),
         'waits'   => ws_talk_waits_line($viewer, $open),
