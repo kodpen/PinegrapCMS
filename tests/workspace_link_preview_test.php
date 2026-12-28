@@ -178,6 +178,8 @@ function get_access_control_type($folder) { return "public"; }
 function e($text) { return addslashes($text); }
 function db_value($sql) { return 1; }
 function pg_demo() { return false; }
+function db_item($sql) { return array("id" => 5, "sender_kind" => "user", "sender_id" => 1, "asked_place" => "", "body" => "", "deleted_at" => 0); }
+define("WS_MESSAGE_UNATTENDED", "unattended");
 function pg_config_text($name) { return ""; }
 function pg_schema_has($table) { return true; }
 function db($sql) { $GLOBALS["written"][] = $sql; }

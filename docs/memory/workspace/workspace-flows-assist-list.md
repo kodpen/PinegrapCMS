@@ -9,7 +9,7 @@ description: Jobs of the flow box "Complete with an assistant" over a list: the 
 ## Which records can a list go through?
 - `ws_assist_sources($actor)`: `form:<page_id>` for each custom form in a folder the person edits (`ws_viewer_folder_open()`, no Recycle Bin, `forms` right via `ws_ref_types()`), and `page` for the pages of those folders.
 - Each row: `ws_assist_source_sql()` (table, id, where, `review`, `changed`, `translation`) with ids(), count(), title(), fields().
-- The box keeps `source` as its key (`ws_assist_source_key()`); an older free line becomes ''.
+- The box keeps `source` as its key (`ws_assist_source_key()`).
 
 ## Which filters?
 - `ws_assist_filters()`, kept as `{kind, days}`, each kind once: `review_due` (`content_review.review_on` <= today), `not_looked` (default 30 days, 1-365; no look of this box), `changed` (no look started since the source's `changed` time), `translation_missing` (`workspace-flows-assist-translations.md`); upkeep: `workspace-flows-assist-upkeep.md`.
@@ -23,7 +23,7 @@ description: Jobs of the flow box "Complete with an assistant" over a list: the 
 - `ws_assist_list_start()` writes the items: `queued`, or `skipped` (log `skipped`) by `ws_assist_skip_verdict()`: switch on, the last look ended `nothing`/`applied`/`rejected`, equal `content_hash` (sha1 of `ws_assist_fields_text()`). No item: ends `nothing` at once, no request.
 - `ws_assist_job_advance()` claims and hands the next queued item over: one `ws_ai_requests` row (`ws_assist_request_add()`), the item's `request_id`. The turn's brief adds the record as data (`ws_assist_record_brief()`), turns `WS_ASSIST_STEPS_RECORD` (`ws_assist_turns()`), changes left of the job's limit. propose_change and ask_question on another record are refused (log `refused`, action `other`).
 - An answer ends the item `nothing` (two sentences in `note`; proposals, questions stay); a failure `failed`, the job goes on. Every reached item failed: `failed`.
-- Limits (`ws_assist_advance_verdict()`): `WS_ASSIST_TIME` since the job started, the change limit; the token stop and the card's Stop call `ws_assist_job_stop($job, $why, $by)` (log `stopped`, `by` the person): queued items become `left`, the record in hand finishes. Outcome rules of the box hold (`partial` only when nothing was applied).
+- Limits (`ws_assist_advance_verdict()`): `WS_ASSIST_TIME` at work (`assistant-requests-carried-on.md`), the change limit; the token stop and the card's Stop call `ws_assist_job_stop($job, $why, $by)` (log `stopped`, `by` the person): queued items become `left`, the record in hand finishes. Outcome rules of the box hold (`partial` only when nothing was applied).
 - Values: `summary` is the counts in a sentence, `left` is `left_over` plus items `left`; tokens are the sum of the job's requests.
 
 ## What does the Job tab show?
