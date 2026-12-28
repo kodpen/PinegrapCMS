@@ -6376,12 +6376,14 @@
         return map;
     }
 
-    // An attribute value with its references renamed: a whole "#id" (href)
-    // and every url(#id) (fill, clip-path, filter, a style attribute).
-    function svgRenameValue(value, map) {
+    // An attribute value with its references renamed: a whole "#id" of a link
+    // (link is false for an attribute that is no href, where it is a colour
+    // such as #add) and every url(#id) (fill, clip-path, filter, a style
+    // attribute).
+    function svgRenameValue(value, map, link) {
         var s = String(value === undefined || value === null ? '' : value), whole = /^\s*#([^\s]+)\s*$/.exec(s);
 
-        if (whole && Object.prototype.hasOwnProperty.call(map, whole[1])) {
+        if ((link !== false) && whole && Object.prototype.hasOwnProperty.call(map, whole[1])) {
             return '#' + map[whole[1]];
         }
 

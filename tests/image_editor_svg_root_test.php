@@ -110,3 +110,25 @@ function test_image_editor_svg_root_look_reaches_the_layer()
 	pg_assert_true(strpos($got['layers'][1]['markup'], 'fill="red"') !== false, 'but keeps a colour of its own');
 	pg_assert_same(array(0.5, 0.5), array_column($got['layers'], 'opacity'), 'and the root\'s opacity is the layer\'s');
 }
+
+// A colour is no reference, though an element has its letters as an id.
+function test_image_editor_svg_root_colour_named_as_an_id()
+{
+	$markup = image_editor_svg_root_markup('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect id="add" width="9" height="9" fill="#add"/><use href="#add" x="9" stroke="#add"/></svg>');
+
+	pg_assert_true(strpos($markup, 'fill="#add"') !== false, 'the fill keeps its colour');
+	pg_assert_true(strpos($markup, 'stroke="#add"') !== false, 'and the stroke its own');
+	pg_assert_true(strpos($markup, 'href="#i1-add"') !== false, 'while the reference follows the new id');
+
+	$cases = array(array('#add', array('add' => 'i1-add'), false), array('#add', array('add' => 'i1-add'), true), array('url(#add)', array('add' => 'i1-add'), false));
+	$want = array('#add', '#i1-add', 'url(#i1-add)');
+	$node = image_editor_svg_root_node('svgRenameValue', $cases);
+
+	foreach ($cases as $i => $case) {
+		pg_assert_same($want[$i], ws_canvas_svg_rename_value($case[0], $case[1], $case[2]), 'the server renames case ' . $i);
+	}
+
+	if ($node !== null) {
+		pg_assert_same($want, $node, 'and the editor renames alike');
+	}
+}

@@ -274,7 +274,7 @@
     function renameIds(node, map) {
         [node].concat(Array.prototype.slice.call(node.querySelectorAll('*'))).forEach(function (n) {
             Array.prototype.slice.call(n.attributes).forEach(function (a) {
-                var v = (a.name === 'id') ? (Object.prototype.hasOwnProperty.call(map, a.value) ? map[a.value] : a.value) : M.svgRenameValue(a.value, map);
+                var v = (a.name === 'id') ? (Object.prototype.hasOwnProperty.call(map, a.value) ? map[a.value] : a.value) : M.svgRenameValue(a.value, map, a.localName === 'href');
 
                 if (v !== a.value) {
                     if (a.namespaceURI) {

@@ -333,18 +333,20 @@ function ws_canvas_svg_id_map($ids, $taken)
 }
 
 /**
- * An attribute value with its references renamed: a whole "#id" (href) and
- * every url(#id). Pure; M.svgRenameValue().
+ * An attribute value with its references renamed: a whole "#id" of a link
+ * (href; anywhere else it is a colour such as #add) and every url(#id).
+ * Pure; M.svgRenameValue().
  *
  * @param string $value
  * @param array  $map
+ * @param bool   $link  false for an attribute that is no href
  * @return string
  */
-function ws_canvas_svg_rename_value($value, $map)
+function ws_canvas_svg_rename_value($value, $map, $link = true)
 {
     $value = (string) $value;
 
-    if (preg_match('/^\s*#(\S+)\s*$/', $value, $whole) && array_key_exists($whole[1], $map)) {
+    if ($link && preg_match('/^\s*#(\S+)\s*$/', $value, $whole) && array_key_exists($whole[1], $map)) {
         return '#' . $map[$whole[1]];
     }
 
@@ -413,7 +415,7 @@ function ws_canvas_svg_rename_ids($node, $map)
             $value = $a->value;
             $next = ($a->localName === 'id') && ($a->namespaceURI === null)
                 ? (array_key_exists($value, $map) ? $map[$value] : $value)
-                : ws_canvas_svg_rename_value($value, $map);
+                : ws_canvas_svg_rename_value($value, $map, $a->localName === 'href');
 
             if ($next === $value) {
                 continue;
