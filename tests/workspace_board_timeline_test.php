@@ -121,7 +121,7 @@ function test_workspace_board_timeline_rows_by_column()
 		return;
 	}
 
-	pg_assert_same(array(array('todo', array(1, 3)), array('waiting', array(4, 6))), $out['groups'], 'a group a column with dated tasks, by start then due; a column without one is left out');
+	pg_assert_same(array(array('todo', array(3, 1)), array('waiting', array(6, 4))), $out['groups'], 'a group a column with dated tasks, in the column\'s own order; a column without one is left out');
 	pg_assert_same(array(array('todo', 2), array('doing', 5)), $out['undated'], 'the tasks without a date wait apart, in the columns\' order');
 }
 
@@ -319,7 +319,7 @@ function test_workspace_board_timeline_moving_wired()
 	pg_assert_true(strpos($js, 'k.moveTask(request.data, false, reload, request.action, null, putBack);') !== false, 'a moved bar is saved by the board\'s move, with its clash question, and goes back when not saved');
 	pg_assert_true(strpos($kit, 'function moveTask(move, force, onDone, action, notice, onOff) {') !== false, 'the move tells when nothing was saved');
 
-	foreach (array('cb_tl_start', 'cb_tl_keys', 'cb_tl_keys_one') as $key) {
+	foreach (array('cb_tl_start', 'cb_tl_keys', 'cb_tl_keys_one', 'cb_tl_keys_row', 'cb_tl_lifted') as $key) {
 		pg_assert_true(isset($strings[$key]), 'the board has the word ' . $key);
 	}
 }
@@ -420,4 +420,152 @@ function test_workspace_board_timeline_same_day_reads_one_date()
 	pg_assert_same('2026-12-14 – 2026-12-15', $out[1], 'two days read as a span');
 	pg_assert_same('cb_tl_due:2026-12-13', $out[2], 'a lone due date reads "Due"');
 	pg_assert_same('2026-12-18', $out[3], 'a lone start date reads its day');
+}
+
+function test_workspace_board_timeline_first_pixels_decide()
+{
+	$out = workspace_board_timeline_node("out = [T.dragWay(3, 3, false, true), T.dragWay(2, -5, false, true), T.dragWay(6, 5, false, true), T.dragWay(5, 5, false, true), T.dragWay(1, 9, true, true), T.dragWay(-6, 9, true, true), T.dragWay(1, 9, false, false), T.dragWay(5, 9, false, false)];");
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('', 'row', 'days', 'days'), array_slice($out, 0, 4), 'a press; up or down takes the row; sideways, and as much of both, moves the dates');
+	pg_assert_same(array('', 'days'), array_slice($out, 4, 2), 'an end held moves sideways only');
+	pg_assert_same(array('', 'days'), array_slice($out, 6), 'where the row may not be moved');
+}
+
+// Two groups of 3 and 2 rows with a folded one between: rows 40 px, heads 36.
+function workspace_board_timeline_groups()
+{
+	return "var g = [{ top: 36, count: 3, folded: false }, { top: 192, count: 4, folded: true }, { top: 228, count: 2, folded: false }];\n";
+}
+
+function test_workspace_board_timeline_where_a_row_lands()
+{
+	$out = workspace_board_timeline_node(workspace_board_timeline_groups()
+		. "out = [-50, 50, 60, 155, 190, 211, 240, 999].map(function (y) { var s = T.rowSpot(g, y); return [s.group, s.index]; });");
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(array(0, 0), array(0, 0), array(0, 1), array(0, 3)), array_slice($out, 0, 4), 'between the nearest two rows, first above them all');
+	pg_assert_same(array(0, 3), $out[4], 'a folded group takes nothing');
+	pg_assert_same(array(array(2, 0), array(2, 0), array(2, 2)), array_slice($out, 5), 'from the half of the next head on, the next group; last under them all');
+}
+
+function test_workspace_board_timeline_keys_choose_the_place()
+{
+	$out = workspace_board_timeline_node(workspace_board_timeline_groups()
+		. "function walk(step, spot) { var seen = []; while (spot) { seen.push([spot.group, T.spotPlace(spot, 0, 1)]); spot = T.nextSpot(g, 0, 1, spot, step); } return seen; }\n"
+		. "out = [walk(1, { group: 0, index: 1 }), walk(-1, { group: 2, index: 2 })];");
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(array(0, 1), array(0, 2), array(2, 0), array(2, 1), array(2, 2)), $out[0], 'down: each place once, then the next open group\'s');
+	pg_assert_same(array(array(2, 2), array(2, 1), array(2, 0), array(0, 2), array(0, 1), array(0, 0)), $out[1], 'and up again to the first');
+}
+
+function test_workspace_board_timeline_drop_sends_its_neighbours()
+{
+	// Cards 9 and 8 have no date: the Timeline does not draw them.
+	$out = workspace_board_timeline_node("var items = [{ id: 9 }, { id: 1 }, { id: 8 }, { id: 2 }, { id: 3 }], ids = [1, 2, 3];\n"
+		. "out = [T.dropBetween(items, ids, 3, 1), T.dropBetween(items, ids, 3, 0), T.dropBetween(items, ids, 1, 2), T.dropBetween(items, ids, 2, 1), T.dropBetween(items, ids, 7, 0), T.dropBetween(items, ids, 7, 3)];");
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('after' => 1, 'before' => 8), $out[0], 'directly under the row above it, over the card without a date');
+	pg_assert_same(array('after' => 9, 'before' => 1), $out[1], 'the first row: directly over the row below it');
+	pg_assert_same(array('after' => 3, 'before' => 0), $out[2], 'the last one');
+	pg_assert_same(null, $out[3], 'where it stands already nothing is sent');
+	pg_assert_same(array('after' => 9, 'before' => 1), $out[4], 'a row of another group');
+	pg_assert_same(array('after' => 3, 'before' => 0), $out[5]);
+}
+
+// A small board drawn by hand: task 1 and 2 in "To do", 3 in "Doing". The
+// row of the task named is moved with keys or the pointer; what the board is
+// asked to save comes back, and whether it was drawn as before.
+function workspace_board_timeline_carry($item, $does, $place = true)
+{
+	return workspace_board_timeline_node(workspace_board_timeline_fake_dom() . "
+document.addEventListener = function () {};
+var rect = function () { return { top: 0 }; };
+El.prototype.getBoundingClientRect = rect; El.prototype.scrollIntoView = function () {};
+El.prototype.closest = function () { return this.grip ? this : null; };
+var card = function (id, can) { return { id: id, kind: 'task', can_edit: can, start_date: '2026-12-14', due_date: '2026-12-15', title: 't' + id }; };
+var cols = [{ title: 'To do', items: [card(1, true), card(2, true), { id: 8 }] }, { title: 'Doing', items: [card(3, false)] }];
+var sent = [], dates = [], held = [];
+ctx.data = { columns: cols }; ctx.body = new El('div'); ctx.frame = new El('div');
+ctx.groups = [{ column: cols[0], top: 36, count: 2, folded: false, ids: [1, 2] }, { column: cols[1], top: 152, count: 1, folded: false, ids: [3] }];
+ctx.hold = function (item) { held.push(item ? item.id : 0); }; ctx.near = function () {};
+ctx.move = function (request) { dates.push(request.data.date); };
+ctx.place = " . ($place ? "function (item, from, to, after, before) { sent.push([item.id, from, to, after, before]); }" : 'null') . ";
+var at = { 1: [0, 0, 36], 2: [0, 1, 76], 3: [1, 0, 152] }[" . (int) $item . "], item = cols[at[0]].items[at[1]];
+var bar = new El('span', 'ws-btl-bar'), lane = new El('div'), root = new El('div'), pane = new El('button');
+lane.appendChild(bar); bar.focus();
+T.steer(ctx, root, lane, { row: { item: item, span: T.span(item), column: cols[at[0]] }, bar: bar, pane: pane, lane: lane, group: at[0], top: at[2], box: { left: 0, width: 56 } }, 0, 30);
+var keys = function () { Array.prototype.forEach.call(arguments, function (key) { bar.fire('keydown', { key: key, stopPropagation: function () {} }); }); };
+var drag = function (dx, dy) { bar.fire('pointerdown', { button: 0, clientX: 100, clientY: 100, type: 'pointerdown' }); bar.fire('pointermove', { clientX: 100 + dx, clientY: 100 + dy }); bar.fire('pointerup', { clientX: 100 + dx, clientY: 100 + dy, type: 'pointerup' }); };
+" . $does . "
+out = { sent: sent, dates: dates, held: held, live: ctx.live.textContent, said: ctx.state.said || '', moved: pane.style.transform || '', lines: ctx.frame.children.length };");
+}
+
+function test_workspace_board_timeline_row_moved_by_the_pointer()
+{
+	$down = workspace_board_timeline_carry(1, 'drag(3, 45);');
+
+	if ($down === null) {
+		return;
+	}
+
+	pg_assert_same(array(array(1, 0, 0, 2, 8)), $down['sent'], 'under the row it was over, the card without a date below it');
+	pg_assert_same(array(), $down['dates'], 'no date changes');
+	pg_assert_same(array('', 0), array($down['moved'], $down['lines']), 'nothing is left of the drag');
+	pg_assert_same(array(array(1, 0, 1, 3, 0)), workspace_board_timeline_carry(1, 'drag(0, 150);')['sent'], 'among another group\'s rows it takes that column');
+
+	$side = workspace_board_timeline_carry(1, 'drag(60, 45);');
+	pg_assert_same(array(array(), array('2026-12-17')), array($side['sent'], $side['dates']), 'mostly sideways moves the dates alone');
+
+	$still = workspace_board_timeline_carry(1, 'drag(1, 8);');
+	pg_assert_same(array(array(), array(1, 0)), array($still['sent'], $still['held']), 'let go where it stands: nothing is saved');
+}
+
+function test_workspace_board_timeline_row_moved_by_the_keys()
+{
+	$put = workspace_board_timeline_carry(1, "keys(' ', 'ArrowDown', 'ArrowLeft', 'Enter');");
+
+	if ($put === null) {
+		return;
+	}
+
+	pg_assert_same(array(array(1, 0, 0, 2, 8)), $put['sent'], 'Space, Down, Enter; Left does nothing to a row held');
+	pg_assert_same(array(), $put['dates']);
+	pg_assert_same('cb_dropped:To do', $put['said']);
+
+	pg_assert_contains('cb_place_at:2', workspace_board_timeline_carry(1, "keys(' ', 'ArrowDown');")['live'], 'the place is said');
+
+	$back = workspace_board_timeline_carry(1, "keys(' ', 'ArrowDown', 'Escape');");
+	pg_assert_same(array(array(), array(1, 0), 'cb_cancel_move'), array($back['sent'], $back['held'], $back['live']), 'Esc puts it back');
+	pg_assert_same(array('2026-12-16'), workspace_board_timeline_carry(1, "keys('ArrowRight', 'Enter');")['dates'], 'Right still moves the dates');
+}
+
+function test_workspace_board_timeline_row_moved_by_whom()
+{
+	$reader = workspace_board_timeline_carry(3, "drag(0, -90); keys(' ', 'ArrowUp', 'Enter');");
+
+	if ($reader === null) {
+		return;
+	}
+
+	pg_assert_same(array(array(), array()), array($reader['sent'], $reader['held']), 'who may not change the task');
+	pg_assert_same(array(array(), array()), array_values(array_intersect_key(workspace_board_timeline_carry(1, "drag(0, 45); keys('ArrowUp');", false), array('sent' => 1, 'held' => 1))), 'a board that keeps no place');
+
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_board_channel.js');
+	pg_assert_contains('place: placing(self) ? function (item, from, to, after, before) {', $js, 'the answer\'s can_place, as on the Board');
+	pg_assert_contains('place(self, item, from, to, after, before);', $js, 'the save a Board drop makes');
 }

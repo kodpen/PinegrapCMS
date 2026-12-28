@@ -2803,6 +2803,7 @@
     "{var:1} person(s)": "{var:1} kişi",
     "{var:1} picked up. Left and right arrows choose a column, Enter puts it down, Esc leaves it where it was.": "{var:1} tutuldu. Sol ve sağ oklar sütunu seçer, Enter bırakır, Esc yerinde bırakır.",
     "{var:1} picked up. Left and right arrows choose a column, up and down a place in it, Enter puts it down, Esc leaves it where it was.": "{var:1} alındı. Sağ ve sol oklar bir sütun, yukarı ve aşağı oklar sütunda bir yer seçer; Enter bırakır, Esc olduğu yerde bırakır.",
+    "{var:1} picked up. Up and down arrows choose a place, Enter puts it down, Esc leaves it where it was.": "{var:1} alındı. Yukarı ve aşağı oklar yer seçer, Enter bırakır, Esc olduğu yerde bırakır.",
     "{var:1} picture": "{var:1} görsel",
     "{var:1} picture could not be taken (larger than 2 MB, or of a kind a browser does not show)": "{var:1} resim alınamadı (2 MB'tan büyük ya da tarayıcının göstermediği bir türde)",
     "{var:1} picture frames are still empty: they come out as grey shapes with the words \"Your picture\".": "{var:1} çerçeve hâlâ boş: üzerinde \"Resminiz\" yazan gri şekiller olarak çıkar.",

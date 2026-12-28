@@ -52165,6 +52165,7 @@ main#content.pg-install {
   overflow: hidden;
 }
 .ws-btl-grid {
+  position: relative;
   display: grid;
   grid-template-columns: 280px minmax(0, 1fr);
 }
@@ -52322,6 +52323,26 @@ main#content.pg-install {
 .ws-btl-lane-group {
   height: 36px;
   background: var(--pg-bg-1);
+}
+/* A row held to be moved up or down, and the line where it lands. */
+.ws-btl-row.is-held,
+.ws-btl-lane.is-held {
+  position: relative;
+  z-index: 6;
+  background: var(--pg-card-bg);
+  box-shadow: var(--pg-shadow-float);
+  cursor: grabbing;
+  user-select: none;
+}
+.ws-btl-drop {
+  position: absolute;
+  right: 0;
+  left: 0;
+  z-index: 8;
+  height: 2px;
+  margin-top: -1px;
+  background: var(--pg-primary);
+  pointer-events: none;
 }
 .ws-btl-weekend {
   position: absolute;
