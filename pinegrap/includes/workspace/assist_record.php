@@ -32,7 +32,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function ws_assist_made_thing($thing)
 {
-    $things = array('design' => lang('Design'), 'page' => lang('Live page'), 'document' => lang('Document'), 'post' => lang('Draft post'), 'schedule' => lang('Scheduled action'), 'bulk' => lang('Records'));
+    $things = array('design' => lang('Design'), 'page' => lang('Live page'), 'document' => lang('Document'), 'post' => lang('Draft post'), 'schedule' => lang('Scheduled action'), 'bulk' => lang('Records'), 'task' => lang('Task'));
 
     return $things[(string) $thing] ?? lang('Picture');
 }
@@ -76,6 +76,8 @@ function ws_assist_record_tile($kind, $values)
         'ended'       => array('bi-flag', ''),
         'source_read' => array('bi-link-45deg', ''),
         'note'        => array('bi-journal-bookmark', ''),
+        'handed'      => array('bi-person-check', 'violet'),
+        'restore'     => array('bi-shield-check', ''),
         'wake_set'    => array('bi-alarm', ''),
         'box_left'    => array('bi-square', 'amber'),
         'shown_set'   => array('bi-calendar-check', ''),
@@ -93,6 +95,8 @@ function ws_assist_record_tile($kind, $values)
         $tile = array('bi-eye-slash', 'rose');
     } elseif (($kind === 'decided') && ((string) ($values['status'] ?? '') === 'applied')) {
         $tile = array('bi-check2-all', 'teal');
+    } elseif ($kind === 'visited') {
+        $tile = array('bi-globe2', array('fine' => 'teal', 'back' => 'rose', 'left' => 'rose')[(string) ($values['state'] ?? '')] ?? 'amber');
     }
 
     return array('icon' => $tile[0], 'tone' => $tile[1]);
@@ -205,6 +209,12 @@ function ws_assist_record_sentence($line, $context)
 
             return array('text' => lang('Looked up'), 'detail' => ws_assist_reading_detail($values, (string) (($context['names'] ?? array())[(int) ($values['by'] ?? 0)] ?? '')));
 
+        // What the Site keeper published, opened as a visitor.
+        case 'visited':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_look_after.php');
+
+            return ws_keeper_look_record_sentence($values, $title($values['record_type'] ?? '', $values['record_id'] ?? 0));
+
         // A picture or a design (assist_making.php): its name stays with the
         // card, which asks the reader's right on the file.
         case 'made':
@@ -271,8 +281,22 @@ function ws_assist_record_sentence($line, $context)
                 return array('text' => lang('Not done: the same proposal waits for a person already'), 'detail' => array());
             }
 
+            if ((string) ($values['why'] ?? '') === 'away') {
+                return array('text' => lang('Not done: after a reading from outside nothing is taken away from visitors'), 'detail' => array());
+            }
+
             if ((string) ($values['why'] ?? '') === 'full') {
                 return array('text' => lang('Not done: too many proposals of this duty wait for a person'), 'detail' => array());
+            }
+
+            if ((string) ($values['why'] ?? '') === 'approval') {
+                return array('text' => lang('Not done: it waits for an approval'), 'detail' => array());
+            }
+
+            if ((string) ($values['why'] ?? '') === 'touch') {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_guards.php');
+
+                return array('text' => lang('Not done: on the "Do not touch" list'), 'detail' => array_values(array_intersect_key(ws_keeper_touch_topics(), array_flip(array_map('strval', (array) ($values['names'] ?? array()))))));
             }
 
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan.php');
@@ -293,6 +317,7 @@ function ws_assist_record_sentence($line, $context)
                 $about = array(
                     'record' => $title($values['record_type'] ?? '', $values['record_id'] ?? 0),
                     'link'   => (string) ($values['what'] ?? ''),
+                    'embed'  => lang('a script, a form or an embedded page'),
                     'number' => lang('a figure that stands in nothing it read'),
                     'unlisted' => lang('a link to no content a visitor finds') . ': ' . (string) ($values['what'] ?? ''),
                     'language' => lang('a link to content in another language') . ': ' . (string) ($values['what'] ?? ''),
@@ -302,6 +327,13 @@ function ws_assist_record_sentence($line, $context)
                 );
 
                 return array('text' => ($values['why'] === 'unsaid') ? lang('Taken out of its report: not read in this run') : lang('Refused: not read in this run'), 'detail' => array_values(array_filter(array($about[(string) ($values['about'] ?? '')] ?? ''), 'strlen')));
+            }
+
+            // A new page the Site keeper may not make (ws_keeper_page_why()).
+            if ((string) ($values['why'] ?? '') === 'keeper_page') {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_page.php');
+
+                return array('text' => lang('No new page was made'), 'detail' => array_values(array_filter(array(ws_keeper_page_said((string) ($values['about'] ?? ''))), 'strlen')));
             }
 
             // A making tool names no record (assist_making.php).
@@ -488,6 +520,18 @@ function ws_assist_record_sentence($line, $context)
             return array('text' => lang('Job ended'), 'detail' => $detail);
 
         case 'source_read': return ws_assist_record_source_read($values);
+
+        // A large change of the Site keeper (site_keeper_restore.php).
+        case 'restore':
+            return array('text' => lang(array('string' => '{var:1} records changed: from here on only what "Undo this run" can put back', 'vars' => (int) ($values['records'] ?? 0))), 'detail' => array());
+
+        // The Site keeper gave a matter to a person (site_keeper_hand_over.php).
+        case 'handed':
+            $task = ws_task_number((int) ($values['task'] ?? 0));
+
+            return array('text' => !empty($values['again'])
+                ? lang(array('string' => 'A note was added to task {var:1}', 'vars' => $task))
+                : lang(array('string' => 'Handed over to a person as task {var:1}', 'vars' => $task)), 'detail' => array());
 
         case 'wake_set':
             return array('text' => lang('Set a single wake'), 'detail' => array_values(array_filter(array(pg_short_time_text((int) ($values['at'] ?? 0)), ((string) ($values['note'] ?? '') !== '') ? '"' . (string) $values['note'] . '"' : ''))));

@@ -248,10 +248,21 @@ function test_withdrawals_mark_of_today()
 	pg_assert_same(array(false, 'exempt', 'made_to_order', 0, false, 'exempt'), $run['mark there']);
 	pg_assert_same(array(true, '', '', 1, true, ''), $run['mark taken off'], 'taken off after the order');
 	pg_assert_same(array(false, 'exempt', 'dated', 0, false, 'exempt'), $run['mark set'], 'set after the order');
+	pg_assert_same(array(false, 'exempt', 'no_purchase', 0, false, 'exempt'), $run['donation'], 'a donation or a payment on an account alone');
 	pg_assert_same(array(true, '', '', 1, true, ''), $run['product gone'], 'no mark can be read: the buyer has the right');
 	pg_assert_same(array(true, true, false, false), $run['ordered']);
 	pg_assert_same(true, $run['right before the upgrade']);
 	pg_assert_contains('if (!pg_withdrawal_sent_goods_have_right($order_id)) {', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/legal_documents.php'), 'the last day the order view tells');
+}
+
+function test_withdrawals_no_purchase_is_no_mark()
+{
+	pg_assert_same('no_purchase', pg_withdrawal_line_exempt(array('withdrawal_exempt' => '', 'selection_type' => 'donation')));
+	pg_assert_same('digital', pg_withdrawal_line_exempt(array('withdrawal_exempt' => 'digital', 'selection_type' => 'donation')), 'what the shop marked is said first');
+	pg_assert_same('', pg_withdrawal_line_exempt(array('withdrawal_exempt' => null, 'selection_type' => null)), 'a product that is gone');
+	pg_assert_same('A donation or a payment on an account, not a purchase', pg_withdrawal_line_reason('no_purchase'));
+	pg_assert_same('Sold at a public auction', pg_withdrawal_line_reason('auction'));
+	pg_assert_same(null, pg_withdrawal_exempt_code('no_purchase'), 'no product can be marked with it');
 }
 
 function test_withdrawals_only_a_recorded_day_closes()

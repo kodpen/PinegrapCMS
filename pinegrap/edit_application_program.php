@@ -111,6 +111,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (($ap_new_name === '') || !isset(pg_application_program_forms($user, true)[$ap_new_page])) {
             $ap_list_form = new liveform('view_application_programs');
             $ap_list_form->add_error(h(lang('Give the programme a name and choose its form.')));
+            $ap_list_form->assign_field_value('name', $ap_new_name);
+            $ap_list_form->assign_field_value('page_id', $ap_new_page);
             go($ap_list . '?add=1');
         }
 
@@ -238,6 +240,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($ap_reviewer['error'] !== '') {
             $liveform->add_error(h($ap_reviewer['error']));
+
+            // What was typed comes back with the drawer.
+            foreach (array('reviewer_kind', 'reviewer_name', 'reviewer_email', 'reviewer_username') as $ap_typed_field) {
+                $liveform->assign_field_value($ap_typed_field, is_string($_POST[$ap_typed_field] ?? null) ? mb_substr($_POST[$ap_typed_field], 0, 190) : '');
+            }
+
+            $liveform->assign_field_value('reviewer_categories', (array) $ap_reviewer['categories']);
             go($ap_back . '&add=1');
         }
 
@@ -649,17 +658,26 @@ if ($ap_plan['short']) {
     $ap_assign_text .= ' ' . lang(array('string' => '{var:1} applications cannot get all their reviewers: their category has too few.', 'vars' => array(count($ap_plan['short']))));
 }
 
+// After a refused add (?add=1) the drawer shows what was typed.
+$ap_reviewer_typed = array();
+
+foreach (array('reviewer_kind', 'reviewer_name', 'reviewer_email', 'reviewer_username') as $ap_typed_field) {
+    $ap_reviewer_typed[$ap_typed_field] = isset($_GET['add']) ? (string) $liveform->get_field_value($ap_typed_field) : '';
+}
+
+$ap_reviewer_ticked = isset($_GET['add']) ? array_map('strval', (array) $liveform->get_field_value('reviewer_categories')) : array();
+$ap_juror_typed = ($ap_reviewer_typed['reviewer_kind'] === 'juror');
 $ap_category_boxes = '';
 
 foreach ($ap_choices as $value => $label) {
-    $ap_category_boxes .= '<span class="d-inline-flex align-items-center gap-2 me-4"><input type="checkbox" class="pg-checkbox" id="aprog_cat_' . md5($value) . '" name="reviewer_categories[]" value="' . h($value) . '"><label class="pg-text-2" for="aprog_cat_' . md5($value) . '">' . h($label) . '</label></span>';
+    $ap_category_boxes .= '<span class="d-inline-flex align-items-center gap-2 me-4"><input type="checkbox" class="pg-checkbox" id="aprog_cat_' . md5($value) . '" name="reviewer_categories[]" value="' . h($value) . '"' . (in_array((string) $value, $ap_reviewer_ticked, true) ? ' checked' : '') . '><label class="pg-text-2" for="aprog_cat_' . md5($value) . '">' . h($label) . '</label></span>';
 }
 
 // A manager or above finds the account as they type (user_search_action.php);
 // a forms manager who cannot list users types the username.
 $ap_user_field = pg_user_picker_may_search($user['role'])
-    ? '<select class="pg-input" id="aprog_reviewer_user" name="reviewer_user_id" data-pg-combobox data-pg-source="user_search_action.php" data-pg-min-length="2" data-placeholder="' . h(lang('Search for a user')) . '"><option value=""></option></select>'
-    : '<input type="text" class="pg-input" id="aprog_reviewer_user" name="reviewer_username" maxlength="100" required>';
+    ? '<select class="pg-input" id="aprog_reviewer_user" name="reviewer_user_id" data-pg-combobox data-pg-source="user_search_action.php" data-pg-min-length="2" data-placeholder="' . h(lang('Search for a user')) . '"' . ($ap_juror_typed ? ' disabled' : '') . '><option value=""></option></select>'
+    : '<input type="text" class="pg-input" id="aprog_reviewer_user" name="reviewer_username" maxlength="100" value="' . h($ap_reviewer_typed['reviewer_username']) . '" required' . ($ap_juror_typed ? ' disabled' : '') . '>';
 
 $ap_reviewers_html = '<form id="aprog_reviewers_form" action="edit_application_program.php" method="post">' . get_token_field() . '<input type="hidden" name="id" value="' . $ap_id . '"><input type="hidden" name="view" value="reviewers"></form>'
     . '<section class="pg-card p-5 mb-5" aria-labelledby="aprog_reviewers_title"><h2 class="pg-title-section mb-0" id="aprog_reviewers_title">' . h(lang('Reviewers')) . '</h2>'
@@ -669,9 +687,9 @@ $ap_reviewers_html = '<form id="aprog_reviewers_form" action="edit_application_p
         . '<div class="pg-list-row-head"><h2 class="pg-list-row-title mb-0" id="aprog_conflicts_title">' . h(lang('Conflicts')) . '<span class="pg-count">' . substr_count($ap_conflict_lines, 'pg-gather-line"') . '</span></h2></div>'
         . '<div class="pg-list-row-text">' . h(lang('Reviewers who know an applicant; the application goes to another reviewer.')) . '</div>'
         . '<div class="pg-gather">' . $ap_conflict_lines . '</div></div></section>' : '')
-    . '<dialog class="drawer drawer-end" id="aprog_reviewer_add" aria-labelledby="aprog_reviewer_add_title" style="width:min(480px,100%)"' . (isset($_GET['add']) ? ' data-open="1"' : '') . '>
+    . '<dialog class="drawer drawer-end" id="aprog_reviewer_add" aria-labelledby="aprog_reviewer_add_title" style="width:min(480px,100%);--pg-drawer-height:85vh"' . (isset($_GET['add']) ? ' data-open="1"' : '') . '>
         <form method="post" action="edit_application_program.php" class="d-flex flex-column h-100">
-            ' . get_token_field() . '<input type="hidden" name="id" value="' . $ap_id . '"><input type="hidden" name="view" value="reviewers"><input type="hidden" name="reviewer_kind" value="user" data-pg-ap-kind>
+            ' . get_token_field() . '<input type="hidden" name="id" value="' . $ap_id . '"><input type="hidden" name="view" value="reviewers"><input type="hidden" name="reviewer_kind" value="' . ($ap_juror_typed ? 'juror' : 'user') . '" data-pg-ap-kind>
             <div class="drawer-header">
                 <div class="flex-grow-1 min-w-0">
                     <h5 class="drawer-title mb-0" id="aprog_reviewer_add_title">' . h(lang('Add reviewer')) . '</h5>
@@ -679,12 +697,12 @@ $ap_reviewers_html = '<form id="aprog_reviewers_form" action="edit_application_p
                 </div>
                 <button type="button" class="btn-close ms-auto" data-bs-dismiss="drawer" aria-label="' . h(lang('Close')) . '"></button>
             </div>
-            <div class="drawer-body flex-grow-1 overflow-auto">
-                <span class="pg-seg mb-5" role="group" aria-label="' . h(lang('Reviewer')) . '"><button type="button" class="pg-seg-item" aria-pressed="true" data-pg-ap-kind-choice="user">' . h(lang('Panel user')) . '</button><button type="button" class="pg-seg-item" aria-pressed="false" data-pg-ap-kind-choice="juror">' . h(lang('Outside juror')) . '</button></span>
-                <div data-pg-ap-kind-pane="user"><div class="form-field mb-5"><label class="form-label pg-field-label" for="aprog_reviewer_user">' . h(lang('User')) . '</label>' . $ap_user_field . '</div></div>
-                <div data-pg-ap-kind-pane="juror" hidden>
-                    <div class="form-field mb-5"><label class="form-label pg-field-label" for="aprog_reviewer_name">' . h(lang('Name')) . '</label><input type="text" class="pg-input" id="aprog_reviewer_name" name="reviewer_name" maxlength="150" required disabled></div>
-                    <div class="form-field mb-5"><label class="form-label pg-field-label" for="aprog_reviewer_email">' . h(lang('E-mail')) . '</label><input type="email" class="pg-input" id="aprog_reviewer_email" name="reviewer_email" maxlength="190" required disabled></div>
+            <div class="drawer-body flex-grow-1 overflow-auto">' . (isset($_GET['add']) ? (string) $liveform->output_errors() : '') . '
+                <span class="pg-seg mb-5" role="group" aria-label="' . h(lang('Reviewer')) . '"><button type="button" class="pg-seg-item" aria-pressed="' . ($ap_juror_typed ? 'false' : 'true') . '" data-pg-ap-kind-choice="user">' . h(lang('Panel user')) . '</button><button type="button" class="pg-seg-item" aria-pressed="' . ($ap_juror_typed ? 'true' : 'false') . '" data-pg-ap-kind-choice="juror">' . h(lang('Outside juror')) . '</button></span>
+                <div data-pg-ap-kind-pane="user"' . ($ap_juror_typed ? ' hidden' : '') . '><div class="form-field mb-5"><label class="form-label pg-field-label" for="aprog_reviewer_user">' . h(lang('User')) . '</label>' . $ap_user_field . '</div></div>
+                <div data-pg-ap-kind-pane="juror"' . ($ap_juror_typed ? '' : ' hidden') . '>
+                    <div class="form-field mb-5"><label class="form-label pg-field-label" for="aprog_reviewer_name">' . h(lang('Name')) . '</label><input type="text" class="pg-input" id="aprog_reviewer_name" name="reviewer_name" maxlength="150" value="' . h($ap_reviewer_typed['reviewer_name']) . '"' . ($ap_juror_typed ? ' required' : ' required disabled') . '></div>
+                    <div class="form-field mb-5"><label class="form-label pg-field-label" for="aprog_reviewer_email">' . h(lang('E-mail')) . '</label><input type="email" class="pg-input" id="aprog_reviewer_email" name="reviewer_email" maxlength="190" value="' . h($ap_reviewer_typed['reviewer_email']) . '"' . ($ap_juror_typed ? ' required' : ' required disabled') . '></div>
                 </div>
                 ' . (($ap_category_boxes !== '') ? '<div class="pg-field-label">' . h(lang('Categories')) . '</div><div class="mb-3">' . $ap_category_boxes . '</div><div class="pg-field-help">' . h(lang('Leave all unticked to review every category.')) . '</div>' : '') . '
             </div>
@@ -823,7 +841,7 @@ if ($ap_view === 'entries') {
     // Where a save of this tab goes back to.
     $ap_place_fields = '<input type="hidden" name="category" value="' . h($ap_category) . '"><input type="hidden" name="query" value="' . h($ap_query) . '"><input type="hidden" name="page" value="' . $ap_drawn['page'] . '">';
     $ap_note_drawer = function ($id, $title, $line, $button, $submit) use ($ap_id, $ap_place_fields) {
-        return '<dialog class="drawer drawer-end" id="' . $id . '" aria-labelledby="' . $id . '_title" style="width:min(480px,100%)">
+        return '<dialog class="drawer drawer-end" id="' . $id . '" aria-labelledby="' . $id . '_title" style="width:min(480px,100%);--pg-drawer-height:70vh">
         <form method="post" action="edit_application_program.php" class="d-flex flex-column h-100">
             ' . get_token_field() . '<input type="hidden" name="id" value="' . $ap_id . '"><input type="hidden" name="view" value="entries">' . $ap_place_fields . '<input type="hidden" name="entry_id" value="" data-pg-ap-note-entry>
             <div class="drawer-header">
@@ -984,7 +1002,7 @@ if ($ap_view === 'decisions') {
         . '<thead><tr><th scope="col"><input type="checkbox" class="pg-checkbox" aria-label="' . h(lang('Tick all on this page')) . '" title="' . h(lang('Tick all on this page')) . '" data-pg-ap-tick-all></th><th scope="col">' . h((lang(array('string' => 'Application (to a programme)', 'if_known' => true)) ?? lang('Application'))) . '</th><th scope="col">' . h(lang('Category')) . '</th><th scope="col" class="text-end">' . h(lang('Score')) . '</th><th scope="col">' . h(lang('Decision')) . '</th><th scope="col">' . h(lang('Status')) . '</th><th scope="col"><span class="visually-hidden">' . h(lang('Actions')) . '</span></th></tr></thead>'
         . '<tbody>' . $ap_rows . '</tbody></table></section>'
         . pg_application_list_pager_html($ap_list_url, $ap_view_part, $ap_drawn)
-        . '<dialog class="drawer drawer-end" id="aprog_send" aria-labelledby="aprog_send_title" style="width:min(560px,100%)">
+        . '<dialog class="drawer drawer-end" id="aprog_send" aria-labelledby="aprog_send_title" style="width:min(560px,100%);--pg-drawer-height:88vh">
         <form method="post" action="edit_application_program.php" class="d-flex flex-column h-100">
             ' . get_token_field() . '<input type="hidden" name="id" value="' . $ap_id . '"><input type="hidden" name="view" value="decisions">' . $ap_place_fields . '<input type="hidden" name="mail_shown" value="' . pg_application_mail_shown(pg_application_mail_sendable_rows($ap_queue, $ap_program['texts'])) . '">
             <div class="drawer-header">

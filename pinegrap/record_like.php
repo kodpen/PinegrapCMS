@@ -6,9 +6,10 @@
  * back (includes/fn/record_likes.php).
  *
  *   POST page_id, record_id, action=like | unlike, token[, send_to]
- *        {"record_id": N, "liked": bool, "count": "N"}: the member's like
- *        and the record's likes after the change. A like already there, or
- *        an unlike of none, changes nothing and answers the same.
+ *        {"record_id": N, "liked": bool, "count": "N", "shown": "N"}: the
+ *        member's like and the record's likes after the change, also as
+ *        the page writes them ('' at none). A like already there, or an
+ *        unlike of none, changes nothing and answers the same.
  *
  * A POST sent with X-Requested-With: XMLHttpRequest is answered in JSON; any
  * other POST (a form, without a script) is sent back to its send_to field, a
@@ -151,6 +152,7 @@ if ($record_like_json) {
         'record_id' => $record_id,
         'liked' => $liked,
         'count' => pg_comment_like_count_text($count),
+        'shown' => pg_record_like_count_shown($count),
     ));
 }
 

@@ -673,6 +673,23 @@ function ws_assist_design_told($row, $may, $designer = false)
 }
 
 /**
+ * What a job's page design says it does. A design without a summary has the
+ * first words of the assistant's answer, which was written before the design
+ * was decided and may say that it waits: once it is decided they stand under
+ * a line that says so, as in the job's summary (ws_assist_words_now()). Pure but for
+ * lang().
+ *
+ * @param array $row design_proposals
+ * @return string
+ */
+function ws_assist_design_summary($row)
+{
+    $summary = (string) $row['summary'];
+
+    return (($summary === '') || ((string) $row['status'] === 'pending')) ? $summary : lang('Written when it was proposed:') . "\n" . $summary;
+}
+
+/**
  * The sentence at the card's foot for a reader who may press none of the page
  * designs that wait, '' where they may or none waits.
  *

@@ -190,6 +190,34 @@ function ws_scheduled_convert_due($limit = WS_FLOW_CONVERT_BATCH)
 }
 
 /**
+ * The converted action's flow with its start box set to tell the owner of no
+ * run. An action writes how a run went to its own channel, and a failure to
+ * its creator, when the outcome is news (ws_scheduled_report()); that goes on
+ * after the conversion, so the flow's own line would be a bell row and a push
+ * for every run that nobody asked for. The owner can choose otherwise in the
+ * start box. Pure.
+ *
+ * @param array|null $graph ws_flow_graph_normalize()
+ * @return array|null
+ */
+function ws_scheduled_convert_quiet($graph)
+{
+    if (!is_array($graph)) {
+        return $graph;
+    }
+
+    $kinds = ws_flow_kinds();
+
+    foreach ($graph['nodes'] as $i => $node) {
+        if (!empty($kinds[$node['kind']]['trigger'])) {
+            $graph['nodes'][$i]['config']['tell'] = 'never';
+        }
+    }
+
+    return $graph;
+}
+
+/**
  * The flow an action is converted into, drawn as its creator sees it, and
  * what the flow refuses in it (ws_flow_problems()): nothing when it can be
  * converted. An action that completes a submitted form is not converted: a
@@ -206,7 +234,7 @@ function ws_scheduled_convert_drawing($row)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_templates.php');
 
     $made = ws_flow_graph_from_scheduled(ws_scheduled_form_data($viewer, $row), ws_scheduled_money_metrics(), (int) $row['id']);
-    $graph = ws_flow_graph_normalize($made['graph']);
+    $graph = ws_scheduled_convert_quiet(ws_flow_graph_normalize($made['graph']));
 
     $problems = is_array($graph) ? ws_flow_problems($graph) : array();
 

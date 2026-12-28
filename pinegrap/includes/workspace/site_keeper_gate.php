@@ -27,6 +27,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_actor.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_permission.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_duties.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_guards.php');
 
 /**
  * Whether a keeper writes by itself what its permission allows. While this
@@ -67,7 +68,9 @@ function ws_keeper_duty_of($keeper, $job)
 
     foreach ($plan ? $plan['duties'] : array() as $duty) {
         if (ws_site_keeper_duty_node($duty['key']) === $box) {
-            return ws_keeper_plan_duty($plan, $duty['key']);
+            $duty = ws_keeper_plan_duty($plan, $duty['key']);
+
+            return $duty ? $duty + array('about' => ws_keeper_alone_about(json_decode((string) ($job['config'] ?? ''), true))) : null;
         }
     }
 
@@ -97,9 +100,13 @@ function ws_keeper_job_duty($job)
 function ws_keeper_job_settings($settings, $duty)
 {
     $box = ws_keeper_duty_box($duty ?: ws_keeper_duty(null));
+    // The pages the permission names as templates are never changed.
+    $never = array_map(function ($page_id) {
+        return array('type' => 'page', 'id' => (int) $page_id, 'label' => '');
+    }, (array) ($duty['templates'] ?? array()));
 
     return array('memory' => array('kind' => 'none', 'ids' => array(), 'tag' => ''), 'notes' => false,
-        'deciders' => array('kind' => 'channel', 'ids' => array(), 'need' => 'one'), 'on_close' => 'dismiss') + $box + $settings;
+        'deciders' => array('kind' => 'channel', 'ids' => array(), 'need' => 'one'), 'on_close' => 'dismiss', 'never' => array_merge($never, (array) ($settings['never'] ?? array()))) + $box + $settings;
 }
 
 /**
@@ -238,6 +245,13 @@ function ws_keeper_tell_not_done($job, $type, $action, $record_id, $fields)
         $told['why'] = ws_keeper_paused($duty['key'], $type, $action) ? 'undone' : $told['why'];
     }
 
+    // Allowed by its words, and behind one of the lines all the same.
+    $behind = ($told['why'] === 'outside') ? '' : ws_keeper_leaves_alone($duty, $type, $action, (int) $record_id, $fields);
+
+    if ($behind !== '') {
+        $told = array('why' => ($behind === 'approval') ? 'approval' : 'touch', 'names' => array($behind));
+    }
+
     foreach (ws_assist_log_lines((string) db_value("SELECT log FROM ws_assist_jobs WHERE id = '" . (int) $job['id'] . "'")) as $line) {
         if (((string) ($line['kind'] ?? '') === 'not_done') && ((array) ($line['values'] ?? array()) == $told)) {
             return;
@@ -297,11 +311,29 @@ function ws_keeper_reading_not($tool, $kind = '')
  */
 function ws_keeper_call_refused($job, &$state, $name, $args)
 {
+    // While it mends what it published, it writes that record alone.
+    if (!empty($state['keeper_mends'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_look_after.php');
+        $refused = ws_keeper_look_mend_refused($state['keeper_mends'], $name, (array) $args);
+
+        if ($refused !== '') {
+            return $refused;
+        }
+    }
+
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allowance.php');
 
     // Paused, or its run cut, since the turn began.
     if (ws_keeper_job_stop($job, count((array) ($state['proposals']['changes'] ?? array())), time()) !== '') {
         return 'The site stopped this run. Call no more tools.';
+    }
+
+    if (ws_keeper_updating(time())) {
+        return 'The site is being updated. Call no more tools.';
+    }
+
+    if (((string) $name === 'edit_canvas') && ws_keeper_unlocks($args['operations'] ?? null)) {
+        return 'A person locked that layer, so this job does not open it. Leave it as it is and say "Not done: locked".';
     }
 
     if (ws_keeper_reading_not($name)) {
@@ -313,6 +345,13 @@ function ws_keeper_call_refused($job, &$state, $name, $args)
 
     if ($twin !== '') {
         return $twin;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_publish.php');
+    $waits = ws_keeper_publish_refused($job, $name, $args, time());
+
+    if ($waits !== '') {
+        return $waits;
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_proof.php');

@@ -7,6 +7,7 @@ description: An agent asks for a push door at its Claude routine's address: the 
 - `POST /workspace/agent-door` with `door: push`, the fire address, `reason` and `channel_id`, never a token (422 `token`): only an agent that passed the security test. Every address of `api.anthropic.com` goes this way (`ws_agent_door_ask_is()`); it must be the plain fire address, https, with nothing after `/fire`. The reason becomes one line and is cut at 200 characters.
 - It answers with the door as it still is and `asked.state` `waiting`; `GET /workspace/agent-door` says `waiting`, `saved` or `dismissed`, never who or why.
 - One card at a time: a second call leaves it. After a dismissal the next is refused for an hour (429, it says when). A request lapses after seven days and reads `dismissed`.
+- A door set another way ends a waiting request (`ws_agent_door_ask_overtaken()`), since Save on the old card would write over the newer door: a person's save of another door dismisses it, of the asked address with a token saves it, without a token leaves the card; the agent's own `poll` or other push door takes it back (`asked.state` `''`).
 - Files: `agent_door_ask.php`, `assets/js/workspace_agent_door.js`, its bundle `asset_lists/js/workspace_agent_door.txt`.
 
 ## Where is the card, and who sees it?

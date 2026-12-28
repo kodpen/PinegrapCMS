@@ -18,6 +18,7 @@ description: php install/index.php install (PR #621): a site from PG_INSTALL_* v
 
 ## Which path does config.path get?
 - PATH, next to the host name (`UPDATE config SET hostname = …, path = …` in install/index.php), on the screen and here (`SCRIPT_NAME` from `PG_INSTALL_PATH`). A job run from the command line reads PATH from that column; before PR #1093 it kept the starter dump's `/dev/` until the first web request, so alert e-mails linked to `/dev/pinegrap/…`.
+- The automated upgrade from the command line reads PATH from that column too: a step that draws a page writes the path into it (`designer/page-messages-redraw-step.md`).
 
 ## What does it print, and the exit status?
 - Each `add_install_step()` as `[  1.2 s] label: detail` (`warning:`/`error:` marked), in the site's language; then one English line `ok:`, `skipped:` or `error:`, like the automated upgrade's cron answer. Exit 0 installed or skipped, 1 failed, 2 a variable missing or wrong (usage text).

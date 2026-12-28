@@ -219,7 +219,7 @@ if (!defined('PG_INIT_LOADED')) {
 	<?php endforeach ?>
 	<?php break ?>
 	<?php case 'file upload':
-		// Drawn only where the page gives the box (the forms of a set).
+		// The page gives the box with the file its answer keeps.
 		if (isset($field['file_html'][$quantity_number])): ?>
 	<div class="form-group">
 		<?php if ($field['label']): ?>

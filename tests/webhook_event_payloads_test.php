@@ -764,6 +764,16 @@ function webhook_payloads_test_written()
 
 	pg_assert_same('subscription.resumed', pg_subscription_webhook_event('status_active', 'paused', 'active'), 'a resume is announced');
 
+	// What a skip and its take back lay beside the payload.
+	foreach (array('skipped', 'skip_taken_back') as $kind) {
+		pg_subscription_skip_tell(2, $kind, '2026-12-17', 'customer', array(
+			'event'    => function () { return 1; },
+			'announce' => function ($id, $kind, $before, $after, $order_id, $beside) use ($add) {
+				$add(pg_subscription_webhook_event($kind, $before, $after), array_keys($beside));
+			},
+		));
+	}
+
 	// The site's own stock writers announce what pg_product_stock_events()
 	// gives: both events, on a site with stock locations.
 	foreach (pg_product_stock_events(3, 'Mug', true, 9, 2, 5, 'checkout', array('id' => 2, 'name' => 'Depot', 'quantity' => 1)) as $event) {

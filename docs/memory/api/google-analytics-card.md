@@ -14,7 +14,7 @@ module: google_analytics
 
 ## When is Google called?
 - One `properties/<id>:batchRunReports` call (four `runReport` bodies from `pg_ga_report_requests()`: totals with two named date ranges `current`/`previous`, daily `date`, top `pagePath`, top `sessionSourceMedium`) by `pg_ga_refresh()`.
-- `google_analytics_job.php` (cron entry `google_analytics_job`, hourly, light lane) reads again once the last good report is older than `PG_GA_TTL` (6 h, `pg_ga_due()`); choosing a property puts the job in the dispatch list (`pg_ga_job_switch_on()`) and reads at once; "Read the figures now" forces it. The card only draws the kept report.
+- `google_analytics_job.php` (cron entry `google_analytics_job`, hourly, light lane) reads again once the last good report is older than `PG_GA_TTL` (6 h, `pg_ga_due()`); choosing the first property brings the job (`pg_ga_job_switch_on()`, `platform/scheduled-job-joins-once.md`), any choice reads at once; "Read the figures now" forces it. The card only draws the kept report.
 - A reading saves its result only while the property it read is still chosen (`pg_ga_state_merge()`): one finishing after a change or "stop" writes nothing (#13785).
 
 ## How are the figures shown?

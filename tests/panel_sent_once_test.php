@@ -93,6 +93,29 @@ function test_workspace_send_key_takes_the_servers_actions()
 	}
 }
 
+function test_workspace_send_key_keeps_the_key_through_a_refusal_after_a_loss()
+{
+	$seen = panel_sent_once_test_node('
+var keys = [], keeper = K.keeper(1);
+function never(key) { keys.push(key); return lost(); }
+function answered(key) { keys.push(key); return Promise.resolve("ok"); }
+function refused(key) { keys.push(key); return Promise.reject(new Error("no")); }
+function quiet() {}
+keeper.send("a", never).catch(quiet).then(function () { return keeper.send("a", refused); }).catch(quiet).then(function () {
+	return keeper.send("a", answered);
+}).then(function () { return keeper.send("a", answered); }).then(function () { console.log(JSON.stringify(keys)); });
+');
+
+	if ($seen === null) {
+		pg_assert_true(true, 'node is not available');
+		return;
+	}
+
+	pg_assert_same(5, count($seen));
+	pg_assert_same(1, count(array_unique(array_slice($seen, 0, 4))), 'the sign-in was refused, not the write');
+	pg_assert_true($seen[4] !== $seen[3], 'the answer ends the key');
+}
+
 function test_workspace_send_key_keeps_the_key_of_a_lost_write()
 {
 	$seen = panel_sent_once_test_node('

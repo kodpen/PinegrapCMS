@@ -5,11 +5,13 @@ module: submitted_form_list_edit
 ---
 
 ## Does an assistant tick "I wrote this article myself"?
-- Never, and it is not asked for it: the record is completed with the box empty (decision, 2026-12-28). The templates (News, Long-Read Magazine, Social Community) keep the box required, as it protects the site against a contributor.
+- Never, at any door, also not when its instruction says so: nobody ticks a consent or a statement for another. It is not asked for it either: the record is completed with the box empty (architect, 2026-12-28). The templates (News, Long-Read Magazine, Social Community) keep the box required, as it protects the site against a contributor.
 - Until then the box refused every publication by an assistant or the Site keeper on those sites.
 
 ## Which box is it?
-- `pg_submitted_form_statements()` says it: a required check box with one option. A required choice of several is asked for as any field.
+- `pg_submitted_form_statements()` says it: a required check box with one option. A yes/no fact and one of several choices are no statement; a required choice of several is asked for as any field. The ready templates hold no optional box with one option.
+- In a change no check box is filled (`ws_answer_fills()`); `draft_post` and its API route refuse a box with one option, required or not (`ws_ai_posts_box_refusal()`). A person's flow box "Write a post" writes what the person set.
+- `fill_screen` can still tick one on a form a person has open and saves themselves.
 
 ## Who is still asked for it?
 - The page, the panel's Convert Complete and Status, the API, a flow's change box, a scheduled action, what a person types, and a new submission an assistant makes complete: its refusal tells the way on, to add it with `complete: false` and complete it afterwards.
@@ -21,3 +23,7 @@ module: submitted_form_list_edit
 ## Where is it said that the box stayed empty?
 - Before: the waiting card names it (`ws_change_form_complete_warning()`), beside the e-mails that go out. A flow's card does not, as a flow is asked for the box.
 - Once, by the box's label, when the record is completed: in the job's record (line `box_left`), for a change without a job in its decision. A box the person had ticked is not named.
+- The Site keeper's mail at once names the record by kind and number, not the label (`box_left`, `ws_keeper_tell_changes()`).
+
+## What do readers of the box see?
+- No answer is stored, so a list, a record page and an export show it empty, and a flow's condition or table cell reads it as not given.

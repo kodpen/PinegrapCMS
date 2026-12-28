@@ -106,7 +106,7 @@ function test_product_photos_renewed_open_pictures()
 	pg_assert_contains('pg_product_pictures_keep_open(', $feeds, 'the feeds send only pictures that open');
 	pg_assert_false(strpos($feeds, 'ORDER BY product ASC, file_name ASC'), 'in the order the product screen saved');
 
-	pg_assert_contains('pg_product_pictures_keep_open($names, pg_product_pictures_open($names))', pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/outbound/listings.php'), 'so do the marketplaces');
+	pg_assert_contains('pg_product_pictures_keep_open($names, pg_product_pictures_given($names))', pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/outbound/listings.php'), 'so do the marketplaces');
 }
 
 function test_product_photos_renewed_import()

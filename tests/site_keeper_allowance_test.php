@@ -73,6 +73,9 @@ function &pg_config_texts_kept() { static $kept = array(); return $kept; }
 function pg_config_text($name) { return $GLOBALS['config'][$name] ?? ''; }
 function pg_config_text_save($name, $value) { $GLOBALS['config'][$name] = $value; return true; }
 function pg_config_text_claim($name, $was, $value) { if (pg_config_text($name) !== $was) { return false; } $GLOBALS['config'][$name] = $value; return true; }
+function pg_code_version() { return '1.0'; }
+function pg_extract_archive_claim($parent) { return null; }
+function pg_extract_archive_claimed($claim, $key, $now) { return false; }
 function pg_staff_lang($build) { return $build(); }
 function pg_site_lang($build) { return $build(); }
 function pg_guest_page_html_attrs() { return ''; }
@@ -172,6 +175,8 @@ function test_site_keeper_allowance_ceiling_is_tied_to_the_duty()
 	pg_assert_same(100000, ws_keeper_run_ceiling(50000, 100000), 'at most the setting');
 	pg_assert_same(150000, ws_keeper_run_ceiling(150000, 100000), 'never below the estimate');
 	pg_assert_same(100000, ws_keeper_run_ceiling(0, 100000), 'no estimate');
+	pg_assert_same(60000, ws_keeper_run_ceiling(2000, 100000), 'a duty allowed with a low figure gets through as well');
+	pg_assert_same(30000, ws_keeper_run_ceiling(2000, 30000), 'and keeps to the setting');
 	pg_assert_same(array('day_tokens' => 1000000, 'run_tokens' => 100000), ws_keeper_allowance_settings(null));
 	pg_assert_same(array('day_tokens' => 10000, 'run_tokens' => 10000000), ws_keeper_allowance_settings(array('day_tokens' => 1, 'run_tokens' => '99999999999')));
 }
@@ -332,6 +337,32 @@ function test_site_keeper_allowance_only_its_own_ceiling_is_a_failure()
 	}
 }
 
+// A duty that tells at once tells of its failed run too, once a day a kind;
+// the third in a row goes as the pause alone, and another duty is silent.
+function test_site_keeper_allowance_tells_a_failed_run_at_once()
+{
+	$out = site_keeper_allowance_test_run('
+		require $pg_dir . "/../tests/helpers/keeper_plan_run.php";
+		$duty = function ($key, $report) { return array("key" => $key, "name" => "Duty " . $key, "text" => "x", "can" => true, "report" => $report); };
+		keeper(array("permission" => json_encode(array("v" => 1, "allowed" => array("v" => 1, "report_to" => array("out@else.example"), "duties" => array($duty("a", "at_once"), $duty("b", "summary")))))));
+		$run = function ($key, $state, $kind, $log = "") use ($noon) { static $id = 0; $id++; $GLOBALS["mails"] = array();
+			job($noon, 10, array("run_id" => $id, "config" => json_encode(array("failed_by" => $kind)), "log" => $log));
+			ws_keeper_run_ended(array("id" => $id, "flow_id" => 1, "key" => $key), $state, $noon); return $GLOBALS["mails"]; };
+		$out = array($run("a", "failed", "right"), $run("a", "failed", "right"), $run("a", "failed", "right"), $run("b", "failed", "right"));
+		ws_keeper_stops_change(3, function () { return array("failed" => array(), "paused" => array(), "by" => array()); });
+		$cut = json_encode(array("kind" => "stopped", "values" => array("why" => "ceiling", "looked" => 0))) . "\n";
+		$out[] = $run("a", "done", "", $cut); $out[] = $run("a", "done", "", $cut);');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(1, 0, 1, 0, 0, 1), array_map('count', $out), json_encode($out));
+	pg_assert_contains('The duty could not finish: A record or a permission the job needs is not open to it.', $out[0][0]);
+	pg_assert_contains('A duty failed three times in a row', $out[2][0]);
+	pg_assert_contains('The job reached a limit.', $out[5][0], 'cut twice and no further than before');
+}
+
 // The third failure in a row pauses that duty alone, told once; one that
 // went well begins the count anew, and a wait changes nothing.
 function test_site_keeper_allowance_pauses_a_failing_duty()
@@ -356,7 +387,7 @@ function test_site_keeper_allowance_pauses_a_failing_duty()
 	pg_assert_same(1, count($out['mails']));
 	pg_assert_same(1, $out['marks']['failed']['b']);
 	pg_assert_same(array('a'), array_keys($out['marks']['paused']));
-	pg_assert_same(array('failed' => array(), 'paused' => array(), 'by' => array()), $out['other']);
+	pg_assert_same(array('failed' => array(), 'paused' => array(), 'by' => array(), 'undone' => array()), $out['other']);
 	pg_assert_same(array(), $out['marks']['by'], 'no person paused it');
 }
 
@@ -383,10 +414,10 @@ function test_site_keeper_allowance_a_person_pauses_one_duty()
 		return;
 	}
 
-	$none = array('failed' => array(), 'paused' => array(), 'by' => array());
+	$none = array('failed' => array(), 'paused' => array(), 'by' => array(), 'undone' => array());
 	pg_assert_same('', $out['before']);
 	pg_assert_same(array(false, false, array()), $out['refused'], 'an administrator alone, and a duty that is allowed');
-	pg_assert_same(array(array('ok' => true, 'error' => ''), false, array('failed' => array(), 'paused' => array('a' => 50), 'by' => array('a' => 7))), $out['pause']);
+	pg_assert_same(array(array('ok' => true, 'error' => ''), false, array('failed' => array(), 'paused' => array('a' => 50), 'by' => array('a' => 7), 'undone' => array())), $out['pause']);
 	pg_assert_same(array('duty_held', '', null, 'A person paused this duty.'), $out['run']);
 	pg_assert_same(array(true, $none, ''), $out['on']);
 }
@@ -469,6 +500,7 @@ function test_site_keeper_allowance_keeps_a_paused_duty_paused()
 		function ws_flow_bin_write($flow) { $GLOBALS["binned"][] = $flow["id"]; }
 		$pdo->exec("CREATE TABLE ws_flows (id INTEGER, owner_id INTEGER, status TEXT, node TEXT)");
 		$pdo->exec("CREATE TABLE ws_scheduled_actions (id INTEGER, flow_id INTEGER, rules TEXT, status TEXT)");
+		$pdo->exec("CREATE TABLE IF NOT EXISTS config_text (name TEXT, value TEXT)");
 		foreach (array("d_a", "d_b", "d_c") as $n => $node) { db_q("INSERT INTO ws_flows VALUES (?, ?, ?, ?)", array($n + 1, PG_SITE_KEEPER_ID, "live", $node)); }
 		require $pg_dir . "/includes/workspace/site_keeper_duties.php";
 		function ws_keeper_plan($plan) { return $plan; }

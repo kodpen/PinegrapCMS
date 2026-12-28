@@ -176,6 +176,7 @@ function test_person_records_closed_rows_carry_their_kind_only()
 		'contact'  => person_records_test_closed('contact', 'Contact', true),
 		'users'    => array($closed_user, $closed_user),
 		'accounts' => array($closed_account, $closed_account),
+		'more_users' => false, 'more_accounts' => false,
 	), $contact, 'no right at all');
 	pg_assert_same(person_records_test_closed('user_account', 'User', true), $user['users'][0], 'the record it was started from is closed too');
 
@@ -413,6 +414,46 @@ function test_person_records_ledger_line_asks_the_erp_right()
 	pg_assert_contains('href="add_erp_account.php?contact_id=5"', $run['out'][0], 'no account yet: open one');
 	pg_assert_same(array('', '', ''), array_slice($run['out'], 1, 3), 'without the right, a closed account, no contact');
 	pg_assert_same(array(true, true, false, false), array_slice($run['out'], 4), 'a manager, a clerk, a read-only accountant, nobody');
+}
+
+// A contact's accounts on one card: the balance alone names none of them, and
+// a closed account's zero looks like an open one's.
+function test_person_records_ledger_line_tells_the_accounts_apart()
+{
+	$run = person_records_test_run('$row = function ($title, $balance, $status = "active", $own = false) { return array("own" => $own, "known" => true, "name" => $title, "url" => "a.php", "status" => $status, "balance" => $balance); };'
+		. ' $draw = function ($accounts) { return trim(preg_replace("/\\s+/", " ", strip_tags(pg_person_ledger_html(array("contact" => array("id" => 5), "accounts" => $accounts), false)))); };'
+		. ' $out = array($draw(array($row("Engine Ltd", 12345))), $draw(array($row("Engine Ltd", 0, "passive"))), $draw(array($row("Engine Ltd", 12345), $row("Ada <Shop>", -500, "passive"))), $draw(array($row("Open Ltd", 900, "active", true), $row("Engine Ltd", 12345))));');
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same('Ledger account: 123.45 owes you', $run['out'][0], 'one account needs no name');
+	pg_assert_same('Ledger account: 0.00 Passive', $run['out'][1], 'a closed one is marked');
+	pg_assert_same('Engine Ltd: 123.45 owes youAda &lt;Shop&gt;: 5.00 you owe Passive', $run['out'][2], 'several go by their titles');
+	pg_assert_same('Engine Ltd: 123.45 owes you', $run['out'][3], 'another account beside the open one is never taken for it');
+}
+
+// A contact with more users or accounts than are read: the card says so.
+function test_person_records_what_is_left_out_is_said()
+{
+	$run = person_records_test_run('$more = function ($users, $accounts) { for ($i = 0; $i < $users; $i++) { $GLOBALS["users"][] = array("user_id" => (string) (100 + $i), "user_username" => "u" . $i, "user_email" => "", "user_role" => "3", "user_contact" => "7"); } for ($i = 0; $i < $accounts; $i++) { $GLOBALS["accounts"][] = array("id" => (string) (200 + $i), "contact_id" => "7", "kind" => "customer", "title" => "A" . $i, "balance" => "0", "status" => "active"); } };'
+		. ' $card = function ($viewer) use ($direct) { return pg_person_records_card_html(pg_person_records("contact", 7, $direct + $viewer)); };'
+		. ' $count = function ($html) { return array(substr_count($html, "pg-contact-card"), substr_count($html, "edit_erp_account.php"), substr_count($html, "Only the first of them are listed.")); };'
+		. ' $more(PG_PERSON_USERS_MAX, PG_PERSON_ACCOUNTS_MAX - 1); $out[] = $count($card($admin)); $more(1, 0); $out[] = $count($card($admin)); $more(0, 1); $out[] = $count($card($admin)); $out[] = $count($card($nobody));'
+		. ' $out[] = array(PG_PERSON_USERS_MAX, PG_PERSON_ACCOUNTS_MAX);');
+
+	if ($run === null) {
+		return;
+	}
+
+	list($users, $accounts) = $run['out'][4];
+
+	pg_assert_true(($users >= 20) && ($accounts >= 20), 'a contact with four users or six accounts is shown whole');
+	pg_assert_same(array($users, $accounts, 0), $run['out'][0], 'as many as are read: nothing is left out');
+	pg_assert_same(array($users, $accounts, 1), $run['out'][1], 'one user more');
+	pg_assert_same(array($users, $accounts, 2), $run['out'][2], 'and one account more');
+	pg_assert_same(array($users, 0, 1), $run['out'][3], 'without the ERP right nothing tells of the accounts');
 }
 
 function test_person_records_screens_draw_the_one_card()

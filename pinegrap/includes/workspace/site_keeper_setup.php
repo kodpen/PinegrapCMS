@@ -55,7 +55,7 @@ function ws_keeper_setup_html($viewer, $keeper, $step, $question = null, $said =
     $kept = $permission['allowed'] ? array_column($permission['allowed']['duties'], 'key') : array();
 
     foreach ($plan ? $plan['duties'] : array() as $duty) {
-        $duties[] = array('key' => $duty['key'], 'ready' => $duty['ready'], 'text' => $duty['text'], 'kept' => in_array($duty['key'], $kept, true));
+        $duties[] = array('key' => $duty['key'], 'ready' => $duty['ready'], 'text' => $duty['text'], 'kept' => in_array($duty['key'], $kept, true), 'sources' => $duty['web'], 'pictures' => $duty['pictures']);
     }
 
     // Asked of an agent and not answered yet, or not with a plan.
@@ -66,7 +66,7 @@ function ws_keeper_setup_html($viewer, $keeper, $step, $question = null, $said =
 
     return ws_keeper_setup_frame_html($step,
         '<section data-ws-keeper-step="1"' . (($step === 1) ? '' : ' hidden') . '>' . ws_keeper_setup_assistant_html($assistants, $chosen) . '</section>'
-        . '<section data-ws-keeper-step="2"' . (($step === 2) ? '' : ' hidden') . '>' . ws_keeper_setup_duties_html(ws_keeper_ready_duties(), $duties, ws_keeper_quiet_hours(pg_config_text(WS_KEEPER_QUIET_ROW)), $said) . '</section>')
+        . '<section data-ws-keeper-step="2"' . (($step === 2) ? '' : ' hidden') . '>' . ws_keeper_setup_duties_html(ws_keeper_ready_duties(), $duties, ws_keeper_quiet_hours(pg_config_text(WS_KEEPER_QUIET_ROW)), $said, ws_keeper_setup_lacking()) . '</section>')
         . ws_model_test_card_script();
 }
 
@@ -256,9 +256,10 @@ function ws_keeper_setup_assistants_html($assistants, $chosen)
  * @param array[]    $duties key, ready, text
  * @param array|null $quiet  ws_keeper_quiet_hours()
  * @param string     $said   why the plan asked before did not come
+ * @param string     $lacks  ws_keeper_setup_lacking_html()
  * @return string HTML
  */
-function ws_keeper_setup_duties_html($ready, $duties, $quiet, $said = '')
+function ws_keeper_setup_duties_html($ready, $duties, $quiet, $said = '', $lacks = '')
 {
     $chips = '';
     $boxes = '';
@@ -280,19 +281,63 @@ function ws_keeper_setup_duties_html($ready, $duties, $quiet, $said = '')
         (($said !== '') ? '<div class="alert theme-warning small py-3 mb-0">' . h($said) . '</div>' : '')
             . '<div class="ws-keeper-chips" role="group" aria-label="' . h(lang('Ready duties')) . '">' . $chips . '</div>'
             . '<p class="pg-field-help mb-0" data-ws-keeper-cannot data-text="' . h(lang('The chosen assistant cannot do: {duties}. It does not read what these are about.')) . '" hidden></p>'
+            . '<div role="status" class="ws-keeper-lacks">' . $lacks . '</div>'
             . '<div class="ws-keeper-duties" data-ws-keeper-duties data-max="' . WS_KEEPER_DUTIES_MAX . '">' . $boxes . '</div>'
             . '<template data-ws-keeper-blank>' . ws_keeper_setup_duty_html(array('key' => '', 'ready' => '', 'text' => ''), '', 'NEW') . '</template>'
+            . '<template data-ws-keeper-sources-blank>' . ws_keeper_setup_sources_html(array(), array(), 'NEW') . '</template>'
             . '<div><button type="button" class="pg-button pg-button-quiet pg-button-sm" data-ws-keeper-own><i class="bi bi-plus-lg" aria-hidden="true"></i>' . h(lang('Write a duty of your own')) . '</button></div>'
             . pg_sub_fold(lang('Quiet hours'), $quiet ? $quiet['start'] . ' – ' . $quiet['end'] : lang('None'),
                 '<div class="ws-keeper-times">' . $time('quiet-start', lang('Start time'), $quiet['start'] ?? '') . $time('quiet-end', lang('End time'), $quiet['end'] ?? '') . '</div>'
                 . '<p class="pg-field-help mb-0">' . h(lang('In these hours it puts nothing new online and writes to no customer; a text on a page that is online already may still change. It still tells you at once when something is wrong. Leave both empty for none.')) . '</p>'),
-        '<button type="button" class="pg-button pg-button-ghost" data-ws-keeper-go="1"><i class="bi bi-arrow-left" aria-hidden="true"></i>' . h(lang('Back')) . '</button><button type="button" class="pg-button pg-button-fill" data-ws-keeper-ask data-working="' . h(lang('The assistant is working out what it needs for these duties. This can take a minute.')) . '" data-empty="' . h(lang('Write what the site keeper should do.')) . '" data-lost="' . h(lang('The connection was lost. Try again.')) . '">' . h(lang('Continue')) . '<i class="bi bi-arrow-right" aria-hidden="true"></i></button>');
+        '<button type="button" class="pg-button pg-button-ghost" data-ws-keeper-go="1"><i class="bi bi-arrow-left" aria-hidden="true"></i>' . h(lang('Back')) . '</button><button type="button" class="pg-button pg-button-fill" data-ws-keeper-ask data-working="' . h(lang('The assistant is working out what it needs for these duties. This can take a minute.')) . '" data-empty="' . h(lang('Write what the site keeper should do.')) . '" data-source="' . h(lang('Write at least one address for “Follow the news”.')) . '" data-lost="' . h(lang('The connection was lost. Try again.')) . '">' . h(lang('Continue')) . '<i class="bi bi-arrow-right" aria-hidden="true"></i></button>');
+}
+
+/**
+ * What the ready watch duties cannot read on this site yet. Pinegrap AI and
+ * the site's model assistants read with one application; an agent of another
+ * one is offered neither duty.
+ *
+ * @return string HTML, '' where nothing is missing
+ */
+function ws_keeper_setup_lacking()
+{
+    $app = ws_ai_app();
+
+    if (!$app) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/api_gate.php');
+    pg_api_panel_require('scopes');
+
+    return ws_keeper_setup_lacking_html(ws_keeper_ready_lacking($app['scopes'], api_scope_groups()), (string) $app['name']);
+}
+
+/**
+ * The lines of ws_keeper_setup_lacking(), each shown by the script once its
+ * duty is picked. Pure but for lang().
+ *
+ * @param array  $lacking ws_keeper_ready_lacking()
+ * @param string $app     the application's name
+ * @return string HTML
+ */
+function ws_keeper_setup_lacking_html($lacking, $app)
+{
+    $html = '';
+
+    foreach ($lacking as $duty => $one) {
+        $html .= '<div class="alert theme-warning small py-3 mb-0" data-ws-keeper-lacks="' . h($duty) . '" hidden><strong>' . h(ws_keeper_ready_duties()[$duty]['label']) . '</strong><br>'
+            . h(lang(array('string' => 'It cannot read these yet: {var:1}. The application “{var:2}” lacks the permission{suffix:1}: {var:3}.', 'vars' => array(implode(', ', $one['reads']), $app, implode(', ', $one['permissions'])), 'suffix' => (count($one['permissions']) === 1) ? '' : 's')))
+            . ' <a href="api_settings.php" target="_blank" rel="noopener">' . h(lang('Application Access')) . '</a></div>';
+    }
+
+    return $html;
 }
 
 /**
  * A duty's box. Pure but for lang().
  *
- * @param array  $duty  key, ready, text, kept (it is allowed already)
+ * @param array  $duty  key, ready, text, kept (it is allowed already), sources, pictures
  * @param string $label the ready duty's name, '' for one of the person's own
  * @param string $at    what makes its ids its own
  * @return string HTML
@@ -304,5 +349,35 @@ function ws_keeper_setup_duty_html($duty, $label, $at)
     return '<div class="ws-keeper-duty" data-ws-keeper-duty data-key="' . h($duty['key']) . '" data-ready="' . h($duty['ready']) . '"' . (empty($duty['kept']) ? '' : ' data-kept') . '>'
         . '<div class="ws-keeper-duty-head"><label class="pg-field-label" for="' . h($id) . '">' . h(($label !== '') ? $label : lang('A duty of your own')) . '</label>'
         . (!empty($duty['kept']) ? '<span class="pg-text-meta">' . h(lang('Remove it in the list of duties')) . '</span></div>' : '<button type="button" class="pg-icon-button pg-icon-button-sm" data-ws-keeper-remove aria-label="' . h(lang('Remove this duty')) . '" title="' . h(lang('Remove this duty')) . '"><i class="bi bi-trash" aria-hidden="true"></i></button></div>')
-        . '<textarea class="pg-input" id="' . h($id) . '" rows="3" maxlength="' . WS_KEEPER_DUTY_TEXT_MAX . '" placeholder="' . h(lang('For example: every morning, look at the new orders and tell me about the unpaid ones.')) . '">' . h($duty['text']) . '</textarea></div>';
+        . '<textarea class="pg-input" id="' . h($id) . '" rows="3" maxlength="' . WS_KEEPER_DUTY_TEXT_MAX . '" placeholder="' . h(lang('For example: every morning, look at the new orders and tell me about the unpaid ones.')) . '">' . h($duty['text']) . '</textarea>'
+        . (($duty['ready'] === WS_KEEPER_NEWS) ? ws_keeper_setup_sources_html((array) ($duty['sources'] ?? array()), (array) ($duty['pictures'] ?? array()), $at) : '') . '</div>';
+}
+
+/**
+ * The addresses the duty "Follow the news" looks at: a row each, with the
+ * tick that its pictures may be used, and always one row to write in. Pure
+ * but for lang().
+ *
+ * @param string[] $sources
+ * @param string[] $pictures those of them that are ticked
+ * @param string   $at       what makes its ids its own
+ * @return string HTML
+ */
+function ws_keeper_setup_sources_html($sources, $pictures, $at)
+{
+    $rows = '';
+
+    foreach ($sources ?: array('') as $n => $url) {
+        $id = 'ws-keeper-source-' . $at . '-' . (int) $n;
+        $rows .= '<div class="ws-keeper-source" data-ws-keeper-source><label class="visually-hidden" for="' . h($id) . '">' . h(lang('Web address')) . '</label>'
+            . '<input type="text" inputmode="url" class="pg-input" id="' . h($id) . '" maxlength="' . WS_ASSIST_OUTSIDE_URL_MAX . '" placeholder="https://" value="' . h($url) . '">'
+            . '<button type="button" class="pg-icon-button pg-icon-button-sm" data-ws-keeper-source-remove aria-label="' . h(lang('Remove this address')) . '" title="' . h(lang('Remove this address')) . '"><i class="bi bi-x-lg" aria-hidden="true"></i></button>'
+            . '<label class="ws-keeper-source-tick" for="' . h($id) . '-pictures"><input type="checkbox" class="pg-checkbox" id="' . h($id) . '-pictures"' . (in_array($url, $pictures, true) ? ' checked' : '') . '>' . h(lang('Its pictures may be used')) . '</label></div>';
+    }
+
+    return '<div class="ws-keeper-sources" role="group" aria-label="' . h(lang('Addresses it follows')) . '" data-ws-keeper-sources data-max="' . WS_ASSIST_OUTSIDE_WEB_MAX . '">'
+        . '<div class="pg-field-label mb-0">' . h(lang('Addresses it follows')) . '</div>'
+        . '<p class="pg-field-help mb-0">' . h(lang(array('string' => 'News pages or their feeds (RSS, Atom), up to {var:1}. A feed is the better source. With the tick, pictures of an article read from this source may be used, when they lie on the source\'s own address; tick it only where you have the right to use them.', 'vars' => WS_ASSIST_OUTSIDE_WEB_MAX))) . '</p>'
+        . $rows
+        . '<div><button type="button" class="pg-button pg-button-quiet pg-button-sm" data-ws-keeper-source-add><i class="bi bi-plus-lg" aria-hidden="true"></i>' . h(lang('Add an address')) . '</button></div></div>';
 }

@@ -780,27 +780,31 @@ function pg_comments_own_form_html($mode, $data)
  * Give every like control of one comment's markup that is pressed
  * (data-pg-comment-like with aria-pressed="true", as the row template
  * writes them) the class pg-comment-liked, joined to its class attribute or
- * as one, for the design to style. Other markup is left as it was. Pure.
+ * as one, for the design to style. Other markup is left as it was. A
+ * record's like control (includes/fn/record_likes.php) names its own
+ * attribute and class. Pure.
  *
- * @param mixed $html
+ * @param mixed  $html
+ * @param string $attribute
+ * @param string $class
  * @return mixed
  */
-function pg_comments_like_pressed_class($html)
+function pg_comments_like_pressed_class($html, $attribute = 'data-pg-comment-like', $class = 'pg-comment-liked')
 {
-    if (!is_string($html) || (strpos($html, 'data-pg-comment-like=') === false)) {
+    if (!is_string($html) || (strpos($html, $attribute . '=') === false)) {
         return $html;
     }
 
-    return preg_replace_callback('/<([a-zA-Z][a-zA-Z0-9-]*)((?:[^>"\']|"[^"]*"|\'[^\']*\')*)>/', function ($m) {
-        if (!preg_match('/\sdata-pg-comment-like="[0-9]+"/', $m[2]) || !preg_match('/\saria-pressed="true"/', $m[2])) {
+    return preg_replace_callback('/<([a-zA-Z][a-zA-Z0-9-]*)((?:[^>"\']|"[^"]*"|\'[^\']*\')*)>/', function ($m) use ($attribute, $class) {
+        if (!preg_match('/\s' . $attribute . '="[0-9]+"/', $m[2]) || !preg_match('/\saria-pressed="true"/', $m[2])) {
             return $m[0];
         }
 
         if (preg_match('/\sclass="([^"]*)"/', $m[2], $c)) {
-            $words = preg_split('/\s+/', trim($c[1] . ' pg-comment-liked'), -1, PREG_SPLIT_NO_EMPTY);
+            $words = preg_split('/\s+/', trim($c[1] . ' ' . $class), -1, PREG_SPLIT_NO_EMPTY);
             $attrs = str_replace($c[0], ' class="' . implode(' ', array_unique($words)) . '"', $m[2]);
         } else {
-            $attrs = $m[2] . ' class="pg-comment-liked"';
+            $attrs = $m[2] . ' class="' . $class . '"';
         }
 
         return '<' . $m[1] . $attrs . '>';
@@ -3227,7 +3231,48 @@ function _pg_comments_time_node(&$node, $ctx)
  */
 function _pg_comments_like_control($node, $ctx)
 {
-    $mode = (isset($ctx['like_mode']) && is_string($ctx['like_mode'])) ? $ctx['like_mode'] : '';
+    $sign_in = (isset($ctx['like_sign_in']) && is_array($ctx['like_sign_in'])) ? $ctx['like_sign_in'] : array();
+    $hidden = '';
+
+    foreach ((isset($sign_in['params']) && is_array($sign_in['params'])) ? $sign_in['params'] : array() as $name => $value) {
+        if (is_string($name) && is_scalar($value)) {
+            $hidden .= '<input type="hidden" name="' . pg_sw_filter_value_html($name) . '" value="'
+                . str_replace('PGLIKECID', '^^__comment_id^^', pg_sw_filter_value_html((string) $value)) . '">';
+        }
+    }
+
+    return _pg_like_control($node, (isset($ctx['like_mode']) && is_string($ctx['like_mode'])) ? $ctx['like_mode'] : '', array(
+        'data' => array('data-pg-comment-like' => '^^__comment_id^^', 'aria-pressed' => '^^pg_comment_like_pressed^^'),
+        'href' => '^^__comment_url^^',
+        'action' => (isset($ctx['like_action']) && is_string($ctx['like_action'])) ? $ctx['like_action'] : '',
+        'form' => array('data-pg-comment-like-form' => '^^__comment_id^^', 'data-pg-comment-url' => '^^__comment_url^^'),
+        'hidden' => '<input type="hidden" name="comment_id" value="^^__comment_id^^">'
+            . '<input type="hidden" name="action" value="^^pg_comment_like_action^^">'
+            . ((isset($ctx['like_hidden']) && is_string($ctx['like_hidden'])) ? $ctx['like_hidden'] : ''),
+    ), array(
+        'data' => array('data-pg-comment-like-sign-in' => ''),
+        'href' => (isset($sign_in['url']) && is_string($sign_in['url'])) ? $sign_in['url'] : '',
+        'action' => (isset($sign_in['action']) && is_string($sign_in['action'])) ? $sign_in['action'] : '',
+        'hidden' => $hidden,
+    ));
+}
+
+/**
+ * A like control, of a comment or of a record, wired for $mode: 'press' or
+ * 'sign_in' as _pg_comments_like_control() says, null for any other mode
+ * and for a node that is neither a link nor a button. Pure.
+ *
+ * @param array  $node
+ * @param string $mode
+ * @param array  $press   data (the control's attributes), href (a link's
+ *                        address), action, form (the form's attributes),
+ *                        hidden (its hidden fields)
+ * @param array  $sign_in data, href ('' when there is no page to sign in
+ *                        on), action, hidden
+ * @return array|null
+ */
+function _pg_like_control($node, $mode, $press, $sign_in)
+{
     $type = isset($node['type']) ? (string) $node['type'] : '';
     $tag = isset($node['props']['tag']) ? strtolower((string) $node['props']['tag']) : '';
     $component = ($type === 'component') && isset($node['props']['componentType']) && ($node['props']['componentType'] === 'btn');
@@ -3264,53 +3309,33 @@ function _pg_comments_like_control($node, $ctx)
     };
 
     if ($mode === 'press') {
-        $data = array('data-pg-comment-like' => '^^__comment_id^^', 'aria-pressed' => '^^pg_comment_like_pressed^^');
-
         if ($button) {
-            $submit($node, $data);
+            $submit($node, $press['data']);
         } else {
-            _pg_comments_wire_link_or_button($node, '^^__comment_url^^', true, $data + array('role' => 'button'));
+            _pg_comments_wire_link_or_button($node, $press['href'], true, $press['data'] + array('role' => 'button'));
         }
 
-        $hidden = '<input type="hidden" name="comment_id" value="^^__comment_id^^">'
-            . '<input type="hidden" name="action" value="^^pg_comment_like_action^^">'
-            . ((isset($ctx['like_hidden']) && is_string($ctx['like_hidden'])) ? $ctx['like_hidden'] : '');
+        $attrs = array(array('name' => 'action', 'value' => $press['action']), array('name' => 'method', 'value' => 'post'));
 
-        return $form(array(
-            array('name' => 'action', 'value' => (isset($ctx['like_action']) && is_string($ctx['like_action'])) ? $ctx['like_action'] : ''),
-            array('name' => 'method', 'value' => 'post'),
-            array('name' => 'data-pg-comment-like-form', 'value' => '^^__comment_id^^'),
-            array('name' => 'data-pg-comment-url', 'value' => '^^__comment_url^^'),
-        ), $hidden, $node);
+        foreach ($press['form'] as $name => $value) {
+            $attrs[] = array('name' => $name, 'value' => $value);
+        }
+
+        return $form($attrs, $press['hidden'], $node);
     }
 
-    if ($mode === 'sign_in') {
-        $sign_in = (isset($ctx['like_sign_in']) && is_array($ctx['like_sign_in'])) ? $ctx['like_sign_in'] : array();
-        $url = (isset($sign_in['url']) && is_string($sign_in['url'])) ? $sign_in['url'] : '';
-
-        if ($url === '') {
-            return null;
-        }
-
+    if (($mode === 'sign_in') && ($sign_in['href'] !== '')) {
         if ($link) {
-            _pg_comments_wire_link_or_button($node, $url, true, array('data-pg-comment-like-sign-in' => ''));
+            _pg_comments_wire_link_or_button($node, $sign_in['href'], true, $sign_in['data']);
             return $node;
         }
 
-        $submit($node, array('data-pg-comment-like-sign-in' => ''));
-        $hidden = '';
-
-        foreach ((isset($sign_in['params']) && is_array($sign_in['params'])) ? $sign_in['params'] : array() as $name => $value) {
-            if (is_string($name) && is_scalar($value)) {
-                $hidden .= '<input type="hidden" name="' . pg_sw_filter_value_html($name) . '" value="'
-                    . str_replace('PGLIKECID', '^^__comment_id^^', pg_sw_filter_value_html((string) $value)) . '">';
-            }
-        }
+        $submit($node, $sign_in['data']);
 
         return $form(array(
-            array('name' => 'action', 'value' => (isset($sign_in['action']) && is_string($sign_in['action'])) ? str_replace('^', '%5E', $sign_in['action']) : ''),
+            array('name' => 'action', 'value' => str_replace('^', '%5E', $sign_in['action'])),
             array('name' => 'method', 'value' => 'get'),
-        ), $hidden, $node);
+        ), $sign_in['hidden'], $node);
     }
 
     return null;

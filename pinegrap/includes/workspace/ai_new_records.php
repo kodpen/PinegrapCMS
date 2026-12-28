@@ -794,6 +794,10 @@ function ws_ai_new_none_first($text, $line, $none)
  */
 function ws_ai_new_agreed($row, $state, $text, $said = null, $settled = null)
 {
+    // What was refused and is claimed all the same.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_writes_at_once.php');
+    $text = ws_ai_writes_worded($row, $state, $text);
+
     if (!ws_ai_new_settles($row)) {
         return array('text' => (string) $text, 'proposals' => (array) ($state['proposals'] ?? array()));
     }

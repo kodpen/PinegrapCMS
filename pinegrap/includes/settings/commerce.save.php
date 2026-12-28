@@ -250,6 +250,11 @@ if (!defined('PG_SETTINGS_ENTRY')) {
         }
     }
 
+    // A figure past its limit is refused, not cut to the limit.
+    foreach (pg_settings_commerce_figure_refusals($_POST) as $figure_field => $figure_refusal) {
+        $liveform->mark_error($figure_field, $figure_refusal);
+    }
+
     if ($liveform->check_form_errors()) {
         return;
     }
