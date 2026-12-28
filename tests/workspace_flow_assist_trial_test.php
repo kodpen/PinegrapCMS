@@ -266,9 +266,9 @@ function test_workspace_flow_assist_trial_rows()
 // What a run would make is told: a row for each, the arrow of a change.
 function test_workspace_flow_assist_trial_says_what_it_would_make()
 {
-	// Every tool that is held for making or sending, but for a question and a note.
+	// Every tool that is held for making or sending, but for a question and the notes.
 	foreach (ws_assist_trial_tool_kinds() as $name => $kind) {
-		pg_assert_same(($kind === 'send') && !in_array($name, array('ask_question', 'note_for_next_time'), true), ws_assist_trial_would($name, array()) !== null, $name);
+		pg_assert_same(($kind === 'send') && !in_array($name, array('ask_question', 'note_for_next_time', 'keeper_note'), true), ws_assist_trial_would($name, array()) !== null, $name);
 	}
 
 	pg_assert_same(array('thing' => 'page', 'name' => 'Order summary', 'changed' => 0), ws_assist_trial_would('make_live_page', array('html' => '<p>x</p>', 'name' => " Order\n summary ")));
