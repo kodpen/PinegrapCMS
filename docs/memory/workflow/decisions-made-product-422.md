@@ -13,8 +13,9 @@ description: Decisions made, product part 422 (2026-12-28): the Site keeper publ
 - For these duties it replaces the architect's rule of 2026-12-27, by which a keeper's run that knew words from outside did only work inside the team unless a person's switch let all of it go on.
 
 ## How may a run publish with nobody there? (architect, 2026-12-28)
-- Two rules, in `plans/site-keeper-publishes-alone.md`: the duty's own unchanged draft is not words from outside; and the right "Publishes after reading the web", by name in the permission, lets a run that knows words from outside make, change and publish what this duty made, and nothing else.
-- A picture taken from a source only where the site's Content rules say so, never by default.
+- Two rules, in `plans/site-keeper-publishes-alone.md`: the duty's own unchanged draft is not words from outside; and the right "Publishes after reading the web", by name in the permission, lets a run that read the web publish one new article or page, and nothing else. The site's own articles, written by staff or this keeper, are not words from outside either.
+- A source is read by a call without tools into fixed fields with literal quotes the site checks; the run with tools sees the fields alone (the coordinator's proposal, taken).
+- A source's picture only where a person ticked it for that source, never by default.
 - Not chosen: the duty's switch "May change the site after reading from outside". It opens every change the permission reaches to words from outside, where the owner asked for the articles alone.
 
 Related: docs/memory/plans/site-keeper-publishes-alone.md, docs/memory/workflow/decisions-made-product-409.md
