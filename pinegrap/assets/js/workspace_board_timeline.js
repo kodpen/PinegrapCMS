@@ -153,6 +153,12 @@
         return { groups: groups, undated: undated };
     }
 
+    // Whether days start on or before the end of another task's days: a
+    // finished task has ended, whatever day it was due.
+    function startsBefore(days, other, otherDays) {
+        return (other.open !== false) && (days.start <= otherDays.end);
+    }
+
     // The task waited for that the item starts on or before the end of,
     // null when none: such a bar "starts too early".
     function tooEarly(item, byId) {
@@ -167,7 +173,7 @@
             var other = byId[id];
             var days = other ? span(other) : null;
 
-            if (days && (own.start <= days.end)) {
+            if (days && startsBefore(own, other, days)) {
                 found = other;
             }
 
@@ -1553,7 +1559,7 @@
                     return;
                 }
 
-                var clash = to.row.span.start <= from.row.span.end;
+                var clash = startsBefore(to.row.span, from.row.item, from.row.span);
                 var x2 = to.box.left;
                 var path = document.createElementNS(ns, 'path');
                 var head = document.createElementNS(ns, 'polygon');

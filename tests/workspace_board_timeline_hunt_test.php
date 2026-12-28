@@ -206,3 +206,19 @@ DOES; ctx.state.said = [ctx.frame.children.length, opened].join();";
 	pg_assert_same('0,0', $run("keys('ArrowRight'); bar.fire('blur'); keys(' ')")['said'], 'Space while the dates are being saved waits, it does not open the task');
 	pg_assert_same('0,1', $run("keys('Enter')")['said'], 'Enter alone still opens it');
 }
+
+function test_workspace_board_timeline_a_finished_task_is_not_waited_for()
+{
+	$out = workspace_board_timeline_node("var by = { 1: { id: 1, due_date: '2027-01-05', open: false }, 2: { id: 2, due_date: '2027-01-05', open: true } };
+var at = function (ids) { var other = T.tooEarly({ start_date: '2027-01-03', due_date: '2027-01-09', blocked_by: ids }, by); return other ? other.id : 0; };
+out = [at([1]), at([2]), at([1, 2])];");
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(0, 2, 2), $out, 'a task already done has ended, whatever day it was due: nothing starts before its end');
+
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_board_timeline.js');
+	pg_assert_contains('var clash = startsBefore(to.row.span, from.row.item, from.row.span);', $js, 'the arrow says the same as the bar');
+}
