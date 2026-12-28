@@ -35,4 +35,4 @@ module: returns_stock, returns_stock_form, bundles
 
 Tests: `tests/returns_stock_part_rows_test.php`, `tests/returns_stock_kept_parts_test.php`, `tests/returns_stock_boxes_test.php`, `tests/bundles_test.php`.
 
-Related: [[product-set-shown-whole]], [[order-returns-goods-into-stock]], [[returns-goods-report]], [[decisions-made-schema-125]]
+Related: [[order-returns-set-kept-part-refused]], [[product-set-shown-whole]], [[order-returns-goods-into-stock]], [[returns-goods-report]], [[decisions-made-schema-125]]
