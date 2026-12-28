@@ -1831,7 +1831,13 @@ function upgrade_2026_11_0_erp_invoice_recurring_day() {
 		INNER JOIN erp_invoices AS i ON i.id = r.source_invoice_id
 		WHERE r.status = 'active' AND r.day_of_month IN (28, 29, 30) AND i.issue_date > '0000-00-00' AND DAY(i.issue_date) > r.day_of_month");
 
-	install_note(lang('ERP: a repeating invoice started from an invoice dated the 29th, 30th or 31st no longer stays on the 28th, 29th or 30th the first short month cut it to; it goes on to the invoice\'s own day, or the last day of a shorter month. A recurrence whose first date was changed by hand keeps its day: stop it and start it again from the invoice to fix it.'), ($cut > 0) ? 'do' : 'tell');
+	if ($cut > 0) {
+
+		install_note(lang('ERP: a repeating invoice still falls on the 28th, 29th or 30th, though it was started from an invoice of a later day. If that is not what you want, stop it and start it again from the invoice.'), 'do');
+
+	}
+
+	install_note(lang('ERP: a repeating invoice of the 29th, 30th or 31st no longer stays on an earlier day after a short month; it goes back to its own day.'));
 
 }
 
@@ -16192,7 +16198,7 @@ function upgrade_2026_11_0_page_trouble_kinds() {
 
 	}
 
-	install_note(lang('Clicks and scrolling: where it is switched on, the site now also counts rage clicks, dead clicks and forms left after a field was filled. The privacy text in Features says so; a copy of it on your site has to be renewed.'));
+	install_note(lang('Clicks and scrolling: where it is switched on, the site now also counts rage clicks, dead clicks and forms left after a field was filled.'));
 
 }
 
