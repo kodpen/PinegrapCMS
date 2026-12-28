@@ -20,7 +20,7 @@ module: subscription_renewal, subscription_address, order_view
 ## What was left?
 - Renewals written before the fix keep `complete` 0. Subscriptions are of the open version, so no released site holds any; no migration step was added.
 - A cart of collected and shipped goods for one recipient is offered only Collect; nothing says that a second recipient would let the bag of food ship.
-- Not in the product, so no fault: a period of five weeks, skipping one delivery or changing the size (#20546), an offer counting pieces over earlier orders, lots and best-before dates, a price per kilo on the site, opening hours as data, one step that stops every mail and the subscription of a customer.
+- Not in the product, so no fault: a period of five weeks, changing the size (#20546; one delivery is skipped: `subscriptions-skip.md`), an offer counting pieces over earlier orders, lots and best-before dates, a price per kilo on the site, opening hours as data, one step that stops every mail and the subscription of a customer.
 - When form answers get another column, `pg_subscription_renewal_answers_sql()` must copy it.
 
 Tests: `tests/subscriptions_renewal_keeps_test.php`, `tests/order_invoice_print_documents_test.php`.

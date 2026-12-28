@@ -268,7 +268,7 @@ function pg_order_proof_answer_text(array $proof, $date)
  *                      shop is on: the newest version leads to its page
  * @param int  $line_id one line alone, 0 for all
  * @return array rows: line_id, proof_id, product, version (0 for none sent),
- *               newest, state, label, sent, file_name, file_url, note, answer,
+ *               newest, state, label, open (the line takes answers), sent, file_name, file_url, note, answer,
  *               answer_note, page_url; waits (the line's), sent_at and
  *               answered_at (Unix seconds), answered_by
  *               (pg_order_proof_answered_by()), answer_name (the buyer's
@@ -283,6 +283,7 @@ function pg_order_proof_buyer_rows($order_id, $owner, $line_id = 0)
         return array();
     }
 
+    $order_open = pg_order_proof_order_open((string) db_value("SELECT status FROM orders WHERE id = '" . (int) $order_id . "'"));
     $products = array();
 
     foreach ((array) db_items(
@@ -309,9 +310,10 @@ function pg_order_proof_buyer_rows($order_id, $owner, $line_id = 0)
     $rows = array();
 
     foreach ($lines as $id => $line) {
+        $open = $order_open && !$line['given_back'];
         $base = array(
             'line_id' => (int) $id, 'proof_id' => 0, 'product' => $products[$id] ?? '', 'version' => 0, 'newest' => true,
-            'state' => $line['state'], 'label' => pg_order_proof_state_label($line['state']), 'sent' => '', 'file_name' => '', 'file_url' => '',
+            'state' => $line['state'], 'label' => pg_order_proof_state_shown($line['state'], $open), 'open' => $open, 'sent' => '', 'file_name' => '', 'file_url' => '',
             'note' => '', 'answer' => '', 'answer_note' => '', 'page_url' => '',
             'waits' => $line['waits'], 'sent_at' => 0, 'answered_at' => 0, 'answered_by' => '', 'answer_name' => '', 'file_id' => 0,
         );
@@ -329,7 +331,7 @@ function pg_order_proof_buyer_rows($order_id, $owner, $line_id = 0)
                 'version' => (int) $proof['version'],
                 'newest' => ($at === 0),
                 'state' => $state,
-                'label' => ($state === 'replaced') ? lang('Replaced by a newer version') : pg_order_proof_state_label($state),
+                'label' => ($state === 'replaced') ? lang('Replaced by a newer version') : pg_order_proof_state_shown($state, $open),
                 'sent' => pg_order_proof_date($proof['sent_at']),
                 'file_name' => $name,
                 'file_url' => ($name !== '') ? PATH . encode_url_path($name) : '',
@@ -435,6 +437,7 @@ function pg_order_proof_buyer_answer(array $rows, $proof_id, $answer, $name, $no
     $result = pg_order_proof_answer($proof_id, $answer, $name, $note);
 
     if ($result['ok']) {
+        pg_order_proof_notify_answer($result['proof']);
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs_mail.php');
         pg_order_proof_mail_answer($proof_id);
 
@@ -554,8 +557,14 @@ function pg_order_proof_body_html(array $rows, array $page)
         $html .= '<p class="pg-proof-note pg-proof-error" role="alert">' . h($page['error']) . '</p>';
     }
 
+    $open = $page['open'] && $row['open'];
+
+    if (!$open) {
+        $html .= '<p class="pg-proof-note">' . h(pg_order_proof_refusal($page['open'] ? 'given_back' : 'cancelled')) . '</p>';
+    }
+
     if ($row['version'] <= 0) {
-        return $html . '<p class="pg-proof-note">' . h(lang('The shop has not sent a proof yet. You get an e-mail when it is ready.')) . '</p>';
+        return !$open ? $html : $html . '<p class="pg-proof-note">' . h(lang('The shop has not sent a proof yet. You get an e-mail when it is ready.')) . '</p>';
     }
 
     if (((int) $page['asked'] > 0) && ((int) $page['asked'] < $row['version'])) {
@@ -564,7 +573,8 @@ function pg_order_proof_body_html(array $rows, array $page)
 
     $answered = ($row['state'] !== 'sent');
 
-    if ($answered) {
+    // What the shop does next is said while it does.
+    if ($answered && $open) {
         $html .= '<p class="pg-proof-note ' . (($row['state'] === 'approved') ? 'pg-proof-done' : 'pg-proof-back') . '" role="status">'
             . h(($row['state'] === 'approved') ? lang('This proof is approved. Your piece is made as it is shown here.') : lang('You asked for changes. The shop sends you a new version by e-mail.')) . '</p>';
     }
@@ -572,13 +582,9 @@ function pg_order_proof_body_html(array $rows, array $page)
     $html .= '<h2>' . h(lang(array('string' => 'Version {var:1}', 'vars' => array($row['version'])))) . (($row['sent'] !== '') ? ' <small>' . h($row['sent']) . '</small>' : '') . '</h2>'
         . pg_order_proof_file_html($row, true) . pg_order_proof_words_html($row);
 
-    if (!$page['open']) {
-        $html .= '<p class="pg-proof-note">' . h(pg_order_proof_refusal('cancelled')) . '</p>';
-    }
-
     // Nobody approves what they cannot see.
     if (!$answered) {
-        return $html . (($page['open'] && ($row['file_name'] !== '')) ? pg_order_proof_form_html($row, $page['action'], $page['typed']) : '');
+        return $html . (($open && ($row['file_name'] !== '')) ? pg_order_proof_form_html($row, $page['action'], $page['typed']) : '');
     }
 
     $earlier = '';
@@ -657,11 +663,12 @@ input[type=text], textarea { box-sizing: border-box; width: 100%; padding: .5rem
  * The words of the link from an order's page to the proof's.
  *
  * @param string $state the newest version's
+ * @param bool   $open  the order takes answers
  * @return string
  */
-function pg_order_proof_open_label($state)
+function pg_order_proof_open_label($state, $open = true)
 {
-    return ($state === 'sent') ? lang('Look at the proof and answer') : lang('See the proof');
+    return ($open && ($state === 'sent')) ? lang('Look at the proof and answer') : lang('See the proof');
 }
 
 /**
@@ -681,7 +688,7 @@ function pg_order_proofs_classic_block(array $rows)
             . '<br>' . h($row['label'])
             . (($row['version'] > 0) ? pg_order_proof_file_html($row, false) : '')
             . pg_order_proof_words_html($row)
-            . (($row['page_url'] !== '') ? '<p><a href="' . h($row['page_url']) . '">' . h(pg_order_proof_open_label($row['state'])) . '</a></p>' : '')
+            . (($row['page_url'] !== '') ? '<p><a href="' . h($row['page_url']) . '">' . h(pg_order_proof_open_label($row['state'], $row['open'])) . '</a></p>' : '')
             . '</div>';
     }
 

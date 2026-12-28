@@ -4,7 +4,7 @@
 
 - accounting-sync-erp-receipt.md: Accounting sync, ERP on: a receipt settling several invoices, QuickBooks' one Payment with a line per invoice, Xero's Payment per settlement, where their ids are kept, the void (#16955)
 - accounting-sync-exchange.md: What a return paid of an exchange order in Xero and QuickBooks with the ERP off: one refund from the exchange order's row, its tax, the clearing account, a cancelled exchange, a retry [decision: here]
-- accounting-sync-gift-cards.md: Accounting sync, ERP off: the Gift cards account (fourth role), a gift card product's line, Xero's two payments, QuickBooks' negative line, what waits, what was not tried live (#16200)
+- accounting-sync-gift-cards.md: Accounting sync, ERP off: the Gift cards account (fourth role), a gift card product's line, Xero's two payments, QuickBooks' negative line, what waits, what was not tried live (#16200) [decision: decisions-made-product-418.md]
 - accounting-sync-log.md: A failed accounting sync send (AS5): Events card with Try again on Xero's Connections page, the line on View Order and the ERP invoice, the daily alert, the reauth hold
 - accounting-sync-queue.md: Accounting sync queue and pairing (table accounting_sync, 11.0.284): what writes a row, the general job's pass, the driver's answer, retries, the key against a second sale, what is not sent
 - accounting-sync-rules.md: Accounting sync rules: out only, the site's own app, one service at a time, the source record, one record per order, customers, items, currency, tax, refunds, only the job sends [decision: decisions-made-product-250.md, decisions-made-schema-54.md]

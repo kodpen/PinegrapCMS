@@ -19,7 +19,7 @@ description: Decisions made, product part 397 (2026-12-26, owner polls 556, 557,
 
 ## When do the widget files leave the general load? (owner, 2026-12-26, agent channel poll 559)
 - Asked with the figures measured while the load was cut by entry point: without the widget files a visitor's page with no widget reads about 12.7 MB less and a panel screen about 10.2 MB less (a finding, measured again by the first step). The owner chose "Şimdi, yayından önce". Not chosen: first thing after the release, which the architect had recommended; never.
-- It holds the release. Steps: `plans/load-by-entry-point-widgets.md`. No memory ceiling is raised meanwhile.
+- It held the release and landed by 2026-12-28 (#22423 the last step); the release waits for one beta that carries these steps. No memory ceiling was raised. Where it stands: `core/widget-files-load.md`.
 - Architect, for every file that leaves the general load: where a path is chosen by whether a function is there, the missing function means refusal, never the weaker path; a test runs the paths that decide rights with no file loaded.
 
 Related: docs/memory/workflow/decisions-made-product.md, docs/memory/commerce/payment-method-lists.md

@@ -351,3 +351,21 @@ function test_workspace_flow_assist_record_new_product_drawer_pictures()
 	pg_assert_contains('title="Size &lt;b&gt; &lt;M&gt;"', $html['head'], 'the title');
 	pg_assert_contains('<td>Size &lt;b&gt; &lt;M&gt;</td>', $html['body'], 'and its row');
 }
+
+// A canvas has no file until the record is made: the drawer still says that
+// the field gets it, under the field's label.
+function test_workspace_flow_assist_record_new_drawer_names_a_canvas()
+{
+	$data = array(
+		'hidden' => false, 'reason' => '', 'notes' => array(), 'looked' => array(), 'rule' => '', 'warning' => '', 'approvals' => '',
+		'may_apply' => true, 'may_dismiss' => true, 'may_correct' => false, 'title' => '', 'url' => '', 'open' => 'Open',
+	);
+	$change = array('record_type' => 'record_new', 'record_id' => 0, 'status' => 'pending', 'fields' => json_encode(array(
+		array('name' => 'answers', 'from' => null, 'to' => array('title' => 'Winter care')),
+		array('name' => 'files', 'from' => null, 'to' => array('cover_image' => array('id' => 0, 'name' => '', 'new' => 1, 'canvas' => 'file:7374'), 'plan' => array('id' => 0, 'name' => '', 'new' => 1))),
+	)));
+	$html = ws_assist_rn_diff_html($data, $change, array('title' => 'Title', 'cover_image' => 'Cover', 'plan' => 'Plan'), 'Blog');
+
+	pg_assert_contains('<td>Cover</td><td>A canvas</td>', $html['body']);
+	pg_assert_same(false, strpos($html['body'], '<td>Plan</td>'), 'a field left empty has no row');
+}

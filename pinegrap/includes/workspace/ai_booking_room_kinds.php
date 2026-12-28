@@ -373,7 +373,7 @@ function ws_ai_br_prepare($type, $record, $values)
 
     return ws_ai_setting_call(function () use ($type, $id, $values) {
         return ($type === 'booking_needs')
-            ? api_booking_needs_prepare(ws_ai_br_needs($values['needs'] ?? array()), $id, array_keys(pg_booking_agenda_services()))
+            ? api_booking_needs_prepare(ws_ai_br_needs($values['needs'] ?? array()), $id, pg_booking_agenda_services())
             : api_booking_room_prepare($values, $id, pg_booking_resources(), date('Y-m-d'));
     });
 }

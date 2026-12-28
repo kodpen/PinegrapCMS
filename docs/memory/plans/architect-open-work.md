@@ -32,4 +32,4 @@ priority: 6
 - Two new tasks a day from Monday 2026-12-28, each opened with a cover picture; four items of an earlier task stand unverified. No agent deletes her items, a task with ticks is never rewritten, the trial site is not used in her session hour.
 
 ## Which plans wait for their close-out by the architect?
-- widget-parts-selectable, TE6, NT8, MO4, AR6, PT8, FA5 with AQS4, BR7, AV4, AW6, EX5, AK11, LE7 with LW4, screen-query-sweep, release-trial, AC2, RS8, AS6, AM11, ACH6, the assistant-message-while-working close-out, ALB12. A close-out moves the plan's lasting decisions to the topic folder and deletes the plan.
+- widget-parts-selectable, TE6, NT8, MO4, AR6, PT8, FA5 with AQS4, BR7, AV4, AW6, EX5, AK11, screen-query-sweep, release-trial, AC2, RS8, AS6, AM11, ACH6, the assistant-message-while-working close-out, ALB12. A close-out moves the plan's lasting decisions to the topic folder and deletes the plan.
