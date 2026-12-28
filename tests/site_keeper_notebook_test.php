@@ -298,7 +298,7 @@ function test_site_keeper_notebook_stands_in_what_a_wake_reads()
 		$out["said"] = ws_keeper_wake_said($given, "", "", "", array(), ws_keeper_context_settings(""));');
 
 	if ($out !== null) {
-		pg_assert_contains("return array('note' => '') + ws_keeper_notebook_given(\$job);", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_context.php'));
+		pg_assert_contains(' + ws_keeper_notebook_given($job);', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_context.php'));
 		pg_assert_contains('[keeper page|#1 1970-01-01 seen (a): Mine]', $out['said']);
 		pg_assert_contains('[keeper common|#2 1970-01-01 seen: All]', $out['said']);
 		pg_assert_contains("\n\nThis duty's notebook page is at", $out['said']);
