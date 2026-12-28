@@ -341,20 +341,31 @@ function erp_edoc_credentials_merge($fields, $current, $posted, $cleared)
 /**
  * Store a provider's credentials: what was typed over what was there
  * (erp_edoc_credentials_merge()), so a save that changes nothing changes
- * nothing.
+ * nothing. Credentials of another company at the provider set the cards
+ * read in the earlier one aside (erp_edoc_accounts_set_aside()).
  *
  * @param string $code
  * @param array  $posted   name => value
  * @param array  $cleared  names of the password fields ticked for removal
+ * @param int    $aside    set to the number of cards set aside
  * @return bool
  */
-function erp_edoc_credentials_save($code, $posted, $cleared = array())
+function erp_edoc_credentials_save($code, $posted, $cleared = array(), &$aside = 0)
 {
+    $aside = 0;
+
     if (!erp_edoc_installed() || !erp_edoc_load($code)) {
         return false;
     }
 
+    $before = erp_edoc_credentials_company($code, erp_edoc_credentials($code));
     $current = erp_edoc_credentials_merge(erp_edoc_fields($code), erp_edoc_credentials($code), $posted, $cleared);
+    $company = erp_edoc_credentials_company($code, $current);
+
+    // Nothing connected: the company the cards came from, kept on Disconnect.
+    if ($before === '') {
+        $before = (string) (erp_edoc_settings($code)['accounts_company'] ?? '');
+    }
 
     $encoded = '';
 
@@ -365,9 +376,37 @@ function erp_edoc_credentials_save($code, $posted, $cleared = array())
 
     erp_edoc_provider_ensure($code);
 
-    return (erp_query("UPDATE erp_edoc_providers
+    if (erp_query("UPDATE erp_edoc_providers
         SET credentials_enc = '" . escape($encoded) . "', updated_at = '" . time() . "'
-        WHERE provider = '" . escape($code) . "'") !== false);
+        WHERE provider = '" . escape($code) . "'") === false) {
+        return false;
+    }
+
+    if (($company !== '') && ($company !== $before) && function_exists('erp_edoc_accounts_set_aside')) {
+        $aside = erp_edoc_accounts_set_aside($code);
+    }
+
+    return true;
+}
+
+/**
+ * Which company of the provider a set of credentials signs in to, as a
+ * mark to compare: what its driver names (erp_edoc_<code>_company()). ''
+ * when they name none, or the driver does not say.
+ *
+ * @param string $code
+ * @param array  $credentials
+ * @return string
+ */
+function erp_edoc_credentials_company($code, $credentials)
+{
+    if (!erp_edoc_supports('company', $code)) {
+        return '';
+    }
+
+    $company = (string) call_user_func('erp_edoc_' . $code . '_company', (array) $credentials);
+
+    return ($company === '') ? '' : sha1($company);
 }
 
 /**
@@ -499,6 +538,13 @@ function erp_edoc_credentials_forget($code)
 {
     if (!erp_edoc_installed() || (erp_edoc_provider_row($code) === null)) {
         return false;
+    }
+
+    // The next connection is compared with it (erp_edoc_credentials_save()).
+    $company = erp_edoc_load($code) ? erp_edoc_credentials_company($code, erp_edoc_credentials($code)) : '';
+
+    if ($company !== '') {
+        erp_edoc_settings_save($code, array('accounts_company' => $company));
     }
 
     return (erp_query("UPDATE erp_edoc_providers

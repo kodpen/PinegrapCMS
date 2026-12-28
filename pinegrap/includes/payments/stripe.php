@@ -1877,7 +1877,8 @@ function pg_payment_stripe_fee($intent, $amount, $settings)
  *                            '' for none
  * @return array cancelled (bool), reference (the intent's or the refund's
  *               id), log (one line), message (Stripe's words on a refusal),
- *               unclear (bool: the refund may have been made all the same)
+ *               unclear (bool: the refund may have been made all the same),
+ *               missing (bool: the connected account has no such payment)
  */
 function pg_payment_stripe_void_with($intent_id, $settings, $http, $key = '')
 {
@@ -1910,7 +1911,27 @@ function pg_payment_stripe_void_with($intent_id, $settings, $http, $key = '')
 
     $message = ($call['message'] !== '') ? $call['message'] : (($read['message'] !== '') ? $read['message'] : '(no message)');
 
-    return array('cancelled' => false, 'reference' => '', 'message' => $message, 'log' => array(pg_log_lang(array('string' => 'Stripe payment {var:1} could not be cancelled. MANUAL REFUND REQUIRED. Gateway message: {var:2}', 'vars' => array($intent_id, $message)))));
+    return array('cancelled' => false, 'reference' => '', 'message' => $message, 'missing' => ($call['code'] === 'resource_missing'), 'log' => array(pg_log_lang(array('string' => 'Stripe payment {var:1} could not be cancelled. MANUAL REFUND REQUIRED. Gateway message: {var:2}', 'vars' => array($intent_id, $message)))));
+}
+
+/**
+ * The refusal of a refund or a void whose payment the connected account
+ * does not hold: the keys were changed to another Stripe account's (or to
+ * the other mode) after the payment, so only the account that took it can
+ * give it back. raw.message keeps Stripe's own words for the site log.
+ *
+ * @param string $transaction_id
+ * @param string $message Stripe's words
+ * @return array
+ */
+function pg_payment_stripe_other_account_failure($transaction_id, $message)
+{
+    return pg_payment_failure(
+        lang(array(
+            'string' => 'The connected Stripe account does not have payment {var:1}: it was taken with another account\'s keys. Nothing was refunded. Refund it on the screen of the Stripe account that took it, then record it on the order\'s return request with "Record a refund made another way".',
+            'vars'   => array((string) $transaction_id),
+        )),
+        array('message' => (string) $message));
 }
 
 /**
@@ -1999,6 +2020,10 @@ function pg_payment_stripe_refund_with($order, $amount, $settings, $http)
 
     if (!$made && !$refused) {
         return pg_payment_unclear(lang('The payment service gave an answer that cannot be read. Check the payment on the service\'s own screen before trying again.'), array('message' => ($call['message'] !== '') ? $call['message'] : 'refund ' . (($refund_status !== '') ? $refund_status : 'answer without a status') . ' (HTTP ' . $call['status'] . ')'));
+    }
+
+    if (!$made && ($call['code'] === 'resource_missing')) {
+        return pg_payment_stripe_other_account_failure($transaction_id, $call['message']);
     }
 
     if (!$made) {
@@ -2103,6 +2128,10 @@ function pg_payment_stripe_cancel_with($order, $transaction_id, $settings, $http
             return pg_payment_unclear(($call['message'] !== '') ? $call['message'] : lang('The payment service could not be reached.'), array('message' => $call['message']));
         }
 
+        if ($call['code'] === 'resource_missing') {
+            return pg_payment_stripe_other_account_failure($transaction_id, $call['message']);
+        }
+
         return pg_payment_failure(($call['message'] !== '') ? $call['message'] : lang('The payment was not accepted.'), array('message' => $call['message']));
     }
 
@@ -2114,6 +2143,10 @@ function pg_payment_stripe_cancel_with($order, $transaction_id, $settings, $http
 
     if (!$void['cancelled'] && !empty($void['unclear'])) {
         return pg_payment_unclear($void['message'], array('message' => $void['message']));
+    }
+
+    if (!$void['cancelled'] && !empty($void['missing'])) {
+        return pg_payment_stripe_other_account_failure($transaction_id, $void['message']);
     }
 
     if (!$void['cancelled']) {
