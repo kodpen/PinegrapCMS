@@ -159,9 +159,10 @@ function erp_bank_currency_field($column, $key)
 }
 
 /**
- * The currency of one row, by the Currency column, by the amount's own cell
- * and by its heading: another one in any of them is enough. What stands above
- * the table speaks for a row that none of them says anything of.
+ * The currency of one row, the nearest place to the amount first: the row's
+ * own cells (the Currency column and the amount's cell, another currency in
+ * either is enough), then the amount's heading, then what stands above the
+ * table, then the bank account's own.
  *
  * @param array  $cells
  * @param array  $mapping   with 'currency' (column), 'currencies' (key => own | other),
@@ -203,6 +204,8 @@ function erp_bank_row_currency($cells, $mapping, $own)
         }
     }
 
+    // The line's own cells go before its heading.
+    $spoken = !$silent;
     $amount = 'amount';
 
     foreach (((int) ($mapping['amount'] ?? -1) >= 0) ? array('amount') : array('debit', 'credit') as $name) {
@@ -222,7 +225,7 @@ function erp_bank_row_currency($cells, $mapping, $own)
         }
 
         if ($said === '') {
-            $verdict = erp_bank_amount_verdict($cell, (string) (((array) ($mapping['over'] ?? array()))[$at] ?? ''), $own);
+            $verdict = erp_bank_amount_verdict($cell, $spoken ? '' : (string) (((array) ($mapping['over'] ?? array()))[$at] ?? ''), $own);
             $said = $judge($verdict['said'], $verdict['label'], 'file');
         } else {
             $silent = false;

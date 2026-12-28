@@ -19,7 +19,7 @@ description: A bank statement's Currency column, and a currency in the amount's 
 - Certain: a code in any letter case, `€ £ ₺`, `US$`, a full name (Türk Lirası, TL, Amerikan Doları, Schweizer Franken), or two that agree (`TRY - Türk Lirası`). TRL and YTL are TRY, as beside an amount.
 - Asked under "What the currencies mean": `$`, `kr`, Dollar, Lira, `949`, `-`, any other word; also `£` where the account is kept in another pound. The answer is remembered for the values the last statement had.
 - A column with texts too long, numbers, or more than 8 unknown values is refused as no currency column.
-- In an amount's own cell `$` is asked where the account is in no dollar; `kr` is not judged ([[erp-bank-statement-letters]]).
+- In an amount's own cell `$` is asked where the account's currency is not written so; `kr` is not judged ([[erp-bank-statement-letters]]).
 - A heading, the lines above the table, a number format: [[erp-bank-statement-currency-places]].
 
 ## Which column is guessed?

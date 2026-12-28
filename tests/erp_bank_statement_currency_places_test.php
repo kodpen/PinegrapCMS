@@ -275,3 +275,37 @@ function test_erp_bank_places_format_of_an_old_workbook()
 	pg_assert_same(array('t' => 'n', 'v' => '1234.56', 'currency' => '₺'), $rows[7][1]);
 	pg_assert_same('1234.56 TRY', erp_bank_xls_cell($rows[7][1]));
 }
+
+function test_erp_bank_places_the_nearest_place_speaks()
+{
+	// The Currency column goes before the heading, line by line.
+	$raw = erp_bank_places_test_csv("Date;Description;Amount (USD);Currency\n23.09.2026;Invoice 1042;1.250,00;TRY\n24.09.2026;Rent;-800,00;\n25.09.2026;Fee;-5,00;EUR");
+	$check = erp_bank_places_test_check($raw, 'TRY', array('sign' => 'plus_in'));
+	pg_assert_same(array(125000), $check['lines']);
+	pg_assert_same(array('USD' => 1, 'EUR' => 1), $check['others']);
+	pg_assert_same(array(-80000), erp_bank_places_test_check($raw, 'USD', array('sign' => 'plus_in'))['lines'], 'the empty cell is the heading\'s');
+
+	// The heading goes before the title.
+	$raw = erp_bank_places_test_file('Amount (EUR)', 'Currency: USD');
+	pg_assert_same(array('EUR' => 2), erp_bank_places_test_check($raw)['others']);
+	pg_assert_same(array(125000, -80000), erp_bank_places_test_check($raw, 'EUR')['lines']);
+	pg_assert_same(array('EUR' => 2), erp_bank_places_test_check($raw, 'USD')['others']);
+}
+
+function test_erp_bank_places_a_peso_account_takes_the_dollar_sign()
+{
+	$files = array(erp_bank_places_test_file('Amount ($)'), erp_bank_places_test_file('Amount', 'Moneda: $'),
+		erp_bank_places_test_csv("Date;Description;Amount;Balance\n23.09.2026;Invoice 1042;\$1.250,00;\$1.250,00\n24.09.2026;Rent;-\$800,00;\$450,00"));
+
+	foreach (array('MXN', 'ARS', 'CLP', 'COP', 'UYU', 'DOP', 'CUP', 'USD') as $currency) {
+		foreach ($files as $index => $raw) {
+			$check = erp_bank_places_test_check($raw, $currency);
+			pg_assert_same(array(), $check['errors'], $currency . ' ' . $index);
+			pg_assert_same(array(125000, -80000), $check['lines'], $currency . ' ' . $index);
+		}
+	}
+
+	foreach ($files as $index => $raw) {
+		pg_assert_same(1, count(erp_bank_places_test_check($raw, 'PHP')['errors']), 'a peso with a sign of its own ' . $index);
+	}
+}

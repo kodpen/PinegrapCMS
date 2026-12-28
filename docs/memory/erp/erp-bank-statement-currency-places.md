@@ -9,16 +9,18 @@ description: A bank statement's currency named in the amount's heading (Amount (
 - A file that names the account's own currency, or none, reads as before.
 
 ## Which place speaks?
-- The Currency column, the amount's own cell (with its number format) and the amount's heading: another currency in the column, or in the cell, is enough. The heading speaks only where the cell names none.
-- What stands above the table speaks for a line none of those says anything of, also for an empty cell of the Currency column.
+- Architect (2026-12-28, issue #22681): the nearest to the amount first. The line's own cells (Currency column, amount's cell, its number format), then the heading of its amount column, then the title above the table, then the account's own.
+- So an empty Currency cell follows a heading or title that names another currency; with neither it is the account's own. Reason: a line left out is seen and named before the person confirms and can be taken in again, an amount booked in the wrong currency is silent.
+- Heading and title naming different currencies: the heading holds. A place that leaves it open is asked, and its answer is kept with the column answers.
+- An account whose currency is written `$` is not asked for its own sign: the dollars, and the pesos MXN, ARS, CLP, COP, UYU, DOP, CUP (`erp_bank_currency_shares()`).
 - Two amount columns, `Amount (USD)` and `Amount (TRY)`: the account's own is guessed.
 
 ## What is certain, what is asked? (`includes/erp/bank_currency_places.php`)
 - Heading, certain: a sign of one currency, brackets, a code in capitals, a first or last word (`amount_usd`, `AmountUSD`, `Betrag in EUR`, `Tutar ABD Doları`). ALL, TOP, CUP, PEN, MOP and STD are words, not codes.
 - Above the table, certain: a label with the word currency (`Währung: EUR`, `Currency` and `USD` in two cells), or a label of the account whose value is the currency alone (`Hesap türü: USD`).
-- Asked: `$` or `kr` where the account's currency is not one of theirs (a dollar account takes `$` as its own), `USD/EUR`, a balance or an account's text with a code in it (`Closing balance: 450,00 USD`), two places above the table against each other.
+- Asked: `$` or `kr` where the account's currency is not one of theirs (one of theirs takes the sign as its own), `USD/EUR`, a balance or an account's text with a code in it (`Closing balance: 450,00 USD`), two places above the table against each other.
 - Not read: a rate (`Kur USD: 41,20`), "Original currency", names of companies.
-- `$` beside an amount of an account that is in no dollar is asked as well; it used to pass.
+- `$` beside an amount of an account not written `$` is asked as well; it used to pass.
 
 ## Where does a number format's currency come from?
 - `pg_sheet_rows()` gives a number cell `currency`: the format's text in .xlsx and .xls (`pg_sheet_format_currency()`), `office:currency` in .ods. Only the bank statement reads it, and writes the code behind the number (`1250 EUR`), as a CSV has it.

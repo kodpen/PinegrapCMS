@@ -6,8 +6,8 @@
  *
  * Some banks name it in the heading of the amounts, "Amount (USD)", some
  * above the table, "Currency: EUR", and some only in the number format of a
- * workbook's cells. The nearest place speaks: the amount's own cell, then
- * its heading, then the lines above the table. What a place leaves open ($,
+ * workbook's cells. The nearest place speaks: the line's own cells, then the
+ * heading of its amount, then the lines above the table. What a place leaves open ($,
  * USD/EUR, a balance in dollars) is asked. Everything here only reads.
  *
  * @author      Erdal Güral (Kodpen)
