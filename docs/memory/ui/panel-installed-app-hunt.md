@@ -14,6 +14,7 @@ description: Bug hunt of the panel installed as an app on a phone, and on a bad 
 - The till said "The cart was reloaded" over a dead line, and a product scanned again was sold twice: `commerce/counter-sale-lost-line.md`.
 - The panel's chat said nothing of a reply or a file without an answer, and the reply sent again reached the customer twice: `chat-window-send-and-unread.md`.
 - A button of a form nobody typed in (Save, Mark as shipped) opened the browser's error page without a connection. The form keeper asks first then, as for typed work: `asksFirst()` in `pg_form_keeper.js`.
+- Signing out left the panel's notifications on the device: `device-notifications.md`.
 
 ## What read clean?
 - Install, start while signed out (the sign-in screen, then the dashboard), the notice in the panel's language, no panel page in a cache.
@@ -24,4 +25,4 @@ description: Bug hunt of the panel installed as an app on a phone, and on a bad 
 - Not walked again, as earlier hunts did: tasks and notes on a slow line (`panel-slow-connection-hunt.md`), a page left open overnight (`panel-open-overnight-hunt.md`), an update while the panel is open (`platform/updated-while-open-hunt.md`).
 - Not tried: two sites on one phone, a real phone, Safari, a push on a real device, a call over a weak line.
 
-Tests: `panel_offline_notice_test.php`, `panel_page_of_another_test.php`, `add_order_lost_line_test.php`, `chat_reply_lost_answer_test.php`, `form_keeper_test.php`.
+Tests: `panel_offline_notice_test.php`, `panel_page_of_another_test.php`, `add_order_lost_line_test.php`, `chat_reply_lost_answer_test.php`, `form_keeper_test.php`, `panel_sign_out_notifications_test.php`.

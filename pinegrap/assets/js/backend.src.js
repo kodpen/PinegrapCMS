@@ -209,7 +209,44 @@ window.pgTokenFetch = function (body) {
     });
 })();
 
-// "Logout" takes what the task drawer kept of unsent notes along
+// Takes down the notifications the panel showed on this device (sw.js). Done
+// by the worker, since the page that asks is about to leave. Without a worker
+// nothing was shown.
+function pg_notifications_put_away() {
+    try {
+        var worker = navigator.serviceWorker && navigator.serviceWorker.controller;
+
+        if (worker) {
+            worker.postMessage({ pg: 'person-left' });
+        }
+    } catch (e) {}
+}
+
+// The first panel page of another person on this device: the one before may
+// have left without "Logout" (a session that ran out, a sign-out on the site).
+(function () {
+    var key = 'pg.panel.person:' + ((typeof path !== 'undefined') ? path : '') + ((typeof software_directory !== 'undefined') ? software_directory : '');
+    var person = String(window.software_user || 0);
+
+    if (person === '0') {
+        return;
+    }
+
+    try {
+        var before = window.localStorage.getItem(key);
+
+        if (before && (before !== person)) {
+            pg_notifications_put_away();
+        }
+
+        if (before !== person) {
+            window.localStorage.setItem(key, person);
+        }
+    } catch (e) {}
+})();
+
+// "Logout" takes the notifications shown on this device, and what the task
+// drawer kept of unsent notes, along
 // (PREFIX in workspace_task_drafts.js): pressed on any panel screen, also
 // where the Workspace's own script is not loaded.
 document.addEventListener('click', function (event) {
@@ -218,6 +255,8 @@ document.addEventListener('click', function (event) {
     if (!link) {
         return;
     }
+
+    pg_notifications_put_away();
 
     try {
         Object.keys(window.sessionStorage).forEach(function (key) {

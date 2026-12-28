@@ -338,6 +338,22 @@ function showNotifications(items) {
     return Promise.all(shown);
 }
 
+// The person of this device left the panel, or another one came: what was
+// shown was theirs. This registration shows the panel's notifications only.
+self.addEventListener('message', function (event) {
+    if (!event.data || (event.data.pg !== 'person-left')) {
+        return;
+    }
+
+    event.waitUntil(self.registration.getNotifications().then(function (shown) {
+        shown.forEach(function (notification) {
+            notification.close();
+        });
+    }).catch(function () {
+        return null;
+    }));
+});
+
 // Clicking one raises a panel window that is already open on the way to the
 // address, rather than leaving a second copy of the application running.
 self.addEventListener('notificationclick', function (event) {
