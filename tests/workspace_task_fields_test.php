@@ -425,7 +425,7 @@ function test_workspace_task_fields_routes_and_write_path()
 	$tasks = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/tasks.php');
 
 	pg_assert_true(strpos($tasks, '$fields = ws_task_fields_check($target, $data[\'fields\']);') !== false, 'values are checked on the task\'s own update check');
-	pg_assert_true(strpos($tasks, 'ws_task_fields_write(ws_task($task[\'id\']), $clean[\'fields\']);') !== false, 'and written by ws_task_update()');
+	pg_assert_true(strpos($tasks, 'ws_task_fields_write(ws_task($task[\'id\']), $clean[\'fields\'], array_keys((array) $data[\'fields\']));') !== false, 'and written by ws_task_update()');
 }
 
 // A status choice dropped from the window's "Choices" while tasks still hold
@@ -578,4 +578,21 @@ function test_workspace_task_fields_typing_survives_a_save()
 	pg_assert_true(strpos($text, 'field.value = (typed && (typed.key === rowKey(row))) ? typed.value : row.form;') !== false, 'the new box holds what was typed');
 	pg_assert_true(strpos($fields, 'typed: typed') !== false, 'the task page carries it');
 	pg_assert_true(strpos($read, "window.PGWsTaskFields.typedBox('tf-' + row.id)") !== false, 'New task carries it');
+}
+
+// Two people write different fields of one task at the same moment: a write
+// lays only the fields it names over what the task holds by then.
+function test_workspace_task_fields_write_keeps_the_other_persons_value()
+{
+	$fields = ws_task_fields_test_fields();
+	$over = ws_task_field_values_over($fields, array('1' => 'Theirs', '7' => true), array('2' => 4, '7' => true), array(2));
+
+	pg_assert_same(array('1' => 'Theirs', '2' => 4, '7' => true), $over, 'the value written meanwhile stays');
+	pg_assert_same(array('1' => 'Theirs'), ws_task_field_values_over($fields, array('1' => 'Theirs', '7' => true), array('1' => 'Mine'), array('7')), 'a named field with no value is cleared, a field not named is left');
+	pg_assert_same(array(), ws_task_field_values_over($fields, array(), array('99' => 'x'), array(99)), 'a field the channel no longer has takes nothing');
+
+	$write = pg_test_function_source('ws_task_fields_write');
+
+	pg_assert_contains("CAST(COALESCE(fields, '') AS BINARY) = CAST(? AS BINARY)", $write, 'the row takes them only while its text is the one read');
+	pg_assert_contains('$before = ws_task($task_id);', $write, 'and is read again when it is not');
 }
