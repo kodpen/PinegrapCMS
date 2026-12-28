@@ -13963,6 +13963,7 @@
     "This is a demonstration site: the connection is not tested and nothing is installed.": "Bu bir tanıtım sitesi: bağlantı sınanmaz ve hiçbir şey kurulmaz.",
     "This is a donation: its amount is given on its own page.": "Bu bir bağış: tutarı kendi sayfasında yazılır.",
     "This is a paragraph. Click it and write your own text.": "Bu bir paragraf. Tıklayıp kendi metninizi yazın.",
+    "This is a pre-order that ships from {var:1}: it cannot be sold at the counter until that day. It can be ordered on the site.": "Bu bir ön satış ürünü, gönderim tarihi {var:1}: o güne kadar kasada satılamaz. Siteden sipariş edilebilir.",
     "This is a preview of the template: it takes no order.": "Bu, şablonun önizlemesidir: sipariş almaz.",
     "This is a preview of the template: the form is not sent.": "Bu, şablonun önizlemesidir: form gönderilmez.",
     "This is a promotion, campaign and information message.": "Tanıtım, kampanya ve bilgilendirme mesajıdır.",
