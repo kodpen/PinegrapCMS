@@ -120,7 +120,8 @@ echo json_encode(array("blocked" => $blocked, "done" => $done, "asked" => $asked
 
 function test_workspace_shared_rules_contact_held_is_not_deleted()
 {
-	foreach (array(array('reason' => 'erp', 'holder' => 'Northwind Ltd'), array('reason' => 'account', 'holder' => 'jane')) as $holder) {
+	foreach (array(array('reason' => 'erp', 'holder' => 'Northwind Ltd'), array('reason' => 'account', 'holder' => 'jane'),
+		array('reason' => 'order', 'holder' => '', 'orders' => array('1042'), 'count' => 1)) as $holder) {
 		$result = workspace_shared_rules_on_write_contact($holder);
 
 		if ($result === null) {

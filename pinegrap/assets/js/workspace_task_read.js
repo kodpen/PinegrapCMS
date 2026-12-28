@@ -1522,6 +1522,26 @@
         return repeat ? repeat.words() : '';
     }
 
+    // The quiet line under the chips of a repeating task: the next copy is
+    // made from this one, so a change of its people or description goes on to
+    // it. Null where no copy is made from this task, and for a reader.
+    function nextTakes(ctx) {
+        var h = ctx.h;
+        var repeat = ctx.drawer.fields.repeat;
+        var said = repeat ? repeat.takes() : '';
+
+        if (!said) {
+            return null;
+        }
+
+        var line = h.el('div', 'd-flex align-items-baseline gap-2 pt-2 pg-text-meta fg-secondary');
+
+        line.appendChild(h.icon('bi-arrow-repeat'));
+        line.appendChild(h.el('span', '', said));
+
+        return line;
+    }
+
     // The people's faces, then their first names.
     function peopleValue(ctx) {
         var h = ctx.h;
@@ -1637,6 +1657,12 @@
             gone.appendChild(ctx.h.icon('bi-bell-slash'));
             gone.appendChild(ctx.h.el('span', '', ctx.h.t('remind_removed_with_due')));
             wrap.appendChild(gone);
+        }
+
+        var takes = nextTakes(ctx);
+
+        if (takes) {
+            wrap.appendChild(takes);
         }
 
         return wrap;

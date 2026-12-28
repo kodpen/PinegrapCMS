@@ -468,7 +468,7 @@ function test_workspace_ai_money_a_step_that_failed_says_why_later()
 
 	foreach (array('assistant_talk_told.php', 'ai_cards.php') as $file) {
 		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file);
-		pg_assert_contains('status, error, chain_position FROM ws_ai_changes', $source, $file);
+		pg_assert_contains('status, error, chain_position, decided_at, undone_at FROM ws_ai_changes', $source, $file);
 		pg_assert_contains("'error' => ''", $source, 'no reason to one who may not open the record');
 	}
 }

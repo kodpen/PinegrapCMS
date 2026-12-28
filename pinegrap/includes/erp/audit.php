@@ -891,6 +891,7 @@ function erp_audit_numbered_account_sentence_keys()
     return array(
         'ERP account #{var:1} ({var:2}) was opened through the API.' => array('id' => 1, 'title' => 2),
         'ERP account #{var:1} ({var:2}) was changed through the API: {var:3}.' => array('id' => 1, 'title' => 2),
+        'erp opening balance of account #{var:1} ({var:2}) was changed from {var:3} to {var:4}' => array('id' => 1, 'title' => 2),
     );
 }
 

@@ -438,6 +438,7 @@ function ws_keeper_report_codes()
             'mailed'    => lang('Wrote to the customer with the site\'s template'),
             'task'      => lang('Made a task for a person'),
             'nothing'   => lang('Changed nothing'),
+            'box_left'  => lang('Left a required box empty, as only a person ticks it'),
         ),
         'waits' => array(
             'proposal' => lang('A change waits for your decision'),

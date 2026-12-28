@@ -436,7 +436,7 @@ function pg_eu_vat_rate_notice_mail($changes)
 
     $lines = array_map('pg_eu_vat_rate_change_text', $changes);
 
-    $body = lang('An update of the software changed rates in the EU VAT list that Rates by the buyer\'s country charges (Site Settings › Commerce):') . "\n\n"
+    $body = lang('An update of the software changed rates in the EU VAT list that Rates by the buyer\'s country charges (Site Settings › Ecommerce):') . "\n\n"
         . implode("\n", $lines) . "\n\n"
         . lang('Each rate applies from its date. The rates are yours to check: a wrong rate is your liability.');
 

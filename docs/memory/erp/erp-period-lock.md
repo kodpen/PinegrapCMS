@@ -21,6 +21,7 @@ description: ERP period lock (config.erp_lock_date, 4.79): what it refuses, the 
 - The e-document "move to today" step refuses an invoice that sits inside the closed period.
 
 - A till's opening figure, which has no date: held once the lock covers a movement of the till (`erp-till-opening-lock.md`, #15949).
+- An account's opening balance: its old and its new date (`erp-opening-balance-correction.md`).
 
 Related: docs/memory/erp/erp-invoice-cancel-and-open-amount.md
 

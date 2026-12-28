@@ -151,6 +151,7 @@ function ws_change_record($type, $id) { return array('id' => $id, '__pn_live' =>
 function pg_submitted_form_completing_sends($page, $id, $contact) { return $GLOBALS['sends']; }
 $fn = file_get_contents($pg_dir . '/includes/workspace/site_keeper_after_web.php');
 $fn = str_replace('function ws_keeper_after_web_apart($duty)', 'function ws_keeper_after_web_apart($duty) { return $GLOBALS["apart"]; } function ws_keeper_after_web_apart_kept($duty)', $fn);
+$fn = preg_replace('~require_once\([^;]*/(?:site_keeper_gate|site_keeper_site_text|site_keeper_posts|outside_words|site_content)\.php\'\);~', '', $fn);
 $fn = str_replace('function ws_keeper_after_web_told()', 'function ws_keeper_after_web_told() { return $GLOBALS["told"]; } function ws_keeper_after_web_told_kept()', $fn);
 function ws_keeper_own_web_draft($duty, $job, $id) { return ($GLOBALS['own_web'] ?? 0) === (int) $id; }
 eval(str_replace(array("require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list_edit.php');", "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_own_draft.php');"), '', substr($fn, 5)));
@@ -323,4 +324,114 @@ function test_site_keeper_after_web_a_page_counts_once_a_day()
 	pg_assert_same(array($put), array_values(array_filter(array($made, $put), 'ws_keeper_change_publishes')));
 	pg_assert_contains("'type' => 'page_publish'", pg_test_function_source('ws_assist_pn_publish_after'));
 	pg_assert_contains("'page_publish')", pg_test_function_source('ws_keeper_published_today'));
+}
+
+// The calls of a run one after another, through the lines of the tools' door
+// that mark a job: $call() answers the narrowed list or null, $open() whether
+// the right still holds.
+function site_keeper_after_web_test_calls($script)
+{
+	return site_keeper_after_web_test_run('
+		$pdo->exec("UPDATE ws_assist_jobs SET config = \'{}\'"); $texts = array(50 => true, 51 => true); $clean = true; $GLOBALS["asked"] = array();
+		$pdo->exec("ALTER TABLE forms ADD COLUMN address_name TEXT DEFAULT \'\'"); $pdo->exec("ALTER TABLE forms ADD COLUMN reference_code TEXT DEFAULT \'R\'"); $pdo->exec("ALTER TABLE forms ADD COLUMN complete INTEGER DEFAULT 1"); $pdo->exec("ALTER TABLE forms ADD COLUMN submitted_timestamp INTEGER DEFAULT 86400");
+		$pdo->exec("INSERT INTO forms (id, page_id, contact_id) VALUES (53, 12, 0)");
+		function ws_assist_config_change($id, $change) { $now = json_decode(db_value("SELECT config FROM ws_assist_jobs"), true); $GLOBALS["knows"]($change($now)); }
+		function ws_keeper_job_duty($job) { return $GLOBALS["duty"]; }
+		function ws_assist_gate() { return "apply"; }
+		function ws_keeper_own_opened() { return false; }
+		function ws_keeper_site_texts($ids, $titles = false) { $GLOBALS["asked"][] = $titles; return array_intersect_key($GLOBALS["texts"], array_flip($ids)); }
+		function ws_keeper_post_title($id) { return "Lamp " . $id; }
+		function pg_site_content_folders() { return array(); } function pg_site_content_rows() { return array(); } function pg_site_content_open() { return array(array("url" => "/a")); } function pg_site_content_present($row) { return $row; }
+		function pg_site_content_narrow($rows) { $GLOBALS["narrow"] = $rows; }
+		function pg_ai_data_block($name, $text) { return $text; }
+		function ws_keeper_run_clean($job) { return empty(json_decode(db_value("SELECT config FROM ws_assist_jobs"), true)["outside_words"]); }
+		$bare = function ($file, $from, $to) use ($pg_dir) { $s = file_get_contents($pg_dir . "/includes/workspace/" . $file); $at = strpos($s, $from); return preg_replace("~require_once\\([^;]*\\);~", "", substr($s, $at, strpos($s, $to, $at) - $at)); };
+		eval($bare("outside_words.php", "function ws_outside_words_inside()", "/**\n * Whether a job begins"));
+		eval($bare("outside_words.php", "function ws_outside_words_mark(", "\n}\n") . "\n}");
+		eval($bare("site_keeper_site_text.php", "function ws_keeper_site_read(", "\n}\n") . "\n}");
+		$door = $bare("assist_jobs.php", "\$articles = pg_user_id_is_keeper(", "// A turn of a list works");
+		eval("function door(\$job, \$name, \$args) { " . $door . " return null; }");
+		$job["actor_id"] = PG_SITE_KEEPER_ID;
+		$call = function ($name, $args = array()) use ($job) { return door(array("config" => db_value("SELECT config FROM ws_assist_jobs")) + $job, $name, $args); };
+		$open = function () use ($holds, $article) { return $holds("record_new", "create", 0, $article); };
+		$source = function () use ($call) { $call("read_outside_source", array("source" => "web", "address" => "https://news.example/a")); ws_assist_config_change(7, function ($c) { return array("read_apart" => 1, "read_addresses" => array("https://news.example/a")) + $c; }); };
+		' . $script);
+}
+
+// The shipped duty's own order: the list, a source, where posts stand, what
+// is written already, the article, its publication.
+function test_site_keeper_after_web_stands_the_duties_own_order_of_calls()
+{
+	$out = site_keeper_after_web_test_calls('
+		$call("read_outside_source", array("source" => "list")); $out["listed"] = json_decode(db_value("SELECT config FROM ws_assist_jobs"), true);
+		$source(); $call("find_post_homes", array("about" => "Lamps")); $out["homes"] = $open(); $out["said"] = array(ws_keeper_after_web_said($duty), ws_keeper_after_web_said(array("after_web" => false) + $duty));
+		$found = $call("search_records", array("type" => "form", "query" => "lamp 5")); $out["found"] = $found["articles"]; $out["others"] = $found["others"]; $out["none"] = $call("search_records", array("type" => "form", "query" => "chair"))["articles"];
+		$out["posts"] = $call("read_posts", array("home" => 12))["articles"]; $call("read_site", array("kind" => "site_content")); $out["narrow"] = $narrow; $out["node"] = array_values(array_unique($asked));
+		$out["article"] = $open(); $did("record_new", "create", 50); $out["publish"] = $holds("form", "update", 50, array("complete" => true));');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('outside_words' => 1, 'outside_own' => 1), $out['listed'], 'known as words, so no other right acts on them');
+	pg_assert_same(array(true, true, true), array($out['homes'], $out['article'], $out['publish']));
+	pg_assert_same("1970-01-02 Lamp 51 | /a\n1970-01-02 Lamp 50 | /a", $out['found'], 'title, address and day; not the one of another hand, nor another form\'s');
+	pg_assert_contains('Draw its cover with draw_picture. Looking for photos', $out['said'][0]);
+	pg_assert_same('', $out['said'][1]);
+	pg_assert_contains('ws_keeper_after_web_said($duty)', pg_test_function_source('ws_keeper_wake_brief'));
+	pg_assert_same(array(53), $out['others'], 'another hand\'s is a number');
+	pg_assert_same(array('', $out['found']), array($out['none'], $out['posts']));
+	pg_assert_same(array('read_outside_source', 'find_post_homes', 'read_site', 'search_records', 'read_posts'), ws_keeper_after_web_named());
+	pg_assert_same(array('ws_keeper_site_titles', array(true)), array($out['narrow'], $out['node']));
+}
+
+// Every other reading closes it, whatever came before.
+function test_site_keeper_after_web_each_other_reading_closes_it()
+{
+	$calls = array(
+		'an article\'s text'     => array('read_record', array('type' => 'form', 'id' => 50)),
+		'a visitor\'s record'     => array('read_record', array('type' => 'form', 'id' => 53)),
+		'another form\'s posts'  => array('read_posts', array('home' => 13)),
+		'a search of all kinds'  => array('search_records', array('type' => 'all', 'query' => 'lamp')),
+		'a search of comments'   => array('search_records', array('type' => 'comment', 'query' => 'lamp')),
+		'a search of contacts'   => array('search_records', array('type' => 'contact', 'query' => 'lamp')),
+		'a comment'              => array('read_record', array('type' => 'comment', 'id' => 5)),
+		'an order'               => array('read_record', array('type' => 'order', 'id' => 5)),
+		'a server'               => array('read_outside_source', array('source' => 'mcp')),
+		'a visitor\'s report'    => array('read_watch', array('kind' => 'site_alerts', 'id' => 4)),
+		'a picture'              => array('view_image', array('id' => 4)),
+		'a look for photos'      => array('find_photos', array('query' => 'lamp')),
+		'a file'                 => array('read_file', array('id' => 4)),
+		'a tool of tomorrow'     => array('read_something', array()),
+	);
+	$out = site_keeper_after_web_test_calls('
+		foreach (json_decode(' . var_export(json_encode($calls), true) . ', true) as $name => $one) { $knows(array()); $source(); $before = $open(); $said = $call($one[0], $one[1]); $out[$name] = array($before, $said, $open()); }
+		$knows(array()); $duty["mcp"] = array(array("name" => "Finder")); $source(); $call("read_outside_source", array("source" => "list")); $out["names a server"] = $open();
+		$knows(array()); $duty["mcp"] = array(); $duty["after_web"] = false; $source(); $out["no right"] = $call("search_records", array("type" => "form"));');
+
+	if ($out === null) {
+		return;
+	}
+
+	foreach (array_keys($calls) as $name) {
+		pg_assert_same(array(true, null, false), $out[$name], $name);
+	}
+
+	pg_assert_same(false, $out['names a server'], 'a list with a server\'s own words');
+	pg_assert_same(null, $out['no right'], 'a duty without the right reads as before');
+}
+
+// A draft whose publication is refused says on its row and in the record
+// what stopped it, in the refusal's own words.
+function test_site_keeper_after_web_a_draft_that_stays_says_why()
+{
+	pg_assert_same(lang(array('string' => 'It stays a draft and is not on the site: {var:1}', 'vars' => 'My statement is required.')), ws_keeper_after_web_stays_said('changes[0]: My statement is required.'));
+	pg_assert_same(lang('It stays a draft and is not on the site.'), ws_keeper_after_web_stays_said(''));
+	pg_assert_contains('ws_keeper_after_web_stays(', pg_test_function_source('ws_keeper_after_web_follow'));
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_card.php');
+	$row = function ($error, $sees) {
+		return ws_assist_card_change_row('done', 'T', 'record_new', array('id' => 1, 'status' => 'applied', 'error' => $error), array('by_agent' => true, 'type_label' => 'News'), $sees)['line'];
+	};
+	pg_assert_same(array('Why · News', 'News', 'News'), array($row('Why', true), $row('Why', false), $row('', true)));
 }

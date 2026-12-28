@@ -274,7 +274,9 @@ function ws_assist_work_post($row, &$state, $job, $actor, $args)
     if (!empty($job['trial'])) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_trial.php');
 
-        return ws_assist_trial_held($job, 'draft_post', $args, $state);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making.php');
+
+        return ws_assist_trial_made($state, $job, 'draft_post', (array) $args) ?? ws_assist_trial_held($job, 'draft_post', $args, $state);
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making.php');
@@ -394,4 +396,60 @@ function ws_assist_work_name($type, $fields)
     }
 
     return '';
+}
+
+/**
+ * The records of a job as the boxes after it are given them: its new records
+ * and its changes over many share one row with no record, which here becomes a
+ * row each, named by its own words as the card names it. One that was not made
+ * is told by its kind: no record says who may read its name. Pure but for
+ * lang().
+ *
+ * @param array[] $items   ws_assist_items of the job
+ * @param array[] $changes its ws_ai_changes (record_type, record_id, action, status, fields)
+ * @return array[] rows of ws_assist_items, title, record_id and status filled
+ */
+function ws_assist_work_items_each($items, $changes)
+{
+    $out = array();
+    $named = array('task' => 'title', 'product_new' => 'name', 'page_new' => 'title', 'record_new' => 'answers', 'task_note' => 'text');
+
+    foreach ((array) $items as $item) {
+        $each = array();
+
+        foreach (((int) $item['record_id'] === 0) ? (array) $changes : array() as $change) {
+            if (ws_assist_change_item($change, $items) !== $item['record_type'] . ':0') {
+                continue;
+            }
+
+            $fields = json_decode((string) ($change['fields'] ?? ''), true);
+            $fields = is_array($fields) ? $fields : array();
+            $title = '';
+
+            if ((string) $change['action'] === 'bulk') {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_bulk.php');
+                $title = isset($fields['type'], $fields['action']) ? ws_bulk_summary_unnamed($fields, ws_assist_bulk_reach($fields)) : '';
+            }
+
+            if (($title === '') && ((int) $change['record_id'] === 0)) {
+                $title = (string) (ws_change_types()[(string) $change['record_type']]['label'] ?? '');
+            }
+
+            foreach (($title === '') ? $fields : array() as $field) {
+                if (is_array($field) && ((string) ($field['name'] ?? '') === ($named[(string) $change['record_type']] ?? '')) && ($title === '')) {
+                    $title = trim((string) preg_replace('/\s+/u', ' ', implode(', ', array_filter((array) ($field['to'] ?? ''), 'is_scalar'))));
+                }
+            }
+
+            $each[] = array(
+                'title'     => mb_substr(($title !== '') ? $title : (string) $item['title'], 0, 255),
+                'record_id' => (int) $change['record_id'],
+                'status'    => ws_assist_item_state('', array((string) $change['status']), false),
+            ) + ($each ? array('question' => '') : array()) + $item;
+        }
+
+        $out = array_merge($out, $each ? $each : array($item));
+    }
+
+    return $out;
 }

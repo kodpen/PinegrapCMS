@@ -1159,7 +1159,7 @@ function ws_task_delegation_earlier_sql($task_id, $before_id)
  *
  * @param array $task
  * @param int   $before_id only runs before this request
- * @return array[] agent (the assistant's key), instruction, status, answer, error, asked_by, at
+ * @return array[] request_id, agent (the assistant's key), instruction, status, answer, error, asked_by, at
  */
 function ws_task_delegation_earlier($task, $before_id = 0)
 {
@@ -1178,6 +1178,7 @@ function ws_task_delegation_earlier($task, $before_id = 0)
 
     foreach (array_reverse($rows) as $row) {
         $out[] = array(
+            'request_id'  => (int) $row['id'],
             'agent'       => ws_task_run_key($row),
             'instruction' => (string) $row['note_text'],
             'status'      => (string) $row['status'],
@@ -1553,6 +1554,7 @@ function ws_task_delegation_context($asker, $row, $refs = null)
 
     foreach (ws_task_delegation_earlier($task, (int) $row['id']) as $item) {
         $earlier[] = array(
+            'request_id'  => (int) ($item['request_id'] ?? 0),
             'agent'       => ws_assistant_name($item['agent']),
             'asked_by'    => ws_person_name($item['asked_by']),
             'instruction' => ws_plain_text($asker, $item['instruction'], $refs),

@@ -23,14 +23,14 @@ description: After a run of the Site keeper published a post or a page, the site
 - What a person applied, undid, edited or has open in the editor, or another job wrote since (`ws_keeper_look_hand()`, asked after the page was opened): it is left and the report says so.
 
 ## What is only told and left on the site?
-- What cannot be seen from the server: a sign-in or a server password, maintenance mode, no answer in time, a page its visitor's own steps or a record fill, a post no public page shows, and a site or a language whose home page is in error too.
+- What cannot be seen from the server: a sign-in or a server password, maintenance mode, no answer in time or not the site's own, a page its visitor's own steps or a record fill, a post no public page shows, and a site or a language whose home page is in error too.
 
 ## Why has the Undo a way back of its own?
 - Completing a post has no Undo for a person, and publishing a page asks a designer's right, which the keeper has not. `ws_agent_change_undo()` takes the way back from the site alone, for a page or a post the keeper's own run published (`ws_agent_undo_by_site()`).
 
 ## What is known and left?
 - A classic record page answers for its records by `?r=` alone; their names stand under the list page. `api_form_submission_url()` gives `/<record page>/<name>` there, which is a 404, so the look does not use the name.
-- A site on one PHP worker cannot open itself while it answers: told as not looked at.
+- A site on one PHP worker, a front server's own error, another site under the name: `site-keeper-look-own-answer.md`.
 - A keeper that was removed is not looked after: nobody is left to act for.
 
 Tests: `tests/site_keeper_look_after_test.php`. Tried on a sandbox with made-up posts (confirmed 1, 2026-12-28).

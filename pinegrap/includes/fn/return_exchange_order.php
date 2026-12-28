@@ -86,6 +86,54 @@ function pg_return_exchange_order_price(array $sale, array $wanted, array $earli
 }
 
 /**
+ * The price of an equal exchange of all that came back, at what the return is
+ * worth. A return of an invoiced order is worth what its return invoice comes
+ * to, and that document shares the tax out its own way: a cent or two away
+ * from the order's own figures, which the buyer would owe, or the shop. The
+ * tax takes the difference, the discount where the prices hold the tax. Pure.
+ *
+ * @param array    $priced   pg_return_exchange_order_price()'s, for every line
+ *                           of the return
+ * @param array    $sale     as that function takes it
+ * @param array    $wanted   as that function takes it
+ * @param array    $earlier  as that function takes it
+ * @param int|null $estimate what the return is worth (pg_return_refund_plan())
+ * @return array $priced
+ */
+function pg_return_exchange_order_even(array $priced, array $sale, array $wanted, array $earlier, $estimate)
+{
+    $gap = (int) $estimate - $priced['total'];
+
+    if (($estimate === null) || ($gap === 0) || (abs($gap) > (count($wanted) + 1) * max(1, (int) $sale['step']))
+        || (pg_return_refund_estimate($sale['lines'], array_map(function ($want) {
+            return (int) $want['quantity'];
+        }, $wanted), $sale['discount'], $sale['step'], $sale['tax'], $earlier, $sale['include']) !== $priced['total'])) {
+        return $priced;
+    }
+
+    if (empty($sale['include']) && ($priced['tax'] > 0) && ($priced['tax'] + $gap > 0)) {
+        $priced['tax'] += $gap;
+
+        // Without a discount the lines' tax is the order's.
+        if ($priced['discount'] === 0) {
+            $taxes = array_map(function ($line) {
+                return $line['tax_total'];
+            }, $priced['lines']);
+            $most = array_search(max($taxes), $taxes, true);
+            $priced['lines'][$most]['tax_total'] += $priced['tax'] - array_sum($taxes);
+        }
+    } elseif (!empty($sale['include']) && ($priced['discount'] - $gap >= 0)) {
+        $priced['discount'] -= $gap;
+    } else {
+        return $priced;
+    }
+
+    $priced['total'] += $gap;
+
+    return $priced;
+}
+
+/**
  * How a return's worth is set against what the exchange order costs. Pure.
  *
  * @param int $worth what the return can still pay, minor units
@@ -639,6 +687,11 @@ function pg_return_exchange_order_sums(array $read, array $choice, $shipping)
     }
 
     $priced = pg_return_exchange_order_price($read['sale'], $wanted, $read['earlier']);
+
+    if (count($wanted) === count($read['lines'])) {
+        $priced = pg_return_exchange_order_even($priced, $read['sale'], $wanted, $read['earlier'], $read['plan']['estimate'] ?? null);
+    }
+
     $sums = array('goods' => $priced['total'], 'shipping' => $shipping, 'worth' => $read['worth']) + $priced;
     $sums['total'] += (int) $shipping;
 

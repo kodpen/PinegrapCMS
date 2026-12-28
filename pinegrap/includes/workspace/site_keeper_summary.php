@@ -69,7 +69,7 @@ function ws_keeper_figures($actor, $from, $to)
     $out = array();
     $duty = function ($row) use (&$out) {
         $key = (strpos((string) $row['node_id'], 'd_') === 0) ? substr((string) $row['node_id'], 2) : (string) $row['node_id'];
-        $out += array($key => array('runs' => 0, 'ended' => 0, 'changes' => 0, 'waits' => 0, 'refused' => 0, 'tokens' => 0, 'reasons' => array(), 'flow_id' => 0));
+        $out += array($key => array('runs' => 0, 'ended' => 0, 'changes' => 0, 'waits' => 0, 'open' => 0, 'refused' => 0, 'tokens' => 0, 'reasons' => array(), 'flow_id' => 0));
 
         return $key;
     };
@@ -108,9 +108,11 @@ function ws_keeper_figures($actor, $from, $to)
         $out[$key]['reasons'][$why] = ($out[$key]['reasons'][$why] ?? 0) + 1;
     }
 
-    foreach ((array) db_items("SELECT j.node_id, COUNT(*) AS waits FROM ws_assist_jobs j INNER JOIN ws_ai_changes c ON c.assist_job_id = j.id
+    foreach ((array) db_items("SELECT j.node_id, COUNT(*) AS waits, COUNT(DISTINCT j.id) AS open_runs FROM ws_assist_jobs j INNER JOIN ws_ai_changes c ON c.assist_job_id = j.id
         WHERE " . $mine . " AND j.status IN ('running', 'waiting') AND c.status = 'pending' GROUP BY j.node_id") as $row) {
-        $out[$duty($row)]['waits'] = (int) $row['waits'];
+        $key = $duty($row);
+        $out[$key]['waits'] = (int) $row['waits'];
+        $out[$key]['open'] = (int) $row['open_runs'];
     }
 
     return $out;
@@ -228,6 +230,10 @@ function ws_keeper_summary_parts($figures, $names, $month, $guesses = array(), $
 
         if (($did !== null) && ($did['waits'] > 0)) {
             $lines[] = $figure(lang('Waits for you'), $did['waits']);
+        }
+
+        if (!empty($did['mends'])) {
+            $lines[] = lang(array('string' => 'Mends looked back at: {var:1} helped, {var:2} did not', 'vars' => array(pg_format_number($did['mends']['helped'] ?? 0, 0), pg_format_number($did['mends']['not_helped'] ?? 0, 0))));
         }
 
         $reasons = array();
@@ -368,6 +374,12 @@ function ws_keeper_summary_send($keeper, $actor, $trial_until, $now)
     $names = ws_keeper_report_names($keeper, $figures);
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_worth.php');
     $figures = ws_keeper_worth_into($figures, ws_keeper_worth($keeper, $actor, $report, ws_keeper_zone(), $from, $now));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_mend.php');
+
+    foreach (ws_keeper_mends_counted(ws_keeper_mends(), date('Y-m-d', (int) $from), date('Y-m-d', (int) $now)) as $key => $mends) {
+        $figures[$key] = array('mends' => $mends) + ($figures[$key] ?? array('runs' => 0, 'changes' => 0, 'waits' => 0, 'refused' => 0, 'tokens' => 0, 'reasons' => array(), 'flow_id' => 0));
+    }
+
     $month = ws_keeper_month($keeper, $actor, ws_keeper_zone(), $now);
     $guesses = ws_keeper_report_guesses($keeper);
     $cuts = ws_keeper_cut_often($actor, $now);
