@@ -126,15 +126,55 @@ function ws_flow_marketplace_buyer_line()
 }
 
 /**
- * Why a run a calendar reservation started writes to its person no more, as
- * the e-mail, SMS and WhatsApp boxes say it: a reminder waits for days, and
- * the date or the place may be gone by then.
+ * Whether a run a booking started writes to its person no more: the visit
+ * it was started for was cancelled while the run waited. A run that read the
+ * booking as cancelled (its "Read a record" box) knows, and writes what its
+ * flow has for that case. Pure.
+ *
+ * @param string   $event  the event that started the run
+ * @param int      $id     the booking
+ * @param string   $status bookings.status now
+ * @param string[] $reads  results (JSON) of the run's boxes that are done
+ * @return bool
+ */
+function ws_flow_booking_over($event, $id, $status, array $reads)
+{
+    if (!in_array((string) $event, array('booking.created', 'booking.confirmed', 'booking.rescheduled'), true) || ((string) $status !== 'cancelled')) {
+        return false;
+    }
+
+    foreach ($reads as $read) {
+        $data = json_decode((string) $read, true)['data'] ?? null;
+
+        if (is_array($data) && ((int) ($data['record_id'] ?? 0) === (int) $id) && (($data['status'] ?? '') === 'cancelled')) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
+ * Why a run a calendar reservation or a booking started writes to its person
+ * no more, as the e-mail, SMS and WhatsApp boxes say it: a reminder waits for
+ * days, and the date or the place may be gone by then.
  *
  * @param array $context ws_flow_run_context()
+ * @param int   $run_id  the run, 0 for a try
  * @return string '' when it may write, or for a run of another start
  */
-function ws_flow_reservation_over_line($context)
+function ws_flow_reservation_over_line($context, $run_id = 0)
 {
+    if (strpos((string) ($context['event'] ?? ''), 'booking.') === 0) {
+        $booking_id = (int) ($context['event_payload']['id'] ?? 0);
+        $status = (string) db_value("SELECT status FROM bookings WHERE id = '" . $booking_id . "'");
+        $reads = (($status === 'cancelled') && ((int) $run_id > 0))
+            ? (array) db_values("SELECT result FROM ws_flow_run_steps WHERE run_id = '" . (int) $run_id . "' AND status = 'done'") : array();
+
+        return ws_flow_booking_over($context['event'], $booking_id, $status, $reads)
+            ? lang('The booking was cancelled, so nothing was sent.') : '';
+    }
+
     // A record an order made: its order cancelled or its ticket given back
     // since the run began.
     if (((string) ($context['event'] ?? '') === 'form.submitted') && ((int) ($context['event_payload']['order_item_id'] ?? 0) > 0)) {
@@ -201,7 +241,7 @@ function ws_flow_mail_person($owner, $run, $marketing = false)
         return $none;
     }
 
-    $over = ws_flow_reservation_over_line(ws_flow_run_context($run));
+    $over = ws_flow_reservation_over_line(ws_flow_run_context($run), (int) ($run['id'] ?? 0));
     $over = ($over !== '') ? $over : ws_flow_address_held_line(ws_flow_run_context($run));
 
     if ($over !== '') {
