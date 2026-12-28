@@ -367,7 +367,12 @@
         }
     }, true);
 
+    // A field named "submit" hides the method and cannot be replaced: no script
+    // sends such a form by itself.
     forms().forEach(function (form) {
+        if (typeof form.submit !== 'function') {
+            return;
+        }
         form.submit = function () {
             if (!ours(form) || goes(form, null, true)) {
                 HTMLFormElement.prototype.submit.call(form);
