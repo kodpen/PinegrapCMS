@@ -3520,6 +3520,7 @@
     "With the time of day": "Saatiyle birlikte",
     "With the writer": "Yazarda bekleyenler",
     "With this box ticked, saving lists {var:1}.": "Bu kutu işaretliyken kaydetmek {var:1} kaydını listeye ekler.",
+    "With this change a charge is {var:1}. The change names that amount.": "Bu değişiklikle bir ödeme {var:1} olur. Değişiklik bu tutarı belirtir.",
     "With this delay the reminder for {var:1} hours before arrives as the booking starts, or later.": "Bu gecikmeyle {var:1} saat öncesinin hatırlatması randevu başlarken ya da daha sonra ulaşır.",
     "With this design's header and footer": "Bu tasarımın üst ve alt bölümüyle",
     "With this name a formula of the table would be longer than {var:1} characters.": "Bu adla tablonun bir formülü {var:1} karakterden uzun olur.",

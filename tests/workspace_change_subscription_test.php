@@ -91,6 +91,25 @@ function test_workspace_change_subscription_permissions_and_words()
 	pg_assert_contains('SELECT user_username FROM user', $write, 'the history names the person');
 }
 
+// The person agrees to an amount, so the change names it; the other moves
+// read none of its fields.
+function test_workspace_change_subscription_change_names_the_amount()
+{
+	$row = workspace_change_subscription_test_row();
+
+	pg_assert_same('81.16 USD', ws_subscription_change_amount(8116, 'USD'));
+	pg_assert_same('1200.00 JPY', ws_subscription_change_amount(120000, 'JPY'));
+	pg_assert_same(lang('A change names the product, the quantity or both.'), ws_subscription_refusal($row, array('move' => 'change')));
+	pg_assert_same(lang('The subscription was not found.'), ws_subscription_refusal(null, array('move' => 'change', 'quantity' => 2)));
+	pg_assert_contains('date', ws_subscription_refusal($row, array('move' => 'change', 'quantity' => 2, 'date' => '2097-02-28')));
+
+	foreach (array('product_id', 'quantity', 'amount') as $name) {
+		pg_assert_contains($name, ws_subscription_refusal($row, array('move' => 'pause', $name => '2')));
+	}
+
+	pg_assert_contains('pg_subscription_change_posted(null, ', pg_test_function_source('ws_change_write_subscription'), 'the screen\'s own write');
+}
+
 // Only a move the subscription still takes is explained on its card.
 function test_workspace_change_subscription_warning()
 {

@@ -40,6 +40,7 @@ function ws_subscription_moves()
         'pause'  => lang('Pause'),
         'resume' => lang('Resume'),
         'cancel' => lang('Cancel at the end of the period'),
+        'change' => lang('Change product or quantity'),
     );
 }
 
@@ -53,7 +54,7 @@ function ws_subscription_kind($scope)
 {
     return array(
         'label'      => lang('Subscription'),
-        'area'       => 'orders', 'hint' => 'skip, pause, cancel',
+        'area'       => 'orders', 'hint' => 'skip, pause, change, cancel',
         'words'      => array('abonel', 'subscription'),
         'right'      => 'ecommerce',
         'tag'        => '',
@@ -64,10 +65,13 @@ function ws_subscription_kind($scope)
         'fields'     => array(
             'move' => array('enum', array_keys(ws_subscription_moves()), lang('Action'), ''),
             'date' => array('date', 0, lang('Delivery of'), ''),
+            'product_id' => array('int', array(1, 2147483647), lang('Product'), ''),
+            'quantity' => array('int', array(1, 999), lang('Quantity'), ''),
+            'amount'   => array('text', 40, lang('New amount'), ''),
         ),
-        'tier3'      => array('move', 'date'),
+        'tier3'      => array('move', 'date', 'product_id', 'quantity', 'amount'),
         'ask_always' => true,
-        'guide'      => 'One move of a customer\'s subscription. move skip leaves out the next delivery: nothing is charged or sent for it and the next charge is one period later; unskip takes that back while its day is ahead. Both need date: for skip the day of next_charge_at in the site\'s time zone, for unskip skipped_date. pause (nothing is charged until resume), resume and cancel (at the end of the paid period, for good; the customer is e-mailed) take no date. Find the id with search_records (type subscription): its actions are the moves it takes now. One delivery can be skipped at a time; for a longer break propose pause',
+        'guide'      => 'One move of a customer\'s subscription. move skip leaves out the next delivery: nothing is charged or sent for it and the next charge is one period later; unskip takes that back while its day is ahead. Both need date: for skip the day of next_charge_at in the site\'s time zone, for unskip skipped_date. pause (nothing is charged until resume), resume and cancel (at the end of the paid period, for good; the customer is e-mailed) take no date. Find the id with search_records (type subscription): its actions are the moves it takes now. One delivery can be skipped at a time; for a longer break propose pause. change puts another product (product_id), another quantity or both on it from the next charge on, and names amount, the new amount with its currency: propose it once without amount and the refusal says the amount. A higher one is told to the customer two weeks ahead, the goods go at once',
     );
 }
 
@@ -94,7 +98,7 @@ function ws_subscription_row($id)
  * the clock.
  *
  * @param array|null $row    ws_subscription_row()
- * @param array      $values move, date
+ * @param array      $values move, date, product_id, quantity, amount
  * @return string '' when it may
  */
 function ws_subscription_refusal($row, $values)
@@ -104,6 +108,16 @@ function ws_subscription_refusal($row, $values)
 
     if (!isset(ws_subscription_moves()[$move])) {
         return lang(array('string' => '{var:1} must be one of: {var:2}', 'vars' => array('move', implode(', ', array_keys(ws_subscription_moves())))));
+    }
+
+    if ($move === 'change') {
+        return ($date !== '') ? lang(array('string' => '{var:1} is not read by the action {var:2}.', 'vars' => array('date', $move))) : ws_subscription_change_plan($row, $values)['refusal'];
+    }
+
+    foreach (array('product_id', 'quantity', 'amount') as $name) {
+        if ((string) ($values[$name] ?? '') !== '') {
+            return lang(array('string' => '{var:1} is not read by the action {var:2}.', 'vars' => array($name, $move)));
+        }
     }
 
     $dated = in_array($move, array('skip', 'unskip'), true);
@@ -126,12 +140,64 @@ function ws_subscription_refusal($row, $values)
 }
 
 /**
+ * A change of the goods checked and priced (pg_subscription_change_shop_plan()),
+ * and why it is not made. The amount is part of what the person agrees to: a
+ * proposal without it, or with one that has moved since, is told the one it is.
+ *
+ * @param array|null $row    ws_subscription_row()
+ * @param array      $values product_id, quantity, amount
+ * @return array refusal ('' when it may) and plan
+ */
+function ws_subscription_change_plan($row, $values)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_change_shop.php');
+
+    if (!is_array($row)) {
+        return array('refusal' => lang('The subscription was not found.'), 'plan' => null);
+    }
+
+    $product = (int) ($values['product_id'] ?? 0);
+    $quantity = (int) ($values['quantity'] ?? 0);
+
+    if (($product <= 0) && ($quantity <= 0)) {
+        return array('refusal' => lang('A change names the product, the quantity or both.'), 'plan' => null);
+    }
+
+    $plan = pg_subscription_change_shop_plan((int) $row['id'], $product, $quantity);
+
+    if ($plan['result'] !== '') {
+        $text = ($plan['result'] === 'same') ? pg_subscription_change_refusal_text('same') : implode(' ', $plan['errors']);
+
+        return array('refusal' => $text . (($plan['result'] === 'answers') ? ' ' . lang('The answers of the product\'s form are given on the Subscriptions screen.') : ''), 'plan' => $plan);
+    }
+
+    $amount = ws_subscription_change_amount($plan['effect']['amount'], $plan['row']['currency']);
+
+    return array(
+        'refusal' => (trim((string) ($values['amount'] ?? '')) === $amount) ? '' : lang(array('string' => 'With this change a charge is {var:1}. The change names that amount.', 'vars' => array($amount))),
+        'plan'    => $plan,
+    );
+}
+
+/**
+ * An amount as a change of a subscription names it: "81.16 USD". Pure.
+ *
+ * @param int    $amount   minor units
+ * @param string $currency
+ * @return string
+ */
+function ws_subscription_change_amount($amount, $currency)
+{
+    return trim(number_format((int) $amount / 100, 2, '.', '') . ' ' . $currency);
+}
+
+/**
  * What the press does, for the card of a move still waiting: the sentences
  * the Subscriptions screen asks with. '' once the subscription does not take
  * the move any more, as the press says why.
  *
  * @param array|null $row    ws_subscription_row()
- * @param array      $values move, date
+ * @param array      $values move, date, product_id, quantity, amount
  * @return string
  */
 function ws_subscription_warning($row, $values)
@@ -145,6 +211,12 @@ function ws_subscription_warning($row, $values)
     };
 
     switch ((string) $values['move']) {
+        case 'change':
+            $plan = ws_subscription_change_plan($row, $values)['plan'];
+            $goods = $plan['quantity'] . ' × ' . pg_product_store_name($plan['product']['short_description'], $plan['product']['name']);
+
+            return implode(' ', pg_subscription_change_shop_words($plan['row'], $plan['effect'], $goods)) . ' ' . pg_subscription_change_shop_mail_text($plan['effect']['from'] > 0);
+
         case 'skip':
             return pg_subscription_skip_question($row, $date) . ' ' . lang('It can be taken back until the day before.') . ' ' . lang('The customer is not e-mailed.');
 
@@ -187,7 +259,7 @@ function ws_subscription_label($id)
  * @param array      $viewer
  * @param string     $action
  * @param array|null $record
- * @param array      $values move, date
+ * @param array      $values move, date, product_id, quantity, amount
  * @return array ok, error, id
  */
 function ws_change_write_subscription($viewer, $action, $record, $values)
@@ -203,7 +275,13 @@ function ws_change_write_subscription($viewer, $action, $record, $values)
     // The history names the person by their username, as the screen's does;
     // a Workspace viewer carries none.
     $user = array('id' => (int) $viewer['id'], 'username' => (string) db_value("SELECT user_username FROM user WHERE user_id = '" . (int) $viewer['id'] . "'"));
-    $done = pg_subscription_operator_action($user, $id, $move, null, (string) ($values['date'] ?? ''));
+
+    if ($move === 'change') {
+        $saved = pg_subscription_change_posted(null, $id, ws_subscription_change_plan(array('id' => $id), (array) $values)['plan']['post'], pg_subscription_operator_detail($user));
+        $done = array('result' => $saved['result'], 'reason' => implode(' ', $saved['errors']));
+    } else {
+        $done = pg_subscription_operator_action($user, $id, $move, null, (string) ($values['date'] ?? ''));
+    }
 
     if ($done['result'] !== 'done') {
         return array('ok' => false, 'error' => (string) $done['reason'], 'id' => $id);
