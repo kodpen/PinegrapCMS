@@ -3427,9 +3427,11 @@ function pg_order_folder_access_take_back(array $lines, $user_id, $except_order_
 
 /**
  * Takes a folder back from the buyer of a recurring profile that ended: the
- * row keeps no rights, unless the buyer's other orders still give the folder
- * (pg_order_folder_access_left()), which then ends with them. Edit rights
- * are left alone.
+ * row keeps no rights, unless the buyer's other lines still give the folder,
+ * of the same order too (pg_order_folder_access_left()); it then ends with
+ * them. The profile is written as ended before the call, so its own line
+ * counts for nothing (pg_order_folder_access_bought_lines()). Edit rights are
+ * left alone.
  *
  * @param int $user_id
  * @param int $folder
@@ -3455,7 +3457,7 @@ function pg_order_folder_access_profile_ended($user_id, $folder, $order_id)
     $plan = pg_order_folder_access_left(
         array('action' => 'delete', 'expiration_date' => ''),
         (string) $row['expiration_date'],
-        pg_order_folder_access_bought_until(pg_order_folder_access_bought_lines($user_id, $folder, $order_id)),
+        pg_order_folder_access_bought_until(pg_order_folder_access_bought_lines($user_id, $folder)),
         date('Y-m-d'));
 
     if ($plan['action'] === 'keep') {
