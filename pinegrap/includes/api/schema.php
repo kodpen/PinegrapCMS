@@ -8656,6 +8656,7 @@ function api_error_catalogue() {
 		'memory_paused'            => array(403, 'The person has paused their own memory: it is neither read nor written until they turn it on again. Work without it, and do not keep the same facts elsewhere.'),
 		'job_token_invalid'        => array(403, 'X-Pinegrap-Job (MCP argument job) holds no token made for this assistant job and this application.'),
 		'job_ended'                => array(403, 'The assistant job the token was given for has ended; its token ended with it.'),
+		'not_claimed'              => array(409, 'The request of the assistant job was not claimed yet. Claim it with POST /workspace/agent-requests/{id}/claim, then call again.'),
 		'outside_permission'       => array(403, 'The call is beyond what the assistant job may do: the flow box\'s permission, the site\'s settings or the rights of the person the flow runs for. Leave that record and go on.'),
 		'drawing_off'              => array(403, 'The site makes no 3D drawings now: no licence with them, or they are switched off on Connections. Do not ask again until a person has changed that.'),
 		'application_disabled'     => array(403, 'The application was switched off in the panel.'),

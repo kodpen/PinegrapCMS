@@ -376,6 +376,7 @@ function ws_agent_instructions_request_lines()
         'A 409 edited answer means the message was changed after your claim: claim the request again and read the new words. A 403 answer means the channel no longer lets you answer there: give the request up with fail.',
         'A 409 files_unread answer means you answered without reading the request\'s files: read the files it names, then answer again. It is said every time until you fetch one; when you cannot, answer with "files_unread": "<why>" beside the text, and the asker is told. Until then your messages and questions in that channel are refused the same way.',
         'A wake request has no message: your schedule woke you, and its brief carries the note of the wake. Do what the note says, write where you need with POST /workspace/channels/{id}/messages, then close the request with no_answer. Your schedule is GET /workspace/agent-wake; change it with POST /workspace/agent-wake.',
+        'A request may be a job with a token of its own; its brief says so. Send that token on every call you make for it, write its changes only where the brief says, and close it with your answer while its time runs: a job that has ended takes no call and no answer.',
         'The person who asked and the channel\'s managers may mark an answer of yours right or wrong, with a short reason. GET /workspace/agent-feedback gives your marks and the counts of the last 7 and 30 days; read it now and then, and learn from a wrong one.',
     );
 }

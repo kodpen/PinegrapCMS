@@ -838,6 +838,11 @@ function ws_api_agent_request_claim($params)
         api_fail(409, 'closed', lang('The job is no longer open.'));
     }
 
+    if ($job) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_outside.php');
+        ws_keeper_outside_stop($row);
+    }
+
     api_dry_run_stop('claimed', 'workspace_agent_request', array('id' => (int) $row['id']));
 
     db("UPDATE ws_ai_requests SET status = 'running', claimed_at = '" . time() . "', error = ''
