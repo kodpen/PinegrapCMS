@@ -2,9 +2,9 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * An assistant fills the date, time and date-and-time fields of a record in
- * the site's time zone (includes/workspace/answer_dates.php), and what the
- * Site keeper publishes gets the date its page holds a record back to.
+ * An assistant fills the date, time, date-and-time and one-choice fields of a
+ * record (includes/workspace/answer_fields.php), and what the Site keeper
+ * publishes gets the Status and the date its page asks for.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -13,7 +13,7 @@
  */
 
 require_once PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php';
-require_once PG_FUNCTIONS_DIR . '/includes/workspace/answer_dates.php';
+require_once PG_FUNCTIONS_DIR . '/includes/workspace/answer_fields.php';
 
 function test_workspace_answer_dates_are_read_in_one_form()
 {
@@ -125,61 +125,86 @@ function test_workspace_answer_dates_card_made_before_is_not_stale()
 	pg_assert_same(array('Title' => 'A'), ws_answers_now(array('Title' => 'A'), null));
 }
 
-function test_workspace_answer_dates_the_page_holds_a_record_back_to()
+function test_workspace_answer_choices_are_held_to_the_options()
+{
+	pg_assert_true(ws_answer_fills(array('type' => 'pick list', 'multiple' => '0')));
+	pg_assert_true(ws_answer_fills(array('type' => 'radio button')));
+	// A choice of several is several rows, which one answer would write over.
+	pg_assert_same(false, ws_answer_fills(array('type' => 'pick list', 'multiple' => '1')));
+	pg_assert_same(false, ws_answer_fills(array('type' => 'check box')));
+	pg_assert_same(false, ws_answer_fills(array('type' => 'file upload')));
+
+	$options = array('Draft', 'Published');
+	pg_assert_same('', ws_answer_choice_refusal($options, 'Published', 'status'));
+	pg_assert_same('', ws_answer_choice_refusal($options, '', 'status'));
+	// A field that points at other records is asked by its kind.
+	pg_assert_same('', ws_answer_choice_refusal(null, 'X-1', 'author'));
+	$said = ws_answer_choice_refusal($options, 'published', 'status');
+	pg_assert_contains('status', $said);
+	pg_assert_contains('Draft | Published', $said, 'the options are named, so that the model writes one');
+	pg_assert_same('one of: Draft | Published', ws_plain_fields_told('form', array('__answer_kinds' => array('status' => array('type' => 'pick list', 'options' => $options))))['text_fields']['status']);
+}
+
+function test_workspace_publish_asks_of_the_page()
 {
 	$row = function ($field, $operator, $value, $dynamic) {
 		return array('field' => $field, 'operator' => $operator, 'value' => $value, 'dynamic_value' => $dynamic);
 	};
-	$types = array('Status' => 'pick list', 'Publish_Date' => 'date and time', 'aired' => 'date', 'ends' => 'date', 'Title' => 'text box');
+	$kinds = array(
+		'Status' => array('type' => 'pick list', 'choice' => true), 'Publish_Date' => array('type' => 'date and time', 'choice' => false),
+		'aired' => array('type' => 'date', 'choice' => false), 'ends' => array('type' => 'date', 'choice' => false), 'Title' => array('type' => 'text box', 'choice' => false),
+	);
 
 	// The filter of the News template's article page.
-	pg_assert_same(array('Publish_Date' => 'date and time'), ws_publish_dates_of(array(
+	pg_assert_same(array('live' => array('Status' => 'Live'), 'dates' => array('Publish_Date' => 'date and time')), ws_publish_asks(array(
 		$row('status', 'is equal to', 'Live', ''),
 		$row('publish_date', 'is greater than or equal to', '2000-01-01 00:00:00', ''),
 		$row('publish_date', 'is less than or equal to', '', 'current date and time'),
-	), $types));
-	pg_assert_same(array('aired' => 'date'), ws_publish_dates_of(array($row('aired', 'is less than or equal to', '', 'current date')), $types));
-	// A last day, a fixed date and a field that is no date name none.
-	pg_assert_same(array(), ws_publish_dates_of(array(
+	), $kinds));
+	pg_assert_same(array('aired' => 'date'), ws_publish_asks(array($row('aired', 'is less than or equal to', '', 'current date')), $kinds)['dates']);
+	// A last day, a fixed date, a text and a field that is no date name none.
+	pg_assert_same(array('live' => array(), 'dates' => array()), ws_publish_asks(array(
 		$row('ends', 'is greater than or equal to', '', 'current date'),
 		$row('aired', 'is less than', '2030-01-01', ''),
 		$row('title', 'is less than', '', 'current date'),
-	), $types));
+		$row('title', 'is equal to', 'A', ''),
+		$row('status', 'is not equal to', 'Draft', ''),
+		$row('gone', 'is equal to', 'x', ''),
+	), $kinds));
 }
 
-function test_workspace_answer_dates_a_publication_gets_its_moment()
+function test_workspace_publish_gives_the_record_what_the_page_asks()
 {
 	$now = gmmktime(21, 30, 0, 12, 28, 2026);
-	$stored = array('Title' => 'A', 'publish_date' => '', 'Body' => 'b');
-	$dates = array('publish_date' => 'date and time');
+	$stored = array('Title' => 'A', 'status' => 'Draft', 'publish_date' => '', 'Body' => 'b');
+	$asks = array('live' => array('status' => 'Live'), 'dates' => array('publish_date' => 'date and time'));
 	$complete = array('name' => 'complete', 'from' => false, 'to' => true);
 
-	// The status alone was changed: the answers come beside it.
-	$laid = ws_publish_dates_lay(array($complete), $stored, $dates, $now, 'Europe/Istanbul');
-	pg_assert_same(array('publish_date' => '2026-12-29 00:30'), $laid['set']);
+	// The record alone was completed: the answers come beside it.
+	$laid = ws_publish_lay(array($complete), $stored, $asks, $now, 'Europe/Istanbul');
+	pg_assert_same(array('status' => 'Live', 'publish_date' => '2026-12-29 00:30'), $laid['set']);
 	pg_assert_same($complete, $laid['fields'][0]);
-	pg_assert_same(array('name' => 'answers', 'from' => $stored, 'to' => array('Title' => 'A', 'publish_date' => '2026-12-29 00:30', 'Body' => 'b')), $laid['fields'][1]);
-	pg_assert_same(array('publish_date' => '2026-12-29'), ws_publish_dates_lay(array($complete), $stored, array('publish_date' => 'date'), $now, 'Europe/Istanbul')['set']);
+	pg_assert_same(array('name' => 'answers', 'from' => $stored, 'to' => array('Title' => 'A', 'status' => 'Live', 'publish_date' => '2026-12-29 00:30', 'Body' => 'b')), $laid['fields'][1]);
+	pg_assert_same('2026-12-29', ws_publish_lay(array($complete), $stored, array('live' => array(), 'dates' => array('publish_date' => 'date')), $now, 'Europe/Istanbul')['set']['publish_date']);
 
-	// Beside answers of its own, one card older than the date among them.
-	$laid = ws_publish_dates_lay(array($complete, array('name' => 'answers', 'from' => array('Title' => 'A', 'Body' => 'b'), 'to' => array('Title' => 'New', 'Body' => 'b'))), $stored, $dates, $now, 'UTC');
-	pg_assert_same(array('Title' => 'A', 'Body' => 'b', 'publish_date' => ''), $laid['fields'][1]['from']);
-	pg_assert_same(array('Title' => 'New', 'Body' => 'b', 'publish_date' => '2026-12-28 21:30'), $laid['fields'][1]['to']);
+	// Beside answers of its own, a card older than these fields among them.
+	$laid = ws_publish_lay(array($complete, array('name' => 'answers', 'from' => array('Title' => 'A', 'Body' => 'b'), 'to' => array('Title' => 'New', 'Body' => 'b'))), $stored, $asks, $now, 'UTC');
+	pg_assert_same(array('Title' => 'A', 'Body' => 'b', 'status' => 'Draft', 'publish_date' => ''), $laid['fields'][1]['from']);
+	pg_assert_same(array('Title' => 'New', 'Body' => 'b', 'status' => 'Live', 'publish_date' => '2026-12-28 21:30'), $laid['fields'][1]['to']);
 	// What an Undo lays against the record finds it as it was written.
-	pg_assert_same($laid['fields'][1]['to'], ws_answers_now(array('Title' => 'New', 'publish_date' => '2026-12-28 21:30', 'Body' => 'b'), $laid['fields'][1]['to']));
+	pg_assert_same($laid['fields'][1]['to'], ws_answers_now(array('Title' => 'New', 'status' => 'Live', 'publish_date' => '2026-12-28 21:30', 'Body' => 'b'), $laid['fields'][1]['to']));
 }
 
-function test_workspace_answer_dates_never_over_one_that_stands()
+function test_workspace_publish_never_writes_over_a_date_that_stands()
 {
-	$dates = array('publish_date' => 'date and time');
+	$asks = array('live' => array('status' => 'Live'), 'dates' => array('publish_date' => 'date and time'));
 	$complete = array('name' => 'complete', 'from' => false, 'to' => true);
-	$fields = array($complete);
 
-	// The person's, a coming one too.
-	pg_assert_same(array('fields' => $fields, 'set' => array()), ws_publish_dates_lay($fields, array('publish_date' => '2027-01-15 08:00'), $dates, 1, 'UTC'));
+	// A person's date, a coming one too; the Status holds what the page asks.
+	pg_assert_same(array('fields' => array($complete), 'set' => array()), ws_publish_lay(array($complete), array('status' => 'Live', 'publish_date' => '2027-01-15 08:00'), $asks, 1, 'UTC'));
 	// The change's own.
-	$fields[] = array('name' => 'answers', 'from' => array('publish_date' => ''), 'to' => array('publish_date' => '2027-01-15 08:00'));
-	pg_assert_same(array('fields' => $fields, 'set' => array()), ws_publish_dates_lay($fields, array('publish_date' => ''), $dates, 1, 'UTC'));
-	// A field the record lacks.
-	pg_assert_same(array(), ws_publish_dates_lay(array($complete), array('Title' => 'A'), $dates, 1, 'UTC')['set']);
+	$fields = array($complete, array('name' => 'answers', 'from' => array('publish_date' => ''), 'to' => array('publish_date' => '2027-01-15 08:00')));
+	pg_assert_same(array('fields' => $fields, 'set' => array()), ws_publish_lay($fields, array('publish_date' => ''), $asks, 1, 'UTC'));
+	// Fields the record lacks.
+	pg_assert_same(array(), ws_publish_lay(array($complete), array('Title' => 'A'), $asks, 1, 'UTC')['set']);
 }

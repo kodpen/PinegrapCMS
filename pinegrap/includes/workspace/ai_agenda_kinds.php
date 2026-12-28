@@ -323,10 +323,9 @@ function ws_ai_agenda_calendar_refusal($action, $values, $taken = false, $events
 
 /**
  * Whether a new submission may be made from these answers: each named field
- * is a text, date or time field of the form (text box, text area, e-mail address,
- * date, time, date and time) with a
+ * is a text, a date, a time or a choice of one answer (ws_answer_fills()) with a
  * valid address where it takes one, and a completed record leaves no
- * required field empty. Fields of other kinds (choices, dates) are
+ * required field empty. Fields of other kinds (check boxes, files) are
  * filled on the submitted form's screen. Pure but for lang().
  *
  * @param array $fields   the form's writable fields (pg_submitted_form_fields())
@@ -337,10 +336,11 @@ function ws_ai_agenda_calendar_refusal($action, $values, $taken = false, $events
  */
 function ws_ai_agenda_form_answers_refusal($fields, $answers, $complete, $files = array())
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_fields.php');
     $text = array();
 
     foreach ((array) $fields as $field) {
-        if (in_array((string) $field['type'], array('text box', 'text area', 'email address', 'date', 'time', 'date and time'), true) && ((string) $field['name'] !== '') && !isset($text[(string) $field['name']])) {
+        if (ws_answer_fills($field) && ((string) $field['name'] !== '') && !isset($text[(string) $field['name']])) {
             $text[(string) $field['name']] = $field;
         }
     }
@@ -819,6 +819,16 @@ function ws_ai_agenda_form_check($viewer, $action, $record, $values)
 
     if ($refusal !== '') {
         return $refusal;
+    }
+
+    $options = ws_answer_options((int) $form['page_id']);
+
+    foreach ($fields as $field) {
+        $refusal = ws_answer_choice_refusal($options[(int) $field['id']] ?? null, (string) ($answers[(string) $field['name']] ?? ''), (string) $field['name']);
+
+        if ($refusal !== '') {
+            return $refusal;
+        }
     }
 
     // A rows field takes only records no other record keeps, of a form the

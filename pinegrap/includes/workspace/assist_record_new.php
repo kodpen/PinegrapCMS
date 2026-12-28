@@ -454,7 +454,7 @@ function ws_assist_rn_kinds($types)
  */
 function ws_assist_rn_fills($field)
 {
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_dates.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_fields.php');
 
     return ((string) $field['control'] !== '') || ws_answer_is_date($field['type'] ?? '');
 }

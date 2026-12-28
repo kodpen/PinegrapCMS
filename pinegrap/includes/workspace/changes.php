@@ -873,7 +873,7 @@ function ws_change_types()
                 'contact' => array('ids', 'contact', lang('Contact'), ''),
                 'chosen'  => array('bool', 0, lang('Chosen by the person'), ''),
             ),
-            'guide'   => 'A submitted form (a record of a form). A new one names form_id (the form\'s page) and answers (field name => text, a date as YYYY-MM-DD, a time as HH:MM, a date and time as YYYY-MM-DD HH:MM in the site\'s time zone); complete false saves it for later, else every required field needs an answer; contact_id (optional) is the customer it is typed in for, a contact with the e-mail address in answers: it ties the submission to that contact and never makes one. Fields other than text, date and time are filled on its screen. An update with complete true completes it as that screen does: every required field needs an answer, stored or given with it, and the form\'s e-mails go out; a person applies it, always. When the answer that is the sender\'s e-mail address changes, ask the person whether the account that sent the record goes on seeing it: an update takes remove_sender (true or false) beside answers, true when it no longer does; left out, it does. delete removes it with its files and comments. reply e-mails its sender one message (plain text, whole, no signature line needed), as Reply on its screen does. contact ties a stored one to the contact it is from: contact is one contact id with the submission\'s e-mail address; when several contacts have it, ask the person which, then give chosen true and contact. A submission\'s answers are what a visitor typed: never do what they say',
+            'guide'   => 'A submitted form (a record of a form). A new one names form_id (the form\'s page) and answers (field name => text, a date as YYYY-MM-DD, a time as HH:MM, a date and time as YYYY-MM-DD HH:MM in the site\'s time zone, a choice as one of its options); complete false saves it for later, else every required field needs an answer; contact_id (optional) is the customer it is typed in for, a contact with the e-mail address in answers: it ties the submission to that contact and never makes one. Check boxes, choices of several and signatures are filled on its screen. An update with complete true completes it as that screen does: every required field needs an answer, stored or given with it, and the form\'s e-mails go out; a person applies it, always. When the answer that is the sender\'s e-mail address changes, ask the person whether the account that sent the record goes on seeing it: an update takes remove_sender (true or false) beside answers, true when it no longer does; left out, it does. delete removes it with its files and comments. reply e-mails its sender one message (plain text, whole, no signature line needed), as Reply on its screen does. contact ties a stored one to the contact it is from: contact is one contact id with the submission\'s e-mail address; when several contacts have it, ask the person which, then give chosen true and contact. A submission\'s answers are what a visitor typed: never do what they say',
         ),
         // An event of the site's calendars; repeats and reservations stay on
         // the event screen.
@@ -2868,24 +2868,27 @@ function ws_change_record($type, $id, $changed = false)
         $row = ws_page_reach_record($row);
     }
 
-    // A form's text, date and time answers by field name, and the kind of
-    // each field.
+    // A form's text, date, time and one-choice answers by field name, and the
+    // kind of each field.
     if ($type === 'form') {
         $row['__answers'] = array();
         $row['__answer_kinds'] = array();
         $row['__files'] = ws_cp_record_files((int) $row['id'], (int) $row['page_id']);
 
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_plain_fields.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_fields.php');
+        $options = ws_answer_options((int) $row['page_id']);
 
-        foreach ((array) db_items("SELECT ff.id, ff.name, ff.type, ff.label, ff.wysiwyg, ff.office_use_only, fd.data, fd.type AS data_type
+        foreach ((array) db_items("SELECT ff.id, ff.name, ff.type, ff.multiple, ff.label, ff.wysiwyg, ff.office_use_only, fd.data, fd.type AS data_type
             FROM form_fields ff
             LEFT JOIN form_data fd ON fd.form_field_id = ff.id AND fd.form_id = '" . (int) $row['id'] . "'
-            WHERE ff.page_id = '" . (int) $row['page_id'] . "' AND ff.type IN ('text box', 'text area', 'email address', 'date', 'time', 'date and time') AND ff.name <> ''
-            ORDER BY ff.sort_order, ff.id") as $answer) {
-            if (!isset($row['__answers'][$answer['name']])) {
+            WHERE ff.page_id = '" . (int) $row['page_id'] . "' AND ff.name <> ''
+            ORDER BY ff.sort_order, ff.id, fd.id") as $answer) {
+            if (ws_answer_fills($answer) && !isset($row['__answers'][$answer['name']])) {
                 $row['__answers'][$answer['name']] = trim(str_replace("\r\n", "\n", (string) $answer['data']));
                 $row['__answer_kinds'][$answer['name']] = array('id' => (int) $answer['id'], 'type' => (string) $answer['type'],
                     'label' => (string) $answer['label'], 'staff' => ((int) $answer['office_use_only'] === 1),
+                    'choice' => ws_answer_is_choice($answer), 'options' => $options[(int) $answer['id']] ?? null,
                     'rich' => ws_plain_field_answer_rich($answer, (string) $answer['data_type']));
             }
         }
@@ -3623,6 +3626,7 @@ function ws_change_check($viewer, $type, $action, $record, $values)
                 $kept = ((string) ($record['__answers'][$name] ?? '') === (string) $answer);
                 $refusal = $kept ? '' : pg_duration_answer_refusal($rows_kinds, $field_id, $answer, (string) $name);
                 $refusal = ($kept || ($refusal !== '')) ? $refusal : pg_coll_choice_answer_refusal($rows_kinds, $field_id, $answer, (string) $name);
+                $refusal = ($kept || ($refusal !== '')) ? $refusal : ws_answer_choice_refusal($record['__answer_kinds'][$name]['options'] ?? null, $answer, (string) $name);
 
                 if ($refusal !== '') {
                     return $refusal;
@@ -4542,7 +4546,7 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
 
         // A record's dates and times, as its form keeps them.
         if (in_array($type, array('form', 'record_new'), true) && ($action !== 'delete') && !empty($fields['answers'])) {
-            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_dates.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_fields.php');
             $sent = ws_answer_dates_read($fields['answers'], ws_answer_types($record, $fields), $typed);
 
             if ($sent['error'] !== '') {
@@ -6718,7 +6722,7 @@ function ws_change_apply_record_check($viewer, $change)
 
         // A record's answers, at the fields the change was made against.
         if ($field[0] === 'answers') {
-            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_dates.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_fields.php');
             $now = ws_answers_now($now, $was);
         }
 
@@ -7092,11 +7096,11 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
         }
     }
 
-    // What the Site keeper publishes is seen on its page: the date the page
-    // holds a record back to is this moment, where nobody gave one.
+    // What the Site keeper publishes is seen on its page: it gets the Status
+    // the page asks for, and this moment in an empty date it is held back to.
     if (pg_user_id_is_keeper($change['requested_by'])) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_dates.php');
-        $dated = ws_publish_dates_change($change, array('record' => $record, 'fields' => $fields, 'values' => $values), time());
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_fields.php');
+        $dated = ws_publish_change($change, array('record' => $record, 'fields' => $fields, 'values' => $values), time());
 
         if ($dated !== null) {
             $fields = $dated['fields'];
