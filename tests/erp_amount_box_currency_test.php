@@ -30,7 +30,7 @@ function test_erp_transfer_amount_box_names_the_till_currency()
 
 	pg_assert_contains('SELECT id, name, currency, balance FROM erp_cash_accounts', $src, 'the till list reads each till\'s currency');
 	pg_assert_contains("\$till_options[h(erp_till_option_label(\$till['name'], \$till['currency'], erp_base_currency(), \$fx_on))]", $src, 'each till option names its currency with FX on, escaped once');
-	pg_assert_contains("<span class=\"form-adorn-text\" aria-hidden=\"true\">' . (\$fx_on ? lang('in the till currency') : BASE_CURRENCY_SYMBOL) . '</span>", $src, 'the amount box names the till currency with FX on');
+	pg_assert_contains("<span class=\"form-adorn-text text-truncate\" aria-hidden=\"true\">' . (\$fx_on ? lang('in the till currency') : BASE_CURRENCY_SYMBOL) . '</span>", $src, 'the amount box names the till currency with FX on');
 }
 
 // The receipt's adornment comes from the form's currency value, not the
