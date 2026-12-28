@@ -24,8 +24,8 @@ description: The Site keeper's right "Publishes after reading the web" (site_kee
 ## And in the quiet hours?
 - `at_night` of a duty lets it publish in them, never write to a customer (`ws_keeper_held_why()`, where the held time is decided, and `ws_keeper_publish_why()` for the day's count). Else the draft is held and a tick writes and publishes it when they end (`site-keeper-second.md`).
 
-## What is left?
-- Known: a keeper makes no page yet; it is no full designer and its permission names no template.
+## Which folder counts?
+- A draft page counts by the folder Publish puts it in, never the drafts' own (`ws_keeper_after_web_inside()`), for the plain right to publish too.
 
 Tests: `tests/site_keeper_after_web_test.php`; on a sandbox with orders planted in a listed page, with and without the right (confirmed 1, 2026-12-28).
 
