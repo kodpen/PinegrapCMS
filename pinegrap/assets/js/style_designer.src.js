@@ -47739,7 +47739,7 @@ const StyleDesigner = (function () {
     function _sdLeftOutHint(node) {
         var loop = _sdLeftOutAreaOf(node);
         if (!loop || loop === node) return '';
-        return _sdLoopHiddenNote(esc(_sdT('This element stands in a loop area this widget leaves out of the output. Move it out of the area to show it on the site.')));
+        return '<div style="padding:0 8px 2px">' + _sdLoopHiddenNote(esc(_sdT('This element stands in a loop area this widget leaves out of the output. Move it out of the area to show it on the site.'))) + '</div>';
     }
 
     // Loop area props — explanatory section. Loop area itself has no prop knobs;
