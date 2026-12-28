@@ -1919,7 +1919,8 @@ function ws_assist_start($row, $asker)
     // What it made before: a run tried again, the second assistant and the
     // next record go on from it.
     $brief .= ws_step_assist_values_brief($config) . ws_assist_made_brief($config);
-    $brief .= $keeper ? ws_keeper_wake_brief($job) : '';
+    $keeper_told = array();
+    $brief .= $keeper ? ws_keeper_wake_brief($job, $keeper_told) : '';
     $told = strlen($brief);
 
     // An answer to its question or a reply on its card: the job's brief and
@@ -1985,6 +1986,10 @@ function ws_assist_start($row, $asker)
         'request'     => $instruction,
         'changes_max' => $changes_max,
     );
+
+    if ($keeper) {
+        $state['keeper_told'] = $keeper_told;
+    }
 
     if ($rules) {
         $state['content_rules_at'] = -1;
