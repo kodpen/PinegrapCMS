@@ -476,8 +476,13 @@ function pg_record_like_finish($html, $has, $mine, $press)
         }, $html);
     }
 
-    return (strpos($html, 'data-pg-record-like=') !== false)
-        ? pg_comments_like_pressed_class($html, 'data-pg-record-like', 'pg-record-liked active') : $html;
+    if (strpos($html, 'data-pg-record-like=') === false) {
+        return $html;
+    }
+
+    pg_widget_load('comments');
+
+    return pg_comments_like_pressed_class($html, 'data-pg-record-like', 'pg-record-liked active');
 }
 
 /**
