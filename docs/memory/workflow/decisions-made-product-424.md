@@ -1,6 +1,6 @@
 ---
 name: decisions-made-product-424
-description: Decisions made, product part 424 (2026-12-28): on a classic record page a record that is not Complete is shown to its sender and to whoever the page lets edit it, to nobody else
+description: Decisions made, product part 424 (2026-12-28): who sees a record that is not Complete on a classic record page; the Site keeper's right to make pages after its giver loses the role
 ---
 
 ## Where are the rules and the other parts?
@@ -20,4 +20,8 @@ description: Decisions made, product part 424 (2026-12-28): on a classic record 
 - No. Save for Later gives its sender no address, only "Your form has been saved for later.", and the edit on the record page needs a sign-in: nobody without an account went on with a saved form from that address; such a person could only read.
 - The mend lands before the keeper may publish and take back by itself. On GitHub and in memory: the rule and counts only.
 
-Related: docs/memory/designer/record-view-complete-only.md, docs/memory/designer/record-view-staff-preview.md, docs/memory/core/form-item-view-edit-access.md
+## Does the keeper go on making pages when the person who named the template loses the role? (architect, 2026-12-28)
+- Yes, as for "Mend the pages" (`workspace/site-keeper-page-design.md`): the person holds the right to design pages at "Allow and start" and at "Add to the permission"; after that the stored permission alone counts, the keeper goes on and the administrators get one mail, the same mail and the same once.
+- The template itself is stricter: a template or a folder that is gone or in the Recycle Bin makes no page, the run's log says why and the administrators are told once.
+
+Related: docs/memory/workspace/site-keeper-page-design.md, docs/memory/designer/record-view-complete-only.md, docs/memory/designer/record-view-staff-preview.md, docs/memory/core/form-item-view-edit-access.md
