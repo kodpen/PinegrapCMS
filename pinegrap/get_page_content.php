@@ -2429,7 +2429,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                         // a product without a picture too.
                         if (!$_pg_sw_detail_only) {
                             $pg_og_sw_product_id = (int) ($_pg_sw_product['id'] ?? 0);
-                            $pg_og_sw_product_image_name = pg_shop_picture($_pg_sw_product['image_name'] ?? '', $_pg_sw_product['id'] ?? 0);
+                            $pg_og_sw_product_image_name = pg_shop_picture_given($_pg_sw_product['image_name'] ?? '', $_pg_sw_product['id'] ?? 0);
                             $pg_og_sw_product = true;
                         }
                     }
@@ -6006,7 +6006,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 }
             
                 // store image name for open graph code later, none whose file was deleted
-                $image_name = pg_shop_picture($row['image_name'], ($sql_table == 'products') ? $item['id'] : 0);
+                $image_name = pg_shop_picture_given($row['image_name'], ($sql_table == 'products') ? $item['id'] : 0);
             }
         }
     }
@@ -6043,7 +6043,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
 
         if (($pg_sw_item['type'] == 'product') && empty($pg_og_sw_product_image_name) && ($pg_sw_item['image_name'] != '')) {
             $pg_og_sw_product_id = (int) ($pg_sw_item['id'] ?? 0);
-            $pg_og_sw_product_image_name = pg_shop_picture($pg_sw_item['image_name'], $pg_sw_item['id'] ?? 0);
+            $pg_og_sw_product_image_name = pg_shop_picture_given($pg_sw_item['image_name'], $pg_sw_item['id'] ?? 0);
         }
 
         if ($pg_sw_item['type'] == 'product') {
