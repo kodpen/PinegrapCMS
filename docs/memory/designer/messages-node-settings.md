@@ -1,6 +1,6 @@
 ---
 name: messages-node-settings
-description: The Messages node's settings (Alert look, Dismiss button) and its sample error on the designer canvas; PHP and JS twins, placeholder form, defaults that keep a published page's output (CB5, #9723)
+description: The Messages node: look, dismiss button, class and style; the placeholder a page body keeps and its three forms; PHP and JS twins, the canvas sample error (CB5, #9723, #22508)
 module: designer_messages
 ---
 
@@ -15,7 +15,13 @@ module: designer_messages
 ## Where is the markup written?
 - `pg_messages_form_alerts($lf_data, $settings, $extra_class)` builds one liveform index's boxes: errors, notices, warnings; a field marked without a sentence still shows the error heading; one sentence is read once (#14624).
 - Each box is `pg_messages_alert_html($kind, $lines_html, $settings, $extra_class)` in `includes/fn/designer_messages.php`, for both paths: a widget's node (`_render_tree_node()`, case `messages`, settings from `pg_messages_settings($props)`) and the page-level placeholder (`get_page_content.php`).
-- The messages depend on the request, so the saved body keeps a placeholder: `<!--pg-messages-placeholder-->` with no setting, `<!--pg-messages-placeholder:<look>:<0|1>-->` with one (`pg_messages_marker_settings()`). The first placeholder of a page is filled, the others removed, as before.
+- The node's style (Style tab, sizing, font: `_compose_inline_style()`) rides in the settings as `style` and is escaped in `pg_messages_alert_html()`, for both paths.
+
+## What does a saved page body keep?
+- The messages depend on the request, so the body keeps a placeholder, written by `pg_messages_marker()` while `generate_style_code_from_tree()` writes the page (JS twin: `toHTML()` of the `messages` entry, for the HTML view).
+- `<!--pg-messages-placeholder-->` with nothing set, `:<look>:<0|1>` with a setting, `:<look>:<0|1>:<base64 of JSON {class, style}>` with a class or a style. All three are read (`pg_messages_marker_settings()`); what cannot be read is the plain alert.
+- The first placeholder of a page is filled with what the widgets left, the others removed. An e-mail, the editor's Preview, the SEO pass and the search index get none.
+- Symptom before #22508: the server drew the node at save time. The visitor's messages never showed at page level, and a notice pending in the editor's own session was stored in the page for every visitor. A page saved before keeps that body until it is saved again or drawn by "Save and rebuild page HTML" (`page-html-rebuild.md`).
 
 ## What does the canvas draw?
 - A true error box in the node's look: the heading "An error occurred:" and a sample line, the close button when it is on (no `data-bs-dismiss` on the canvas, so a click never removes the node). It replaced the dashed "PHP Messages" box.
