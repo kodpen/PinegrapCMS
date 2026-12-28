@@ -583,6 +583,12 @@ foreach ($files as $file) {
 
 	echo $file_name . "\n";
 
+	// A request has a session, and which files ran before these tests in the
+	// same process depends on the filter and the part.
+	if (!isset($_SESSION)) {
+		$_SESSION = array();
+	}
+
 	foreach ($tests as $function) {
 
 		// Product code raises its own limit (@set_time_limit(120) before an

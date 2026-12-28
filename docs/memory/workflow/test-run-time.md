@@ -14,8 +14,13 @@ description: Why the full run of tools/test.php got slow, how the runner keeps i
 - The run is red when a test fails, a part ends early or with another exit code, or a file ran in none or two of them (`pg_test_parts_total()`). Each part has its own temporary folder, because some tests clear or count files by name there.
 - Without `--parts` everything runs in one process, as before.
 
+## A test passes in one run and fails in another part or alone?
+- It leans on what an earlier file left behind, and where the parts are cut moves with every new test file. The runner gives every file a `$_SESSION`; a test sets anything else it needs itself.
+- To look for more: set `PG_TEST_PART_FILES` to 47 for one run (never committed).
+
 ## Which test needs its process without that cache?
 - One that measures memory in the process: the cache changes what loading a file takes. Start it with `-d opcache.enable_cli=0` (`export_hold_test.php`, `tools/load_peaks.php`); `pg_test_php_run()` does it when the script holds `memory_get_`.
+- One started with `disable_functions`: on PHP 7.1 a compiled file still calls the function the process has switched off (`ini_set_test.php`).
 - One about the opcode cache in memory: `-d opcache.file_cache_only=0` (`download_assistant_signature_test.php`).
 - A test that rewrites a PHP file with an old time (`touch()`) and runs it again would get the old code: write under a new name.
 
