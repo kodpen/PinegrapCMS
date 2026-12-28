@@ -472,15 +472,16 @@ function pg_return_exchange_freed($return)
 
 /**
  * A return as its buyer reads it while the payment service has not confirmed
- * the refund: back where it stood before it was asked for, since nobody knows
- * yet whether the money left.
+ * the refund, or once it reported that the refund failed: back where it stood
+ * before the refund was asked for, since the money did not arrive.
  *
  * @param array $return a row of order_returns
+ * @param bool  $failed pg_refund_attempt_return_came_back()
  * @return array the row, unchanged when its refund is confirmed
  */
-function pg_return_refund_unconfirmed($return)
+function pg_return_refund_unconfirmed($return, $failed = false)
 {
-    if (((string) ($return['status'] ?? '') !== 'refunded') || empty($return['refund_unclear'])) {
+    if (((string) ($return['status'] ?? '') !== 'refunded') || (empty($return['refund_unclear']) && !$failed)) {
         return $return;
     }
 
@@ -2860,7 +2861,8 @@ function pg_return_customer_view($order_id, $format_date = null, $today = '')
             $return['status'] = 'closed';
         }
 
-        $return = pg_return_refund_unconfirmed($return);
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_attempts.php');
+        $return = pg_return_refund_unconfirmed($return, pg_refund_attempt_return_came_back($return));
         $shown = pg_return_present($return, $enabled, $format);
 
         // Nothing to send: the buyer never had the goods.

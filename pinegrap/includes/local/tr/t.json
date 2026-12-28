@@ -8645,6 +8645,7 @@
     "The payment service can give back at most {var:1}; the rest was paid with gift cards or store credit. Give it as store credit or record it.": "Ödeme hizmeti en fazla {var:1} iade edebilir; kalanı hediye kartı veya mağaza kredisiyle ödendi. Bunu mağaza kredisi olarak verin ya da kaydedin.",
     "The payment service could not be asked: its keys, the stored card or the first order cannot be read on this site.": "Ödeme hizmetine sorulamadı: bu sitede anahtarları, kayıtlı kart ya da ilk sipariş okunamıyor.",
     "The payment service could not be reached.": "Ödeme sağlayıcısına ulaşılamadı.",
+    "The payment service could not deliver this refund: the money came back to the store and did not reach the customer.": "Ödeme hizmeti bu iadeyi ulaştıramadı: para mağazaya geri döndü, müşteriye ulaşmadı.",
     "The payment service did not answer about payment {var:1}. Nothing was written: try again later.": "Ödeme hizmeti {var:1} numaralı ödeme için yanıt vermedi. Hiçbir şey kaydedilmedi: daha sonra yeniden deneyin.",
     "The payment service did not forget the card of cancelled subscription {var:1}.": "Ödeme servisi, iptal edilen {var:1} numaralı aboneliğin kartını silmedi.",
     "The payment service did not say what became of this refund. Look for it on the service's own screen.": "Ödeme hizmeti bu iadenin sonucunu bildirmedi. İadeyi hizmetin kendi ekranında arayın.",

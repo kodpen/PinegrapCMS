@@ -781,10 +781,11 @@ function pg_refund_attempt_came_back_text(array $order, array $attempt, $invoice
  * The refund of an order that came back and was not sent again or given
  * another way since.
  *
- * @param array $order orders row
+ * @param array $order     orders row
+ * @param int   $return_id only the refund of this return; 0 for any
  * @return array|null the attempt
  */
-function pg_refund_attempt_to_send_again(array $order)
+function pg_refund_attempt_to_send_again(array $order, $return_id = 0)
 {
     if (!pg_refund_attempts_ready() || (((string) $order['status'] === 'cancelled') && ((string) ($order['refund_status'] ?? '') === 'refunded'))) {
         return null;
@@ -792,7 +793,8 @@ function pg_refund_attempt_to_send_again(array $order)
 
     $attempt = db_item("SELECT order_refund_attempts.* FROM order_refund_attempts
         INNER JOIN order_refunds ON (order_refunds.id = order_refund_attempts.order_refund_id) AND (order_refunds.amount_cents = 0)
-        WHERE (order_refund_attempts.order_id = '" . (int) $order['id'] . "') AND (order_refund_attempts.status = 'refused')
+        WHERE (order_refund_attempts.order_id = '" . (int) $order['id'] . "') AND (order_refund_attempts.status = 'refused')"
+            . (((int) $return_id > 0) ? " AND (order_refund_attempts.return_id = '" . (int) $return_id . "')" : '') . "
         ORDER BY order_refund_attempts.id DESC LIMIT 1");
 
     if (!is_array($attempt) || !$attempt) {
@@ -805,6 +807,25 @@ function pg_refund_attempt_to_send_again(array $order)
     $left = pg_order_money_asked($order) - (int) ($order['refunded_amount'] ?? 0) - pg_order_exchanged_away($order);
 
     return ((int) $attempt['amount'] <= $left) ? $attempt : null;
+}
+
+/**
+ * Did the refund of a return come back from the payment service, with nothing
+ * given in its place since: the return reads refunded, the money did not
+ * arrive.
+ *
+ * @param array $return a row of order_returns
+ * @return bool
+ */
+function pg_refund_attempt_return_came_back(array $return)
+{
+    if (((string) ($return['status'] ?? '') !== 'refunded') || ((string) ($return['refund_method'] ?? '') !== 'driver')) {
+        return false;
+    }
+
+    $order = db_item("SELECT * FROM orders WHERE id = '" . (int) $return['order_id'] . "'");
+
+    return is_array($order) && $order && (pg_refund_attempt_to_send_again($order, (int) $return['id']) !== null);
 }
 
 /**

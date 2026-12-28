@@ -1107,6 +1107,7 @@ function test_returns_unconfirmed_refund_is_not_told_as_made()
 
 	$confirmed = array('refund_unclear' => 0) + $return;
 	pg_assert_same($confirmed, pg_return_refund_unconfirmed($confirmed));
+	pg_assert_same('received', pg_return_refund_unconfirmed($confirmed, true)['status'], 'the service reported later that it failed');
 	$closed = array('status' => 'closed') + $return;
 	pg_assert_same($closed, pg_return_refund_unconfirmed($closed));
 }

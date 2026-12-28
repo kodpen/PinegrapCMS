@@ -1074,6 +1074,7 @@ if (((int) $return['refunded_at'] > 0) && array_key_exists('refund_method', $ret
                             </div>' : '') . '
                         </div>';
     } elseif (in_array($refund_method, array('driver', 'manual', 'credit'), true)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_attempts.php');
         $refund_method_text = pg_return_refund_methods();
 
         $output_refund = '
@@ -1094,6 +1095,7 @@ if (((int) $return['refunded_at'] > 0) && array_key_exists('refund_method', $ret
                                 <span class="col text-end text-break">' . h($refund_reference) . '</span>
                             </div>' : '')) . '
                             ' . (((int) $return['refund_unclear'] === 1) ? '<div class="alert theme-warning small mt-3 mb-0">' . h(lang('The payment service has not confirmed this refund, and nothing was booked.')) . ' <a class="alert-link" href="view_order.php?id=' . (int) $return['order_id'] . '#refund_attempt">' . h(lang('Settle it on the order')) . '</a></div>' : '') . '
+                            ' . (pg_refund_attempt_return_came_back($return) ? '<div class="alert theme-danger small mt-3 mb-0">' . h(lang('The payment service could not deliver this refund: the money came back to the store and did not reach the customer.')) . ' <a class="alert-link" href="view_order.php?id=' . (int) $return['order_id'] . '#refund_attempt">' . h(lang('Settle it on the order')) . '</a></div>' : '') . '
                         </div>';
     } else {
         $output_refund = '
