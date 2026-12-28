@@ -5084,12 +5084,27 @@ function get_system_status_checks()
                 'when'  => lang('No tax zone'),
             ))
         );
+
+    } elseif ($tax_shop_on && pg_shop_state_wanted($tax_shop['country'])) {
+
+        // Zones by state and no state of the shop: the oldest zone's rate
+        // stands for its own.
+        $output .= $makeIcon(
+            'bi-receipt',
+            'fg-warning',
+            'Tax Zone',
+            'Tax zones are drawn by state, but the shop\'s own state is not set, so the rate of the oldest zone stands for the shop\'s own. Choose the state in the organization\'s address.',
+            lang('Missing'),
+            OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/settings.php#organization_state',
+            array()
+        );
     }
 
-    // 🏷️ Marketplace prices that take the EU list's VAT for the first time
+    // 🏷️ Marketplace prices that take the EU list's VAT for the first time,
+    // or the rate of the shop's own state in place of another's
     // (mp_pricing_tax_notes()): the note of the account's card, for a seller
     // who does not open the Marketplaces screen. Gone after 14 days.
-    if ($tax_shop_on && ((string) $tax_shop['list_country'] !== '')) {
+    if ($tax_shop_on) {
 
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/marketplace_pricing_settings.php');
 

@@ -297,7 +297,7 @@ function test_workspace_ai_chain_apart_refs_tie_a_task_to_the_record()
 	foreach ($told as $case => $text) {
 		pg_assert_true(is_string($text) && ($text !== ''), $case . ' is told: ' . json_encode($text));
 		pg_assert_contains('task create new:1', is_string($text) ? $text : '', $case);
-		pg_assert_contains('a task is a step of type task, action create, with its title, description and the rest in fields, the record\'s tag in its description or refs', is_string($text) ? $text : '', $case);
+		pg_assert_contains('a task is a step of type task, action create, with its title, description and the rest in fields, the record\'s tag in its refs', is_string($text) ? $text : '', $case);
 		pg_assert_same($one, end($out[$case]), $case . ': one card of three');
 	}
 }

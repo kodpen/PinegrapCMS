@@ -231,7 +231,9 @@
 - api-store-zone-writes.md: Shipping zone and tax zone writes (store:write): shared write functions the zone screens call too, partial updates, country and state input, zone.* and tax_zone.* events
 - api-storefront-cart-shipping.md: Shipping a cart over the storefront API: the methods for an address (GET /storefront/cart/shipping-methods), the choice (POST /storefront/cart/shipping), the requested arrival date, several recipients
 - api-storefront-cart.md: The cart over the storefront API (/storefront/cart, lines, coupon): the guest's cart token, whose cart a call opens, a guest's cart joined to a customer, refusals, totals
-- api-storefront-checkout-totals.md: What a storefront API checkout will charge (totals beside cart_totals) and the ways to pay it lists: which functions make the figures, tax number and VAT check, store credit, minimum order, documents
+- api-storefront-checkout-hunt.md: Bug hunt of a checkout over the storefront API (2026-12-28), from the first line to the placed order: what was fixed, what read clean, what was left
+- api-storefront-checkout-tax.md: Tax number, VAT id and tax exemption certificate at a storefront API checkout: when the EU's service is asked, when an exemption is taken off and what the shopper is told
+- api-storefront-checkout-totals.md: What a storefront API checkout will charge (totals beside cart_totals) and the ways to pay it lists: which functions make the figures, store credit, gift cards, minimum order, documents
 - api-storefront-checkout.md: The checkout over the storefront API (/storefront/checkout): what it takes beside the cart, whose checkout a call opens, what missing lists, why its amounts are named cart_totals
 - api-storefront-confirm.md: POST /storefront/checkout/confirm: places an order paid offline or with nothing due; what it asks in which order, what refuses it, what differs from the website's page, two calls at once [decision: here]
 - api-storefront-coupon-limit.md: How often codes that open nothing may be tried at a storefront API cart's coupon: by application and address, and a ceiling of the application alone; what counts, how the ceiling was measured [decision: here]

@@ -26,6 +26,11 @@ description: Plain text fields on an assistant's change card: HTML refused, a re
 - `ws_plain_fields_worded()` turns `<#contact:515>` into the record's name before the card is kept, through `ws_plain_text()` like a message's. The number alone ("#515") where the asker may not see the record, it is gone, or the text says the name already; kind and number where the application that proposes does not read the kind.
 - Not for a field that draws tags, a person's own typing, and the message of a reply to a submission, which is refused with a tag.
 
+## How does a card show a tag in a text that takes tags? (#22476)
+- By the record's name, in a chain and alone; "Deleted record" when gone, its kind when the reader may not open it: `ws_plain_field_named()` in `ws_changes_map()`. The API and the model keep the tag. Before, `<#form:760>` stood raw.
+- A tag written loosely (`#form:760`) is stored as the tag, so the record made holds it tagged.
+- An answer to an e-mail with a tag is refused.
+
 ## How does the model know which field takes what?
 `read_record` answers `text_fields`: "simple HTML" or "plain text, no HTML tags" for each answer of a submission, and the HTML fields of a product or group. The system text and the tool's description say nothing of it: they have no room.
 

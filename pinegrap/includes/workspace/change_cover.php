@@ -28,6 +28,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_save.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_record_title.php');
 
 /* ---------------------------------------------------------------------------
    Where it goes, and whether it may
@@ -147,7 +148,7 @@ function ws_change_covers_lay($viewer, $change, $laid)
 {
     $fields = (array) $laid['fields'];
     $values = (array) $laid['values'];
-    $page_id = (int) ($laid['record']['page_id'] ?? ($values['form_id'] ?? 0));
+    $page_id = (int) ($laid['record']['page_id'] ?? ws_change_form_id_of($change, $values));
     $folder = ws_change_cover_folder($viewer, $page_id);
     $made = array();
 

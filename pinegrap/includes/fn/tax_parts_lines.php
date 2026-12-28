@@ -148,7 +148,7 @@ function pg_cart_tax_lines($order_id, array $lines, $tax, array $estimate)
     $billing = db_item("SELECT billing_country AS country, billing_state AS state FROM orders WHERE id = '" . (int) $order_id . "'");
     $recipients = array_column((array) db_items("SELECT id, country, state FROM ship_tos WHERE order_id = '" . (int) $order_id . "'"), null, 'id');
     // Without an address the estimate is the shop's own rate.
-    $places = array(array('country' => (string) pg_shop_own_tax_state()['country'], 'state' => ''));
+    $places = array(array('country' => (string) pg_shop_own_tax_state()['country'], 'state' => pg_shop_state()));
 
     if (is_array($billing) && (trim((string) $billing['country']) !== '')) {
         array_unshift($places, $billing);

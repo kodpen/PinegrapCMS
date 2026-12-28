@@ -109,7 +109,19 @@ function ws_model_test_saved($state, $steps)
 	refused_stand::$state = $state;
 	db("UPDATE ws_ai_requests SET ai_attempts = 0 WHERE id = 0");
 }
-function ws_model_test_problem($agent, $response) { return ws_model_response_problem($agent, $response); }
+// The answer is judged as outside a test, which is what is looked at here.
+function ws_model_test_problem($agent, $response)
+{
+	if ($agent) {
+		return ws_model_response_problem($agent, $response);
+	}
+
+	ws_ai_test_site(array(), false);
+	$problem = ws_ai_response_problem($response);
+	ws_ai_test_site(array(), true);
+
+	return $problem;
+}
 
 require __DIR__ . '/stand_in_files.php';
 // Loaded at their call, over the stand-ins above.

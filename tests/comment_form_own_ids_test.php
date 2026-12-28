@@ -155,7 +155,7 @@ function test_comment_form_classic_block_joins_the_record()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_page_content.php');
 	pg_assert_contains('$_comments_html = pg_comments_page_own_ids($_comments_html, $pg_cw_pages);', $source, 'the classic block');
 	pg_assert_false(strpos($source, "getElementById(\\'submit_add_comment\\')"), 'the send button is found in the form that is sent');
-	pg_assert_same(2, substr_count($source, "onsubmit=\"this.querySelector(\\'.add_comment_button\\').disabled = true; return true\""), 'both looks');
+	pg_assert_same(2, preg_match_all('/<form[^>]*add_comment\.php[^>]*add_comment_form[^>]*>/', $source, $tags), 'both looks');
 	pg_assert_contains('$html = pg_comments_page_own_ids($html, $form_pages);', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_comments.php'), 'the widget');
 
 	pg_assert_contains("? lang('Answer') : lang('Question'))\n    : \$comments_label));", (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_comment.php'), 'a refused question is called a question');
@@ -166,4 +166,23 @@ function test_comment_form_classic_block_joins_the_record()
 		pg_assert_contains('form[id^="software_allow_or_disallow_new_comments_form"]', $js, $file . ': and the second open-or-close form');
 		pg_assert_contains('document.currentScript', substr($js, (int) strpos($js, 'init_add_comment_publish'), 900), $file . ': the publish list of its own form');
 	}
+}
+
+// A press that sends nothing (no connection, or a page the browser brought
+// back whole) leaves the button usable: pg_send_once.js holds a second press.
+function test_comment_form_send_button_is_never_locked()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_page_content.php');
+	preg_match_all('/<form[^>]*add_comment\.php[^>]*>/', $source, $tags);
+	pg_assert_same(2, count($tags[0]), 'both looks of the classic form');
+
+	foreach ($tags[0] as $tag) {
+		pg_assert_false(strpos($tag, 'disabled'), 'the classic form');
+	}
+
+	foreach (array('frontend.src.js', 'frontend.min.js') as $file) {
+		pg_assert_false(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), 'data-pg-comment-submit'), $file . ': the designed form');
+	}
+
+	pg_assert_contains('/assets/js/pg_send_once.js', $source, 'the script that holds a second press');
 }

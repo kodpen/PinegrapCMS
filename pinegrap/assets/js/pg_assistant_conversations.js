@@ -10,7 +10,7 @@
  * attach(opts) puts the button in its place (opts.button, else before the
  * head's More with an entry in its menu, else at the end of the Context
  * row) and returns {open(from, assistant, words), close(), remove(what)
- * (asks, then deletes: {key, assistant} or {all}), above(continued,
+ * (asks, then deletes: {key, assistant, begins} or {all}), above(continued,
  * scroller)}, the last a node for the top of a talk that goes on from one of
  * them: its lines to read and the row "Continued" under them. opts: holder, before (the child
  * the view is put before, or null), assistant (the key of the talk shown),
@@ -126,7 +126,10 @@
         var view = null;
         var opener = null;
         var shown = "";
-        // The newest question asked of the server: an older answer is dropped.
+        // The newest question asked of the server, for the list and for the
+        // conversation read: an older answer is dropped. Two counts, so a
+        // page of the list still comes in while a conversation is read.
+        var listed = 0;
         var asked = 0;
         // The words the list drawn was asked with, "" for the whole list.
         var query = "";
@@ -343,13 +346,17 @@
                 var from = part.lines.getAttribute("data-key");
                 asked += 1;
                 stand(null);
-                Array.prototype.some.call(part.list.querySelectorAll("[data-key]"), function (node) {
+                var there = Array.prototype.some.call(part.list.querySelectorAll("[data-key]"), function (node) {
                     if (node.getAttribute("data-key") === from) {
                         node.querySelector("button").focus();
                         return true;
                     }
                     return false;
                 });
+                // The list was drawn anew without it meanwhile.
+                if (!there) {
+                    part.title.focus();
+                }
                 return;
             }
             close();
@@ -357,6 +364,7 @@
 
         function close() {
             asked += 1;
+            listed += 1;
             window.clearTimeout(typing);
             view.remove();
             view = null;
@@ -399,7 +407,7 @@
         // A page of the list; before: the page before's next. key: the row
         // whose menu takes the focus, after it moved.
         function list(before, heading, key) {
-            var mine = asked += 1;
+            var mine = listed += 1;
             var waiting = wait(part.list);
 
             if (!before) {
@@ -407,11 +415,10 @@
             }
 
             opts.post({action: "assistant_conversations", assistant: shown, before: before, query: query}).then(function (data) {
-                if (mine !== asked) {
-                    waiting.remove();
+                waiting.remove();
+                if (mine !== listed) {
                     return;
                 }
-                waiting.remove();
                 if (!before) {
                     part.list.textContent = "";
                 }
@@ -419,7 +426,7 @@
                 part.back.title = words.back;
                 part.back.setAttribute("aria-label", words.back);
                 name();
-                if (!before && !query) {
+                if (!before && !query && !reading()) {
                     part.all.hidden = !data.rows.length;
                 }
                 if (!part.all.firstChild && data.rows.length && words.delete_all) {
@@ -451,15 +458,15 @@
                     part.list.appendChild(more);
                 }
                 // "Show earlier" was pressed: the focus goes on to its rows.
-                if (before && first) {
+                if (before && first && !reading()) {
                     first.querySelector("button").focus();
                 }
-                if (key) {
+                if (key && !reading()) {
                     (rowNode(key) || part.title).focus();
                 }
             }, function (message) {
                 waiting.remove();
-                if (mine === asked) {
+                if (mine === listed) {
                     if (!before) {
                         part.list.textContent = "";
                     }
@@ -534,7 +541,7 @@
                 [!row.now && words.rename, function () { rename(row, node, open); }],
                 [!row.now && (row.pinned ? words.unpin : words.pin), function () { pin(row, node); }],
                 [words.note, function () { keep(row, node); }],
-                [words["delete"], function () { remove({key: row.key}, node); }, "fg-emphasis-danger"]
+                [words["delete"], function () { remove(named({key: row.key}, row), node); }, "fg-emphasis-danger"]
             ]).filter(function (item) { return item[0]; });
 
             if (entries.length) {
@@ -636,13 +643,23 @@
                 return;
             }
             row.keeping = true;
-            opts.post({action: "assistant_conversation_note", key: row.key}).then(function (data) {
+            opts.post(named({action: "assistant_conversation_note", key: row.key}, row)).then(function (data) {
                 row.keeping = false;
                 tell(data.text, data.url);
             }, function (message) {
                 row.keeping = false;
                 tell(message || words.failed);
             });
+        }
+
+        // A request about a row: one of now says where it begins, so another
+        // that took its place in another window is left alone.
+        function named(request, row) {
+            if (row.begins) {
+                request.begins = row.begins;
+            }
+
+            return request;
         }
 
         // Deletes for good what the server's question names, after a yes. node:
@@ -705,7 +722,7 @@
         // The conversation goes on in the talk with one. Where another service
         // is to read it the server has the person asked first.
         function goOn(row, one, sent) {
-            opts.post({action: "assistant_conversation_continue", key: row.key, assistant: one.key, sent: sent ? 1 : 0}).then(function (data) {
+            opts.post(named({action: "assistant_conversation_continue", key: row.key, assistant: one.key, sent: sent ? 1 : 0}, row)).then(function (data) {
                 var ask = data.ask;
 
                 if (ask && view) {
@@ -921,7 +938,7 @@
             var mine = asked += 1;
             var before = from.before_id;
             var after = from.after_id;
-            var request = {action: "assistant_conversation", key: row.key};
+            var request = named({action: "assistant_conversation", key: row.key}, row);
 
             Object.keys(from).forEach(function (key) {
                 request[key] = from[key];

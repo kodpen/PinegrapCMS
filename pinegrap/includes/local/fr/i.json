@@ -2155,7 +2155,6 @@
     "It will help you to increase the amount of product stock with the barcode device.": "Vous aide à augmenter la quantité en stock avec le lecteur de codes-barres.",
     "It will send e-mail from the mailboxes you tick, to any address, in the name of {var:1}, with nobody reading it first. A mail it reads can try to talk it into sending what it should not. Every mail it sends is in the Site Log and in the mailbox's Sends.": "Enverra des e-mails depuis les boîtes mail cochées, à n’importe quelle adresse, au nom de {var:1}, sans que personne ne les lise d’abord. Un e-mail lu peut chercher à lui faire envoyer ce qu’il ne devrait pas. Chaque e-mail envoyé figure dans le Journal du site et dans les Envois de la boîte mail.",
     "It works for 10 minutes.": "Valable 10 minutes.",
-    "It works while nobody is signed in, so a model assistant has to pass its test first.": "Il travaille sans personne connectée ; un assistant de modèle doit donc d’abord réussir son test.",
     "It would ask: \"{var:1}\"": "Demanderait : « {var:1} »",
     "It would fail.": "Échouerait.",
     "It would fail: {var:1}": "Échouerait : {var:1}",

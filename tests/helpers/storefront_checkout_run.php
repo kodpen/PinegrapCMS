@@ -36,6 +36,9 @@ class S
 	public static $locked = false;
 	public static $changes = 0;
 	public static $checks = 0;
+	public static $steps = array();
+	public static $says = array();
+	public static $mark = null;
 }
 
 function api_row($sql) { $row = S::$pdo->query($sql)->fetch(PDO::FETCH_ASSOC); return $row ? $row : null; }
@@ -106,11 +109,21 @@ function pg_tax_exempt_box_start($order) { return (((string) $order['tax_exempt'
 function pg_vat_checkout_notices_take($form) { return array(); }
 function pg_vat_checkout_apply($form, $asked, $order_id)
 {
+	S::$mark = $asked ? array('by' => 'hand') : array('by' => 'no');
 	$known = ($form->get_field_value('billing_country') === 'FR') && ($form->get_field_value('tax_number') === 'FRGOOD');
 	S::$pdo->exec("UPDATE orders SET vat_id = '" . ($known ? 'FRGOOD' : '') . "' WHERE id = " . (int) $order_id);
 
 	return $known ? 1 : $asked;
 }
+
+// The tax of the order's lines; each step is noted.
+function pg_ship_to_active_sql() { return ''; }
+function pg_express_order_tax_addresses($ship_tos, $billing, $other) { return array(); }
+function pg_vat_order_recheck($order_id) { S::$steps[] = 'vat'; return S::$says['vat'] ?? ''; }
+function pg_checkout_exempt_settle($order_id) { S::$steps[] = 'settle'; return S::$says['settle'] ?? ''; }
+function pg_checkout_exempt_open($order_id, $form) { S::$steps[] = 'open'; }
+function pg_checkout_exempt_mark($order_id, $mark = null) { S::$mark = ($mark === null) ? S::$mark : ($mark ? $mark : null); return S::$mark; }
+function pg_express_order_tax_pass($order_id, $ship_tos, $billing, $other) { S::$steps[] = 'taxed'; }
 function validate_email_address($text) { return strpos($text, '@') !== false; }
 function pg_place_city_fix($country, $state, $city) { return $city; }
 function pg_ship_to_address_needs($country) { return array('state' => ($country === 'US'), 'zip_code' => ($country !== '')); }
@@ -139,10 +152,11 @@ require_once __DIR__ . '/sqlite.php';
 require_once __DIR__ . '/file_alone.php';
 pg_test_file_alone(PG_FUNCTIONS_DIR . '/includes/api/storefront_cart.php', array('cart_ended_notices.php', 'liveform.class.php'));
 pg_test_file_alone(PG_FUNCTIONS_DIR . '/includes/api/resources/storefront_cart_shipping.php', array('liveform.class.php'));
-pg_test_file_alone(PG_FUNCTIONS_DIR . '/includes/api/resources/storefront_checkout.php', array('liveform.class.php'));
+pg_test_file_alone(PG_FUNCTIONS_DIR . '/includes/api/resources/storefront_checkout.php', array('liveform.class.php', 'tax_exemption_box.php'));
 require_once PG_FUNCTIONS_DIR . '/includes/fn/order_tax_number.php';
 require_once PG_FUNCTIONS_DIR . '/includes/fn/order_billing.php';
 require_once PG_FUNCTIONS_DIR . '/includes/fn/order_note.php';
+require_once PG_FUNCTIONS_DIR . '/includes/fn/country_states.php';
 
 function fresh()
 {
@@ -152,6 +166,10 @@ function fresh()
 		special_offer_code TEXT DEFAULT '', type TEXT DEFAULT 'online', market_id INT DEFAULT 1, currency_code TEXT DEFAULT 'EUR', last_modified_timestamp INT, " . $columns . ",
 		po_number TEXT, tax_number TEXT DEFAULT '', tax_office TEXT DEFAULT '', notes TEXT, tax_exempt INT DEFAULT 0, vat_id TEXT DEFAULT '', billing_complete INT DEFAULT 1)");
 	S::$pdo->exec('CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INT, product_id INT, product_name TEXT, saved_for_later INT DEFAULT 0)');
+	S::$pdo->exec('CREATE TABLE countries (id INT, code TEXT)');
+	S::$pdo->exec('CREATE TABLE states (id INT, country_id INT, code TEXT, name TEXT)');
+	S::$pdo->exec("INSERT INTO countries VALUES (1, 'US'), (2, 'DE')");
+	S::$pdo->exec("INSERT INTO states VALUES (1, 1, 'TX', 'Texas'), (2, 1, 'CA', 'California')");
 	S::$pdo->exec('CREATE TABLE contacts (id INT, member_id TEXT, expiration_date TEXT)');
 	// 1 a guest's; 2 a guest's whose one line waits; 3 the account 2's; 4 another guest's, its checkout under way.
 	S::$pdo->exec("INSERT INTO orders (id, reference_code, user_id, last_modified_timestamp) VALUES (1, 'AAA', 0, 4000000000), (2, 'BBB', 0, 4000000000), (3, 'CCC', 2, 4000000000), (4, 'DDD', 0, 4000000000)");
@@ -215,6 +233,12 @@ $out['cleared'] = sent('update', array('city' => '', 'note' => ''), array('billi
 $out['email_kept'] = sent('update', array('email' => ''), array('billing_email_address'));
 $out['market'] = sent('update', array('country' => 'US'), array('market_id', 'currency_code'));
 
+// A state is one of its country's, by its code or its name.
+$out['state_unknown'] = sent('update', array('state' => 'Nowhere'), $address);
+$out['state_named'] = sent('update', array('state' => 'texas'), $address);
+$out['state_coded'] = sent('update', array('state' => 'ca'), $address);
+$out['state_unlisted'] = sent('update', array('country' => 'DE', 'state' => 'Bayern'), $address);
+
 // A tax exemption is for the country it was given for.
 S::$pdo->exec("UPDATE orders SET tax_exempt = 1, vat_id = 'DE1', billing_country = 'DE' WHERE id = 1");
 $out['exempt_city'] = sent('update', array('city' => 'Bonn'), array('tax_exempt', 'vat_id'));
@@ -238,7 +262,23 @@ $out['vat_then_unknown'] = sent('update', array('tax_number' => 'FRBAD'), $tax);
 S::$checks = 0;
 $out['vat_not_asked_again'] = array(sent('update', array('city' => 'Lyon'), $tax), S::$checks);
 $out['vat_moved'] = sent('update', array('country' => 'DE'), $tax);
+$out['mark_moved'] = S::$mark;
 $out['exempt_said'] = sent('update', array('tax_exempt' => true), $tax);
+
+$out['mark_said'] = S::$mark;
+
+// What an exemption stands on is asked again before the tax is taken.
+S::$pdo->exec('CREATE TABLE ship_tos (id INT, order_id INT, country TEXT, state TEXT)');
+
+foreach (array('holds' => array(), 'vat' => array('vat' => 'V < 1'), 'certificate' => array('settle' => 'C'), 'rehearsed' => array()) as $name => $says) {
+	S::$steps = array();
+	S::$says = $says;
+	S::$dry = ($name === 'rehearsed');
+	$told = api_storefront_checkout_tax(1, api_storefront_checkout_row(1));
+	$out['tax_taken'][$name] = array(S::$steps, array_map(function ($row) { return $row['type'] . ' ' . $row['code'] . ' ' . $row['message']; }, (array) $told));
+}
+
+S::$dry = false;
 
 // Nobody else's, not while it is paid for, held or ordered.
 $calls = array('create' => array('email' => 'x@example.com'), 'get' => array(), 'update' => array('email' => 'x@example.com'));

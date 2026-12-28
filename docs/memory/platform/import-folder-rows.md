@@ -10,7 +10,7 @@ module: importers
 - A row built by `pg_import_folder_row()` carries both texts; the screen adds the leave-out value to the row's choices, so `pg_import_mapping_clean()` lets it through as one of them. Every other optional row keeps "Leave out" as its empty value.
 
 ## What happens when the pages are left out?
-- `pg_import_precheck_page()` refuses each page with the reason, so the check, the run and the report say the same: "Will be skipped", then skipped.
+- `pg_import_precheck_page()` refuses each page with the reason, so the check, the run and the report say the same: "Cannot be placed", then skipped.
 - No redirect is made to one: a redirect follows only an item that was made. A page's comments are skipped, as their page was not imported. Posts are not touched.
 
 ## What happens when the files are left out?

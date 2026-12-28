@@ -98,3 +98,19 @@ function test_erp_product_line_rate_is_the_products_own()
 	pg_assert_same(array('rate' => 8.0, 'source' => 'product'), erp_product_line_rate(array('tax_rate' => '8.000')), 'its own');
 	pg_assert_same(array('rate' => 0.0, 'source' => 'product'), erp_product_line_rate(array('tax_rate' => '0.000')), 'exempt');
 }
+
+// A product marked as paid on the customer's behalf loses its own rate. The
+// zone's rate is not its rate, so a line agreed before keeps what it has.
+function test_erp_invoice_recurring_product_marked_on_behalf_later()
+{
+	$line = erp_recurring_tax_line(array('tax_rate' => 10.0));
+	$own = array(4 => array('id' => 4, 'tax_rate' => '10.000', 'on_behalf' => '0'));
+	$marked = array(4 => array('id' => 4, 'tax_rate' => null, 'on_behalf' => '1'));
+
+	pg_assert_same(array('tax_rate' => 10.0), erp_invoice_recurring_product_rates($line, 0, $own), 'before the mark: its own rate');
+	pg_assert_same(null, erp_invoice_recurring_product_rates($line, 0, $marked), 'after it: none');
+
+	$today = erp_invoice_recurring_line_today($line + array('tax_rate_follows' => true), erp_invoice_recurring_product_rates($line, 0, $marked));
+	pg_assert_same(10.0, $today['line']['tax_rate'], 'the agreed rate stays');
+	pg_assert_false(erp_invoice_recurring_rate_differs($line, erp_invoice_recurring_product_rates($line, 0, $marked)), 'no warning about another rate');
+}
