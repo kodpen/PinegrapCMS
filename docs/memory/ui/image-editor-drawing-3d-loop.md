@@ -16,7 +16,8 @@ module: drawing_3d_loop
 ## Where is the loop?
 - With a ground: an MP4 in Files beside the canvas and a video layer `loop3d` right over the drawing, under its words. The layer is made from the field at every change (`M.drawing3dLoopSync()`): locked, so a press reaches the drawing; the drawing's box and animation; gone with the drawing, back with an undo. Deleted from the layers list it stays away.
 - At rest the layer shows nothing: the drawing under it is the still, on the server too. A canvas longer than the loop repeats it (`M.clipAt()`, twin `pg_picture_clip_at()`); one nothing else moves on becomes as long as the loop.
-- Without a ground: no layer. Save writes `<canvas>-loop.webp` and `<canvas>-loop-still.webp` beside the canvas, once a loop.
+- Without a ground (#22353): the same `loop3d` layer, made of the animated WebP as a picture clip (`picture: true`, `image-editor-animated-picture.md`). While it shows, the drawing under it is not drawn, or two would be seen through each other.
+- Save writes `<canvas>-loop.webp` and `<canvas>-loop-still.webp` beside the canvas, once a loop: a page uses them. Until then the layer reads the loop from the site's cache by its id.
 - A cropped, mirrored, faded or filtered drawing with a ground: the button is off and says so; done later, the layer goes until it is taken back.
 - Words laid on a thing do not move with it; the panel says so.
 
