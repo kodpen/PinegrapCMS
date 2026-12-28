@@ -482,8 +482,31 @@ function pg_booking_manage_cancelled_text($mailed)
 }
 
 /**
+ * Which of a member's bookings a part of their list reads, and in what order:
+ * every one still to come or under way, however many, as each may be moved or
+ * cancelled there; of the others the newest 50 by start. A hold, and one given
+ * back (cancelled with its hold_until kept), is in neither. Pure.
+ *
+ * @param int    $user_id
+ * @param string $part    'upcoming' or 'past', as pg_booking_customer_split() names them
+ * @param int    $now
+ * @return string WHERE … ORDER BY …
+ */
+function pg_booking_customer_part_sql($user_id, $part, $now)
+{
+    $ahead = "bookings.status IN ('requested', 'confirmed') AND bookings.end_at > " . (int) $now;
+
+    return "WHERE bookings.user_id = '" . (int) $user_id . "' AND bookings.status <> 'held'
+            AND (bookings.status <> 'cancelled' OR bookings.hold_until = 0)
+            AND " . (($part === 'upcoming')
+                ? '(' . $ahead . ') ORDER BY bookings.start_at'
+                : 'NOT (' . $ahead . ') ORDER BY bookings.start_at DESC LIMIT 50');
+}
+
+/**
  * A signed-in member's bookings with the service's and staff member's
- * names and those of the rooms and devices they took, the latest 50.
+ * names and those of the rooms and devices they took: all to come, and the
+ * newest 50 of the others (pg_booking_customer_part_sql()).
  *
  * @param int $user_id
  * @return array
@@ -496,22 +519,24 @@ function pg_booking_customer_rows($user_id)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resources.php');
 
-    $rows = (array) db_items(
-        "SELECT
-            bookings.*,
-            booking_services.name AS service_name,
-            user.user_username AS staff_username,
-            contacts.first_name AS staff_first_name,
-            contacts.last_name AS staff_last_name" . pg_booking_row_took_sql() . "
-        FROM bookings
-        LEFT JOIN booking_services ON booking_services.id = bookings.service_id
-        LEFT JOIN booking_staff ON booking_staff.id = bookings.staff_id
-        LEFT JOIN user ON user.user_id = booking_staff.user_id
-        LEFT JOIN contacts ON contacts.id = user.user_contact
-        WHERE bookings.user_id = '" . (int) $user_id . "' AND bookings.status <> 'held'
-            AND (bookings.status <> 'cancelled' OR bookings.hold_until = 0)
-        ORDER BY bookings.start_at DESC
-        LIMIT 50");
+    $now = time();
+    $rows = array();
+
+    foreach (array('upcoming', 'past') as $part) {
+        $rows = array_merge($rows, db_items(
+            "SELECT
+                bookings.*,
+                booking_services.name AS service_name,
+                user.user_username AS staff_username,
+                contacts.first_name AS staff_first_name,
+                contacts.last_name AS staff_last_name" . pg_booking_row_took_sql() . "
+            FROM bookings
+            LEFT JOIN booking_services ON booking_services.id = bookings.service_id
+            LEFT JOIN booking_staff ON booking_staff.id = bookings.staff_id
+            LEFT JOIN user ON user.user_id = booking_staff.user_id
+            LEFT JOIN contacts ON contacts.id = user.user_contact
+            " . pg_booking_customer_part_sql($user_id, $part, $now)) ?: array());
+    }
 
     foreach ($rows as $index => $row) {
         // The contact's name only: a login name never reaches the site.
