@@ -8,12 +8,11 @@ module: site_address_move
 
 - Two ways: Settings, General, "Site address", Hostname (`includes/settings/general.save.php`), and a backup restored under another address (`install/index.php` writes the request's host into `config.hostname`).
 - Both use `includes/fn/site_address_move.php`, loaded on demand: `pg_address_move_moved()` says whether the address changed, http to https alone does not count.
-- Almost every address is built from `HOSTNAME_SETTING` when it is needed, so it follows by itself.
+- Almost every address is built from `HOSTNAME_SETTING` when needed.
 
 ## Which stored addresses are rewritten?
 
 - The bodies of e-mail campaigns not yet `complete` (`pg_address_move_campaigns()`): the software wrote base address, pictures, "view" and unsubscribe links into them when the campaign was made.
-- Symptom before: a campaign scheduled before the move went out with links and pictures of the old address.
 - A completed campaign keeps its body: it is the record of what was mailed.
 - Pictures and files in Workspace notes and their versions (`pg_address_move_notes()`): the software stores their full address. Only a link that names a file of this site; a typed link stays.
 - E-mails and text messages waiting in `mail_outbox` and `sms_outbox` (`pg_address_move_queued()`); after a save, not after a restore.
@@ -30,7 +29,6 @@ module: site_address_move
 ## What is said when the site comes back to its own address?
 
 - `config_text` `site_address_before` keeps the host the last move left and when. Back there, only passkeys, subscribers and services made since are counted (`pg_address_move_home_since()`).
-- Symptom before: restored under a passing address, then given its own again, the save said that every passkey was lost.
 
 ## Why are links typed by people not rewritten?
 
@@ -39,7 +37,7 @@ module: site_address_move
 
 ## Why does the settings window print each message on its own line?
 
-- `words()` in `pgSettingsModal` (`backend.src.js`) joined notices and warnings with a space: seven warnings were one paragraph. It joins with a line break and `alertBox()` gives each line its own block.
+- `words()` in `pgSettingsModal` (`backend.src.js`) joins messages with a line break and `alertBox()` gives each its own block; joined with a space, seven warnings were one paragraph.
 
 ## What follows the address without any work?
 

@@ -25,7 +25,7 @@ module: site_address_move
 
 ## What is left as it is?
 - Session cookies belong to one host: with the redirect on, a visitor signed in at the old name signs in again and an open cart there is not carried over.
-- The RSS title starts with the name the feed was asked at, not the Hostname (`get_page_content.php`).
+- The RSS title starts with the name the feed was asked at, not the Hostname (`get_page_content.php`); issue #23124.
 
 ## What was not walked?
 - Real certificates and Secure Mode with a new name; a complete order, booking and unsubscribe link with real tokens; a real provider's payment; printed QR codes (they carry a short link's or a page's address); a phone's installed panel app.
