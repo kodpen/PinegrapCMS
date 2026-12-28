@@ -55,6 +55,30 @@ function test_subscription_line_own_quantity()
 	pg_assert_same(array(1, 200, 1200), array($inside['quantity'], $inside['tax_total'], pg_subscription_price_amount($inside, 1200)), 'the tax inside the price');
 }
 
+function test_subscription_line_own_quantity_is_taxed_as_the_cart_taxes_it()
+{
+	// Three at 99 yen with 10% on top: 30 yen of tax, no third of which is whole yen.
+	$yen = array('price' => '9900', 'quantity' => '3', 'tax_total' => '3000', 'tax_rate' => '10.000', 'include_tax' => 0);
+	$today = array('price' => '9900', 'rate' => 10.0, 'step' => 100);
+
+	foreach (array(1 => 1000, 2 => 2000, 4 => 4000, 10 => 9900) as $quantity => $tax) {
+		$line = pg_subscription_line_of($yen, $quantity, null, 100);
+
+		pg_assert_same($tax, $line['tax_total'], $quantity . ' pieces');
+		pg_assert_same(9900 * $quantity + $tax, pg_subscription_price_amount(array('today' => $today) + $line, 9900), $quantity . ' pieces, the amount');
+	}
+
+	$old = pg_subscription_line_of(array('tax_rate' => null, 'tax_total' => '2500') + $yen, 1, null, 100);
+	pg_assert_same(800, $old['tax_total'], 'a line without a stored rate: its share, in whole yen');
+
+	// One at 9.99 with 20%: its 2.00 is rounded once, not ten times.
+	$cents = pg_subscription_line_of(array('price' => '999', 'quantity' => '1', 'tax_total' => '200', 'tax_rate' => '20.000', 'include_tax' => 0), 10);
+	pg_assert_same(1998, $cents['tax_total'], 'ten pieces');
+
+	$same = pg_subscription_line_of(array('tax_total' => '3001') + $yen, 3, null, 100);
+	pg_assert_same('3001', $same['tax_total'], 'the quantity of the first order keeps its tax');
+}
+
 function test_subscription_line_own_product()
 {
 	$today = array('price' => '1990', 'rate' => 10.0, 'step' => 1);

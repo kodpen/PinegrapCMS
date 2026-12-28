@@ -66,9 +66,11 @@ function pg_subscription_line_other_product_sql($subscription = 's', $line = 'oi
 
 /**
  * The first order's line as the subscription is renewed by it now. Without an
- * own quantity it comes back untouched. With one, its tax moves with the
- * quantity; where the product is another one, the line is made of today's
- * price and tax rate, as the first order says nothing of that product. Pure.
+ * own quantity it comes back untouched. With another one than its own, its
+ * tax is the cart's at the rate it was sold at, and where that was not stored
+ * its share by the quantity; where the product is another one, the line is
+ * made of today's price and tax rate, as the first order says nothing of that
+ * product. Pure.
  *
  * @param array      $line     price, quantity, tax_total, tax_rate when
  *                             stored, include_tax
@@ -76,9 +78,11 @@ function pg_subscription_line_other_product_sql($subscription = 's', $line = 'oi
  * @param array|null $today    for another product than the line's:
  *                             pg_subscription_price_today(); null where it is
  *                             the line's own product
+ * @param int        $step     the smallest unit of the money, in hundredths;
+ *                             $today's where that is given
  * @return array the line
  */
-function pg_subscription_line_of($line, $quantity, $today = null)
+function pg_subscription_line_of($line, $quantity, $today = null, $step = 1)
 {
     if ($quantity === null) {
         return $line;
@@ -88,7 +92,14 @@ function pg_subscription_line_of($line, $quantity, $today = null)
     $line['quantity'] = max(1, (int) $quantity);
 
     if ($today === null) {
-        $line['tax_total'] = (int) round((float) ($line['tax_total'] ?? 0) * $line['quantity'] / $first);
+        if ($line['quantity'] === $first) {
+            return $line;
+        }
+
+        $step = max(1, (int) $step);
+        $line['tax_total'] = (isset($line['tax_rate']) && ($line['tax_rate'] !== ''))
+            ? (int) pg_order_line_taxes(array(array('amount' => (int) round((float) $line['price']) * $line['quantity'], 'rate' => (float) $line['tax_rate'])), $step, $line['include_tax'] ?? 0)[0]
+            : (int) round((float) ($line['tax_total'] ?? 0) * $line['quantity'] / $first / $step) * $step;
 
         return $line;
     }
@@ -124,7 +135,7 @@ function pg_subscription_line_of_row($row, $today)
     $quantity = (int) $row['own_quantity'];
     unset($row['own_quantity']);
 
-    return pg_subscription_line_of($row, $quantity, $other ? $today : null);
+    return pg_subscription_line_of($row, $quantity, $other ? $today : null, (int) ($today['step'] ?? 1));
 }
 
 /**
@@ -148,7 +159,7 @@ function pg_subscription_line_own_item($row, $item)
     }
 
     $other = (int) $row['product_id'] !== (int) $item['product_id'];
-    $item = pg_subscription_line_of($item, (int) $row['quantity'], $other ? ($item['today'] ?? null) : null);
+    $item = pg_subscription_line_of($item, (int) $row['quantity'], $other ? ($item['today'] ?? null) : null, (int) ($item['today']['step'] ?? 1));
 
     if ($other) {
         $item['product_id'] = (int) $row['product_id'];

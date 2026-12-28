@@ -8,6 +8,7 @@ module: subscription_line
 - The first order's line, until the row has a line of its own: `subscriptions.quantity` (NULL for none) with the row's `product_id`, and `subscriptions.line_answers` (JSON; NULL the first order's answers, `[]` none). Schema decision: `workflow/decisions-made-schema-136.md`.
 - A `product_id` other than the line's says nothing while `quantity` is NULL, so whoever changes the product writes the quantity with it.
 - The first order is never written: it says what was bought that day.
+- Another quantity of the same product is taxed as the cart taxes it, at the rate the line was sold at and in whole units of the money; a share of the first line's tax would leave 8.33 yen. The first order's own quantity keeps its tax to the minor unit.
 - Nothing writes the two columns yet, so every row still reads the first order's line.
 
 ## Where is it read?

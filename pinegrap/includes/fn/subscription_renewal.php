@@ -2834,7 +2834,7 @@ function pg_subscription_price_today($row, $charge_day = null)
             'tax_total' => $sale['tax_total'],
             'tax_rate'  => $sale['line_rate'] ?? null,
             'include_tax' => $today['include_tax'] ?? 0,
-        ), $own), pg_subscription_renewal_last_line(array('id' => $row['id'], 'product_id' => $sale['product_id'], 'quantity' => $own)), pg_subscription_price_notices((int) $row['id']));
+        ), $own, null, pg_currency_minor_step((string) ($row['currency'] ?? ''))), pg_subscription_renewal_last_line(array('id' => $row['id'], 'product_id' => $sale['product_id'], 'quantity' => $own)), pg_subscription_price_notices((int) $row['id']));
     }
 
     // What the cart takes from this customer, not the shop's own price.
