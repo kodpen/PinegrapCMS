@@ -340,17 +340,18 @@ function ws_keeper_news_texts($where)
 
     foreach ((array) db_items("SELECT fields FROM ws_ai_changes WHERE " . $where . " AND requested_by = '" . PG_SITE_KEEPER_ID . "' AND action = 'create' AND status IN ('pending', 'applying', 'applied') ORDER BY id DESC LIMIT 20") as $row) {
         $texts = array();
-        $fields = (array) json_decode((string) $row['fields'], true);
-        array_walk_recursive($fields, function ($value, $name) use (&$texts) {
-            // A record's answers are kept as a text of their own.
-            $inner = is_string($value) ? json_decode($value, true) : null;
 
-            foreach (is_array($inner) ? $inner : array($name => $value) as $key => $text) {
+        // A change keeps each field as name, from, to; a collection's answers are one of them.
+        foreach ((array) json_decode((string) $row['fields'], true) as $field) {
+            $value = is_array($field) ? ($field['to'] ?? null) : null;
+
+            foreach (is_array($value) ? $value : array((string) ($field['name'] ?? '') => $value) as $name => $text) {
                 if (is_string($text) && (trim($text) !== '')) {
-                    $texts[(string) $key] = $text;
+                    $texts[(string) $name] = $text;
                 }
             }
-        });
+        }
+
         $out[] = $texts;
     }
 

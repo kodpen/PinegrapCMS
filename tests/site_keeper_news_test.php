@@ -298,10 +298,11 @@ function test_site_keeper_news_a_run_that_wrote_and_then_failed()
 $entry = function ($n) { return '<item><title>Matter ' . $n . '</title><link>https://b.example/feed/' . $n . '?a=1&amp;b=2</link></item>'; };
 $items = function ($list) use ($entry) { return array('body' => '<rss><channel>' . implode('', array_map($entry, $list)) . '</channel></rss>', 'headers' => array('content-type' => 'application/rss+xml')); };
 $waits = function () use ($b) { return count(ws_keeper_news_kept($GLOBALS['rows']['ws_site_keeper_news_a'])['sources'][$b]['wait']); };
-$wrote = function ($status, $n) use ($pdo) { $pdo->prepare("INSERT INTO ws_ai_changes (assist_job_id, requested_by, action, status, fields) SELECT MAX(id), ?, 'create', ?, ? FROM ws_assist_jobs")->execute(array(PG_SITE_KEEPER_ID, $status, json_encode(array('form' => 4, 'answers' => json_encode(array('title' => 'M', 'body' => '<p>Sources: <a href="https://b.example/feed/' . $n . '?a=1&amp;b=2">b</a></p>')))))); };
+$wrote = function ($status, $n) use ($pdo) { $pdo->prepare("INSERT INTO ws_ai_changes (assist_job_id, requested_by, action, status, fields) SELECT MAX(id), ?, 'create', ?, ? FROM ws_assist_jobs")->execute(array(PG_SITE_KEEPER_ID, $status, json_encode(array(array('name' => 'form', 'from' => null, 'to' => 4), array('name' => 'answers', 'from' => null, 'to' => array('headline' => 'Matter ' . $n, 'body' => '<p>Sources: <a href="https://b.example/feed/' . $n . '?a=1&amp;b=2">b</a></p>')))))); };
 $web[$b] = $items(array(1)); $start(1000);
 $web[$b] = $items(array(3, 2, 1)); $start(2800); $out['two new'] = $waits();
 $job(2860, 'failed', 'failed'); $wrote('applied', 3); $wrote('dismissed', 2);
+$out['texts'] = array_map(function ($one) { return array_keys($one); }, ws_keeper_news_texts('1 = 1'));
 $out['the other alone'] = array($start(4600), $waits());
 $job(4660, 'done', 'changed'); $wrote('pending', 2);
 $out['both told'] = $start(6400) !== '';
@@ -310,7 +311,7 @@ PHP
 	);
 
 	if ($out !== null) {
-		pg_assert_same(array('two new' => 2, 'the other alone' => array('', 1), 'both told' => true, 'and later' => true), $out);
+		pg_assert_same(array('two new' => 2, 'texts' => array(array('headline', 'body')), 'the other alone' => array('', 1), 'both told' => true, 'and later' => true), $out);
 	}
 }
 
