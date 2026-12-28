@@ -88,9 +88,10 @@ function pg_tax_report_country($stored, $ship_to_id, $ship_country, $billing_cou
 
 /**
  * The orders a report holds, as a condition on the orders table: the completed
- * and exported ones, and a cancelled one whose money went back. Such an order
- * stays in the period of its own day, so a return filed for it stands; the
- * money is taken off in the period it went back. A cancelled order whose goods
+ * and exported ones, and a cancelled one whose money went back or still waits
+ * to be given back (pg_order_refund_waits()). Such an order stays in the
+ * period of its own day, so a return filed for it stands; the money is taken
+ * off in the period it went back. A cancelled order whose goods
  * were exchanged for others stays too, a cancelled exchange order does not.
  *
  * @return string SQL
@@ -99,7 +100,7 @@ function pg_tax_report_orders_sql()
 {
     $gone = array_merge(
         pg_schema_has('order_refunds', 'refund_type') ? array("EXISTS (SELECT 1 FROM order_refunds WHERE order_refunds.order_id = orders.id AND order_refunds.amount_cents > 0)") : array(),
-        pg_schema_has('orders', 'refunded_at') ? array("orders.refund_status = 'refunded'") : array(),
+        pg_schema_has('orders', 'refunded_at') ? array("orders.refund_status IN ('refunded', 'manual_required', 'failed', 'pending')") : array(),
         pg_order_return_paid_ready() ? array(pg_order_exchanged_away_sql() . ' > 0') : array()
     );
 

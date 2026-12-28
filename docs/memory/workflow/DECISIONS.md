@@ -1227,6 +1227,14 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-446.md: What are the ceilings' defaults? (architect, 2026-12-28)
 - decisions-made-product-447.md: Does the installed panel turn with the device? (architect, 2026-12-28, #22872)
 - decisions-made-product-447.md: What of a subscription's change enters 2026.11.0? (architect, 2026-12-28)
+- decisions-made-product-448.md: How does a mailing group's switch stand when an assistant fills the group on an open contact screen? (architect, 2026-12-28, #22894)
+- decisions-made-product-448.md: Is a customer told when staff take back a skip the customer set? (architect, 2026-12-28)
+- decisions-made-product-448.md: How many rows of a screen's list does an assistant read? (architect, 2026-12-28, #22919)
+- decisions-made-product-449.md: Does an outside agent's article publish by itself? (architect, 2026-12-28)
+- decisions-made-product-449.md: Does a yes cover a stage that was not open when it was given? (architect, 2026-12-28, #22921)
+- decisions-made-product-449.md: How many turns does a keeper's run get? (architect, 2026-12-28)
+- decisions-made-product-449.md: May the keeper propose another rhythm? (architect, 2026-12-28)
+- decisions-made-product-449.md: Which page may an article link to, and when is it published? (architect, 2026-12-28)
 - decisions-made-product-45.md: Does the Kodpen API client go on before its release keys exist? (owner, 2026-11-11, #8755)
 - decisions-made-product-45.md: Does the api2 server stay open? (owner, 2026-11-11, #8755)
 - decisions-made-product-46.md: Does a picture saved again from the Artifact Canvas show at once? (owner, 2026-11-12, #8882)
@@ -2122,6 +2130,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/base-currency-move-settings.md: Which amounts in settings a base currency move converts (BC5b; owner poll 369, architect 2026-12-23): bounds, limits, goals, points; the rate history, stored sums, what it cannot find
 - commerce/base-currency-overview.md: Start file for the base-currency-* files: a changed base currency of the shop, its decisions, the count of stored amounts, the move job and its parts, which file holds what
 - commerce/booking-buffers.md: Buffers between two bookings (#10805): the larger of the two sides counts, in either order; a Workspace event or holiday keeps only the new service's buffers
+- commerce/booking-cancel-deposit-order.md: The unpaid deposit order of a cancelled booking (#22845): when it is cancelled too, "Also cancel the unpaid order" in Edit Booking, which orders stay, what the lists say
 - commerce/booking-deposit-given-back.md: A booking whose deposit order was refunded or cancelled (#19474): Deposit refunded, Deposit partly refunded, Deposit order cancelled, and the switch "Also cancel the booking" on the order's cancel
 - commerce/booking-deposit-late-payment.md: A booking deposit paid after its hold ran out (#10378): booked again under the staff lock while free, else an open request, deposit awaiting refund, honest widget text
 - commerce/booking-deposit-refund-no-cancel.md: A booking request whose deposit awaits a refund cannot be cancelled by the customer (#16100, #16117): manage page and My bookings show a sentence instead, a posted cancel is refused
