@@ -480,6 +480,22 @@ function ws_keeper_page_shows($name, $record)
 }
 
 /**
+ * A link with the site's placeholders filled, and what it is read as.
+ *
+ * @param string $link
+ * @return array link, pg_link_parse()
+ */
+function ws_keeper_link_read($link)
+{
+    $site = pg_link_resolve_env();
+    // A run has no request: the site's own host is the one of its settings.
+    $site['host'] = defined('HOSTNAME_SETTING') ? (string) HOSTNAME_SETTING : $site['host'];
+    $link = str_ireplace(array('{path}', '{software_directory}'), array($site['path'], (string) $site['software_directory']), (string) $link);
+
+    return array($link, pg_link_parse($link, $site));
+}
+
+/**
  * Is a link one the keeper may write: an address of the site any visitor
  * opens, or one it read in this run?
  *
@@ -490,12 +506,8 @@ function ws_keeper_page_shows($name, $record)
  */
 function ws_keeper_link_stands($link, $told, $own = array())
 {
-    $site = pg_link_resolve_env();
-    // A run has no request: the site's own host is the one of its settings.
-    $site['host'] = defined('HOSTNAME_SETTING') ? (string) HOSTNAME_SETTING : $site['host'];
-    $link = str_ireplace(array('{path}', '{software_directory}'), array($site['path'], (string) $site['software_directory']), (string) $link);
+    list($link, $parsed) = ws_keeper_link_read($link);
     $key = ws_keeper_link_key($link);
-    $parsed = pg_link_parse($link, $site);
 
     if ($parsed['result'] === null) {
         return ws_keeper_address_open($parsed['item'], (string) parse_url($link, PHP_URL_QUERY));
@@ -733,6 +745,39 @@ function ws_keeper_found_words()
 }
 
 /**
+ * The first link of an article that leads to no content a visitor finds, or
+ * to content in another language; null for none. One that stood in the text
+ * before stays.
+ *
+ * @param string $text
+ * @param array  $own  the addresses of the text before
+ * @return array|null about, what
+ */
+function ws_keeper_article_links_wrong($text, $own)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_articles.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_content.php');
+    $language = null;
+
+    foreach (ws_keeper_links_in($text) as $link) {
+        list(, $parsed) = ws_keeper_link_read($link);
+
+        if (($parsed['result'] !== null) || isset($own[ws_keeper_link_key($link)])) {
+            continue;
+        }
+
+        $language = ($language === null) ? pg_site_content_language(ws_keeper_plain($text)) : $language;
+        $why = ws_keeper_article_link($parsed['item'], $language, 'ws_keeper_content_at');
+
+        if ($why !== '') {
+            return array('about' => $why, 'what' => $link);
+        }
+    }
+
+    return null;
+}
+
+/**
  * Why a change does not hold, null when it does.
  *
  * @param array    $job
@@ -795,6 +840,13 @@ function ws_keeper_change_unread($job, $told, $opened, $change)
         return array('about' => 'number', 'what' => $number['text']);
     }
 
+    $article = in_array($type, array('page_new', 'page_text', 'record_new', 'form'), true);
+    $wrong = $article ? ws_keeper_article_links_wrong($text, $own['links']) : null;
+
+    if ($wrong) {
+        return $wrong;
+    }
+
     $unsaid = ws_keeper_found_unsaid(ws_keeper_sources_part($text), $told['sources']);
 
     if ($unsaid !== '') {
@@ -817,7 +869,7 @@ function ws_keeper_change_unread($job, $told, $opened, $change)
         $web = true;
     }
 
-    $article = in_array($type, array('page_new', 'page_text', 'record_new', 'form'), true) && (mb_strlen(ws_keeper_plain($text)) >= WS_KEEPER_ARTICLE_CHARS);
+    $article = $article && (mb_strlen(ws_keeper_plain($text)) >= WS_KEEPER_ARTICLE_CHARS);
 
     return (($web || ($article && $told['sources'])) && !$sourced) ? array('about' => 'source', 'what' => '') : null;
 }
@@ -862,6 +914,8 @@ function ws_keeper_unread_refused($job, $state, $name, $args)
             ws_keeper_unread_log($job, $unread, $change['type']);
             $said = array(
                 'record' => 'the record <#' . $unread['what'] . '> was not opened. Open it with read_record first, or leave it out.',
+                'unlisted' => 'the address ' . mb_substr($unread['what'], 0, 200) . ' is no content a visitor finds on the site. Take one from read_site kind site_content.',
+                'language' => 'the address ' . mb_substr($unread['what'], 0, 200) . ' is in another language than this text. Take one in its language from read_site kind site_content.',
                 'link'   => 'the address ' . mb_substr($unread['what'], 0, 200) . ' is not on the site for any visitor, nor one you read. Leave it out, or take one from read_site kind site_content.',
                 'number' => 'the number ' . $unread['what'] . ' names a record you did not read. Leave it out, or open the record that has it.',
                 'amount' => 'the amount ' . $unread['what'] . ' stands in nothing you read. Leave it out, or read the record that has it.',
@@ -882,13 +936,14 @@ function ws_keeper_unread_refused($job, $state, $name, $args)
  * @param array  $job
  * @param array  $unread about, what
  * @param string $type   the change's kind, '' for a line of the report
+ * @param bool   $said   words taken out of the report or of a mail, no act refused
  */
-function ws_keeper_unread_log($job, $unread, $type)
+function ws_keeper_unread_log($job, $unread, $type, $said = false)
 {
     $record = explode(':', ($unread['about'] === 'record') ? $unread['what'] : '') + array('', 0);
 
-    ws_assist_log((int) $job['id'], 'refused', array('why' => 'unread', 'about' => $unread['about'], 'record_type' => ($record[0] !== '') ? $record[0] : (string) $type,
-        'record_id' => (int) $record[1]) + (($unread['about'] === 'link') ? array('what' => mb_substr($unread['what'], 0, 120)) : array()));
+    ws_assist_log((int) $job['id'], 'refused', array('why' => $said ? 'unsaid' : 'unread', 'about' => $unread['about'], 'record_type' => ($record[0] !== '') ? $record[0] : (string) $type,
+        'record_id' => (int) $record[1]) + (in_array($unread['about'], array('link', 'unlisted', 'language'), true) ? array('what' => mb_substr($unread['what'], 0, 120)) : array()));
 }
 
 /**
@@ -985,7 +1040,7 @@ function ws_keeper_words_said($row, $text)
         $unread = (($at % 2) === 0) && (trim($part) !== '') ? ws_keeper_sentence_unread($part, $told, $kept, $words) : null;
 
         if ($unread) {
-            ws_keeper_unread_log($job, $unread, '');
+            ws_keeper_unread_log($job, $unread, '', true);
             $part = ($last === 'unread') ? '' : lang('Not verified') . '.';
         }
 
@@ -1018,10 +1073,10 @@ function ws_keeper_matter_read($job, $state, $matter)
             $type = is_array($line) && is_scalar($line['type'] ?? null) ? (string) $line['type'] : '';
 
             if (($id > 0) && !in_array($type . ':' . $id, $opened, true)) {
-                ws_keeper_unread_log($job, array('about' => 'record', 'what' => $type . ':' . $id), '');
+                ws_keeper_unread_log($job, array('about' => 'record', 'what' => $type . ':' . $id), '', true);
                 unset($matter[$part][$at]);
             } elseif (is_array($line) && ((int) (is_scalar($line['count'] ?? null) ? $line['count'] : 1) > 1) && !isset($told['figures']['k' . (int) $line['count']])) {
-                ws_keeper_unread_log($job, array('about' => 'amount', 'what' => (string) (int) $line['count']), $type);
+                ws_keeper_unread_log($job, array('about' => 'amount', 'what' => (string) (int) $line['count']), $type, true);
                 $matter[$part][$at]['count'] = 1;
             }
         }
@@ -1031,7 +1086,8 @@ function ws_keeper_matter_read($job, $state, $matter)
 }
 
 /**
- * Was a run refused so often that it counts as failed?
+ * Was a run refused so often that it counts as failed? A change or an act
+ * refused counts; words taken out of its report do not.
  *
  * @param int $job_id
  * @return bool

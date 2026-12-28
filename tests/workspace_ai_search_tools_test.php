@@ -467,7 +467,7 @@ function test_workspace_ai_search_tools_events_placed()
 
 	pg_assert_same(array(7, 5, 3, 8), $placed['ids'], 'by the day and the hour on the range');
 	pg_assert_same(array(5, 7), array_keys($placed['on_range']), 'an event of one date says nothing more');
-	pg_assert_contains('on 2027-01-04.', $placed['on_range'][5]);
+	pg_assert_contains('on 2027-01-04 (Monday).', $placed['on_range'][5]);
 	pg_assert_contains("\$item['on_range']", workspace_ai_search_tools_source('includes/workspace/search_ai.php', 'ws_search_ai_records_seen'));
 }
 

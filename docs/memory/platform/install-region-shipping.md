@@ -11,7 +11,10 @@ module: install_region
 
 ## What do tr and default carry? (de, es, fr: `install-region-euro-countries.md`)
 - `default.php` (`english_default`'s rows): US Domestic (49 states), US Territories (13), International (205 countries, as the dump; neither US nor TR), seven methods, 14 excluded dates (Christmas 2019 and 2020).
-- FEDEX Overnight 35.00 and International 45.00 in `default.php`, beside their 1.00 an item: at 1.00 alone the fastest method was the cheapest, first and preselected. Architect (2026-12-28, agent channel message 11713): sample base rates in the order of speed and distance; ABC Kargo stays 0.00, free shipping is a true offer there.
+- Base rates in `default.php` (#22503): Parcel Post 8.00, UPS 5-Day Ground 12.00, UPS 2nd Day 22.00, in the order of their speed around Regular (10.00) and Express Delivery (20.00). Their weight rate stays beside it: a template's products have no weight points, so without a base rate the three shipped free.
+- FEDEX Overnight 35.00 and International 45.00, beside their 1.00 an item: at 1.00 alone the fastest was the cheapest and preselected. Architect (2026-12-28, message 11713): by speed and distance; ABC Kargo stays 0.00.
+- Regular and Express are Protected: only staff see them at the checkout.
+- The classic sample site's dump keeps its rows: its shipped products have weight points.
 - `tr.php`: Türkiye (TR and its 81 provinces) with ABC Kargo (TR-STANDART), and International (INTL) with the dump's 205 countries, the United States and its territories (AS, FM, GU, MH, MP, PR, PW, UM, VI); no excluded date; the 20 % KDV zone alone.
 - Architect (2026-12-24): a site starts with its own country, so the Turkish file lost the US states, the Texas Sales Tax zone, US Domestic, US Territories and their six methods, and the dates of 2017 to 2020 that had passed. Without the US states those zones would have covered the whole United States. Only `default.php` names a US state, zone or tax (`tests/install_region_test.php`). A running site keeps its rows.
 - Not taken from the dumps: the countries' Extra Delivery Days (`transit_days` in the file) are 0 for every country, and "International" starts with "Adjust Transit for Country" off (#19179). The dumps' sample values (Germany 55, Kenya 99) told a buyer abroad that the parcel arrives in two to five months. Running sites keep their rows.
@@ -25,7 +28,6 @@ module: install_region
 
 ## How was it checked?
 - Tests: `tests/install_region_test.php` (zones and methods of each file, method columns in the baseline's table, the statements in each language, link order).
-- Sandbox (IB4b PR): baseline loaded into two empty databases, words and region written in `en` and `tr`; zones, their countries and states, every method column, zone link and excluded date equal the installs' field by field (before the country days were set to 0).
 - The checkout's zone lookup on them: a TR İzmir address gets ABC Kargo, US TX the five domestic methods, HI Parcel Post, FR International. A full checkout needs a template's shop pages on a baseline site (`install-baseline-path.md`).
 
 Related: docs/memory/platform/install-region-files.md

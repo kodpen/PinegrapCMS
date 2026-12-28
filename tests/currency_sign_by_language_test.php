@@ -418,3 +418,26 @@ function test_currency_sign_stored_with_a_no_break_space()
 	pg_assert_same('&#8380;', pg_money_symbol_bare('&#8380;'), 'a sign without a blank');
 	pg_assert_same("\xA0x", pg_money_symbol_bare("\xA0x "), 'text that is not UTF-8');
 }
+
+// Spanish is written in two ways: the sign after the figure in Spain, before
+// it in the Americas.
+function test_currency_sign_spanish_asks_the_stores_country()
+{
+	foreach (array('MX', 'GT', 'CR', 'PA', 'DO', 'US', 'EC', 'BO', 'CL', 'mx') as $country) {
+		pg_assert_same('-¤1', pg_money_sign_for_country('es', '-1 ¤', $country), 'close to the figure: ' . $country);
+	}
+
+	foreach (array('PE', 'AR', 'CO', 'UY', 'PY') as $country) {
+		pg_assert_same('-¤ 1', pg_money_sign_for_country('es', '-1 ¤', $country), 'with a space: ' . $country);
+	}
+
+	foreach (array('ES', 'DE', '') as $country) {
+		pg_assert_same('-1 ¤', pg_money_sign_for_country('es', '-1 ¤', $country), 'after the figure: ' . $country);
+	}
+
+	pg_assert_same('-1 ¤', pg_money_sign_for_country('de', '-1 ¤', 'MX'));
+	pg_assert_same('-¤1', pg_money_sign_for_country('en', '-¤1', 'AR'));
+
+	$source = pg_test_function_source('pg_money_sign_pattern');
+	pg_assert_true(strpos($source, 'pg_number_store_country()') !== false, 'the sign asks the country the separators ask');
+}

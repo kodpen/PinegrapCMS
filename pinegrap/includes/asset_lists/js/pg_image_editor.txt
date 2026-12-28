@@ -72,5 +72,6 @@ assets/js/pg_image_editor_drawing3dloop.js
 assets/js/pg_image_editor_drawing3dturning.js
 assets/js/pg_image_editor_light.js
 assets/js/pg_image_editor_style.js
+assets/js/pg_image_editor_lock.js
 assets/js/workspace_dates.js
 assets/js/pg_image_editor_menu.js

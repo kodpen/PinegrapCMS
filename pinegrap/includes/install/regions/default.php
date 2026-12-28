@@ -196,6 +196,8 @@ return array(
             'states' => array(),
         ),
     ),
+    // Sample figures. The products of the design templates have no weight points, so a method
+    // that charges by weight has a base rate too, or it would ship them free.
     'shipping_methods' => array(
         array(
             'name' => array('string' => 'UPS 5-Day Ground'),
@@ -203,6 +205,7 @@ return array(
             'code' => 'UPS-5DAY',
             'columns' => array(
                 'primary_weight_rate' => 210,
+                'base_rate' => 1200,
                 'base_transit_days' => 5,
                 'street_address' => 1,
                 'start_time' => '2019-01-01 00:00:00',
@@ -268,6 +271,7 @@ return array(
             'code' => 'UPS-2DAY',
             'columns' => array(
                 'primary_weight_rate' => 397,
+                'base_rate' => 2200,
                 'base_transit_days' => 2,
                 'street_address' => 1,
                 'start_time' => '2019-01-01 00:00:00',
@@ -299,6 +303,7 @@ return array(
             'code' => 'PARCEL',
             'columns' => array(
                 'primary_weight_rate' => 156,
+                'base_rate' => 800,
                 'base_transit_days' => 14,
                 'street_address' => 1,
                 'po_box' => 1,
