@@ -2092,7 +2092,7 @@
     "Forms that do the work": "Des formulaires qui font le travail",
     "Forms use it now.": "Les formulaires l’utilisent actuellement.",
     "Forms: what a form with a fee gives is given when its payment is recorded. The submissions you already have keep what they were given.": "Formulaires : ce que donne un formulaire payant est donné quand son paiement est enregistré. Les formulaires déjà reçus gardent ce qui leur a été donné.",
-    "Forms: {var:1} question{suffix:1} connected to SMS Opt-In in the design took that connection again. Answers sent before are not recorded as consent.": "Formulaires : {var:1} question(s) reliée(s) à l’accord SMS dans le design ont retrouvé cette liaison. Les réponses envoyées auparavant ne sont pas enregistrées comme consentement.",
+    "Forms: {var:1} question{suffix:1} connected to SMS Opt-In in the design took that connection again. Answers sent before are not recorded as consent.": "Formulaires : {var:1} question(s) reliée(s) à Consentement SMS dans le design ont retrouvé cette liaison. Les réponses envoyées auparavant ne sont pas enregistrées comme consentement.",
     "Formula": "Formule",
     "Formulas are worked out again when the file is opened in a spreadsheet program.": "Les formules sont recalculées quand le fichier est ouvert dans un tableur.",
     "Formulas: {var:1}.": "Formules : {var:1}.",
