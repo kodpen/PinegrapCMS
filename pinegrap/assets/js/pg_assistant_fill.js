@@ -497,18 +497,18 @@
                 if (!name) {
                     return;
                 }
-                if (type === "radio") {
-                    if (found[name] && (found[name].type === "radio") && (found[name].el.form === el.form)) {
-                        found[name].els.push(el);
-                        return;
-                    }
-                } else if ((type === "checkbox") && /\[\]$/.test(name)) {
+                if ((type === "checkbox") && /\[\]$/.test(name)) {
                     name += "=" + el.value;
                 }
 
                 var key = name;
 
                 for (var n = 2; found[key]; n++) {
+                    // The buttons of one name in one form are one group.
+                    if ((type === "radio") && (found[key].type === "radio") && (found[key].el.form === el.form)) {
+                        found[key].els.push(el);
+                        return;
+                    }
                     key = name + "~" + n;
                 }
                 found[key] = {el: el, els: [el], type: type, after: after};

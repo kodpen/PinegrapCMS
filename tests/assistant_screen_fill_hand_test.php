@@ -351,3 +351,28 @@ function test_assistant_screen_fill_hand_cleared()
 	pg_assert_same(array('#ff0000', '10', '', '', '#00ff00'), $got['now']);
 	pg_assert_true(strpos($got['card'], 'LEFT 2shade: valuelevel: value') !== false, $got['card']);
 }
+
+// A radio group is one field with all its choices, also when another form of
+// the page has a group of the same name.
+function test_assistant_screen_fill_hand_radio_groups_of_one_name()
+{
+	$got = assistant_screen_fill_hand_test_node('
+		const radio = (value, on) => P.node("input", Object.assign({type: "radio", name: "r", value: value, "aria-label": "Choice " + value}, on ? {checked: "checked"} : {}));
+		const group = () => [radio("A", true), radio("B"), radio("C")];
+		const forms = [1, 2, 3].map((n) => { const list = group(); P.form.parentNode.appendChild(P.node("form", {method: "post", id: "f" + n}, list)); return list; });
+		const look = P.look(), on = () => forms.map((list) => list.filter((one) => one.checked).map((one) => one.value).join("")).join(" ");
+		forms.forEach((list) => list.forEach((one) => one.addEventListener("click", () => list.forEach((each) => { each.checked = each === one; }))));
+		const item = P.fill(look, [["r~2", "B"], ["r~3", "C"]]);
+		const out = {fields: look.fields.map((one) => [one.key, one.choices.map((choice) => choice[0]).join("")]), card: await P.done(item), now: on()};
+		await P.undo(item);
+		out.back = on();
+		return out;');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array(array('r', 'ABC'), array('r~2', 'ABC'), array('r~3', 'ABC')), $got['fields']);
+	pg_assert_same('A B C', $got['now'], $got['card']);
+	pg_assert_same('A A A', $got['back']);
+}

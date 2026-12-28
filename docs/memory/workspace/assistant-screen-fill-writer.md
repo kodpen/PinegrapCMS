@@ -5,7 +5,7 @@ module: assistant_panel
 ---
 
 ## How does a field get its key?
-- `scan()` in `assets/js/pg_assistant_fill.js`: the field's name, else `#id`; check boxes named `x[]` add `=value`; a repeat adds `~2`. A radio group is one field, a month/day/year triplet too. With a modal window open, only its fields.
+- `scan()` in `assets/js/pg_assistant_fill.js`: the field's name, else `#id`; check boxes named `x[]` add `=value`; a repeat adds `~2`. A radio group is one field with all its choices, a group of the same name in another form a second one (`~2`); a month/day/year triplet is one field too. With a modal window open, only its fields.
 - `known()` keeps a look's keys on their elements: a repeated row keeps its key when a row before it is taken away or added (rows a script drew again whole go by place).
 
 ## How is a value written?
