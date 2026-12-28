@@ -2112,6 +2112,7 @@
     "last seen {var:1}": "última vez {var:1}",
     "last {var:1}": "última: {var:1}",
     "last {var:1} days": "últimos {var:1} días",
+    "last_order_id is not the newest order that follows this one: none does.": "last_order_id no es el pedido más reciente que sigue a este: no lo sigue ninguno.",
     "late": "atrasado",
     "late payment fee, late fee, interest, overdue, default interest": "recargo por mora, recargo, interés, atrasado, interés de demora",
     "late, doors, start": "tarde, puertas, inicio",

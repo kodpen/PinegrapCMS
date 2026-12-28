@@ -286,6 +286,7 @@
     "Quotes made from a cart": "Cotizaciones hechas desde un carrito",
     "Quotes, invoices without an order, purchase orders, payment reminders and reconciliation letters to this account are written in it, e-mail and PDF alike. An invoice made from an order keeps the order's language.": "Las cotizaciones, las facturas sin pedido, las órdenes de compra, los recordatorios de pago y las cartas de conciliación para esta cuenta se escriben en él, tanto el correo como el PDF. Una factura hecha desde un pedido conserva el idioma del pedido.",
     "Quotes, permits and life on site. Not answered here? Write to us.": "Cotizaciones, permisos y el día a día en la obra. ¿No está aquí la respuesta? Escríbanos.",
+    "Quotes, purchase orders and reconciliation letters go here only when the account has no other address.": "Las cotizaciones, las órdenes de compra y las cartas de conciliación van aquí solo si la cuenta no tiene otra dirección.",
     "Q{var:1} {var:2}": "T{var:1} {var:2}",
     "q is the words to search the free photos for.": "q son las palabras con que buscar en las fotos gratuitas.",
     "quantity": "cantidad",
