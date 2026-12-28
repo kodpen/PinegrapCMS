@@ -336,6 +336,47 @@ function pg_booking_move($booking, $service, $targets, $choice, $now, $tell = tr
 }
 
 /**
+ * The warning of a hand-over that leaves the customer without a meeting
+ * address: a booking made through a meeting link shows its staff member's
+ * (pg_booking_message_meeting_url()), and the colleague has none. Pure but
+ * for lang().
+ *
+ * @param string $from the present member's address, '' for none or a booking
+ *                     made another way
+ * @param string $to   the colleague's
+ * @param string $name the colleague
+ * @return string plain text, '' when nothing is lost
+ */
+function pg_booking_move_meeting_text($from, $to, $name)
+{
+    return (((string) $from === '') || ((string) $to !== ''))
+        ? ''
+        : lang(array('string' => '{var:1} has no meeting address, so the customer is left without one: it is taken off their booking page and their messages. Ask {var:1} to add it on the My meeting link screen.', 'vars' => array($name)));
+}
+
+/**
+ * That warning for a booking and the member it may go to.
+ *
+ * @param array $booking  a bookings row
+ * @param array $staff    pg_booking_agenda_staff()
+ * @param int   $staff_id the member it would go to
+ * @return string
+ */
+function pg_booking_move_meeting_warning($booking, $staff, $staff_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_links.php');
+
+    if (((string) ($booking['source'] ?? '') !== PG_BOOKING_LINK_SOURCE) || ((int) $staff_id === (int) $booking['staff_id']) || !isset($staff[(int) $staff_id])) {
+        return '';
+    }
+
+    return pg_booking_move_meeting_text(
+        pg_booking_link_meeting_url((int) ($staff[(int) $booking['staff_id']]['user_id'] ?? 0)),
+        pg_booking_link_meeting_url((int) $staff[(int) $staff_id]['user_id']),
+        (string) $staff[(int) $staff_id]['name']);
+}
+
+/**
  * The address of a booking's "Move or hand over" step, with the choices
  * made so far (pure).
  *
@@ -362,7 +403,8 @@ function pg_booking_move_url($id, $choice = array())
  *                    starts (null while no member is chosen), minutes (the service's length),
  *                    start (the time picked before), tell, token (the form
  *                    token's field), rooms (the names of what the booking has
- *                    taken), takes (pg_booking_agenda_takes())
+ *                    taken), takes (pg_booking_agenda_takes()), warning
+ *                    (pg_booking_move_meeting_warning())
  * @return string
  */
 function pg_booking_move_step_html($view)
@@ -412,7 +454,8 @@ function pg_booking_move_step_html($view)
                 <div class="row gy-5">
                     <div class="col-12 md:col-6">' . $staff_field . '</div>
                     <div class="col-12 md:col-6"><label class="pg-field-label" for="move_date">' . h(lang('Day')) . '</label><input type="date" class="pg-input" id="move_date" name="date" value="' . h($view['day']) . '" autocomplete="off" data-pg-date></div>
-                </div>
+                </div>' . ((($view['warning'] ?? '') !== '') ? '
+                <p class="pg-text-2 text-break mt-5 mb-0" role="status"><i class="bi bi-exclamation-triangle fg-warning me-1" aria-hidden="true"></i>' . h($view['warning']) . '</p>' : '') . '
                 <noscript><button type="submit" class="pg-button pg-button-quiet mt-5">' . h(lang('Show free times')) . '</button></noscript>
             </form>
             <script>

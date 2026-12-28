@@ -383,8 +383,9 @@ function ws_booking_move_show($name, $value, $record_id = 0)
 
 /**
  * The line of a waiting card about the customer: said while the tick is on,
- * by what the site sends for a moved booking and what the booking holds. ''
- * for any other kind.
+ * by what the site sends for a moved booking and what the booking holds. A
+ * hand-over that takes the customer's meeting address away is said with the
+ * tick off too. '' for any other kind.
  *
  * @param string $type
  * @param int    $booking_id
@@ -393,17 +394,24 @@ function ws_booking_move_show($name, $value, $record_id = 0)
  */
 function ws_booking_move_warning($type, $booking_id, $values)
 {
-    if (((string) $type !== 'booking') || ((int) $booking_id <= 0) || !ws_booking_move_asked($values) || empty($values['notify'])) {
+    if (((string) $type !== 'booking') || ((int) $booking_id <= 0) || !ws_booking_move_asked($values)) {
         return '';
     }
 
-    $booking = db_item("SELECT name, email, phone, user_id FROM bookings WHERE id = '" . (int) $booking_id . "'");
+    $booking = db_item("SELECT name, email, phone, user_id, staff_id, source FROM bookings WHERE id = '" . (int) $booking_id . "'");
 
     if (!is_array($booking)) {
         return '';
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_move.php');
+    $meeting = isset($values['staff_id']) ? pg_booking_move_meeting_warning($booking, pg_booking_agenda_staff(), (int) $values['staff_id']) : '';
+
+    if (empty($values['notify'])) {
+        return $meeting;
+    }
+
     $ways = pg_booking_message_ways_now('rescheduled', $booking);
 
-    return ws_booking_move_told_text(in_array('mail', $ways, true) || in_array('flow', $ways, true), in_array('text', $ways, true));
+    return trim($meeting . ' ' . ws_booking_move_told_text(in_array('mail', $ways, true) || in_array('flow', $ways, true), in_array('text', $ways, true)));
 }
