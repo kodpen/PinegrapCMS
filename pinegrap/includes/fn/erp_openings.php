@@ -9,7 +9,8 @@
  *
  * Add Account books one opening balance with the card. The accounts opened
  * from contacts, by the CSV import or by an order's invoice have none, and
- * this screen is where they get it.
+ * this screen is where they get it. One typed wrong is corrected in
+ * includes/fn/erp_opening_change.php.
  *
  * Loaded where it is needed (require_once), not by functions.php.
  *
@@ -274,15 +275,23 @@ function erp_openings_side_card($title, array $lines)
  * @param string $view         Its view
  * @param string $search
  * @param string $placeholder
+ * @param array  $more         Further hidden fields: name => value
  * @return string  HTML
  */
-function erp_openings_search($action, $view, $search, $placeholder)
+function erp_openings_search($action, $view, $search, $placeholder, array $more = array())
 {
+    $hidden = '';
+
+    foreach ($more as $name => $value) {
+        $hidden .= '
+                    <input type="hidden" name="' . h($name) . '" value="' . h($value) . '" />';
+    }
+
     return '
             <nav id="button_bar" class="pg-toolbar navigation" aria-label="' . lang('Button Bar') . '">
                 <div class="pg-toolbar-grow"></div>
                 <form method="get" action="' . h($action) . '" class="pg-toolbar-search disable_shortcut" role="search">
-                    <input type="hidden" name="view" value="' . h($view) . '" />
+                    <input type="hidden" name="view" value="' . h($view) . '" />' . $hidden . '
                     <label class="form-control form-control-sm form-adorn rounded-pill">
                         <span class="form-adorn-text" aria-hidden="true"><i class="bi bi-search"></i></span>
                         <input type="search" class="form-ghost" name="search" value="' . h($search) . '" placeholder="' . h($placeholder) . '" aria-label="' . h(lang('Search')) . '" autocomplete="off" />
@@ -398,8 +407,10 @@ function erp_openings_row($account, $typed, $error, $base, $hint)
  * Print an opening screen: its heading, search, form and side card.
  *
  * @param liveform $liveform
- * @param array    $page  title, description, class, file, view, parent, search,
- *                        placeholder, hidden (name => value), card, side
+ * @param array    $page  title, description, class, file, view, parent, search
+ *                        (null draws none), placeholder, hidden (name =>
+ *                        value), card, side; tabs, search_hidden, scripts and
+ *                        action (the form's own address) where a screen has them
  * @return void
  */
 function erp_openings_page($liveform, array $page)
@@ -430,8 +441,8 @@ function erp_openings_page($liveform, array $page)
             ' . $liveform->output_notices() . '
         </div>
         <div class="col-12 lg:col-8 2xl:col-9 order-1">
-            ' . erp_openings_search($page['file'], $page['view'], $page['search'], $page['placeholder']) . '
-            <form method="post" action="' . h($page['file'] . '?view=' . $page['view']) . '">
+            ' . ($page['tabs'] ?? '') . (isset($page['search']) ? erp_openings_search($page['file'], $page['view'], $page['search'], $page['placeholder'], $page['search_hidden'] ?? array()) : '') . '
+            <form method="post" action="' . h($page['action'] ?? ($page['file'] . '?view=' . $page['view'])) . '">
                 ' . get_token_field() . $hidden . '
                 ' . $page['card'] . '
             </form>
@@ -539,11 +550,13 @@ function erp_openings_screen($user)
         'search' => $search,
         'placeholder' => lang('Name or tax number'),
         'hidden' => array('search' => $search, 'account_id' => $account_id),
+        'tabs' => erp_opening_change_tabs(false),
         'card' => erp_openings_card($head, $rows, (($search !== '') || ($account_id > 0)) ? lang('No account without an opening balance matches.') : lang('Every active account has an opening balance.'), count($accounts), $total),
         'side' => erp_openings_side_card(lang('So that nothing counts twice'), array(
             lang('A sale you will still invoice here from its order stays out of the figure: the invoice adds it.'),
             lang('A cheque you still hold stays in what the customer owes: entering it under Cheques takes it off.'),
-            lang('A saved figure stays in the account\'s statement and cannot be entered a second time.'),
+            lang('A saved figure is entered once. One typed wrong is corrected under Entered, until money covers it.'),
+            erp_opening_not_aged_text(),
         )),
     ));
 
