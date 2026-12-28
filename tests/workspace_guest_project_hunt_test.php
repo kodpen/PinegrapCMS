@@ -215,3 +215,12 @@ JS
 
 	pg_assert_same(array(array(1, 0), array(1, 1), array(1, 1), array(0, 0), array(0, 0), array(0, 0), array(0, 0)), $answer);
 }
+
+function test_a_guest_who_only_reads_is_not_asked_to_write()
+{
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_guest.js');
+	$strings = ws_guest_page_strings();
+
+	pg_assert_contains("t(state.readOnly ? 'empty_read' : 'empty')", $js);
+	pg_assert_same(lang('No messages yet.'), $strings['empty_read'] ?? '');
+}

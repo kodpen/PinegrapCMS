@@ -565,7 +565,7 @@
         });
 
         if (!messages.length) {
-            log.appendChild(el('div', 'pg-guest-note', t('empty')));
+            log.appendChild(el('div', 'pg-guest-note', t(state.readOnly ? 'empty_read' : 'empty')));
             return;
         }
 

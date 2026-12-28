@@ -3095,6 +3095,7 @@ function ws_guest_page_strings()
         'edited'       => lang('edited'),
         'deleted'      => lang('This message was deleted.'),
         'empty'        => lang('No messages yet. Write the first one.'),
+        'empty_read'   => lang('No messages yet.'),
         'no_link'      => lang('Open the link you were sent to join the conversation.'),
         'switch_open'  => lang('Open this conversation'),
         'switch_stay'  => lang('Stay in the previous one'),
