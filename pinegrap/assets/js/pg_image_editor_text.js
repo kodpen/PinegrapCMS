@@ -380,22 +380,30 @@
                     return;
                 }
 
-                var n = letterNode(extra);
-
                 if (line.chars) {
+                    var n = letterNode(extra);
+
                     line.chars.forEach(function (c) {
+                        if (!c[0]) {
+                            return;
+                        }
+
                         var s = svg('tspan', { x: line.x + c[1], y: line.base });
 
                         s.textContent = c[0];
                         n.appendChild(s);
                     });
-                } else {
-                    n.setAttribute('x', line.x);
-                    n.setAttribute('y', line.base);
-                    n.textContent = line.text;
+                    parent.appendChild(n);
+
+                    return;
                 }
 
-                parent.appendChild(n);
+                M.textStrings(line).forEach(function (p) {
+                    var t = letterNode(Object.assign({ x: p.x, y: line.base }, extra));
+
+                    t.textContent = p.text;
+                    parent.appendChild(t);
+                });
             });
         };
 
@@ -535,9 +543,9 @@
                     ctx.restore();
                 });
             } else if (line.chars) {
-                line.chars.forEach(function (c) { paint(c[0], line.x + c[1], line.base); });
-            } else if (line.text) {
-                paint(line.text, line.x, line.base);
+                line.chars.forEach(function (c) { if (c[0]) { paint(c[0], line.x + c[1], line.base); } });
+            } else {
+                M.textStrings(line).forEach(function (p) { paint(p.text, p.x, line.base); });
             }
         };
         var lines = lay.curve ? [null] : lay.lines, fill = M.textFill(l), cover = !tint && ((fill.kind === 'grad') || ((fill.kind === 'pic') && !!img));

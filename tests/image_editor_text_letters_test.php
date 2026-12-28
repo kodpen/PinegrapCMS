@@ -69,3 +69,53 @@ function test_image_editor_text_letters_of_several_signs_stay_whole()
 	pg_assert_same($family, $result['cut'], 'a unit draws the emoji whole');
 	pg_assert_same(array(array(0, 1), array(2, 3)), $result['plain'], 'plain letters are counted as before');
 }
+
+// A line's letters are kept in the order they are written; those of a
+// right-to-left script are seen from the right on.
+function test_image_editor_text_letters_right_to_left()
+{
+	$result = image_editor_text_letters_node('
+		var he = "\u05e9\u05dc\u05d5\u05dd", ar = "\u0628\u0643\u0627";
+		var chars = function (text, more) { return M.textLayout(Object.assign({ type: "text", text: text, size: 20 }, more), measure).lines[0].chars.filter(function (c) { return c[0]; }).map(function (c) { return [c[0], c[1]]; }); };
+		var strings = function (text, more) { return M.textStrings(M.textLayout(Object.assign({ type: "text", text: text, size: 20 }, more), measure).lines[0]).map(function (p) { return [bare(p.text), p.x]; }); };
+		var moving = { type: "text", text: "ab " + he + " \u05d0\u05d1", size: 20, anim: { "in": { kind: "rise", unit: "word" } } };
+		var lay = M.textLayout(moving, measure), words = M.motionUnits(lay, "word");
+		var marked = M.textLayout({ type: "text", text: he, size: 20, typed: 2, marks: [{ from: 1, to: 4 , kind: "underline" }] }, measure);
+		console.log(JSON.stringify({
+			spaced: chars(he, { spacing: 0.5 }).map(function (c) { return c[1]; }),
+			mixed: chars("ab " + he, { spacing: 0.5 }).map(function (c) { return c[1]; }),
+			number: chars("\u05d0 12 \u05d1", { spacing: 0.5 }).map(function (c) { return c[1]; }),
+			joined: chars(ar, { spacing: 0.5 }).map(function (c) { return Array.from(c[0]).map(function (d) { return d.codePointAt(0).toString(16); }).join(" "); }),
+			ligature: chars("\u0633\u0644\u0627\u0645", { spacing: 0.5 }).map(function (c) { return Array.from(c[0]).map(function (d) { return d.codePointAt(0).toString(16); }).join(" "); }),
+			bracket: chars("\u05d0(\u05d1)", { spacing: 0.5 }).map(function (c) { return [c[0], c[1]]; }).filter(function (c) { return /[()]/.test(c[0]); }),
+			curved: M.textLayout({ type: "text", text: he, size: 20, arc: 60 }, measure).curve.letters.map(function (c) { return c.x; }),
+			typed: strings("ab " + he, { typed: 5 }), typedNumber: strings("\u05d0 123", { typed: 4 }),
+			back: M.textLayout({ type: "text", text: he, size: 20, typed: 1 }, measure).back,
+			boxes: words.map(function (u) { return [u.box.x, u.box.w]; }),
+			cut: words.map(function (u) { return M.textStrings(M.textLayout(Object.assign({ cut: [u.from, u.to] }, moving), measure).lines[0])[0].x; }),
+			cutBack: M.textLayout(Object.assign({ cut: [words[1].from, words[1].to] }, moving), measure).back.x,
+			marks: M.marksRects(marked, [{ from: 1, to: 4, kind: "underline" }]).map(function (m) { return [m.x, m.w]; }),
+			latin: strings("abcd", { typed: 2 })
+		}));');
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_true(!isset($result['error']), 'the letters run: ' . (isset($result['error']) ? $result['error'] : ''));
+	pg_assert_same(array(60, 40, 20, 0), $result['spaced'], 'the first Hebrew letter of a spaced line stands at its right');
+	pg_assert_same(array(0, 20, 40, 120, 100, 80, 60), $result['mixed'], 'Latin letters before it stay where they were');
+	pg_assert_same(array(100, 80, 40, 60, 20, 0), $result['number'], 'a number between two Hebrew letters reads from its left');
+	pg_assert_same(array('628 200d 200f', '200d 643 200d 200f', '200d 627'), $result['joined'], 'Arabic letters drawn one by one keep their joined shapes');
+	pg_assert_same(array('633 200d 200f', '200d 644 627', '645'), $result['ligature'], 'a lam and its alef are one sign that joins nothing after it');
+	pg_assert_same(array(array("\u{2067}(\u{2069}", 40), array("\u{2067})\u{2069}", 0)), $result['bracket'], 'a bracket between Hebrew letters faces the other way');
+	pg_assert_true(($result['curved'][0] > $result['curved'][1]) && ($result['curved'][2] > $result['curved'][3]), 'a curved Hebrew word begins at the curve\'s right');
+	pg_assert_same(array(array('ab ', 0), array('של', 50)), $result['typed'], 'typed Hebrew letters come where the whole line has them');
+	pg_assert_same(array(array('א ', 30), array('12', 0)), $result['typedNumber'], 'a number typed in Hebrew comes from its left');
+	pg_assert_same(array(30, 10), array($result['back']['x'], $result['back']['w']), 'the background covers the letter typed');
+	pg_assert_same(array(array(0, 20), array(60, 40), array(30, 20)), $result['boxes'], 'the word written first is the one at the right');
+	pg_assert_same(array(0, 60, 30), $result['cut'], 'each word appears where the whole text has it');
+	pg_assert_same(60, $result['cutBack'], 'with its background');
+	pg_assert_same(array(array(20, 10)), $result['marks'], 'a mark lies under the typed letters alone');
+	pg_assert_same(array(array('ab', 0)), $result['latin'], 'a Latin text types as before');
+}
