@@ -15820,6 +15820,7 @@
     "the 3D Secure verification could not be made": "no se pudo hacer la verificación de 3D Secure",
     "the Claude connection of the workspace was changed": "se ha cambiado la conexión de Claude del espacio de trabajo",
     "the Distance Sales Contract": "el Contrato de venta a distancia",
+    "the GST or HST of each province": "el GST o HST de cada provincia",
     "the GitHub repository {var:1} was linked to the channel #{var:2}": "se ha vinculado el repositorio de GitHub {var:1} al canal #{var:2}",
     "the HTML of {var:1} Page Design Studio pages was rebuilt": "se ha reconstruido el HTML de {var:1} páginas del Estudio de diseño de páginas",
     "the Hostname fails the licence check": "el nombre de host no supera la comprobación de la licencia",
