@@ -76,10 +76,10 @@ function pg_user_left_behind_queries($user_id, $workspace)
         'waiting' => array('ws_scheduled_actions', 'flow_id', "FROM ws_scheduled_actions WHERE created_by = '" . $id . "' AND status IN ('active', 'paused') AND flow_id = 0"),
         'tasks'   => array('ws_task_assignees', 'user_id', "FROM ws_task_assignees a INNER JOIN ws_tasks t ON t.id = a.task_id
             WHERE a.user_id = '" . $id . "' AND t.status IN ('todo', 'doing', 'waiting')" . ($workspace ? ' AND ' . ws_task_live_sql('t') : '')),
-        'keys'    => array('api_apps', 'owner_user_id', "FROM api_apps WHERE owner_user_id = '" . $id . "' AND status = 'active'"),
-        'notes'   => array('ws_notes', 'owner_channel_id', 'FROM ws_notes WHERE ' . ((($id > 0) && $workspace) ? pg_privacy_own_notes_where(array($id), ws_note_channel_owner_ready()) : '1 = 0')),
         'records' => array('forms', 'form_editor_user_id', "FROM forms INNER JOIN custom_form_pages ON custom_form_pages.page_id = forms.page_id
             WHERE forms.form_editor_user_id = '" . (($id > 0) ? $id : -1) . "'"),
+        'keys'    => array('api_apps', 'owner_user_id', "FROM api_apps WHERE owner_user_id = '" . $id . "' AND status = 'active'"),
+        'notes'   => array('ws_notes', 'owner_channel_id', 'FROM ws_notes WHERE ' . ((($id > 0) && $workspace) ? pg_privacy_own_notes_where(array($id), ws_note_channel_owner_ready()) : '1 = 0')),
         'tables'  => array('ws_wtables', 'channel_id', "FROM ws_wtables WHERE " . ($workspace ? ws_wtable_own_sql($id) : "user_id = '" . $id . "' AND channel_id = 0") . ' AND deleted_at = 0'),
     );
 }
