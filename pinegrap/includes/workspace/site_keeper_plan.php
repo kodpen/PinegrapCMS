@@ -813,10 +813,12 @@ function ws_keeper_duty_check($entry, $text, $lists, $ready = '')
 
     // It weighs as much as what cannot be undone, so the site's own switch
     // for that holds it too.
-    if ($puts['after_web'] && (empty($lists['tier3_site']) || empty($lists['after_web']))) {
+    $apart = !empty($lists['after_web']) && call_user_func($lists['after_web'], array('ready' => (string) $ready));
+
+    if ($puts['after_web'] && (empty($lists['tier3_site']) || !$apart)) {
         $puts['after_web'] = false;
         unset($because['after_web']);
-        $note(empty($lists['after_web']) ? 'later' : 'site', 'after_web');
+        $note($apart ? 'site' : 'later', 'after_web');
     }
 
     if (!empty($entry['outside_texts'])) {

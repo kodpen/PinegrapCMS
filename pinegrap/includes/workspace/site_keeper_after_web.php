@@ -6,8 +6,9 @@
  * run that read the web puts one new article or page on the site by itself,
  * with its pictures and its languages, in the collection or folder the
  * permission names, and does nothing else that visitors meet. It holds only
- * where the web was read at the addresses the permission lists; words from
- * elsewhere (a comment, an order, a search) leave every change to a person.
+ * where the sources the permission lists were read by a call without tools;
+ * words from elsewhere (a comment, an order, a search) leave every change to a
+ * person.
  *
  * What is published is what the same run made, or a page's draft that an
  * earlier run of the duty left untouched. The draft is written first, then
@@ -27,12 +28,26 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
- * Whether the right can be given and used at all: not before a listed source
- * is read by a call without tools, so that the run sees facts with their
- * quotes and never the source's own words.
+ * Does this duty read its listed sources by the call without tools, so that
+ * its run sees facts with their quotes and never a source's own words? Only
+ * then can the right be given and used; without that reader's file on the
+ * site no duty does.
+ *
+ * @param array|null $duty ready
+ * @return bool
  */
-if (!defined('WS_KEEPER_AFTER_WEB_OPEN')) {
-    define('WS_KEEPER_AFTER_WEB_OPEN', false);
+function ws_keeper_after_web_apart($duty)
+{
+    $file = PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_news_read.php';
+    $asks = 'ws_keeper_duty_reads_apart';
+
+    if (!is_array($duty) || !is_file($file)) {
+        return false;
+    }
+
+    require_once($file);
+
+    return function_exists($asks) && $asks($duty);
 }
 
 /**
@@ -70,41 +85,50 @@ function ws_keeper_after_web_areas($duty)
 }
 
 /**
- * Did the job read nothing from outside but the addresses its duty lists?
+ * Did the job read nothing from outside but sources of its duty, each by the
+ * call without tools? Pure.
  *
  * @param array $config the job's config as it is kept now
  * @return bool
  */
 function ws_keeper_after_web_listed($config)
 {
-    return empty($config['web_search']) && (empty($config['outside_words']) || empty($config['outside_else']));
+    return empty($config['web_search']) && empty($config['read_whole']) && empty($config['outside_else']) && (empty($config['outside_words']) || !empty($config['read_apart']));
 }
 
 /**
- * Does a call read a listed address and nothing else from outside? Pure.
+ * Does a call read a listed source by the call without tools, and nothing
+ * else from outside?
  *
+ * @param array  $job
  * @param string $name
  * @param array  $args
  * @return bool
  */
-function ws_keeper_after_web_reads($name, $args)
+function ws_keeper_after_web_reads($job, $name, $args)
 {
-    return ((string) $name === 'read_outside_source') && (($args['source'] ?? '') === 'web');
+    if (((string) $name !== 'read_outside_source') || (($args['source'] ?? '') !== 'web') || !pg_user_id_is_keeper($job['actor_id'] ?? 0)) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
+
+    return ws_keeper_after_web_apart(ws_keeper_job_duty($job));
 }
 
 /**
- * Do the links of a text lead to the site or to an address the duty lists?
+ * Do the links of a text lead to the site or to an address the run read?
  * One that writes a mail or calls a number does not. Pure but for the site's
  * own address.
  *
  * @param string   $text
- * @param string[] $web
+ * @param string[] $read
  * @return bool
  */
-function ws_keeper_after_web_links($text, $web)
+function ws_keeper_after_web_links($text, $read)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_proof.php');
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_outside.php');
+    $read = array_map('ws_keeper_link_key', array_filter((array) $read, 'is_string'));
     $site = pg_link_resolve_env();
     $site['host'] = defined('HOSTNAME_SETTING') ? (string) HOSTNAME_SETTING : $site['host'];
 
@@ -115,7 +139,7 @@ function ws_keeper_after_web_links($text, $web)
             continue;
         }
 
-        if (ws_assist_outside_address_match((strpos($link, '//') === 0) ? 'https:' . $link : $link, $web) === '') {
+        if (!in_array(ws_keeper_link_key($link), $read, true)) {
             return false;
         }
     }
@@ -267,7 +291,7 @@ function ws_keeper_after_web_own($duty, $job, $tag, $id, $but = 0)
  */
 function ws_keeper_after_web_publishes($duty, $job, $type, $action, $id, $fields)
 {
-    if (!WS_KEEPER_AFTER_WEB_OPEN || empty($duty['after_web']) || ((string) $action !== 'update')) {
+    if (empty($duty['after_web']) || !ws_keeper_after_web_apart($duty) || ((string) $action !== 'update')) {
         return false;
     }
 
@@ -295,7 +319,7 @@ function ws_keeper_after_web_holds($duty, $job, $change)
 {
     $fields = json_decode((string) ($change['fields'] ?? ''), true);
 
-    if (!WS_KEEPER_AFTER_WEB_OPEN || empty($duty['after_web']) || !is_array($fields) || !$fields) {
+    if (empty($duty['after_web']) || !ws_keeper_after_web_apart($duty) || !is_array($fields) || !$fields) {
         return false;
     }
 
@@ -314,7 +338,7 @@ function ws_keeper_after_web_holds($duty, $job, $change)
         $text .= is_string($value) ? $value . "\n" : '';
     });
 
-    if ((count($to) !== count($fields)) || !ws_keeper_after_web_links($text, $duty['web']) || !ws_keeper_after_web_files(array_merge((array) ($to['files'] ?? array()), (array) ($to['share_image'] ?? array()), (array) ($to['pictures'] ?? array())))) {
+    if ((count($to) !== count($fields)) || !ws_keeper_after_web_links($text, $config['read_addresses'] ?? array()) || !ws_keeper_after_web_files(array_merge((array) ($to['files'] ?? array()), (array) ($to['share_image'] ?? array()), (array) ($to['pictures'] ?? array())))) {
         return false;
     }
 

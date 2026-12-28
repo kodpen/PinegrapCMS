@@ -113,7 +113,8 @@ function ws_keeper_lists($viewer, $assistant, $model)
             return isset($areas[$row['area']]);
         }),
         'tier3_site' => !empty($site['tier3']),
-        'after_web'  => WS_KEEPER_AFTER_WEB_OPEN,
+        // Which duty can be given it (site_keeper_after_web.php).
+        'after_web'  => 'ws_keeper_after_web_apart',
         'alone'      => array_filter(ws_keeper_alone_names($types), function ($row) use ($areas) {
             return ($areas[$row['area']] ?? '') === 'apply';
         }),

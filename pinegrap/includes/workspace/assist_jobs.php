@@ -2178,7 +2178,7 @@ function ws_assist_tool_run($row, &$state, $name, $args)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
 
     if (ws_outside_words_tool($name, (array) $args)) {
-        ws_outside_words_mark($job, !ws_keeper_after_web_reads($name, (array) $args));
+        ws_outside_words_mark($job, !ws_keeper_after_web_reads($job, $name, (array) $args));
     }
 
     // A turn of a list works on its record in hand; another is only read.
