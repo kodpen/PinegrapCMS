@@ -29,7 +29,9 @@ define('PG_FUNCTIONS_DIR', dirname(dirname(__DIR__)) . '/pinegrap');
 define('PG_INIT_LOADED', true);
 require_once(__DIR__ . '/function_text.php');
 
+date_default_timezone_set('Europe/Istanbul');
 $world = array(
+	'zone'    => 'America/New_York',
 	'write'   => true,       // whether the person may change the table
 	'columns' => array(
 		'11' => array('name' => 'Customer', 'type' => 'text', 'options' => array()),
@@ -58,7 +60,7 @@ function lang($text)
 	return $text;
 }
 
-function db_value($sql) { return (strpos($sql, 'SELECT table_id FROM ws_wtable_rows') === 0) ? 4 : null; }
+function db_value($sql) { return (strpos($sql, 'SELECT timezone FROM user') === 0) ? $GLOBALS['world']['zone'] : ((strpos($sql, 'SELECT table_id FROM ws_wtable_rows') === 0) ? 4 : null); }
 function db_item($sql) { return null; }
 function db_items($sql) { return array(); }
 function ws_changes_ready() { return true; }
@@ -93,13 +95,18 @@ function pg_schema_has($table, $column = '') { return true; }
 function ws_change_types()
 {
 	return array('table_row' => array('label' => 'Table row', 'right' => '', 'tag' => '', 'actions' => array('create', 'update'), 'required' => array('table_id'), 'names' => array('__label'), 'create_reversible' => true,
-		'fields' => array('cells' => array('answers', array(50, 4000), 'Cells', '__cells')), 'create' => array('table_id' => array('int', array(1, 2147483647), 'Table', ''))));
+		'fields' => array('cells' => array('answers', array(50, 4000), 'Cells', '__cells')), 'create' => array('table_id' => array('int', array(1, 2147483647), 'Table', ''))),
+		'own_status' => array('label' => 'Your status', 'right' => '', 'tag' => '', 'actions' => array('create'), 'required' => array('kind'), 'names' => array(),
+			'fields' => array('kind' => array('enum', array('busy', 'out', 'clear'), 'Status', ''), 'note' => array('text', 80, 'Note', ''), 'end' => array('enum', array('1h', '4h'), 'Clear after', ''), 'until' => array('datetime', 0, 'Until', ''))),
+		'plan_item' => array('label' => 'Plan item', 'right' => '', 'tag' => '', 'actions' => array('create'), 'required' => array('start_date'), 'names' => array('title'),
+			'fields' => array('kind' => array('enum', array('meeting', 'leave', 'holiday'), 'Kind', 'kind'), 'title' => array('text', 255, 'Title', 'title'), 'start_date' => array('date', 0, 'Start date', ''), 'all_day' => array('bool', 0, 'All day', ''),
+				'start_time' => array('text', 5, 'Start time', ''), 'end_time' => array('text', 5, 'End time', ''))));
 }
 
 function ws_change_viewer_for_id($id) { return array('id' => (int) $id, 'role' => 3, 'member' => true); }
 function ws_change_record($type, $id) { return ((int) $id === 7) ? ws_ai_wk_record_of($type, array('id' => 7, 'table_id' => 4, 'revision' => 1, 'cells' => json_encode($GLOBALS['world']['cells']))) : null; }
 function ws_change_allowed($viewer, $type, $id = 0) { return true; }
-function ws_change_check($viewer, $type, $action, $record, $values) { return ws_ai_wk_check($viewer, $type, $action, $record, $values); }
+function ws_change_check($viewer, $type, $action, $record, $values) { return ($type !== 'table_row') ? '' : ws_ai_wk_check($viewer, $type, $action, $record, $values); }
 function ws_change_create_check($type, $list) { return ''; }
 function ws_change_item_moved($type, $item, $record) { return false; }
 function ws_change_job_pictures($change) { return false; }
@@ -119,10 +126,11 @@ define('WS_CHANGES_PER_ANSWER', 10);
 $there = array('changes' => array('ws_changes_input', 'ws_change_apply_record_check', 'ws_change_decision_text'), 'product_reach_fields' => array('ws_pf_pair', 'ws_pf_now'),
 	'ai_ws_kinds' => array('ws_ai_wk_check', 'ws_ai_wk_record_of', 'ws_change_write_table_row'), 'wtables' => array('ws_wtable_row_cells_check', 'ws_wtable_cells_merge'),
 	'wtable_screen' => array('ws_wtable_screen_refusal_text', 'ws_wtable_screen_cell_text'), 'wtable_rows' => array('ws_wtable_cells_refusal'), 'wtable_links' => array(), 'wtable_import' => array('ws_wtable_import_number'),
-	'change_difference' => array(), 'change_names' => array(), 'change_fields' => array(), 'change_moves' => array(), 'record_ai' => array('ws_record_ai_cells'));
+	'change_difference' => array(), 'change_names' => array(), 'change_fields' => array(), 'change_moves' => array(), 'record_ai' => array('ws_record_ai_cells'),
+	'ai_plan_kinds' => array('ws_ai_pk_plan_sent'), 'change_booking_move' => array('ws_change_local_moment'), 'frame' => array('ws_person_status_zone_name'));
 // What those call in other files.
 $named = array(
-	'includes/fn/core.php' => array('pg_is_whole_number'),
+	'includes/fn/core.php' => array('pg_is_whole_number', 'pg_timezone_person'),
 	'includes/workspace/change_order_documents.php' => array('ws_order_money_actions'),
 	'includes/workspace/change_new.php' => array('ws_change_new_name'),
 	'includes/fn/import_cell.php' => array('pg_import_cell_number'),
@@ -156,6 +164,15 @@ function propose($cells, $create = false)
 		: array('action' => 'update', 'id' => 7, 'fields' => array('cells' => $cells)))), 1, 3);
 
 	return $checked['ok'] ? json_decode(is_array($checked['rows'][0]['fields']) ? json_encode($checked['rows'][0]['fields']) : $checked['rows'][0]['fields'], true) : $checked['error'];
+}
+
+// What is kept of a new record of another kind, field => value, or the refusal.
+function propose_new($type, $fields)
+{
+	$checked = ws_changes_input(array(array('type' => $type, 'action' => 'create', 'reason' => 'x', 'fields' => $fields)), 1, 3);
+	$kept = $checked['ok'] ? $checked['rows'][0]['fields'] : $checked['error'];
+
+	return $checked['ok'] ? array_column(is_array($kept) ? $kept : json_decode($kept, true), 'to', 'name') : $kept;
 }
 
 // The press on what propose() gave: ok or the refusal.

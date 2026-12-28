@@ -4544,6 +4544,17 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
             $fields = $sent['fields'];
         }
 
+        // A new plan item, as it will be written (ai_plan_kinds.php).
+        if (($type === 'plan_item') && ($action === 'create')) {
+            $sent = ws_ai_pk_plan_sent($fields);
+
+            if ($sent['error'] !== '') {
+                return $refuse($sent['error']);
+            }
+
+            $fields = $sent['fields'];
+        }
+
         // Reference tags an assistant wrote where a field holds plain words.
         if (!$typed && ($action !== 'delete')) {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_plain_fields.php');

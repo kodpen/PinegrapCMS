@@ -711,6 +711,33 @@ function ws_ai_pk_own_plan_now($viewer, $record, $values)
 }
 
 /**
+ * A new plan item's fields: a time on a whole-day item, which the save would
+ * drop, is refused as on a change of one; an item with no start time shows
+ * the hour ws_event_save_check() gives it. Pure.
+ *
+ * @param array $fields
+ * @return array error, fields
+ */
+function ws_ai_pk_plan_sent($fields)
+{
+    $named = function ($field) use ($fields) {
+        return is_scalar($fields[$field] ?? null) && (trim((string) $fields[$field]) !== '');
+    };
+    $all_day = filter_var($fields['all_day'] ?? false, FILTER_VALIDATE_BOOLEAN) || in_array($fields['kind'] ?? '', array('leave', 'holiday'), true);
+
+    if ($all_day) {
+        return array('error' => ($named('start_time') || $named('end_time')) ? ws_ai_pk_plan_refusal('whole_day') : '', 'fields' => $fields);
+    }
+
+    // The empty item keeps its own refusal.
+    if (!empty($fields) && !$named('start_time')) {
+        $fields['start_time'] = '09:00';
+    }
+
+    return array('error' => '', 'fields' => $fields);
+}
+
+/**
  * Why ws_ai_pk_plan_data() made no data, in the person's words.
  *
  * @param string $error a field, or whole_day
