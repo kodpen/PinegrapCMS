@@ -1064,6 +1064,7 @@
 - product-bundles.md: Product bundles (includes/fn/bundles.php): schema 11.0.54, contents, the cached stock and price and what refreshes them, the product screen card, the delete refusal
 - product-code-unique.md: Product screen and Catalog Manager rename refuse a product code (products.name) another product holds, with a live field check; variant sets, Recycle Bin, what still renames; typed barcodes
 - product-compare-at-price.md: products.compare_at_price (2026.11.0, 11.0.2, PR #658), the merchant's "was" price: NULL/0 rules, product screen switch, list column, import/export, API field, copy paths, what does not read it yet
+- product-content-unit-price.md: A product's content (content_amount, content_unit) and the price per kilo, litre, metre or piece worked out from it: the module, when there is none, the rounding, what copies the content
 - product-created-panel.md: Which panel screens announce product.created (Create Product, Duplicate, Duplicate Products) through pg_product_announce_created(), and why
 - product-customs-fields.md: products.hs_code and origin_country (2026.11.0, 11.0.130, #3408): customs data per product, empty is the shop default; product screen, copy, import/export, products API [decision: decisions-made-product-7.md]
 - product-customs-hunt.md: Bug hunt of a product's customs data (products.hs_code, origin_country, 2026-12-18): Modify Selected, copies, import/export, Site API, label customs lines; what was fixed, read clean, left

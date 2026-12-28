@@ -6,6 +6,7 @@
 - accounting-sync-exchange.md: What a return paid of an exchange order in Xero and QuickBooks with the ERP off: one refund from the exchange order's row, its tax, the clearing account, a cancelled exchange, a retry [decision: here]
 - accounting-sync-gift-cards.md: Accounting sync, ERP off: the Gift cards account (fourth role), a gift card product's line, Xero's two payments, QuickBooks' negative line, what waits, what was not tried live (#16200) [decision: decisions-made-product-418.md]
 - accounting-sync-log.md: A failed accounting sync send (AS5): Events card with Try again on Xero's Connections page, the line on View Order and the ERP invoice, the daily alert, the reauth hold
+- accounting-sync-on-behalf.md: Accounting sync: the account for lines marked "Paid on the customer's behalf" (fifth role, on_behalf), which documents wait for it, returns and refunds, Xero and QuickBooks (#22491) [decision: decisions-made-product-418.md]
 - accounting-sync-queue.md: Accounting sync queue and pairing (table accounting_sync, 11.0.284): what writes a row, the general job's pass, the driver's answer, retries, the key against a second sale, what is not sent
 - accounting-sync-rules.md: Accounting sync rules: out only, the site's own app, one service at a time, the source record, one record per order, customers, items, currency, tax, refunds, only the job sends [decision: decisions-made-product-250.md, decisions-made-schema-54.md]
 - ad-conversions-click-ids.md: Ad click ids of the landing address (fbclid, gclid, ttclid, #10781): read list, value bound, held in the session only, into a purchase row's ids with consent, cleared on refusal, page cache [decision: here]
@@ -230,6 +231,7 @@
 - api-store-markets.md: GET /store/markets names the ids the product field market_prices is keyed by: each market's name, currency, rounding, status and countries; why Markets has no write route [decision: here]
 - api-store-shipping-method-writes.md: Shipping method writes (store:write): write path shared with the screens, typed fields to columns, base rate tiers, days and times, zones, excluded dates, events
 - api-store-zone-writes.md: Shipping zone and tax zone writes (store:write): shared write functions the zone screens call too, partial updates, country and state input, zone.* and tax_zone.* events
+- api-storefront-cart-account-hunt.md: Bug hunt of the storefront API's cart (token, lines, codes, shipping choice) and customer side (sign-in, profile, addresses, orders, returns): what was looked at, fixed and left
 - api-storefront-cart-shipping.md: Shipping a cart over the storefront API: the methods for an address (GET /storefront/cart/shipping-methods), the choice (POST /storefront/cart/shipping), the requested arrival date, several recipients
 - api-storefront-cart.md: The cart over the storefront API (/storefront/cart, lines, coupon): the guest's cart token, whose cart a call opens, a guest's cart joined to a customer, refusals, totals
 - api-storefront-checkout-hunt.md: Bug hunt of a checkout over the storefront API (2026-12-28), from the first line to the placed order: what was fixed, what read clean, what was left
@@ -415,7 +417,7 @@
 - workspace-task-note-connection.md: A task note keeps the OAuth connection it was written through (ws_task_notes.via_client_id, 11.0.440), so that connection alone changes and deletes it over the API and MCP; older notes stay refused
 - workspace-task-timer-notes-approvals-api.md: GB6 API/MCP: task timer start and stop, a task note changed or deleted (own words), task_id on approvals, waiting_approval on a task, series on the update (ws_recurrence_moved)
 - workspace-thread-approval-api.md: The API routes (#9794) that conclude or rename a discussion and take back or close an approval request: the panel function each runs, the check it shares for the dry run, who may and the refusals
-- xero-connection.md: Xero connected (#12069): the site's own app, provider and purpose, the organisation read from /connections, the four accounts, the sealed service entry, when Xero is called, Disconnect [decision: decisions-made-product-250.md]
+- xero-connection.md: Xero connected (#12069): the site's own app, provider and purpose, the organisation read from /connections, the five accounts, the sealed service entry, when Xero is called, Disconnect [decision: decisions-made-product-250.md]
 - xero-late-retry.md: How the Xero driver finds what an earlier try made before it writes again (Idempotency-Key gone): credit note Reference mark, createdByMyApp, payments read from the document
 - xero-one-piece-item.md: A line Xero is sent as one instead of its quantity goes on a second untracked item of the product, code "<SKU> (pg-<id>-sum)": which lines, its code, its pairing, credit notes
 - xero-page-hunt.md: Bug hunt of Xero's Connections page (2026-12-06): the Status organisation line, Connection details and its three forms; the three faults fixed, what read clean
