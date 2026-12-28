@@ -113,3 +113,15 @@ function test_password_reset_link_opens_the_page_in_the_language_of_the_mail()
 	pg_assert_contains("pg_tr_redirect_script_url(\$reset_link, pg_tr_active() ? pg_tr_language() : '')", $built, 'the built-in screen with pg_lang');
 	pg_assert_true(in_array('set_password.php', pg_tr_visitor_scripts(), true));
 }
+
+// The colon of "Your password must contain at least:" is the screen's own: a
+// pack that writes one too shows two.
+function test_password_rules_line_has_one_colon_in_every_language()
+{
+	pg_assert_contains("lang('Your password must contain at least') . ':", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/auth.php'));
+
+	foreach (glob(PG_FUNCTIONS_DIR . '/includes/local/*/y.json') as $file) {
+		$text = json_decode((string) file_get_contents($file), true)['Your password must contain at least'] ?? '';
+		pg_assert_same(0, preg_match('/[:：]\s*$/u', $text), basename(dirname($file)) . ': ' . $text);
+	}
+}
