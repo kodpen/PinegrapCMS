@@ -12,6 +12,7 @@
     "0 starts it at once.": "0 hemen başlatır.",
     "0 starts it at once; at most a week (10,080 minutes).": "0 hemen başlatır; en fazla bir hafta (10.080 dakika).",
     "0 to start immediately": "hemen başlaması için 0 yazınız",
+    "0 tokens a day when it finds nothing, up to {var:1} when it does; at most about {var:2} a month": "Bir şey bulamazsa günde 0 token, bulursa en çok {var:1}; ayda en çok yaklaşık {var:2}",
     "0 — This page only": "0 — Yalnızca bu sayfa",
     "0.9 s": "0,9 sn",
     "06:00–00:00": "06:00–00:00",

@@ -891,6 +891,11 @@ function ws_content_rules_stamp($request, $row)
         return $snapshot;
     }
 
+    // Its card says so; a person's press is asked every time as it is.
+    if ((string) $row['type'] === 'keeper_rhythm') {
+        return ws_keeper_rhythm_stamped($snapshot, $job);
+    }
+
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_texts.php');
 
     $agent = (string) ($request['agent'] ?? ($job['assistant'] ?? ''));

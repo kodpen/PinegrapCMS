@@ -912,8 +912,9 @@ function ws_keeper_unread_refused($job, $state, $name, $args)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_chain.php');
     $changes = $design ? array($design) : (!empty($args['chain']) ? ws_ai_chain_steps($args['chain'])
         : array(array('type' => strtolower(trim((string) ($args['type'] ?? ''))), 'action' => strtolower(trim((string) ($args['action'] ?? 'update'))), 'id' => $args['id'] ?? 0, 'fields' => (array) ws_ai_fields_sent($args))));
+    // The run is told its duty; another rhythm for it holds no word a run reads.
     $changes = array_filter($changes, function ($change) {
-        return $change['type'] !== '';
+        return !in_array($change['type'], array('', 'keeper_rhythm'), true);
     });
 
     if (!$changes) {

@@ -4477,6 +4477,11 @@ function ws_ai_propose_change($row, &$state, $args)
         return array('error' => $refused);
     }
 
+    // Its duties are in no list another tool reads.
+    if (($type === 'keeper_rhythm') && ($id <= 0)) {
+        return ws_keeper_rhythm_allowed(ws_ai_viewer((int) $row['requested_by'])) ? ws_keeper_rhythm_listed($state) : array('error' => 'Only an administrator changes the Site keeper, where it runs. Propose nothing of this kind.');
+    }
+
     $values = array();
     $sent = count($given) + count($errors);
 
@@ -5601,6 +5606,8 @@ function ws_ai_changes_guide($asker, $channel_id, $told = null, $alone = false, 
                 return ' (a JSON object of stock location id => shelf address, or one address for the default location; "" takes it off)';
             case 'bundle_items':
                 return ' (a JSON list of {product_id, quantity}: the whole list, at most ' . (int) $field[1] . ')';
+            case 'keeper_rhythm':
+                return ' (an object: repeat minutes|hourly|daily|workdays|weekly|monthly, every, time HH:MM, days for weekly (1 Monday to 7), day for monthly)';
             case 'email':
                 return ' (an e-mail address, or "" for none)';
             case 'sale_values':
