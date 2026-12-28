@@ -419,3 +419,21 @@ return array(steps()[1], $before, $card());');
 		pg_assert_same(array('stale', array('tell', 'sure'), array('tell', 'sure')), $ran['out']);
 	}
 }
+
+// A reply is not sent once somebody else answered: the card keeps that
+// reason, as there is no new value to look at.
+function test_workspace_change_chain_apply_a_moved_reply_keeps_its_reason()
+{
+	$ran = workspace_change_chain_apply_test_run('
+$GLOBALS["kinds"]["form"] = array("label" => "Form", "tag" => "form", "actions" => array("reply"), "names" => array("title"), "fields" => array("message" => array("text", 500, "Message", "")));
+db("INSERT INTO records (id, kind, title) VALUES (20, \'form\', \'Ann\')");
+function ws_change_form_reply_moved($viewer, $record, $fields) { return "Bo answered this submission after the reply was proposed, so it was not sent."; }
+db_q("INSERT INTO ws_ai_changes (record_type, action, record_id, fields, status) VALUES (\'form\', \'reply\', 20, ?, \'stale\')", array(json_encode(array(array("name" => "message", "from" => "", "to" => "Hello")))));
+$row = db_item("SELECT * FROM ws_ai_changes");
+$why = ws_change_form_reply_moved(array(), array(), array());
+return array($why, ws_change_chain_relay($row, $why));');
+
+	if ($ran !== null) {
+		pg_assert_same($ran['out'][0], $ran['out'][1]);
+	}
+}

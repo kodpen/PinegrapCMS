@@ -221,6 +221,10 @@ function ws_change_chain_relay($row, $why = '')
         $laid = ws_erp_invoice_relaid((string) $row['action'], $record, $fields);
         $fields = $laid['fields'];
         $says = ($laid['error'] !== '') ? $laid['error'] : $why;
+    } elseif (((string) $row['record_type'] === 'form') && ((string) $row['action'] === 'reply') && ($why !== '')) {
+        // Nothing on its card can be read again: somebody else answered, or
+        // the address is another one, and only the refusal says which.
+        return $why;
     } elseif (!is_array($record) || !is_array($fields) || ((string) $row['action'] !== 'update')) {
         return $says;
     }
