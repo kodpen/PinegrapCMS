@@ -171,7 +171,7 @@ function ws_talk_work_append($lines, $line)
  * @param array  $args   what it was called with
  * @param mixed  $result what the model was told
  * @param int    $now
- * @return array|null tool, ok, report, at; page, from, to for the page report; of for a page read as a visitor
+ * @return array|null tool, ok, report, at; from, to for a report of days; page for the page report; side for the aging of purchases; of for a page read as a visitor
  */
 function ws_talk_work_line($name, $args, $result, $now)
 {
@@ -207,14 +207,30 @@ function ws_talk_work_line($name, $args, $result, $now)
     $report = (($name === 'read_report') && $ok && is_scalar($args['report'] ?? null)) ? (string) $args['report'] : '';
     $line = array('tool' => $name, 'ok' => $ok, 'report' => $report, 'at' => (int) $now);
 
-    // The page report keeps the page and the days its route read, for the
-    // link button that opens them (ws_talk_report_link()).
-    if ($report === 'page') {
+    // A report keeps the days its route read, the page report its page and
+    // aging whose invoices, for the link button that opens them
+    // (ws_talk_report_link()).
+    if ($report !== '') {
         $figures = (array) ($result['figures'] ?? array());
-        $day = '/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/';
-        $line['page'] = (int) ($figures['page_id'] ?? 0);
-        $line['from'] = preg_match($day, (string) ($figures['from'] ?? '')) ? (string) $figures['from'] : '';
-        $line['to'] = preg_match($day, (string) ($figures['to'] ?? '')) ? (string) $figures['to'] : '';
+        $day = function ($value) {
+            return (is_string($value) && preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}(?=T|\z)/', $value, $match)) ? $match[0] : '';
+        };
+        $told = explode(' to ', is_string($result['period'] ?? null) ? $result['period'] : '');
+        $days = array(
+            'from' => $day($figures['from'] ?? '') ?: ((count($told) === 2) ? $day($told[0]) : ''),
+            'to'   => $day($figures['to'] ?? ($figures['as_of'] ?? '')) ?: ((count($told) === 2) ? $day($told[1]) : ''),
+        );
+
+        if ($report === 'page') {
+            $line['page'] = (int) ($figures['page_id'] ?? 0);
+            $line += $days;
+        } else {
+            $line += array_filter($days, 'strlen');
+        }
+
+        if (($report === 'aging') && (($figures['direction'] ?? '') === 'purchase')) {
+            $line['side'] = 'purchase';
+        }
     }
 
     // The page read as a visitor is named in its row.
@@ -495,26 +511,43 @@ function ws_talk_report_screens()
 }
 
 /**
- * Where a report's link button opens: its screen, and for the page report
- * the Visitors overview on the days read with that page's clicks and
- * scrolling chosen (includes/visitors/clicks.php). Pure.
+ * Where a report's link button opens: its screen on the days that were read,
+ * in the words of that screen's address, so that it shows the answer's
+ * figures; for the page report with that page's clicks and scrolling chosen
+ * (includes/visitors/clicks.php). A screen whose address takes no days
+ * (Search Console, the not found log) opens as it is. Pure.
  *
  * @param array        $screen ws_talk_report_screens() entry
- * @param string|array $read   a report key, or its work row (report, page, from, to)
+ * @param string|array $read   a report key, or its work row (report, page, from, to, side)
  * @return string the file and its query
  */
 function ws_talk_report_link($screen, $read)
 {
     $file = (string) $screen['file'];
 
-    if (!is_array($read) || ((string) ($read['report'] ?? '') !== 'page') || ((int) ($read['page'] ?? 0) <= 0)) {
+    if (!is_array($read)) {
         return $file;
     }
 
+    $from = (string) ($read['from'] ?? '');
+    $to = (string) ($read['to'] ?? '');
     $query = array();
 
-    if (((string) ($read['from'] ?? '') !== '') && ((string) ($read['to'] ?? '') !== '')) {
-        $query = array('p' => 'custom', 'from' => (string) $read['from'], 'to' => (string) $read['to']);
+    if (($file === 'erp_aging.php') && ($to !== '')) {
+        $query = array('direction' => (($read['side'] ?? '') === 'purchase') ? 'purchase' : 'sales', 'as_of' => $to);
+    } elseif (($from !== '') && ($to !== '')) {
+        if ($file === 'visitors.php') {
+            $query = array('p' => 'custom', 'from' => $from, 'to' => $to);
+        } elseif (in_array($file, array('erp_vat_report.php', 'erp_profit.php'), true)) {
+            $query = array('range' => 'dates', 'from' => $from, 'to' => $to);
+        } elseif ($file === 'view_order_report.php') {
+            list($query['start_year'], $query['start_month'], $query['start_day']) = explode('-', $from);
+            list($query['stop_year'], $query['stop_month'], $query['stop_day']) = explode('-', $to);
+        }
+    }
+
+    if (((string) ($read['report'] ?? '') !== 'page') || ((int) ($read['page'] ?? 0) <= 0)) {
+        return $file . ($query ? '?' . http_build_query($query, '', '&') : '');
     }
 
     $query['clicks_page'] = (string) (int) $read['page'];
