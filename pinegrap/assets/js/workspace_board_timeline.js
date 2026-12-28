@@ -404,9 +404,27 @@
 
     // What stays across redraws of one board: folded groups, "No date"
     // open (null until its fold is used) and how many of its rows show, the
-    // day at the grid's left edge.
+    // day at the grid's left edge, the moves being saved (task id: its new
+    // days, done once the server has them).
     function freshState() {
-        return { folded: {}, noDateOpen: null, noDateShown: NO_DATE_PAGE, leftDay: null, leftScale: '', focusId: 0 };
+        return { folded: {}, noDateOpen: null, noDateShown: NO_DATE_PAGE, leftDay: null, leftScale: '', focusId: 0, saving: {} };
+    }
+
+    // A row on the days being saved for it: the cards still carry the old
+    // ones until the board is read again.
+    function savingRow(state, row) {
+        var move = state.saving[row.item.id];
+
+        return move ? { item: row.item, span: move.days, column: row.column } : row;
+    }
+
+    // The board was read again: the cards carry the days saved by then.
+    function settle(state) {
+        Object.keys(state.saving).forEach(function (id) {
+            if (state.saving[id].done) {
+                delete state.saving[id];
+            }
+        });
     }
 
     function locale() {
@@ -456,7 +474,8 @@
     }
 
     // The whole view into host. ctx: k, t, data (ws_channel_board by
-    // status), scale, open(item), state (freshState()).
+    // status), scale, open(item), state (freshState()), and what a move asks
+    // of the board: hold(), near(), still(), place(), move(), again().
     function draw(host, ctx) {
         var k = ctx.k;
         var narrow = !!(window.matchMedia && window.matchMedia('(max-width: 767.98px)').matches);
@@ -546,7 +565,8 @@
                 return;
             }
 
-            group.rows.forEach(function (row) {
+            group.rows.forEach(function (read) {
+                var row = savingRow(ctx.state, read);
                 var item = row.item;
                 var paneRow = k.button('ws-btl-row' + ((item.status === 'done') ? ' is-done' : ''));
                 var lane = k.el('div', 'ws-btl-lane');
@@ -895,9 +915,12 @@
         // The row taken up or down, by the pointer or the keys.
         var taken = mayPlace(ctx, item) ? carry(ctx, root, mark) : null;
 
-        // A move is being saved: the dates it was drawn from are old until
-        // the board is read again, so another move waits.
-        var busy = false;
+        // A move is being saved: the dates of the card are old until the
+        // board is read again, so another move waits, also on the bar a new
+        // drawing puts here meanwhile.
+        function busy() {
+            return !!ctx.state.saving[item.id];
+        }
 
         if (!mayMove(item)) {
             bar.addEventListener('keydown', function (event) {
@@ -977,12 +1000,21 @@
                 return;
             }
 
-            // Nothing saved (refused, called off, failed): it goes back.
-            busy = true;
+            var move = { days: next, done: false };
+
+            ctx.state.saving[item.id] = move;
             ctx.move(request, function () {
-                busy = false;
+                // Nothing saved (refused, called off, failed): it goes back.
+                delete ctx.state.saving[item.id];
                 ctx.state.focusId = 0;
                 putBack();
+
+                // Another drawing of it stands on the board by now.
+                if (bar.isConnected === false) {
+                    ctx.again();
+                }
+            }, function () {
+                move.done = true;
             });
             ctx.still(null);
         }
@@ -1026,7 +1058,7 @@
         bar.addEventListener('pointerdown', function (event) {
             var grip = event.target.closest('.ws-btl-grip');
 
-            if ((event.button !== 0) || keyed || busy || (taken && taken.held())) {
+            if ((event.button !== 0) || keyed || busy() || (taken && taken.held())) {
                 return;
             }
 
@@ -1067,14 +1099,14 @@
         bar.addEventListener('keydown', function (event) {
             var step = keyMove(event.key, event.shiftKey, event.altKey);
 
-            if (taken && !busy && !drag && taken.key(event, keyed)) {
+            if (taken && !busy() && !drag && taken.key(event, keyed)) {
                 return;
             }
 
             if (step) {
                 event.preventDefault();
 
-                if (busy) {
+                if (busy()) {
                     return;
                 }
 
@@ -1600,6 +1632,8 @@
         barNode: barNode,
         daysText: daysText,
         freshState: freshState,
+        savingRow: savingRow,
+        settle: settle,
         noDateShown: noDateShown,
         draw: draw
     };

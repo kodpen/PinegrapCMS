@@ -363,6 +363,11 @@
         // The cards as read, for a save that fails (asRead()).
         self.readItems = (data.columns || []).map(function (column) { return column.items.slice(); });
         self.stamp = data.stamp;
+
+        if (self.timeline) {
+            window.PGWsTimeline.settle(self.timeline);
+        }
+
         drawFigures(self, data.figures);
         draw(self);
         partFocus(self, self.body);
@@ -1030,14 +1035,18 @@
                 } : null,
                 // A bar moved: saved as the board's date column saves, the
                 // newest copy of a repeating task asking about the copies
-                // after it; putBack when nothing was saved.
-                move: function (request, putBack) {
+                // after it; putBack when nothing was saved, saved before the
+                // board is read again.
+                move: function (request, putBack, saved) {
                     function go(series) {
                         if (series) {
                             request.data.series = series;
                         }
 
-                        k.moveTask(request.data, false, reload, request.action, null, putBack);
+                        k.moveTask(request.data, false, function () {
+                            saved();
+                            reload();
+                        }, request.action, null, putBack);
                     }
 
                     if (!request.series) {
@@ -1052,7 +1061,8 @@
                             putBack();
                         }
                     });
-                }
+                },
+                again: function () { drawWhenFree(self); }
             });
             return;
         }
@@ -2712,16 +2722,19 @@
 
     // The cards back in the order last read.
     function asRead(self) {
-        var redraw = function () { draw(self); };
-
         self.data.columns.forEach(function (column, index) {
             column.items = ((self.readItems || [])[index] || column.items).slice();
         });
 
+        drawWhenFree(self);
+    }
+
+    // The board drawn again, once nothing is in hand.
+    function drawWhenFree(self) {
         if (self.drag || self.lifted) {
-            self.late = redraw;
+            self.late = self.late || function () { draw(self); };
         } else {
-            redraw();
+            draw(self);
         }
     }
 

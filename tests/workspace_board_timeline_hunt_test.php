@@ -41,3 +41,39 @@ function test_workspace_board_timeline_dates_in_hand_hold_the_board()
 	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_board_channel.js');
 	pg_assert_same(1, preg_match('/still: function \(item\) \{\s*self\.drag = item \? \{ item: item \} : null;\s*if \(!item\) \{\s*released\(self\);/', $js), 'what is read meanwhile waits, as for a card in hand');
 }
+
+function test_workspace_board_timeline_a_save_outlives_a_new_drawing()
+{
+	// The bar is moved a day; while the save is on its way the same task is
+	// drawn again from the dates read before it, and moved once more.
+	$out = workspace_board_timeline_node(workspace_board_timeline_fake_dom() . "
+var sent = [], undo = null, saved = null, drawn = 0;
+ctx.move = function (request, putBack, done) { sent.push(request.data.date); undo = putBack; saved = done; };
+ctx.again = function () { drawn++; };
+function put() {
+	var item = { id: 5, kind: 'task', can_edit: true, start_date: '2026-12-14', due_date: '2026-12-15', title: 'x' };
+	var row = T.savingRow(ctx.state, { item: item, span: T.span(item), column: { title: 'To do' } });
+	var bar = new El('span', 'ws-btl-bar'), lane = new El('div'), root = new El('div');
+	lane.appendChild(bar); bar.isConnected = true;
+	T.steer(ctx, root, lane, { row: row, bar: bar, box: { left: 0, width: 56 } }, row.span.start - 10, 30);
+	return { bar: bar, end: T.dayDate(row.span.end) };
+}
+function press(mark) { mark.bar.fire('keydown', { key: 'ArrowRight' }); mark.bar.fire('blur'); }
+var first = put(); press(first); first.bar.isConnected = false;
+var second = put(); press(second);
+out = { shown: second.end, sent: sent.slice() };
+undo(); out.refused = put().end; out.drawn = drawn;
+var third = put(); press(third); saved(); out.told = put().end; T.settle(ctx.state); out.read = put().end;");
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same('2026-12-16', $out['shown'], 'drawn again while it is saved, the bar stands on its new days');
+	pg_assert_same(array('2026-12-16'), $out['sent'], 'and takes no second move, counted from the old ones');
+	pg_assert_same(array('2026-12-15', 1), array($out['refused'], $out['drawn']), 'refused, the task is drawn on its old days again');
+	pg_assert_same(array('2026-12-16', '2026-12-15'), array($out['told'], $out['read']), 'saved, the new days stand until the board is read again');
+
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_board_channel.js');
+	pg_assert_contains('window.PGWsTimeline.settle(self.timeline);', $js, 'a new reading holds what was saved before it was asked');
+}

@@ -316,7 +316,7 @@ function test_workspace_board_timeline_moving_wired()
 	$kit = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 	$strings = ws_channel_board_js_strings();
 
-	pg_assert_true(strpos($js, 'k.moveTask(request.data, false, reload, request.action, null, putBack);') !== false, 'a moved bar is saved by the board\'s move, with its clash question, and goes back when not saved');
+	pg_assert_true(preg_match('/k\.moveTask\(request\.data, false, function \(\) \{\s*saved\(\);\s*reload\(\);\s*\}, request\.action, null, putBack\);/', $js) === 1, 'a moved bar is saved by the board\'s move, with its clash question, and goes back when not saved');
 	pg_assert_true(strpos($kit, 'function moveTask(move, force, onDone, action, notice, onOff) {') !== false, 'the move tells when nothing was saved');
 
 	foreach (array('cb_tl_start', 'cb_tl_keys', 'cb_tl_keys_one', 'cb_tl_keys_row', 'cb_tl_lifted') as $key) {
