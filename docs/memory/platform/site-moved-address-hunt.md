@@ -13,7 +13,7 @@ module: site_address_move
 ## Which stored addresses are rewritten?
 
 - The bodies of e-mail campaigns not yet `complete` (`pg_address_move_campaigns()`): the software wrote base address, pictures, "view" and unsubscribe links into them when the campaign was made.
-- A completed campaign keeps its body: it is the record of what was mailed.
+- A completed campaign keeps its body, the record of what was mailed.
 - Pictures and files in Workspace notes and their versions (`pg_address_move_notes()`): the software stores their full address. Only a link that names a file of this site; a typed link stays.
 - E-mails and text messages waiting in `mail_outbox` and `sms_outbox` (`pg_address_move_queued()`); after a save, not after a restore.
 - Product feed files: `pg_address_move_feeds_due()` makes the daily job due at once.
@@ -32,7 +32,7 @@ module: site_address_move
 
 ## Why are links typed by people not rewritten?
 
-- An absolute link may be meant: another site, a subdomain, the old address kept on purpose. The screen names and counts them; people change them.
+- An absolute link may be meant: a subdomain, the old address kept on purpose. The screen names and counts them; people change them.
 - Find & Replace changes a design tree's words, not its link addresses, so designs are in the "open each" line.
 
 ## Why does the settings window print each message on its own line?
