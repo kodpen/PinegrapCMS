@@ -52,6 +52,7 @@
 - arrival-date-blank-as-soon-as-possible.md: A blank arrival date (stored 0000-00-00, the starter AT-ONCE row) means deliver as soon as possible; the arrival date screen, the list's quick edit and the API accept and keep it
 - arrival-dates-hunt.md: Bug hunt of the arrival dates (2026-12-06, PR #13926): screens, list, quick edit, the checkout's offer and cut-offs; what was fixed, read clean, left
 - arrived-goods-waiting-orders.md: Goods that come in go to the orders that already wait for them (stock_taken below the quantity), oldest line first; the rest goes on sale and only that is announced [decision: here]
+- assistant-product-cards-hunt.md: Bug hunt (2026-12-28) of products and variant sets an assistant's card makes or changes (single, set, bulk, API): what was looked at, what was fixed, what was left
 - association-dues-hunt.md: Bug hunt along an association's year: dues sold at the counter that reached nobody, the ending e-mail to a disabled account, what read clean, what is left
 - attribute-option-meaning-value.md: Which of Google's gender and age group values an attribute's option is: the column meaning_value, its "Not sent", the label's fallback, the known words, who writes and reads it
 - auction-house-hunt.md: Bug hunt of an auction house (2026-12-25), a catalogue of lots, written bids by form, results typed in, buyer's and seller's papers: what was fixed, what read clean, what was left [decision: decisions-made-product-365.md]
@@ -122,6 +123,7 @@
 - booking-messages-links-hunt.md: The bug hunt of booking messages, meeting links and bookings on the Workspace calendar (2026-12-12): what it fixed, what became an issue, what read clean
 - booking-messages-taken-back.md: A booking's e-mails and texts that still wait when it is cancelled, moved or has begun: which are taken back, which are written again, when a reminder expires
 - booking-messages.md: Booking mails, SMS, .ics and reminders: booking.* events, four campaign profile actions (11.0.161), the .ics attachment, SMS kind booking, reminders by the general job without a column [decision: decisions-made-product-19.md, decisions-made-product-284.md, decisions-made-product-286.md]
+- booking-move-hunt.md: Bug hunt of a booking that staff move or hand to a colleague (2026-12-28), from the panel, the API, MCP and an assistant's card: what it fixed, read clean and left
 - booking-move.md: The shop moves one booking in time or hands it to another staff member on Edit Booking ("Move or hand over"): who may, which times, the one UPDATE under both locks, the customer's mail tick [decision: decisions-made-product-323.md]
 - booking-past-midnight.md: Booking hours past midnight: typed as two ranges, a service may run into the next day, which day a start belongs to; how staff read an end on another day
 - booking-payment-waiting-mark.md: Booking page opened at its plain address with a deposit still unpaid: the browser's mark pg_booking_payment, the waiting request, the line after the hold, Back reading the times again

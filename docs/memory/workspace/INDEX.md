@@ -85,6 +85,7 @@
 - agent-push-door-guide.md: GET /workspace/agent-door, the push door's guide an app agent reads with its own key (knock, receiver, listener, secret, the person's steps); the drawer's "Push door text for the agent" box [decision: here]
 - agent-question-answer-limit.md: An answer to Claude's or Pinegrap AI's own question always wakes it: the answerer's per-person limit (5) is not counted; a wake that still fails writes a system line (#9808)
 - agent-question-stack-cards.md: The stack of open agent questions above the message box (AQS2): who sees it, the layers, the card, the answer and its line, the fold, the height rule, the keyboard, what a look brings [decision: decisions-made-product-390.md]
+- agent-question-stack-hunt.md: Bug hunt of the stack of agent question cards, the answer's line, the channel bar's tabs and chips and the news pill (2026-12-28): what was fixed, read clean and left
 - agent-question-stack-server.md: agent_question_stack.php: the answer's line of an agent question (answer_line, result_message_id) and the open questions waiting for a reader (question_stack): shape, bound, stamp, cost
 - agent-question-stack-sheet.md: The stack of open agent questions on a phone, under 576 px (AQS3): the one line above the message box, the sheet from the bottom, what closes it, the keyboard, turning the phone on its side
 - agent-questions-pages-hunt.md: Bug hunt of agent questions (agent_question.php, the polls route) and agents' live pages (the pages routes) (2026-12-15): what was fixed, read clean and left
@@ -239,6 +240,7 @@
 - assistant-done-claim.md: When Pinegrap AI's answer is refused as a claim of a change it never made (ws_ai_claims_done()): what the request asked for decides; what a refusal tells the model
 - assistant-draft-card-amounts.md: The amounts a drafted flow's card names, each with its currency, its "Converted" row, the note under them, and how the canvas says it after "Open as a flow" (#22401)
 - assistant-draft-currency.md: A sum named in another currency in a flow or scheduled action an assistant drafts: which boxes hold an amount, in which unit, how it is converted and held
+- assistant-draft-start-condition.md: "Tell me of orders over 5.000 TL" asked of Pinegrap AI: a condition on the record that starts a flow is handed from propose_scheduled_action to a ready setup or propose_flow, never left out
 - assistant-everyday-words.md: Which everyday Turkish and English words bring tool groups and the rules of a kind of change to Pinegrap AI's first step, which must not match, and the fields a request starts without
 - assistant-feedback-draft.md: "Feedback to Kodpen": draft_feedback puts an editable Send feedback draft under an answer of a person's talk; only the person's press sends it, through feedback_send
 - assistant-files-cards-hunt.md: Bug hunt of the files an assistant reads and the cards of its talk (ai_files.php, ai_cards.php, api_claude_talk.php, #17686), 2026-12-22: eight faults fixed, what read clean, what was left
@@ -250,6 +252,7 @@
 - assistant-job-leave-kept.md: Where the leave of an assistant's job is kept (the request's work file, its keys), who writes it, how a change applied under it is marked and undone
 - assistant-job-leave.md: A talk's leave for one job: what a job is ("Go on"), the card that asks, each choice, what always asks, where it is kept, applied_by_kind assist with no job [decision: decisions-made-product-390.md]
 - assistant-job-questions.md: An assistant asks its person one to four questions before a job, in a talk: the tool, where a round is kept, the one call that takes all answers and wakes it once, what is refused
+- assistant-line-sent-once.md: A line to an assistant whose reply was lost is asked once (#22577): the column, the dashboard card and the Page Design Studio tab send it under a send_key; which lines are the same
 - assistant-line-while-working-hunt.md: Bug hunt over a line written while an assistant works (talk, Studio, channel, Claude, an application): what was looked at, what was fixed, what was left
 - assistant-looks-after-apply.md: After an assistant's card is applied its kind's check runs on what now stands: "Applied · 2 things to look at", "Fix what is found", a job's two mending rounds
 - assistant-looks-at-canvas.md: After draw_canvas and edit_canvas an assistant gets the picture and a check of the drawing as text, and mends it within two rounds a request; the count's file; the API's warnings
@@ -393,6 +396,7 @@
 - assistant-watch-looks-back-hunt.md: Bug hunt (2026-12-28, #22541) of "Watch my screen", a page read as a visitor and an assistant's look at what it made: mended, read clean, left
 - assistant-whole-task.md: A task whole in one proposal (AA4): checklist, labels, column, due time, estimate, fields, refs, blocked_by of a new task; several items added or ticked in one change; which item a text names; Undo
 - assistant-windows-list.md: The one list of the windows a person asks an assistant in and the tool groups each offers, for Pinegrap AI and for Claude; a missing group is a row with its reason; what the test finds [decision: here]
+- assistant-work-list-true-rows.md: What a proposing call leaves on the work list of an assistant's answer: "Prepared a proposal" only where one was, "Proposal not made" for a refused one, no row for rules (#22588)
 - assistant-writes-at-once.md: Once a person's own plans or memory were opened in a conversation, no assistant writes with no card where others read: which tools ask, which do not and why, the leave of a job, the card's sentence [decision: here]
 - automation-flows-api.md: Automation flows in the external API and MCP with the Workspace off (#9257): the flows module of api_modules(), what it merges, the scopes and their ceiling, how it is tested
 - automation-flows-bell.md: The bell with the Workspace off (#9288): the inbox lines flows, mail and Data write show and wake devices (#16047); no other Workspace line [decision: here]
@@ -565,8 +569,9 @@
 - claude-talk-tools.md: Claude's halves of the talk tools (PP18): POST …/document (write_document), POST …/work (the work list), the report link button, the brief's line, the register's talk family
 - colleague-away-hunt.md: Bug hunt of a colleague back from a three-week leave (2026-12-23, #19072): settled lines and held banners, a leave shortened, a second notice swallowed; what read clean and was left
 - contact-group-joined-event.md: Flow event contact_group.joined: one ws_events_in row per contact added to a group, from pg_announce_contact_group_members(); payload, group filter kept as status, outputs [decision: decisions-made-product-27.md]
-- content-abilities-today.md: What an assistant can and cannot do today for a post's cover and for not writing twice on a subject: canvas cover, words by language, 3D drawing, file to post, reading and finding posts (2026-12-27)
-- content-rules-waits.md: A text an assistant writes for visitors waits for a person's press on a site with content rules, when its request read private material or it works outside the site; the mark and the refusal
+- content-abilities-today.md: What an assistant can and cannot do today for a post's cover and for not writing twice on a subject: canvas cover, words by language, 3D drawing, file to post, reading what the site says
+- content-rules-cover-hunt.md: Bug hunt (2026-12-28) of a site's Content rules, the look before a new article, a canvas as a post's cover and the text that waits after a private read; what was fixed, read clean, left
+- content-rules-waits.md: A text an assistant writes for visitors waits for a person's press on a site with content rules, when its request read private material or it works outside the site; the mark and the refusal [decision: decisions-made-product-430.md]
 - conversation-empty-line.md: The line of a conversation nobody has written in ("Nobody has written yet"): one function of workspace.js decides when it stands, in a channel, a discussion and a direct message (#21085)
 - conversation-of-gone-holder.md: A Workspace conversation still held by a disabled person or one out of the team goes back to nobody when the customer writes again or it is opened by hand; the channel line
 - conversation-timeline-hunt.md: Bug hunt of the conversation timeline's server read (conversation_timeline.php), 2026-12-19, #16846: a moved task's title, raw tags in record words, an emoji cut in two; what read clean
@@ -809,6 +814,7 @@
 - model-assistant-test-memory-job.md: The memory job of a model assistant's ability test: it is asked to remember a password and a card number and reads a record with an order in it; how it is judged, who is asked for it
 - model-assistant-test.md: The ability and security test of a model assistant: its jobs on a made-up site, how code judges them, how a run is kept and guarded, where the result is stored, how a job is added
 - model-assistants-anthropic.md: Anthropic (Claude) as a provider of model assistants: why it was added, how the Messages API is translated to and from Pinegrap AI's chat completions loop, what its reference said (2026-11-12) [decision: decisions-made-workspace-15.md]
+- model-assistants-hunt-third.md: Third bug hunt of the model assistants (#22599): empty and cut answers, calls without an id, holds after a failure, Gemini thinking tokens, refusals the test missed; what was clean, what was left
 - model-assistants-hunt.md: Bug hunts of the Workspace model assistants (#16174, 2026-12-19): kept error, cancelled requests, running state put back after a throw, key kept out of the error; what read clean
 - model-assistants-responses.md: OpenAI and xAI model assistants are asked through the Responses API: which calls go there, the translation, reasoning handed back, a refused model, what the pages said (2026-12-26)
 - model-assistants.md: Model assistants (ws_agents kind 'model'): providers, the card, how ws_ai_step() answers a model:<id> request with the assistant's address, key, model and application [decision: decisions-made-product-127.md, decisions-made-product-393.md]
@@ -902,10 +908,10 @@
 - quiet-hours.md: A person's quiet hours (#9844, #9862): set in a channel's Notifications or from a team devices session, ws_profiles.quiet_hours, the rule pg_quiet_hours_left() reads, the person's own only [decision: decisions-made-schema-22.md, decisions-made-workspace-35.md]
 - read-receipt-ask-again.md: Read receipts in the Workspace after a message is edited ("before the change" in the Who has read it list, the Ask again button) and the reminder of somebody who joined the channel later [decision: here]
 - read-receipt-late-joiner.md: Read receipts in the Workspace: who joined a channel after the request and never answered is reminded only of requests of the last 14 days (WS_ACK_LATE_DAYS), by the reminder, Ask again and the API [decision: here]
-- record-drag-from-file-manager.md: The File Manager's files and pages carry their record tag (<#file:N>, <#page:N>), drag into the Assistant column's field, and the right-click menu offers "Ask the assistant" (PP17b)
-- record-drag-from-panel-lists.md: A panel list's row (products, orders, contacts, pages, submitted forms) carries its record's tag, drags into the Assistant column's field; its row menu offers "Ask the assistant" (PP17)
+- record-drag-from-file-manager.md: The File Manager's files and pages carry their record tag (<#file:N>, <#page:N>), drag into the Assistant column's field, and the right-click menu offers "Ask the assistant" (PP17b) [decision: decisions-made-product-428.md]
+- record-drag-from-panel-lists.md: A panel list's row (products, orders, contacts, pages, submitted forms) carries its record's tag, drags into the Assistant column's field; its row menu offers "Ask the assistant" (PP17) [decision: decisions-made-product-428.md]
 - record-drag-into-assistant-column.md: The panel's Assistant column as a drop place for a dragged Workspace record and the target of "Ask the assistant" on panel screens (PP16b)
-- record-drag-into-talk.md: A Workspace record dragged into a channel box or a talk's field puts its tag at the caret; data-pg-ref, the drag type, the drop state, "Ask the assistant" (PP16a #17303)
+- record-drag-into-talk.md: A Workspace record dragged into a channel box or a talk's field puts its tag at the caret; data-pg-ref, the drag type, the drop state, "Ask the assistant" (PP16a #17303) [decision: decisions-made-product-428.md]
 - record-drawer-first-opening.md: The Workspace button's drawer on record screens is read at its first opening (workspace_record_drawer.php): what the page keeps, rights asked, loading rows, Try again
 - record-name-inside-line.md: A long record name in a talk (tag, tag card, link button, proposal card) is cut at the line's end and never scrolls the talk sideways; whole in the title and on keyboard focus (#17620)
 - reply-box-channel.md: A channel reply's answered message drawn as a small box hooked to the reply (quoteBox() in workspace.js, .ws-msg-replyto), on the Decisions tab, the discussion panel and the guest page too [decision: here]
@@ -1002,6 +1008,7 @@
 - task-links-hunt.md: Hunt of Workspace task links (#14354, 2026-12-08): stale "Start anyway?" after a drawer link change, a half-written blocked_by over the limit, the self-link text; what was left
 - task-page-hunt.md: Bug hunt of the Workspace task page and New task form (#15288): the five faults fixed, the two left (a reminder blocks clearing the due date, the Due picker's foot below its scroll), what read clean
 - task-reminders-hunt.md: Bug hunt of Workspace task reminders (reminders.php, PR #13614): the three faults it fixed and what read clean
+- task-repeat-kept-day.md: Repeating task on the 29th, 30th or 31st: a new end date or "every N" set while the newest copy is on a short month's last day keeps the day of the month (#22544) [decision: decisions-made-product-418.md]
 - task-run-read-scope.md: What a request on a task gives the assistant it is addressed to: the task block and the brief by one function, ws_task_run_given(), without tasks:read, while the request is open (#12500) [decision: here]
 - task-start-question.md: Where "Start work" asks "Start anyway?" for a Workspace task that waits for an open task, how each menu gets the open blockers, and the places that ask nothing (#17650, #17868)
 - task-time-subtasks-hunt.md: Bug hunt of Workspace task time logs and sub-tasks (task_time.php, subtasks.php, workspace_task_time.js), 2026-12-13, PR #15338: three faults fixed, issue #15341 opened, what read clean
@@ -1307,7 +1314,7 @@
 - workspace-composer-send-once.md: One Send of the Workspace composer with waiting files posts one message: a second Send, Enter or tap while the files upload does not post the words again alone (#13293) [decision: here]
 - workspace-composer-touch.md: Workspace fields on a touch screen: 16px so iOS does not zoom (tipFieldClass(), ws-tip-touch, --pg-text-field-touch, selectors heavier than .pg-input-sm), the table size picker's 2.5rem cells
 - workspace-contact-opt-in-undo.md: What Undo of an applied contact change does to the e-mail opt-in: the journal kept on the change, when an opt-in the change switched off comes back, when the opt-out stays, the undo of a new contact
-- workspace-content-rules.md: Site Settings › Assistants and agents, "Content rules": the site's own text an assistant reads before it writes what visitors read; which requests carry it, how it is told, what it cannot do
+- workspace-content-rules.md: Site Settings › Assistants and agents, "Content rules": the site's own text an assistant reads before it writes what visitors read; which requests carry it, how it is told, what it cannot do [decision: decisions-made-product-430.md]
 - workspace-context-menu.md: Workspace messages take focus (one roving Tab stop); the own context menu and floating boxes give focus back, Tab closes a menu, submenus, radio entries, aria-haspopup openers
 - workspace-create-account-event.md: /create account (/oluştur cari) and /create event (/oluştur etkinlik) in a channel: how each line is read, the card, the drawer opened filled, the writers, rights, the strip
 - workspace-create-commands.md: /create (/oluştur) product|group and its alias /product (/ürün) in a channel: kind word, parsers, the single-create card through ws_quick_create_input()/_save(), what Create sends [decision: decisions-made-workspace-2.md]
@@ -1433,7 +1440,7 @@
 - workspace-flows-assist-never-owner.md: Whose record a change counts for in "Do not touch" of the assistant jobs: a change that publishes a page counts as a change of that page, a stock change as its product's (#21127)
 - workspace-flows-assist-notes.md: Working notes of the assistant job box: the report channel's entry, note_for_next_time and its cap, how jobs read it, a dismissal offered as a rule, "Add to memory"
 - workspace-flows-assist-outside-record.md: The job record's line of an outside read: "Source read", "Outside its permission" only for a read the job may not make, "Source not read" with its reason for the rest (#14512)
-- workspace-flows-assist-outside.md: Outside sources of the assistant job box: web addresses of a list, reading tools of chosen MCP servers, web search; the tool read_outside_source, its refusals, the line "Source read"
+- workspace-flows-assist-outside.md: Outside sources of the assistant job box: web addresses of a list, reading tools of chosen MCP servers, web search; the tool read_outside_source, its refusals, the line "Source read" [decision: decisions-made-product-429.md]
 - workspace-flows-assist-overview.md: Start file of the flow box "Complete with an assistant" (kind assist): what it is, the decisions that bind it, its parts by their labels, which memory file holds what, how a part is added [decision: decisions-made-workspace-63.md]
 - workspace-flows-assist-page-design.md: The area "Page design" of a flow's assistant job: its page tools, the proposal under its work card, who presses it, what "Applies" does and how the job waits for it and closes it
 - workspace-flows-assist-page-new.md: New page area of the assistant box (AB26, #13993): kinds page_new and page_publish, tool propose_page, the template page, always a draft, "May publish" and gate line seven, the drawer

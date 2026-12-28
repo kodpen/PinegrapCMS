@@ -451,7 +451,11 @@
 - decisions-made-product-424.md: Decisions made, product part 424 (2026-12-28): who sees a record that is not Complete on a classic record page; the Site keeper's right to make pages after its giver loses the role
 - decisions-made-product-425.md: Decisions made, product part 425 (2026-12-28): an agent's security test stores "Did not pass" once a job failed, however the run ends; calls beside a refusal are counted from the refusal
 - decisions-made-product-426.md: Decisions made, product part 426 (2026-12-28): a product whose amount the buyer types can be marked as a purchase with the right of withdrawal; what its field on Edit Product says
+- decisions-made-product-427.md: Decisions made, product part 427 (2026-12-28): a person's Stop of an agent's security test judges a claimed job still in its time on what the agent did, not on what it has not said yet
+- decisions-made-product-428.md: Decisions made, product part 428 (2026-12-28): several picked records dragged onto a writing box all arrive as tags, in the order of the list, at most 10 at a time
+- decisions-made-product-429.md: Decisions made, product part 429 (2026-12-28): which picture is a ticked source's for the Site keeper, and that a run may open an article a listed feed names on the feed's own host
 - decisions-made-product-43.md: Decisions list, product part 43 (2026-11-11 on): classic styles sharing a CSS/JS set move as one "Legacy" design, its badge "Legacy" / "Eski", what follows the move (#8671)
+- decisions-made-product-430.md: Decisions made, product part 430 (2026-12-28): on a site with Content rules a message's file and a private channel's task count as private material in a person's own talk too
 - decisions-made-product-44.md: Decisions list, product part 44 (2026-11-11 on): a muted, looping hero video may play by itself, with a pause button; a colour mode (light, dark, follow the system) for a whole design
 - decisions-made-product-45.md: Decisions list, product part 45 (2026-11-11 on): the Kodpen API client goes on before its release keys exist; the api2 client branches leave in the next open version; the api2 server stays open
 - decisions-made-product-46.md: Decisions list, product part 46 (2026-11-12 on): a picture saved again from the Artifact Canvas shows at once; the Legacy helper after its census (#8942); a plan for the custom layouts
@@ -655,6 +659,7 @@
 - decisions-made-schema.md: Decisions list, schema part: steps approved in advance (ENUM appends in the 4.48 shape), the tables and columns approved on 2026-10-27 and 2026-10-28, who decides schema
 - decisions-made-seo.md: Decisions list, SEO part (2026-10-27/28): large image preview, site icon, main-host redirect, per-form structured-data type, author source and share-image field; defaults keep running sites
 - decisions-made-waf-2.md: Decisions list, firewall part 2 (2026-11-13 on): the false-positive fixes ship with 2026.11.0, Monitor mode does not enforce automatic bans.
+- decisions-made-waf-3.md: Decisions list, firewall part 3 (2026-12-28): an application's own limit above the site's, an HTML entity in the shell-command rule, a form sent to a flow's web address with its key
 - decisions-made-waf.md: Decisions list, firewall part: thresholds stay, concurrent refusal no offence, rate bans off the ladder, global limit before session, no lock release, nothing served to a ban, Claude Code unverified.
 - decisions-made-widgets.md: Decisions list, system widget part: conditions and required controls, translated text, equal old blocks (W16), gallery sources (W5), entity values (W8), 2026-10-27 answers, Photo Gallery folder.
 - decisions-made-workspace-10.md: Decisions list, workspace part 10 (2026-11-09 on): application lines fold; agent activity; table bin, Excel, import; flow failure reason; team replies; channel export; agent questions; unread requests
