@@ -22,6 +22,10 @@ description: "Tell me of orders over 5.000 TL" asked of Pinegrap AI: a condition
 ## What does the answer call the card's button?
 - By the word on it, in the reader's language: `ws_draft_button_told()` puts `lang('Open as a flow')` into both tools' notes, and says that an amount is written as money alone. Before, some answers wrote "Akışı aç" and one "14 dolar (1400)", the figure the box keeps.
 
+## What becomes of a flow drafted twice in one answer?
+- The later draft takes the earlier one's place, and the model is told that the earlier is gone (`ws_flow_draft_again()`): a new flow of the same name, or changes to the same flow that touch every box the earlier ones did. Before, a wrong draft stayed as a second card beside the right one.
+- Another name, or changes to other boxes, is a second card, at most two an answer; at two, a draft that replaces one is still taken.
+
 Tests: `tests/workspace_draft_start_condition_test.php`. No real model was asked.
 
 Related: docs/memory/workspace/workspace-scheduled-draft-change.md, docs/memory/workspace/workspace-scheduled-draft-ai.md, docs/memory/workspace/workspace-flows-ready-list.md, docs/memory/workspace/assistant-draft-currency.md

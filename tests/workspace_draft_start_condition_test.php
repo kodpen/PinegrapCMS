@@ -148,3 +148,44 @@ function test_draft_start_condition_in_propose_flow()
 	pg_assert_true(!empty($ask('Sipariş gelince 50 TL\'lik kupon görevi aç', array($start, $tell))['draft']), 'a sum that compares nothing');
 	pg_assert_true(!empty($ask($request, array(array('id' => 'start', 'kind' => 'manual', 'settings' => array()), $tell))['draft']), 'no event starts it');
 }
+
+/** A flow drafted again in one answer leaves one card. */
+function test_draft_start_condition_a_flow_drafted_twice()
+{
+	$flow = function ($name, $value) {
+		return array('name' => $name, 'boxes' => array(array('id' => 'check', 'kind' => 'condition', 'settings' => array('rule' => array('type' => 'metric', 'metric' => 'sales_today', 'op' => 'gt', 'value' => $value)))));
+	};
+	$ask = function ($first, $then) {
+		return draft_start_test_run(array('do' => 'flow', 'request' => 'x', 'args' => $first, 'then' => $then, 'graph' => array('nodes' => array())), 'change_currency_run');
+	};
+	$values = function ($run) {
+		return array_map(function ($draft) {
+			return $draft['data']['graph']['nodes'][0]['config']['rule']['value'];
+		}, $run['drafts']);
+	};
+
+	$run = $ask($flow('Büyük sipariş', '3'), array($flow('büyük  sipariş ', '5')));
+	pg_assert_same(array('5'), $values($run), 'the same name: the later one alone');
+	pg_assert_contains('that one is gone', $run['then'][0]['note']);
+	pg_assert_false(strpos($run['answer']['note'], 'that one is gone') !== false, 'the first replaces nothing');
+
+	$run = $ask($flow('A', '1'), array($flow('B', '2'), $flow('C', '3'), $flow('A', '4')));
+	pg_assert_same(array('4', '2'), $values($run), 'two flows stand, and one of them can still be mended');
+	pg_assert_contains('At most 2', $run['then'][1]['error'] ?? '');
+
+	$run = $ask($flow('', '1'), array($flow('', '2')));
+	pg_assert_same(2, count($run['drafts']), 'no name says nothing');
+
+	// Changes to one flow: only what covers the earlier changes replaces them.
+	$set = function ($ids, $flow_id = 4) {
+		return array('flow_id' => $flow_id, 'changes' => array_map(function ($id) {
+			return array('op' => 'set', 'id' => $id, 'label' => 'x');
+		}, $ids));
+	};
+	pg_assert_same(1, count($ask($set(array('a')), array($set(array('a', 'b'))))['drafts']));
+	pg_assert_same(2, count($ask($set(array('a', 'b')), array($set(array('a'))))['drafts']), 'no part of the first is lost');
+	pg_assert_same(2, count($ask($set(array('a')), array($set(array('a'), 5)))['drafts']), 'another flow');
+	$run = $ask($set(array('a', 'b')), array($set(array('c')), $set(array('d')), $set(array('c'))));
+	pg_assert_contains('At most 2', $run['then'][1]['error'] ?? '', 'a third is still refused');
+	pg_assert_same(true, $run['then'][2]['ok'] ?? false);
+}
