@@ -22,6 +22,9 @@ description: One change over many records by a flow's assistant job (propose_bul
 
 ## What does the screen show?
 - The row on the card is named by what is done; "See the difference" lists the records with what they hold and would hold: every row kept (50) to the person the flow runs for, the first five to another reader. No row is applied or taken out alone on a job's card.
-- A trial proposes none.
+- A trial proposes none and says "Would change: 9 records".
+
+## Why is it not given to the Site keeper?
+- What a keeper writes is checked against what its run read (`ws_keeper_unread_refused()`, `site-keeper-checks.md`), which reads `propose_change` and the page tools alone. `ws_keeper_tools_not()` names it; giving it means teaching that check the rows of a bulk change first.
 
 Related: docs/memory/workspace/workspace-flows-assist-work.md, docs/memory/workspace/workspace-flows-assist-areas.md, docs/memory/workspace/workspace-flows-assist-limits.md, docs/memory/workspace/assistant-bulk-work.md

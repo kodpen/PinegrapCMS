@@ -260,6 +260,7 @@ function ws_keeper_tools_not()
         'propose_task'           => 'gives somebody work: a keeper\'s plan cannot name it yet',
         'add_task_note'          => 'writes to the people of a task: a keeper\'s plan cannot name it yet',
         'propose_scheduled_action' => 'asks a person to open it: a keeper\'s plan cannot name it yet',
+        'propose_bulk_change'    => 'its values pass no check of what the run read (ws_keeper_unread_refused())',
     );
 }
 
