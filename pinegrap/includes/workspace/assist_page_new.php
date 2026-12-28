@@ -464,7 +464,10 @@ function ws_assist_pn_check($viewer, $type, $action, $record, $values)
 
         // A draft an open experiment or release bundle holds stays a draft,
         // as the Page Design Studio's own save refuses it.
-        return pg_experiment_variant_hold_message((int) ($record['id'] ?? 0), (string) ($record['page_name'] ?? ''));
+        $held = pg_experiment_variant_hold_message((int) ($record['id'] ?? 0), (string) ($record['page_name'] ?? ''));
+
+        // So does one whose folder a person has to choose.
+        return ($held !== '') ? $held : pg_page_draft_folder_said((int) ($record['id'] ?? 0), (string) ($record['page_name'] ?? ''))['refusal'];
     }
 
     if ($action === 'delete') {
@@ -841,8 +844,10 @@ function ws_change_write_page_publish($viewer, $action, $record, $values)
     // a person, so its Undo still finds the page as the keeper left it.
     $kept = !$on && pg_user_id_is_keeper(db_value("SELECT page_user FROM page WHERE page_id = '" . $id . "'"));
 
+    $said = $on ? pg_page_draft_folder_said($id, (string) ($record['page_name'] ?? '')) : array('refusal' => '', 'note' => '');
+
     if (!pg_page_draft_move($id, !$on, $folder, $kept ? null : (int) $viewer['id'])) {
-        return array('ok' => false, 'error' => $on ? lang('The draft could not be published.') : lang('The page could not be taken off the site.'), 'id' => $id);
+        return array('ok' => false, 'error' => $on ? ($said['refusal'] ?: lang('The draft could not be published.')) : lang('The page could not be taken off the site.'), 'id' => $id);
     }
 
     if (function_exists('pg_page_cache_mark_dirty')) {
@@ -851,6 +856,10 @@ function ws_change_write_page_publish($viewer, $action, $record, $values)
 
     ws_change_log(lang(array('string' => $on ? 'Page ({var:1}) was published in the Workspace, on an assistant\'s proposal.' : 'Page ({var:1}) was taken back to the drafts in the Workspace.',
         'vars' => (string) db_value("SELECT page_name FROM page WHERE page_id = '" . $id . "'"))));
+
+    if ($said['note'] !== '') {
+        ws_change_log($said['note']);
+    }
 
     return array('ok' => true, 'error' => '', 'id' => $id);
 }

@@ -1099,7 +1099,8 @@ if (function_exists('pg_page_schedule_run')) {
         log_activity(lang(array('string' => 'page ({var:1}) waits for approval on a prototype link, so it stayed a draft at its scheduled time', 'vars' => array($page_schedule_name))), 'UNKNOWN');
     }
 
-    // The hold's own sentence names the page and what holds it.
+    // A sentence that names the page: what holds it, or that its folder is
+    // gone and where it went.
     foreach ($page_schedule['kept'] as $page_schedule_reason) {
         log_activity($page_schedule_reason, 'UNKNOWN');
     }

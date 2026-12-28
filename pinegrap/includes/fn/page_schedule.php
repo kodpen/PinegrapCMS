@@ -415,15 +415,20 @@ function pg_page_schedule_run($now = null, $limit = PG_PAGE_SCHEDULE_BATCH)
                 $hold = ($draft && function_exists('pg_experiment_variant_hold_message'))
                     ? pg_experiment_variant_hold_message($page_id, (string) $r['page_name']) : '';
 
+                $said = ($draft && ($hold === '')) ? pg_page_draft_folder_said($page_id, (string) $r['page_name']) : array('refusal' => '', 'note' => '');
+
                 if ($hold !== '') {
                     $out['kept'][] = $hold;
                 } elseif ($draft && pg_page_draft_move($page_id, false, (int) $r['page_folder'], null)) {
                     pg_audit_record('update', 'page', $page_id, $audit_before);
                     $out['published'][] = (string) $r['page_name'];
+                    if ($said['note'] !== '') $out['kept'][] = $said['note'];
                 } elseif ($draft && function_exists('pg_proto_approval_hold') && pg_proto_approval_hold($page_id)) {
                     // A prototype link holds the draft until it is approved:
                     // it stays a draft and its time is spent.
                     $out['held'][] = (string) $r['page_name'];
+                } elseif ($said['refusal'] !== '') {
+                    $out['kept'][] = $said['refusal'];
                 } else {
                     $out['cleared']++;
                 }

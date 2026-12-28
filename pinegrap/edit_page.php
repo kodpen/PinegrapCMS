@@ -306,7 +306,8 @@ if (!$_POST) {
         $form_check_boxes[] = 'noarchive';
     }
 
-    // A draft's Folder is the one it goes to when it is published.
+    // A draft's Folder is the one it goes to when it is published: 0, an
+    // empty field, while its own is gone and a person has to choose one.
     $stored_form_folder = pg_page_is_draft($page_folder) ? (int) pg_page_draft_publish_folder($page_id) : (int) $page_folder;
 
     // What these fields are stored as now, posted along with the form: the
@@ -837,6 +838,13 @@ if (!$_POST) {
         return $option[0] . ' data-access="' . h(get_access_control_type((int) $option[1])) . '"';
     }, pg_page_select_folder($form_values['folder'], $kept_form_folder));
 
+    $output_folder_hint = '';
+
+    if ($stored_form_folder === 0) {
+        $output_folder_options = '<option value="0" data-access="private"' . ((int) $form_values['folder'] === 0 ? ' selected' : '') . '>' . h(lang('Choose a folder')) . '</option>' . $output_folder_options;
+        $output_folder_hint = '<div class="form-text fg-warning">' . h(pg_page_draft_folder_hint($page_id)) . '</div>';
+    }
+
     // "Write with AI" beside the browser title and description
     // (includes/fn/ai_write.php): the model reads them and the page's name
     // from the form, the page's folder, headings and text from the site.
@@ -950,7 +958,7 @@ if (!$_POST) {
                                                     <label for="folder" class="form-label">' . lang('Folder') . '</label>
                                                     <select class="form-control" id="folder" name="folder">' . $output_folder_options . '</select>
                                                     <div class="form-text">' . lang('Page Access Control, Design &amp; Common Content') . '</div>
-                                                    ' . (pg_page_is_draft($page_folder) ? '<div class="form-text">' . lang('This page is a draft. It goes to this folder when it is published.') . '</div>' : '') . '
+                                                    ' . (pg_page_is_draft($page_folder) ? '<div class="form-text">' . lang('This page is a draft. It goes to this folder when it is published.') . '</div>' : '') . $output_folder_hint . '
                                                     ' . ($page_binned ? '<div class="form-text">' . h(pg_page_form_binned_text()) . '</div>' : '') . '
                                                 </div>
                                             </div>
@@ -1614,7 +1622,11 @@ if (!$_POST) {
 
         // A folder that is not there, or a move into the Workspace folder or
         // the Recycle Bin, would leave the page where nobody sees it.
-        pg_page_form_refuse($liveform, pg_page_form_folder_errors($_POST['folder'] ?? '', (int) $current_form_folder), $form_url);
+        // A draft's empty Folder left empty is no choice: the page's other
+        // fields are saved, and it stays a draft until one is chosen.
+        if (((int) $current_form_folder !== 0) || ((int) ($_POST['folder'] ?? 0) !== 0)) {
+            pg_page_form_refuse($liveform, pg_page_form_folder_errors($_POST['folder'] ?? '', (int) $current_form_folder), $form_url);
+        }
 
         // A page in the Recycle Bin takes no other name either: a restore
         // gives it its own back.
@@ -1913,9 +1925,9 @@ if (!$_POST) {
 
         // A draft's Folder is where Publish puts it; a draft moved into the
         // Drafts folder by hand has no row yet. An untouched Folder leaves the
-        // row as it is, also while the folder it names is in the Recycle Bin
-        // and the screen shows the root folder in its place.
-        if ($folder_write['draft_folder'] !== null) {
+        // row as it is, also while the folder it names is gone and the screen
+        // shows the root folder or none in its place.
+        if ((int) $folder_write['draft_folder'] > 0) {
             db("INSERT INTO page_drafts (page_id, folder_id, drafted_at, drafted_by)
                 VALUES ('" . (int) $page_id . "', '" . (int) $folder_write['draft_folder'] . "', UNIX_TIMESTAMP(), '" . (int) $user['id'] . "')
                 ON DUPLICATE KEY UPDATE folder_id = " . ($folder_unmoved ? 'folder_id' : 'VALUES(folder_id)'));
