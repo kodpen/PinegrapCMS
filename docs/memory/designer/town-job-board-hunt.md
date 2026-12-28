@@ -23,7 +23,7 @@ description: Bug hunt (2026-12-28, #22879) of a town's job board: adverts, appro
 - List, item page and both forms at 390 px: nothing scrolls sideways.
 
 ## What looks like a fault and is none?
-- An advert approved days after it was sent keeps its sending date in "newest" and in the feed: `forms` keeps no moment of going live (`form-feed-item-dates.md`).
+- An advert approved days after it was sent does not count as new from its approval: a list by sending date keeps its place, and the feed dates it by the later of its sending and its start day (`form-feed-item-dates.md`). The approver moves the start day to make it new.
 - A firm's edit of a live advert is public at once: the page's own setting; there is no second approval.
 - `^^job^^` prints the reference's code; a `job__title` binding prints the advert's title.
 - An end day before the start day is saved; the advert is then shown nowhere.
