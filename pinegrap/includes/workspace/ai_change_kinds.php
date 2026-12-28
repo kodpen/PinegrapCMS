@@ -425,7 +425,8 @@ function ws_ai_change_kinds_gate($row, &$state, $kinds, $given = array(), $bulk 
         return null;
     }
 
-    if ($step >= ws_ai_request_turns($row, $state) - 2) {
+    // The turns added for one chain (ai_chain_apart.php) are not for the rules.
+    if ($step >= ws_ai_request_turns($row, $state) - (int) ($state['chain_turns'] ?? 0) - 2) {
         foreach ($new as $kind) {
             foreach (array_keys((array) $given) as $name) {
                 if ((ws_change_field($types[$kind], ws_change_field_key($kind, $name))[0] ?? '') === 'money') {
