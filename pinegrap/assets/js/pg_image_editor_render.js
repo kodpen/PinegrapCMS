@@ -97,6 +97,7 @@
             var cut = this.frameCuts && this.frameCuts[l.id];
 
             if (cut) {
+                g.globalAlpha = cut.own ? 1 : g.globalAlpha;
                 g.drawImage(cut.img, cut.x, cut.y, cut.w, cut.h);
             } else {
                 g.globalAlpha *= st.draw;
@@ -168,8 +169,20 @@
     // length): its node with the stage's dash, as a picture, at scale k.
     // Drawn without the masks clipping it (an empty list has none): they cut
     // the frame where they stand then (clipPaint()).
-    Editor.prototype.drawCut = function (l, draw, k) {
-        var node = this.layerNode(l, []), b = M.bounds([l]), pad = Math.max(b.w, b.h) * 0.1 + 20 + M.lightReach(l);
+    // Its opacity is in the picture (own), but a glass layer's, which its
+    // backdrop takes too; a shadow the type does not draw itself is laid
+    // under it as it is painted (shadowPaint()). turn: the degrees its
+    // motion turns it by, for the shadow in the picture.
+    Editor.prototype.drawCut = function (l, draw, k, turn) {
+        var own = !M.glassOf(l), node, b = M.bounds([l]), pad = Math.max(b.w, b.h) * 0.1 + 20 + M.lightReach(l);
+
+        l = Object.assign({}, l, own ? {} : { opacity: 1 });
+
+        if (this.layerShadow && this.layerShadow(l)) {
+            delete l.shadow;
+        }
+
+        node = this.layerNode(l, []);
 
         if (!node) {
             return Promise.resolve(null);
@@ -183,6 +196,10 @@
         svg.setAttribute('width', String(Math.max(1, Math.ceil(box.w * k))));
         svg.setAttribute('height', String(Math.max(1, Math.ceil(box.h * k))));
         svg.appendChild(node);
+
+        if (turn && this.shadowsTurned) {
+            this.shadowsTurned(svg, turn);
+        }
 
         // The fonts of a drawing's words, as its own picture has them.
         var fonts = this.svgWordStyle ? this.svgWordStyle(l) : null;
@@ -206,7 +223,7 @@
         return new Promise(function (resolve) {
             var img = new Image();
 
-            img.onload = function () { resolve({ img: img, x: box.x, y: box.y, w: box.w, h: box.h }); };
+            img.onload = function () { resolve({ img: img, own: own, x: box.x, y: box.y, w: box.w, h: box.h }); };
             img.onerror = function () { resolve(null); };
             img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(svg));
         });
@@ -220,7 +237,7 @@
             var st = (!l.hidden && (STILL.indexOf(l.type) < 0)) ? M.groupMotionAt(self.doc.layers, l, time, end) : null;
 
             if (st && (st.draw < 1) && (st.opacity > 0)) {
-                waits.push(self.drawCut(l, st.draw, k).then(function (cut) { cuts[l.id] = cut; }));
+                waits.push(self.drawCut(M.groupLook(l), st.draw, k, st.rot).then(function (cut) { cuts[l.id] = cut; }));
             }
         });
 

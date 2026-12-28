@@ -193,3 +193,24 @@ function test_image_editor_surface_turning_shadow()
 	pg_assert_same(array(array(10, 0), true), array($r['back'], $r['area']), 'at rest as before');
 	pg_assert_same(array(array(8, 0, -10)), $r['lit'], 'under an inner light too');
 }
+
+// A layer drawn on: its picture holds its opacity once and leaves the shadow
+// that paintLayers() lays under it.
+function test_image_editor_surface_drawn_on()
+{
+	$r = image_editor_surface_node(
+		'var got = null; global.Image = function () {}; Object.defineProperty(Image.prototype, "src", { set: function () { this.onload(); } }); global.XMLSerializer = function () {}; XMLSerializer.prototype.serializeToString = function (n) { got = n; return ""; };'
+		. 'Editor.layerTypes.svg = Editor.layerTypes.svg || {}; Editor.layerTypes.svg.node = function (l) { var n = make("path"); n.setAttribute("opacity", l.opacity); return n; }; Editor.layerTypes.svg.paint = function () {};'
+		. 'M.groupMotionAt = function () { return still({ draw: 0.5 }); };'
+		. '(async function () { var l = layer("svg", { shadow: SH, opacity: 0.4 }), e = fake([l]), ops; e.frameCuts = await e.frameCutsAt(500, 1); e.frameCuts.a.img.name = "cut"; ops = frame(e, 500);'
+		. ' var deep = function (o) { return o.reduce(function (a, p) { return a.concat([p], deep(p.of || [])); }, []); }, all = deep(ops), cut = all.filter(function (o) { return o.name === "cut"; })[0];'
+		. ' out({ drops: got.querySelectorAll("feDropShadow").length, own: got.querySelector("path").getAttribute("opacity"), laid: cut.alpha, above: all.filter(function (o) { return o.alpha < 1; }).length, shadows: all.filter(function (o) { return o.shadow; }).length }); }());'
+	);
+
+	if (!$r) {
+		return;
+	}
+
+	pg_assert_same(array(0, 1), array($r['drops'], $r['shadows']), 'one shadow');
+	pg_assert_same(array('0.4', 1, 0), array($r['own'], $r['laid'], $r['above']), 'the opacity once');
+}
