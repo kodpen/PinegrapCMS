@@ -5,7 +5,7 @@ description: Pinegrap AI proposes a table row, a flow switched or run, a plan it
 
 ## What can Pinegrap AI write here?
 - Through `propose_change`, as kinds of `ws_change_types()` added by `ws_ai_wk_kinds()` (`includes/workspace/ai_ws_kinds.php`, loaded from `ai.php`), each only where its module is there. The person who asked applies it in their own name, with the module's own check (`ws_ai_wk_check()`).
-- `table_row` create (table_id, cells) and update (cells): cells is a JSON object of column name => value, as read_record names them; a status by label or key. Written by `ws_wtable_row_create()` / `ws_wtable_row_update()` on the row's revision at apply time.
+- `table_row` create (table_id, cells) and update (cells): only the cells named are written, on the card and by the press: `assistant-table-row-cells.md`. Written by `ws_wtable_row_create()` / `ws_wtable_row_update()` on the row's revision at apply time.
 - `flow_state` update: `live` false pauses a live flow, true resumes a paused one (its owner only, `ws_flow_resume_check()`); `run` true starts a run of a live flow as the person who applies it (`ws_flow_run_start()`). One move a change (`ws_ai_wk_flow_refusal()`).
 - `plan_item` create: kind, title, note, start_date, end_date, all_day, start_time, end_time, about the person who applies it (`ws_event_save()`). Its update and delete: `assistant-plan-writes.md`.
 - `memory` create: channel_id, title, text, tags; checked and written by `ws_memory_check()` / `ws_memory_save()` as the person.
