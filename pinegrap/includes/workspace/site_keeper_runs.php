@@ -184,7 +184,7 @@ function ws_keeper_run_record($viewer, $job)
 
     $id = (int) $job['id'];
     $items = ws_assist_api_items_as_read($viewer, (array) db_items("SELECT * FROM ws_assist_items WHERE job_id = '" . $id . "' ORDER BY position, id"));
-    $changes = array_merge((array) db_items("SELECT id, assist_job_id, record_type, record_id, status FROM ws_ai_changes WHERE assist_job_id = '" . $id . "' ORDER BY id"), ws_assist_design_rows(array($id)));
+    $changes = ws_assist_changes_weighed(array_merge((array) db_items("SELECT id, assist_job_id, record_type, record_id, status FROM ws_ai_changes WHERE assist_job_id = '" . $id . "' ORDER BY id"), ws_assist_design_rows(array($id))));
     $reader = ws_assist_record_reader($viewer, $job, true);
     $reader['sees'] = ws_assist_record_kinds($viewer);
     $reader['closed'] = ws_assist_card_closed($viewer, $job, array_merge($items, $changes));

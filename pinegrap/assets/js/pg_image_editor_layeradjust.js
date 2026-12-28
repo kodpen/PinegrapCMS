@@ -33,34 +33,47 @@
 
     // ---- the stage ----
 
-    // The layer's drawing inside a group carrying its colour filter: the
-    // matrix, then the gamma, on sRGB values as Adjust's preview.
-    var layerNode = Editor.prototype.layerNode;
-
-    Editor.prototype.layerNode = function (l) {
-        var n = layerNode.apply(this, arguments), c = n ? M.layerColor(l) : null, id, g, f, funcs;
+    // Node n of picture layer or frame l with the colour filter on its
+    // pictures: the matrix, then the gamma, on sRGB values as Adjust's
+    // preview. An empty frame, a device's body and what is laid over the
+    // picture (an inner light) keep their colours, as on the save's canvas.
+    function coloured(n, l) {
+        var c = n ? M.layerColor(l) : null, list, id, f, funcs;
 
         if (!c) {
             return n;
         }
 
+        list = Array.prototype.slice.call(n.querySelectorAll('image'));
+
+        if (n.localName === 'image') {
+            list.push(n);
+        }
+
+        if (!list.length) {
+            return n;
+        }
+
         id = 'pgie-ladj-' + (++filters);
-        g = document.createElementNS(SVGNS, 'g');
-        f = document.createElementNS(SVGNS, 'filter');
-        f.setAttribute('id', id);
-        f.setAttribute('color-interpolation-filters', 'sRGB');
+        f = svgNode('filter', { id: id, 'color-interpolation-filters': 'sRGB' });
         f.appendChild(svgNode('feColorMatrix', { type: 'matrix', values: c.matrix.join(' ') }));
         funcs = svgNode('feComponentTransfer', {});
         ['feFuncR', 'feFuncG', 'feFuncB'].forEach(function (name) {
             funcs.appendChild(svgNode(name, { type: 'gamma', amplitude: 1, exponent: c.gamma, offset: 0 }));
         });
         f.appendChild(funcs);
-        g.appendChild(f);
-        g.setAttribute('filter', 'url(#' + id + ')');
-        g.appendChild(n);
+        list.forEach(function (img) { img.setAttribute('filter', 'url(#' + id + ')'); });
 
-        return g;
-    };
+        if (n.localName === 'image') {
+            list = svgNode('g', {});
+            list.appendChild(n);
+            n = list;
+        }
+
+        n.insertBefore(f, n.firstChild);
+
+        return n;
+    }
 
     function svgNode(name, attrs) {
         var n = document.createElementNS(SVGNS, name);
@@ -113,14 +126,18 @@
         return canvas;
     };
 
-    // The type's own painter, given the coloured picture in place of the
-    // loaded one.
+    // The type's own node with its picture coloured, and its own painter given
+    // the coloured picture in place of the loaded one.
     ['image', 'frame'].forEach(function (type) {
-        var own = Editor.layerTypes[type], paint = own ? own.paint : null;
+        var own = Editor.layerTypes[type], node = own ? own.node : null, paint = own ? own.paint : null;
 
-        if (!paint) {
+        if (!node || !paint) {
             return;
         }
+
+        own.node = function (l) {
+            return coloured(node.apply(this, arguments), l);
+        };
 
         own.paint = function (g, l) {
             var c = M.layerColor(l), coloured = c ? this.layerColorPicture(l.src, c) : null, pictures;

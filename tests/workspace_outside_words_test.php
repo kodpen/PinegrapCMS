@@ -101,7 +101,7 @@ function test_workspace_outside_words_what_started_and_filled_it()
 function test_workspace_outside_words_hold_the_publication()
 {
 	pg_assert_contains("\$facts['person'] = ws_outside_words_read(\$job);", pg_test_function_source('ws_assist_gate'));
-	pg_assert_contains('ws_outside_words_mark($job, !ws_keeper_after_web_reads($job, $name, (array) $args));', pg_test_function_source('ws_assist_tool_run'));
+	pg_assert_contains('ws_outside_words_mark($job, !$listed,', pg_test_function_source('ws_assist_tool_run'));
 	pg_assert_contains('ws_outside_words_start($run,', pg_test_function_source('ws_assist_job_start'));
 
 	$context = array('title' => function () {

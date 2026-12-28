@@ -442,6 +442,8 @@ function pg_curl_run($method, $url, $options = array())
             return $result;
         }
 
+        // Called as it was checked.
+        $url = $check['url'];
         $env['resolve'] = pg_curl_run_pin($url, $check['ip']);
     }
 

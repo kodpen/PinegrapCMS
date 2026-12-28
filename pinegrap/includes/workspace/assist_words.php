@@ -151,7 +151,7 @@ function ws_assist_words_counts($job, $request = 0)
         }
     }
 
-    return ws_assist_counts(array(), $rows);
+    return ws_assist_counts(array(), ws_assist_changes_weighed($rows));
 }
 
 /**

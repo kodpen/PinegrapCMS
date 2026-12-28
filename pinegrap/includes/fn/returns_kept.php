@@ -441,8 +441,9 @@ function pg_return_refund_quantities(array $return)
  * @return array lines (order item id => row, as the estimate takes them),
  *               step, source (erp_order_refund_lines(), null), map
  *               (pg_return_erp_line_map(), null), estimate, erp (invoice_id,
- *               invoice_number, quantities), worth (order item id => what
- *               the units of that line alone come to)
+ *               invoice_number, quantities; empty once the return has its
+ *               return invoice), worth (order item id => what the units of
+ *               that line alone come to)
  */
 function pg_return_refund_figures($return_id, array $order, array $quantities)
 {
@@ -482,6 +483,7 @@ function pg_return_refund_figures($return_id, array $order, array $quantities)
     if (defined('ERP_ENABLED') && ERP_ENABLED) {
         require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
         require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_refund.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_invoice_found.php');
 
         $source = erp_order_refund_lines($order_id);
         $map = ($source !== null) ? pg_return_erp_line_map($products, $source) : null;
@@ -504,7 +506,7 @@ function pg_return_refund_figures($return_id, array $order, array $quantities)
             if ($built['error'] === '') {
                 $figures['estimate'] = (int) $built['amount'];
 
-                if ($source['source'] === 'invoice') {
+                if (($source['source'] === 'invoice') && !pg_return_invoice_issued($return_id, $source)) {
                     $figures['erp'] = array(
                         'invoice_id'     => (int) $source['invoice_id'],
                         'invoice_number' => (string) $source['invoice_number'],

@@ -1250,6 +1250,7 @@
     "Bookcase": "Bibliothèque",
     "Booked": "Réservé",
     "Booked In": "Pris en charge",
+    "Booked at a rate of 1. The recorded rate of its day is {var:1}: if the amount is in {var:2}, change it and leave the rate empty.": "Enregistré au taux de 1. Le taux enregistré de ce jour est {var:1} : si le montant est en {var:2}, modifiez-le et laissez le taux vide.",
     "Booked by": "Réservé par",
     "Booked by the hour, one hour at least": "Réservé à l’heure, une heure au minimum",
     "Booked by the hour, screen and coffee included": "Réservé à l’heure, écran et café compris",

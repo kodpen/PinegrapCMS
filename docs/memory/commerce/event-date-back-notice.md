@@ -22,6 +22,7 @@ module: calendar_event_back
 ## Why does nobody get it twice?
 - Only the request whose DELETE took the removed date away sends, and it deletes the kept row. A reload or a second click finds no removed date and mails nobody.
 - The row also goes when the event is deleted or its series is moved (its removed dates are cleared).
+- Its time also decides whether a customer may still cancel an order for the date (`customer-cancel-nothing-given.md`).
 
 Tests: `tests/calendar_event_back_test.php`.
 

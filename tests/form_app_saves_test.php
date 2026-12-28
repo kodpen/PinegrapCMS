@@ -152,6 +152,7 @@ function form_app_saves_test_writers()
 		'includes/fn/submitted_form_writes.php pg_submitted_form_delete'           => 'empties',
 		'includes/fn/submitted_form_writes.php pg_submitted_form_remove_upload'    => 'empties',
 		'includes/fn/submitted_form_writes.php pg_submitted_form_set_upload'       => 'part',
+		'includes/fn/subscription_line.php pg_subscription_line_answers_write'    => 'order',
 		'includes/fn/subscription_renewal.php pg_subscription_renewal_answers_sql' => 'order',
 		'includes/forms/submitted_form_form.php pg_submitted_form_save_value'      => 'part',
 		'includes/import/write_record.php pg_import_record_attach_picture'         => 'importer',
