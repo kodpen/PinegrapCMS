@@ -97,3 +97,40 @@ function test_flow_ready_hunt_missed_number_says_who_to_reach()
 	pg_assert_contains('{{record_link}}', $text);
 	pg_assert_same('{{record}}' . "\n" . '{{record_link}}', flow_ready_hunt_test_recipe('restock')['steps'][0]['config']['description'], 'the others are as they were');
 }
+
+// "New order from trendyol": the code the site keeps, not the shop's name.
+function test_flow_ready_hunt_marketplace_by_its_name()
+{
+	$text = flow_ready_hunt_test_recipe('marketplace_order')['steps'][0]['config']['text'];
+
+	pg_assert_contains('{{trigger.provider_text}}', $text);
+	pg_assert_false(strpos($text, '{{trigger.provider}}') !== false);
+}
+
+// No setup and no template prints a stored code of its event where the event
+// gives the code's name.
+function test_flow_ready_hunt_no_text_prints_a_stored_code()
+{
+	$outputs = ws_flow_event_outputs();
+	$looked = 0;
+
+	foreach (array_merge(ws_flow_quick_recipes(array('me' => 5)), array_values(flow_ways_test_marked())) as $entry) {
+		$boxes = $entry['steps'] ?? $entry['graph']['nodes'];
+		$starts = isset($entry['fits']) ? $entry['fits'] : array_map(function ($box) {
+			return 'event:' . (string) ($box['config']['event'] ?? '');
+		}, $boxes);
+
+		foreach ($starts as $start) {
+			$keys = array_column($outputs[substr($start, 6)] ?? array(), 'key');
+
+			foreach ($keys as $key) {
+				if (in_array($key . '_text', $keys, true)) {
+					$looked++;
+					pg_assert_same(0, preg_match('/\{\{trigger\.' . $key . '[}|]/', flow_ready_hunt_test_texts($boxes)), $entry['key'] . ' prints ' . $key);
+				}
+			}
+		}
+	}
+
+	pg_assert_true($looked > 20);
+}

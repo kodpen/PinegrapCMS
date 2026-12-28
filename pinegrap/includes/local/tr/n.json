@@ -924,6 +924,7 @@
     "New or registered": "Yeni mi, kayıtlı mı",
     "New order": "Yeni sipariş",
     "New order #{var:1}": "Yeni sipariş #{var:1}",
+    "New order from {{trigger.provider_text}}: {{record}}": "Yeni sipariş ({{trigger.provider_text}}): {{record}}",
     "New order from {{trigger.provider}}: {{record}}": "Yeni sipariş ({{trigger.provider}}): {{record}}",
     "New order request: ^^bouquet^^ for ^^recipient_name^^": "Yeni sipariş talebi: ^^recipient_name^^ için ^^bouquet^^",
     "New order to the channel": "Yeni sipariş kanala",
