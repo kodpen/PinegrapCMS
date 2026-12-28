@@ -378,7 +378,7 @@ function test_designer_delete_open_tab()
 		designer_interactive_sets_js()
 		. 'var res = {};'
 		. 'var gone = content.children[0]; content.children = content.children.filter(function (c) { return c !== gone; });'
-		. '_sdAfterChildRemoved(root, content, gone, 0); res.pane = state();'
+		. '_sdAfterChildRemoved(root, content, gone, 0); res.pane = { tabs: nav.children.map(function (li) { return cls(li.children[0]) + "|" + at(li.children[0], "aria-selected"); }), panes: content.children.map(cls) };'
 		. 'out(res);'
 	);
 
@@ -387,7 +387,7 @@ function test_designer_delete_open_tab()
 	}
 
 	pg_assert_same(array('tab-pane fade active show'), $answer['pane']['panes'], 'the pane left opens');
-	pg_assert_same(array('nav-link|false', 'nav-link active|true'), $answer['pane']['tabs'], 'its tab button turns active');
+	pg_assert_same(array('nav-link active|true'), $answer['pane']['tabs'], 'its tab button turns active, the deleted pane\'s is gone');
 
 	$answer = designer_collapse_state_run(
 		designer_interactive_sets_js()
@@ -402,6 +402,34 @@ function test_designer_delete_open_tab()
 
 	pg_assert_same('nav-link active|true', $answer['tab'], 'the tab left turns active');
 	pg_assert_same(array('tab-pane fade', 'tab-pane fade active show'), $answer['panes'], 'its pane opens');
+}
+
+// Delete of a tab pane, open or not: the tab button that opened it goes with
+// its list item, as a slide's indicator does. Before, the button stayed and
+// a click on the published page closed the open pane and showed nothing. A
+// button that shares its item with other content goes alone, and one whose
+// pane id another pane still has stays.
+function test_designer_delete_pane_takes_its_tab()
+{
+	$answer = designer_collapse_state_run(
+		designer_interactive_sets_js()
+		. 'var third = tab(3, false); third.children.push(con("span", "badge")); nav.children.push(third); nav.children.push(tab(4, false));'
+		. 'content.children.push(pane(3, false)); content.children.push(pane(4, false)); content.children.push(pane(4, false));'
+		. 'function drop(i) { var gone = content.children[i]; content.children = content.children.filter(function (c) { return c !== gone; }); _sdAfterChildRemoved(root, content, gone, i); }'
+		. 'function items() { return nav.children.map(function (li) { return li.children.map(function (c) { return at(c, "data-bs-target") || cls(c); }).join("+"); }); }'
+		. 'var res = {}; drop(1); res.closed = items(); drop(1); res.shared = items(); drop(1); res.twin = items(); drop(0); res.open = items(); res.active = cls(btn(1));'
+		. 'out(res);'
+	);
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same(array('#p1', '#p3+badge', '#p4'), $answer['closed'], 'the closed pane\'s tab goes');
+	pg_assert_same(array('#p1', 'badge', '#p4'), $answer['shared'], 'only the button goes from an item with other content');
+	pg_assert_same(array('#p1', 'badge', '#p4'), $answer['twin'], 'a tab whose pane id is still on the page stays');
+	pg_assert_same(array('badge', '#p4'), $answer['open'], 'the open pane\'s tab goes');
+	pg_assert_same('nav-link active', $answer['active'], 'the tab left is the active one');
 }
 
 // Every delete path runs it: one element and a selection of several.

@@ -1018,8 +1018,12 @@ const StyleDesigner = (function () {
     // tree `root`. A slide: its indicator goes, the others are renumbered
     // (data-bs-slide-to, a "Slide N" name), and when no slide is current the
     // first one is, with its indicator; Bootstrap shows nothing for a
-    // carousel without an active slide. The open tab pane, or the item of
-    // the active tab button: the first tab left opens with its pane.
+    // carousel without an active slide. A tab pane: the tab button that
+    // opened it goes, with its list item when the item held nothing else; on
+    // the site a click on it would close the open pane and show nothing. The
+    // open tab pane, or the item of the active tab button: the first tab
+    // left opens with its pane. A removed item's own pane stays: it may hold
+    // content the person did not mean to delete.
     function _sdAfterChildRemoved(root, parent, removed, index) {
         if (!root || !parent || !removed || !removed.props) return;
         function clsOf(n) { return String((n && n.props && n.props.cssClass) || '').split(/\s+/).filter(Boolean); }
@@ -1071,6 +1075,23 @@ const StyleDesigner = (function () {
         // tab set removed from a section leaves the section's others alone.
         var inNav = clsOf(parent).indexOf('nav') !== -1;
         if (cls.indexOf('tab-pane') === -1 && !inNav) return;
+        var paneId = cls.indexOf('tab-pane') !== -1 ? _sdNodeElementId(removed) : '';
+        // A tab list outside the area a content operator may change stays: the
+        // save would refuse it.
+        if (paneId && !find(function (n) { return _sdNodeElementId(n) === paneId; })) {
+            (function drop(n) {
+                if (!n || !Array.isArray(n.children)) return;
+                n.children = n.children.filter(function (c) {
+                    if (!c || !c.props) return true;
+                    var kids = Array.isArray(c.children) ? c.children.length : 0;
+                    drop(c);
+                    if (kids && !c.children.length && clsOf(c).indexOf('nav-item') !== -1) return false;
+                    if (!isTabToggle(c) || !_sdCanEditNode(c)) return true;
+                    var t = attrOf(c, 'data-bs-target') || attrOf(c, 'href');
+                    return String(t ? t.value : (c.props.href || '')).trim() !== '#' + paneId;
+                });
+            })(root);
+        }
         var wasOpen = false;
         (function walk(n) {
             if (!n || !n.props) return;
