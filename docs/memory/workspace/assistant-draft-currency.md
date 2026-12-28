@@ -15,6 +15,7 @@ description: A sum named in another currency in a flow or scheduled action an as
 - A condition on a count in money, a condition on a money value a "Read a record" box read, and the conditions of a "Find records" box: whole units, as a person writes them.
 - A condition on a money field of a record, and the fields of a "Change a record" box: minor units.
 - The cells and row conditions of a workflow table: minor units in the column's own currency, asked for and never converted.
+- An amount sent in the other unit, a hundredth or a hundred times the person's sum, is refused with the value to send ([[assistant-hundredfold-refused]]).
 
 ## What is held when a flow that exists is changed?
 - The boxes the changes add or set. An amount already in the flow is the person's.
