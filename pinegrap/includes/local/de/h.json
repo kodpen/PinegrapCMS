@@ -1051,6 +1051,7 @@
     "Hours and minutes with a colon between them: 1:30 is an hour and a half, 0:45 is 45 minutes.": "Stunden und Minuten mit einem Doppelpunkt dazwischen: 1:30 sind anderthalb Stunden, 0:45 sind 45 Minuten.",
     "Hours approved: {var:1}.": "Genehmigte Stunden: {var:1}.",
     "Hours are in the site's time zone, {var:1}. A day left empty is a day off. Busy times on the staff member's Workspace calendar are not offered.": "Die Zeiten gelten in der Zeitzone der Website, {var:1}. Ein leerer Tag ist ein freier Tag. Belegte Zeiten im Arbeitsbereich-Kalender des Mitarbeiters werden nicht angeboten.",
+    "Hours are in the site's time zone, {var:1}. A day left empty is closed, and so is a public holiday.": "Die Zeiten gelten in der Zeitzone der Website, {var:1}. Ein leer gelassener Tag ist geschlossen, ebenso ein Feiertag.",
     "Hours before the start a reminder is sent, separated by commas; at most three, between 1 and 168. Empty sends none.": "Stunden vor Beginn, zu denen eine Erinnerung gesendet wird, durch Kommas getrennt; höchstens drei, zwischen 1 und 168. Leer sendet keine.",
     "Hours billed on this invoice are no longer tied to it, so a list of hours would not agree with it.": "In dieser Rechnung abgerechnete Stunden sind nicht mehr mit ihr verbunden, daher würde eine Stundenliste nicht zu ihr passen.",
     "Hours by role": "Stunden nach Rolle",
