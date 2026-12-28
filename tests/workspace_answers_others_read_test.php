@@ -222,3 +222,16 @@ function test_workspace_answers_others_read_the_talk_is_not_the_whole_day()
 {
 	pg_assert_contains('asked what you did today or lately', pg_test_function_source('ws_talk_told_parts'));
 }
+
+function test_workspace_answers_others_read_a_card_says_when_it_was_decided()
+{
+	$at = mktime(9, 12, 0, 12, 28, 2026);
+	$card = array('record_type' => 'product', 'action' => 'update', 'record_id' => 3, 'decided_at' => $at, 'undone_at' => 0);
+
+	pg_assert_contains('applied on 2026-12-28 09:12', ws_talk_card(array('status' => 'applied') + $card)['state']);
+	pg_assert_same('pending', ws_talk_card(array('status' => 'pending') + $card)['state']);
+	pg_assert_same('applied', ws_talk_card(array('status' => 'applied', 'decided_at' => 0) + $card)['state']);
+	pg_assert_contains('undone on 2026-12-28 10:12', ws_talk_card(array('status' => 'undone', 'undone_at' => $at + 3600) + $card)['state']);
+	pg_assert_same('opened on 2026-12-28 09:12', ws_ai_card_task_told(array('status' => 'accepted', 'decided_at' => $at))['state']);
+	pg_assert_contains('chain_position, decided_at, undone_at FROM ws_ai_changes', pg_test_function_source('ws_talk_told_turns'));
+}

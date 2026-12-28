@@ -149,7 +149,7 @@ function ws_ai_card_task_told($draft)
 
     return array(
         'title'  => 'proposed task "' . (string) ($draft['title'] ?? '') . '"' . (((int) ($draft['task_id'] ?? 0) > 0) ? ' <#task:' . (int) $draft['task_id'] . '>' : ''),
-        'state'  => ($status === 'accepted') ? 'opened' : $status,
+        'state'  => (($status === 'accepted') ? 'opened' : $status) . ws_talk_card_when($draft),
         'rows'   => $rows,
         'handle' => ws_ai_card_handle('t', (int) ($draft['id'] ?? 0)),
     );
