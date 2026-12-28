@@ -888,16 +888,21 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
             // than through liveform instances, which returned empty in some
             // session states.
             //
-            // Pinegrap convention: messages persist until a page handler
-            // explicitly calls $liveform->remove_form(). READ ONLY here;
-            // never mutate / consume.
+            // The session is only read here: a form further down still
+            // needs its marks and typed values. What is printed is noted,
+            // left out by the form's own region and taken away when the
+            // request ends (pg_messages_shown_note()).
             foreach ($_SESSION['software']['liveforms'] as $lf_name => $lf_indexes) {
                 if (!is_array($lf_indexes)) continue;
                 foreach ($lf_indexes as $lf_idx => $lf_data) {
                     if (!is_array($lf_data)) continue;
                     // Errors (field by field), notices and warnings, as
                     // the widgets' Messages nodes print them.
-                    $pg_messages_html .= implode('', pg_messages_form_alerts($lf_data, $pg_messages_set, isset($pg_messages_set['class']) ? $pg_messages_set['class'] : ''));
+                    $pg_messages_boxes = pg_messages_form_alerts($lf_data, $pg_messages_set, isset($pg_messages_set['class']) ? $pg_messages_set['class'] : '');
+                    if ($pg_messages_boxes) {
+                        pg_messages_shown_note($lf_name, $lf_idx, $lf_data);
+                    }
+                    $pg_messages_html .= implode('', $pg_messages_boxes);
                 }
             }
         }

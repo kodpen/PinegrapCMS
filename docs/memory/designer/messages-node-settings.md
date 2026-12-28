@@ -22,7 +22,7 @@ module: designer_messages
 - `<!--pg-messages-placeholder-->` with nothing set, `:<look>:<0|1>` with a setting, `:<look>:<0|1>:<base64 of JSON {class, style}>` with a class or a style. All three are read (`pg_messages_marker_settings()`); what cannot be read is the plain alert.
 - The first placeholder of a page is filled with what the widgets left, the others removed. An e-mail, the editor's Preview, the SEO pass and the search index get none.
 - Symptom before #22508: the server drew the node at save time. The visitor's messages never showed at page level, and a notice pending in the editor's own session was stored in the page for every visitor. A page saved before keeps that body until it is saved again or drawn by "Save and rebuild page HTML" (`page-html-rebuild.md`).
-- The placeholder only reads the session: an error of a form the page does not draw itself stays on every view until that form is drawn (tried on a sandbox, 2026-12-28). A classic form region still prints its own box, so the page shows both.
+- Each message is shown once, and a classic form region does not repeat it: `page-messages-shown-once.md`.
 
 ## What does the canvas draw?
 - A true error box in the node's look: the heading "An error occurred:" and a sample line, the close button when it is on (no `data-bs-dismiss` on the canvas, so a click never removes the node). It replaced the dashed "PHP Messages" box.

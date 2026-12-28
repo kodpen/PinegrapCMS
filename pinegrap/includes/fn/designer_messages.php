@@ -257,3 +257,134 @@ function pg_messages_form_alerts($lf_data, $settings = array(), $extra_class = '
 
     return $boxes;
 }
+
+/**
+ * What the Messages elements of a page's own body printed in this request:
+ * the form entries as they were then, by form name and index.
+ *
+ * @return array by reference
+ */
+function &pg_messages_shown_state()
+{
+    static $shown = array();
+
+    return $shown;
+}
+
+/**
+ * Whether the visitor sees the answer: not a HEAD request, a page the
+ * browser fetches ahead and may never open, nor a redirect a region sent
+ * after the Messages element was filled.
+ *
+ * @param array    $server $_SERVER
+ * @param int|bool $status http_response_code()
+ * @return bool
+ */
+function pg_messages_draw_seen($server, $status)
+{
+    return (strtoupper((string)($server['REQUEST_METHOD'] ?? '')) !== 'HEAD') && !pg_request_is_prefetch($server)
+        && !((int)$status >= 300 && (int)$status < 400);
+}
+
+/**
+ * Remembers that the page's own Messages element printed a form's messages.
+ * They stay in the session while the page is drawn, as the form may stand
+ * further down and needs its marks and typed values, and go when the request
+ * ends (pg_messages_shown_take()). The answer is one visitor's own and is
+ * never kept by the page cache.
+ *
+ * @param string|int $form
+ * @param string|int $index
+ * @param array      $entry $_SESSION['software']['liveforms'][form][index]
+ */
+function pg_messages_shown_note($form, $index, $entry)
+{
+    static $registered = false;
+
+    $shown = &pg_messages_shown_state();
+    $shown[$form][$index] = $entry;
+    pg_page_cache_personal('messages');
+
+    // PHP writes the session after the shutdown functions have run.
+    if (!$registered) {
+        $registered = true;
+        register_shutdown_function(function () {
+            if (pg_messages_draw_seen($_SERVER, http_response_code())) {
+                pg_messages_shown_take();
+            }
+        });
+    }
+}
+
+/**
+ * A form entry without the messages the page's own Messages element has
+ * printed in this request. Typed values, and a message that came up after
+ * the element was filled, stay.
+ *
+ * @param string|int $form
+ * @param string|int $index
+ * @param array      $entry
+ * @return array
+ */
+function pg_messages_not_shown($form, $index, $entry)
+{
+    $shown = &pg_messages_shown_state();
+
+    if (!is_array($entry) || !isset($shown[$form][$index])) {
+        return $entry;
+    }
+
+    $seen = $shown[$form][$index];
+
+    foreach ($entry as $name => $field) {
+        if ($name === 'notices' || $name === 'warnings') {
+            if (is_array($field) && isset($seen[$name]) && is_array($seen[$name])) {
+                $entry[$name] = array_values(array_filter($field, function ($line) use ($seen, $name) {
+                    return !in_array($line, $seen[$name], true);
+                }));
+                if (!$entry[$name]) {
+                    unset($entry[$name]);
+                }
+            }
+            continue;
+        }
+        if (!is_array($field) || empty($field['error']) || empty($seen[$name]['error'])
+            || (($field['error_message'] ?? '') !== ($seen[$name]['error_message'] ?? ''))) {
+            continue;
+        }
+        unset($entry[$name]['error'], $entry[$name]['error_message'], $entry[$name]['error_heading']);
+        if (!$entry[$name]) {
+            unset($entry[$name]);
+        }
+    }
+
+    return $entry;
+}
+
+/**
+ * At the end of the request: takes the messages the visitor has seen out of
+ * the session. A form left with nothing goes too: an empty entry would read as a
+ * form somebody sent (pg_page_cache_session_anonymous()).
+ */
+function pg_messages_shown_take()
+{
+    foreach (pg_messages_shown_state() as $form => $indexes) {
+        foreach ($indexes as $index => $entry) {
+            if (!isset($_SESSION['software']['liveforms'][$form][$index])) {
+                continue;
+            }
+            $left = pg_messages_not_shown($form, $index, $_SESSION['software']['liveforms'][$form][$index]);
+            if ($left) {
+                $_SESSION['software']['liveforms'][$form][$index] = $left;
+                continue;
+            }
+            unset($_SESSION['software']['liveforms'][$form][$index]);
+            if (!$_SESSION['software']['liveforms'][$form]) {
+                unset($_SESSION['software']['liveforms'][$form]);
+            }
+            if (!$_SESSION['software']['liveforms']) {
+                unset($_SESSION['software']['liveforms']);
+            }
+        }
+    }
+}
