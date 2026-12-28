@@ -3936,6 +3936,7 @@
     "{var:1}: the words are {var:2} px wider than their box ({var:3}).": "{var:1}: yazı kutusundan ({var:3}) {var:2} px geniş.",
     "{var:1}: the words are {var:2} px wider than their box.": "{var:1}: yazı kutusundan {var:2} px geniş.",
     "{var:1}: the words run {var:2} px past the artboard's edge.": "{var:1}: yazı tuvalin kenarını {var:2} px aşıyor.",
+    "{var:1}: the work was cut off here, so it may or may not be written. Please look at it.": "{var:1}: iş burada yarıda kesildi, bu yüzden yazılmış da yazılmamış da olabilir. Lütfen bakın.",
     "{var:1}: there is no country with the code {var:2}.": "{var:1}: {var:2} kodlu bir ülke yok.",
     "{var:1}: there is no state {var:2} in the country {var:3}.": "{var:1}: {var:3} ülkesinde {var:2} bölgesi yok.",
     "{var:1}: there is no stock location {var:2}.": "{var:1}: {var:2} numaralı bir stok konumu yok.",
