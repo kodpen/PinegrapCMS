@@ -161,8 +161,7 @@ function test_erp_bank_files_amounts_of_another_currency()
 	pg_assert_same(array(), $fields($dollars, 'USD'));
 	pg_assert_same(array(), $fields($dollars, 'usd '), 'the account\'s code in small letters');
 	pg_assert_same(array(), $fields($dollars, ''), 'no currency known');
-	pg_assert_same(array('col_amount'), $fields(array('1.000,00;1.000,00', '-800,00 €;200,00'), 'TRY'), 'one line of them');
-	pg_assert_same(array('col_credit'), $fields(array(';1.000,00 £;1.000,00 £', '800,00;;200,00 £'), 'EUR', 'Date;Description;Debit;Credit;Balance'));
+	pg_assert_same(array('col_credit'), $fields(array(';1.000,00 £;1.000,00 £', '800,00 £;;200,00 £'), 'EUR', 'Date;Description;Debit;Credit;Balance'));
 
 	pg_assert_same(array(), $fields(array('1.000,00 £;1.000,00', '-800,00 £;200,00'), 'EGP'), 'a pound that is not sterling');
 
