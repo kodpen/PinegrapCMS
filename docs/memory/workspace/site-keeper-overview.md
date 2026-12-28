@@ -5,7 +5,7 @@ description: Start file of the site-keeper-* cluster: an assistant that keeps th
 
 ## What is it?
 - The Site keeper: one assistant a site, asked by its administrator to do named duties by itself, at a time or at an event. It writes its plan, an administrator allows it, and what was allowed is all it can read and do.
-- It is offered (`WS_SITE_KEEPER_OPEN`) and proposes: whatever it would change waits for a person on a card (`WS_SITE_KEEPER_ALONE` is false). What is left is in `plans/site-keeper-steps.md`.
+- It is offered (`WS_SITE_KEEPER_OPEN`) and does by itself what its permission allows (`WS_SITE_KEEPER_ALONE`), after a trial week that only proposes. What is left is in `plans/site-keeper-steps.md`.
 
 ## What binds every part?
 - Its rights are the stored permission and nothing else; it is no account and has no row of the user table (`site-keeper-actor.md`).

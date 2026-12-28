@@ -30,11 +30,12 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_duties.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_guards.php');
 
 /**
- * Whether a keeper writes by itself what its permission allows. While this
- * is false such a change waits as a proposal on its card.
+ * Whether a keeper writes by itself what its permission allows.
+ * data/config.php can name false: then such a change waits as a proposal on
+ * its card.
  */
 if (!defined('WS_SITE_KEEPER_ALONE')) {
-    define('WS_SITE_KEEPER_ALONE', false);
+    define('WS_SITE_KEEPER_ALONE', true);
 }
 
 /**

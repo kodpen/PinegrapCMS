@@ -13,7 +13,7 @@ description: The step "Permission" of the Site keeper (site_keeper_allow.php): w
 - Publishing, what weighs more, that switch and the list stand on the warning tint.
 
 ## What is always in the open?
-- "It never touches these, whatever is allowed" (`ws_keeper_never_topics()`), and, while `WS_SITE_KEEPER_ALONE` is false, that for now every change waits on a card.
+- "It never touches these, whatever is allowed" (`ws_keeper_never_topics()`), and, where `WS_SITE_KEEPER_ALONE` is named false, that for now every change waits on a card.
 
 - A duty that does not fit into the keeper's share of the day (`fits`, laid against `ws_keeper_allowance()` at "Continue") says that it will not run every time.
 

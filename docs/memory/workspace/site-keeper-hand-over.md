@@ -19,7 +19,7 @@ description: What the Site keeper cannot solve becomes a task (site_keeper_hand_
 
 ## When is no task made?
 - A refused hand-over holds back the answer written in the same turn (`ws_ai_holds_answer()`), as that would tell of a task that is not there.
-- While `WS_SITE_KEEPER_ALONE` is false and in the trial week: the run says the matter in its answer.
+- In the trial week, and where `WS_SITE_KEEPER_ALONE` is named false: the run says the matter in its answer.
 
 Tests: `tests/site_keeper_hand_over_test.php`.
 Related: docs/memory/workspace/site-keeper-notebook.md, docs/memory/workspace/site-keeper-gate.md

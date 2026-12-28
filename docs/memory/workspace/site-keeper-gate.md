@@ -13,7 +13,7 @@ description: The Site keeper's permission at the gate of its jobs (site_keeper_g
 - An MCP tool passes only while its definition is the one that was allowed.
 
 ## Why is a held change not a card?
-- Architect (2026-12-27): a keeper asks nobody. What the permission allows at once and the site's settings hold back is not done (`ws_keeper_gate_level()`). A card stands only where the plan says "Proposes", and while `WS_SITE_KEEPER_ALONE` is false.
+- Architect (2026-12-27): a keeper asks nobody. What the permission allows at once and the site's settings hold back is not done (`ws_keeper_gate_level()`). A card stands only where the plan says "Proposes", and where `data/config.php` names `WS_SITE_KEEPER_ALONE` false.
 - The site's settings lower and never raise.
 
 ## What does the job's log say?

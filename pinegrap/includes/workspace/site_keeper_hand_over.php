@@ -189,7 +189,7 @@ function ws_keeper_hand_over_run($job, $args, $now)
         return array('error' => 'This job hands nothing over. Go on without it.');
     }
 
-    // Nothing is done by itself yet: the report says what would have been.
+    // Nothing is done by itself: the report says what would have been.
     if (!WS_SITE_KEEPER_ALONE || (ws_keeper_permission(ws_site_keeper())['trial_until'] > (int) $now)) {
         return array('error' => 'The keeper makes no task yet. Say the matter in your answer and go on.');
     }
