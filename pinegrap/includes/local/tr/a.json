@@ -2667,6 +2667,7 @@
     "A page": "Bir sayfa",
     "A page answers now": "Artık bir sayfa açılıyor",
     "A page answers with an error": "Bir sayfa hata veriyor",
+    "A page as a visitor sees it": "Ziyaretçinin gördüğü hâliyle bir sayfa",
     "A page becomes a draft in the Page Design Studio. Please select another folder.": "Bir sayfa, Sayfa Tasarım Stüdyosu'nda taslak olur. Lütfen başka bir klasör seçin.",
     "A page blocked in robots.txt is not crawled, so the noindex tag on it is never read. Use this before a page reaches the results; a page that is already listed can take a while to drop out.": "robots.txt ile engellenen bir sayfa taranmaz, dolayısıyla üzerindeki noindex etiketi hiç okunmaz. Bunu sayfa sonuçlara girmeden önce kullanın; zaten listelenmiş bir sayfanın düşmesi zaman alabilir.",
     "A page can be one lesson only.": "Bir sayfa yalnızca bir ders olabilir.",

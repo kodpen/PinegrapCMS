@@ -11,6 +11,7 @@ description: After a run of the Site keeper published a post or a page, the site
 ## What happens to a broken publication?
 - The first time the job gets one more request, told only what is broken; until it answers `ws_keeper_look_mend_refused()` lets it write that record alone. The first answer's words stay on the card.
 - Architect (2026-12-28): mending the article just published and taking it back are part of that publication, so a run that read words from outside may do both (`ws_keeper_look_mend_is()`).
+- There is no look before: a page drawn for the run holds other people's words too, and a run that read them publishes nothing. It reads its draft as a record.
 - Broken still, it is taken back by the change's Undo: a draft again, nothing lost. The run's report says what a visitor met there. A later run does not publish it again by itself (`broken` in `ws_keeper_apply_why()`); a person does.
 - `ws_keeper_look_tell()` is the empty, one place for a mail at once. The site's own take-back leaves no lesson (`ws_keeper_lesson()` keeps a person's alone); a post is opened again by `ws_keeper_look_back()`.
 
