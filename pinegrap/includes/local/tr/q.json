@@ -61,6 +61,7 @@
     "Quantity −1 (express_order)": "Miktar −1 (express_order)",
     "Quantity −1 (shopping_cart loop_area)": "Miktar −1 (shopping_cart loop_area)",
     "Quantity/Amount": "Adet/Tutar",
+    "Quantity:": "Miktar:",
     "Quantity: {var:1}": "Miktar: {var:1}",
     "Quarantine": "Karantinaya al",
     "Quarantine and ignored": "Karantina ve yok sayılanlar",

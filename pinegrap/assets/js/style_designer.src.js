@@ -18061,7 +18061,7 @@ const StyleDesigner = (function () {
         // A paused subscription beside the active one; a used store credit
         // card beside the open one, and a second order that spent it.
         'account.subscriptions': [
-            { __subscription_id: '7', __subscription_product: _sdT('Coffee of the month'), __subscription_amount: '89,00 TRY',
+            { __subscription_id: '7', __subscription_product: _sdT('Coffee of the month'), __subscription_quantity: _sdT('Quantity:') + ' 2', __subscription_amount: '89,00 TRY',
               __subscription_status: 'paused', __subscription_status_label: _sdT('Paused'), __subscription_tone: 'secondary',
               __subscription_next: _sdT('Next charge:') + ' 01.12.2026', __subscription_price: '', __subscription_card: '',
               __subscription_event: _sdT('Last event:') + ' ' + _sdT('Paused') + ' (02.11.2026)', __subscription_confirm_url: '',
