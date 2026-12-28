@@ -704,6 +704,13 @@
                 // A flow draft opened as a flow: its editor, unless what the
                 // flow did not keep is to be read on the card first.
                 if (own && after.go && !(after.left && after.left.length)) {
+                    // The canvas there says of a new flow what the draft's card
+                    // said.
+                    try {
+                        if (data.opens_here && after.flow) {
+                            window.sessionStorage.setItem("pg_flow_drafted", JSON.stringify({flow: after.flow.id, notes: after.flow.notes}));
+                        }
+                    } catch (ignore) { /* a browser that keeps nothing: no strip */ }
                     window.location.href = after.go;
                     return;
                 }
