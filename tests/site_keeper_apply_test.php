@@ -60,6 +60,8 @@ function site_keeper_apply_test_why($change, $world = array())
 			function ws_site_keeper() { return array("id" => 1, "assistant" => "model:4"); }
 			function ws_site_keeper_assistant_refusal($key) { return S::$w["refused"]; }
 			function ws_keeper_permission($keeper) { return array("trial_until" => S::$w["trial"]); }
+			function ws_keeper_acts_alone($keeper) { return !S::$w["older"]; }
+			function ws_keeper_gate_allows($duty) { return S::$w["allows"]; }
 			function ws_keeper_duty_of($keeper, $job) { return S::$w["duty"]; }
 			function ws_assist_job($id) { return array("id" => 7, "run_id" => 3, "status" => S::$w["status"], "assistant" => "ai", "config" => json_encode(array("keeper_read" => S::$w["read"]))); }
 			function db_value($sql) { return S::$w["run"]; }
@@ -78,7 +80,7 @@ function site_keeper_apply_test_why($change, $world = array())
 			function ws_keeper_record_marks($type, $id, $types) { return S::$w["now"]; }');
 	}
 
-	\PgKeeperApplyTest\S::$w = $world + array('refused' => '', 'trial' => 0, 'level' => 'apply', 'status' => 'running', 'run' => 'waiting', 'outside' => false, 'switch' => false, 'open' => false, 'made' => false, 'large' => false, 'held' => '', 'unheard' => false, 'web' => false,
+	\PgKeeperApplyTest\S::$w = $world + array('older' => false, 'allows' => 'apply', 'refused' => '', 'trial' => 0, 'level' => 'apply', 'status' => 'running', 'run' => 'waiting', 'outside' => false, 'switch' => false, 'open' => false, 'made' => false, 'large' => false, 'held' => '', 'unheard' => false, 'web' => false,
 		'duty' => array('key' => 'a'), 'wrote' => array(), 'now' => array('title' => 'm1', 'price' => 'm2'), 'read' => array('page:5' => array('title' => 'm1'), 'product:5' => array('price' => 'm2')));
 
 	return \PgKeeperApplyTest\ws_keeper_apply_why(array('id' => 7, 'run_id' => 3), $change, 1000);
@@ -110,6 +112,7 @@ function test_site_keeper_apply_what_stops_a_change()
 	pg_assert_same('stopped', site_keeper_apply_test_why($change, array('status' => 'stopped')), 'the job was ended');
 	pg_assert_same('stopped', site_keeper_apply_test_why($change, array('run' => 'cancelled')), 'the run was ended');
 	pg_assert_same('', site_keeper_apply_test_why($change, array('trial' => 1000)), 'the trial week is over at its end');
+	pg_assert_same(array(WS_SITE_KEEPER_ALONE ? 'yes' : 'proposes', 'proposes'), array(site_keeper_apply_test_why($change, array('level' => 'propose', 'older' => true)), site_keeper_apply_test_why($change, array('level' => 'propose', 'older' => true, 'allows' => 'propose'))), 'what an older permission allows waits for one yes, what it only proposes for a person each time');
 	pg_assert_same('permission', site_keeper_apply_test_why($change, array('level' => 'off')));
 	pg_assert_same('', site_keeper_apply_test_why($change, array('outside' => true, 'switch' => true)), 'a person turned the duty\'s switch on');
 	pg_assert_same('changed', site_keeper_apply_test_why($change, array('now' => null)), 'the record is gone');
@@ -136,7 +139,7 @@ function test_site_keeper_apply_every_reason_has_its_words()
 	$codes = array_diff(array_unique($found[1]), array('proposes', 'second_waits'));
 	sort($codes);
 
-	pg_assert_same(array('address', 'assistant', 'broken', 'changed', 'day', 'embed', 'large', 'links', 'made', 'mailed', 'open', 'own', 'permission', 'quiet', 'repeated', 'replaced', 'second', 'stopped', 'trial', 'twin', 'unchecked', 'unread', 'unseen', 'words'), $codes);
+	pg_assert_same(array('address', 'assistant', 'broken', 'changed', 'day', 'embed', 'large', 'links', 'made', 'mailed', 'open', 'own', 'permission', 'quiet', 'repeated', 'replaced', 'second', 'stopped', 'trial', 'twin', 'unchecked', 'unread', 'unseen', 'words', 'yes'), $codes);
 
 	foreach ($codes as $code) {
 		pg_assert_true(ws_keeper_why_said($code) !== '', $code);

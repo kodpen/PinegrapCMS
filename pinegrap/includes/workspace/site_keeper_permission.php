@@ -45,18 +45,20 @@ define('WS_KEEPER_HISTORY_LINES', 100);
  * @return array rev, allowed (ws_keeper_plan() or null), proposed (plan,
  *               mark, base, by, at; or null), given (who allowed which
  *               part, ws_keeper_permission_given()), trial_until (0 for
- *               no trial week), history (at, by, code, lines)
+ *               no trial week), alone (whether the yes was given while the
+ *               keeper acts by itself), history (at, by, code, lines)
  */
 function ws_keeper_permission($keeper)
 {
     $kept = is_array($keeper['permission'] ?? null) ? $keeper['permission'] : array();
-    $out = array('rev' => max(0, (int) ($kept['rev'] ?? 0)), 'allowed' => null, 'proposed' => null, 'given' => array(), 'trial_until' => 0, 'history' => array());
+    $out = array('rev' => max(0, (int) ($kept['rev'] ?? 0)), 'allowed' => null, 'proposed' => null, 'given' => array(), 'trial_until' => 0, 'alone' => false, 'history' => array());
 
     if ((int) ($kept['v'] ?? 0) !== WS_KEEPER_PERMISSION_VERSION) {
         return $out;
     }
 
     $out['trial_until'] = max(0, (int) ($kept['trial_until'] ?? 0));
+    $out['alone'] = ($kept['alone'] ?? null) === true;
     $out['allowed'] = is_array($kept['allowed'] ?? null) ? ws_keeper_plan($kept['allowed']) : null;
     $proposed = is_array($kept['proposed'] ?? null) ? $kept['proposed'] : array();
     $plan = is_array($proposed['plan'] ?? null) ? ws_keeper_plan($proposed['plan']) : null;
@@ -615,6 +617,7 @@ function ws_keeper_allow($viewer, $mark, $off, $lists, $now, $trial = true, $on 
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan_difference.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan_ask.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
 
     $open = ws_keeper_permission_open($viewer);
 
@@ -648,6 +651,8 @@ function ws_keeper_allow($viewer, $mark, $off, $lists, $now, $trial = true, $on 
         $permission['trial_until'] = (int) $now + WS_KEEPER_TRIAL_SECONDS;
     }
 
+    // The person was shown the whole plan, so the yes covers every duty of it.
+    $permission['alone'] = WS_SITE_KEEPER_ALONE;
     $allowed = $permission['allowed'];
     $written = ws_keeper_permission_write($keeper, $permission, array(
         'assistant'  => $allowed['assistant'],
@@ -726,6 +731,56 @@ function ws_keeper_trial_end($viewer, $now)
     }
 
     log_activity(lang('the Site keeper\'s trial week was ended'));
+
+    return array('ok' => true, 'error' => '');
+}
+
+/**
+ * The mark of what is allowed, so that a yes is for what the person was
+ * shown. Pure.
+ *
+ * @param array $allowed ws_keeper_plan()
+ * @return string
+ */
+function ws_keeper_alone_mark($allowed)
+{
+    return hash('sha256', json_encode($allowed, JSON_PARTIAL_OUTPUT_ON_ERROR));
+}
+
+/**
+ * The one yes to a permission given while the keeper only proposed: from now
+ * on it does by itself what stands there. Nothing is added to the permission.
+ *
+ * @param array|null $viewer
+ * @param string     $mark ws_keeper_alone_mark()
+ * @param int        $now
+ * @return array ok, error
+ */
+function ws_keeper_alone_allow($viewer, $mark, $now)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan_difference.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
+
+    $open = ws_keeper_permission_open($viewer);
+
+    if (!$open['keeper'] || !WS_SITE_KEEPER_ALONE || !ws_site_keeper_offered()) {
+        return array('ok' => false, 'error' => ($open['error'] !== '') ? $open['error'] : lang('The Site keeper is not open on this site yet.'));
+    }
+
+    $permission = ws_keeper_permission($open['keeper']);
+
+    if (!$permission['allowed'] || !hash_equals(ws_keeper_alone_mark($permission['allowed']), (string) $mark)) {
+        return array('ok' => false, 'error' => lang('The Site keeper has changed in the meantime. Look again.'));
+    }
+
+    $permission['alone'] = true;
+    $permission = ws_keeper_permission_told($permission, $permission['allowed'], 'allowed', (int) $viewer['id'], $now);
+
+    if (!ws_keeper_permission_write($open['keeper'], $permission, array(), (int) $viewer['id'], $now)) {
+        return array('ok' => false, 'error' => lang('The Site keeper has changed in the meantime. Look again.'));
+    }
+
+    log_activity(lang('the Site keeper was allowed to work by itself'));
 
     return array('ok' => true, 'error' => '');
 }

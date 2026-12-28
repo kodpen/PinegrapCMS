@@ -323,6 +323,21 @@ function ws_keeper_allow_held($notes)
 }
 
 /**
+ * What the duty that follows sources spends: the site looks at the addresses
+ * itself, so only a wake that finds something new costs. Pure but for lang().
+ *
+ * @param array $duty ws_keeper_duty()
+ * @return string HTML, '' for every other duty
+ */
+function ws_keeper_allow_news_html($duty)
+{
+    return ($duty['ready'] !== WS_KEEPER_NEWS) ? '' : '<p class="pg-text-meta mb-0">' . h(lang(array(
+        'string' => 'A wake that finds nothing new costs nothing. One that does costs about {var:1} tokens, so a day costs up to {var:2} if every wake finds something.',
+        'vars'   => array(pg_format_number($duty['tokens_run'], 0), pg_format_number($duty['tokens_day'], 0)),
+    ))) . '</p>';
+}
+
+/**
  * The card of one duty.
  *
  * @param array  $viewer
@@ -353,7 +368,8 @@ function ws_keeper_allow_duty_html($viewer, $duty, $assistant)
         . (($notes) ? pg_sub_fold(lang('What was left out, and why'), (string) count($notes), '<ul class="mb-0 ps-5">' . implode('', array_map(function ($note) {
             return '<li>' . h($note) . '</li>';
         }, $notes)) . '</ul>') : '')
-        . ($duty['fits'] ? '' : '<div class="alert theme-warning small py-3 mb-0">' . h(lang('It needs more tokens than are left of the keeper\'s share of the day, so it will not run every time.')) . '</div>')
+        . ($duty['fits'] ? '' : '<div class="alert theme-warning small py-3 mb-0">' . h(lang('It needs more tokens than are left of the keeper\'s share of the day, so it will not run every time. “Its share of the day, in percent” on the Site keeper\'s page raises that.')) . '</div>')
+        . ws_keeper_allow_news_html($duty)
         . '<p class="pg-text-meta mb-0">' . h(lang(array('string' => 'This duty\'s words and what I read go to {var:1}. I wake at most about {var:2} time{suffix:1} in a day.', 'vars' => array($assistant, $duty['runs_day']), 'suffix' => ($duty['runs_day'] === 1) ? '' : 's'))) . '</p></div></section>';
 }
 

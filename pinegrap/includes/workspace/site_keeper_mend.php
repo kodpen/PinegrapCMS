@@ -521,7 +521,7 @@ function ws_keeper_mends_look($now)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
 
-    if (!WS_SITE_KEEPER_ALONE || !pg_site_keeper_works()) {
+    if (!pg_site_keeper_works() || !ws_keeper_acts_alone(ws_site_keeper())) {
         return 0;
     }
 

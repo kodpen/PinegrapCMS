@@ -76,6 +76,7 @@ function site_keeper_gate_test_ask($duty, $type, $action, $fields = array(), $si
 	if (!$made) {
 		$made = true;
 		eval('namespace PgKeeperGateTest; ' . pg_test_function_source('ws_assist_gate') . pg_test_function_source('ws_keeper_publishes_own') . '
+			function ws_site_keeper() { return array("permission" => array("v" => WS_KEEPER_PERMISSION_VERSION, "alone" => empty(\site_keeper_gate_test_state()["site"]["older"]))); }
 			function ws_keeper_own_draft($id, $duty) { return (\site_keeper_gate_test_state()["site"]["own"] ?? "") === $id . $duty; }
 			function ws_ai_viewer($id) { return array("id" => $id, "role" => 2, "member" => true); }
 			function ws_ai_readable_types($actor) { return array("page" => "Page", "product" => "Product", "form" => "Form", "order" => "Order", "contact" => "Contact") + array_fill_keys(\site_keeper_gate_test_watched(), "Watched"); }
@@ -270,7 +271,12 @@ function test_site_keeper_gate_the_sites_settings_only_lower()
 
 	pg_assert_same('apply', ws_keeper_gate_level('apply', 'apply', true), 'at once when it acts alone');
 	pg_assert_same('propose', ws_keeper_gate_level('apply', 'apply', false), 'a card until then');
-	pg_assert_contains(', WS_SITE_KEEPER_ALONE);', pg_test_function_source('ws_assist_gate'), 'its switch decides which');
+	pg_assert_contains(', ws_keeper_acts_alone(ws_site_keeper()));', pg_test_function_source('ws_assist_gate'), 'its switch and the yes decide which');
+	pg_assert_same(array(WS_SITE_KEEPER_ALONE, false, false), array_map(function ($permission) {
+		return ws_keeper_acts_alone(array('permission' => array('v' => WS_KEEPER_PERMISSION_VERSION) + $permission));
+	}, array(array('alone' => true), array('alone' => 1), array())), 'a yes of before covers what the screen said then');
+	$duty = ws_keeper_duty(array('key' => 'a', 'text' => 'x', 'can' => true, 'areas' => array('products' => 'apply')));
+	pg_assert_same(array(site_keeper_gate_test_done(), 'propose'), array(site_keeper_gate_test_ask($duty, 'product', 'update', array('title')), site_keeper_gate_test_ask($duty, 'product', 'update', array('title'), array('older' => true))), 'an older permission goes on proposing');
 	pg_assert_true(!WS_SITE_KEEPER_ALONE || WS_SITE_KEEPER_OPEN, 'none acts alone where none can be had');
 }
 

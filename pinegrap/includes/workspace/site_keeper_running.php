@@ -66,6 +66,7 @@ function ws_keeper_running_html($viewer, $keeper, $now, $run = 0)
         . '<div role="status" data-ws-keeper-says></div>'
         . ws_keeper_band_html(array(
             'on'        => $on,
+            'alone'     => ws_keeper_acts_alone($keeper),
             'name'      => ws_assistant_name($keeper['assistant']),
             'trial'     => ($permission['trial_until'] > (int) $now) ? pg_date_day_month($permission['trial_until']) : '',
             // One whose ground moved since cannot be allowed any more.
@@ -77,6 +78,7 @@ function ws_keeper_running_html($viewer, $keeper, $now, $run = 0)
             'day'       => ws_keeper_day_said($allowance, $keeper['assistant']),
             'people'    => ($keeper['assistant'] === 'ai') ? ws_keeper_people_left($keeper['share'], (int) (ws_assist_site_settings()['ai_share'] ?? 0)) : null,
         ))
+        . ws_keeper_older_html($permission, $offered)
         . ws_keeper_duties_html($viewer, $permission['allowed'], ws_keeper_last_runs(), $week, $stops, $offered, $ahead, $now)
         . (ws_site_keeper_wakes_ready() ? ws_keeper_wakes_html($waiting, $now) : '')
         . ws_keeper_runs_html(ws_keeper_runs($keeper, '', 0), ws_keeper_report_duties($keeper), ws_keeper_run_of($keeper, $run))
@@ -161,7 +163,7 @@ function ws_keeper_last_runs()
 /**
  * The status band. Pure but for lang().
  *
- * @param array $band on, name, trial (its last day in words, '' for none), waits (a changed
+ * @param array $band alone (ws_keeper_acts_alone()), on, name, trial (its last day in words, '' for none), waits (a changed
  *                    plan waits for a person), offered, allowance (ws_keeper_allowance()),
  *                    stop, next (at, name; null for none), day, people (ws_keeper_people_left() or null)
  * @return string HTML
@@ -186,7 +188,7 @@ function ws_keeper_band_html($band)
         . '<input type="checkbox" class="pg-switch" aria-label="' . h(lang('The Site keeper works')) . '" data-ws-keeper-do="ws_site_keeper_state"' . ($band['on'] ? ' checked' : '') . '></div>'
         . ($band['on'] ? '' : $note('theme-secondary', lang('Paused: no duty starts and one at work stops. Its permission stays as it is.')))
         . (($band['trial'] !== '') ? $note('theme-primary', lang(array('string' => 'Trying: nothing is changed until {var:1}.', 'vars' => $band['trial'])),
-            '<button type="button" class="pg-button pg-button-quiet pg-button-sm" data-ws-keeper-do="ws_site_keeper_trial_end" data-title="' . h(lang('End the trial week now?')) . '" data-message="' . h(WS_SITE_KEEPER_ALONE ? lang('From now on it does by itself what you allowed.') : lang('The trial week ends. For now every change still waits for you on a card.')) . '" data-confirm="' . h(lang('Start now')) . '" data-variant="primary">' . h(lang('Start now')) . '</button>') : '')
+            '<button type="button" class="pg-button pg-button-quiet pg-button-sm" data-ws-keeper-do="ws_site_keeper_trial_end" data-title="' . h(lang('End the trial week now?')) . '" data-message="' . h($band['alone'] ? lang('From now on it does by itself what you allowed.') : lang('The trial week ends. For now every change still waits for you on a card.')) . '" data-confirm="' . h(lang('Start now')) . '" data-variant="primary">' . h(lang('Start now')) . '</button>') : '')
         . (($band['waits'] && $band['offered']) ? $note('theme-primary', lang('A changed plan waits for your answer.'), '<a class="pg-button pg-button-quiet pg-button-sm" href="site_keeper.php?step=3">' . h(lang('Look at it')) . '</a>') : '')
         . (($band['stop'] !== '') ? $note('theme-warning', $band['stop']) : '')
         . ($band['next'] ? '<p class="pg-text-2 mb-0 ws-keeper-next">' . h(lang(array('string' => 'Next wake: {var:1}', 'vars' => pg_short_time_text($band['next']['at'])))) . ' · ' . h($band['next']['name']) . '</p>' : '')
@@ -356,6 +358,10 @@ function ws_keeper_running_action($action, $viewer, $request, $now)
 
         case 'ws_site_keeper_trial_end':
             $done = ws_keeper_trial_end($viewer, $now);
+            break;
+
+        case 'ws_site_keeper_alone':
+            $done = ws_keeper_alone_allow($viewer, $key, $now);
             break;
 
         case 'ws_site_keeper_share':

@@ -253,7 +253,7 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
     }
 
     if ($keeper) {
-        return ws_keeper_gate_level($allowed, ws_assist_gate_answer($facts), WS_SITE_KEEPER_ALONE);
+        return ws_keeper_gate_level($allowed, ws_assist_gate_answer($facts), ws_keeper_acts_alone(ws_site_keeper()));
     }
 
     // A rehearsal of a duty: what its plan holds, and what the person who

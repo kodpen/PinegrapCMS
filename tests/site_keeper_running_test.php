@@ -23,7 +23,7 @@ require_once(__DIR__ . '/helpers/php_run.php');
 
 function site_keeper_running_test_band($more = array(), $use = array())
 {
-	return ws_keeper_band_html($more + array('on' => true, 'name' => '<b>Writer</b>', 'trial' => '', 'waits' => false, 'offered' => true, 'stop' => '', 'next' => null, 'day' => 'Up to 300 tokens a day.', 'people' => null,
+	return ws_keeper_band_html($more + array('alone' => true, 'on' => true, 'name' => '<b>Writer</b>', 'trial' => '', 'waits' => false, 'offered' => true, 'stop' => '', 'next' => null, 'day' => 'Up to 300 tokens a day.', 'people' => null,
 		'allowance' => $use + array('from' => 'setting', 'day' => 300, 'used' => 60, 'share' => 30)));
 }
 
@@ -158,6 +158,7 @@ function said($call) { $GLOBALS['calls'][] = $call; return $GLOBALS['answer']; }
 function ws_site_keeper_move($viewer, $to, $now) { return said(array('move', $to)); }
 function ws_keeper_trial_end($viewer, $now) { return said(array('trial')); }
 function ws_keeper_allowance_save($viewer, $input, $now) { return said(array('share', $input)); }
+function ws_keeper_alone_allow($viewer, $mark, $now) { return said(array('alone', $mark)); }
 function ws_keeper_duty_pause($viewer, $key, $now) { return said(array('pause', $key)); }
 function ws_keeper_duty_resume($viewer, $key, $now) { return said(array('resume', $key)); }
 function ws_keeper_report_save($viewer, $fields, $now) { return said(array('report', $fields)); }
@@ -166,7 +167,7 @@ PHP
 	. "\n" . preg_replace('/^<\?php|^\s*require_once\([^;]*\);$/m', '', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_running.php')) . "\n" . <<<'PHP'
 $answer = array('ok' => true, 'error' => '');
 $out = array();
-foreach (array(array('state', array('on' => true)), array('state', array('on' => false)), array('trial_end', array()), array('share', array('value' => '40')), array('duty_pause', array('key' => 'a')),
+foreach (array(array('state', array('on' => true)), array('state', array('on' => false)), array('trial_end', array()), array('alone', array('key' => 'm')), array('share', array('value' => '40')), array('duty_pause', array('key' => 'a')),
 	array('duty_resume', array('key' => 'a')), array('duty_remove', array('key' => 'a')), array('duty_remove', array('key' => array('a'))), array('remove', array()),
 	array('report', array('every' => 'daily', 'day' => array(1), 'hour' => '7', 'to' => 'x@example.test')), array('else', array())) as $one) {
 	$out[] = ws_keeper_running_action('ws_site_keeper_' . $one[0], array(), $one[1], 5);
@@ -180,8 +181,8 @@ PHP
 		return;
 	}
 
-	pg_assert_same(array('ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'Invalid action.', 'no'), $ran[0] ?? $ran);
-	pg_assert_same(array(array('move', 'set_up'), array('move', 'paused'), array('trial'), array('share', array('share' => '40')), array('pause', 'a'), array('resume', 'a'),
+	pg_assert_same(array('ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'Invalid action.', 'no'), $ran[0] ?? $ran);
+	pg_assert_same(array(array('move', 'set_up'), array('move', 'paused'), array('trial'), array('alone', 'm'), array('share', array('share' => '40')), array('pause', 'a'), array('resume', 'a'),
 		array('narrow', array('duties' => array('a' => true))), array('narrow', array('duties' => array('' => true))), array('move', 'ended'), array('report', array('every' => 'daily', 'hour' => '7')), array('trial')), $ran[1] ?? null);
 }
 

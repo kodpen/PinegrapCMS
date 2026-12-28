@@ -37,6 +37,51 @@ function ws_keeper_kept_acts($duty)
 }
 
 /**
+ * What each duty does by itself once its permission is a yes to that, as one
+ * line a duty. Reads the catalogues.
+ *
+ * @param array $plan ws_keeper_plan(), what is allowed
+ * @return array[] name, line
+ */
+function ws_keeper_older_duties($plan)
+{
+    $out = array();
+
+    foreach ($plan['duties'] as $duty) {
+        if ($duty['can']) {
+            $acts = array_merge(array_map('ws_keeper_named', ws_keeper_kept_acts($duty)), array_map('ws_keeper_alone_text', $duty['alone']));
+            $out[] = array('name' => ws_keeper_duty_called($duty), 'line' => $acts ? lang(array('string' => 'By itself: {var:1}', 'vars' => implode(', ', $acts))) : lang('Changes nothing by itself.'));
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * The one yes a permission asks for that was given while the keeper only
+ * proposed, with what each of its duties then does.
+ *
+ * @param array $permission ws_keeper_permission(), one that allows something
+ * @param bool  $offered    whether a right can be given here
+ * @return string HTML, '' where nothing is asked
+ */
+function ws_keeper_older_html($permission, $offered)
+{
+    $duties = ($offered && WS_SITE_KEEPER_ALONE && !$permission['alone']) ? ws_keeper_older_duties($permission['allowed']) : array();
+    $rows = '';
+
+    foreach ($duties as $duty) {
+        $rows .= '<div class="ws-keeper-fact"><dt>' . h($duty['name']) . '</dt><dd>' . h($duty['line']) . '</dd></div>';
+    }
+
+    return ($rows === '') ? '' : '<section class="pg-card ws-keeper-card" id="ws-keeper-older" aria-labelledby="ws-keeper-older-name"><h2 class="pg-title-section mb-0" id="ws-keeper-older-name">' . h(lang('May it work by itself now?')) . '</h2>'
+        . '<p class="pg-text-2 mb-0">' . h(lang('You allowed these duties when the Site keeper only proposed. Until you say yes once, every change goes on waiting for you on a card.')) . '</p>'
+        . '<dl class="ws-keeper-facts">' . $rows . '</dl>'
+        . '<p class="pg-text-meta mb-0">' . h(lang('It may also hand a matter over to a person as a task. To allow less, change the permission below.')) . '</p>'
+        . '<div><button type="button" class="pg-button pg-button-fill" data-ws-keeper-do="ws_site_keeper_alone" data-key="' . h(ws_keeper_alone_mark($permission['allowed'])) . '">' . h(lang('Yes, let it work by itself')) . '</button></div></section>';
+}
+
+/**
  * "Permission".
  *
  * @param array $viewer
@@ -65,7 +110,7 @@ function ws_keeper_kept_html($viewer, $keeper, $permission, $offered)
     return '<section class="pg-card ws-keeper-card" aria-labelledby="ws-keeper-kept"><div class="ws-keeper-may-head"><h2 class="pg-title-section mb-0" id="ws-keeper-kept">' . h(lang('Permission')) . '</h2>'
         . ($offered ? '<a class="pg-button pg-button-quiet pg-button-sm" href="site_keeper.php?step=2"><i class="bi bi-pencil" aria-hidden="true"></i>' . h(lang('Change')) . '</a>' : '') . '</div>'
         . '<p class="pg-text-2 mb-0">' . h(lang(array('string' => 'Allowed by {var:1}, {var:2}.', 'vars' => array($names[$keeper['allowed_by']] ?? lang('Former member'), pg_short_time_text($keeper['allowed_at']))))) . '</p>'
-        . ($applies ? ws_keeper_allow_waits_html(WS_SITE_KEEPER_ALONE) : '')
+        . ($applies ? ws_keeper_allow_waits_html(ws_keeper_acts_alone($keeper)) : '')
         . (($duties !== '') ? '<div class="ws-keeper-allow ws-keeper-kept">' . $duties . '</div>' : '')
         . ($history ? pg_sub_fold(lang('History'), (string) count($permission['history']), ws_keeper_history_html($viewer, $history, $names, count($permission['history']))) : '')
         . '<div><button type="button" class="pg-button pg-button-quiet" data-ws-keeper-do="ws_site_keeper_remove" data-title="' . h(lang('Remove the keeper?')) . '" data-message="'

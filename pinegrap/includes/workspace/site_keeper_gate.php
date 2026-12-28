@@ -111,13 +111,26 @@ function ws_keeper_job_settings($settings, $duty)
 }
 
 /**
+ * Whether the keeper does by itself what its permission allows: the site has
+ * the switch and the yes was given while it had it. An older yes covers what
+ * the screen said then, so its duties propose until a person says it once.
+ *
+ * @param array|null $keeper ws_site_keeper()
+ * @return bool
+ */
+function ws_keeper_acts_alone($keeper)
+{
+    return WS_SITE_KEEPER_ALONE && ws_keeper_permission($keeper)['alone'];
+}
+
+/**
  * The level a job of the keeper has: what the permission allows, held by
  * what every job is held by. A change the permission allows at once and the
  * site's settings hold back is not done, as nobody is asked. Pure.
  *
  * @param string $allowed ws_keeper_allows()
  * @param string $answer  ws_assist_gate_answer()
- * @param bool   $alone   WS_SITE_KEEPER_ALONE
+ * @param bool   $alone   ws_keeper_acts_alone()
  * @return string off | read | propose | apply
  */
 function ws_keeper_gate_level($allowed, $answer, $alone)

@@ -227,3 +227,16 @@ function test_site_keeper_allow_a_withheld_right_to_publish_stands_open()
 	pg_assert_contains(h(ws_keeper_note_text($notes[0])), $open);
 	pg_assert_same(array(false, true), array(strpos($fold, h(ws_keeper_note_text($notes[0]))) !== false, strpos($fold, h(ws_keeper_note_text($notes[2]))) !== false), 'said once; the rest stays folded');
 }
+
+// The site looks at the addresses itself, so the two ends of a day are said.
+function test_site_keeper_allow_says_what_following_the_news_costs()
+{
+	$says = function ($more) {
+		return ws_keeper_allow_duty_html(array('id' => 1), array('tokens_run' => 57000, 'tokens_day' => 2736000) + site_keeper_allow_test_duty($more), 'W');
+	};
+	$line = h(lang(array('string' => 'A wake that finds nothing new costs nothing. One that does costs about {var:1} tokens, so a day costs up to {var:2} if every wake finds something.', 'vars' => array(pg_format_number(57000, 0), pg_format_number(2736000, 0)))));
+
+	pg_assert_contains($line, $says(array('ready' => WS_KEEPER_NEWS)));
+	pg_assert_same(false, strpos($says(array('ready' => 'blog')), $line), 'every other duty spends at each wake');
+	pg_assert_contains(h(lang('Its share of the day, in percent')), $says(array('fits' => false)), 'the setting that raises the day is named as it stands there');
+}

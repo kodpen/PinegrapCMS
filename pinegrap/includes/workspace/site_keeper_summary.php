@@ -388,16 +388,49 @@ function ws_keeper_summary_send($keeper, $actor, $trial_until, $now)
     $book = ws_keeper_notebook_figures($keeper, $from, $now);
     $dropped = ws_site_keeper_wakes_dropped($keeper['id'], $from, $now);
     $trial = ((int) $trial_until > (int) $now);
+    $permission = ws_keeper_permission($keeper);
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
     $rules = ws_keeper_rules_changed_line(ws_content_rules_changed(pg_config_text(WS_CONTENT_RULES_CHANGED)), $from, $now);
 
-    return ws_keeper_tell_once($keeper, $was, array('summary' => (int) $now, 'retry' => 0), $now, function () use ($figures, $names, $month, $guesses, $cuts, $book, $dropped, $trial, $report, $from, $now, $rules) {
+    return ws_keeper_tell_once($keeper, $was, array('summary' => (int) $now, 'retry' => 0), $now, function () use ($figures, $names, $month, $guesses, $cuts, $book, $dropped, $trial, $report, $from, $now, $rules, $permission) {
         $title = ($report['every'] === 'daily') ? lang('The Site keeper\'s day') : lang('The Site keeper\'s week');
         $parts = ws_keeper_summary_parts($figures, $names, $month, $guesses, $cuts, $book, $dropped);
-        array_unshift($parts, array('title' => '', 'lines' => array_values(array_filter(array(pg_ops_alert_moment($from) . ' – ' . pg_ops_alert_moment($now), $rules)))));
+        array_unshift($parts, array('title' => '', 'lines' => array_values(array_filter(array(pg_ops_alert_moment($from) . ' – ' . pg_ops_alert_moment($now), $rules)))), ...ws_keeper_older_part($permission));
 
         return array(lang(array('string' => '{var:1}: {var:2}', 'vars' => array(ws_keeper_report_site(), $title))), ws_keeper_report_html($title, $parts, $trial));
     });
+}
+
+/**
+ * The part of the summary that asks for the one yes an older permission
+ * needs, as the keeper's page asks it. The yes itself is given there.
+ *
+ * @param array $permission ws_keeper_permission()
+ * @return array[] no part, or one: title, lines, link
+ */
+function ws_keeper_older_part($permission)
+{
+    if (!$permission['allowed'] || $permission['alone']) {
+        return array();
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
+
+    if (!WS_SITE_KEEPER_ALONE || !ws_site_keeper_offered()) {
+        return array();
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_running.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_kept.php');
+    $duties = ws_keeper_older_duties($permission['allowed']);
+
+    return !$duties ? array() : array(array(
+        'title' => lang('May it work by itself now?'),
+        'lines' => array_merge(array(lang('You allowed these duties when the Site keeper only proposed. Until you say yes once, every change goes on waiting for you on a card.')), array_map(function ($duty) {
+            return $duty['name'] . ' – ' . $duty['line'];
+        }, $duties)),
+        'link'  => array('url' => ws_keeper_report_url() . '#ws-keeper-older', 'text' => lang('Answer it on the Site keeper\'s page')),
+    ));
 }
 
 /**
@@ -502,11 +535,11 @@ function ws_keeper_trial_mail($keeper, $actor, $trial_until, $now)
     $guesses = ws_keeper_report_guesses($keeper);
     $cuts = ws_keeper_cut_often($actor, $now);
 
-    return ws_keeper_tell_once($keeper, $was, array('trial' => (int) $trial_until, 'retry' => 0), $now, function () use ($figures, $names, $month, $guesses, $cuts, $trial_until) {
+    return ws_keeper_tell_once($keeper, $was, array('trial' => (int) $trial_until, 'retry' => 0), $now, function () use ($figures, $names, $month, $guesses, $cuts, $trial_until, $keeper) {
         $title = lang('The Site keeper\'s trial week is about to end');
         $parts = ws_keeper_summary_parts($figures, $names, $month, $guesses, $cuts);
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
-        array_unshift($parts, array('title' => '', 'lines' => WS_SITE_KEEPER_ALONE ? array(
+        array_unshift($parts, array('title' => '', 'lines' => ws_keeper_acts_alone($keeper) ? array(
             lang(array('string' => 'It ends on {var:1}. From then on the Site keeper makes the changes you allowed by itself.', 'vars' => pg_ops_alert_moment($trial_until))),
             lang('To stop that, pause it or change its permission in the panel.'),
         ) : array(

@@ -59,6 +59,7 @@ function db_value($sql) { return $GLOBALS['pdo']->query($sql)->fetchColumn(); }
 function &pg_config_texts_kept() { static $kept = array(); return $kept; }
 function pg_config_text($name) { return $GLOBALS['config'][$name] ?? ''; }
 function pg_config_text_claim($name, $was, $value) { if (pg_config_text($name) !== $was) { return false; } $GLOBALS['config'][$name] = $value; return true; }
+$licence = 'none here'; function ws_ai_license_problem() { return $GLOBALS['licence']; }
 function ws_memory_person_ready() { return true; }
 function pg_schema_has() { return false; }
 function e($text) { return $text; }

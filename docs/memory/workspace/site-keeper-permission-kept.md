@@ -4,7 +4,7 @@ description: How the Site keeper's permission is stored (site_keeper_permission.
 ---
 
 ## Where is it?
-- One JSON in `ws_site_keepers.permission`: `v`, `rev` (counts the writes), `allowed` (a plan of `site-keeper-plan.md`), `proposed`, `given`, `trial_until`, `history`. `ws_keeper_permission()` is its one reader and `ws_keeper_permission_write()` its one writer; no step parses the column itself.
+- One JSON in `ws_site_keepers.permission`: `v`, `rev` (counts the writes), `allowed` (a plan of `site-keeper-plan.md`), `proposed`, `given`, `trial_until`, `alone` (`keeper-older-permission.md`), `history`. `ws_keeper_permission()` is its one reader and `ws_keeper_permission_write()` its one writer; no step parses the column itself.
 
 ## How does a plan become allowed?
 - On one way: `ws_keeper_propose()` keeps the plan with a mark, `ws_keeper_allow()` takes that mark. The plan never comes back from the browser. A test holds that no other function writes `allowed`.
