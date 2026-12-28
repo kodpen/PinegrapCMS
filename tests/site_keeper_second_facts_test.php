@@ -307,3 +307,43 @@ function test_site_keeper_second_facts_what_an_answer_showed()
 	pg_assert_same(array(array(), array()), $shown('read_module', array('kind' => 'languages'), $rows));
 	pg_assert_same(array(array(), array()), $shown('read_report', array('report' => 'traffic'), $rows));
 }
+
+// The site's own answer for a run that read the web, not one made for the test.
+function test_site_keeper_second_facts_the_articles_a_run_looks_at_do_not_hold_it()
+{
+	$ran = pg_test_php_run('define("PG_FUNCTIONS_DIR", $pg_dir); define("PG_TEST_RUNNER", 1); require $pg_dir . "/../tests/helpers/function_text.php";' . "\n" . <<<'PHP'
+function ws_keeper_after_web_named() { return array('read_posts', 'search_records'); }
+function ws_keeper_after_web_open($job) { return true; }
+function ws_assist_gate() { return 'apply'; }
+function ws_keeper_job_duty($job) { return array(); }
+function ws_keeper_after_web_asked($duty, $name, $args) { return array('forms' => array(3), 'query' => $args['query'] ?? ''); }
+function ws_outside_words_mark() {}
+function db_items($sql) { return array_map(function ($id) { return array('id' => $id, 'complete' => 1, 'submitted_timestamp' => 1000); }, array(9, 8, 7)); }
+function ws_keeper_site_texts($ids, $titles) { return array(9 => true, 7 => true); }
+function ws_keeper_post_title($id) { return 'Title ' . $id; }
+function ws_keeper_after_web_address($row) { return '/a' . $row['id']; }
+function ws_keeper_articles_read($job, $rows) { return array('facts' => 'Facts of ' . implode(',', array_keys($rows)), 'about_facts' => 'About them'); }
+function pg_ai_data_block($name, $text) { return $text; }
+eval(preg_replace('/^\s*require_once\(.*$/m', '', pg_test_function_text('includes/workspace/site_keeper_after_web.php', 'ws_keeper_after_web_articles')));
+require $pg_dir . '/includes/workspace/site_keeper_second_facts.php';
+$job = array('id' => 1);
+foreach (array('read_posts', 'search_records') as $name) {
+	$answer = ws_keeper_after_web_articles($job, $name, array());
+	$out[$name] = ws_keeper_facts_shown($name, array(), $answer);
+	unset($answer['titles_of']);
+	$out['without its numbers'][] = ws_keeper_facts_shown($name, array(), $answer);
+}
+$out['another tool'] = ws_keeper_facts_shown('a_connected_service', array(), array('titles_of' => array(9), 'text' => 'Words'));
+$out['none fits'] = ws_keeper_facts_shown('read_posts', array(), ws_keeper_after_web_articles($job, 'read_posts', array('query' => 'zz')));
+echo json_encode($out);
+PHP
+	);
+
+	if ($ran !== null) {
+		$titles = array('named' => array('form:9', 'form:7'), 'shown' => array());
+		pg_assert_same(array('read_posts' => $titles, 'without its numbers' => array(array('shown' => array('unknown:1'), 'named' => array()), array('named' => array('unknown:1'), 'shown' => array())),
+			'search_records' => $titles, 'another tool' => array('shown' => array('unknown:1'), 'named' => array()), 'none fits' => array('named' => array(), 'shown' => array())), $ran);
+	}
+
+	pg_assert_contains("unset(\$result['titles_of']);", pg_test_function_source('ws_keeper_tool_run'));
+}

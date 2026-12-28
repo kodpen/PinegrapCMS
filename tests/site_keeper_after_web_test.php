@@ -403,7 +403,8 @@ function test_site_keeper_after_web_tells_nothing_typed_into_a_record_of_another
 	}
 
 	foreach ($out['told'] as $told) {
-		pg_assert_same(array('facts', 'articles', 'others', 'note'), array_keys($told));
+		pg_assert_same(array('facts', 'titles_of', 'articles', 'others', 'note'), array_keys($told));
+		pg_assert_false(in_array(53, $told['titles_of'], true));
 		pg_assert_same('F', $told['facts']);
 		pg_assert_same(array(53), $told['others']);
 		pg_assert_same(0, preg_match('/Lamp 53|marker/i', json_encode($told)));
