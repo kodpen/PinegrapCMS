@@ -23,6 +23,7 @@ require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_fewer.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_move_html.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_check_in.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_tickets.php');
 
 function event_ticket_fewer_test_run()
 {
@@ -313,4 +314,39 @@ function test_event_ticket_fewer_the_buyers_page_lists_the_tickets_the_line_hold
 	pg_assert_same(array('1 void'), $units($run['tickets cancelled']['page 1']), 'a cancelled order');
 	pg_assert_same(array('1 valid'), $units($run['tickets restored']['page 1']), 'and restored');
 	pg_assert_contains(event_ticket_fewer_test_of(1, 1), pg_check_in_row_out($run['tickets restored']['list'][0])['of'], 'at the door too');
+}
+
+// A line made smaller from three tickets to one is returned as one ticket:
+// the void ones it lost were never returned, and there is nothing to choose.
+function test_event_ticket_fewer_a_return_lists_the_tickets_still_on_the_line()
+{
+	$run = pg_test_php_run(<<<'PHP'
+$GLOBALS['quantity'] = 1;
+function pg_event_tickets_ready() { return true; }
+function pg_event_ticket_checkins(array $ids) { return array(); }
+function pg_return_pieces_held(array $ids, $except) { return array(); }
+function pg_return_pieces_list($pieces) { return array_values(array_unique(array_map('intval', (array) $pieces))); }
+function db_items($sql) {
+	$rows = array();
+	foreach (array(1 => 'valid', 2 => 'void', 3 => 'void') as $unit => $state) {
+		if ((strpos($sql, 'event_tickets.unit <= COALESCE((SELECT order_items.quantity') === false) || ($unit <= $GLOBALS['quantity'])) {
+			$rows[] = array('id' => $unit, 'order_item_id' => 5, 'unit' => $unit, 'state' => $state);
+		}
+	}
+	return $rows;
+}
+PHP
+		. "\n" . pg_test_function_source('pg_event_ticket_unit_stands_sql') . pg_test_function_source('pg_return_tickets_line') . pg_test_function_source('pg_return_tickets_lines') . <<<'PHP'
+$one = pg_return_tickets_lines(array(array('order_item_id' => 5)));
+$GLOBALS['quantity'] = 2;
+$two = pg_return_tickets_lines(array(array('order_item_id' => 5)));
+echo json_encode(array($one[0]['tickets'], $one[0]['forms'], $two[0]['tickets']));
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array(array('1' => 'valid'), 1, array('1' => 'valid', '2' => 'void')), $run, 'one that a refunded return took stays');
 }

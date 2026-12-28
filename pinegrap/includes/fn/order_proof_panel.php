@@ -104,10 +104,15 @@ function pg_order_proof_head_pill($order_id)
  * The tone of a version's or a line's state. Pure.
  *
  * @param string $state
+ * @param bool   $open  the order takes answers
  * @return string
  */
-function pg_order_proof_tone($state)
+function pg_order_proof_tone($state, $open = true)
 {
+    if (!$open && in_array((string) $state, array('to_send', 'sent'), true)) {
+        return 'gray';
+    }
+
     $tones = array('to_send' => 'amber', 'sent' => 'amber', 'changes' => 'rose', 'approved' => 'teal');
 
     return $tones[(string) $state] ?? 'gray';
@@ -117,11 +122,12 @@ function pg_order_proof_tone($state)
  * The words of a version's state on its row.
  *
  * @param string $status order_item_proofs.status
+ * @param bool   $open   the order takes answers
  * @return string
  */
-function pg_order_proof_status_label($status)
+function pg_order_proof_status_label($status, $open = true)
 {
-    return ((string) $status === 'replaced') ? lang('Replaced by a newer version') : pg_order_proof_state_label($status);
+    return ((string) $status === 'replaced') ? lang('Replaced by a newer version') : pg_order_proof_state_shown($status, $open);
 }
 
 /**
@@ -129,7 +135,7 @@ function pg_order_proof_status_label($status)
  * words, and the answer under them.
  *
  * @param array $proof order_item_proofs row
- * @param array $data  files and people of pg_order_proof_panel_data()
+ * @param array $data  files, people and open of pg_order_proof_panel_data()
  * @return string HTML
  */
 function pg_order_proof_version_html(array $proof, array $data)
@@ -140,7 +146,9 @@ function pg_order_proof_version_html(array $proof, array $data)
 
     if ((int) $proof['answered_at'] > 0) {
         $by_staff = ((int) $proof['answered_by'] > 0);
-        $name = (string) $proof['answer_name'];
+        // Erasing the person empties the name; the answer stays.
+        $name = ((string) $proof['answer_name'] !== '') ? (string) $proof['answer_name']
+            : ($by_staff ? ($data['people'][(int) $proof['answered_by']] ?? lang('Staff')) : lang('Buyer'));
         $changes = ((string) $proof['answer_note'] !== '') && !$by_staff;
         $answer = '<div class="pg-text-2 mt-2">' . h($by_staff
                 ? lang(array('string' => '{var:1} approved it for the buyer, {var:2}', 'vars' => array($name, pg_return_time_text($proof['answered_at']))))
@@ -151,7 +159,7 @@ function pg_order_proof_version_html(array $proof, array $data)
     return '<li class="py-3 border-bottom">
         <div class="d-flex flex-wrap align-items-center gap-2">
             <strong class="pg-text-2 text-nowrap">' . h(lang(array('string' => 'Version {var:1}', 'vars' => array((int) $proof['version'])))) . '</strong>
-            ' . pg_pill(pg_order_proof_status_label($proof['status']), pg_order_proof_tone($proof['status'])) . '
+            ' . pg_pill(pg_order_proof_status_label($proof['status'], $data['open'] ?? true), pg_order_proof_tone($proof['status'], $data['open'] ?? true)) . '
         </div>
         <div class="text-break">' . ($file
             ? '<a class="pg-link-secondary" href="' . h(pg_file_page_address($file['name'])) . '" target="_blank" rel="noopener"><i class="bi bi-file-earmark me-1" aria-hidden="true"></i>' . h($file['title']) . '</a>'
@@ -177,7 +185,8 @@ function pg_order_proof_version_html(array $proof, array $data)
 function pg_order_proof_block($order_id, $order_item_id, $name)
 {
     $data = pg_order_proof_panel_data($order_id);
-    $line = $data['lines'][(int) $order_item_id] ?? array('state' => '', 'waits' => false, 'proofs' => array());
+    $line = $data['lines'][(int) $order_item_id] ?? array('state' => '', 'waits' => false, 'given_back' => false, 'proofs' => array());
+    $data['open'] = $data['open'] && !$line['given_back'];
 
     if (!$data['ready'] || (!$data['open'] && !$line['proofs'])) {
         return '';
@@ -211,7 +220,7 @@ function pg_order_proof_block($order_id, $order_item_id, $name)
         </div>';
     }
 
-    return '<div class="mt-4">' . pg_sub_fold(lang('Proof'), ($line['state'] !== '') ? pg_order_proof_state_label($line['state']) : lang('Not asked for'), $body, 'order_proof_' . (int) $order_item_id, $line['state'] !== '') . '</div>';
+    return '<div class="mt-4">' . pg_sub_fold(lang('Proof'), ($line['state'] !== '') ? pg_order_proof_state_shown($line['state'], $data['open']) : lang('Not asked for'), $body, 'order_proof_' . (int) $order_item_id, $line['state'] !== '') . '</div>';
 }
 
 /**
@@ -432,6 +441,21 @@ function pg_order_proof_panel_uploaded($upload)
 }
 
 /**
+ * A phone's HEIC photo, under its own name or as "image.jpg": most browsers
+ * show nothing of it, and nobody approves what they cannot see.
+ *
+ * @param string $name
+ * @param string $path the bytes, '' for none
+ * @return string a sentence for the person, '' for any other file
+ */
+function pg_order_proof_panel_heic_refusal($name, $path)
+{
+    $named = in_array(strtolower((string) pathinfo((string) $name, PATHINFO_EXTENSION)), array('heic', 'heif'), true);
+
+    return ($named || (($path !== '') && pg_image_file_heic($path))) ? pg_image_heic_refusal($name) : '';
+}
+
+/**
  * Why the file given cannot be a proof's, '' for nothing. Writes nothing.
  *
  * @param mixed $upload  as pg_order_proof_panel_file()
@@ -442,7 +466,9 @@ function pg_order_proof_panel_uploaded($upload)
 function pg_order_proof_panel_file_refusal($upload, $file_id, array $user)
 {
     if (pg_order_proof_panel_uploaded($upload)) {
-        return pg_pfu_file_refusal($upload, pg_pfu_rule_clean(array()), pg_upload_limits()['file_max']);
+        $refusal = pg_pfu_file_refusal($upload, pg_pfu_rule_clean(array()), pg_upload_limits()['file_max']);
+
+        return ($refusal === '') ? pg_order_proof_panel_heic_refusal((string) ($upload['name'] ?? ''), (string) ($upload['tmp_name'] ?? '')) : $refusal;
     }
 
     if ((int) $file_id <= 0) {
@@ -460,7 +486,8 @@ function pg_order_proof_panel_file_refusal($upload, $file_id, array $user)
         return lang('You may not open this file, so it cannot be sent.');
     }
 
-    return pg_upload_name_blocked($name) ? lang(array('string' => '{var:1} cannot be uploaded: this type of file is not accepted.', 'vars' => array($name))) : '';
+    return pg_upload_name_blocked($name) ? lang(array('string' => '{var:1} cannot be uploaded: this type of file is not accepted.', 'vars' => array($name)))
+        : pg_order_proof_panel_heic_refusal($name, pg_file_reader_path($name));
 }
 
 /**

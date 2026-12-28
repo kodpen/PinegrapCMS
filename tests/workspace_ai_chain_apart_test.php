@@ -118,6 +118,7 @@ function ws_canvas_ai_tool_names() { return array(); }
 function ws_page_ai_tool_names() { return array(); }
 function ws_change_twins_refused_told($row, $state, $args) { return ""; }
 function ws_assist_turns($row) { return 8; }
+function ws_assist_words_note($row, $type, $action, $id, $fields) { return ""; }
 function ws_assist_turn_ends($row, $state, $steps, $most) { return false; }
 function ws_ai_finish_fail($row, $reason) { $GLOBALS["failed"] = $reason; }
 function ws_ai_permission_tool_run($row, &$state, $name, $args)

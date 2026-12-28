@@ -77,7 +77,7 @@ function api_storefront_proof_present($row, $open, $url) {
 		'answer_note'      => $row['answer_note'],
 		'answered_at'      => api_time($row['answered_at']),
 		'answered_at_unix' => $row['answered_at'],
-		'can_answer'       => $open && $row['newest'] && ($row['state'] === 'sent') && ($row['file_name'] !== '')
+		'can_answer'       => $open && $row['open'] && $row['newest'] && ($row['state'] === 'sent') && ($row['file_name'] !== '')
 	);
 
 }

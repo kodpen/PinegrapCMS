@@ -1977,7 +1977,7 @@ function api_schema() {
 			'returns'     => 'OrderProofWritten',
 			'status'      => 201,
 			'summary'     => 'Send a proof to the buyer',
-			'description' => 'Sends the next version of a line\'s proof and mails the buyer, so ask the person first. Send the file one way: file_id, or content_base64 with name. buyer_mailed says whether a mail went; not_mailed why not: address (the order has none), page (the buyer has no way to the page), closed or failed. Tell the person then. 409 order_incomplete, order_cancelled, proof_changed (another version was sent meanwhile: read it first), order_busy (retry).',
+			'description' => 'Sends the next version of a line\'s proof and mails the buyer, so ask the person first. Send the file one way: file_id, or content_base64 with name. buyer_mailed says whether a mail went; not_mailed why not: address (the order has none), page (the buyer has no way to the page), closed or failed. Tell the person then. 409 order_incomplete, order_cancelled, order_line_given_back (refunded in full), proof_changed (another version was sent meanwhile: read it first), order_busy (retry).',
 			'details'     => 'As Send a proof on the order screen. The open version before it becomes replaced; an approved one stays, and the line waits again. The file is kept as a copy of its own that only the order\'s people and the buyer open. An upload may be of any type the site takes. Over REST the file may also be a multipart/form-data part named file. Announced as order.proof.sent.',
 			'params'      => array(
 				array('name' => 'id',             'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
@@ -1999,7 +1999,7 @@ function api_schema() {
 			'dry_run'     => true,
 			'returns'     => 'OrderProofWritten',
 			'summary'     => 'Approve a proof for the buyer',
-			'description' => 'Writes down that the buyer approved this version by another way (phone, in the shop), as Approve for the buyer on the order screen: the line may then be made and shipped, and the buyer is mailed that the shop did it. Only when the person says that the buyer approved. Cannot be taken back; a new version makes the line wait again. 409 proof_changed (a newer version exists: read it first), proof_answered, proof_answered_often, order_cancelled, order_busy (retry).',
+			'description' => 'Writes down that the buyer approved this version by another way (phone, in the shop), as Approve for the buyer on the order screen: the line may then be made and shipped, and the buyer is mailed that the shop did it. Only when the person says that the buyer approved. Cannot be taken back; a new version makes the line wait again. 409 proof_changed (a newer version exists: read it first), proof_answered, proof_answered_often, order_cancelled, order_line_given_back (refunded in full), order_busy (retry).',
 			'details'     => 'It is stored as the shop\'s answer, with the application\'s owner. buyer_mailed and not_mailed are those of POST /orders/{id}/proofs. proof_answered_often: a line takes 10 answers an hour. Asking for changes is the buyer\'s alone; send a new version instead. Announced as order.proof.approved with answered_by staff.',
 			'params'      => array(
 				array('name' => 'id',       'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
@@ -8398,7 +8398,7 @@ function api_schema() {
 			'dry_run' => true,
 			'returns' => 'BookingService',
 			'summary' => 'Set what a service needs',
-			'description' => 'Replaces the needs of a service: a booking takes one of the resource_ids of every need. One room or the other is one need with both ids; a room and a device are two needs. An empty list: it needs nothing. A resource stands in one need of a service. Bookings already made keep what they took. For an owner who may open Site Settings.',
+			'description' => 'Replaces the needs of a service: a booking takes one of the resource_ids of every need. One room or the other is one need with both ids; a room and a device are two needs. An empty list: it needs nothing; refused for a service no staff member takes. A resource stands in one need of a service. Bookings already made keep what they took. For an owner who may open Site Settings.',
 			'details' => 'As Needs in a service\'s drawer in Site Settings, Bookings, with the same checks. An owner with the user role is answered 403 forbidden.',
 			'params'  => array(
 				array('name' => 'id',    'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
