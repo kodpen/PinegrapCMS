@@ -18,7 +18,7 @@ description: "Make the price 14 dollars on 5 January at 9" asked of Pinegrap AI:
 
 ## Are there turns enough, and can it go round?
 - A request has 8 model calls and the last is words only. The hand-over needs one call with tools after it; without one the answer names the canvas and the box.
-- A sentence handed over is kept in `scheduled_flow` of the conversation: the same sentence is refused with "Call propose_flow", and it counts among the two scheduled drafts of an answer.
+- A sentence handed over is kept in `scheduled_flow` of the conversation's state: the same sentence is refused with "Call propose_flow", and it counts among the two scheduled drafts of an answer.
 
 ## What about amounts?
 - They are `propose_flow`'s own: 14 dollars is 1400, "400 TL" in a shop in dollars is 40000 with `currency` TRY, converted by the site ([[assistant-draft-currency]]).
