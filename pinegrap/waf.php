@@ -5974,9 +5974,19 @@ function waf_deny($status, $reference, $always = false)
     // A refused request is no AI fetch.
     waf_ai_fetch_state('cancel');
 
+    // The Site API, the MCP server and a script's call read JSON, not a page.
+    $answer = function_exists('pg_db_guard_answer_kind') ? pg_db_guard_answer_kind(PHP_SAPI, $_SERVER) : 'html';
+    $json = in_array($answer, array('api', 'json'), true);
+    $request_id = ($answer === 'api') ? pg_db_guard_request_id() : '';
+
     if (!headers_sent()) {
         http_response_code($status);
-        header('Content-Type: text/html; charset=utf-8');
+        header('Content-Type: ' . ($json ? 'application/json' : 'text/html') . '; charset=utf-8');
+
+        if ($answer === 'api') {
+            header('X-Request-Id: ' . $request_id);
+        }
+
         header('Cache-Control: no-store, no-cache, must-revalidate');
         waf_send_nosniff();
 
@@ -6001,10 +6011,15 @@ function waf_deny($status, $reference, $always = false)
     $end = ($kind === 'ban') ? waf_ban_end_for(waf_client_ip(), waf_ip_block_expiries(waf_mode() === 'monitor')) : 0;
 
     list($title, $body) = waf_deny_texts($kind, $end);
+    $reference_label = waf_text('Reference');
+
+    if ($json) {
+        echo pg_firewall_refusal_json($answer, $status, $body . ' ' . $reference_label . ': ' . $reference, $reference, $request_id);
+        exit();
+    }
 
     $body .= waf_deny_form_hint($kind, isset($_SERVER['REQUEST_METHOD']) ? $_SERVER['REQUEST_METHOD'] : '');
 
-    $reference_label = waf_text('Reference');
     $page_language = function_exists('lang') ? lang(array('info' => true)) : 'en';
 
     echo '<!DOCTYPE html><html lang="' . htmlspecialchars($page_language, ENT_QUOTES, 'UTF-8') . '"><head><meta charset="utf-8">'
