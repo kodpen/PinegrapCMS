@@ -1321,6 +1321,7 @@ function ws_search_ai_numbers_missed($asker, &$state, $asked, $found)
  */
 function ws_search_ai_shop_records($asker, &$state, $type, $query, $args)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_times.php');
     if (!defined('ECOMMERCE') || (ECOMMERCE !== true)) {
         return array('error' => 'The shop is not on for this site.');
     }
