@@ -11,7 +11,7 @@ description: "A site updated from an older release read side by side on MySQL 8.
 
 ## Do the servers answer alike?
 - API: 4,408 calls, every reading route with each of its filters and sorts: no 500, the same answers. 72 refusals on both came from the application being Pinegrap AI's.
-- Panel: 795 addresses against MariaDB, 1,200 between the two MySQL servers. Website: 541 addresses against MariaDB, site search on 8.0 and 8.4.
+- Panel: 795 addresses against MariaDB, 1,200 between the two MySQL servers. Website: 541 addresses on all three, site search on 8.0 and 8.4.
 - The assistant's reading tools: 2,956 calls with each kind and filter.
 - No statement failed on MySQL (`events_statements_summary_by_digest`, `sum_errors`). A syntax error is not in that table: read `events_errors_summary_global_by_error` (ER_PARSE_ERROR) too.
 
@@ -22,7 +22,7 @@ description: "A site updated from an older release read side by side on MySQL 8.
 - An order from the product to the receipt, paid, invoiced for the same total and marked shipped; a message, a task and the palette's search in the Workspace; the Site keeper's set-up, permission and running screen, a duty paused.
 
 ## What was not tried?
-- A run of the Site keeper (the stand-in writes no plan; the allowed plan was put in by the software's own functions), the website walk on 8.4 to its end, MySQL 5.7, a large shop.
+- A run of the Site keeper (the stand-in writes no plan; the allowed plan was put in by the software's own functions), MySQL 5.7, a large shop.
 - Real mail, payment, carrier and model services.
 
 Related: docs/memory/platform/website-mysql8-trial.md, docs/memory/data/sql-mysql8-reserved-words.md
