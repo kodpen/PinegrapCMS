@@ -22,5 +22,8 @@ description: The one wake the site sets for an article the Site keeper wrote and
 - `ws_keeper_wake_brief()` gives it its one article in place of news, notebook and posts, for an outside assistant too; `ws_keeper_article_refused()` in `ws_keeper_call_refused()` lets it write that publication alone. So it writes no second article and sets no wake.
 - The duty's next ordinary run counts "since the last run" as before: a single wake never moves it (`ws_keeper_last_look()`).
 
+## Tried?
+- On a sandbox with stand-in answers (confirmed 1, 2026-12-28): the draft got its wake and the woken run published it; held by the check it got no second one; a post whose picture was gone was mended and stayed; the day's number reached moved the wake to the site's midnight. The general job's own start was not tried, as the sandbox has no subscription.
+
 Tests: `tests/site_keeper_article_wake_test.php`.
 Related: docs/memory/workspace/site-keeper-single-wakes.md, docs/memory/workspace/site-keeper-publish.md
