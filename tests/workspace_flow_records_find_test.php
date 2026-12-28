@@ -363,6 +363,7 @@ function test_find_records_reads_the_amount_still_due()
 	pg_assert_same(array_column($cases, 0), array_column($list, 'amount_due'), 'asked of the database');
 	pg_assert_same('100.00', $list[2]['total'], 'the total of an exchange stays the total');
 	pg_assert_same('369.00 TRY', $out[0]['data']['sum']);
+	pg_assert_contains('amount_due', ws_flow_ai_catalogue_text(ws_flow_ai_catalogue_hints(ws_flow_kind_catalogue(), array())), 'an assistant is told of it');
 }
 
 function test_find_records_finds_products_running_low()

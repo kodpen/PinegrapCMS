@@ -7,6 +7,7 @@ module: cash_on_delivery
 ## What names the sum a buyer still has to pay?
 - In a condition or a value: `amount_due` ("Amount still due") of an order, beside `total`, in Read a record, Find records (its conditions, its list, its sum) and the quick setup's "Only when". In whole units, marked as money.
 - In a text: `{{amount_due}}`, written with the order's own currency and its decimals, filled as the box runs, so after a wait it is the sum of that day.
+- An assistant that drafts a flow is told to ask for a payment by it (`ws_flow_ai_catalogue_hints()`).
 - `total` and `{{amount}}` stay the total. No existing flow changes.
 
 ## Which function?
