@@ -7,7 +7,7 @@ description: How waf_log aggregates by sha1 key + 5 min bucket, why the query st
 - One row per event let a single test burst write 6,500 rows; in a sustained attack the log became a bigger load than the attack itself (the firewall chokes its own DB).
 - Key: `sha1(ip | rule_id | action | category | path)` + 5-minute bucket (`WAF_LOG_WINDOW`). A repeat is one UPDATE by the unique key (`waf_log_repeat()`), only an event without a row is INSERTed; the table does not grow, only `hit_count` rises.
 - The query string is deliberately NOT in the key: the payload changes every request, so during fuzzing (when aggregation matters most) it would never aggregate. The payload stays as a sample in `matched`.
-- On a repeat the sample columns (`matched`, `request_url`, `user_agent`) are NOT rewritten: the first sample is enough, updating five string columns on every blocked request brings the cost back.
+- On a repeat the sample columns (`matched`, `request_url`, `user_agent`) are NOT rewritten: the first sample is enough. Only `reference` follows a refusal (`waf-false-positives-and-reference.md`).
 - Rows: single-IP burst 6,500 requests = 1 row; fuzzing 3,000 payloads = 1 row; distributed 200 IPs / 10,000 requests = 200 rows; 400-path scan = 400 rows.
 
 ## What is the row cap?

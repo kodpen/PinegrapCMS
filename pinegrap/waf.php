@@ -5859,8 +5859,11 @@ function waf_log_event($action, $rule_id, $category, $score, $target, $matched)
     //
     // The sample columns are NOT overwritten on repeats. The first occurrence
     // is the useful one to keep, and rewriting five string columns on every
-    // blocked request would put the cost straight back.
-    if (waf_log_repeat($event_key, $window_start, 1, $now, (int) $score, '')) {
+    // blocked request would put the cost straight back. Only the reference
+    // follows a refusal: the newest is the one its reader quotes.
+    $reference = in_array($action, array('block', 'rate'), true) ? waf_reference() : '';
+
+    if (waf_log_repeat($event_key, $window_start, 1, $now, (int) $score, $reference)) {
         return;
     }
 
@@ -5893,7 +5896,7 @@ function waf_log_event($action, $rule_id, $category, $score, $target, $matched)
          ON DUPLICATE KEY UPDATE
             hit_count = hit_count + 1,
             last_seen = GREATEST(last_seen, " . $now . "),
-            score = GREATEST(score, " . (int) $score . ")"
+            score = GREATEST(score, " . (int) $score . ")" . waf_log_reference_set($reference)
     );
 }
 

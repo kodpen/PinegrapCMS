@@ -3,7 +3,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Tests for the rows of the firewall log (waf.php): a repeated event takes no
- * new id, and the row cap counts rows, not ids. The product's functions run
+ * new id, its row holds the reference of the newest refusal, and the row cap
+ * counts rows, not ids. The product's functions run
  * in a namespace where stand-ins for mysqli answer from an SQLite table.
  *
  * @author      Erdal Güral (Kodpen)
@@ -82,6 +83,21 @@ function test_waf_log_repeat_takes_no_new_id()
 
 	// The five may straddle two windows of the log.
 	pg_assert_same(count($rows), \PgTestWafLog\db::$inserts, 'one INSERT a row');
+}
+
+// A reader who was refused twice quotes the code of the page they see last.
+function test_waf_log_row_holds_the_newest_refusals_reference()
+{
+	foreach (array('block' => 'LAST', 'rate' => 'LAST', 'would-block' => 'FIRST', 'log' => 'FIRST') as $action => $expected) {
+		$con = pg_test_waf_log_world();
+		\PgTestWafLog\waf_log_event($action, 'x', 'sqli', 5, 'q', 'x');
+		\PgTestWafLog\db::$reference = 'LAST';
+		\PgTestWafLog\waf_log_event($action, 'x', 'sqli', 5, 'q', 'x');
+
+		// Two rows only when the two fell on either side of a window's end.
+		$references = $con->query('SELECT reference FROM waf_log ORDER BY id')->fetchAll(PDO::FETCH_COLUMN);
+		pg_assert_same((count($references) === 2) ? array('FIRST', 'LAST') : array($expected), $references, $action);
+	}
 }
 
 function test_waf_log_cap_counts_rows_not_ids()
