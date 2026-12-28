@@ -528,6 +528,22 @@ function test_page_trouble_script_keeps_no_words_of_the_address()
 	}
 }
 
+// A theme's wrapper that closes the menu listens to every click of the page.
+function test_page_trouble_script_takes_no_wrapper_s_handler_for_the_element_s()
+{
+	$handler = 'doc.documentElement.scrollWidth = 1400; var kept = null;
+		window.jQuery = function () { return { closest: function () { return []; } }; }; window.jQuery._data = function (n) { return n === kept ? { click: [{}] } : null; };
+		kept = place; place.offsetWidth = 1400; place.offsetHeight = HEIGHT; tap(heading); pass(1001); out = stuck();';
+	$out = page_trouble_test_run(str_replace('HEIGHT', '3900', $handler));
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('d' => 'desktop', 'x' => array(array('main', 'title', '', 'Our services'))), $out, 'a handler on the whole page');
+	pg_assert_same('nothing', page_trouble_test_run(str_replace('HEIGHT', '600', $handler)), 'a handler on the card it stands in');
+}
+
 // The script and the server hold the same lines: what one sends the other reads.
 function test_page_trouble_server_reads_what_the_script_sends()
 {

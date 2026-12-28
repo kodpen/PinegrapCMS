@@ -466,15 +466,23 @@
         }
     }
 
+    // Whether an element holds the page or most of it: half of its area.
+    function wraps(node) {
+        var html = doc.documentElement;
+
+        return node.offsetWidth * node.offsetHeight * 2 >= html.scrollWidth * html.scrollHeight;
+    }
+
     // Whether the page's own script listens for a click here: a handler set
     // on the element or a part it is in, or with jQuery, also one handed
-    // down from the document. One added with addEventListener() is not to be
-    // seen; what it changes is.
+    // down from the document. One set on the whole page (a wrapper that closes
+    // the menu) says nothing of the element. One added with
+    // addEventListener() is not to be seen; what it changes is.
     function handled(el) {
         var jq = root.jQuery || root.software_$;
 
         for (var node = el; node; node = node.parentNode) {
-            var outer = (node === doc) || (node === doc.body) || (node === doc.documentElement);
+            var outer = (node === doc) || (node === doc.body) || (node === doc.documentElement) || wraps(node);
             var kept = (jq && jq._data) ? jq._data(node, 'events') : null;
             var list = (kept && kept.click) || [];
 
