@@ -105,7 +105,6 @@ function pg_link_parse($link, $site) { return array('result' => (strpos($link, '
 function ws_assist_folder_tree($folder) { return array($folder, 4); }
 function ws_page_reach_record($page) { return $page + array('__page_folder' => $page['page_folder']); }
 require $pg_dir . '/includes/fn/site_keeper_number.php';
-function ws_keeper_job_is($job) { return true; }
 function ws_change_record($type, $id) { return array('id' => $id, '__pn_live' => !empty($GLOBALS['live']), '__pn_binned' => false); }
 function pg_submitted_form_completing_sends($page, $id, $contact) { return $GLOBALS['sends']; }
 $fn = file_get_contents($pg_dir . '/includes/workspace/site_keeper_after_web.php');
