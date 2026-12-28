@@ -206,7 +206,7 @@ function pg_base_move_refused_reason(array $change, array $tables, $ready)
 
     if ($tables !== array()) {
         return lang(array(
-            'string' => 'The shop cannot move yet: the database keeps {var:1} in an old format, and a conversion that is interrupted could leave records unconverted. Convert the table to InnoDB in Site Settings › Maintenance › Database Engine, then try again.',
+            'string' => 'The shop cannot move yet: the database keeps {var:1} in an old format, and a conversion that is interrupted could leave records unconverted. Convert the table to InnoDB in Site Settings › System tools › Database Engine, then try again.',
             'vars' => array(implode(', ', $tables)),
         ));
     }

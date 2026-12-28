@@ -48,7 +48,7 @@ Node.prototype.send = function (type, bubbles) {
 global.window = global;
 global.addEventListener = none;
 global.document = {
-    activeElement: null, addEventListener: none, body: new Node('body'), documentElement: new Node('html'),
+    activeElement: null, addEventListener: none, querySelectorAll: function () { return []; }, body: new Node('body'), documentElement: new Node('html'),
     createElement: function (tag) { return new Node(tag); },
     createElementNS: function (ns, tag) { return new Node(tag); },
     createTextNode: function () { return new Node('#text'); }

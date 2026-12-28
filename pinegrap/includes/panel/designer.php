@@ -272,8 +272,13 @@ function pg_panel_designer($request, $action)
                             'ai_set', 'ai_set_apply', 'ai_set_revert', 'ai_check_tree', 'ai_check_save', 'ai_tab_open'), true)) {
         respond(pg_error_json_action(function () use ($sub, $request, $user) {
             require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/panel/sent_once.php');
 
-            return pg_design_ai_panel($sub, $request, $user);
+            // A request asked again after its answer was lost (ai_ask) is
+            // given that answer; the others run as they are.
+            return pg_panel_sent_once($sub, $request, (int) $user['id'], function () use ($sub, $request, $user) {
+                return pg_design_ai_panel($sub, $request, $user);
+            });
         }, array('status' => 'error', 'code' => 'server_error', 'message' => pg_error_json_action_sentence())));
     }
 

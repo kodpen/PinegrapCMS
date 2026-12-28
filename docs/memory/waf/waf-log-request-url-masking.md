@@ -10,8 +10,8 @@ description: Firewall log request_url keeps path and names, credential values be
 ## Which names are masked?
 - One list in one pure function, `waf_credential_params($script)`: `key`, `token`, `secret`, `signature`, `sig`, `password`, `access_token`, `refresh_token`, `id_token`, `api_key`, `client_secret` for every script.
 - A short name that is a credential on one script and plain input on another is masked only for the scripts that read it as one, by a list per script. A site page's `t` is a tracking code and stays.
-- `t`: token pages such as `tickets.php`, `queue.php`, `feedback.php`, `workspace_share.php`, `mail_webhook.php`. `k`: `router.php` (the set-password page), `get_set_password.php`, `subscription_card.php`.
-- `s`: `confirm_subscription.php`, `privacy_request.php`. `code` and `state`: `connect.php`, `get_oauth_token.php`. `code`: `certificate.php`, `volunteer_certificate.php`.
+- `t`: token pages such as `tickets.php`, `queue.php`, `feedback.php`, `workspace_share.php`, `mail_webhook.php`. `k`: `router.php` (the set-password page), `get_set_password.php`, `subscription_card.php`, `queue_kiosk.php`, `queue_lobby.php`.
+- `s`: `confirm_subscription.php`, `privacy_request.php`, `reorder.php`, `privacy_download.php` (its `n` too). `f`: `feed.php`. `code` and `state`: `connect.php`, `get_oauth_token.php`. `code`: `certificate.php`, `volunteer_certificate.php`.
 - Names are whole names compared as PHP reads them: decoded, case-insensitive, `.` or space as `_`, an array suffix ignored (`%6Bey`, `ToKeN`, `access.token`, `key[]` are masked; `monkey`, `key_id` are not).
 - A new script that takes a secret in its query adds its name here, with a case in `tests/waf_log_url_mask_test.php`.
 

@@ -166,6 +166,60 @@ function test_site_keeper_screen_fills_the_duties_from_the_plan()
 	}
 }
 
+function test_site_keeper_screen_lists_the_addresses_of_the_news()
+{
+	$html = ws_keeper_setup_duties_html(ws_keeper_ready_duties(), array(
+		array('key' => 'a1', 'ready' => 'news', 'text' => 'Mine', 'sources' => array('https://paper.example/news', 'https://notes.example/"feed'), 'pictures' => array('https://paper.example/news')),
+		array('key' => 'b2', 'ready' => 'blog', 'text' => 'Own'),
+	), null);
+
+	pg_assert_same(3, substr_count($html, 'data-ws-keeper-source>'), 'two rows and the blank one');
+	pg_assert_same(2, substr_count($html, 'data-ws-keeper-sources '), 'only the duty that follows them, and the blank part');
+	pg_assert_contains('value="https://notes.example/&quot;feed"', $html);
+	preg_match_all('/ id="[^"]+-pictures"( checked)?>/', $html, $ticks);
+	pg_assert_same(array(' checked', '', ''), $ticks[1], 'a tick is off unless a person set it');
+	preg_match_all('/ id="([^"]+)"/', $html, $ids);
+	pg_assert_same(count($ids[1]), count(array_unique($ids[1])));
+
+	foreach ($ids[1] as $id) {
+		pg_assert_contains('for="' . $id . '"', $html, 'each field has its label');
+	}
+
+	pg_assert_contains('I read it and publish it myself', ws_keeper_ready_duties()['news']['text'], 'the text says what happens to an article');
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_outside.php');
+	pg_assert_true(in_array('news', ws_keeper_outside_ready_not(array('order', 'form', 'page', 'product')), true), 'an application agent has no reading call');
+}
+
+// The watch duties read with one application, which is made without the
+// permissions some of their kinds ask.
+function test_site_keeper_screen_names_what_a_watch_duty_may_not_read()
+{
+	$groups = array('system' => array('label' => 'System', 'read' => 'system:read', 'write' => ''), 'site_log' => array('label' => 'Site Log', 'read' => 'site_log:read', 'write' => ''),
+		'seo' => array('label' => 'SEO', 'read' => 'seo:read', 'write' => 'seo:write'));
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/watch_reads.php');
+	$labels = ws_watch_labels();
+	$kinds = array_keys(ws_watch_kinds());
+
+	foreach (ws_keeper_ready_watches() as $key => $reads) {
+		pg_assert_true(isset(ws_keeper_ready_duties()[$key]), $key);
+		pg_assert_same(array(), array_diff($reads, $kinds), $key);
+	}
+
+	pg_assert_same(array(), ws_keeper_ready_lacking(array('system:read', 'site_log:read', 'seo:read'), $groups));
+	pg_assert_same(array('watch_security' => array('reads' => array($labels['sign_in_counts']), 'permissions' => array(lang('Site Log')))), ws_keeper_ready_lacking(array('system:read', 'seo:read'), $groups));
+
+	$lacking = ws_keeper_ready_lacking(array('seo:read'), $groups);
+	pg_assert_same(array(lang('System')), $lacking['watch_site']['permissions'], 'each permission once');
+	pg_assert_same(false, in_array($labels['missing_pages'], $lacking['watch_site']['reads'], true));
+	pg_assert_same(array(lang('System'), lang('Site Log')), $lacking['watch_security']['permissions']);
+
+	$html = ws_keeper_setup_lacking_html($lacking, '<b>App</b>');
+	pg_assert_contains('&lt;b&gt;App&lt;/b&gt;', $html);
+	pg_assert_contains('href="api_settings.php"', $html);
+	pg_assert_same(array(1, 1), array(substr_count($html, 'data-ws-keeper-lacks="watch_site"'), substr_count($html, 'data-ws-keeper-lacks="watch_security"')));
+	pg_assert_same('', ws_keeper_setup_lacking_html(array(), 'App'));
+}
+
 function test_site_keeper_screen_actions_take_the_token()
 {
 	foreach (ws_keeper_screen_actions() as $action) {

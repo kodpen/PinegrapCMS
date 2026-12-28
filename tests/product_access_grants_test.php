@@ -101,9 +101,48 @@ function test_product_access_ended_profile_leaves_what_other_orders_give()
 
 	pg_assert_contains("if (pg_order_folder_access_profile_ended(\$recurring_profile['user_id'], \$recurring_profile['private_folder'], \$recurring_profile['order_id'])) {", $job);
 	pg_assert_contains('orders.id as order_id,', $job);
-	pg_assert_contains('pg_order_folder_access_bought_lines($user_id, $folder, $order_id)', $ended);
 	pg_assert_contains('pg_order_folder_access_left(', $ended);
 	pg_assert_contains("(order_items.recurring_profile_enabled = '0')", $bought, 'an earlier profile that ended gives nothing any more');
+}
+
+// Two children's monthly fees on one order open the same folder. When one of
+// the two profiles ended the folder closed for the other one too, which is
+// still charged: the whole order was left out of what stays.
+function test_product_access_ended_profile_leaves_what_the_same_order_gives()
+{
+	$source = str_replace(
+		array('function pg_order_folder_access_profile_ended', 'pg_order_folder_access_bought_lines(', 'pg_order_folder_access_closed(', 'pg_preorder_access_open_sql()', 'db_item(', 'db("', 'mysqli_affected_rows(db::$con)'),
+		array('function pg_test_profile_ended', 'pg_test_profile_ended_lines(', 'pg_test_profile_ended_closed(', "''", 'pg_test_profile_ended_row(', 'pg_test_profile_ended_write("', '1'),
+		pg_test_access_grants_function('pg_order_folder_access_profile_ended'));
+
+	eval($source . "\n}\n"
+		. 'function pg_test_profile_ended_closed($folder) { return false; }'
+		. 'function pg_test_profile_ended_row($sql) { return array("expiration_date" => "0000-00-00"); }'
+		. 'function pg_test_profile_ended_write($sql) { $GLOBALS["pg_test_profile_ended_sql"] = $sql; }'
+		// The lines the query answers: no order left out, no profile that ended.
+		. 'function pg_test_profile_ended_lines($user_id, $folder, $except_order_id = 0) {
+			return array_values(array_filter($GLOBALS["pg_test_profile_ended_lines"], function ($line) use ($except_order_id) {
+				return $line["runs"] && ($line["order_id"] !== $except_order_id);
+			}));
+		}');
+
+	$line = function ($order_id, $runs, $days = 0) {
+		return array('order_id' => $order_id, 'runs' => $runs, 'private_days' => $days, 'quantity' => 1, 'day' => date('Y-m-d'));
+	};
+	$ended = function (array $lines) {
+		$GLOBALS['pg_test_profile_ended_lines'] = $lines;
+		$GLOBALS['pg_test_profile_ended_sql'] = '';
+
+		return pg_test_profile_ended(7, 5, 9);
+	};
+
+	pg_assert_same(false, $ended(array($line(9, false), $line(9, true))), 'the other child of the order is still charged');
+	pg_assert_same('', $GLOBALS['pg_test_profile_ended_sql'], 'nothing written');
+	pg_assert_same(true, $ended(array($line(9, false), $line(9, false))), 'both ended');
+	pg_assert_contains("aclfolder_rights = '0'", $GLOBALS['pg_test_profile_ended_sql'], 'the folder closes');
+	pg_assert_same(true, $ended(array($line(9, false), $line(9, true, 30))), 'thirty days bought beside it');
+	pg_assert_contains("SET expiration_date = '", $GLOBALS['pg_test_profile_ended_sql'], 'the folder ends with them');
+	pg_assert_same(false, $ended(array($line(9, false), $line(4, true))), 'another order keeps it as before');
 }
 
 // Import Products wrote the days of a membership renewal and of a private

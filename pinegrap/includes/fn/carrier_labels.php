@@ -1563,9 +1563,9 @@ function pg_label_settings_store($key, $values, $secrets, $enabled, $user_id)
  * Writes what pg_label_settings_check() decided, then runs the connection
  * test that was asked for, with the settings as now stored, and registers or
  * removes the service's status webhook (includes/fn/carrier_webhook.php).
- * A service that
- * is on and can say where its parcels are puts the hourly shipment tracking
- * job in the general job's list (includes/fn/shipment_tracking.php).
+ * A service
+ * switched on that can say where its parcels are puts the hourly shipment
+ * tracking job in the general job's list (includes/fn/shipment_tracking.php).
  *
  * @param array    $decisions pg_label_settings_check()
  * @param int      $user_id
@@ -1580,6 +1580,10 @@ function pg_label_settings_save($decisions, $user_id, $liveform)
             continue;
         }
 
+        // A service switched on by this save brings the job; one that was on
+        // already leaves it as its own switch has it.
+        $tracking = $tracking || ($decision['enabled'] && empty(pg_label_settings($key)['enabled']) && pg_label_can($key, 'track'));
+
         if ($decision['changed']) {
             pg_label_settings_store($key, $decision['values'], $decision['secrets'], $decision['enabled'], $user_id);
         }
@@ -1591,8 +1595,6 @@ function pg_label_settings_save($decisions, $user_id, $liveform)
         // The service's status webhook, for a driver that has one.
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/carrier_webhook.php');
         pg_carrier_webhook_sync($key, $decision, $liveform);
-
-        $tracking = $tracking || ($decision['enabled'] && pg_label_can($key, 'track'));
     }
 
     if ($tracking) {

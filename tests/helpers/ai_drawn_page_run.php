@@ -74,6 +74,8 @@ function pg_visitor_page_ask($ask)
 
 	return array('state' => 'drawn', 'sample' => '', 'title' => 'T', 'description' => '', 'header' => 'H', 'footer' => 'F', 'text' => 'Words', 'empty' => array());
 }
+// The real one: it is pure.
+eval(preg_match('/\nfunction pg_visitor_page_query\(.*?\n\}\n/s', file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/page_as_visitor.php'), $match) ? $match[0] : '');
 function ws_ai_answer_length($value) { return strlen(json_encode($value)); }
 function ws_ai_text_fitting($text, $room) { return mb_substr($text, 0, $room); }
 function ws_ai_reads_scope_refusal($scope) { return 'lacks ' . $scope; }
@@ -127,6 +129,20 @@ $out = array(
 	'link_other'      => $read(6, array('address' => '/to-staff')),
 	'nothing'         => $read(1, array()),
 );
+// A job's own permission stands beside the readers' rights, for the page of a
+// record too, and opens nothing they do not.
+$job = function ($person, $args, $shut) use ($people) {
+	$GLOBALS['drawn'] = array();
+	$answer = ws_ai_drawn_page_tool_run(array('channel_id' => 1, 'note_id' => 0, 'task_id' => 0), $people[$person], $args, function ($page) use ($shut) {
+		return ((int) $page['page_id'] === $shut) ? 'held' : '';
+	});
+
+	return array('answer' => $answer, 'drawn' => $GLOBALS['drawn']);
+};
+$out['job_open'] = $job(5, array('page_id' => 20), 0);
+$out['job_held'] = $job(5, array('page_id' => 20), 20);
+$out['job_record_held'] = $job(5, array('address' => '/blog/first'), 41);
+$out['job_other'] = $job(6, array('page_id' => 20), 0);
 $scope = false;
 $out['no_scope'] = $read(1, array('page_id' => 10));
 

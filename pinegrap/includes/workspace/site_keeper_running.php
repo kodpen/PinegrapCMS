@@ -25,6 +25,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_permission.php'
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allowance.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_ready.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_news.php');
 
 /**
  * The screen of a keeper that is allowed something.
@@ -32,22 +33,30 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_ready.php');
  * @param array $viewer
  * @param array $keeper ws_site_keeper()
  * @param int   $now
+ * @param int   $run    a run to open, 0 for none
  * @return string HTML
  */
-function ws_keeper_running_html($viewer, $keeper, $now)
+function ws_keeper_running_html($viewer, $keeper, $now, $run = 0)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/delegation.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_kept.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_notes.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_runs.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_summary.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_wakes.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_wakes_card.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_worth.php');
 
     $permission = ws_keeper_permission($keeper);
     $allowance = ws_keeper_allowance($keeper, $now);
     $offered = ws_site_keeper_offered();
     $on = $keeper['state'] === 'set_up';
     $stops = ws_keeper_stops($keeper['id'])['stops'];
-    $ahead = $on ? ws_keeper_wakes_ahead(ws_site_keeper_next_wakes(), $permission['allowed']['duties'], $stops['paused'], $now) : array();
+    $waiting = ws_site_keeper_wakes_waiting($viewer, ws_keeper_report_duties($keeper));
+    $ahead = $on ? ws_keeper_wakes_ahead(ws_keeper_wakes_with_single(ws_site_keeper_next_wakes(), $waiting, $now), $permission['allowed']['duties'], $stops['paused'], $now) : array();
     $names = array_map('ws_keeper_duty_called', array_column($permission['allowed']['duties'], null, 'key'));
+    $from = (int) $now - 7 * 86400;
+    $week = ws_keeper_worth_into(ws_keeper_figures(PG_SITE_KEEPER_ID, $from, $now), array('readings' => ws_keeper_worth_readings(PG_SITE_KEEPER_ID, $from, $now, true)));
 
     return '<div class="ws-keeper-running" data-ws-keeper-running data-lost="' . h(lang('The connection was lost. Try again.')) . '">'
         . '<div role="status" data-ws-keeper-says></div>'
@@ -64,7 +73,10 @@ function ws_keeper_running_html($viewer, $keeper, $now)
             'day'       => ws_keeper_day_said($allowance, $keeper['assistant']),
             'people'    => ($keeper['assistant'] === 'ai') ? ws_keeper_people_left($keeper['share'], (int) (ws_assist_site_settings()['ai_share'] ?? 0)) : null,
         ))
-        . ws_keeper_duties_html($viewer, $permission['allowed'], ws_keeper_last_runs(), ws_keeper_figures(PG_SITE_KEEPER_ID, (int) $now - 7 * 86400, $now), $stops, $offered, $ahead, $now)
+        . ws_keeper_duties_html($viewer, $permission['allowed'], ws_keeper_last_runs(), $week, $stops, $offered, $ahead, $now)
+        . (ws_site_keeper_wakes_ready() ? ws_keeper_wakes_html($waiting, $now) : '')
+        . ws_keeper_runs_html(ws_keeper_runs($keeper, '', 0), ws_keeper_report_duties($keeper), ws_keeper_run_of($keeper, $run))
+        . ws_keeper_notes_html(ws_keeper_notebook($viewer, $now))
         . ws_keeper_kept_html($viewer, $keeper, $permission, $offered)
         . ws_keeper_report_card_html($viewer, $keeper, $permission['allowed'], $offered)
         . '</div>';
@@ -194,7 +206,7 @@ function ws_keeper_duties_html($viewer, $plan, $last, $week, $stops, $offered, $
     $rows = '';
 
     foreach ($plan['duties'] as $duty) {
-        $rows .= ws_keeper_duty_row_html($viewer, $duty, $last[$duty['key']] ?? null, $week[$duty['key']] ?? null, isset($stops['paused'][$duty['key']]) ? (isset($stops['by'][$duty['key']]) ? 'person' : 'failed') : '', $ahead[$duty['key']] ?? 0, $now);
+        $rows .= ws_keeper_duty_row_html($viewer, $duty, $last[$duty['key']] ?? null, $week[$duty['key']] ?? null, ws_keeper_paused_by($stops, $duty['key']), $ahead[$duty['key']] ?? 0, $now);
     }
 
     return '<section class="pg-card ws-keeper-card" aria-labelledby="ws-keeper-duties"><div class="ws-keeper-may-head"><h2 class="pg-title-section mb-0" id="ws-keeper-duties">' . h(lang('Duties')) . '</h2>'
@@ -208,8 +220,8 @@ function ws_keeper_duties_html($viewer, $plan, $last, $week, $stops, $offered, $
  * @param array      $viewer
  * @param array      $duty   ws_keeper_duty()
  * @param array|null $last   of ws_keeper_last_runs()
- * @param array|null $week   of ws_keeper_figures()
- * @param string     $paused '' | person | failed, what paused it
+ * @param array|null $week   of ws_keeper_figures(), with its readings (ws_keeper_worth_into())
+ * @param string     $paused ws_keeper_paused_by()
  * @param int        $next   its next wake at a time of its own, 0 for none
  * @param int        $now
  * @return string HTML
@@ -240,12 +252,20 @@ function ws_keeper_duty_row_html($viewer, $duty, $last, $week, $paused, $next, $
             'suffix' => array(($week['runs'] === 1) ? '' : 's', ($week['changes'] === 1) ? '' : 's')));
     }
 
+    if ($duty['can'] && ($duty['ready'] === WS_KEEPER_NEWS)) {
+        $lines = array_merge($lines, ws_keeper_news_said(ws_keeper_news_kept(pg_config_text(WS_KEEPER_NEWS_ROW . $duty['key'])), $duty['web'], $now));
+    }
+
+    if (isset($week['readings'])) {
+        $lines[] = lang('Readings of the records it made') . ': ' . pg_format_number($week['readings'], 0);
+    }
+
     if (!$duty['can']) {
         $pill = array('label' => lang('Cannot be done'), 'tone' => 'amber');
         $lines = array_merge(array_slice($duty['cannot'], 0, 1), $lines);
     } elseif ($paused !== '') {
         $pill = array('label' => lang('Paused'), 'tone' => 'amber');
-        $lines[] = ($paused === 'person') ? lang('A person paused this duty.') : lang('This duty failed several times in a row and is paused.');
+        $lines[] = ws_keeper_paused_said($paused);
     }
 
     $button = function ($do, $label, $icon, $marks = '') use ($duty, $name) {
@@ -266,7 +286,8 @@ function ws_keeper_duty_row_html($viewer, $duty, $last, $week, $paused, $next, $
  *
  * @param string $action
  * @param array  $viewer
- * @param array  $request on, value, key; every, day, hour of the summary
+ * @param array  $request on, value, key (a duty's, or a line's, a run's or a wake's number); every, day, hour of the summary;
+ *                        duty, before of the list of runs
  * @param int    $now
  * @return array
  */
@@ -287,6 +308,26 @@ function ws_keeper_running_action($action, $viewer, $request, $now)
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_report.php');
             $done = ws_keeper_report_save($viewer, array_filter(array_intersect_key($request, array('every' => 1, 'day' => 1, 'hour' => 1)), 'is_scalar'), $now);
             break;
+
+        case 'ws_site_keeper_wake_remove':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_report.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_wakes_card.php');
+
+            return ws_keeper_wakes_action($viewer, (int) $key, $now);
+
+        case 'ws_site_keeper_runs':
+        case 'ws_site_keeper_run':
+        case 'ws_site_keeper_run_undo':
+        case 'ws_site_keeper_run_why':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_runs.php');
+
+            return ws_keeper_runs_action($action, $viewer, $request);
+
+        case 'ws_site_keeper_note_delete':
+        case 'ws_site_keeper_note_back':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_notes.php');
+
+            return ws_keeper_notes_action($action, $viewer, (int) $key, $now);
 
         case 'ws_site_keeper_test_mail':
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_report.php');

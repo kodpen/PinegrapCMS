@@ -18,7 +18,7 @@ description: What Pinegrap AI and the model assistants read beyond the asking ch
 
 ## What does list_mail answer?
 - The E-mails list's own filters: `ws_api_mail_list_filters()` with view `all` (status `all` when left out), then `ws_mail_list_where()` and, for unread, `ws_mail_unread_sql()`. Newest first, 10 by default, at most 30 (`WS_MAIL_AI_LIST_MAX`).
-- Each: id, `card` (the tag it is named by, [[message-reference-mail]]), subject, from (`ws_ai_author_words('mail', …)`, outside the team), box id and name, channel tag, status, holder tag, unread, answered, last time.
+- Each: id, `card` (the tag it is named by, [[message-reference-mail]]), subject, from (`ws_ai_author_words('mail', …)`, outside the team), box id and name, channel tag, status, holder tag, unread, answered (our newest e-mail is later than the customer's), last time.
 
 ## What does read_mail_conversation answer?
 - The conversation as listed and its mails oldest first, drafts left out (`ws_mail_drafts_excluded_sql()`): from, to, cc, subject, time, outside, automatic, an answer's send state, files by name, text only (never HTML).

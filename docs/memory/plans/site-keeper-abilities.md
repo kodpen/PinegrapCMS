@@ -4,7 +4,7 @@ description: Site keeper, what a run can do and knows: the job's tools (canvas, 
 ---
 
 ## Which tools does a run have?
-- Owner (2026-12-27): 3D, the artifact canvas and web search. A keeper's run is the window kind `job` of `workspace/assistant-windows-list.md`: what `flow-job-same-abilities.md` gives a job (canvas, pictures, photos, 3D, documents, page design) the keeper has, each inside its permission.
+- Owner (2026-12-27): 3D, the artifact canvas and web search. A keeper's run is the window kind `job` of `workspace/assistant-windows-list.md`: what `workspace/workspace-flows-assist-abilities.md` gives a job (canvas, pictures, photos, 3D, documents, page design) the keeper has, each inside its permission.
 - Web search and reading a web address: the platform's search of `assistant-looks-back.md` and the box's sources (`workspace/workspace-flows-assist-outside.md`). What comes back is data and is named under "Sources" in the run's line.
 - It looks at what it made (a page as a visitor meets it, a picture, a 3D scene) and mends it in the same run within the look back's limit.
 - A tool it lacks is a row with its reason in the windows list, never a silent gap.

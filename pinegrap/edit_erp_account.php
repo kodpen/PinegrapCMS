@@ -633,6 +633,7 @@ if (!$_POST) {
     // The contact link is checked before anything is written: a contact that
     // belongs to another card refuses the whole save, with the reason on the
     // field, rather than saving the card and dropping the link quietly.
+    erp_account_form_let_gone_contact_go($liveform, (int) $account['contact_id']);
     $contact_id = max(0, (int) $liveform->get_field_value('contact_id'));
 
     if (($contact_id !== (int) $account['contact_id']) && ($liveform->check_form_errors() == false)) {

@@ -11,7 +11,7 @@ module: order_receipt_notes, order_access_account, order_completion
 
 ## When is the number written?
 - `pg_order_receipt_member_number_shown()` decides for all three. Order tied to an account: the page and its plain text write it for the reader signed in to that account and for the order that opened the account; the e-mail when it goes to the account's address. Otherwise the line only says that the membership is open in the account.
-- The e-mail is drawn before the lines are carried out, so `pg_order_receipt_member_after()` works out the number and end date the order is about to write.
+- The e-mail is drawn before the lines are carried out, so `pg_order_receipt_member_after()` works out the number and end date the order is about to write (asked by `pg_order_receipt_before_lines()`).
 
 ## A layout of the site's own does not print the line under the item?
 - `$item['member_line']` (HTML) is what a layout prints. A page's own layout file without it gets the line among `$order_receipt_messages`, above the order (`pg_order_receipt_layout_messages()`). The starter site's receipt page is such a layout.

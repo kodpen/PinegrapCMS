@@ -102,7 +102,8 @@ function test_get_file_no_folder_comment_without_its_record()
 {
 	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/file_open.php');
 
-	pg_assert_contains("if (!is_array(\$form_item_view) || (\$form_item_view['submitter_security'] != 1))", $source);
+	pg_assert_contains("if (!is_array(\$form_item_view)) {", $source, 'a page without its row');
+	pg_assert_contains("if (\$classic && (\$form_item_view['submitter_security'] != 1)) {\n        return !is_array(\$submitted_form) || empty(\$submitted_form['id'])", $source, 'and without submitter security a comment whose record is gone');
 
 	$read = strpos($source, "WHERE forms.id = '\" . (int) \$comment['item_id'] . \"'\");");
 	$guard = strpos($source, 'if (!is_array($submitted_form) ||', (int) $read);

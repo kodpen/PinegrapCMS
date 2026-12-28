@@ -75,6 +75,43 @@ function pg_designer_is_full($user)
 }
 
 /**
+ * The one new page that may be saved by somebody who may not add pages, set
+ * right before the save and taken away after it: the design and the page's
+ * fields, value for value. Null for none.
+ *
+ * @param array|null $page array(style id, the page as pg_designer_save_page() takes it)
+ * @return array|null
+ */
+function pg_designer_new_page_let($page = null)
+{
+    static $let = null;
+
+    if (func_num_args() > 0) {
+        $let = is_array($page) ? $page : null;
+    }
+
+    return $let;
+}
+
+/**
+ * Is a save the new page that was let through for the Site keeper? Only a new
+ * page, only as a draft, and only the very page that was let. Pure but for
+ * the kept one.
+ *
+ * @param int   $style_id
+ * @param array $page
+ * @param array $user
+ * @return bool
+ */
+function pg_designer_lets_new_page($style_id, $page, $user)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
+
+    return pg_user_id_is_keeper($user['id'] ?? 0) && is_array($page) && (($page['page_id'] ?? null) === 0) && (($page['page_draft'] ?? null) === 1)
+        && (pg_designer_new_page_let() === array((int) $style_id, $page));
+}
+
+/**
  * What this user may do with one page.
  *
  *   edit    open it and change what their level allows

@@ -40,6 +40,8 @@ function pg_explorer_handle_paste($type, $request, $user)
 
     $target_folder = db_item("SELECT folder_id AS id, folder_name AS name FROM folder WHERE folder_id = '" . e($target_id) . "'");
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/file_version_rows.php');
+
     $copied = 0;
     $errors = array();
     $created = array();
@@ -151,6 +153,7 @@ function pg_explorer_handle_paste($type, $request, $user)
                 }
 
                 pg_audit_record('create', 'files', $created[count($created) - 1]['id']);
+                pg_file_versions_copy((int) $file['id'], (int) $new_id, $new_path, (int) $user['id']);
 
                 log_activity(lang(array('string' => '{var:1} ({var:2}) was duplicated', 'vars' => array(lang('file'), $file['name']))), $_SESSION['sessionusername']);
 

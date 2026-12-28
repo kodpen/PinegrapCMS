@@ -339,7 +339,9 @@ function ws_mail_ai_conversation_present($row, $box_name, $unread = null)
         'status'   => (string) $row['status'],
         'holder'   => ($holder > 0) ? '<@user:' . $holder . '>' : '',
         'unread'   => ($unread === null) ? null : (bool) $unread,
-        'answered' => ((int) ($row['first_reply_at'] ?? 0) > 0),
+        // As the card says it (ws_mail_card_answered_html()): one the
+        // customer wrote to again after an answer still waits for one.
+        'answered' => ((int) ($row['last_out_at'] ?? 0) > (int) ($row['last_in_at'] ?? 0)),
         'last_at'  => ws_mail_ai_time($last),
     );
 }
