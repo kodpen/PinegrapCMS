@@ -1264,6 +1264,8 @@
     "Booking": "Randevu",
     "Booking #{var:1}": "Randevu #{var:1}",
     "Booking #{var:1} to be paid on arrival was no longer held; its order {var:2} was completed.": "Varışta ödenecek {var:1} numaralı rezervasyonun yeri artık tutulmuyordu; {var:2} numaralı siparişi tamamlandı.",
+    "Booking #{var:1} was cancelled and its order #{var:2} stays.": "#{var:1} numaralı randevu iptal edildi, #{var:2} numaralı siparişi duruyor.",
+    "Booking #{var:1} was cancelled: its unpaid order #{var:2} was cancelled with it.": "#{var:1} numaralı randevu iptal edildi: ödenmemiş #{var:2} numaralı siparişi de onunla birlikte iptal edildi.",
     "Booking #{var:1} was deleted in your calendar and written back: it still stands": "#{var:1} numaralı randevu takviminizde silindi ve geri yazıldı: randevu geçerli",
     "Booking (Arrival Windows)": "Rezervasyon (Geliş Aralıkları)",
     "Booking (Call to Action)": "Randevu (Eylem Çağrısı)",

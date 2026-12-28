@@ -3559,8 +3559,9 @@ function _pg_privacy_erase_apply_email_recipients($where, array $fields, array $
  * without the mails: the person is being erased. A hold already cancelled
  * when its time was given back loses its hold_until too, so a deposit paid
  * later records the payment and books nothing. Then the personal columns of
- * all their bookings are replaced, and the staff hears of each one cancelled
- * as of one the customer cancels, by then without the person's name.
+ * all their bookings are replaced, the unpaid deposit order of each one
+ * cancelled goes with it, and the staff hears of it as of one the customer
+ * cancels, by then without the person's name.
  */
 function _pg_privacy_erase_apply_bookings($where, array $fields, array $scope, $name)
 {
@@ -3575,6 +3576,7 @@ function _pg_privacy_erase_apply_bookings($where, array $fields, array $scope, $
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_staff_bell.php');
 
     foreach ($cancelled as $id) {
+        pg_booking_cancel_order_end((array) db_item("SELECT * FROM bookings WHERE id = '" . (int) $id . "'"));
         pg_booking_staff_bell((int) $id, 'cancelled');
     }
 }

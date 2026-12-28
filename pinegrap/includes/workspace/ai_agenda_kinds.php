@@ -122,7 +122,7 @@ function ws_ai_agenda_kinds($bookings = null)
             ),
             'tier3'      => array('status', 'reason', 'staff_id', 'start_at', 'notify'),
             'ask_always' => true,
-            'guide'      => 'A new one books a free time: service_id, staff_id (0 where nobody takes it), start_at in the site\'s time zone (free: read_module booking_times or GET /bookings/slots), name, an e-mail or a phone, and always status: confirmed (mails the customer) or requested. update sets status: confirmed, no_show or done (both from its start) or cancelled (reason goes to its notes; the customer is told); or, apart from a status, moves it: staff_id hands it over (name it first), start_at is its new time (whole-day service: the day alone); the customer is mailed unless notify is false. email (no fields) sends its customer its link again: say that the customer gets the e-mail, never write the address. Money back: a chain that cancels it, then refunds its order_id; without an order_id nothing was paid for it: say so, propose the cancellation alone, look for no order and ask for no number. Its customer is changed on the agenda',
+            'guide'      => 'A new one books a free time: service_id, staff_id (0 where nobody takes it), start_at in the site\'s time zone (free: read_module booking_times or GET /bookings/slots), name, an e-mail or a phone, and always status: confirmed (mails the customer) or requested. update sets status: confirmed, no_show or done (both from its start) or cancelled (reason goes to its notes; the customer is told; its unpaid deposit order is cancelled too); or, apart from a status, moves it: staff_id hands it over (name it first), start_at is its new time (whole-day service: the day alone); the customer is mailed unless notify is false. email (no fields) sends its customer its link again: say that the customer gets the e-mail, never write the address. Money back: a chain that cancels it, then refunds its order_id; without an order_id nothing was paid for it: say so, propose the cancellation alone, look for no order and ask for no number. Its customer is changed on the agenda',
         );
     }
 
@@ -697,9 +697,10 @@ function ws_change_write_booking($viewer, $action, $record, $values)
     }
 
     pg_booking_agenda_audit(($status === 'cancelled') ? 'cancel' : 'update', $id, $record, (array) db_item("SELECT * FROM bookings WHERE id = '" . $id . "'"));
-    pg_booking_agenda_move_announce($record, $status, $now);
+    pg_booking_agenda_move_announce($record, $status, $now, array('user_id' => (int) $viewer['id']));
+    $order = ($status === 'cancelled') ? pg_booking_cancel_order_notice(pg_booking_cancel_order_result($id)) : null;
 
-    return array('ok' => true, 'error' => '', 'id' => $id);
+    return array('ok' => true, 'error' => '', 'id' => $id, 'notice' => ($order === null) ? '' : $order['text']);
 }
 
 /* ---------------------------------------------------------------------------
