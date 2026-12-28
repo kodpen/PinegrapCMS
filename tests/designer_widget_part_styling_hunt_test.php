@@ -100,3 +100,19 @@ JS
 	pg_assert_same(array(false), $got['none'], 'a label with nothing inside is the browser\'s');
 	pg_assert_true(strpos(_test_part_style_cut("canvasDoc.addEventListener('click', function(e) {", "}, true);"), '_sdLabelClickKeep(_cLab, e);') !== false, 'every click of the canvas passes it first');
 }
+
+// A click on the words inside a <label> goes on up to the browser, so it
+// also reaches the wrapper of the widget around it, whose own click chose
+// the whole widget instead of the clicked part.
+function test_designer_widget_part_click_in_a_label_keeps_the_part()
+{
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$at = strpos($js, '// ── Plain click: clear multi-select, single-select ──');
+	pg_assert_true($at !== false, 'the element\'s own click handler is found');
+	pg_assert_contains('e._sdPicked = true;', substr($js, $at, 600), 'the element\'s click says that it chose');
+	$body = _test_part_style_cut('    function buildSharedRefEl(');
+	$click = substr($body, (int) strrpos($body, "wrapper.addEventListener('click'"));
+	$guard = strpos($click, 'if (e._sdPicked) return;');
+	$choice = strpos($click, 'selectedNode = node;');
+	pg_assert_true($guard !== false && $choice !== false && $guard < $choice, 'the widget\'s wrapper leaves that choice alone');
+}

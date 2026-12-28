@@ -16653,6 +16653,8 @@ const StyleDesigner = (function () {
                     return;
                 }
             }
+            // An element inside was chosen by this click.
+            if (e._sdPicked) return;
             if (_tgt && _tgt.closest && _tgt.closest(_SD_CANVAS_CONTROLS)) {
                 return;
             }
@@ -19562,6 +19564,10 @@ const StyleDesigner = (function () {
 
             // ── Plain click: clear multi-select, single-select ──
             selectedNodes = [];
+            // The wrapper of the widget or component around it leaves this
+            // choice alone (buildSharedRefEl()): a click on the words inside
+            // a <label> goes on up, for the label's control.
+            e._sdPicked = true;
 
             // Bootstrap interactive elements need native event propagation to reach BS delegation on document.
             // Radio/checkbox/label[for] also skip canvas rebuild so checked state is not reset by render().
