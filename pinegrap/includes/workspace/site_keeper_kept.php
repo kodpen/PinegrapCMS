@@ -175,6 +175,7 @@ function ws_keeper_report_card_html($viewer, $keeper, $plan, $offered)
 {
     $report = ws_keeper_report($keeper['report']);
     $to = ws_keeper_report_to($keeper);
+    $readers = ws_keeper_readers(ws_keeper_report_named($keeper), $keeper['report']['whose'] ?? null);
     $channel = ($plan['report_channel'] > 0) ? ws_scheduled_channel_said($viewer, ws_channel($plan['report_channel'])) : '';
     $hours = array();
 
@@ -193,9 +194,9 @@ function ws_keeper_report_card_html($viewer, $keeper, $plan, $offered)
     };
 
     return '<section class="pg-card ws-keeper-card" aria-labelledby="ws-keeper-report"><h2 class="pg-title-section mb-0" id="ws-keeper-report">' . h(lang('Report')) . '</h2>'
-        . '<dl class="ws-keeper-facts"><div class="ws-keeper-fact"><dt>' . h(lang('E-mail addresses')) . '</dt><dd>' . h($to ? implode(', ', $to) : lang('None')) . '</dd></div>'
+        . '<dl class="ws-keeper-facts"><div class="ws-keeper-fact"><dt>' . h(lang('E-mail addresses')) . '</dt><dd>' . ws_keeper_readers_html($readers) . '</dd></div>'
         . (($channel !== '') ? '<div class="ws-keeper-fact"><dt>' . h(lang('Workspace channel')) . '</dt><dd>' . h($channel) . '</dd></div>' : '') . '</dl>'
-        . ($to ? '' : '<div class="alert theme-warning small py-3 mb-0">' . h(lang('The Site keeper has no report address, so nobody gets its mails.')) . '</div>')
+        . ($to ? '' : '<div class="alert theme-warning small py-3 mb-0">' . h($readers ? lang('None of these addresses may get the Site keeper\'s mails, so nobody gets them.') : lang('The Site keeper has no report address, so nobody gets its mails.')) . '</div>')
         . ($offered ? '<p class="pg-field-help mb-0">' . h(lang('Where it reports is part of the permission. To change it, press “Change” and go on to the last step.')) . '</p>' : '')
         . '<div class="ws-keeper-summary" data-ws-keeper-form>'
         . $select('every', lang('Summary by e-mail'), array('daily' => lang('Every day'), 'weekly' => lang('Every week')), $report['every'])

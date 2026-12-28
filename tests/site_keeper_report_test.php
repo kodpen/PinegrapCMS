@@ -59,6 +59,8 @@ function pg_email_address_sql($column, $address) { return $address; }
 function pg_user_enabled_sql() { return ''; }
 function ws_is_team_member($id) { return (int) $id === 7; }
 function db_values($sql) { return (strpos($sql, 'ada@') !== false) ? array('7') : ((strpos($sql, 'member@') !== false) ? array('8') : array()); }
+function ws_team_members() { return array(array('id' => 7, 'role' => $GLOBALS['role'] ?? 0)); }
+function pg_user_id_is_disabled($id) { return !empty($GLOBALS['closed']); }
 function pg_hosted() { return false; }
 function pg_base_move_sale_url() { return ''; }
 function create_notification($row) { $GLOBALS['bell'][] = $row; return 1; }
@@ -76,7 +78,7 @@ require $pg_dir . '/includes/fn/quiet_hours.php';
 eval(str_replace("PG_FUNCTIONS_DIR . '/data/temp/ops_alerts_state.json'", '$GLOBALS["state_file"]', substr((string) file_get_contents($pg_dir . '/includes/fn/ops_alerts.php'), 5)));
 foreach (array('site_keeper', 'site_keeper_plan', 'site_keeper_report') as $file) { require $pg_dir . '/includes/workspace/' . $file . '.php'; }
 $both = array('ada@shop.example', 'out@else.example');
-$keeper = array('id' => 3, 'living' => true, 'state' => 'set_up', 'allowed_at' => 1000, 'report' => array('to' => $both), 'permission' => array('v' => 1, 'allowed' => array('v' => 1, 'report_to' => $both, 'duties' => array())));
+$keeper = array('id' => 3, 'living' => true, 'state' => 'set_up', 'allowed_at' => 1000, 'report' => array('to' => $both, 'whose' => array('ada@shop.example' => 7, 'out@else.example' => 0)), 'permission' => array('v' => 1, 'allowed' => array('v' => 1, 'report_to' => $both, 'duties' => array())));
 $failed = function ($id) { return array('code' => 'payment_failed', 'type' => 'order', 'id' => $id); };
 $out = array();
 PHP

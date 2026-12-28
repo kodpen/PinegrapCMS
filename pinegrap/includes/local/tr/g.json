@@ -229,6 +229,8 @@
     "Get {var:1} label": "{var:1} etiketini al",
     "Gets a hidden copy of that additional page. Blank: the e-mail address of the shop.": "O ek sayfanın gizli bir kopyasını alır. Boş: mağazanın e-posta adresi.",
     "Gets a hidden copy of the order receipt e-mail when this is bought.": "Bu ürün satın alındığında sipariş makbuzu e-postasının gizli bir kopyasını alır.",
+    "Gets no mail: its account is closed or may not open the Site keeper.": "E-posta gitmiyor: hesabı kapalı ya da Site bekçisini açamıyor.",
+    "Gets no mail: the account it belonged to is no longer there.": "E-posta gitmiyor: ait olduğu hesap artık yok.",
     "Getting Here": "Ulaşım",
     "Getting Started": "Başlarken",
     "Getting There": "Ulaşım",

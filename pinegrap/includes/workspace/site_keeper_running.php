@@ -306,7 +306,10 @@ function ws_keeper_running_action($action, $viewer, $request, $now)
 
         case 'ws_site_keeper_report':
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_report.php');
-            $done = ws_keeper_report_save($viewer, array_filter(array_intersect_key($request, array('every' => 1, 'day' => 1, 'hour' => 1)), 'is_scalar'), $now);
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_readers.php');
+            // With a key: a yes to that address.
+            $done = ($key !== '') ? ws_keeper_reader_yes($viewer, $key, $now)
+                : ws_keeper_report_save($viewer, array_filter(array_intersect_key($request, array('every' => 1, 'day' => 1, 'hour' => 1)), 'is_scalar'), $now);
             break;
 
         case 'ws_site_keeper_wake_remove':

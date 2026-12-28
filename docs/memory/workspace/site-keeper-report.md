@@ -15,7 +15,7 @@ module: ops_alerts
 - The foot says that a reply is no order. One link of its own, to the panel (`ws_keeper_report_url()`, the settings pane, without an anchor while the row's card is not listed; the keeper's screen takes its place); a part may bring one more (`link`), as "Close this duty?" of the summary; nothing acts from the mail.
 
 ## Who gets it?
-- Only an address that stands in the keeper's row (`report.to`) and in the permission a person allowed (`permission.allowed.report_to`); `ws_keeper_report_to()` is the one reader. No fall-back to the site's address, none added by itself. With none, `ws_keeper_report_problem()` has the sentence.
+- Only an address that stands in the keeper's row (`report.to`) and in the permission a person allowed (`permission.allowed.report_to`); `ws_keeper_report_to()` is the one reader, and leaves out who may not get it now (`site-keeper-readers.md`). No fall-back to the site's address, none added by itself. With none, `ws_keeper_report_problem()` has the sentence.
 - The panel has one language for all its people (`core/reader-language.md`): a team member's address gets that one, any other the site's source language. One mail a language.
 - `ws_keeper_report_save()` writes every, day and hour alone; the addresses and `channel_id` are the permission's to write.
 
