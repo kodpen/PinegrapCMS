@@ -333,6 +333,7 @@
 - assistant-replaced-card-told.md: What an assistant is told of the older card its proposal replaces: closes by itself as "Replaced", rows counted over the whole answer, a refused call leaves it, a chain replaces nothing
 - assistant-report-order-and-cut.md: read_report's products_sold (best sellers by units or revenue, from orders), order (what a list is ranked by), and the sentences that tell a cut list and uninvoiced orders
 - assistant-request-person-words.md: A request is judged by the words the person wrote, without the line the Assistant column writes behind them (ws_talk_person_words()); which rules read it so, the report screen's own tool group
+- assistant-requests-carried-on.md: Who goes on with a job's request nobody's screen carries: job.php at the end of every tick; its budget, waiting is no failure, time at work, one carrier, measured times [decision: here]
 - assistant-result-cards.md: The video's and the document's cards in a talk (AC7): write_document, what the work file keeps, Open, Send to channel, Draw again, Save as note
 - assistant-return-refund-moved.md: A return refund an assistant proposed is refused at Apply when the order was refunded meanwhile (#18117): from_refunded, refunded_was, the other store kinds checked
 - assistant-screen-block.md: What an assistant is told of the screen a talk line was asked on (the brief's screen block), one page's figures (page report, GET /reports/pages page_id) and its "Open visitors" button [decision: decisions-made-product-271.md]

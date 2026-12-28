@@ -291,7 +291,7 @@ description: Generated from the module field of the memory files: each includes/
 - `courses`: [[course-enrolment-day]], [[course-gate]], [[course-progress]], [[course-student-hunt]], [[course-student-hunt-2]], [[course-tables]]
 - `courses_admin`: [[course-changed-half-way-hunt]], [[course-classroom-page-choice]], [[course-learners]], [[course-screen]], [[courses-admin-hunt]], [[four-lists-query-count]], [[language-school-hunt]]
 - `credit_in_totals`: [[credit-name-in-totals]]
-- `cron`: [[failed-query-answer]], [[housing-estate-year-hunt]], [[job-abandoned-orders-lock]], [[job-script-claims]], [[job-scripts-hunt]], [[maintenance-mode-jobs-wait]], [[maintenance-mode-jobs-wait-parts]], [[outage-catch-up-hunt]], [[scheduled-job-joins-once]], [[scheduled-job-light-budgets]], [[scheduled-job-resume]], [[settings-maintenance-scan-job-off]], [[site-features-off-hunt]]
+- `cron`: [[assistant-requests-carried-on]], [[failed-query-answer]], [[housing-estate-year-hunt]], [[job-abandoned-orders-lock]], [[job-script-claims]], [[job-scripts-hunt]], [[maintenance-mode-jobs-wait]], [[maintenance-mode-jobs-wait-parts]], [[outage-catch-up-hunt]], [[scheduled-job-joins-once]], [[scheduled-job-light-budgets]], [[scheduled-job-resume]], [[settings-maintenance-scan-job-off]], [[site-features-off-hunt]]
 - `csv_rows_in_cells`: [[csv-rows-in-one-cell]]
 - `currency_list_edit`: [[currency-keep-my-rate]], [[list-table-quick-edit-currencies]]
 - `currency_rates`: [[exchange-rates-update]], [[rate-jumps-overnight-hunt]], [[visitor-currency-zero-rate]]
