@@ -870,8 +870,7 @@ function pg_variant_whole_make($plan, $user_id, $enabled)
         $sort_order = $axis['made'] ? (int) db_value("SELECT MAX(sort_order) FROM product_attribute_options WHERE product_attribute_id = '" . $id . "'") : 0;
 
         foreach ($axis['made'] as $stand_in) {
-            pg_product_attribute_insert_option($id, array('label' => $axis['options'][$stand_in]), ++$sort_order);
-            $ids[$stand_in] = (int) mysqli_insert_id(db::$con);
+            $ids[$stand_in] = pg_product_attribute_insert_option($id, array('label' => $axis['options'][$stand_in]), ++$sort_order);
 
             if ($ids[$stand_in] <= 0) {
                 return null;

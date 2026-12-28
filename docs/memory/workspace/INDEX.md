@@ -289,7 +289,8 @@
 - assistant-new-records.md: Several new records in one answer (AA1): the name each has (new), a change that names one before it exists (new:a), what a refused, dismissed or later record does to it, replaces
 - assistant-note-made-cards.md: What an assistant draws when asked in a note (picture, canvas, video, document, live page): kept in the asker's own talk, whose right it needs, what ends it, the note's link line
 - assistant-note-writes.md: Pinegrap AI proposes a note kept in a group, moved, shared to change, deleted or copied; a channel note; a Word file in a channel; note groups (PP5g notes part); the lock; permissions; Claude's routes
-- assistant-numbers-read-and-named.md: Pinegrap AI and numbers a person sees: an order's number never inside a tag (#22241), a task searched for by G-17 or a list of such numbers (#22242), a number not found named as such
+- assistant-number-in-tag-put-right.md: An order's number Pinegrap AI wrote inside a tag (<#order:1790>, read as "Deleted record" or another customer's order): how the server tells it from an id and puts it right (#22241, #23026)
+- assistant-numbers-read-and-named.md: Pinegrap AI and numbers a person sees: an order's number never inside a tag (#22241, #23026), a task searched for by G-17 or a list of such numbers (#22242), a number not found named as such
 - assistant-old-address-redirect.md: How an assistant sends an old address of the 404 log on to a page (report not_found searched by address, kind redirect), and which tool finds a kind search_records does not
 - assistant-one-job-one-card.md: One job, one card (AT4): which proposals are the same, the newer in the older one's place, "Done by another card", a bulk card losing a row, a bulk change of one record refused
 - assistant-open-canvas-drawing.md: A drawing asked from an open Artifact Canvas goes to that canvas; a file of its own only when asked for one, and the answer says when nothing went to the canvas (#21779)
@@ -423,6 +424,7 @@
 - assistant-use-by-person.md: "Use by person" in Site Settings › Assistants and agents: who sees it, the periods, the one query and its index, the table, the switch saved at once, figures only [decision: decisions-made-schema-73.md]
 - assistant-use-hunt.md: Bug hunt of "Use by person" in Site Settings › Assistants and agents (2026-12-19): what was read, the four faults fixed, what was found sound, what was left for others
 - assistant-use-what-counts.md: What "Use by person" counts as a person's request and what it leaves out: proposals, wakes no person caused, an agent woken by the answer to its question (#21041)
+- assistant-video-of-canvas.md: make_video, the assistant's tool that turns a canvas into a video - its arguments, whose rights it asks, how the model learns the canvas's file id in a later request
 - assistant-video-still-canvas.md: make_video refuses a canvas that does not move: what counts as moving, and why the length of the scenes does not say it
 - assistant-walk-2026-12-26.md: A walk of ten turns with Pinegrap AI in the panel's Ask the assistant on the trial site (2026-12-26): what it did right, the faults seen, and which plan holds each
 - assistant-watch-looks-back-hunt.md: Bug hunt (2026-12-28, #22541) of "Watch my screen", a page read as a visitor and an assistant's look at what it made: mended, read clean, left
@@ -611,6 +613,7 @@
 - conversation-empty-line.md: The line of a conversation nobody has written in ("Nobody has written yet"): one function of workspace.js decides when it stands, in a channel, a discussion and a direct message (#21085)
 - conversation-of-gone-holder.md: A Workspace conversation still held by a disabled person or one out of the team goes back to nobody when the customer writes again or it is opened by hand; the channel line
 - conversation-timeline-hunt.md: Bug hunt of the conversation timeline's server read (conversation_timeline.php), 2026-12-19, #16846: a moved task's title, raw tags in record words, an emoji cut in two; what read clean
+- customer-guest-project-hunt.md: Hunt of a customer as guest of one Workspace channel: lost first request, iPhone videos, rows in use, words kept, a line far back, dropped files, the link line
 - customer-message-wakes-device.md: When a customer's WhatsApp message outside a conversation and a guest's message wake a device: one wake an hour while a line is unread; which roads wake a device
 - customer-project-story-hunt.md: Bug hunt of a customer project in the Workspace from its first day to its archive and its second start (#18898): the seven faults between the parts, what read clean, what was left
 - daily-digest-sheet-counts.md: How the daily digest's sheet counts "N more" (#17639): the rule is in each query, six rows read and the rest counted, so 200 overdue tasks no longer hide the one due today; costs on 150,000 orders
@@ -1005,6 +1008,7 @@
 - site-keeper-allowance.md: The Site keeper's allowance (site_keeper_allowance.php): its share of the day, a run's token ceiling, when a duty waits, what counts as a failed run and pauses a duty, which mail tells it [decision: here]
 - site-keeper-alone-list.md: The single changes a Site keeper's duty makes by itself after words from outside (site_keeper_alone_list.php): kind, field, allowed values; how it is checked and asked again [decision: here]
 - site-keeper-alone.md: The Site keeper's run without a person: what it applies by itself, the guard right before the write, words from outside, the record lock, the name on every row it writes, what is not covered [decision: decisions-made-product-433.md, decisions-made-product-435.md, decisions-made-product-446.md]
+- site-keeper-article-fields.md: The closed list of what the Site keeper's assistant fills in an article (site_keeper_article_fields.php): title, summary, text, pictures, categories that exist; every other field is the site's [decision: here]
 - site-keeper-articles.md: What the Site keeper keeps to when it writes (site_keeper_articles.php): the Content rules as its voice, links in the article's language, no second article on a subject [decision: here]
 - site-keeper-asked.md: An assistant is asked for a Site keeper (site_keeper_asked.php): which words name it, the site's own text above the answer in each state, what the assistant is told, where it does not stand [decision: here]
 - site-keeper-before.md: What the site looks at by code before an article of the Site keeper goes live (site_keeper_before.php): no script, form or embed, living links, no second article by now; what is judged as it writes
@@ -1054,6 +1058,8 @@
 - site-keeper-restore.md: The way back of a large change of the Site keeper (site_keeper_restore.php): past 50 records in a run only what "Undo this run" can put back is written, and why a page design needs no rule here
 - site-keeper-row.md: The Site keeper's own row (ws_site_keepers): one a site, its states set up, paused and ended, who reads and changes it, the one function that says whether it is offered, GET /workspace/site-keeper [decision: here]
 - site-keeper-run-card.md: When a run of the Site keeper posts its work card (site_keeper_run_card.php): late, once there is something on it; none for a run that changed, proposed and found nothing
+- site-keeper-second-door.md: A yes of the Site keeper's second check opens a publication only with the very facts and text it was given; whose facts stand behind a change, what a run opened included
+- site-keeper-second-facts.md: The Site keeper's second check reads the quotes of the sources an article was written from (site_keeper_second_facts.php), and which publication waits for want of them [decision: here]
 - site-keeper-second.md: The Site keeper's second check before a write (site_keeper_second.php), one mail a matter to a customer, and what the quiet hours hold and a tick writes (site_keeper_held.php) [decision: here]
 - site-keeper-seen.md: "Seen" on the Site keeper's urgent mails (site_keeper_seen.php), the next address, the administrators, "Away until"; and the heartbeat to the licence service (site_keeper_heartbeat.php) [decision: here]
 - site-keeper-services.md: The connected services (MCP servers) of a Site keeper's duty: a person's tick for each on the step "Permission", what a duty does without it, what a tick covers, where it is kept
@@ -1543,6 +1549,7 @@
 - workspace-flows-assist-never-owner.md: Whose record a change counts for in "Do not touch" of the assistant jobs: a change that publishes a page counts as a change of that page, a stock change as its product's (#21127)
 - workspace-flows-assist-new-records.md: Filter "New since the flow was published" (kind new) of an assistant box's list: which records it takes, why "Translate and announce a new post" uses it, what it cannot see
 - workspace-flows-assist-notes.md: Working notes of the assistant job box: the report channel's entry, note_for_next_time and its cap, how jobs read it, a dismissal offered as a rule, "Add to memory"
+- workspace-flows-assist-outside-address.md: Which web address an assistant job may ask for (ws_assist_outside_asked()): as a person listed it or as a listed source names it, with nothing added by the model
 - workspace-flows-assist-outside-record.md: The job record's line of an outside read: "Source read", "Outside its permission" only for a read the job may not make, "Source not read" with its reason for the rest (#14512)
 - workspace-flows-assist-outside.md: Outside sources of the assistant job box: web addresses of a list, reading tools of chosen MCP servers, web search; the tool read_outside_source, its refusals, the line "Source read" [decision: decisions-made-product-429.md]
 - workspace-flows-assist-overview.md: Start file of the flow box "Complete with an assistant" (kind assist): what it is, the decisions that bind it, its parts by their labels, which memory file holds what, how a part is added [decision: decisions-made-workspace-63.md]
@@ -1578,7 +1585,7 @@
 - workspace-flows-assist-trial-guard.md: How the assistant box's trial writes nothing: one guard in propose_change, its proposal kept stale, held questions and notes, the tool walk, the refusal on every apply path (AB19)
 - workspace-flows-assist-trial.md: Try on the assistant box: a trial job (ws_assist_jobs.trial) on the first three records, nothing written or sent; how it stays apart from the real box, Next 3, the cost line, the panel (AB19)
 - workspace-flows-assist-upkeep.md: Site upkeep of the assistant box: sources Comments, Pages with SEO problems, Addresses not found; kinds comment and redirect; areas comments and redirects; card words, drawer, undo
-- workspace-flows-assist-values.md: Values in the instruction of "Complete with an assistant" and in the prompts of the two Pinegrap AI boxes go over as data; which records count as read, what the try shows
+- workspace-flows-assist-values.md: Values in the instruction of "Complete with an assistant" and in the prompts of the two Pinegrap AI boxes go over as data; which records count as read, what the try shows [decision: here]
 - workspace-flows-assist-words.md: An assistant job's closing sentence on its card and in summary and answer follows what became of its changes; the card names a tagged record for each reader
 - workspace-flows-assist-work.md: Tasks with their parts, task notes, scheduled actions and drafted posts of a flow's assistant job: which level each asks, how several new tasks keep apart, "Open as a flow" on the work card
 - workspace-flows-booking-wait-moved.md: A Wait box that counts from a booking's start or end, read by Read a record, moves with the booking, earlier or later (#22582): what is moved, what is left, why no second start or template
@@ -1861,6 +1868,7 @@
 - workspace-note-lock.md: Notes lock store (note_lock.php): PIN set-up and checks, open lock in the session, times, wrong-PIN pause, e-mailed code, actions ws_note_lock_*; the gate in workspace-note-lock-gate.md
 - workspace-note-page.md: My Notes' note as a page (#12055) (.ws-nb-page): title and text in a 46rem column without a frame, one sticky row of tools folding into More; what other writing boxes keep
 - workspace-note-tabs.md: Note tabs over an open note on My Notes — workspace_note_tabs.js (group as ARIA tablist, marks, +, keys, drag to reorder via ws_note_place) and drawTabs() in startNotes()
+- workspace-note-typed-asks.md: A hand-typed @ai, /ai, @claude, /claude or @handle in a note asks the assistant when its line ends with Enter: the one rule of screen and server, what asks nobody, why a line is asked once
 - workspace-note-word-file-pictures.md: Which pictures a note's Word file (note_docx.php) puts in, their size on the page, and which files are fetched for it
 - workspace-note-word-file.md: A note downloaded as a Word file (note_docx.php, DN1): what each part of the note becomes, the pictures taken, the name, the route and the menu line with its busy state
 - workspace-notes-deletions.md: Deleting a note over the API (PR #1674) and ws_note_deletions (schema 11.0.85): who may, whom a deletion or a person share taken back is kept for, how long, deleted in the changes listing, no MCP tool

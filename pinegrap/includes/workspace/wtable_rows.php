@@ -184,9 +184,13 @@ function ws_wtable_formula_values($columns, $cells, $bound = null)
         return $errors[$id];
     };
 
-    foreach (array_keys($bound) as $id) {
-        $work((string) $id);
-    }
+    // The page being written may be in another language than the panel the
+    // formula was typed in.
+    ws_calc_panel_marks(function () use ($bound, $work) {
+        foreach (array_keys($bound) as $id) {
+            $work((string) $id);
+        }
+    });
 
     return array('values' => $values, 'errors' => $errors);
 }

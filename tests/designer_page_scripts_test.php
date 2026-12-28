@@ -315,6 +315,7 @@ function _test_page_scripts_preview_doc($raw, $js_rows, $theme = null, $css_rows
 		. _test_page_scripts_js_function('_sdSetLookAttr') . "\n"
 		. implode("\n", array_map('_test_page_scripts_js_function', array('_sdPathFill', '_sdSitePath', '_sdCanvasPageNames', '_sdPreviewPageNames'))) . "\n"
 		. 'function _sdThemeWornLook() { return "organic"; }'
+		. 'var _SD_OFFCANVAS_RESP = { pattern: /(?!)/, css: "" };'
 		. 'var canvasDarkTheme = false, location = { protocol: "https:", host: "example.test" }, window = { OUTPUT_PATH: "/" };'
 		. 'function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;"); }'
 		. 'function _sdT(s) { return s; }'

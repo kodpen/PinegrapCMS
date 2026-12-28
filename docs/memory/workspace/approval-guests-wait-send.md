@@ -8,7 +8,7 @@ description: An approval request an application makes to people outside the team
 - Send is the panel action `ws_approval_guests_send` alone (`ws_approval_guests_send()`): it asks `ws_approval_can_ask_guests()` and `ws_can_post_channel()`, and refuses any call of the external API. `ai_parity_claude.php` keeps it left out on purpose.
 
 ## How is the state of an e-mail kept?
-- No column of its own (`ws_approval_guest_mail_state()`): `sent_at` 0 waits; `sent_at` and `expires_at` set is sent; `sent_at` set and `expires_at` 0 could not be handed over ("Could not be sent"), and "Send again" on that person's line tries it again; `sent_at` 0 on a request that ended is "Not sent" for good.
+- No column of its own (`ws_approval_guest_mail_state()`): `sent_at` 0 waits; `sent_at` and `expires_at` set is sent; `sent_at` set and `expires_at` 0 could not be handed over ("Could not be sent", at the first send too: `ws_approval_guest_add()`), and "Send again" on that person's line tries it again; `sent_at` 0 on a request that ended is "Not sent" for good.
 - A waiting row holds the hash of a token nobody has, so no link opens it. The token and the link's 30 days start at Send.
 - "Send again" is refused on a waiting row.
 

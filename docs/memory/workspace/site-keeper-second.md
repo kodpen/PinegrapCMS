@@ -13,6 +13,7 @@ description: The Site keeper's second check before a write (site_keeper_second.p
 - The site's Content rules (`ws_content_rules()`), which are the keeper's voice: one text and no second one.
 - Of a publication the stored article (`ws_keeper_second_article()`), while the record holds what the keeper wrote: "complete: true" alone told nothing and was held.
 - A change of more than 40,000 characters is not shown in part: it is held.
+- After a reading from the web the facts of the run with their quotes: `site-keeper-second-facts.md`.
 
 ## What if it says no, or nothing?
 - `ws_keeper_words_said()` leaves its answer as it is: its lines name the changes by number, which the run never read, so "Not verified" stood there and every change was held.

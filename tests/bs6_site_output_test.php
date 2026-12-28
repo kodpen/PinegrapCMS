@@ -187,10 +187,13 @@ function test_bs6_site_called_functions_are_listed()
 			$called += array_fill_keys($m[1], true);
 		} elseif ($kind === 'panel' && preg_match('#^includes/.*\.php$#', $path)) {
 			preg_match_all('/^function ([A-Za-z_][A-Za-z0-9_]*)\s*\(/m', $source, $m);
-			foreach ($m[1] as $name) {
-				$range = bs6_function_ranges($source, array($name));
-				if ($range) {
-					$bodies[$name] = array($path, substr($source, $range[0][0], $range[0][1] - $range[0][0]));
+			$found = array();
+			// All of a file at once: every call of it splits the whole file up.
+			foreach (bs6_function_ranges($source, $m[1]) as $range) {
+				$body = substr($source, $range[0], $range[1] - $range[0]);
+				if (preg_match('/^function\s+([A-Za-z_][A-Za-z0-9_]*)/', $body, $name) && !isset($found[$name[1]])) {
+					$found[$name[1]] = true;
+					$bodies[$name[1]] = array($path, $body);
 				}
 			}
 		}

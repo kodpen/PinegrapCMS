@@ -41362,18 +41362,22 @@
             });
         }
 
-        // The lines that ask Claude are sent when one of them is finished with
-        // Enter; the same line is never asked twice.
-        function askClaude() {
-            var tokens = assistantTokens();
+        // The names a line may ask by when typed by hand: @ai and @claude
+        // where the site knows them, connected or not (the server then says
+        // how to set them up), and the model assistants' handles.
+        function assistantNames() {
+            return { ai: !!BOOT.ai, claude: !!BOOT.claude, handles: (BOOT.models || []).map(function (model) { return model.handle; }), fold: foldText };
+        }
 
-            if (!current || !field || !tokens.length) {
+        // A line that asks an assistant is sent when Enter has ended it;
+        // before: the text up to where Enter was pressed
+        // (workspace_note_ask.js). The same line is never asked twice.
+        function askClaude(before) {
+            if (!current || !field) {
                 return;
             }
 
-            var lines = field.value().split('\n').filter(function (line) {
-                return tokens.some(function (token) { return line.indexOf(token) !== -1; });
-            });
+            var lines = window.PGWsNoteAsk.ended(before, field.value(), assistantTokens(), assistantNames());
 
             if (!lines.length) {
                 return;
@@ -43853,12 +43857,10 @@
                 // A picture pasted into the note is attached, as a dropped one.
                 pasteFiles: function (files) { attach(files); },
                 onKeydown: function (event) {
-                    if (event.key === 'Enter' && !event.shiftKey && assistantTokens().length) {
-                        setTimeout(function () {
-                            if (field && assistantTokens().some(function (token) { return field.value().indexOf(token) !== -1; })) {
-                                askClaude();
-                            }
-                        }, 0);
+                    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && (BOOT.claude || BOOT.ai || (BOOT.models || []).length)) {
+                        var before = field.rich.markupBefore();
+
+                        setTimeout(function () { askClaude(before); }, 0);
                     }
 
                     return false;

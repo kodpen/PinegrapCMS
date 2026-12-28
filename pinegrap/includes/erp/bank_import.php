@@ -2208,15 +2208,18 @@ function erp_bank_line_account($words, $accounts, $own = array())
 
 /**
  * Who an unmatched line is likely from: an account whose tax number, or
- * whose name, the bank wrote in the line; failing that, the one open invoice
- * the amount closes exactly (erp_bank_open_invoice_query()). Where the words may
+ * whose name, the bank wrote in the line, with the one open invoice of that
+ * account the amount closes exactly (erp_bank_open_invoice_query()) if there
+ * is one; where nobody is named, the one open invoice of any account. Where the words may
  * mean several accounts, only an invoice of theirs counts, and one of a passive
  * account is never offered: any other account's would take the money of a firm
  * the bank did name.
  *
  * @param array         $line
  * @param callable|null $open_invoices  erp_bank_open_invoice_finder() of the statement's lines; the line's own when null
- * @return array ['account_id' => int, 'invoice_id' => int, 'why' => string]
+ * @return array ['account_id' => int, 'invoice_id' => int, 'why' => string], and
+ *               'alone' where the line names its account and the invoice: the
+ *               same for the account without the invoice
  */
 function erp_bank_line_suggestion($line, $open_invoices = null)
 {
@@ -2234,12 +2237,8 @@ function erp_bank_line_suggestion($line, $open_invoices = null)
         'tax_number' => defined('ERP_SELLER_VKN') ? (string) ERP_SELLER_VKN : '',
     ));
 
-    if ($named['account_id'] > 0) {
-        return array('account_id' => $named['account_id'], 'invoice_id' => 0, 'why' => ($named['by'] === 'tax') ? lang('tax number in the line') : lang('name in the line'));
-    }
-
     // Named, but by passive accounts only.
-    if ($named['accounts'] && !array_filter($named['accounts'])) {
+    if (($named['account_id'] === 0) && $named['accounts'] && !array_filter($named['accounts'])) {
         return $none;
     }
 
@@ -2268,6 +2267,18 @@ function erp_bank_line_suggestion($line, $open_invoices = null)
         }));
     }
 
+    if ($named['account_id'] > 0) {
+        $by_tax = ($named['by'] === 'tax');
+        $alone = array('account_id' => $named['account_id'], 'invoice_id' => 0, 'why' => $by_tax ? lang('tax number in the line') : lang('name in the line'));
+
+        return (count($open) !== 1) ? $alone : array(
+            'account_id' => $named['account_id'],
+            'invoice_id' => (int) $open[0]['id'],
+            'why' => $by_tax ? lang('tax number in the line, and the one open invoice of this amount on that account') : lang('name in the line, and the one open invoice of this amount on that account'),
+            'alone' => $alone,
+        );
+    }
+
     if (count($open) === 1) {
         if ($named['accounts']) {
             return empty($named['accounts'][(int) $open[0]['account_id']]) ? $none
@@ -2284,9 +2295,12 @@ function erp_bank_line_suggestion($line, $open_invoices = null)
  * The suggestions of a whole statement, worked out once before any line is
  * recorded: one for each new line outside the locked books that has one. Each
  * line is asked on its own, so two lines of one amount can both point at the
- * one open invoice of that amount; the invoice goes to the first of them and
- * the later ones are left without a suggestion, since recording the first
- * closes it. A suggestion of an account alone can go to several lines.
+ * one open invoice of that amount; the invoice goes to the first of them,
+ * since recording it closes the invoice, and a later one keeps the account it
+ * names, or is left without a suggestion where it names none. A line that
+ * names nobody leaves the invoice to one that names the invoice's account,
+ * wherever that stands: the money of a stranger would close it. A suggestion
+ * of an account alone can go to several lines.
  *
  * A line whose money the books already have (erp_bank_statement_pairs()) gets
  * none: recording it would count the money twice. Neither does a line for an
@@ -2304,6 +2318,8 @@ function erp_bank_statement_suggestions($lines, $suggest = 'erp_bank_line_sugges
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_openings.php');
     $openings = null;
+    $found = array();
+    $claimed = array();
     $suggestions = array();
     $taken = array();
     $in_books = call_user_func($pairs, $lines);
@@ -2322,6 +2338,24 @@ function erp_bank_statement_suggestions($lines, $suggest = 'erp_bank_line_sugges
             continue;
         }
 
+        $found[] = array($line, $suggestion);
+
+        if (isset($suggestion['alone'])) {
+            $claimed[(int) $suggestion['invoice_id']] = true;
+        }
+    }
+
+    foreach ($found as list($line, $suggestion)) {
+        $invoice_id = (int) $suggestion['invoice_id'];
+
+        if (!isset($suggestion['alone']) && (isset($claimed[$invoice_id]) || isset($taken[$invoice_id]))) {
+            continue;
+        }
+
+        if (isset($taken[$invoice_id])) {
+            $suggestion = $suggestion['alone'];
+        }
+
         $invoice_id = (int) $suggestion['invoice_id'];
 
         if ($invoice_id === 0) {
@@ -2333,13 +2367,10 @@ function erp_bank_statement_suggestions($lines, $suggest = 'erp_bank_line_sugges
         }
 
         if ($invoice_id > 0) {
-            if (isset($taken[$invoice_id])) {
-                continue;
-            }
-
             $taken[$invoice_id] = true;
         }
 
+        unset($suggestion['alone']);
         $suggestions[(int) $line['id']] = $suggestion;
     }
 
