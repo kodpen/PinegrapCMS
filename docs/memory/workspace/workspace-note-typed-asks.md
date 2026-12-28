@@ -22,3 +22,10 @@ description: A hand-typed @ai, /ai, @claude, /claude or @handle in a note asks t
 
 ## What does a site or a person without an assistant see?
 - The server's sentence as a toast: how to set it up, or that assistants are switched off for the account. The same as for a picked tag.
+
+## Do bold names and other fields ask?
+- A name right after a formatting mark (`**@ai …**`) asks nobody, in a channel too: the rule wants the line's start, a space or `(` before it.
+- A message, a discussion and a task's note are read on the server when they are saved, typed names included; only My Notes chooses on the screen what is sent.
+
+## Why does the empty note's help line wrap?
+- `.ws-rich.is-empty::before` is one line with "…", made for a message box. The note's words are longer, so `.ws-rich.ws-nb-text.is-empty::before` lets them wrap (`backend.src.css`).
