@@ -338,6 +338,47 @@ function ws_keeper_article_files($files, $of)
 }
 
 /**
+ * A map whose "from" is compared whole when the change is written: what is
+ * the site's keeps the value it had, instead of going out of the map. Pure.
+ *
+ * @param array $from
+ * @param array $to
+ * @param array $names the keys that are the site's
+ * @param mixed $none  what stands for a key "from" does not hold
+ * @return array to (empty where nothing else changes), left (the keys another value was given for)
+ */
+function ws_keeper_article_back($from, $to, $names, $none)
+{
+    $left = array();
+    $had = $from;
+    $now = $to;
+
+    foreach ($names as $name) {
+        if (!array_key_exists($name, $to)) {
+            continue;
+        }
+
+        if ($to[$name] !== ($from[$name] ?? $none)) {
+            $left[] = $name;
+        }
+
+        if (array_key_exists($name, $from)) {
+            $to[$name] = $from[$name];
+        } else {
+            unset($to[$name]);
+        }
+
+        unset($now[$name], $had[$name]);
+    }
+
+    ksort($now);
+    $had = array_intersect_key($had, $now);
+    ksort($had);
+
+    return array('to' => ($left && ($now === $had)) ? array() : $to, 'left' => $left);
+}
+
+/**
  * The starting values of the site's fields of a form that "New post" fills.
  *
  * @param int $form
@@ -599,8 +640,9 @@ function ws_keeper_article_row($job, $row, $made = 0)
         $had = is_array($field['to'] ?? null) && $field['to'];
 
         if ($had && ($type === 'record_translation')) {
-            $left = array_merge($left, array_values(array_intersect_key($texts, $field['to'])));
-            $field['to'] = array_diff_key($field['to'], $texts);
+            $back = ws_keeper_article_back((array) ($field['from'] ?? array()), $field['to'], array_keys($texts), '');
+            $left = array_merge($left, array_values(array_intersect_key($texts, array_flip($back['left']))));
+            $field['to'] = $back['to'];
         } elseif ($had && ($name === 'answers')) {
             $laid = ws_keeper_article_laid($field['to'], $of, $own, function ($name) use ($form) {
                 return ws_keeper_article_known($form, $name);
@@ -611,11 +653,13 @@ function ws_keeper_article_row($job, $row, $made = 0)
             $field['to'] = (!$new && $laid['left'] && ($laid['values'] == array_intersect_key((array) ($field['from'] ?? array()), $laid['values']))) ? array() : $laid['values'];
         } elseif ($had && ($name === 'files')) {
             $sorted = ws_keeper_article_files($field['to'], $of);
-            $left = array_merge($left, $sorted['left']);
-            $field['to'] = $sorted['files'];
+            $back = $new ? array('to' => $sorted['files'], 'left' => $sorted['left']) : ws_keeper_article_back((array) ($field['from'] ?? array()), $field['to'], $sorted['left'], null);
+            $left = array_merge($left, $back['left']);
+            $field['to'] = $back['to'];
         }
 
-        if ($had && !$new && is_array($field['from'] ?? null)) {
+        // Only a record's answers are compared at the fields named there.
+        if ($had && !$new && ($name === 'answers') && is_array($field['from'] ?? null)) {
             $field['from'] = array_intersect_key($field['from'], $field['to']);
         }
 

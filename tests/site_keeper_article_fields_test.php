@@ -129,6 +129,38 @@ function test_site_keeper_article_fields_required_that_nobody_fills()
 	pg_assert_same(array(), ws_keeper_article_unfilled(site_keeper_article_fields_test_form(), site_keeper_article_fields_test_of(), array(), array()), 'nothing is required');
 }
 
+function test_site_keeper_article_fields_what_is_the_sites_stays_in_a_map()
+{
+	pg_assert_same(array('to' => array(1 => 'Title', 2 => 'Old name'), 'left' => array(2)), ws_keeper_article_back(array(1 => '', 2 => 'Old name'), array(1 => 'Title', 2 => 'Mayor'), array(2, 3), ''));
+	pg_assert_same(array('to' => array(), 'left' => array(2)), ws_keeper_article_back(array(1 => 'Title', 2 => ''), array(2 => 'Mayor', 1 => 'Title'), array(2), ''), 'nothing else changes');
+	pg_assert_same(array('to' => array(1 => 'T', 2 => ''), 'left' => array()), ws_keeper_article_back(array(1 => '', 2 => ''), array(1 => 'T', 2 => ''), array(2), ''), 'the value it had is no other');
+	pg_assert_same(array('to' => array('cover' => 4), 'left' => array('paper')), ws_keeper_article_back(array('cover' => 1), array('cover' => 4, 'paper' => 3), array('paper'), null), 'one that "from" does not hold goes');
+}
+
+// A translation is written only while the record's texts are, as a whole, those the change was made against.
+function test_site_keeper_article_fields_a_translation_can_still_be_written()
+{
+	$ran = pg_test_php_run('define("PG_FUNCTIONS_DIR", $pg_dir);' . "\n" . <<<'PHP'
+function db_value($sql) { return 7; }
+function ws_assist_log($id, $kind, $values) { $GLOBALS['told'][] = $values['names']; }
+eval(preg_replace('/^<\?php/', '', preg_replace('/^function (?:ws_keeper_article_form|ws_keeper_article_closed|ws_keeper_article_texts)\(.*?^}/ms', '', (string) file_get_contents($pg_dir . '/includes/workspace/site_keeper_article_fields.php'))));
+function ws_keeper_article_form($form, $closed) { return array('writes' => array('title' => 'title'), 'byline' => 'signed', 'names' => array('title', 'signed')); }
+function ws_keeper_article_closed($job) { return true; }
+function ws_keeper_article_texts($id, $form, $names) { return array(12 => 'signed'); }
+$told = array();
+$row = function ($to) { return ws_keeper_article_row(array('id' => 1), array('type' => 'record_translation', 'action' => 'update', 'record_id' => 5, 'fields' => array(array('name' => 'en', 'from' => array(11 => '', 12 => ''), 'to' => $to)))); };
+echo json_encode(array('both' => $row(array(11 => 'Title', 12 => 'Mayor'))['fields'], 'name alone' => $row(array(11 => '', 12 => 'Mayor')), 'told' => $told));
+PHP
+	);
+
+	if ($ran === null) {
+		return;
+	}
+
+	pg_assert_same(array(array('name' => 'en', 'from' => array(11 => '', 12 => ''), 'to' => array(11 => 'Title', 12 => ''))), $ran['both'] ?? $ran, 'what it was made against stays whole');
+	pg_assert_same(array(null, array(array('signed'), array('signed'))), array($ran['name alone'], $ran['told']));
+}
+
 function test_site_keeper_article_fields_every_way_an_article_is_written()
 {
 	$read = function ($file) {
