@@ -323,3 +323,21 @@ PHP
 
 	pg_assert_same(array(4, array('outside' => 1, 'unread' => 2, 'unsaid' => 1), 'Not read in this run', 'Sentences not verified'), $out);
 }
+
+// A duty with something to tell and no run: its row holds every figure the
+// summary reads.
+function test_site_keeper_summary_a_duty_without_a_run_has_every_figure()
+{
+	$out = site_keeper_summary_test_run('
+		set_error_handler(function ($no, $said) use (&$out) { $out["warned"][] = $said; return true; });
+		job("a", $noon - 60);
+		$out["same"] = array_keys(ws_keeper_figures(900, 0, $noon)["a"]) === array_keys(ws_keeper_figures_none());
+		$out["lines"] = ws_keeper_summary_parts(array("m" => array("mends" => array("helped" => 1)) + ws_keeper_figures_none()), array("m" => "Mend"), array("used" => 0, "expected" => 0))[0]["lines"];');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('same' => true, 'lines' => array('Did not run', 'Mends looked back at: 1 helped, 0 did not')), $out);
+	pg_assert_contains('array(\'mends\' => $mends) + ($figures[$key] ?? ws_keeper_figures_none())', pg_test_function_source('ws_keeper_summary_send'));
+}

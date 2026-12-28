@@ -7434,7 +7434,7 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
     // A post the Site keeper put on the site by itself, not a submission's status.
     if (($type === 'form') && $named && pg_user_id_is_keeper($viewer['id'])) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_publish.php');
-        $body = (ws_keeper_change_publishes($change) && (array_keys($values) === array('complete')))
+        $body = (ws_keeper_change_publishes($change) && ws_keeper_publication_alone($fields))
             ? lang(array('string' => '{var:1} was published on the site.', 'vars' => '<#form:' . $record_id . '>')) : $body;
     }
 

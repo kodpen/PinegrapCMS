@@ -305,3 +305,17 @@ function test_site_keeper_publish_its_card_in_plain_words()
 	pg_assert_true(strpos($html, 'A <b>') === false);
 	pg_assert_contains('data-ws-assist="undo"', $html);
 }
+
+// The channel reads "was published on the site" also when the site filled the
+// Status and the date its page asks for, not when the run wrote words with it.
+function test_site_keeper_publish_the_decision_of_a_filled_publication()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_fields.php');
+	$fields = array(array('name' => 'complete', 'from' => false, 'to' => true));
+	$filled = ws_publish_lay($fields, array('title' => 'Tea', 'day' => ''), array('live' => array(), 'dates' => array('day' => 'date')), 1773313200, 'UTC')['fields'];
+	pg_assert_same(array('complete', 'answers'), array_column($filled, 'name'), 'the site filled the date');
+	pg_assert_true(ws_keeper_publication_alone($filled));
+	$filled[1]['to']['title'] = 'Green tea';
+	pg_assert_false(ws_keeper_publication_alone($filled), 'a word of the run');
+	pg_assert_contains('ws_keeper_change_publishes($change) && ws_keeper_publication_alone($fields)', pg_test_function_source('ws_change_apply'));
+}
