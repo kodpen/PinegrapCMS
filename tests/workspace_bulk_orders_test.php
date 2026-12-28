@@ -217,3 +217,25 @@ function test_ws_bulk_orders_a_cut_search_is_told()
 	pg_assert_same('', ws_bulk_page_reach(array(), $bulk, array('query' => 'Yilmaz') + $page)['scope'], 'a name no filter holds');
 	pg_assert_same('', ws_bulk_search_told(array('order')), 'and no scope search is offered');
 }
+
+// The addresses of the orders the next test asks about: 7 has two, 8 one.
+function pg_test_bulk_orders_addresses($order_id)
+{
+	return ($order_id === 7) ? array(array('id' => 31), array('id' => 32)) : array(array('id' => 41));
+}
+
+// A tracking number is of one address's parcel: never told to the others.
+function test_ws_bulk_orders_tracking_number_of_one_address()
+{
+	eval(str_replace(array('function ws_bulk_orders_fields(', 'ws_order_ship_addresses('), array('function pg_test_bulk_orders_fields(', 'pg_test_bulk_orders_addresses('), pg_test_function_source('ws_bulk_orders_fields')));
+
+	$parcels = array(array('number' => 'TR100'));
+
+	pg_assert_same(array(array('address_id' => 31, 'ship_date' => '2026-12-28'), array('address_id' => 32, 'ship_date' => '2026-12-28')), pg_test_bulk_orders_fields('ship', 7, array('ship_date' => '2026-12-28')), 'a day is of every address');
+	pg_assert_same(array(array('parcels' => $parcels)), pg_test_bulk_orders_fields('ship', 7, array('parcels' => $parcels)), 'one row that names no address, which the order\'s own check refuses');
+	pg_assert_contains('address_id', ws_order_ship_refusal('complete', array(array('id' => 31), array('id' => 32)), array('parcels' => $parcels), '2026-12-28'));
+	pg_assert_same(array(array('address_id' => 32, 'parcels' => $parcels)), pg_test_bulk_orders_fields('ship', 7, array('address_id' => 32, 'parcels' => $parcels)));
+	pg_assert_same(2, count(pg_test_bulk_orders_fields('ship', 7, array('parcels' => array()))), 'no number, nothing to mix up');
+	pg_assert_same(2, count(pg_test_bulk_orders_fields('label', 7, array('parcels' => $parcels))), 'a label takes no number');
+	pg_assert_same(array(array('parcels' => $parcels)), pg_test_bulk_orders_fields('ship', 8, array('parcels' => $parcels)));
+}
