@@ -1042,11 +1042,14 @@ function ws_ai_agenda_rows($viewer, $kind, $try, $id, $max)
     $staff = $rows ? pg_booking_agenda_staff() : array();
     // The rooms and devices it took, also one the customer is not told of.
     $rows = pg_booking_rows_took($rows);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_times.php');
+    $dayed = ws_ai_days_asked();
 
     foreach ($rows as $i => $row) {
         $rows[$i]['email'] = pg_privacy_shown_address($row['email'], 'words');
         $rows[$i]['staff'] = ((int) $row['staff_id'] === 0) ? lang('No staff member') : (string) ($staff[(int) $row['staff_id']]['name'] ?? '');
         $rows[$i]['start'] = date('Y-m-d H:i', (int) $row['start_at']);
+        $rows[$i] += $dayed ? array('start_weekday' => ws_ai_day_of($rows[$i]['start'])) : array();
         $rows[$i]['moves'] = pg_booking_agenda_moves_now($row, time());
         unset($rows[$i]['start_at'], $rows[$i]['end_at'], $rows[$i]['hold_until'], $rows[$i]['resources_told']);
     }

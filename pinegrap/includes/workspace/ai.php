@@ -7832,7 +7832,9 @@ function ws_ai_tool_run($row, &$state, $name, $args)
             $present = ws_ai_task_present($asker, $task);
             ws_ai_seen_add($state, json_encode($present, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
 
-            return $present;
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_times.php');
+
+            return ws_ai_days_asked() ? ws_ai_days_beside($present, false) : $present;
 
         case 'search_records':
             $type = strtolower(trim((string) ($args['type'] ?? 'all')));
@@ -7883,6 +7885,7 @@ function ws_ai_tool_run($row, &$state, $name, $args)
                 return ws_search_ai_records($asker, $state, $type, $query, (array) $args);
             }
 
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_times.php');
             $found = array();
             $matched = $query;
             $cut = false;
@@ -7897,7 +7900,7 @@ function ws_ai_tool_run($row, &$state, $name, $args)
                         continue;
                     }
 
-                    $found[] = array('tag' => $item['token'], 'name' => $item['label'], 'about' => (string) ($item['meta'] ?? ''));
+                    $found[] = array('tag' => $item['token'], 'name' => $item['label'], 'about' => ws_ai_ref_about($item));
                     ws_ai_seen_add($state, $item['token']);
                 }
 
@@ -8244,10 +8247,15 @@ function ws_ai_record_present($asker, $type, $id, $scopes = null, $most = 2000)
         return ws_ai_record_refusal($asker, $type, (int) $id, 'There is no such record, or the person who asked may not see it.');
     }
 
+    // An application's own read of a record (its scopes) keeps the line people
+    // see and the bare dates.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_times.php');
+    $dayed = ($scopes === null) && ws_ai_days_asked();
+
     $out = array(
         'tag'    => '<#' . $type . ':' . (int) $id . '>',
         'name'   => (string) $ref['label'],
-        'about'  => (string) $ref['meta'],
+        'about'  => $dayed ? ws_ai_ref_about($ref) : (string) $ref['meta'],
         'status' => (string) $ref['status'],
     );
 
@@ -8311,7 +8319,7 @@ function ws_ai_record_present($asker, $type, $id, $scopes = null, $most = 2000)
             if ($change_type === 'calendar_event') {
                 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/event_repeats.php');
                 $repeats = ws_event_repeats_told(array($record));
-                $out += $repeats ? array('repeats' => reset($repeats)) : array();
+                $out += $repeats ? array('repeats' => $dayed ? ws_ai_days_named(reset($repeats)) : reset($repeats)) : array();
             }
 
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_plain_fields.php');
