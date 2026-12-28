@@ -5,7 +5,7 @@ module: image_editor
 ---
 
 ## What does a Look do with a locked layer?
-- Nothing: a locked layer keeps its colours, its effects and its font (architect, 2026-12-28, #22808; `workflow/decisions-made-product-450.md`). Before, a Look recoloured it like any other, a locked logo too.
+- Nothing: a locked layer keeps its colours, its effects and its font (architect, 2026-12-28, #22808; `workflow/decisions-made-product-460.md`). Before, a Look recoloured it like any other, a locked logo too.
 - The unlocked layers are mapped as if only they were there: a locked layer's colour is not ranked and takes no place of the palette, and the heading font goes to the largest unlocked text.
 - It still counts as what is seen: a locked shape over the board covers it (`lookColors()`, `lookShine()`), and an unlocked text on a locked shape is made readable against that shape's kept colour.
 - A locked text can be hard to read on the look's new ground: the person sees the line, unlocks it and presses the look again.
