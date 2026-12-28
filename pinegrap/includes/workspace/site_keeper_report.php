@@ -244,7 +244,7 @@ function ws_keeper_report_site()
  * light and on a dark ground. Pure but for lang().
  *
  * @param string  $title
- * @param array[] $parts each: title ('' for none), lines (string[])
+ * @param array[] $parts each: title ('' for none), lines (string[]), maybe link (url, text)
  * @param bool    $trial the trial week runs
  * @return string HTML
  */
@@ -262,6 +262,10 @@ function ws_keeper_report_html($title, $parts, $trial)
 
         foreach ($part['lines'] as $text) {
             $html .= $line . h($text) . '</p>';
+        }
+
+        if (isset($part['link'])) {
+            $html .= $line . '<a href="' . h($part['link']['url']) . '" style="color: #2b7de9;">' . h($part['link']['text']) . '</a></p>';
         }
     }
 
@@ -418,7 +422,10 @@ function ws_keeper_report_codes()
             'allowance_spent' => lang('The assistant\'s allowance is used up, so no duty starts until it renews'),
             'assistant_unfit' => lang('Its assistant has not passed its test, or its model changed since, so no duty starts'),
             'licence_ended'   => lang('The subscription is not valid now, so no duty starts'),
+            'model_stopped'   => lang('The version of its assistant must not work unattended for now, so no duty starts'),
             'duty_paused'     => lang('A duty failed three times in a row and is paused; the other duties go on'),
+            'duty_failed'     => lang('The duty could not finish'),
+            'tool_changed'    => lang('An update changed what a duty works with, so it is paused until you look at it; the other duties go on'),
         ),
         'did' => array(
             'changed'   => lang('Changed'),
@@ -435,6 +442,18 @@ function ws_keeper_report_codes()
             'look'     => lang('Somebody has to look at it'),
         ),
     );
+}
+
+/**
+ * The codes the site alone says, of the keeper's own stops and failures: a
+ * run may not name them. "about" tells one matter of theirs from another, the
+ * day, or the duty with its kind of failure. Pure.
+ *
+ * @return string[]
+ */
+function ws_keeper_report_own()
+{
+    return array('share_spent', 'allowance_unread', 'allowance_spent', 'licence_ended', 'assistant_unfit', 'model_stopped', 'duty_paused', 'duty_failed', 'tool_changed');
 }
 
 /**
@@ -467,8 +486,7 @@ function ws_keeper_report_lines($matter)
                 'type'  => (($id > 0) && is_string($line['type'] ?? null)) ? $line['type'] : '',
                 'id'    => $id,
                 'count' => max(1, ws_scheduled_draft_int($line['count'] ?? 1)),
-                // Of its own stops it tells one matter from another: the day, or the duty.
-                'about' => in_array($code, array('site_alert', 'share_spent', 'allowance_unread', 'allowance_spent', 'licence_ended', 'assistant_unfit', 'duty_paused'), true) ? $about : '',
+                'about' => (($code === 'site_alert') || in_array($code, ws_keeper_report_own(), true)) ? $about : '',
             );
         }
     }
@@ -502,6 +520,9 @@ function ws_keeper_report_sentences($lines, $codes, $numbers)
             $name = !empty($numbers[$line['id']]) ? $kinds['order'] . ' ' . $numbers[$line['id']] : '';
         } elseif ($line['code'] === 'site_alert') {
             $name = $alerts[$line['about']]['label'];
+        } elseif ($line['code'] === 'duty_failed') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_told.php');
+            $name = ws_assist_told_kind_said(explode(':', $line['about'])[1] ?? '');
         }
 
         $groups[$line['code']]['count'] = ($groups[$line['code']]['count'] ?? 0) + $line['count'];
@@ -548,7 +569,9 @@ function ws_keeper_report_duties($keeper)
  *
  * @param array|null $keeper      ws_site_keeper()
  * @param array      $matter      duty (the plan's key), and the lines of
- *                                ws_keeper_report_lines()
+ *                                ws_keeper_report_lines(); tell: the duty
+ *                                says yes, so it goes out without a line the
+ *                                site knows too, once a day a duty
  * @param int        $trial_until the end of the trial week, 0 for none
  * @param int        $now
  * @param string     $only        one address of the list, '' for all
@@ -567,7 +590,9 @@ function ws_keeper_tell_now($keeper, $matter, $trial_until, $now, $only = '')
 
     $lines = ws_keeper_report_lines($matter);
 
-    if (!$lines['saw']) {
+    $more = !$lines['saw'] && !empty($matter['tell']);
+
+    if (!$lines['saw'] && !$more) {
         return array('sent' => false, 'why' => 'empty');
     }
 
@@ -576,6 +601,11 @@ function ws_keeper_tell_now($keeper, $matter, $trial_until, $now, $only = '')
     };
     $claimed = array();
     $told = array();
+    $subject = md5($keeper['id'] . ':more:' . (string) ($matter['duty'] ?? ''));
+
+    if ($more && pg_ops_alert_claim('site_keeper', $subject, $now)) {
+        $claimed[$subject] = ':0';
+    }
 
     foreach ($lines['saw'] as $at => $line) {
         $subject = md5($keeper['id'] . ':' . $line['code'] . ':' . $record($line) . ':' . $line['about']);
@@ -613,9 +643,9 @@ function ws_keeper_tell_now($keeper, $matter, $trial_until, $now, $only = '')
     $duty = ws_keeper_report_duties($keeper)[(string) ($matter['duty'] ?? '')] ?? '';
     $trial = ((int) $trial_until > (int) $now);
 
-    $done = ws_keeper_report_send($keeper, function () use ($lines, $numbers, $duty, $trial) {
+    $done = ws_keeper_report_send($keeper, function () use ($lines, $numbers, $duty, $trial, $more) {
         $codes = ws_keeper_report_codes();
-        $saw = ws_keeper_report_sentences($lines['saw'], $codes['saw'], $numbers);
+        $saw = $more ? array(lang('More is in the panel')) : ws_keeper_report_sentences($lines['saw'], $codes['saw'], $numbers);
         $parts = array(array('title' => lang('What it saw'), 'lines' => $saw));
 
         foreach (array('did' => lang('What it did'), 'waits' => lang('What waits for you')) as $part => $title) {
@@ -630,12 +660,12 @@ function ws_keeper_tell_now($keeper, $matter, $trial_until, $now, $only = '')
             $parts[] = array('title' => lang('Duty'), 'lines' => array($duty));
         }
 
-        if ($lines['left_out'] > 0) {
+        if (!$more && ($lines['left_out'] > 0)) {
             $parts[] = array('title' => '', 'lines' => array(lang(array('string' => 'More is in the panel: {var:1}', 'vars' => pg_format_number($lines['left_out'], 0)))));
         }
 
         return array(
-            lang(array('string' => '{var:1}: {var:2}', 'vars' => array(ws_keeper_report_site(), reset($saw)))),
+            lang(array('string' => '{var:1}: {var:2}', 'vars' => array(ws_keeper_report_site(), ($more && ($duty !== '')) ? $duty : reset($saw)))),
             ws_keeper_report_html(lang('The Site keeper saw something unusual'), $parts, $trial),
         );
     }, $only);

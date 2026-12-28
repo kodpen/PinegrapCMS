@@ -391,7 +391,7 @@ function test_workspace_flow_templates_reminder_failed_runs_overdue()
 	// Booking: read, wait until a day before its start, read again, and
 	// only a booking still confirmed tells the host and mails the guest.
 	$booking = array_column($by_key['booking_reminder']['graph']['nodes'], null, 'id');
-	pg_assert_same(array('start:next', 'read:done', 'wait:done', 'again:done', 'still:yes', 'ahead:yes', 'ahead:yes'), $on('booking_reminder'));
+	pg_assert_same(array('start:next', 'read:done', 'wait:done', 'again:done', 'still:yes', 'same:no', 'same:yes', 'ahead:yes', 'ahead:yes'), $on('booking_reminder'));
 	pg_assert_same(array('record' => 'booking', 'id' => '{{trigger.record_id}}'), array_intersect_key($booking['again']['config'], array('record' => 0, 'id' => 0)));
 	pg_assert_same(array('mode' => 'until', 'at' => '{{node.read.start}}', 'amount' => 1, 'unit' => 'days'),
 		array_intersect_key($booking['wait']['config'], array('mode' => 0, 'at' => 0, 'amount' => 0, 'unit' => 0)));
@@ -1346,4 +1346,23 @@ function test_workspace_flow_templates_booking_reminder_only_the_day_before()
 	pg_assert_true($holds(mktime(23, 50, 0, 12, 9, 2026)), 'the day before, hours late');
 	pg_assert_true(!$holds(mktime(9, 0, 0, 12, 10, 2026)), 'on the day itself it is not tomorrow');
 	pg_assert_true(!$holds(mktime(9, 0, 0, 12, 12, 2026)), 'not once the booking is over');
+}
+
+// A booking moved while the reminder waits for the day before its old start:
+// the run goes back and waits for the day before the new one.
+function test_workspace_flow_templates_booking_reminder_waits_for_a_moved_start()
+{
+	$graph = array_column(ws_flow_templates(ws_flow_templates_test_fill()), null, 'key')['booking_reminder']['graph'];
+	$nodes = array_column($graph['nodes'], null, 'id');
+	$back = array_values(array_filter($graph['edges'], function ($edge) {
+		return ws_flow_edge_back($edge) > 0;
+	}));
+
+	pg_assert_same(array('same', 'read', 'no'), array($back[0]['from'] ?? '', $back[0]['to'] ?? '', $back[0]['on'] ?? ''));
+
+	foreach (array('2026-12-10 15:30' => true, '2026-12-14 15:30' => false, '2026-12-10 16:00' => false) as $start => $holds) {
+		$values = array('read' => array('start' => '2026-12-10 15:30'), 'again' => array('start' => $start, 'status' => 'confirmed'));
+		$got = ws_flow_condition_value_holds($nodes['same']['config']['rule'], ws_flow_pure_values($graph, $values, mktime(15, 31, 0, 12, 9, 2026)) + $values, $graph);
+		pg_assert_same($holds, $got['holds'], $start);
+	}
 }

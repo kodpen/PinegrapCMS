@@ -20,4 +20,8 @@ description: A refused save of a form in a drawer or dialog shows its sentence i
 - Name, Description and Rate limit: the sentence under the input. Send e-mail without approval: at the end of the switch's `.form-field`. Allowed IP addresses: as a chips field above; the server hands back every value that fails its check, and the sentence "Not an IP address or range: …" keeps naming the first.
 - Not in the code on 2026-12-18; given out as one fix after #16433 lands, red test first, opened on a sandbox at 390 and 1440, light and dark, with the five refusals in its "Screen check". Its PR removes this line.
 
+## Which drawers of a posted form follow it?
+- Queue (Add place, Add desk and Edit, Add a number), Application programmes (Add programme, Add reviewer), Volunteer programmes (Add programme, Add shift, a shift, a profile), Delivery problems, Markets, the Privacy centre: the form's own messages first in `.drawer-body`. A drawer its script empties drops the reason too.
+- Connections (`tellInside()` in `connections.php`): the reason under the marked field, else, as for a connect that failed, at the top of the body.
+
 Related: docs/memory/ui/inline-feedback-placement.md, docs/memory/ui/settings-invalid-fields.md, docs/memory/ui/marketplace-settings-screen-a11y.md, docs/memory/ui/pg-chips.md

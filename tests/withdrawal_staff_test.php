@@ -146,6 +146,8 @@ function test_withdrawal_page_while_the_shop_is_off()
 	pg_assert_same(array(false, true, false, true, false, true), $run['off, kept no'], 'kept, and looked for again after the period, a new order and a delivery date changed');
 	pg_assert_same(array(100, 0), $run['a hundred with nothing left']);
 	pg_assert_same(true, $run['one more than asked'], 'never no while orders were not asked');
+	pg_assert_same(0, $run['donations alone'], 'not taken as open, however many');
+	pg_assert_true($run['purchases at a typed amount'], 'marked as a purchase, they are open');
 	pg_assert_same(array(false, true, false, false), $run['off, the last day'], 'kept for the hour, then open on the last day, and closed the day after');
 	pg_assert_same(array(false, false, array(false, false, '')), array($run['off, no right'], $run['off, a marketplace'], $run['off, switch off']));
 }

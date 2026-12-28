@@ -515,11 +515,12 @@ function pg_tr_job_run_server($job_id, $budget = 20)
         $error = '';
         $lasting = false;
         $answers = array();
+        $doubtful = array();
 
         if ($job['engine'] === 'google') {
             $answers = pg_tr_google_translate($texts, $source, $language, $error, $keep_terms, $lasting);
         } elseif ($job['engine'] === 'ai') {
-            $answers = pg_tr_ai_translate($strings, $source, $language, $error);
+            $answers = pg_tr_ai_translate($strings, $source, $language, $error, $doubtful);
         }
 
         if (!$answers && ($error !== '') && $lasting && ($result['done'] === 0)
@@ -556,7 +557,7 @@ function pg_tr_job_run_server($job_id, $budget = 20)
                 continue;
             }
 
-            $accepted = pg_tr_accept_result($string, $language, $answers[$id], $job['engine'], (int) $job['created_by']);
+            $accepted = pg_tr_accept_result($string, $language, $answers[$id], $job['engine'], (int) $job['created_by'], isset($doubtful[$id]));
 
             if ($accepted['ok']) {
                 pg_tr_job_item_done($job_id, $id, 'done');
@@ -913,11 +914,11 @@ function pg_tr_auto_update($languages, $scope, $user_id = 0)
  * translates from. For the Translator API (chrome) the waiting texts are
  * split into the runs it translates; the browser's language model
  * (chrome_ai) takes each text whole, with where it stands and the glossary
- * lines that touch it (pg_tr_package_items()), a few at a time because it
+ * lines that touch it (pg_tr_ai_entry()), a few at a time because it
  * answers in seconds rather than milliseconds.
  *
  * @return array('job' => row, 'items' => array of array(string_id, format, runs)
- *               or the items of pg_tr_package_items())
+ *               or, for chrome_ai, array(string_id, request))
  */
 function pg_tr_job_package($job_id, $limit = 40)
 {
@@ -931,7 +932,14 @@ function pg_tr_job_package($job_id, $limit = 40)
     if ($job['engine'] === 'chrome_ai') {
         $waiting = pg_tr_job_waiting($job_id, min((int) $limit, 8));
 
-        return array('job' => $job, 'items' => $waiting ? pg_tr_package_items($waiting, $job['language']) : array(), 'source' => pg_tr_source_language());
+        foreach ($waiting ? pg_tr_package_items($waiting, $job['language']) : array() as $item) {
+            $request = pg_tr_ai_entry($item);
+            unset($request['id']);
+
+            $items[] = array('string_id' => $item['string_id'], 'request' => $request);
+        }
+
+        return array('job' => $job, 'items' => $items, 'source' => pg_tr_source_language());
     }
 
     $keep_terms = pg_tr_keep_terms($job['language']);
@@ -993,7 +1001,10 @@ function pg_tr_job_results($job_id, $results, $user_id = 0)
         }
 
         if ($whole) {
-            $accepted = pg_tr_accept_result($string, $job['language'], $item['text'], $job['engine'], $user_id);
+            // The neighbour's translation in place of the text's own: the
+            // browser is not asked again, the answer is marked for a look.
+            $package = pg_tr_package_items(array($string), $job['language']);
+            $accepted = pg_tr_accept_result($string, $job['language'], $item['text'], $job['engine'], $user_id, pg_tr_answer_is_beside($package[0], $item['text']));
 
             if ($accepted['ok']) {
                 pg_tr_job_item_done($job_id, $string_id, 'done');

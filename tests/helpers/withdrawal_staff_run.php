@@ -190,6 +190,12 @@ $many(105);
 $out['a hundred with nothing left'] = array((int) db_value('SELECT COUNT(*) FROM orders'), pg_withdrawal_open_order_id($now));
 $many(106);
 $out['one more than asked'] = pg_withdrawal_open_order_id($now) > 0;
+db::$con->exec("UPDATE products SET selection_type = 'donation'");
+$out['donations alone'] = pg_withdrawal_open_order_id($now);
+db::$con->exec("UPDATE products SET withdrawal_exempt = 'purchase'");
+$out['purchases at a typed amount'] = pg_withdrawal_open_order_id($now) > 0;
+db::$con->exec("UPDATE products SET withdrawal_exempt = ''");
+db::$con->exec("UPDATE products SET selection_type = ''");
 
 // Another run of the job was quicker; one made while the bell rings waits
 // for its own day.

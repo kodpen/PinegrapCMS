@@ -28,6 +28,10 @@ description: The Site keeper's screen (site_keeper.php): what opens it, what it 
 
 The step "Permission": `keeper-permission-step.md`.
 
+## What if a watch duty may not read something?
+- "Watch the site" and "Watch security" read with Pinegrap AI's application, the site's model assistants too. It is made without `system:read` and `site_log:read` (`api_assistant_scopes_left_out()`), so once the duty is picked a line names what it cannot read, the permission by its label and "Application Access" (`ws_keeper_setup_lacking()`). The set-up gives no permission by itself.
+- `ws_keeper_ready_watches()` holds which kinds of `ws_watch_kinds()` each duty looks at: a kind added to a duty's text is added there.
+
 Tests: `tests/site_keeper_screen_test.php`, `tests/site_keeper_record_test.php`.
 
 Related: docs/memory/workspace/keeper-permission-step.md, docs/memory/workspace/site-keeper-row.md, docs/memory/workspace/site-keeper-permission-kept.md, docs/memory/workspace/site-keeper-plan-question.md

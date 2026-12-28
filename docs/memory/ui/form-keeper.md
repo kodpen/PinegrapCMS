@@ -20,10 +20,11 @@ description: assets/js/pg_form_keeper.js, the one keeper of typed work in posted
 ## How does a screen with its own save join?
 - `pgFormKeeper.saved(form)` once stored; `pgFormKeeper.maySend(retry)` before its request (true: send), with `know()` when the person comes to it, as Site Settings does.
 - A drawer or dialog whose button saves it: `pgFormKeeper.guardWindow(node, { ui, ask, when })`; before the screen closes it itself, `windowDone(node)`. It counts text boxes the person typed in that are still in the window, but for those of a posted form just sent (before, Change type in a Data table's Columns drawer asked "leave the page?" on its own send).
+- A panel drawer whose button empties it calls it too (Queue's, a programme's Override note); one that keeps its fields needs none.
 - The Workspace: `offcanvas()` in `workspace.js` guards the ids in `OFFCANVAS_FORMS`, `hideOffcanvas()` calls `windowDone()`. A new form drawer goes into that list.
 
 ## Why does the form not go through requestSubmit() again?
-- The screen's submit handlers have run once; a second event would run them (and their questions) again. The form is posted with `form.submit()` and the pressed button's name, value and address. The guards of single screens (product, code field) saw the first event prevented, so the keeper stops their `beforeunload` for that send.
+- The screen's submit handlers have run once; a second event would run them (and their questions) again. The form is posted with `form.submit()` and the pressed button's name, value and address. The keeper stops single screens' `beforeunload` for it.
 
 ## Why are the sentences in session_state.php?
 - They are read when the page opens, so they are there when the connection is not.

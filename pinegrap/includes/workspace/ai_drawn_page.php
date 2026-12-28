@@ -88,7 +88,7 @@ function ws_ai_drawn_page_claude_told($request_id)
 
 /**
  * An address as it was written, taken apart: the path below the site without
- * a language's prefix, and the query the page's widgets read. Pure but for
+ * a language's prefix, and its query's texts. Pure but for
  * the languages when $prefixes is null.
  *
  * @param string     $address
@@ -131,7 +131,7 @@ function ws_ai_drawn_page_address($address, $host, $base, $prefixes = null)
 
     return array(
         'path'     => $plain,
-        'get'      => array_map('strval', array_filter(array_intersect_key($query, array('r' => 1, 'id' => 1)), 'is_scalar')),
+        'get'      => array_map('strval', array_filter($query, 'is_scalar')),
         'language' => ($plain !== $path),
     );
 }
@@ -522,16 +522,17 @@ function ws_ai_drawn_page_part($head, $drawn, $from)
  * @param array $row
  * @param array $asker ws_ai_viewer()
  * @param array $args
+ * @param callable|null $held a job's own permission (assist_reading.php)
  * @return array what the model is told
  */
-function ws_ai_drawn_page_tool_run($row, $asker, $args)
+function ws_ai_drawn_page_tool_run($row, $asker, $args, $held = null)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/report_ai.php');
     $channel = ws_report_ai_request_channel($row);
 
     return ($channel && !ws_ai_loop_channel_allowed($channel))
         ? array('error' => 'Pages are not read for a channel closed to the assistant.')
-        : ws_ai_drawn_page_read($row, $asker, $args);
+        : ws_ai_drawn_page_read($row, $asker, $args, $held);
 }
 
 /**
@@ -540,9 +541,12 @@ function ws_ai_drawn_page_tool_run($row, $asker, $args)
  * @param array $row   ws_ai_requests row
  * @param array $asker ws_ai_viewer(), or ws_api_reader() of it for Claude
  * @param array $args  page_id, address, from
+ * @param callable|null $held why the page (ws_ai_drawn_page_row()) is not
+ *                            read, '' when it may be: asked beside the
+ *                            rights of the page's readers, never for them
  * @return array
  */
-function ws_ai_drawn_page_read($row, $asker, $args)
+function ws_ai_drawn_page_read($row, $asker, $args, $held = null)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_draft_reads.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_reads.php');
@@ -563,14 +567,19 @@ function ws_ai_drawn_page_read($row, $asker, $args)
         return array('meets' => ws_ai_drawn_page_link_told($row, $asker, $found['link']));
     }
 
-    $refused = ws_ai_drawn_page_refused($row, $asker, $found['page']);
+    $refuse = function ($page) use ($row, $asker, $held) {
+        $refused = $held ? (string) $held($page) : '';
+
+        return ($refused !== '') ? $refused : ws_ai_drawn_page_refused($row, $asker, $page);
+    };
+    $refused = $refuse($found['page']);
 
     // A record's page has readers of its own.
     if ($refused === '') {
         $list = (int) $found['page']['page_id'];
         $found = ws_ai_drawn_page_record($found);
         $refused = isset($found['error']) ? $found['error']
-            : (((int) $found['page']['page_id'] !== $list) ? ws_ai_drawn_page_refused($row, $asker, $found['page']) : '');
+            : (((int) $found['page']['page_id'] !== $list) ? $refuse($found['page']) : '');
     }
 
     if ($refused !== '') {
@@ -581,7 +590,8 @@ function ws_ai_drawn_page_read($row, $asker, $args)
     $id = (int) $page['page_id'];
     $folder = (int) $page['page_folder'];
     $visual = pg_sw_page_is_visual($id);
-    $record = ($found['sub'] !== '') || $found['get'];
+    $query = pg_visitor_page_query($found['get'], $visual ? pg_visitor_page_list_names(pg_sw_page_widgets($id)) : array());
+    $record = ($found['sub'] !== '') || isset($query['get']['r']) || isset($query['get']['id']);
     $state = ws_ai_drawn_page_meets(array(
         'binned'      => pg_folder_binned($folder),
         'archived'    => ((string) $page['folder_archived'] === '1'),
@@ -593,13 +603,13 @@ function ws_ai_drawn_page_read($row, $asker, $args)
         'record'      => (bool) $record,
         'maintenance' => pg_maintenance_active(),
     ));
-    $head = array('page_id' => $id, 'page' => pg_row_own_name($page['page_name'], $id), 'meets' => trim($state['meets'] . ' ' . $found['note']));
+    $head = array('page_id' => $id, 'page' => pg_row_own_name($page['page_name'], $id), 'meets' => trim(implode(' ', array_filter(array($state['meets'], $found['note'], ws_ai_drawn_page_left_told($query['left']))))));
 
     if (!$state['draw']) {
         return $head;
     }
 
-    $drawn = pg_visitor_page_ask(array('page_id' => $id, 'sub' => $found['sub'], 'get' => $found['get']));
+    $drawn = pg_visitor_page_ask(array('page_id' => $id, 'sub' => $found['sub'], 'get' => $query['get']));
 
     if ($drawn['state'] === 'moved') {
         return array('meets' => $head['meets'] . ' The page sends the visitor on to ' . $drawn['to'] . '. Read that address.') + $head;
@@ -614,6 +624,22 @@ function ws_ai_drawn_page_read($row, $asker, $args)
     }
 
     return ws_ai_drawn_page_part($head, $drawn, is_numeric($args['from'] ?? null) ? (int) $args['from'] : 0);
+}
+
+/**
+ * What a read says of the parts of an address that did not go with it: their
+ * names, never their values. Pure.
+ *
+ * @param string[] $left pg_visitor_page_query()
+ * @return string '' for none
+ */
+function ws_ai_drawn_page_left_told($left)
+{
+    $names = array_map(function ($name) {
+        return ($name === '') ? 'another' : $name;
+    }, array_slice($left, 0, 10));
+
+    return $names ? 'Read without this part of the address: ' . implode(', ', $names) . '.' : '';
 }
 
 /**

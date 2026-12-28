@@ -121,3 +121,28 @@ function test_workspace_bookings_calendar_place_over_midnight()
 	pg_assert_same(array(false, true), array($days['2026-11-09']['events'][0]['continues'], $days['2026-11-10']['events'][0]['continues']), 'the later day began before');
 	pg_assert_same('2026-11-10', $days['2026-11-09']['events'][0]['last']);
 }
+
+function test_workspace_bookings_calendar_busy_member_keeps_the_days_ahead()
+{
+	$now = 1793440800;
+
+	pg_assert_same(
+		"ORDER BY (bookings.end_at <= '" . $now . "'), ABS(CAST(bookings.start_at AS SIGNED) - " . $now . "), bookings.id LIMIT " . PG_BOOKING_CALENDAR_READ,
+		pg_booking_calendar_nearest_sql($now),
+		'the bookings still to come are read first, the nearest ones before the far ones'
+	);
+	pg_assert_true(PG_BOOKING_CALENDAR_READ >= 1500, 'a month of a member with thirty bookings a day fits');
+	pg_assert_true(PG_BOOKING_CALENDAR_READ < WS_CALENDAR_FEED_LIMIT, 'and the written calendar keeps room for the tasks');
+}
+
+function test_workspace_bookings_calendar_rows_are_given_by_time()
+{
+	$rows = pg_booking_calendar_by_time(array(
+		array('id' => '9', 'start_at' => '300'),
+		array('id' => '3', 'start_at' => '100'),
+		array('id' => '5', 'start_at' => '300'),
+		array('id' => '4', 'start_at' => '200'),
+	));
+
+	pg_assert_same(array('3', '4', '5', '9'), array_column($rows, 'id'), 'earliest first, and by id at the same time');
+}

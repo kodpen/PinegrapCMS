@@ -60,7 +60,7 @@ is_wanted() {
 	[ "$("$1" -r 'echo PHP_MAJOR_VERSION, ".", PHP_MINOR_VERSION;' 2>/dev/null)" = "$WANTED" ] || return 1
 	modules=$("$1" -m 2>/dev/null)
 	for name in $LOADED; do
-		printf '%s\n' "$modules" | grep -qix "$name" || return 1
+		grep -qix "$name" <<< "$modules" || return 1
 	done
 }
 

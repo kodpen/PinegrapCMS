@@ -153,21 +153,24 @@ function ws_model_http($agent, $method, $path, $payload = null, $timeout = 60)
 	return array('http' => 200, 'json' => $json, 'body' => json_encode($json), 'headers' => '', 'errno' => 0, 'error' => '');
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/ai_prompts.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/bank_number.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/ai_quota.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
+
+// No flow's job is run here (assist_trial.php).
+function ws_assist_trial_tool_kinds() { return array(); }
 
 // The module's own files, without the functions stood in for above. Their
 // own requires stay out: what the loop needs is named here.
 $files = array(
-	'ai.php', 'ai_request_language.php', 'ai_done_claim.php', 'ai_answer_shapes.php', 'assistant_talk_questions.php', 'assistant_talk_leave.php', 'ai_product_pictures.php', 'ai_images.php', 'ai_files.php', 'page_ai.php',
+	'ai.php', 'ai_request_language.php', 'ai_done_claim.php', 'ai_writes_at_once.php', 'ai_answer_shapes.php', 'assistant_talk_questions.php', 'assistant_talk_leave.php', 'ai_product_pictures.php', 'ai_images.php', 'ai_files.php', 'page_ai.php',
 	'ai_chain_apart.php', 'canvas_ai.php', 'contact_values.php', 'ai_feedback.php', 'ai_own_plans.php', 'ai_screen_fill.php', 'ai_screen.php', 'ai_channel_tools.php',
 	'assistant_talk_ask.php', 'assistant_talk_screen.php', 'assistant_permission_card.php', 'message_refs.php', 'agent_activity.php', 'ai_allowance.php',
 	'ai_reads.php', 'ai_drawn_page.php', 'ai_side_read.php', 'ai_module_reads.php', 'assistant_talk_cards.php', 'assistant_talk_added.php', 'ai_proposal_buttons.php', 'assistant_talk_canvas.php', 'claude.php', 'ai_list.php',
-	'memory_secrets.php',
-	'access.php', 'assistant_windows.php', 'ai_tool_files.php', 'request_place.php', 'assistant_permission_needs.php',
-	'bulk_reach.php', 'ai_request_asks.php', 'ai_everyday_words.php', 'ai_change_kinds.php', 'assistant_memory.php', 'assistant_memory_write.php', 'outside_words.php', 'ai_new_records.php', 'ai_refusal.php', 'assistant_talk_think.php', 'model_agents.php', 'model_test.php', 'model_test_store.php', 'model_test_jobs.php', 'model_test_card.php', 'model_test_run.php'
+	'memory_secrets.php', 'site_keeper_model.php',
+	'access.php', 'assistant_windows.php', 'ai_tool_files.php', 'request_place.php', 'assistant_permission_needs.php', 'site_keeper_customers.php',
+	'bulk_reach.php', 'ai_request_asks.php', 'ai_everyday_words.php', 'ai_change_kinds.php', 'assistant_memory.php', 'assistant_memory_write.php', 'content_rules.php', 'outside_words.php', 'ai_new_records.php', 'ai_refusal.php', 'assistant_talk_think.php', 'model_agents.php', 'model_test.php', 'model_test_store.php', 'model_test_jobs.php', 'model_test_card.php', 'model_test_run.php'
 );
 
 foreach ($files as $file) {

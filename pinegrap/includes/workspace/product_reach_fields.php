@@ -332,6 +332,11 @@ function ws_pf_record($row)
     }, pg_bundle_items($id));
     $row['default_quantity'] = pg_product_default_quantity($row['default_quantity'] ?? null);
 
+    if (isset($row['withdrawal_exempt'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawals.php');
+        $row['withdrawal_exempt'] = pg_withdrawal_exempt_mark($row['withdrawal_exempt'], $row['selection_type'] ?? '');
+    }
+
     ws_ps_load();
 
     return ws_ps_record($row, api_product_sale_stored_values($id));
@@ -368,6 +373,35 @@ function ws_pf_refusal($read, $fields)
 function ws_pf_route_names()
 {
     return array('track_stock' => 'inventory', 'address' => 'slug');
+}
+
+/**
+ * Why a product's code is refused, or '': one another product holds, as its
+ * code or as a barcode, in the Recycle Bin too, as the product screen refuses
+ * it. A code sent back unchanged is not looked up, so a catalogue that
+ * already holds one twice still takes the change.
+ *
+ * @param string     $action
+ * @param array|null $record
+ * @param array      $values
+ * @param callable   $lookup pg_product_name_holder()
+ * @return string
+ */
+function ws_pf_code_refusal($action, $record, $values, $lookup = 'pg_product_name_holder')
+{
+    $name = trim((string) ($values['name'] ?? ''));
+
+    if (!in_array($action, array('create', 'update'), true) || ($name === '')) {
+        return '';
+    }
+
+    if (($action === 'update') && ($name === trim((string) ($record['name'] ?? '')))) {
+        return '';
+    }
+
+    $holder = $lookup($name, ($action === 'update') ? (int) ($record['id'] ?? 0) : 0);
+
+    return $holder ? pg_product_name_taken_text($name, $holder) : '';
 }
 
 /**
@@ -511,7 +545,9 @@ function ws_pf_choices($name)
     if ($name === 'withdrawal_exempt') {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawals.php');
 
-        return array('' => lang('The buyer has it')) + pg_withdrawal_exempt_reasons();
+        // A card does not know the kind of the product, which an empty mark
+        // goes by.
+        return array('' => lang('The buyer has it, unless it is a donation or a payment on an account'), 'purchase' => lang('It is a purchase: the buyer has it')) + pg_withdrawal_exempt_reasons();
     }
 
     $choices = array(

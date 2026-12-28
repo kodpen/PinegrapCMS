@@ -54,6 +54,23 @@ function test_cron_time_limit_choice()
 	pg_assert_same(0, pg_cron_time_limit_choice(null, false), 'unreadable');
 }
 
+// A runner counts its limit (JOB_TIME_LIMIT) from the start of the process, so
+// the start wait before the job is inside it; PHP's own limit, or none, counts
+// from where the job really began.
+function test_cron_clock_start()
+{
+	pg_assert_same(1000.0, pg_cron_clock_start(300, 1000.0, 1038.0, 1039.5, 1040.0), 'setting: the process start');
+	pg_assert_same(1000.0, pg_cron_clock_start(300, 1000.0, 1038.0, null, 1040.0), 'setting, job run alone');
+	pg_assert_same(1038.0, pg_cron_clock_start(300, null, 1038.0, null, 1040.0), 'setting, no process start');
+	pg_assert_same(1039.5, pg_cron_clock_start(null, 1000.0, 1038.0, 1039.5, 1040.0), 'no setting: the start given');
+	pg_assert_same(1038.0, pg_cron_clock_start(0, 1000.0, 1038.0, null, 1040.0), 'no setting: after the wait');
+	pg_assert_same(1000.0, pg_cron_clock_start(null, 1000.0, null, null, 1040.0), 'no wait kept');
+	pg_assert_same(1040.0, pg_cron_clock_start(null, null, null, null, 1040.0), 'nothing known');
+
+	// 120 s from the runner, 38 s of them waited: 67 s are left at the start.
+	pg_assert_same(67, pg_cron_tick_budget(120, pg_cron_clock_start(120, 1000.0, 1038.0, 1038.0, 1038.0), 120, 1038.0));
+}
+
 // "Due again in N seconds" is a last run moved back so the interval ends then.
 function test_cron_due_again_stamp()
 {

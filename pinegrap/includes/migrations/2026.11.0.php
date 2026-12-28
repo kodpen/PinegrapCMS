@@ -441,6 +441,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_erp_makes();              // 11.0.452
 	upgrade_2026_11_0_product_content();        // 11.0.453
 	upgrade_2026_11_0_subscription_line();      // 11.0.454
+	upgrade_2026_11_0_page_messages_redraw();   // 11.0.455
 
 }
 
@@ -1617,7 +1618,7 @@ function upgrade_2026_11_0_conversion_pack() {
 
 	}
 
-	install_note(lang('Only a customer who bought a product can now write a review of it. Comments written before stay, but do not count towards the stars.'));
+	install_note(lang('Only a customer who bought a product can now write a review of it. Reviews written before stay in Comment Moderation, but are no longer shown on the product page and do not count towards the stars.'));
 
 }
 
@@ -16369,5 +16370,19 @@ function upgrade_2026_11_0_subscription_line() {
 
 	install_add_column('subscriptions', 'quantity', "INT UNSIGNED NULL DEFAULT NULL");
 	install_add_column('subscriptions', 'line_answers', "MEDIUMTEXT NULL DEFAULT NULL");
+
+}
+
+// 11.0.455 - The pages with a Messages element on the page itself are drawn
+// again from their stored tree. Their bodies held the messages the editor's
+// session had waiting at the save, for every visitor to read; drawn again they
+// hold the placeholder each request fills (includes/fn/page_messages_redraw.php).
+// Data only. The place is kept in config_text, so it pauses on a big site and a
+// second run draws nothing.
+function upgrade_2026_11_0_page_messages_redraw() {
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_messages_redraw.php');
+
+	pg_page_messages_redraw_run();
 
 }

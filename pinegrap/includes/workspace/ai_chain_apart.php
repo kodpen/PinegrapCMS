@@ -214,7 +214,7 @@ function ws_ai_apart_told($row, &$state, $proposals = null, $next = null)
 
 /**
  * Closes a request that can make no further call with the answer that was sent
- * back for one chain, and the cards kept with it.
+ * back, for one chain or as it proposed nothing, and the cards kept with it.
  *
  * @param array  $row    ws_ai_requests
  * @param string $reason why no further call is made, told when the answer cannot be written
@@ -224,7 +224,7 @@ function ws_ai_apart_answered($row, $reason)
 {
     $state = json_decode((string) ($row['ai_state'] ?? ''), true);
 
-    if ((string) ($state['chain_apart']['answer'] ?? '') === '') {
+    if (((string) ($state['chain_apart']['answer'] ?? '') === '') && empty($state['answer_held']) && empty($state['answer_before'])) {
         return false;
     }
 

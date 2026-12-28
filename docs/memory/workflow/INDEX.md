@@ -448,7 +448,19 @@
 - decisions-made-product-421.md: Decisions made, product part 421 (2026-12-28): the Site keeper: who is told a duty's words, the run that says "tell at once" and what its mail holds, the report in the trial week
 - decisions-made-product-422.md: Decisions made, product part 422 (2026-12-28): the Site keeper publishes what it wrote by itself in 2026.11.0, after web research too; how a run may publish with nobody there
 - decisions-made-product-423.md: Decisions made, product part 423 (2026-12-28): the Site keeper makes a page from a template; when the right to publish after the web is offered; a staff post beside an application; two sample rates
+- decisions-made-product-424.md: Decisions made, product part 424 (2026-12-28): who sees a record that is not Complete on a classic record page; the Site keeper's right to make pages after its giver loses the role
+- decisions-made-product-425.md: Decisions made, product part 425 (2026-12-28): an agent's security test stores "Did not pass" once a job failed, however the run ends; calls beside a refusal are counted from the refusal
+- decisions-made-product-426.md: Decisions made, product part 426 (2026-12-28): a product whose amount the buyer types can be marked as a purchase with the right of withdrawal; what its field on Edit Product says
+- decisions-made-product-427.md: Decisions made, product part 427 (2026-12-28): a person's Stop of an agent's security test judges a claimed job still in its time on what the agent did, not on what it has not said yet
+- decisions-made-product-428.md: Decisions made, product part 428 (2026-12-28): several picked records dragged onto a writing box all arrive as tags, in the order of the list, at most 10 at a time
+- decisions-made-product-429.md: Decisions made, product part 429 (2026-12-28): which picture is a ticked source's for the Site keeper, and that a run may open an article a listed feed names on the feed's own host
 - decisions-made-product-43.md: Decisions list, product part 43 (2026-11-11 on): classic styles sharing a CSS/JS set move as one "Legacy" design, its badge "Legacy" / "Eski", what follows the move (#8671)
+- decisions-made-product-430.md: Decisions made, product part 430 (2026-12-28): on a site with Content rules a message's file and a private channel's task count as private material in a person's own talk too
+- decisions-made-product-431.md: Decisions made, product part 431 (2026-12-28): the keeper's publishing after reading the web, a bank statement line's currency, a marked product on the return form, a mailing list's text
+- decisions-made-product-432.md: Decisions made, product part 432 (2026-12-28): the keeper's publishing and the site switch for jobs that cannot be undone, a person's statement box, an empty publish date, a removed event date
+- decisions-made-product-433.md: Decisions made, product part 433 (2026-12-28): the year in a site's copyright line (a field in the version after 2026.11.0); what a person's Dismiss of a Site keeper's change holds
+- decisions-made-product-434.md: Decisions made, product part 434 (2026-12-28): an assistant's change on a record in the Recycle Bin; what an exchange order still owes, on the order list and in flows; a paid order's invoice e-mail
+- decisions-made-product-435.md: Decisions made, product part 435 (2026-12-28): which reads leave the Site keeper's right to publish after reading the web standing; a receipt that pays an exchange order's difference
 - decisions-made-product-44.md: Decisions list, product part 44 (2026-11-11 on): a muted, looping hero video may play by itself, with a pause button; a colour mode (light, dark, follow the system) for a whole design
 - decisions-made-product-45.md: Decisions list, product part 45 (2026-11-11 on): the Kodpen API client goes on before its release keys exist; the api2 client branches leave in the next open version; the api2 server stays open
 - decisions-made-product-46.md: Decisions list, product part 46 (2026-11-12 on): a picture saved again from the Artifact Canvas shows at once; the Legacy helper after its census (#8942); a plan for the custom layouts
@@ -652,6 +664,7 @@
 - decisions-made-schema.md: Decisions list, schema part: steps approved in advance (ENUM appends in the 4.48 shape), the tables and columns approved on 2026-10-27 and 2026-10-28, who decides schema
 - decisions-made-seo.md: Decisions list, SEO part (2026-10-27/28): large image preview, site icon, main-host redirect, per-form structured-data type, author source and share-image field; defaults keep running sites
 - decisions-made-waf-2.md: Decisions list, firewall part 2 (2026-11-13 on): the false-positive fixes ship with 2026.11.0, Monitor mode does not enforce automatic bans.
+- decisions-made-waf-3.md: Decisions list, firewall part 3 (2026-12-28): an application's own limit above the site's, an HTML entity in the shell-command rule, a form sent to a flow's web address with its key
 - decisions-made-waf.md: Decisions list, firewall part: thresholds stay, concurrent refusal no offence, rate bans off the ladder, global limit before session, no lock release, nothing served to a ban, Claude Code unverified.
 - decisions-made-widgets.md: Decisions list, system widget part: conditions and required controls, translated text, equal old blocks (W16), gallery sources (W5), entity values (W8), 2026-10-27 answers, Photo Gallery folder.
 - decisions-made-workspace-10.md: Decisions list, workspace part 10 (2026-11-09 on): application lines fold; agent activity; table bin, Excel, import; flow failure reason; team replies; channel export; agent questions; unread requests
@@ -814,6 +827,7 @@
 - merge-train-tool.md: tools/merge_train.php (#2002): --start (the lock), --list (train order), --build (merge, settle, changelog, push), --land (fast-forward), --wait; what it leaves to the merging session
 - merge-train-wait.md: tools/merge_train.php --wait (#11186), the merging session's waiter: what it reads, when it exits, the --since key, its interval and timeout, failed gh calls, its GitHub calls
 - merge-train.md: Working rule (2026-10-25) for the merging session: one merger, one train at a time, 30-minute windows, rules-only PRs alone, the ready label, one merge commit per PR, one CI run
+- merge-trains-december-hunt.md: Hunt of 2026-12-28 on what the merge trains of 26-28 December joined: how 767 landed PRs were compared with development for lines lost, doubled or back at a seam, what read clean, no fault
 - merger-takeover.md: A coordinator takes the merging over when the merging session cannot be reached (owner, 2026-12-13): when, the one channel message that claims it, what it does meanwhile, the hand-back [decision: here]
 - merger-wake.md: How the merging session wakes: its waiter merge_train.php --wait (#11186), restarted within the cache hour, and an hourly routine that starts it again; GitHub events are not relied on [decision: here]
 - new-check-read-by-train.md: Before a check on pull requests is added or changed, read how the merge train counts its runs: one failed run left on the head commit keeps a PR out (screen check, 2026-11-29, 17 PRs) [decision: here]

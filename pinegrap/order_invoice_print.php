@@ -190,6 +190,10 @@ $billing_lines = array_merge(
 // The state the order page shows: an unpaid order awaits its payment.
 $order_state = pg_order_customer_state_of($order);
 
+// What the return paid of an exchange order and what is left of it.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_names.php');
+$exchange_due = pg_order_exchange_due($order_id);
+
 // The seller's address, under its name.
 $seller_lines = pg_order_summary_seller_lines($company);
 
@@ -363,6 +367,12 @@ header('Content-Type: text/html; charset=utf-8');
             endif; ?>
             <div class="row<?= $total_row['grand'] ? ' grand' : '' ?>"><span><?= h($total_row['label'] ?? $total_labels[$total_row['key']]) ?></span><span><?= $total_amount ?></span></div>
         <?php endforeach; ?>
+        <?php if ($exchange_due !== null): ?>
+            <?php if ($exchange_due['paid'] > 0): ?>
+            <div class="row"><span><?= h(lang('Paid by a return')) ?></span><span><bdi dir="ltr">-<?= h($fmt($exchange_due['paid'])) ?></bdi></span></div>
+            <?php endif; ?>
+            <div class="row grand"><span><?= h(lang('Still to pay')) ?></span><span><bdi dir="ltr"><?= h($fmt($exchange_due['left'])) ?></bdi></span></div>
+        <?php endif; ?>
         <?php if ((int)$order['payment_installment'] > 1): ?>
             <div class="row" style="font-size:.85rem;color:#6c757d">
                 <span><?= h((int)$order['payment_installment'] . ' ' . lang('Installments')) ?></span>

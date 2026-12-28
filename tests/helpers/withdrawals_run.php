@@ -224,6 +224,13 @@ db::$con->exec("UPDATE products SET withdrawal_exempt = '' WHERE id = 2");
 $result['mark taken off'] = $lines();
 db::$con->exec("UPDATE products SET withdrawal_exempt = 'dated' WHERE id = 2");
 $result['mark set'] = $lines();
+// A donation or a payment on an account is no purchase, marked or not.
+db::$con->exec("UPDATE products SET withdrawal_exempt = '', selection_type = 'donation' WHERE id = 2");
+$result['donation'] = $lines();
+db::$con->exec("UPDATE products SET withdrawal_exempt = 'purchase' WHERE id = 2");
+$result['donation, a purchase'] = $lines();
+db::$con->exec("UPDATE products SET selection_type = 'quantity' WHERE id = 2");
+$result['purchase of another kind'] = $lines();
 db::$con->exec("DELETE FROM products WHERE id = 2");
 $result['product gone'] = $lines();
 $result['ordered'] = array(pg_withdrawal_product_ordered(1), pg_withdrawal_product_ordered(3), pg_withdrawal_product_ordered(4), pg_withdrawal_product_ordered(0));

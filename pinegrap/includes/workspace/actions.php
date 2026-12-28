@@ -3893,7 +3893,7 @@ function ws_handle_action($action, $request)
             }
 
             $result = ($action === 'ws_poll_vote')
-                ? ws_poll_vote($viewer, $poll, (array) ($request['option_ids'] ?? array()), $request['other_text'] ?? '')
+                ? ws_poll_vote($viewer, $poll, (array) ($request['option_ids'] ?? array()), $request['other_text'] ?? '', 0, isset($request['words_mark']) ? (string) $request['words_mark'] : null)
                 : ws_poll_close($viewer, $poll);
 
             if (!$result['ok']) {
@@ -5652,7 +5652,8 @@ function ws_handle_action($action, $request)
         // through the routes above; Stop leaves the records not reached for
         // the next run.
         case 'ws_assist_decide_all':
-            $result = ws_assist_decide_all($viewer, (int) ($request['job_id'] ?? 0), ((string) ($request['decision'] ?? '') === 'apply') ? 'apply' : 'dismiss');
+            $result = ws_assist_decide_all($viewer, (int) ($request['job_id'] ?? 0), ((string) ($request['decision'] ?? '') === 'apply') ? 'apply' : 'dismiss',
+                isset($request['listed']) ? (string) $request['listed'] : null);
 
             return $result['ok'] ? ws_action_ok(array('done' => $result['done'], 'waiting' => $result['waiting'], 'left' => $result['left'], 'failed' => $result['failed'], 'text' => $result['text'],
                 'changed' => ws_action_changed(null, (int) ($request['job_id'] ?? 0)))) : ws_action_error($result['error']);
@@ -6011,6 +6012,8 @@ function ws_handle_action($action, $request)
                 'field_value' => (string) ($request['field_value'] ?? ''),
                 'figure'   => (string) ($request['figure'] ?? ''),
                 'after'    => (string) ($request['after'] ?? ''),
+                // The day My Tasks calls today.
+                'today'    => ws_task_reader_today(),
             )));
 
         case 'ws_search':
@@ -6059,6 +6062,8 @@ function ws_handle_action($action, $request)
                 'figure'    => (string) ($request['figure'] ?? ''),
                 'figures_only' => !empty($request['figures_only']),
                 'rows'      => is_array($request['rows'] ?? null) ? $request['rows'] : array(),
+                // The day My Tasks calls today.
+                'today'     => ws_task_reader_today(),
             )));
 
         case 'ws_command_suggest':

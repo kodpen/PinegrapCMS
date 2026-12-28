@@ -171,7 +171,7 @@ function test_both_assistants_read_the_past_through_one_mask()
 		pg_assert_true(isset(call_user_func($handler . '_schema')['note']), $handler);
 	}
 
-	pg_assert_contains('ws_contact_values_read($row, $name, ', pg_test_function_source('ws_ai_permission_tool_run'));
+	pg_assert_contains('ws_contact_values_read($row, $name, ', pg_test_function_source('ws_ai_permission_tool_asked'));
 	// Masked whole before it is cut into parts, so no value stands on both sides of a cut.
 	pg_assert_contains('ws_contact_values_past($card)', pg_test_function_source('ws_ai_card_tool_run'));
 }

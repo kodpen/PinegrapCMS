@@ -1131,7 +1131,9 @@ function pg_subscription_renewal_io()
  * @param array       $row the subscriptions row
  * @param string|null $day Y-m-d of the charge, today when omitted
  * @return array|null order, item, vat (pg_subscription_vat_state(), or
- *                    pg_subscription_exemption_state() for one sold tax-exempt)
+ *                    pg_subscription_exemption_state() for one sold tax-exempt),
+ *                    delivery (pg_subscription_address(), the place today's
+ *                    tax stands for)
  */
 function pg_subscription_renewal_first_order($row, $day = null)
 {
@@ -1178,7 +1180,9 @@ function pg_subscription_renewal_first_order($row, $day = null)
             pg_subscription_vat_charged_ended($row['amount'], pg_subscription_price_notices((int) $row['id']), date('Y-m-d')) ? 'taxed_rate' : 'free_rate'];
     }
 
-    return array('order' => $order, 'item' => $item, 'vat' => $vat);
+    // Read with the tax: the parcel goes there whatever happens to the address
+    // book entry while the payment service is asked.
+    return array('order' => $order, 'item' => $item, 'vat' => $vat, 'delivery' => pg_subscription_address((int) $row['id']));
 }
 
 /**
@@ -1549,7 +1553,7 @@ function pg_subscription_renewal_order_write($row, $first, $answer, $now)
     $order_id = (int) mysqli_insert_id(db::$con);
     $ship_to_id = 0;
     $answered = $item;
-    $recipient = pg_subscription_address_write_recipient((int) $row['id'], $order_id, (int) $item['product_id']);
+    $recipient = pg_subscription_address_write_recipient((int) $row['id'], $order_id, (int) $item['product_id'], $first['delivery'] ?? null);
 
     if ($recipient !== null) {
         $ship_to_id = $recipient['ship_to_id'];

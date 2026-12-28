@@ -291,6 +291,12 @@ function ws_agents_settings_write($viewer, $checked)
 
     $saved_id = (int) ws_agent_save($viewer, $checked['values'], $checked['current'], $checked['key'], $checked['door']);
 
+    // A card that waits for a push door gives way to the door chosen here.
+    if ($checked['current'] && ($saved_id > 0) && ws_agent_door_error_clears($checked['current'], $checked['values'], $checked['door'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agent_door_ask.php');
+        ws_agent_door_ask_overtaken(array('id' => $saved_id, 'app_id' => (int) $checked['values']['app_id']), $checked['values']['door_kind'], $checked['values']['door_url'], (string) $checked['door'] !== '', (int) $viewer['id'], time());
+    }
+
     if (($saved_id > 0) && ((int) ($checked['values']['wake_every'] ?? 0) !== (int) ($checked['current']['wake_every'] ?? 0))) {
         ws_agent_wake_origin_save($saved_id, (int) $viewer['id']);
     }

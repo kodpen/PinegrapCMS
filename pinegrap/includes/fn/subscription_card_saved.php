@@ -175,12 +175,12 @@ function pg_subscription_card_saved_scheduled($lines, $express, $today)
  */
 function pg_subscription_card_saved_renewals($order_id, $lines, $rows, $now)
 {
-    $order = db_item("SELECT id" . (pg_order_charged_ready() ? ', charged_currency' : '') . (pg_schema_has('orders', 'prices_include_tax') ? ', prices_include_tax' : '') . " FROM orders WHERE id = '" . (int) $order_id . "'");
+    $order = db_item("SELECT id, status, order_date" . (pg_order_charged_ready() ? ', charged_currency' : '') . (pg_schema_has('orders', 'prices_include_tax') ? ', prices_include_tax' : '') . " FROM orders WHERE id = '" . (int) $order_id . "'");
     $written = ($rows !== array());
     $lines = pg_subscription_lines_by_rule($lines, is_array($order) ? ($order['prices_include_tax'] ?? 0) : 0);
 
     if (!$written) {
-        $rows = pg_subscription_card_saved_rows($lines, pg_subscription_order_currency(is_array($order) ? $order : array()), $now);
+        $rows = pg_subscription_card_saved_rows($lines, pg_subscription_order_currency(is_array($order) ? $order : array()), pg_subscription_order_at(is_array($order) ? $order : array(), $now));
     }
 
     // A checkout is the signed-in customer's own, and so is the price.

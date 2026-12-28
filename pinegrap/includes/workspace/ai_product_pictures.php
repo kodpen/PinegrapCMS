@@ -368,7 +368,7 @@ function ws_ai_pp_answer($found, $products, $offset = 0)
     foreach ($found['pairs'] as $id => $names) {
         $product = $products[$id];
         $has = (array) $product['images'];
-        $new = array_values(array_diff($names, $has));
+        $new = ws_bulk_pictures_new($names, $has, 'add', (array) $product['placeholders']);
 
         if (!$new) {
             $already[] = (string) $product['name'];
@@ -498,7 +498,7 @@ function ws_ai_pp_tool_run($asker, &$state, $args)
     $tiles = ws_bulk_pictures_placeholders($names);
 
     foreach (array_keys($found['pairs']) as $id) {
-        $products[$id]['placeholders'] = array_values(array_intersect($products[$id]['images'], $tiles));
+        $products[$id]['placeholders'] = ws_bulk_pictures_less($products[$id]['images'], ws_bulk_pictures_less($products[$id]['images'], $tiles));
     }
 
     $answer = array('folder' => $folder['name'], 'pictures' => count($files)) + ws_ai_pp_answer($found, $products, (int) ($args['offset'] ?? 0));

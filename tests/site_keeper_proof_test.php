@@ -208,6 +208,7 @@ function pg_short_link_address_target($name) {
 	return isset($pages[$page]) ? array('script' => 'page', 'open' => $pages[$page][0], 'item' => $page !== $name, 'access' => $pages[$page][1]) : null;
 }
 function ws_assist_job($id) { return array('id' => $id, 'actor_id' => 900); }
+function ws_assist_second_is($row) { return !empty($row['note_text']); }
 function ws_assist_log($id, $kind, $values) { $GLOBALS['log'][] = array($kind, $values); $GLOBALS['pdo']->exec("UPDATE ws_assist_jobs SET log = log || '" . e(json_encode(array('kind' => $kind, 'values' => $values))) . "' || char(10)"); }
 function ws_assist_log_lines($text) { return array_map(function ($line) { return json_decode($line, true); }, array_filter(explode("\n", $text))); }
 function ws_record_kinds() { return array('order' => array('prefixes' => array('o', 'order'))); }
@@ -255,6 +256,7 @@ foreach (range(1, 4) as $n) { ws_keeper_unread_log(ws_assist_job(1), array('abou
 $out[] = ws_keeper_refused_many(1);
 ws_keeper_unread_log(ws_assist_job(1), array('about' => 'record', 'what' => 'product:9'), 'product');
 $out[] = ws_keeper_refused_many(1);
+$out[] = ws_keeper_words_said(array('assist_job_id' => 1, 'ai_state' => null, 'note_text' => 'x'), 'Change #9: suitable');
 PHP
 	);
 
@@ -271,6 +273,7 @@ PHP
 	pg_assert_same(false, $out[7], 'four refused changes');
 	pg_assert_same(true, $out[8], 'five refused changes make a run a failed one');
 	pg_assert_same('Not verified.', $out[6], 'an answer written before anything was read');
+	pg_assert_same('Change #9: suitable', $out[9], 'the second check names the changes it was given');
 }
 
 function test_site_keeper_proof_mails_take_nothing_from_the_keeper()
@@ -347,6 +350,7 @@ function test_site_keeper_proof_no_tool_writes_words_unjudged()
 		'note_for_next_time' => 'the box\'s notes, not given to a keeper',
 		'name_stuck_cause' => 'writes the run\'s own record and the notebook, which no visitor meets',
 		'keeper_note'   => 'writes the keeper\'s own notebook, which no visitor meets, and refuses by its own checks',
+		'hand_over'     => 'judged by ws_keeper_unread_refused() as the task it makes',
 		'set_wake'      => 'the note keeps the notebook\'s rule, and the run it wakes never takes it as read',
 	);
 	// A picture, a canvas or a document is a file under the work card: it comes to a page
@@ -535,4 +539,18 @@ function test_site_keeper_proof_words_for_the_team_beside_a_change()
 	pg_assert_same(null, $about('edit_live_page', array('message_id' => 5, 'html' => '<p>Sold for 800 TL in all</p>')), 'a page keeps what stood on it');
 	pg_assert_same('amount', $about('edit_live_page', array('message_id' => 6, 'html' => '<p>Sold for 800 TL in all</p>')), 'another does not take it');
 	pg_assert_true(strpos(pg_test_function_source('ws_keeper_unread_refused'), 'ws_keeper_words_change($name, $args)') !== false);
+}
+
+// A matter given to a person claims no more than a change does.
+function test_site_keeper_proof_judges_what_is_handed_over()
+{
+	$source = pg_test_function_source('ws_keeper_unread_refused');
+	pg_assert_true(strpos($source, "\$name === 'hand_over'") < strpos($source, "(\$name !== 'propose_change')"));
+
+	$task = function ($text) {
+		return ws_keeper_change_unread(array('id' => 1), array(), array('order:3'), array('type' => 'task', 'action' => 'create', 'id' => 0, 'fields' => array('title' => 'Late parcel', 'description' => $text)))['about'] ?? null;
+	};
+	pg_assert_same(null, $task('Nothing moved for 3 days'));
+	pg_assert_same('amount', $task('It asks for 7,77 TL back'));
+	pg_assert_same('link', $task('See https://bad.example/pay'));
 }

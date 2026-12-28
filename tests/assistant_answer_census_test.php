@@ -92,6 +92,10 @@ function assistant_answer_census_change_shapes()
 	$kinds = pg_test_ws_change_types() + ws_ai_agenda_kinds(true) + ws_ai_content_kinds() + array('subscription' => ws_subscription_kind(ws_ai_store_scopes()['subscription']));
 	$actions = array();
 
+	// The Workspace's kinds (an e-mail answer, a conversation's status) are
+	// listed only with their tables there; their scopes name them always.
+	$kinds += ws_ai_wk_scopes();
+
 	foreach ($kinds as $kind) {
 		foreach ((array) ($kind['actions'] ?? array()) as $action) {
 			$actions[(string) $action] = true;

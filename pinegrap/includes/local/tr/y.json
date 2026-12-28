@@ -1415,6 +1415,7 @@
     "Your order #{var:1} stands": "#{var:1} numaralı siparişiniz geçerli",
     "Your order and its receipt are also on the order page:": "Siparişiniz ve makbuzu sipariş sayfasında da var:",
     "Your order goes into the oven with the morning bake and is packed with your name.": "Siparişiniz sabah ürünleriyle fırına girer ve adınızla paketlenir.",
+    "Your order goes where your tax exemption certificate holds: no tax was taken there.": "Siparişiniz vergi muafiyet belgenizin geçerli olduğu yere gidiyor: oraya giden ürünlerden vergi alınmadı.",
     "Your order has an amount to pay now, and only your card was saved. Nothing was charged. Please review your order and try again.": "Siparişinizde artık ödenecek bir tutar var ve yalnızca kartınız kaydedildi. Ödeme alınmadı. Lütfen siparişinizi gözden geçirip yeniden deneyin.",
     "Your order has been cancelled.": "Siparişiniz iptal edildi.",
     "Your order has been delivered": "Siparişiniz teslim edildi",
