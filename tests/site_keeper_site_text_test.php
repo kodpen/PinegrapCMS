@@ -1,0 +1,189 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for what of the site's own posts is no reading from outside for the
+ * Site keeper (includes/workspace/site_keeper_site_text.php): a published
+ * record only staff or the keeper wrote, and nothing that cannot be proved.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(__DIR__ . '/helpers/php_run.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_site_text.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_content.php');
+
+function _site_keeper_site_text_facts($record = array(), $more = array())
+{
+	return $more + array(
+		'record'  => $record + array('complete' => '1', 'user_id' => '12', 'last_modified_user_id' => '12', 'form_editor_user_id' => '0', 'ip_address' => '0', 'contact_id' => '0',
+			'order_id' => '0', 'made_by_order_item_id' => '0', 'http_referer' => '', 'tracking_code' => '', 'submitted_timestamp' => '1000', 'last_modified_timestamp' => '2000'),
+		'staff'   => array(12 => true, 13 => true),
+		'entries' => array(),
+		'foreign' => 0,
+		'rows'    => array('rows' => 'r1'),
+		'apps'    => array(),
+		'since'   => 900,
+	);
+}
+
+function _site_keeper_site_text_entry($more = array(), $rows = 'r1')
+{
+	return $more + array('status' => 'applied', 'requested_by' => (string) PG_SITE_KEEPER_ID, 'decided_at' => '1000', 'clean' => true,
+		'snapshot' => json_encode(array('keeper' => array('duty' => 'd_blog', 'wrote' => array('rows' => $rows)))));
+}
+
+function test_site_keeper_site_text_of_staff()
+{
+	pg_assert_same(true, ws_keeper_site_text_holds(_site_keeper_site_text_facts()));
+	pg_assert_same(true, ws_keeper_site_text_holds(_site_keeper_site_text_facts(array('last_modified_user_id' => '13', 'form_editor_user_id' => '13'))));
+
+	foreach (array(
+		'a draft'                     => array('complete' => '0'),
+		'sent by nobody known'        => array('user_id' => '0'),
+		'a member\'s'                 => array('user_id' => '40'),
+		'changed by a member'         => array('last_modified_user_id' => '40'),
+		'a member may edit it'        => array('form_editor_user_id' => '40'),
+		'sent from the site'          => array('ip_address' => '16909060'),
+		'a contact\'s'                => array('contact_id' => '3'),
+		'paid for'                    => array('order_id' => '4'),
+		'made by an order'            => array('made_by_order_item_id' => '4'),
+		'came from an address'        => array('http_referer' => 'https://shop.example/'),
+		'came with a tracking code'   => array('tracking_code' => 'x'),
+	) as $why => $record) {
+		pg_assert_same(false, ws_keeper_site_text_holds(_site_keeper_site_text_facts($record)), $why);
+	}
+
+	pg_assert_same(false, ws_keeper_site_text_holds(_site_keeper_site_text_facts(array(), array('foreign' => 1))), 'given to an account, or saved through the API');
+	pg_assert_same(false, ws_keeper_site_text_holds(array('record' => null) + _site_keeper_site_text_facts()), 'gone');
+}
+
+function test_site_keeper_site_text_an_application_was_there()
+{
+	$holds = function ($from, $to, $more = array()) {
+		return ws_keeper_site_text_holds(_site_keeper_site_text_facts(array(), array('apps' => array(array($from, $to))) + $more));
+	};
+
+	pg_assert_same(true, $holds(2001, 9000), 'set up after the last save');
+	pg_assert_same(true, $holds(100, 999), 'every save left a line before the record was made');
+	pg_assert_same(false, $holds(100, 9000));
+	pg_assert_same(false, $holds(1500, 1600), 'between the making and the last save');
+	pg_assert_same(false, $holds(2000, 2000), 'the same second');
+	pg_assert_same(false, $holds(100, 1000), 'the second the record was made');
+
+	$own = array(_site_keeper_site_text_entry());
+	pg_assert_same(true, $holds(100, 9000, array('entries' => $own)), 'as the keeper stored it, whoever else was there');
+	pg_assert_same(false, $holds(100, 9000, array('entries' => $own, 'rows' => array('rows' => 'r2'))), 'changed since');
+	pg_assert_same(false, $holds(100, 9000, array('entries' => $own, 'rows' => array())));
+}
+
+function test_site_keeper_site_text_of_the_keeper()
+{
+	$holds = function ($entries, $more = array()) {
+		$own = array('user_id' => (string) PG_SITE_KEEPER_ID, 'last_modified_user_id' => (string) PG_SITE_KEEPER_ID);
+
+		return ws_keeper_site_text_holds(_site_keeper_site_text_facts($more + $own, array('entries' => $entries)));
+	};
+
+	pg_assert_same(true, $holds(array(_site_keeper_site_text_entry())));
+	pg_assert_same(true, $holds(array(_site_keeper_site_text_entry(array(), 'r2')), array('last_modified_user_id' => '12')), 'corrected by staff');
+	pg_assert_same(true, $holds(array(_site_keeper_site_text_entry(array('snapshot' => null)))), 'its proposal, applied by a person');
+	pg_assert_same(true, $holds(array(_site_keeper_site_text_entry(array('status' => 'undone')), _site_keeper_site_text_entry())));
+
+	foreach (array(
+		'its run read from outside' => array('clean' => false),
+		'the keeper before this'    => array('decided_at' => '899'),
+		'another assistant\'s'      => array('requested_by' => '12'),
+	) as $why => $more) {
+		pg_assert_same(false, $holds(array(_site_keeper_site_text_entry($more))), $why);
+		pg_assert_same(false, $holds(array(_site_keeper_site_text_entry(), _site_keeper_site_text_entry($more))), $why . ', an earlier change');
+	}
+}
+
+// From the first application's day until every save of one leaves its line.
+function test_site_keeper_site_text_the_time_nothing_tells_them_apart()
+{
+	$read = function ($apps, $deleted = '') {
+		return pg_test_php_run('
+require $pg_dir . "/../tests/helpers/sqlite.php";
+if (!in_array("sqlite", PDO::getAvailableDrivers(), true)) { echo json_encode("skipped"); exit; }
+define("PG_FUNCTIONS_DIR", $pg_dir);
+$pdo = pg_test_sqlite();
+$pdo->exec("CREATE TABLE api_apps (created_timestamp INT)"); $pdo->exec("CREATE TABLE api_devices (created_timestamp INT)");
+$pdo->exec("CREATE TABLE audit_log (entity_type TEXT, action TEXT, before_json TEXT, created_at INT DEFAULT 4000)"); $pdo->exec("INSERT INTO audit_log VALUES (\'page\', \'update\', NULL, 100)"); $pdo->exec("CREATE TABLE config_text (name TEXT, value TEXT)");
+$pdo->exec("INSERT INTO config_text VALUES (\'form_app_saves_since\', \'5000\')");
+' . $apps . $deleted . '
+function db_values($sql) { return $GLOBALS["pdo"]->query($sql)->fetchAll(PDO::FETCH_COLUMN); }
+function db_value($sql) { return db_values($sql)[0] ?? ""; }
+function pg_schema_has($table, $column = "") { return $table !== "config"; }
+function pg_audit_ready() { return true; }
+require PG_FUNCTIONS_DIR . "/includes/workspace/site_keeper_site_text.php";
+echo json_encode(ws_keeper_app_spans(6000));
+');
+	};
+
+	$none = $read('');
+
+	if ($none === 'skipped') {
+		return;
+	}
+
+	pg_assert_same(array(), $none, 'no application was ever here');
+	pg_assert_same(array(array(500, 5000)), $read('$pdo->exec("INSERT INTO api_apps VALUES (600), (500)"); $pdo->exec("INSERT INTO api_devices VALUES (800)");'), 'whether a call was noted or not');
+	pg_assert_same(array(array(300, 5000)), $read('$pdo->exec("INSERT INTO api_apps VALUES (600)");', '$pdo->exec("INSERT INTO audit_log (entity_type, action, before_json) VALUES (\'api_app\', \'delete\', \'{\"created_timestamp\":300}\')");'), 'one deleted since');
+	pg_assert_same(array(array(0, 5000)), $read('', '$pdo->exec("INSERT INTO audit_log (entity_type, action, before_json) VALUES (\'api_device\', \'revoke\', NULL)");'), 'one nobody knows the day of');
+}
+
+// Staff who save a record again may have changed a comma: whose words it holds stays as it was.
+function test_site_keeper_site_text_a_later_save_of_staff_washes_nothing_clean()
+{
+	$read = pg_test_php_run('
+require $pg_dir . "/../tests/helpers/sqlite.php";
+if (!in_array("sqlite", PDO::getAvailableDrivers(), true)) { echo json_encode("skipped"); exit; }
+define("PG_FUNCTIONS_DIR", $pg_dir);
+$pdo = pg_test_sqlite();
+$pdo->exec("CREATE TABLE forms (id INT, page_id INT DEFAULT 3, complete INT DEFAULT 1, user_id INT DEFAULT 12, last_modified_user_id INT DEFAULT 12, form_editor_user_id INT DEFAULT 0, ip_address INT DEFAULT 0, contact_id INT DEFAULT 0,
+	order_id INT DEFAULT 0, made_by_order_item_id INT DEFAULT 0, http_referer TEXT DEFAULT \'\', tracking_code TEXT DEFAULT \'\', submitted_timestamp INT DEFAULT 4000006000, last_modified_timestamp INT DEFAULT 4000009000)");
+$pdo->exec("CREATE TABLE user (user_id INT, user_role INT)"); $pdo->exec("INSERT INTO user VALUES (12, 0)");
+$pdo->exec("CREATE TABLE ws_ai_changes (id INT, record_id INT, record_type TEXT, status TEXT, requested_by INT, decided_at INT, snapshot TEXT, assist_job_id INT)");
+$pdo->exec("CREATE TABLE audit_log (id INT, entity_type TEXT, entity_id INT, action TEXT, source TEXT, before_json TEXT, after_json TEXT, created_at INT)");
+$pdo->exec("CREATE TABLE config_text (name TEXT, value TEXT)"); $pdo->exec("INSERT INTO config_text VALUES (\'form_app_saves_since\', \'5000\')");
+$pdo->exec("CREATE TABLE api_apps (created_timestamp INT)"); $pdo->exec("INSERT INTO api_apps VALUES (100)");
+$pdo->exec("INSERT INTO forms (id) VALUES (1), (2), (3)");
+$pdo->exec("INSERT INTO audit_log VALUES (1, \'page\', 1, \'update\', \'panel\', NULL, NULL, 50), (2, \'submitted_form\', 2, \'saved_by_app\', \'api\', NULL, NULL, 4000007000), (3, \'submitted_form\', 3, \'saved_by_app\', \'panel\', NULL, NULL, 4000007000), (4, \'submitted_form\', 3, \'update\', \'panel\', NULL, NULL, 4000009000)");
+function db_items($sql) { return $GLOBALS["pdo"]->query($sql)->fetchAll(PDO::FETCH_ASSOC); }
+function db_values($sql) { return $GLOBALS["pdo"]->query($sql)->fetchAll(PDO::FETCH_COLUMN); }
+function db_value($sql) { return db_values($sql)[0] ?? ""; }
+function pg_schema_has($table, $column = "") { return in_array($table, array("audit_log", "config_text", "ws_site_keepers"), true); }
+function pg_audit_ready() { return true; }
+$pdo->exec("CREATE TABLE ws_site_keepers (id INT DEFAULT 1, living INT DEFAULT 1, state TEXT DEFAULT \'\', assistant TEXT DEFAULT \'\', permission TEXT DEFAULT \'\', share TEXT DEFAULT \'\', report TEXT DEFAULT \'\', allowed_by TEXT DEFAULT \'\', allowed_at TEXT DEFAULT \'\', created_by TEXT DEFAULT \'\', created_at INT DEFAULT 100, updated_by TEXT DEFAULT \'\', updated_at TEXT DEFAULT \'\', ended_at TEXT DEFAULT \'\')"); $pdo->exec("INSERT INTO ws_site_keepers (id) VALUES (1)");
+function db_item($sql) { return db_items($sql)[0] ?? null; }
+require PG_FUNCTIONS_DIR . "/includes/workspace/site_keeper.php";
+require PG_FUNCTIONS_DIR . "/includes/workspace/site_keeper_site_text.php";
+echo json_encode(array_keys(ws_keeper_site_texts(array(1, 2, 3))));
+');
+
+	if ($read !== 'skipped') {
+		pg_assert_same(array(1), $read, 'each was saved last by staff; two were written by an application between');
+	}
+}
+
+// Set for one reading, and gone after it whatever became of it.
+function test_site_keeper_site_text_narrows_one_reading()
+{
+	pg_assert_same(null, pg_site_content_narrow());
+	pg_assert_same('ws_keeper_site_rows', pg_site_content_narrow('ws_keeper_site_rows'));
+	pg_assert_same('ws_keeper_site_rows', pg_site_content_narrow());
+	pg_assert_same(null, pg_site_content_narrow(null));
+
+	$run = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/assist_jobs.php');
+	pg_assert_true(preg_match('~try \{\s+\$read = ws_assist_reading_run\(\$row, \$state, \$job, \$name, \$args\);\s+\} finally \{.*?pg_site_content_narrow\(null\);~s', $run) === 1);
+}

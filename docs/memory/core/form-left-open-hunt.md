@@ -29,8 +29,8 @@ module: form_opened_values
 
 ## What was left?
 - A bundle's Backorder box and the Bundle card are written as the screen shows them.
-- A plain text where the last save wins is no fault.
+- Plain text where the last save wins is no fault.
 - Guarded since: offers, shipping methods and zones, tax zones, countries, states, arrival dates, ship date adjustments, verified addresses, referral sources, product attributes (`ui/open-screen-shop-records.md`).
-- Not followed: the site settings panes, My Account in two tabs, the cart in two tabs, the designer beside a page's settings, a folder's rights, ERP till and waybill, supplier feeds.
+- Not followed: My Account and the cart in two tabs, the designer beside page settings, folder rights, ERP till, waybill, supplier feeds.
 
-Tests: `form_opened_values_test.php`, `*_form_left_open_test.php`, `erp_account_left_open_test.php`. Related: docs/memory/ui/two-people-one-record-hunt.md, docs/memory/commerce/order-screen-opened-earlier.md.
+Tests: `form_opened_values_test.php`, `*_form_left_open_test.php`, `erp_account_left_open_test.php`. Related: docs/memory/ui/site-settings-after-tidy-hunt.md, docs/memory/ui/two-people-one-record-hunt.md, docs/memory/commerce/order-screen-opened-earlier.md.

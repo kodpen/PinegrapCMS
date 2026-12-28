@@ -6,6 +6,7 @@ module: booking_agenda
 
 ## Where do bookings show in the Workspace?
 - One reader, `pg_booking_calendar_items($user_id, $from, $until)` (`includes/fn/booking_agenda.php`): the `confirmed` bookings of the `booking_staff` row of that panel user that overlap the range, with the service and customer as title and `edit_booking.php?id=N` as address. The shape is pure (`pg_booking_calendar_item_rows()`, tested).
+- One read takes at most `PG_BOOKING_CALENDAR_READ` (1,500) bookings: those not over yet first, the nearest before the far, then the latest past ones (`pg_booking_calendar_nearest_sql()`). It was the 500 oldest, so a mechanic with 30 bookings a day saw no booking after the 28th of the month, and the sync's 60 past days filled the read: the Google or Outlook events of the days ahead were never written, or deleted again (#22664).
 - Work Calendar (`ws_calendar()`): only on the reader's own calendar (no person filter, or the reader); `ws_booking_calendar_events()` and `ws_booking_calendar_place()` (calendar.php) put them on the days as kind `booking`, `readonly`, with `url`; the day drawer opens the agenda. CSS `.ws-kind-booking` (green).
 - Today (`ws_home_calendar()`): the same events among today's rows; the row's title links to the agenda.
 - No `ws_events` row and no schema: the booking row is the one source of a booking's time (owner, #6302 option B).

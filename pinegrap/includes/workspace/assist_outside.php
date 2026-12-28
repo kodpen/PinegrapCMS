@@ -388,54 +388,52 @@ function ws_assist_outside_type_read($type)
 }
 
 /**
- * Reads an address of the list: refused before anything is asked when it is
- * not under the list or is an address of the network itself
- * (ws_link_preview_url_allowed(); the resolved address is checked again in
- * api_http_request()); a redirect is walked only while it stays under the
- * list, WS_ASSIST_OUTSIDE_REDIRECTS at most; only a text answer is read,
- * WS_ASSIST_OUTSIDE_READ_MAX bytes at most.
+ * The site's guarded request for an address outside, a body read to $max.
  *
- * An address on a port of its own is refused too: only 80 and 443 are
- * read (ws_link_preview_url_allowed()).
- *
- * refused: not_listed, port, private, redirect_out, redirect_bad, status, type,
- * failed (nothing came back), '' for a read.
- *
- * @param string        $url
- * @param string[]      $list
- * @param callable|null $request given an address, answers as
- *                               api_http_request() with response_headers;
- *                               null for the site's guarded fetch
- * @return array ok, refused, error, url, text, bytes, cut
+ * @param int    $max     bytes
+ * @param int    $timeout seconds
+ * @param string $accept  the Accept header, '' for none
+ * @return callable given an address, answers as api_http_request()
  */
-function ws_assist_outside_fetch($url, $list, $request = null)
+function ws_assist_outside_request($max, $timeout, $accept = '')
 {
-    $out = array('ok' => false, 'refused' => '', 'error' => '', 'url' => '', 'text' => '', 'bytes' => 0, 'cut' => false);
+    return function ($address) use ($max, $timeout, $accept) {
+        if (!function_exists('api_http_request')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/api/outbound/http.php');
+        }
 
-    if ($request === null) {
-        $request = function ($address) {
-            if (!function_exists('api_http_request')) {
-                require_once(PG_FUNCTIONS_DIR . '/includes/api/outbound/http.php');
-            }
+        return api_http_request('GET', $address, array(
+            'allow_http'       => true,
+            'decode'           => true,
+            'timeout'          => $timeout,
+            'max_body'         => $max,
+            'response_headers' => true,
+            'agent'            => 'assistant job',
+            'complete'         => function ($body) use ($max) {
+                return strlen($body) >= $max;
+            },
+        ) + (($accept !== '') ? array('headers' => array('Accept: ' . $accept)) : array()));
+    };
+}
 
-            return api_http_request('GET', $address, array(
-                'allow_http'       => true,
-                'decode'           => true,
-                'timeout'          => WS_ASSIST_OUTSIDE_TIMEOUT,
-                'max_body'         => WS_ASSIST_OUTSIDE_READ_MAX,
-                'response_headers' => true,
-                'agent'            => 'assistant job',
-                'complete'         => function ($body) {
-                    return strlen($body) >= WS_ASSIST_OUTSIDE_READ_MAX;
-                },
-            ));
-        };
-    }
+/**
+ * An outside address asked, its redirects followed by hand: each one is
+ * checked as the first was, on a usual web port and never of a local or
+ * private network (the resolved address is checked again where it is called).
+ *
+ * @param string   $url
+ * @param callable $may     whether an address may be asked at all
+ * @param callable $request ws_assist_outside_request()
+ * @return array refused ('' for an answer), error, url, headers, body
+ */
+function ws_assist_outside_walk($url, $may, $request)
+{
+    $out = array('refused' => '', 'error' => '', 'url' => '', 'headers' => array(), 'body' => '');
 
     for ($hop = 0; $hop <= WS_ASSIST_OUTSIDE_REDIRECTS; $hop++) {
         $address = ws_assist_outside_address($url);
 
-        if (($address === '') || (ws_assist_outside_address_match($address, $list) === '')) {
+        if (($address === '') || !call_user_func($may, $address)) {
             $out['refused'] = ($hop === 0) ? 'not_listed' : 'redirect_out';
 
             return $out;
@@ -484,37 +482,80 @@ function ws_assist_outside_fetch($url, $list, $request = null)
             return $out;
         }
 
-        $type = (string) ($headers['content-type'] ?? '');
-
-        if (!ws_assist_outside_type_read($type)) {
-            $out['refused'] = 'type';
-
-            return $out;
-        }
-
-        $body = substr((string) ($answer['body'] ?? ''), 0, WS_ASSIST_OUTSIDE_READ_MAX);
-
-        // A file with no type, or a wrong one, is not text when it holds a
-        // NUL byte (an image, an archive): its bytes would reach the
-        // assistant as garbled letters.
-        if (strpos($body, "\0") !== false) {
-            $out['refused'] = 'type';
-
-            return $out;
-        }
-
-        return array_merge($out, array(
-            'ok'    => true,
-            'url'   => $address,
-            'text'  => ws_assist_outside_page_text($body, $type),
-            'bytes' => strlen($body),
-            'cut'   => (strlen($body) >= WS_ASSIST_OUTSIDE_READ_MAX),
-        ));
+        return array('url' => $address, 'headers' => $headers, 'body' => (string) ($answer['body'] ?? '')) + $out;
     }
 
     $out['refused'] = 'redirect_bad';
 
     return $out;
+}
+
+/**
+ * Reads an address of the list: refused before anything is asked when it is
+ * not under the list or is an address of the network itself
+ * (ws_link_preview_url_allowed(); the resolved address is checked again in
+ * api_http_request()); a redirect is walked only while it stays under the
+ * list, WS_ASSIST_OUTSIDE_REDIRECTS at most; only a text answer is read,
+ * WS_ASSIST_OUTSIDE_READ_MAX bytes at most.
+ *
+ * An address on a port of its own is refused too: only 80 and 443 are
+ * read (ws_link_preview_url_allowed()).
+ *
+ * refused: not_listed, port, private, redirect_out, redirect_bad, status, type,
+ * failed (nothing came back), '' for a read.
+ *
+ * @param string        $url
+ * @param string[]      $list
+ * @param callable|null $request given an address, answers as
+ *                               api_http_request() with response_headers;
+ *                               null for the site's guarded fetch
+ * @param callable|null $may     whether an address may be asked, in place of
+ *                               the list
+ * @return array ok, refused, error, url, text, bytes, cut, and of a read page
+ *               pictures (ws_source_pictures_of_page())
+ */
+function ws_assist_outside_fetch($url, $list, $request = null, $may = null)
+{
+    $out = array('ok' => false, 'refused' => '', 'error' => '', 'url' => '', 'text' => '', 'bytes' => 0, 'cut' => false);
+
+    $walked = ws_assist_outside_walk($url, $may ?? function ($address) use ($list) {
+        return ws_assist_outside_address_match($address, $list) !== '';
+    }, $request ?? ws_assist_outside_request(WS_ASSIST_OUTSIDE_READ_MAX, WS_ASSIST_OUTSIDE_TIMEOUT));
+
+    if ($walked['refused'] !== '') {
+        return array_intersect_key($walked, array('refused' => 0, 'error' => 0)) + $out;
+    }
+
+    $type = (string) ($walked['headers']['content-type'] ?? '');
+
+    if (!ws_assist_outside_type_read($type)) {
+        $out['refused'] = 'type';
+
+        return $out;
+    }
+
+    $body = substr($walked['body'], 0, WS_ASSIST_OUTSIDE_READ_MAX);
+
+    // A file with no type, or a wrong one, is not text when it holds a
+    // NUL byte (an image, an archive): its bytes would reach the
+    // assistant as garbled letters.
+    if (strpos($body, "\0") !== false) {
+        $out['refused'] = 'type';
+
+        return $out;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_source_picture.php');
+
+    return array_merge($out, array(
+        'ok'    => true,
+        'url'   => $walked['url'],
+        'text'  => ws_assist_outside_page_text($body, $type),
+        'bytes' => strlen($body),
+        'cut'   => (strlen($body) >= WS_ASSIST_OUTSIDE_READ_MAX),
+        // A page in another charset names its pictures in ASCII all the same.
+        'pictures' => preg_match('#^\s*(text/html|application/xhtml\+xml)#i', $type) ? ws_source_pictures_of_page($body, $walked['url']) : array(),
+    ));
 }
 
 /**
@@ -749,10 +790,16 @@ function ws_assist_outside_run($job, &$state, $args)
     $item = isset($state['item']) ? (int) $state['item'] : 0;
     $servers = ws_assist_outside_job_servers($config);
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
-    $servers = ws_keeper_job_is($job) ? ws_keeper_servers($servers, ws_keeper_job_duty($job)) : $servers;
+    $duty = ws_keeper_job_is($job) ? ws_keeper_job_duty($job) : null;
+    $servers = ws_keeper_job_is($job) ? ws_keeper_servers($servers, $duty) : $servers;
+    // A duty that writes from the web sees checked facts, never the text.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_news_read.php');
+    $follows = ws_keeper_duty_reads_apart($duty);
 
     if (($source !== 'web') && ($source !== 'mcp')) {
-        return ws_assist_outside_list_answer($config['web'], $servers);
+        $list = ws_assist_outside_list_answer($config['web'], $servers);
+
+        return $follows ? ws_keeper_source_list($job, $duty, $list) : $list;
     }
 
     if ((int) ($state['outside_calls'] ?? 0) >= WS_ASSIST_OUTSIDE_CALLS) {
@@ -763,7 +810,12 @@ function ws_assist_outside_run($job, &$state, $args)
 
     if ($source === 'web') {
         $address = (string) ($args['address'] ?? '');
-        $read = ws_assist_outside_fetch($address, $config['web']);
+        // An article a listed feed names is read as the feed is, and a
+        // redirect of it anywhere on the same host, never down to http. It
+        // was read under the address the feed names, wherever that led.
+        $named = $follows && (ws_assist_outside_address_match($address, $config['web']) === '') && (ws_keeper_news_named_by($duty, $address) !== '');
+        $read = ws_assist_outside_fetch($address, $config['web'], null, $named ? ws_keeper_news_may($address) : null);
+        $read['url'] = ($named && $read['ok']) ? ws_assist_outside_address($address) : $read['url'];
         $name = ws_assist_outside_address_label(($read['url'] !== '') ? $read['url'] : (ws_assist_outside_address($address) ?: mb_substr($address, 0, 120)));
 
         if (!$read['ok']) {
@@ -774,7 +826,23 @@ function ws_assist_outside_run($job, &$state, $args)
 
         ws_assist_log((int) $job['id'], 'source_read', array('source' => 'web', 'name' => $name, 'bytes' => $read['bytes'], 'cut' => $read['cut']), $item);
 
-        return ws_assist_outside_data('web', $read['url'], $read['text'], $read['cut']);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_source_picture.php');
+
+        // A duty that reads apart is told a page's pictures by id and place
+        // alone: what the page calls them is its text.
+        foreach ($follows ? array_keys($read['pictures']) : array() as $at) {
+            $read['pictures'][$at]['alt'] = 'picture ' . ($at + 1) . ' of the page';
+        }
+
+        $answer = $follows ? ws_keeper_source_read($job, $duty, $read) : ws_assist_outside_data('web', $read['url'], $read['text'], $read['cut']);
+
+        return isset($answer['error']) ? $answer : $answer + ws_source_pictures_told($job, $read);
+    }
+
+    if ($follows) {
+        ws_assist_config_change((int) $job['id'], function ($config) {
+            return array('read_whole' => 1) + $config;
+        });
     }
 
     return ws_assist_outside_mcp_run($job, $servers, $args, $item);

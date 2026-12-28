@@ -91,7 +91,7 @@ function ws_request_step_ends($row) { return false; }
 function ws_request_still_runs($row) { return true; }
 function ws_content_rules_private_read($id, $read) { return false; }
 function ws_content_rules_hold(&$state, $name, $args, $step, $most) { return ""; }
-function ws_content_rules_job_read($row, &$state, $name, $args, $result) {}
+function ws_content_rules_answer_read($row, &$state, $name, $args, $result) {}
 function ws_ai_model() { return "stand-in"; }
 function ws_talk_added_take($row, &$state) {}
 function ws_ai_tools_offered($row, $state) { return array("tools"); }
@@ -112,11 +112,10 @@ function ws_talk_job_settle($row) {}
 function ws_talk_job_settled($row) {}
 function ws_talk_job_answered($row, $more) {}
 function ws_talk_work_tool($row, $name, $args, $result) {}
-function ws_memory_outside_seen($id, $name, $args, $result) {}
 function ws_request_language_remind($state) { return $state; }
 function ws_canvas_ai_tool_names() { return array(); }
 function ws_page_ai_tool_names() { return array(); }
-function ws_assistant_abilities() { return array("design" => array()); }
+function ws_assistant_abilities() { return array("design" => array(), "voice" => array("send_voice_message"), "change" => array("propose_change", "propose_task", "propose_flow")); }
 function ws_change_twins_refused_told($row, $state, $args) { return ""; }
 function ws_assist_turns($row) { return 8; }
 function ws_assist_words_note($row, $type, $action, $id, $fields) { return ""; }
@@ -124,6 +123,7 @@ function ws_assist_turn_ends($row, $state, $steps, $most) { return false; }
 function ws_ai_finish_fail($row, $reason) { $GLOBALS["failed"] = $reason; }
 function ws_ai_permission_tool_run($row, &$state, $name, $args)
 {
+	if ($name === "send_voice_message") { return empty($args["refused"]) ? array("ok" => true) : array("error" => "The voice message cannot be posted there."); }
 	if ($name === "propose_flow") {
 		if (!empty($args["refused"])) { return array("error" => "Not drafted yet."); }
 		$state["proposals"]["flows"][] = array("type" => "flow", "action" => "draft");
@@ -149,11 +149,14 @@ function ws_ai_http($method, $path, $sent, $timeout)
 }
 take("ai", array("ws_ai_finish_answer", "ws_ai_propose_change", "ws_ai_propose_task", "ws_ai_request_turns", "ws_ai_step", "ws_ai_final", "ws_ai_turn_order", "ws_ai_holds_answer", "ws_ai_quota_step_end", "ws_ai_quota_close", "ws_ai_written_answer"));
 take("task_whole", array("ws_ai_task_whole_parts", "ws_ai_task_whole_fields", "ws_ai_task_whole_propose", "ws_task_whole_refs"));
+take("assistant_talk_added", array("ws_talk_added_answer_hold", "ws_talk_added_answer_whole", "ws_talk_added_answer_tool"));
 take("ai_change_fields");
 take("ai_standing", array("ws_ai_standing_id"));
 take("ai_change_kinds", array("ws_ai_change_kinds_gate"));
 take("ai_request_asks", array("ws_ai_only_asks"));
 take("ai_new_records");
+take("ai_writes_at_once");
+function ws_assist_trial_tool_kinds() { return array(); }
 take("change_twins", array("ws_change_twin_draft", "ws_change_twin_row", "ws_change_twins_chain_told"));
 take("ai_chain", array("ws_ai_propose_chain", "ws_ai_chain_told", "ws_ai_chain_task_told", "ws_ai_chain_beside"));
 take("ai_chain_apart");
@@ -646,4 +649,43 @@ function test_workspace_ai_chain_apart_a_refused_flow_holds_the_answer()
 	pg_assert_same(array('calls' => 1, 'flows' => 1, 'said' => 'I prepared a flow draft.'), $out['kept at once']);
 	pg_assert_same(array(3, 0), array($out['never mended']['calls'], $out['never mended']['flows']));
 	pg_assert_contains('No proposal stands under this answer.', $out['never mended']['said']);
+}
+
+// A tool that writes at once, refused beside an answer that tells of it: the
+// answer waits once; what is claimed after that gets the plain line.
+function test_workspace_ai_chain_apart_a_refused_write_holds_the_answer()
+{
+	$out = workspace_ai_chain_apart_ran('$told = array("answer", array("text" => "I sent the voice message."));
+	$open = array("answer", array("text" => "The voice message could not be sent there."));
+	$refused = array("send_voice_message", array("refused" => 1));
+	$sent = array("send_voice_message", array("text" => "x"));
+	$play = function ($script, $with = array()) {
+		$GLOBALS["said"] = "";
+		$ran = request($script, $with);
+		return array($ran["calls"], $GLOBALS["said"]);
+	};
+	return array(
+		"open" => $play(array(array($refused, $told), array($open))),
+		"claimed" => $play(array(array($refused, $told), array($told))),
+		"claimed in words" => $play(array(array($refused, $told), "I sent the voice message.")),
+		"mended" => $play(array(array($refused, $told), array($sent), array($told))),
+		"one of two" => $play(array(array($sent, $refused, $told), array($told))),
+		"the other first" => $play(array(array($refused, $sent, $told), array($told))),
+		"sent" => $play(array(array($sent, $told))),
+		"job" => $play(array(array($refused, $told), array($told)), array("assist_job_id" => 4)),
+		"never ends" => $play(array_fill(0, 9, array($refused, $told))),
+	);', 'Tell the channel by voice');
+
+	if ($out === null) { return; }
+
+	$line = 'No voice message was sent.';
+	pg_assert_same(array(2, 'The voice message could not be sent there.'), $out['open']);
+	pg_assert_same(array(2, "I sent the voice message.\n\n" . $line), $out['claimed']);
+	pg_assert_same(array(2, "I sent the voice message.\n\n" . $line), $out['claimed in words']);
+	pg_assert_same(array(3, 'I sent the voice message.'), $out['mended']);
+	pg_assert_same(array(2, 'I sent the voice message.'), $out['one of two'], 'told of the refusal once');
+	pg_assert_same(array(2, 'I sent the voice message.'), $out['the other first']);
+	pg_assert_same(array(1, 'I sent the voice message.'), $out['sent']);
+	pg_assert_same(array(2, $line . "\n\nI sent the voice message."), $out['job'], 'a list keeps the first sentences');
+	pg_assert_contains($line, $out['never ends'][1], 'the last turns go out, with the line');
 }

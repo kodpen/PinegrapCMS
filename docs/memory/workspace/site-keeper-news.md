@@ -11,7 +11,7 @@ description: Site keeper, the ready duty that follows sources: the look before a
 
 ## What counts as new?
 - The first look at an address only keeps what stands there, so a new duty or a new source does not retell old news. The duty's row says so.
-- A feed (`site_keeper_feed.php`): an entry whose address and time were not there (its id where it has no address). A corrected title is not new, one published anew is; neither is an entry two days older than the look before, which slid back into its feed.
+- A feed (`site_keeper_feed.php`): an entry whose address and time were not there (its id where it has no address). A corrected title is not new, one published anew is; neither is an entry two days older than the look before.
 - A page: a line of text that was not there. Clock times are left out, a line under 40 characters is compared without its figures, one with fewer than 8 letters is passed over.
 - Known limit: a page with a long line that differs at every load starts a run at every wake. Its feed is the better source.
 - An address that cannot be read is no change. The duty's row names it with the reason; a page only a browser fills is "shows no text without a browser".
@@ -24,7 +24,11 @@ description: Site keeper, the ready duty that follows sources: the look before a
 
 ## Whose list is it?
 - The person's: `sources` of the duty's input becomes `web` of the plan (`ws_keeper_news_duty()`); what the assistant answers under `web` is dropped. Without an address the duty cannot be done.
-- `pictures`: those of `web` whose pictures may be used, ticked by a person, off at first; a new tick is allowed anew. Asked through `ws_keeper_news_pictures_may($duty, $url)` alone.
+- `pictures`: those of `web` whose pictures may be used, ticked by a person, off at first; a new tick is allowed anew. Asked through `ws_source_picture_may()`: the page read stands under a ticked address, the picture on its host and port (`source-picture.md`).
+
+## Where does the person write the addresses?
+- Set-up step "Duties", under the duty's words: `ws_keeper_setup_sources_html()`, a row an address with the tick "Its pictures may be used" (off), ten at most, always one row to write in. "Continue" refuses an empty list and names an address that is none.
+- Its text says that an article waits for the person: it changes when a run may publish.
 
 ## Why is a feed read without an XML parser?
 - A read stops at 64 KB, so a long feed is no whole document: entries are taken one by one and the half one is left out. An entity the feed defines opens nothing.

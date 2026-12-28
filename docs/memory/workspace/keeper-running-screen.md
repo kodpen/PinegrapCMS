@@ -10,6 +10,10 @@ description: The Site keeper's screen once something is allowed (site_keeper_run
 - On or Paused with its switch, the assistant, the trial week with "Start now", why no duty starts (`ws_keeper_stop_sentence()`), today's use against the share as a bar, the share as a field. An allowance that could not be read draws no bar: it is no day used up. A figure kept from the day before says nothing: only a start asks anew, never a look at the screen.
 - A changed share makes a waiting plan old, so the band names only a plan that can still be allowed (`ws_keeper_proposal()`).
 - The next wake with its duty's name, and each duty's own in its row, from the engine's rows (`ws_site_keeper_next_wakes()`). `ws_keeper_wakes_ahead()` leaves out a duty paused by itself: its row keeps a time and starts nothing. A duty that waits for events alone has none.
+- A single wake that comes sooner than the duty's own time is the next one (`ws_keeper_wakes_with_single()`).
+
+## What is "Waiting wakes"?
+- The single wakes the keeper set (`site_keeper_wakes_card.php`, over `ws_site_keeper_wakes_waiting()`): time, duty, note as plain text, whether it was written after words from outside, "Remove" without a question. One whose time has passed waits for a pause to end or the share to come back, and says so.
 
 ## What does a duty's row say?
 - Its rhythm, its last run with the work card's own pill, seven days in figures (`ws_keeper_figures()`), how often the records it made were read in them (`keeper-duty-worth.md`), "Pause" or "Go on", "Remove" with a question. The figures come from the site's rows, never from an assistant's words.

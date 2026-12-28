@@ -9,6 +9,7 @@ description: The File Manager's files and pages carry their record tag (<#file:N
 
 ## How does the drag work there?
 - Its tiles and rows drag already (moves between folders); `workspace_ref_drag.js` adds the tag beside that drag. A file the viewer may not edit does not drag at all (the File Manager's own rule), so only its menu reaches the column.
+- Several picked items dragged together put in one tag, the pressed item's: #22640.
 - Its document `dragover` for its own drag leaves a target inside `#assistant_panel` alone, else it set the drop effect to none and the field could not take the drop; `workspace_ref_drag.js`'s capturing drop stops the move there.
 - Its right-click menu's "Ask the assistant" (`ask_assistant`, one item selected, on a `pg-assistant-on` screen) calls `pgAssistantPanel.ask()`; focus comes back to the row.
 

@@ -232,3 +232,11 @@ function test_base_move_door_cart_priced_as()
 	pg_assert_same($keys['converted'], pg_cart_priced_key(null, 'EUR', 5, array('finished' => 2000) + $priced), 'the rest of the move changes no price');
 	pg_assert_true($keys['converted'] !== pg_cart_priced_key(array('market_id' => 2, 'code' => 'TRY'), 'EUR', 5, $priced));
 }
+
+function test_base_move_door_names_the_place_of_the_database_engine()
+{
+	$source = base_move_door_test_source('includes/fn/base_move_door.php');
+
+	pg_assert_contains('Site Settings › System tools › Database Engine', $source, 'the refusal leads to where the screen is listed');
+	pg_assert_contains("\$tools[] = array('label' => lang('Database Engine')", base_move_door_test_source('includes/settings/registry.php'), 'which is the System tools list');
+}

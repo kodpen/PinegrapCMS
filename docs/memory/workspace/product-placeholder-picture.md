@@ -23,10 +23,16 @@ module: product_placeholder
 ## What is refused?
 - `pg_product_placeholder_refusal()`, asked when the card is proposed and again at the write: a server that does not draw (no Imagick, its check failed, or drawing is paused), and a person who may not add files to the folder (to the top folder while it is not made yet). At the write only that row fails.
 
+## Where is it shown, and where not?
+- The shop draws it: lists, the product page, the cart.
+- It never leaves the shop as the product's picture: product feeds, catalog RSS, marketplace listings, Mailchimp, the page's JSON-LD and the share picture (`og:image`) leave it out and give the product's first real picture, or none (`pg_product_pictures_given()`, `pg_shop_picture_given()`). A new place that sends pictures out asks these.
+- The API's `images` names it, as a client writes the list back.
+- A pictures card takes it off when a real picture comes (`product-pictures-card.md`). In the product editor, a single change and the API the person's list is written as given.
+
 ## Which trap was met?
 - The renderer centres lines within the widest line, not within the layer's box: a one-line name stood at the left. The box is as wide as the widest line and is put in the middle itself. A rect without `fill: solid` is drawn as an outline.
 
 ## Tests?
-- `tests/product_placeholder_test.php`.
+- `tests/product_placeholder_test.php`, `tests/shop_deleted_pictures_test.php`.
 
 Related: docs/memory/workspace/workspace-bulk-create.md, docs/memory/workspace/assistant-product-guide.md, docs/memory/platform/image-server-draw.md

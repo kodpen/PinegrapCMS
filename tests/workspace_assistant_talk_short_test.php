@@ -63,7 +63,7 @@ function ws_ai_request_language($text, $message = false) { return (strpos($text,
 function ws_talk_person_words($text, $tag = '') { return $text; }
 function ws_talk_assistant_name($assistant) { return 'Pinegrap AI'; }
 function ws_talk_work_read($id) { return (array) (ws_talk_work_file($id)['lines'] ?? array()); }
-function ws_talk_work_rows($lines) { return array_map(function ($line) { return array('text' => $line['tool'], 'ok' => true); }, $lines); }
+function ws_talk_work_rows($lines) { return array_map(function ($line) { return array('text' => $line['tool'], 'ok' => !empty($line['ok'])); }, $lines); }
 function ws_talk_lines($asker, $channel, $where, $order, $limit)
 {
 	return array_map(function ($row) { return array('id' => (int) $row['id'], 'text' => $row['body'], 'asked_on' => ''); },
@@ -82,7 +82,7 @@ PHP
 function test_workspace_talk_short_no_tool_reaches_the_call()
 {
 	$run = workspace_talk_short_run(<<<'PHP'
-ws_talk_work_file_change(1, function ($file) { $file['lines'] = array(array('tool' => 'read_canvas', 'ok' => true)); return $file; });
+ws_talk_work_file_change(1, function ($file) { $file['lines'] = array(array('tool' => 'read_canvas', 'ok' => true), array('tool' => 'write_document', 'ok' => false)); return $file; });
 say(66);
 $due = now_of('due');
 $text = short(66);
@@ -105,6 +105,7 @@ PHP
 		pg_assert_contains($words, $told, 'it is told: ' . $words);
 	}
 
+	pg_assert_contains("- read_canvas\n- write_document (refused, not done)\n", $told, 'a refused row is not told as done');
 	pg_assert_contains("<<<request>>>\nZemin mavi olsun", $told, 'the line is the request, all else is data');
 	pg_assert_contains(implode("\n", pg_ai_prompt_rules('assistant')), $payload['messages'][0]['content'], 'the rules of every prompt');
 	pg_assert_true($run['calls'][0]['timeout'] <= 20, 'it does not wait long');

@@ -118,7 +118,9 @@ function ws_scheduled_draft_sentence($which)
  * @param int    $channel_id the channel the form was opened in, 0 for none
  * @return array ok, error, data, notes, amounts (ws_change_currency_metric());
  *               change (ws_scheduled_draft_change()) and when for a sentence
- *               that changes a record, which is not drafted here
+ *               that changes a record, start (ws_draft_start_asked()) and
+ *               when for one with a condition on the record that starts it:
+ *               neither is drafted here
  */
 function ws_scheduled_draft($viewer, $text, $channel_id = 0)
 {
@@ -162,6 +164,14 @@ function ws_scheduled_draft($viewer, $text, $channel_id = 0)
     if ($change !== '') {
         return array('change' => $change, 'when' => is_array($draft['when'] ?? null) ? ws_scheduled_draft_when($draft['when'], $lists) : null)
             + $fail(ws_scheduled_draft_change_sentence($change));
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/draft_start_condition.php');
+    $start = ws_draft_start_asked($draft, $text);
+
+    if ($start !== null) {
+        return array('start' => $start, 'when' => is_array($draft['when'] ?? null) ? ws_scheduled_draft_when($draft['when'], $lists) : null)
+            + $fail(lang('A condition on the record that starts it is checked by a flow: on the Flows canvas, add the boxes “Read a record” and “Condition” after the start.'));
     }
 
     $tidy = ws_scheduled_draft_tidy($draft, $lists, mb_substr($text, 0, 60));
@@ -404,6 +414,8 @@ function ws_scheduled_draft_messages($text, $lists, $language)
         }
     }
 
+    $conditions[] = '{"type":"record","asks":"..."}: only for records that meet a condition of their own, which a flow checks: an order\'s total ("over 5,000"), its customer, a product, a country. asks says it in a few words, with each sum as the request writes it. Not for a status the event lists.';
+
     $actions = array(
         '{"type":"post","channel_id":C,"body":"..."}: writes a message in a channel.',
         '{"type":"email","to":["address"],"subject":"...","body":"..."}: an e-mail to the addresses the request writes.',
@@ -491,6 +503,7 @@ function ws_scheduled_draft_messages($text, $lists, $language)
         '- Write an e-mail address only when the request writes it; never make one up.',
         '- Texts may use placeholders filled in when it runs: {{date}}, {{weekday}}, {{name}}, {{result}}, {{record}}, {{record_title}}, {{record_link}}, {{record_status}}, {{actor}}, {{customer}}, {{count:METRIC}}.',
         '- When the request asks for a record to be changed or deleted, use change, never a task or a notification that tells somebody to do it by hand; those only when the request itself asks to be reminded. Never write that a record cannot be changed at a set time: it can.',
+        '- Every condition the request names is in conditions. Never leave one out, and never write that it cannot be checked: a flow checks it.',
         '- missing: one short sentence on what the request leaves open for the person to fill in, or "".',
         '- Write name, the texts and missing in ' . $language . '.',
         '',
@@ -1015,7 +1028,7 @@ function ws_scheduled_draft_ai_propose($row, &$state, $args)
     $flows = (array) ($state['scheduled_flow'] ?? array());
 
     if (in_array($sentence, $flows, true)) {
-        return array('error' => 'This sentence changes a record, so it is a flow and not a scheduled action. Call propose_flow, or say why it was not drafted.');
+        return array('error' => 'This sentence is a flow and not a scheduled action, as you were told. Call propose_flow, name the ready setup you were given, or say why it was not drafted.');
     }
 
     $asked = count((array) ($state['scheduled_todo'] ?? array())) + count((array) ($state['proposals']['scheduled'] ?? array())) + count($flows);
@@ -1074,6 +1087,9 @@ function ws_scheduled_draft_ai_drafted($row, &$state, $steps)
 
     if (($result['change'] ?? '') !== '') {
         $told = ws_scheduled_draft_change_told($row, $state, $steps, $sentence, $result);
+    } elseif (is_array($result['start'] ?? null)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/draft_start_condition.php');
+        $told = ws_draft_start_told($row, $state, $steps, $sentence, $result, $asker);
     } elseif ($result['ok']) {
         $state['proposals']['scheduled'][] = $made['row'];
 
@@ -1090,9 +1106,10 @@ function ws_scheduled_draft_ai_drafted($row, &$state, $steps)
             $open[] = $outline['problem'];
         }
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/draft_start_condition.php');
         $told = 'The scheduled action was drafted from "' . $sentence . '" and waits under your answer: '
             . json_encode(array('name' => (string) $result['data']['name'], 'steps' => $steps_said, 'left_open' => $open), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)
-            . ' Nothing runs until ' . ws_person_name($asker['id']) . ' presses Open as a flow on the draft\'s card under your answer, completes what is left open on the canvas and publishes it. Never send them to the Flows screen: the draft is not listed there until it is opened.'
+            . ' Nothing runs until ' . ws_person_name($asker['id']) . ' presses the button on the draft\'s card under your answer, completes what is left open on the canvas and publishes it. Never send them to the Flows screen: the draft is not listed there until it is opened.' . ws_draft_button_told()
             . ' In your answer say that in a sentence or two, with what is left open; the steps are shown on the draft, so do not list them all.';
     } elseif ($unsaid !== '') {
         $told = 'The scheduled action "' . $sentence . '" was not drafted. ' . $unsaid;

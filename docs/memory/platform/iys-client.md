@@ -5,7 +5,7 @@ description: İYS client (PR #1895): account in connect_apps iys, dry run, daily
 
 ## Where is the account?
 - `connect_apps` row `iys` (no schema, as the SMS providers): API user = `client_id`, password sealed; `options`: `iys_code`, `brand_code` (digits), `env` (`test` = `api.sandbox.iys.org.tr`), `live`, `email` (the e-mail switch), and the job's cursors `push_id` (last `consent_log.id` handled) and `pull_after` (İYS's changes cursor). A settings card that saves the row must keep the cursor keys; `pg_iys_state_save()` merges them in.
-- Written by the İYS card of Settings › Communication (`platform/iys-settings-card.md`), which keeps the cursor keys and puts `iys_job` in the dispatch list.
+- Written by the İYS card of Settings › Communication (`platform/iys-settings-card.md`), which keeps the cursor keys and brings `iys_job` when İYS is switched on.
 
 ## What does a run do?
 - `iys_job.php`, `pg_cron_jobs()` entry `iys_job`, daily, light lane; switched on by saving the card with İYS on, or in the scheduled jobs settings. `pg_iys_run()` needs a complete account with `email` on, then push before pull, so a refusal given here is in İYS before İYS is read.

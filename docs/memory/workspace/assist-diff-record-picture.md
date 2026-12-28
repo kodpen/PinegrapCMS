@@ -1,6 +1,6 @@
 ---
 name: assist-diff-record-picture
-description: "See the difference" of a flow's job shows the picture a record's upload field gets, whichever kind it is - a site's file, a canvas, a made picture, a photo - by the reader's right on it
+description: The drawer ("See the difference") and the work card of a flow's job show the picture an upload field gets - site file, canvas, made picture, photo - by the reader's right on it
 ---
 
 ## Which pictures does the drawer of a record show?
@@ -17,7 +17,9 @@ description: "See the difference" of a flow's job shows the picture a record's u
 ## Where is it?
 - `ws_assist_picture_record_files()` in `includes/workspace/assist_picture_card.php`, called in `ws_assist_diff()` before any kind draws its drawer; the plan of the two sides is `ws_assist_picture_plan_files()`.
 - A file is read by its id, never by the name in the change: a renamed file's name may be another file's by now.
-- The work card calls `ws_assist_picture_sides()` without its third argument, so a card's row draws pictures only when one of them is the job's own; a canvas beside it is then drawn too.
+- The work card's row asks the same way (`ws_assist_picture_sides()`, third argument true): a canvas alone, old beside new, is drawn there with its line. Before this it was drawn only beside a picture the job made. A site's own file stays in words on the row; the drawer shows it.
+- The canvases of a page of cards are read in sets (`ws_assist_picture_canvases()`), and a job's pictures only where a change names one: ten cards ask as often as one.
+- A video or a document has no such row: `ws_change_cover_refusal()` takes a canvas alone. One of several scenes shows the picture its file holds.
 
 ## Do the other kinds have the gap?
 - No: a product's `images`, a page's `share_image` and a new page's places take no canvas, and their drawer names every file.

@@ -5,7 +5,7 @@ module: order_follow_names
 ---
 
 ## Where does the buyer read which order follows which?
-- On both order views (the order view widget and the classic page), both ways: `pg_order_follow_buyer_html()`. The order e-mail and the page just after ordering say nothing of it.
+- On both order views (the order view widget and the classic page), both ways: `pg_order_follow_buyer_html()`. The page just after ordering says nothing of it, the order e-mail only while an exchange's difference is open (`order-exchange-rest-told.md`).
 - Staff read it in the header line of View Order: `pg_order_follow_head()`. Both use one reading of the chain and pass the function that writes an order's name.
 
 ## Which orders may a buyer be told of?

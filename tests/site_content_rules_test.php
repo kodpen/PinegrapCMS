@@ -34,6 +34,8 @@ function test_site_content_rules_counted_as_people_count()
 
 	pg_assert_same("Kapakta yazı yok.\n\tİkinci satır", ws_content_rules_clean(" Kapakta yazı yok.\r\n\tİkinci\x07 satır \n\n"), 'line ends, controls and the ends');
 	pg_assert_same('', ws_content_rules_clean(array('x')), 'no text');
+	pg_assert_same('', ws_content_rules_clean(" \u{00A0}\n\u{200B}\u{FEFF}\u{3000}"), 'spaces nobody sees are no rules');
+	pg_assert_same("Kısa\u{00A0}yaz", ws_content_rules_clean("\u{00A0}Kısa\u{00A0}yaz\u{200B}"), 'only the ends');
 
 	if (class_exists('Normalizer')) {
 		pg_assert_same('ğ', ws_content_rules_clean("g\u{0306}"), 'a base and its mark are one letter');
@@ -160,7 +162,7 @@ function test_site_content_rules_every_kind_placed()
 
 	// Seen by the team, by one customer or in a mail; or no words of its own.
 	$other = array('maintenance_page', 'stock', 'order', 'contact', 'erp_account', 'erp_quote', 'erp_invoice', 'channel', 'user', 'offer', 'task', 'task_note', 'task_file', 'note',
-		'review_date', 'record_review_date', 'redirect', 'form_new', 'page_publish', 'return', 'gift_card', 'commission', 'cart_quote', 'product_attribute',
+		'review_date', 'record_review_date', 'redirect', 'form_new', 'page_publish', 'return', 'gift_card', 'commission', 'cart_quote', 'subscription', 'product_attribute',
 		'shipping_method', 'shipping_zone', 'tax_zone', 'country', 'state', 'arrival_date', 'ship_date_adjustment', 'verified_address', 'referral_source', 'currency',
 		'exchange_rates', 'menu_item', 'short_link', 'folder', 'calendar', 'calendar_day', 'booking', 'booking_room', 'booking_needs', 'campaign', 'contact_group', 'event_location',
 		'glossary_term', 'translation_update', 'group_members', 'page_restore', 'page_times', 'bundle_publish', 'ad_region', 'table_row', 'flow_state', 'plan_item',
@@ -273,6 +275,28 @@ function test_site_content_rules_settings_row()
 
 // A rule that could not be kept is named in the answer; a step that writes
 // the text itself has no answer to name it in.
+// Two administrators with the screen open: neither undoes the other unseen.
+function test_site_content_rules_saved_by_two()
+{
+	$old = ws_content_rules_drawn('Old rule');
+	$leave = array('ok' => true, 'text' => null, 'error' => '');
+
+	pg_assert_same($leave, ws_content_rules_posted("Old rule\r\n", $old, 'New rule'), 'posted as it was drawn, the text written meanwhile stays');
+	pg_assert_same($leave, ws_content_rules_posted('', ws_content_rules_drawn(''), 'New rule'), 'a box drawn empty too');
+	pg_assert_same($leave, ws_content_rules_posted('New rule', $old, 'New rule'), 'the same text twice');
+	pg_assert_same('Mine', ws_content_rules_posted('Mine', $old, 'Old rule')['text'], 'nobody else wrote');
+	pg_assert_same('', ws_content_rules_posted(' ', $old, 'Old rule')['text'], 'emptied');
+	pg_assert_same('Mine', ws_content_rules_posted('Mine', null, 'Old rule')['text'], 'a form without it saves as before');
+
+	$both = ws_content_rules_posted('Mine', $old, 'New rule');
+	pg_assert_false($both['ok'], 'both changed it');
+	pg_assert_true($both['error'] !== '');
+	pg_assert_false(ws_content_rules_posted(str_repeat('a', WS_CONTENT_RULES_MAX + 1), $old, 'Old rule')['ok'], 'too long is refused');
+
+	pg_assert_contains('name="ws_content_rules_was" value="' . $old . '"', ws_content_rules_card_html('Old rule', true), 'the form keeps what it drew');
+	pg_assert_contains("ws_content_rules_posted(\$_POST['ws_content_rules'], post_value('ws_content_rules_was'), ws_content_rules())", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/workspace_assistants.save.php'));
+}
+
 function test_site_content_rules_not_kept_is_said()
 {
 	$told = ws_content_rules_lines('Rule one');
@@ -290,7 +314,7 @@ function test_site_content_rules_not_kept_is_said()
 function test_site_content_rules_private_reads()
 {
 	foreach (array(array('search_messages', array()), array('read_talk', array()), array('list_mail', array()), array('read_my_plans', array()), array('read_record', array('type' => 'Note', 'id' => 3)),
-		array('search_records', array('type' => 'note')), array('read_module', array('kind' => 'memory'))) as $call) {
+		array('search_records', array('type' => 'note')), array('read_module', array('kind' => 'memory')), array('read_record', array('type' => 'plan', 'id' => 3)), array('search_records', array('type' => 'plan'))) as $call) {
 		pg_assert_true(ws_content_rules_private_call($call[0], $call[1]), 'private: ' . $call[0] . ' ' . json_encode($call[1]));
 	}
 
@@ -450,13 +474,50 @@ function test_site_content_rules_what_marks_a_job()
 	}
 
 	pg_assert_true(ws_content_rules_job_read_is('search_records', array('type' => 'all'), array('results' => array(array('tag' => '<#note:4>')))), 'a search that found a note');
+	pg_assert_true(ws_content_rules_job_read_is('search_records', array('type' => 'all'), array('results' => array(array('tag' => '<#plan:4>')))), 'a search that found a plan item');
 	pg_assert_false(ws_content_rules_job_read_is('search_records', array('type' => 'all'), array('results' => array(array('tag' => '<#product:4>')))));
 	pg_assert_false(ws_content_rules_job_read_is('read_record', array('type' => 'product'), array('name' => 'Mug')));
 	pg_assert_true(ws_content_rules_job_private(array('config' => '{"read_private":1}')));
 	pg_assert_false(ws_content_rules_job_private(array('config' => '')));
 
 	// A job's tool answers before the line that marks a talk's read.
-	pg_assert_contains('ws_content_rules_job_read($row, $state, $name, $call[\'args\'], $result);', pg_test_function_source('ws_ai_step'), 'asked of every answer');
+	pg_assert_contains('ws_content_rules_job_read($row, $state, $name, $args, $result);', pg_test_function_source('ws_content_rules_answer_read'), 'asked of every answer');
+}
+
+// A call of a turn, one a model wrote into the words of its answer and one of
+// a side read run by three roads, and what each read counts the same.
+function test_site_content_rules_every_road_of_a_call_is_marked()
+{
+	$own = '
+		class S { public static $read = array(), $outside = array(), $jobs = array(), $answer = array(); }
+		const PG_FUNCTIONS_DIR = "' . PG_FUNCTIONS_DIR . '";
+		function ws_assistant_window_of($row) { return "talk"; }
+		function ws_ai_permission_tool_run($row, &$state, $name, $args) { return S::$answer; }
+		function ws_memory_outside_seen($id, $name, $args, $result) { S::$outside[] = $id . ":" . $name; }
+		function ws_content_rules_private_read($id, $set = null) { S::$read[] = $id; return true; }
+		function ws_content_rules_job_mark($id) { S::$jobs[] = $id; }
+		const WS_CONTACT_VALUES_OUTSIDE = "outside";
+	';
+	eval('namespace PgTestRulesRoads;' . $own . implode("\n", pg_test_functions_followed(array('ws_side_read_reader', 'ws_content_rules_answer_read'), $own)));
+
+	$ask = function ($row, $name, $args, $answer) {
+		\PgTestRulesRoads\S::$answer = $answer;
+		\PgTestRulesRoads\S::$read = \PgTestRulesRoads\S::$outside = \PgTestRulesRoads\S::$jobs = array();
+		$state = $aside = array();
+		$read = \PgTestRulesRoads\ws_side_read_reader($row, $state, $aside);
+		$read($name, $args);
+
+		return array(!empty($state['read_private']), \PgTestRulesRoads\S::$read, \PgTestRulesRoads\S::$jobs, \PgTestRulesRoads\S::$outside);
+	};
+	$note = array('results' => array(array('tag' => '<#note:4>')));
+
+	pg_assert_same(array(true, array(5), array(), array('5:search_records')), $ask(array('id' => 5), 'search_records', array('type' => 'all'), $note), 'a side read that found a note');
+	pg_assert_same(array(true, array(5), array(7), array('5:list_mail')), $ask(array('id' => 5, 'assist_job_id' => 7), 'list_mail', array(), array('mails' => array())), 'a job\'s mail');
+	pg_assert_same(array(false, array(), array(), array('5:read_record')), $ask(array('id' => 5, 'assist_job_id' => 7), 'read_record', array('type' => 'product'), array('name' => 'Mug')), 'a product is not private');
+
+	$step = pg_test_function_source('ws_ai_step');
+	pg_assert_same(substr_count($step, 'ws_ai_permission_tool_run('), substr_count($step, 'ws_content_rules_answer_read('), 'each place a step runs a tool');
+	pg_assert_contains('ws_content_rules_answer_read($row, $state, $written[\'name\'], (array) $written[\'args\'], $result);', $step, 'a call written into an answer');
 }
 
 // A note kept after a private read marks the jobs that are handed it.

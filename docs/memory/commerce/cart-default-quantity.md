@@ -1,7 +1,7 @@
 ---
 name: cart-default-quantity
 description: A product added without a quantity box enters the cart with pg_product_default_quantity(), at least 1; new products store default_quantity 1.
-module: ecommerce
+module: ecommerce, classic_catalog
 ---
 
 # Default quantity of a cart line
@@ -16,6 +16,17 @@ that adds a product without a visitor-given quantity calls it before
 donation without a quantity box in `order_form.php`), the quick add of
 `cart_action.php`, `shopping_cart.php` and `express_order.php`. The catalog
 detail page and the catalog widget already refuse or lift a value under 1.
+
+## What does the quantity box of the classic product page start with?
+
+`pg_catalog_quantity_start()` (`includes/fn/classic_catalog.php`): the
+product's Default Quantity, or the one all products of a group agree on (they
+share one box), else 1. `get_catalog_detail()` gives it to the form once, for
+the system and the custom layout (it wins over the layout's `value="1"`), and
+never over what the visitor typed before an error. It was always 1: a tyre
+with Default Quantity 4 was bought alone unless the visitor changed the box
+(with a Min. Quantity the cart raised it and said so), though the product's screen promises "The number the quantity
+box starts with" (#22664).
 
 ## Why not clamp inside add_order_item()?
 

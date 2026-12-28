@@ -40,6 +40,13 @@ function ws_keeper_held_act($change)
         return 'customer_mail';
     }
 
+    // A draft put on the site.
+    if ($type === 'form') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_publish.php');
+
+        return ws_keeper_change_publishes($change) ? 'publish' : '';
+    }
+
     return (in_array($type, array('page_publish', 'record_new'), true) || (($type === 'page_new') && !empty(array_column((array) json_decode((string) $change['fields'], true), 'to', 'name')['publish']))) ? 'publish' : '';
 }
 
@@ -125,6 +132,15 @@ function ws_keeper_held_apply($now)
     }));
     $written = 0;
 
+    // Not while the software is replaced: they stay held for a later tick.
+    if ($due) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_guards.php');
+
+        if (ws_keeper_updating($now)) {
+            return 0;
+        }
+    }
+
     foreach (array_slice($due, 0, WS_KEEPER_HELD_BATCH) as $id) {
         $mine = false;
         $taken = ws_keeper_held_change(function ($held) use ($id, &$mine) {
@@ -141,6 +157,15 @@ function ws_keeper_held_apply($now)
             continue;
         }
 
+        // The gate asks what the assistant in hand may read, and a tick has none.
+        // Without the row of one that is gone it would ask Pinegrap AI's.
+        $model_id = ws_model_agent_id_of((string) $job['assistant']);
+        $model = ($model_id > 0) ? ws_model_agent_row($model_id) : null;
+
+        if (($model_id > 0) && !$model) {
+            continue;
+        }
+
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_apply.php');
         $actor = ws_ai_viewer((int) $job['actor_id']);
         $item = (int) db_value("SELECT id FROM ws_assist_items WHERE job_id = '" . (int) $job['id'] . "' AND record_type = '" . e(ws_assist_item_type((string) $change['record_type'])) . "'
@@ -148,7 +173,9 @@ function ws_keeper_held_apply($now)
         ws_keeper_held_now($id);
 
         try {
-            $written += ws_assist_apply_at_once($job, (array) $actor, $change, $item) ? 1 : 0;
+            $written += ws_model_run_as($model, function () use ($job, $actor, $change, $item) {
+                return ws_assist_apply_at_once($job, (array) $actor, $change, $item);
+            }) ? 1 : 0;
         } finally {
             ws_keeper_held_now(0);
         }

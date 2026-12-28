@@ -75,7 +75,8 @@
     var REST = 40;
     // The side of the picture given to PgQrRead, in pixels.
     var SIDE = 640;
-    // Out of view for longer than this, a code is a new showing.
+    // Out of view for longer than this, a code is a new showing: when two frames
+    // without it were read as well, as one frame can take longer than this.
     var GONE = 2000;
     // A picture holds this many codes at most.
     var MOST = 4;
@@ -84,10 +85,13 @@
     var LOAD_LIMIT = 15000;
     // A locked phone ends the camera a moment before it says it is hidden.
     var ENDED_WAIT = 500;
-    // The longest side PgQrRead reads without reducing it. A larger picture
-    // is cut into squares of this side, each lying this far over the next,
-    // so that a small code is whole in one of them.
-    var CUT = 1400;
+    // A picture is read with this much white around it: one cut out along the
+    // edge of its code has no margin of its own, and the reader needs one.
+    var MARGIN = 8;
+    // With its margin, the longest side PgQrRead reads without reducing it. A
+    // larger picture is cut into squares of this side, each lying this far
+    // over the next, so that a small code is whole in one of them.
+    var CUT = 1400 - (2 * MARGIN);
     var OVER = 450;
 
     var REASONS = {
@@ -198,8 +202,10 @@
         var failures = 0;
         var givenUp = false;
         var canvas = null;
-        // The codes in view by when they were last seen.
+        // The codes in view by when they were last seen: the time, and the
+        // number of the frame.
         var held = Object.create(null);
+        var frames = 0;
         var againAt = 0;
         var crowd = false;
 
@@ -213,6 +219,8 @@
             turn++;
             running = false;
             crowd = false;
+            // Nothing is in view while the camera is off.
+            frames += 2;
 
             if (stream) {
                 release(stream);
@@ -300,8 +308,14 @@
             return detector ? readByBrowser() : loadReader().then(readByOwn);
         }
 
+        function hold(code, now) {
+            held[code] = { at: now, frame: frames };
+        }
+
         function isHeld(code, now) {
-            return (held[code] !== undefined) && (now - held[code] <= GONE);
+            var last = held[code];
+
+            return (last !== undefined) && ((now - last.at <= GONE) || (frames - last.frame <= 2));
         }
 
         function give(texts, mine) {
@@ -326,7 +340,7 @@
                 });
 
                 beside.forEach(function (code) {
-                    held[code] = now;
+                    hold(code, now);
                 });
                 crowd = true;
                 options.several(codes, beside.length > 0);
@@ -346,7 +360,7 @@
                 }
 
                 if (isHeld(code, now) && !(againAt && (now >= againAt))) {
-                    held[code] = now;
+                    hold(code, now);
 
                     return;
                 }
@@ -360,7 +374,7 @@
                     held = Object.create(null);
                 }
 
-                held[code] = now;
+                hold(code, now);
                 againAt = 0;
             });
         }
@@ -372,6 +386,7 @@
 
             var began = Date.now();
 
+            frames++;
             read().then(function (texts) {
                 if (mine === turn) {
                     give(texts, mine);
@@ -591,26 +606,30 @@
         return out;
     }
 
-    // Reads one part of the picture, drawn on the canvas at this size.
+    // Reads one part of the picture, drawn on the canvas at this size with the
+    // margin around it.
     function readPart(canvas, shown, part, width, height) {
-        canvas.width = width;
-        canvas.height = height;
+        var wide = width + (2 * MARGIN);
+        var high = height + (2 * MARGIN);
+
+        canvas.width = wide;
+        canvas.height = high;
 
         var context = canvas.getContext('2d', { willReadFrequently: true });
 
         context.fillStyle = '#ffffff';
-        context.fillRect(0, 0, width, height);
+        context.fillRect(0, 0, wide, high);
         context.imageSmoothingQuality = 'high';
         // The whole picture, moved so that the part lies on the canvas: browsers
         // do not agree in which pixels a cut of a srcset image is measured.
-        context.drawImage(shown.from, -part.x * width / part.width, -part.y * height / part.height,
+        context.drawImage(shown.from, MARGIN - (part.x * width / part.width), MARGIN - (part.y * height / part.height),
             shown.width * width / part.width, shown.height * height / part.height);
 
-        var found = window.PgQrRead.read(context.getImageData(0, 0, width, height).data, width, height);
+        var found = window.PgQrRead.read(context.getImageData(0, 0, wide, high).data, wide, high);
 
         if (found) {
             found.corners = found.corners.map(function (corner) {
-                return { x: part.x + (corner.x * part.width / width), y: part.y + (corner.y * part.height / height) };
+                return { x: part.x + ((corner.x - MARGIN) * part.width / width), y: part.y + ((corner.y - MARGIN) * part.height / height) };
             });
         }
 

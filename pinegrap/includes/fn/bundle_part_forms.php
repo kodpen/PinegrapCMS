@@ -957,31 +957,39 @@ function pg_bundle_posted_part_form(array $line, array $parts, $product_id)
  * one form number_of_forms times under one title, so a line with parts is
  * given as one form whose only field is an information one, which every layout
  * prints as it is: the set's own form and the parts', each drawn by
- * product_form.php. A line without parts comes back as it was prepared.
+ * product_form.php. So is a line's own form with a File Upload field on a page
+ * whose layout file has no box for one (pg_pfu_layout_draws_boxes()). Any
+ * other line without parts comes back as it was prepared.
  *
- * @param array $line  the layout's item
- * @param array $forms its lines of pg_bundle_line_forms(), prepared
+ * @param array $line       the layout's item
+ * @param array $forms      its lines of pg_bundle_line_forms(), prepared
+ * @param bool  $file_boxes whether the page's layout draws File Upload fields
  * @return array
  */
-function pg_bundle_line_forms_joined(array $line, array $forms)
+function pg_bundle_line_forms_joined(array $line, array $forms, $file_boxes = true)
 {
     if (!$forms) {
         return $line;
     }
 
-    if ((count($forms) === 1) && empty($forms[0]['part_product_id'])) {
+    $has_file = false;
+
+    foreach ($forms as $number => $form) {
+        foreach ($form['fields'] ?? array() as $key => $field) {
+            if ($field['type'] === 'file upload') {
+                $has_file = true;
+                $forms[$number]['fields'][$key]['file_html'] = pg_bundle_form_file_html($form['id'], $field);
+            }
+        }
+    }
+
+    if ((count($forms) === 1) && empty($forms[0]['part_product_id']) && ($file_boxes || !$has_file)) {
         return $forms[0];
     }
 
     $html = '';
 
     foreach ($forms as $form) {
-        foreach ($form['fields'] as $key => $field) {
-            if ($field['type'] === 'file upload') {
-                $form['fields'][$key]['file_html'] = pg_bundle_form_file_html($form['id'], $field);
-            }
-        }
-
         $html .= render(array('template' => 'product_form.php', 'item' => $form));
     }
 
