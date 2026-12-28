@@ -115,16 +115,20 @@ function ws_bulk_pictures_same($names, $others)
 
 /**
  * The pictures a row of the card writes: in mode add those the product does
- * not have. Pure.
+ * not have. When it has them all and a placeholder besides, they are written
+ * again for the placeholder to go. Pure.
  *
- * @param string[] $images the row's
- * @param string[] $has    the product's now
- * @param string   $mode   add | replace
+ * @param string[] $images       the row's
+ * @param string[] $has          the product's now
+ * @param string   $mode         add | replace
+ * @param string[] $placeholders those of $has that are placeholder tiles
  * @return string[]
  */
-function ws_bulk_pictures_new($images, $has, $mode)
+function ws_bulk_pictures_new($images, $has, $mode, $placeholders = array())
 {
-    return ($mode === 'replace') ? (array) $images : ws_bulk_pictures_less($images, $has);
+    $new = ($mode === 'replace') ? array() : ws_bulk_pictures_less($images, $has);
+
+    return (($mode === 'replace') || (!$new && $placeholders)) ? array_values((array) $images) : $new;
 }
 
 /**
@@ -180,6 +184,11 @@ function ws_bulk_pictures_text($has, $new, $mode, $placeholders = array())
 
     $kept = count(ws_bulk_pictures_less($has, $placeholders));
     $tiles = count((array) $has) - $kept;
+
+    // Nothing is added: the row takes the placeholder off alone.
+    if (($mode === 'add') && ($tiles > 0) && !ws_bulk_pictures_less($new, $has)) {
+        $kept = 0;
+    }
 
     if ($kept > 0) {
         if ($mode === 'replace') {
@@ -406,7 +415,7 @@ function ws_bulk_pictures_input($asker, $bulk)
             $has = (array) $record['__images'];
             $tiles = ws_bulk_pictures_placeholders($has);
             $after = ws_bulk_pictures_after($has, $row['images'], $mode, $tiles);
-            $new = ws_bulk_pictures_new($row['images'], $has, $mode);
+            $new = ws_bulk_pictures_new($row['images'], $has, $mode, $tiles);
             $refusal = ws_bulk_pictures_refusal($asker, $record, $row['images'], $after);
 
             if (($refusal === '') && isset($spec['values'][$id])) {

@@ -368,7 +368,7 @@ function ws_ai_pp_answer($found, $products, $offset = 0)
     foreach ($found['pairs'] as $id => $names) {
         $product = $products[$id];
         $has = (array) $product['images'];
-        $new = ws_bulk_pictures_less($names, $has);
+        $new = ws_bulk_pictures_new($names, $has, 'add', (array) $product['placeholders']);
 
         if (!$new) {
             $already[] = (string) $product['name'];
