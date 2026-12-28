@@ -13,6 +13,7 @@
  * service gave no answer is settled there too
  * (includes/fn/subscription_renewal_settle.php). Refunds stay on the renewal
  * order's own screen.
+ * Staff change its product, quantity and form answers on edit_subscription.php.
  * Staff also see and choose the address the renewals are delivered to
  * (includes/fn/subscription_address_shop.php).
  *
@@ -254,6 +255,14 @@ if ($subscription_id > 0) {
         } else {
             $output_secondary .= $form;
         }
+    }
+
+    $changed = pg_subscription_line_ready() ? call_user_func(pg_subscription_change_io()['read'], (int) $row['id']) : null;
+
+    if (is_array($changed) && (pg_subscription_change_refusal($changed) === '')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_change_shop.php');
+        $output_secondary .= '
+                <a class="pg-button pg-button-quiet" href="' . h(pg_subscription_change_shop_url($row['id'])) . '"><i class="bi bi-arrow-left-right" aria-hidden="true"></i>' . h(lang('Change product or quantity')) . '</a>';
     }
 
     $output_address = '';

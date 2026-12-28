@@ -1736,6 +1736,7 @@
     "{var:1} from products": "{var:1} ürünlerden",
     "{var:1} from the cache": "{var:1} önbellekten",
     "{var:1} from the opening balance": "{var:1} tanesi açılış bakiyesinden",
+    "{var:1} from the renewal of {var:2} on.": "{var:2} tarihli yenilemeden itibaren {var:1}.",
     "{var:1} from {var:2}": "{var:2} carisinden {var:1}",
     "{var:1} gave no lasting permission, so the account could not be kept connected. Remove this site from the account's connected apps and try again.": "{var:1} kalıcı izin vermedi, bu yüzden hesap bağlı tutulamadı. Bu siteyi hesabın bağlı uygulamalarından kaldırıp yeniden deneyin.",
     "{var:1} gave you a task": "{var:1} size bir görev verdi",

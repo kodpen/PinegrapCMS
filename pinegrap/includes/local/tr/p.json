@@ -3492,6 +3492,7 @@
     "Product added to cart.": "Ürün sepete eklendi.",
     "Product address": "Ürün adresi",
     "Product and project managers": "Ürün ve proje yöneticileri",
+    "Product and quantity": "Ürün ve miktar",
     "Product attribute": "Ürün niteliği",
     "Product attribute ({var:1}) was changed in the Workspace.": "Ürün özelliği ({var:1}) Çalışma Alanında değiştirildi.",
     "Product attribute ({var:1}) was changed through the API by the application {var:2} (key {var:3}).": "Ürün niteliği ({var:1}), {var:2} uygulaması tarafından (anahtar {var:3}) API üzerinden değiştirildi.",

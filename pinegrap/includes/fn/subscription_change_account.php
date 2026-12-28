@@ -83,7 +83,8 @@ function pg_subscription_change_account_rows(array $rows, array $asked)
  *                    be saved), summary (what is charged and from when),
  *                    lines (the lines under it), blocks (the product's form,
  *                    _pg_cart_item_form_blocks()), saves (whether there is
- *                    anything to save), amount and day; null when the row
+ *                    anything to save), amount, day, same (the line renewed
+ *                    now) and row; null when the row
  *                    cannot be changed
  */
 function pg_subscription_change_form($id, $product_id, $quantity)
@@ -135,6 +136,8 @@ function pg_subscription_change_form($id, $product_id, $quantity)
     $form['amount'] = (int) $quote['amount'];
     $form['blocks'] = pg_subscription_change_blocks($row, $product, $quantity);
     $form['saves'] = !$same || $form['blocks'];
+    $form['same'] = $same;
+    $form['row'] = $row;
     list($form['summary'], $form['lines']) = pg_subscription_change_words($row, $form['products'][$product_id], $quantity, $quote, $same);
     $form['leaves'] = pg_subscription_change_leaves_text($row, $product_id);
 
@@ -446,13 +449,40 @@ function pg_subscription_change_answers_posted(array $fields, array $options, $i
  */
 function pg_subscription_change_customer($user_id, $id, array $post)
 {
+    $saved = pg_subscription_change_posted((int) $user_id, $id, $post, 'customer');
+
+    if ($saved['result'] === 'done') {
+        $row = $saved['row'];
+        $product = $saved['product'];
+        $due = $saved['same'] ? pg_subscription_change_due($row) : $saved['effect']['charged'];
+
+        return array('done' => true, 'texts' => array(pg_subscription_change_done_text($row, pg_product_store_name($product['short_description'], $product['name']), $saved['quantity'], $due)), 'again' => false);
+    }
+
+    return array('done' => false, 'texts' => $saved['errors'], 'again' => $saved['again']);
+}
+
+/**
+ * Saves the change a form sent, the customer's or the shop's.
+ *
+ * @param int|null $user_id the signed-in customer, null for the shop
+ * @param int      $id      the subscription
+ * @param array    $post    product, quantity, amount and day as the page
+ *                          showed them, and the product's form
+ * @param string   $who     pg_subscription_change_set()
+ * @return array result (done, answers or a refusal's code), errors (plain
+ *               text) and again (whether the form is shown again); when done
+ *               row (before the change), product, quantity, effect and same
+ */
+function pg_subscription_change_posted($user_id, $id, array $post, $who)
+{
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
 
     $number = function ($name) use ($post) {
         return (isset($post[$name]) && is_scalar($post[$name])) ? (int) $post[$name] : 0;
     };
     $answer = function ($code, $product = null) {
-        return array('done' => false, 'texts' => array(pg_subscription_change_refusal_text($code, $product)), 'again' => !in_array($code, array('not_found', 'closed', 'due', 'today', 'donation'), true));
+        return array('result' => $code, 'errors' => array(pg_subscription_change_refusal_text($code, $product)), 'again' => !in_array($code, array('not_found', 'closed', 'due', 'today', 'donation'), true));
     };
 
     if (!pg_subscriptions_ready() || !pg_subscription_line_ready()) {
@@ -462,7 +492,7 @@ function pg_subscription_change_customer($user_id, $id, array $post)
     $io = pg_subscription_change_io();
     $row = call_user_func($io['read'], (int) $id);
 
-    if (!is_array($row) || ((int) $user_id <= 0) || ((int) $row['user_id'] !== (int) $user_id)) {
+    if (!is_array($row) || (($user_id !== null) && (((int) $user_id <= 0) || ((int) $row['user_id'] !== (int) $user_id)))) {
         return $answer('not_found');
     }
 
@@ -491,12 +521,12 @@ function pg_subscription_change_customer($user_id, $id, array $post)
         $_SESSION['software']['subscription_change'] = array('id' => (int) $id, 'product' => (int) $product['id'], 'answers' => $answers);
 
         if ($posted['errors']) {
-            return array('done' => false, 'texts' => $posted['errors'], 'again' => true);
+            return array('result' => 'answers', 'errors' => $posted['errors'], 'again' => true);
         }
     }
 
     $result = pg_subscription_change_set($id, $user_id, array('product_id' => (int) $product['id'], 'quantity' => $quantity, 'answers' => $answers),
-        array('amount' => $number('amount'), 'day' => is_string($post['day'] ?? null) ? $post['day'] : ''), 'customer', $io);
+        array('amount' => $number('amount'), 'day' => is_string($post['day'] ?? null) ? $post['day'] : ''), $who, $io);
 
     if ($result['result'] !== 'done') {
         return $answer($result['result'], $result['product']);
@@ -504,11 +534,8 @@ function pg_subscription_change_customer($user_id, $id, array $post)
 
     unset($_SESSION['software']['subscription_change']);
 
-    $due = pg_subscription_change_is_same($row, (int) $product['id'], $quantity) ? pg_subscription_change_due($row) : $result['amount'];
-
-    $name = pg_product_store_name($product['short_description'], $product['name']);
-
-    return array('done' => true, 'texts' => array(pg_subscription_change_done_text($row, $name, $quantity, $due)), 'again' => false);
+    return array('result' => 'done', 'errors' => array(), 'again' => false, 'row' => $row, 'product' => $product, 'quantity' => $quantity, 'effect' => $result['effect'],
+        'same' => pg_subscription_change_is_same($row, (int) $product['id'], $quantity));
 }
 
 /**
