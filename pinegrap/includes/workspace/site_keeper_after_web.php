@@ -718,6 +718,7 @@ function ws_keeper_after_web_follow($job, $actor, $change, $item)
         ws_assist_config_change((int) $job['id'], function ($config) use ($change, $row) {
             if (!empty($config['second_seen'][(int) $change['id']]['ok'])) {
                 $config['second_seen'][(int) $row['id']] = $config['second_seen'][(int) $change['id']];
+                $config['second_given'][(int) $row['id']] = (string) ($config['second_given'][(int) $change['id']] ?? '');
             }
 
             return $config;

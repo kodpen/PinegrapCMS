@@ -146,7 +146,8 @@ function ws_keeper_held_why($job, $change, $types, $now)
         }
 
         $config = json_decode((string) $job['config'], true) ?: array();
-        $verdict = $config['second_seen'][(int) $change['id']] ?? ($config['second_seen'][ws_keeper_second_made($job, $change)] ?? null);
+        $asked = isset($config['second_seen'][(int) $change['id']]) ? (int) $change['id'] : ws_keeper_second_made($job, $change);
+        $verdict = $config['second_seen'][$asked] ?? null;
 
         if (!is_array($verdict)) {
             return (ws_keeper_second_assistant((string) $job['assistant'], $now) === '') ? 'unchecked' : 'second_waits';
@@ -155,6 +156,14 @@ function ws_keeper_held_why($job, $change, $types, $now)
         // A version that must not run unattended does not check unattended either.
         if (empty($verdict['ok']) || (ws_keeper_model_stopped(ws_keeper_second_assistant((string) $job['assistant'], $now), $now) !== '')) {
             return 'second';
+        }
+
+        // A yes opens a publication only where the check read what it was
+        // written from: these facts, as they are now, and no others.
+        $given = (string) ($config['second_given'][$asked] ?? '');
+
+        if ((ws_keeper_held_act($change) === 'publish') && (($given === '') || ($given !== ws_keeper_facts_mark($job, $change)))) {
+            return 'sources';
         }
     }
 
@@ -421,6 +430,10 @@ function ws_keeper_second_start($row, $job)
 
     if ($text === '') {
         return array('ok' => false, 'error' => $duty ? lang('The change is too long for the second check.') : lang('The job is no longer open.'), 'state' => null);
+    }
+
+    if (!ws_keeper_facts_given_keep($job, $rows, $given['facts'])) {
+        return array('ok' => false, 'error' => lang('The second check cannot be given the sources this was written from, so it waits for a person.'), 'state' => null);
     }
 
     return array('ok' => true, 'error' => '', 'state' => ws_assist_second_state('You check changes of a website before they are written. You change nothing, propose nothing and can look nothing up: judge by what you are given.', $text, array()));

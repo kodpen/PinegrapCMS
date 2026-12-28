@@ -160,6 +160,7 @@ function ws_content_rules() { return ''; }
 function ws_keeper_second_text($duty, $voice, $opened, $changes, $known = null) { return 'asked with ' . count((array) $known); }
 function ws_assist_second_ids($note) { return array(1, 2); }
 function ws_assist_second_state($system, $text, $records) { return $text; }
+function ws_assist_config_change($id, $change) { $GLOBALS['kept'] = $change(array()); return empty($GLOBALS['busy']); }
 require $pg_dir . '/includes/workspace/site_keeper_second_facts.php';
 eval(preg_replace('/^\s*require_once\(.*$/m', '', pg_test_function_text('includes/workspace/site_keeper_second.php', 'ws_keeper_second_start')));
 $facts = function ($word, $n) { return json_encode(array('read_facts' => array_map(function ($i) use ($word) { return array('url' => 'u', 'time' => '', 'fact' => $word . $i, 'quote' => str_repeat('x', 300)); }, range(1, $n)))); };
@@ -174,6 +175,14 @@ $of = function ($id, $config) { return array(array('id' => $id, 'assistant' => '
 $gone = array(array('id' => 9, 'assistant' => null, 'config' => null));
 $out['each fits, both do not'] = array($ask(array('form', 'form'), array(1 => $of(3, $facts('a', 80)), 2 => $of(4, $facts('b', 80)))), $ask(array('form', 'form'), array(1 => $of(3, $facts('a', 8)), 2 => $of(4, $facts('b', 8)))));
 $out['beside a page of a gone job'] = $ask(array('form', 'page'), array(1 => $of(3, $facts('a', 5)), 2 => $gone));
+$out['marked'] = array(array_keys($kept['second_given']), $kept['second_given'][1] === ws_keeper_facts_mark($job, $changes[0]));
+$rows[1] = $of(3, $facts('a', 6));
+$out['read since'] = $kept['second_given'][1] === ws_keeper_facts_mark($job, $changes[0]);
+$rows[1] = $gone;
+$out['no mark without them'] = ws_keeper_facts_mark($job, $changes[0]);
+$busy = true;
+$out['not kept, not asked'] = $ask(array('form'), array(1 => $of(3, $facts('a', 5))));
+$busy = false;
 $out['an article of a gone job'] = $ask(array('form', 'page'), array(1 => $gone));
 $job['config'] = '{"read_apart":1}';
 $out['no publication'] = $ask(array('page', 'page'), array());
@@ -182,7 +191,7 @@ PHP
 	);
 
 	if ($ran !== null) {
-		pg_assert_same(array('each fits, both do not' => array(false, 'asked with 16'), 'beside a page of a gone job' => 'asked with 5', 'an article of a gone job' => false, 'no publication' => 'asked with 0'), $ran);
+		pg_assert_same(array('each fits, both do not' => array(false, 'asked with 16'), 'beside a page of a gone job' => 'asked with 5', 'marked' => array(array(1), true), 'read since' => false, 'no mark without them' => '', 'not kept, not asked' => false, 'an article of a gone job' => false, 'no publication' => 'asked with 0'), $ran);
 	}
 }
 

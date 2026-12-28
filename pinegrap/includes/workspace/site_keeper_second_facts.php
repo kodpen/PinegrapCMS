@@ -177,6 +177,62 @@ function ws_keeper_facts_given($job, $changes)
 }
 
 /**
+ * The mark of the facts behind one change, as they are now.
+ *
+ * @param array $job
+ * @param array $change ws_ai_changes row
+ * @return string '' where they are not there
+ */
+function ws_keeper_facts_mark($job, $change)
+{
+    $facts = ws_keeper_facts_behind(ws_keeper_facts_jobs($job, array($change)));
+
+    return ($facts === null) ? '' : ws_keeper_facts_marked($facts);
+}
+
+/**
+ * @param array[] $facts
+ * @return string the same for the same facts in any order
+ */
+function ws_keeper_facts_marked($facts)
+{
+    $lines = array_map('json_encode', $facts);
+    sort($lines);
+
+    return md5(implode("\n", $lines));
+}
+
+/**
+ * Keeps with the job which facts the check is given for each change. The one
+ * door of a publication (ws_keeper_held_why()) takes a yes only with the mark
+ * that holds at the write, however the check came to be asked.
+ *
+ * @param array        $job
+ * @param array[]      $changes ws_ai_changes rows of the request
+ * @param array[]|null $given   ws_keeper_facts_given()['facts']
+ * @return bool whether it is kept: without it nothing is asked
+ */
+function ws_keeper_facts_given_keep($job, $changes, $given)
+{
+    $has = array_flip(array_map('json_encode', (array) $given));
+    $marks = array();
+
+    foreach ($changes as $change) {
+        $facts = ($given === null) ? null : ws_keeper_facts_behind(ws_keeper_facts_jobs($job, array($change)));
+
+        if (($facts !== null) && !array_diff_key(array_flip(array_map('json_encode', $facts)), $has)) {
+            $marks[(int) $change['id']] = ws_keeper_facts_marked($facts);
+        }
+    }
+
+    return (bool) ws_assist_config_change((int) $job['id'], function ($config) use ($marks) {
+        $config['second_given'] = $marks + (array) ($config['second_given'] ?? array());
+
+        return $config;
+    });
+}
+
+/**
  * Does an assistant work outside this site and call in by a key? What it
  * reads is not seen here. Pinegrap AI and a connected model are run by the
  * site itself. Pure.
