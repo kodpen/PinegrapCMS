@@ -16,7 +16,7 @@ description: What the assistant job of a flow box makes (photos, a picture, a ca
 ## Who is asked, in which order?
 - `ws_assist_gate()` for the area first, then the tokens (the day, the job's budget), `made_max`, and the person's upload right on the folder: before drawing and again as the file is written. A missing function refuses.
 - A limit logs `stopped` (why `made`, `budget`, `tokens`), a closed folder `refused`; the model is answered in words.
-- A photo search, a chosen photo and a change of a made design do not count in `made_max`.
+- A photo search, a chosen photo and a change of a made design do not count in `made_max`; a live page does (`-live-page.md`).
 
 ## How is nothing made twice?
 - The job's `config.made` holds each thing with its key (request and place), a sum of what was asked and a token. The place is reserved before the drawing; the same ask answers with the thing already there, and a worker that lost its place throws its file away.

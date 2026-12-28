@@ -12,7 +12,7 @@ description: Where a side read finds a field its list does not show: more_fields
 
 ## How does an order's delivery address come?
 - `delivery_addresses` of `GET /orders`, given only when `fields` names it: one query for the page (`api_orders_addresses()`), a list with the shipment's id. The side read asks for it on the first page, for the sheet, and on every page when the reader names it or a part of it (`delivery_addresses.zip`).
-- In a row every part stands there although empty, as the missing part is what is looked for; an order sent nowhere says so. The reader is told to note what is missing, never the address itself.
+- In a row every part stands there although empty, as the missing part is what is looked for; an order without one says whether it has a billing address alone or none. The reader is told to note what is missing, never the address itself.
 
 ## What if a guest reads the answer?
 - `delivery_addresses` is on the list of contact values (`reading`), as `billing_address` is. The names asked for come back as `not_given_here`, never as `no_such_field`, with the sentence that the site keeps them (`WS_SIDE_READ_OUTSIDE`). The words for who writes the answer (`WS_CONTACT_VALUES_OUTSIDE`, the own-talk sentence) go to the request at the end.

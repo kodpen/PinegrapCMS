@@ -132,6 +132,70 @@ function test_workspace_channel_own_talk_not_told_otherwise()
 	}
 }
 
+// A guest among the readers gets no contact value, so nothing said to the
+// assistant may allow one; without a guest it is told it may write them.
+function test_workspace_channel_own_talk_contact_values_follow_the_guest()
+{
+	foreach (array('public' => 1, 'private' => 2, 'a discussion' => 3, 'direct' => 4) as $name => $channel) {
+		$choices = array((($channel === 3) ? 1 : $channel) => array(5 => array('ai' => 1)));
+		$team = workspace_channel_own_talk_told($channel, $choices, false)[2];
+		$guest = workspace_channel_own_talk_told($channel, $choices, true)[2];
+
+		pg_assert_contains('may be written in your answer when the person asks for it', $team, $name . ': the values may be written');
+		pg_assert_contains('is about the memory alone', $team, $name . ': the memory\'s rule is not taken for a general one');
+		pg_assert_contains('What a read leaves out stays left out', $team, $name);
+
+		foreach (array('e-mail', 'telephone', 'phone', 'address', 'bank account', 'may be written') as $word) {
+			pg_assert_false(stripos($guest, $word) !== false, $name . ', a guest reads: nothing is said of "' . $word . '"');
+		}
+	}
+
+	// A reader whose place is not known is told nothing of them either.
+	workspace_channel_own_talk_load();
+	$GLOBALS['wcot_choices'] = array(1 => array(5 => array('ai' => 1)));
+	$GLOBALS['wcot_writer'] = 5;
+	$row = array('id' => 41, 'requested_by' => 5, 'channel_id' => 1, 'message_id' => 9, 'agent' => 'ai', 'status' => 'running');
+
+	foreach (array(array(), array('answers_in' => null), array('answers_in' => array('channel' => 1))) as $place) {
+		$told = implode("\n", ws_channel_own_talk_test\ws_talk_channel_told_parts(array('id' => 5, 'member' => true) + $place, $row, false));
+		pg_assert_contains('read_talk', $told);
+		pg_assert_false(strpos($told, 'may be written') !== false, 'no place, no leave');
+	}
+
+	unset($GLOBALS['wcot_choices'], $GLOBALS['wcot_writer']);
+
+	pg_assert_contains('may be written in your answer', implode("\n", ws_talk_channel_told_lines(true, 41, true)), 'Claude is told the same');
+	pg_assert_false(strpos(implode("\n", ws_talk_channel_told_lines(true, 41)), 'may be written') !== false);
+}
+
+// The read itself: with a guest the values of the talk's line are taken out
+// and the note says to write none, without one the line comes whole.
+function test_workspace_channel_own_talk_read_keeps_its_mask()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values.php');
+
+	if (!function_exists('ws_channel_own_talk_read_test\ws_contact_values_read')) {
+		eval("namespace ws_channel_own_talk_read_test;\n"
+			. 'function ws_contact_values_guest($row) { return $GLOBALS["wcot_guest"]; }'
+			. 'function ws_ai_answer_own_talk_says($row) { return "OWN TALK SENTENCE"; }'
+			. pg_test_function_source('ws_contact_values_read'));
+	}
+
+	$read = array('lines' => array(array('id' => 7, 'text' => "Ayşe'nin numarası 0555 000 00 01, adresi Moda Caddesi 12/3.")));
+
+	$GLOBALS['wcot_guest'] = false;
+	pg_assert_same($read, ws_channel_own_talk_read_test\ws_contact_values_read(array('id' => 41), 'read_talk', $read), 'no guest: the read is given whole');
+
+	$GLOBALS['wcot_guest'] = true;
+	$told = ws_channel_own_talk_read_test\ws_contact_values_read(array('id' => 41), 'read_talk', $read);
+	unset($GLOBALS['wcot_guest']);
+
+	$text = json_encode($told, JSON_UNESCAPED_UNICODE);
+	pg_assert_false(strpos($text, '0555') !== false, 'a guest reads: no telephone');
+	pg_assert_false(strpos($text, 'Moda Caddesi 12/3') !== false, 'a guest reads: no address');
+	pg_assert_contains('Write none', $told['note']);
+}
+
 // The words ask the guard that gives the talk, in the briefing and in the
 // system text, and read_talk is offered by the same one.
 function test_workspace_channel_own_talk_words_follow_the_guard()

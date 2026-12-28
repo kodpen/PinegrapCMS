@@ -300,6 +300,8 @@ function ws_ai_pp_folders($viewer)
     $granted = pg_picker_granted_folders($viewer, $kind);
     $map = pg_explorer_folder_map();
     $tiles = pg_product_placeholder_folder_id();
+    // The map is the request's own person's; the names are for the one who asked.
+    $map = array_diff_key($map, array_flip(pg_folders_hidden_ids($viewer)));
     $out = array();
 
     foreach ((array) db_items("SELECT folder, COUNT(*) AS pictures FROM files WHERE " . pg_picker_where_for($kind, $viewer) . " GROUP BY folder ORDER BY pictures DESC, folder") as $row) {

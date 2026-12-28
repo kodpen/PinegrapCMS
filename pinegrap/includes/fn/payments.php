@@ -1555,7 +1555,9 @@ function pg_payment_builtin_switches($card_brands = false, $keys = true)
  *                     default true), card_brands (bool, default false: see
  *                     pg_payment_builtin_switches()), returned (bool, default
  *                     false: a visitor back from the service, for whom the
- *                     built-in methods go by their switches alone)
+ *                     built-in methods go by their switches alone), order
+ *                     (the orders row the methods must take; default the
+ *                     visitor's incomplete order)
  * @return array methods
  */
 function pg_payment_checkout_methods($order = array())
@@ -1565,7 +1567,7 @@ function pg_payment_checkout_methods($order = array())
         array_keys(pg_payment_checkout_driver_keys()),
         !empty($order['recurring']),
         !array_key_exists('offline_allowed', $order) || !empty($order['offline_allowed'])
-    ));
+    ), $order['order'] ?? null);
 }
 
 /**
@@ -1648,15 +1650,17 @@ function pg_payment_session_order_currency()
 }
 
 /**
- * The methods of a list the visitor's order can be charged in
+ * The methods of a list an order can be charged in
  * (pg_payment_method_takes_order()), in their order.
  *
- * @param array $methods
+ * @param array      $methods
+ * @param array|null $order the orders row (charged_currency); null for the
+ *                          visitor's incomplete order
  * @return array
  */
-function pg_payment_order_currency_methods($methods)
+function pg_payment_order_currency_methods($methods, $order = null)
 {
-    $order = pg_payment_session_order_currency();
+    $order = $order ?? pg_payment_session_order_currency();
 
     return array_values(array_filter((array) $methods, function ($method) use ($order) {
         return pg_payment_method_takes_order((string) $method, $order);

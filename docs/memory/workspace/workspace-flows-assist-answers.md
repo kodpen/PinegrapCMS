@@ -26,7 +26,7 @@ description: An assistant job's question answered on its card, and a decider's r
 ## How does the job wait now?
 - `ws_assist_job_holds()`: pending proposals, or unanswered questions while the decision time runs, keep the job `waiting`; a question-only job waits too. At `decide_until` the hourly look closes, and an unanswered question still ends the box by "Has a question".
 - A further request sets the job `running` again; afterwards it waits under the same `decide_until`.
-- A further request is one with `message_id` > 0 (`ws_assist_followup_of()`). It does not write the job's summary; its failure or time-out fails only its item or reply, never the job (settle reads failure from the job's own request, `message_id` 0). Its time runs from its own `created_at` (`ws_assist_recheck_verdict()`).
+- A further request is one with `message_id` > 0 (`ws_assist_followup_of()`). After an answer the job's closing words are the answer's, a reply never writes them (`workspace-flows-assist-words.md`); its failure or time-out fails only its item or reply, never the job (settle reads failure from the job's own request, `message_id` 0). Its time runs from its own `created_at` (`ws_assist_recheck_verdict()`).
 
 ## What does the drawer add?
 - "Have the assistant correct it" (`ws_assist_diff_correct_html()`, a decider, job waiting, pending proposal): closes the drawer and starts a reply to the card in the writing box with "<record title>: ".

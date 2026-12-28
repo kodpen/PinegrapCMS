@@ -93,8 +93,6 @@ function test_every_row_is_handed_out_once_and_counted()
 		pg_assert_same(array('id' => '1', 'is' => 'P1', 'stock.quantity' => 0), $told['rows'][0], 'the id, the name and the field, by its last name');
 
 		for ($turn = 0; isset($told['rows']) && ($turn < 9); $turn++) {
-			ws_side_read_table_at($aside);
-			$aside['messages'][] = array('role' => 'tool', 'content' => json_encode($told));
 			pg_assert_true(count($told['rows']) <= WS_SIDE_READ_ROWS);
 			$seen = array_merge($seen, array_column($told['rows'], 'id'));
 			$told = ws_side_read_noted($read, $aside, array('found' => array(array('id' => $told['rows'][1]['id'], 'note' => 'odd'))), 5, time() + 60);
@@ -104,7 +102,6 @@ function test_every_row_is_handed_out_once_and_counted()
 		pg_assert_same('All 123 products were looked at. Read of each: stock.quantity, nothing else.', $told['done']);
 		pg_assert_same(2, count($aside['found']));
 		pg_assert_same(123, count($aside['read']['products']));
-		pg_assert_contains('The next 75 rows of the list were shown to you here, each with stock.quantity.', $aside['messages'][2]['content']);
 	}
 }
 
@@ -193,7 +190,7 @@ function test_a_note_counts_only_for_a_record_that_was_shown()
 	// Records read one by one, before the conversation is folded.
 	$aside = array('messages' => array(array('content' => 's'), array('content' => 'q'), array('content' => 'rows')), 'read' => array('pages' => array('7')));
 	pg_assert_same(1, ws_side_read_noted($read, $aside, array('found' => array(array('id' => '7', 'note' => 'no title')), 'remarks' => 'All are in English.'), 5, time() + 60)['kept']);
-	$folded = ws_side_read_folded($aside);
+	$folded = ws_side_read_begun($aside);
 	pg_assert_same(3, count($folded['messages']));
 	pg_assert_contains('- 7: no title', $folded['messages'][2]['content']);
 	pg_assert_contains('All are in English.', $folded['messages'][2]['content']);
@@ -395,46 +392,113 @@ function test_fields_and_passes_are_told_apart()
 	pg_assert_same('', ws_side_read_named('Give the price.', array('price'), array('details')), 'nothing that would be overlooked');
 }
 
-// A reader that no longer sees the rows took its own right notes back.
-function test_the_notes_stand_when_the_rows_are_put_away()
+// A reader that saw its own calls without the rows took its right notes back:
+// the conversation begins again after each part, with what the site keeps.
+function test_the_conversation_begins_again_after_each_part()
 {
 	$notes = array();
 
 	for ($id = 1; $id <= 22; $id++) {
-		$notes[] = array('id' => (string) $id, 'note' => '$1.50, NL');
+		$notes[] = array('id' => (string) $id, 'note' => '$1.50, NL', 'yes' => ($id > 4));
 	}
 
-	$list = array(array('read_site', array('kind' => 'products', 'limit' => 22, 'fields' => array('price', 'details'))));
-	$got = side_read_scripted('Which of the last 22 are over 500 dollars?', array(
+	$list = array(array('read_site', array('kind' => 'products', 'fields' => array('price', 'details'))));
+	$note = function ($found, $more = array()) {
+		return array(array('note_found', array('found' => $found) + $more));
+	};
+	$got = side_read_scripted('Which are over 500 dollars?', array(
 		$list,
-		array(array('note_found', array('found' => $notes))),
+		$note($notes),
+		$note(array(array('id' => 80, 'note' => 'odd', 'yes' => true)), array('remarks' => 'The first 75 rows were not visible to me; disregard those notes.')),
 		$list,
-		'The list would not return its rows to me. Please discard the notes.',
-	));
+		'Eighteen are, and one more. Please do not rely on the notes.',
+	), 1, 100);
 
 	if (!$got) { return; }
 
-	// What stands in the rows' place, and in the answers after it.
-	$place = $got['seen'][3];
-	pg_assert_contains('The next 22 rows of the list were shown to you here, each with price, details.', $place);
-	pg_assert_contains('You wrote the notes that follow from them', $place);
-	pg_assert_contains('They stand', $place);
-	pg_assert_same(false, strpos($place, '$1.50'), 'the rows themselves are gone');
-	pg_assert_contains('stand as they are', $got['told'][1]['now']);
-	pg_assert_contains('do not read the records one by one', $got['told'][2]['error']);
-	pg_assert_contains('no reason to doubt', $got['seen'][0], 'the reader knows it beforehand');
-	pg_assert_same(22 + 2, $got['reads']['read_record'], 'each record once, and one a call for the fields there are');
+	// The conversation of the last rows: the question, what is kept, the rows.
+	pg_assert_same(3, count($got['turns_seen'][2]));
+	pg_assert_same(array('system', 'user', 'user'), array_column($got['turns_seen'][2], 0), 'no call stands there');
+	pg_assert_contains('- 22 (CGB-57) yes: $1.50, NL', $got['turns_seen'][2][2][1]);
+	pg_assert_contains('"looked_at_before_these":75', $got['turns_seen'][2][2][1]);
+	pg_assert_same(false, strpos($got['turns_seen'][2][2][1], '"id":"75"'), 'the rows before are gone');
 
-	// The site's word stands before the reader's.
+	// The end of the list the same way, and a refused second read after it.
+	pg_assert_same(3, count($got['turns_seen'][3]));
+	pg_assert_contains('All 100 products were looked at.', $got['turns_seen'][3][2][1]);
+	pg_assert_contains('19 are among those the question asks for (yes) and 4 are not (no)', $got['turns_seen'][3][2][1]);
+	pg_assert_contains('You went through this list already', $got['told'][3]['error']);
+
+	foreach ($got['turns_seen'] as $turn) {
+		foreach ($turn as $message) {
+			pg_assert_same(0, preg_match('/take them back|no longer see|They stand/', $message[1]), 'no word that asks for trust');
+		}
+	}
+
+	// The request: the site's count and list, and not the reader's doubt in a remark.
 	$end = $got['messages'][0];
-	$word = strpos($end, 'The notes were written while the records lay before the reader');
-	pg_assert_true(($word !== false) && ($word < strpos($end, 'would not return its rows')));
-	pg_assert_contains('- 22 (CGB-57): $1.50, NL', $end);
-	pg_assert_same(false, strpos(ws_side_read_told('x', '', array()), 'The notes were written'), 'without notes there is no word on them');
+	pg_assert_contains('Of the records noted 19 are among those the question asks for (yes) and 4 are not (no).', $end);
+	pg_assert_same(false, strpos($end, 'disregard'), 'a remark on its own reading stays behind');
+	pg_assert_true(strpos($end, '- 80 (CGB-115) yes: odd') < strpos($end, "The reader's words:"));
+	pg_assert_true(strpos($end, '- 80 (CGB-115) yes: odd') < strpos($end, '- 1 (CGB-36) no: $1.50, NL'), 'those asked for first');
+	pg_assert_contains('not from what the reader says of its own reading', $end);
+}
 
-	// The same where records were read one by one and folded.
-	$folded = ws_side_read_folded(array('messages' => array(array('content' => 's'), array('content' => 'q'), array('content' => 'rows')), 'found' => array('products:1' => array('id' => '1', 'is' => '', 'note' => 'odd'))));
-	pg_assert_contains('They stand', $folded['messages'][2]['content']);
+// "Which never mention it": the exceptions are noted, the site counts the rest.
+function test_the_site_counts_the_rows_that_were_not_noted()
+{
+	$calls = array();
+	$read = side_read_site(123, $calls);
+	$aside = array('messages' => array());
+	ws_side_read_list_open($read, $aside, array(), 'read_site', array('kind' => 'products', 'fields' => array('name')), time() + 60);
+	ws_side_read_noted($read, $aside, array('found' => array(array('id' => 41, 'note' => 'speaks of it', 'yes' => false)), 'rest' => true), 5, time() + 60);
+	ws_side_read_noted($read, $aside, array('found' => array(array('id' => 90, 'note' => 'speaks of it', 'yes' => false)), 'rest' => true), 5, time() + 60);
+	pg_assert_same(' Of the records noted 121 are among those the question asks for (yes) and 2 are not (no).', ws_side_read_counted($aside['found']));
+	list($lines, $more) = ws_side_read_notes_told($aside['found'], 6000);
+	pg_assert_same(0, $more, 'all fit without a note');
+	pg_assert_contains("- 1 (P1) yes\n", $lines);
+	pg_assert_contains('- 41 (P41) no: speaks of it', $lines);
+
+	// A later pass that finds it in another field changes the word.
+	$aside['lists'][] = $aside['lists'][0];
+	ws_side_read_noted($read, $aside, array('found' => array(array('id' => 7, 'note' => 'in the details', 'yes' => false))), 5, time() + 60);
+	pg_assert_same(false, $aside['found']['products:7']['yes']);
+	pg_assert_same('in the details', $aside['found']['products:7']['note']);
+
+	// Without rows on the table, or for rows not seen yet, rest says nothing.
+	$before = count($aside['found']);
+	ws_side_read_noted($read, $aside, array('found' => array(), 'rest' => true), 5, time() + 60);
+	pg_assert_same($before, count($aside['found']));
+	pg_assert_same('', ws_side_read_counted(array(array('id' => '1', 'note' => 'x'))));
+	pg_assert_contains('; of 1 it was not said', ws_side_read_counted(array(array('yes' => true), array('note' => 'x'))));
+}
+
+// Two calls of one turn: the second was written before the next rows came.
+function test_a_second_note_of_a_turn_does_not_pass_over_the_next_rows()
+{
+	$note = array('note_found', array('found' => array(), 'rest' => true));
+	$got = side_read_scripted('Which have a price?', array(
+		array(array('read_site', array('kind' => 'products', 'fields' => array('price')))),
+		array($note, $note),
+		array($note),
+		'All.',
+	), 1, 100);
+
+	if (!$got) { return; }
+
+	pg_assert_contains('"id":"76"', $got['turns_seen'][2][2][1], 'the next rows are on the table');
+	pg_assert_contains('100 are among those', $got['messages'][0]);
+}
+
+// Findings written as plain words are no remark: they reach the request.
+function test_findings_in_plain_words_are_kept()
+{
+	$got = side_read_scripted('Which have a price?', array(array(array('read_site', array('kind' => 'products', 'fields' => array('price')))), 'Number 4 has the lowest.', 'Number 4.'), 1, 20);
+
+	if (!$got) { return; }
+
+	pg_assert_contains('Number 4 has the lowest.', $got['turns_seen'][2][2][1]);
+	pg_assert_contains('Number 4 has the lowest.', $got['messages'][0]);
 }
 
 // Twelve at once: the others are named with the rows, and stand first in the next pass.
@@ -533,22 +597,21 @@ function test_a_list_of_orders_brings_the_delivery_address_when_it_is_named()
 	$asked = array();
 	$told = $open(array('limit' => 55, 'fields' => 'delivery_addresses.zip'));
 	pg_assert_same(array('line_1' => 'Secret Lane 5', 'district' => 'Konak', 'city' => 'Izmir', 'state' => '', 'zip' => '', 'country' => 'TR'), $told['rows'][0]['delivery_addresses'], 'the missing part is there and empty');
-	pg_assert_contains('sent nowhere', $told['rows'][1]['delivery_addresses']);
+	pg_assert_same('(no delivery address is kept, a billing address alone)', $told['rows'][1]['delivery_addresses']);
+	pg_assert_same('(no delivery address is kept, nor a billing address)', ws_side_read_addresses(array(), array('city' => ' ', 'zip' => null)));
 	pg_assert_same(55, count($told['rows']));
 	pg_assert_contains('never the address itself', $told['now']);
 	pg_assert_same(array('delivery_addresses'), array_values(array_unique(array_column($asked, 'fields'))));
 	pg_assert_same(array('read_site'), array_values(array_unique(array_column($asked, 0))));
 
 	// The rows are put away; the ids stay, the addresses do not.
-	ws_side_read_table_at($aside);
-	$aside['messages'][] = array('role' => 'tool', 'content' => json_encode($told));
 	$done = ws_side_read_noted($read, $aside, array('found' => array(array('id' => '900', 'note' => 'postal code missing'))), 5, time() + 60);
 	pg_assert_same('900 to 846', $done['ids_to_open_one']);
 	pg_assert_same(false, strpos(json_encode($aside), 'Secret Lane'));
 	$end = ws_side_read_told('One order has no postal code.', '', array('orders' => 55), false, $aside);
 	pg_assert_contains('- 900 (5000): postal code missing', $end);
 	pg_assert_contains('Read of each: delivery_addresses, nothing else.', $end);
-	pg_assert_contains('Their ids: 900 to 846', ws_side_read_folded(array('messages' => array(array(), array())) + $aside)['messages'][2]['content']);
+	pg_assert_contains('Their ids: 900 to 846', ws_side_read_begun(array('messages' => array(array(), array())) + $aside)['messages'][2]['content']);
 
 	// Other fields: the list is not asked for the addresses, nor told how to note them.
 	$asked = array();

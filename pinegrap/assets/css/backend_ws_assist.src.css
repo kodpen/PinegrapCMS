@@ -167,6 +167,9 @@
   .ws-assist-stats {
     margin: 10px 16px 0;
   }
+  .ws-assist-stats:last-child {
+    margin-bottom: 12px;
+  }
   .ws-assist-foot {
     display: flex;
     flex-wrap: wrap;

@@ -255,3 +255,119 @@ function test_assistant_screen_reader_help_never_pushes_out()
 	pg_assert_same(array('Field: A = 1', 'Field: B = 1', 'Field: C = 1', 'Help: Last line.'), $got['top']);
 	pg_assert_same(array('Field: A = 1', 'Field: B = 1', 'Field: C = 1'), $got['all']);
 }
+
+// Runs the whole reader on a made-up screen: main's children as the screen,
+// the content of a shut <details> not drawn, as in the browser. Answers the
+// text's lines.
+function assistant_screen_reader_test_read($children)
+{
+	return assistant_screen_reader_test_node(<<<'JS'
+var plain = el;
+el = function (tag, attributes, children) {
+	var node = plain(tag, attributes, children);
+	var names = " " + (node.attributes["class"] || "") + " ";
+	node.classList = {contains: function (name) { return names.indexOf(" " + name + " ") !== -1; }};
+	node.contains = function (other) {
+		for (var at = other; at; at = at.parentElement) { if (at === node) { return true; } }
+		return false;
+	};
+	node.checkVisibility = function () {
+		for (var at = node; at.parentElement; at = at.parentElement) {
+			var up = at.parentElement;
+			if ((up.tagName === "DETAILS") && !up.hasAttribute("open") && (at.tagName !== "SUMMARY")) { return false; }
+		}
+		return true;
+	};
+	return node;
+};
+global.NodeFilter = {SHOW_ELEMENT: 1, FILTER_ACCEPT: 1, FILTER_REJECT: 2};
+document.createTreeWalker = function (root, what, filter) {
+	var list = [];
+	(function walk(parent) {
+		parent.childNodes.forEach(function (child) {
+			if ((child.nodeType === 1) && (filter.acceptNode(child) === NodeFilter.FILTER_ACCEPT)) { list.push(child); walk(child); }
+		});
+	})(root);
+	return {nextNode: function () { return list.shift() || null; }};
+};
+JS
+	. "\n" . 'var main = el("main", {}, [' . $children . ']);' . <<<'JS'
+
+document.title = "Create Product";
+document.querySelector = function (selector) { return (selector === ".software-content") ? main : null; };
+document.querySelectorAll = function () { return []; };
+document.activeElement = null;
+console.log(JSON.stringify(window.pgAssistantWatch.read(el("aside"))
+	.split("\n")));
+JS
+	);
+}
+
+// A shut section gives its title, marked as folded, and nothing it holds; an
+// open one gives its title as a heading and its fields. A section folded
+// inside a shut one is not on the screen.
+function test_assistant_screen_reader_folded_sections()
+{
+	$got = assistant_screen_reader_test_read('el("details", {}, [el("summary", {}, [el("i", {}, []), "Product Form"]), el("input", {type: "checkbox", "aria-label": "Enable Product Form"}), el("details", {}, [el("summary", {}, ["Inner"])])]),'
+		. 'el("details", {open: ""}, [el("summary", {}, ["Proof"]), el("input", {type: "text", "aria-label": "Proof text", value: "Yes"})]),'
+		. 'el("details", {}, [el("summary", {}, [el("h4", {}, ["Tickets"]), " 2 ", el("code", {"data-pg-secret": ""}, ["MADE-UP-7"])])]),'
+		. 'el("details", {"data-pg-secret": ""}, [el("summary", {}, ["MADE-UP-8"])]),'
+		. 'el("details", {}, [el("summary", {}, [])])');
+
+	if ($got === null) {
+		pg_assert_true(true, 'node is not available');
+		return;
+	}
+
+	pg_assert_same(array(
+		'Screen: Create Product',
+		'Folded section: Product Form',
+		'Heading: Proof',
+		'Field: Proof text = Yes',
+		'Folded section: Tickets 2 (not read)',
+	), $got);
+}
+
+// A button that folds a part of the page names it as folded while it is
+// shut; a menu's button stays a button.
+function test_assistant_screen_reader_folded_by_button()
+{
+	$got = assistant_screen_reader_test_read('el("div", {"class": "card-header"}, [el("button", {"data-bs-toggle": "collapse", "aria-expanded": "false"}, ["Options"])]),'
+		. 'el("button", {"data-bs-toggle": "collapse", "aria-expanded": "true"}, ["Limits"]),'
+		. 'el("a", {href: "#more", "data-bs-toggle": "collapse", "aria-expanded": "false"}, ["More", el("span", {"class": "material-icons"}, ["expand_more"])]),'
+		. 'el("button", {"data-bs-toggle": "menu", "aria-expanded": "false"}, ["Add"])');
+
+	if ($got === null) {
+		pg_assert_true(true, 'node is not available');
+		return;
+	}
+
+	pg_assert_same(array('Screen: Create Product', 'Folded section: Options', 'Button: Limits', 'Folded section: More', 'Button: Add'), $got);
+}
+
+// A card's header is its title: told once, without the buttons and fields
+// drawn in it, which have lines of their own.
+function test_assistant_screen_reader_card_titles()
+{
+	$got = assistant_screen_reader_test_read('el("div", {"class": "card-header"}, [el("i", {}, []), el("span", {}, ["Stock and order quantity"])]),'
+		. 'el("div", {"class": "card-header"}, [el("h5", {}, ["Images"]), el("button", {}, ["Add"])]),'
+		. 'el("div", {"class": "card-header"}, [el("span", {}, ["Offer"]), el("button", {}, ["Save"]), el("label", {}, ["Enabled"]), el("input", {type: "checkbox", "aria-label": "Enabled", checked: true})]),'
+		. 'el("div", {"class": "card-header"}, ["Key ", el("code", {"data-pg-secret": ""}, ["MADE-UP-9"])]),'
+		. 'el("div", {"class": "card-header", gone: 1}, ["Not drawn"])');
+
+	if ($got === null) {
+		pg_assert_true(true, 'node is not available');
+		return;
+	}
+
+	pg_assert_same(array(
+		'Screen: Create Product',
+		'Heading: Stock and order quantity',
+		'Heading: Images',
+		'Button: Add',
+		'Heading: Offer',
+		'Button: Save',
+		'Field: Enabled = on',
+		'Heading: Key (not read)',
+	), $got);
+}

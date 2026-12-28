@@ -53,6 +53,7 @@ function ws_assist_told_reads($name, $args, $kinds)
         case 'propose_change': case 'write_translation': case 'propose_page_text': case 'propose_form': case 'propose_record': case 'propose_page':
         case 'mark_checks': case 'ask_question': case 'note_for_next_time': case 'load_tools': case 'find_photos': case 'draw_picture': case 'draw_canvas':
         case 'read_3d_guide': case 'draw_3d': case 'find_components': case 'read_recipe':
+        case 'make_live_page':
             return array();
 
         case 'read_record':

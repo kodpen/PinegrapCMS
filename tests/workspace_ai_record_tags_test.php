@@ -207,3 +207,22 @@ function test_workspace_ai_record_tags_wired()
 		pg_assert_same($count, substr_count(pg_test_function_source($function), 'ws_ai_rt_seen('), $function);
 	}
 }
+
+// An invoice whose order waits for its payment names that order: its payment
+// is proposed without a search for it, and no other id is.
+function test_workspace_ai_record_tags_order_an_invoice_waits_for()
+{
+	$row = array('id' => 1, 'channel_id' => 4);
+
+	foreach (array(array('tag' => '<#invoice:4>', 'order_waiting' => '<#order:12>'), array('data' => array(array('tag' => '<#invoice:4>', 'order_waiting' => '<#order:12>')))) as $read) {
+		$state = array();
+		ws_ai_rt_seen($state, array('kind' => 'invoices', 'read' => $read));
+		pg_assert_same(array('invoice:4', 'order:12'), $state['seen']);
+		pg_assert_same('', ws_ai_propose_refusal($row, $state, 'order', 'paid', 12, '', null));
+		pg_assert_contains('Do not guess ids', ws_ai_propose_refusal($row, $state, 'order', 'paid', 13, '', null));
+	}
+
+	$state = array();
+	ws_ai_rt_seen($state, array('kind' => 'invoices', 'read' => array('tag' => '<#invoice:4>', 'order_waiting' => true)));
+	pg_assert_same(array('invoice:4'), $state['seen'], 'no order for who may not change one');
+}

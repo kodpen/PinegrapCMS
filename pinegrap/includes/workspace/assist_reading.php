@@ -147,7 +147,9 @@ function ws_assist_reading_argument($tool)
  */
 function ws_assist_reading_groups()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_live.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_everyday_words.php');
 
     return array(
         'module' => array(
@@ -174,8 +176,9 @@ function ws_assist_reading_groups()
         ),
         'mail' => array(
             'tools' => array('list_mail', 'read_mail_conversation'),
+            'named' => array('list_mail'),
             'about' => 'e-mails',
-            'words' => array('gelen kutu', 'inbox', 'posta kutu', 'mailbox', 'e-postalar', 'e-mails', 'emails', 'yazışma', 'correspondence'),
+            'words' => ws_ai_mail_words(true),
         ),
         'messages' => array(
             'tools' => array('search_messages'),
@@ -218,6 +221,13 @@ function ws_assist_reading_groups()
             'about' => 'a page\'s design',
             'words' => array('sayfa tasarım', 'sayfanın tasarım', 'sayfanın düzen', 'sayfa düzen', 'sayfanın görünüm', 'sayfayı yeniden tasarla', 'sayfaya bölüm', 'bölüm ekle', 'görsel tasarımcı',
                 'page design', 'page\'s design', 'design of the page', 'page layout', 'layout of the page', 'look of the page', 'redesign the page', 'a section', 'visual design'),
+        ),
+        // assist_live.php
+        'live_page' => array(
+            'tools' => ws_assist_live_names(),
+            'named' => array('make_live_page'),
+            'about' => 'a page to use',
+            'words' => array('canlı sayfa', 'live page', 'interaktif', 'interactive', 'hesaplayıcı', 'calculator', 'dashboard'),
         ),
         // assist_drawing.php, given only where the site draws in 3D.
         'drawing3d' => array(
@@ -526,6 +536,7 @@ function ws_assist_reading_label($tool, $kind)
         'list_mail'              => lang('E-mails'),
         'read_mail_conversation' => lang('E-mails'),
         'search_messages'        => lang('Messages'),
+        'read_live_page'         => lang('Live page'),
     );
     $about = array(
         'accounting' => lang('Accounting'),

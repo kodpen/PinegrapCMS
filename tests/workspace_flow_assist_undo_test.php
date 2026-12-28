@@ -201,7 +201,7 @@ function test_workspace_flow_assist_undo_run()
 	pg_assert_same('0 changes undone. 2 could not be undone: ' . $stale, ws_assist_undo_run_text(0, array($stale, $stale)), 'each reason once');
 
 	$run = workspace_flow_assist_undo_test_source('ws_assist_undo_run');
-	pg_assert_contains('ORDER BY decided_at DESC, id DESC', $run, 'newest first');
+	pg_assert_contains("ORDER BY (action = 'create'), decided_at DESC, id DESC", $run, 'newest first, what it made last');
 	pg_assert_contains("ws_agent_change_undo(\$viewer, (int) \$change['id'])", $run, 'the card\'s own undo, never a copy');
 	pg_assert_contains('ws_agent_undo_open($change, $now)', $run, 'only what is still open');
 

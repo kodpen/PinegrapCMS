@@ -11,7 +11,7 @@ description: Pinegrap AI and model assistants make, read and edit live pages as 
 
 ## What do they do?
 - The same storage as the routes (`agent-page.md`): `ws_store_file_bytes()`, `ws_page_version_add()` with the maker, a message of the assistant's application under the request (`parent_id` the request's message); an edit is `ws_page_write()` (rewrite, version, prune, touch). Read and edit reach only pages of the request's own channel (`ws_page_ai_target()`).
-- The maker in the version: `ws_canvas_ai_by()` (model assistant `{id, kind: model, handle}`, Pinegrap AI `{id: 0, kind: ai, handle: ai}`); the version's `user_id` is the writer `ws_assistant_writer()` finds.
+- The maker in the version: `ws_canvas_ai_by()` (model assistant `{id, kind: model, handle}`, Pinegrap AI `{id: 0, kind: ai, handle: ai}`, a flow's job with `flow` beside); the version's `user_id` is the writer `ws_assistant_writer()` finds.
 - A stale `version` is refused with the newest one named; the model reads again.
 - A page made or edited sets `$state['live_page_done']`, so "I made it" is not sent back as a claim of a change nobody proposed (`ws_ai_finish_answer()`).
 - A live page tool that answers with an error holds back the answer of the same turn (`workspace-ai-turn-calls.md`).
