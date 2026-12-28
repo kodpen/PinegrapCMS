@@ -201,7 +201,7 @@ description: Generated from the module field of the memory files: each includes/
 - `catalog_list_range`: [[catalog-list-number-yesno-filter]]
 - `catalog_reach`: [[catalog-pages-query-count]], [[private-page-notice]], [[products-of-a-private-page]]
 - `charges_untaxed`: [[charges-of-an-untaxed-buyer]], [[zero-rate-zone-pays-no-tax]]
-- `chat_requests`: [[chat-requests-hunt]], [[support-chat-request]]
+- `chat_requests`: [[chat-requests-hunt]], [[support-chat-request]], [[visitor-chat-week-hunt]]
 - `checkout_contact`: [[submit-order-checks-split]]
 - `checkout_next_page`: [[checkout-cart-and-order-next-page]], [[checkout-incomplete-step-page]], [[checkout-page-no-longer]], [[checkout-step-next-page]], [[deleted-record-pointers-hunt]]
 - `checkout_next_recipient`: [[address-not-shipped-to-hunt]]
