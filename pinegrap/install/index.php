@@ -3257,6 +3257,9 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			panel.addClass("pg-install-running");
 			// what the try before this one answered must not stand above the answer of this one
 			$("#content > .pg-install-column > [role=alert]").remove();
+			// The question it asks is answered: over a run it would offer a way back that no longer
+			// keeps the site, and over the result it would speak of the site just put in place.
+			$("#pg_existing_site_warning").addClass("d-none");
 			$(".pg-install-top-language").addClass("d-none");
 			panel.find(".pg-install-lead").removeClass("d-none");
 			panel.find(".pg-install-heading").text("' . escape_javascript(lang('The installation is running')) . '");
