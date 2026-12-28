@@ -21,11 +21,6 @@ description: The Site keeper's screen once something is allowed (site_keeper_run
 - Its rhythm, its last run with the work card's own pill, seven days in figures (`ws_keeper_figures()`), how often the records it made were read in them (`keeper-duty-worth.md`), "Pause" or "Go on", "Remove" with a question. The figures come from the site's rows, never from an assistant's words.
 - "Change" leads to the step "Duties". A duty that is allowed has no bin there: left out of a new plan it would stay allowed, so it is removed on this list, at once (`ws_keeper_narrow()`).
 
-## How does a person start a duty or give it an order?
-- "Run now" in the row and "Tell the keeper" under the list (`site_keeper_asks.php`), only while the keeper is at work and for a duty that can and is not paused; the acts call `ws_keeper_run_for()`. An empty order is refused, as it would run the duty's own text.
-- The answer says that it started: the run's record is made a moment later, and a page only drawn anew looked as if nothing had happened.
-- One press has one token (`once()` in site_keeper.js): the same order again after a lost connection finds its run, after a success a press is a new order.
-
 ## What is a person's pause of one duty?
 - `ws_keeper_duty_pause()` beside `ws_keeper_duty_resume()` (`site_keeper_allowance.php`): the mark of a duty paused for its failures, with who paused it under `by`, so that no text says it failed.
 - A run at work stops before its next tool call or write: `ws_keeper_job_stop()` answers `duty_held`, which counts as no failure. The other duties go on.
@@ -35,4 +30,4 @@ description: The Site keeper's screen once something is allowed (site_keeper_run
 
 Tests: `tests/site_keeper_asks_test.php`, `tests/site_keeper_running_test.php`, `tests/site_keeper_allowance_test.php`.
 
-Related: docs/memory/workspace/keeper-permission-step.md, docs/memory/workspace/keeper-setup-screen.md, docs/memory/workspace/site-keeper-overview.md
+Related: docs/memory/workspace/keeper-asks-on-screen.md, docs/memory/workspace/keeper-permission-step.md, docs/memory/workspace/keeper-setup-screen.md, docs/memory/workspace/site-keeper-overview.md
