@@ -301,3 +301,22 @@ function test_workspace_flow_form_answers_text_has_the_choices()
 		'the one text of all answers names the choices and dates as well as the typed ones');
 	pg_assert_contains('ws_flow_form_answers_named(', pg_test_function_source('ws_step_record_get_do'), 'the box reads the submission through it');
 }
+
+// The text typed beside "Other", and an option renamed since, are one item
+// of a list column.
+function test_workspace_flow_form_answers_other_is_one_item()
+{
+	pg_assert_same(array('Tea', 'Other: milk, warm'), ws_flow_form_answer_items('Tea, Other: milk, warm', array('Tea'), array('Other')));
+	pg_assert_same(array('Other: milk, warm', 'Tea, black'), ws_flow_form_answer_items('Other: milk, warm, Tea, black', array('Tea, black'), array('Other')));
+
+	$rows = workspace_flow_form_answers_test_rows();
+	$rows[5]['rules'] = json_encode(array('other' => array('label' => 'Something else', 'earlier' => array('Other')), 'earlier' => array(array('is' => 'Black tea', 'was' => array('Tea, black')))));
+	$fields = ws_flow_form_answer_fields_pick($rows);
+
+	pg_assert_same(array('Something else', 'Other'), $fields[16]['other']);
+	pg_assert_same(array(), $fields[11]['other']);
+
+	$column = array('type' => 'list', 'options' => array());
+
+	pg_assert_same(array('Tea, black', 'Other: milk, warm'), ws_flow_form_answer_cell($column, $fields[16], 'Tea, black, Other: milk, warm', array_merge(array('Black tea'), $fields[16]['earlier'])));
+}
