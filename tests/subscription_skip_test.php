@@ -244,6 +244,11 @@ function test_subscription_skip_is_asked_with_both_dates()
 
 	pg_assert_contains('<details class="pg-sw-subscription-skip">', $html);
 	pg_assert_contains('name="action" value="skip"', $html);
+	$back = pg_subscription_skip_back_shop_question(subscription_skip_test_row(), function ($time) {
+		return date('Y-m-d', $time);
+	});
+	pg_assert_contains(date('Y-m-d', (int) subscription_skip_test_row()['next_charge_at']), $back, 'the shop reads the day the customer has seen');
+
 	$asked = pg_subscription_skip_question(subscription_skip_test_row(), function ($time) {
 		return date('j/n/Y', $time);
 	});
