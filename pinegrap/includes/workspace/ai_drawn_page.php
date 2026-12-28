@@ -522,16 +522,17 @@ function ws_ai_drawn_page_part($head, $drawn, $from)
  * @param array $row
  * @param array $asker ws_ai_viewer()
  * @param array $args
+ * @param callable|null $held a job's own permission (assist_reading.php)
  * @return array what the model is told
  */
-function ws_ai_drawn_page_tool_run($row, $asker, $args)
+function ws_ai_drawn_page_tool_run($row, $asker, $args, $held = null)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/report_ai.php');
     $channel = ws_report_ai_request_channel($row);
 
     return ($channel && !ws_ai_loop_channel_allowed($channel))
         ? array('error' => 'Pages are not read for a channel closed to the assistant.')
-        : ws_ai_drawn_page_read($row, $asker, $args);
+        : ws_ai_drawn_page_read($row, $asker, $args, $held);
 }
 
 /**
@@ -540,9 +541,12 @@ function ws_ai_drawn_page_tool_run($row, $asker, $args)
  * @param array $row   ws_ai_requests row
  * @param array $asker ws_ai_viewer(), or ws_api_reader() of it for Claude
  * @param array $args  page_id, address, from
+ * @param callable|null $held why the page (ws_ai_drawn_page_row()) is not
+ *                            read, '' when it may be: asked beside the
+ *                            rights of the page's readers, never for them
  * @return array
  */
-function ws_ai_drawn_page_read($row, $asker, $args)
+function ws_ai_drawn_page_read($row, $asker, $args, $held = null)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_draft_reads.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_reads.php');
@@ -563,14 +567,19 @@ function ws_ai_drawn_page_read($row, $asker, $args)
         return array('meets' => ws_ai_drawn_page_link_told($row, $asker, $found['link']));
     }
 
-    $refused = ws_ai_drawn_page_refused($row, $asker, $found['page']);
+    $refuse = function ($page) use ($row, $asker, $held) {
+        $refused = $held ? (string) $held($page) : '';
+
+        return ($refused !== '') ? $refused : ws_ai_drawn_page_refused($row, $asker, $page);
+    };
+    $refused = $refuse($found['page']);
 
     // A record's page has readers of its own.
     if ($refused === '') {
         $list = (int) $found['page']['page_id'];
         $found = ws_ai_drawn_page_record($found);
         $refused = isset($found['error']) ? $found['error']
-            : (((int) $found['page']['page_id'] !== $list) ? ws_ai_drawn_page_refused($row, $asker, $found['page']) : '');
+            : (((int) $found['page']['page_id'] !== $list) ? $refuse($found['page']) : '');
     }
 
     if ($refused !== '') {

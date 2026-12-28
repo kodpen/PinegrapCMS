@@ -64,6 +64,9 @@ function ws_assist_told_reads($name, $args, $kinds)
         case 'read_record':
             return array($word('type') . ':' . (int) ($args['id'] ?? 0));
 
+        case 'read_page_as_visitor':
+            return array(((int) ($args['page_id'] ?? 0) > 0) ? 'page:' . (int) $args['page_id'] : 'other');
+
         // It answers with the first of the records it reaches.
         case 'propose_bulk_change':
             return array((string) ws_ai_type_scope($word('type')));

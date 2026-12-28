@@ -169,7 +169,9 @@ function ws_assist_words_kept($row, $text, $told = false)
 {
     $job = ws_assist_job((int) $row['assist_job_id']);
 
-    if (!$job || (ws_assist_followup_of($row) === 'reply')) {
+    // A run that mends what it published says no more than that: its report
+    // stays, and the look's own lines stand under it.
+    if (!$job || (ws_assist_followup_of($row) === 'reply') || (ws_assist_words_looks($job, 'mend') && isset(json_decode((string) $job['config'], true)['said']))) {
         return;
     }
 
@@ -199,6 +201,23 @@ function ws_assist_words_kept($row, $text, $told = false)
 }
 
 /**
+ * The looks a run of the Site keeper keeps of what it published
+ * (site_keeper_look_after.php), none for any other job. Pure.
+ *
+ * @param array  $job   ws_assist_jobs
+ * @param string $state '' for all of them
+ * @return array
+ */
+function ws_assist_words_looks($job, $state = '')
+{
+    $config = json_decode((string) ($job['config'] ?? ''), true);
+
+    return array_filter((array) ($config['keeper_looks'] ?? array()), function ($look) use ($state) {
+        return ($state === '') || ((string) ($look['state'] ?? '') === $state);
+    });
+}
+
+/**
  * Writes a job's sentence again from its changes as they are now. A job
  * whose words were not kept is left as it is.
  *
@@ -214,7 +233,21 @@ function ws_assist_words_renew($job_id)
     }
 
     $now = ws_assist_words_now($said, ws_assist_words_counts($job, (int) $said['request']));
-    $text = mb_substr($now['text'], 0, WS_ASSIST_ANSWER_MAX);
+    // First, as the assistant's own words may say that the record or its
+    // picture is there.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_record_new.php');
+    $config = json_decode((string) $job['config'], true);
+    $left = trim(ws_assist_rn_refused_said($config['record_refused'] ?? '') . ' ' . ws_assist_rn_left_said($config['pictures_left'] ?? array()));
+
+    if ($left !== '') {
+        $now = array('text' => trim($left . "\n\n" . $now['text']), 'short' => ($now['short'] !== '') ? $left . ' ' . $now['short'] : '');
+    }
+
+    // What a visitor met on what the Site keeper's run published.
+    $looks = ws_assist_words_looks($job);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_look_after.php');
+    $seen = $looks ? implode("\n", ws_keeper_look_said($looks)) : '';
+    $text = mb_substr((($seen !== '') ? $seen . "\n\n" : '') . $now['text'], 0, WS_ASSIST_ANSWER_MAX);
 
     if ($now['short'] !== (string) $said['short']) {
         ws_assist_config_change((int) $job['id'], function ($config) use ($now) {

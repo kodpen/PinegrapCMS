@@ -564,7 +564,8 @@ function ws_content_rules_job_unseen($assistant)
 /**
  * Whether a job's words for visitors wait because it knows words from outside
  * (outside_words.php): not where its box's own switch lets them, which reaches
- * no assistant whose reads are not seen here.
+ * no assistant whose reads are not seen here, and not while a run of the Site
+ * keeper mends what it has just published, the only record it may write then.
  *
  * @param array  $job       ws_assist_jobs
  * @param string $assistant
@@ -576,9 +577,10 @@ function ws_content_rules_job_outside($job, $assistant)
         return false;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_look_after.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
 
-    return ws_outside_words_read($job);
+    return !ws_keeper_look_mending(json_decode((string) ($job['config'] ?? ''), true) ?: array()) && ws_outside_words_read($job);
 }
 
 /**
