@@ -6,8 +6,8 @@
  * wake's note, the duty's page and the common page of the notebook, and what
  * changed on the site since the duty's last run, as counts with record
  * numbers. Lists come as short pages and a record is opened by itself, up to
- * the run's ceilings (ws_keeper_context_settings()). What a run opened is
- * kept with its job.
+ * the run's ceilings (ws_keeper_context_settings()). What a run opened and
+ * was told is kept here for the checks of site_keeper_proof.php.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -30,9 +30,13 @@ define('WS_KEEPER_LIST_ROWS', 20);
 /** Record numbers named for each kind that changed since the last run. */
 define('WS_KEEPER_NEWS_IDS', 20);
 
+/** Figures and addresses kept of what a request was told. */
+define('WS_KEEPER_TOLD_MAX', 4000);
+
 /**
  * The ceilings of a run, each with its default, least and most: records
- * opened, tool calls and a notebook page's size in KB. Pure.
+ * opened, tool calls, a notebook page's size in KB, and the refusals that
+ * make a run count as failed. Pure.
  *
  * @return array name => default, least, most
  */
@@ -42,6 +46,7 @@ function ws_keeper_context_limits()
         'records'  => array(50, 1, 500),
         'calls'    => array(80, 5, 500),
         'page_kb'  => array(16, 1, 64),
+        'refusals' => array(5, 1, 100),
     );
 }
 
@@ -50,7 +55,7 @@ function ws_keeper_context_limits()
  * default. Pure.
  *
  * @param string $stored the row of config_text, '' while nobody set them
- * @return array records, calls, page_kb
+ * @return array records, calls, page_kb, refusals
  */
 function ws_keeper_context_settings($stored)
 {
@@ -234,12 +239,14 @@ function ws_keeper_wake_said($given, $woke, $stood, $since, $news, $settings)
 }
 
 /**
- * ws_keeper_wake_said() for a job of the keeper's.
+ * ws_keeper_wake_said() for a job of the keeper's. What the site says in it is
+ * kept as read (site_keeper_proof.php), a note or a notebook page is not.
  *
- * @param array $job ws_assist_jobs row
+ * @param array $job   ws_assist_jobs row
+ * @param array $told  what the run was told, by reference (ws_keeper_told())
  * @return string
  */
-function ws_keeper_wake_brief($job)
+function ws_keeper_wake_brief($job, &$told)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allowance.php');
     $duty = ws_keeper_job_duty($job);
@@ -254,6 +261,8 @@ function ws_keeper_wake_brief($job)
     $stood = preg_match('/^[a-z_]+:[0-9]+$/', $stood) ? $stood : '';
     $day = ($since > 0) ? date('Y-m-d H:i', $since) : '';
     $news = ($since > 0) ? ws_keeper_news($kinds, $since) : array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_proof.php');
+    $told = ws_keeper_told_add($told, ws_keeper_wake_said(array('note' => '', 'page' => '', 'common' => ''), $woke, $stood, $day, $news, $settings) . "\n" . ($config['instruction'] ?? '') . "\n" . date('Y-m-d'), true);
 
     return ws_keeper_wake_said(ws_keeper_wake_given($job), $woke, $stood, $day, $news, $settings);
 }
@@ -468,8 +477,9 @@ function ws_keeper_call_kept($job_id, $opened)
 
 /**
  * Runs a tool of a keeper's run (from ws_ai_tool_run()): lists in short
- * pages, the call and what it opened counted. A call over a ceiling marks the
- * run, which then ends as at its ceiling of tokens (ws_keeper_context_full()).
+ * pages, the call and what it opened counted, and what the run was told kept
+ * for the checks. A call over a ceiling marks the run, which then ends as at
+ * its ceiling of tokens (ws_keeper_context_full()).
  *
  * @param array  $row   the request
  * @param array  $state the conversation, by reference
@@ -534,6 +544,8 @@ function ws_keeper_tool_run($row, &$state, $name, $args)
 
     if ($given) {
         $result = ws_keeper_list_lean($name, ws_keeper_list_total($args, $result));
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_proof.php');
+        $state['keeper_told'] = ws_keeper_told_by((array) ($state['keeper_told'] ?? array()), $name, $args, $result, $opened);
     }
 
     return $result;

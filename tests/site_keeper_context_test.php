@@ -24,11 +24,11 @@ require_once(__DIR__ . '/helpers/source_reader.php');
 
 function test_site_keeper_context_ceilings_have_defaults_and_bounds()
 {
-	$defaults = array('records' => 50, 'calls' => 80, 'page_kb' => 16);
+	$defaults = array('records' => 50, 'calls' => 80, 'page_kb' => 16, 'refusals' => 5);
 
 	pg_assert_same($defaults, ws_keeper_context_settings(''));
 	pg_assert_same($defaults, ws_keeper_context_settings('not json'));
-	pg_assert_same(array('records' => 500, 'calls' => 5, 'page_kb' => 16), ws_keeper_context_settings('{"records":100000,"calls":0,"page_kb":[1]}'), 'held between the least and the most');
+	pg_assert_same(array('records' => 500, 'calls' => 5, 'page_kb' => 16, 'refusals' => 5), ws_keeper_context_settings('{"records":100000,"calls":0,"page_kb":[1]}'), 'held between the least and the most');
 }
 
 function test_site_keeper_context_first_message_holds_the_wake_alone()

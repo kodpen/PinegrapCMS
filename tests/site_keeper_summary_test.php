@@ -234,3 +234,19 @@ function test_site_keeper_summary_tells_the_end_of_the_trial_week_once()
 	pg_assert_true($out['trial']);
 	pg_assert_contains('It ends on 2026-03-12 12:00.', $out['said']);
 }
+
+function test_site_keeper_summary_counts_what_was_not_read_apart()
+{
+	$out = site_keeper_summary_test_run(<<<'PHP'
+job('a', $noon - 60, array('log' => line('refused', array('tool' => 'read_record')) . line('refused', array('why' => 'unread', 'about' => 'link')) . line('refused', array('why' => 'unread', 'about' => 'amount'))));
+$did = ws_keeper_figures(900, 0, $noon)['a'];
+$out = array($did['refused'], $did['reasons'], ws_keeper_reason('unread'));
+PHP
+	);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(3, array('outside' => 1, 'unread' => 2), 'Not read in this run'), $out);
+}

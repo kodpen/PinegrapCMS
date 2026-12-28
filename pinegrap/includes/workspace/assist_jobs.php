@@ -1934,11 +1934,12 @@ function ws_assist_start($row, $asker)
     // What it made before: a run tried again, the second assistant and the
     // next record go on from it.
     $brief .= ws_step_assist_values_brief($config) . ws_assist_made_brief($config);
+    $keeper_told = array();
 
     // What earlier runs left for a person, beside the wake's own brief.
     if ($keeper) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_waiting.php');
-        $brief .= ws_keeper_wake_brief($job) . ws_keeper_waiting_brief(ws_keeper_waiting(), (string) $job['node_id'], ws_keeper_waiting_max(pg_config_text(WS_KEEPER_WAITING_ROW)));
+        $brief .= ws_keeper_wake_brief($job, $keeper_told) . ws_keeper_waiting_brief(ws_keeper_waiting(), (string) $job['node_id'], ws_keeper_waiting_max(pg_config_text(WS_KEEPER_WAITING_ROW)));
     }
 
     $told = strlen($brief);
@@ -2006,6 +2007,10 @@ function ws_assist_start($row, $asker)
         'request'     => $instruction,
         'changes_max' => $changes_max,
     );
+
+    if ($keeper) {
+        $state['keeper_told'] = $keeper_told;
+    }
 
     if ($rules) {
         $state['content_rules_at'] = -1;

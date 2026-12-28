@@ -3819,7 +3819,15 @@ function ws_ai_deliver($row, $text, $proposals)
         return ws_digest_ai_deliver($row, (string) $text);
     }
 
-    $text = ws_answer_tags_said(ws_ai_clean((string) $text), (int) $row['requested_by'], (int) $row['channel_id']);
+    $text = ws_ai_clean((string) $text);
+
+    // The Site keeper's words rest on what its run read (site_keeper_proof.php).
+    if ((int) ($row['assist_job_id'] ?? 0) > 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_proof.php');
+        $text = pg_user_id_is_keeper($row['requested_by']) ? ws_keeper_words_said($row, $text) : $text;
+    }
+
+    $text = ws_answer_tags_said($text, (int) $row['requested_by'], (int) $row['channel_id']);
     // A link to a screen the asker may not open, or a made-up panel
     // address, stays text (assistant_talk_screens.php).
     $text = ws_talk_screen_links_keep((int) $row['requested_by'], $text);
