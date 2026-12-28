@@ -104,5 +104,9 @@ function test_site_keeper_person_order_is_the_jobs_instruction()
 
 	$start = pg_test_function_source('ws_assist_job_start');
 	pg_assert_true(strpos($start, 'ws_keeper_box_told($action,') < strpos($start, 'ws_step_assist_normalize($action)'), 'before the settings are read');
-	pg_assert_contains("ws_keeper_person_mark(ws_keeper_asked_by(\$job))", pg_test_function_source('ws_assist_second_request'), 'the second check counts on whom the run counts on');
+	pg_assert_contains('ws_keeper_person_mark(ws_keeper_asked_by($job))', pg_test_function_source('ws_assist_request_mark'));
+
+	foreach (array('ws_assist_request_add', 'ws_assist_second_request') as $name) {
+		pg_assert_contains('ws_assist_request_mark($job)', pg_test_function_source($name), 'the second check counts on whom the run counts on');
+	}
 }

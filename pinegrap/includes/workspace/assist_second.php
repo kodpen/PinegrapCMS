@@ -572,18 +572,13 @@ function ws_assist_second_ask($job, $row)
  */
 function ws_assist_second_request($job, $second, $ids)
 {
+    // It counts on whom the run counts on.
+    list($mark_column, $mark_value) = ws_assist_request_mark($job);
     list($pv_column, $pv_value) = pg_ai_prompt_version_insert();
 
-    // It counts on whom the run counts on.
-    if (pg_user_id_is_keeper($job['actor_id'])) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_person.php');
-        $pv_column .= ', mcp_task_note';
-        $pv_value .= ", '" . e(ws_keeper_person_mark(ws_keeper_asked_by($job))) . "'";
-    }
-
-    db("INSERT INTO ws_ai_requests (channel_id, message_id, note_text, requested_by, status, agent, created_at, assist_job_id" . $pv_column . ")
+    db("INSERT INTO ws_ai_requests (channel_id, message_id, note_text, requested_by, status, agent, created_at, assist_job_id" . $pv_column . $mark_column . ")
         VALUES ('" . (int) $job['channel_id'] . "', '0', '" . e(ws_assist_second_note($ids)) . "', '" . (int) $job['actor_id'] . "',
-            'queued', '" . e($second) . "', '" . time() . "', '" . (int) $job['id'] . "'" . $pv_value . ")");
+            'queued', '" . e($second) . "', '" . time() . "', '" . (int) $job['id'] . "'" . $pv_value . $mark_value . ")");
     ws_assist_log((int) $job['id'], 'second_asked', array('changes' => $ids, 'assistant' => $second, 'name' => ws_assist_second_name($second)));
     ws_assist_kick_later();
 
