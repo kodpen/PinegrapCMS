@@ -927,7 +927,7 @@ function ws_assist_record_kinds($viewer)
     $sees = array();
 
     foreach ((function_exists('ws_change_types') ? ws_change_types() : array()) as $type => $info) {
-        $sees[$type] = ((string) $info['right'] === '') || !empty($viewer[$info['right']]);
+        $sees[$type] = ws_change_right_held($viewer, $info['right']);
     }
 
     return $sees;

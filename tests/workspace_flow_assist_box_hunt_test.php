@@ -71,7 +71,8 @@ function test_workspace_flow_assist_box_hunt_check_reads_deciders()
 	$source = (string) preg_replace('~^\s*(//|\*|/\*\*).*$~m', '', pg_test_function_source('ws_step_assist_check'));
 
 	pg_assert_true(strpos($source, 'ws_step_assist_deciders_refusal(') !== false);
-	pg_assert_true(strpos($source, 'ws_can_post_channel($person, $channel)') !== false);
-	pg_assert_true(strpos($source, 'ws_user_in_team_now(') !== false, 'a person gone from the team does not decide');
+	pg_assert_contains('ws_step_assist_deciders_people(', $source);
+	pg_assert_contains('ws_can_post_channel($person, $channel)', pg_test_function_source('ws_step_assist_deciders_people'));
+	pg_assert_contains('ws_user_in_team_now(', pg_test_function_source('ws_step_assist_deciders_people'), 'a person gone from the team does not decide');
 	pg_assert_true(strpos($source, 'ws_step_assist_deciders_refusal(') > strpos($source, 'ws_can_post_channel($viewer, $channel)'), 'after the report channel is known');
 }

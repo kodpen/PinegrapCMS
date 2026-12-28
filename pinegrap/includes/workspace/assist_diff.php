@@ -842,7 +842,7 @@ function ws_assist_diff_html($data)
     $body = '';
 
     if ($data['hidden']) {
-        $body .= '<p class="pg-text-2 ws-diff-empty">' . h(lang('You may not read records of this kind, so the values are not shown.')) . '</p>';
+        $body .= '<p class="pg-text-2 ws-diff-empty">' . h(lang('You may not read this record, so the values are not shown.')) . '</p>';
     } elseif (empty($data['tabs'])) {
         $body .= '<p class="pg-text-2 ws-diff-empty">' . h(lang('This proposal changes no field that can be shown side by side.')) . '</p>';
     } else {

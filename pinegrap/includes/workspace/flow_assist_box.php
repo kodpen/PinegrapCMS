@@ -510,6 +510,160 @@ function ws_step_assist_deciders_refusal($deciders, $writes, $names, $channel)
 }
 
 /**
+ * The accounts of the people chosen to decide: null for one who is gone from
+ * the team or does not write in the report channel.
+ *
+ * @param int[] $ids
+ * @param array $channel ws_channel()
+ * @return array person id => ws_viewer() or null
+ */
+function ws_step_assist_deciders_people($ids, $channel)
+{
+    $people = array();
+
+    foreach ($ids as $id) {
+        $person = (function_exists('ws_user_in_team_now') && !ws_user_in_team_now($id)) ? null : ws_change_viewer_for_id($id);
+        $people[$id] = ($person && ws_can_post_channel($person, $channel)) ? $person : null;
+    }
+
+    return $people;
+}
+
+/**
+ * The kinds of records a box's job may propose on: those of the areas that
+ * propose or apply (ws_assist_proposable()), less the ones the person the
+ * flow runs for may not read, as the job proposes none there. "Page design"
+ * holds no kind: ws_assist_design_publish_refusal() asks for it. Pure but
+ * for the catalogue.
+ *
+ * @param array  $areas   ws_assist_areas_normalize()
+ * @param string $ceiling the site's highest level
+ * @param bool   $tier3   the box's "Changes that cannot be undone"
+ * @param array  $owner   the flow's owner, ws_viewer()
+ * @return string[]
+ */
+function ws_step_assist_proposed_kinds($areas, $ceiling, $tier3, $owner)
+{
+    $types = ws_change_types();
+
+    return array_values(array_filter(array_keys(ws_assist_proposable($areas, $ceiling, $tier3, $types)), function ($type) use ($types, $owner) {
+        return isset($types[$type]) && ws_change_right_held($owner, $types[$type]['right']);
+    }));
+}
+
+/**
+ * The people chosen to decide who may not read what the box proposes on, by
+ * the rule their work card hides the values by: with "Everyone approves"
+ * each of them, with "One of them is enough" only for the kinds none of them
+ * reads. Who can never decide is ws_step_assist_deciders_refusal()'s to
+ * name, and counts for nothing here. Pure but for the catalogue.
+ *
+ * @param array    $deciders ws_step_assist_deciders_normalize()
+ * @param array    $people   ws_step_assist_deciders_people()
+ * @param string[] $kinds    ws_step_assist_proposed_kinds()
+ * @return array person id => the kinds they may not read
+ */
+function ws_step_assist_deciders_unread($deciders, $people, $kinds)
+{
+    $deciders = ws_step_assist_deciders_normalize($deciders);
+    $people = ($deciders['kind'] === 'chosen') ? array_filter($people) : array();
+    $types = ws_change_types();
+    $unread = array();
+
+    foreach ($kinds as $type) {
+        $cannot = array();
+
+        foreach ($people as $id => $person) {
+            if (!ws_change_right_held($person, $types[$type]['right'] ?? '')) {
+                $cannot[] = $id;
+            }
+        }
+
+        if (($deciders['need'] === 'one') && (count($cannot) < count($people))) {
+            continue;
+        }
+
+        foreach ($cannot as $id) {
+            $unread[$id][] = $type;
+        }
+    }
+
+    // In the order they were chosen.
+    return array_replace(array_intersect_key($people, $unread), $unread);
+}
+
+/**
+ * The sentence that names them, each with the kinds. Pure but for lang().
+ *
+ * @param string $name   the box's name
+ * @param array  $unread ws_step_assist_deciders_unread()
+ * @param array  $names  person id => name
+ * @param array  $labels kind => label
+ * @return string
+ */
+function ws_step_assist_deciders_unread_text($name, $unread, $names, $labels)
+{
+    $people = array();
+
+    foreach ($unread as $id => $kinds) {
+        $said = array_unique(array_map(function ($type) use ($labels) {
+            return (string) ($labels[$type] ?? $type);
+        }, $kinds));
+        $people[] = (((string) ($names[$id] ?? '') !== '') ? (string) $names[$id] : '#' . $id) . ' (' . implode(', ', $said) . ')';
+    }
+
+    return lang(array('string' => 'The box {var:1} asks people to decide on proposals of kinds they may not read, so their work card hides the values: {var:2}. Choose who decides again on “Limits and approval”.', 'vars' => array($name, implode(', ', $people))));
+}
+
+/**
+ * What the canvas is told of the chosen people who would decide without
+ * seeing the values, a warning a box.
+ *
+ * @param int   $owner_id
+ * @param array $graph    ws_flow_graph_normalize()
+ * @return array[] ws_flow_problem(), with field
+ */
+function ws_step_assist_deciders_warnings($owner_id, $graph)
+{
+    $owner = null;
+    $warnings = array();
+
+    foreach ($graph['nodes'] as $node) {
+        $config = ($node['kind'] === 'assist') ? ws_step_assist_normalize($node['config']) : null;
+
+        if (!$config || ($config['deciders']['kind'] !== 'chosen')) {
+            continue;
+        }
+
+        $channel = ws_channel($config['channel_id']);
+        $owner = $owner ?? ws_change_viewer_for_id((int) $owner_id);
+
+        if (!$channel || !is_array($owner)) {
+            continue;
+        }
+
+        $kinds = ws_step_assist_proposed_kinds($config['areas'], (string) ws_assist_site_settings()['ceiling'], $config['tier3'], $owner);
+        $unread = ws_step_assist_deciders_unread($config['deciders'], ws_step_assist_deciders_people($config['deciders']['ids'], $channel), $kinds);
+
+        if ($unread) {
+            $names = array();
+
+            foreach (array_keys($unread) as $id) {
+                $names[$id] = function_exists('ws_person_name') ? ws_person_name($id) : '';
+            }
+
+            $labels = array_map(function ($info) {
+                return (string) $info['label'];
+            }, ws_change_types());
+            $box = ws_flow_box_names($graph['nodes'])[(string) $node['id']] ?? ws_flow_box_name($node);
+            $warnings[] = ws_flow_problem('decider_unread', (string) $node['id'], null, ws_step_assist_deciders_unread_text($box, $unread, $names, $labels), true) + array('field' => 'deciders');
+        }
+    }
+
+    return $warnings;
+}
+
+/**
  * What the box still lacks, in sentences (ws_step_assist_problem_list()).
  * Pure.
  *
@@ -623,7 +777,8 @@ function ws_step_assist_memory_offered($viewer, $limit = 200)
 
 /**
  * What the boxes of a graph leave out of what their assistant reads
- * (assist_readers.php), looked for only where a box asks one.
+ * (assist_readers.php), and who decides on proposals they may not read;
+ * looked for only where a box asks an assistant.
  *
  * @param int   $owner_id
  * @param array $graph      ws_flow_graph_normalize()
@@ -636,7 +791,7 @@ function ws_step_assist_left_warnings($owner_id, $graph, $channel_id)
         if ($node['kind'] === 'assist') {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_readers.php');
 
-            return ws_assist_memory_warnings($owner_id, $graph, $channel_id);
+            return array_merge(ws_assist_memory_warnings($owner_id, $graph, $channel_id), ws_step_assist_deciders_warnings($owner_id, $graph));
         }
     }
 
@@ -764,9 +919,8 @@ function ws_step_assist_check($viewer, $config)
         $writes = array();
         $names = array();
 
-        foreach ($config['deciders']['ids'] as $id) {
-            $person = (function_exists('ws_user_in_team_now') && !ws_user_in_team_now($id)) ? null : ws_change_viewer_for_id($id);
-            $writes[$id] = $person && ws_can_post_channel($person, $channel);
+        foreach (ws_step_assist_deciders_people($config['deciders']['ids'], $channel) as $id => $person) {
+            $writes[$id] = ($person !== null);
             $names[$id] = function_exists('ws_person_name') ? ws_person_name($id) : '';
         }
 
