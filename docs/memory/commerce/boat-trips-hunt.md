@@ -1,7 +1,7 @@
 ---
 name: boat-trips-hunt
-description: Bug hunt of a small firm that sells boat trips (2026-12-28), from the first ticket to the day the wind stops the boat: review requests and cart reminders fixed, what read clean, what is left
-module: reviews, cart_recovery
+description: Bug hunt of a small firm that sells boat trips (2026-12-28), first ticket to the day the wind stops the boat: review requests, cart reminders, the customer's cancel fixed; what is left
+module: reviews, cart_recovery, customer_order_cancel
 ---
 
 ## Which story does the hunt walk?
@@ -10,6 +10,7 @@ module: reviews, cart_recovery
 ## What was fixed?
 - A guest whose trip was called off was still asked to review it once the order counted as delivered: `product-review-request-left-out.md`.
 - A cart holding only places of a date that is called off, over or full still got the "you left something in your cart" message: `platform/job-abandoned-orders-lock.md`.
+- A customer could not cancel a trip that was called off once its hour had passed (#22721): `customer-cancel-nothing-given.md`.
 
 ## What was walked on a sandbox and came out right?
 - Places: each sale takes its own (an infant none, the whole boat 40), a return gives them back once and voids the tickets of the units returned, no other.
@@ -25,7 +26,6 @@ module: reviews, cart_recovery
 - Putting a date back tells everybody who held a place, the refunded too (`event-date-back-notice.md`).
 
 ## What is left?
-- A customer's own cancel is refused with "has begun" once the hour of a called-off date is past: issue #22721, it needs a decision.
 - A review request can go out before a trip still to come, when the order was shipped early.
 - Not walked: a whole-boat hire taken as a booking with a deposit, the night the clock changes (`bookings-clock-change-hunt.md` has it) and the last trip of the season.
 
