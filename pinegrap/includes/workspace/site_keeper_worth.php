@@ -275,6 +275,31 @@ function ws_keeper_worth($keeper, $actor, $report, $zone, $from, $now)
 }
 
 /**
+ * The figures of a summary with the worth of each duty beside them: readings,
+ * nothing (tokens) and close_url, each only where there is one. A duty without
+ * a row there gets none: it did not run in that time. Pure.
+ *
+ * @param array $figures ws_keeper_figures()
+ * @param array $worth   ws_keeper_worth()
+ * @return array
+ */
+function ws_keeper_worth_into($figures, $worth)
+{
+    foreach (array_keys($figures) as $key) {
+        if (isset($worth['readings'][$key])) {
+            $figures[$key]['readings'] = $worth['readings'][$key];
+        }
+
+        if (isset($worth['nothing'][$key])) {
+            $figures[$key]['nothing'] = $worth['nothing'][$key];
+            $figures[$key]['close_url'] = $worth['url'];
+        }
+    }
+
+    return $figures;
+}
+
+/**
  * Whether a summary sent now asks "Close this duty?": once a week, so a
  * daily one asks on the report's weekday. Pure.
  *

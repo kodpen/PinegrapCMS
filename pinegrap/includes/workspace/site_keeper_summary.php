@@ -161,10 +161,9 @@ function ws_keeper_reason($code)
  * @param array $guesses duty key => the tokens a run the person was shown
  * @param array $cuts    ws_keeper_cut_often()
  * @param array $book    ws_keeper_notebook_figures(), none for no notebook
- * @param array $worth   ws_keeper_worth(), none for a mail that does not say it
  * @return array[] ws_keeper_report_html()'s parts
  */
-function ws_keeper_summary_parts($figures, $names, $month, $guesses = array(), $cuts = array(), $book = array(), $worth = array())
+function ws_keeper_summary_parts($figures, $names, $month, $guesses = array(), $cuts = array(), $book = array())
 {
     $parts = array();
     $figure = function ($label, $number) {
@@ -218,14 +217,14 @@ function ws_keeper_summary_parts($figures, $names, $month, $guesses = array(), $
 
         $close = array();
 
-        if (isset($worth['readings'][$key])) {
-            $lines[] = $figure(lang('Readings of the records it made'), $worth['readings'][$key]);
+        if (isset($did['readings'])) {
+            $lines[] = $figure(lang('Readings of the records it made'), $did['readings']);
         }
 
-        if (isset($worth['nothing'][$key])) {
+        if (isset($did['nothing'])) {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_worth.php');
-            $lines[] = ws_keeper_worth_said($worth['nothing'][$key]);
-            $close = array('link' => array('url' => $worth['url'], 'text' => lang('Close this duty?')));
+            $lines[] = ws_keeper_worth_said($did['nothing']);
+            $close = array('link' => array('url' => $did['close_url'], 'text' => lang('Close this duty?')));
         }
 
         $parts[] = array('title' => ($name !== '') ? $name : lang('A duty that is no longer there'), 'lines' => $lines) + $close;
@@ -324,18 +323,18 @@ function ws_keeper_summary_send($keeper, $actor, $trial_until, $now)
 
     $figures = ws_keeper_figures($actor, $from, $now);
     $names = ws_keeper_report_names($keeper, $figures);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_worth.php');
+    $figures = ws_keeper_worth_into($figures, ws_keeper_worth($keeper, $actor, $report, ws_keeper_zone(), $from, $now));
     $month = ws_keeper_month($keeper, $actor, ws_keeper_zone(), $now);
     $guesses = ws_keeper_report_guesses($keeper);
     $cuts = ws_keeper_cut_often($actor, $now);
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_upkeep.php');
     $book = ws_keeper_notebook_figures($keeper, $from, $now);
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_worth.php');
-    $worth = ws_keeper_worth($keeper, $actor, $report, ws_keeper_zone(), $from, $now);
     $trial = ((int) $trial_until > (int) $now);
 
-    return ws_keeper_tell_once($keeper, $was, array('summary' => (int) $now, 'retry' => 0), $now, function () use ($figures, $names, $month, $guesses, $cuts, $book, $worth, $trial, $report, $from, $now) {
+    return ws_keeper_tell_once($keeper, $was, array('summary' => (int) $now, 'retry' => 0), $now, function () use ($figures, $names, $month, $guesses, $cuts, $book, $trial, $report, $from, $now) {
         $title = ($report['every'] === 'daily') ? lang('The Site keeper\'s day') : lang('The Site keeper\'s week');
-        $parts = ws_keeper_summary_parts($figures, $names, $month, $guesses, $cuts, $book, $worth);
+        $parts = ws_keeper_summary_parts($figures, $names, $month, $guesses, $cuts, $book);
         array_unshift($parts, array('title' => '', 'lines' => array(pg_ops_alert_moment($from) . ' – ' . pg_ops_alert_moment($now))));
 
         return array(lang(array('string' => '{var:1}: {var:2}', 'vars' => array(ws_keeper_report_site(), $title))), ws_keeper_report_html($title, $parts, $trial));

@@ -18,7 +18,7 @@ description: What a duty of the Site keeper is worth (site_keeper_worth.php): th
 - Too rare: its quickest wake comes more seldom than every 28 days. Its first run has to lie within one rhythm of the window's start, else the keeper was paused for a part of it. A duty woken by an event alone has to have run in the first 14 days.
 
 ## How is "Close this duty?" asked?
-- In the summary: a sentence with its tokens of four weeks and a link to the keeper's screen. A daily summary asks on the report's weekday, so once a week. The mail does nothing itself; the trial week's mail does not ask.
+- In the summary: a sentence with its tokens of four weeks and a link to the keeper's screen. A daily summary asks on the report's weekday, so once a week. A duty that did not run in the summary's time is not asked about there (its worth goes into the rows of `ws_keeper_figures()`, `ws_keeper_worth_into()` adds none); the screen names it. The mail does nothing itself; the trial week's mail does not ask.
 - On the screen: a card above the band (`ws_keeper_worth_around()`), absent while there is no such duty. Its button is the act of "Remove" (`ws_site_keeper_duty_remove`, `ws_keeper_narrow()`): asked first, no new permission, a line "narrowed" in the history. The card and the screen stand in one `[data-ws-keeper-running]`, as the script takes the first one of the page.
 - The duty's flow goes to the bin and its scheduled rows are cancelled. A start already in `ws_scheduled_queue` stays `waiting` until it is due and is dropped then; it never runs. (confirmed 1, 2026-12-28)
 
