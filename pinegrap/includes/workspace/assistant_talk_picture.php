@@ -136,9 +136,10 @@ function ws_talk_picture_refusal($role, $may_edit)
  *
  * @param array      $user pg_load_user_row() of who it is drawn for
  * @param array      $args file, background, width, height, layers, name
- * @param array|null $base the picture under the layers when the caller has
- *                         found it (pg_design_ai_picture_base()); null to
- *                         look for file with $user's rights
+ * @param array|null|false $base the picture under the layers when the caller
+ *                         has found it (pg_design_ai_picture_base()), false
+ *                         when file may not be used; null to look for file
+ *                         with $user's rights
  * @return array error; or name, doc, png, pending, width, height, texts
  */
 function ws_talk_picture_made($user, $args, $base = null)
@@ -151,8 +152,8 @@ function ws_talk_picture_made($user, $args, $base = null)
         return array('error' => 'width and height are ' . PG_DESIGN_AI_PICTURE_SIDE_MIN . ' to ' . PG_DESIGN_AI_PICTURE_SIDE_MAX . ' pixels. Nothing was drawn.');
     }
 
-    if (($base === null) && (trim((string) ($args['file'] ?? '')) !== '')) {
-        $base = pg_design_ai_picture_base($user, $args['file']);
+    if (trim((string) ($args['file'] ?? '')) !== '') {
+        $base = ($base === null) ? pg_design_ai_picture_base($user, $args['file']) : $base;
 
         if (!$base) {
             return array('error' => 'file is not a picture of the site that can be used here; give the id or address of an attached or chosen picture. Nothing was drawn.');
@@ -230,7 +231,14 @@ function ws_talk_picture_draw($asker, $row, $args)
         return array('error' => $refused . ' Tell the person so in your answer.');
     }
 
-    $made = ws_talk_picture_made($user, $args);
+    $base = null;
+
+    if (trim((string) ($args['file'] ?? '')) !== '') {
+        $base = pg_design_ai_picture_base($user, $args['file']);
+        $base = ($base && ws_ai_made_from_open($asker, $row, $base['id'])) ? $base : false;
+    }
+
+    $made = ws_talk_picture_made($user, $args, $base);
 
     if (isset($made['error'])) {
         return $made;

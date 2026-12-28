@@ -70,6 +70,23 @@ function ws_ai_made_window($row, $channel = null)
 }
 
 /**
+ * Whether something made for this request may be drawn from a file: only
+ * from one the request's answer may tell of (ws_files_opened()).
+ *
+ * @param array $asker   ws_ai_viewer() of the person who asked
+ * @param array $row     ws_ai_requests
+ * @param int   $file_id
+ * @return bool
+ */
+function ws_ai_made_from_open($asker, $row, $file_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/file_readers.php');
+
+    return in_array((int) $file_id, ws_file_ids_opened(ws_ai_asker($row, $asker), array((int) $file_id)), true);
+}
+
+/**
  * The tools a channel's or a task's request makes things with. Unlike a pin or a post
  * they need no word of the asking message: what they make stands under the
  * answer.
