@@ -1048,7 +1048,7 @@ function ws_keeper_sentence_unread($said, $told, $kept, $words)
  */
 function ws_keeper_words_said($row, $text)
 {
-    // The second check answers by the numbers of the changes it was given.
+    // The second check answers by the codes of the items it was given.
     if (ws_assist_second_is($row)) {
         return (string) $text;
     }

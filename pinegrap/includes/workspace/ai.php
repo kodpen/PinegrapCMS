@@ -2247,6 +2247,12 @@ function ws_ai_step($row)
 
             $said = ws_ai_clean((string) ($call['args']['text'] ?? ''));
 
+            // The Site keeper's second check answers in fields, not in words.
+            if (isset($call['args']['items']) && ((int) ($row['assist_job_id'] ?? 0) > 0) && ws_assist_second_is($row)) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second.php');
+                $said = ws_keeper_second_said($call['args']['items']);
+            }
+
             // A model assistant's emoji for the asking message; with no words
             // and nothing proposed it closes the request alone.
             $emoji = function_exists('ws_model_answer_emoji') ? ws_model_answer_emoji($row, (string) ($call['args']['emoji'] ?? '')) : '';

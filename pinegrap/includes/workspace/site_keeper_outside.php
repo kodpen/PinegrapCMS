@@ -474,6 +474,8 @@ function ws_keeper_outside_heard($status, $body)
         ws_keeper_outside_told($call['request'], function ($told) use ($call, $body, $opened) {
             return ws_keeper_told_by($told, $call['name'], $call['args'], $body, $opened);
         });
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second_names.php');
+        ws_keeper_names_keep($call['job'], $call['name'], $call['args'], $body);
     }
 }
 

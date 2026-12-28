@@ -589,6 +589,8 @@ function ws_keeper_tool_run($row, &$state, $name, $args)
         $result = ws_keeper_list_lean($name, ws_keeper_list_total($args, $result));
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_proof.php');
         $state['keeper_told'] = ws_keeper_told_by((array) ($state['keeper_told'] ?? array()), $name, $args, $result, $opened);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second_names.php');
+        ws_keeper_names_keep($job_id, $name, $args, $result);
     }
 
     return $result;
