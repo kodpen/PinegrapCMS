@@ -425,16 +425,46 @@
         return new Date(day * DAY_MS);
     }
 
+    function yearOf(day) {
+        return dateOf(day).getUTCFullYear();
+    }
+
+    // Day, month and year, for a day of another year than today's.
+    function dated(ctx) {
+        ctx.fmt.dated = ctx.fmt.dated || formatter({ day: 'numeric', month: 'short', year: 'numeric' });
+
+        return ctx.fmt.dated;
+    }
+
+    // A day in words: "25 Nov", of another year "25 Nov 2027".
+    function dayText(ctx, day) {
+        return ((yearOf(day) === yearOf(ctx.today)) ? ctx.fmt.short : dated(ctx)).format(dateOf(day));
+    }
+
+    // Two days in words: "25 Nov – 28 Nov"; with a day of another year as the
+    // panel's other ranges: a year both share once, else each its own, in the
+    // language's own order ("25 Jan – 7 Feb 2027", "28 Dec 2026 – 3 Jan 2027").
+    function spanText(ctx, start, end) {
+        if ((yearOf(start) === yearOf(ctx.today)) && (yearOf(end) === yearOf(ctx.today))) {
+            return dayText(ctx, start) + ' – ' + dayText(ctx, end);
+        }
+
+        if (dated(ctx).formatRange) {
+            // The browser puts thin spaces around the dash.
+            return dated(ctx).formatRange(dateOf(start), dateOf(end)).replace(/\u2009/g, ' ');
+        }
+
+        return dated(ctx).format(dateOf(start)) + ' – ' + dated(ctx).format(dateOf(end));
+    }
+
     // The words of a task's days: "25 Nov – 28 Nov", "Due 30 Nov", "25 Nov";
     // a task starting the day it is due reads that day once, as due.
     function daysText(ctx, item, days) {
-        var short = ctx.fmt.short;
-
         if (!days.one && (days.start !== days.end)) {
-            return short.format(dateOf(days.start)) + ' – ' + short.format(dateOf(days.end));
+            return spanText(ctx, days.start, days.end);
         }
 
-        return (dayNumber(item.due_date) !== null) ? ctx.t('cb_tl_due', short.format(dateOf(days.end))) : short.format(dateOf(days.start));
+        return (dayNumber(item.due_date) !== null) ? ctx.t('cb_tl_due', dayText(ctx, days.end)) : dayText(ctx, days.start);
     }
 
     function lateText(ctx, item) {
@@ -858,18 +888,16 @@
     // The words of a mark while it moves, as its pill reads them: both
     // days, "Due 30 Nov" or "Start 24 Nov".
     function pillText(ctx, item, mode, next) {
-        var short = ctx.fmt.short;
-
         if (next.one) {
             return daysText(ctx, item, next);
         }
 
         if (mode === 'end') {
-            return ctx.t('cb_tl_due', short.format(dateOf(next.end)));
+            return ctx.t('cb_tl_due', dayText(ctx, next.end));
         }
 
         if (mode === 'start') {
-            return ctx.t('cb_tl_start', short.format(dateOf(next.start)));
+            return ctx.t('cb_tl_start', dayText(ctx, next.start));
         }
 
         return daysText(ctx, item, next);
@@ -1463,7 +1491,7 @@
 
         weeks(entries, ctx.today, ctx.data.first_day).forEach(function (week) {
             var head = k.el('div', 'ws-btl-week-head');
-            var dates = ctx.fmt.short.format(dateOf(week.start)) + ' – ' + ctx.fmt.short.format(dateOf(week.start + 6));
+            var dates = spanText(ctx, week.start, week.start + 6);
 
             head.appendChild(k.el('span', '', week.kind ? ctx.t('cb_tl_week_' + week.kind) : dates));
 
@@ -1589,6 +1617,8 @@
         moveRequest: moveRequest,
         steer: steer,
         barNode: barNode,
+        dayText: dayText,
+        spanText: spanText,
         daysText: daysText,
         freshState: freshState,
         noDateShown: noDateShown,

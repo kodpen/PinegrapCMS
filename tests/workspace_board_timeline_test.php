@@ -346,7 +346,7 @@ function workspace_board_timeline_fake_dom()
 		. "window.setTimeout = function () { return 0; }; window.clearTimeout = function () {};\n"
 		. "var k = { el: function (tag, cls, text) { return new El(tag, cls, text); }, icon: function (name) { return new El('i', 'bi ' + name); } };\n"
 		. "var fmt = { format: function (d) { return d.toISOString().slice(0, 10); } };\n"
-		. "var ctx = { k: k, t: function (key, a) { return key + (a === undefined ? '' : ':' + a); }, fmt: { short: fmt }, byId: {}, state: T.freshState(), live: new El('div'), open: function () {} };";
+		. "var ctx = { k: k, t: function (key, a) { return key + (a === undefined ? '' : ':' + a); }, fmt: { short: fmt }, byId: {}, state: T.freshState(), live: new El('div'), open: function () {}, today: Date.parse('2026-12-14T00:00:00Z') / 86400000 };";
 }
 
 function test_workspace_board_timeline_move_waits_for_its_save()
@@ -420,6 +420,59 @@ function test_workspace_board_timeline_same_day_reads_one_date()
 	pg_assert_same('2026-12-14 – 2026-12-15', $out[1], 'two days read as a span');
 	pg_assert_same('cb_tl_due:2026-12-13', $out[2], 'a lone due date reads "Due"');
 	pg_assert_same('2026-12-18', $out[3], 'a lone start date reads its day');
+}
+
+// A day of another year than the reader's says its year; a span inside one
+// year says it once, at the place the language puts it.
+function test_workspace_board_timeline_another_year_says_its_year()
+{
+	$code = workspace_board_timeline_fake_dom() . "\n"
+		. "function at(date) { return Date.parse(date + 'T00:00:00Z') / 86400000; }\n"
+		. "function words(lang, today, start, end) { document.documentElement = { getAttribute: function () { return lang; } };\n"
+		. "  var c = { today: at(today), t: ctx.t, fmt: { short: new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short', timeZone: 'UTC' }) } };\n"
+		. "  return end ? T.spanText(c, at(start), at(end)) : T.dayText(c, at(start)); }\n"
+		. "out = {\n"
+		. "  now: words('en-GB', '2026-12-28', '2026-12-21', '2026-12-27'),\n"
+		. "  turn: words('en-GB', '2026-12-28', '2026-12-28', '2027-01-03'),\n"
+		. "  next: words('en-GB', '2026-12-28', '2027-01-25', '2027-02-07'),\n"
+		. "  back: words('en-GB', '2027-01-02', '2026-12-28', '2027-01-03'),\n"
+		. "  past: words('en-GB', '2027-01-02', '2026-11-23', '2026-12-06'),\n"
+		. "  tr: words('tr', '2026-12-28', '2026-12-28', '2027-01-03'),\n"
+		. "  us: words('en', '2026-12-28', '2026-12-28', '2027-01-03'),\n"
+		. "  de: words('de', '2026-12-28', '2026-12-28', '2027-01-03'),\n"
+		. "  day: words('en-GB', '2026-12-28', '2027-01-15'),\n"
+		. "  dayTr: words('tr', '2026-12-28', '2027-01-15'),\n"
+		. "  dayNow: words('en-GB', '2026-12-28', '2026-12-31')\n"
+		. "};";
+	$out = workspace_board_timeline_node($code);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(
+		'now' => '21 Dec – 27 Dec',
+		'turn' => '28 Dec 2026 – 3 Jan 2027',
+		'next' => '25 Jan – 7 Feb 2027',
+		'back' => '28 Dec 2026 – 3 Jan 2027',
+		'past' => '23 Nov – 6 Dec 2026',
+		'tr' => '28 Ara 2026 – 3 Oca 2027',
+		'us' => 'Dec 28, 2026 – Jan 3, 2027',
+		'de' => '28. Dez. 2026 – 3. Jan. 2027',
+		'day' => '15 Jan 2027',
+		'dayTr' => '15 Oca 2027',
+		'dayNow' => '31 Dec',
+	), $out);
+}
+
+// The week's head and the line under a task's title on the phone, a mark's
+// card and the pill of a moving end all write their days with those two.
+function test_workspace_board_timeline_every_day_written_may_say_its_year()
+{
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_board_timeline.js');
+
+	pg_assert_contains('var dates = spanText(ctx, week.start, week.start + 6);', $js, 'the head of a week');
+	pg_assert_same(1, substr_count($js, 'ctx.fmt.short'), 'a day is written by dayText(), or in a span of this year');
 }
 
 function test_workspace_board_timeline_first_pixels_decide()
