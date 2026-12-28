@@ -77,7 +77,8 @@ function ws_talk_screen_view_keep_switch($on, $user_id = 0)
 
 /**
  * The screen's text as the browser sent it, cleaned: one value a line (no
- * control characters, spaces folded, each line cut to
+ * control characters, spaces folded but for the depth of an outline's
+ * element, each line cut to
  * WS_TALK_SCREEN_VIEW_LINE), empty lines dropped, at most
  * WS_TALK_SCREEN_VIEW_MAX characters with the line "N more" counting the
  * lines left out (a browser's own "N more" line adds to it). Anything but
@@ -105,11 +106,15 @@ function ws_talk_screen_view_clean($raw)
     $more = 0;
 
     foreach (preg_split('/\r\n|\r|\n/', $raw) as $line) {
+        // An element of the Studio's outline stands in by its depth.
+        $depth = preg_match('/^( {1,12}) *\[/', (string) $line, $match) ? $match[1] : '';
         $line = trim((string) preg_replace('/[\p{Cc}\p{Cf}\s]+/u', ' ', (string) $line));
 
         if ($line === '') {
             continue;
         }
+
+        $line = $depth . $line;
 
         // The browser's own count of what it left out.
         if (preg_match('/^(\d{1,6}) more$/', $line, $match)) {

@@ -290,3 +290,11 @@ function test_assistant_screen_view_secret_marks()
 		}
 	}
 }
+
+// The Studio's outline says what an element stands in by its spaces: they
+// stay on a line of an element, on no other line.
+function test_assistant_screen_view_clean_keeps_the_outlines_depth()
+{
+	pg_assert_same("Outline of the canvas:\n[1] Row\n [2] Column\n  [3] Text: Hello there\nField: [x] = 1", ws_talk_screen_view_clean("  Outline of the canvas:\n[1] Row\n [2] Column\n  [3] Text:   Hello  there\n Field: [x] = 1"));
+	pg_assert_same(str_repeat(' ', 12) . '[4] Deep', ws_talk_screen_view_clean(str_repeat(' ', 40) . '[4] Deep'));
+}
