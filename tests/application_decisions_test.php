@@ -265,3 +265,13 @@ function test_application_decisions_waitlist_take_passes_one_taken_meanwhile()
 	pg_assert_same(array(31, 32, 33), $asked, 'each is asked once');
 	pg_assert_same(0, pg_application_waitlist_take(array(), '', 'raw', $claim(array(31))));
 }
+
+// "Declined" alone is translated as a refusal by the organiser ("Reddedildi",
+// "Abgelehnt"), so a place its owner gave up is named with its own words.
+function test_application_decisions_a_place_given_up_is_not_called_refused()
+{
+	$screen = pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_application_program.php');
+
+	pg_assert_false(strpos($screen, "lang('Declined')") !== false, 'the state on the Decisions tab is not the refusal word');
+	pg_assert_contains("lang('Place declined')", $screen);
+}

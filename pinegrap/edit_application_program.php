@@ -901,7 +901,7 @@ if ($ap_view === 'decisions') {
     $ap_queue = pg_application_mail_queue($ap_program, $ap_entry_rows);
     $ap_counts = pg_application_mail_counts($ap_queue, $ap_program['texts']);
     $ap_sendable = pg_application_mail_sendable($ap_counts);
-    $ap_words = array(1 => lang('Accepted'), 2 => lang('Rejected'), 3 => lang('Waitlisted'), 4 => lang('Declined'));
+    $ap_words = array(1 => lang('Accepted'), 2 => lang('Rejected'), 3 => lang('Waitlisted'));
     $ap_tones = array(1 => 'pg-tone-teal', 2 => 'pg-tone-gray', 3 => 'pg-tone-amber', 4 => 'pg-tone-gray');
     // The waitlist may hold entries of other rounds than the one listed.
     $ap_waiting = pg_application_waitlist_categories($ap_program);
@@ -927,7 +927,7 @@ if ($ap_view === 'decisions') {
         $ap_state = '';
 
         if ($ap_drow['decision'] === 4) {
-            $ap_state = '<span class="pg-pill pg-tone-gray">' . h(lang('Declined')) . '</span>';
+            $ap_state = '<span class="pg-pill pg-tone-gray">' . h(lang('Place declined')) . '</span>';
         } elseif ($ap_drow['decision'] > 0) {
             $ap_state = ($ap_drow['mailed_at'] > 0)
                 ? '<span class="pg-pill pg-tone-teal">' . h(lang('E-mail sent')) . '</span>'
