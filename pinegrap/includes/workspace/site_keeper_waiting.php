@@ -91,7 +91,8 @@ function ws_keeper_overlap($change, $other)
 /**
  * Does a change take something away from visitors: a deletion, something
  * unpublished, switched off or left out of a list, or a page or file moved to
- * another folder? What only the team meets does not count. Pure.
+ * another folder? What only the team meets does not count, nor does hiding a
+ * comment, which a person may be asked for. Pure.
  *
  * @param string $type
  * @param string $action
@@ -111,7 +112,7 @@ function ws_keeper_takes_away($type, $action, $values)
         return true;
     }
 
-    if ((string) $action !== 'update') {
+    if (((string) $action !== 'update') || ((string) $type === 'comment')) {
         return false;
     }
 

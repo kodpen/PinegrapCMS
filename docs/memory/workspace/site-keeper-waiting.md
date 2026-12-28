@@ -12,7 +12,7 @@ description: The Site keeper's proposals that wait for a person (site_keeper_wai
 - What may be written at once is written, whatever waits, and takes the waiting one's place.
 
 ## What is not proposed at all?
-- Architect (2026-12-28): a run that knows words from outside proposes nothing that takes something away from visitors: a deletion, something unpublished, switched off or left out of a list, a page or file moved to another folder (`ws_keeper_takes_away()`). Only what the same run made itself it may take back.
+- Architect (2026-12-28): a run that knows words from outside proposes nothing that takes something away from visitors: a deletion, something unpublished, switched off or left out of a list, a page or file moved to another folder (`ws_keeper_takes_away()`). Only what the same run made itself it may take back; hiding a comment, not deleting it, may be proposed for a person's yes.
 - What the permission lets it make after such words (`site-keeper-alone-list.md`, the duty's switch) goes on. Kinds only the team meets do not count.
 - Asked in the tool, which says so to the run, and once more as the answer is kept (`ws_keeper_away_refused()`). The run's record says "Not done: after a reading from outside nothing is taken away from visitors".
 

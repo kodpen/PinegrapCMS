@@ -192,6 +192,7 @@ function ws_keeper_allow_facts_html($viewer, $duty, $acts)
         }, $duty['wakes'])))
         . $row(lang('What I read'), $named(array_merge(array_keys($duty['areas']), $duty['reads'])))
         . $row(lang('Read outside the site'), h(implode(', ', array_merge($outside, $duty['web']))))
+        . ($duty['pictures'] ? $row(lang('Whose pictures I may use'), h(implode(', ', array_map('ws_assist_outside_address_label', $duty['pictures'])))) : '')
         . $row(lang('What I propose, and you decide'), $named($proposes))
         . (($acts !== null) ? $row($acts ? lang('What I do by myself') : lang('What I change'), $acts ? $named($acts) : h($proposes ? lang('Nothing by myself.') : lang('Nothing. I only look and tell you.'))) : '')
         . (($acts !== null) ? $row(lang('What I also do after reading from outside'), implode('<br>', array_map(function ($entry) {

@@ -130,5 +130,5 @@ function test_ws_ai_menu_use_is_asked_where_cards_are_made()
 	$refusal = substr($source, strpos($source, 'function ws_ai_propose_refusal('), 6000);
 
 	pg_assert_contains('ws_ai_menu_use_refusal(', $refusal);
-	pg_assert_contains('ws_ai_menu_use_card_line(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/changes.php'));
+	pg_assert_contains('ws_ai_menu_use_card_line(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/change_card_warning.php'));
 }

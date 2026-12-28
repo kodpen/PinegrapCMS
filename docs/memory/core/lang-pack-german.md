@@ -6,16 +6,15 @@ module: software_languages
 
 ## Since when is German offered?
 - 2026.11.0 (#12200): `de` is a line of `pg_software_language_catalog()` with its own name "Deutsch", left to right, week from Monday ([[software-languages]]). Site Settings > General > Software Language, the installer and the browser language (`de-DE`) offer it.
-- Its wording is `includes/local/de/<shard>.json`, one file per shard as for Turkish; written by sessions in eight steps (DE1 to DE8, #12149 to #12179), terms from [[lang-pack-german-terms]].
+- Its wording is `includes/local/de/<shard>.json`, one file per shard as for Turkish; written by sessions in eight steps (DE1 to DE8, #12149 to #12179), terms from [[lang-pack-german-terms]] and [[german-terms-newer-parts]].
 
 ## How complete is it?
-- 2026-12-21 (DE10, #17468): 88,135 of 88,135 Turkish keys. 2026-12-22: 88,294 of 89,064, `lang_pack.php de --check` 0 problems.
-- 2026-12-24 (DE11, #20234): 93,185 of 93,185, the sample texts of the design templates with the rest; no text is left out on purpose.
+- 2026-12-28 (the last top-up before the cut of 2026.11.0): 99,455 of 99,455 Turkish keys, `lang_pack.php de --check` 0 problems; no text is left out on purpose.
 - What the panel showed, word by word: [[panel-in-german-hunt]].
 - A key a later PR adds is shown in English in a German panel until a top-up; nothing breaks.
 
 ## How are later keys topped up?
-- `php tools/lang_pack.php de --missing > <file>` lists what Turkish has and German lacks; the session translates them and writes `php tools/tr_add.php --lang=de --from=<file.json>` ([[lang-pack-translating]]). The DE9 top-up was 139 keys, the DE10 one 8,183 (design templates, flows and assistant jobs, the Artifact Canvas, Amazon, Etsy, TikTok Shop, QuickBooks).
+- `php tools/lang_pack.php de --missing > <file>` lists what Turkish has and German lacks; the session translates them and writes `php tools/tr_add.php --lang=de --from=<file.json>` ([[lang-pack-translating]]). The DE9 top-up was 139 keys, the DE10 one 8,183 (design templates, flows and assistant jobs, the Artifact Canvas, Amazon, Etsy, TikTok Shop, QuickBooks), the one of 2026-12-28 5,349 (Site keeper, flows, withdrawals, update notes).
 - A sentence that names a button or setting quotes the German label the panel already shows (search the pack for the English label first), in „…“.
 - A wrong or too long wording is changed with `tr_add.php --lang=de --replace` in a small PR; a button that breaks is fixed in the wording, never in the screen's code.
 

@@ -216,6 +216,7 @@ function ws_site_keeper_duties_sync($now)
     $keeper = ws_site_keeper();
     $viewer = ws_site_keeper_viewer();
     $rows = array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_news.php');
 
     foreach ((array) db_items("SELECT * FROM ws_flows WHERE owner_id = '" . PG_SITE_KEEPER_ID . "' AND status <> 'binned'") as $row) {
         $rows[] = array('graph' => ws_flow_graph_of($row)) + $row;
@@ -235,6 +236,10 @@ function ws_site_keeper_duties_sync($now)
             } else {
                 ws_flow_pause_write($flow, PG_SITE_KEEPER_ID);
             }
+        }
+
+        if (!$keeper || !$keeper['living']) {
+            ws_keeper_news_tidy(array());
         }
 
         return $out;
@@ -282,6 +287,7 @@ function ws_site_keeper_duties_sync($now)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_wakes.php');
     $out['waiting'] = ws_site_keeper_wakes_sync($viewer, $plan, $now) + $out['waiting'];
+    ws_keeper_news_tidy(array_column((array) ($plan['duties'] ?? array()), 'key'));
 
     return $out;
 }

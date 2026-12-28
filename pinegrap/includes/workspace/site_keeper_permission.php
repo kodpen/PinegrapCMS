@@ -186,6 +186,11 @@ function ws_keeper_plan_narrow($plan, $off)
             $duty[$key] = array_values(array_diff($duty[$key], ws_keeper_texts($less[$key] ?? null)));
         }
 
+        // A source taken away takes its tick with it (ws_keeper_duty()).
+        if (!empty($duty['pictures'])) {
+            $duty['pictures'] = array_diff($duty['pictures'], ws_keeper_texts($less['pictures'] ?? null));
+        }
+
         foreach (array('publish', 'after_web', 'at_night', 'outside_texts', 'web_search') as $key) {
             $duty[$key] = $duty[$key] && empty($less[$key]);
         }

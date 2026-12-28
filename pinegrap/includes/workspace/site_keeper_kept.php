@@ -151,7 +151,8 @@ function ws_keeper_history_text($viewer, $item, $went)
             break;
 
         default:
-            $text = in_array($item['code'], array('address', 'web', 'mcp'), true) ? (string) $item['about'] : ws_keeper_named($item['about']);
+            // A kind of entry that is more than a name says itself.
+            $text = is_array($item['about']) ? ws_keeper_difference_text($viewer, $item) : (in_array($item['code'], array('address', 'web', 'mcp'), true) ? (string) $item['about'] : ws_keeper_named($item['about']));
     }
 
     return ($text !== '') ? lang(array('string' => 'Taken away: {var:1}', 'vars' => $text)) : '';

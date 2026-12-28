@@ -166,13 +166,19 @@ function test_site_keeper_run_what_takes_something_away()
 
 	foreach (array(array('form', 'delete', array()), array('page', 'delete', array('x' => 1)), array('product_group', 'remove', array()), array('form', 'update', array('complete' => false)), array('page_publish', 'update', array('published' => '0')),
 		array('product', 'update', array('title' => 'x', 'enabled' => 0)), array('page', 'update', array('noindex' => true)), array('page', 'update', array('sitemap' => false)), array('page', 'update', array('folder_id' => 4)), array('file', 'update', array('folder_id' => 4)),
-		array('page_times', 'update', array('unpublish_at' => '2026-01-01 10:00')), array('offer', 'update', array('status' => 'disabled')), array('menu_item', 'delete', array())) as $case) {
+		array('page_times', 'update', array('unpublish_at' => '2026-01-01 10:00')), array('offer', 'update', array('status' => 'disabled')), array('menu_item', 'delete', array()), array('comment', 'delete', array())) as $case) {
 		pg_assert_true(ws_keeper_takes_away($case[0], $case[1], $case[2]), json_encode($case));
 	}
 
 	foreach (array(array('form', 'update', array('complete' => true)), array('page', 'update', array('title' => 'x', 'noindex' => false)), array('record_new', 'create', array('complete' => false)), array('product', 'update', array('price' => 0)),
-		array('page_times', 'update', array('unpublish_at' => '')), array('offer', 'update', array('status' => 'enabled')), array('comment', 'update', array('reply' => ''))) as $case) {
+		array('page_times', 'update', array('unpublish_at' => '')), array('offer', 'update', array('status' => 'enabled')), array('comment', 'update', array('reply' => '')), array('comment', 'update', array('published' => false))) as $case) {
 		pg_assert_false(ws_keeper_takes_away($case[0], $case[1], $case[2]), json_encode($case));
+	}
+
+	foreach (ws_change_types() as $type => $kind) {
+		if (isset($kind['fields']['published']) && ($type !== 'comment')) {
+			pg_assert_true(ws_keeper_takes_away($type, 'update', array('published' => false)), $type . ': hiding is asked for of comments alone');
+		}
 	}
 }
 
