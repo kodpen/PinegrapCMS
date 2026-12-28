@@ -14,7 +14,8 @@ module: subscription_change_shop
 - `pg_subscription_change_effect()`: an equal or lower amount counts from the next charge on. A higher one waits, as the shop cannot agree for the customer: the new goods go out at the next renewal at the old amount, and a `price_notice` 14 days ahead brings the new one (`subscriptions-price-notice.md`).
 - The `changed` event then carries the old amount, which settles what was told for the old goods; the notice is written after it. The daily notice job finds nothing more to tell.
 - A set number of payments that ends before the notice's day keeps the old amount to the end (`ends`; in the API `amount_stays`).
-- Run on a sandbox: 21.64 charged for the new goods, 81.16 from the told day, both orders add up; with a next charge 20 days away 81.16 at once. (confirmed 1, 2026-12-28)
+- Run on a sandbox: 21.64 charged for the new goods, 81.16 from the told day, both orders add up; with a next charge 20 days away 81.16 at once.
+- Customer, staff and assistant in one cycle, with skips, told rises, an exemption and a set: what was told is what was charged at three renewals. A skip taken back leaves a told day where it is. (confirmed 1, 2026-12-28)
 
 ## Which mail goes out?
 - One: `subscription_updated` (`subscriptions-change-mail.md`), with the waiting amount in the price fields; its sentence goes to the end of a text that does not name it. When no profile of that action is on, the `subscription_price_changed` mail is sent for the notice. The screen says when neither goes.
