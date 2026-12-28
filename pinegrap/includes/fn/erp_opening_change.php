@@ -220,6 +220,44 @@ function erp_opening_change_read(array $typed, array $entry, $base, $rate_for)
 }
 
 /**
+ * The recorded rate an entry in another currency was probably meant to be
+ * booked at: it stands at 1 and nothing says where the rate came from. An
+ * entry of an old version can look the same with its amount in the store's
+ * own currency, so this is for a person to look at. Pure with $rate_for.
+ *
+ * @param array    $entry     currency, exchange_rate, exchange_rate_source, doc_date, amount
+ * @param string   $base      The base currency
+ * @param callable $rate_for  erp_fx_rate_for()
+ * @return float  0 when there is nothing to look at
+ */
+function erp_opening_change_rate_doubt(array $entry, $base, $rate_for = 'erp_fx_rate_for')
+{
+    if (in_array((string) $entry['currency'], array('', (string) $base), true) || ((int) $entry['amount'] === 0)
+        || ((string) $entry['exchange_rate_source'] !== '') || !erp_rate_same($entry['exchange_rate'], 1)) {
+        return 0.0;
+    }
+
+    $recorded = call_user_func($rate_for, (string) $entry['currency'], (string) $entry['doc_date']);
+
+    return (is_array($recorded) && !erp_rate_same($recorded['rate'], 1)) ? (float) $recorded['rate'] : 0.0;
+}
+
+/**
+ * erp_opening_change_rate_doubt() as a sentence under the entry.
+ *
+ * @param float  $rate      0 for none
+ * @param string $currency
+ * @return string  HTML
+ */
+function erp_opening_change_rate_doubt_html($rate, $currency)
+{
+    return ((float) $rate <= 0) ? '' : '<div class="pg-text-meta fg-emphasis-warning">' . h(lang(array(
+        'string' => 'Booked at a rate of 1. The recorded rate of its day is {var:1}: if the amount is in {var:2}, change it and leave the rate empty.',
+        'vars' => array(erp_fx_rate_text($rate), $currency),
+    ))) . '</div>';
+}
+
+/**
  * An opening entry as the log writes it: day, side, amount and, in another
  * currency, the rate.
  *
@@ -427,7 +465,7 @@ function erp_opening_change_list_screen()
 
     $from = "FROM erp_account_transactions t INNER JOIN erp_accounts a ON a.id = t.account_id WHERE " . $where;
     $total = (int) db_value("SELECT COUNT(*) " . $from);
-    $entries = (array) db_items("SELECT t.account_id, t.doc_date, t.direction, t.amount, t.currency, a.title, a.tax_number " . $from . "
+    $entries = (array) db_items("SELECT t.account_id, t.doc_date, t.direction, t.amount, t.currency, t.exchange_rate, t.exchange_rate_source, a.title, a.tax_number " . $from . "
         ORDER BY a.title ASC, a.id ASC LIMIT " . erp_openings_limit());
     $labels = erp_account_labels(array_column($entries, 'account_id'));
     $rows = '';
@@ -440,7 +478,7 @@ function erp_opening_change_list_screen()
                         <li class="list-group-item px-5">
                             <div class="d-flex flex-wrap align-items-center gap-3">
                                 <div class="flex-grow-1 text-break"><a class="pg-link-body-emphasis" href="edit_erp_account.php?id=' . $id . '">' . h($label) . '</a>
-                                    <div class="pg-text-meta">' . h(prepare_form_data_for_output((string) $entry['doc_date'], 'date')) . '</div></div>
+                                    <div class="pg-text-meta">' . h(prepare_form_data_for_output((string) $entry['doc_date'], 'date')) . '</div>' . erp_opening_change_rate_doubt_html(erp_opening_change_rate_doubt($entry, erp_base_currency()), $currency) . '</div>
                                 <div class="text-end pg-text-2"><span class="fg-secondary">' . (((string) $entry['direction'] === 'credit') ? lang('you owe') : lang('owes you')) . '</span> ' . h(erp_money_out_currency((int) $entry['amount'], $currency)) . '</div>
                                 <a class="pg-button pg-button-quiet" href="erp_accounts.php?view=openings&amp;change=' . $id . '" aria-label="' . h(lang(array('string' => 'Change: {var:1}', 'vars' => $label))) . '">' . lang('Change') . '</a>
                             </div>
@@ -509,6 +547,9 @@ function erp_opening_change_form_screen($user, array $entry, $list)
         'amount' => erp_money_input((int) $entry['amount'], $currency),
         'rate' => $foreign ? erp_fx_rate_text($entry['exchange_rate']) : '',
     );
+    $doubt = erp_opening_change_rate_doubt($entry, $base);
+    // The rate nobody gave is not offered again: an empty box takes the day's.
+    $typed['rate'] = ($doubt > 0) ? '' : $typed['rate'];
     $error = array();
 
     if ($_POST) {
@@ -584,6 +625,7 @@ function erp_opening_change_form_screen($user, array $entry, $list)
                                 <input type="text" class="form-control text-end' . $rate['class'] . '" id="opening_change_rate" name="rate" value="' . h($typed['rate']) . '" maxlength="20" inputmode="decimal" autocomplete="off"' . $rate['attributes'] . $held . ' />
                                 ' . $rate['line'] . '
                                 <div class="form-text">' . lang('Left empty, the recorded rate of the date is used.') . '</div>
+                                ' . erp_opening_change_rate_doubt_html($doubt, $currency) . '
                             </div>' : '') . '
                         </div>
                     </div>

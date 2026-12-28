@@ -119,3 +119,21 @@ function test_erp_api_opening_takes_the_rate_of_its_day()
 	pg_assert_same(0, preg_match("/'doc_date' => \\\$opening_date,\s+'currency' => \\\$currency,\s+'exchange_rate' => 1,/", $source), 'not at par');
 	pg_assert_same(3, substr_count($source, 'erp_api_account_opening_rate('), 'asked where one is opened and where one is moved');
 }
+
+// The API once booked an opening in another currency at a rate of 1.
+function test_erp_opening_change_points_at_a_rate_nobody_gave()
+{
+	$doubt = function ($more, $rate = 50.1) {
+		return erp_opening_change_rate_doubt($more + erp_opening_change_test_entry(array('currency' => 'EUR', 'exchange_rate' => '1.00000000', 'exchange_rate_source' => '')), 'TRY', function () use ($rate) {
+			return $rate ? array('rate' => $rate, 'rate_date' => '2026-12-31', 'source' => 'tcmb') : false;
+		});
+	};
+
+	pg_assert_same(50.1, $doubt(array()), 'the rate it should have had');
+	pg_assert_same(0.0, $doubt(array(), 0), 'none is recorded for the day');
+	pg_assert_same(0.0, $doubt(array('exchange_rate_source' => 'manual')), 'somebody typed the 1');
+	pg_assert_same(0.0, $doubt(array('exchange_rate' => '50.00000000')), 'booked at a rate');
+	pg_assert_same(0.0, $doubt(array('currency' => 'TRY')), 'the store\'s own currency');
+	pg_assert_same(0.0, $doubt(array('currency' => '')), 'an old row without a currency');
+	pg_assert_same(0.0, $doubt(array('amount' => 0)), 'nothing was owed');
+}

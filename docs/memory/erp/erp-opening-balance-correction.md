@@ -25,7 +25,8 @@ module: erp_opening_change
 
 ## What does the API do?
 - `erp.accounts.update` takes `opening_balance` and `opening_date`, either alone, with the same checks before anything on the card is written (dry run too). An account without an opening entry is refused.
-- `erp.accounts.create` booked an opening in another currency at a rate of 1: 100.00 EUR stood in the balance as 100.00 of the store's currency. It takes the recorded rate of `opening_date` now, and without one the request is refused before the card is opened. Openings booked before are not corrected by themselves.
+- `erp.accounts.create` booked an opening in another currency at a rate of 1: 100.00 EUR stood in the balance as 100.00 of the store's currency. It takes the recorded rate of `opening_date` now, and without one the request is refused before the card is opened.
+- Openings booked before are not corrected by themselves: under "Entered" and on the form an amber sentence marks one in another currency at a rate of 1 without a source, where its day has a recorded rate (`erp_opening_change_rate_doubt()`). It is left to a person, as an old version's row can hold an amount in the home currency under a fixed code.
 
 Tests: `tests/erp_opening_change_test.php`.
 
