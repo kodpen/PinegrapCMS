@@ -81,6 +81,21 @@ function ws_talk_video_frames($ms)
 }
 
 /**
+ * How long a canvas's video lasts, 0 for one that shows nothing: a canvas
+ * where nothing moves and no sound is heard, as the editor's Save animation
+ * asks it. A sound the server cannot tell of may be heard. Pure.
+ *
+ * @param array $doc the canvas document, arrays
+ * @return float ms
+ */
+function ws_talk_video_total($doc)
+{
+    $total = pg_picture_motion_total($doc);
+
+    return (pg_picture_motion_moves($doc) || (pg_picture_tr_mix_plan($doc, $total) !== array())) ? $total : 0.0;
+}
+
+/**
  * The save a video is made with, as the Artifact Canvas's Save animation
  * keeps one (edge, fps, loop, dither, sound): the board's longest edge up
  * to 1280 pixels, smaller where its frames would pass the server's bound of
@@ -566,10 +581,10 @@ function ws_talk_video_make($asker, $row, $args)
         return array('error' => 'file is not a canvas, or it was changed outside the Artifact Canvas. Nothing was made.');
     }
 
-    $frames = ws_talk_video_frames(pg_picture_motion_total($doc));
+    $frames = ws_talk_video_frames(ws_talk_video_total($doc));
 
     if ($frames['error'] === 'still') {
-        return array('error' => 'The canvas does not move: it has one scene and no animation, so a video of it shows nothing. Nothing was made.');
+        return array('error' => 'The canvas does not move: it has one scene, no animation, no clip and no sound, so a video of it shows nothing. Nothing was made.');
     }
 
     if ($frames['error'] === 'long') {
