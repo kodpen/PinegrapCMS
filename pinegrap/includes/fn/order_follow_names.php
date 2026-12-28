@@ -217,6 +217,7 @@ function pg_order_exchange_due_lines($due)
         return array();
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
     $lines = ($due['paid'] > 0) ? array(lang('Paid by a return') . ': ' . pg_order_money($due['order'], $due['paid'])) : array();
     $lines[] = pg_order_short_text($due['order'], 'label', $due['left']);
 
