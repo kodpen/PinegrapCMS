@@ -65,6 +65,21 @@ function test_an_assistants_table_row_change_sets_a_record()
 	}
 }
 
+function test_an_assistants_table_row_change_tells_two_columns_of_one_name_apart()
+{
+	$two = '$world["columns"]["20"] = array("name" => "note", "type" => "text", "options" => array()); $world["cells"]["19"] = "first"; $world["cells"]["20"] = "second"; ';
+
+	$run = workspace_ai_table_row_cells_test_run($two . 'return propose(array("Note" => "x"));');
+	pg_assert_contains('column 19, column 20', is_string($run['out']) ? $run['out'] : '', 'which of them is asked, not guessed');
+	pg_assert_same(null, $run['sent'], 'and nothing is written');
+
+	$run = workspace_ai_table_row_cells_test_run($two . 'return apply(propose(array("column 19" => "x")));');
+	pg_assert_same(array('19' => 'x'), $run['sent'], 'the one named by its id');
+
+	$run = workspace_ai_table_row_cells_test_run($two . 'return array_intersect_key(ws_record_ai_cells($world["columns"], $world["cells"], false, array()), array("column 19" => 1, "column 20" => 1));');
+	pg_assert_same(array('column 19' => 'first', 'column 20' => 'second'), $run['out'], 'both are read, by the names a change takes');
+}
+
 function test_an_assistants_table_row_change_takes_a_value_as_people_write_it()
 {
 	$run = workspace_ai_table_row_cells_test_run('return apply(propose(array("Weight" => "1.234,56", "Price" => array("minor_units" => 9900, "amount" => "99.00"), "Stage" => "won")));');
