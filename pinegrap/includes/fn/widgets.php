@@ -1331,12 +1331,12 @@ function _pg_sw_current_page_id()
 
 // The record statistics a form_list_view can order by, beside the built-ins
 // and the form's own fields: the detail page's counters and the record's
-// newest activity and star rating. They win over a form field of the same
+// newest activity, star rating and likes. They win over a form field of the same
 // name, as a standard field does in pg_sw_apply_tokens(). style_designer.js
 // keeps the same list in _SW_FORM_ORDER_COUNTERS.
 function pg_sw_form_order_counters()
 {
-    return array('number_of_views', 'number_of_comments', 'recent_views', 'newest_activity_date_and_time', 'comment_rating_average');
+    return array('number_of_views', 'number_of_comments', 'recent_views', 'newest_activity_date_and_time', 'comment_rating_average', 'record_like_count');
 }
 
 // The window of the recent_views order, in days: today and the days before
@@ -1377,6 +1377,12 @@ function pg_sw_counter_order_sql($field, $direction, $detail_page_id, $recent_da
     if ($field === 'comment_rating_average') return '';
 
     $dir = (strtoupper((string)$direction) === 'ASC') ? 'ASC' : 'DESC';
+
+    // How many members like the record (includes/fn/record_likes.php), counted
+    // from the rows: a like belongs to the record, not to the detail page.
+    if ($field === 'record_like_count') {
+        return pg_record_likes_ready() ? "(SELECT COUNT(*) FROM record_likes pg_ord_l WHERE pg_ord_l.form_id = forms.id) $dir" : '';
+    }
 
     // The same source as the ^^newest_activity_date_and_time^^ token and the
     // classic list's order: submitted_form_info.newest_comment_id. MAX()
@@ -2183,7 +2189,8 @@ function pg_sw_list_viewer_edits($custom_form_page_id)
 //   order_by_field      string  submitted_date_and_time | submitted_form_id |
 //                               number_of_views | number_of_comments |
 //                               recent_views | newest_activity_date_and_time |
-//                               comment_rating_average | form_fields.name (the record statistics need
+//                               comment_rating_average | record_like_count |
+//                               form_fields.name (the record statistics need
 //                               detail_page_id, whose counters and newest
 //                               comment they read: pg_sw_counter_order())
 //   order_by_direction  ASC | DESC (default DESC)
