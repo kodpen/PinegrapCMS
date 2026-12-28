@@ -155,7 +155,11 @@ function ws_keeper_held_apply($now)
         ws_keeper_held_now($id);
 
         try {
-            $written += ws_assist_apply_at_once($job, (array) $actor, $change, $item) ? 1 : 0;
+            // The gate asks what the assistant in hand may read, and a tick has none.
+            $model = ws_model_agent_id_of((string) $job['assistant']);
+            $written += ws_model_run_as(($model > 0) ? ws_model_agent_row($model) : null, function () use ($job, $actor, $change, $item) {
+                return ws_assist_apply_at_once($job, (array) $actor, $change, $item);
+            }) ? 1 : 0;
         } finally {
             ws_keeper_held_now(0);
         }

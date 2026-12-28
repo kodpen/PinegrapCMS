@@ -231,10 +231,12 @@ function pg_config_text($name) { return $GLOBALS['config'][$name] ?? ''; }
 function pg_config_text_save($name, $value) { $GLOBALS['saves']++; $GLOBALS['config'][$name] = $value; return true; }
 function pg_config_text_claim($name, $was, $value) { if (pg_config_text($name) !== $was) { return false; } $GLOBALS['config'][$name] = $value; return true; }
 function ws_model_agent_row($id) { return ($id === 4) ? array('id' => 4, 'model' => $GLOBALS['model']) : null; }
-function ws_assist_job($id) { return array('id' => 1, 'actor_id' => 900, 'status' => $GLOBALS['status']); }
+function ws_assist_job($id) { return array('id' => 1, 'actor_id' => 900, 'status' => $GLOBALS['status'], 'assistant' => $GLOBALS['assistant'] ?? 'ai'); }
+function ws_model_agent_id_of($agent) { return (strpos($agent, 'model:') === 0) ? (int) substr($agent, 6) : 0; }
+function ws_model_run_as($agent, $work) { $GLOBALS['hand'] = $agent['id'] ?? 0; try { return $work(); } finally { $GLOBALS['hand'] = 'none'; } }
 function ws_ai_viewer() { return array('id' => 900); }
 function ws_assist_item_type($type) { return $type; }
-function ws_assist_apply_at_once($job, $actor, $change) { $GLOBALS['written'][] = array((int) $change['id'], ws_keeper_held_now()); if ($GLOBALS['fail']) { throw new RuntimeException('x'); } return true; }
+function ws_assist_apply_at_once($job, $actor, $change) { $GLOBALS['written'][] = array((int) $change['id'], ws_keeper_held_now()); $GLOBALS['as'][] = $GLOBALS['hand'] ?? 'none'; if ($GLOBALS['fail']) { throw new RuntimeException('x'); } return true; }
 function ws_assist_job_settle($id) { $GLOBALS['settled'][] = $id; }
 foreach (array('ws_keeper_mails_customer', 'ws_keeper_mailed_already') as $name) { eval(pg_test_function_text('includes/workspace/site_keeper_second.php', $name)); }
 eval(preg_replace('/^require_once\(.*$/m', '', substr((string) file_get_contents($pg_dir . '/includes/workspace/site_keeper_model.php'), 5)));
@@ -276,6 +278,18 @@ function test_site_keeper_second_held_changes_are_written_once()
 
 	if ($out !== null) {
 		pg_assert_same(array(array(0, array()), array(1, array(array(1, 1)), array(2), array(1), 0), 0, array(0, array()), array(0, array())), $out);
+	}
+}
+
+// The gate asks what the assistant in hand may read, and a tick has none.
+function test_site_keeper_second_a_held_change_is_written_with_its_assistant_in_hand()
+{
+	$out = site_keeper_second_test_run('
+		$assistant = "model:4"; change(1); ws_keeper_hold(1, 100); ws_keeper_held_apply(100);
+		$assistant = "ai"; change(2); ws_keeper_hold(2, 100); ws_keeper_held_apply(100); $out = array($as, $hand);');
+
+	if ($out !== null) {
+		pg_assert_same(array(array(4, 0), 'none'), $out);
 	}
 }
 
