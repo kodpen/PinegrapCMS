@@ -410,7 +410,7 @@ function pg_privacy_link_resend(array $request, array $operator, array $choice =
     $prepared = pg_privacy_link_prepare($request, $operator, $choice);
 
     if ($prepared['status'] !== 'ok') {
-        return in_array($prepared['status'], array('refused', 'choose', 'file'), true) ? $prepared['status'] : 'empty';
+        return in_array($prepared['status'], array('refused', 'choose', 'places', 'file'), true) ? $prepared['status'] : 'empty';
     }
 
     $site = pg_privacy_request_site();
@@ -501,7 +501,7 @@ function pg_privacy_link_sweep($now = null)
  * @param int   $now
  * @return string  '' when the request has no link
  */
-function pg_privacy_link_card(array $request, array $history, $now, array $people = array())
+function pg_privacy_link_card(array $request, array $history, $now, array $people = array(), $places = '')
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_people.php');
 
@@ -523,7 +523,7 @@ function pg_privacy_link_card(array $request, array $history, $now, array $peopl
     $html = '<h6 class="pg-title-status mt-6">' . h(lang('Download link')) . '</h6>'
         . '<dl class="pg-kv mb-4"><dt>' . h(lang('Link')) . '</dt><dd>' . h($states[$link['state']]) . '</dd>'
         . (($link['state'] !== 'none') ? '<dt>' . h(lang('Downloaded')) . '</dt><dd>' . (($link['downloaded_at'] > 0) ? $time($link['downloaded_at']) : h(lang('Not downloaded yet'))) . '</dd>' : '')
-        . '</dl>' . ($people ? '<div class="mb-4">' . pg_privacy_people_fields($people, null, false, 'privacy_link') . '</div>' : '') . '<div class="d-flex flex-wrap gap-3">'
+        . '</dl>' . ($people ? '<div class="mb-4">' . pg_privacy_people_fields($people, null, false, 'privacy_link') . '</div>' : '') . $places . '<div class="d-flex flex-wrap gap-3">'
         . '<button type="submit" name="action" value="link_new" class="pg-button pg-button-quiet pg-button-sm" data-confirm-content="' . h(lang('A new link valid 7 days goes to the person; an earlier link stops working.')) . '"><i class="bi bi-send" aria-hidden="true"></i>' . h(lang('Send a new link')) . '</button>'
         . (($link['state'] === 'active') ? '<button type="submit" name="action" value="link_withdraw" class="pg-button pg-button-quiet pg-button-sm" data-confirm-content="' . h(lang('The link stops working now and the file is deleted.')) . '"><i class="bi bi-x-circle" aria-hidden="true"></i>' . h(lang('Withdraw the link')) . '</button>' : '')
         . '</div>';

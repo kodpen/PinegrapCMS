@@ -40,6 +40,8 @@ $liveform = new liveform('privacy_export');
 
 $privacy_export_input = array('email' => '', 'user_id' => 0, 'contact_id' => 0, 'fediverse' => '', 'people' => null, 'address_only' => false, 'number_only' => false);
 $privacy_export_format = '';
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_order_places.php');
+$privacy_export_places = pg_privacy_place_ticked($_POST);
 
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     validate_token_field();
@@ -71,14 +73,28 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
 $privacy_export_result = null;
 
 if (!$liveform->check_form_errors()) {
-    $privacy_export_result = pg_privacy_export_build(
-        $privacy_export_input,
-        array('role' => (int) $user['role'], 'id' => (int) $user['id']),
-        array(
-            'site'        => defined('HOSTNAME_SETTING') ? (string) HOSTNAME_SETTING : (string) HOSTNAME,
-            'prepared_by' => (string) ($user['username'] ?? ''),
-        )
-    );
+    // A tick that is no match makes no file: the list is read and shown again.
+    for ($privacy_export_ticks = $privacy_export_places; ; $privacy_export_ticks = array()) {
+        $privacy_export_result = pg_privacy_export_build(
+            $privacy_export_input + array('order_places' => $privacy_export_ticks),
+            array('role' => (int) $user['role'], 'id' => (int) $user['id']),
+            array(
+                'site'        => defined('HOSTNAME_SETTING') ? (string) HOSTNAME_SETTING : (string) HOSTNAME,
+                'prepared_by' => (string) ($user['username'] ?? ''),
+            )
+        );
+
+        if ($privacy_export_result['status'] !== 'places') {
+            break;
+        }
+
+        $privacy_export_format = '';
+        $liveform->mark_error('', pg_privacy_places_refused_text(false));
+    }
+
+    if (($privacy_export_format !== '') && ($privacy_export_result['status'] === 'unticked')) {
+        $liveform->mark_error('', lang('Nothing is ticked, so there is no file to make.'));
+    }
 }
 
 $privacy_export_pdf_ready = is_file(PG_FUNCTIONS_DIR . '/includes/dompdf/autoload.inc.php');
@@ -129,7 +145,7 @@ if (is_array($privacy_export_result) && ($privacy_export_result['status'] === 'r
     $privacy_export_body = '
             <div class="alert theme-info">' . h(lang('The site keeps nothing for this person.')) . '</div>';
 
-} elseif (is_array($privacy_export_result) && ($privacy_export_result['status'] === 'ok')) {
+} elseif (is_array($privacy_export_result) && in_array($privacy_export_result['status'], array('ok', 'unticked'), true)) {
 
     $privacy_export_document = $privacy_export_result['document'];
     $privacy_export_found = $privacy_export_result['found'];
@@ -195,6 +211,7 @@ if (is_array($privacy_export_result) && ($privacy_export_result['status'] === 'r
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_gift_recipients.php');
     $privacy_export_body .= pg_privacy_gift_card(pg_privacy_gifts_export($privacy_export_found), 'export');
+    $privacy_export_body .= pg_privacy_place_card($privacy_export_result['places'], 'export', 'privacy_export_form');
 
     if (!empty($privacy_export_document['unsure_forms'])) {
         $privacy_export_body .= pg_privacy_unsure_forms_card($privacy_export_document['unsure_forms'], 'export', time());
@@ -251,10 +268,10 @@ if (is_array($privacy_export_result) && ($privacy_export_result['status'] === 'r
                         <div class="mb-5">' . (($privacy_export_emails !== '') ? $privacy_export_emails : '<span class="fg-secondary">' . h(lang('None')) . '</span>') . '</div>
                         ' . (($privacy_export_actors !== '') ? '<div class="small fg-secondary">' . h(lang('Fediverse account')) . '</div><div class="mb-5">' . $privacy_export_actors . '</div>' : '') . '
                         ' . (($privacy_export_people !== '') ? '<ul class="list-unstyled mb-5">' . $privacy_export_people . '</ul>' : '') . '
-                        <form action="privacy_export.php" method="post" class="disable_shortcut d-flex flex-wrap gap-3">
+                        <form id="privacy_export_form" action="privacy_export.php" method="post" class="disable_shortcut d-flex flex-wrap gap-3">
                             ' . get_token_field() . $privacy_export_hidden . '
                             <button type="submit" name="download" value="json" class="pg-button pg-button-fill"><i class="bi bi-filetype-json" aria-hidden="true"></i>' . h(lang('Download JSON')) . '</button>
-                            ' . ($privacy_export_pdf_ready ? '<button type="submit" name="download" value="pdf" class="btn btn-sm btn-outline theme-secondary rounded-pill px-5"><i class="bi bi-filetype-pdf me-1" aria-hidden="true"></i>' . h(lang('Download PDF summary')) . '</button>' : '') . '
+                            ' . ($privacy_export_pdf_ready ? '<button type="submit" name="download" value="pdf" class="pg-button pg-button-quiet"><i class="bi bi-filetype-pdf" aria-hidden="true"></i>' . h(lang('Download PDF summary')) . '</button>' : '') . '
                         </form>
                         <p class="small fg-secondary mt-5 mb-0">' . h(lang('The JSON file is the full record; the PDF summary is the version to send to the person. Each download is recorded in the audit trail.')) . '</p>
                     </div>
@@ -279,7 +296,7 @@ $privacy_export_search = '
                             ' . $liveform->output_field(array('type' => 'url', 'id' => 'fediverse', 'name' => 'fediverse', 'class' => 'form-control', 'maxlength' => '255', 'autocomplete' => 'off', 'spellcheck' => 'false', 'placeholder' => 'https://mastodon.example/users/name')) . '
                         </div>
                         <div class="col-12 md:col-auto">
-                            <button type="submit" class="btn btn-solid theme-primary rounded-pill px-5"><i class="bi bi-search me-1" aria-hidden="true"></i>' . h(lang('Find')) . '</button>
+                            <button type="submit" class="pg-button pg-button-fill"><i class="bi bi-search" aria-hidden="true"></i>' . h(lang('Find')) . '</button>
                         </div>
                         <div class="col-12 small fg-secondary">' . h(lang('The user accounts and contacts with this address are found, with the records tied to them. A contact or user can also be opened here from its own screen.')) . '</div>
                     </form>
