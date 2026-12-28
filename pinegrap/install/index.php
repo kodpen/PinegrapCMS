@@ -261,7 +261,11 @@ if ((isset($_REQUEST['install_action'])) && ($_REQUEST['install_action'] == 'pro
 
 	}
 
-	print $progress_contents;
+	// Whether the run is still at work is said too: the browser itself never learns that the
+	// answer it is reading was cut off.
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/install_cut_run.php');
+
+	print pg_install_progress_answer($progress_contents, pg_install_run_state($progress_file));
 
 	exit();
 
@@ -1022,7 +1026,7 @@ function start_install_log() {
 // the name, so nobody can read the progress of somebody else without knowing it.
 function start_install_progress_file() {
 
-	global $install_progress_file;
+	global $install_progress_file, $install_run_lock;
 
 	$progress_id = '';
 
@@ -1052,6 +1056,7 @@ function start_install_progress_file() {
 	// clears out the old location, for a site that was installed before they moved.
 	$old_files = array_merge(
 		(array) @glob($directory_path . '/install_progress_*.json'),
+		(array) @glob($directory_path . '/install_progress_*.json.lock'),
 		(array) @glob(dirname(__FILE__) . '/../data/install_progress_*.json'));
 
 	foreach ($old_files as $old_file) {
@@ -1067,6 +1072,9 @@ function start_install_progress_file() {
 	$install_progress_file = $directory_path . '/install_progress_' . $progress_id . '.json';
 
 	@file_put_contents($install_progress_file, '{"steps":[],"done":false}', LOCK_EX);
+
+	// held until this request ends, however it ends
+	$install_run_lock = pg_install_run_hold($install_progress_file);
 
 }
 
@@ -3394,6 +3402,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			}, null, "json").done(function(answer) {
 				if ((!answer) || (!answer.steps)) { if (after) { after(null); } return; }
 				if (answer.restore) { $("#restore_id").val(answer.restore); }
+				if (answer.run) { pg_install_run_seen = answer.run; }
 				$.each(answer.steps, function(index, step) {
 					pg_install_stream_step(step.i, step.s, step.l, step.d, step.t, step.p);
 				});
@@ -3407,10 +3416,42 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 					pg_install_stream_done(answer.undone ? "' . escape_javascript(lang('The update is not finished')) . '" : "' . escape_javascript(lang('The installation is complete')) . '");
 					if (pg_install_poll_timer) { clearInterval(pg_install_poll_timer); }
 				}
-				if (after) { after(answer); }
+				if (after) { after(answer); } else { pg_install_watch_gone(answer); }
 			}).fail(function() {
 				if (after) { after(null); }
 			});
+		}
+
+		// A request cut in the middle of its answer: the frame gets no load event and stays at
+		// "loading", so the end is read from the progress, which says when the run is gone. Three
+		// answers in a row, so that a run that ended by itself is left to the load event; a run
+		// whose end was seen to is not looked at again while the next one starts.
+		var pg_install_run_seen = "";
+		var pg_install_run_judged = "";
+		var pg_install_gone_answers = 0;
+
+		function pg_install_watch_gone(answer) {
+			if ((!answer.gone) || (answer.run === pg_install_run_judged) || (pg_install_started !== true) || (pg_install_finished !== false)) {
+				pg_install_gone_answers = 0;
+				return;
+			}
+			pg_install_gone_answers++;
+			if (pg_install_gone_answers >= 3) { pg_install_frame_ended(); }
+		}
+
+		// The request in the frame ended without the end of the installation: the next step of
+		// a restore is posted, or the cut is looked into.
+		function pg_install_frame_ended() {
+			if ((pg_install_started !== true) || (pg_install_finished !== false)) { return; }
+			pg_install_gone_answers = 0;
+			pg_install_run_judged = pg_install_run_seen;
+			if (pg_install_continue_id !== "") {
+				pg_install_continue_id = "";
+				pg_install_resuming = true;
+				$("#submit").trigger("click");
+				return;
+			}
+			pg_install_poll_after_cut(5);
 		}
 
 		var pg_install_notes = {};
@@ -4477,17 +4518,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			// server.  The progress file is read one last time first: a step that failed, or a
 			// fatal error the runner caught on shutdown, is written there with its message, and
 			// that is far more useful than a pointer to the error log.
-			$("#pg_install_frame").on("load", function() {
-				if ((pg_install_continue_id !== "") && (pg_install_started === true) && (pg_install_finished === false)) {
-					pg_install_continue_id = "";
-					pg_install_resuming = true;
-					$("#submit").trigger("click");
-					return;
-				}
-				if ((pg_install_started === true) && (pg_install_finished === false)) {
-					pg_install_poll_after_cut(5);
-				}
-			});
+			$("#pg_install_frame").on("load", pg_install_frame_ended);
 
 			// hide the question again as soon as it is answered
 			$("#reinstall_software").on("change", function() {
@@ -4547,6 +4578,8 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 				// the next step of a restore: same form, same console, same progress file
 				if (pg_install_resuming === true) {
 					pg_install_resuming = false;
+					pg_install_gone_answers = 0;
+					pg_install_run_judged = pg_install_run_seen;
 					return true;
 				}
 
