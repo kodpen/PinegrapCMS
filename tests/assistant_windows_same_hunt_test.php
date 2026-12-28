@@ -182,3 +182,36 @@ function test_assistant_windows_same_note_line_is_not_folded_away()
 	pg_assert_same(0, $status, implode("\n", array_slice($out, 0, 5)));
 	pg_assert_same(array(array(1, 2, 3), 4, array(5, 6, 7)), json_decode($out[0] ?? '', true), 'a refusal stays with its question, an answer with the unplaced words before it');
 }
+
+// The notes list names the assistant that was asked in the note, not Claude
+// for each of them.
+function test_assistant_windows_same_note_list_names_the_assistant()
+{
+	assistant_windows_same_copy('awsf_', array('ws_note_news_map'), array(
+		'ws_notes_inbox_ready'   => 'return false;',
+		'ws_note_claude_ready'   => 'return true;',
+		'ws_ai_schema_ready'     => 'return true;',
+		'db_items'               => 'return $GLOBALS["awsf"];',
+		'ws_request_waits_line'  => 'return "";',
+		'ws_talk_assistant_name' => 'return array("ai" => "Pinegrap AI", "claude" => "Claude", "model:4" => "Helper")[func_get_arg(0)] ?? "";',
+	));
+
+	$row = array('error' => '');
+	$GLOBALS['awsf'] = array(
+		$row + array('id' => 1, 'note_id' => 5, 'status' => 'answered', 'agent' => 'ai'),
+		$row + array('id' => 2, 'note_id' => 5, 'status' => 'running', 'agent' => 'claude'),
+		$row + array('id' => 3, 'note_id' => 6, 'status' => 'running', 'agent' => 'model:4'),
+		$row + array('id' => 4, 'note_id' => 7, 'status' => 'answered', 'agent' => 'claude'),
+		$row + array('id' => 5, 'note_id' => 8, 'status' => 'answered', 'agent' => 'model:9'),
+	);
+	$news = awsf_ws_note_news_map(array('id' => 3), array(5, 6, 7, 8));
+	$answered = function ($name) {
+		return lang(array('string' => '{var:1} answered', 'vars' => $name));
+	};
+
+	pg_assert_same($answered('Pinegrap AI'), $news[5]['says'] ?? null);
+	pg_assert_same(lang(array('string' => '{var:1} is on it', 'vars' => 'Helper')), $news[6]['says'] ?? null);
+	pg_assert_same($answered('Claude'), $news[7]['says'] ?? null);
+	pg_assert_same('', $news[8]['says'] ?? null, 'an assistant that is gone has no name to give');
+	pg_assert_contains('note.claude_says ||', file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js'));
+}
