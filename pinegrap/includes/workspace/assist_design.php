@@ -82,6 +82,55 @@ function ws_assist_design_tools($row, $job, $actor)
 }
 
 /**
+ * Whether read_page would read a page for a job: the gate it asks
+ * (ws_assist_design_run()) and whether the job is given the tool at all. A
+ * review by the second pair of eyes is not.
+ *
+ * @param array $job
+ * @param int   $page_id
+ * @return bool
+ */
+function ws_assist_design_reads($job, $page_id)
+{
+    if (ws_assist_gate($job, 'page', 'read', $page_id, array(), 'page_design') === 'off') {
+        return false;
+    }
+
+    $review = (int) db_value("SELECT COUNT(*) FROM ws_ai_requests WHERE assist_job_id = '" . (int) $job['id'] . "' AND status = 'running'
+        AND note_text LIKE '" . e(WS_ASSIST_SECOND_MARK) . "%'");
+
+    return ($review === 0) && in_array('read_page', array_map(function ($tool) {
+        return $tool['function']['name'];
+    }, ws_assist_design_tools(array('assist_job_id' => (int) $job['id']), $job, ws_ai_viewer((int) $job['actor_id']))), true);
+}
+
+/**
+ * What a job is told of a call its gate refused (from ws_assist_tool_run()).
+ * read_record of a page asks the areas of a page's details and texts; where
+ * the page's design is open to the job, read_page reads that same page, so
+ * the job is led there. The job's rules say to leave what is outside its
+ * permission: this sentence does not say so.
+ *
+ * @param array  $job
+ * @param string $name   the tool that was refused
+ * @param string $action read, or the change's
+ * @param string $type
+ * @param int    $id
+ * @return string
+ */
+function ws_assist_refused_told($job, $name, $action, $type, $id)
+{
+    if (($name === 'read_record') && ($type === 'page') && ($id > 0) && ws_assist_design_reads($job, $id)) {
+        // The page tools come by the instruction's words or load_tools, which
+        // the Site keeper's job is not given.
+        return 'read_record does not read a page in this job, read_page does: call read_page with page_id ' . $id . ' and go on with the job.'
+            . (ws_keeper_job_is($job) ? '' : ' If you were not given read_page, load it with load_tools first.');
+    }
+
+    return 'Outside the job\'s permission: this ' . (($action === 'read') ? 'record cannot be read' : 'change cannot be proposed') . ' in this job. Leave it and go on.';
+}
+
+/**
  * The changes of an answer as the job's limit counts them: each record's,
  * and each page's design as one. Pure.
  *

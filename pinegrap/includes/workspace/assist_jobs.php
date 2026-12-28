@@ -2058,7 +2058,7 @@ function ws_assist_tool_run($row, &$state, $name, $args)
             ws_assist_log((int) $job['id'], 'refused', array('tool' => $name, 'record_type' => $type, 'action' => $action, 'record_id' => $id) + ws_assist_held($job, $type, $action, $id, $fields));
         }
 
-        return array('error' => 'Outside the job\'s permission: this ' . (($action === 'read') ? 'record cannot be read' : 'change cannot be proposed') . ' in this job. Leave it and go on.');
+        return array('error' => ws_assist_refused_told($job, $name, $action, $type, $id));
     };
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making.php');
