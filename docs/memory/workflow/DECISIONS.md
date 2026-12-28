@@ -1237,9 +1237,21 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-449.md: Which page may an article link to, and when is it published? (architect, 2026-12-28)
 - decisions-made-product-45.md: Does the Kodpen API client go on before its release keys exist? (owner, 2026-11-11, #8755)
 - decisions-made-product-45.md: Does the api2 server stay open? (owner, 2026-11-11, #8755)
+- decisions-made-product-450.md: Does "Send a problem report to Kodpen" start on at installation? (owner, 2026-12-28)
+- decisions-made-product-450.md: Does the credit limit count orders that wait for their invoice? (architect, 2026-12-28, #22929)
+- decisions-made-product-450.md: How does a marketplace order's line get its share of a discount? (architect, 2026-12-28, #22926)
+- decisions-made-product-451.md: Which posts may the keeper read as the site's own? (architect, 2026-12-28)
+- decisions-made-product-451.md: How does a published article get its translations? (architect, 2026-12-28)
+- decisions-made-product-451.md: Does a cover carry its words in each language? (architect, 2026-12-28)
+- decisions-made-product-451.md: Is a person told when the keeper changes a page by itself? (architect, 2026-12-28)
+- decisions-made-product-451.md: What does the orders watch read and write? (architect, 2026-12-28)
+- decisions-made-product-452.md: How is Site Settings › Assistants and agents arranged? (owner, 2026-12-28)
+- decisions-made-product-452.md: How are an assistant's permissions given? (owner, 2026-12-28)
+- decisions-made-product-452.md: Where does the dashboard show the Site keeper? (owner, 2026-12-28)
 - decisions-made-product-46.md: Does a picture saved again from the Artifact Canvas show at once? (owner, 2026-11-12, #8882)
 - decisions-made-product-46.md: How does the Legacy to Bootstrap helper go on after its census? (owner, 2026-11-12, #8942)
 - decisions-made-product-46.md: Is a plan written for the custom layouts' move to Bootstrap 5.3.8? (owner, 2026-11-12, #8942)
+- decisions-made-product-460.md: Does a Look change a locked layer of the Artifact Canvas? (architect, 2026-12-28, #22808)
 - decisions-made-product-47.md: Does WhatsApp become a message channel, and how far at first? (owner, 2026-11-12, #8950)
 - decisions-made-product-47.md: Are WhatsApp templates designed in the panel, and can a message carry an offer code? (owner, 2026-11-12, #8950)
 - decisions-made-product-47.md: Is the campaigns area made anew as one messages area? (owner, 2026-11-12, #8961)
@@ -2051,7 +2063,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - api/api-erp-order-profit-routes.md: GET /erp/orders/{id}/profit and GET /erp/profitability (#10736): erp:read, what each answers, the period, channel and product filters, the break-even on a product row, the MCP tools
 - api/api-form-record-view.md: GET /forms/{id}/record-view and MCP tool forms_record_view (FP4): page, design, bound parts in drawn order, body, live_when, lists; a submission's visible, preview_url and preview_kind
 - api/api-form-reply.md: The API reply to a form submission under forms:reply (a person's connection only, the Reply card's checks, dry_run), GET …/replies, answered, MCP forms_submission_reply
-- api/api-if-match.md: If-Match on an update of the external API: 412 precondition_failed when the record changed since, which updates honour it (GET twin), how the tag is read, no lock
+- api/api-if-match.md: If-Match on an update of the external API: 412 precondition_failed when the record changed since, which updates honour it (GET twin), how the tag is read; two updates of one record wait for each other
 - api/api-makes-media.md: The 'makes_media' route mark (the voice message): no tool that makes a picture, video or sound with an AI model for an OAuth connection over MCP, refused by name with makes_media_closed
 - api/api-mcp-no-tool-routes.md: Which API routes carry 'mcp' => false and are no MCP tools: the polled sync, file downloads, own-words routes, Claude's queues, the person's decisions on a card, and why
 - api/api-meta-language-timezone.md: GET /meta language and site.timezone, GET /auth/me language: which language the API's texts come in (api_text_language()) and the zone the site's days are counted in (api_meta_timezone())
@@ -2389,6 +2401,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/store-credit-rules.md: What binds store credit (owner, 2026-11-02, #5039, #6306): a customer-bound gift card, not a payment method, never pays for a gift card product, the reward goal kept, money in minor units
 - commerce/subscriptions-address-shop.md: The delivery address of a subscription on the panel's Subscriptions screen and over the Site API: the "Change address" dialog, the addresses route, the move with dry_run, who reads it
 - commerce/subscriptions-affiliate-commission.md: A store-run subscription's recurring affiliate commission is written from each paid renewal order, not by the calendar (#12769); legacy gateway profiles keep the calendar job
+- commerce/subscriptions-change.md: "Change" of a subscription in My Account (#20546): another product, quantity or form answers; the quote equals the charge; what is offered, when it is refused, the `changed` event
 - commerce/subscriptions-decisions.md: Why driver subscriptions are built as they are (approved 2026-10-19, #3183): store-run renewals first, legacy profiles untouched, renewals as normal orders, no proration; the PRs of each slice
 - commerce/subscriptions-held-renewal.md: How a held subscription renewal (confirmation, pending or unclear charge) ends: Stripe's payment_intent.payment_failed puts it on the 1/3/7 ladder, no outcome in 7 days ends it (#11427, PR #11448)
 - commerce/subscriptions-held-settled-in-panel.md: How staff settle a held subscription renewal on the Subscriptions screen: the service is asked first, then "The money arrived" or "No money was taken", who may, and what a later message does
@@ -3013,7 +3026,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - platform/install-five-steps.md: The installer in five steps (#12678): Language with a new site or a backup, Database, Administrator, Design, Summary; a backup skips Design; no starter folder shown
 - platform/install-language-date-format.md: A new site's date order and clock by its language (pg_software_language_catalog(), CLDR); an English site's date order by its country (month_first in countries.php)
 - platform/install-overview.md: Start file of the installer's memory (install/index.php): five steps, the baseline a new site starts from, Design step, design later, run, owed last steps, command line, decisions
-- platform/install-owed-steps.md: A new installation's last steps are owed in its state, run once by the door that finishes the versions; a waiting template note keeps the state; the panel sends to the run (#12603, #12632)
+- platform/install-owed-steps.md: A new installation's last steps are owed in its state, run once by the door that finishes the versions; the panel sends to the run (#12603, #12632)
 - platform/install-region-currencies.md: A new site starts with its base currency only (its country's; the classic sample site USD), no rates fetched, no rate job; the 2021 rates of issue #15291 gone (PR #15352)
 - platform/install-region-files.md: The region a new site takes by its country: the files in includes/install/regions/ (default, tr, de, es, fr), their loader install_region.php, what a file holds, tr's 20 % VAT and its source
 - platform/install-region-own-states.md: The region files of Australia, Switzerland, Canada and India: GST 10 %, VAT 8.1 %, Canada's GST or HST by province and its provincial taxes as data, sources, listed states, why IN has no tax
@@ -3063,7 +3076,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - platform/place-list-near.md: Near me and the typed-address box of the Map of places block (#10613): position kept in the browser, the POST lookup in places.php, 10 a minute, nothing typed kept
 - platform/place-list.md: The "Map of places" block's list (#10062, #10535): places.php and its gate, the records an answer carries, the cut at 500, the designer's note, pg_map.js, the locations-map block
 - platform/place-map-hunt.md: Bug hunt of the place map (architect 2026-11-20, agent channel message 10779): three faults fixed in #10770, two issues opened (#10779, #10780), both fixed in #10838, what was read clean
-- platform/problem-report-question.md: The problem report's question under Update Channel (SR3b): switch and Send it as opening on Anonymous, the consent words, the one place of the choice, the Privacy centre row
+- platform/problem-report-at-install.md: The installer's Summary step asks "Send a problem report to Kodpen", ticked, Send it as on Anonymous; how the answer is kept until the versions ran, and what a backup, the command line and hosting do
+- platform/problem-report-question.md: The problem report's question under Update Channel (SR3b): switch and Send it as opening on Anonymous, the consent words, where else it is asked, the Privacy centre row
 - platform/problem-report-send.md: Problem report send (SR3a): the choice in config_text problem_report (not a config column), data/problem_report.json, daily pass, Send now, headers by choice, 256 KB cut, each answer
 - platform/problem-report.md: Start file of the site problem report and Send feedback: what the owner decided, what a report holds and never holds, the rules every part keeps, which file holds what, what is still open
 - platform/proxy-https-trust.md: HTTPS behind a proxy: pg_forwarded_https() parses the headers, pg_https_peer_trusted() says whose word counts (Trusted Proxies, Cloudflare, the constant); who asks which.
@@ -3244,6 +3258,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/image-editor-import.md: Import in the Artifact Canvas's top bar (E31): from this computer or Files, a picture as a picture layer, an SVG as one svg layer with unique ids, Break apart, svg layers painted on a save's canvas
 - ui/image-editor-layers.md: The Artifact Canvas's layers and the Select tool: the layer box model, selection and handles, snapping, align, distribute, order, the layers list, keys, pasting a picture, and the overlay a save draws
 - ui/image-editor-locked-panel.md: A locked layer in the Artifact Canvas's side panel: the lock guards its look, controls off with a line and Unlock, several layers of which some are locked, the one place that asks (#22507)
+- ui/image-editor-looks-locked.md: A Look on an Artifact Canvas with locked layers: they keep their colours and font, what they still count for, the line that says how many were left, the one place that asks (#22808)
 - ui/image-editor-menu.md: The Artifact Canvas's context menu: where it opens (right click, long press, Shift+F10, menu key), which items M.menuList() gives, the keys and focus, the long-press traps it fixes
 - ui/image-editor-modern-looks.md: The Artifact Canvas's modern looks as a whole (gradient, blend, texture, shadow, duotone, text effects, layouts, devices, glass, looks): each look's file, the rules every look keeps, what was left out
 - ui/image-editor-new-presentation.md: The "Presentation (16:9)" size and the "New presentation" doors (CP2): the open option presentation, the dialog's title, size and name, the strip open
@@ -3601,6 +3616,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/assistant-background-pieces.md: A talk's pieces drawn in the background (AC6): make_video, the server's frame runs and ffmpeg, else the asker's open panel tab; the progress lines, the day a piece waits
 - workspace/assistant-canvas-picture.md: Both assistants see the open Artifact Canvas as a picture: the rules that bind it, Claude's canvas-picture route, and the words on laying a design over a photo
 - workspace/assistant-card-record-binned.md: Apply while the product, stock, product group, page or file is in the Recycle Bin: nothing is written, the card waits and says so, and after a restore Apply works
+- workspace/assistant-chain-order-part-paid.md: A part payment on an order that waits for its payment, proposed by an assistant (order, action paid, with an amount): which function writes it, what is asked, what is refused, what the card says
 - workspace/assistant-chains-rules.md: The rules of an assistant's chain of changes: what the owner asked, what a chain is, what every new action of a chain keeps, what a chain may do with money, what stays out
 - workspace/assistant-channel-made-cards.md: A picture, video or document an assistant makes in a channel: the folder it is saved in, whose rights each button follows, who may draw again, what a waiting video says
 - workspace/assistant-claude-asker-right.md: A write of Claude's, and a read of the site's records for a request, need the application owner's right and the asker's; how each is asked, what is refused and in which words
@@ -3625,6 +3641,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/assistant-reach-census.md: Start file of census AR2: what the product, page, order, contact and file edit screens change beyond their ws_change_types() kinds, and how each screen saves
 - workspace/assistant-screen-block.md: What an assistant is told of the screen a talk line was asked on (the brief's screen block), one page's figures (page report, GET /reports/pages page_id) and its "Open visitors" button
 - workspace/assistant-screen-list-order.md: A list screen's Sort: and Rows shown: in a talk's screen block, read from the list when the line goes; the answer names the order it read when its tool cannot sort so
+- workspace/assistant-screen-long-table.md: "Watch my screen" and a long table: 50 rows in full, the later rows by id and name while the text has room, what is not read is counted; how a row's name is found
 - workspace/assistant-screen-view.md: "Watch my screen" as text: the eye button, what the text holds and never reads, the data-pg-secret mark, the screen_view block
 - workspace/assistant-talk-ask-hunt.md: Bug hunt of asking in an assistant talk: the fault fixed (Pinegrap AI answered a talk's later question first), what is sound, the Studio tab's bell question answered
 - workspace/assistant-talk-ask.md: ws_messages.asked_place holds either the place a talk was asked from or the word unattended. Asking in a talk with an assistant: no name needed, refusals, the answer, the queue of a talk
@@ -3695,7 +3712,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/claude-not-channel-agent.md: Claude is no channel agent: never offered in a channel's Agents list, refused with 422 on the add route, its old ws_channel_agents rows unread but removable
 - workspace/claude-talk-canvas-third-run.md: Claude's three canvas trials run again on the dev site after #16537 (2026-12-19): what drew, and the three faults given out (a picture of Files, the tab-drawn card, the window shift)
 - workspace/claude-talk-canvas.md: Claude and the Artifact Canvas in a talk, tried on the dev site: what failed on 2026-12-18, the wider open-canvas steps that answered the trials, and what is left after the free photos
-- workspace/content-rules-private-reads.md: Which reads count as private material on a site with content rules, so that a text for visitors waits for a person: the calls, a message's file, a task by its channel, the place asked in
+- workspace/content-rules-private-reads.md: What counts as private material on a site with content rules, so a text for visitors waits: the calls, a file, task or forwarded copy by where it stands, a tagged record, a shown picture
 - workspace/data-site-access-tab.md: The Share window's Site access tab of a Data table (#15980, drawn anew 2026-12): who sees it, what it holds top to bottom, what a change keeps, the user picker's right, site_save and its checks
 - workspace/data-site-access.md: A Data table's site access (11.0.331): the five ws_wtables columns, ws_wtable_site_people, pg_data_site_may() and the row scope, the rules' check, what goes with an account or a table
 - workspace/data-site-add-key.md: An add from a site page sent again after a lost answer is the same add (#16057, issue #16036): the key, the store it is kept in and how long, the repeat's answer, pg_data.js's one resend
@@ -3802,10 +3819,13 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/site-keeper-alone-list.md: The single changes a Site keeper's duty makes by itself after words from outside (site_keeper_alone_list.php): kind, field, allowed values; how it is checked and asked again
 - workspace/site-keeper-alone.md: The Site keeper's run without a person: what it applies by itself, the guard right before the write, words from outside, the record lock, the name on every row it writes, what is not covered
 - workspace/site-keeper-articles.md: What the Site keeper keeps to when it writes (site_keeper_articles.php): the Content rules as its voice, links in the article's language, no second article on a subject
+- workspace/site-keeper-asked.md: An assistant is asked for a Site keeper (site_keeper_asked.php): which words name it, the site's own text above the answer in each state, what the assistant is told, where it does not stand
 - workspace/site-keeper-ceilings.md: How far a run of the Site keeper goes: 50 records opened, 80 tool calls, when a run cut by a ceiling counts as failed, the plan's guess of tokens over a list, what was measured
 - workspace/site-keeper-checks.md: What a run of the Site keeper may claim (site_keeper_proof.php): an unopened record, a made-up number, link or amount, a web text without "Sources" are refused; "Not verified" in its report
+- workspace/site-keeper-dismissed.md: What a person's "Dismiss" of a proposal means to the Site keeper (site_keeper_dismissed.php): a lesson line, the field only proposed, the value and an article's subject not proposed again
 - workspace/site-keeper-duties.md: The Site keeper's duties as flows: how the stored permission makes them, which wake is the start box, the channel they report to, why nobody else lists, opens, saves, copies or runs one
 - workspace/site-keeper-gate.md: The Site keeper's permission at the gate of its jobs (site_keeper_gate.php): what is read and done, what the job's log says was not done, which tools a keeper is not given, who decides on a proposal
+- workspace/site-keeper-goes-on.md: A Site keeper's run has 40 turns of the model, a cut run says which ceiling cut it, the next run goes on in the list where it stopped, and a duty cut twice at the same place is named
 - workspace/site-keeper-licence-answer.md: What the licence's daily answer may carry for the Site keeper: ai.unattended_stop, the model versions that must not run unattended, and how the site compares them (site_keeper_model.php)
 - workspace/site-keeper-look-after.md: After a run of the Site keeper published a post or a page, the site opens it as a signed-out visitor; the run mends once, else the publication is taken back by its own Undo
 - workspace/site-keeper-news-read.md: Site keeper, how the duty that follows sources reads one: a call without tools gives fields, the site checks each quote, the run sees the fields alone; ws_keeper_read_apart, no matter told twice
@@ -3818,13 +3838,17 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/site-keeper-page-mending-rules.md: The duty "Mend the pages" (SK18b): which element stands out in a week, which pages are never touched, the causes it may name, the look back on day 5; the site judges, not the assistant
 - workspace/site-keeper-page-template.md: The Site keeper makes a new page as a copy of one template page a person names (site_keeper_page.php): which page may be one, one a run, the save, Undo
 - workspace/site-keeper-permission-kept.md: How the Site keeper's permission is stored (site_keeper_permission.php): the proposal and its mark, Allow, taking away, a second administrator, the history, the trial week
+- workspace/site-keeper-person.md: What a person asks of the Site keeper (site_keeper_person.php): "Run now" on a duty and "Tell the keeper", whom the tokens count on, what refuses it
+- workspace/site-keeper-photo.md: "A free photo in a run of the Site keeper: what the run is told of it (number, size, licence), why it no longer makes the article wait for a person, its credit, the mail, when none is taken"
 - workspace/site-keeper-plan.md: The Site keeper's plan (site_keeper_plan.php): what one duty's entry holds, how the assistant's answer is checked against the site's own lists, the cut to the rights of who allows it, the estimate
 - workspace/site-keeper-publish-told.md: A publication of the Site keeper's once it stands: who is told of it and when, and what taking it back does (the post goes off the site, the duty pauses until "Go on")
 - workspace/site-keeper-publish.md: What a duty of the Site keeper puts on the site by itself (site_keeper_publish.php): how many a day, the site's switch, mail, a new page, the quiet hours
 - workspace/site-keeper-readers.md: Which report addresses get the Site keeper's mails (site_keeper_readers.php): an open account's that may see its screen, an outsider's, a gone account's after a yes
+- workspace/site-keeper-reads-posts.md: read_posts in a Site keeper's job is no reading from outside when only staff or the keeper wrote every post it gave; how it is judged, what stays outside
 - workspace/site-keeper-report-made.md: The Site keeper's words for an article or page it published (site_keeper_report_made.php) in the mail, the summary and on the card: its title, link, sources, Undo, one nobody could check
 - workspace/site-keeper-row.md: The Site keeper's own row (ws_site_keepers): one a site, its states set up, paused and ended, who reads and changes it, the one function that says whether it is offered, GET /workspace/site-keeper
 - workspace/site-keeper-second.md: The Site keeper's second check before a write (site_keeper_second.php), one mail a matter to a customer, and what the quiet hours hold and a tick writes (site_keeper_held.php)
+- workspace/site-keeper-seen.md: "Seen" on the Site keeper's urgent mails (site_keeper_seen.php), the next address, the administrators, "Away until"; and the heartbeat to the licence service (site_keeper_heartbeat.php)
 - workspace/site-keeper-single-wakes.md: The Site keeper's single wakes (site_keeper_single_wakes.php, ws_site_keeper_wakes): the tool set_wake and its limits, one for a matter, taken once, a note's outside-words mark, pause and end
 - workspace/site-keeper-site-text.md: Which published posts of the site are no reading from outside for the Site keeper (site_keeper_site_text.php), how that is proved, and the narrowed content list
 - workspace/site-keeper-summary.md: The Site keeper's summary by e-mail (site_keeper_summary.php): when it is due, how each figure is counted, what was not done and why, the month against the estimate, the trial week's mail

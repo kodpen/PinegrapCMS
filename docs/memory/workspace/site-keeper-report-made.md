@@ -8,6 +8,7 @@ description: The Site keeper's words for an article or page it published (site_k
 - Its subject is `Published: “<title>”`, or "New on the site: 2". Something unusual in the same mail goes first.
 - Each article or page is a part: the time on the site's clock with its zone, "Sources", "Open the article on the site", "See this run or undo it in the panel" (`site_keeper.php?run=<job>`, after sign-in; nothing acts from the mail). What waits for a person leads to its run too.
 - The same line stands in the summary under its duty and on the work card, for every reader of the channel; both read it anew, five by name, the others by their number.
+- A free photo the run took stands in the part with its credit, as nobody has seen it (`site-keeper-photo.md`).
 
 ## When does the title stand there? (architect, 2026-12-28)
 - The one exception to "none of the assistant's words": such a run read no customer's record, and the title is public already.

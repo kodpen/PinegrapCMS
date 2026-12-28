@@ -36,6 +36,6 @@ module: contact_merge_move, privacy_flows
 - Such a run reads `erased` in its context and is not tried again. Tasks and approval requests it opened stay as people's work, with their titles.
 
 ## And when the contact is only deleted?
-- Nothing is cancelled: the run goes on with the name it kept, what is sent to the record's person goes to nobody, and it is swept 30 days after it ended.
+- The run about it ends as left at its next step (#22829): `workspace/workspace-flows-run-person-gone.md`.
 
 Related: docs/memory/core/contact-holders.md, docs/memory/workspace/workspace-flows-leave.md, docs/memory/workspace/workspace-flows-runner.md

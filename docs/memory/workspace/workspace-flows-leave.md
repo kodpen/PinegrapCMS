@@ -1,6 +1,6 @@
 ---
 name: workspace-flows-leave
-description: Leaving a flow (FE14, flow_leave.php): leave rules in the graph, events offered, a run's subject from its event, the hook by idx_subject, status left, the name window's part
+description: Leaving a flow (flow_leave.php): leave rules in the graph, events offered, a run's subject, the hook by idx_subject, status left, the name window
 ---
 
 ## What does the graph keep?
@@ -19,17 +19,18 @@ description: Leaving a flow (FE14, flow_leave.php): leave rules in the graph, ev
 
 ## How does a run leave?
 - `ws_events_process()` calls `ws_flow_leave($event, $payload)` after `ws_flow_wake()`. It reads the open runs about each thing the event names (`ws_flow_leave_subjects()`: the contact, then the record) by `idx_subject`, at most 200 each, and ends those whose version has a rule for the event (`ws_flow_leave_rule()`).
+- About somebody gone, any run leaves, join and chain too: `workspace-flows-run-person-gone.md`.
 - An event a box caused (`_depth` > 0) ends no run.
 - One that came before the run was written: `workspace-flows-leave-before-start.md`. Bookings: `workspace-flows-leave-bookings.md`.
 - `ws_flow_run_leave()`: one conditional UPDATE to `left` with `finished_at`; open boxes skipped with "The run left the flow: <event's label>." (a task or approval request stays open, `ws_flow_leave_result()`). A converted action's run is written back as skipped. Its assistant jobs end (`ws_assist_jobs_end_with_run()`). No inbox line and no webhook: the owner is not told as for a failure.
 
 ## Where is left shown?
-- `ws_flow_run_statuses()` has `left` ("Left the flow"); the canvas's `RUN_STATES` and the flag's `FLAG_STATES` (`bi-box-arrow-right`, the secondary tone) cover the runs list, run view and run card. Swept at 30 days as other ended runs. Retry and skip are not offered on a left run.
+- `ws_flow_run_statuses()` has `left` ("Left the flow"); the canvas's `RUN_STATES` and the flag's `FLAG_STATES` (`bi-box-arrow-right`, the secondary tone) cover list, run view and card. Swept at 30 days. No retry or skip.
 - API: run `status` `left`, the runs list's `status=left` filter, the draft update's `leave` part (`ws_api_flow_input()`; a create takes none, for the MCP tool's size budget), `WorkspaceFlowGraph.leave`, `left` in `ws_flow_counts()` (runs left in the days).
 
 ## How is it set on the canvas?
-- "Leaving the flow" in the name's window (`leaveField()` in `workspace_flow.js`, after the home channel): each rule's event with × (Remove the rule), then a list "Choose what happens" and "Add a rule" while the draft may change and under the limit; each change is one undo step.
-- Under it "Runs that left this way in the last 30 days: N" from `left_30` of `ws_flow_detail()` (`ws_flow_left_count()`, for whoever may change the flow).
+- "Leaving the flow" in the name's window (`leaveField()` in `workspace_flow.js`, after the home channel): each rule's event with × (Remove the rule), then "Choose what happens" and "Add a rule" while the draft may change and under the limit; each is one undo step.
+- Under it "Runs that left this way in the last 30 days: N" from `left_30` of `ws_flow_detail()` (`ws_flow_left_count()`; those gone count too).
 
 ## Where is it tested?
 - `tests/workspace_flow_leave_test.php`.

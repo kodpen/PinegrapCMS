@@ -68,6 +68,11 @@ function db_values($sql)
 
 function db_value($sql)
 {
+	// SQLite has no named locks; alone here, every one is free.
+	if (preg_match('/^SELECT (GET|RELEASE)_LOCK\(/', $sql)) {
+		return 1;
+	}
+
 	return db_values($sql)[0] ?? null;
 }
 

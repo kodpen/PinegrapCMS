@@ -39,6 +39,7 @@ function pg_install_owed_keys()
         'image_cap',
         'webp',
         'scheduled_checks',
+        'problem_report',
         'admin_dashboard',
         'new_site_mark',
         'design_template',
@@ -188,6 +189,7 @@ function pg_install_owed_pending($owed)
         'image_cap' => $starter,
         'webp' => $starter,
         'scheduled_checks' => $starter,
+        'problem_report' => $starter && !empty($owed['answers']['problem_report']),
         'admin_dashboard' => !empty($owed['admin_created']),
         'new_site_mark' => $starter,
         'design_template' => $starter && $design,
@@ -468,6 +470,12 @@ function pg_install_owed_step($key, array $owed)
                 db("UPDATE config SET job_dispatch_enabled = 1, job_dispatch = '" . e($list) . "'");
                 $answer['line'] = array(lang('Switched on the scheduled search index, HTML structure and accessibility checks'), lang('Site Settings › Updates and maintenance › Scheduled jobs'), 'ok');
             }
+            break;
+
+        // The Summary step's answer, kept in a table the versions have made by now.
+        case 'problem_report':
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/install_problem_report.php');
+            $answer['line'] = pg_install_problem_report_write($owed['answers']['problem_report']);
             break;
 
         // The administrator the installer created starts on the new dashboard, where "Set up

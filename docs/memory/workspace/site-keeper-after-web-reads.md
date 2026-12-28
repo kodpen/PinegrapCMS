@@ -12,9 +12,10 @@ description: Which reads leave the Site keeper's right "Publishes after reading 
 - `find_post_homes`, without the titles beside a subject (`about`): homes, fields and choices are the site's own.
 - `search_records` of type form and `read_posts` of a home the permission names: the site answers itself with title, address and day (`ws_keeper_after_web_articles()`), as marked data, a title cut at 100 characters.
 - `read_site` `site_content`, narrowed to titles and addresses (`ws_keeper_site_titles()`).
+- `find_photos`: a number, the size and the licence (`site-keeper-photo.md`).
 
 ## Is the run told?
-- `ws_keeper_after_web_said()`: the cover is drawn, and looking for photos (`find_photos`, a stranger's captions) or opening a text ends the right for the run, so the new article comes first.
+- `ws_keeper_after_web_said()`: the cover is drawn, or a photo taken by its number where nothing can be drawn; opening a text ends the right for the run, so the new article comes first.
 
 ## Whose titles are told?
 - Those of published records that only staff or the keeper wrote, by the proof of `site-keeper-site-text.md`, and the keeper's own drafts by its journal (`ws_keeper_site_texts($ids, true)`).

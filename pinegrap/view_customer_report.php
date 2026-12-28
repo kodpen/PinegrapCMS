@@ -95,7 +95,7 @@ if (($_SERVER['REQUEST_METHOD'] === 'POST') && ($rhythm_refused === null)) {
     }
 
     $liveform_edit_contact_group = new liveform('edit_contact_group', $group_id);
-    $liveform_edit_contact_group->add_notice(lang('The contact group has been created. It is filled by rules that count every order but a cart, by contact, so its size can differ from the cell of the report.'));
+    $liveform_edit_contact_group->add_notice(lang('The contact group has been created. It is filled by rules that count orders by contact, so its size can differ from the cell of the report.'));
 
     header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/edit_contact_group.php?id=' . $group_id);
     exit();
@@ -305,7 +305,7 @@ if ($part === 'rhythm') {
                 </table>
                 ' . ($may_make_groups ? '</form>' : '') . '
                 <p class="small fg-secondary m-3 pg-customer-group-terms">' . implode('<span class="pg-customer-group-sep"> · </span>', $legend) . '</p>
-                ' . ($may_make_groups ? '<p class="small fg-secondary m-3">' . h(lang('Make a contact group opens a group filled by rules for that cell. The rules count every order but a cart, by contact, so the size of the group can differ from the cell.')) . '</p>' : '') . '
+                ' . ($may_make_groups ? '<p class="small fg-secondary m-3">' . h(lang('Make a contact group opens a group filled by rules for that cell. The rules count orders by contact, so the size of the group can differ from the cell.')) . '</p>' : '') . '
             </div>
         </section>';
 

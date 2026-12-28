@@ -18757,6 +18757,8 @@ function pg_products_import_fixed_column($heading)
         'access_when_paid' => 'access_when_paid',
         'proof_required' => 'proof_required',
         'withdrawal_exempt' => 'withdrawal_exempt',
+        'content_amount' => 'content_amount',
+        'content_unit' => 'content_unit',
         'start_page_id' => 'send_to_page',
         'reward_points' => 'reward_points',
         'gift_card' => 'gift_card',

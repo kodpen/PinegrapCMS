@@ -297,10 +297,12 @@ function pg_privacy_ws_conversations_line()
  */
 function pg_privacy_ws_names_left_kinds(array $scope)
 {
-    $channel = array('tied' => '', 'ref' => 'channel_id', 'url' => 'workspace.php?channel=', 'area' => 'manager');
-    $task = array('tied' => '', 'url' => 'workspace_tasks.php?task=', 'area' => 'manager');
-    $list = array('tied' => '', 'area' => 'manager');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_own_memory.php');
+    // Colleagues write an address or a number without the name as well.
+    $also = array('column' => 'id') + pg_privacy_memory_also($scope);
+    $channel = array('tied' => '', 'ref' => 'channel_id', 'url' => 'workspace.php?channel=', 'area' => 'manager', 'also' => $also);
+    $task = array('tied' => '', 'url' => 'workspace_tasks.php?task=', 'area' => 'manager', 'also' => $also);
+    $list = array('tied' => '', 'area' => 'manager');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
     $memory = array('table' => 'ws_channel_memory', 'texts' => array('title', 'text', 'tags', 'project'), 'also' => pg_privacy_memory_also($scope));
     $owned = pg_schema_has('ws_channel_memory', 'user_id');
@@ -310,7 +312,7 @@ function pg_privacy_ws_names_left_kinds(array $scope)
         'ws_channels' => array('label' => lang('Names, topics and summaries of channels'), 'table' => 'ws_channels', 'texts' => array('name', 'topic', 'summary'),
             'tied' => _pg_privacy_export_in('id', $scope['ws_room_ids'] ?? array()), 'skip' => $scope['ws_named_channel_ids'] ?? array(), 'ref' => 'id') + $channel,
         'ws_guests' => array('label' => lang('Workspace guests under this name; may be somebody else with this name'), 'table' => 'ws_guests', 'texts' => array('name'), 'exact' => true,
-            'skip' => $scope['ws_guest_ids'] ?? array()) + $channel,
+            'skip' => $scope['ws_guest_ids'] ?? array()) + array_diff_key($channel, array('also' => 0)),
         'ws_messages' => array('label' => lang('Messages in channels'), 'table' => 'ws_messages', 'texts' => array('body', 'file_name'),
             'where' => "sender_kind <> 'mail'", 'skip' => $scope['ws_line_ids'] ?? array()) + $channel,
         'ws_forwards' => array('label' => lang('Forwarded messages'), 'table' => 'ws_message_forwards', 'texts' => array('body', 'file_name'),

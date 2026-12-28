@@ -29,7 +29,6 @@ module: event_ticket_fewer, return_tickets, event_visitors
 - A return made through the API or in the ERP on an order's invoice voids no ticket.
 
 ## What was left?
-- The event choice of a feedback survey also shows events by name alone (#22801).
 - Not walked: the trailer on the film's page, the newsletter, gift card and membership price (`theatre-season-hunt.md`, `public-swimming-pool-hunt.md`, `museum-hunt.md` walked them), a scan at a real door.
 
-Related: docs/memory/commerce/event-tickets.md, docs/memory/commerce/event-tickets-returns.md, docs/memory/workflow/bug-hunt.md
+Related: docs/memory/commerce/calendar-event-names.md, docs/memory/commerce/event-tickets.md, docs/memory/commerce/event-tickets-returns.md, docs/memory/workflow/bug-hunt.md

@@ -150,6 +150,8 @@ function api_send($status_code, $body, $error_code = '') {
 
 		$body = api_unread_answered($body, api_unread_note());
 
+		$body = api_null_answered($body, api_null_note());
+
 	}
 
 	// Anything the shared code printed on the way here - a notice out of

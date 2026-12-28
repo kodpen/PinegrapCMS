@@ -434,7 +434,7 @@ function test_workspace_flow_assist_jobs_tokens_spent()
 	pg_assert_false(ws_assist_tokens_spent('', array('enabled' => false, 'limit' => 100, 'used' => 500)));
 	pg_assert_false(ws_assist_tokens_spent('', null));
 
-	pg_assert_contains("'stopped', array('why' => 'tokens')", workspace_flow_assist_jobs_test_source('ws_assist_request_failed'));
+	pg_assert_contains("'stopped', ws_keeper_cut_line(\$job, array('why' => 'tokens'))", workspace_flow_assist_jobs_test_source('ws_assist_request_failed'));
 
 	$play = workspace_flow_assist_jobs_test_play(array(array('read', 'page', 1)), false, true);
 	pg_assert_same('partial', $play['outcome']);

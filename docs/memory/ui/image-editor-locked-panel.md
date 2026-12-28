@@ -5,7 +5,7 @@ module: image_editor
 ---
 
 ## What does the panel do with a locked layer?
-- The lock guards the look as well as the place. A selected locked layer: its controls are off, one line at the panel's top says it is locked, an Unlock button beside it (architect, 2026-12-28, message 11608).
+- The lock guards the look as well as the place, against a Look of the Canvas tool too (`image-editor-looks-locked.md`). A selected locked layer: its controls are off, one line at the panel's top says it is locked, an Unlock button beside it (architect, 2026-12-28, message 11608).
 - What belongs to the canvas or to the next layer stays on: Text's Add text, the ready styles, the Sticker tiles, Draw's kinds, Animate's whole animation and play bar.
 - A change a locked text refused is never the style of the next text (`setTextStyle()`).
 

@@ -221,6 +221,8 @@ function pg_privacy_coming_labels()
         'approvals'     => lang('Approval waiting for them: its link closes'),
         'proofs'        => lang('Proof waiting for their answer: its link closes'),
         'subscriptions' => lang('Subscription: it ends'),
+        'bookings_now'  => lang('Booking under way: it stays without the name and the phone number, so settle first what the person still has to bring back'),
+        'bookings_refund' => lang('Booking whose deposit waits for a refund: refund it first, afterwards nobody can tell whose money it is'),
         'visits'        => lang('Customer visits: they stay on the calendar, without the customer'),
         'invoice_repeats' => lang('Repeating invoice: it stops'),
     );

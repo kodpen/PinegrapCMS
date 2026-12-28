@@ -2045,16 +2045,24 @@ function erp_api_receipts_create($params)
 
     $cash_id = (int) $posted['cash_id'];
 
+    api_idempotency_written('erp_api_receipt_answer', array($cash_id, 201));
+
     erp_api_log(lang(array(
         'string' => 'ERP receipt #{var:1} for account #{var:2} was recorded through the API.',
         'vars' => array($cash_id, $account_id),
     )));
 
-    $row = erp_api_receipt_row($cash_id);
+    erp_api_receipt_answer($cash_id, 201);
+}
+
+/** Answers one receipt with what it settles. */
+function erp_api_receipt_answer($cash_id, $status)
+{
+    $row = erp_api_receipt_row((int) $cash_id);
 
     $settlements = erp_api_receipt_settlements(array((int) $row['ledger_id']));
 
-    api_ok(erp_api_receipt_present($row, $settlements[(int) $row['ledger_id']] ?? array()), 201);
+    api_ok(erp_api_receipt_present($row, $settlements[(int) $row['ledger_id']] ?? array()), $status);
 }
 
 function erp_api_receipts_cancel($params)
@@ -2877,6 +2885,8 @@ function erp_api_expenses_create($params)
 
     $expense_id = (int) $saved['id'];
 
+    api_idempotency_written('erp_api_expense_answer', array($expense_id, 201));
+
     // The expense is in; a file that then fails to reach the disk shows as
     // receipt.kept false rather than undoing it.
     if ($bytes !== null) {
@@ -2888,7 +2898,13 @@ function erp_api_expenses_create($params)
         'vars' => $expense_id,
     )));
 
-    api_ok(erp_api_expense_present(erp_api_expense_row($expense_id)), 201);
+    erp_api_expense_answer($expense_id, 201);
+}
+
+/** Answers one expense. */
+function erp_api_expense_answer($expense_id, $status)
+{
+    api_ok(erp_api_expense_present(erp_api_expense_row((int) $expense_id)), $status);
 }
 
 function erp_api_expenses_update($params)

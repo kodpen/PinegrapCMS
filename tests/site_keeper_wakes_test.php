@@ -342,6 +342,8 @@ function pg_config_text_claim($name, $was, $value) { if (pg_config_text($name) !
 $look = str_replace(array('<?php', 'require_once(PG_FUNCTIONS_DIR'), array('', '(string) (PG_FUNCTIONS_DIR'), (string) file_get_contents($pg_dir . '/includes/workspace/site_keeper_look.php'));
 function ws_keeper_permission($keeper) { return array('trial_until' => 77); }
 function ws_keeper_tools_look($keeper, $now) {}
+function ws_keeper_seen_look($keeper, $now) {}
+function pg_keeper_beat($now) {}
 function ws_keeper_trial_mail($keeper, $actor, $until, $now) { $GLOBALS['sent'][] = array('trial', $actor === PG_SITE_KEEPER_ID, $until); }
 function ws_keeper_summary_send($keeper, $actor, $until, $now) { $GLOBALS['sent'][] = array('summary', $actor === PG_SITE_KEEPER_ID, $until); }
 function ws_keeper_watch_mail($keeper, $now) { }

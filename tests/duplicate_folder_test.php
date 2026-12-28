@@ -67,7 +67,7 @@ function test_duplicate_folder_replaced_page_name_follows_page_rules()
 function test_duplicate_folder_answers_the_pages_it_skipped()
 {
 	$copy = (string) file_get_contents(PG_FUNCTIONS_DIR . '/duplicate_folder_f.php');
-	pg_assert_contains("'skipped' => \$skipped", $copy, 'the refusals are answered');
+	pg_assert_contains("'skipped' => array_values(array_unique(\$skipped))", $copy, 'the refusals are answered, each once');
 
 	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/duplicate_folder.php');
 	pg_assert_contains("\$response['skipped']", $screen, 'the screen reads them');

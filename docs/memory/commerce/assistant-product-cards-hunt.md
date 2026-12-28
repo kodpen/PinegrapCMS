@@ -7,7 +7,7 @@ module: product_parts, variant_set_change, variant_set_whole
 ## What was looked at?
 - The product, variant set and bulk cards of the Workspace against what is written, and the same change over the Site API.
 - Tried on a sandbox: a set of 3 by 4, an option added and taken away, a combination given twice, a market price, compare-at price and tax rate cleared, a summed bundle, a stale and a second Apply, Undo of every field, weights typed with a comma, codes with Turkish letters, a bulk change of sixty products, the price history.
-- Read, not run: a stop half way through a bulk change (the state is saved before each write), amounts in a second currency.
+- Read, not run: amounts in a second currency. A stop half way through a bulk change left one record unnamed: fixed, `workspace/workspace-bulk-step.md`.
 
 ## What was fixed? (#22605)
 - A bulk change that named its records and left the scope out reached every record of the kind (`workspace/workspace-bulk-scope-and-empty.md`).

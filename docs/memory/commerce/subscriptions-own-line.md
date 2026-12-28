@@ -9,7 +9,7 @@ module: subscription_line
 - A `product_id` other than the line's says nothing while `quantity` is NULL, so whoever changes the product writes the quantity with it.
 - The first order is never written: it says what was bought that day.
 - Another quantity of the same product is taxed as the cart taxes it, at the rate the line was sold at and in whole units of the money; a share of the first line's tax would leave 8.33 yen. The first order's own quantity keeps its tax to the minor unit.
-- Nothing writes the two columns yet, so every row still reads the first order's line.
+- The two columns are written by the customer's change in My Account (`subscriptions-change.md`); a row never changed reads the first order's line.
 
 ## Where is it read?
 - `includes/fn/subscription_line.php` alone. `pg_subscription_renewal_first_order()` hands on the own line, so the charge, the renewal order and its answers follow it.
