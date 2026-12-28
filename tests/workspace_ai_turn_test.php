@@ -93,3 +93,43 @@ function test_workspace_ai_turn_holds_answer_invalid_arguments()
 	pg_assert_true(ws_ai_holds_answer('change_canvas', null), 'the open canvas not changed');
 	pg_assert_false(ws_ai_holds_answer('read_channel', null), 'read tool');
 }
+
+// Every tool that leaves a proposal, found in the list of all tools: refused
+// or never run, it holds back the words that tell of the proposal.
+function test_workspace_ai_turn_every_proposing_tool_holds()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_windows.php');
+
+	// Writes at once, or only reads and asks: no proposal of theirs is told.
+	$others = array_merge(array('answer', 'fail', 'match_product_pictures', 'add_task_note', 'remember', 'correct_memory', 'forget_memory', 'fill_screen',
+		'ask_person', 'ask_to_watch_screen', 'ask_question', 'send_voice_message', 'console_run', 'draw_picture', 'make_video', 'write_document', 'write_translation',
+		'note_for_next_time', 'mark_checks'), ws_ai_channel_tool_names());
+	$holding = array();
+
+	foreach (array_unique(array_merge(ws_ai_tool_names(), ...array_values(ws_assistant_abilities()))) as $name) {
+		if (in_array($name, $others, true) || preg_match('/^(read|find|list|search|look|view|load|console_read)(_|$)/', $name)) {
+			continue;
+		}
+
+		$holding[] = $name;
+		pg_assert_true(ws_ai_holds_answer($name, array('error' => 'x')), $name . ' refused holds the answer, or stands on the list of the others');
+		pg_assert_true(ws_ai_holds_answer($name, null), $name . ' with arguments that are no JSON');
+		pg_assert_false(ws_ai_holds_answer($name, array('ok' => true)), $name . ' kept');
+	}
+
+	foreach (array('propose_task', 'propose_change', 'propose_bulk_change', 'propose_flow', 'propose_scheduled_action', 'propose_record', 'propose_page', 'draft_post', 'draft_feedback', 'ask_page_design', 'place_component') as $name) {
+		pg_assert_true(in_array($name, $holding, true), $name . ' is walked');
+	}
+}
+
+// What a proposing tool answers beside a refusal: the rules of a kind come in
+// place of a card; a trial keeps nothing and goes on; a reading tool of the
+// Studio leaves nothing to tell of.
+function test_workspace_ai_turn_proposing_tool_other_answers()
+{
+	pg_assert_true(ws_ai_holds_answer('propose_change', array('rules' => 'x')), 'rules');
+	pg_assert_false(ws_ai_holds_answer('propose_scheduled_action', array('ok' => true, 'note' => 'This is a trial: nothing is kept. Go on.')), 'a trial');
+	pg_assert_false(ws_ai_holds_answer('propose_flow', array('ok' => true, 'problems' => array('No channel.'))), 'a draft with something left open stands');
+	pg_assert_false(ws_ai_holds_answer('find_components', array('error' => 'x')), 'a reading tool');
+	pg_assert_false(ws_ai_holds_answer('read_flow', array('error' => 'x')), 'a reading tool');
+}
