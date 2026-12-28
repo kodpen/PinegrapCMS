@@ -227,6 +227,41 @@ function ws_keeper_publication_own($change)
 }
 
 /**
+ * The card of a change of the keeper's that puts a post on the site or takes it
+ * off, in the words of a post: "Draft → Published", not a submission's status.
+ * One that stands has the post's address, empty while no visitor finds it.
+ *
+ * @param array $row   ws_ai_changes row
+ * @param array $entry a change's entry of ws_changes_map()
+ * @return array
+ */
+function ws_keeper_publication_entry($row, $entry)
+{
+    $fields = (array) json_decode((string) $row['fields'], true);
+    $complete = ws_change_field(ws_change_types()['form'], 'complete');
+    $words = ws_change_bool_words('form', 'complete');
+    $post = array($words[0] => lang('Published'), $words[1] => lang('Draft'));
+
+    if (!in_array('complete', array_column($fields, 'name'), true) || !$complete) {
+        return $entry;
+    }
+
+    foreach ((array) $entry['fields'] as $at => $item) {
+        if ((string) ($item['label'] ?? '') === (string) $complete[2]) {
+            $entry['fields'][$at]['from'] = $post[(string) $item['from']] ?? $item['from'];
+            $entry['fields'][$at]['to'] = $post[(string) $item['to']] ?? $item['to'];
+        }
+    }
+
+    if (((string) $row['status'] === 'applied') && ws_keeper_publication_own($row)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_look_after.php');
+        $entry['published'] = array('url' => (string) ws_keeper_look_address($row, 'post')['url']);
+    }
+
+    return $entry;
+}
+
+/**
  * Tells of a publication by mail once it was looked at as a visitor: of a run
  * that knew words from outside always, whatever its duty's report says, as
  * nobody read them before; of any other where its duty tells at once.

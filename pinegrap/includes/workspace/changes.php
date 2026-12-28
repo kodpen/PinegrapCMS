@@ -6448,6 +6448,13 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
             $at = count($out[(int) $row[$by]]) - 1;
             $out[(int) $row[$by]][$at] = ws_memory_record_entry($row, $out[(int) $row[$by]][$at]);
         }
+
+        // A post the Site keeper puts on the site, in the words of a post.
+        if ($sees && ($type === 'form') && pg_user_id_is_keeper($row['requested_by'])) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_publish.php');
+            $at = count($out[(int) $row[$by]]) - 1;
+            $out[(int) $row[$by]][$at] = ws_keeper_publication_entry($row, $out[(int) $row[$by]][$at]);
+        }
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_after_look.php');
@@ -9812,7 +9819,7 @@ function ws_change_write_form($viewer, $action, $record, $values)
 
         pg_tr_records_saved((int) $record['page_id'], (int) $viewer['id']);
         // No Undo opens it again: what it sent is out.
-        $notice = implode("\n", array_filter(array(lang('To open the submission again, use Convert Incomplete on its own screen.'), $notice)));
+        $notice = implode("\n", array_filter(array(pg_user_id_is_keeper($viewer['id']) ? lang('Undo on its card takes the post off the site and pauses the duty.') : lang('To open the submission again, use Convert Incomplete on its own screen.'), $notice)));
     } else {
         // The item as it was, for its revision (collection items only;
         // includes/fn/record_revisions.php).

@@ -768,6 +768,12 @@ function ws_assist_card_change_row($state, $title, $type, $change, $entry, $sees
             if (!empty($entry['can_undo'])) {
                 $row['buttons'][] = 'undo';
             }
+
+            // A post that stands on the site by it (site_keeper_publish.php).
+            if (!empty($entry['published'])) {
+                $row['pill']['label'] = lang('Published');
+                $row['link'] = (string) $entry['published']['url'];
+            }
         } elseif (($state === 'working') || ($by === '')) {
             $row['pill'] = array('label' => lang('Applied'), 'tone' => 'teal');
         } elseif (!empty($entry['edited'])) {
@@ -945,6 +951,10 @@ function ws_assist_card_answer_html($question)
 function ws_assist_card_row_html($row, $pill)
 {
     $side = $pill($row['pill']);
+
+    if ((string) ($row['link'] ?? '') !== '') {
+        $side .= '<a class="pg-button pg-button-ghost pg-button-sm" href="' . h($row['link']) . '" target="_blank" rel="noopener" aria-label="' . h(lang('Open the post') . ': ' . $row['title']) . '">' . h(lang('Open the post')) . '</a>';
+    }
 
     foreach ($row['buttons'] as $button) {
         if ($button === 'diff') {
