@@ -32,7 +32,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_receipt_notes.php');
  * unpaid, or the payment is no longer recorded. Pure.
  *
  * @param array $order orders row: status, type, total, paid_at,
- *                     gift_card_short (absent: 0)
+ *                     gift_card_short (absent: 0), goods_credited
+ *                     (pg_order_paid_mail_credited_of(), absent: 0)
  * @param int   $short the part the gift cards left unpaid, when that is what
  *                     was recorded; 0 for the order's own payment
  * @return int
@@ -54,7 +55,52 @@ function pg_order_paid_mail_amount(array $order, $short = 0)
         return ($paid || ($total === 0)) ? (int) $short : 0;
     }
 
-    return $paid ? $total : 0;
+    return $paid ? max(0, $total - max(0, (int) ($order['goods_credited'] ?? 0))) : 0;
+}
+
+/**
+ * What of an order's total its buyer was never asked to pay: goods credited
+ * on a return invoice while the payment was awaited. A return given back as
+ * money, or one that paid an exchange order, had been paid for. Pure.
+ *
+ * @param int $returned  pg_order_erp_returned()
+ * @param int $refunded  orders.refunded_amount
+ * @param int $exchanged pg_order_exchanged_away()
+ * @return int minor units, never below 0
+ */
+function pg_order_paid_mail_credited($returned, $refunded, $exchanged)
+{
+    return max(0, (int) $returned - max(0, (int) $refunded) - max(0, (int) $exchanged));
+}
+
+/**
+ * pg_order_paid_mail_credited() of a stored order; 0 for a row without an id.
+ *
+ * @param array $order orders row: id, refunded_amount
+ * @return int
+ */
+function pg_order_paid_mail_credited_of(array $order)
+{
+    $order_id = (int) ($order['id'] ?? 0);
+
+    if ($order_id <= 0) {
+        return 0;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/cash_on_delivery.php');
+    $returned = pg_order_erp_returned($order_id);
+
+    if ($returned <= 0) {
+        return 0;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+
+    $refunded = isset($order['refunded_amount'])
+        ? $order['refunded_amount']
+        : (pg_schema_has('orders', 'refunded_amount') ? db_value("SELECT refunded_amount FROM orders WHERE id = '" . $order_id . "'") : 0);
+
+    return pg_order_paid_mail_credited($returned, $refunded, pg_order_exchanged_away($order));
 }
 
 /**
@@ -108,6 +154,8 @@ function pg_order_paid_mail_notice(array $order, $part, $sender = null)
     } else {
         $order['paid_at'] = time();
     }
+
+    $order['goods_credited'] = pg_order_paid_mail_credited_of($order);
 
     if (pg_order_paid_mail_amount($order, $short) <= 0) {
         return 'still_awaiting';
@@ -423,6 +471,10 @@ function pg_order_paid_mail_send($order_id, $short = 0)
             }
 
             $order['paid_at'] = pg_order_paid_mail_counter_paid_at((int) $order_id);
+        }
+
+        if (is_array($order)) {
+            $order['goods_credited'] = pg_order_paid_mail_credited_of($order);
         }
 
         $amount = is_array($order) ? pg_order_paid_mail_amount($order, $short) : 0;

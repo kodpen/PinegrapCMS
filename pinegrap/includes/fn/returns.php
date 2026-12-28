@@ -6370,7 +6370,8 @@ function pg_return_refund_plan($return)
     // What a return paid of this order goes back by hand with a return of its
     // lines; what its buyer still owes has not come in.
     $return_paid = pg_order_return_paid($order);
-    $total = pg_order_money_asked($order) + $return_paid;
+    // Goods credited on a return invoice before the payment were never paid for.
+    $total = pg_order_money_asked($order) + $return_paid - pg_order_credited_unpaid($order);
     $remaining = pg_return_refund_payment_left(($counter_received === null) ? $total : min($total, $counter_received), $refunded, $waiting && ($return_paid <= 0));
     // orders.total has the gift card part taken off already: what the cards
     // and store credit gave, less what a return gave back of it, can still
