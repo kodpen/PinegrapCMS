@@ -1,7 +1,7 @@
 ---
 name: customer-value-return-invoices
-description: What comes off a customer's order in the Customers Report, Total spent, Mailchimp, the rhythm, Lead sources and cart recovery: refunds, or goods credited on a return invoice of an unpaid order
-module: customer_values
+description: What comes off an order's worth in the Customers Report, Total spent, Mailchimp, cart recovery and Net Total on View Order: refunds, or goods credited on return invoices, whichever is more
+module: customer_values, order_page_facts
 ---
 
 ## What comes off an order's worth?
@@ -15,8 +15,15 @@ module: customer_values
 ## And an exchange?
 - Its return invoice credits the first order, but the part that paid the exchange order (`return_paid`) is not taken off: the exchange counts without it (`pg_order_revenue()`), so the money would be gone from both.
 
+## What is Net Total on an order?
+- The total less the same amount, on View Order, its print and My Account's order page: `pg_order_net_of()` (`includes/fn/order_page_facts.php`) reads it from `pg_customer_value_order_back()`, the SQL rule for one order.
+- What the return invoices credit beyond the refund has a line of its own, "Credited on return invoices", so Total less Total Refunded less that line is Net Total. "Total Refunded" stays the money alone. The line stands without a refund too, and names no invoice: whoever may open the order reads it, with or without the right to the ERP.
+- With no return invoice, or where the refund names the same goods, the lines are as they were.
+- The amounts are in the order's currency without a conversion: its invoice is in that currency and a return copies it (`erp/erp-order-invoice-currency.md`).
+- The symptom (#23071): an order of 919.82 with 605.54 credited and 85.72 of it refunded said Net Total 834.10, while the invoice, the account and the Customers Report said 314.28.
+
 ## What still says money alone?
-- "Refunded" under the Orders list and in the Order Report (`pg_customer_value_order_refunded_sql()`), Net Total on View Order and the customer's order page, product sales (`pg_product_insights_counted_sql()`).
+- "Refunded" under the Orders list and in the Order Report (`pg_customer_value_order_refunded_sql()`), left so on purpose: they sum the money given back. Also product sales (`pg_product_insights_counted_sql()`) and the `refunded_amount` of the API and of the designed order page, which print no net total.
 
 ## Tests?
-- `tests/customer_values_return_invoice_test.php`.
+- `tests/customer_values_return_invoice_test.php`, `tests/order_net_total_test.php`.
