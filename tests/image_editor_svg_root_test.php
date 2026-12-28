@@ -132,3 +132,33 @@ function test_image_editor_svg_root_colour_named_as_an_id()
 		pg_assert_same($want, $node, 'and the editor renames alike');
 	}
 }
+
+// How a view box of another ratio than the picture is fitted.
+function test_image_editor_svg_root_fits_the_view_box_as_told()
+{
+	$cases = array(
+		array('400', '100', '0 0 100 100', ''),
+		array('400', '100', '0 0 100 100', 'none'),
+		array('400', '100', '0 0 100 100', 'xMinYMid'),
+		array('400', '100', '0 0 100 100', ' xMaxYMax meet '),
+		array('400', '100', '0 0 100 100', 'xMidYMin slice'),
+		array('400', '100', '0 0 100 100', 'xMidYMid slice'),
+		array('400', '100', '10 0 100 100', 'none'),
+		array('400', '100', '0 0 100 100', 'defer nonsense'),
+	);
+	$want = array('matrix(1 0 0 1 150 0)', 'matrix(4 0 0 1 0 0)', 'matrix(1 0 0 1 0 0)', 'matrix(1 0 0 1 300 0)', 'matrix(4 0 0 4 0 0)', 'matrix(4 0 0 4 0 -150)', 'matrix(4 0 0 1 -40 0)', 'matrix(1 0 0 1 150 0)');
+	$node = image_editor_svg_root_node('svgRoot', $cases);
+
+	foreach ($cases as $i => $case) {
+		$got = ws_canvas_svg_root($case[0], $case[1], $case[2], $case[3]);
+		pg_assert_same($want[$i], ws_canvas_svg_matrix_text($got['m']), 'the server fits case ' . $i);
+
+		if ($node !== null) {
+			pg_assert_same($want[$i], ws_canvas_svg_matrix_text($node[$i]['m']), 'the editor fits case ' . $i);
+		}
+	}
+
+	$markup = image_editor_svg_root_markup('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="100" viewBox="0 0 100 100" preserveAspectRatio="none"><rect width="100" height="100"/></svg>');
+
+	pg_assert_true(strpos($markup, 'matrix(4 0 0 1 0 0)') !== false, 'an imported file is stretched as it asks');
+}

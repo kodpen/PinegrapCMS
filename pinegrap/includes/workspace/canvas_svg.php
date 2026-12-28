@@ -223,15 +223,17 @@ function ws_canvas_svg_mul($a, $b)
 
 /**
  * An SVG root's artboard (w, h: whole pixels within the editor's sizes) and
- * the matrix from its view box to the artboard, the view box fitted centred
- * keeping its ratio. Pure; M.svgRoot().
+ * the matrix from its view box to the artboard, the view box fitted as
+ * preserveAspectRatio says: centred keeping its ratio unless told otherwise.
+ * Pure; M.svgRoot().
  *
  * @param mixed $width
  * @param mixed $height
  * @param mixed $view_box
+ * @param mixed $ratio    the preserveAspectRatio attribute
  * @return array w, h, m
  */
-function ws_canvas_svg_root($width, $height, $view_box)
+function ws_canvas_svg_root($width, $height, $view_box, $ratio = '')
 {
     list($min, $max) = ws_canvas_svg_sides();
     $vb = ws_canvas_svg_numbers($view_box);
@@ -256,10 +258,18 @@ function ws_canvas_svg_root($width, $height, $view_box)
         return array('w' => $aw, 'h' => $ah, 'm' => array($aw / $w, 0, 0, $ah / $h, 0, 0));
     }
 
-    $k = min($aw / $vb[2], $ah / $vb[3]);
-    $fit = ws_canvas_svg_mul(array($k, 0, 0, $k, 0, 0), array(1, 0, 0, 1, -$vb[0], -$vb[1]));
+    $fit = preg_match('/^\s*(none|x(Min|Mid|Max)Y(Min|Mid|Max))(?:\s+(meet|slice))?\s*$/', (string) $ratio, $m) ? $m : array('', '', 'Mid', 'Mid');
+    $kx = $aw / $vb[2];
+    $ky = $ah / $vb[3];
 
-    return array('w' => $aw, 'h' => $ah, 'm' => ws_canvas_svg_mul(array(1, 0, 0, 1, ($aw - $vb[2] * $k) / 2, ($ah - $vb[3] * $k) / 2), $fit));
+    if ($fit[1] === 'none') {
+        return array('w' => $aw, 'h' => $ah, 'm' => array($kx, 0, 0, $ky, -$vb[0] * $kx, -$vb[1] * $ky));
+    }
+
+    $share = array('Min' => 0, 'Mid' => 0.5, 'Max' => 1);
+    $k = (($fit[4] ?? '') === 'slice') ? max($kx, $ky) : min($kx, $ky);
+
+    return array('w' => $aw, 'h' => $ah, 'm' => array($k, 0, 0, $k, ($aw - $vb[2] * $k) * $share[$fit[2]] - $vb[0] * $k, ($ah - $vb[3] * $k) * $share[$fit[3]] - $vb[1] * $k));
 }
 
 /**
@@ -492,7 +502,7 @@ function ws_canvas_svg_layer($svg, $taken = array())
 
     ws_canvas_svg_rename_ids($root, ws_canvas_svg_id_map($ids, $taken));
 
-    $size = ws_canvas_svg_root($root->getAttribute('width'), $root->getAttribute('height'), $root->getAttribute('viewBox'));
+    $size = ws_canvas_svg_root($root->getAttribute('width'), $root->getAttribute('height'), $root->getAttribute('viewBox'), $root->getAttribute('preserveAspectRatio'));
     $out = new DOMDocument('1.0', 'UTF-8');
     $top = $out->createElementNS('http://www.w3.org/2000/svg', 'g');
     $inner = $out->createElementNS('http://www.w3.org/2000/svg', 'g');

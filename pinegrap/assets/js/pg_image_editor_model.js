@@ -5620,8 +5620,9 @@
 
     // An SVG root's artboard (w, h, whole pixels within the editor's sizes)
     // and the matrix from its user space (the view box) to the artboard;
-    // the view box fits centred, keeping its ratio.
-    function svgRoot(width, height, viewBox) {
+    // the view box fits as preserveAspectRatio (ratio) says: centred, keeping
+    // its ratio, unless told otherwise.
+    function svgRoot(width, height, viewBox, ratio) {
         var vb = svgNumbers(viewBox), w = svgLength(width), h = svgLength(height);
 
         vb = ((vb.length === 4) && (vb[2] > 0) && (vb[3] > 0)) ? vb : null;
@@ -5641,9 +5642,16 @@
             return { w: aw, h: ah, m: scale(aw / w, ah / h) };
         }
 
-        var k = Math.min(aw / vb[2], ah / vb[3]);
+        var fit = /^\s*(none|x(Min|Mid|Max)Y(Min|Mid|Max))(?:\s+(meet|slice))?\s*$/.exec(String(ratio || '')) || ['', '', 'Mid', 'Mid'];
+        var kx = aw / vb[2], ky = ah / vb[3], share = { Min: 0, Mid: 0.5, Max: 1 };
 
-        return { w: aw, h: ah, m: mul(translate((aw - vb[2] * k) / 2, (ah - vb[3] * k) / 2), mul(scale(k), translate(-vb[0], -vb[1]))) };
+        if (fit[1] === 'none') {
+            return { w: aw, h: ah, m: [kx, 0, 0, ky, -vb[0] * kx, -vb[1] * ky] };
+        }
+
+        var k = (fit[4] === 'slice') ? Math.max(kx, ky) : Math.min(kx, ky);
+
+        return { w: aw, h: ah, m: [k, 0, 0, k, (aw - vb[2] * k) * share[fit[2]] - vb[0] * k, (ah - vb[3] * k) * share[fit[3]] - vb[1] * k] };
     }
 
     // Presentation attributes a root passes down to its children; those that

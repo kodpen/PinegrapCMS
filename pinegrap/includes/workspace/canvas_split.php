@@ -866,7 +866,7 @@ function ws_canvas_split_layers($svg, $taken = array(), $parts = null)
         }
     }
 
-    $size = ws_canvas_svg_root($root->getAttribute('width'), $root->getAttribute('height'), $root->getAttribute('viewBox'));
+    $size = ws_canvas_svg_root($root->getAttribute('width'), $root->getAttribute('height'), $root->getAttribute('viewBox'), $root->getAttribute('preserveAspectRatio'));
     $look = ws_canvas_svg_look($root);
     $opacity = ws_canvas_svg_opacity($look['opacity'] ?? '');
     $out = new DOMDocument('1.0', 'UTF-8');

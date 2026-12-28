@@ -100,7 +100,7 @@
             return null;
         }
 
-        var size = M.svgRoot(root.getAttribute('width'), root.getAttribute('height'), root.getAttribute('viewBox'));
+        var size = M.svgRoot(root.getAttribute('width'), root.getAttribute('height'), root.getAttribute('viewBox'), root.getAttribute('preserveAspectRatio'));
         var look = rootLook(root), opacity = M.svgOpacity(look.opacity);
         var probe = document.createElementNS(SVGNS, 'svg'), defs = [], items = [], layers = [], out = { w: size.w, h: size.h, id: root.getAttribute('id') || '', defs: '', layers: layers };
 
@@ -311,7 +311,7 @@
 
         renameIds(root, M.svgIdMap([root.getAttribute('id')].concat(ids), takenIds(this.doc)));
 
-        var size = M.svgRoot(root.getAttribute('width'), root.getAttribute('height'), root.getAttribute('viewBox'));
+        var size = M.svgRoot(root.getAttribute('width'), root.getAttribute('height'), root.getAttribute('viewBox'), root.getAttribute('preserveAspectRatio'));
         var top = document.createElementNS(SVGNS, 'g'), inner = document.createElementNS(SVGNS, 'g');
 
         top.setAttribute('id', root.getAttribute('id'));
