@@ -530,11 +530,36 @@ function ws_keeper_job_stop($job, $changes, $now, $log = true)
         }
     }
 
-    if ($values && $log && !isset(ws_keeper_job_cut($job['id'])['looked'])) {
+    if ($values && $log && !isset(ws_keeper_job_cut($job['id'])['looked']) && !ws_keeper_ended_first($job, $values)) {
         ws_assist_log((int) $job['id'], 'stopped', $values + ws_keeper_stood($job, $changes));
     }
 
     return (string) ($values['why'] ?? '');
+}
+
+/**
+ * Did the run give its answer before its tokens, or the day's, were found
+ * used up? It came to its own end then and is no run that was cut: what it
+ * did not write yet still waits for a person, and the next one begins anew.
+ *
+ * @param array $job    ws_assist_jobs
+ * @param array $values why it stops (ws_keeper_job_stop())
+ * @return bool
+ */
+function ws_keeper_ended_first($job, $values)
+{
+    if (!in_array((string) $values['why'], array('ceiling', 'share'), true) || isset($values['of']) || ((string) ($job['mode'] ?? '') === 'list')) {
+        return false;
+    }
+
+    foreach ((array) db_items("SELECT assist_job_id, note_text, status FROM ws_ai_requests
+        WHERE assist_job_id = '" . (int) $job['id'] . "' AND message_id = 0 ORDER BY id DESC") as $row) {
+        if (!ws_assist_second_is($row)) {
+            return ((string) $row['status'] === 'answered');
+        }
+    }
+
+    return false;
 }
 
 /**

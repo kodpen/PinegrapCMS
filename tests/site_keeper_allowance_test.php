@@ -115,7 +115,7 @@ function ws_flow_run_graph($run) { return array('nodes' => array(array('kind' =>
 function ws_flow_pause_write($flow, $by) { $GLOBALS['paused'][] = $flow['id']; return true; }
 function ws_flow_start_missed($flow, $graph, $text) { $GLOBALS['told'][] = $text; return 1; }
 function ws_assist_job($id) { return db_item("SELECT * FROM ws_assist_jobs WHERE id = " . (int) $id); }
-function ws_assist_second_is() { return false; }
+function ws_assist_second_is($row) { return strpos((string) ($row['note_text'] ?? ''), WS_ASSIST_SECOND_MARK) === 0; }
 function ws_assist_log($id, $kind, $values = array()) { db_q("UPDATE ws_assist_jobs SET log = log || ? WHERE id = ?", array(json_encode(array('kind' => $kind, 'values' => $values)) . "\n", $id)); }
 function ws_assist_log_lines($text) { return array_values(array_filter(array_map(function ($line) { return json_decode($line, true); }, explode("\n", $text)), 'is_array')); }
 function ws_ai_new_agreed($row, $state) { return array('proposals' => $state['proposals']); }
@@ -359,6 +359,38 @@ function test_site_keeper_allowance_run_ends_at_its_ceiling()
 	pg_assert_same(array(true, array(array('The Site keeper used its share of the day\'s tokens. It had opened no record yet.', 2)), 'share'), $out['share']);
 	$stood = array('why' => 'steps', 'ceiling' => 12, 'looked' => 0, 'changes' => 2, 'at' => '', 'title' => '');
 	pg_assert_same(array(false, array(), $stood, 'It stopped at its ceiling of 12 turns. It had opened no record yet.', array('why' => 'steps')), $out['turns'], 'at its last turn it still writes its answer, and its record keeps where it stood; a person\'s job as before');
+}
+
+// The answer itself may be what crosses the ceiling: such a run ended by
+// itself. What it left unwritten waits, and no line says that it was cut.
+function test_site_keeper_allowance_an_answer_that_crosses_the_ceiling_ends_the_run()
+{
+	$out = site_keeper_allowance_test_run('
+		quota(1000000, 0, time() + 90000);
+		$ask = function ($why, $request, $extra = "") {
+			$id = job(time(), 60000, array("config" => json_encode(array("token_budget" => 20000))) + $why);
+			db_q("UPDATE ws_ai_requests SET message_id = 0, status = ? WHERE assist_job_id = ?", array($request, $id));
+			if ($extra !== "") { db_q("INSERT INTO ws_ai_requests (assist_job_id, status, note_text, message_id, requested_by, tokens_in, tokens_out) VALUES (?, ?, ?, 0, 1, 0, 0)", array($id, ($extra === "again") ? "running" : "answered", ($extra === "again") ? "" : WS_ASSIST_SECOND_MARK)); }
+			return array(ws_keeper_job_stop(ws_assist_job($id), 0, time()), count(ws_assist_log_lines((string) ws_assist_job($id)["log"])));
+		};
+		$out["answered"] = $ask(array(), "answered");
+		$out["at work"] = $ask(array(), "running");
+		$out["a list"] = $ask(array("mode" => "list"), "answered");
+		$out["asked again"] = $ask(array(), "answered", "again");
+		$out["only the second check"] = $ask(array(), "running", "second");
+		quota(100000, 0, time() + 90000);
+		$out["paused"] = (keeper(array("state" => "paused")) === 0) ?: $ask(array(), "answered");');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('ceiling', 0), $out['answered'], 'it is told to write no more, and was not cut');
+	pg_assert_same(array('ceiling', 1), $out['at work']);
+	pg_assert_same(array('ceiling', 1), $out['a list'], 'a list has records left');
+	pg_assert_same(array('ceiling', 1), $out['asked again']);
+	pg_assert_same(array('ceiling', 1), $out['only the second check']);
+	pg_assert_same(array('paused', 1), $out['paused'], 'a pause is told either way');
 }
 
 function test_site_keeper_allowance_only_its_own_ceiling_is_a_failure()
