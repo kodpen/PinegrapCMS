@@ -936,6 +936,7 @@
     "Paused · {var:1}": "Duraklatıldı · {var:1}",
     "Paused, as it was undone twice: {var:1}": "İki kez geri alındığı için durduruldu: {var:1}",
     "Paused, as people undid it in two runs: {var:1}. To let it go on, delete one of these lessons.": "İki çalışmada geri alındığı için duraklatıldı: {var:1}. Sürmesi için bu derslerden birini silin.",
+    "Paused, waiting for a person: {var:1}.": "Duraklatılmış, bir kişiyi bekliyor: {var:1}.",
     "Paused. Files already moved stay where they are.": "Duraklatıldı. Taşınmış dosyalar oldukları yerde kalır.",
     "Paused: no duty starts and one at work stops. Its permission stays as it is.": "Duraklatıldı: hiçbir görev başlamaz, çalışan görev durur. İzni olduğu gibi kalır.",
     "Pay": "Öde",
