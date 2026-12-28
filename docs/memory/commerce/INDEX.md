@@ -130,6 +130,7 @@
 - booking-resources-taken.md: How a booking takes the room and device its service needs: the doors, the order of the locks, what a move or a live hold keeps, a paid late hold, when the uses are deleted with their booking
 - booking-resources-told.md: Where a booking's room or device is named: to the customer (mail, text, manage page, My bookings, calendar file) only with "Name it to the customer" on, to the staff in the Workspace always
 - booking-retention.md: How long bookings are kept (cancelled rows pruned after 400 days by the general job) and what the personal data export and erasure do with a person's bookings (#5032) [decision: decisions-made-product-19.md]
+- booking-room-closed-left.md: A room or device closed or switched off names the bookings left in it: in Settings, in the API's answer (warnings, dry run too), on the assistant's change card and once it is written
 - booking-rooms-hunt.md: Bug hunt of bookings that need a room or a device, or no staff member (2026-12-28): what it fixed, what read clean, what was left
 - booking-service-place.md: A booking names the place of its service: the optional Place of a service (booking_services.place, step 11.0.449), else the organization address; one function for mails, manage page and .ics (#19134) [decision: decisions-made-schema-135.md]
 - booking-staff-leaves-hunt.md: Bug hunt of a business that takes bookings and loses one of its staff (2026-12-23): leave, taking over, the manage page, messages, reports; what it fixed, read clean and left
@@ -1043,6 +1044,7 @@
 - product-attribute-options-save.md: How the product attribute create/edit screens clean, check and save options, and what removing one resets
 - product-attribute-overview.md: Product attributes as a whole (color, size, the models a product fits): kind, use and meaning, the decision that binds them, which function and which memory file holds each part
 - product-attribute-several-goes-out.md: What leaves the shop of a product with several options of a marked attribute: API rows, Workspace changes, feeds, pack and pick sheets, assistant facts and screen fill, marketplace listings
+- product-attribute-several-hunt.md: A product with several options of one attribute, walked from the panel to the feeds, the marketplaces, the papers, the API and the assistant: what was mended, what read clean, what was left
 - product-attribute-several-on-product.md: A product's several options of a marked attribute: the tick lists on Create and Edit Product, the save's merge under the lock, copies, the line on the product page, the filter
 - product-attribute-several.md: The attributes no shopper chooses by (qualities, views) and the mark "A product can have several of these": which readers ask which question, what is refused, the lock [decision: here]
 - product-attribute-title.md: An attribute's shown title (the label, or the name without one) and its "Title: option" line come from includes/fn/product_attributes.php; which readers call it, what printed nothing before (#12987)
@@ -1064,6 +1066,7 @@
 - product-bundles.md: Product bundles (includes/fn/bundles.php): schema 11.0.54, contents, the cached stock and price and what refreshes them, the product screen card, the delete refusal
 - product-code-unique.md: Product screen and Catalog Manager rename refuse a product code (products.name) another product holds, with a live field check; variant sets, Recycle Bin, what still renames; typed barcodes
 - product-compare-at-price.md: products.compare_at_price (2026.11.0, 11.0.2, PR #658), the merchant's "was" price: NULL/0 rules, product screen switch, list column, import/export, API field, copy paths, what does not read it yet
+- product-content-unit-price.md: A product's content (content_amount, content_unit) and the price per kilo, litre, metre or piece worked out from it: the module, when there is none, the rounding, what copies the content
 - product-created-panel.md: Which panel screens announce product.created (Create Product, Duplicate, Duplicate Products) through pg_product_announce_created(), and why
 - product-customs-fields.md: products.hs_code and origin_country (2026.11.0, 11.0.130, #3408): customs data per product, empty is the shop default; product screen, copy, import/export, products API [decision: decisions-made-product-7.md]
 - product-customs-hunt.md: Bug hunt of a product's customs data (products.hs_code, origin_country, 2026-12-18): Modify Selected, copies, import/export, Site API, label customs lines; what was fixed, read clean, left
@@ -1359,6 +1362,7 @@
 - subscriber-card-expires-hunt.md: Bug hunt of a subscriber whose card expires (2026-12-23, #18846): charged on the day named, a new iyzico card beside the old one, the renewal line's schedule, a paused row's date
 - subscription-price-rise-hunt.md: Bug hunt of a shop that raises the price of its running subscriptions (2026-12-25): who pays what from when, who was told, a price typed wrong, 300 renewals on one day, the figures afterwards
 - subscriptions-account.md: The customer's subscriptions in My Account: the section, pause/resume/skip/cancel at period end/update card, ownership, events, the job ending cancelled rows [decision: decisions-made-product-316.md, decisions-made-product-5.md]
+- subscriptions-address-hunt.md: The bug hunt of a subscription's delivery address (2026-12-28), from the choice in My Account, the panel, the API and the assistant to the renewal order: what was fixed, what read clean, what was left
 - subscriptions-address-my-account.md: The delivery address of a subscription in My Account: which rows show one, how the customer changes it among their address-book entries, what is said of the amount before saving, and a deleted entry
 - subscriptions-address-shop.md: The delivery address of a subscription on the panel's Subscriptions screen and over the Site API: the "Change address" dialog, the addresses route, the move with dry_run, who reads it [decision: here]
 - subscriptions-affiliate-commission.md: A store-run subscription's recurring affiliate commission is written from each paid renewal order, not by the calendar (#12769); legacy gateway profiles keep the calendar job [decision: here]
@@ -1399,6 +1403,7 @@
 - subscriptions-save-card-stripe.md: Stripe saves a card without a payment (SetupIntent): save_card, the setup form, the return and the setup_intent.succeeded message, and how the callback completes such an order once
 - subscriptions-save-card.md: Driver contract for a card saved without a payment (order total 0 with a subscription): operation save_card, status saved, the pure rule that answers pay, save_card or no_renewal [decision: decisions-made-product-302.md]
 - subscriptions-skip.md: "Skip next delivery" of a store-run subscription and its take back (#20546): who is offered it, what moves, one skip until the next charge, the day the form sends, no order, no mail, no column [decision: decisions-made-schema-136.md]
+- subscriptions-start-day-midnight.md: A subscription starting tomorrow, ordered just before midnight, completed after it: judged by the day its total was made (legal_acceptance "at"); order_date, created_at follow (#22536) [decision: decisions-made-product-418.md]
 - subscriptions-stripe.md: Stripe store-run subscriptions (PR #3270, decided in #3183): Customer and setup_future_usage on the first payment, card_ref, off-session charge_renewal, Checkout setup page, detach on cancel [decision: decisions-made-product-5.md]
 - subscriptions-unreadable-card.md: A due renewal whose stored card this site's encryption key does not open (backup restored with a new key) waits as it is; staff get the alert "Subscription renewals are waiting" [decision: decisions-made-product-292.md]
 - subscriptions.md: Store-run subscriptions (11.0.128, PR #3236): the two tables, recurring mode and store-mode driver operations, status moves, period dates, 1/3/7 ladder, sealed card_ref [decision: decisions-made-product-315.md, decisions-made-product-5.md, decisions-made-schema-88.md]
@@ -1421,6 +1426,7 @@
 - supporter-gives-hunt.md: Bug hunt of a supporter who gives (2026-12-23): an amount the donation box cannot take, two schedules on one line, a monthly gift and the product's price, a donation at the counter (#18740)
 - tax-automatic-rules.md: Automatic tax as built (2026.11.0): which files hold each part, the rules every part keeps, what was settled and what was left out (scheduled TEDB read, rate confirmation, gross prices, US sales tax) [decision: decisions-made-product-119.md, decisions-made-product-332.md]
 - tax-eu-standard-rate.md: Rates by the buyer's country (Site Settings › Commerce, beside Tax): an EU buyer in no tax zone pays their state's standard VAT rate; the dated list, its source, who follows [decision: here]
+- tax-exemption-certificates-hunt.md: Bug hunt of tax exemption certificates, from the contact card over the checkout and the order to a renewal: what was fixed, what read clean, what was left (PR #22550)
 - tax-exemption-checkout.md: How the checkout, the counter sale and POST /orders follow a contact's tax exemption certificate, line by line, and the setting "Only for customers with a certificate"
 - tax-line-rate-renewal-import.md: The rate a subscription renewal and a marketplace import store on their line (order_items.tax_rate, pg_tax_line_rate()), and the notice when an update changes a row of the EU VAT list
 - tax-named-parts-doors.md: Which door writes the named parts of an order's tax, when a removed line takes its parts along, and how a refund or a return is asked by name

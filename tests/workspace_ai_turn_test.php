@@ -103,7 +103,7 @@ function test_workspace_ai_turn_every_proposing_tool_holds()
 	// Writes at once, or only reads and asks: no proposal of theirs is told.
 	$others = array_merge(array('answer', 'fail', 'match_product_pictures', 'add_task_note', 'remember', 'correct_memory', 'forget_memory', 'fill_screen',
 		'ask_person', 'ask_to_watch_screen', 'ask_question', 'send_voice_message', 'console_run', 'draw_picture', 'make_video', 'write_document',
-		'note_for_next_time', 'keeper_note'), ws_ai_channel_tool_names());
+		'note_for_next_time', 'keeper_note', 'set_wake'), ws_ai_channel_tool_names());
 	$holding = array();
 
 	foreach (array_unique(array_merge(ws_ai_tool_names(), ...array_values(ws_assistant_abilities()))) as $name) {

@@ -232,14 +232,16 @@ function ws_quote_to_refusal($typed)
 
 /**
  * The switch that puts a guest link into the e-mail, where the quote takes
- * one (erp_quote_link_issue()): an open quote nobody signed.
+ * one (erp_quote_link_issue()): an open quote nobody signed, as the waiting
+ * steps before it in its chain leave it.
  *
  * @param string $action
  * @param int    $record_id
  * @param array  $values
+ * @param array  $row       ws_ai_changes
  * @return array|null off, on
  */
-function ws_quote_link_shows($action, $record_id, $values)
+function ws_quote_link_shows($action, $record_id, $values, $row = array())
 {
     if (!ws_change_erp_quote_load() || !erp_quote_links_ready()) {
         return null;
@@ -248,6 +250,20 @@ function ws_quote_link_shows($action, $record_id, $values)
     $quote = ((int) $record_id > 0) ? erp_quote((int) $record_id) : null;
 
     if ($quote && (erp_signature('quote', (int) $quote['id']) !== null)) {
+        return null;
+    }
+
+    if ($quote && ((int) ($row['chain_id'] ?? 0) > 0)) {
+        foreach ((array) db_items("SELECT action FROM ws_ai_changes
+            WHERE chain_id = '" . (int) $row['chain_id'] . "' AND chain_position < '" . (int) $row['chain_position'] . "'
+                AND record_type = 'erp_quote' AND record_id = '" . (int) $record_id . "' AND action IN ('invoice', 'accept', 'reject', 'reopen')
+                AND status NOT IN ('applied', 'dismissed', 'undone')
+            ORDER BY chain_position") as $before) {
+            $quote = ws_quote_left((string) $before['action'], $quote) + $quote;
+        }
+    }
+
+    if ($quote && (erp_quote_state($quote) !== 'open')) {
         return null;
     }
 

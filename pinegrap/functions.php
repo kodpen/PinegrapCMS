@@ -383,6 +383,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_summary_sheet.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_icon.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/speculation.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_customs.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/unit_price.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_day_added.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/shop_pictures.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/preorder.php');

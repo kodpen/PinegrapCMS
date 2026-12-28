@@ -76,6 +76,7 @@ function ws_assist_record_tile($kind, $values)
         'ended'       => array('bi-flag', ''),
         'source_read' => array('bi-link-45deg', ''),
         'note'        => array('bi-journal-bookmark', ''),
+        'wake_set'    => array('bi-alarm', ''),
         'rule_offered' => array('bi-lightbulb', 'amber'),
         'rule_added'  => array('bi-bookmark-plus', 'teal'),
         'passed'      => array('bi-arrow-left-right', 'amber'),
@@ -425,7 +426,7 @@ function ws_assist_record_sentence($line, $context)
             // A publication kept for a person (ws_assist_pn_held_why()), and what
             // the Site keeper's run was cut before (ws_keeper_job_stop()).
             $why = array('ceiling' => lang('the run stopped at its ceiling first'), 'share' => lang('the Site keeper\'s share of the day was used up first'),
-                'paused' => lang('the Site keeper was paused first'), 'duty_held' => lang('a person paused this duty first'), 'not_own' => lang('this job did not make the draft'), 'outside_words' => lang('it read words from outside, so a person publishes it'));
+                'paused' => lang('the Site keeper was paused first'), 'duty_held' => lang('a person paused this duty first'), 'model' => lang('the version of its assistant must not work unattended for now'), 'not_own' => lang('this job did not make the draft'), 'outside_words' => lang('it read words from outside, so a person publishes it'));
 
             if (isset($why[(string) ($values['why'] ?? '')])) {
                 $detail[] = $why[(string) $values['why']];
@@ -477,6 +478,9 @@ function ws_assist_record_sentence($line, $context)
             return array('text' => lang('Job ended'), 'detail' => $detail);
 
         case 'source_read': return ws_assist_record_source_read($values);
+
+        case 'wake_set':
+            return array('text' => lang('Set a single wake'), 'detail' => array_values(array_filter(array(pg_short_time_text((int) ($values['at'] ?? 0)), ((string) ($values['note'] ?? '') !== '') ? '"' . (string) $values['note'] . '"' : ''))));
 
         case 'note':
         case 'rule_offered':
@@ -598,7 +602,7 @@ function ws_assist_record_item_tokens($lines, $tokens)
  */
 function ws_assist_record_line_told($line, $items, $context, $reader)
 {
-    $words = array('rule' => 'rule', 'not_applied' => 'error', 'failed' => 'error', 'checks' => 'missed', 'second' => 'reason', 'note' => 'note', 'rule_offered' => 'rule');
+    $words = array('rule' => 'rule', 'not_applied' => 'error', 'failed' => 'error', 'checks' => 'missed', 'second' => 'reason', 'note' => 'note', 'wake_set' => 'note', 'rule_offered' => 'rule');
     $kind = (string) ($line['kind'] ?? '');
 
     if (!isset($words[$kind], $line['values'][$words[$kind]])) {
@@ -607,7 +611,7 @@ function ws_assist_record_line_told($line, $items, $context, $reader)
 
     $values = (array) $line['values'];
 
-    if (in_array($kind, array('note', 'rule_offered'), true)) {
+    if (in_array($kind, array('note', 'wake_set', 'rule_offered'), true)) {
         $open = !empty($context['told']);
     } else {
         $item = $items[(int) ($line['item'] ?? 0)] ?? null;

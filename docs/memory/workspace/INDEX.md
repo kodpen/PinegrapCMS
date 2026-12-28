@@ -193,6 +193,7 @@
 - assistant-chain-order-refund.md: Money of an order refunded through its payment service by an assistant's change (refund): amounts on the card, the press, an unclear or refused answer, the ERP's lines, what it cancels
 - assistant-chain-overdue-reminder.md: A payment reminder to one ERP account from a Workspace card (erp_account, action remind): which invoices it names, who is refused, the one-a-day limit, what stops the press
 - assistant-chain-overdue-reminders-many.md: Payment reminders to many ERP accounts as one card of rows (erp_account, operation run, value remind): who is found, who is left out, what the confirm counts, limits, a run cut off
+- assistant-chain-papers-hunt.md: Bug hunt of the changes an assistant proposes on quotes, returns, labels, an order's documents and bookings (#22547): what was read, the six fixes, what was left
 - assistant-chain-payment-order.md: An assistant's payment card on the invoice of an order (counter sale, Collect later, split, paid by card, cancelled): when it is refused, what stops a double, who reads the order's number
 - assistant-chain-payment.md: Money received against an invoice as the assistant proposes it (erp_invoice, action payment): which function it runs, what it asks the person, how one payment is stored once, how it is taken back
 - assistant-chain-pdfs.md: "The PDFs of the documents a chain of changes made: the PDF link on the result's lines, who sees it, the tick that puts the files in the channel, when they are posted and what is refused"
@@ -249,9 +250,11 @@
 - assistant-job-leave-kept.md: Where the leave of an assistant's job is kept (the request's work file, its keys), who writes it, how a change applied under it is marked and undone
 - assistant-job-leave.md: A talk's leave for one job: what a job is ("Go on"), the card that asks, each choice, what always asks, where it is kept, applied_by_kind assist with no job [decision: decisions-made-product-390.md]
 - assistant-job-questions.md: An assistant asks its person one to four questions before a job, in a talk: the tool, where a round is kept, the one call that takes all answers and wakes it once, what is refused
+- assistant-line-while-working-hunt.md: Bug hunt over a line written while an assistant works (talk, Studio, channel, Claude, an application): what was looked at, what was fixed, what was left
 - assistant-looks-after-apply.md: After an assistant's card is applied its kind's check runs on what now stands: "Applied · 2 things to look at", "Fix what is found", a job's two mending rounds
 - assistant-looks-at-canvas.md: After draw_canvas and edit_canvas an assistant gets the picture and a check of the drawing as text, and mends it within two rounds a request; the count's file; the API's warnings
 - assistant-looks-in-the-past.md: An assistant finds what was said in the person's earlier conversations: search_past_talks, Claude's /talk/past, when it is offered, of which conversations it gives a word, the marks it takes over [decision: decisions-made-schema-132.md]
+- assistant-made-where-asked-hunt.md: Bug hunt of what an assistant makes in a channel, on a task and in a note (2026-12-28), with a voice message in the own talk: what was fixed (#22543), what read clean, what was left
 - assistant-memory-digest.md: What an assistant is given of the three memories with a request: the one builder, which window gets which memory, the pinned general texts and their budget, the tool read_memory and Claude's route
 - assistant-memory-hunt.md: Bug hunt of the assistants' three kinds of memory (a person's own, a channel's, the general one): the faults fixed (#22467), what read clean, what was left
 - assistant-memory-outside.md: Words from outside the team and an assistant's memory: when a request counts as knowing them, why a channel's memory then asks, and when a flow job given a record or a note counts as knowing them too
@@ -298,6 +301,7 @@
 - assistant-reach-page.md: A page's address, folder, nofollow, canonical address, noarchive, snippet length and styles as fields of the page proposal kind (change_page.php): checks, tiers, the redirect, the access rule
 - assistant-reads-drafts.md: Which drafts, scheduled and waiting records an assistant reads (#21421): the word "drafts", a waiting content change, a Studio proposal by its handle; the asker's right at each read
 - assistant-reads-drawn-page.md: How an assistant reads a page as a signed-out visitor meets it (ALB8, #21598): whose right opens it, the signed second request that draws it, what the text holds, what the drawing leaves untouched
+- assistant-reads-page-address.md: Which part of an address's query goes with an assistant's read of a page as a visitor (search, filter, page), what never does, and how the answer names it (#22541)
 - assistant-record-figures-not-read.md: read_record names an order's subtotal, discount, shipping, tax and fees beside its total, and every record's answer says that it is not all the record keeps and which tool reads the rest
 - assistant-record-last-changed.md: read_record tells Pinegrap AI and the model assistants when a record was last changed and by whom (last_changed): where the time comes from, who is told the person, what a kind without a time says
 - assistant-record-numbers.md: Every reading of an assistant that names an order, invoice, quote, purchase order or receipt by its id gives the number beside it, where the asker may see that record
@@ -321,11 +325,12 @@
 - assistant-screen-named.md: A screen an assistant's answer names in bold or quotes without a link is linked, so its button stands under the answer; which names count
 - assistant-screen-overview.md: Start file of the assistant-screen files: what an assistant knows of the panel screen, sees with "Watch my screen", links to and fills, and which file holds which part
 - assistant-screen-picture.md: "Also as a picture" beside "Watch my screen": the browser's own sharing of this tab, one frame a line and a look, secrets covered, kept as a file, shown to Pinegrap AI as an image part [decision: decisions-made-product-389.md]
+- assistant-screen-plain-text.md: "Watch my screen" tells plain texts as "Text:" (totals, empty states, field errors, a dialog's question) and a chart as "Picture:"; what is not said twice and what goes first on a long screen
 - assistant-screen-question.md: An assistant asks in the talk whether it may watch the screen, once in a conversation: when it is offered, who turns the switch on, what the answer brings, how it stands beside a job's own questions
 - assistant-screen-rights.md: Whose rights decide the panel screens an assistant's talk links and find_screen offer, and the shape the user row must come in; everybody was offered an administrator's (#17616)
 - assistant-screen-studio.md: "Watch my screen" in the Page Design Studio's Assistant tab: the canvas's outline as text, which elements are not read, the look, what differs from the panel
 - assistant-screen-view-switch.md: "Watch my screen" kept from screen to screen: the session key, the assistant_panel_state action, the eye taking the action's answer, #17285 not reproduced
-- assistant-screen-view.md: "Watch my screen" as text: the panel Assistant's eye button, what the text holds and never reads, the data-pg-secret mark, the screen_view block [decision: decisions-made-product-271.md]
+- assistant-screen-view.md: "Watch my screen" as text: the eye button, what the text holds and never reads, the data-pg-secret mark, the screen_view block [decision: decisions-made-product-271.md]
 - assistant-screen-watch-hunt.md: Bug hunt of "Watch my screen" (#17399): secrets inside cells and notices, shut drawers, covers that missed after a scroll or zoom, another tab shared, Stop in one tab, the screens marked secret
 - assistant-screen-workspace.md: "Watch my screen" on the Workspace: the shared switch file, what of a channel is told, what direct messages, inspected channels and locked notes keep back, an assistant that is shown no pictures
 - assistant-search-counts.md: What search_records says of how many records there are: count is the whole number, shown the page's size, and when the number is not known (#21869)
@@ -385,6 +390,7 @@
 - assistant-use-hunt.md: Bug hunt of "Use by person" in Site Settings › Assistants and agents (2026-12-19): what was read, the four faults fixed, what was found sound, what was left for others
 - assistant-use-what-counts.md: What "Use by person" counts as a person's request and what it leaves out: proposals, wakes no person caused, an agent woken by the answer to its question (#21041)
 - assistant-walk-2026-12-26.md: A walk of ten turns with Pinegrap AI in the panel's Ask the assistant on the trial site (2026-12-26): what it did right, the faults seen, and which plan holds each
+- assistant-watch-looks-back-hunt.md: Bug hunt (2026-12-28, #22541) of "Watch my screen", a page read as a visitor and an assistant's look at what it made: mended, read clean, left
 - assistant-whole-task.md: A task whole in one proposal (AA4): checklist, labels, column, due time, estimate, fields, refs, blocked_by of a new task; several items added or ticked in one change; which item a text names; Undo
 - assistant-windows-list.md: The one list of the windows a person asks an assistant in and the tool groups each offers, for Pinegrap AI and for Claude; a missing group is a row with its reason; what the test finds [decision: here]
 - assistant-writes-at-once.md: Once a person's own plans or memory were opened in a conversation, no assistant writes with no card where others read: which tools ask, which do not and why, the leave of a job, the card's sentence [decision: here]
@@ -406,6 +412,7 @@
 - board-card-order-hunt.md: A bug hunt of the Board's hand order on a channel's Board and under Mine on My Tasks (#17514): what was fixed, what read clean, what was left
 - board-cards-hunt.md: The bug hunt of a Board card's "⋯" menu, cover box, labels from the card, a file dropped on a card and the first labels (2026-12-12): three faults fixed, what read clean
 - board-share-link-hunt.md: Bug hunt of the read-only share link of a channel's board (BD12, 2026-12-08): one look fault fixed on the shared page, what was read clean, the screens opened on a sandbox
+- board-timeline-hunt.md: A bug hunt of the Board tab's "Timeline" and of moving a task on it (dates and rows, by pointer, touch and keys), #22542: eight faults fixed, what read clean, what was left
 - board-tone-dots-phone-sheet.md: The column menu's eight colour dots on a phone's bottom sheet: why presses missed or chose a neighbour (an overflowing row panned the sheet sideways), how the row fits now (#15069)
 - board-trello-import-hunt.md: Hunt of the Workspace board's Trello import (plan workspace-board-depth BD6): what it fixed, what read clean, what was left
 - board-view-hunt.md: The bug hunt of a channel's Board view (columns, cards, covers, task drawer; 2026-12-11): two keyboard faults fixed, issue #14997 opened, what read clean
@@ -934,10 +941,11 @@
 - site-keeper-checks.md: What a run of the Site keeper may claim (site_keeper_proof.php): an unopened record, a made-up number, link or amount, a web text without "Sources" are refused; "Not verified" in its report [decision: here]
 - site-keeper-duties.md: The Site keeper's duties as flows: how the stored permission makes them, which wake is the start box, the channel they report to, why nobody else lists, opens, saves, copies or runs one [decision: here]
 - site-keeper-gate.md: The Site keeper's permission at the gate of its jobs (site_keeper_gate.php): what is read and done, what the job's log says was not done, which tools a keeper is not given, who decides on a proposal [decision: here]
+- site-keeper-licence-answer.md: What the licence's daily answer may carry for the Site keeper: ai.unattended_stop, the model versions that must not run unattended, and how the site compares them (site_keeper_model.php) [decision: here]
 - site-keeper-notebook.md: The Site keeper's notebook (site_keeper_notebook.php): one page a duty and one common page, what a line may hold, the mark of words from outside, the size, who reads, deletes and puts back a line [decision: here]
 - site-keeper-outside-agent.md: The Site keeper when it is an application agent (site_keeper_outside.php): how a duty reaches it, what it reads and whose rows, its deadline, what its runs count as, never a deletion [decision: here]
 - site-keeper-overview.md: Start file of the site-keeper-* cluster: an assistant that keeps the site by itself inside a permission a person gave; the binding decisions, the parts and which file holds each
-- site-keeper-page-design.md: Page design in the Site keeper's permission: held by the ready duty "Mend the pages" alone, given by a person who may design pages; what "Applies" and "Proposes" do with it [decision: here]
+- site-keeper-page-design.md: Page design in the Site keeper's permission: held by the ready duty "Mend the pages" alone, given by a person who may design pages; what "Applies" and "Proposes" do with it [decision: decisions-made-product-423.md]
 - site-keeper-page-mending-rules.md: The duty "Mend the pages" (SK18b): which element stands out in a week, which pages are never touched, the causes it may name, the look back on day 5; the site judges, not the assistant [decision: here]
 - site-keeper-page-mending-run.md: A run of the duty "Mend the pages": what read_stuck_pages tells, why only words of the page's own design, how a cause is named, where "Not verified" is kept
 - site-keeper-permission-kept.md: How the Site keeper's permission is stored (site_keeper_permission.php): the proposal and its mark, Allow, taking away, a second administrator, the history, the trial week [decision: here]
@@ -945,8 +953,11 @@
 - site-keeper-plan.md: The Site keeper's plan (site_keeper_plan.php): what one duty's entry holds, how the assistant's answer is checked against the site's own lists, the cut to the rights of who allows it, the estimate [decision: here]
 - site-keeper-proofs.md: Tried on a sandbox: what the box "Complete with an assistant" does with nobody signed in - starts, Applies, Undo, the allowance, a job cut by its ceiling, what the gate refuses
 - site-keeper-reads.md: What a run of the Site keeper is given and may read (site_keeper_context.php): its first message, what changed as counts, short lists, who reads for it (ws_ai_asker_owner())
+- site-keeper-removed.md: What a removed Site keeper leaves (site_keeper_removed.php): duties, permission history, notebook and run log read for 30 days, Download, "Keep the notebook" for a new keeper, what the sweep deletes
 - site-keeper-report.md: The Site keeper's report by e-mail (site_keeper_report.php): the mail at once and what it may say, once a day a matter, who gets it, in which language, quiet hours, the trial week [decision: decisions-made-product-421.md]
 - site-keeper-row.md: The Site keeper's own row (ws_site_keepers): one a site, its states set up, paused and ended, who reads and changes it, the one function that says whether it is offered, GET /workspace/site-keeper [decision: here]
+- site-keeper-second.md: The Site keeper's second check before a write (site_keeper_second.php), one mail a matter to a customer, and what the quiet hours hold and a tick writes (site_keeper_held.php) [decision: here]
+- site-keeper-single-wakes.md: The Site keeper's single wakes (site_keeper_single_wakes.php, ws_site_keeper_wakes): the tool set_wake and its limits, one for a matter, taken once, a note's outside-words mark, pause and end [decision: here]
 - site-keeper-summary.md: The Site keeper's summary by e-mail (site_keeper_summary.php): when it is due, how each figure is counted, what was not done and why, the month against the estimate, the trial week's mail [decision: here]
 - site-keeper-upkeep.md: How the Site keeper's notebook is kept clean (site_keeper_upkeep.php) and what it learns from an Undo (site_keeper_lesson.php): which lines go, removed lines, the kind of change paused after two Undos [decision: here]
 - site-keeper-waiting.md: The Site keeper's proposals that wait for a person (site_keeper_waiting.php): they hold no run up, one card a record and field, the newest value, at most 20 a duty, what the next run is told
@@ -1213,6 +1224,7 @@
 - workspace-channel-board-timeline-moving.md: Moving a task on the Board tab's "Timeline" (BD14), #13884: a bar, an end or a diamond by pointer and keys, who may, through ws_task_move and ws_task_save [decision: decisions-made-workspace-95.md]
 - workspace-channel-board-timeline-rows.md: A row of the Board tab's "Timeline" moved up or down changes the Board's order: which direction decides, where it lands, what a drop saves, the keys, who may; dates move sideways only
 - workspace-channel-board-timeline.md: The Board tab's "Timeline" view (BD11): rows by column, bars, diamonds, ws_task_links arrows, "starts too early", the scales, "No date", the phone list by week; moving a bar is in -moving [decision: decisions-made-workspace-61.md, decisions-made-workspace-95.md]
+- workspace-channel-board-today.md: Whose day is "today" on a channel's Board tab (Board, List, Timeline): the reader's, as on My Tasks (ws_channel_board()'s today option); what keeps the site's day; when a Timeline date says its year
 - workspace-channel-cards-drawing.md: Drawing of a channel's message cards on the real screen (2026-12-08, phone 360 px): one shell, a tinted round tile, the warning inside the e-mail card, the status pill, soft poll options [decision: decisions-made-workspace-65.md]
 - workspace-channel-cards.md: A channel's e-mail, poll, approval and task cards since WC1: the shared .ws-card shell, head and foot, the e-mail status pill, each card's foot buttons, the checklist line [decision: decisions-made-workspace-65.md]
 - workspace-channel-catchup-dismiss.md: The channel's catch-up line goes once Go was used, steps through several mentions and comes back with a newer message (#14196); shown as the channel bar's catch-up chip [decision: here]
@@ -1437,6 +1449,7 @@
 - workspace-flows-assist-stop.md: How a job of the flow box "Complete with an assistant" stops: the card's Stop, Site Settings' Stop all, a request not taken up, the run cancelled or ended, a record handed over once
 - workspace-flows-assist-told-outcome.md: What the assistant of a flow's "Complete with an assistant" box is told of the fate of its changes while it writes its answer: neither applied nor waiting at "Applies"; the two sentences of the card
 - workspace-flows-assist-told.md: Who is told an assistant job's own words (reason, summary, reply, working note, offered rule): by what the job was given to read; the one function, its readers, notes kept with the box [decision: decisions-made-product-421.md]
+- workspace-flows-assist-tools-api.md: The job tools of the "Complete with an assistant" box for Claude and app agents: the two routes on the job's token, whose scopes hold, where proposals wait until the answer, what the hand-over says
 - workspace-flows-assist-translations-list.md: Translations area of the assistant box, the list and the screens: filter "Translation missing" and its languages, the card's row, the drawer's language tabs
 - workspace-flows-assist-translations-undo.md: Undo of an assistant job's translation change puts each text back with the engine that wrote it (Google keeps its -x-mtfrom- mark); from_engines in the change's fields JSON [decision: here]
 - workspace-flows-assist-translations.md: Translations area of the assistant box: kinds translation and record_translation, tool write_translation, language narrowing, the job's tool and texts, undo

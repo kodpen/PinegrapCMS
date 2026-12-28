@@ -130,13 +130,13 @@ function test_workspace_flow_assist_ready_templates_pass_the_check()
 function test_workspace_flow_assist_ready_templates_propose()
 {
 	$opens = array(
-		'assist_blog_upkeep'        => array('records'),
+		'assist_blog_upkeep'        => array('records', 'makes'),
 		'assist_translations'       => array('translations'),
 		'assist_translate_announce' => array('translations'),
 		'assist_seo_weekly'         => array('page_info'),
 		'assist_comment_replies'    => array('comments'),
 		'assist_not_found'          => array('redirects'),
-		'assist_event_page'         => array('page_new', 'form_new'),
+		'assist_event_page'         => array('page_new', 'form_new', 'makes'),
 		'assist_product_texts'      => array('products'),
 		'assist_page_review'        => array('page_text', 'records', 'review_dates'),
 	);
@@ -277,4 +277,26 @@ function test_workspace_flow_assist_ready_instructions_reach_the_canvas()
 
 	pg_assert_true(strpos($source, "'ready'       => ws_assist_ready_instructions()") !== false, 'served with the box');
 	pg_assert_true(strpos(file_get_contents(PG_FUNCTIONS_DIR . '/includes/asset_lists/js/workspace_flow.txt'), 'assets/js/workspace_flow_assist_ready.js') !== false, 'script bundled');
+}
+
+// Two flows put a photo on what they write: the words bring the job its photo
+// tools at once, in English and in Turkish, and stay out where the site has no
+// such area.
+function test_workspace_flow_assist_ready_templates_photo()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_reading.php');
+	$groups = ws_assist_reading_groups();
+	$words = array('assist_blog_upkeep' => 'Where the post has no picture, choose a free photo that fits it and put it on the post.',
+		'assist_event_page' => 'Where the template page has a picture, choose a free photo that fits the event and put it there.');
+	$turkish = (array) json_decode((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/local/tr/w.json'), true);
+
+	foreach (ws_flow_assist_ready_test_templates() as $template) {
+		$instruction = ws_flow_assist_ready_test_box($template)['config']['instruction'];
+		$called = in_array('make', ws_ai_tool_groups_called($instruction, false, array(), $groups), true);
+		pg_assert_same(isset($words[$template['key']]), $called, $template['key']);
+	}
+
+	foreach ($words as $key => $sentence) {
+		pg_assert_true(in_array('make', ws_ai_tool_groups_called((string) ($turkish[$sentence] ?? ''), false, array(), $groups), true), $key . ' in Turkish');
+	}
 }

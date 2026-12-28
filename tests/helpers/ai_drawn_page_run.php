@@ -74,6 +74,8 @@ function pg_visitor_page_ask($ask)
 
 	return array('state' => 'drawn', 'sample' => '', 'title' => 'T', 'description' => '', 'header' => 'H', 'footer' => 'F', 'text' => 'Words', 'empty' => array());
 }
+// The real one: it is pure.
+eval(preg_match('/\nfunction pg_visitor_page_query\(.*?\n\}\n/s', file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/page_as_visitor.php'), $match) ? $match[0] : '');
 function ws_ai_answer_length($value) { return strlen(json_encode($value)); }
 function ws_ai_text_fitting($text, $room) { return mb_substr($text, 0, $room); }
 function ws_ai_reads_scope_refusal($scope) { return 'lacks ' . $scope; }
