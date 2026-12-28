@@ -155,6 +155,30 @@ function test_site_keeper_publish_one_press_takes_it_back()
 	pg_assert_same(array('action' => 'update', 'fields' => array(array('name' => 'complete', 'from' => true, 'to' => false))), ws_agent_undo_reverse($change));
 	pg_assert_same(true, ws_agent_undo_open($change, 1000), 'the card offers it');
 
+	// What its publication filled, so that the page shows it, belongs to it.
+	$with = function ($from, $to, $filled) {
+		return array('fields' => (string) json_encode(array(array('name' => 'complete', 'from' => false, 'to' => true), array('name' => 'answers', 'from' => $from, 'to' => $to) + (($filled === null) ? array() : array('filled' => $filled)))));
+	};
+	$was = array('title' => 'Spring', 'status' => 'Waits', 'publish_date' => '');
+	$set = array('status' => 'Live', 'publish_date' => '2026-12-28 07:42') + $was;
+	$both = array('status', 'publish_date');
+	pg_assert_same(ws_agent_undo_reverse($change), ws_agent_undo_reverse($with($was, $set, $both) + $change), 'it comes off the site, whatever became of its date');
+	pg_assert_true(ws_keeper_publication_own($with($was, $set, array('publish_date', 'status')) + $change), 'in any order');
+
+	foreach (array(
+		'its text too'            => $with($was, array('title' => 'Summer') + $set, $both),
+		'a field it did not have' => $with($was, $set + array('body' => 'x'), $both),
+		'a field that went'       => $with($was + array('body' => 'x'), $set, $both),
+		'no word of what filled it' => $with($was, $set, null),
+		'nothing filled'          => $with($was, $was, array()),
+		'filled, not written'     => $with($was, array('publish_date' => '') + $set, $both),
+		'no list'                 => $with($was, $set, 'status'),
+		'no answers'              => $with(null, $set, $both),
+		'a third field'           => array('fields' => str_replace('"name":"answers"', '"name":"files"', $with($was, $set, $both)['fields'])),
+	) as $why => $more) {
+		pg_assert_same(null, ws_agent_undo_reverse($more + $change), $why);
+	}
+
 	foreach (array(
 		'a person\'s'                 => array('requested_by' => '12'),
 		'a person applied it'         => array('applied_by_kind' => 'user'),

@@ -232,6 +232,43 @@ function ws_keeper_publication_undone($change, $now)
 }
 
 /**
+ * Do the fields of a change publish a post and nothing else? The Status and
+ * the date the site filled at the publication, so that the page shows the post
+ * ("filled" of the answers), belong to it; a word the run wrote does not. Pure.
+ *
+ * @param array $fields the change's fields
+ * @return bool
+ */
+function ws_keeper_publication_alone($fields)
+{
+    $names = array_column($fields, 'name');
+
+    if ($names === array('complete')) {
+        return true;
+    }
+
+    $answers = $fields[1] ?? null;
+
+    if (($names !== array('complete', 'answers')) || !is_array($answers['from'] ?? null) || !is_array($answers['to'] ?? null) || empty($answers['filled']) || !is_array($answers['filled'])) {
+        return false;
+    }
+
+    $changed = array();
+
+    foreach ($answers['from'] + $answers['to'] as $name => $ignored) {
+        if (!array_key_exists($name, $answers['from']) || !array_key_exists($name, $answers['to']) || ($answers['from'][$name] !== $answers['to'][$name])) {
+            $changed[] = (string) $name;
+        }
+    }
+
+    $filled = array_map('strval', array_values($answers['filled']));
+    sort($changed);
+    sort($filled);
+
+    return $changed === $filled;
+}
+
+/**
  * Is a change the publication of a post by a run of the keeper's alone, which a
  * person may take back? Completing any other record has no Undo, as it writes
  * to people. Pure.
@@ -245,7 +282,7 @@ function ws_keeper_publication_own($change)
 
     return ((string) ($change['record_type'] ?? '') === 'form') && ((string) ($change['action'] ?? '') === 'update') && ((string) ($change['applied_by_kind'] ?? '') === 'assist')
         && pg_user_id_is_keeper($change['requested_by'] ?? 0) && ((int) ($change['assist_job_id'] ?? 0) > 0)
-        && is_array($fields) && (array_column($fields, 'name') === array('complete')) && ws_keeper_change_publishes($change);
+        && is_array($fields) && ws_keeper_publication_alone($fields) && ws_keeper_change_publishes($change);
 }
 
 /**
