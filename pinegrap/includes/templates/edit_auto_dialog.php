@@ -82,7 +82,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/forms/auto_dialog_form.php');
                                                 'class' => 'form-control',
                                                 'options' => pg_auto_dialog_form_component_options(pg_auto_dialog_component_rows())))?>
                                             <div class="form-text d-flex flex-wrap justify-content-end gap-3">
-                                                <a id="auto_dialog_component_open" href="<?=h($designer_links['open'])?>" target="_blank" data-href="edit_system_style.php?component="<?php if ($designer_links['open'] === ''): ?> class="d-none"<?php endif ?>><?=lang('Open in the visual designer')?></a>
+                                                <a id="auto_dialog_component_open" href="<?=h($designer_links['open'])?>" target="_blank" data-href="edit_system_style.php?component="<?php if ($designer_links['open'] === ''): ?> class="d-none"<?php endif ?>><?=lang('Open in the Page Design Studio')?></a>
                                                 <?php if ($designer_links['new'] !== ''): ?>
                                                     <a href="<?=h($designer_links['new'])?>" target="_blank"><?=lang('Design a new pop-up')?></a>
                                                 <?php endif ?>

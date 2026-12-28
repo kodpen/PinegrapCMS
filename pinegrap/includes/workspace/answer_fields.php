@@ -1,0 +1,414 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Workspace - the answers of a form's record a change gives beside its texts:
+ * a date, a time and a date and time, read in the site's time zone and kept as
+ * the form keeps them, and a choice of one answer, held to its field's
+ * options; each refused by the field's name. And what a record gets that the
+ * Site keeper publishes, so that its page shows it: the Status the page asks
+ * for, and this moment in a date it holds a record back to and that is empty.
+ *
+ * A caller loads this file itself, after bootstrap.php.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+/**
+ * Is this a field of a stored record or a new submission that a change's
+ * answers fill: a text, a date, a time, or a choice of one answer? Pure.
+ *
+ * @param array $field form_fields row: type, multiple
+ * @return bool
+ */
+function ws_answer_fills($field)
+{
+    $type = (string) ($field['type'] ?? '');
+
+    return in_array($type, array('text box', 'text area', 'email address'), true) || ws_answer_is_date($type) || ws_answer_is_choice($field);
+}
+
+/**
+ * A choice of one answer? Pure.
+ *
+ * @param array $field form_fields row: type, multiple
+ * @return bool
+ */
+function ws_answer_is_choice($field)
+{
+    $type = (string) ($field['type'] ?? '');
+
+    return ($type === 'radio button') || (($type === 'pick list') && empty($field['multiple']));
+}
+
+/**
+ * The options of a form's choice fields of one answer, but for a field that
+ * points at other records: its choices are asked of its kind.
+ *
+ * @param int $form_id
+ * @return array field id => values
+ */
+function ws_answer_options($form_id)
+{
+    $out = array();
+    $kinds = pg_coll_field_kinds((int) $form_id);
+
+    foreach ((array) db_items("SELECT f.id, o.value FROM form_fields f INNER JOIN form_field_options o ON o.form_field_id = f.id
+        WHERE f.page_id = '" . (int) $form_id . "' AND (f.type = 'radio button' OR (f.type = 'pick list' AND f.multiple = '0')) ORDER BY o.sort_order, o.id") as $row) {
+        if ((string) ($kinds[(int) $row['id']]['kind'] ?? '') === '') {
+            $out[(int) $row['id']][] = (string) $row['value'];
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * Why a choice field does not take an answer, '' when it does. Pure but for
+ * the words.
+ *
+ * @param array|null $options the field's values, null where they are not known here
+ * @param string     $answer
+ * @param string     $name
+ * @return string
+ */
+function ws_answer_choice_refusal($options, $answer, $name)
+{
+    if (!$options || ((string) $answer === '') || in_array((string) $answer, $options, true)) {
+        return '';
+    }
+
+    return lang(array('string' => 'The answer to {var:1} is not one of the choices the field offers.', 'vars' => (string) $name))
+        . ' ' . ws_answer_options_said($options);
+}
+
+/**
+ * A field's options in a line, the first forty. Pure.
+ *
+ * @param string[] $options
+ * @return string
+ */
+function ws_answer_options_said($options)
+{
+    return implode(' | ', array_slice($options, 0, 40)) . ((count($options) > 40) ? ' | ...' : '');
+}
+
+/**
+ * Does a form field's type hold a date or a time? Pure.
+ *
+ * @param string $type form_fields.type
+ * @return bool
+ */
+function ws_answer_is_date($type)
+{
+    return in_array((string) $type, array('date', 'time', 'date and time'), true);
+}
+
+/**
+ * The form a date or a time is written in, for a model. Pure.
+ *
+ * @param string $type
+ * @return string '' for another type
+ */
+function ws_answer_date_form($type)
+{
+    $forms = array(
+        'date'          => 'a date, YYYY-MM-DD',
+        'time'          => 'a time, HH:MM (24 hours)',
+        'date and time' => 'a date and time, YYYY-MM-DD HH:MM, in the site\'s time zone',
+    );
+
+    return $forms[(string) $type] ?? '';
+}
+
+/**
+ * A date, a time or a date and time as the form keeps it. What an assistant
+ * writes is read in the ISO form alone, as "05.06.2026" is another day on a
+ * site that writes the month first; a moment with an offset is told in the
+ * site's zone. What a person types on a card is read the site's way too.
+ *
+ * @param string $type  date, time or date and time
+ * @param string $value
+ * @param string $zone  the site's time zone
+ * @param bool   $typed a person's own words
+ * @return string|null '' for an empty one, null for one that cannot be read
+ */
+function ws_answer_date_value($type, $value, $zone, $typed = false)
+{
+    $value = trim((string) $value);
+
+    if ($value === '') {
+        return '';
+    }
+
+    $day = '(\d{4})-(\d{1,2})-(\d{1,2})';
+    $clock = '(\d{1,2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?';
+    $right = function ($part) {
+        return ((int) $part[0] > 0) && checkdate((int) $part[1], (int) $part[2], (int) $part[0]);
+    };
+    $hour = function ($part) {
+        return ((int) $part[0] < 24) && ((int) $part[1] < 60) && ((int) ($part[2] ?? 0) < 60);
+    };
+
+    if (($type === 'date') && preg_match('/^' . $day . '$/D', $value, $m)) {
+        return $right(array_slice($m, 1)) ? sprintf('%04d-%02d-%02d', $m[1], $m[2], $m[3]) : null;
+    }
+
+    if (($type === 'time') && preg_match('/^' . $clock . '$/D', $value, $m)) {
+        return $hour(array_slice($m, 1)) ? sprintf('%02d:%02d', $m[1], $m[2]) : null;
+    }
+
+    if (($type === 'date and time') && preg_match('/^' . $day . '(?:T| +)' . $clock . ' ?(Z|[+-]\d{2}:?\d{2})?$/Di', $value, $m)) {
+        if (!$right(array_slice($m, 1, 3)) || !$hour(array_slice($m, 4, 3))) {
+            return null;
+        }
+
+        $local = sprintf('%04d-%02d-%02d %02d:%02d', $m[1], $m[2], $m[3], $m[4], $m[5]);
+        $offset = strtoupper((string) ($m[7] ?? ''));
+
+        if ($offset === '') {
+            return $local;
+        }
+
+        // Read by its parts: an offset past 14 hours is none.
+        $minutes = ($offset === 'Z') ? 0 : ((int) substr($offset, 1, 2) * 60 + (int) substr($offset, -2));
+
+        if (($minutes > 840) || (($offset !== 'Z') && ((int) substr($offset, -2) > 59))) {
+            return null;
+        }
+
+        $at = (new DateTime($local . ':00', new DateTimeZone('UTC')))->getTimestamp() - ((strpos($offset, '-') === 0) ? -1 : 1) * $minutes * 60;
+
+        return (new DateTime('@' . $at))->setTimezone(new DateTimeZone($zone))->format('Y-m-d H:i');
+    }
+
+    $checks = array('date' => 'validate_date', 'time' => 'validate_time', 'date and time' => 'validate_date_and_time');
+
+    if ($typed && isset($checks[$type]) && $checks[$type]($value)) {
+        return (string) prepare_form_data_for_input($value, $type);
+    }
+
+    return null;
+}
+
+/**
+ * Why an answer is no date or time of its field, by the field's name.
+ *
+ * @param string $type
+ * @param string $name
+ * @return string
+ */
+function ws_answer_date_refusal($type, $name)
+{
+    $says = array(
+        'date'          => 'The answer to {var:1} is not a date: send it as YYYY-MM-DD.',
+        'time'          => 'The answer to {var:1} is not a time: send it as HH:MM.',
+        'date and time' => 'The answer to {var:1} is not a date and time: send it as YYYY-MM-DD HH:MM.',
+    );
+
+    return lang(array('string' => $says[(string) $type], 'vars' => (string) $name));
+}
+
+/**
+ * The site's time zone.
+ *
+ * @return string
+ */
+function ws_answer_zone()
+{
+    return (defined('TIMEZONE') && (TIMEZONE !== '')) ? (string) TIMEZONE : date_default_timezone_get();
+}
+
+/**
+ * The answers of a change with their dates and times as the form keeps them.
+ *
+ * @param mixed  $answers field name => answer
+ * @param array  $types   field name => form_fields.type
+ * @param bool   $typed   a person's own words
+ * @return array answers, error ('' when every one could be read)
+ */
+function ws_answer_dates_read($answers, $types, $typed = false)
+{
+    foreach (is_array($answers) ? $answers : array() as $name => $answer) {
+        $type = (string) ($types[trim((string) $name)] ?? '');
+
+        if (!ws_answer_is_date($type) || (!is_scalar($answer) && ($answer !== null))) {
+            continue;
+        }
+
+        $value = ws_answer_date_value($type, (string) $answer, ws_answer_zone(), $typed);
+
+        if ($value === null) {
+            return array('answers' => $answers, 'error' => ws_answer_date_refusal($type, trim((string) $name)));
+        }
+
+        $answers[$name] = $value;
+    }
+
+    return array('answers' => $answers, 'error' => '');
+}
+
+/**
+ * The types of the fields a change's answers name: the record's, or the form's
+ * a new record is made on.
+ *
+ * @param array|null $record ws_change_record() of a submission
+ * @param array      $fields the change's fields as sent: form_id or form
+ * @return array field name => form_fields.type
+ */
+function ws_answer_types($record, $fields)
+{
+    $types = array();
+
+    if (is_array($record)) {
+        foreach ((array) ($record['__answer_kinds'] ?? array()) as $name => $kind) {
+            $types[(string) $name] = (string) $kind['type'];
+        }
+
+        return $types;
+    }
+
+    $form = $fields['form_id'] ?? ($fields['form'] ?? 0);
+    $form = is_scalar($form) ? (int) $form : 0;
+
+    foreach (($form > 0) ? (array) db_items("SELECT name, type FROM form_fields WHERE page_id = '" . $form . "' AND name <> '' ORDER BY sort_order, id") : array() as $field) {
+        $types += array((string) $field['name'] => (string) $field['type']);
+    }
+
+    return $types;
+}
+
+/**
+ * The answers a record holds now, of the fields a change was made against and
+ * in their order: a field the change never read is no reason that the record
+ * moved. Pure.
+ *
+ * @param mixed $now the record's answers
+ * @param mixed $was the answers the change was made against
+ * @return mixed
+ */
+function ws_answers_now($now, $was)
+{
+    return (is_array($now) && is_array($was) && $was) ? array_intersect_key(array_replace(array_intersect_key($was, $now), $now), $was) : $now;
+}
+
+/**
+ * What a record page asks of a record's fields before it shows it: the one
+ * value of a choice (its Status), and the dates to be at most now. Pure.
+ *
+ * @param array $filters the page's live filters
+ * @param array $kinds   field name => type, choice (bool)
+ * @return array live (field name => the value), dates (field name => date or date and time)
+ */
+function ws_publish_asks($filters, $kinds)
+{
+    $by_name = array();
+
+    foreach ((array) $kinds as $name => $kind) {
+        $by_name += array(mb_strtolower((string) $name, 'UTF-8') => (string) $name);
+    }
+
+    $out = array('live' => array(), 'dates' => array());
+
+    foreach ((array) $filters as $filter) {
+        $name = $by_name[is_scalar($filter['field'] ?? null) ? mb_strtolower(trim((string) $filter['field']), 'UTF-8') : ''] ?? null;
+        $operator = (string) ($filter['operator'] ?? '');
+        $value = (string) ($filter['value'] ?? '');
+        $dynamic = (string) ($filter['dynamic_value'] ?? '');
+
+        if ($name === null) {
+            continue;
+        }
+
+        if (!empty($kinds[$name]['choice']) && ($operator === 'is equal to') && ($value !== '') && ($dynamic === '')) {
+            $out['live'] += array($name => $value);
+        } elseif (in_array($kinds[$name]['type'], array('date', 'date and time'), true) && in_array($operator, array('is less than', 'is less than or equal to'), true)
+            && ($value === '') && in_array($dynamic, array('current date', 'current date and time'), true)) {
+            $out['dates'][$name] = (string) $kinds[$name]['type'];
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * A publication's fields with what its page asks: the Status it shows, and
+ * the moment in the dates neither the record nor the change has one for. Pure.
+ *
+ * @param array  $fields the change's fields: name, from, to
+ * @param array  $stored the record's answers, field name => answer
+ * @param array  $asks   ws_publish_asks()
+ * @param int    $now
+ * @param string $zone   the site's time zone
+ * @return array fields, the "answers" with "filled", the names this filled;
+ *               set (field name => what was written)
+ */
+function ws_publish_lay($fields, $stored, $asks, $now, $zone)
+{
+    $at = array_search('answers', array_column((array) $fields, 'name'), true);
+    $to = ($at === false) ? $stored : (array) $fields[$at]['to'];
+    $moment = (new DateTime('@' . (int) $now))->setTimezone(new DateTimeZone($zone));
+    $set = array();
+
+    foreach ($asks['live'] as $name => $value) {
+        if (array_key_exists($name, $stored) && ((string) ($to[$name] ?? $stored[$name]) !== $value)) {
+            $set[$name] = $value;
+        }
+    }
+
+    foreach ($asks['dates'] as $name => $type) {
+        if (array_key_exists($name, $stored) && (trim((string) ($to[$name] ?? $stored[$name])) === '')) {
+            $set[$name] = $moment->format(($type === 'date') ? 'Y-m-d' : 'Y-m-d H:i');
+        }
+    }
+
+    if (!$set) {
+        return array('fields' => $fields, 'set' => array());
+    }
+
+    if ($at === false) {
+        $fields[] = array('name' => 'answers', 'from' => $stored, 'to' => array_replace($stored, $set), 'filled' => array_keys($set));
+    } else {
+        // What it writes stands in "from" too, for an Undo.
+        $fields[$at]['from'] = (array) $fields[$at]['from'] + array_intersect_key($stored, $set);
+        $fields[$at]['to'] = array_replace($to, $set);
+        $fields[$at]['filled'] = array_keys($set);
+    }
+
+    return array('fields' => $fields, 'set' => $set);
+}
+
+/**
+ * ws_publish_lay() of a change that puts a record on the site.
+ *
+ * @param array $change ws_ai_changes row
+ * @param array $laid   ws_change_apply_record_check(): record, fields, values
+ * @param int   $now
+ * @return array|null fields, values, set; null where nothing is to be filled
+ */
+function ws_publish_change($change, $laid, $now)
+{
+    $record = $laid['record'];
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_form_complete.php');
+
+    if (((string) $change['record_type'] !== 'form') || ((string) $change['action'] !== 'update') || !is_array($record) || !ws_change_form_completes($record, $laid['values'])) {
+        return null;
+    }
+
+    // The API's files end the request where its gate is closed.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/report_ai.php');
+    ws_report_ai_api_load();
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/forms.php');
+    $asks = ws_publish_asks(api_form_frame((int) $record['page_id'])['live_filters'], $record['__answer_kinds']);
+    $done = ws_publish_lay($laid['fields'], $record['__answers'], $asks, $now, ws_answer_zone());
+
+    return $done['set'] ? $done + array('values' => array_column($done['fields'], 'to', 'name')) : null;
+}

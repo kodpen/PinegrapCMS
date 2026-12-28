@@ -6,7 +6,7 @@ description: What the Site keeper leaves alone whatever its permission says (sit
 ## What does it never touch by default?
 - Four lines (`ws_keeper_touch_topics()`): legal pages; cart and checkout pages; prices, discounts and tax; the home page's design. Asked at the gate for every change (`ws_keeper_leaves_alone()` in `ws_assist_gate()`), as the box's own "Do not touch" is: such a record is read at most, never proposed.
 - They are worked out from the site as it is now, not from a filled list: a legal page made tomorrow is behind them too. A legal page is the terms of a checkout, the KVKK page, the cookie banner's policy, or one whose address says so (`pg_site_legal_items()`). A checkout page is one by its type or by the widget on it (its row in the type's table). An offer is a discount as a whole.
-- A tier 3 name in the permission (`product.update.price`) does not open a line; the Permission step has to say so.
+- A tier 3 name in the permission (`product.update.price`) does not open a line; the Permission step says so beside the line (`keeper-permission-step.md`).
 - Payment settings need no line: settings are in no permission.
 
 ## Who takes a line off?

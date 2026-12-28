@@ -264,7 +264,7 @@ return array(
     'contact_groups' => array(
         'listing_alerts' => array(
             'name'         => lang('Listing Alerts'),
-            'description'  => lang('The addresses left on the listing alerts form of the estate agency.'),
+            'description'  => lang('Our news by e-mail. You can leave this list at any time.'),
             'subscription' => true,
         ),
     ),

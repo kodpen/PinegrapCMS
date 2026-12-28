@@ -1289,15 +1289,19 @@ function pg_contact_merge_schema_columns()
  * The contacts of $ids that may not be deleted, from the rows that hold
  * them: a contact a user account holds (user.user_contact) is the account's
  * own, and one an ERP account is linked to carries its ledger. Deleting
- * either would leave the holder pointing at nothing, so the panel and the
- * API refuse both; an account holder is named first.
+ * either would leave the holder pointing at nothing. A contact whose finished
+ * order waits for its invoice is the buyer that invoice is made out to. The
+ * panel and the API refuse all three; a holder is named before an order.
  *
  * @param array $ids       contact ids
  * @param array $user_rows rows with contact_id and username
  * @param array $erp_rows  rows with contact_id and title
- * @return array contact id => array('reason' => 'account'|'erp', 'holder' => name)
+ * @param array $orders    pg_contact_orders_to_invoice()
+ * @return array contact id => array('reason' => 'account'|'erp'|'order',
+ *               'holder' => name, '' for an order); an order's entry has
+ *               orders and count too
  */
-function pg_contact_delete_refusal_list(array $ids, array $user_rows, array $erp_rows)
+function pg_contact_delete_refusal_list(array $ids, array $user_rows, array $erp_rows, array $orders = array())
 {
     $wanted = array();
 
@@ -1317,13 +1321,91 @@ function pg_contact_delete_refusal_list(array $ids, array $user_rows, array $erp
         }
     }
 
+    foreach (array_intersect_key($orders, $wanted) as $id => $waiting) {
+        $refusals += array($id => array('reason' => 'order', 'holder' => '') + $waiting);
+    }
+
     ksort($refusals);
 
     return $refusals;
 }
 
 /**
- * pg_contact_delete_refusal_list() over the site's user and ERP accounts.
+ * The contacts of $ids with a finished order that waits for its invoice, by
+ * the rule of the list "Orders without an Invoice". Without its contact such
+ * an order has no buyer and nobody can invoice it. None while accounting is
+ * off.
+ *
+ * @param array $ids contact ids
+ * @return array contact id => array('orders' => the first three order
+ *               numbers, 'count' => how many wait)
+ */
+function pg_contact_orders_to_invoice(array $ids)
+{
+    $ids = array_values(array_unique(array_filter(array_map('intval', $ids), function ($id) {
+        return $id > 0;
+    })));
+
+    if (!$ids || !defined('ERP_ENABLED') || !ERP_ENABLED || !pg_schema_has('orders', 'erp_invoice_id')) {
+        return array();
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+
+    $rows = db_items("SELECT orders.contact_id, COUNT(*) AS waiting,
+            SUBSTRING_INDEX(GROUP_CONCAT(COALESCE(NULLIF(orders.order_number, 0), orders.id) ORDER BY orders.id SEPARATOR ','), ',', 3) AS numbers
+        FROM orders
+        WHERE orders.contact_id IN (" . implode(',', $ids) . ") AND " . erp_order_to_invoice_sql('waiting') . "
+        GROUP BY orders.contact_id");
+    $waiting = array();
+
+    foreach (is_array($rows) ? $rows : array() as $row) {
+        $waiting[(int) $row['contact_id']] = array('orders' => explode(',', (string) $row['numbers']), 'count' => (int) $row['waiting']);
+    }
+
+    return $waiting;
+}
+
+/**
+ * The waiting orders of one or more contacts in words: the first few by
+ * number, the rest counted. Pure but for lang().
+ *
+ * @param array $waiting entries of pg_contact_orders_to_invoice()
+ * @param int   $limit   how many are named
+ * @return string plain text
+ */
+function pg_contact_orders_named_text(array $waiting, $limit = 3)
+{
+    $numbers = array();
+    $count = 0;
+
+    foreach ($waiting as $entry) {
+        $numbers = array_merge($numbers, $entry['orders']);
+        $count += (int) $entry['count'];
+    }
+
+    $numbers = array_slice($numbers, 0, $limit);
+    $text = '#' . implode(', #', $numbers);
+    $more = $count - count($numbers);
+
+    return ($more > 0) ? $text . ' ' . lang(array('string' => 'and {var:1} more', 'vars' => pg_format_number($more, 0))) : $text;
+}
+
+/**
+ * Whether a refusal may name the orders to this person: who may open them.
+ * Pure.
+ *
+ * @param array $user validate_user()
+ * @return bool
+ */
+function pg_contact_orders_may_name(array $user)
+{
+    return ($user['role'] < 3) || ($user['manage_ecommerce'] == true);
+}
+
+/**
+ * pg_contact_delete_refusal_list() over the site's user and ERP accounts and
+ * its orders without an invoice.
  *
  * @param array $ids contact ids
  * @return array contact id => array('reason', 'holder')
@@ -1348,35 +1430,64 @@ function pg_contact_delete_refusals(array $ids)
         ? db_items("SELECT contact_id, title FROM erp_accounts WHERE contact_id IN (" . $in . ")")
         : array();
 
-    return pg_contact_delete_refusal_list($list, is_array($users) ? $users : array(), is_array($erp) ? $erp : array());
+    return pg_contact_delete_refusal_list($list, is_array($users) ? $users : array(), is_array($erp) ? $erp : array(), pg_contact_orders_to_invoice($list));
 }
 
 /**
  * The notice of a bulk delete for the contacts it left: how many, and the
- * accounts that hold them (the first ten). '' when none was left.
+ * accounts that hold them or the orders that wait for an invoice (the first
+ * ten of each). '' when none was left.
  *
- * @param array $refusals contact id => entry of pg_contact_delete_refusals()
+ * @param array $refusals    contact id => entry of pg_contact_delete_refusals()
+ * @param bool  $name_orders pg_contact_orders_may_name() of the reader
  * @return string plain text
  */
-function pg_contact_delete_refused_notice(array $refusals)
+function pg_contact_delete_refused_notice(array $refusals, $name_orders = false)
 {
+    $orders = array_filter($refusals, function ($refusal) {
+        return $refusal['reason'] === 'order';
+    });
+    $refusals = array_diff_key($refusals, $orders);
+    $text = '';
+
+    if ($orders) {
+        $count = pg_format_number(count($orders), 0);
+        $text = $name_orders
+            ? lang(array('string' => '{var:1} contact(s) were not deleted because a finished order of theirs has no invoice yet: {var:2}. Invoice the orders, mark them as invoiced outside Pinegrap or cancel them first.', 'vars' => array($count, pg_contact_orders_named_text($orders, 10))))
+            : lang(array('string' => '{var:1} contact(s) were not deleted because a finished order of theirs has no invoice yet. Someone who may see orders has to invoice or cancel it first.', 'vars' => array($count)));
+    }
+
     if (!$refusals) {
-        return '';
+        return $text;
     }
 
     $holders = array_slice(array_values(array_unique(array_column($refusals, 'holder'))), 0, 10);
 
-    return lang(array('string' => '{var:1} contact(s) were not deleted because a user account or an ERP account holds them: {var:2}.', 'vars' => array(pg_format_number(count($refusals), 0), implode(', ', $holders))));
+    return (($text !== '') ? $text . ' ' : '') . lang(array('string' => '{var:1} contact(s) were not deleted because a user account or an ERP account holds them: {var:2}.', 'vars' => array(pg_format_number(count($refusals), 0), implode(', ', $holders))));
 }
 
 /**
  * The sentence that says why a contact is not deleted.
  *
- * @param array $refusal one entry of pg_contact_delete_refusals()
+ * @param array $refusal     one entry of pg_contact_delete_refusals()
+ * @param bool  $name_orders pg_contact_orders_may_name() of the reader; a
+ *                           text kept for other readers names no order
  * @return string plain text
  */
-function pg_contact_delete_refusal_text(array $refusal)
+function pg_contact_delete_refusal_text(array $refusal, $name_orders = false)
 {
+    if ($refusal['reason'] === 'order') {
+        if (!$name_orders) {
+            return lang('This contact has a finished order without an invoice and is not deleted. Someone who may see orders has to invoice or cancel it first.');
+        }
+
+        $named = array(pg_contact_orders_named_text(array($refusal)));
+
+        return ((int) $refusal['count'] === 1)
+            ? lang(array('string' => 'Order {var:1} of this contact has no invoice yet, so the contact is not deleted. Invoice the order, mark it as invoiced outside Pinegrap or cancel it first.', 'vars' => $named))
+            : lang(array('string' => 'Orders {var:1} of this contact have no invoice yet, so the contact is not deleted. Invoice the orders, mark them as invoiced outside Pinegrap or cancel them first.', 'vars' => $named));
+    }
+
     if ($refusal['reason'] === 'account') {
         return lang(array('string' => 'This contact is the user account "{var:1}"\'s own and is not deleted. Delete the account, or merge the contact into another one, first.', 'vars' => $refusal['holder']));
     }

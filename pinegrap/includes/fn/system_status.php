@@ -336,6 +336,15 @@ function pg_integrity_release_tags($version, $git_ref = '')
 define('PG_INTEGRITY_BETA_TAGS_ALWAYS', 3);
 define('PG_INTEGRITY_BETA_TAGS_MAX', 12);
 
+// More files off than a hand fix explains (the Security Scan's own limit,
+// PG_SECURITY_REFERENCE_MISMATCH_MAX): the cached tree may be the build's
+// before, so GitHub is asked at once which build is on disk.
+define('PG_INTEGRITY_BUILD_OFF_MAX', 10);
+
+// How often in an hour that is done beside the hourly attempt. One search may
+// be a dozen requests, and GitHub answers 60 an hour to an address.
+define('PG_INTEGRITY_EARLY_ASKS_MAX', 3);
+
 // The git_ref of the beta build this installation runs, '' when none is
 // recorded. The update channel does not matter: a site switched back to
 // Stable keeps the beta's files until a stable release replaces them (that
@@ -475,7 +484,8 @@ function pg_integrity_http_get($url, $headers)
  * version list: no product file of any build is moved to quarantine.
  *
  * Returns ['version', 'key', 'tag', 'sha', 'fetched', 'files' => [relative
- * path => blob SHA-1], 'other_builds' => [relative path]] for the files in
+ * path => blob SHA-1], 'partial' => true when GitHub stopped answering before
+ * the search was over, 'other_builds' => [relative path]] for the files in
  * scope; 'not_released' when none of the
  * version's tags exists (a build between two releases, a branch, a fork); false
  * when GitHub could not be asked or its answer cannot be used (no route, rate
@@ -512,6 +522,8 @@ function pg_integrity_github_reference($version, $ignored_files, $git_ref = '', 
     $listed = false;
     $betas_tried = 0;
 
+    $partial = false;
+
     while (true) {
         // Past the newest PG_INTEGRITY_BETA_TAGS_ALWAYS betas an older build
         // is asked only while no tree matches the files exactly.
@@ -536,6 +548,7 @@ function pg_integrity_github_reference($version, $ignored_files, $git_ref = '', 
                     return false;
                 }
 
+                $partial = ($best_count > 0);
                 break;
             }
 
@@ -561,6 +574,8 @@ function pg_integrity_github_reference($version, $ignored_files, $git_ref = '', 
                 return false;
             }
 
+            $partial = ($best_count > 0);
+
             break;
         }
 
@@ -581,6 +596,7 @@ function pg_integrity_github_reference($version, $ignored_files, $git_ref = '', 
     }
 
     $best['key'] = pg_integrity_reference_key($version, $git_ref);
+    $best['partial'] = $partial;
     $best['other_builds'] = array_values(array_diff(array_keys($seen), array_keys($best['files'])));
     sort($best['other_builds']);
 
@@ -600,6 +616,79 @@ function pg_integrity_reference_refetch($mismatches, $may_ask, $just_fetched)
 }
 
 /**
+ * Is GitHub asked which build the files are although the hourly attempt was
+ * made? Once for each state of the files, and within
+ * PG_INTEGRITY_EARLY_ASKS_MAX an hour. Pure.
+ *
+ * @param int    $mismatches files missing or changed
+ * @param string $files      pg_integrity_files_state()
+ * @param string $asked      the state GitHub was last asked about
+ * @param int[]  $early      when it was asked so
+ * @param int    $now
+ * @return bool
+ */
+function pg_integrity_ask_early($mismatches, $files, $asked, array $early, $now)
+{
+    return ((int) $mismatches > PG_INTEGRITY_BUILD_OFF_MAX)
+        && ((string) $files !== (string) $asked)
+        && (count(pg_integrity_early_asks($early, $now)) < PG_INTEGRITY_EARLY_ASKS_MAX);
+}
+
+/** The early asks of the last hour; a time ahead of the clock counts. Pure. */
+function pg_integrity_early_asks(array $early, $now)
+{
+    return array_values(array_filter(array_map('intval', $early), function ($at) use ($now) {
+        return ((int) $now - $at) < 3600;
+    }));
+}
+
+/**
+ * The files that are off as one value: their names and what they hold now, so
+ * a further change is another state.
+ *
+ * @param string   $base_path
+ * @param string[] $paths relative paths, missing or changed
+ * @return string
+ */
+function pg_integrity_files_state($base_path, array $paths)
+{
+    $held = array();
+
+    foreach ($paths as $path) {
+        $held[$path] = (string) @hash_file('sha256', $base_path . '/' . $path);
+    }
+
+    ksort($held);
+
+    return hash('sha256', (string) json_encode($held));
+}
+
+/** What is said of files compared while GitHub could not name their build. */
+function pg_integrity_older_list_text()
+{
+    return lang('GitHub could not be asked for the list of the installed build, so the files were compared with the list this site had, which may be of an older build.');
+}
+
+/**
+ * What names the build on disk, read anew: the build file's ref and the
+ * version list, the last files a replacement writes. '' while files are being
+ * replaced. A check whose files changed under it finds another answer at its
+ * end than at its start.
+ *
+ * @return string
+ */
+function pg_integrity_build_stamp()
+{
+    if (function_exists('pg_update_replacing_active') && pg_update_replacing_active()) {
+        return '';
+    }
+
+    clearstatcache();
+
+    return md5(pg_integrity_build_ref() . '|' . (string) @file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/versions.php'));
+}
+
+/**
  * One tag's tree as a reference (pg_integrity_github_reference()), 404 when
  * the tag does not exist, false when GitHub could not be asked or its answer
  * cannot be used.
@@ -610,7 +699,9 @@ function pg_integrity_github_tree($version, $git_ref, $tag, $ignored_files, $get
 
     $response = call_user_func(
         $get,
-        'https://api.github.com/repos/' . pg_integrity_github_repository() . '/git/trees/' . rawurlencode($tag) . '?recursive=1',
+        // The software's folder alone: the whole repository's tree is three
+        // times as long and near the 7 MB at which GitHub cuts it.
+        'https://api.github.com/repos/' . pg_integrity_github_repository() . '/git/trees/' . rawurlencode($tag . ':' . rtrim($software_path, '/')) . '?recursive=1',
         ['Accept: application/vnd.github+json', 'X-GitHub-Api-Version: 2022-11-28']
     );
 
@@ -644,13 +735,12 @@ function pg_integrity_github_tree($version, $git_ref, $tag, $ignored_files, $get
             !isset($entry['type'], $entry['path'], $entry['sha'], $entry['mode']) ||
             $entry['type'] !== 'blob' ||
             $entry['mode'] === '120000' ||
-            strpos((string) $entry['path'], $software_path) !== 0 ||
             !preg_match('/^[0-9a-f]{40}$/', (string) $entry['sha'])
         ) {
             continue;
         }
 
-        $relative_path = substr((string) $entry['path'], strlen($software_path));
+        $relative_path = (string) $entry['path'];
 
         if (pg_integrity_in_scope($relative_path, $ignored_files)) {
             $files[$relative_path] = (string) $entry['sha'];
@@ -793,8 +883,12 @@ function pg_integrity_tree_mismatches($files, $base_path, $ignored_files, $stop 
  * Returns 'success', 'missing_or_tampered_files', 'unable_to_fetch_reference'
  * (no reference for this version: not tagged yet, or GitHub not reachable),
  * 'unable_to_resolve_directory' or 'version_not_defined'.
+ *
+ * @param bool $asked GitHub has just chosen the tree by these files (its own
+ *                    second pass)
+ * @return string
  */
-function check_directory_file_integrity()
+function check_directory_file_integrity($asked = false)
 {
     $reference_file = 'data/temp/hash_reference.json';
     $github_file = 'data/temp/hash_reference_github.json';
@@ -816,6 +910,9 @@ function check_directory_file_integrity()
         'reference_stamp' => '',
         'github_attempt' => 0,
         'github_attempt_version' => '',
+        'asked_state' => '',
+        'early_asks' => [],
+        'older_list' => false,
     ];
 
     if (is_file($state_file)) {
@@ -949,6 +1046,8 @@ function check_directory_file_integrity()
         $reference_stamp = md5('github|' . (isset($github['tag']) ? $github['tag'] : '') . '|' . (isset($github['sha']) ? $github['sha'] : '') . '|' . (int) $github['fetched']);
     }
 
+    $last_answer = is_string($state['last_local_result']) ? $state['last_local_result'] : 'unable_to_fetch_reference';
+
     // A regenerated, fetched or replaced reference must not be answered from the
     // cached result of the previous one.
     if ($state['reference_stamp'] !== $reference_stamp) {
@@ -962,8 +1061,17 @@ function check_directory_file_integrity()
         return $state['last_local_result'];
     }
 
+    $build_stamp = pg_integrity_build_stamp();
+
+    // An update, a repair or a rollback that began since: part of the files
+    // were read before it and part after, so nothing is concluded or kept.
+    $moved = function () use ($build_stamp) {
+        return ($build_stamp === '') || (pg_integrity_build_stamp() !== $build_stamp);
+    };
+
     // Array to collect tampered or missing files
     $tampered_files = [];
+    $off_paths = [];
 
     // Compare each expected hash with the file on disk.
     //
@@ -982,6 +1090,7 @@ function check_directory_file_integrity()
 
         if (!file_exists($full_path)) {
             $tampered_files[] = $relative_path . ' (missing)';
+            $off_paths[] = $relative_path;
             continue;
         }
 
@@ -997,30 +1106,62 @@ function check_directory_file_integrity()
 
         if (!$intact) {
             $tampered_files[] = $relative_path;
+            $off_paths[] = $relative_path;
         }
+    }
+
+    if ($moved()) {
+        return $last_answer;
     }
 
     // The files no longer match the cached tree: they may have been replaced
     // by another build's without the updater. The files choose the tree again
-    // (inside the hourly limit) and, when they choose another, are compared
-    // with it before anything is reported.
-    if (!$authoritative && pg_integrity_reference_refetch(count($tampered_files), $may_ask, $just_fetched)) {
-        $state['github_attempt'] = time();
-        $state['github_attempt_version'] = $reference_key;
-        $save_state();
+    // and, when they choose another, are compared with it before anything is
+    // reported: inside the hourly limit, and for more files than a hand fix
+    // explains at once (pg_integrity_ask_early()).
+    $many = !$authoritative && (count($off_paths) > PG_INTEGRITY_BUILD_OFF_MAX);
+    $answered = $just_fetched ? is_array($fetched) : $asked;
 
-        $fetched = pg_integrity_github_reference($current_version, $ignored_files, $git_ref, $base_path);
+    if (!$authoritative && !$asked && !$just_fetched && !empty($off_paths)) {
+        // Asked about these very files before, the answer then still counts.
+        $files_state = $many ? pg_integrity_files_state($base_path, $off_paths) : '';
+        $early = !$may_ask && pg_integrity_ask_early(count($off_paths), $files_state, $state['asked_state'], (array) $state['early_asks'], time());
+        $answered = $many && ($files_state === $state['asked_state']) && empty($state['older_list']);
 
-        if (is_array($fetched)) {
-            @file_put_contents($github_file, json_encode($fetched, JSON_PRETTY_PRINT));
+        if ($early || pg_integrity_reference_refetch(count($off_paths), $may_ask, $just_fetched)) {
+            if ($early) {
+                $state['early_asks'] = array_merge(pg_integrity_early_asks((array) $state['early_asks'], time()), [time()]);
+            }
 
-            if ((string) $fetched['tag'] !== (isset($github['tag']) ? (string) $github['tag'] : '')) {
-                return check_directory_file_integrity();
+            $state['github_attempt'] = time();
+            $state['github_attempt_version'] = $reference_key;
+            $state['asked_state'] = $files_state;
+            $save_state();
+
+            $fetched = pg_integrity_github_reference($current_version, $ignored_files, $git_ref, $base_path);
+
+            if ($moved()) {
+                return $last_answer;
+            }
+
+            $answered = ($fetched !== false);
+
+            if (is_array($fetched)) {
+                @file_put_contents($github_file, json_encode($fetched, JSON_PRETTY_PRINT));
+                $github['partial'] = $fetched['partial'];
+
+                if ((string) $fetched['tag'] !== (isset($github['tag']) ? (string) $github['tag'] : '')) {
+                    return check_directory_file_integrity(true);
+                }
             }
         }
     }
 
     $local_result = empty($tampered_files) ? 'success' : 'missing_or_tampered_files';
+
+    // Reported all the same; the log and the alert say what they were
+    // compared with.
+    $state['older_list'] = $many && (!$answered || !empty($github['partial']));
 
     // Persist the result so the next request within 1 hour can skip the
     // per-file hashing entirely.
@@ -1040,7 +1181,7 @@ function check_directory_file_integrity()
                 'string' => 'Tampered or missing files detected: {var:1}',
                 'vars' => [$output_names]
             ])
-            ,
+            . ($state['older_list'] ? ' ' . pg_integrity_older_list_text() : ''),
             'SYSTEM'
         );
     }

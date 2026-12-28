@@ -24,7 +24,7 @@ description: What the assistant job of a flow box reads beside records: files, p
 - A kind whose area is Off is left out of the tool's list; a tool with no kind left is not offered.
 
 ## What does the job record show?
-- A log line `looked`: "Looked up · Reports: Redirects". The figure "looked at" counts the records the job works through, so a reading does not raise it.
+- A log line `looked`: "Looked up · Reports: Redirects". A watch reading says its kind ("The site's own watch: Last Backup"); neither it nor a Site keeper's reading speaks of the box's Permissions tab (PR 22711). The figure "looked at" counts the records the job works through, so a reading does not raise it.
 
 ## Which assistants?
 - Pinegrap AI and the model assistants, by the same loop. Claude's brief names none of these: it reads through its own application's scopes, as before.

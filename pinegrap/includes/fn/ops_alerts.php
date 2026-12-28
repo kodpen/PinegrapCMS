@@ -86,6 +86,7 @@ function pg_ops_alert_codes()
             'type'  => 'error',
             // Repair Software is refused on a hosted site.
             'url'   => pg_hosted() ? 'welcome.php' : 'software_repair.php',
+            'holds' => 'integrity',
         ),
         'error_spike' => array(
             'label' => lang('Many PHP errors'),
@@ -1356,7 +1357,7 @@ function pg_ops_alert_recent($days = 7)
  */
 function pg_ops_alert_facts(array $recent, array $known)
 {
-    $facts = $known + array('backup_age' => null, 'cron' => null, 'storage' => null, 'security' => null, 'base_move' => null);
+    $facts = $known + array('backup_age' => null, 'cron' => null, 'storage' => null, 'security' => null, 'integrity' => null, 'base_move' => null);
 
     try {
         if (isset($recent['storage_unreachable']) && function_exists('pg_os_health_recent') && pg_os_ready(pg_os_settings())) {
@@ -1367,11 +1368,30 @@ function pg_ops_alert_facts(array $recent, array $known)
         if (isset($recent['security_finding']) && function_exists('pg_security_open_counts') && pg_security_finding_ready()) {
             $facts['security'] = (pg_security_alert_text(pg_security_open_counts()) !== '');
         }
+
+        if (isset($recent['integrity'])) {
+            $facts['integrity'] = pg_ops_alert_integrity_fact(json_decode((string) @file_get_contents(PG_FUNCTIONS_DIR . '/data/temp/hash_reference_state.json'), true));
+        }
     } catch (\Throwable $e) {
         // A fact that cannot be read leaves its alert saying only Sent.
     }
 
     return $facts;
+}
+
+/**
+ * Whether files still differ, by the file integrity check's last answer; null
+ * while it could not compare them. Pure.
+ *
+ * @param mixed $state decoded hash_reference_state.json
+ * @return bool|null
+ */
+function pg_ops_alert_integrity_fact($state)
+{
+    $facts = array('success' => false, 'missing_or_tampered_files' => true);
+    $result = is_array($state) ? ($state['last_local_result'] ?? '') : '';
+
+    return is_string($result) ? ($facts[$result] ?? null) : null;
 }
 
 /**
@@ -1870,7 +1890,10 @@ function pg_ops_alerts_check_integrity($now)
         return '';
     }
 
-    pg_ops_alert('integrity', lang('Files that do not match the released version of the software were found. The list is in the activity log; Repair Software puts the released files back.'));
+    $state = json_decode((string) @file_get_contents(PG_FUNCTIONS_DIR . '/data/temp/hash_reference_state.json'), true);
+
+    pg_ops_alert('integrity', lang('Files that do not match the released version of the software were found. The list is in the activity log; Repair Software puts the released files back.')
+        . (!empty($state['older_list']) ? ' ' . pg_integrity_older_list_text() : ''));
 
     return 'integrity';
 }

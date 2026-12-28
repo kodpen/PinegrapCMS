@@ -221,13 +221,56 @@ function pg_submitted_form_completed_actions($page_id, $form_id, $contact_id, $f
  * @param int   $id
  * @param int   $page_id the form's page
  * @param array $given   field id => the value being saved, over the stored one
+ * @param array $left    field id => anything: fields not asked for here
+ *                       (pg_submitted_form_statements())
  * @return string '' when every required field is filled
  */
-function pg_submitted_form_complete_missing($id, $page_id, array $given = array())
+function pg_submitted_form_complete_missing($id, $page_id, array $given = array(), array $left = array())
 {
     $data = pg_submitted_form_quick_stored_fields($id, $page_id);
 
-    return pg_submitted_form_quick_missing($data['fields'], $given + $data['stored'], pg_submitted_form_rule_hidden($page_id, $id, $given));
+    return pg_submitted_form_quick_missing($data['fields'], $given + $data['stored'], pg_submitted_form_rule_hidden($page_id, $id, $given) + $left);
+}
+
+/**
+ * The statements a person makes on a form about themselves ("I wrote this
+ * article myself"): a required check box with a single option. An assistant
+ * never ticks one and is not asked for it when it completes a record; every
+ * other door asks for it.
+ *
+ * @param array $fields  form_fields rows (id, name, label, type, required)
+ * @param array $options field id => how many options it has
+ * @return array field id => how the field is called. Pure.
+ */
+function pg_submitted_form_statements_of(array $fields, array $options)
+{
+    $out = array();
+
+    foreach ($fields as $field) {
+        if (!empty($field['required']) && (($field['type'] ?? '') === 'check box') && ((int) ($options[(int) $field['id']] ?? 0) === 1)) {
+            $out[(string) $field['id']] = pg_submitted_form_field_caption($field);
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * pg_submitted_form_statements_of() a form.
+ *
+ * @param int $page_id the custom form
+ * @return array field id => how the field is called
+ */
+function pg_submitted_form_statements($page_id)
+{
+    $options = array();
+
+    foreach ((array) db_items("SELECT form_field_id, COUNT(*) AS options FROM form_field_options WHERE page_id = '" . (int) $page_id . "' GROUP BY form_field_id") as $row) {
+        $options[(int) $row['form_field_id']] = (int) $row['options'];
+    }
+
+    return pg_submitted_form_statements_of((array) db_items("SELECT id, name, label, type, required FROM form_fields
+        WHERE page_id = '" . (int) $page_id . "' AND type = 'check box' AND required = '1' ORDER BY sort_order, id"), $options);
 }
 
 /**
@@ -317,7 +360,10 @@ function pg_submitted_form_completing_sends($page_id, $id, $contact_id, array $g
  * @param string $source  the revision's source (edit, designer, workspace)
  * @param array  $with    given: field id => value; write: a callable that
  *                        stores them; leave: a callable that takes the
- *                        sender off the record, after the revision
+ *                        sender off the record, after the revision; left:
+ *                        the fields not asked for, by id;
+ *                        silent: true to send nothing, neither an e-mail nor
+ *                        a campaign, and announce nothing that could
  * @return string '' when completed (or complete already), else why not
  */
 function pg_submitted_form_complete(array $form, $user_id, $source = 'edit', array $with = array())
@@ -327,7 +373,7 @@ function pg_submitted_form_complete(array $form, $user_id, $source = 'edit', arr
     }
 
     $id = (int) $form['id'];
-    $missing = pg_submitted_form_complete_missing($id, $form['page_id'], (array) ($with['given'] ?? array()));
+    $missing = pg_submitted_form_complete_missing($id, $form['page_id'], (array) ($with['given'] ?? array()), (array) ($with['left'] ?? array()));
 
     if ($missing !== '') {
         return $missing;
@@ -371,7 +417,10 @@ function pg_submitted_form_complete(array $form, $user_id, $source = 'edit', arr
 
     if ($taken) {
         pg_form_status_keep($id, (string) ($form['reference_code'] ?? db_value("SELECT reference_code FROM forms WHERE id = '" . $id . "'")), 0, 1);
-        pg_submitted_form_completed_actions((int) $form['page_id'], $id, $contact_id);
+
+        if (empty($with['silent'])) {
+            pg_submitted_form_completed_actions((int) $form['page_id'], $id, $contact_id);
+        }
     }
 
     return '';

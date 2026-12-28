@@ -28,6 +28,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_store_kinds.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_documents.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_return_money.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_invoice_found.php');
 require_once(__DIR__ . '/helpers/change_chain_scene.php');
 
 function workspace_change_return_money_test_credit($amount = 5000, $facts = array(), $values = array(), $plan = array())
@@ -69,7 +70,7 @@ function test_workspace_change_return_money_method_is_chosen_not_guessed()
 function test_workspace_change_return_money_finds_the_return_invoice_it_has()
 {
 	$paper = function ($id, $units) { return array('id' => $id, 'full_number' => 'R-' . $id, 'units' => $units); };
-	$state = function ($mine, $papers, $others = array()) { $found = ws_return_invoice_mine($mine, $papers, $others); return array($found['state'], $found['paper']['id'] ?? 0); };
+	$state = function ($mine, $papers, $others = array()) { $found = pg_return_invoice_mine($mine, $papers, $others); return array($found['state'], $found['paper']['id'] ?? 0); };
 
 	pg_assert_same(array('none', 0), $state(array(1 => 2.0), array()));
 	pg_assert_same(array('already', 5), $state(array(1 => 2.0), array($paper(5, array(1 => 2.0)))));
@@ -152,6 +153,8 @@ $GLOBALS["kinds"] = array("return" => array("label" => "Return", "tag" => "", "a
 // The functions of a return that touch no table, as they are written.
 $source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . "/includes/fn/returns.php"));
 foreach (array("pg_return_stamp_column", "pg_return_text") as $name) { preg_match("/^function " . $name . "\\(.*?^}$/ms", $source, $code); eval($code[0]); }
+$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . "/includes/fn/return_invoice_found.php"));
+foreach (array("mine", "units", "found", "issued") as $name) { preg_match("/^function pg_return_invoice_" . $name . "\\(.*?^}$/ms", $source, $code); eval($code[0]); }
 if (!defined("PG_RETURN_NOTE_MAX")) { define("PG_RETURN_NOTE_MAX", 2000); }
 $refund = array("type" => "return", "id" => 21, "fields" => array("status" => "refunded", "amount" => "5000", "method" => "manual"));
 $paper = array("type" => "return", "action" => "return_inv", "id" => 21);
@@ -215,4 +218,25 @@ return array($before, $same, ws_return_invoice_moved($change, $who, $record), ws
 	pg_assert_contains('Propose it again', $ran['out'][2]);
 	pg_assert_same('', $ran['out'][3]);
 	pg_assert_false(strpos($ran['out'][4]['snapshot'], '10000') !== false, 'no figure is kept for a reader without the ERP');
+}
+
+// A return asked about again after its document was issued: the Exchange card
+// of a return whose other goods stayed with the buyer, and the refund that
+// follows a cancelled exchange order. Both offered a second return invoice.
+function test_workspace_change_return_money_a_settled_return_has_its_return_invoice()
+{
+	$ran = workspace_change_return_money_test_scene('db("ALTER TABLE records ADD COLUMN exchange_order_id INT DEFAULT 0"); $GLOBALS["pdo"]->exec("DROP VIEW order_returns"); $GLOBALS["pdo"]->exec("CREATE VIEW order_returns AS SELECT * FROM records WHERE kind = \'return\'");
+$source = erp_order_refund_lines(7); $asked = function () use ($source) { return array(pg_return_invoice_issued(21, $source), pg_return_invoice_issued(22, $source), pg_return_invoice_issued(0, $source)); };
+$out = array(); alter(21, "exchange_order_id", 9); $out[] = $asked(); erp_invoice_return(array("quantities" => array(1 => 2), "return_id" => 21, "created_by" => 1)); $out[] = $asked();
+alter(21, "exchange_order_id", 0); $out[] = $asked(); alter(21, "refunded_at", 15); $out[] = $asked(); db("UPDATE erp_invoices SET status = \'cancelled\' WHERE doc_type = \'return\'"); $out[] = $asked();
+return $out;');
+
+	if ($ran === null) {
+		return;
+	}
+
+	pg_assert_same(array(array(false, false, false), array(true, false, false), array(false, false, false), array(true, false, false), array(false, false, false)), $ran['out'], json_encode($ran));
+
+	$figures = pg_test_function_source('pg_return_refund_figures');
+	pg_assert_contains("(\$source['source'] === 'invoice') && !pg_return_invoice_issued(\$return_id, \$source)", $figures, 'the refund and the card ask it');
 }
