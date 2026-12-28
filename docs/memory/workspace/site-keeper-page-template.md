@@ -1,6 +1,6 @@
 ---
 name: site-keeper-page-template
-description: The Site keeper makes a new page as a copy of one template page a person names (site_keeper_page.php): which page may be one, who must hold the right, one a run, the save, Undo
+description: The Site keeper makes a new page as a copy of one template page a person names (site_keeper_page.php): which page may be one, one a run, the save, Undo
 ---
 
 ## May the Site keeper make a new page?
@@ -15,10 +15,13 @@ description: The Site keeper makes a new page as a copy of one template page a p
 - Counted over the 56 shipped templates (2026-12-28): each has pages that may be one, mostly About, Services, Questions and Home. (confirmed 1, 2026-12-28)
 
 ## When is it asked?
-- At the choice, before a word is written (`ws_assist_pn_tool_run()`), and in `ws_change_write_page_new()` as the page is made, whoever makes it: the run itself or a person who presses its card. Each time everything is read anew (`ws_keeper_page_why()`): the permission as it stands, the template, the folder, the title, the people who gave it.
-- Who named the template and who allowed the area must still be active, may still design pages and may edit both folders. Otherwise no page is made, and an administrator allows it again.
+- At the choice, before a word is written (`ws_assist_pn_tool_run()`), and in `ws_change_write_page_new()` as the page is made, whoever makes it: the run itself or a person who presses its card. Each time everything is read anew (`ws_keeper_page_why()`): the permission as it stands, the template, the folder, the title.
+- Architect (2026-12-28): the right to design pages is held at "Allow and start" and at "Add to the permission"; after that the stored permission alone counts, as for "Mend the pages". The keeper goes on when the giver loses it.
 - One new page a run; one that was undone counts, a proposal that was not applied does not. The run's log says "No new page was made" with the reason.
 - The template of any duty is in "never" of every job of the keeper, so no duty changes it.
+
+## Who is told of a permission that needs a look?
+- `ws_keeper_watch_mail()` (`site_keeper_watch.php`, from the general job's look): one mail to the administrators, once for each matter of a permission's revision (`ws_site_keeper_told`): a giver of `page_design`, `page_new` or a template who may not design pages now or whose account is closed; a template or a folder that can be used no more. One that could not be handed over goes again after an hour.
 
 ## How is it saved without a designer's right?
 - `ws_assist_pn_allowed()` answers the keeper by its permission. `pg_designer_new_page_let()` lets one new draft through `pg_designer_save_page()`, exactly the one just built, and is taken back in the same step. Nothing else of the designer is open to it.
@@ -28,4 +31,3 @@ description: The Site keeper makes a new page as a copy of one template page a p
 ## What about Undo?
 - It goes to the Recycle Bin as a page made by a job does (`workspace-undo-made-record.md`). A page a person saved, changed or published since is left alone: `ws_keeper_page_touched()` is asked before its publication is taken back.
 - Undone in two runs, the kind is paused in that duty (`site_keeper_lesson.php`).
-- A card a person pressed is theirs and has no "Undo", as with other kinds.

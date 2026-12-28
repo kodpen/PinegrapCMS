@@ -308,19 +308,6 @@ function ws_keeper_page_person_may($viewer, $template, $folder)
 }
 
 /**
- * Who gave a duty its new pages: who named the template and who allowed the
- * area with its folder. Pure.
- *
- * @param array $given ws_keeper_permission()'s
- * @param array $duty  ws_keeper_duty()
- * @return int[] a 0 for a part nobody is named for
- */
-function ws_keeper_page_givers($given, $duty)
-{
-    return array_values(array_unique(array((int) ($given[$duty['key'] . '|template|' . $duty['template']] ?? 0), (int) ($given[$duty['key'] . '|level|page_new'] ?? 0))));
-}
-
-/**
  * Whether a duty names all a new page takes: the area, a template and its
  * folder. Pure.
  *
@@ -392,7 +379,7 @@ function ws_keeper_page_made($job, $change_id)
  * @param array|null $job       ws_assist_jobs row
  * @param array      $values    template, folder, form, title
  * @param int        $change_id
- * @return string '' | permission | template | folder | address | one | person | what ws_keeper_page_template_why() says
+ * @return string '' | permission | template | folder | address | one | what ws_keeper_page_template_why() says
  */
 function ws_keeper_page_why($job, $values, $change_id = 0)
 {
@@ -429,12 +416,6 @@ function ws_keeper_page_why($job, $values, $change_id = 0)
         return 'address';
     }
 
-    foreach (ws_keeper_page_givers(ws_keeper_permission($keeper)['given'], $duty) as $giver) {
-        if (($giver <= 0) || !ws_keeper_page_person_may(ws_ai_viewer($giver), $duty['template'], $folder)) {
-            return 'person';
-        }
-    }
-
     return ws_keeper_page_made($job, $change_id) ? 'one' : '';
 }
 
@@ -460,7 +441,6 @@ function ws_keeper_page_said($why)
         'folder'     => lang('The Site keeper makes pages only in the folder its permission names.'),
         'address'    => lang('The title names a legal page or a step of an order, and the Site keeper makes none.'),
         'one'        => lang('The Site keeper makes one page in a run, and this run has made its own.'),
-        'person'     => lang('Who gave the Site keeper this template may not design pages there any more. An administrator allows it again.'),
     );
 
     return (string) ($said[(string) $why] ?? '');

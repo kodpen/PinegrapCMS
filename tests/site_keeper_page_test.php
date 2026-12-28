@@ -25,6 +25,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan_ask.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan_difference.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_page.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_watch.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(__DIR__ . '/helpers/sqlite.php');
 
@@ -172,10 +173,12 @@ function test_site_keeper_page_another_template_is_asked_again()
 
 	// Whoever names another page or folder gives it; the rest keeps its name.
 	$given = ws_keeper_permission_given(array(), null, $plan, 1);
-	pg_assert_same(array(1), ws_keeper_page_givers($given, $plan['duties'][0]));
-	pg_assert_same(array(2, 1), ws_keeper_page_givers(ws_keeper_permission_given($given, $plan, $other, 2), $other['duties'][0]));
-	pg_assert_same(array(1, 2), ws_keeper_page_givers(ws_keeper_permission_given($given, $plan, $moved, 2), $moved['duties'][0]));
-	pg_assert_same(array(0), ws_keeper_page_givers(array(), $plan['duties'][0]), 'a part nobody gave');
+	pg_assert_same(array(1), ws_keeper_watch_givers($given, $plan['duties'][0]));
+	pg_assert_same(array(1, 2), ws_keeper_watch_givers(ws_keeper_permission_given($given, $plan, $other, 2), $other['duties'][0]));
+	$both = ws_keeper_watch_givers(ws_keeper_permission_given($given, $plan, $moved, 2), $moved['duties'][0]);
+	sort($both);
+	pg_assert_same(array(1, 2), $both);
+	pg_assert_same(array(), ws_keeper_watch_givers(array(), $plan['duties'][0]), 'a part nobody gave');
 }
 
 function test_site_keeper_page_a_new_plan_keeps_what_a_person_named()
@@ -337,27 +340,22 @@ function test_site_keeper_page_widgets_a_template_shows()
 	pg_assert_same('', site_keeper_page_test_why(), 'a circle ends');
 }
 
-function test_site_keeper_page_the_persons_who_gave_it_still_may()
+// After "Allow and start" the permission itself counts, so the keeper goes on;
+// the administrators hear of it once (site_keeper_watch_test.php).
+function test_site_keeper_page_goes_on_without_who_gave_it()
 {
 	site_keeper_page_test_start();
 	$site = &site_keeper_page_test_site();
 
-	foreach (array('a manager by now' => array('role' => 2), 'may not edit the template' => array('role' => 1, 'shut' => array(3))) as $what => $person) {
-		$site['people'][1] = array('id' => 1) + $person;
-		pg_assert_same('person', site_keeper_page_test_why(), $what);
+	foreach (array(array('id' => 1, 'role' => 2), array('id' => 1, 'role' => 1, 'shut' => array(3)), null) as $person) {
+		$site['people'][1] = $person;
+		pg_assert_same('', site_keeper_page_test_why(), json_encode($person));
 	}
 
-	$site['people'][1] = array('id' => 1, 'role' => 1, 'shut' => array(4));
-	pg_assert_same('person', site_keeper_page_test_why(array('folder' => 4)), 'nor the folder');
-	pg_assert_same('', site_keeper_page_test_why());
-	$site['people'][1] = null;
-	pg_assert_same('person', site_keeper_page_test_why(), 'an account that is gone or switched off');
-	$site['people'][1] = array('id' => 1, 'role' => 0);
-	$site['keeper']['permission']['given']['a|template|10'] = 2;
-	pg_assert_same('person', site_keeper_page_test_why(), 'each part by who gave it');
-	unset($site['keeper']['permission']['given']['a|template|10']);
-	pg_assert_same('person', site_keeper_page_test_why(), 'and one nobody gave');
-	pg_assert_false(site_keeper_page_test_ask('ws_keeper_page_person_may', array('id' => PG_SITE_KEEPER_ID, 'role' => 0), 10, 3), 'never the keeper itself');
+	pg_assert_same('folder', site_keeper_page_test_why(array('folder' => 8)), 'and makes no more than it was allowed');
+	pg_assert_false(site_keeper_page_test_ask('ws_keeper_page_person_may', array('id' => 2, 'role' => 2), 10, 3), 'who may not design pages allows none');
+	pg_assert_false(site_keeper_page_test_ask('ws_keeper_page_person_may', array('id' => 1, 'role' => 1, 'shut' => array(4)), 10, 4), 'nor who may not edit the folder');
+	pg_assert_false(site_keeper_page_test_ask('ws_keeper_page_person_may', array('id' => PG_SITE_KEEPER_ID, 'role' => 0), 10, 3), 'and never the keeper itself');
 }
 
 function test_site_keeper_page_only_what_the_permission_names_now()

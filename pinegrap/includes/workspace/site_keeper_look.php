@@ -55,5 +55,8 @@ function ws_site_keeper_look($now)
     ws_keeper_trial_mail($keeper, PG_SITE_KEEPER_ID, $trial_until, $now);
     ws_keeper_summary_send($keeper, PG_SITE_KEEPER_ID, $trial_until, $now);
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_watch.php');
+    ws_keeper_watch_mail($keeper, $now);
+
     return true;
 }
