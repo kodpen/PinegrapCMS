@@ -45,6 +45,7 @@ function ws_keeper_setup_html($viewer, $keeper, $step, $question = null, $said =
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_ready.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_report.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_test_card.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_removed.php');
 
     $chosen = (string) ($plan['assistant'] ?? ($living ? $keeper['assistant'] : ''));
     $assistants = ws_keeper_setup_assistants($viewer);
@@ -66,7 +67,8 @@ function ws_keeper_setup_html($viewer, $keeper, $step, $question = null, $said =
 
     return ws_keeper_setup_frame_html($step,
         '<section data-ws-keeper-step="1"' . (($step === 1) ? '' : ' hidden') . '>' . ws_keeper_setup_assistant_html($assistants, $chosen) . '</section>'
-        . '<section data-ws-keeper-step="2"' . (($step === 2) ? '' : ' hidden') . '>' . ws_keeper_setup_duties_html(ws_keeper_ready_duties(), $duties, ws_keeper_quiet_hours(pg_config_text(WS_KEEPER_QUIET_ROW)), $said, ws_keeper_setup_lacking()) . '</section>')
+        . '<section data-ws-keeper-step="2"' . (($step === 2) ? '' : ' hidden') . '>' . ws_keeper_setup_duties_html(ws_keeper_ready_duties(), $duties, ws_keeper_quiet_hours(pg_config_text(WS_KEEPER_QUIET_ROW)), $said, ws_keeper_setup_lacking(),
+            ws_keeper_setup_again_html(ws_keeper_setup_again(ws_keeper_removed_rows(time())[0] ?? null, $duties))) . '</section>')
         . ws_model_test_card_script();
 }
 
@@ -257,9 +259,10 @@ function ws_keeper_setup_assistants_html($assistants, $chosen)
  * @param array|null $quiet  ws_keeper_quiet_hours()
  * @param string     $said   why the plan asked before did not come
  * @param string     $lacks  ws_keeper_setup_lacking_html()
+ * @param string     $again  ws_keeper_setup_again_html()
  * @return string HTML
  */
-function ws_keeper_setup_duties_html($ready, $duties, $quiet, $said = '', $lacks = '')
+function ws_keeper_setup_duties_html($ready, $duties, $quiet, $said = '', $lacks = '', $again = '')
 {
     $chips = '';
     $boxes = '';
@@ -280,6 +283,7 @@ function ws_keeper_setup_duties_html($ready, $duties, $quiet, $said = '', $lacks
     return ws_keeper_setup_card_html(lang('What should it do?'), lang('Pick ready duties or write your own. Say what it does and when. In the next step you see exactly what it may do; nothing starts before you allow it.'),
         (($said !== '') ? '<div class="alert theme-warning small py-3 mb-0">' . h($said) . '</div>' : '')
             . '<div class="ws-keeper-chips" role="group" aria-label="' . h(lang('Ready duties')) . '">' . $chips . '</div>'
+            . $again
             . '<p class="pg-field-help mb-0" data-ws-keeper-cannot data-text="' . h(lang('The chosen assistant cannot do: {duties}. It does not read what these are about.')) . '" hidden></p>'
             . '<div role="status" class="ws-keeper-lacks">' . $lacks . '</div>'
             . '<div class="ws-keeper-duties" data-ws-keeper-duties data-max="' . WS_KEEPER_DUTIES_MAX . '">' . $boxes . '</div>'
@@ -289,6 +293,49 @@ function ws_keeper_setup_duties_html($ready, $duties, $quiet, $said = '', $lacks
                 '<div class="ws-keeper-times">' . $time('quiet-start', lang('Start time'), $quiet['start'] ?? '') . $time('quiet-end', lang('End time'), $quiet['end'] ?? '') . '</div>'
                 . '<p class="pg-field-help mb-0">' . h(lang('In these hours it puts nothing new online and writes to no customer; a text on a page that is online already may still change. It still tells you at once when something is wrong. Leave both empty for none.')) . '</p>'),
         '<button type="button" class="pg-button pg-button-ghost" data-ws-keeper-go="1"><i class="bi bi-arrow-left" aria-hidden="true"></i>' . h(lang('Back')) . '</button><button type="button" class="pg-button pg-button-fill" data-ws-keeper-ask data-working="' . h(lang('The assistant is working out what it needs for these duties. This can take a minute.')) . '" data-empty="' . h(lang('Write what the site keeper should do.')) . '" data-lost="' . h(lang('The connection was lost. Try again.')) . '">' . h(lang('Continue')) . '<i class="bi bi-arrow-right" aria-hidden="true"></i></button>');
+}
+
+/**
+ * The duties of the keeper removed last, while they are kept, each with its
+ * old key: a page of its notebook is matched by it, and a new key would
+ * leave the page to nobody. Pure but for lang().
+ *
+ * @param array|null $old    a row of ws_keeper_removed_rows(), null for none
+ * @param array[]    $duties the boxes drawn already: key
+ * @return array[] key, ready, name, text, taken
+ */
+function ws_keeper_setup_again($old, $duties)
+{
+    $allowed = $old ? ws_keeper_permission($old)['allowed'] : null;
+    $ready = ws_keeper_ready_duties();
+    $out = array();
+
+    foreach ($allowed ? $allowed['duties'] : array() as $duty) {
+        if ($duty['can']) {
+            $out[] = array('key' => $duty['key'], 'ready' => isset($ready[$duty['ready']]) ? $duty['ready'] : '', 'name' => ($duty['name'] !== '') ? $duty['name'] : mb_substr($duty['text'], 0, 80),
+                'text' => $duty['text'], 'taken' => in_array($duty['key'], array_column($duties, 'key'), true));
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * The chips of ws_keeper_setup_again(). Pure but for lang().
+ *
+ * @param array[] $again
+ * @return string HTML, '' for none
+ */
+function ws_keeper_setup_again_html($again)
+{
+    $chips = '';
+
+    foreach ($again as $duty) {
+        $chips .= '<button type="button" class="pg-button pg-button-quiet pg-button-sm" data-ws-keeper-again="' . h($duty['key']) . '" data-ready="' . h($duty['ready']) . '" data-text="' . h($duty['text']) . '" aria-pressed="' . ($duty['taken'] ? 'true' : 'false') . '"><i class="bi bi-clock-history" aria-hidden="true"></i><span>' . h($duty['name']) . '</span></button>';
+    }
+
+    return ($chips === '') ? '' : '<div><div class="pg-group-label mb-3" id="ws-keeper-again">' . h(lang('Duties of the keeper you removed')) . '</div><div class="ws-keeper-chips" role="group" aria-labelledby="ws-keeper-again">' . $chips . '</div>'
+        . '<p class="pg-field-help mb-0 mt-1">' . h(lang('Take one from here to go on with its page of the notebook.')) . '</p></div>';
 }
 
 /**

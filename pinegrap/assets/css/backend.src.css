@@ -48983,6 +48983,15 @@ body.workspace.workspace_site_keeper .ws-shell-main {
   flex-wrap: wrap;
   gap: 8px;
 }
+.ws-keeper-chips > [data-ws-keeper-again] {
+  max-width: 100%;
+  height: auto;
+  min-height: 28px;
+  padding-block: 4px;
+  line-height: 1.35;
+  text-align: start;
+  white-space: normal;
+}
 .ws-keeper-duties {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

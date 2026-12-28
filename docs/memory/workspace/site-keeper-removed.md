@@ -17,7 +17,7 @@ description: What a removed Site keeper leaves (site_keeper_removed.php): duties
 ## How does a new keeper get the notebook?
 - It starts with an empty one. `ws_keeper_notebook_keep()`, for an administrator once the new keeper is set up and while the 30 days run, writes the row `ws_site_keeper_kept` of `config_text` (the new keeper's number and the second its lines count from), which `ws_keeper_lines_from()` reads. The lines keep their day, their mark of words from outside and their lessons.
 - Refused when a page would pass its size: no line goes silently.
-- A page is read by the duty of the same key, and a new duty gets a random key. So the set-up has to offer the removed keeper's duties with their old keys (`ws_keeper_removed()` gives them); the page of a duty not taken over goes with the weekly upkeep.
+- A page is read by the duty of the same key, and a new duty gets a random key. So the set-up offers the removed keeper's duties with their old keys (`keeper-setup-screen.md`); the page of a duty not taken over goes with the weekly upkeep.
 - From then on the lines are the new keeper's: the removed one shows none, and its end deletes none of them.
 
 ## What is deleted after 30 days?

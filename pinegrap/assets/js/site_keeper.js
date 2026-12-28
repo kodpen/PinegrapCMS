@@ -444,7 +444,28 @@
         });
     }
 
-    function add(ready, label, text) {
+    function pressed(chip, on) {
+        chip.setAttribute('aria-pressed', String(on));
+    }
+
+    // The chips say which boxes are there, by the ready duty and, for one of
+    // the removed keeper, by its key.
+    function marked() {
+        var there = boxes();
+
+        root.querySelectorAll('[data-ws-keeper-ready]').forEach(function (chip) {
+            pressed(chip, there.some(function (one) {
+                return one.getAttribute('data-ready') === chip.getAttribute('data-ws-keeper-ready');
+            }));
+        });
+        root.querySelectorAll('[data-ws-keeper-again]').forEach(function (chip) {
+            pressed(chip, there.some(function (one) {
+                return one.getAttribute('data-key') === chip.getAttribute('data-ws-keeper-again');
+            }));
+        });
+    }
+
+    function add(ready, label, text, key) {
         if (boxes().length >= Number(list.getAttribute('data-max'))) {
             return;
         }
@@ -454,40 +475,39 @@
         var id = 'ws-keeper-duty-new-' + (++made);
 
         box.setAttribute('data-ready', ready);
+        box.setAttribute('data-key', key || '');
         name.htmlFor = id;
         name.textContent = label || name.textContent;
         textOf(box).id = id;
         textOf(box).value = text;
         list.appendChild(box);
         full();
+        marked();
         textOf(box).focus();
     }
 
     function remove(box, focus) {
-        var chip = root.querySelector('[data-ws-keeper-ready="' + box.getAttribute('data-ready') + '"]');
+        var chip = root.querySelector('[data-ws-keeper-again="' + (box.getAttribute('data-key') || '-') + '"]')
+            || root.querySelector('[data-ws-keeper-ready="' + box.getAttribute('data-ready') + '"]');
 
         box.remove();
         full();
+        marked();
 
-        if (chip) {
-            chip.setAttribute('aria-pressed', 'false');
-        }
         if (focus) {
             (chip || root.querySelector('[data-ws-keeper-own]')).focus();
         }
     }
 
     function pick(chip) {
-        var key = chip.getAttribute('data-ws-keeper-ready');
+        var again = chip.getAttribute('data-ws-keeper-again');
+        var ready = again ? chip.getAttribute('data-ready') : chip.getAttribute('data-ws-keeper-ready');
         var box = boxes().find(function (one) {
-            return one.getAttribute('data-ready') === key;
+            return again ? (one.getAttribute('data-key') === again) : (one.getAttribute('data-ready') === ready);
         });
 
         if (!box) {
-            add(key, chip.textContent, chip.getAttribute('data-text'));
-            chip.setAttribute('aria-pressed', String(boxes().some(function (one) {
-                return one.getAttribute('data-ready') === key;
-            })));
+            add(ready, chip.textContent, chip.getAttribute('data-text'), again);
         } else if (!box.hasAttribute('data-kept') && (textOf(box).value === chip.getAttribute('data-text'))) {
             remove(box, false);
         } else {
@@ -519,6 +539,9 @@
             if (not) {
                 names.push(chip.textContent);
             }
+        });
+        root.querySelectorAll('[data-ws-keeper-again]').forEach(function (chip) {
+            chip.disabled = (chip.getAttribute('data-ready') !== '') && (keys.indexOf(chip.getAttribute('data-ready')) !== -1);
         });
         line.hidden = !names.length;
         line.textContent = line.getAttribute('data-text').replace('{duties}', names.join(', '));
@@ -570,7 +593,7 @@
             } else {
                 say('1', button.getAttribute('data-none'), 'theme-danger');
             }
-        } else if (button.hasAttribute('data-ws-keeper-ready')) {
+        } else if (button.hasAttribute('data-ws-keeper-ready') || button.hasAttribute('data-ws-keeper-again')) {
             pick(button);
         } else if (button.hasAttribute('data-ws-keeper-own')) {
             add('', '', '');
