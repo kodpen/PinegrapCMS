@@ -76,3 +76,20 @@ function test_flow_ready_second_only_a_sent_win_back_is_told()
 	pg_assert_same($ids['notify'], $next[$ids['condition'] . ' yes'] ?? '');
 	pg_assert_false(isset($next[$ids['condition'] . ' no']), 'nobody is told of an e-mail that did not go out');
 }
+
+// Set up twice, or beside the win-back template, the customer got two such
+// e-mails on one day and the setup had said nothing.
+function test_flow_ready_second_a_second_win_back_is_noted()
+{
+	$recipes = ws_flow_quick_test_catalogue()['recipes'];
+	$notes = function ($status, $graph) use ($recipes) {
+		return array_filter(array_column(ws_flow_quick_overlaps($recipes, array(array('id' => 4, 'name' => 'Old one', 'status' => $status)), array(4 => $graph)), 'note', 'key'));
+	};
+	$setup = flow_quick_review_test_graph('win_back');
+	$template = flow_ways_test_marked()['win_back_steps']['graph'];
+
+	pg_assert_same(array('win_back'), array_keys($notes('live', $setup)));
+	pg_assert_contains('“Old one” already writes to customers who stopped ordering', $notes('live', $setup)['win_back']);
+	pg_assert_same(array('win_back'), array_keys($notes('live', $template)));
+	pg_assert_same(array(), $notes('paused', $setup), 'a paused flow writes to nobody');
+}

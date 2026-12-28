@@ -3495,6 +3495,7 @@
     "Nobody counted the cash today.": "Bugün kimse kasayı saymadı.",
     "Nobody decided in time on the change of the quote {{trigger.number}}: {{record}}": "{{trigger.number}} numaralı teklifte istenen değişikliğe süresinde kimse karar vermedi: {{record}}",
     "Nobody decided in time whether to order more of {{record_title}}.": "{{record_title}} yeniden sipariş edilsin mi, zamanında kimse karar vermedi.",
+    "Nobody decided on the launch in time. The draft of the post waits here:": "Tanıtım için kimse zamanında karar vermedi. Yazının taslağı burada bekliyor:",
     "Nobody decided on the quote in time.": "Teklif hakkında zamanında kimse karar vermedi.",
     "Nobody decided on the return in time: {{record}}": "İadeye süresinde kimse karar vermedi: {{record}}",
     "Nobody else can open it. Ask these people to look for the name, the address and the phone number in it themselves.": "Başka kimse açamaz. Bu kişilerden adı, adresi ve telefon numarasını orada kendilerinin aramasını isteyin.",
