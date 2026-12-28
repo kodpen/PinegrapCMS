@@ -1601,6 +1601,7 @@
     "Removed lines": "Çıkarılan satırlar",
     "Removed mailbox": "Kaldırılmış posta kutusu",
     "Removed on": "Kaldırıldığı gün",
+    "Removed on {var:1}": "{var:1} tarihinde kaldırıldı",
     "Removed role": "Kaldırılmış görev",
     "Removed staff member": "Kaldırılmış personel",
     "Removed step": "Kaldırılan adım",

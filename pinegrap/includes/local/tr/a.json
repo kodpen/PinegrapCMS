@@ -4614,6 +4614,7 @@
     "A text does not fit even wrapped at its smallest size: place it with \"Correct by hand\".": "Bir metin satırlara bölünüp en küçük boyuna inse de sığmıyor: \"Elle düzelt\" ile yerleştirin.",
     "A text field whose label sits inside it and moves up when typing starts.": "Etiketi içinde duran ve yazmaya başlanınca yukarı kayan metin alanı.",
     "A text file needs a name with the extension of a text file, such as notes.txt.": "Bir metin dosyasının, notlar.txt gibi metin dosyası uzantılı bir adı olmalıdır.",
+    "A text file. It leaves out the report addresses, the notebook's lines written after reading words from outside, and what was written of single records.": "Bir metin dosyası. Rapor adreslerini, defterin dışarıdan gelen sözler okunduktan sonra yazılan satırlarını ve tek tek kayıtlar için yazılanları içermez.",
     "A text is warped once its letters are outlines.": "Bir metin, harfleri dış hatlara dönüştürüldüğünde bükülebilir.",
     "A text layer cannot have its fill.": "Dolgusu bir yazı katmanında kullanılamıyor.",
     "A text layer cannot have its outline.": "Dış çizgisi bir yazı katmanında kullanılamıyor.",

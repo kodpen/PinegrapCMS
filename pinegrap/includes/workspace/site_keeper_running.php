@@ -287,7 +287,7 @@ function ws_keeper_duty_row_html($viewer, $duty, $last, $week, $paused, $next, $
  * @param string $action
  * @param array  $viewer
  * @param array  $request on, value, key (a duty's, or a line's, a run's or a wake's number); every, day, hour of the summary;
- *                        duty, before of the list of runs
+ *                        duty, before of a list of runs
  * @param int    $now
  * @return array
  */
@@ -308,6 +308,14 @@ function ws_keeper_running_action($action, $viewer, $request, $now)
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_report.php');
             $done = ws_keeper_report_save($viewer, array_filter(array_intersect_key($request, array('every' => 1, 'day' => 1, 'hour' => 1)), 'is_scalar'), $now);
             break;
+
+        case 'ws_site_keeper_left':
+        case 'ws_site_keeper_left_runs':
+        case 'ws_site_keeper_left_file':
+        case 'ws_site_keeper_left_keep':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_left.php');
+
+            return ws_keeper_left_action($action, $viewer, $request, $now);
 
         case 'ws_site_keeper_wake_remove':
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_report.php');

@@ -7,7 +7,7 @@ description: What a removed Site keeper leaves (site_keeper_removed.php): duties
 - The day and the person: `ended_at` and `updated_by` of its row in `ws_site_keepers`. Every other write of that table asks `living = 1`, so they stay as the removal wrote them; a test holds that. No column or setting was added for it.
 
 ## Who reads what is left, and how long?
-- An administrator, 30 days (`WS_KEEPER_REMOVED_KEPT`), also where the keeper is no longer offered: `ws_keeper_removed_list()`, `ws_keeper_removed()` (duties with what each was allowed, history, notebook) and `ws_keeper_removed_runs()` (50 a time, the newest first). No screen draws them yet (SK14d).
+- An administrator, 30 days (`WS_KEEPER_REMOVED_KEPT`), also where the keeper is no longer offered: `ws_keeper_removed_list()`, `ws_keeper_removed()` (duties with what each was allowed, history, notebook) and `ws_keeper_removed_runs()` (50 a time, the newest first). `keeper-left-screen.md` draws them.
 - The notebook is the lines that stood at the removal, not those the upkeep had taken out before.
 - A run's log names a record by kind and number; titles, questions, answers, notes, summaries and error texts are left out, as they may be a customer's words.
 

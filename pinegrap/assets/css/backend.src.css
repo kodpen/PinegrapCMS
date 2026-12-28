@@ -49105,6 +49105,28 @@ body.workspace.workspace_site_keeper .ws-shell-main {
   max-width: 1040px;
   margin: 0 auto;
 }
+/* A removed keeper stands under whatever the screen shows. */
+.ws-keeper-left {
+  max-width: 1040px;
+  margin: 16px auto 0;
+}
+.ws-keeper-left [data-ws-keeper-left-body] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+@media (max-width: 575.98px) {
+  [data-ws-keeper-left-list] .pg-sub-fold-head {
+    flex-wrap: wrap;
+  }
+  [data-ws-keeper-left-list] .pg-sub-fold-state {
+    flex-basis: 60%;
+    white-space: normal;
+  }
+}
+.ws-keeper-left [data-ws-keeper-left-says]:empty {
+  position: absolute;
+}
 /* The line acts speak in is always there for a screen reader; empty it takes
    no room. */
 .ws-keeper-running > [data-ws-keeper-says]:empty {

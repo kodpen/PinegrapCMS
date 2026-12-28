@@ -16,6 +16,11 @@
     'use strict';
 
     var root = document.querySelector('[data-ws-keeper-setup], [data-ws-keeper-running]');
+    var left = document.querySelector('[data-ws-keeper-left]');
+
+    if (left) {
+        removed(left);
+    }
 
     if (!root) {
         return;
@@ -24,6 +29,101 @@
     if (root.hasAttribute('data-ws-keeper-running')) {
         running();
         return;
+    }
+
+    // What a removed keeper left: read as its fold opens, on every state of
+    // the screen.
+    function removed(card) {
+        function says(message, tone) {
+            speak(card.querySelector('[data-ws-keeper-left-says]'), message, tone);
+        }
+
+        function ask(body, button, done) {
+            if (button) {
+                button.disabled = true;
+            }
+
+            window.pgTokenFetch(body).then(function (answer) {
+                if (button) {
+                    button.disabled = false;
+                }
+
+                if (answer && (answer.status === 'success')) {
+                    done(answer.data);
+                } else {
+                    says((answer && answer.message) || card.getAttribute('data-lost'), 'theme-danger');
+                }
+            }, function () {
+                if (button) {
+                    button.disabled = false;
+                }
+
+                says(card.getAttribute('data-lost'), 'theme-danger');
+            });
+        }
+
+        // The file comes as text and is handed over as one.
+        function file(data) {
+            var link = document.createElement('a');
+
+            link.href = window.URL.createObjectURL(new window.Blob([data.text], { type: 'text/plain;charset=utf-8' }));
+            link.download = data.name;
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            window.setTimeout(function () {
+                window.URL.revokeObjectURL(link.href);
+            }, 1000);
+        }
+
+        card.addEventListener('toggle', function (event) {
+            var one = event.target;
+
+            if (one.open && one.matches('[data-ws-keeper-left-one]') && !one.hasAttribute('data-read')) {
+                ask({ action: 'ws_site_keeper_left', key: one.getAttribute('data-ws-keeper-left-one') }, null, function (data) {
+                    one.setAttribute('data-read', '');
+                    one.querySelector('[data-ws-keeper-left-body]').innerHTML = data.html;
+                });
+            }
+        }, true);
+
+        card.addEventListener('click', function (event) {
+            var button = event.target.closest('button');
+            var one = button && button.closest('[data-ws-keeper-left-one]');
+            var body;
+
+            if (!one) {
+                return;
+            }
+
+            body = { key: one.getAttribute('data-ws-keeper-left-one') };
+
+            if (button.hasAttribute('data-ws-keeper-left-runs')) {
+                body.action = 'ws_site_keeper_left_runs';
+                body.before = button.getAttribute('data-ws-keeper-left-runs');
+                ask(body, button, function (data) {
+                    var next = document.createElement('div');
+                    var first;
+
+                    next.innerHTML = data.html;
+                    first = next.querySelector('summary');
+                    button.closest('[data-ws-keeper-left-older]').replaceWith.apply(button.closest('[data-ws-keeper-left-older]'), Array.prototype.slice.call(next.childNodes));
+
+                    if (first) {
+                        first.focus();
+                    }
+                });
+            } else if (button.hasAttribute('data-ws-keeper-left-do')) {
+                body.action = button.getAttribute('data-ws-keeper-left-do');
+                ask(body, button, function (data) {
+                    if (data.url) {
+                        window.location.assign(data.url);
+                    } else {
+                        file(data);
+                    }
+                });
+            }
+        });
     }
 
     // Asks the panel, with the button at rest until the answer: a page to go
