@@ -21,6 +21,8 @@
  *   array('undone', kind)                the last such document voided by hand
  *   array('erp', id, kind, columns, lines)  an ERP invoice (kind sale or refund), queued
  *   array('erp_cancel', id, kind)        cancelled, its row put back
+ *   array('account', role, account id)   an account chosen or, with '', left
+ *   array('marked', order id, line id, mark)  what the order's product says now
  *   array('again')                       Try again on every failed or waiting row
  *   array('run')                         one pass of the queue
  *   array('books')                       what the books say now
@@ -63,6 +65,7 @@ foreach (array(
 	'order_returns' => 'id INTEGER PRIMARY KEY, order_id INTEGER, exchange_order_id INTEGER',
 	'order_return_items' => 'return_id INTEGER, order_item_id INTEGER, quantity INTEGER',
 	'order_refunds' => 'id INTEGER PRIMARY KEY, order_id INTEGER, amount_cents INTEGER, refund_type, notes, created_at',
+	'products' => 'id INTEGER PRIMARY KEY, name, short_description DEFAULT \'\'',
 	'erp_accounts' => 'id INTEGER PRIMARY KEY, title, email',
 	'accounting_sync' => 'id INTEGER PRIMARY KEY, service, company, kind, local_table, local_id INTEGER, remote_id DEFAULT \'\', sync_token DEFAULT \'\', status, last_error DEFAULT \'\','
 		. ' attempts INTEGER DEFAULT 0, next_try_at, created_at, updated_at, sent_at, UNIQUE (service, company, kind, local_table, local_id)',
@@ -130,7 +133,10 @@ $lines = array();
 $erp = array();
 $target = array('service' => $service, 'company' => 'org');
 $context = array('target' => $target, 'connection_id' => 1, 'tenant_id' => 'org', 'environment' => 'production', 'realm_id' => '99', 'us' => true,
-	'accounts' => array('income' => array('id' => 'income'), 'clearing' => array('id' => 'clearing'), 'bank' => array('id' => 'bank'), 'gift_card' => array('id' => 'cards')));
+	'accounts' => array('income' => array('id' => 'income'), 'clearing' => array('id' => 'clearing'), 'bank' => array('id' => 'bank'), 'gift_card' => array('id' => 'cards'),
+		'on_behalf' => array('id' => '')));
+
+db_q("INSERT INTO products (id, name) VALUES (7, 'FEE')");
 
 foreach (array(0 => 'NONE', 10000 => 'TEN', 20000 => 'TWENTY') as $rate => $type) {
 	pg_accounting_sync_pair_save($target, 'tax', 'tax_rate', $rate, $type);
@@ -199,6 +205,14 @@ foreach (json_decode((string) $argv[2], true) as $step) {
 			pg_accounting_sync_again($target, $step[2], 'erp_invoices', $id);
 			db_q("UPDATE accounting_sync SET updated_at = created_at + 60 WHERE local_table = 'erp_invoices'");
 			break;
+		case 'account':
+			$context['accounts'][$id]['id'] = $step[2];
+			break;
+		case 'marked':
+			foreach ($lines[$id] as $index => $line) {
+				$lines[$id][$index]['on_behalf'] = ($line['order_item_id'] === $step[2]) ? $step[3] : ($line['on_behalf'] ?? 0);
+			}
+			break;
 		case 'again':
 			db_q("UPDATE accounting_sync SET status = 'waiting', attempts = 0, updated_at = created_at + 60 WHERE status IN ('waiting', 'failed')");
 			break;
@@ -215,6 +229,7 @@ foreach (json_decode((string) $argv[2], true) as $step) {
 		case 'books':
 			$live = array_filter($books->records, function ($record) { return $record['live'] && !in_array($record['type'], array('Payment', 'other'), true); });
 			$out[] = array('clearing' => $books->money('clearing'), 'bank' => $books->money('bank'),
+				'booked' => array_combine(array('income', 'behalf', 'behalf2'), array_map(array($books, 'booked'), array('income', 'behalf', 'behalf2'))), 'items' => $books->items,
 				'tax' => array_sum(array_map(function ($record) { return $record['side'] * $record['tax']; }, $live)),
 				'records' => array_values(array_map(function ($record) {
 					return array('type' => $record['type'], 'total' => $record['total'], 'tax' => $record['tax'], 'lines' => $record['lines'], 'text' => $record['text']);
