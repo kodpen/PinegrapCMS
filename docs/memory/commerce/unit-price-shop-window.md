@@ -35,4 +35,4 @@ module: unit_price, tax_note, market_prices, classic_catalog
 
 Tests: `tests/unit_price_shop_window_test.php`, `tests/catalog_pages_read_once_test.php`.
 
-Related: docs/memory/commerce/unit-price-cart-line.md, docs/memory/commerce/product-content-unit-price.md, docs/memory/commerce/prices-with-tax-window.md, docs/memory/commerce/catalog-pages-query-count.md
+Related: docs/memory/commerce/product-content-unit-price.md, docs/memory/commerce/prices-with-tax-window.md, docs/memory/commerce/catalog-pages-query-count.md
