@@ -615,3 +615,14 @@ function test_workspace_task_fields_same_figure_is_no_change()
 	pg_assert_same(array(1, 2, 7), ws_task_field_values_changed(array('1' => 'a', '2' => 5), array('1' => 'A', '2' => 5.5, '7' => true)), 'a letter, a fraction and a new value are');
 	pg_assert_same(array(2), ws_task_field_values_changed(array('2' => 0), array()), 'a cleared 0 is');
 }
+
+// "Filter" near the window's foot: the box was placed for the list of the
+// fields alone, and the longer list of a field's people ran out of the window.
+function test_workspace_task_fields_filter_box_is_placed_for_the_values()
+{
+	$fields = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_task_fields.js');
+	$draw = substr($fields, strpos($fields, 'valuesOf(field).forEach(function (item) {'), 700);
+
+	pg_assert_contains("            });\n            place();\n", $draw, 'the box is placed again once the values are drawn');
+	pg_assert_contains("var box = list.hidden ? null : node.closest('.ws-ctx');", $fields, 'while its list is open');
+}

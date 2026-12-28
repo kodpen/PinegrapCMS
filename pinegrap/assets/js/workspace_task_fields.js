@@ -1330,6 +1330,7 @@
                     pick({ id: field.id, value: item.value });
                 });
             });
+            place();
         }
 
         // The chosen row takes the focus, or the first one.
@@ -1367,7 +1368,17 @@
                     close(true);
                 }
             };
-            box.style.top = Math.max(8, Math.min(parseFloat(box.style.top) || 8, window.innerHeight - box.offsetHeight - 8)) + 'px';
+            place();
+        }
+
+        // The values are often a longer list than the fields: the box is
+        // placed again at every drawing, or its end lies under the window.
+        function place() {
+            var box = list.hidden ? null : node.closest('.ws-ctx');
+
+            if (box) {
+                box.style.top = Math.max(8, Math.min(parseFloat(box.style.top) || 8, window.innerHeight - box.offsetHeight - 8)) + 'px';
+            }
         }
 
         function close(focus) {
