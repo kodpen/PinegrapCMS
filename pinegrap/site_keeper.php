@@ -38,7 +38,7 @@ echo pg_page_shell(array(
 <main id="content" class="container-fluid p-0">
     <div class="ws-shell">
         <div class="ws-shell-main">
-            ' . ws_keeper_screen_html($viewer, isset($_GET['step']) && is_string($_GET['step']) ? $_GET['step'] : '') . '
+            ' . ws_keeper_screen_html($viewer, isset($_GET['step']) && is_string($_GET['step']) ? $_GET['step'] : '', isset($_GET['run']) && is_string($_GET['run']) ? (int) $_GET['run'] : 0) . '
         </div>
     </div>
 </main>
