@@ -15,4 +15,4 @@ description: When do the rows of "Variants to Create" on Create Product become b
 ## Why does the box under "Taxable" stand .5rem lower?
 - A box a switch opens stands in the page's flow and its arrow reaches .5rem above it. Without that margin the arrow covered the label's letters (issue #19279). One rule in `pg_pb_render_styles()` gives it to every such box of the screen.
 
-Related: docs/memory/ui/dashboard-v2-width.md
+Related: docs/memory/ui/product-field-row-width.md, docs/memory/ui/dashboard-v2-width.md
