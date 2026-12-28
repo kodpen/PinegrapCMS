@@ -61,6 +61,7 @@ function erp_quote_mail_send_linked($id, $to, $subject, $message, $user, $link) 
 function ws_customer_date_text($date) { return 'on ' . $date; }
 function ws_change_log($text) { $GLOBALS['did'][] = $text; }
 function db_value($sql) { if (preg_match('/(GET|RELEASE)_LOCK/', $sql, $m)) { $GLOBALS['did'][] = $m[1]; } return 1; }
+function db_items($sql) { return $GLOBALS['before'] ?? array(); }
 function db_item($sql) {
 	preg_match("/created_at > '([0-9]+)'/", $sql, $m);
 	$left = array_filter($GLOBALS['mails'], function ($mail) use ($m) { return ($mail['status'] !== 'failed') && ($mail['created_at'] > (int) $m[1]); });
@@ -185,6 +186,35 @@ return $out;');
 	pg_assert_same(array('to'), $out['signed'], 'a signed quote takes no link');
 	pg_assert_true(strpos(json_encode($out['now']), '@') === false);
 	pg_assert_same(array('invoice', 'accept', 'reject', 'reopen', 'email'), array_keys($out['now']));
+}
+
+// The switch stands where the press can make a link: on an open quote, or one
+// a waiting step of the same chain opens first.
+function test_workspace_change_quote_moves_a_link_only_for_an_open_quote()
+{
+	$out = workspace_change_quote_moves_test_run('
+$out = array();
+$linked = function ($row = array()) use ($choices) { return in_array("guest_link", array_keys(ws_change_choices_shown($choices, "email", 30, array(), $row + array("record_id" => 30))), true); };
+foreach (array("open", "accepted", "rejected", "cancelled") as $status) { $quote["status"] = $status; $out[$status] = $linked(); }
+$quote = array("status" => "invoiced", "invoice_status" => "issued") + $quote; $out["invoiced"] = $linked();
+$quote = array("status" => "open", "invoice_status" => "", "valid_until" => "2000-01-01") + $quote; $out["ran out"] = $linked();
+$chained = array("chain_id" => 4, "chain_position" => 2);
+$GLOBALS["before"] = array(array("action" => "reopen")); $out["opened again first"] = $linked($chained);
+$quote["valid_until"] = "2999-01-01";
+$GLOBALS["before"] = array(array("action" => "accept")); $out["accepted first"] = $linked($chained);
+$GLOBALS["before"] = array(array("action" => "accept"), array("action" => "invoice")); $out["invoiced first"] = $linked($chained);
+$GLOBALS["before"] = array(); $out["after them"] = $linked($chained);
+$out["not written yet"] = is_array(ws_quote_link_shows("email", 0, array()));
+return $out;');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(
+		'open' => true, 'accepted' => false, 'rejected' => false, 'cancelled' => false, 'invoiced' => false, 'ran out' => false,
+		'opened again first' => true, 'accepted first' => false, 'invoiced first' => false, 'after them' => true, 'not written yet' => true,
+	), $out);
 }
 
 // The press carries what was typed: the Assistant panel's decision is one
