@@ -3018,6 +3018,7 @@
     "Order not found message": "Sipariş bulunamadı mesajı",
     "Order not found.": "Sipariş bulunamadı.",
     "Order not retrieved": "Sipariş geri çağrılmadı",
+    "Order not sent yet: its name and delivery address go, so send it or refund it first": "Henüz gönderilmemiş sipariş: adı ve teslimat adresi silinir, bu yüzden önce gönderin ya da iade edin",
     "Order note": "Sipariş notu",
     "Order note (textarea)": "Sipariş notu (textarea)",
     "Order notes (when there are any)": "Sipariş notları (varsa)",
