@@ -128,6 +128,65 @@ function test_page_trouble_sums_by_page_and_kind()
 	pg_assert_same(array(), pg_page_trouble_page(4, '2026-12-01', '2026-12-27', '', 10));
 }
 
+// A system layout draws no <label>, so the script sends the field's name,
+// which holds the number of its form_fields row.
+function test_page_trouble_reads_the_number_a_system_layout_sends()
+{
+	foreach (array('440' => 440, '440[]' => 440, 'field_12' => 12, 'field_12[]' => 12, 'shipping_3_field_12' => 12) as $label => $id) {
+		pg_assert_same($id, pg_page_trouble_field_id((string) $label), (string) $label);
+	}
+
+	foreach (array('', '0', 'Konu', '440 TL', ' 440', "440\n", '-4', '4.5', 'first_name', 'field_x', 'my_field_12', 'field_12_b',
+		'order_item_7_quantity_number_1_form_field_9') as $label) {
+		pg_assert_same(0, pg_page_trouble_field_id($label), 'no field of the page: ' . $label);
+	}
+}
+
+function page_trouble_test_row($label, $views, array $more = array())
+{
+	return $more + array('kind' => 'left', 'area' => 'main', 'role' => 'field', 'url' => '/custom_form.php', 'label' => $label, 'views' => $views);
+}
+
+function test_page_trouble_names_a_field_by_its_label()
+{
+	$fields = array(
+		440 => array('label' => '<strong>Konu</strong>:', 'name' => 'subject'),
+		441 => array('label' => ' ', 'name' => 'phone_2'),
+		442 => array('label' => 'Size &amp; colour', 'name' => 'size'),
+	);
+	$button = page_trouble_test_row('440', 9, array('kind' => 'rage', 'role' => 'button'));
+	$named = pg_page_trouble_name_fields(array($button, page_trouble_test_row('440', 7), page_trouble_test_row('field_441', 5),
+		page_trouble_test_row('442[]', 4), page_trouble_test_row('999', 3), page_trouble_test_row('E-posta', 2)), $fields);
+
+	pg_assert_same(array('440', 'Konu', 'phone_2', 'Size & colour', '999', 'E-posta'), array_column($named, 'label'),
+		'the label as plain text, the name of a field without one; a button keeps its words, an unknown number stays');
+	pg_assert_same(array(9, 7, 5, 4, 3, 2), array_column($named, 'views'));
+}
+
+function test_page_trouble_joins_a_field_counted_by_label_and_by_number()
+{
+	$fields = array(440 => array('label' => 'Konu:', 'name' => 'subject'));
+	$named = pg_page_trouble_name_fields(array(page_trouble_test_row('E-posta', 6), page_trouble_test_row('Konu*', 4), page_trouble_test_row('440', 3),
+		page_trouble_test_row('440', 2, array('url' => '/other.php')), page_trouble_test_row('Konu', 1, array('kind' => 'rage'))), $fields);
+
+	pg_assert_same(array(array('Konu*', 7), array('E-posta', 6), array('Konu', 2), array('Konu', 1)),
+		array_map(function ($row) { return array($row['label'], $row['views']); }, $named),
+		'one place, most counted first; the form of another address and another kind stay apart');
+}
+
+// The number is asked with the page's own id, once for all rows.
+function test_page_trouble_asks_the_fields_of_the_page_alone()
+{
+	$source = page_clicks_test_source_of('includes/fn/page_trouble.php');
+	$labels = substr($source, (int) strpos($source, 'function pg_page_trouble_field_labels('));
+	$labels = substr($labels, 0, (int) strpos($labels, "\n}\n"));
+
+	pg_assert_same(1, substr_count($labels, 'db_items('));
+	pg_assert_contains('page_id = " . (int) $page_id', $labels, 'a number of another page\'s form tells nothing');
+	pg_assert_same(array(), pg_page_trouble_field_labels(4, array(page_trouble_test_row('Konu', 1))), 'no number, no read');
+	pg_assert_same(array(), pg_page_trouble_field_labels(4, array(page_trouble_test_row('440', 1, array('kind' => 'dead', 'role' => 'text')))), 'the words of a text are no field');
+}
+
 function test_page_trouble_call_sites()
 {
 	$view = page_clicks_test_source_of('page_view.php');
@@ -245,6 +304,36 @@ function test_page_trouble_script_counts_rage_within_a_second()
 		'selection = "Our services"; tap(heading); tap(heading); tap(heading);' => 'a heading, clicked to select it',
 	) as $code => $what) {
 		pg_assert_same('nothing', page_trouble_test_run($code . ' out = stuck();'), 'no rage click: ' . $what);
+	}
+}
+
+// With a mouse the second click in a row selects a word, the third the
+// paragraph; tests/js/page_trouble_clicks.js asks a real browser.
+function test_page_trouble_script_counts_clicks_that_select_a_text()
+{
+	$burst = 'function press(e, n, text) { listeners.dmousedown[0]({ detail: n, clientX: 5, clientY: 5 }); selection = text; tap(e, { detail: n }); pass(200); }
+		function burst(e) { press(e, 1, ""); press(e, 2, "Our"); press(e, 3, "Our services"); } ';
+	$title = array(array('main', 'title', '', 'Our services'));
+
+	foreach (array(
+		'burst(heading); pass(1100);' => array('d' => 'desktop', 'x' => $title),
+		'press(heading, 1, ""); press(heading, 2, "Our"); pass(1100);' => array('d' => 'desktop', 'x' => $title),
+		'burst(words); pass(1100);' => array('d' => 'desktop', 'x' => array(array('main', 'text', '', ''))),
+		'heading.pointer = true; burst(heading); pass(1100);' => array('d' => 'desktop', 'r' => $title, 'x' => $title),
+		'words.pointer = true; burst(words); pass(1100);' => array('d' => 'desktop', 'r' => array(array('main', 'text', '', 'Dear Jane')), 'x' => array(array('main', 'text', '', 'Dear Jane'))),
+		'press(heading, 1, "Our services"); pass(1100);' => 'nothing',
+		'selection = "Dear Jane"; press(heading, 1, ""); pass(1100);' => 'nothing',
+		'heading.pointer = true; selection = "Dear Jane"; burst(heading); pass(1100);' => 'nothing',
+		'press(heading, 1, ""); press(heading, 2, "Our"); selection = "Our services"; pass(1100);' => 'nothing',
+		'press(heading, 1, ""); selection = "Our services"; tap(heading, { detail: 2, clientX: 90 }); pass(1100);' => 'nothing',
+	) as $code => $expected) {
+		$out = page_trouble_test_run($burst . $code . ' out = stuck();');
+
+		if ($out === null) {
+			return;
+		}
+
+		pg_assert_same($expected, $out, $code);
 	}
 }
 

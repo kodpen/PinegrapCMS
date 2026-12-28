@@ -356,7 +356,7 @@ function api_seo_not_found_list($params) {
 
 	}
 
-	$rows = api_rows(pg_not_found_log_page_sql($sort, isset($params['since']) ? (int)$params['since'] : 0, $cursor, $limit + 1));
+	$rows = api_rows(pg_not_found_log_page_sql($sort, isset($params['since']) ? (int)$params['since'] : 0, $cursor, $limit + 1, 0, '', isset($params['q']) ? (string)$params['q'] : ''));
 
 	$has_more = (count($rows) > $limit);
 

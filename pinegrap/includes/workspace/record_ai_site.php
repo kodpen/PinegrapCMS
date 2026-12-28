@@ -233,7 +233,9 @@ function ws_record_site_reader($row, $asker, $kind)
     $info = ws_record_site_kind_info();
 
     if (!isset($info[$kind])) {
-        return array('error' => 'Records of that kind cannot be read here.');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_everyday_words.php');
+
+        return array('error' => ws_ai_kind_not_read($kind, $asker));
     }
 
     if (!empty($row) && !ws_report_ai_channel_passes(ws_report_ai_request_channel($row))) {

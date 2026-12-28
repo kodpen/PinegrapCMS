@@ -742,11 +742,11 @@ function ws_assist_diff_data($viewer, $change_id)
     $lines = ws_assist_log_lines((string) $job['log']);
     $item = (int) db_value("SELECT id FROM ws_assist_items WHERE job_id = '" . (int) $job['id'] . "' AND record_id = '" . (int) $change['record_id'] . "' AND record_type IN ('" . e($type) . "', '" . e($tag) . "') LIMIT 1");
     $memory = $hidden ? array() : (array) (ws_assist_record_reader($viewer, $job, false)['memory'] ?? array());
-    $ids = array_map('intval', (array) db_values("SELECT id FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND status IN ('pending', 'applying') ORDER BY id"));
+    $ids = array_map('intval', (array) db_values("SELECT id FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND record_type <> 'flow' AND status IN ('pending', 'applying') ORDER BY id"));
 
     // A decided proposal opened from its row still has its own place.
     if (!in_array((int) $change['id'], $ids, true)) {
-        $ids = array_map('intval', (array) db_values("SELECT id FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' ORDER BY id"));
+        $ids = array_map('intval', (array) db_values("SELECT id FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND record_type <> 'flow' ORDER BY id"));
     }
 
     $last = ws_assist_diff_last_edit($record);

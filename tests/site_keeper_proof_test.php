@@ -337,9 +337,9 @@ function test_site_keeper_proof_no_tool_writes_words_unjudged()
 		'load_tools'    => 'brings tools', 'ask_question' => 'asks a person',
 		'note_for_next_time' => 'the box\'s notes, not given to a keeper',
 	);
-	// A picture or a canvas is a file under the work card: it comes to a page
+	// A picture, a canvas or a document is a file under the work card: it comes to a page
 	// or a record by a change, which is judged.
-	$files = array('find_photos', 'draw_picture', 'draw_canvas', 'read_canvas', 'edit_canvas', 'read_3d_guide', 'draw_3d');
+	$files = array('find_photos', 'draw_picture', 'draw_canvas', 'read_canvas', 'edit_canvas', 'read_3d_guide', 'draw_3d', 'write_document');
 
 	foreach ($blocks as $block) {
 		preg_match_all('/case \'([a-z_0-9]+)\':/', $block, $names);

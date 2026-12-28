@@ -42,6 +42,7 @@
 - page-clicks.md: Clicks and scroll depth counter (page_click_daily, #9902): row kinds, the beacon in page_view.php and its gate, the fold, the 200-element bound, figures, 400-day sweep, the hunt of 10214 [decision: decisions-made-schema-23.md]
 - page-noindex-switch.md: What the per-page noindex/nofollow switch does (meta tag, header, sitemap; no robots.txt line), its four screens, the sitemap query rule, the PHP/JS lockstep (2026.4.3). [decision: decisions-made-product-167.md]
 - page-trouble-counts.md: Three counts beside Clicks and scrolling (SK18a): rage clicks, dead clicks, forms left; what counts, what cannot, whose words are kept, the bounds [decision: here]
+- page-trouble-field-names.md: "Form left" names a field by its label where the beacon sent the number of its form_fields row (system layouts draw no label): which names are read, the page's own rows only, joined rows, what stays
 - page-view-beacon-session-wait.md: Why page_view.php had slow hits (PR #17289): beacons waited for the session lock behind the next page; the speed beacon alone opens no session now; what still waits
 - page-view-beacon.md: How a visit answered from the page file cache is still counted (PR #1402): the signed beacon in the stored copy, page_view.php, what it counts and what it cannot
 - page-vitals-beacon.md: Real-user LCP/INP/CLS beacon into page_vitals_hourly (11.0.149, #5040): which pages carry it, day-signed page id, rate limit, validation, buckets, upsert, 400-day sweep
