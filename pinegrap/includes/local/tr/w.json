@@ -2019,6 +2019,7 @@
     "What visitors and customers sent. A record staff made or imported is not counted, unless it was made for a customer.": "Ziyaretçilerin ve müşterilerin gönderdikleri. Personelin oluşturduğu ya da içe aktardığı kayıt, bir müşteri için oluşturulmadıysa sayılmaz.",
     "What visitors say": "Ziyaretçiler ne diyor",
     "What visitors searched for on the site, the searches that found nothing and how often a result was clicked. Each visit counts a term once a day; bots are not counted. Days are kept for 400 days.": "Ziyaretçilerin sitede ne aradığı, sonuç bulamayan aramalar ve sonuçlara ne sıklıkta tıklandığı. Her ziyaret bir terimi günde bir kez sayar; botlar sayılmaz. Günler 400 gün saklanır.",
+    "What visitors see waits for a person, as this site cannot see everything the agent reads.": "Ziyaretçilerin göreceği değişiklikler bir kişiyi bekler; bu site ajanın okuduğu her şeyi göremez.",
     "What visitors sent through the site's forms": "Ziyaretçilerin sitenin formlarıyla gönderdikleri",
     "What visitors wrote under pages, records, products and events; writing means publishing, holding, featuring or removing one": "Ziyaretçilerin sayfalara, kayıtlara, ürünlere ve etkinliklere yazdıkları; yazma, birini yayınlamak, bekletmek, öne çıkarmak ya da kaldırmak demektir",
     "What waits for you": "Sizi bekleyenler",

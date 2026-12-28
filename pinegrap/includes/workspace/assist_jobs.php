@@ -3174,7 +3174,9 @@ function ws_assist_recheck($step)
             ws_assist_log((int) $job['id'], 'stopped', array('why' => 'time'));
         }
 
-        ws_ai_finish_fail($request, lang(array('string' => 'The assistant did not finish the job within {var:1} minutes.', 'vars' => (int) (($config['time'] ?? WS_ASSIST_TIME) / 60))));
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_outside.php');
+        ws_ai_finish_fail($request, ws_keeper_outside_is($job) ? ws_keeper_outside_late_said($request)
+            : lang(array('string' => 'The assistant did not finish the job within {var:1} minutes.', 'vars' => (int) (($config['time'] ?? WS_ASSIST_TIME) / 60))));
     } elseif ($verdict === 'close') {
         // "When the time ends": Close, or Apply what may be written
         // (assist_deciders.php).
