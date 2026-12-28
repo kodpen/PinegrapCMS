@@ -99,6 +99,7 @@
 - base-currency-move-settings.md: Which amounts in settings a base currency move converts (BC5b; owner poll 369, architect 2026-12-23): bounds, limits, goals, points; the rate history, stored sums, what it cannot find [decision: decisions-made-product-293.md]
 - base-currency-move-sums-told.md: Base currency move, last part and end (BC5b, #18782): visit and daily totals, customer figures worked out again; the list of what is converted, left and looked at by hand, its notice
 - base-currency-overview.md: Start file for the base-currency-* files: a changed base currency of the shop, its decisions, the count of stored amounts, the move job and its parts, which file holds what [decision: decisions-made-product-290.md]
+- bicycle-shop-hunt.md: Bug hunt of one week in a bicycle shop that sells, rents by the hour and repairs (2026-12-28, #22973): where the three meet, three faults fixed, what read clean, what was left
 - boat-trips-hunt.md: Bug hunt of a small firm that sells boat trips (2026-12-28), first ticket to the day the wind stops the boat: review requests, cart reminders, the customer's cancel fixed; what is left [decision: decisions-made-product-432.md]
 - book-launch-hunt.md: Bug hunt of a writer who brings out a book (#19349): advance orders in pick waves, the automatic label and the Google and OpenAI feeds; what read clean and what was left
 - booking-buffers.md: Buffers between two bookings (#10805): the larger of the two sides counts, in either order; a Workspace event or holiday keeps only the new service's buffers [decision: decisions-made-schema-105.md]
@@ -317,6 +318,7 @@
 - contact-group-joins-when-paid.md: A product's contact group is joined when the order is paid, where "Open when the order is paid" is on; off, with the order, and Edit Product and the offer say so [decision: decisions-made-product-361.md]
 - contact-tax-exemptions-table.md: Table contact_tax_exemptions (a contact's tax exemption certificates by country, state and last day) and pg_contact_tax_exempt(), the one function that reads it
 - container-packing.md: How checkout packs cart items into shipping containers for a real-time rate (shipping.php, includes/fn/container_packing.php): which items go in, the BoxPacker box and item
+- cooking-school-hunt.md: Bug hunt of a cooking school's season (2026-12-28, #22969), from the gift voucher to the month's report: answers of a returned place, store credit after a till paid back; read clean, left
 - cosmetics-maker-hunt.md: Bug hunt of a small cosmetics maker's three months: shades as variants, a set with a gift and samples, the refill subscription, salon prices, a batch, a launch, one stock; fixed, clean, left [decision: decisions-made-schema-136.md]
 - counter-sale-2-hunt.md: Second bug hunt of the counter sale (Create Order, add_order.php, local_sale.php, local_order.php), 2026-12-01: four faults fixed in #12722, what was read clean
 - counter-sale-back-orders.md: A product that takes back orders (products.backorder = 1) is sold at the counter past its stock, as the site's cart sells it; the till refused it as out of stock before PR #12615
@@ -1228,6 +1230,7 @@
 - referral-sources-hunt.md: Bug hunt of referral sources on the panel and at checkout (2026-12-18): the double-escaped code on the billing and express order pages, drawn and designed, what read clean, what was left
 - refund-amounts-base-currency.md: Refund and cancel amounts on the dashboard 'To refund' lane, the order screen and returns: never in orders.currency_code; a market order's rows in its charged currency, the lane's sum in base
 - refund-came-back.md: A refund the payment service accepted and that failed there later (refund.failed, PAYMENT.REFUND.FAILED): what is taken back, "Send It Again", and what the reports show in between
+- refund-credit-after-till.md: A cancelled order's refund as store credit leaves out the payment money a till paid back already ("Refund of the money" on the order card): how the part is found, what is written, who shows it
 - refund-money-off-other-invoice.md: "A confirmed refund takes its money off the other ERP invoice it paid: what is lowered, a closed period, the note on the invoice and the account, the order's step, the API field (#19909)" [decision: here]
 - refund-money-used-elsewhere.md: A refund of an order's money that already pays another ERP invoice asks once more: every door, API 409 refund_money_elsewhere and confirm_money_elsewhere, what counts as elsewhere (#19908) [decision: here]
 - removal-firm-hunt.md: Bug hunt of a removal firm (2026-12-25, #20537), from the price request to the signed quote, the hired boxes and an office move billed in three parts: what was fixed, clean, left [decision: decisions-made-product-361.md]

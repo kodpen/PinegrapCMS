@@ -1584,7 +1584,7 @@
 - workspace-flows-assist-trial-guard.md: How the assistant box's trial writes nothing: one guard in propose_change, its proposal kept stale, held questions and notes, the tool walk, the refusal on every apply path (AB19)
 - workspace-flows-assist-trial.md: Try on the assistant box: a trial job (ws_assist_jobs.trial) on the first three records, nothing written or sent; how it stays apart from the real box, Next 3, the cost line, the panel (AB19)
 - workspace-flows-assist-upkeep.md: Site upkeep of the assistant box: sources Comments, Pages with SEO problems, Addresses not found; kinds comment and redirect; areas comments and redirects; card words, drawer, undo
-- workspace-flows-assist-values.md: Values in the instruction of "Complete with an assistant" and in the prompts of the two Pinegrap AI boxes go over as data; which records count as read, what the try shows
+- workspace-flows-assist-values.md: Values in the instruction of "Complete with an assistant" and in the prompts of the two Pinegrap AI boxes go over as data; which records count as read, what the try shows [decision: here]
 - workspace-flows-assist-words.md: An assistant job's closing sentence on its card and in summary and answer follows what became of its changes; the card names a tagged record for each reader
 - workspace-flows-assist-work.md: Tasks with their parts, task notes, scheduled actions and drafted posts of a flow's assistant job: which level each asks, how several new tasks keep apart, "Open as a flow" on the work card
 - workspace-flows-booking-wait-moved.md: A Wait box that counts from a booking's start or end, read by Read a record, moves with the booking, earlier or later (#22582): what is moved, what is left, why no second start or template
@@ -1867,6 +1867,7 @@
 - workspace-note-lock.md: Notes lock store (note_lock.php): PIN set-up and checks, open lock in the session, times, wrong-PIN pause, e-mailed code, actions ws_note_lock_*; the gate in workspace-note-lock-gate.md
 - workspace-note-page.md: My Notes' note as a page (#12055) (.ws-nb-page): title and text in a 46rem column without a frame, one sticky row of tools folding into More; what other writing boxes keep
 - workspace-note-tabs.md: Note tabs over an open note on My Notes — workspace_note_tabs.js (group as ARIA tablist, marks, +, keys, drag to reorder via ws_note_place) and drawTabs() in startNotes()
+- workspace-note-typed-asks.md: A hand-typed @ai, /ai, @claude, /claude or @handle in a note asks the assistant when its line ends with Enter: the one rule of screen and server, what asks nobody, why a line is asked once
 - workspace-note-word-file-pictures.md: Which pictures a note's Word file (note_docx.php) puts in, their size on the page, and which files are fetched for it
 - workspace-note-word-file.md: A note downloaded as a Word file (note_docx.php, DN1): what each part of the note becomes, the pictures taken, the name, the route and the menu line with its busy state
 - workspace-notes-deletions.md: Deleting a note over the API (PR #1674) and ws_note_deletions (schema 11.0.85): who may, whom a deletion or a person share taken back is kept for, how long, deleted in the changes listing, no MCP tool
