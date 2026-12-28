@@ -265,8 +265,9 @@ function pg_order_proof_line_given_back_sql($line)
 
 /**
  * The condition a line meets while it waits for a proof:
- * pg_order_proof_line_state(), pg_order_proof_order_open() and
- * pg_order_proof_line_done_sql() in one. '(1 = 0)' before the upgrade.
+ * pg_order_proof_line_state(), pg_order_proof_order_open(),
+ * pg_order_proof_line_done_sql() and pg_order_proof_booking_ahead_sql() in
+ * one. '(1 = 0)' before the upgrade.
  *
  * @param string $line   the alias of the order_items row in the query
  * @param string $orders the name or alias of its orders row
@@ -295,7 +296,29 @@ function pg_order_proof_line_waits_sql($line, $orders = 'orders')
                 SELECT 1 FROM order_item_proofs AS proof_open
                 WHERE (proof_open.order_item_id = " . $line . ".id) AND (proof_open.status IN ('sent', 'changes')))
         )
-        AND NOT " . pg_order_proof_line_done_sql($line, $orders) . ")";
+        AND NOT " . pg_order_proof_line_done_sql($line, $orders) . pg_order_proof_booking_ahead_sql($line) . ")";
+}
+
+/**
+ * What a booking adds to the condition above. The order of its deposit never
+ * leaves the shop, so the work is over with the booking: one that was
+ * cancelled, not kept or done, or whose time has passed, waits for no answer.
+ * '' where no booking points at an order.
+ *
+ * @param string $line the alias of the order_items row in the query
+ * @return string
+ */
+function pg_order_proof_booking_ahead_sql($line)
+{
+    if (!function_exists('pg_booking_deposit_ready') || !pg_booking_deposit_ready()) {
+        return '';
+    }
+
+    return "
+        AND NOT EXISTS (
+            SELECT 1 FROM bookings AS proof_booking
+            WHERE (proof_booking.order_id = " . $line . ".order_id)
+                AND ((proof_booking.status IN ('cancelled', 'no_show', 'done')) OR (proof_booking.end_at <= " . time() . ")))";
 }
 
 /**

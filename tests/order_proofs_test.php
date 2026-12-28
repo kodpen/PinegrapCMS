@@ -171,6 +171,12 @@ function test_order_proofs_what_was_sent_waits_for_nobody()
 		'refunded in part' => 'waits',
 		'one sent, one refunded' => 'done',
 		'a counter sale returned' => 'done',
+		'a deposit of a booking ahead' => 'waits',
+		'a deposit of a request ahead' => 'waits',
+		'a deposit of a booking that is over' => 'done',
+		'a deposit kept of a cancelled booking' => 'done',
+		'a deposit kept of a no-show' => 'done',
+		'a deposit of a booking marked done' => 'done',
 	), $run['stories']);
 	pg_assert_same(array('refunded whole', 'a counter sale returned'), array_keys(array_filter($run['given back'])), 'closed for good; goods sent, and a part given back, are not');
 	pg_assert_same(array(31, 34), $run['waiting list']);
