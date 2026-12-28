@@ -36,6 +36,8 @@ function ws_change_currencies()
 		'EUR' => array('name' => 'Euro', 'symbol' => '€', 'rate' => '0.9'),
 	);
 
+	$shop += (array) ($ask['more_currencies'] ?? array());
+
 	return empty($ask['one']) ? $shop : array_slice($shop, 0, 1, true);
 }
 
@@ -213,6 +215,13 @@ switch ($ask['do'] ?? '') {
 					$out[$door][] = $stop->getMessage();
 				}
 			}
+		}
+		break;
+
+	// The sentences of a hundredths amount in a currency beside a line.
+	case 'doubts':
+		foreach ($ask['cases'] as $case) {
+			$out['doubts'][] = implode(' ', ws_change_currency_doubts(array(array('minor' => $case[1], 'own' => 'USD', 'said' => $case[2], 'converts' => true, 'field' => 'price')), $case[0], ws_change_currencies()));
 		}
 		break;
 

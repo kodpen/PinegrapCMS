@@ -6,7 +6,7 @@ module: order_currency
 
 ## What does the person see where the check cannot tell the sum?
 - The card as it is, with one line more: "You wrote 400 TL; this sets ₺4.00." Before, only the amount stood there, and the words above the card could name another price (#22649).
-- Only where `ws_change_currency_slip()` gives up (1 or 99 per cent, a hundred things, words that are not one number) and the amount is exactly a hundredth, or in whole units a hundred times, of a sum in the line. Nothing is refused by it, and there is no line where the amount is a sum the person wrote.
+- Only where `ws_change_currency_slip()` gives up (1 or 99 per cent, a hundred things, words that are no number) and the amount is exactly a hundredth, or in whole units a hundred times, of a sum in the line. Nothing is refused by it, and there is no line where the amount is a sum the person wrote, in figures or in words. "99% off, it costs 400 TL" has the line beside ₺4.00: it is true there, and a per cent may be a tax as well.
 
 ## Where is it made?
 - `change_currency_doubt.php`. The card of a record and a chain's steps have it in `ws_change_card_warning()`, so propose_change tells the model the same in `card_warns`; a bulk change has it as its card's warning and in `card_warns` of its tool. It is read as the card is drawn, from the request's own words, and nothing is kept for it: an application cannot send one.

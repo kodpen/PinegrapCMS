@@ -20,7 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 
-// Two sums where the check gives up: a share of one per cent, words that are no one number.
+// A line where the check gives up: a share that is a hundredth.
 define('CHANGE_CURRENCY_DOUBT_LINE', 'Take 99% off PG-TEST-MUG, it costs 400 TL');
 
 function change_currency_doubt_run($ask)
@@ -63,10 +63,10 @@ function test_change_currency_doubt_on_a_card()
 	// In the shop's own currency, with one currency too.
 	foreach (array(true, false) as $one) {
 		$own = change_currency_doubt_lines(array(
-			'small' => change_currency_doubt_row(499, false),
-			'bulk'  => array('row' => array('record_type' => 'product', 'action' => 'bulk'), 'fields' => array('type' => 'product', 'action' => 'update', 'field' => 'price', 'operation' => 'set', 'value' => 499)),
-		), 'Not $499: set it to four ninety-nine', array(), array('one' => $one));
-		pg_assert_same(array('small' => 'You wrote $499; this sets $4.99.', 'bulk' => 'You wrote $499; this sets $4.99.'), $own);
+			'small' => change_currency_doubt_row(400, false),
+			'bulk'  => array('row' => array('record_type' => 'product', 'action' => 'bulk'), 'fields' => array('type' => 'product', 'action' => 'update', 'field' => 'price', 'operation' => 'set', 'value' => 400)),
+		), 'Take 99% off, it costs $400', array(), array('one' => $one));
+		pg_assert_same(array('small' => 'You wrote $400; this sets $4.00.', 'bulk' => 'You wrote $400; this sets $4.00.'), $own);
 	}
 }
 
@@ -82,6 +82,45 @@ function test_change_currency_doubt_only_where_it_gives_up()
 	) as $words) {
 		pg_assert_same('', change_currency_doubt_lines(array(change_currency_doubt_row(400)), $words)[0], $words);
 	}
+}
+
+/** Amounts the person wrote, in every spelling, beside a line the check gives up on: a line would be wrong. */
+function test_change_currency_doubt_no_wrong_line()
+{
+	$say = function ($cases) {
+		return change_currency_doubt_run(array('do' => 'doubts', 'cases' => $cases, 'more_currencies' => array(
+			'JPY' => array('name' => 'Yen', 'symbol' => '¥', 'rate' => '150'),
+			'KWD' => array('name' => 'Kuwaiti Dinar', 'symbol' => 'KD', 'rate' => '0.3'),
+		)))['doubts'];
+	};
+	$cases = array(
+		// Without decimals and with three.
+		array('99% off 5000 JPY, set 50 JPY', 5000, 'JPY'),
+		array('99% off 31.000 KWD, now 0.310 KWD', 31, 'KWD'),
+		// The small sum, however it is spelled, and a count with a point beside it.
+		array('99% off $400 so $4', 400, 'USD'),
+		array('99% off $400, 4,00', 400, 'USD'),
+		array('99% off $400: 4.0', 400, 'USD'),
+		array('99% off $400, 4,-', 400, 'USD'),
+		array('99% off $400, 1.5 kg box, 4 $', 400, 'USD'),
+		array('99% off 400 USD, 4USD', 400, 'USD'),
+		array('99% off $400, 400 cents', 400, 'USD'),
+		array('%99 indirim, 400 TL yerine 4TL', 400, 'TRY'),
+		array('99% off ₺1.250,50, 12,51', 1251, 'TRY'),
+		// A price said in two parts.
+		array('99% off: not $499, set it to four ninety-nine', 499, 'USD'),
+		array('99% off: not $450 but four dollars fifty', 450, 'USD'),
+		array('%99 indirim: 450 TL değil dört lira elli kuruş', 450, 'TRY'),
+		array('99% off: pas $9,000, quatre-vingt-dix dollars', 9000, 'USD'),
+	);
+
+	foreach ($say($cases) as $at => $said) {
+		pg_assert_same('', $said, $cases[$at][0]);
+	}
+
+	// A per cent that is no discount says nothing of the sum: the line stands.
+	pg_assert_same(array('You wrote 400 TL; this sets ₺4.00.'), $say(array(array('KDV %1, fiyat 400 TL', 400, 'TRY'))));
+	pg_assert_contains('You wrote 5000 JPY; this sets ¥50', $say(array(array('KDV %1, fiyat 5000 JPY', 5000, 'JPY')))[0]);
 }
 
 /** The words of a job, a note and an answer, as the refusal reads them. */

@@ -334,7 +334,7 @@ function test_change_currency_words_doors()
 function test_change_currency_words_number()
 {
 	foreach (array('yüz elli' => 150, 'on bin' => 10000, 'onbeş' => 15, 'iki yüz elli bin' => 250000, 'dört buçuk' => 4.5, 'bin beş yüz' => 1500, 'iki buçuk milyon' => 2500000,
-		'twenty-five' => 25, 'one hundred and fifty' => 150, 'four and a half' => 4.5, 'four ninety-nine' => null, 'ten five' => null, 'half' => null) as $words => $number) {
+		'twenty-five' => 25, 'one hundred and fifty' => 150, 'four and a half' => 4.5, 'four ninety-nine' => null, 'ten five' => null, 'half' => null, 'fünfundzwanzig' => 25, 'quatre-vingts' => 80, 'quatre-vingt-dix' => 90, 'soixante-quinze' => 75, 'treinta y cinco' => 35) as $words => $number) {
 		pg_assert_same(($number === null) ? null : (float) $number, ws_change_currency_word_number($words), $words);
 	}
 }
@@ -382,5 +382,9 @@ function test_change_currency_words_five_languages()
 		array('Not $50, fifty cents', 50, 'USD'),
 	) as $case) {
 		pg_assert_same('', change_currency_words_ask($case[0], $case[1], $case[2]), $case[1] . ' beside: ' . $case[0]);
+	}
+
+	foreach (array('four ninety-nine' => 499, 'dört elli' => 450, 'twelve fifty' => 1250, 'ten five' => null, 'four' => null) as $words => $price) {
+		pg_assert_same($price, ws_change_currency_word_price($words), $words);
 	}
 }

@@ -812,8 +812,8 @@ function ws_change_currency_times()
 /**
  * A number in words as a number: "yüz elli", "on bin", "dört buçuk",
  * "twenty-five", "four and a half", "vierhundert", "treinta y cinco". Null
- * where the words are not one number written out in this order ("four
- * ninety-nine", "fünfundzwanzig", "quatre-vingts"). Pure.
+ * where the words are not one number ("four ninety-nine", which
+ * ws_change_currency_word_price() reads). Pure.
  *
  * @param string $said in small letters
  * @return float|null
@@ -821,6 +821,8 @@ function ws_change_currency_times()
 function ws_change_currency_word_number($said)
 {
     $values = ws_change_currency_number_words(true);
+    // "fünfundzwanzig" as "zwanzig fünf".
+    $said = preg_replace('~(ein|zwei|drei|vier|fünf|sechs|sieben|acht|neun)und(\p{L}+?(?:zig|ßig))~u', '$2 $1', (string) $said);
     preg_match_all('~' . implode('|', array_keys($values)) . '~u', (string) $said, $found);
     $sum = 0;
     $part = 0;
@@ -848,11 +850,51 @@ function ws_change_currency_word_number($said)
             }
 
             $part += $value;
-            $least = (($value >= 100) ? 100 : ((($value >= 20) || in_array($word, array('on', 'dix', 'dieci'), true)) ? 10 : 1));
+            $least = 1;
+
+            if ($value >= 100) {
+                $least = 100;
+            } elseif (in_array($word, array('soixante', 'quatre-vingt', 'quatre-vingts'), true)) {
+                // "soixante-quinze", "quatre-vingt-dix".
+                $least = 20;
+            } elseif (($value >= 20) || in_array($word, array('on', 'dix', 'dieci'), true)) {
+                $least = 10;
+            }
         }
     }
 
     return $found[0] ? (float) ($sum + $part) : null;
+}
+
+/**
+ * A price said as its whole part and its hundredths, as people say one:
+ * "four ninety-nine", "dört elli", and "four dollars fifty" in two parts.
+ * Null for anything else. Pure.
+ *
+ * @param string $said in small letters
+ * @param string $rest the hundredths, '' where $said holds both
+ * @return int|null hundredths
+ */
+function ws_change_currency_word_price($said, $rest = '')
+{
+    if ($rest === '') {
+        $words = preg_split('~[\s-]+~u', trim((string) $said));
+
+        for ($at = 1; $at < count($words); $at++) {
+            $price = ws_change_currency_word_price(implode(' ', array_slice($words, 0, $at)), implode(' ', array_slice($words, $at)));
+
+            if ($price !== null) {
+                return $price;
+            }
+        }
+
+        return null;
+    }
+
+    $whole = ws_change_currency_word_number($said);
+    $cents = ws_change_currency_word_number($rest);
+
+    return (($whole !== null) && ($cents !== null) && ($whole == floor($whole)) && ($cents >= 10) && ($cents < 100)) ? (int) round($whole * 100 + $cents) : null;
 }
 
 /**
@@ -884,7 +926,7 @@ function ws_change_currency_number_words($all = false)
         'dreizehn' => 13, 'vierzehn' => 14, 'fünfzehn' => 15, 'sechzehn' => 16, 'siebzehn' => 17, 'achtzehn' => 18, 'neunzehn' => 19,
         'zwanzig' => 20, 'dreißig' => 30, 'vierzig' => 40, 'fünfzig' => 50, 'sechzig' => 60, 'siebzig' => 70, 'achtzig' => 80, 'neunzig' => 90, 'hundert' => 100, 'tausend' => 1000,
         'un' => 1, 'une' => 1, 'deux' => 2, 'trois' => 3, 'quatre' => 4, 'cinq' => 5, 'sept' => 7, 'huit' => 8, 'neuf' => 9, 'dix' => 10, 'onze' => 11, 'douze' => 12, 'treize' => 13, 'quatorze' => 14, 'quinze' => 15, 'seize' => 16,
-        'vingt' => 20, 'vingts' => 20, 'trente' => 30, 'quarante' => 40, 'cinquante' => 50, 'soixante' => 60, 'cent' => 100, 'cents' => 100, 'mille' => 1000,
+        'vingt' => 20, 'vingts' => 20, 'trente' => 30, 'quarante' => 40, 'cinquante' => 50, 'soixante' => 60, 'quatre-vingt' => 80, 'quatre-vingts' => 80, 'cent' => 100, 'cents' => 100, 'mille' => 1000,
         'uno' => 1, 'una' => 1, 'dos' => 2, 'tres' => 3, 'cuatro' => 4, 'cinco' => 5, 'seis' => 6, 'séis' => 6, 'siete' => 7, 'ocho' => 8, 'nueve' => 9, 'diez' => 10, 'dieci' => 10, 'once' => 11, 'doce' => 12, 'trece' => 13, 'catorce' => 14, 'quince' => 15,
         'veinte' => 20, 'veinti' => 20, 'treinta' => 30, 'cuarenta' => 40, 'cincuenta' => 50, 'sesenta' => 60, 'setenta' => 70, 'ochenta' => 80, 'noventa' => 90, 'cien' => 100, 'ciento' => 100,
         'doscientos' => 200, 'trescientos' => 300, 'cuatrocientos' => 400, 'quinientos' => 500, 'seiscientos' => 600, 'setecientos' => 700, 'ochocientos' => 800, 'novecientos' => 900, 'mil' => 1000,
@@ -936,11 +978,12 @@ function ws_change_currency_spelled($text, $set)
     $ends = '(?=\s*(?:$|[.,;:!?)"”\n\~])|\s+(?:' . $then . '|' . $money . ')(?!\p{L}))';
     $add = function ($said, $times) use (&$out) {
         $number = ws_change_currency_word_number($said);
+        $minor = ($number === null) ? ws_change_currency_word_price($said) : (int) round($number * $times);
 
-        if ($number === null) {
+        if ($minor === null) {
             $out['unread'] = true;
         } else {
-            $out['minors'][] = (int) round($number * $times);
+            $out['minors'][] = $minor;
         }
     };
 
@@ -965,6 +1008,13 @@ function ws_change_currency_spelled($text, $set)
 
         $add($one[1], (($one[2] ?? '') !== '') ? 1 : 100);
         // "four dollars fifty".
+        $price = ws_change_currency_word_price($one[1], $one[3] ?? '');
+
+        if (($price !== null) && (($one[3] ?? '') !== '')) {
+            $out['minors'][] = $price;
+            continue;
+        }
+
         $out['unread'] = $out['unread'] || !in_array($one[3] ?? '', array('', 'on', 'bir', 'one', 'un', 'une', 'una', 'ein', 'eine', 'einen', 'once'), true);
     }
 
