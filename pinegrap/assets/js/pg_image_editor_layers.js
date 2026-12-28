@@ -1827,11 +1827,29 @@
         // of its own whose pixels cut its texture (texturedPaint()); plain,
         // the texture is left out as a blend is.
         // below() is what glass on a canvas of its own blurs (blendPaint()).
-        var one = function (to, o, below) {
-            var type = kind(o), l = M.groupLook(o), masks, paint, draw, tx, sh, clipped, gl;
+        // A layer fading at time is painted whole on a canvas of its own and
+        // laid on once at that opacity (alone: this is that canvas), so its
+        // shadow does not show through it; a wipe cuts all it paints, the
+        // shadow too, and a shadow and a texture move and grow with it, as
+        // the stage's group does (motionGroup()).
+        var one = function (to, o, below, alone) {
+            var type = kind(o), l = M.groupLook(o), at = null, masks, paint, draw, tx, sh, clipped, gl;
 
             if (l.hidden || !type.paint || M.clipIsMask(o)) {
                 return;
+            }
+
+            if (timed) {
+                at = self.movingAt(l, time);
+
+                if (at && (at.st.opacity <= 0)) {
+                    return;
+                }
+
+                if (at && (at.st.opacity < 1) && !alone) {
+                    blendPaint(to, 'source-over', function (c, under) { one(c, o, under, true); }, below, at.st.opacity);
+                    return;
+                }
             }
 
             masks = M.clipMasks(self.doc.layers, o);
@@ -1845,6 +1863,15 @@
             };
             to.save();
             to.setTransform(sx, 0, 0, sy, -box.x * sx, -box.y * sy);
+
+            if (at && at.wipe) {
+                to.transform.apply(to, at.m);
+                to.beginPath();
+                to.rect(at.wipe.x, at.wipe.y, at.wipe.w, at.wipe.h);
+                to.clip();
+                to.setTransform(sx, 0, 0, sy, -box.x * sx, -box.y * sy);
+            }
+
             to.globalAlpha = (l.opacity === undefined) ? 1 : l.opacity;
             draw = function (c, as) {
                 if (masks.length) {
@@ -1864,6 +1891,7 @@
             // layer, clipped, painted over its shadow, as the stage's
             // filter around its node.
             if (sh) {
+                sh = at ? M.shadowScale(sh, at.st.scale) : sh;
                 clipped = draw;
                 draw = function (c) { self.shadowPaint(c, sh, clipped); };
             }
@@ -1903,13 +1931,14 @@
     // mode: the layer or group mixes with what lies under it as one. draw's
     // second argument, under(), answers a new canvas of everything beneath
     // at that moment, c so far mixed in, for a glass layer to blur; below()
-    // is the same of g, when g is such a canvas itself.
-    function blendPaint(g, mode, draw, below) {
+    // is the same of g, when g is such a canvas itself. alpha: the opacity
+    // it is put on with, 1 without it.
+    function blendPaint(g, mode, draw, below, alpha) {
         var c = document.createElement('canvas');
         var put = function (to) {
             to.save();
             to.setTransform(1, 0, 0, 1, 0, 0);
-            to.globalAlpha = 1;
+            to.globalAlpha = (alpha === undefined) ? 1 : alpha;
             to.globalCompositeOperation = mode;
             to.drawImage(c, 0, 0);
             to.restore();

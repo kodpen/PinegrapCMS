@@ -56,46 +56,42 @@
 
     // ---- painting a moment ----
 
-    // A layer at time t onto g, already in the layer space with its opacity
-    // (paintLayers()): its motion's transform, opacity and wipe; the letters
-    // typed so far; a stroke drawn on from its prepared picture.
-    Editor.prototype.paintMoving = function (g, l, time, type) {
+    // How layer l stands at time: { l, st, m, wipe }, its state
+    // (M.groupMotionAt()), that state as a matrix over the document and the
+    // rectangle a wipe leaves of it in its own space, or null; null for a
+    // layer that never moves. A text turns and grows about its box fitted to
+    // the layout, as textPaint() places it (M.textFit()), not about a stored
+    // width estimated elsewhere.
+    Editor.prototype.movingAt = function (l, time) {
+        var st;
+
         if (STILL.indexOf(l.type) >= 0) {
-            type.paint.call(this, g, l);
-            return;
+            return null;
         }
 
-        var st = M.groupMotionAt(this.doc.layers, l, time, M.docMotion(this.doc).duration);
+        st = M.groupMotionAt(this.doc.layers, l, time, M.docMotion(this.doc).duration);
 
-        if (st.opacity <= 0) {
-            return;
-        }
-
-        // A text turns and grows about its box fitted to the layout, as
-        // textPaint() places it (M.textFit()), not about a stored width
-        // estimated elsewhere.
         if ((l.type === 'text') && this.textLayout) {
             l = Object.assign({}, l, M.textFit(l, this.textLayout(l)));
         }
 
-        var cx = (Number(l.x) || 0) + (Number(l.w) || 0) / 2, cy = (Number(l.y) || 0) + (Number(l.h) || 0) / 2;
+        return { l: l, st: st, m: M.motionMatrix(l, st), wipe: st.clip ? wipeRect(l, st.clip) : null };
+    };
 
-        g.globalAlpha *= Math.min(1, st.opacity);
+    // A layer at time t onto g, already in the layer space with its opacity
+    // (paintLayers(), which also fades and wipes it): its motion's transform;
+    // the letters typed so far; a stroke drawn on from its prepared picture.
+    Editor.prototype.paintMoving = function (g, l, time, type) {
+        var at = this.movingAt(l, time), st;
 
-        if (st.x || st.y || st.rot || (st.scale !== 1)) {
-            g.translate(cx + st.x, cy + st.y);
-            g.rotate(st.rot * Math.PI / 180);
-            g.scale(st.scale, st.scale);
-            g.translate(-cx, -cy);
+        if (!at) {
+            type.paint.call(this, g, l);
+            return;
         }
 
-        if (st.clip) {
-            var r = wipeRect(l, st.clip);
-
-            g.beginPath();
-            g.rect(r.x, r.y, r.w, r.h);
-            g.clip();
-        }
+        st = at.st;
+        l = at.l;
+        g.transform.apply(g, at.m);
 
         if (st.draw < 1) {
             var cut = this.frameCuts && this.frameCuts[l.id];

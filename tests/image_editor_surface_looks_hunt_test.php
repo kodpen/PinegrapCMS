@@ -146,3 +146,27 @@ function test_image_editor_surface_resized_shadow()
 	pg_assert_same(0.1, $r['text']['blur'], 'a text\'s is a share of its size');
 	pg_assert_same(8, $r['kept']['blur'], 'the open canvas is not changed');
 }
+
+// In a frame a fading layer is painted whole, its shadow under it, and laid
+// on once at its opacity; a wipe cuts the shadow too, and a growing layer's
+// shadow grows with it, as on the stage.
+function test_image_editor_surface_moving_shadow()
+{
+	$r = image_editor_surface_node(
+		'plain("image");'
+		. 'function at(st) { M.groupMotionAt = function () { return still(st); }; return frame(fake([layer("image", { shadow: SH })]), 500); }'
+		. 'out({ fade: at({ opacity: 0.5 }), wipe: at({ clip: { side: "left", f: 0.25 } }), grow: at({ scale: 0.5 }), gone: at({ opacity: 0 }).length });'
+	);
+
+	if (!$r) {
+		return;
+	}
+
+	pg_assert_same(array(1, 0.5, null), array(count($r['fade']), $r['fade'][0]['alpha'], $r['fade'][0]['shadow']), 'laid on once at the opacity');
+	$in = $r['fade'][0]['of'][0] ?? array();
+	pg_assert_same(array(1, array(8, 10, 0), 1), array($in['alpha'] ?? null, $in['shadow'] ?? null, $in['of'][0]['alpha'] ?? null), 'the shadow under an opaque layer');
+	pg_assert_same(array(20, 20, 10, 40), $r['wipe'][0]['cut'], 'the wipe cuts what is laid on, shadow and all');
+	pg_assert_same(null, $r['wipe'][0]['of'][0]['cut'], 'the shadow falls from the whole layer');
+	pg_assert_same(array(4, 5, 0), $r['grow'][0]['shadow'], 'half the layer, half the shadow');
+	pg_assert_same(0, $r['gone']);
+}
