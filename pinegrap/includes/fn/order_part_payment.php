@@ -140,7 +140,8 @@ function pg_order_cancel_received_sql()
  * What of a paid Offline Payment order was credited on its return invoices
  * and never paid: goods that went back before the payment. Its receipts are
  * that much short of what it asked; goods credited after a full payment leave
- * no such gap. With no receipt in the books the return invoices made by the
+ * no such gap. Goods credited after the payment whose money was given back had
+ * been paid for. With no receipt in the books the return invoices made by the
  * moment it was marked paid say it. What an exchange took is told apart
  * (pg_order_exchanged_away()). Pure.
  *
@@ -157,7 +158,9 @@ function pg_order_credited_unpaid_sql()
         WHERE (credited.parent_invoice_id = orders.erp_invoice_id) AND (orders.erp_invoice_id > 0) AND (credited.doc_type = 'return')
             AND (credited.status <> 'cancelled') AND (credited.created_at <= orders.paid_at)) AS SIGNED)" . $away;
 
-    return '(CASE WHEN ' . $received . ' > 0 THEN GREATEST(0, LEAST(' . $returned . ', CAST(' . pg_order_money_asked_sql() . ' AS SIGNED) - ' . $received . '))
+    $unpaid = 'GREATEST(' . $before . ', ' . $returned . ' - CAST(orders.refunded_amount AS SIGNED))';
+
+    return '(CASE WHEN ' . $received . ' > 0 THEN GREATEST(0, LEAST(' . $unpaid . ', CAST(' . pg_order_money_asked_sql() . ' AS SIGNED) - ' . $received . '))
         ELSE GREATEST(0, ' . $before . ') END)';
 }
 
