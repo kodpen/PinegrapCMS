@@ -2124,6 +2124,7 @@
     "last seen {var:1}": "zuletzt gesehen {var:1}",
     "last {var:1}": "zuletzt: {var:1}",
     "last {var:1} days": "letzte {var:1} Tage",
+    "last_order_id is not the newest order that follows this one: none does.": "last_order_id ist nicht die neueste Bestellung, die auf diese folgt: Es gibt keine.",
     "late": "verspätet",
     "late payment fee, late fee, interest, overdue, default interest": "late payment fee, late fee, interest, overdue, default interest, Verzugszuschlag, Säumnisgebühr, Zinsen, überfällig, Verzugszinsen",
     "late, doors, start": "spät, Einlass, Beginn",

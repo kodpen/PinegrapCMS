@@ -1,5 +1,5 @@
 ---
-name: lang-pack-german-terms-more
+name: german-terms-newer-parts
 description: German words of the newer parts of the panel: the Site keeper, withdrawals, deposits, proofs; continues lang-pack-german-terms
 ---
 
