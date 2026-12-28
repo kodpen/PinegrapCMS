@@ -713,8 +713,9 @@ function ws_assist_card_change_row($state, $title, $type, $change, $entry, $sees
         $row['line'] = implode(' · ', array_filter(array_merge(array((string) $row['line']), ws_cp_told($entry)), 'strlen'));
     }
 
-    // A step of a chain is applied with the others, never on its own.
-    if ($pending && !empty($entry['chain'])) {
+    // A step of a chain is applied with the others, never on its own; a
+    // change whose record is gone not at all.
+    if ($pending && (!empty($entry['chain']) || !empty($entry['record_gone']))) {
         $row['line'] .= (($row['line'] !== '') ? ' · ' : '') . (string) $entry['blocked'];
     }
 
