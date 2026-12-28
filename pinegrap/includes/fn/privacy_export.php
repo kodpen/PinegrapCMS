@@ -68,6 +68,7 @@ function pg_privacy_export_sections()
         'applications'       => (lang(array('string' => 'Applications (to a programme)', 'if_known' => true)) ?? lang('Applications')),
         'comments'           => lang('Comments and reviews'),
         'comment_likes'      => lang('Comment likes'),
+        'record_likes'       => lang('Record likes'),
         'fediverse'          => lang('Fediverse follow, likes and boosts'),
         'prototype_reviews'  => lang('Prototype approvals'),
         'watchers'           => lang('Watched items'),
@@ -1343,6 +1344,19 @@ function pg_privacy_export_collect(array $found, $operator_id = 0, $sent_to = ''
             LEFT JOIN page ON page.page_id = comments.page_id
             WHERE " . _pg_privacy_export_in('comment_likes.user_id', $user_ids) . "
             ORDER BY comment_likes.created_timestamp, comment_likes.comment_id",
+            $user_ids
+        );
+    }
+
+    // The records the person liked, with the form each belongs to and when.
+    if (pg_record_likes_ready()) {
+        $sections['record_likes'] = _pg_privacy_export_select(
+            "SELECT record_likes.form_id, forms.reference_code, forms.page_id, page.page_name, record_likes.user_id, record_likes.created_timestamp
+            FROM record_likes
+            LEFT JOIN forms ON forms.id = record_likes.form_id
+            LEFT JOIN page ON page.page_id = forms.page_id
+            WHERE " . _pg_privacy_export_in('record_likes.user_id', $user_ids) . "
+            ORDER BY record_likes.created_timestamp, record_likes.form_id",
             $user_ids
         );
     }

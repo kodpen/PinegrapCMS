@@ -110,21 +110,90 @@ function pg_order_money_asked_sql($table = 'orders', $ready = null)
 }
 
 /**
+ * Whether every unit of an order's active lines was given back, by returns
+ * or by refunds of its lines, as SQL: 1 or 0, NULL for an order without a
+ * line.
+ *
+ * @param string $order_id SQL of the order's id
+ * @return string '' when nothing records what was given back
+ */
+function pg_order_goods_back_sql($order_id)
+{
+    $back = pg_order_line_given_back_sql('l');
+
+    return ($back === '') ? '' : "(SELECT MIN(CASE WHEN " . $back . " >= l.quantity THEN 1 ELSE 0 END)
+        FROM order_items AS l WHERE (l.order_id = " . $order_id . ")" . pg_order_item_active_sql('l') . ")";
+}
+
+/**
+ * The unpaid rest (orders.gift_card_short) an order still asks its buyer
+ * for: the difference of an exchange, or what gift cards left short. An
+ * order whose every line was given back asks for none, while the column
+ * keeps the rest: 0 there says that it was paid (pg_order_money_asked()).
+ * With a part of the lines back the whole rest is asked for.
+ *
+ * @param array $order orders row with its id and gift_card_short; one
+ *                     without its id is taken as not given back
+ * @return int minor units, never below 0
+ */
+function pg_order_short_asked(array $order)
+{
+    $short = max(0, (int) ($order['gift_card_short'] ?? 0));
+    $order_id = (int) ($order['id'] ?? 0);
+
+    if (($short <= 0) || ($order_id <= 0)) {
+        return $short;
+    }
+
+    $back = pg_order_goods_back_sql("'" . $order_id . "'");
+
+    return (($back !== '') && ((int) db_value('SELECT ' . $back) === 1)) ? 0 : $short;
+}
+
+/**
+ * pg_order_short_asked() as SQL over an orders row. The lines are read for
+ * an order with a rest alone.
+ *
+ * @param string $table the table's name or alias in the query
+ * @return string
+ */
+function pg_order_short_asked_sql($table = 'orders')
+{
+    $back = pg_order_goods_back_sql($table . '.id');
+
+    return ($back === '') ? $table . '.gift_card_short'
+        : "(CASE WHEN " . $table . ".gift_card_short = 0 THEN 0 WHEN " . $back . " = 1 THEN 0 ELSE " . $table . ".gift_card_short END)";
+}
+
+/**
  * What an order brought in, the amount every sum of revenue counts: its
  * total, less what a return paid of it, which the first order counted
  * already. What a buyer still owes of it counts, as an order to be paid by
- * transfer does. Refunds are not in it: a reader takes them off apart.
+ * transfer does, until the order asks for it no more
+ * (pg_order_short_asked()); what gift cards left short was never in the
+ * total. Refunds are not in it: a reader takes them off apart.
  *
  * A new sum of an order's total goes through these three
  * (tests/order_revenue_test.php refuses one that does not).
  *
- * @param array $order orders row with total, return_paid and follows_kind;
- *                     the last two are read by its id when it lacks them
+ * @param array $order orders row with its id, total, return_paid,
+ *                     follows_kind and gift_card_short; the last three are
+ *                     read by the id when it lacks them
  * @return int minor units of the order's currency
  */
 function pg_order_revenue(array $order)
 {
-    return (int) round((float) ($order['total'] ?? 0)) - pg_order_return_paid($order);
+    $total = (int) round((float) ($order['total'] ?? 0));
+    $paid = pg_order_return_paid($order);
+
+    // A return pays a part of every exchange order, so the others are done.
+    if ($paid <= 0) {
+        return $total;
+    }
+
+    $rest = array_intersect_key(pg_order_return_paid_row($order), array('gift_card_short' => 0));
+
+    return $total - $paid - max(0, (int) $rest['gift_card_short']) + pg_order_short_asked($rest + $order);
 }
 
 /**
@@ -141,7 +210,7 @@ function pg_order_revenue_sql($table = 'orders', $ready = null)
     }
 
     return "(CASE WHEN " . $table . ".follows_kind = 'exchange'
-        THEN CAST(" . $table . ".total AS SIGNED) - CAST(" . $table . ".return_paid AS SIGNED)
+        THEN CAST(" . $table . ".total AS SIGNED) - CAST(" . $table . ".return_paid AS SIGNED) - CAST(" . $table . ".gift_card_short AS SIGNED) + CAST(" . pg_order_short_asked_sql($table) . " AS SIGNED)
         ELSE " . $table . ".total END)";
 }
 

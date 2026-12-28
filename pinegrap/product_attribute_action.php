@@ -340,9 +340,11 @@ switch ($action) {
         // The collation tells I from ı, so "KIRMIZI" passed beside "Kırmızı";
         // the attribute screens' fold is applied as well.
         $existing_labels = array();
+        $kind_options = array();
 
-        foreach (db_items("SELECT label FROM product_attribute_options WHERE product_attribute_id = '" . $attribute_id . "'") as $existing_option) {
+        foreach (db_items("SELECT label, no_value FROM product_attribute_options WHERE product_attribute_id = '" . $attribute_id . "'") as $existing_option) {
             $existing_labels[] = (string) $existing_option['label'];
+            $kind_options[] = $existing_option + array('touched' => false);
         }
 
         if (($duplicate != 0) || pg_product_attribute_form_label_taken($label, $existing_labels)) {
@@ -350,10 +352,7 @@ switch ($action) {
         }
 
         // The message is shown with .text().
-        $kind_options = array_map(function ($existing_label) {
-            return array('label' => $existing_label, 'touched' => false);
-        }, $existing_labels);
-        $kind_options[] = array('label' => $label, 'touched' => true);
+        $kind_options[] = array('label' => $label, 'no_value' => !empty($_POST['no_value']), 'touched' => true);
         $kind_refusal = pg_product_attribute_options_refusal($kind['kind'], $kind_options, false);
 
         if ($kind_refusal !== '') {

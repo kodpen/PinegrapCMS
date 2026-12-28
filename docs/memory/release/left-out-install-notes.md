@@ -19,6 +19,7 @@ description: Update screen notes the schema batch of 2026.11.0 (#21213) left out
 - #21704: "Workspace: an agent can vote in the polls of its agent channel, and the result tells people and agents apart. The votes already there stay as they are."
 - #21360: "Bookings: a service can need a room or a device, and a time is offered only when one is free. The services already there need none."
 - #21688: "Submitted forms: the Summary adds up a number box. For a form whose design could not be read, the totals come when the design is saved."
+- #22526: "Products: a product can say what it contains, and its price per kilo, litre, metre or piece then stands beside its price. No product has a content yet."
 - #21760: "Workspace: a connected application changes and deletes the task notes it writes. The notes already there stay as they are."
 
 ## Who brings them back?

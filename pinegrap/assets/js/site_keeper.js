@@ -27,11 +27,15 @@
     }
 
     // Asks the panel, with the button at rest until the answer: a page to go
-    // to, or why not.
+    // to, what was done where the page stays, or why not.
     function send(button, says, body) {
-        function failed(answer) {
+        function rest() {
             button.disabled = false;
             button.removeAttribute('aria-busy');
+        }
+
+        function failed(answer) {
+            rest();
             says((answer && answer.message) || (button.getAttribute('data-lost') || root.getAttribute('data-lost')), 'theme-danger', answer);
         }
 
@@ -41,6 +45,9 @@
             if (answer && (answer.status === 'success') && answer.data.html) {
                 root.innerHTML = answer.data.html;
                 root.querySelector('h2').focus();
+            } else if (answer && (answer.status === 'success') && answer.data.said) {
+                rest();
+                says(answer.data.said, 'theme-success');
             } else if (answer && (answer.status === 'success')) {
                 window.location.assign(answer.data.url);
             } else {
@@ -74,9 +81,15 @@
             };
             var body = { action: control.getAttribute('data-ws-keeper-do'), key: control.getAttribute('data-key') || '', on: control.checked === true };
 
+            var form = control.closest('[data-ws-keeper-form]');
+
             if (field) {
                 body.value = document.getElementById(field).value;
             }
+
+            (form ? form.querySelectorAll('[name]') : []).forEach(function (one) {
+                body[one.name] = one.value;
+            });
 
             if (!control.hasAttribute('data-title')) {
                 send(control, says, body);
@@ -106,6 +119,9 @@
         root.addEventListener('change', function (event) {
             if (event.target.matches('input[data-ws-keeper-do]')) {
                 act(event.target);
+            } else if (event.target.name === 'every') {
+                // A daily summary has no day of the week.
+                root.querySelector('[data-ws-keeper-of="day"]').hidden = event.target.value === 'daily';
             }
         });
     }

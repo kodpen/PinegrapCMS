@@ -333,7 +333,7 @@ function ws_flow_templates_ways($fill, $days)
         $words = ws_flow_ways_winback_words();
         $sms = !empty($ways['sms']);
         $second = array('second' => $mail($words['second_subject'], $words['second'], 'marketing'));
-        $spec = array('key' => 'win_back', 'category' => 'sales', 'icon' => 'bi-arrow-counterclockwise',
+        $spec = array('key' => 'win_back_steps', 'category' => 'sales', 'icon' => 'bi-arrow-counterclockwise',
             'title' => lang('Win back a quiet customer'),
             'help' => lang('A customer without an order for 30 days gets an e-mail, a week later a second message, and a week after that a task to call them. An order ends it at once. Only those who agreed to marketing are written to.'),
             'leave' => array(array('event' => 'order.created')),
@@ -563,7 +563,7 @@ function ws_flow_templates_ways($fill, $days)
         'help' => lang('A parcel with a problem becomes a task. When it is not finished in two days, you are told.'),
         'boxes' => array(
             'start' => $on('shipment.problem'),
-            'solve' => $watched(lang('Solve the shipment problem of order {{trigger.order_number}}'), lang('Carrier: {{trigger.carrier}}. Tracking number: {{trigger.number}}. On its way for {{trigger.days_in_transit}} days.') . "\n" . $record, 48, 'high'),
+            'solve' => $watched(lang('Solve the shipment problem of order {{trigger.order_number}}'), lang('Problem: {{trigger.kind_text}}. Carrier: {{trigger.carrier_text|–}}. Tracking number: {{trigger.number|–}}. Days on its way: {{trigger.days_in_transit|–}}.') . "\n" . $record, 48, 'high'),
             'tell'  => $lead(lang('The shipment problem of order {{trigger.order_number}} is still open after two days.')),
         ),
         'edges' => array(array('start', 'solve', 'next'), array('solve', 'tell', 'timeout')));
@@ -575,9 +575,9 @@ function ws_flow_templates_ways($fill, $days)
         'help' => lang('A volunteer shift nobody took is asked about in the channel. Approve the request once somebody takes it; without that in a day, a task to fill it opens.'),
         'boxes' => array(
             'start' => $on('shift.unfilled'),
-            'ask'   => $ask(lang('Who takes the shift {{trigger.programme}}?'), lang('{{trigger.start_at}}, {{trigger.place}}. Places still free: {{trigger.needed}}. Approve this once somebody has taken it.'), 24),
+            'ask'   => $ask(lang('Who takes the shift {{trigger.programme}}?'), lang('{{trigger.start_at}}, {{trigger.place|no place set yet}}. Places still free: {{trigger.needed}}. Approve this once somebody has taken it.'), 24),
             'taken' => $end,
-            'fill'  => $task(lang('Fill the shift {{trigger.programme}}'), lang('Nobody took it in a day.') . "\n" . lang('{{trigger.start_at}}, {{trigger.place}}. Places still free: {{trigger.needed}}.'), 1, 'high'),
+            'fill'  => $task(lang('Fill the shift {{trigger.programme}}'), lang('Nobody took it in a day.') . "\n" . lang('{{trigger.start_at}}, {{trigger.place|no place set yet}}. Places still free: {{trigger.needed}}.'), 1, 'high'),
         ),
         'edges' => array(array('start', 'ask', 'next'), array('ask', 'taken', 'approved'), array('ask', 'fill', 'rejected'), array('ask', 'fill', 'expired'), array('ask', 'taken', 'withdrawn')));
 

@@ -110,6 +110,13 @@ function ws_change_chain_paper_read($paper)
         return $paper;
     }
 
+    // The carrier takes no parcel with it any more.
+    if ((string) $row['state'] === 'cancelled') {
+        $paper['note'] = lang('This label was cancelled');
+
+        return $paper;
+    }
+
     $path = ((int) $row['label_removed_at'] === 0) ? pg_shipment_label_path((string) $row['label_file']) : '';
     $driver = (string) $row['driver'];
 
@@ -155,7 +162,7 @@ function ws_change_chain_files_offer($viewer, $rows, $channel)
     // Which roads make a document of the site's own that the person may open.
     $roads = array_keys(array_filter(array('erp' => !empty($viewer['erp']), 'label' => !empty($viewer['ecommerce']))));
     $makes = array_filter($rows, function ($row) use ($roads) {
-        return (ws_order_document_is($row['record_type'], $row['action']) || (($row['record_type'] === 'return') && ($row['action'] === 'return_inv'))) && ((string) $row['action'] !== 'unbill')
+        return (ws_order_document_is($row['record_type'], $row['action']) || in_array($row['record_type'] . '.' . $row['action'], array('return.return_inv', 'return.label', 'erp_invoice.issue', 'erp_invoice.edocument'), true)) && ((string) $row['action'] !== 'unbill')
             && ((string) $row['status'] !== 'dismissed') && in_array(ws_order_document_road($row['action']), $roads, true);
     });
 

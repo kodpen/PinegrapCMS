@@ -45,7 +45,7 @@ function site_keeper_test_run($script, $open = true)
 
 	$ran = pg_test_php_run(($open ? 'define("WS_SITE_KEEPER_OPEN", true);' : '') . 'define("PG_FUNCTIONS_DIR", $pg_dir); require $pg_dir . "/../tests/helpers/sqlite.php";' . "\n" . <<<'PHP'
 class db { public static $con = null; public static $hit = 0; }
-$offered = true; $ready = true; $taken = false; $log = array(); $before_insert = null;
+$offered = true; $house = true; $ready = true; $taken = false; $log = array(); $before_insert = null;
 $admin = array('id' => 1, 'role' => 0, 'member' => true); $manager = array('id' => 2, 'role' => 2, 'member' => true); $member = array('id' => 3, 'role' => 3, 'member' => true);
 $pdo = pg_test_sqlite();
 $pdo->exec("CREATE TABLE ws_site_keepers (id INTEGER PRIMARY KEY AUTOINCREMENT, living INTEGER NULL DEFAULT 1, state TEXT NOT NULL DEFAULT 'set_up',
@@ -66,11 +66,14 @@ function db_q($sql, $params = array()) {
 }
 function ws_ai_license_problem() { return $GLOBALS['offered'] ? '' : 'a reason'; }
 function ws_assistant($key) { return array('ai' => array('name' => 'Pinegrap AI'), 'model:4' => array('name' => 'Writer'), 'model:5' => array('name' => 'Untested'), 'claude' => array('name' => 'Claude'), 'mcp:7' => array('name' => 'Server'))[$key] ?? null; }
-function ws_model_test_passed($key) { return $key === 'model:4'; }
+function ws_model_test_passed($key) { return ($key === 'model:4') || (($key === 'ai') && $GLOBALS['house']); }
+function db($sql) { $GLOBALS['wakes'][] = $sql; }
+function ws_site_keeper_wakes_drop($id, $keys, $by, $now) { $GLOBALS['wakes'][] = 'drop'; }
+function ws_site_keeper_wakes_resume($id, $now) { $GLOBALS['wakes'][] = 'resume'; }
 function ws_site_keeper_duties_sync($now) { $GLOBALS['synced'][] = ws_site_keeper_state(ws_site_keeper()); }
 function rows() { return (int) $GLOBALS['pdo']->query('SELECT COUNT(*) FROM ws_site_keepers')->fetchColumn(); }
 PHP
-	. "\n" . str_replace('mysqli_affected_rows(', 'mysqli_affected(', preg_replace('/^<\?php|^\s*require_once\([^;]*(delegation|model_test|site_keeper_duties|site_keeper_number)\.php\'\);$/m', '', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper.php')))
+	. "\n" . str_replace('mysqli_affected_rows(', 'mysqli_affected(', preg_replace('/^<\?php|^\s*require_once\([^;]*(delegation|model_test|site_keeper_duties|site_keeper_single_wakes|site_keeper_number)\.php\'\);$/m', '', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper.php')))
 	. "\n" . '$out = array();' . "\n" . $script . "\n" . 'echo json_encode($out);');
 
 	if ($ran !== null) {
@@ -131,7 +134,7 @@ function test_site_keeper_moves_between_its_states()
 		foreach (array("set_up", "paused", "paused", "set_up", "none", "gone", "paused", "ended", "set_up", "ended") as $i => $to) {
 			$out["moves"][] = array($to, ws_site_keeper_move($admin, $to, 1100 + $i)["ok"], ws_site_keeper_state(ws_site_keeper()));
 		}
-		$out["synced"] = $synced;
+		$out["synced"] = $synced; $out["wakes"] = $wakes;
 		$keeper = ws_site_keeper();
 		$out["ended"] = array($keeper["living"], $keeper["ended_at"], $keeper["updated_by"]);
 		$out["new"] = ws_site_keeper_create($admin, "model:4", 2000);
@@ -151,6 +154,7 @@ function test_site_keeper_moves_between_its_states()
 		array('ended', true, 'ended'), array('set_up', false, 'ended'), array('ended', false, 'ended'),
 	), $out['moves']);
 	pg_assert_same(array('paused', 'set_up', 'paused', 'ended'), $out['synced'], 'its flows follow each move made');
+	pg_assert_same(array('START TRANSACTION', 'COMMIT', 'START TRANSACTION', 'resume', 'COMMIT', 'START TRANSACTION', 'COMMIT', 'START TRANSACTION', 'drop', 'COMMIT'), $out['wakes'], 'so do its waiting wakes, in the same write');
 	pg_assert_same(array(false, 1107, 1), $out['ended']);
 	pg_assert_same(array(true, 2), array($out['new']['ok'], $out['new']['id']));
 	pg_assert_same(array(2, 'set_up', 'model:4'), $out['now']);
@@ -190,23 +194,22 @@ function test_site_keeper_refuses_what_may_not_be()
 	pg_assert_same(array(null, false), $out['old'], 'before the upgrade there is none');
 }
 
-// Pinegrap AI is let in untested only as long as a keeper does not act alone:
-// whoever lets it act alone has to bring its test first.
-function test_site_keeper_untested_assistant_is_a_stand_in()
+// Pinegrap AI is no exception: without its test, or once a later run failed,
+// it cannot be set up as the keeper.
+function test_site_keeper_takes_pinegrap_ai_only_once_it_passed()
 {
 	$out = site_keeper_test_run('
-		$out["now"] = ws_site_keeper_assistant_refusal("ai");
-		define("WS_SITE_KEEPER_ALONE", true);
-		$out["alone"] = array(ws_site_keeper_assistant_refusal("ai"), ws_site_keeper_create($admin, "ai", 1000)["ok"], ws_site_keeper_assistant_refusal("model:4"));');
+		$house = false;
+		$out["not yet"] = array(ws_site_keeper_assistant_refusal("ai"), ws_site_keeper_create($admin, "ai", 1000)["ok"], rows());
+		$house = true;
+		$out["passed"] = array(ws_site_keeper_assistant_refusal("ai"), ws_site_keeper_create($admin, "ai", 1000)["ok"], rows());');
 
-	if ($out !== null) {
-		pg_assert_same('', $out['now']);
-		pg_assert_same(array('This assistant has not passed its test yet, so it cannot be the Site keeper.', false, ''), $out['alone']);
+	if ($out === null) {
+		return;
 	}
 
-	$gate = PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php';
-	$alone = is_file($gate) && (preg_match("/define\('WS_SITE_KEEPER_ALONE', true\)/", (string) pg_test_read_source($gate)) === 1);
-	pg_assert_false($alone && (WS_SITE_KEEPER_UNTESTED !== ''), 'no assistant acts alone untested');
+	pg_assert_same(array('This assistant has not passed its test yet, so it cannot be the Site keeper.', false, 0), $out['not yet']);
+	pg_assert_same(array('', true, 1), $out['passed']);
 }
 
 // Nobody is there when it runs: a model assistant whose test does not hold

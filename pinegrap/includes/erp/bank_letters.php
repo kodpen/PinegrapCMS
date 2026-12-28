@@ -121,6 +121,82 @@ function erp_bank_amount_letter($text)
 }
 
 /**
+ * The currency an amount names beside it: a code of ISO 4217, or a sign or a
+ * word one currency has alone (€, £, ₺, TL). $, kr and the like stand for
+ * several and say nothing.
+ *
+ * @param string $text  the cell
+ * @return string  three capitals, '' when it names none
+ */
+function erp_bank_amount_currency($text)
+{
+    static $said = array(
+        // Signs and words, and the codes another one replaced.
+        '€' => 'EUR', '£' => 'GBP', '₺' => 'TRY', 'tl' => 'TRY', 'ytl' => 'TRY', 'trl' => 'TRY', 'lirasi' => 'TRY', 'euro' => 'EUR', 'euros' => 'EUR', 'sterling' => 'GBP',
+        'byr' => 'BYN', 'rol' => 'RON', 'rur' => 'RUB', 'mro' => 'MRU', 'std' => 'STN', 'vef' => 'VES', 'ves' => 'VES', 'sll' => 'SLE', 'cnh' => 'CNY',
+        // Three letters that are a short word for a currency, not its code.
+        'kcs' => '', 'frs' => '', 'sfr' => '', 'lei' => '', 'leu' => '', 'lek' => '', 'din' => '', 'ksh' => '', 'tsh' => '', 'ush' => '', 'shs' => '', 'dhs' => '',
+    );
+
+    if (preg_match('/[€£₺]/u', (string) $text, $sign) === 1) {
+        return $said[$sign[0]];
+    }
+
+    if (preg_match_all('/\p{L}+/u', (string) $text, $words) < 1) {
+        return '';
+    }
+
+    $currencies = erp_bank_currency_words();
+
+    foreach ($words[0] as $word) {
+        $word = trim(erp_bank_heading_fold($word));
+
+        if (isset($said[$word])) {
+            return $said[$word];
+        }
+
+        if (isset($currencies['sure'][$word]) && (preg_match('/^[a-z]{3}$/', $word) === 1)) {
+            return strtoupper($word);
+        }
+    }
+
+    return '';
+}
+
+/**
+ * The amount columns that name another currency than the bank account's.
+ *
+ * @param array  $rows      without the heading row
+ * @param array  $mapping
+ * @param string $currency  the bank account's, '' when it is not known
+ * @return array  amount | debit | credit => the other currency
+ */
+function erp_bank_other_currency($rows, $mapping, $currency)
+{
+    $currency = strtoupper(trim((string) $currency));
+    $other = array();
+
+    foreach (($currency === '') ? array() : (((int) $mapping['amount'] >= 0) ? array('amount') : array('debit', 'credit')) as $name) {
+        foreach (((int) $mapping[$name] >= 0) ? $rows : array() as $cells) {
+            $cell = (string) (((array) $cells)[(int) $mapping[$name]] ?? '');
+            $said = (erp_bank_amount($cell) !== null) ? erp_bank_amount_currency($cell) : '';
+
+            // Other pounds are written £ as well.
+            if (($said === 'GBP') && (strpos($cell, '£') !== false) && in_array($currency, array('EGP', 'FKP', 'GIP', 'LBP', 'SDG', 'SHP', 'SSP', 'SYP'), true)) {
+                continue;
+            }
+
+            if (($said !== '') && ($said !== $currency)) {
+                $other[$name] = $said;
+                break;
+            }
+        }
+    }
+
+    return $other;
+}
+
+/**
  * Which way an amount's letter says the money went.
  *
  * @param string $text     the cell

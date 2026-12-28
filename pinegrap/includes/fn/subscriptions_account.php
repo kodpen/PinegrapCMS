@@ -301,6 +301,18 @@ function pg_subscription_store_move($row, $action, $detail, $io)
             return pg_subscription_skip_take_back($row, (string) $detail, $io);
         }
 
+        // The renewal that held the lock may have replaced the card or left
+        // the row held without changing its status: the move is checked, and
+        // the card forgotten, on the row as it stands now.
+        $now = $io['read']((int) $row['id']);
+
+        if (!is_array($now) || ((string) $now['status'] !== (string) $row['status'])
+            || !in_array((string) $action, pg_subscription_customer_actions($now), true)) {
+            return false;
+        }
+
+        $row = $now;
+
         // The status the row was read with is the condition of the write: a
         // renewal or another move made meanwhile wins and this one is refused.
         if (!$io['set_status']((int) $row['id'], $to, (string) $detail, (string) $row['status'])) {
@@ -308,7 +320,8 @@ function pg_subscription_store_move($row, $action, $detail, $io)
         }
 
         // Nothing is charged again: the stored card is forgotten at the
-        // service unless another running subscription is charged to it. A failure there leaves the cancel standing.
+        // service unless another running subscription is charged to it. A
+        // failure there leaves the cancel standing.
         if (($action === 'cancel') && !$io['card_shared']($row)) {
             $answer = $io['call']((string) $row['driver'], 'subscription_cancel', pg_subscription_driver_row($row));
 

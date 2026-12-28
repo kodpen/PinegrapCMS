@@ -46,21 +46,32 @@ function test_privacy_erase_subscriptions_entry()
 }
 
 // Every card a running subscription holds is forgotten once, an ended row's
-// and an empty reference never.
-function test_privacy_erase_subscription_cards()
+// and an empty reference never. Two rows with one card hold different sealed
+// text, as each sealing has its own vector: the opened card tells them apart.
+function test_privacy_erase_subscription_card()
 {
 	$rows = array(
-		array('id' => 1, 'status' => 'active', 'driver' => 'stripe', 'card_ref' => 'A'),
-		array('id' => 2, 'status' => 'paused', 'driver' => 'stripe', 'card_ref' => 'A'),
-		array('id' => 3, 'status' => 'past_due', 'driver' => 'iyzico', 'card_ref' => 'B'),
-		array('id' => 4, 'status' => 'ended', 'driver' => 'iyzico', 'card_ref' => 'C'),
-		array('id' => 5, 'status' => 'cancelled', 'driver' => 'iyzico', 'card_ref' => 'D'),
-		array('id' => 6, 'status' => 'active', 'driver' => 'iyzico', 'card_ref' => ''),
-		array('id' => 7, 'status' => 'active', 'driver' => 'iyzico', 'card_ref' => 'A'),
+		array('id' => 1, 'status' => 'active', 'driver' => 'stripe', 'card_ref' => 'x1', 'plain' => 'A'),
+		array('id' => 2, 'status' => 'paused', 'driver' => 'stripe', 'card_ref' => 'x2', 'plain' => 'A'),
+		array('id' => 3, 'status' => 'past_due', 'driver' => 'iyzico', 'card_ref' => 'x3', 'plain' => 'B'),
+		array('id' => 4, 'status' => 'ended', 'driver' => 'iyzico', 'card_ref' => 'x4', 'plain' => 'C'),
+		array('id' => 5, 'status' => 'cancelled', 'driver' => 'iyzico', 'card_ref' => 'x5', 'plain' => 'D'),
+		array('id' => 6, 'status' => 'active', 'driver' => 'iyzico', 'card_ref' => '', 'plain' => ''),
+		array('id' => 7, 'status' => 'active', 'driver' => 'iyzico', 'card_ref' => 'x7', 'plain' => 'A'),
+		array('id' => 8, 'status' => 'active', 'driver' => 'iyzico', 'card_ref' => 'x8', 'plain' => ''),
+		array('id' => 9, 'status' => 'active', 'driver' => 'iyzico', 'card_ref' => 'x9', 'plain' => ''),
 	);
+	$cards = array();
 
-	pg_assert_same(array(1, 3, 5, 7), pg_privacy_erase_subscription_cards($rows), 'one call per driver and card');
-	pg_assert_same(array(), pg_privacy_erase_subscription_cards(array()), 'none');
+	foreach ($rows as $row) {
+		$card = pg_privacy_erase_subscription_card($row, $row['plain']);
+
+		if (($card !== '') && !isset($cards[$card])) {
+			$cards[$card] = $row['id'];
+		}
+	}
+
+	pg_assert_same(array(1, 3, 5, 7, 8, 9), array_values($cards), 'one per driver and card, each one that cannot be opened by itself');
 }
 
 // The step ends the rows under the renewal job's lock, without the
@@ -72,7 +83,8 @@ function test_privacy_erase_subscriptions_step()
 	$source = privacy_erase_subscriptions_test_source('_pg_privacy_erase_apply_subscriptions');
 
 	pg_assert_contains("'subscription_cancel'", $source, 'the service forgets the card');
-	pg_assert_contains('pg_privacy_erase_subscription_cards(', $source, 'once per card');
+	pg_assert_contains('pg_privacy_erase_subscription_card($row, pg_subscription_card_ref_open(', $source, 'once per card');
+	pg_assert_true(strpos($source, "GET_LOCK('") < strpos($source, 'SELECT * FROM subscriptions'), 'the row is read inside the lock: a renewal that held it may have replaced the card');
 	pg_assert_contains("status = 'ended'", $source, 'the subscription ends');
 	pg_assert_contains('next_charge_at = 0', $source, 'nothing is due any more');
 	pg_assert_contains("GET_LOCK('", $source, 'under the renewal lock');

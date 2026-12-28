@@ -278,6 +278,14 @@ function ws_memory_record_asked($words, $action, $general)
             continue;
         }
 
+        // Nor does a question of what stands there.
+        if (preg_match('/^\W*(?:what|which|where|when|who|whose|why|how|is|are|was|were|does|has|have)\b|\b(?:ne|neler|kac|hangi) (?:var|yaz|yaziyor|diyor|kayit)\b|\bvar mi(?:ydi|dir)?\b/u', $sentence)) {
+            continue;
+        }
+
+        // "The store" and "record 12" name a thing, "store this" asks for it.
+        $sentence = preg_replace('/\b(?:the|a|an|our|my|your|this|of|in|for|about) \K(?:record|store|change|update|fix|drop)\b|\brecord(?= *#?[0-9])/u', 'entry', $sentence);
+
         if ($general) {
             if ((strpos($sentence, '?') === false) && ws_memory_record_names_general($sentence)
                 && preg_match('/' . $verb . '|' . $plain . '/u', $sentence)) {
@@ -483,7 +491,14 @@ function ws_memory_record_sent($row, $asker, $change, $claude)
         return array('error' => $error, 'change' => array());
     };
     $action = (string) ($change['action'] ?? 'create');
-    $sent = array_filter((array) ($change['fields'] ?? array()), 'is_scalar');
+    $sent = (array) ($change['fields'] ?? array());
+
+    // Tags also come as a list.
+    if (is_array($sent['tags'] ?? null)) {
+        $sent['tags'] = implode(',', array_filter($sent['tags'], 'is_scalar'));
+    }
+
+    $sent = array_filter($sent, 'is_scalar');
     $place = ws_assistant_memory_place($row, $asker, $claude);
     $reach = ws_assistant_memory_reach($asker, $place);
     $fields = array();
@@ -622,17 +637,24 @@ function ws_memory_record_tool_run($row, &$state, $asker, $name, $args)
     $before = (array) ($state['proposals']['memory'] ?? array());
     $action = array('remember' => 'create', 'correct_memory' => 'update', 'forget_memory' => 'delete')[$name];
     $id = is_scalar($args['id'] ?? null) ? (int) ltrim((string) $args['id'], '# ') : 0;
-    // A second word on one record takes the first one's place.
-    $key = ($action === 'create') ? 'new:' . ws_memory_record_fold(is_scalar($args['title'] ?? null) ? (string) $args['title'] : '') : 'id:' . $id;
+    $laid = ws_memory_record_sent($row, $asker, array('action' => $action, 'id' => $id, 'fields' => $args), false);
+
+    // One change a record: a second word takes the first one's place, or adds
+    // to it where both correct the record. A new record is known by its
+    // memory and its title.
+    $key = ($action === 'create') ? 'new:' . ($laid['change']['fields']['memory'] ?? '') . ':' . ws_memory_record_fold(is_scalar($args['title'] ?? null) ? (string) $args['title'] : '') : 'id:' . $id;
 
     if (!isset($before[$key]) && (count($before) + ws_memory_record_count($state['proposals']['changes'] ?? array()) >= WS_MEMORY_RECORD_WRITES)) {
         return array('error' => WS_MEMORY_RECORD_OVER);
     }
 
-    $laid = ws_memory_record_sent($row, $asker, array('action' => $action, 'id' => $id, 'fields' => $args), false);
-
     if ($laid['error'] !== '') {
         return array('error' => $laid['error']);
+    }
+
+    // Two corrections of one record are one change that makes both.
+    if (($action === 'update') && (($before[$key]['action'] ?? '') === 'update')) {
+        $laid['change']['fields'] += (array) $before[$key]['fields'];
     }
 
     $checked = ws_changes_input(array($laid['change']), (int) $row['requested_by'], (int) $row['channel_id'], (int) ($row['task_id'] ?? 0));
@@ -716,6 +738,13 @@ function ws_change_write_memory_record($viewer, $action, $record, $values)
 
     if (!$row) {
         return array('ok' => false, 'error' => lang('That could not be saved.'), 'id' => 0);
+    }
+
+    // Undo brings back the record as it was taken out, not as it was when the
+    // card was made: a pin or an expiry given meanwhile makes no card stale.
+    if ($action === 'delete') {
+        $kept = ws_memory_record_kept('delete', $record, array())['snapshot'];
+        db_q("UPDATE ws_ai_changes SET snapshot = ? WHERE id = ?", array(json_encode($kept, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR), (int) $change['id']));
     }
 
     ws_memory_record_log($viewer, $agent, $action, $row);

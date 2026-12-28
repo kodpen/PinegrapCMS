@@ -52,6 +52,10 @@ function pg_xero_page_roles()
             'label' => lang('Gift cards account'),
             'help'  => lang('Gift cards sold, and the part of an order paid by gift card, go to this liability account. Until one is chosen only orders with a gift card wait; store credit stays on the customer.'),
         ),
+        'on_behalf' => array(
+            'label' => lang('Paid on the customer\'s behalf'),
+            'help'  => lang('Lines marked "Paid on the customer\'s behalf" go to this current liability or current asset account, apart from the sales. Until one is chosen only documents with such a line wait.'),
+        ),
     );
 }
 

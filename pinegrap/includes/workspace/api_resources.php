@@ -1063,7 +1063,8 @@ function ws_api_message_canvas_file_ids($rows)
  *
  * @param array $viewer
  * @param array $row    ws_messages
- * @return array[] kind, file_id, name, url, title, text, pending
+ * @return array[] kind, file_id, name, url, text, pending, failed (a picture
+ *                 that was never drawn: its file is a blank)
  */
 function ws_api_message_made($viewer, $row)
 {
@@ -1079,12 +1080,12 @@ function ws_api_message_made($viewer, $row)
     foreach (array('pictures' => 'picture', 'videos' => 'video') as $list => $kind) {
         foreach ($made ? $made[$list] : array() as $card) {
             $out[] = array('kind' => $kind, 'file_id' => (int) $card['file_id'], 'name' => (string) $card['name'],
-                'url' => URL_SCHEME . HOSTNAME_SETTING . $card['url'], 'text' => '', 'pending' => !empty($card['pending']));
+                'url' => URL_SCHEME . HOSTNAME_SETTING . $card['url'], 'text' => '', 'pending' => !empty($card['pending']), 'failed' => !empty($card['failed']));
         }
     }
 
     foreach ($made ? $made['documents'] : array() as $card) {
-        $out[] = array('kind' => 'document', 'file_id' => null, 'name' => (string) $card['title'], 'url' => null, 'text' => (string) $card['text'], 'pending' => false);
+        $out[] = array('kind' => 'document', 'file_id' => null, 'name' => (string) $card['title'], 'url' => null, 'text' => (string) $card['text'], 'pending' => false, 'failed' => false);
     }
 
     return $out;
@@ -1097,7 +1098,7 @@ function ws_api_message_made($viewer, $row)
  */
 function ws_api_message_made_schema()
 {
-    return array('kind' => 'string', 'file_id' => 'integer?', 'name' => 'string', 'url' => 'string?', 'text' => 'string', 'pending' => 'boolean');
+    return array('kind' => 'string', 'file_id' => 'integer?', 'name' => 'string', 'url' => 'string?', 'text' => 'string', 'pending' => 'boolean', 'failed' => 'boolean');
 }
 
 /**
@@ -2059,6 +2060,9 @@ function ws_api_messages_create($params)
     if (!ws_can_post_channel($viewer, $channel)) {
         api_fail(403, 'forbidden', lang('You cannot post in that channel.'));
     }
+
+    // An agent reads its request's files before it writes here.
+    ws_agent_files_channel_stop($channel);
 
     $kind = (string) ($params['kind'] ?? 'message');
     $ack = !empty($params['ack']);
@@ -4598,6 +4602,9 @@ function ws_api_polls_create($params)
     if (!ws_can_post_channel($viewer, $channel)) {
         api_fail(403, 'forbidden', lang('You cannot post in that channel.'));
     }
+
+    // An agent reads its request's files before it writes here.
+    ws_agent_files_channel_stop($channel);
 
     // Claude asks only in the channel of a request it works on.
     ws_api_claude_write_hold($channel);

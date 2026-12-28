@@ -2,10 +2,9 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Tests for columns of 2026.11.0 whose readers come in pull requests
+ * Tests for four columns of 2026.11.0 whose readers come in pull requests
  * of their own: visitors.ip_match, erp_stock_moves.stock_changed,
- * subscriptions.address_book_id, quantity and line_answers, and
- * product_attributes.several. The steps run, a fresh install has the same columns and no row is written.
+ * subscriptions.address_book_id and product_attributes.several. The steps run, a fresh install has the same columns and no row is written.
  * Read from the source; no database.
  *
  * @author      Erdal Güral (Kodpen)
@@ -45,13 +44,12 @@ function test_schema_ahead_of_readers_new_site_has_the_columns()
 	pg_assert_contains('KEY `idx_ip_match` (`ip_match`,`stop_timestamp`)', $visitors);
 	pg_assert_contains('`stock_changed` int(11) DEFAULT NULL', schema_ahead_of_readers_test_table('erp_stock_moves'));
 	pg_assert_contains('`address_book_id` int(10) unsigned DEFAULT NULL', schema_ahead_of_readers_test_table('subscriptions'));
-	pg_assert_contains("`quantity` int(10) unsigned DEFAULT NULL,\n  `line_answers` mediumtext DEFAULT NULL", schema_ahead_of_readers_test_table('subscriptions'));
 	pg_assert_contains('`several` tinyint(3) unsigned NOT NULL DEFAULT 0', schema_ahead_of_readers_test_table('product_attributes'));
 }
 
 function test_schema_ahead_of_readers_steps_only_add()
 {
-	foreach (array('visitor_ip_match', 'stock_changed', 'subscription_address', 'subscription_line', 'attribute_several') as $topic) {
+	foreach (array('visitor_ip_match', 'stock_changed', 'subscription_address', 'attribute_several') as $topic) {
 		$step = schema_ahead_of_readers_test_step('upgrade_2026_11_0_' . $topic);
 
 		pg_assert_contains('install_note(', $step, $topic);

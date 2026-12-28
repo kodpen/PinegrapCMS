@@ -224,6 +224,7 @@ $both = function ($items, $form = 5, $mapping = array()) use (&$number) {
     });
     file_put_contents($source, json_encode($items));
     $dry = pg_import_dry_run($id, 20);
+    pg_test_dry($id, pg_import_get($id)['report']['dry']);
     $answer = array('page_comments' => $dry['page_comments'] ?? null, 'check' => array(), 'run' => array(), 'check_reasons' => array(), 'run_reasons' => array());
 
     foreach ($dry['counts'] as $kind => $counts) {
@@ -253,6 +254,14 @@ $both = function ($items, $form = 5, $mapping = array()) use (&$number) {
     return $answer;
 };
 
+// What the check of an import kept on its row, which the run writes over.
+function pg_test_dry($id, $dry = null)
+{
+    static $kept = array();
+
+    return ($dry === null) ? $kept[$id] : ($kept[$id] = $dry);
+}
+
 // The comments that stand on a page that is not there.
 $no_page = function () {
     return (int) db_value("SELECT COUNT(*) FROM comments WHERE item_type = '' AND page_id NOT IN (SELECT page_id FROM page)");
@@ -281,6 +290,19 @@ try {
         $post(13, array(), 'page'), $comment(17, 13, 'Text', 'page'),
         $file(14, '/uploads/a.jpg'),
     ));
+
+    // ---- One post twice in the file, one without a key, and many alike ----
+    $many = array();
+
+    for ($i = 0; $i < 25; $i++) {
+        $many[] = $comment(200 + $i, 999, '<b>' . $i . '</b>');
+    }
+
+    $number_before = $number;
+    $out['twice'] = $both(array_merge(array($post(100), $post(100), array('source_key' => ' ', 'title' => 'No key') + $post(101)), $many));
+    $dry = pg_test_dry($number_before + 1);
+    $out['unplaced'] = pg_import_unplaced_rows($dry['unplaced']);
+    $out['twice_note'] = $dry['lines'][1]['refusal'];
 
     // ---- A page in the file, once the site has a design ----
     db("INSERT INTO style VALUES (1, 'visual_designer')");

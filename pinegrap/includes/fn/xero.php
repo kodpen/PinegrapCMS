@@ -154,7 +154,8 @@ function xero_tenant_pick($tenants, $current)
  *
  * @param mixed $data the decoded answer
  * @return array AccountID => id, code, name, type, class, status, payments
- *               (EnablePaymentsToAccount), in Xero's order
+ *               (EnablePaymentsToAccount), system (one Xero keeps for
+ *               itself), in Xero's order
  */
 function xero_accounts_from_api($data)
 {
@@ -179,6 +180,7 @@ function xero_accounts_from_api($data)
             'class'    => strtoupper($text('Class')),
             'status'   => strtoupper($text('Status')),
             'payments' => !empty($account['EnablePaymentsToAccount']) && ($account['EnablePaymentsToAccount'] !== 'false'),
+            'system'   => $text('SystemAccount') !== '',
         );
     }
 
@@ -189,14 +191,15 @@ function xero_accounts_from_api($data)
  * The roles an account is chosen for: income (the revenue account sales
  * lines are booked to), clearing (where payments taken online wait for the
  * payout), bank (where payments by transfer, cash or on delivery go) and
- * gift_card (the liability a gift card sold raises and a card spent lowers).
- * Pure.
+ * gift_card (the liability a gift card sold raises and a card spent lowers)
+ * and on_behalf (money the store pays for its customer and passes on, kept
+ * apart from the sales). Pure.
  *
  * @return array role keys
  */
 function xero_account_roles()
 {
-    return array('income', 'clearing', 'bank', 'gift_card');
+    return array('income', 'clearing', 'bank', 'gift_card', 'on_behalf');
 }
 
 /**
@@ -204,9 +207,11 @@ function xero_account_roles()
  * revenue account; a payment in a bank account or one that takes payments
  * (EnablePaymentsToAccount), as POST /Payments asks; gift cards in a
  * liability account that takes payments, since the part cards paid of an
- * invoice is a payment into it. Pure.
+ * invoice is a payment into it; lines paid on the customer's behalf in a
+ * current liability or current asset account that Xero does not keep for
+ * itself (it refuses a line on Accounts Receivable or Payable). Pure.
  *
- * @param string $role    income, clearing, bank or gift_card
+ * @param string $role    income, clearing, bank, gift_card or on_behalf
  * @param array  $account xero_accounts_from_api()'s item
  * @return bool
  */
@@ -230,6 +235,10 @@ function xero_account_fits($role, $account)
 
     if ($role === 'gift_card') {
         return (($account['class'] ?? '') === 'LIABILITY') && !empty($account['payments']);
+    }
+
+    if ($role === 'on_behalf') {
+        return in_array($account['type'] ?? '', array('CURRLIAB', 'LIABILITY', 'CURRENT'), true) && empty($account['system']);
     }
 
     return false;
@@ -426,8 +435,8 @@ function xero_account_kept($stored)
  *
  * @param mixed $stored
  * @return array connection_id, tenant_id, tenant_name, tenants (id =>
- *               name), accounts (income, clearing, bank, gift_card: id,
- *               code, name),
+ *               name), accounts (income, clearing, bank, gift_card,
+ *               on_behalf: id, code, name),
  *               connected_at
  */
 function xero_state_parse($stored)

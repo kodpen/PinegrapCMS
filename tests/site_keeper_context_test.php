@@ -326,3 +326,14 @@ function test_site_keeper_context_the_empty_memory_has_every_part_a_job_reads()
 
 	pg_assert_same($keys($given, "return array(\n"), $keys($empty[1] ?? '', 'array('));
 }
+
+// A run that sets a wake counts from the hour it began at; the day alone
+// stands in every job's brief.
+function test_site_keeper_context_says_when_the_run_began()
+{
+	$given = array('note' => '', 'page' => '', 'common' => '');
+	$said = ws_keeper_wake_said($given, '', '', '', array(), ws_keeper_context_settings(''), '2026-03-11 08:30');
+
+	pg_assert_contains("\n\nThis run began at 2026-03-11 08:30 by the site's clock.", $said);
+	pg_assert_false(strpos(ws_keeper_wake_said($given, '', '', '', array(), ws_keeper_context_settings('')), 'began at'));
+}

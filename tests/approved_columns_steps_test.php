@@ -76,6 +76,8 @@ function approved_columns_test_steps()
 		'upgrade_2026_11_0_component_unit_price' => array('order_item_components' => array('unit_price' => 'bigint(20) NOT NULL DEFAULT 0')),
 		'upgrade_2026_11_0_attribute_option_meaning' => array('product_attribute_options' => array('meaning_value' => "varchar(24) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL DEFAULT ''")),
 		'upgrade_2026_11_0_booking_service_place' => array('booking_services' => array('place' => "varchar(255) NOT NULL DEFAULT ''")),
+		'upgrade_2026_11_0_product_content' => array('products' => array('content_amount' => 'decimal(12,4) DEFAULT NULL', 'content_unit' => "varchar(16) NOT NULL DEFAULT ''")),
+		'upgrade_2026_11_0_subscription_line' => array('subscriptions' => array('quantity' => 'int(10) unsigned DEFAULT NULL', 'line_answers' => 'mediumtext DEFAULT NULL')),
 	);
 }
 

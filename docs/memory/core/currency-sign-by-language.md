@@ -11,7 +11,8 @@ module: order_currency, ecommerce, data_view
 
 ## Where is the pattern of a language?
 - The last column of `pg_tr_known_languages()`, beside its number format, written as a negative amount: `-1 ¤`, `¤ -1`, `-¤1`. Source: Unicode CLDR 49.1 (`cldr-numbers-full`), the standard currency pattern in Latin digits; Portuguese is Portugal's, `pt-BR` Brazil's.
-- CLDR's direction marks (Arabic, Hebrew, Persian) are left out: the amount stays plain text that search, copy and the readers take. On a right-to-left page the browser lays it out.
+- The panel's own Spanish asks the store's country too ($129.00 in Mexico): [[currency-sign-spanish-country]].
+- CLDR's direction marks (Arabic, Hebrew, Persian) are left out: the amount stays plain text. The browser lays it out right to left.
 - A language not in the table has the sign in front.
 
 ## What does the setting "Currency sign" do?
@@ -21,7 +22,7 @@ module: order_currency, ecommerce, data_view
 ## How does code print money?
 - `pg_format_money()`, `pg_money_text()`, `prepare_amount()`, `erp_money_out()` and the others; all end in `pg_money_placed($figure, $symbol, $suffix, $sign)` (`includes/fn/order_currency.php`). A place that has only a figure and a symbol calls that one.
 - Scripts: `software_place_money()` on the site (`frontend.src.js` and its hand-kept `.min` twin; the pattern is `software_money_format.sign`), `pgMoneyPlaced()` in the panel (`backend.src.js`; the screen hands over `pg_money_sign_pattern()`), `_sdMoney()` in the designer.
-- SQL that writes an amount to search it (`pg_erp_account_list_search()`) takes what stands before and after from `pg_money_placed('|', …)`.
+- SQL that writes an amount to search it (`pg_erp_account_list_search()`) takes both sides from `pg_money_placed('|', …)`.
 - A symbol stored with a blank of its own ("CHF ") brings it only under `-¤1`; elsewhere `pg_money_symbol_bare()` takes it off. The installer stores "AED" with U+00A0, which PHP's `trim()` leaves on: "(29.31 AED )" (#20987).
 - A paper whose PDF font lacks the sign gets the code on the same side (`pg_pdf_currency_signs()`).
 - A currency named by its code keeps it after the figure in every language ("1.234,56 CHF", "2.469,00 $ USD").

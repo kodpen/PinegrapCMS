@@ -692,6 +692,36 @@ function ws_personal_plan_moved($plan, $days, $hour = -1)
 }
 
 /**
+ * The last day of a series moved by whole days, so it keeps as many times as
+ * it had: the day its last time falls on when counted from the new first
+ * day. Moving the last day by the same days is not that where a month is
+ * short: 31 January, 28 February ... 30 April taken a day back ends on 30
+ * April still. Pure.
+ *
+ * @param array $plan ws_personal_plan_present(): start, repeat, repeat_every,
+ *                    repeat_until
+ * @param int   $days whole days on (less than 0: back)
+ * @return string Y-m-d
+ */
+function ws_personal_plan_moved_until($plan, $days)
+{
+    $first = (string) $plan['start'];
+    $every = max(1, (int) ($plan['repeat_every'] ?? 1));
+    $shift = function ($date) use ($days) {
+        return gmdate('Y-m-d', strtotime($date . ' 12:00:00 UTC') + (int) $days * 86400);
+    };
+
+    // Days and weeks are all of one length: the last day moves as the first.
+    if (!in_array((string) $plan['repeat'], array('monthly', 'yearly'), true)) {
+        return $shift($plan['repeat_until']);
+    }
+
+    for ($k = 0; pg_repeat_date($first, (string) $plan['repeat'], $every, $k + 1) <= $plan['repeat_until']; $k++);
+
+    return pg_repeat_date($shift($first), (string) $plan['repeat'], $every, $k);
+}
+
+/**
  * Moves a plan of the viewer through its own save (ws_personal_plan_save()),
  * with everything else it holds sent as the drawer sends it.
  *
@@ -727,9 +757,8 @@ function ws_personal_plan_move($viewer, $plan_id, $day, $days, $hour, $mode)
         return array('error' => lang('Invalid request.'));
     }
 
-    // A series ending on a day ends as many days later, so it keeps its times.
     if (($plan['repeat_until'] ?? '') !== '') {
-        $moved['repeat_until'] = date('Y-m-d', strtotime($plan['repeat_until'] . ' 12:00:00 ' . sprintf('%+d', (int) $days) . ' days'));
+        $moved['repeat_until'] = ws_personal_plan_moved_until($plan, $days);
     }
 
     $saved = ws_personal_plan_save($viewer, array_merge($plan, $moved, array(

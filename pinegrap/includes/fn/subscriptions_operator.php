@@ -405,8 +405,9 @@ function pg_subscription_operator_order_sql()
  * The next charge the row page shows (0 = none): a running row's next charge,
  * or the end of the paid period of a cancelled row; a row cancelled while past
  * due is never charged again and ends on the next renewal run. A paused row
- * whose day has passed has none until it is resumed, and one cancelled after
- * that day has no paid period left.
+ * whose time has passed, even today, has none until it is resumed: a resume
+ * then moves it a period on (pg_subscription_transition_fields()). One
+ * cancelled after its day has no paid period left.
  *
  * @param array    $row
  * @param int|null $now null is the current time
@@ -415,15 +416,17 @@ function pg_subscription_operator_order_sql()
 function pg_subscription_operator_next_charge($row, $now = null)
 {
     $status = (string) ($row['status'] ?? '');
+    $next = (int) ($row['next_charge_at'] ?? 0);
+    $now = ($now === null) ? time() : (int) $now;
 
-    if (in_array($status, array('paused', 'cancelled'), true)
-        && (date('Y-m-d', (int) ($row['next_charge_at'] ?? 0)) < date('Y-m-d', ($now === null) ? time() : (int) $now))) {
+    if ((($status === 'paused') && ($next <= $now))
+        || (($status === 'cancelled') && (date('Y-m-d', $next) < date('Y-m-d', $now)))) {
         return 0;
     }
 
     if (in_array($status, array('active', 'past_due', 'paused'), true)
         || (($status === 'cancelled') && ((int) ($row['retry_count'] ?? 0) === 0))) {
-        return (int) ($row['next_charge_at'] ?? 0);
+        return $next;
     }
 
     return 0;

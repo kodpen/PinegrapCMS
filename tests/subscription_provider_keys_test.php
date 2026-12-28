@@ -299,7 +299,7 @@ function test_provider_keys_reach_the_drivers_answers()
 	};
 
 	pg_assert_same('refused', pg_subscription_renewal_keys_refused(pg_payment_answer('charge_renewal', pg_payment_stripe_charge_renewal_with($row, $settings, $http))));
-	pg_assert_same('refused', pg_subscription_renewal_keys_refused(pg_payment_answer('update_card', pg_payment_stripe_update_card_with($row, $settings, $http, 1793000000))));
+	pg_assert_same('refused', pg_subscription_renewal_keys_refused(pg_payment_answer('update_card', pg_payment_stripe_update_card_with($row, $settings, $http))));
 
 	foreach (array('1000', '1001', '1006', '1009') as $code) {
 		pg_assert_same('refused', pg_subscription_renewal_keys_refused(pg_payment_answer('charge_renewal', pg_payment_iyzico_refusal('failure', $code, 'x'))), $code);

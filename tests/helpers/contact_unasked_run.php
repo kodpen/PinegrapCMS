@@ -126,6 +126,7 @@ pg_test_functions_define(array(
 	'includes/forms/contact_form.php' => array('pg_contact_form_sync_opt_in'),
 	'includes/api/resources/customers.php' => array('api_customer_sync_opt_in', 'api_customer_log_opt_in', 'api_customer_opt_in_sent', 'api_customer_writable', 'api_customer_set_clauses', 'api_customers_create'),
 	'includes/fn/contacts.php' => array('pg_contact_import_list_opt_outs', 'pg_contact_import_keep_list_opt_outs'),
+	'includes/fn/import_check.php' => array('pg_import_check_address_held'),
 	'includes/import/write_contact.php' => array('pg_import_contact_columns', 'pg_import_contact_values', 'pg_import_contact_pairs', 'pg_import_contact_from_columns', 'pg_import_contact_subscribed', 'pg_import_contact_unsubscribed', 'pg_import_contact_sms_record', 'pg_import_precheck_contact', 'pg_import_write_contact'),
 	'includes/fn/email_campaign_create.php' => array('pg_email_campaign_find_recipients', 'pg_email_campaign_pick_recipients'),
 	'includes/workspace/changes.php' => array('ws_change_contact_address_kept'),

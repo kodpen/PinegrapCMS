@@ -1505,6 +1505,7 @@ function pg_privacy_erase_tables()
         // The comments the person liked count one like fewer
         // (_pg_privacy_erase_apply_comment_likes()).
         'comment_likes'                => array('find' => $user, 'action' => 'delete', 'fields' => array()),
+        'record_likes'                 => array('find' => $user, 'action' => 'delete', 'fields' => array()),
         // The person is no longer named on a Data table's site access.
         'ws_wtable_site_people'        => array('find' => $user, 'action' => 'delete', 'fields' => array()),
         // The mail signature, the meeting address, the working hours.
@@ -1867,6 +1868,7 @@ function pg_privacy_erase_labels()
         'watchers'                     => lang('Watched items'),
         'wishlist_items'               => lang('Favourites'),
         'comment_likes'                => lang('Comment likes'),
+        'record_likes'                 => lang('Record likes'),
         'ws_wtable_site_people'        => lang('Named on a data table\'s site access'),
         'ws_profiles'                  => lang('Workspace profile'),
         'ws_time_rates'                => lang('Hourly rates'),
@@ -3608,8 +3610,8 @@ function _pg_privacy_erase_apply_form_data($where, array $fields, array $scope, 
 /**
  * A submission takes what names it, as when it is deleted on its screen
  * (pg_submitted_form_delete()): the comments on it with their attachments,
- * watchers and counters, its bell rows, its view rows and its answers to
- * "Was this helpful?". No foreign key ties them to forms.
+ * watchers and counters, its bell rows, its view rows, its answers to "Was
+ * this helpful?" and its likes. No foreign key ties them to forms.
  */
 function _pg_privacy_erase_apply_forms($where, array $fields, array $scope, $name)
 {
@@ -3620,6 +3622,7 @@ function _pg_privacy_erase_apply_forms($where, array $fields, array $scope, $nam
     if ($form_ids) {
         pg_notification_delete_for_record('form_id', $form_ids);
         pg_kb_vote_delete_records($form_ids);
+        pg_record_likes_forget_records($form_ids);
         pg_submitted_form_mails_drop($form_ids);
     }
 
@@ -3935,29 +3938,23 @@ function _pg_privacy_erase_apply_store_credit($where, array $fields, array $scop
 }
 
 /**
- * The stored cards a person's subscriptions still charge, one row id per
- * driver and card: an ended row and an empty reference are left out. Pure.
+ * The stored card a person's subscription still charges, as a key that is
+ * the same for every row with that card: the sealed text differs from row to
+ * row, so the opened one is compared where it can be opened. Pure.
  *
- * @param array $rows  subscriptions rows: id, status, driver, card_ref
- * @return int[]
+ * @param array  $row  the subscriptions row: status, driver, card_ref
+ * @param string $card the opened card_ref, '' when it cannot be opened
+ * @return string '' for an ended row or one without a card
  */
-function pg_privacy_erase_subscription_cards(array $rows)
+function pg_privacy_erase_subscription_card(array $row, $card)
 {
-    $ids = array();
-    $seen = array();
+    $sealed = (string) ($row['card_ref'] ?? '');
 
-    foreach ($rows as $row) {
-        $key = (string) ($row['driver'] ?? '') . "\n" . (string) ($row['card_ref'] ?? '');
-
-        if ((($row['status'] ?? '') === 'ended') || ((string) ($row['card_ref'] ?? '') === '') || isset($seen[$key])) {
-            continue;
-        }
-
-        $seen[$key] = true;
-        $ids[] = (int) $row['id'];
+    if ((($row['status'] ?? '') === 'ended') || ($sealed === '')) {
+        return '';
     }
 
-    return $ids;
+    return (string) ($row['driver'] ?? '') . "\n" . (((string) $card !== '') ? (string) $card : $sealed);
 }
 
 /**
@@ -3973,15 +3970,20 @@ function _pg_privacy_erase_apply_subscriptions($where, array $fields, array $sco
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/payments.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscriptions.php');
 
-    $rows = (array) db_items("SELECT * FROM subscriptions WHERE " . $where);
-    $forget = array_flip(pg_privacy_erase_subscription_cards($rows));
+    $forgotten = array();
 
-    foreach ($rows as $row) {
-        $id = (int) $row['id'];
+    foreach ((array) db_values("SELECT id FROM subscriptions WHERE " . $where) as $id) {
+        $id = (int) $id;
         $lock = 'pg_subscription_renewal_' . $id;
         $locked = (int) db_value("SELECT GET_LOCK('" . e($lock) . "', 10)") === 1;
 
-        if (isset($forget[$id])) {
+        // Read inside the lock: a renewal that held it may have charged a
+        // replaced card and kept that one.
+        $row = (array) db_item("SELECT * FROM subscriptions WHERE id = '" . $id . "'");
+        $card = pg_privacy_erase_subscription_card($row, pg_subscription_card_ref_open($row['card_ref'] ?? ''));
+
+        if (($card !== '') && !isset($forgotten[$card])) {
+            $forgotten[$card] = true;
             $answer = pg_payment_call((string) $row['driver'], 'subscription_cancel', array(pg_subscription_driver_row($row)));
 
             if (empty($answer['success'])) {
@@ -3991,7 +3993,7 @@ function _pg_privacy_erase_apply_subscriptions($where, array $fields, array $sco
 
         $now = time();
 
-        if ((string) $row['status'] !== 'ended') {
+        if ((string) ($row['status'] ?? 'ended') !== 'ended') {
             // Its history says so with it, however the erasure ends.
             db("START TRANSACTION");
             db("UPDATE subscriptions SET status = 'ended', next_charge_at = 0, updated_at = '" . $now . "', ended_at = IF(ended_at = 0, '" . $now . "', ended_at) WHERE id = '" . $id . "'");

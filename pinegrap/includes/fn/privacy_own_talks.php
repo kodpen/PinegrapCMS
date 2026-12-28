@@ -103,7 +103,39 @@ function pg_privacy_own_talks_erasure(array $user_ids, $apply)
         }
     }
 
+    if ($apply && ($in !== '') && pg_schema_has('ws_ai_changes', 'snapshot')) {
+        _pg_privacy_own_memory_changes_empty($in);
+    }
+
     return pg_privacy_own_talks_erase($user_ids, $apply);
+}
+
+/**
+ * Empties the change records of what an assistant wrote, or proposed to
+ * write, into these people's own memory: the memory goes with the erasure,
+ * and its words stand there too. One that waits is dismissed; one being
+ * written at this moment is left to its writer.
+ *
+ * @param string $in user ids, for SQL
+ */
+function _pg_privacy_own_memory_changes_empty($in)
+{
+    $ids = array();
+
+    foreach ((array) db_items("SELECT id, fields, snapshot FROM ws_ai_changes WHERE record_type = 'memory_record' AND requested_by IN (" . $in . ") AND fields <> '[]'") as $row) {
+        $kept = (array) json_decode((string) $row['snapshot'], true);
+        $memory = array_column((array) json_decode((string) $row['fields'], true), 'to', 'name')['memory'] ?? '';
+
+        if (((int) ($kept['user_id'] ?? 0) > 0) || ($memory === 'mine')) {
+            $ids[] = (int) $row['id'];
+        }
+    }
+
+    foreach (array_chunk($ids, 500) as $some) {
+        $of = "id IN (" . implode(',', $some) . ")";
+        db("UPDATE ws_ai_changes SET status = 'dismissed', decided_at = '" . time() . "' WHERE " . $of . " AND status = 'pending'");
+        db("UPDATE ws_ai_changes SET fields = '[]', snapshot = NULL, reason = '', error = '' WHERE " . $of . " AND status <> 'applying'");
+    }
 }
 
 /**

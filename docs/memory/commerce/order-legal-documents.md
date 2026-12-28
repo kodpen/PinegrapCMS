@@ -5,7 +5,7 @@ description: Legal documents (pre-information form, distance sales contract): se
 
 ## What is built?
 - Settings › Visitors and privacy › Legal Documents (`pgset-legal`): switch `ECOMMERCE_LEGAL_DOCUMENTS` and two HTML templates (schema 11.0.1, PR #540); card and save need the column.
-- A new site installed in Turkish starts with it on, on every install path; anything else starts off: order-legal-documents-install.md.
+- A new site in Türkiye starts with it on, on every install path; anything else starts off: order-legal-documents-install.md.
 - `includes/fn/legal_documents.php` (tests `tests/legal_documents_test.php`), `legal_document.php` (cart document page), store call in `submit_order.php` after the order number (PR #540), checkout part PR #559, kept copy for customer and staff PR #569.
 
 ## How does a template work?

@@ -42,7 +42,7 @@ PHP
 	pg_assert_same(array(false, 'Writer', 'Of the writer', 9), array($pinned['now'], $pinned['assistant_name'], $pinned['title'], $pinned['pinned_at']), 'a removed assistant\'s talk stays readable');
 	pg_assert_same('Ship Order 1042 for @Zoë', $unnamed['title'], 'an older row reads its first line, on one line, its tags as names');
 	pg_assert_same('Orders', $unnamed['place'], 'the records of a screen count together');
-	pg_assert_same(array('claude', 'Goes on', 4, 200), array($continued['assistant'], $continued['title'], $continued['lines'], $continued['at']), 'its newest name, the lines of its parts together');
+	pg_assert_same(array('claude', 'The first', 4, 200), array($continued['assistant'], $continued['title'], $continued['lines'], $continued['at']), 'the name its parts were given, their lines together');
 }
 
 function test_assistant_conversations_parts_are_spans_oldest_first()
@@ -70,7 +70,7 @@ PHP
 	pg_assert_same(array(array(7, 1, 10), array(8, 11, 20), array(7, 31, 4294967295)), $run['now'], 'the conversation of now goes on from a kept one');
 	pg_assert_same(array(array(8, 21, 4294967295)), $run['empty'], 'its open part is there with no line yet');
 	pg_assert_same(array(array('now-7'), array('4', '3'), ''), $run['list'], 'what now goes on from is no row of its own');
-	pg_assert_same('Goes on', $run['one'], 'one that goes on keeps the name it had');
+	pg_assert_same('The first', $run['one'], 'one that goes on keeps the name it had');
 	pg_assert_same(null, $run['none']);
 	pg_assert_same(array(array(8, 11, 20)), $run['itself'], 'a row that names itself ends the walk');
 	pg_assert_same(array(array(array(8, 11, 20)), array(array(8, 11, 20), array(7, 21, 30)), array('4', '3', '1')), $run['ring'], 'two rows that name each other end the walk, and neither hides both');
@@ -380,6 +380,68 @@ PHP
 	pg_assert_true($run['same'], 'and nothing is written');
 }
 
+function test_assistant_conversations_view_a_name_stays_while_it_goes_on()
+{
+	$run = assistant_conversations_test_search(<<<'PHP'
+$title = function ($key) use ($five) { return ws_conversation($five, $key)['title']; };
+// Kept 3 begins with a tag, so it has no name of its own.
+$out = array('before' => $title('3'));
+ws_conversation_continue($five, array('key' => '3'));
+$pdo->exec("INSERT INTO ws_messages (id, channel_id, body) VALUES (200, 7, 'Thank you')");
+$out['now'] = $title('now-7');
+$kept = (string) ws_talk_new($five, ws_channel(7))['era'];
+$out['kept'] = $title($kept);
+ws_conversation_note($five, array('key' => $kept));
+$out['note'] = db_value('SELECT title FROM ws_notes');
+$rename = function ($name) use ($five, $kept) { return ws_conversation_rename($five, array('key' => $kept, 'title' => $name))['data']['conversation']['title']; };
+$out['named'] = $rename('Shipping');
+// It goes on once more, then its name is emptied.
+ws_conversation_continue($five, array('key' => $kept));
+$pdo->exec("INSERT INTO ws_messages (id, channel_id, body) VALUES (220, 7, 'Again')");
+$kept = (string) ws_talk_new($five, ws_channel(7))['era'];
+$out['again'] = $title($kept);
+$rename = function ($name) use ($five, $kept) { return ws_conversation_rename($five, array('key' => $kept, 'title' => $name))['data']['conversation']['title']; };
+$out['emptied'] = $rename('');
+$out['found'] = array($find($five, 'Shipping'), array_column($find($five, 'again'), 0) === array($kept));
+echo json_encode($out);
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array('before' => 'Ship Order 1042 for @Zoë', 'now' => 'Ship Order 1042 for @Zoë', 'kept' => 'Ship Order 1042 for @Zoë', 'note' => 'Thank you', 'named' => 'Shipping', 'again' => 'Shipping',
+		'emptied' => 'Ship Order 1042 for @Zoë', 'found' => array(array(), true)), $run);
+}
+
+function test_assistant_conversations_view_a_part_gone_on_with_since_takes_no_name_or_pin()
+{
+	$run = assistant_conversations_test_search(<<<'PHP'
+$write = function ($key) use ($five) { return array_map(function ($answer) { return array($answer['status'], $answer['message'] ?? ''); }, array(
+	ws_conversation_rename($five, array('key' => $key, 'title' => 'Late')), ws_conversation_pin($five, array('key' => $key, 'pinned' => 1)))); };
+$rows = function () { return db_items('SELECT id, title, pinned_at FROM ws_channel_eras ORDER BY id'); };
+$before = $rows();
+$out = array('hidden' => $write('1'), 'same' => $before === $rows());
+// What the conversation of now goes on from still takes both: they are handed on.
+ws_conversation_continue($five, array('key' => '3'));
+$out['open'] = $write('3');
+$out['now'] = ws_conversation($five, 'now-7')['title'];
+echo json_encode($out);
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	$since = array('error', 'This conversation was continued already. Open Conversations again to find where it stands.');
+	pg_assert_same(array($since, $since), $run['hidden']);
+	pg_assert_same(true, $run['same'], 'nothing is written on a row no list shows');
+	pg_assert_same(array(array('success', ''), array('success', '')), $run['open']);
+	pg_assert_same('Late', $run['now']);
+}
+
 function test_assistant_conversations_view_a_line_shows_what_its_reader_may_see_today()
 {
 	$run = assistant_conversations_test_view(<<<'PHP'
@@ -507,6 +569,77 @@ function test_assistant_conversations_script_heads_and_command()
 	pg_assert_same(array(array('now-7', 'Today', '3', '2', 'May', '1'), array('0', 'April', '9'), array('name' => 'history', 'value' => ''), 'unknown', array('name' => 'resume', 'value' => 'Kırmızı araba'), array('', 'ab', '', "i\u{0307}", '日', '', 'a b')), json_decode(implode("\n", $out), true), 'a heading once, also over two pages');
 	pg_assert_same('history', pg_assistant_panel_command('/history')['name'], 'the server reads the line the same way');
 	pg_assert_same(array('name' => 'resume', 'value' => 'Kırmızı araba'), pg_assistant_panel_command('/resume  Kırmızı araba'));
+}
+
+function test_assistant_conversations_script_a_page_comes_in_while_one_is_read()
+{
+	$script = (string) file_get_contents(__DIR__ . '/helpers/small_dom.js') . "\nNode_.prototype.replaceChild = function (fresh, old) { this.insertBefore(fresh, old); old.remove(); return old; };\nNode_.prototype.scrollIntoView = function () {};\n"
+		. (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_conversations.js') . <<<'JS'
+
+var waiting = [];
+var holder = element('div', '', [element('span', 'pg-assistant-more')]);
+document.body.appendChild(holder);
+var list = window.pgAssistantConversations.attach({holder: holder, before: null, assistant: 'ai', title: 'Conversations', closed: function () {}, post: function (request) {
+	return new Promise(function (resolve, reject) { waiting.push({request: request, resolve: resolve, reject: reject}); });
+}});
+var words = {earlier: 'Show earlier', back: 'Back', more: 'More', now: 'Now', nothing: 'None', found: '{n} found', found_one: 'One found', back_now: 'Back to now', delete_all: 'Delete all'};
+function row(key) { return {key: String(key), title: 'Row ' + key, heading: 'May', assistant: 'AI', by: 'ai', avatar: '', meta: ''}; }
+async function answer(action, data) {
+	var at = waiting.findIndex(function (one) { return one.request.action === action; });
+	waiting.splice(at, 1)[0].resolve(data);
+	await new Promise(function (resolve) { setTimeout(resolve, 0); });
+}
+function keys() { return holder.querySelectorAll('.pg-assistant-past-row').map(function (node) { return node.getAttribute('data-key'); }); }
+function more() { return holder.querySelectorAll('.pg-assistant-earlier'); }
+function open(at) { holder.querySelectorAll('.pg-assistant-past-open')[at].click(); }
+function back() { holder.querySelector('.pg-assistant-past-head').querySelector('button').click(); }
+(async function () {
+	var out = {};
+	var one = {conversation: row(2), lines: [{id: 1, html: 'A line', day: 'd', day_label: 'Today'}], earlier: false, later: 0};
+	list.open(null);
+	await answer('assistant_conversations', {rows: [row(3), row(2)], next: 'kept-2', words: words, 'with': []});
+	// "Show earlier", and a row opened before its page came.
+	more()[0].click();
+	open(1);
+	await answer('assistant_conversation', one);
+	holder.querySelector('.pg-assistant-past-title').focus();
+	await answer('assistant_conversations', {rows: [row(1)], next: 'kept-1'});
+	out.reading = document.activeElement.textContent;
+	out.all_hidden = holder.querySelector('.pg-assistant-past-head').children[2].hidden;
+	back();
+	out.page = [keys(), more().length];
+	// Words typed, and a row of the list before opened: the list then holds what the field says.
+	var field = holder.querySelector('input');
+	field.value = 'words';
+	field.dispatchEvent({type: 'input'});
+	runTimers();
+	open(1);
+	await answer('assistant_conversations', {rows: [Object.assign(row(9), {hit: {id: 5, pieces: []}})], next: ''});
+	await answer('assistant_conversation', one);
+	back();
+	out.found = [keys(), document.activeElement === holder.querySelector('.pg-assistant-past-title')];
+	// Shut, a late answer draws nothing.
+	field.value = 'other';
+	field.dispatchEvent({type: 'input'});
+	runTimers();
+	list.close();
+	await answer('assistant_conversations', {rows: [row(8)], next: ''});
+	out.shut = keys();
+	console.log(JSON.stringify(out));
+})();
+JS;
+	$out = array();
+	$status = 1;
+	$file = tempnam(sys_get_temp_dir(), 'pgconv');
+	file_put_contents($file, $script);
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $status);
+	@unlink($file);
+
+	if ($status === 127) {
+		return;
+	}
+
+	pg_assert_same(array('reading' => 'Row 2', 'all_hidden' => true, 'page' => array(array('3', '2', '1'), 1), 'found' => array(array('9'), true), 'shut' => array()), json_decode(implode("\n", $out), true), implode("\n", $out));
 }
 
 function test_assistant_conversations_search_finds_the_persons_own_kept_lines()
@@ -725,6 +858,29 @@ PHP
 	pg_assert_same(array(1 => '<#contact:9>'), $run['tags'], 'not a deleted record, one not made yet nor a kind without a tag');
 	pg_assert_same("**Ab** · " . date('d.m.Y H:i', 100) . "\nWords\n[a 1 .pdf](https://site.test/a.pdf)\nFile\n- Plan\n- Contact: <#contact:9> · Applied\n- Task: Call · Not applied", $run['line'], 'a file its person lost the right to has no name');
 	pg_assert_same(array('x', 'x'), $run['files'], 'no other kind of address, none that would end the link early');
+}
+
+function test_assistant_conversations_a_line_whose_file_was_deleted_stays()
+{
+	$run = assistant_conversations_test_search(<<<'PHP'
+// Of kept 2: a line that is a file alone, one with words beside it.
+$gone_files = array(1 => 'of<fer>.pdf', 11 => 'list.xlsx');
+$pdo->exec("UPDATE ws_messages SET body = '' WHERE id = 1");
+$lines = ws_conversation_answer($five, array('key' => '2'))['data']['lines'];
+ws_conversation_note($five, array('key' => '2'));
+echo json_encode(array('lines' => array_column($lines, 'html', 'id'), 'files' => array_column($lines, 'file', 'id'), 'note' => db_value('SELECT body FROM ws_notes')));
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same('<p>of&lt;fer&gt;.pdf — This file was deleted.</p>', $run['lines'][1] ?? null);
+	pg_assert_contains('Goes on<p>list.xlsx — This file was deleted.</p>', $run['lines'][11] ?? '', 'after the words');
+	pg_assert_same(null, $run['files'][1] ?? null, 'no address');
+	pg_assert_contains("of<fer>.pdf — This file was deleted.", $run['note']);
+	pg_assert_contains("list.xlsx — This file was deleted.", $run['note']);
 }
 
 function test_assistant_conversations_go_on_in_a_talk()

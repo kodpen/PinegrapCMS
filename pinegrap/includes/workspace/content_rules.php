@@ -29,6 +29,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 /** The config_text row that holds the text. */
 define('WS_CONTENT_RULES_SETTING', 'ws_content_rules');
 
+/** The row of config_text that keeps who changed them last, and when. */
+define('WS_CONTENT_RULES_CHANGED', 'ws_content_rules_changed');
+
 /** The most characters of the text, a letter of any alphabet counted as one. */
 define('WS_CONTENT_RULES_MAX', 4000);
 
@@ -99,10 +102,25 @@ function ws_content_rules_save($text)
     // Read before the save and drawn after it in the same request.
     $kept = &pg_config_texts_kept();
     $kept[WS_CONTENT_RULES_SETTING] = (string) $text;
+    // Who changed them last, for the Site keeper's summary (ws_content_rules_changed()).
+    pg_config_text_save(WS_CONTENT_RULES_CHANGED, (string) json_encode(array('at' => time(), 'by' => (string) ($_SESSION['sessionusername'] ?? '')), JSON_UNESCAPED_UNICODE));
 
     log_activity(((string) $text === '') ? lang('the content rules of the site were emptied') : lang('the content rules of the site were changed'), (string) ($_SESSION['sessionusername'] ?? ''));
 
     return true;
+}
+
+/**
+ * When the rules were changed last, and by whom. Pure.
+ *
+ * @param string $stored the row WS_CONTENT_RULES_CHANGED of config_text
+ * @return array at (unix time, 0 for never known), by (the account's name)
+ */
+function ws_content_rules_changed($stored)
+{
+    $kept = json_decode((string) $stored, true);
+
+    return array('at' => (int) ($kept['at'] ?? 0), 'by' => (string) ($kept['by'] ?? ''));
 }
 
 /* ---------------------------------------------------------------------------
@@ -818,7 +836,7 @@ function ws_content_rules_card_html($text, $admin)
             <div class="card-body">
                 <label class="pg-field-label" for="ws_content_rules">' . h(lang('What to keep in posts, pages and product texts')) . '</label>
                 <textarea class="pg-input" name="ws_content_rules" id="ws_content_rules" rows="8" aria-describedby="ws_content_rules-help"' . ($admin ? '' : ' disabled') . '>' . h($text) . '</textarea>
-                <div class="pg-field-help" id="ws_content_rules-help">' . h(lang(array('string' => 'Every assistant reads this before it writes what visitors read. It gives nobody a right. Up to {var:1} characters.', 'vars' => number_format(WS_CONTENT_RULES_MAX)))) . ' ' . h(lang('It is sent to the assistants\' providers: do not write a password or anything secret here.')) . '</div>'
+                <div class="pg-field-help" id="ws_content_rules-help">' . h(lang(array('string' => 'Every assistant reads this before it writes what visitors read. It gives nobody a right. Up to {var:1} characters.', 'vars' => number_format(WS_CONTENT_RULES_MAX)))) . ' ' . h(lang('It is sent to the assistants\' providers: do not write a password or anything secret here.')) . ' ' . h(lang('Name here too the subjects that are never written about and what is never promised to a customer.')) . '</div>'
                 . (($chips !== '') ? '
                 <div class="d-flex flex-wrap gap-2 mt-3" role="group" aria-label="' . h(lang('Example lines')) . '">' . $chips . '</div>' : '') . '
             </div>

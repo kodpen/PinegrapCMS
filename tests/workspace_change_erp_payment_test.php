@@ -355,6 +355,66 @@ function test_workspace_change_erp_payment_one_record_says_the_order_waits()
 	pg_assert_same(1, substr_count($read, 'ws_erp_payment_record_told('));
 }
 
+// "Whose is invoice ABC7?", then "It was paid": the second line is a new
+// request that holds nothing of the first one's read.
+function test_workspace_change_erp_payment_a_talk_says_the_order_waits()
+{
+	$scene = '$GLOBALS["order"] = array("payment_method" => "Offline Payment", "type" => "online") + $GLOBALS["order"];
+		$GLOBALS["orders"] = array(array("id" => 13, "paid_at" => 1796000500) + $GLOBALS["order"], array("id" => 14, "status" => "cancelled") + $GLOBALS["order"], array("id" => 15) + $GLOBALS["order"]);
+		$GLOBALS["invoices"] = array();
+		foreach (array(4 => 12, 5 => 13, 6 => 14, 7 => 0, 8 => 15) as $id => $order_id) { $GLOBALS["invoices"][] = array("id" => $id, "order_id" => $order_id) + array("status" => "issued") + $GLOBALS["invoice"]; }
+		$GLOBALS["may"] = true; $GLOBALS["types"] = array("order" => 1, "invoice" => 1); $GLOBALS["readable"] = $GLOBALS["types"];
+		function ws_change_allowed($asker, $type) { return ($type === "order") && $GLOBALS["may"]; }
+		function ws_ai_readable_types($asker) { return $GLOBALS["readable"]; }
+		function ws_ref_types($asker) { return $GLOBALS["types"]; }
+		function ws_ai_type_scope($type) { return $type . "s:read"; }
+		$told = function ($ids, $scopes = null) { return implode("\n", ws_erp_payment_talk_told($ids, array("id" => 9), $scopes)); }; ';
+
+	$ran = workspace_change_erp_payment_run($scene . 'return array($told(array(4)), ws_erp_payment_waiting_note(true));');
+	pg_assert_contains('<#invoice:4> order_waiting: <#order:12>', $ran['out'][0]);
+	pg_assert_contains('order_waiting_note: ' . $ran['out'][1], $ran['out'][0], 'word for word as the read says it');
+	pg_assert_false(strpos($ran['out'][0], 'More than one') !== false, 'one alone leaves nothing to ask');
+	pg_assert_same(array('invoices 4', 'orders 12'), $ran['did']);
+
+	// Two that wait are both named, one read for all; one paid, one of a
+	// cancelled order and one of no order say nothing.
+	$ran = workspace_change_erp_payment_run($scene . 'return $told(array(8, 7, 6, 5, 4));');
+	pg_assert_contains("<#invoice:8> order_waiting: <#order:15>\n<#invoice:4> order_waiting: <#order:12>\n", $ran['out'], 'the one named last first');
+	pg_assert_contains('More than one invoice waits', $ran['out']);
+	pg_assert_same(1, substr_count($ran['out'], 'order_waiting_note'));
+	pg_assert_false((bool) preg_match('/<#invoice:[567]>/', $ran['out']));
+	pg_assert_same(2, count($ran['did']));
+
+	foreach (array('5', '6', '7', '99') as $id) {
+		pg_assert_same('', workspace_change_erp_payment_run($scene . 'return $told(array(' . $id . '));')['out'], $id);
+	}
+
+	pg_assert_same('', workspace_change_erp_payment_run($scene . '$GLOBALS["invoices"][0]["status"] = "paid"; return $told(array(4));')['out'], 'paid in the meantime');
+
+	// Without the right to the invoice or to the order, the person's or the
+	// application's, nothing is read and nothing is said.
+	foreach (array('$GLOBALS["may"] = false; ', 'unset($GLOBALS["readable"]["order"]); ', 'unset($GLOBALS["readable"]["invoice"]); ') as $without) {
+		$ran = workspace_change_erp_payment_run($scene . $without . 'return $told(array(4));');
+		pg_assert_same('', $ran['out'], $without);
+		pg_assert_same(array(), $ran['did'], $without);
+	}
+
+	$ran = workspace_change_erp_payment_run($scene . 'return $told(array());');
+	pg_assert_same(array('', array()), array($ran['out'], $ran['did']));
+
+	// Claude: the key that asks, beside the person's own rights.
+	$both = 'array("orders:read", "invoices:read")';
+	$ran = workspace_change_erp_payment_run($scene . '$GLOBALS["readable"] = array(); return array($told(array(4), ' . $both . '), $told(array(4), array("orders:read")), $told(array(4), array("invoices:read")), $told(array(4), array()));');
+	pg_assert_contains('<#order:12>', $ran['out'][0]);
+	pg_assert_contains('among the changes of your answer', $ran['out'][0]);
+	pg_assert_same(array('', '', ''), array_slice($ran['out'], 1));
+
+	foreach (array('invoice', 'order') as $type) {
+		$ran = workspace_change_erp_payment_run($scene . 'unset($GLOBALS["types"]["' . $type . '"]); return $told(array(4), ' . $both . ');');
+		pg_assert_same(array('', array()), array($ran['out'], $ran['did']), $type);
+	}
+}
+
 // The text a job's turn about one invoice begins with: that turn may change no
 // order, so none is asked to be proposed.
 function test_workspace_change_erp_payment_the_text_of_a_turn_says_it()
