@@ -2128,7 +2128,7 @@
     "It was deleted from the queue before it was sent.": "Se eliminó de la cola antes de enviarse.",
     "It was e-mailed before, last on {var:1}.": "Ya se envió antes por correo, la última vez el {var:1}.",
     "It was e-mailed to {var:1} before.": "Antes se envió por correo a {var:1}.",
-    "It was last saved by {var:1}, {var:2}.": "La guardó por última vez {var:1}, {var:2}.",
+    "It was last saved by {var:1}, {var:2}.": "Guardado por última vez por {var:1}, {var:2}.",
     "It was made after the update.": "Se creó después de la actualización.",
     "It was not approved. A reason, when one was given, stands with the request in the channel.": "No se aprobó. El motivo, si se dio alguno, está con la solicitud en el canal.",
     "It was not approved. Reason: {{node.ask.answer|none was written}}": "No se aprobó. Motivo: {{node.ask.answer|no se escribió ninguno}}",
