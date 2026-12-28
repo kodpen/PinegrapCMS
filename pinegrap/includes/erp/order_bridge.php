@@ -276,13 +276,26 @@ function erp_order_lines($order, $items, $charges_taxed = null, $settle_charges 
         // whole units (pg_order_charged_tax()), further from the figures
         // above than the tie-back below absorbs. Taken the same way when it
         // then meets the order's tax: an order placed while such a shop still
-        // charged hundredths does not, and keeps the figures above.
+        // charged hundredths does not, and keeps the figures above. An
+        // exchange order takes on a part of the tax already paid, a whole
+        // unit away now and then; the lines holding tax take it.
         if ($money_step > 1) {
             $whole = pg_tax_by_rate(array_map(function ($line) {
                 return array('amount' => $line['net'], 'rate' => $line['tax_rate']);
             }, $taxed), $money_step);
 
-            if (array_sum($whole) === (int) ($order['tax'] ?? 0)) {
+            $charged_tax = (int) ($order['tax'] ?? 0);
+            $holding = array_filter($whole);
+            $apart = $charged_tax - array_sum($whole);
+
+            if (($apart !== 0) && $holding && (($charged_tax % $money_step) === 0) && (abs($apart) <= ((count($holding) + 1) * $money_step))
+                && (abs($charged_tax - array_sum(array_column($lines, 'tax_total'))) > (count($holding) + 1))) {
+                foreach (pg_tax_spread($apart, $holding, $money_step) as $index => $share) {
+                    $whole[$index] += $share;
+                }
+            }
+
+            if (array_sum($whole) === $charged_tax) {
                 foreach ($whole as $index => $vat) {
                     $lines[$index]['tax_total'] = $vat;
                 }
@@ -310,9 +323,10 @@ function erp_order_lines($order, $items, $charges_taxed = null, $settle_charges 
     // figure, so that is the one the invoice carries: the difference goes back
     // to the lines holding tax, largest first.
     //
-    // Only rounding is absorbed here - at most a kurus per taxed line. A wider
-    // gap means the order's own figures disagree with each other, which is for
-    // the caller to refuse rather than for this to paper over.
+    // Only rounding is absorbed here - at most a kurus per taxed line, a whole
+    // yen in yen. A wider gap means the order's own figures disagree with each
+    // other, which is for the caller to refuse rather than for this to paper
+    // over.
     $taxed = array();
     $line_tax = 0;
 
@@ -325,10 +339,14 @@ function erp_order_lines($order, $items, $charges_taxed = null, $settle_charges 
 
     $residual = (int) ($order['tax'] ?? 0) - $line_tax;
 
-    if (($residual !== 0) && !empty($taxed) && (abs($residual) <= (count($taxed) + 1))) {
+    // In a currency without decimals that is a whole unit, while the lines and
+    // the header are whole.
+    $unit = pg_money_step_kept($money_step, array_merge(array($residual), $taxed));
+
+    if (($residual !== 0) && !empty($taxed) && (abs($residual) <= ((count($taxed) + 1) * $unit))) {
         arsort($taxed);
         $indexes = array_keys($taxed);
-        $step = ($residual > 0) ? 1 : -1;
+        $step = ($residual > 0) ? $unit : -$unit;
         $limit = count($indexes) * 2;
 
         for ($i = 0; ($residual !== 0) && ($i < $limit); $i++) {
