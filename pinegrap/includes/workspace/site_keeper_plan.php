@@ -659,7 +659,7 @@ function ws_keeper_plan_check($answer, $duties, $lists, $assistant, $report_to =
 
     foreach (array_values((array) $duties) as $at => $duty) {
         $entry = $found[$at + 1] ?? null;
-        $checked = ($entry === null) ? array('notes' => array(array('code' => 'silent', 'about' => ''))) : ws_keeper_tokens_least(ws_keeper_duty_check($entry, (string) ($duty['text'] ?? ''), $lists, (string) ($duty['ready'] ?? '')), $lists);
+        $checked = ($entry === null) ? array('notes' => array(array('code' => 'silent', 'about' => ''))) : ws_keeper_duty_check($entry, (string) ($duty['text'] ?? ''), $lists, (string) ($duty['ready'] ?? ''));
         $checked = array('key' => $duty['key'] ?? '', 'text' => $duty['text'] ?? '', 'ready' => $duty['ready'] ?? '') + $checked;
         $out[] = ($entry === null) ? $checked : ws_keeper_duty_settle(ws_keeper_duty($checked), $lists['tier3']);
     }
@@ -668,9 +668,9 @@ function ws_keeper_plan_check($answer, $duties, $lists, $assistant, $report_to =
 }
 
 /**
- * The site's own guess of a run's tokens, the least a plan's figure falls to:
- * a duty that wakes at a time goes through the records of what it reads, as
- * many as a run may open. Pure.
+ * The site's own guess of a run's tokens, where the assistant gives none: a
+ * duty that wakes at a time goes through the records of what it reads, as
+ * many as a run may open. It takes the place of a lower figure too. Pure.
  *
  * @param array    $wakes  ws_keeper_wake()s
  * @param string[] $kinds  ws_keeper_news_of()
@@ -684,23 +684,6 @@ function ws_keeper_tokens_guess($wakes, $kinds, $counts, $most)
     $records = $timed ? min((int) ($most['records'] ?? 0), (int) max(array_merge(array(0), array_values(array_intersect_key($counts, array_flip($kinds)))))) : 0;
 
     return max(WS_KEEPER_RUN_TOKENS_GUESS, min((int) ($most['tokens'] ?? 0), $records * WS_KEEPER_RECORD_TOKENS));
-}
-
-/**
- * A checked duty with the site's own guess where the assistant's figure is
- * lower: it cannot know what the site sends with every turn (its
- * instructions, the tools, the notebook). Pure.
- *
- * @param array $checked ws_keeper_duty_check()
- * @param array $lists   ws_keeper_lists()
- * @return array
- */
-function ws_keeper_tokens_least($checked, $lists)
-{
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_context.php');
-    $least = ws_keeper_tokens_guess($checked['wakes'], ws_keeper_news_of($checked['areas'], $checked['reads']), $lists['counts'] ?? array(), $lists['run'] ?? array());
-
-    return ($checked['tokens_run'] < $least) ? array('guess' => true, 'tokens_run' => $least) + $checked : $checked;
 }
 
 /**
@@ -931,6 +914,9 @@ function ws_keeper_duty_check($entry, $text, $lists, $ready = '')
     $tokens = ws_scheduled_draft_int($entry['tokens'] ?? 0);
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_context.php');
     $guess = ws_keeper_tokens_guess($wakes, ws_keeper_news_of($areas, $reads), $lists['counts'] ?? array(), $lists['run'] ?? array());
+    // The assistant cannot know what the site sends with every turn (its
+    // instructions, the tools, the notebook): a figure under the guess is none.
+    $tokens = ($tokens < $guess) ? 0 : $tokens;
 
     return array(
         'can'     => (($entry['can'] ?? true) !== false),
