@@ -362,6 +362,9 @@ require_once(dirname(__FILE__) . '/../includes/fn/install_language.php');
 require_once(dirname(__FILE__) . '/../includes/fn/site_outside.php');
 require_once(dirname(__FILE__) . '/../includes/fn/site_copy.php');
 
+// The campaigns of a restored backup that may be sent again.
+require_once(dirname(__FILE__) . '/../includes/fn/restore_campaigns.php');
+
 // A backup restored on another address.
 require_once(dirname(__FILE__) . '/../includes/fn/site_address_move.php');
 
@@ -6869,6 +6872,22 @@ else {
 
 		}
 
+		// The campaigns of a backup that may be sent again: a line here, which a run cut off
+		// for the browser shows too, and the lists under the result.
+		$install_campaign_rows = array();
+
+		if ($install_new_site_language === '') {
+
+			$install_campaign_rows = pg_restore_campaigns_rows(pg_restore_campaigns_counts(time()), pg_restore_campaigns_job_on((string) @file_get_contents(CONFIG_FILE_PATH)));
+
+			if (count($install_campaign_rows) > 0) {
+
+				add_install_step(lang('Some campaigns may be sent again'), pg_restore_campaigns_line($install_campaign_rows), 'warning');
+
+			}
+
+		}
+
 		// Steps of the versions that could not do their work, also those a request before this
 		// one left (install_undone()).
 		$install_undone = install_undone_texts();
@@ -7102,6 +7121,8 @@ http://' . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/';
 			$install_result_copy = pg_install_ui_restore_damage($install_restore['damage_told']) . $install_result_copy;
 
 		}
+
+		$install_result_copy .= pg_restore_campaigns_html($install_campaign_rows, PATH . SOFTWARE_DIRECTORY . '/');
 
 		// One success block on both copies: the figures, the administrator, "Set up your site"
 		// first, then the notes on e-mail and on the stored database login.
