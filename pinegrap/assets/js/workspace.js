@@ -44194,6 +44194,7 @@
             }), channels.length ? channels[0].id : 0);
             var list = el('div');
             var picked = [];
+            var seen = '';
 
             node.querySelector('.drawer-title').textContent = t('meeting_transfer_title');
             choice.id = nextId('ws-mt-channel-');
@@ -44235,11 +44236,13 @@
 
             function load() {
                 go.disabled = true;
+                seen = '';
                 picked = [];
                 clear(list);
                 list.appendChild(skeleton(2, 'ws-skeleton-sm'));
 
                 api('ws_meeting_transfer', { note_id: note.id, channel_id: parseInt(choice.value, 10) || 0 }).then(function (data) {
+                    seen = data.seen || '';
                     clear(list);
 
                     if (!data.decisions.length && !data.actions.length) {
@@ -44285,7 +44288,7 @@
 
                 go.disabled = true;
 
-                api('ws_meeting_transfer', { note_id: note.id, channel_id: channelId, confirm: 1, decisions: chosen.decisions, actions: chosen.actions }).then(function (data) {
+                api('ws_meeting_transfer', { note_id: note.id, channel_id: channelId, confirm: 1, decisions: chosen.decisions, actions: chosen.actions, seen: seen }).then(function (data) {
                     hideOffcanvas(node);
                     toast(t('meeting_transfer_result', data.decisions, data.tasks), 'success', { label: t('open_channel'), href: CFG.urls.workspace + '?channel=' + channelId });
 
@@ -44298,6 +44301,11 @@
                 }).catch(function (error) {
                     go.disabled = false;
                     fail(error);
+
+                    // The rows are others now: the list is drawn again.
+                    if (error && (error.field === 'changed_meanwhile')) {
+                        load();
+                    }
                 });
             });
 

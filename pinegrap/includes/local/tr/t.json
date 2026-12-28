@@ -7859,6 +7859,7 @@
     "The note is tied to invoice {var:1}.": "İrsaliye {var:1} faturasına bağlanır.",
     "The note takes the order's items, its first recipient and the carrier recorded on the order.": "İrsaliye siparişin ürünlerini, ilk alıcısını ve siparişte kayıtlı taşıyıcıyı alır.",
     "The note that the installation left for the design template was not found, or it has expired.": "Kurulumun tasarım şablonu için bıraktığı not bulunamadı ya da süresi doldu.",
+    "The note was changed meanwhile. Look at the list again.": "Not bu arada değişti. Listeye yeniden bakın.",
     "The note was deleted.": "Not silindi.",
     "The note was shared in the channel.": "Not kanalda paylaşıldı.",
     "The notebook was kept for the new Site keeper.": "Not defteri yeni Site bekçisine bırakıldı.",

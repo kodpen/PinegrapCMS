@@ -7222,9 +7222,9 @@ function ws_handle_action($action, $request)
 
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/meetings.php');
 
-            $result = ws_meeting_note_transfer($viewer, $note, $channel, (array) ($request['decisions'] ?? array()), (array) ($request['actions'] ?? array()));
+            $result = ws_meeting_note_bring($viewer, (int) $note['id'], $channel, (array) ($request['decisions'] ?? array()), (array) ($request['actions'] ?? array()), (string) ($request['seen'] ?? ''));
 
-            return $result['ok'] ? ws_action_ok($result) : ws_action_error($result['error']);
+            return $result['ok'] ? ws_action_ok($result) : ws_action_error($result['error'], empty($result['changed']) ? '' : 'changed_meanwhile');
 
         case 'ws_call_start':
         case 'ws_call_join':
