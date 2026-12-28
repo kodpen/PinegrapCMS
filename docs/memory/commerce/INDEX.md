@@ -574,6 +574,7 @@
 - label-parcel-day-left.md: The day a parcel with a shipping label bought here left the shop: the carrier's first report on it, not the purchase; which parcels keep the moment they were bought
 - language-school-hunt.md: Bug hunt of a language school in Poland (2026-12-25): placement test, an evening group with a waiting list, online lessons and homework, the office's lists; what was fixed, read clean, left
 - last-pieces-channels-hunt.md: Bug hunt of the last pieces sold on the site and several marketplaces at once - silent marketplace, long outage, late answers, paused account; what read clean, what is left
+- late-december-shop-erp-hunt.md: Bug hunt (2026-12-28, #23061) over the shop and ERP changes of the last days of December 2026, walked together on one shop: what was fixed, what read clean, what is left
 - latin-america-gulf-shop-hunt.md: Bug hunt of a small shop in Brazil, Mexico, the Emirates and Saudi Arabia (2026-12-24, #20072): what was fixed, what read clean, what is left
 - laundry-van-hunt.md: Bug hunt (2026-12-25) of a laundry and dry cleaner with a van: price list, pick-up booking, counted pieces, credit, lost shirt, monthly hotel invoice, holidays; what was fixed, read clean, left
 - left-the-shop-counted-once.md: What a pack closed short left out, or a refund made before the parcel left, is not counted as sent: Mark as shipped for the box and again for the rest; a tracking number typed alone
@@ -1406,6 +1407,7 @@
 - struck-price-whole-units.md: In a currency without decimals (yen) every "was" price the shop's pages and mails print is a whole unit: a placed order's struck price, the reference price, a set's saving (#21282)
 - submit-order-checks-split.md: The checks submit_order() makes before the payment and the contact a checkout writes, as functions an API call can use too: which, in what order, how they answer
 - subscriber-card-expires-hunt.md: Bug hunt of a subscriber whose card expires (2026-12-23, #18846): charged on the day named, a new iyzico card beside the old one, the renewal line's schedule, a paused row's date
+- subscription-folder-access.md: A folder sold without days by a subscription the store charges closes when it ends, unless all was paid or something else bought gives it; days run out on their own [decision: here]
 - subscription-price-rise-hunt.md: Bug hunt of a shop that raises the price of its running subscriptions (2026-12-25): who pays what from when, who was told, a price typed wrong, 300 renewals on one day, the figures afterwards
 - subscriptions-account.md: The customer's subscriptions in My Account: the section, pause/resume/skip/cancel at period end/update card, ownership, events, the job ending cancelled rows [decision: decisions-made-product-316.md, decisions-made-product-5.md]
 - subscriptions-address-hunt.md: The bug hunt of a subscription's delivery address (2026-12-28), from the choice in My Account, the panel, the API and the assistant to the renewal order: what was fixed, what read clean, what was left
