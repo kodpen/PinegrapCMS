@@ -15,14 +15,15 @@ description: One change over many records by a flow's assistant job (propose_bul
 ## How is it counted?
 - Row by row, against the box's most changes and the site's changes a day: ten records are ten changes (`count` on the change in the conversation, `ws_assist_bulk_reach()` of the stored one). More than are left is refused whole with the number left.
 - On the card it is one proposal; approved, it counts as applied only if it wrote a record (`workspace-flows-assist-bulk-nothing.md`).
+- Sent again in one answer for the same records and field, it takes the earlier one's place and is not counted twice (`ws_assist_bulk_before()`); covering only a part of it is refused, as both would be applied one after the other. 10 % and then a corrected 5 % left two cards before (#22806).
 
 ## Who says yes?
 - A person, whatever the area's level: `ws_assist_area_of()` has no area for the action `bulk`, the one place that holds it, so neither "Applies" nor the end of the time writes it. The box's deciders and the second pair of eyes see it as any proposal.
-- It is written a slice at a time by the screens' tick and the Workspace job. The card stays waiting with "8 / 20 records" and the job goes on once the last is written (`ws_bulk_finish()` tells it).
+- It is written a slice at a time by the screens' tick and the Workspace job. The card stays waiting with "8 / 20 records" and the job goes on once the last is written (`ws_bulk_finish()` tells it). One that wrote no record and failed none (all were deleted since) is stored `stale`, so the box leaves by "Rejected", not "Changed" (`ws_bulk_ended_as()`); in a window it stays applied with "nothing was changed".
 
 ## What does the screen show?
 - The row on the card is named by what is done; "See the difference" lists the records with what they hold and would hold: every row kept (50) to the person the flow runs for, the first five to another reader. No row is applied or taken out alone on a job's card.
-- A trial proposes none and says "Would change: 9 records".
+- A trial proposes none and says "Would change: 9 records"; it counts there as in a run.
 
 ## Why is it not given to the Site keeper?
 - What a keeper writes is checked against what its run read (`ws_keeper_unread_refused()`, `site-keeper-checks.md`), which reads `propose_change` and the page tools alone. `ws_keeper_tools_not()` names it; giving it means teaching that check the rows of a bulk change first.

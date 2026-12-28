@@ -104,3 +104,75 @@ function test_workspace_assist_bulk_reviewed()
 	$rows = array(array('id' => 4, 'label' => 'Mug', 'from' => '10,00', 'to' => '11,00'));
 	pg_assert_same($rows, ws_assist_second_bulk_rows(array('record_type' => 'product', 'fields' => json_encode(array('field' => 'price', 'operation' => 'percent'))), $rows), 'a price stays as it is');
 }
+
+// Two changes of one answer that write the same field of the same records
+// would both be applied, and a price raised twice.
+function test_workspace_assist_bulk_corrected()
+{
+	$raise = function ($ids, $value, $field = 'price') {
+		return array('type' => 'product', 'action' => 'update', 'scope' => 'ids', 'ids' => $ids, 'field' => $field, 'fields' => array($field), 'operation' => 'percent', 'value' => $value, 'values' => array(), 'rows' => array());
+	};
+	$ten = ws_assist_bulk_touches($raise(array(4, 5), 10));
+	pg_assert_same(array('product:4:price', 'product:5:price'), $ten);
+	pg_assert_same($ten, ws_assist_bulk_touches(json_encode(array('ids' => array()) + $raise(array(), 10)), array(4, 5)), 'those a rule found');
+	pg_assert_same(array('product:4:name'), ws_assist_bulk_touches(array('type' => 'product', 'action' => 'update', 'field' => 'name', 'operation' => 'values', 'values' => array(4 => 'A'))));
+	pg_assert_same(array('product:new:mug'), ws_assist_bulk_touches(array('type' => 'product', 'action' => 'create', 'operation' => '', 'rows' => array(array('name' => 'Mug '), array('name' => '')))));
+	$work = array('type' => 'task', 'action' => 'update', 'operation' => 'work', 'scope' => 'work', 'rows' => array(array('id' => 7, 'fields' => array(array('name' => 'due_date', 'to' => '2026-12-30')))));
+	pg_assert_same(array('task:7:due_date'), ws_assist_bulk_touches($work));
+
+	$changes = array('page:update:3' => array(), 'bulk:1' => array('touches' => $ten), 'bulk:2' => array('touches' => ws_assist_bulk_touches($raise(array(4, 5), 10, 'weight'))));
+	pg_assert_same(array('replaced' => array('bulk:1'), 'part' => 0), ws_assist_bulk_before($changes, ws_assist_bulk_touches($raise(array(4, 5, 6), 5))));
+	pg_assert_same(array('replaced' => array(), 'part' => 1), ws_assist_bulk_before($changes, ws_assist_bulk_touches($raise(array(5, 6), 5))), 'the other record would be lost');
+	pg_assert_same(array('replaced' => array(), 'part' => 0), ws_assist_bulk_before($changes, ws_assist_bulk_touches($raise(array(8), 5))));
+
+	// The key of the next one is its place: those left move up.
+	$left = ws_assist_bulk_without(array('proposals' => array('changes' => $changes), 'twins' => array('done' => 1, 'bulk:1' => array(9), 'bulk:2' => array(8))), array('bulk:1'));
+	pg_assert_same(array('page:update:3', 'bulk:1'), array_keys($left['proposals']['changes']));
+	pg_assert_same($changes['bulk:2'], $left['proposals']['changes']['bulk:1']);
+	pg_assert_same(array('done' => 1, 'bulk:1' => array(8)), $left['twins']);
+
+	$source = pg_test_function_source('ws_assist_bulk_run');
+	pg_assert_true(strpos($source, 'ws_assist_bulk_without(') < strpos($source, 'count($rows) > $left'), 'the replaced one is not counted');
+}
+
+// A decider's reply replaces what it corrects, not every bulk change waiting.
+function test_workspace_assist_bulk_replaced_by_reply()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_answers.php');
+	$bulk = function ($id, $ids, $field = 'price') {
+		return array('id' => $id, 'record_type' => 'product', 'record_id' => 0, 'action' => 'bulk', 'status' => 'pending',
+			'fields' => json_encode(array('type' => 'product', 'action' => 'update', 'scope' => 'ids', 'ids' => $ids, 'field' => $field, 'fields' => array($field), 'operation' => 'percent', 'value' => 5)));
+	};
+	$pending = array($bulk(1, array(4, 5)), $bulk(2, array(8, 9)), $bulk(3, array(4, 5), 'weight'));
+
+	pg_assert_same(array(1), ws_assist_replaced_ids($pending, array($bulk(12, array(5, 6)))));
+	pg_assert_same(array(), ws_assist_replaced_ids($pending, array(array('id' => 12, 'record_type' => 'product', 'record_id' => 0, 'action' => 'create', 'fields' => '[]'))), 'nor does a new record');
+	pg_assert_same(2, substr_count(pg_test_function_source('ws_assist_replace_older'), 'record_id, action,'), 'both reads tell a bulk change apart');
+}
+
+// Approved after its records went, it wrote nothing: the job's box does not
+// leave by "Made changes" for it.
+function test_workspace_assist_bulk_wrote_nothing()
+{
+	$none = array('done' => 0, 'skipped' => 2, 'failed' => 0);
+
+	pg_assert_same('stale', ws_bulk_ended_as($none, true));
+	pg_assert_same('applied', ws_bulk_ended_as($none, false), 'a window says that nothing was changed');
+	pg_assert_same('failed', ws_bulk_ended_as(array('failed' => 1) + $none, true));
+	pg_assert_same('applied', ws_bulk_ended_as(array('done' => 1) + $none, true));
+	pg_assert_same('rejected', ws_assist_outcome(array('proposed' => 1, 'applied' => 0, 'questions' => 0)));
+	pg_assert_contains("ws_bulk_ended_as(\$state, (int) (\$change['assist_job_id'] ?? 0) > 0)", pg_test_function_source('ws_bulk_finish'));
+}
+
+// A trial's bulk changes take from its limit of changes, row by row.
+function test_workspace_assist_bulk_trial_counts()
+{
+	$source = pg_test_function_source('ws_assist_bulk_run');
+	$list = strpos($source, "\$state['proposals']['changes'] = (array) (\$state['trial_changes'] ?? array());");
+	$count = strpos($source, 'ws_ai_changes_count(ws_assist_design_counted($state))');
+	$kept = strpos($source, "\$state = array('trial_changes' => \$trial) + \$held;");
+
+	pg_assert_true(($list !== false) && ($list < $count) && ($count < $kept), 'counted among the trial\'s own, then kept there');
+	pg_assert_true($kept < strpos($source, 'ws_assist_trial_held('));
+	pg_assert_contains('its limit of 12', ws_assist_change_refusal(array('bulk:0' => array('action' => 'bulk', 'count' => 12)), 'page:update:4', 12));
+}

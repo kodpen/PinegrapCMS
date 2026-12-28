@@ -4,7 +4,7 @@ description: privacy_erase.php (#1706): erasing one person after a dry run; what
 ---
 
 ## What is it?
-- `privacy_erase.php` (manager+, Contacts menu, contact screen): one person erased, found like the export (`pg_privacy_export_find()`): dry run, then a tick. Engine `pg_privacy_erase()` (`privacy_erase_state.php`).
+- `privacy_erase.php` (manager+, Contacts menu, contact screen): one person erased, found like the export: dry run, then a tick. Engine `pg_privacy_erase()` (`privacy_erase_state.php`).
 
 ## Where is the field list?
 - `pg_privacy_erase_tables()`, one entry per table (`table` names it when the key differs) in run order: `find` (column => scope list, OR), `action` (`delete` | `anonymise`), `fields`. `{name}` becomes `lang('Deleted customer')`, `{token}` the person token of its address; an empty comment name shows as "Anonymous".
@@ -31,7 +31,7 @@ description: privacy_erase.php (#1706): erasing one person after a dry run; what
 - An open request holds it (`request`: `privacy-request-holds-erasure.md`), and an order without invoice (`invoice`: `contact-delete-refusals.md`).
 
 ## What does the audit trail keep?
-- One line: `pg_audit('erase', 'person', 0, [], after, '')`, `after` = token (more: `others`), ids, counts, no address or name.
+- One line: `pg_audit('erase', 'person', 0, [], after, '')`, `after` = token (`others`), ids, counts, no address or name.
 - Refusals kept: `staff-answer-consent-rows.md`.
 - Earlier lines of the person (user, order, return by id; export by address; contact: `core/audit-trail-contacts.md`): `pg_privacy_erase_audit_row()` replaces the field list's columns in before/after and clears a user's or export's label. Actor, time, action stay
 

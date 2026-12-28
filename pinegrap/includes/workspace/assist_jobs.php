@@ -3348,8 +3348,12 @@ function ws_assist_step_settle($job)
 
     $actor = ws_ai_viewer((int) $job['actor_id']);
     $items = array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_work.php');
+    $worked = (array) db_items("SELECT * FROM ws_assist_items WHERE job_id = '" . (int) $job['id'] . "' ORDER BY position LIMIT " . WS_FLOW_LOOP_ITEMS_MAX);
+    $made = in_array(0, array_map('intval', array_column($worked, 'record_id')), true)
+        ? (array) db_items("SELECT record_type, record_id, action, status, fields FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' ORDER BY id") : array();
 
-    foreach ((array) db_items("SELECT * FROM ws_assist_items WHERE job_id = '" . (int) $job['id'] . "' ORDER BY position LIMIT " . WS_FLOW_LOOP_ITEMS_MAX) as $item) {
+    foreach (ws_assist_work_items_each($worked, $made) as $item) {
         $ref = $actor ? ws_assist_record_ref($actor, (string) $item['record_type'], (int) $item['record_id']) : null;
         $question = json_decode((string) $item['question'], true);
         $items[] = array(
