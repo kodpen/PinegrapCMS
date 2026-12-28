@@ -1,6 +1,6 @@
 ---
 name: decisions-made-product-431
-description: Decisions made, product part 431 (2026-12-28): when the Site keeper's right to publish after reading the web is opened in 2026.11.0, and what holds once it is open
+description: Decisions made, product part 431 (2026-12-28): when the Site keeper's publishing after reading the web is opened and what holds then; which currency a bank statement's line is in
 ---
 
 ## Where are the rules and the other parts?
@@ -18,5 +18,11 @@ description: Decisions made, product part 431 (2026-12-28): when the Site keeper
 
 ## Does the second check need another model than the writer's?
 - No. It would shut out a site with one assistant, against the owner's decision. Where a site has a second one, its use for the check is weighed after the release.
+
+## Which currency is a bank statement's line in? (architect, 2026-12-28, #22681)
+- The nearest to the amount first: the line's own cells (the Currency column, the amount's cell, its number format), then the heading of its amount column, then the title above the table, then the bank account's own.
+- So an empty cell of the Currency column follows a heading or title that names another currency: the line is left out, counted and named. With no such heading or title it is the account's own. The rest of the rule: `decisions-made-product-419.md`.
+- Why: a line left out is seen and named before the person confirms; an amount booked in the wrong currency is silent.
+- The dollar sign is the own sign of the pesos too (MXN, ARS, CLP, COP, UYU, DOP, CUP): an account in one of them is not asked about it.
 
 Related: docs/memory/plans/site-keeper-publishes-alone.md, docs/memory/workflow/decisions-made-product-422.md
