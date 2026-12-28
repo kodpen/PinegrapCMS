@@ -2791,6 +2791,11 @@ function ws_change_record($type, $id, $changed = false)
         return ws_change_setting_record((int) $id);
     }
 
+    // Of the same row the maintenance mode alone (change_maintenance.php).
+    if ($type === 'maintenance_page') {
+        return ws_mp_record((int) $id);
+    }
+
     // A room of bookings, a service with its needs (ai_booking_room_kinds.php).
     if (($type === 'booking_room') || ($type === 'booking_needs')) {
         return ws_ai_br_record($type, (int) $id);
@@ -3465,6 +3470,10 @@ function ws_change_check($viewer, $type, $action, $record, $values)
         // Fields of the named list, all of one card.
         case 'setting':
             return pg_settings_fields_refusal(array_keys((array) $values), pg_settings_fields_offered());
+
+        // The maintenance page, turned on only (change_maintenance.php).
+        case 'maintenance_page':
+            return ws_mp_check($viewer, $record, (array) $values);
 
         // Each text altered is the record's, not a reviewed translation,
         // and passes the check an engine's answer passes.

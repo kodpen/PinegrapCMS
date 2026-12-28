@@ -74,7 +74,7 @@ function ws_outside_texts_kinds()
         ) + $why('writes no text of its own', array(
             'stock', 'commission', 'cart_quote', 'redirect', 'review_date', 'record_review_date', 'exchange_rates', 'ship_date_adjustment', 'calendar_day',
             'booking_needs', 'group_members', 'translation_update', 'page_restore', 'page_times', 'bundle_publish', 'flow_state', 'mail_state',
-            'message_mark', 'message_task', 'note_keep', 'note_copy', 'task_item', 'task_repeat', 'task_restore', 'task_timer', 'own_quiet_hours',
+            'message_mark', 'message_task', 'maintenance_page', 'note_keep', 'note_copy', 'task_item', 'task_repeat', 'task_restore', 'task_timer', 'own_quiet_hours',
         )) + $why('only the team reads it', array(
             'contact', 'erp_account', 'user', 'channel', 'folder', 'ad_region', 'shipping_zone', 'glossary_term', 'memory', 'memory_record',
             'plan_item', 'own_plan', 'own_status', 'note_group', 'task_note', 'task_note_edit',

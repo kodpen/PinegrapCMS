@@ -175,6 +175,10 @@ function ws_ai_tw_show($type, $name, $value)
  */
 function ws_ai_tw_warning($type)
 {
+    if ((string) $type === 'maintenance_page') {
+        return lang('From the moment this is applied visitors see the maintenance page instead of the site, until somebody turns it off. Undo on this card works while the site is closed.');
+    }
+
     return ((string) $type === 'approval')
         ? lang('The people asked are told as soon as this is applied. It has no Undo: you can take the request back on its own card.')
         : '';
@@ -218,6 +222,11 @@ function ws_ai_tw_allowed($viewer, $type, $record_id)
 {
     if (in_array((string) $type, array('message_mark', 'message_task'), true)) {
         return ((int) $record_id > 0) ? (ws_ai_tw_message($viewer, $record_id) !== null) : !empty($viewer['member']);
+    }
+
+    // The maintenance page: whoever may open Site Settings.
+    if ((string) $type === 'maintenance_page') {
+        return ws_change_setting_allowed($viewer['role'] ?? 9);
     }
 
     return ((string) $type === 'approval') ? !empty($viewer['member']) : null;
@@ -395,7 +404,7 @@ function ws_change_write_approval($viewer, $action, $record, $values)
  */
 function ws_ai_tw_undone()
 {
-    return array('message_mark', 'message_task');
+    return array('message_mark', 'message_task', 'maintenance_page');
 }
 
 /**
@@ -408,6 +417,10 @@ function ws_ai_tw_undone()
  */
 function ws_ai_tw_undo_of($row)
 {
+    if ((string) ($row['record_type'] ?? '') === 'maintenance_page') {
+        return ws_mp_undo_of($row);
+    }
+
     if ((string) ($row['record_type'] ?? '') === 'message_task') {
         $snapshot = json_decode((string) ($row['snapshot'] ?? ''), true);
         $kept = is_array($snapshot) ? ($snapshot['task_undo'] ?? null) : null;
@@ -437,6 +450,10 @@ function ws_ai_tw_undo_of($row)
  */
 function ws_ai_tw_undo($viewer, $change)
 {
+    if ((string) $change['record_type'] === 'maintenance_page') {
+        return ws_mp_undo($viewer, $change);
+    }
+
     $fail = function ($error) {
         return array('ok' => false, 'error' => (string) $error, 'said' => '');
     };
