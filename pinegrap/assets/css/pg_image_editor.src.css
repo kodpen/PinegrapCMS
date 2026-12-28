@@ -1631,6 +1631,13 @@
   display: none;
 }
 
+.pgie-mlayer > .pgie-part-head > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .pgie-part-head .pgie-val {
   font-weight: 500;
 }
