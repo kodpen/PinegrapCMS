@@ -27,6 +27,15 @@ function pg_explorer_folder_access_expiration_date($rights, $expiration_date, $s
     return ($rights == 1) ? pg_folder_right_end($expiration_date, $stored) : '';
 }
 
+// Whether a stored right still opens the folder: an edit right has no end,
+// a view right is open through its last day.
+function pg_explorer_folder_right_open($row, $today)
+{
+    $end = (string) $row['expiration_date'];
+
+    return ((int) $row['aclfolder_rights'] !== 1) || in_array($end, array('', '0000-00-00'), true) || ($end >= $today);
+}
+
 // The rights rows a save writes, from the rows the panel sent: only valid
 // entries (a positive user id, rights 0, 1 or 2), the last entry of a user
 // winning, each with the expiration date it stores, null for one that is not
@@ -194,7 +203,7 @@ function pg_explorer_handle_folder_access_get($type, $request, $user)
                     $direct_rights[$row_user_id] = array(
                         'rights' => (int) $row['aclfolder_rights'],
                         'expiration_date' => (string) $row['expiration_date']);
-                } else {
+                } elseif (pg_explorer_folder_right_open($row, date('Y-m-d'))) {
                     $existing = isset($inherited_rights[$row_user_id]) ? $inherited_rights[$row_user_id] : 0;
                     $inherited_rights[$row_user_id] = max($existing, (int) $row['aclfolder_rights']);
                 }
