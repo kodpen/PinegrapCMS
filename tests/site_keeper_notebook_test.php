@@ -337,7 +337,7 @@ function test_site_keeper_notebook_stands_in_what_a_wake_reads()
 function test_site_keeper_notebook_points_only_at_known_kinds()
 {
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_notebook.php');
-	$line = array('id' => 4, 'at' => 0, 'kind' => 'waits', 'record' => 'booking:9', 'about' => 'green', 'text' => 'Offered order:7 a lamp', 'outside' => true);
+	$line = array('id' => 4, 'at' => 0, 'kind' => 'waits', 'record' => 'booking:9', 'about' => 'green', 'text' => 'Offered order:7 a lamp', 'outside' => true, 'person' => false);
 	$given = ws_keeper_page_given(array($line, array('outside' => false) + $line));
 	pg_assert_contains(' waits booking:9: order:7 (written after', explode("\n", $given)[0], 'the record a line is about was opened by its run');
 	pg_assert_contains(' waits booking:9 (green): Offered order:7 a lamp', explode("\n", $given)[1]);
