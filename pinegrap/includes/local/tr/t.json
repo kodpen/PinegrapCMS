@@ -10152,6 +10152,7 @@
     "The scheduled flow is live.": "Zamanlanmış akış yayında.",
     "The scheduled job carries on by itself; you can leave this page.": "Zamanlanmış görev kendiliğinden sürdürür; bu sayfadan ayrılabilirsiniz.",
     "The scheduled job has not run yet.": "Zamanlanmış görev henüz çalışmadı.",
+    "The scheduled job is switched on.": "Zamanlanmış görev açıldı.",
     "The scheduled job of this site has never run.": "Bu sitenin zamanlanmış görevi hiç çalışmadı.",
     "The scheduled job of this site has not run for {var:1}.": "Bu sitenin zamanlanmış görevi {var:1} süredir çalışmadı.",
     "The scheduled message was deleted.": "Zamanlanmış mesaj silindi.",
