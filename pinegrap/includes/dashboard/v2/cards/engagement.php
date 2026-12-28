@@ -326,6 +326,7 @@ function pg_dashboard_v2_people($user)
             contacts.file_id AS image_file_id,
             contacts.first_name AS first_name,
             contacts.last_name AS last_name,
+            contacts.business_country AS business_country,
             files.name AS image_file_name,
             files.timestamp AS image_file_timestamp
          FROM user
@@ -352,7 +353,7 @@ function pg_dashboard_v2_people($user)
             'id'      => (int) $person['id'],
             'seen'    => $seen,
             'person'  => pg_dashboard_v2_person(array(
-                'name'        => pg_chat_display_name($first, $last, (string) $person['username']),
+                'name'        => pg_chat_display_name($first, $last, (string) $person['username'], $person['business_country'] ?? ''),
                 'initials'    => $letters['initials'] ?? '',
                 'tone'        => $letters['tone'] ?? null,
                 'avatar'      => pg_chat_avatar_src($image, $file_id, $file_name, $first, $last, (string) $person['username'], $person['id'], $person['image_file_timestamp'] ?? 0),

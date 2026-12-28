@@ -97,7 +97,8 @@ function pg_dashboard_widget_4($request, $user)
                     c.last_message_preview,
                     u.user_username AS peer_username,
                     contacts.first_name AS first_name,
-                    contacts.last_name AS last_name
+                    contacts.last_name AS last_name,
+                    contacts.business_country AS business_country
                  FROM chat_conversations c
                  LEFT JOIN user u
                     ON u.user_id = IF(c.initiator_user_id = '" . e($eg_me) . "', c.target_user_id, c.initiator_user_id)
@@ -120,7 +121,8 @@ function pg_dashboard_widget_4($request, $user)
                 $eg_title = pg_chat_display_name(
                     isset($eg_chat['first_name']) ? $eg_chat['first_name'] : '',
                     isset($eg_chat['last_name']) ? $eg_chat['last_name'] : '',
-                    isset($eg_chat['peer_username']) ? $eg_chat['peer_username'] : '');
+                    isset($eg_chat['peer_username']) ? $eg_chat['peer_username'] : '',
+                    $eg_chat['business_country'] ?? '');
             }
 
             $eg_waited = $eg_now - (int) $eg_chat['last_message_at'];
@@ -165,6 +167,7 @@ function pg_dashboard_widget_4($request, $user)
                 contacts.file_id AS image_file_id,
                 contacts.first_name AS first_name,
                 contacts.last_name AS last_name,
+                contacts.business_country AS business_country,
                 files.name AS image_file_name,
                 files.timestamp AS image_file_timestamp
              FROM user
@@ -256,7 +259,8 @@ function pg_dashboard_widget_4($request, $user)
             $eg_name = pg_chat_display_name(
                 isset($eg_person['first_name']) ? $eg_person['first_name'] : '',
                 isset($eg_person['last_name']) ? $eg_person['last_name'] : '',
-                $eg_person['username']);
+                $eg_person['username'],
+                $eg_person['business_country'] ?? '');
 
             // Opening someone's account screen is an edit action:
             // offered to administrators, and otherwise only
