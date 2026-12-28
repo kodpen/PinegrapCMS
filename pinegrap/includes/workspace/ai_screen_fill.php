@@ -428,7 +428,36 @@ function ws_ai_fill_look_of($request_id)
         $look = ws_ai_fill_statements_mark($look, $single);
     }
 
+    $groups = ws_ai_fill_groups($look);
+
+    if ($groups) {
+        $mailing = array_map('intval', (array) db_values("SELECT id FROM contact_groups WHERE id IN (" . implode(', ', array_unique($groups)) . ") AND email_subscription = '1'"));
+
+        foreach (array_keys(array_intersect($groups, $mailing)) as $key) {
+            $look['fields'][$key]['mailing'] = true;
+        }
+    }
+
     return $look;
+}
+
+/**
+ * The switches of a contact's screen that put the contact into a group. Pure.
+ *
+ * @param array $look ws_ai_fill_look_clean()
+ * @return int[] key => contact_groups.id
+ */
+function ws_ai_fill_groups($look)
+{
+    $ids = array();
+
+    foreach (in_array($look['screen'] ?? '', array('add_contact.php', 'edit_contact.php'), true) ? $look['fields'] : array() as $key => $field) {
+        if (($field['type'] === 'checkbox') && preg_match('/^contact_group_([1-9]\d{0,9})(~\d+)?$/', (string) $key, $match)) {
+            $ids[$key] = (int) $match[1];
+        }
+    }
+
+    return $ids;
 }
 
 /**
@@ -1043,6 +1072,11 @@ function ws_ai_fill_check($look, $given)
         }
 
         $out['fields'][$key] = $value['value'];
+
+        // The group's own opt-in shows under it then, switched on.
+        if (!empty($field['mailing']) && ($value['value'] === 'on')) {
+            $out['unsure'][$key] = 'is written, and shows the group\'s own switch for its e-mails, which stands on: tell the person that it is theirs to leave on or turn off before they save';
+        }
 
         if ($field['choices'] && !$field['more']) {
             $known = array();

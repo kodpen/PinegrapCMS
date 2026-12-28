@@ -274,3 +274,23 @@ function test_assistant_screen_fill_records_no_agreement_to_marketing()
 	pg_assert_same(array(false, true), array($fills('edit_contact.php', $switch + array('key' => 'contact_group_opt_in_7'), true), $fills('edit_contact.php', $switch + array('key' => 'contact_group_opt_in_7'), false)), 'a mailing group\'s');
 	pg_assert_same(true, $fills('edit_page.php', $switch, true), 'a field of that name on another screen');
 }
+
+// Putting a contact into a mailing group shows that group's own opt-in,
+// switched on: the assistant is told to say so.
+function test_assistant_screen_fill_says_what_a_mailing_group_brings()
+{
+	$look = ws_ai_fill_look_clean(json_encode(array('look' => 'abcdef-1', 'screen' => 'edit_contact.php', 'title' => 'T', 'fields' => array(
+		array('key' => 'contact_group_7', 'label' => 'Newsletter', 'type' => 'checkbox'),
+		array('key' => 'contact_group_opt_in_7', 'label' => 'Opted in', 'type' => 'checkbox'),
+		array('key' => 'contact_group_8', 'label' => 'Suppliers', 'type' => 'checkbox')))));
+
+	pg_assert_same(array('contact_group_7' => 7, 'contact_group_8' => 8), ws_ai_fill_groups($look));
+
+	$look['fields']['contact_group_7']['mailing'] = true;
+	$got = ws_ai_fill_check($look, array(array('key' => 'contact_group_7', 'value' => true), array('key' => 'contact_group_8', 'value' => true)));
+
+	pg_assert_same(array('contact_group_7' => 'on', 'contact_group_8' => 'on'), $got['fields']);
+	pg_assert_same(array('contact_group_7'), array_keys($got['unsure']));
+	pg_assert_contains('theirs to leave on or turn off', $got['unsure']['contact_group_7']);
+	pg_assert_same(array(), ws_ai_fill_check($look, array(array('key' => 'contact_group_7', 'value' => false)))['unsure']);
+}

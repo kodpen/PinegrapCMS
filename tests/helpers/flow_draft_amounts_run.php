@@ -48,6 +48,7 @@ function ws_change_types()
 
 	return array(
 		'product'     => array('fields' => array('name' => array('text', 255, 'Name', 'name'), 'price' => $money, 'variants' => array('variants', 0, 'Variants', ''))),
+		'contact'     => array('asks_yes' => array('opt_in'), 'fields' => array('opt_in' => array('bool', 0, 'Opt-In Status', 'opt_in'))),
 		'erp_invoice' => array('fields' => array('amount' => $money)),
 		'table_row'   => array('fields' => array('cells' => array('answers', 0, 'Cells', ''))),
 	);
