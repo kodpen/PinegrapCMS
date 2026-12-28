@@ -739,6 +739,8 @@
 - image-editor-text-highlight-button.md: The Artifact Canvas Text panel's Highlight part: the kinds and colour for the next mark, the button's two acts (Highlight, Remove highlight), the caret after a press, the keyboard's way to it
 - image-editor-text-highlight.md: Text highlight on the Artifact Canvas (ML11): the marks field, marksRects() from the layout's character edges, marksAfterEdit() while typing, the seeded brushPath(), right-to-left lines
 - image-editor-text-kerning-weights.md: Where a letter stands on a text layer with letter spacing (its pair's kerning kept), and the one list of font weights (300 to 900, 500 and 800 included) the editor and the server read
+- image-editor-text-layout-looks-hunt.md: The hunt of the Artifact Canvas looks of words and layout (Curve, fills, Echo, Splice, Highlight, By letter, Layouts, Devices, Copy style, Looks): fixed, read clean, left [decision: decisions-made-product-443.md]
+- image-editor-text-letters.md: Letters of a canvas text drawn one by one (curve, spacing, typing, by letter): textLetters(), textPlaces(), textTurned(), joined Arabic, right-to-left order, the canvas's language
 - image-editor-text-one-weight.md: Which weight a text layer of the Artifact Canvas is drawn in when its font has no bold face (Poster, a Google font with one weight): never a bold the browser makes up (#21768)
 - image-editor-text-styles.md: The Artifact Canvas's text styles and font pairs at the top of the Text panel (AC5): the three Add buttons, the twelve pairs file, their sizes, the group a pair makes, the textstyles part
 - image-editor-text-units.md: Canvas text appearing or leaving by word or letter (ML12): unit and gap, motionUnits(), unit time in motionAt(), the layout cut, the Motion popover row

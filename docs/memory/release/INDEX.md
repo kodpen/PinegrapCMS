@@ -25,6 +25,7 @@
 - release-words-hunt.md: Bug hunt "is what 2026.11.0 says of itself true" (2026-12-28): how a changelog line was tried, what was mended, which lines need a switch they do not name, what was not tried
 - released-vs-open-version.md: Released versions are closed, the unreleased one open: where the status is, how the upgrade loop compares, no new number while one is open, schema the open version gave up is taken out [decision: decisions-made-data.md, decisions-made-schema-101.md, decisions-made-schema-28.md, decisions-made-schema-29.md]
 - rerun-dropped-tables.md: A step touching a table a later 2026 version drops or renames (custom_apps, erp_parasut_log) checks install_table_exists() first, so the steps rerun from 2026.
+- rerun-steps-that-empty.md: Which steps of the versions Repair Software offers for a rerun (2026.1 on) empty, drop or reset something, and what each does the second time
 - rerun-upgrade-steps.md: How to re-run an open version's upgrade steps on a dev DB (config.version rollback by SQL, the Repair Software card, from a browser tab or a script) and what the package repair card does. [decision: decisions-made-product-119.md]
 - schema-cache-file.md: pg_schema_has() cache file data/temp/schema_*.json: when it is read (VERSION before the policy header), merge on write, Windows rename, its callers (#6070, #6079)
 - schema-probe-rules.md: Code that reads a table/column added by a migration probes first with pg_schema_has() (cache file, invalidation, pg_schema_forget() for a recheck); which hot probes use it, the router's config check
@@ -32,6 +33,7 @@
 - schema-probe-workspace.md: The Workspace's readiness checks ask pg_schema_has() and pg_schema_column_type() (cached ENUM/type answer); a test keeps information_schema and SHOW COLUMNS out of includes/workspace/
 - source-archives.md: What GitHub's "Source code" ZIP/tar.gz of a release holds, and the export-ignore list that sets it [decision: here]
 - stale-migration-file-protection.md: Why a stale migration file survived a zip upload (0555 folders) and the protection layers: permission scan, update screen, status card, repair, extraction. [decision: decisions-made-access.md]
+- update-from-older-hunt.md: Bug hunt (2026-12-28) of the update from 2026.3.1 and 2026.4.6, cut, doubled and on a full disk, and the first day after it: fixed, clean, left
 - update-package-size.md: The update package's size (#21109): it stays as the vendor's tool builds it, what a 2026.4.10 site with 128M of memory does with it, which sources the software reads, figures of a smaller package [decision: here]
 - update-steps-left-undone.md: A migration step that lacks something calls install_undone() - the result says the update is not finished, names what is missing, and the step runs again with the next update
 - updated-beside-new-hunt.md: A site updated from 2026.4.10 held against a new 2026.11.0 install, setting by setting and feature by feature (2026-12-28); two silent jobs fixed, every other difference has its reason

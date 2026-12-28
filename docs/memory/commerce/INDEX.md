@@ -293,6 +293,7 @@
 - classic-order-page-kept-facts.md: What the classic receipt and My Account order pages say of a placed order later: its struck-through price, cancelled and refunded, no thanks for a cart, a receipt page with no order
 - classic-order-page-parcels.md: The buyer's classic order page (page type view order) lists each parcel with the carrier and tracking link saved on its row; what the other places a buyer meets a parcel number do
 - classic-order-pages-language.md: The classic order view, receipt and preview write every label through lang(): billing Phone/Fax/PO Number, shipping method and arrival date, the order view's headings and totals (PR #5202)
+- classic-product-page-no-shop-page.md: Classic product page (Catalog Detail page type) that no Catalog page names, or whose group's own attribute list leaves out an attribute: allowed, no warning in the error log, no search box (#22810)
 - classic-product-page-set.md: Classic product page of a group, products told apart by SKU; a variant set with every variant off sale answers 410 and is in no shop list, Catalog widget, search or sitemap [decision: decisions-made-product-438.md]
 - classic-screens-fixes-2026-11.md: Classic (system-layout) storefront screen fixes: shipping method warnings, cart edit buttons and payments asterisk, catalog RSS top group, comments switch links, receipt labels and currency
 - classic-store-pages-language.md: Classic store pages and checkout steps (cart, express order, receipt, order preview, shipping, billing) print every visitor text through lang(); {var:n} keys (PR #4472, #4795)
@@ -456,7 +457,7 @@
 - event-tickets-check-in.md: Event ticket check-in at the door (TK3): event_check_in.php, the pick, the camera or the typed code, one conditional UPDATE, the answers, rights, counts, undo
 - event-tickets-hunt-3.md: Third bug hunt of event tickets and check-in (2026-12-18, #16179): six faults of the door screen fixed, what read clean on a sandbox with real orders, what was left
 - event-tickets-hunt.md: Second bug hunt of event tickets (2026-12-02, #12927): the switch, tickets on payment, mail, key, the door, an event's tickets, the API; five faults fixed, what read clean
-- event-tickets-key.md: The event tickets' own key (sealed in config_text, made once when the switch is saved on, resealed on a key reset) and why an order's deletion removes its tickets [decision: here]
+- event-tickets-key.md: The event tickets' own key (sealed in config_text, made once when the switch is saved on, resealed on a key reset) and why an order's deletion removes its tickets [decision: decisions-made-product-445.md]
 - event-tickets-model.md: Event tickets (TK1): lines that give them, one event_tickets row per unit, the code stored only hashed, void on cancel and back on restore, the tickets mail, the switch [decision: here]
 - event-tickets-page.md: Event tickets (TK2): the holder's page tickets.php behind the signed link, each ticket's QR and code, void ones without a QR, print, .ics; the my account tickets section, flag and account.tickets list
 - event-tickets-returns-which.md: Which tickets of a line a refund voids (#20508): the pieces the return names, else unchecked first and highest unit first; the refund by lines, a recorded return after it, a restore [decision: decisions-made-product-362.md]
@@ -658,6 +659,7 @@
 - n11-hunt.md: Bug hunt of the n11 connector: the empty country of imported addresses (now TR), what read clean, what was left unverified
 - n11-old-address-order.md: The 2026.11.0 data step 11.0.138 that swaps old n11-imported ship_tos rows (province in city, town in state) into the checkout's order (#3836) [decision: decisions-made-product-12.md]
 - n11-warehouse.md: Products n11 ships from its own warehouse (n11depom): read into the catalogue with sender=ALL and marked, their stock never pushed, their orders not pulled [decision: decisions-made-marketplace.md]
+- new-item-lists.md: What a person is told on making a variant set no shop list shows, or a product that takes over a list of one product: the panel, the Workspace's card, which lists count [decision: here]
 - new-product-defaults.md: What a new product starts with when nobody said (tax, shipping, zones, commission): one function for the form, Import Products, the Site API, the Workspace and the other doors; where they still differ [decision: here]
 - new-shop-first-week-hunt.md: Bug hunt of a new shop's first week (2026-12-25, #20559) in Romania, Canada, the Emirates and Türkiye, from the installer to the first paid, shipped and invoiced order: start values at every door [decision: here]
 - new-site-shipping-mail-beta-step.md: A shop installed from a 2026.11.0 beta: the update step that turns its untouched "Order Shipped" profile into a flow, and how a person's profile is told apart [decision: here]

@@ -246,6 +246,7 @@
 - erp-order-documents-flow.md: The order screen's documents card (includes/erp/order_flow.php): the four documents, step states, the one Next button, and why a step only calls its own screen's function.
 - erp-order-invoice-currency.md: An order's ERP invoice in the currency the order was charged in, at the order's own rate (PR #12291): the header, the ledger, the gift card credit, the refusal when the rate is not known [decision: decisions-made-product-296.md]
 - erp-order-invoice-header.md: An order's invoice header: header-only order amounts, charge lines and gift card, subtotal and grand_total, and the status and total checks that refuse before a number is spent.
+- erp-order-line-event-date.md: The invoice made from an order names the event and its date in the line's description (#22818): in which words and language, what gives way when it is too long, what each accounting service receives [decision: decisions-made-product-443.md]
 - erp-order-overview.md: Start file for the erp-order-* files: an order's ERP documents (invoice, cancel, refund), its charges and VAT, and its cost rows and net profit, which file holds each part [decision: here]
 - erp-order-paid-invoice-open.md: What My Invoices, the overdue figures, the late fee and the invoice's payment method say of an order that is paid while its invoice waits for the receipt, and of an order paid at the door [decision: decisions-made-product-434.md, decisions-made-product-441.md]
 - erp-order-part-payment.md: An order whose bank transfer came only in part: what View Order, My Account and Print Order say, and what Payment Received asks
@@ -489,6 +490,7 @@
 - parasut-import-sheets.md: Paraşüt's two import sheets written from code by pg_xlsx_write_layout(): the head as data, the column formats, what the old template files had that the new file has not
 - prices-with-tax-books.md: "Prices include tax" in the books: the ERP invoice of an order, its returns and refunds, profit, reports and exports take a line without its tax by the order's mark; what is owed
 - prices-with-tax-parasut-kurus.md: "Prices include tax": an order whose rate total Paraşüt cannot reach goes there a kurus lower while the ERP invoice stays the payment; where the kurus is named, what gives it back
+- purchase-order-above-minimum.md: New purchase order from Minimum stock offers one more than what is missing, as a count at the minimum is still Low (#22807) [decision: decisions-made-product-439.md]
 - quote-revised-three-times-hunt.md: The bug hunt of one ERP sales quote from its template to its invoice (2026-12-23), revised three times on the way: five faults fixed, what read clean and what was left (PR #18999)
 - records-inspection-hunt.md: Bug hunt of a tax inspection (2026-12-23, PR #19194): two years of invoices, returns, receipts, expenses and counts from the lists, ERP Export, the Accountant pack and the reports
 - repair-counter-to-warranty-hunt.md: Second bug hunt of a repair workshop with a shop (2026-12-24, #20256), walked in a browser from the counter to the warranty claim: five faults fixed, what read clean, what was left

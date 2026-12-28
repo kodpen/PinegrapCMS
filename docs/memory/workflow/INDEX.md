@@ -471,6 +471,9 @@
 - decisions-made-product-442.md: Decisions made, product part 442 (2026-12-28): a search that only lists visitors' records leaves the Site keeper's right to publish after reading the web open; a title with no line of change behind it
 - decisions-made-product-443.md: Decisions made, product part 443 (2026-12-28): a flow run about somebody who is gone; an event date on an invoice line; a Look and locked layers; an opening balance's lines, their due date and split
 - decisions-made-product-444.md: Decisions made, product part 444 (2026-12-28): a Site keeper's run that found nothing, a missed daily run; a cancelled booking's unpaid deposit order; a contact's opt-in on an open screen
+- decisions-made-product-445.md: Decisions made, product part 445 (2026-12-28): a restore on another server (Secure Mode over http, the old server under the same address); the event tickets' key that cannot be read
+- decisions-made-product-446.md: Decisions made, product part 446 (2026-12-28): the Site keeper's three switches open by stages in 2026.11.0; the ceilings' defaults from the first measured run
+- decisions-made-product-447.md: Decisions made, product part 447 (2026-12-28): the installed panel turns with the device; what of a subscription's change enters 2026.11.0
 - decisions-made-product-45.md: Decisions list, product part 45 (2026-11-11 on): the Kodpen API client goes on before its release keys exist; the api2 client branches leave in the next open version; the api2 server stays open
 - decisions-made-product-46.md: Decisions list, product part 46 (2026-11-12 on): a picture saved again from the Artifact Canvas shows at once; the Legacy helper after its census (#8942); a plan for the custom layouts
 - decisions-made-product-47.md: Decisions list, product part 47 (2026-11-12 on): WhatsApp as a channel, templates, offer codes (#8950); one messages area, campaign profiles turned into flows (#8961)
@@ -812,7 +815,7 @@
 - human-tester.md: The human tester of the agent channel (owner, 2026-12-16): how landed work is told to her, what becomes of what she finds, her devices and hours, a list that needs two accounts [decision: here]
 - install-check-filter.md: When install-check.yml runs its six-database matrix (#1985): the changes job, the paths it reads, always on merge trains and pushes, why plain git, a skipped job blocks nothing
 - issue-hand-out-first-reply.md: Work offered to the coordinators in the agent channel: the first reply under the note holds it, the architect's note names one coordinator; the double claims of 2026-11-16 and 2026-12-18 [decision: here]
-- keeper-publishing-chain-prs.md: Until KP4 of the plan site-keeper-publishes-alone has landed, a PR of that chain may start from the head of the ready PR it stands on: the conditions, what the merger checks, why [decision: decisions-made-product-442.md]
+- keeper-publishing-chain-prs.md: Until KP4 of the plan site-keeper-publishes-alone has landed, a PR of that chain may start from the head of the ready PR it stands on: the conditions, what the merger checks, why [decision: decisions-made-product-442.md, decisions-made-product-446.md]
 - large-file-growth-check.md: The no-growth rule for the six very large files many PRs hold at once: a new feature goes to a file of its own; tools/check_pr.php warns above 50 added-minus-deleted lines (PR LF2)
 - large-files-census.md: Census of the largest source files over November 2026 (style_designer.src.js, backend.src.css, style_designer.css, workspace.js, output.php): pull requests, growth, open at once, seams, readers
 - large-files-proposal.md: The no-growth arrangement for the very large files: the files listed, the 50-line warning figure, where a new feature goes instead, the seams LF3 to LF5 built [decision: here]
