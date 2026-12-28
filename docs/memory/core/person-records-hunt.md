@@ -10,7 +10,7 @@ module: person_records
 ## What was fixed (#22613)?
 - Several ledger accounts of one contact all read "Ledger account: <balance>", a passive one too. Each now goes by its title and a passive one is marked; a long title wraps (ui/connected-records-card.md).
 - A contact's fourth user and sixth account were left out without a word, and an open account past the limit was listed as if it were another one. The limit is 20 and what is left out is said (core/person-records-read.md).
-- A contact picked on Create Account or Edit Account and deleted before the save refused every later save, with Unlink hidden (erp/erp-account-contact-link.md).
+- A contact picked on Create Account or Edit Account and deleted before the save refused every later save, with Unlink hidden (erp/erp-account-contact-gone.md).
 
 ## What read clean?
 - The name: a phone-only contact, a company-only one, the Hungarian order, the longest names.

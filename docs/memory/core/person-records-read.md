@@ -6,7 +6,8 @@ module: person_records
 
 ## What reads the records tied to one person?
 - `pg_person_records($type, $id, $viewer)` in `includes/fn/person_records.php` (PN1 of the plan `features-merged-2`). `$type` is `contact`, `user_account` or `erp_account`. It answers `contact` (a row or null), `users` and `accounts` (rows); null when there is no such record, or for an account while the ERP is off.
-- The record it was started from is among the rows, marked `own`. The ties go through the contact: `user.user_contact` and `erp_accounts.contact_id`. At most 20 users and 20 accounts, active accounts first; `more_users` / `more_accounts` say that some were left out, and the card then writes "Only the first of them are listed." The record it was started from is there wherever it stands (`pg_person_rows_kept()`). Until #22613 it was 3 and 5 without a word: the fourth user and an account past the fifth were nowhere on the card.
+- The record it was started from is among the rows, marked `own`. The ties go through the contact: `user.user_contact` and `erp_accounts.contact_id`. At most 20 users and 20 accounts, active accounts first; `more_users` / `more_accounts` say that some were left out, and the card then writes "Only the first of them are listed." The record it was started from is there wherever it stands (`pg_person_rows_kept()`).
+- Until #22613 the limits were 3 and 5 without a word: the fourth user and an account past the fifth were nowhere on the card.
 - `functions.php` does not load the module; a screen that needs it writes `require_once(PG_FUNCTIONS_DIR . '/includes/fn/person_records.php')`, as `includes/workspace/customer.php` does.
 
 ## What does a row hold?
