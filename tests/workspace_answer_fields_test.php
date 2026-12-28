@@ -236,3 +236,14 @@ function test_workspace_answer_points_at_a_record_by_name_or_code()
 	pg_assert_same(false, ws_answer_points(array('kind' => '') + $field));
 	pg_assert_contains('name or the code', ws_plain_fields_told('form', array('__answer_kinds' => array('artist' => array('type' => 'pick list', 'points' => true))))['text_fields']['artist']);
 }
+
+function test_workspace_answer_points_is_told_by_write_a_post()
+{
+	require_once PG_FUNCTIONS_DIR . '/includes/workspace/ai_posts.php';
+	$field = array('name' => 'artist', 'label' => 'Artist', 'type' => 'pick list', 'required' => true, 'options' => array());
+	$home = array('page_id' => 5, 'name' => 'Artworks');
+
+	pg_assert_contains('name or the code', ws_ai_posts_home_present($home, 'collection', 'studio', array($field + array('kind_target' => array('form_id' => 4))))['fields'][0]['takes']);
+	pg_assert_same(false, isset(ws_ai_posts_home_present($home, 'collection', 'studio', array($field))['fields'][0]['takes']));
+	pg_assert_contains('ws_answers_pointed($values, $home)', pg_test_function_source('ws_ai_posts_draft_input'));
+}

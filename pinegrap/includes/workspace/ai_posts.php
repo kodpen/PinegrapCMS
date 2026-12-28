@@ -122,6 +122,10 @@ function ws_ai_posts_home_present($form, $kind, $page, $fields)
             $one['required'] = true;
         }
 
+        if (!empty($field['kind_target'])) {
+            $one['takes'] = 'the name or the code of one record, product or page it points at';
+        }
+
         if (!empty($field['options'])) {
             $one['options'] = array();
 
@@ -311,6 +315,18 @@ function ws_ai_posts_draft_input($home, $values, $fields, $live = false)
 
     foreach ((array) $fields as $field) {
         $by_name[(string) $field['name']] = $field;
+    }
+
+    // The record, product or page a field points at, by name or code.
+    if (array_intersect_key($values, array_filter(array_column((array) $fields, 'kind_target', 'name')))) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_fields.php');
+        $pointed = ws_answers_pointed($values, $home);
+
+        if ($pointed['error'] !== '') {
+            return 'values: ' . $pointed['error'];
+        }
+
+        $values = $pointed['answers'];
     }
 
     $status = ws_ai_posts_draft_status($fields, $live);
