@@ -159,7 +159,7 @@ function test_assistant_screen_fill_hand_rows_moved()
 
 	pg_assert_same(array('qty[]', 'qty[]~2', 'qty[]~3'), $got['keys']);
 	pg_assert_same('1 20 3', $got['now']);
-	pg_assert_same('FILLED 1qty[]: 2 → 20LEFT 1qty[]: goneUNSAVED · Undo', $got['card']);
+	pg_assert_same('FILLED 1qty[] (Row 2): 2 → 20LEFT 1qty[] (Row 1): goneUNSAVED · Undo', $got['card']);
 	pg_assert_same('1 2 3', $got['back']);
 }
 
@@ -422,4 +422,70 @@ function test_assistant_screen_fill_hand_talk_reads_again()
 	pg_assert_contains('tabs.postMessage({filled: assistant.key, id: id});', $talk);
 	pg_assert_contains('(event.data.filled === assistant.key)', $talk);
 	pg_assert_contains('pgAssistantTalk.send(sent).done(told)', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_panel.js'));
+}
+
+// The labels of a look made on $html, a script that puts nodes in P.form.
+// box(label, more) is a field, row(cells) a table's row; a cell is text or a
+// list of nodes.
+function assistant_screen_fill_hand_test_labels($html)
+{
+	return assistant_screen_fill_hand_test_node('
+		const box = (label, more) => P.node("input", Object.assign({type: "text", name: "f[]", "aria-label": label}, more));
+		const cell = (tag, one) => P.node(tag, {}, Array.isArray(one) ? one : [one]);
+		const row = (...cells) => P.node("tr", {}, cells.map((one) => cell("td", one)));
+		const table = (...rows) => P.node("table", {}, [P.node("tbody", {}, rows)]);
+		const part = (tag, ...nodes) => P.node(tag, {class: "part"}, nodes);
+		const add = (...nodes) => nodes.forEach((node) => P.form.appendChild(node));
+		' . $html . '
+		return P.look().fields.map(P.label);');
+}
+
+// Fields of one label are called with the row or part they stand in, by
+// what the screen shows; a label that stands once stays bare.
+function test_assistant_screen_fill_hand_rows_called()
+{
+	$cases = array(
+		'the first cell of plain words' => array('add(box("Note"), table(row("Blue shirt", [box("Qty")]), row("Red shirt", [box("Qty")])));', array('Note', 'Qty (Blue shirt)', 'Qty (Red shirt)')),
+		'the row header' => array('add(table(...["S", "M"].map((size) => P.node("tr", {}, [cell("td", "Shirt"), cell("th", size), cell("td", [box("Qty")])]))));', array('Qty (S)', 'Qty (M)')),
+		'its own number' => array('add(table(row("7", [box("Qty")]), row("9.", [box("Qty")])));', array('Qty (Row 7)', 'Qty (Row 9)')),
+		'no words: its place, a typed name is none' => array('add(table(row([box("Item", {value: "Tea"})], [box("Qty")]), row([box("Item", {value: "Coffee"})], [box("Qty")])));', array('Item (Row 1)', 'Qty (Row 1)', 'Item (Row 2)', 'Qty (Row 2)')),
+		'a price is no name' => array('add(table(row("12,50 TL", [box("Qty")]), row("$9", [box("Qty")])));', array('Qty (Row 1)', 'Qty (Row 2)')),
+		'one name twice' => array('add(table(row("Shirt", [box("Qty")]), row("Shirt", [box("Qty")])));', array('Qty (Row 1)', 'Qty (Row 2)')),
+		'one name twice beside another' => array('add(table(row("Hat", [box("Qty")]), row("Shirt", [box("Qty")]), row("Shirt", [box("Qty")])));', array('Qty (Hat)', 'Qty (Row 2)', 'Qty (Row 3)')),
+		'a shut row keeps its number' => array('add(table(row([box("Qty")]), row([box("Qty", {readonly: "1"})]), row([box("Qty")])).childNodes[0]); P.form.querySelectorAll("[readonly]")[0].readOnly = true;', array('Qty (Row 1)', 'Qty (Row 3)')),
+		'the row label is the field\'s own' => array('add(table(row("Name", [box("Name")]), row("Name", [box("Name")])));', array('Name (Row 1)', 'Name (Row 2)')),
+		'a legend and a heading' => array('add(part("fieldset", P.node("legend", {}, ["Billing"]), box("City")), part("fieldset", P.node("legend", {}, ["Shipping"]), box("City")));', array('City (Billing)', 'City (Shipping)')),
+		'a heading before the part' => array('add(P.node("h2", {}, ["Billing"]), part("div", box("City")), P.node("h2", {}, ["Shipping"]), part("div", box("City")));', array('City (Billing)', 'City (Shipping)')),
+		'parts in parts' => array('add(part("fieldset", P.node("legend", {}, ["Summer"]), table(row([box("Qty")]), row([box("Qty")]))), part("fieldset", P.node("legend", {}, ["Winter"]), table(row([box("Qty")]), row([box("Qty")]))));', array('Qty (Summer, Row 1)', 'Qty (Summer, Row 2)', 'Qty (Winter, Row 1)', 'Qty (Winter, Row 2)')),
+		'one of its own beside a table' => array('add(P.node("p", {}, [box("Name")]), table(row([box("Name")]), row([box("Name")])));', array('Name', 'Name (Row 1)', 'Name (Row 2)')),
+		'a secret is not told' => array('add(table(...["Ada", "Eda"].map((name) => P.node("tr", {}, [P.node("td", {"data-pg-secret": "1"}, [name]), cell("td", [box("Qty")])]))));', array('Qty (Row 1)', 'Qty (Row 2)')),
+	);
+
+	foreach ($cases as $why => $case) {
+		$got = assistant_screen_fill_hand_test_labels($case[0]);
+
+		if ($got === null) {
+			return;
+		}
+
+		pg_assert_same($case[1], $got, $why);
+	}
+}
+
+// The card tells the rows apart: what was written, what was not and what
+// followed.
+function test_assistant_screen_fill_hand_rows_on_the_card()
+{
+	$got = assistant_screen_fill_hand_test_node('
+		const box = (label, value, more) => P.node("input", Object.assign({type: "text", name: label + "[]", value: value, "aria-label": label}, more));
+		const rows = ["1", "2", "3"].map((n) => [box("Qty", n), box("Total", n)]);
+		P.form.appendChild(P.node("table", {}, rows.map((row) => P.node("tr", {}, row.map((one) => P.node("td", {}, [one]))))));
+		rows[1][0].addEventListener("input", () => { rows[1][1].value = "20"; });
+		const look = P.look();
+		P.type(rows[2][0], "33");
+		return P.done(P.fill(look, [["Qty[]~2", "5"], ["Qty[]~3", "6"]]));');
+
+	if ($got !== null) {
+		pg_assert_same('FILLED 1Qty (Row 2): 2 → 5ALSO Total (Row 2)LEFT 1Qty (Row 3): touchedUNSAVED · Undo', $got);
+	}
 }

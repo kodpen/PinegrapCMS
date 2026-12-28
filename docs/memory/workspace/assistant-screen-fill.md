@@ -9,7 +9,7 @@ module: assistant_panel
 - Tool `fill_screen` (`fields`: a list of key and value), offered as `look_at_screen` is (`ws_ai_screen_tools()`); also told in the brief with the block `screen_fields` (`ws_ai_fill_told()`, Pinegrap AI only).
 
 ## Which way does a fill go?
-- The column sends `screen_form` with a line and `look.form` with a look: `pgAssistantFill.form(column)` (`assets/js/pg_assistant_fill.js`), JSON `{look, screen, title, fields: [{key, label, type, choices, more, screen}]}`. Kept as `screen_form` in the request's work file; the newest look replaces it.
+- The column sends `screen_form` with a line and `look.form` with a look: `pgAssistantFill.form(column)` (`assets/js/pg_assistant_fill.js`), JSON `{look, screen, title, fields: [{key, label, row, type, choices, more, screen}]}`. Kept as `screen_form` in the request's work file; the newest look replaces it.
 - `ws_ai_fill_run($row, $given)` (`includes/workspace/ai_screen_fill.php`) checks and keeps `screen_fill`; `ws_talk_extras()` puts it on the answer's line as `fill`; `opts.under` of the panel's column (`pgAssistantFill.under()`) writes it once and draws the card (`assistant-screen-fill-writer.md`).
 - The column reports what it wrote (`api.php assistant_talk_filled` → `ws_ai_fill_report()`, own request only), kept as `screen_filled`: after a reload the card reads the same, without "Undo", and the values are not sent again.
 - Another tab of the same talk holds no form and first says "Nothing was filled": the writing tab tells it once the report is kept (`tellFilled()`), and it reads the line again. Another browser reads it when entered (`fillsToRead()`).
@@ -31,6 +31,6 @@ module: assistant_panel
 - Over MCP: a fill with no answer line has a card of its own with "Fill" and "Dismiss" (`assistant-asking-cards.md`), then the same `run()` (`assistant-screen-mcp.md`).
 
 ## Tests?
-- `tests/assistant_screen_fill_test.php`; beside a person who types: `tests/assistant_screen_fill_hand_test.php` on `tests/helpers/assistant_fill_page.js`, a small page with a fast clock.
+- `tests/assistant_screen_fill_test.php`; beside a person who types: `tests/assistant_screen_fill_hand_test.php` on `tests/helpers/assistant_fill_page.js`.
 
-Related: assistant-screen-fill-writer.md, assistant-screen-fill-product.md, assistant-screen-view.md, assistant-screen-look.md, ui/assistant-panel-cards.md
+Related: assistant-screen-fill-rows.md, assistant-screen-fill-writer.md, assistant-screen-fill-product.md, assistant-screen-view.md, assistant-screen-look.md, ui/assistant-panel-cards.md

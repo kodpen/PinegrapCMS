@@ -11,6 +11,8 @@ module: assistant_panel
 ## Where does the word come from?
 - `placesOf()` in `assets/js/pg_assistant_fill.js`: the fields of one label are parted where the page parts them, one part an element. A part is called by what it shows: its legend, heading or `aria-label`, a table row by its row header or its first cell of plain words. A number there is the row's number.
 - A part with no such words, or with the words of another one, is called by its place: "Row 2". Parts within parts are named one after another: "Qty (Summer, Row 2)".
+- A name is cut to 40 characters, at most three parts are told. A lone price or amount is no name. A heading right before a part names it. A part with no name that is no row adds nothing, unless two fields would then read alike: then each is told by its place.
+- Rows are counted with the shut ones, so "Row 2" is the second on the page.
 - The values typed in the row's other fields are never its name: a fill may change them.
 
 ## Who writes the word "Row"?
