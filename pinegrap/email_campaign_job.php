@@ -572,11 +572,6 @@ foreach ($email_campaigns as $email_campaign_id) {
             FROM email_campaigns
             WHERE id = '$email_campaign_id'");
 
-        // Announced once, by the run that finished it.
-        if ($became_complete && $email_campaign) {
-            pg_announce('campaign.sent', pg_campaign_sent_event('email', $email_campaign['id'], $email_campaign['type']));
-        }
-
         // If this is an automatic campaign, then check if auto campaigns need
         // to be created: only by the run that finished it, so a run that
         // found it already complete (finished by an overlapping run or by
@@ -585,6 +580,12 @@ foreach ($email_campaigns as $email_campaign_id) {
             // The profiles that follow this one, for its recipient's contact
             // or address.
             pg_email_campaign_create_follow_ups($email_campaign['id'], $email_campaign['email_campaign_profile_id']);
+        }
+
+        // Announced once, by the run that finished it, after its follow-ups:
+        // a listener may need more memory than a small host has.
+        if ($became_complete && $email_campaign) {
+            pg_announce('campaign.sent', pg_campaign_sent_event('email', $email_campaign['id'], $email_campaign['type']));
         }
     }
 }

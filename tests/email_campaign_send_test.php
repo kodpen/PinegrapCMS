@@ -206,3 +206,12 @@ function test_email_campaign_window_waits_for_held_recipients()
 	pg_assert_contains("'waiting' =>", $src);
 	pg_assert_true(strpos($src, 'pg_session_release();') < strpos($src, 'email($properties)'), 'the session is let go before the mail server is waited for');
 }
+
+function test_email_campaign_is_announced_after_its_follow_ups()
+{
+	foreach (array('send_email_campaign.php', 'email_campaign_job.php') as $file) {
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
+
+		pg_assert_true((int) strpos($source, "pg_announce('campaign.sent'") > (int) strpos($source, 'pg_email_campaign_create_follow_ups('), $file . ': a listener that ends the request takes nothing with it');
+	}
+}

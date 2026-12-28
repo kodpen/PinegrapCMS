@@ -694,11 +694,6 @@ if (!$already_complete && ((mysqli_num_rows($result) > 0) || ($number_of_held_em
         $query = "UPDATE email_campaigns SET status = 'complete' WHERE id = ?";
         $result = db_q($query, array((string) $_GET['id'])) or output_error('Query failed.');
         $became_complete = (mysqli_affected_rows(db::$con) === 1);
-
-        // Announced once, by the run that finished it.
-        if ($became_complete) {
-            pg_announce('campaign.sent', pg_campaign_sent_event('email', $id, (string) db_value("SELECT type FROM email_campaigns WHERE id = '" . (int) $id . "'")));
-        }
     }
 
     $log_page = '';
@@ -724,6 +719,13 @@ if (!$already_complete && ((mysqli_num_rows($result) > 0) || ($number_of_held_em
         // The profiles that follow this one, for its recipient's contact or
         // address.
         pg_email_campaign_create_follow_ups($id, $email_campaign_profile_id);
+    }
+
+    // Announced once, by the run that finished it, and last: a listener's
+    // modules may need more memory than a small host has, and the log line
+    // and the follow-ups are written by then.
+    if ($became_complete) {
+        pg_announce('campaign.sent', pg_campaign_sent_event('email', $id, (string) $type));
     }
 
     if ($send_json) {
