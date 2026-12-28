@@ -38,6 +38,27 @@ function site_keeper_allow_test_full()
 
 // Whatever the plan holds stands on the card: a right that is not drawn
 // would be allowed unseen.
+function test_site_keeper_allow_card_says_what_it_does_not_touch()
+{
+	$duty = site_keeper_allow_test_duty(array('areas' => array('products' => 'apply'), 'tier3' => array('product.update.price', 'product.delete')));
+	$html = ws_keeper_allow_touch_html($duty);
+
+	pg_assert_same(4, substr_count($html, 'data-touch="'));
+	pg_assert_same(4, substr_count($html, ' checked'), 'each holds until a person turns it off');
+	pg_assert_same(array('prices' => array(ws_keeper_named('product.update.price'))), ws_keeper_allow_touch_held($duty));
+	pg_assert_contains(h(ws_keeper_named('product.update.price')), $html, 'a price named above is still held, and the line says so');
+	pg_assert_contains(' open', $html);
+
+	$off = ws_keeper_allow_touch_html(array('touch' => array('prices')) + $duty);
+	pg_assert_same(3, substr_count($off, ' checked'));
+	pg_assert_same(false, strpos($off, '<details class="pg-sub-fold" open'));
+	pg_assert_same('', ws_keeper_allow_touch_html(site_keeper_allow_test_duty(array('areas' => array('products' => 'read')))), 'a duty that only looks has none');
+
+	$facts = ws_keeper_allow_facts_html(array('id' => 1), array('touch' => array('prices')) + $duty, array('products'));
+	pg_assert_contains(h(lang('Legal pages')), $facts);
+	pg_assert_same(false, strpos($facts, h(lang('Prices, discounts and tax'))));
+}
+
 function test_site_keeper_allow_card_says_every_right()
 {
 	$html = ws_keeper_allow_duty_html(array('id' => 1, 'role' => 0), site_keeper_allow_test_full(), 'Writer');
