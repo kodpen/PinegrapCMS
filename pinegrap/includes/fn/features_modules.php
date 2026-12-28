@@ -174,7 +174,7 @@ function pg_features_tickets_blocked($commerce_on, $key_ok)
     }
 
     if (!$key_ok) {
-        return lang('On, but no ticket is given: the tickets key is missing or does not open with the site\'s encryption key.');
+        return lang('On, but no ticket is given: the tickets key is missing or does not open with the site\'s encryption key. Turn Tickets off and save, then on and save: that makes a new one.');
     }
 
     return '';

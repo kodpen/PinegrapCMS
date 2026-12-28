@@ -392,3 +392,13 @@ function test_mfa_revoke_other_sessions_ends_their_notifications()
 	pg_assert_contains('pg_auth_token_revoke((string) $selector)', $body, 'each other token revoked with its notifications');
 	pg_assert_true(strpos($body, 'DELETE FROM auth_tokens') === false, 'no bare DELETE that leaves push subscriptions behind');
 }
+
+// On a server without the key the secrets were sealed with, a right code was
+// refused with "check the time on your phone", for ever.
+function test_mfa_refused_code_says_when_the_app_cannot_be_read()
+{
+	pg_assert_contains('recovery codes', pg_mfa_code_refused_text('123456', ''), 'the way in that still works');
+	pg_assert_contains('check the time', pg_mfa_code_refused_text('123456', 'secret'), 'a wrong code');
+	pg_assert_contains('check the time', pg_mfa_code_refused_text('ABCD-FGHJ', ''), 'a wrong recovery code is no matter of the key');
+	pg_assert_contains('pg_mfa_code_refused_text($code, ', (string) file_get_contents(PG_FUNCTIONS_DIR . '/mfa.php'), 'the sign-in asks it');
+}

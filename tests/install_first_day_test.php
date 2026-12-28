@@ -367,7 +367,26 @@ function test_install_url_scheme()
 
 	$installer = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/install/index.php');
 	pg_assert_contains('url_scheme = ?, hostname = ?, path = ?', $installer, 'written with the host name and the path');
-	pg_assert_contains('pg_install_url_scheme(db_value("SELECT url_scheme FROM config"))', $installer);
+	pg_assert_contains('pg_install_url_scheme(db_value("SELECT url_scheme FROM config"), $install_plain)', $installer);
+}
+
+// A Secure Mode backup set up on a new server that has no certificate yet: every
+// address, the panel's too, went to an https address nobody answered.
+function test_install_restore_on_a_new_server_over_http()
+{
+	pg_assert_same('http://', pg_install_url_scheme('https://', true), 'the site starts on http there');
+
+	pg_assert_true(pg_install_restore_plain(false, true, false), 'another address, opened over http');
+	pg_assert_true(pg_install_restore_plain(false, false, true), 'the same address on a new server');
+	pg_assert_false(pg_install_restore_plain(false, false, false), 'a restore in place keeps Secure Mode');
+	pg_assert_false(pg_install_restore_plain(true, true, true), 'opened over https it stays');
+
+	pg_assert_contains('Secure Mode is off here', pg_install_restore_plain_line());
+
+	$installer = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/install/index.php');
+	pg_assert_contains('$install_plain = ($install_cli == false)', $installer, 'the command line keeps the backup\'s');
+	pg_assert_contains('h(pg_install_restore_plain_line())', $installer, 'the result says it');
+	pg_assert_true(strpos($installer, "\$install_restore['new_server'] = ") < strpos($installer, "\$install_restore['key_missing'] = "), 'asked before the key is written');
 }
 
 // An unfinished run of a new site (the baseline) is continued from the new
@@ -425,4 +444,13 @@ function test_install_posted_from_screen()
 	$back = strpos($source, 'function return_to_form()');
 
 	pg_assert_true(($back !== false) && (strpos($source, 'pg_install_posted_from_screen($_POST)', $back) !== false), 'a refused post from the screen is answered in its frame, not redirected');
+}
+
+function test_install_restore_scheduler_line_on_a_new_server_alone()
+{
+	pg_assert_contains('until you add it on this server', pg_install_restore_scheduler_line());
+
+	$installer = (string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php');
+
+	pg_assert_same(1, preg_match("/if \\(!empty\\(\\\$install_restore\\['new_server'\\]\\)\\) \\{\\s+array_unshift\\(\\\$install_result_moved, h\\(pg_install_restore_scheduler_line\\(\\)\\)\\);/", $installer));
 }

@@ -224,7 +224,7 @@ function test_site_keeper_publish_told_at_once_after_the_web()
 
 	$codes = ws_keeper_report_codes()['saw'];
 
-	foreach (array('live', 'back', 'left') as $state) {
+	foreach (array('live', 'back', 'left', 'unseen') as $state) {
 		pg_assert_true(isset($codes['article_' . $state]) && in_array('article_' . $state, ws_keeper_report_own(), true), 'the site says it, never the run: ' . $state);
 	}
 }

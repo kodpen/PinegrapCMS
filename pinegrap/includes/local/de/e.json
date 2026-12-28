@@ -1703,6 +1703,7 @@
     "Event start": "Ereignisbeginn",
     "Event summary": "Veranstaltungsübersicht",
     "Event tickets": "Veranstaltungstickets",
+    "Event tickets already given are still accepted at the door, but their page no longer shows the code to scan. New orders get tickets as before.": "Bereits ausgegebene Veranstaltungstickets werden am Einlass weiterhin angenommen, ihre Seite zeigt den Code zum Scannen aber nicht mehr. Neue Bestellungen erhalten wie bisher Tickets.",
     "Event tickets key": "Schlüssel für Veranstaltungstickets",
     "Event time": "Veranstaltungszeit",
     "Event title": "Veranstaltungstitel",
