@@ -176,6 +176,12 @@ function pg_return_exchange_settled($return)
         return $plan['rest'] <= 0;
     }
 
+    // An order paid in part, with nothing of it left beyond the goods the
+    // buyer keeps: the rest is what they never paid.
+    if (!empty($plan['part'])) {
+        return true;
+    }
+
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
 
     return $plan['rest'] <= (int) pg_order_return_paid_row(array('id' => $plan['order']['id']))['gift_card_short'];
@@ -525,6 +531,15 @@ function pg_return_exchange_order_refusal($return, array $plan, array $lines, $m
     }
 
     if (((int) $plan['estimate'] > 0) && ((int) $plan['credit_remaining'] <= 0)) {
+        $part = (array) ($plan['part'] ?? array());
+
+        // Paid in part, and no more than the goods the buyer keeps come to.
+        if (((int) ($part['received'] ?? 0) > 0) && ((int) $part['received'] <= (int) $part['kept'])) {
+            return lang(array('string' => '{var:1} was received for this order, and what the customer keeps of it comes to {var:2}, shipping and fees included: nothing of it is left to pay for another order.',
+                'vars' => array(pg_return_money_text((int) $part['received'], $plan['order']), pg_return_money_text((int) $part['kept'], $plan['order']))))
+                . (((int) $part['open'] > 0) ? ' ' . lang('If the rest of the payment has arrived, record its receipt first.') : '');
+        }
+
         return lang('The money of this order went back already, so the return cannot pay for another one.');
     }
 
