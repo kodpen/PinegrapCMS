@@ -118,7 +118,7 @@ function erp_fine_price_editor($mark, $cases, $code)
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/erp_invoice_editor.js');
 	$functions = '';
 
-	foreach (array('countsThousandths', 'decimalUnits', 'multiplyUnits', 'typedPrice', 'priceLineTotal', 'priceText', 'priceInput', 'currentStep', 'formatMoney') as $name) {
+	foreach (array('countsThousandths', 'decimalUnits', 'multiplyUnits', 'typedPrice', 'priceLineTotal', 'priceText', 'priceInput', 'currentStep', 'figureText', 'formatMoney') as $name) {
 		$from = strpos($source, '    function ' . $name . '(');
 		pg_assert_true($from !== false, $name);
 		$functions .= substr($source, (int) $from, strpos($source, "\n    }\n", (int) $from) + 7 - (int) $from);
@@ -131,8 +131,7 @@ function erp_fine_price_editor($mark, $cases, $code)
 		. pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_typed_amount.js') . "\n" . pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_price_box.js') . "\n" . $limit[0]
 		. "\nvar decimalMark = " . json_encode($mark) . '; var priceMarks = { decimal: decimalMark, thousands: decimalMark === "." ? "," : ".", places: priceDecimals }; var currency = "EUR"; function currentCurrency() { return currency; }'
 		. 'var currencySteps = { JPY: 100 }; var currencyThousandths = ["KWD"];'
-		. 'function format(digits) { return new Intl.NumberFormat("en", { minimumFractionDigits: digits, maximumFractionDigits: digits }); }'
-		. "var numberFormat = format(2), wholeFormat = format(0), threeFormat = format(3);\n" . $functions
+		. $functions
 		. "\nvar cases = " . json_encode($cases) . "; var out = [];\n" . $code . "\nconsole.log(JSON.stringify(out));";
 	$file = tempnam(sys_get_temp_dir(), 'pgfine');
 	file_put_contents($file, $script);
@@ -330,7 +329,8 @@ function test_erp_fine_price_written_on_both_sides()
 		foreach ($editors as $mark => $editor) {
 			if ($editor !== null) {
 				$box = erp_decimal_text($case[0], array('decimal' => $mark, 'thousands' => ($mark === '.') ? ',' : '.'), 2);
-				pg_assert_same(array($case[2] . ' ' . $case[1], $box, $case[0]), $editor[$key], 'editor ' . $mark . ', ' . $label);
+				$written = ($mark === '.') ? $case[2] : strtr($case[2], '.,', ',.');
+				pg_assert_same(array($written . ' ' . $case[1], $box, $case[0]), $editor[$key], 'editor ' . $mark . ', ' . $label);
 			}
 		}
 	}
@@ -368,4 +368,23 @@ function test_erp_fine_price_one_limit()
 {
 	pg_assert_same(4, ERP_PRICE_DECIMALS);
 	pg_assert_contains('var priceDecimals = ' . ERP_PRICE_DECIMALS . ';', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/erp_invoice_editor.js'));
+}
+
+// The totals under the lines are written with the marks of the boxes above
+// them, not with the browser's idea of the page's language: a Spanish panel
+// writes a point for the decimals in Mexico and a comma in Spain.
+function test_erp_editor_totals_follow_the_sites_marks()
+{
+	$cases = array(array(290116, 'MXN'), array(-125050, 'MXN'), array(123456789, 'EUR'), array(330000, 'JPY'), array(330050, 'JPY'), array(1250, 'KWD'), array(0, 'EUR'));
+	$code = 'cases.forEach(function (one) { out.push(formatMoney(one[0], one[1])); }); out.push(priceText("1250.085", "MXN"));';
+	$point = array('2,901.16 MXN', '-1,250.50 MXN', '1,234,567.89 EUR', '3,300 JPY', '3,300.50 JPY', '12.500 KWD', '0.00 EUR', '1,250.085 MXN');
+	$comma = array_map(function ($text) { return strtr($text, array('.' => ',', ',' => '.')); }, $point);
+
+	foreach (array('.' => $point, ',' => $comma) as $mark => $expected) {
+		$out = erp_fine_price_editor($mark, $cases, $code);
+
+		if ($out !== null) {
+			pg_assert_same($expected, $out, 'decimal mark ' . $mark);
+		}
+	}
 }

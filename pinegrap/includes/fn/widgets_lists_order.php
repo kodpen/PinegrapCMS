@@ -375,7 +375,8 @@ function pg_sw_order_paid_step_ts(array $order, $paid_at_ready)
     if ($paid_at_ready) {
         $asked = $order;
         if ((string)($asked['status'] ?? '') === 'cancelled') $asked['status'] = 'complete';
-        if (pg_transfer_payment_unknown($asked) || pg_order_awaiting_payment($asked)) return 0;
+        // The rest is not asked for once the goods are back, and was not paid.
+        if ((int)($asked['gift_card_short'] ?? 0) > 0 || pg_transfer_payment_unknown($asked) || pg_order_awaiting_payment($asked)) return 0;
     }
     return $created;
 }
@@ -979,7 +980,7 @@ function pg_sw_list_order_proof_rows($proofs)
             '__proof_answer_note'      => (string)$proof['answer_note'],
             '__proof_answer_note_html' => nl2br(h((string)$proof['answer_note'])),
             '__proof_page_url'         => (string)$proof['page_url'],
-            '__proof_page_label'       => ((string)$proof['page_url'] !== '') ? pg_order_proof_open_label((string)$proof['state']) : '',
+            '__proof_page_label'       => ((string)$proof['page_url'] !== '') ? pg_order_proof_open_label((string)$proof['state'], !isset($proof['open']) || $proof['open']) : '',
         );
     }
     return array('order.proofs' => array(0 => $rows));

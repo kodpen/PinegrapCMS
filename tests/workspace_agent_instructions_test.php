@@ -323,7 +323,7 @@ function test_workspace_agent_instructions_request_files_sentence()
 // The instructions name the files_unread refusal, and their version moves.
 function test_workspace_agent_instructions_files_unread()
 {
-	$line = 'A 409 files_unread answer means you answered without reading the request\'s files: read the files it names, then answer again; if you cannot read one, say so in the answer. It is said once a request.';
+	$line = 'A 409 files_unread answer means you answered without reading the request\'s files: read the files it names, then answer again. It is said every time until you fetch one; when you cannot, answer with "files_unread": "<why>" beside the text, and the asker is told. Until then your messages and questions in that channel are refused the same way.';
 	$text = workspace_agent_instructions_test_text('poll');
 
 	pg_assert_same(1, substr_count($text, $line), 'once in the instructions');

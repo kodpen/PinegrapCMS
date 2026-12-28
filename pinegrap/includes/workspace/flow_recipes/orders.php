@@ -66,7 +66,7 @@ function ws_flow_recipes_orders($make)
             $make->tell(lang('Packed short: {{record}}, {{trigger.scanned}} of {{trigger.units}} units are in the box.')),
         )),
         $make->recipe('marketplace_order', lang('A marketplace order: let me know, open a task'), 'bi-shop', array('event:marketplace.order.imported'), array(
-            $make->tell(lang('New order from {{trigger.provider}}: {{record}}')),
+            $make->tell(lang('New order from {{trigger.provider_text}}: {{record}}')),
             $make->task(lang('Prepare {{record_title}}'), 1),
         )),
         $make->recipe('big_order', lang('Tell me about a big order'), 'bi-graph-up-arrow', array('event:order.created'), array(

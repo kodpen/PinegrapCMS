@@ -1265,13 +1265,12 @@ function mp_product_row($account, $map) {
 // sold the product cheaper over there by the tax, on every price send. So
 // the tax the checkout would add goes on here, by the checkout's own formula
 // (get_tax_inclusive_price(), the one update_order_item_taxes() uses), with
-// the shop's own country standing in for the buyer's address: a marketplace
+// the shop's own address standing in for the buyer's: a marketplace
 // price is one number for every buyer. Nothing is added when the checkout
 // would add nothing - tax off, product not taxable, country in no zone and,
 // under "Rates by the buyer's country", not on the EU list either.
 //
-// The rate is the shop's own (pg_shop_own_tax_state()), not the ERP store's
-// zone the till uses (local_sale_line_rate()): it is the same source the
+// The rate is the shop's own (pg_shop_own_tax_state()), the same source the
 // declared VAT rate is read from (mp_product_vat_rate()), so the price and
 // the rate a listing states always agree.
 //

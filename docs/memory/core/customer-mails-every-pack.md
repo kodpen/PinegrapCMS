@@ -12,6 +12,9 @@ module: order_paid_mail, membership_activation, calendar_event_notice, calendar_
 - The membership request and its confirmation, a changed, cancelled or restored event date, the booking confirmation of a design template, the note of a card not charged yet, the return address, a quote past its day, the overdue letter's line of unmatched money, the answer to an erasure request.
 - Their texts stand in `de`, `es` and `fr` now.
 
+## Which page is asked the same?
+- `withdraw.php`, where a buyer withdraws from an order: its page, its refusals, the reasons of goods without the right, the receipt and the refusal mail. Its refusals and reasons were English inside a German page until #22442.
+
 ## What does a new customer e-mail need?
 - Its texts in every shipped pack in the same PR: `php tools/tr_add.php --lang=<code> --from=<file.json>`.
 - Its builder's name in `customer_mails_every_pack_builders()` (`tests/customer_mails_every_pack_test.php`). The test reads each `lang()` text of the named builders and asks every pack of `pg_software_language_catalog()`.

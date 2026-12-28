@@ -174,6 +174,63 @@ function ws_erp_payment_record_told($invoice, $asker, $scopes = null)
 }
 
 /**
+ * What a talk adds for the invoices its newest turns named: a later line
+ * ("it was paid") is a new request that holds no read of the invoice. The
+ * same two values as at the read (ws_erp_payment_orders_told()), as the
+ * invoices and their orders stand now. For the model, so not translated.
+ *
+ * Nothing for a person who may not read invoices or change orders, and
+ * nothing where no payment is waited for.
+ *
+ * @param int[]      $invoices ids, the one named last first (ws_talk_told_invoices())
+ * @param array      $asker    ws_ai_viewer()
+ * @param array|null $scopes   the permissions of the key that reads for Claude;
+ *                             null for Pinegrap AI and the model assistants
+ * @return string[]
+ */
+function ws_erp_payment_talk_told($invoices, $asker, $scopes = null)
+{
+    $invoices = array_filter(array_map('intval', (array) $invoices));
+
+    if (!$invoices || !ws_change_allowed($asker, 'order')) {
+        return array();
+    }
+
+    $readable = ($scopes === null) ? ws_ai_readable_types($asker) : ws_ref_types($asker);
+
+    foreach (array('invoice', 'order') as $type) {
+        if (!isset($readable[$type]) || (($scopes !== null) && !in_array(ws_ai_type_scope($type), $scopes, true))) {
+            return array();
+        }
+    }
+
+    $rows = (array) db_items("SELECT id, direction, doc_type, status, order_id FROM erp_invoices WHERE id IN (" . implode(',', $invoices) . ")");
+    $told = ws_erp_payment_orders_told(array('data' => $rows), true, ($scopes === null) ? 'tool' : 'answer');
+    $waiting = array_column($told['data'], 'order_waiting', 'id');
+    $lines = array();
+
+    foreach ($invoices as $id) {
+        if (isset($waiting[$id])) {
+            $lines[] = '<#invoice:' . $id . '> order_waiting: ' . $waiting[$id];
+        }
+    }
+
+    if (!$lines) {
+        return array();
+    }
+
+    array_unshift($lines, 'Named in the newest turns of this talk, as it stands now:');
+    $lines[] = 'order_waiting_note: ' . $told['order_waiting_note'];
+
+    // The heading, two invoices and the note.
+    if (count($lines) > 3) {
+        $lines[] = 'More than one invoice waits: when the person\'s words do not say which was paid, ask which.';
+    }
+
+    return $lines;
+}
+
+/**
  * Whether the answer to a proposal may name the order: nobody outside the
  * team reads the place it is written in.
  *
@@ -204,22 +261,40 @@ function ws_erp_payment_invoice_refusal($invoice)
 /**
  * What an invoice is short of: of a draft, the amount it will be issued at.
  *
- * @param array $invoice the erp_invoices row
+ * @param array $invoice the erp_invoices row; chain_paid: what the earlier
+ *                       steps of a chain being proposed bring in
  * @return int
  */
 function ws_erp_payment_open($invoice)
 {
+    $brought = (int) ($invoice['chain_paid'] ?? 0);
+
     if ((string) $invoice['status'] !== 'draft') {
-        return (int) erp_invoice_open_amount($invoice);
+        return max(0, (int) erp_invoice_open_amount($invoice) - $brought);
     }
 
     if (isset($invoice['will_total'])) {
-        return (int) $invoice['will_total'];
+        return max(0, (int) $invoice['will_total'] - $brought);
     }
 
     $lines = (array) db_items("SELECT * FROM erp_invoice_items WHERE invoice_id = '" . (int) $invoice['id'] . "' ORDER BY line_no ASC, id ASC");
 
-    return (int) (ws_erp_invoice_built($lines, (string) $invoice['currency'])['totals']['grand_total'] ?? 0);
+    return max(0, (int) (ws_erp_invoice_built($lines, (string) $invoice['currency'])['totals']['grand_total'] ?? 0) - $brought);
+}
+
+/**
+ * What the payments of a chain bring into an invoice up to a step, for the
+ * payment after it (chain_paid of ws_erp_payment_open()). Pure.
+ *
+ * @param array   $left   what the steps before leave (ws_change_chain_followed())
+ * @param array[] $fields the items of this step
+ * @return array
+ */
+function ws_erp_payment_chain_left($left, $fields)
+{
+    $seen = (array) (array_column($fields, 'seen', 'name')['amount'] ?? array());
+
+    return array('chain_paid' => (int) ($left['chain_paid'] ?? 0) + (int) ($seen['settles'] ?? 0)) + $left;
 }
 
 /**
@@ -395,7 +470,8 @@ function ws_erp_payment_fill($invoice, $list)
     $foreign = ($data['currency'] !== erp_base_currency());
     $seen = array('open' => $laid['open'], 'settles' => $laid['settles']) + ws_erp_payment_seen($invoice);
 
-    if ($foreign && ((string) $invoice['status'] !== 'draft')) {
+    // After another part of the same chain it is known only once that is in.
+    if ($foreign && ((string) $invoice['status'] !== 'draft') && empty($invoice['chain_paid'])) {
         $seen['base'] = (int) erp_home_receipt_base($data['invoice_id'], $data['account_id'], $data['currency'], $data['amount'], $data['exchange_rate'], 'credit');
     }
 
@@ -463,10 +539,12 @@ function ws_erp_payment_invoice_to_be($fields)
  * @param array $viewer
  * @param array $row    the step's, its values checked by their sort alone
  * @param array $wrote  the row of the step that writes the invoice
+ * @param array $left   what the payments between the two leave
+ *                      (ws_erp_payment_chain_left())
  * @return array error, row, raw (field => value, laid on the invoice again at
  *               the press)
  */
-function ws_erp_payment_later($viewer, $row, $wrote)
+function ws_erp_payment_later($viewer, $row, $wrote, $left = array())
 {
     $refusal = ws_erp_payment_refused($viewer, 'erp_invoice', 'payment');
 
@@ -475,7 +553,7 @@ function ws_erp_payment_later($viewer, $row, $wrote)
     }
 
     if ($refusal === '') {
-        $invoice = ws_erp_payment_invoice_to_be((array) $wrote['fields']);
+        $invoice = ws_erp_payment_invoice_to_be((array) $wrote['fields']) + $left;
         $refusal = ws_erp_payment_laid($invoice, array_column($row['fields'], 'to', 'name'))['error'];
     }
 

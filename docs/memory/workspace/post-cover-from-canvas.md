@@ -15,9 +15,10 @@ description: A canvas set as a post's cover in one card ("canvas:<message id>" i
 - A write that fails takes the new file away again.
 
 ## In which folder, and who presses?
-- The folder of `POST /files/drawings` (`api_upload_folder_id`, else the top folder) or the form's own: the first one visitors may open and the person may add files to (`ws_change_cover_folder()`); with neither it is refused. The card names the folder.
+- The folder of `POST /files/drawings` (`api_upload_folder_id`, else the top folder) or the form's own: the first one visitors may open and the person may add files to (`ws_change_cover_folder()`); with neither it is refused, at the proposal as at the save. The card's row "Saved in" names the folder.
+- A new record's form is in `form_id` (kind `form`) or `form` (`record_new`); reading `form_id` alone refused a proposed canvas at the press (#22459).
 - A person, every time (`ws_change_takes_canvas()`): no tier, leave, job or end of time applies it.
-- Its name and small picture stand only on a card of the canvas's own channel; elsewhere "A canvas".
+- Its name and small picture stand only on a card of the canvas's own channel; elsewhere "A canvas". The drawer of a flow's job asks each reader's own right (`assist-diff-record-picture.md`).
 
 ## Are the words on it checked?
 - Texts inside a drawing (`<text>` of an svg layer) are counted, for a canvas and for a file of Files that was drawn from one: the card's row "Words in the picture" and a sentence for the assistant, which may write the canvas anew with `layers` `words`; the proposal follows the canvas. Nothing is refused.

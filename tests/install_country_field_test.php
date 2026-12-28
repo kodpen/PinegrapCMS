@@ -309,3 +309,20 @@ function test_install_country_field_script()
 		'DE',
 	), json_decode(implode("\n", $out), true), 'as the server says it: ' . implode("\n", $out));
 }
+
+// The line is one sentence made of pieces: a piece a language lacks is
+// English inside it ("fuseau horaire Toronto et the GST or HST …").
+function test_install_country_field_line_is_whole_in_every_language()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/install_country.php');
+	preg_match_all("/lang\\((?:array\\('string' => )?'([^']+)'/", $source, $found);
+	pg_assert_true(in_array('the GST or HST of each province', $found[1], true), 'the pieces are found');
+
+	foreach (array('tr', 'de', 'es', 'fr') as $language) {
+		$words = array();
+		foreach (glob(PG_FUNCTIONS_DIR . '/includes/local/' . $language . '/*.json') as $file) {
+			$words += json_decode(file_get_contents($file), true);
+		}
+		pg_assert_same(array(), array_values(array_diff(array_unique($found[1]), array_keys($words))), $language . ' has every piece');
+	}
+}

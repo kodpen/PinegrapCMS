@@ -132,7 +132,7 @@ function test_flow_recipes_people_only_when()
 			if ($row['value'] === '') {
 				$asked[] = $key;
 			} else {
-				$fixed[$key][$row['field']] = $row['value'];
+				$fixed[$key][] = array($row['field'], $row['op'], $row['value']);
 				pg_assert_true(isset($fields[$row['field']]['values'][$row['value']]), $key . ' names ' . $row['value']);
 			}
 		}
@@ -140,10 +140,11 @@ function test_flow_recipes_people_only_when()
 
 	pg_assert_same(array('big_group'), $asked);
 	pg_assert_same(array(
-		'welcome_back'      => array('trigger.stage' => 'won_back'),
-		'credit_given'      => array('trigger.kind' => 'manual'),
-		'consent_withdrawn' => array('trigger.consent_status' => 'refused'),
-		'shift_taken'       => array('trigger.how' => 'sign_up'),
+		'welcome_back'      => array(array('trigger.stage', 'eq', 'won_back')),
+		'credit_given'      => array(array('trigger.kind', 'eq', 'manual')),
+		'consent_withdrawn' => array(array('trigger.consent_status', 'eq', 'refused'), array('trigger.consent_source', 'neq', 'signup'),
+			array('trigger.consent_source', 'neq', 'checkout'), array('trigger.consent_source', 'neq', 'form')),
+		'shift_taken'       => array(array('trigger.how', 'eq', 'sign_up')),
 	), $fixed);
 }
 

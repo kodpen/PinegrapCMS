@@ -817,6 +817,9 @@ function pg_import_unwrite_record($form_id)
     if (function_exists('pg_kb_vote_delete_records')) {
         pg_kb_vote_delete_records(array($form_id));
     }
+    if (function_exists('pg_record_likes_forget_records')) {
+        pg_record_likes_forget_records(array($form_id));
+    }
 
     pg_form_fee_delete_apply($fees);
     pg_form_fee_delete_results();

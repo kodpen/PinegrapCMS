@@ -24,8 +24,8 @@ description: The list Conversations' search field, Pin and "Save as note": what 
 - `ws_channel_eras.pinned_at` of the newest kept part, under the heading "Pinned" on top of the list; Unpin puts it back to its day. That of now has none, as it is no kept row yet. The list is read again and the focus stays on the row's "…".
 
 ## What does "Save as note" write?
-- A note of My Notes that is the person's alone, shared with nobody: who and when, the words as stored (records stay tags), files by name with their address where the person may open them, documents and proposals by title and state. No quiet and no deleted line. That of now can be saved too.
-- Its title is the conversation's name, else the first words; first words with a tag give "Conversation with …", so no record's name is frozen in a title.
+- A note of My Notes that is the person's alone, shared with nobody: who and when, the words as stored (records stay tags), files by name with their address where the person may open them, one deleted for good as "name — This file was deleted.", documents and proposals by title and state. No quiet and no deleted line. That of now can be saved too.
+- Its title is the conversation's name, else its first words without a tag; none give "Conversation with …", so no record's name is frozen in a title.
 - A long one is cut at a whole line and says so (`WS_NOTE_MAX`).
 - Pressed twice, in two windows or on another day, the note made before is answered ("This conversation is in your notes already."), found by title and same words under a lock; a note or a conversation changed since makes a new one.
 - "Open the note" stands above the list and opens a tab of its own: the screen behind may hold something not saved.

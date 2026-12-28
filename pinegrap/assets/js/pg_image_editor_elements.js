@@ -58,9 +58,9 @@
         return elements || [];
     };
 
-    // The unlocked element layers of a list, or none unless every one is.
+    // The element layers of a list, or none unless every one is.
     function elementLayers(layers) {
-        return (layers.length && layers.every(function (l) { return (l.type === 'svg') && l.element && !l.locked && M.elementPaint(l.markup); })) ? layers : [];
+        return (layers.length && layers.every(function (l) { return (l.type === 'svg') && l.element && M.elementPaint(l.markup); })) ? layers : [];
     }
 
     // An element in the middle of what the stage shows, selected; one undo

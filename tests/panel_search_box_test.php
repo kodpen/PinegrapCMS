@@ -68,6 +68,43 @@ function test_panel_search_box_screens_by_their_keys()
 	}
 }
 
+// A screen is found by the name the menu gives it, whatever its keys are, and
+// a settings section by the part after "Settings - ": the first word alone
+// brings no section up.
+function test_panel_search_box_screens_by_their_names()
+{
+	$got = panel_search_box_test_run('
+		var screens = [
+			{ label: "Ayarlar", icon: "bi-x", url: "s.php", keys: ["ayar"] },
+			{ label: "Ayarlar - E-posta gönderimi", icon: "bi-x", url: "m.php", keys: ["smtp"] },
+			{ label: "Ürünler", icon: "bi-x", url: "p.php", keys: ["urun"] },
+			{ label: "Ürün Grupları", icon: "bi-x", url: "g.php", keys: ["grup"] },
+			{ label: "Ayarlar - Hesaplar", icon: "bi-x", url: "h.php", keys: ["denetim izi"] },
+			{ label: "Denetim izi", icon: "bi-x", url: "d.php", keys: ["audit"] }
+		];
+		panel.press();
+		var out = {};
+		for (var typed of ["ürün grupları", "URUN GRU", "e-posta gön", "ayarlar", "ayarlar - e", "gönderimi", "denetim izi"]) {
+			panel.type(typed);
+			await panel.answer({ status: "success", results: [], actions: screens });
+			out[typed] = panel.lines();
+		}
+		return out;');
+
+	if ($got === null) {
+		return;
+	}
+
+	$firsts = array_map(function ($lines) { return array_values(preg_grep('/^(Ayarlar|Ürün|Denetim)/u', $lines)); }, $got);
+	pg_assert_same(array('Ürün Grupları', 'Ürünler'), $firsts['ürün grupları'], 'the whole name comes first');
+	pg_assert_same(array('Ürün Grupları', 'Ürünler'), $firsts['URUN GRU'], 'capitals without marks');
+	pg_assert_same(array('Ayarlar - E-posta gönderimi'), $firsts['e-posta gön'], 'a section by its own name');
+	pg_assert_same(array('Ayarlar'), $firsts['ayarlar'], 'the word every section begins with');
+	pg_assert_same(array('Ayarlar - E-posta gönderimi', 'Ayarlar'), $firsts['ayarlar - e'], 'a section by its whole line');
+	pg_assert_same(array('Denetim izi', 'Ayarlar - Hesaplar'), $firsts['denetim izi'], 'the name before a keyword that equals the words');
+	pg_assert_same(array(), $firsts["gönderimi"], 'from the start of the name only');
+}
+
 // Screens first, the one whose key is the word before the others, six at
 // once and the rest behind a line; the records under them in the server's
 // order, each with its kind.

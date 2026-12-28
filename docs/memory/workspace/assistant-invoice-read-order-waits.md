@@ -1,6 +1,6 @@
 ---
 name: assistant-invoice-read-order-waits
-description: An assistant's read of a sales invoice (read_module, read_record, a job, Claude) says when its order waits for the payment (order_waiting), so no till is asked for (#22300, #22406)
+description: An assistant reading a sales invoice, or told a talk that named one, learns that its order waits for the payment (order_waiting), so no till is asked for (#22300, #22406, #22498)
 ---
 
 ## What does the read of an invoice say of its order's payment?
@@ -15,7 +15,13 @@ description: An assistant's read of a sales invoice (read_module, read_record, a
 - The text a job's turn about one record begins with (`ws_ai_record_text()`): the order, and a note that the turn changes this record alone, so the assistant says where the payment is recorded and proposes no order, which the turn would refuse.
 - Claude's record route: `order_waiting` is the tag, or the text `true`; the tag needs `orders:read` on the key that asks, not on Pinegrap AI's application. Its note says to put the change among the answer's changes, as Claude has no `propose_change`.
 
-## What does a person without the right to orders get?
+## And when the invoice was read a turn earlier ("it was paid")?
+- Each line of a talk is a new request that holds no earlier read, so the assistant asked for the till (#22498). `ws_talk_told_parts()` now ends with the same two values for the invoices the newest 3 turns name (`ws_talk_told_invoices()`: words, answer, the record asked on; at most 5), from `ws_erp_payment_talk_told()`.
+- Read anew at the telling: paid or cancelled meanwhile says nothing. Two that wait are both named and the assistant asks which.
+- Only for a person who may read invoices and change orders, by the application's permissions or the key's of Claude; without them nothing is added. No query without an invoice tag or the ERP module.
+- It stands behind the turns, so the cached start holds (`ai-request-stable-start.md`). Pinegrap AI, model assistants, Claude and the Studio's tab have it.
+
+## What does a person without the right to orders get from a read?
 - `order_waiting` is `true`, without a tag, and the note says the payment is recorded on the order's screen by someone with the right to orders. Nothing is proposed and no till is asked for.
 
 ## Why can the order be proposed without being read?

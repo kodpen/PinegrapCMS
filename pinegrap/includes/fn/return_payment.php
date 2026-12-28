@@ -54,8 +54,9 @@ function pg_return_payment_state(array $order, $part = null, $counter = null)
         return ((int) $counter > 0) ? 'part' : 'none';
     }
 
-    // The gift cards were to pay all of it and did not.
-    if (($total <= 0) && pg_order_gift_card_short_waits($order) && ((int) $order['paid_at'] === 0)) {
+    // The gift cards were to pay all of it and did not. What came in is
+    // asked, so the rest counts when the goods are back and nobody asks for it.
+    if (($total <= 0) && ((int) ($order['gift_card_short'] ?? 0) > 0) && in_array((string) ($order['status'] ?? ''), array('complete', 'exported'), true) && ((int) $order['paid_at'] === 0)) {
         return ((int) ($order['gift_card_discount'] ?? 0) > (int) $order['gift_card_short']) ? 'part' : 'none';
     }
 

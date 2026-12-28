@@ -285,6 +285,119 @@ function test_change_currency_hundredth_other_decimals()
 	}
 }
 
+/**
+ * A hundred times the sum a person wrote, where a setting takes whole units:
+ * refused with the value to send, and nothing else is.
+ */
+function test_change_currency_hundredfold()
+{
+	$many = change_currency_test_shop();
+	$one = array('USD' => $many['USD']);
+	$ask = function ($request, $units, $shop, $said = '', $whole = true) {
+		$amounts = array_map(function ($unit) use ($said, $whole) {
+			return array('minor' => (int) round($unit * ($whole ? 100 : 1)), 'own' => 'USD', 'said' => $said, 'converts' => true, 'field' => 'check', 'box' => 'check', 'whole' => $whole);
+		}, (array) $units);
+
+		return ws_change_currency_unsaid($amounts, $request, function () {
+			return array();
+		}, $shop);
+	};
+
+	pg_assert_contains('"400 TL", and this call sets a hundred times it. This setting takes whole units: send 400.', $ask('toplam 400 TL yi geçerse', 40000, $many, 'TRY'));
+
+	foreach (array('one' => $one, 'many' => $many) as $name => $shop) {
+		// The words, the wrong figure, the right one.
+		foreach (array(
+			array('toplam 400 doları geçerse', 40000, 400),
+			array('when the total passes $7.50', 750, 7.5),
+			array('toplam 5.000 doları geçerse', 500000, 5000),
+			array('toplam 5 bin doları geçerse', 500000, 5000),
+			array('tutar 400 olsun', 40000, 400),
+			array('toplam 4 doları ve 400 doları geçerse', 40000, 400),
+			array('4 kupa alan ve 400 doları geçen', 40000, 400),
+		) as $case) {
+			pg_assert_contains('send ' . $case[2] . '.', $ask($case[0], $case[1], $shop), $name . ': ' . $case[0]);
+			pg_assert_same('', $ask($case[0], $case[2], $shop), $name . ': ' . $case[2] . ' beside ' . $case[0]);
+		}
+
+		foreach (array(
+			// Both sums are the person's.
+			array('fiyatı 400 dolar, toplam 40.000 doları geçerse', 40000),
+			array('fiyatı 400 dolar, toplam 40000 i geçerse', 40000),
+			array('fiyatı 400 dolar, toplam 40 bin doları geçerse', 40000),
+			array('fiyatı 400 dolar, ciro 40 bin i geçerse', 40000),
+			array('fiyatı 4 dolar, toplam 400 doları geçerse', 400),
+			// A hundred of them.
+			array('400 dolarlık kupadan 100 adet satılırsa', 40000),
+			array('satış 400 doların 100 katını geçerse', 40000),
+			array('satış 400 doların yüz katını geçerse', 40000),
+			array('when sales pass 100 times $400', 40000),
+			array('when a hundred orders of $400 are in', 40000),
+			// A tenth of five thousand, which is no hundred times five.
+			array('toplam 5.000 doların %10 unu geçerse', 500),
+			// No sum of the line.
+			array('toplam dünkü satışı geçerse', 40000),
+			array('stok 400 altına inerse ve satış yüksekse', 40000),
+			array('', 40000),
+		) as $case) {
+			pg_assert_same('', $ask($case[0], $case[1], $shop), $name . ': ' . $case[1] . ' beside ' . $case[0]);
+		}
+
+		// The person's sum stands in the same box.
+		pg_assert_same('', $ask('400 dolar', array(400, 40000), $shop), $name . ': beside the right one');
+		// A setting in hundredths has its own right value here.
+		pg_assert_same('', $ask('fiyatı 400 dolar yap', 40000, $shop, '', false), $name);
+	}
+
+	// Another currency than the figure's.
+	pg_assert_same('', $ask('400 TL', 40000, $many, 'EUR'));
+	pg_assert_same('', $ask('400 TL', 40000, $one));
+}
+
+/** Whole units in a currency without decimals and in one of three. */
+function test_change_currency_hundredfold_other_decimals()
+{
+	foreach (array(
+		array('JPY', 'Japanese Yen', '¥', '5000 JPY', 5000, 500000),
+		array('JPY', 'Japanese Yen', '¥', '¥5,000', 5000, 500000),
+		array('KWD', 'Kuwaiti Dinar', 'KD', '31 KWD', 31, 3100),
+		array('KWD', 'Kuwaiti Dinar', 'KD', '1.250 KWD', 1.25, 0),
+		array('KWD', 'Kuwaiti Dinar', 'KD', '31.000 KWD', 31, 0),
+	) as $case) {
+		$shop = array($case[0] => array('name' => $case[1], 'symbol' => $case[2], 'rate' => '1'));
+
+		foreach (array($shop, $shop + change_currency_test_shop()) as $currencies) {
+			$ask = function ($unit) use ($case, $currencies) {
+				return ws_change_currency_unsaid(array(array('minor' => (int) round($unit * 100), 'own' => $case[0], 'said' => '', 'converts' => true, 'field' => 'check', 'whole' => true)), 'toplam ' . $case[3] . ' geçerse', function () {
+					return array();
+				}, $currencies);
+			};
+			pg_assert_same('', $ask($case[4]), $case[3]);
+
+			if ($case[5]) {
+				pg_assert_contains('send ' . $case[4], $ask($case[5]), $case[3]);
+			}
+		}
+	}
+}
+
+/** What a sum is worth in the shop's currency, sent as if it were in the person's. */
+function test_change_currency_converted_twice()
+{
+	$price = function ($minor, $currency = 'TRY') {
+		return array(array('type' => 'product', 'action' => 'update', 'id' => 3, 'fields' => array('price' => $minor)) + (($currency === '') ? array() : array('currency' => $currency)));
+	};
+	$ask = function ($request, $sets) {
+		return change_currency_test_run(array('do' => 'refuse', 'request' => $request, 'sets' => $sets))['refused'];
+	};
+	$said = $ask('fiyatı 1.000 TL yap', array('wrong' => $price(1938), 'right' => $price(100000), 'other' => $price(1950)));
+	pg_assert_contains('send 100000', $said['wrong']);
+	pg_assert_contains('converts it a second time', $said['wrong']);
+	pg_assert_same('', $said['right']);
+	pg_assert_same('', $said['other'], 'a figure of the model\'s own is not guessed at');
+	pg_assert_same('', $ask('fiyatı 1.000 TL değil 19,38 TL yap', array($price(1938)))[0], 'the person wrote both');
+}
+
 /** Through the door each tool calls, with one currency and with more. */
 function test_change_currency_hundredth_doors()
 {

@@ -70,7 +70,8 @@ function ws_assist_rows_reach($reader, $rows)
         $out[$index] = array(
             // A kind without a tag has no door of its own but its right.
             'open'   => ($token['type'] !== '') ? !empty($refs[$token['type'] . ':' . $token['id']]['known']) : ($reader && ws_change_allowed($reader, $type)),
-            'scoped' => ($scopes === null) || (($tag !== '') ? ws_change_kind_read($tag, $scopes) : in_array(ws_change_own_scope($types[$type]), $scopes, true)),
+            // A flow is read with the Workspace's own scope, as its route is.
+            'scoped' => ($scopes === null) || (($tag !== '') ? (($tag === 'flow') ? in_array(ws_ai_type_scope('flow'), $scopes, true) : ws_change_kind_read($tag, $scopes)) : in_array(ws_change_own_scope($types[$type]), $scopes, true)),
             'record' => ((int) $item['record_id'] > 0),
         );
     }
@@ -162,6 +163,46 @@ function ws_assist_records_closed($reader, $rows)
     }
 
     return array_map('array_values', $closed);
+}
+
+/**
+ * The same with a job's drafted flows a reader may not see. A draft's row
+ * names no record, opened or not, so the change itself is asked: the person
+ * it waits for sees it while it waits, and then as far as they reach the flow
+ * it became; anybody else sees that flow alone, where they may view it. A
+ * draft that is no longer kept is closed.
+ *
+ * @param array   $viewer
+ * @param array   $job
+ * @param array[] $rows   rows with record_type and record_id
+ * @param array   $closed ws_assist_records_closed()
+ * @return array record type => ids
+ */
+function ws_assist_drafts_closed($viewer, $job, $rows, $closed)
+{
+    $ids = array();
+
+    foreach ($rows as $row) {
+        if ((string) $row['record_type'] === 'flow') {
+            $ids[(int) $row['record_id']] = (int) $row['record_id'];
+        }
+    }
+
+    if (!$ids) {
+        return $closed;
+    }
+
+    $drafts = (array) db_items("SELECT id, requested_by, status, snapshot FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND record_type = 'flow'");
+    $sees = !empty($drafts);
+
+    foreach ($drafts as $row) {
+        $draft = json_decode((string) $row['snapshot'], true);
+        $opened = ((string) $row['status'] === 'applied') ? ws_flow_draft_about($draft) : 0;
+        $sees = $sees && (ws_flow_draft_sees($viewer, $row, $draft, ((string) $row['status'] === 'pending') ? 'edit' : 'view')
+            || (($opened > 0) && (ws_flow_for($viewer, $opened) !== null)));
+    }
+
+    return $sees ? $closed : array('flow' => array_values($ids)) + $closed;
 }
 
 /**

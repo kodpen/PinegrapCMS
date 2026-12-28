@@ -15,7 +15,7 @@ module: event_ticket_kinds
 - A piece takes its kind's places (a family 4, a child in arms 0) at completion; `order_items.places_taken` keeps the places the line took, not its pieces.
 - A cancel, refund or restore reads the places a piece took from the line (`pg_reservation_piece_places()`), before the kind of today: a kind changed or taken off after the sale gives back what was taken.
 - `check_reservations()` cuts the cart over all its lines (`pg_event_kind_take()`) and drops a piece without a place that stands alone on its date.
-- As before kinds, two orders paid at the same moment can pass the check together: neither is refused after its payment, the `oversold` bell names it, for a most per date too (`pg_event_kinds_short()`).
+- As before kinds, two orders paid at the same moment can pass the check together: neither is refused after its payment, the `oversold` bell names it, for a most per date too, with or without a limit of places (`pg_order_complete_places_short()`, #22438).
 
 ## What is "Most per date"?
 - The most pieces of a kind on one date, 0 for none, counted from placed orders less refunded units (`pg_event_kind_left()`), read anew at each question outside a primed list, so a cancel frees it with "Tickets" off too, and also where the event does not limit its places.
