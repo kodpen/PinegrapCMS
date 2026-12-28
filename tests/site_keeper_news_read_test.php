@@ -108,6 +108,7 @@ PHP
 	pg_assert_contains("- The harbour is closed tonight. | Quote: \"A storm closes the harbour tonight.\"", $ran['fields']['data']);
 	pg_assert_same(false, strpos((string) json_encode($ran), 'thief@'), 'an order in the source reaches nobody with tools');
 	pg_assert_same(array(2, array(2), 1, array('read_apart' => 1)), $ran['asked'], 'two messages, no tool, and the source cannot end its own block');
+	pg_assert_contains(pg_ai_prompt_rules('writer')[0], ws_keeper_source_messages(array('parts' => array(), 'lines' => array()))[0]['content'], 'the rules every prompt of the site has');
 	pg_assert_false(isset($ran['nothing proved']['data']));
 	pg_assert_true(isset($ran['no answer']['error'], $ran['no json']['error']));
 	pg_assert_same(array('news_unread' => array('https://paper.example/news'), 'read_apart' => 1), array_intersect_key($ran['kept'], array('news_unread' => 1)) + $ran['kept'], 'its news comes again');
