@@ -7,7 +7,7 @@ module: assistant_panel
 ## What does a card show once its record was deleted for good?
 - "The record is gone." and Dismiss, no Apply, `can_apply` false in the API too. Before, the card said "Deleted record" and still offered Apply, whose press was refused (issue #22713).
 - `includes/workspace/change_gone.php`: `ws_change_gone_ids()` finds them with one LEFT JOIN a table, so a read that fails tells nothing gone; `ws_change_gone_told()` lays `record_gone` and `blocked` on the entries of `ws_changes_map()`, before the chain's steps are read. The deciders of a job (`ws_assist_decide_entries()`) keep it.
-- Asked only for changes still waiting. A new record, the site's settings and the maintenance page have nothing to be gone.
+- Asked only for changes still waiting. The site's settings and the maintenance page are always there. A new record has none to be gone, but a new task may tag one that is: `assistant-card-tag-gone.md`.
 
 ## And a record in the Recycle Bin?
 - It is still there, so its card keeps Apply: a product, a product group, a page or a file can be restored first and the change applied then. Pressed before that, Apply is refused with where the record is, and that press closes the proposal as failed (tried on a product, 2026-12-28).
@@ -20,4 +20,4 @@ module: assistant_panel
 
 Tests: `tests/workspace_change_gone_test.php`, `tests/assistant_chain_card_test.php`.
 
-Related: docs/memory/workspace/assistant-chain-card.md, docs/memory/workspace/assistant-card-way-back.md, docs/memory/workspace/workspace-record-changes.md
+Related: docs/memory/workspace/assistant-card-tag-gone.md, docs/memory/workspace/assistant-chain-card.md, docs/memory/workspace/assistant-card-way-back.md, docs/memory/workspace/workspace-record-changes.md
