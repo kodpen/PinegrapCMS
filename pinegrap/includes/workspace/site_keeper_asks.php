@@ -105,7 +105,7 @@ function ws_keeper_judge_html($job, $duty, $said)
     };
 
     return '<div class="ws-keeper-judge"><label class="pg-field-label" for="' . $id . '">' . h(lang('How was this run?')) . '</label>'
-        . '<input type="text" class="pg-input" id="' . $id . '" maxlength="' . (WS_KEEPER_LINE_MAX - 160) . '" placeholder="' . h(lang('What it should do differently, or keep doing')) . '" aria-describedby="' . $id . '-help">'
+        . '<input type="text" class="pg-input" id="' . $id . '" maxlength="' . (WS_KEEPER_LINE_MAX - 160) . '" placeholder="' . h(lang('What to change or keep')) . '" aria-describedby="' . $id . '-help">'
         . '<div class="d-flex flex-wrap gap-2 mt-2">' . $button('1', lang('Good'), 'bi-hand-thumbs-up') . $button('0', lang('Not like this'), 'bi-hand-thumbs-down') . '</div>'
         . '<p class="pg-field-help mb-0" id="' . $id . '-help">' . h(($said !== '') ? $said : lang('It stands in the notebook, and the next runs of the duty read it.')) . '</p></div>';
 }
