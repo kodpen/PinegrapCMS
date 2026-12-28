@@ -10,7 +10,7 @@ description: "A job takes a picture from a page it read: the tick at a listed so
 - Asked when the page is read, when the picture is taken, at each redirect and again when the change is applied (`ws_assist_picture_put()`).
 
 ## How does a job take one?
-- `read_outside_source` with a web page answers with the page's pictures as `s1`, `s2` and their alternative texts, in a data block, only those that may be used, where the job may make pictures and propose a new record.
+- `read_outside_source` with a web page answers with the page's pictures as `s1`, `s2` and their alternative texts, in a data block, only those that may be used, where the job may make pictures and propose a new record. A duty that reads apart (`site-keeper-news-read.md`) is told id and place alone, no alt.
 - `propose_record` takes `files` {upload field: {"source": "page", "id": "s1", "alt": "…"}}, as it takes a free photo. The assistant never gives an address: the job's config keeps them (`source_pictures`), so a page's words cannot send a request anywhere.
 - It is fetched as it is proposed and kept as a made thing (`m1`, with `from` and `source_url`), so whoever approves sees the file itself. It counts in "Made things a run"; six are asked of sources in a turn.
 - One that fails leaves the post without a cover (`job-post-with-cover.md`).
