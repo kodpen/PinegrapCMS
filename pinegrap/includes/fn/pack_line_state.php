@@ -153,7 +153,7 @@ function pg_pack_line_states(array $ship_to_ids)
  *
  * @param int[]  $ship_to_ids whole numbers above 0
  * @param string $today       YYYY-MM-DD
- * @param bool   $parts       the bundles' components, not the lines
+ * @param bool   $parts       the bundles' goods (pg_pick_pack_goods()), not the lines
  * @return string
  */
 function pg_pack_line_states_sql(array $ship_to_ids, $today, $parts)
@@ -175,6 +175,7 @@ function pg_pack_line_states_sql(array $ship_to_ids, $today, $parts)
                 INNER JOIN orders ON orders.id = line.order_id AND orders.status IN ('complete', 'exported')
                 WHERE line.ship_to_id IN (" . $in . ")" . pg_order_item_active_sql('line') . ") AS order_items
             LEFT JOIN products ON products.id = order_items.product_id
+            WHERE products.shippable IS NULL OR products.shippable != 0
             ORDER BY order_items.id";
     }
 
@@ -548,7 +549,7 @@ function pg_pack_slip_read($ship_to_id)
 
     if (pg_pack_parts_allowed($ship_to_id)) {
         $items = pg_pack_items($ship_to_id, pg_pack_addresses_units(array($ship_to_id))[$ship_to_id]['lines'] ?? array());
-        $components = pg_pick_pack_bundle_components(array_column($items, 'item_id'));
+        $components = pg_pick_pack_goods(pg_pick_pack_bundle_components(array_column($items, 'item_id')));
         $each = array();
         $at = array();
 
