@@ -29,20 +29,26 @@
 
     var Editor = X.Editor, M = X.M, SVGNS = X.SVGNS, t = X.t, el = X.el, section = X.section, swatches = X.swatches;
 
-    // Elements that become editable layers; definitions kept for the file;
-    // presentation attributes a root passes down to its children.
+    // Elements that become editable layers; definitions kept for the file.
     var EDITABLE = ['path', 'rect', 'circle', 'ellipse', 'line', 'polyline', 'polygon', 'text', 'g', 'image'];
     var PAINTED = ['path', 'rect', 'circle', 'ellipse', 'line', 'polyline', 'polygon', 'text', 'g'];
     var DEFS = ['defs', 'style', 'linearGradient', 'radialGradient', 'pattern', 'clipPath', 'mask', 'marker', 'filter', 'symbol'];
     var SKIP = ['title', 'desc', 'metadata'];
-    var INHERITED = ['fill', 'fill-opacity', 'fill-rule', 'stroke', 'stroke-width', 'stroke-opacity', 'stroke-linecap', 'stroke-linejoin',
-        'stroke-miterlimit', 'stroke-dasharray', 'font-family', 'font-size', 'font-weight', 'font-style', 'text-anchor', 'color'];
 
     // Parsed markup by its text: one parse per change, not per redraw.
     var parsed = {};
 
     function serialize(node) {
         return new XMLSerializer().serializeToString(node);
+    }
+
+    // The look a parsed drawing's root gives it (M.svgRootLook()).
+    function rootLook(root) {
+        var attributes = {}, css = Array.prototype.map.call(root.querySelectorAll('style'), function (n) { return n.textContent; }).join('\n');
+
+        Array.prototype.forEach.call(root.attributes, function (a) { attributes[a.name] = a.value; });
+
+        return M.svgRootLook(attributes, css);
     }
 
     // A layer's markup as an element of this page, ready to be placed.
@@ -95,6 +101,7 @@
         }
 
         var size = M.svgRoot(root.getAttribute('width'), root.getAttribute('height'), root.getAttribute('viewBox'));
+        var look = rootLook(root), opacity = M.svgOpacity(look.opacity);
         var probe = document.createElementNS(SVGNS, 'svg'), defs = [], items = [], layers = [], out = { w: size.w, h: size.h, id: root.getAttribute('id') || '', defs: '', layers: layers };
 
         // Measured in the page (getBBox), out of sight, under the root's id
@@ -137,9 +144,9 @@
 
             var node = document.importNode(child, true), own = M.svgTransform(node.getAttribute('transform'));
 
-            INHERITED.forEach(function (a) {
-                if (root.hasAttribute(a) && !node.hasAttribute(a)) {
-                    node.setAttribute(a, root.getAttribute(a));
+            M.SVG_INHERITED.forEach(function (a) {
+                if ((look[a] !== undefined) && !node.hasAttribute(a)) {
+                    node.setAttribute(a, look[a]);
                 }
             });
 
@@ -188,6 +195,10 @@
 
             if (blend) {
                 l.blend = blend;
+            }
+
+            if (opacity < 1) {
+                l.opacity = opacity;
             }
 
             if (!item.editable) {
@@ -305,11 +316,9 @@
 
         top.setAttribute('id', root.getAttribute('id'));
         inner.setAttribute('transform', M.svgMatrixText(size.m));
-        INHERITED.forEach(function (a) {
-            if (root.hasAttribute(a)) {
-                inner.setAttribute(a, root.getAttribute(a));
-            }
-        });
+        var look = rootLook(root);
+
+        Object.keys(look).forEach(function (a) { inner.setAttribute(a, look[a]); });
         Array.prototype.slice.call(root.children).forEach(function (child) {
             if (SKIP.indexOf(child.localName) < 0) {
                 inner.appendChild(document.importNode(child, true));
@@ -361,7 +370,7 @@
             svg.setAttribute('id', top.getAttribute('id'));
         }
 
-        INHERITED.forEach(function (a) {
+        M.SVG_INHERITED.concat(M.SVG_WHOLE).forEach(function (a) {
             if (inner.hasAttribute(a)) {
                 svg.setAttribute(a, inner.getAttribute(a));
             }
@@ -392,7 +401,7 @@
         var place = M.svgMatrix(l), opacity = (l.opacity === undefined) ? 1 : l.opacity;
         var parts = got.layers.map(function (s) {
             var own = M.svgMatrix(s), box = M.svgPlace(s.vb, M.mul(place, own)), blend = s.blend || l.pieceBlend;
-            var out = { type: 'svg', kind: s.kind, markup: s.markup, vb: s.vb, opacity: opacity };
+            var out = { type: 'svg', kind: s.kind, markup: s.markup, vb: s.vb, opacity: opacity * ((s.opacity === undefined) ? 1 : s.opacity) };
 
             if (blend) {
                 out.blend = blend;

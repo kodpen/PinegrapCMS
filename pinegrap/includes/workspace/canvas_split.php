@@ -867,6 +867,8 @@ function ws_canvas_split_layers($svg, $taken = array(), $parts = null)
     }
 
     $size = ws_canvas_svg_root($root->getAttribute('width'), $root->getAttribute('height'), $root->getAttribute('viewBox'));
+    $look = ws_canvas_svg_look($root);
+    $opacity = ws_canvas_svg_opacity($look['opacity'] ?? '');
     $out = new DOMDocument('1.0', 'UTF-8');
     $defs = array();
     $layers = array();
@@ -949,6 +951,10 @@ function ws_canvas_split_layers($svg, $taken = array(), $parts = null)
                 $part['name'] = $label;
             }
 
+            if ($opacity < 1) {
+                $part['opacity'] = ws_canvas_split_round(($part['opacity'] ?? 1) * $opacity);
+            }
+
             $layers[] = $part;
             continue;
         }
@@ -964,8 +970,8 @@ function ws_canvas_split_layers($svg, $taken = array(), $parts = null)
         }
 
         foreach (ws_canvas_svg_inherited() as $attribute) {
-            if ($root->hasAttribute($attribute) && !$node->hasAttribute($attribute)) {
-                $node->setAttribute($attribute, $root->getAttribute($attribute));
+            if (isset($look[$attribute]) && !$node->hasAttribute($attribute)) {
+                $node->setAttribute($attribute, $look[$attribute]);
             }
         }
 
@@ -996,7 +1002,7 @@ function ws_canvas_split_layers($svg, $taken = array(), $parts = null)
             'kind'    => $editable ? $name : 'kept',
             'markup'  => (string) $out->saveXML($node),
             'vb'      => array_map('ws_canvas_split_round', $vb),
-            'opacity' => 1,
+            'opacity' => $opacity,
         );
 
         foreach ($box as $key => $value) {

@@ -5646,6 +5646,77 @@
         return { w: aw, h: ah, m: mul(translate((aw - vb[2] * k) / 2, (ah - vb[3] * k) / 2), mul(scale(k), translate(-vb[0], -vb[1]))) };
     }
 
+    // Presentation attributes a root passes down to its children; those that
+    // are of the drawing as a whole.
+    var SVG_INHERITED = ['fill', 'fill-opacity', 'fill-rule', 'stroke', 'stroke-width', 'stroke-opacity', 'stroke-linecap', 'stroke-linejoin',
+        'stroke-miterlimit', 'stroke-dasharray', 'stroke-dashoffset', 'font-family', 'font-size', 'font-weight', 'font-style', 'font-variant',
+        'font-stretch', 'text-anchor', 'color', 'clip-rule', 'visibility', 'letter-spacing', 'word-spacing', 'text-decoration',
+        'dominant-baseline', 'direction', 'writing-mode', 'paint-order', 'shape-rendering', 'text-rendering', 'image-rendering',
+        'marker-start', 'marker-mid', 'marker-end', 'color-interpolation-filters'];
+    var SVG_WHOLE = ['opacity', 'clip-path', 'mask', 'filter'];
+
+    // The look a drawing's root gives it (name => value): its presentation
+    // attributes, over them the rules of the style sheet that name the root
+    // itself (by its id, its classes or both), over those its style
+    // attribute.
+    function svgRootLook(attributes, css) {
+        var names = SVG_INHERITED.concat(SVG_WHOLE), id = String(attributes.id || ''), classes = String(attributes['class'] || '').trim().split(/\s+/), look = {};
+        var put = function (text) {
+            String(text || '').split(';').forEach(function (declaration) {
+                var at = declaration.indexOf(':'), name = declaration.slice(0, Math.max(0, at)).trim().toLowerCase();
+                var value = declaration.slice(at + 1).replace(/!\s*important\s*$/i, '').trim();
+
+                if (value && (names.indexOf(name) >= 0)) {
+                    look[name] = value;
+                }
+            });
+        };
+
+        names.forEach(function (name) {
+            if ((attributes[name] !== undefined) && (attributes[name] !== null)) {
+                look[name] = String(attributes[name]);
+            }
+        });
+
+        var re = /([^{}]+)\{([^{}]*)\}/g, rule;
+        var ofRoot = function (selector) {
+            var at = selector.trim(), scope = '#' + id;
+
+            // The sanitizer writes a rule on a class of the root under the
+            // root's id too ("#id .icon").
+            if (id && (at.indexOf(scope) === 0)) {
+                var rest = at;
+
+                while (rest.indexOf(scope) === 0) {
+                    rest = rest.slice(scope.length);
+                }
+                at = /^\s/.test(rest) ? rest.trim() : at;
+            }
+
+            var m = at && /^(?:#([a-zA-Z0-9_-]+))?((?:\.[a-zA-Z0-9_-]+)*)$/.exec(at);
+
+            return !!m && (!m[1] || (m[1] === id)) && m[2].split('.').every(function (c) { return !c || (classes.indexOf(c) >= 0); });
+        };
+
+        while ((rule = re.exec(String(css || ''))) !== null) {
+            if (rule[1].split(',').some(ofRoot)) {
+                put(rule[2]);
+            }
+        }
+
+        put(attributes.style);
+
+        return look;
+    }
+
+    // An opacity as written (a number or a percentage) from 0 to 1, 1 for
+    // anything else.
+    function svgOpacity(value) {
+        var m = /^\s*([0-9]*\.?[0-9]+)\s*(%?)\s*$/.exec(String((value === undefined) || (value === null) ? '' : value));
+
+        return m ? Math.min(1, Number(m[1]) / (m[2] ? 100 : 1)) : 1;
+    }
+
     // A transform attribute as a matrix.
     function svgTransform(value) {
         var m = [1, 0, 0, 1, 0, 0], re = /(matrix|translate|scale|rotate|skewX|skewY)\s*\(([^)]*)\)/g, f;
@@ -6368,6 +6439,7 @@
         svgPlace: svgPlace, svgMatrix: svgMatrix, svgMatrixText: svgMatrixText, svgEscape: svgEscape, svgFile: svgFile,
         svgIdMap: svgIdMap, svgRenameValue: svgRenameValue, svgRenameCss: svgRenameCss, svgFit: svgFit,
         svgReach: svgReach, svgFrame: svgFrame,
+        SVG_INHERITED: SVG_INHERITED, SVG_WHOLE: SVG_WHOLE, svgRootLook: svgRootLook, svgOpacity: svgOpacity,
         svgWordFace: svgWordFace, svgFontFacts: svgFontFacts
     };
 

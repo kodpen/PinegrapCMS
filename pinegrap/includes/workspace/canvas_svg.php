@@ -47,14 +47,131 @@ function ws_canvas_svg_sides()
 
 /**
  * The presentation attributes a root passes down to its children
- * (INHERITED of pg_image_editor_svg.js).
+ * (SVG_INHERITED of pg_image_editor_model.js).
  *
  * @return string[]
  */
 function ws_canvas_svg_inherited()
 {
     return array('fill', 'fill-opacity', 'fill-rule', 'stroke', 'stroke-width', 'stroke-opacity', 'stroke-linecap', 'stroke-linejoin',
-        'stroke-miterlimit', 'stroke-dasharray', 'font-family', 'font-size', 'font-weight', 'font-style', 'text-anchor', 'color');
+        'stroke-miterlimit', 'stroke-dasharray', 'stroke-dashoffset', 'font-family', 'font-size', 'font-weight', 'font-style', 'font-variant',
+        'font-stretch', 'text-anchor', 'color', 'clip-rule', 'visibility', 'letter-spacing', 'word-spacing', 'text-decoration',
+        'dominant-baseline', 'direction', 'writing-mode', 'paint-order', 'shape-rendering', 'text-rendering', 'image-rendering',
+        'marker-start', 'marker-mid', 'marker-end', 'color-interpolation-filters');
+}
+
+/**
+ * What a root's look says of the drawing as a whole, not of each child
+ * (SVG_WHOLE of pg_image_editor_model.js).
+ *
+ * @return string[]
+ */
+function ws_canvas_svg_whole()
+{
+    return array('opacity', 'clip-path', 'mask', 'filter');
+}
+
+/**
+ * The look a drawing's root gives it: its presentation attributes, over
+ * them the rules of the style sheet that name the root itself (by its id,
+ * its classes or both), over those its style attribute. Pure;
+ * M.svgRootLook().
+ *
+ * @param array  $attributes the root's, name => value
+ * @param string $css        the text of its style sheets, sanitized
+ * @return array name => value, of ws_canvas_svg_inherited() and
+ *               ws_canvas_svg_whole() alone
+ */
+function ws_canvas_svg_root_look($attributes, $css)
+{
+    $names = array_merge(ws_canvas_svg_inherited(), ws_canvas_svg_whole());
+    $id = (string) ($attributes['id'] ?? '');
+    $classes = preg_split('/\s+/', trim((string) ($attributes['class'] ?? '')));
+    $look = array();
+    $put = function ($text) use (&$look, $names) {
+        foreach (explode(';', (string) $text) as $declaration) {
+            $parts = explode(':', $declaration, 2);
+            $name = strtolower(trim($parts[0]));
+            $value = trim(preg_replace('/!\s*important\s*$/i', '', $parts[1] ?? ''));
+
+            if (($value !== '') && in_array($name, $names, true)) {
+                $look[$name] = $value;
+            }
+        }
+    };
+
+    foreach ($names as $name) {
+        if (isset($attributes[$name])) {
+            $look[$name] = (string) $attributes[$name];
+        }
+    }
+
+    preg_match_all('/([^{}]+)\{([^{}]*)\}/', (string) $css, $rules, PREG_SET_ORDER);
+
+    foreach ($rules as $rule) {
+        foreach (explode(',', $rule[1]) as $selector) {
+            $selector = trim($selector);
+
+            // The sanitizer writes a rule on a class of the root under the
+            // root's id too ("#id .icon").
+            if ($id !== '') {
+                $selector = preg_replace('/^(?:#' . preg_quote($id, '/') . ')+\s+/', '', $selector);
+            }
+
+            if (!preg_match('/^(?:#([a-zA-Z0-9_-]+))?((?:\.[a-zA-Z0-9_-]+)*)$/', $selector, $m) || ($selector === '')) {
+                continue;
+            }
+
+            if ((($m[1] === '') || ($m[1] === $id)) && !array_diff(array_filter(explode('.', $m[2]), 'strlen'), $classes)) {
+                $put($rule[2]);
+                break;
+            }
+        }
+    }
+
+    $put($attributes['style'] ?? '');
+
+    return $look;
+}
+
+/**
+ * An opacity as written (a number or a percentage) from 0 to 1, 1 for
+ * anything else. Pure; M.svgOpacity().
+ *
+ * @param mixed $value
+ * @return float|int
+ */
+function ws_canvas_svg_opacity($value)
+{
+    if (!preg_match('/^\s*([0-9]*\.?[0-9]+)\s*(%?)\s*$/', (string) $value, $m)) {
+        return 1;
+    }
+
+    $share = (float) $m[1] / (($m[2] === '%') ? 100 : 1);
+
+    return ($share >= 1) ? 1 : $share;
+}
+
+/**
+ * The look of a parsed drawing's root (ws_canvas_svg_root_look()).
+ *
+ * @param DOMElement $root
+ * @return array name => value
+ */
+function ws_canvas_svg_look($root)
+{
+    $attributes = array();
+    $css = '';
+
+    foreach ($root->attributes as $attribute) {
+        $attributes[$attribute->nodeName] = $attribute->value;
+    }
+
+    foreach ($root->getElementsByTagName('style') as $sheet) {
+        $css .= $sheet->textContent . "\n";
+    }
+
+    return ws_canvas_svg_root_look($attributes, $css);
 }
 
 /**
@@ -382,10 +499,8 @@ function ws_canvas_svg_layer($svg, $taken = array())
     $top->setAttribute('id', $root->getAttribute('id'));
     $inner->setAttribute('transform', ws_canvas_svg_matrix_text($size['m']));
 
-    foreach (ws_canvas_svg_inherited() as $name) {
-        if ($root->hasAttribute($name)) {
-            $inner->setAttribute($name, $root->getAttribute($name));
-        }
+    foreach (ws_canvas_svg_look($root) as $name => $value) {
+        $inner->setAttribute($name, $value);
     }
 
     foreach ($root->childNodes as $child) {
