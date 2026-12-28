@@ -3510,6 +3510,7 @@
     "Withdrawal statements": "Cayma bildirimleri",
     "Withdrawal waits #{var:1}": "Cayma beyanı bekliyor #{var:1}",
     "Withdrawal {var:1} from order {var:2}": "{var:2} numaralı siparişin {var:1} numaralı cayma beyanı",
+    "Withdrawal {var:1} from order {var:2} waits for an answer again: the order was restored.": "{var:2} numaralı siparişe ait {var:1} numaralı cayma yeniden yanıt bekliyor: sipariş geri alındı.",
     "Withdrawal {var:1} from order {var:2} was handled.": "{var:2} numaralı siparişin {var:1} numaralı cayma beyanı sonuçlandırıldı.",
     "Withdrawal {var:1} from order {var:2} was recorded through the API by the application {var:3} (key {var:4}).": "{var:2} numaralı siparişten cayma beyanı {var:1}, {var:3} uygulaması (anahtar {var:4}) tarafından API üzerinden kaydedildi.",
     "Withdrawal {var:1} from order {var:2} was refused.": "{var:2} numaralı siparişin {var:1} numaralı cayma beyanı reddedildi.",
