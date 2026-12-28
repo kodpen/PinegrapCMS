@@ -210,6 +210,16 @@ function test_core_timezone_list_follows_the_database()
 	}
 }
 
+// Chrome names these zones by their old names; a site or a person that takes
+// the browser's zone gets the one the pick lists offer, not "Custom: …".
+function test_core_timezone_browser_names_are_in_the_list()
+{
+	foreach (array('Asia/Calcutta' => 'Asia/Kolkata', 'America/Buenos_Aires' => 'America/Argentina/Buenos_Aires', 'America/Indianapolis' => 'America/Indiana/Indianapolis') as $old => $new) {
+		pg_assert_same($new, pg_timezone_canonical($old), $old . ' is read as ' . $new);
+		pg_assert_true(in_array($new, get_timezones(), true), $new . ' is offered');
+	}
+}
+
 // A label's offset is the zone's standard one in this PHP's database, with
 // its minutes, and none for a zone this PHP cannot build.
 function test_core_timezone_offset_label()
