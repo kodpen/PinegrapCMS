@@ -262,6 +262,19 @@ function test_erp_order_flow_money_of_a_home_order()
 	pg_assert_same(0, erp_order_flow_money_count(array(), array(), 0, 0, 'USD', 'erp_order_flow_test_rate')['owed'], 'no money came in');
 }
 
+// "Mark refund as processed" on an order paid in cash or by bank transfer was
+// told as a card payment the provider had refunded.
+function test_erp_order_flow_refund_marked_by_hand_is_no_card_refund()
+{
+	pg_assert_same(false, erp_order_flow_paid_by_card(array('transaction_id' => '', 'payment_method' => 'Offline Payment')));
+	pg_assert_same(false, erp_order_flow_paid_by_card(array('transaction_id' => '', 'payment_method' => '')), 'a counter sale');
+	pg_assert_same(true, erp_order_flow_paid_by_card(array('transaction_id' => 'pi_1', 'payment_method' => '')));
+	pg_assert_same(true, erp_order_flow_paid_by_card(array('transaction_id' => '', 'payment_method' => 'Credit/Debit Card')));
+
+	$source = pg_test_read_source(dirname(__DIR__) . '/pinegrap/includes/erp/order_flow.php');
+	pg_assert_contains("(erp_order_flow_paid_by_card(\$order)\n                ? lang('The card payment has already been refunded", str_replace("\r", '', $source));
+}
+
 // The figure travels with its currency, and the payment form takes both.
 function test_erp_order_flow_refund_link_names_its_currency()
 {
