@@ -25,6 +25,6 @@ description: Bug hunt (2026-12-28) of the kinds of a product attribute (choice, 
 
 ## What was left?
 - The German panel shows the newer attribute texts in English until the pack's next top-up (`core/lang-pack-german.md`).
-- `products.export` and Excel lists carry no attributes; not looked at as a fault.
+- The product list's Excel file (`export_products.php`) has no attributes in it, so there was no export of them to walk.
 
 Related: docs/memory/commerce/product-attribute-overview.md, product-attribute-title.md, product-attribute-kinds-model.md
