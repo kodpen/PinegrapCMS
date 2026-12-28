@@ -14796,6 +14796,7 @@
     "This server's IP: {var:1}": "Bu sunucunun IP adresi: {var:1}",
     "This server's ImageMagick failed its check for drawing text, so every page keeps the Default Share Image.": "Bu sunucudaki ImageMagick yazı çizme denetimini geçemedi; bu yüzden her sayfa Varsayılan Paylaşım Görselini kullanmaya devam ediyor.",
     "This server: the SMTP account below, or PHP mail() without one": "Bu sunucu: aşağıdaki SMTP hesabı, yoksa PHP mail()",
+    "This service cannot be booked from this page now. If you were signed in, please sign in again; otherwise reload the page and pick a service.": "Bu hizmet şu anda bu sayfadan alınamıyor. Giriş yapmıştıysanız yeniden giriş yapın; yapmadıysanız sayfayı yenileyip bir hizmet seçin.",
     "This service could not be found. It may have been renamed or taken off the list.": "Bu hizmet bulunamadı. Adı değişmiş ya da listeden kaldırılmış olabilir.",
     "This service no longer asks for this deposit. Please book your time again.": "Bu hizmet artık bu kaporayı istemiyor. Lütfen saatinizi yeniden ayırtın.",
     "This service request could not be found, or it is not yours to see.": "Bu servis talebi bulunamadı ya da görmeniz için size ait değil.",
