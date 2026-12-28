@@ -1,6 +1,7 @@
 ---
 name: workspace-flows-booking-wait-moved
 description: A Wait box that counts from a booking's start or end, read by Read a record, moves with the booking, earlier or later (#22582): what is moved, what is left, why no second start or template
+module: booking_flow_wait
 ---
 
 ## What went wrong?
@@ -8,7 +9,7 @@ description: A Wait box that counts from a booking's start or end, read by Read 
 
 ## What happens now?
 - `pg_booking_changed()` calls `pg_booking_flow_waits_follow()` (`includes/fn/booking_flow_wait.php`) after every move: the shop's, the customer's own, the API's, an assistant's card. Whether the customer is told of the move does not matter.
-- It takes the open runs about the booking (`ws_flow_runs.subject_type`, `subject_id`) and in them each waiting Wait box in until mode whose date is `{{node.<box>.start}}` or `.end` of a Read a record box that read this booking.
+- It takes the open runs in which a Read a record box read this booking (`"record_id"` in the kept result; the run's own `subject_type` is the guest's contact when there is one) and in them each waiting Wait box in until mode whose date is `{{node.<box>.start}}` or `.end` of that box.
 - The new moment is worked out as for a fresh wait (`ws_flow_delay_until_date()`: before or after, time of day). Passed already: the wait ends at the next run of the scheduled task, or the run ends where the box says so ("If the moment has passed").
 - The start and end the Read a record box keeps become the new ones, so a text after the wait that prints them says the time that was waited for. The box waits once and goes on: the template's arrow back is not needed for a move it sees.
 - A run made from the template before is helped too: the engine moves the wait, not the drawing.
