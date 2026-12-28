@@ -76,6 +76,35 @@ function test_check_in_list_page_starts_after_the_last_ticket()
 	pg_assert_same(1, preg_match('/LIMIT ' . (PG_CHECK_IN_LIST_PAGE + 1) . '$/', $list['sql']), 'one row more than a page, and no OFFSET');
 }
 
+// An event that sells several kinds of ticket: the row, the file and the
+// answer to a scan say which one it is, as the guest's own ticket does.
+function test_check_in_names_the_kind_of_the_ticket()
+{
+	$tickets = array(
+		event_check_in_list_test_ticket(),
+		event_check_in_list_test_ticket(array('id' => '8', 'order_item_id' => '10', 'unit' => '1', 'line_tickets' => '1')),
+		event_check_in_list_test_ticket(array('id' => '9', 'order_item_id' => '11', 'calendar_event_id' => '13')),
+		event_check_in_list_test_ticket(array('id' => '5', 'order_item_id' => '12', 'calendar_event_id' => '0')),
+	);
+	$named = pg_check_in_kinds_named($tickets, array(12 => true, 13 => false), array(9 => 'Pitch', 10 => ' Town levy ', 11 => 'Tour', 12 => 'Poster'));
+
+	pg_assert_same(array('Pitch', 'Town levy', '', ''), array_column($named, 'kind'), 'only of an event with several');
+
+	pg_assert_contains('Pitch · ', pg_check_in_row_out($named[0])['of'], 'on the list');
+	pg_assert_contains('Town levy · ', pg_check_in_row_out($named[1])['of']);
+	pg_assert_same(pg_check_in_row_out($tickets[2])['of'], pg_check_in_row_out($named[2])['of'], 'one kind: the row as before');
+
+	$column = array_search(lang('Kind of ticket'), pg_check_in_export_headings(), true);
+	pg_assert_true(is_int($column), 'a column of the file');
+	pg_assert_same('Town levy', pg_check_in_export_row($named[1])[$column]);
+	pg_assert_same('', pg_check_in_export_row($named[2])[$column]);
+	pg_assert_same('Town levy', pg_check_in_export_row($named[1], true)[$column + 1], 'a day\'s file begins with the hour');
+
+	pg_assert_contains('Town levy · ', pg_check_in_answer_text('valid', $named[1])['detail'], 'on a scan');
+	pg_assert_contains('Town levy · ', pg_check_in_answer_text('used', array('state' => 'used', 'used_at' => '1798115400') + $named[1])['detail']);
+	pg_assert_same(pg_check_in_answer_text('valid', $tickets[2]), pg_check_in_answer_text('valid', $named[2]), 'one kind: the answer as before');
+}
+
 // What a row says of a guest who came, one whose ticket was passed on, one
 // whose order was cancelled and one whose ticket was returned.
 function test_check_in_list_row()

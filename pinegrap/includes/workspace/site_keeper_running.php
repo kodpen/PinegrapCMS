@@ -58,6 +58,10 @@ function ws_keeper_running_html($viewer, $keeper, $now, $run = 0)
     $names = array_map('ws_keeper_duty_called', array_column($permission['allowed']['duties'], null, 'key'));
     $from = (int) $now - 7 * 86400;
     $week = ws_keeper_worth_into(ws_keeper_figures(PG_SITE_KEEPER_ID, $from, $now), array('readings' => ws_keeper_worth_readings(PG_SITE_KEEPER_ID, $from, $now, true)));
+    // Asked before each start (ws_keeper_start_waits()): until a person acts
+    // no wake starts anything.
+    $unfit = ws_site_keeper_assistant_refusal((string) $keeper['assistant']) !== '';
+    $ahead = $unfit ? array() : $ahead;
 
     return '<div class="ws-keeper-running" data-ws-keeper-running data-lost="' . h(lang('The connection was lost. Try again.')) . '">'
         . '<div role="status" data-ws-keeper-says></div>'
@@ -69,7 +73,7 @@ function ws_keeper_running_html($viewer, $keeper, $now, $run = 0)
             'waits'     => $permission['proposed'] && (ws_keeper_proposal($keeper, $permission['proposed']['mark'], $now) !== null),
             'offered'   => $offered,
             'allowance' => $allowance,
-            'stop'      => ws_keeper_running_stop(ws_keeper_start_code($keeper, $allowance, 0, $now), $allowance),
+            'stop'      => ws_keeper_running_stop($unfit ? 'assistant_unfit' : ws_keeper_start_code($keeper, $allowance, 0, $now), $allowance),
             'next'      => $ahead ? array('at' => reset($ahead), 'name' => $names[key($ahead)]) : null,
             'day'       => ws_keeper_day_said($allowance, $keeper['assistant']),
             'people'    => ($keeper['assistant'] === 'ai') ? ws_keeper_people_left($keeper['share'], (int) (ws_assist_site_settings()['ai_share'] ?? 0)) : null,
@@ -121,7 +125,7 @@ function ws_keeper_wakes_ahead($next, $duties, $paused, $now)
  * before is asked again at the next start, not by a look at this screen, so
  * it is no reading that failed. Pure but for lang().
  *
- * @param string $code      ws_keeper_start_code()
+ * @param string $code      ws_keeper_start_code(), or assistant_unfit
  * @param array  $allowance ws_keeper_allowance()
  * @return string
  */
@@ -129,6 +133,10 @@ function ws_keeper_running_stop($code, $allowance)
 {
     if (($code === 'allowance_unread') && ($allowance['from'] !== 'unread')) {
         return '';
+    }
+
+    if ($code === 'assistant_unfit') {
+        return lang('Its assistant has not passed its test, or its model changed since, so no duty starts') . '.';
     }
 
     return ($code === 'share_spent') ? lang('The Site keeper used its share of the day\'s tokens.') : ws_keeper_stop_sentence($code);

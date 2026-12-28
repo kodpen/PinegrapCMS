@@ -956,7 +956,7 @@ function pg_pick_wave_order_codes(array $addresses)
  * and pack show them: each row shaped like an order line read with its
  * product (product_id, quantity per bundle unit, product_name, catalog_id,
  * code, short_description, image_name), with stock_taken (what the sale took,
- * null when not recorded) and stock_tracked. short_description is the name
+ * null when not recorded), stock_tracked and shippable. short_description is the name
  * the part was sold under (pg_order_part_title_sql()), catalog_title the
  * product's of today. Lines with no rows are left out.
  *
@@ -975,7 +975,7 @@ function pg_pick_pack_bundle_components(array $item_ids)
     foreach (db_items(
         "SELECT order_item_components.order_item_id, order_item_components.product_id, order_item_components.quantity,
             '' AS product_name, products.id AS catalog_id, products.name AS code, " . pg_order_part_title_sql() . " AS short_description,
-            products.short_description AS catalog_title, products.image_name,
+            products.short_description AS catalog_title, products.image_name, products.shippable,
             " . (pg_schema_has('order_item_components', 'stock_taken') ? 'order_item_components.stock_taken' : 'NULL AS stock_taken') . ", products.inventory AS stock_tracked
         FROM order_item_components
         LEFT JOIN products ON products.id = order_item_components.product_id
@@ -1029,7 +1029,7 @@ function pg_pick_wave_lines($wave_id, &$refunded = null)
         $items = pg_pack_items_with_units($items, $line_units);
     }
 
-    $items = pg_pick_pack_expand_bundles($items, pg_pick_pack_bundle_components(array_column($items, 'item_id')));
+    $items = pg_pick_pack_expand_bundles($items, pg_pick_pack_goods(pg_pick_pack_bundle_components(array_column($items, 'item_id'))));
 
     if ($open) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_parcels.php');

@@ -11,7 +11,7 @@ module: booking_move
 - Two moves before the mail went out sent the customer the same mail twice: the older waiting one is taken back ([[booking-messages-taken-back]]).
 - A booking moved to another day after its walk-in number was given could not take a number again ([[walk-in-queue-arrivals]]).
 - `{{node.<box>.status}}` after Read a record gave the box's status, not the record's, so the flow templates for a booking reminder and an open quote never sent (`workspace/workspace-flows-record-get-box.md`).
-- The booking reminder template reminded nobody of a booking moved to a later day (`workspace/workspace-flows-template-events.md`).
+- The booking reminder template reminded nobody of a booking moved to a later day; one moved to an earlier day followed in #22582 (`workspace/workspace-flows-booking-wait-moved.md`).
 - A hand-over took the meeting address away from the customer without a word ([[booking-manage-meeting-address]]).
 
 ## What read clean?
@@ -21,7 +21,6 @@ module: booking_move
 - Reports, feedback and commissions read the booking as it stands.
 
 ## What was left?
-- A booking moved to an earlier day still gets no reminder from the flow template (#22582).
 - The moved mail and text name the new time only: a waiting mail is written from the booking as it is at the send and the row keeps no old time. Same for the flow start booking.rescheduled, which offers no `previous_*` value though the webhook has them.
 - A move inside the customer's cancel limit leaves them unable to cancel online; no rule is written for it.
 - The colleagues of a staff-to-staff move are not told by the bell (`booking-tells-staff.md`).

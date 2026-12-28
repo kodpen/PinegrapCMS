@@ -416,6 +416,32 @@ function get_catalog_detail($properties) {
         }
     }
 
+    // The amount box of the donations whose amount the visitor types, above
+    // the button that adds to the cart; read before the page's messages are
+    // drawn.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_donation_box.php');
+    $amount_box = '';
+    $amount_asked = false;
+    $amount_products = array();
+
+    foreach ($products as $key => $product) {
+        $asked = pg_product_donation_asked($product);
+        $products[$key]['amount_asked'] = $asked;
+        $amount_products[$product['id']] = array('name' => pg_product_store_name($product['short_description'], $product['name']), 'asked' => $asked);
+        $amount_asked = $amount_asked || ($asked && (($product['inventory'] == 0) || ($product['inventory_quantity'] > 0) || ($product['backorder'] == 1)));
+    }
+
+    $amount_for = pg_product_donation_box_for($amount_products);
+
+    if ($amount_asked && $available_products_exist) {
+        $amount_box = pg_product_donation_box_html(array(
+            'id' => 'donation_amount_' . $page_id,
+            'for' => $amount_for,
+            'symbol' => VISITOR_CURRENCY_SYMBOL,
+            'code' => VISITOR_CURRENCY_CODE_FOR_OUTPUT,
+        ) + pg_product_donation_typed($_SESSION['software']['liveforms']['catalog_detail'][0] ?? null, array_column($products, 'id')));
+    }
+
     // If there are details or if attributes are enabled,
     // and edit mode is enabled, then add edit button for images.
     if (
@@ -807,7 +833,7 @@ function get_catalog_detail($properties) {
                     $product_skus = array();
 
                     foreach ($products as $product) {
-                        $product_label = h(pg_product_store_name($product['short_description'], $product['name'])) . ' (' . pg_product_price_output($product['id'], $product['price'], $product['discounted'], $product['discounted_price'], $output_product_list ? 'html' : 'plain_text') . ')';
+                        $product_label = h(pg_product_store_name($product['short_description'], $product['name'])) . ($product['amount_asked'] ? '' : ' (' . pg_product_price_output($product['id'], $product['price'], $product['discounted'], $product['discounted_price'], $output_product_list ? 'html' : 'plain_text') . ')');
 
                         // if inventory is enabled for the product,
                         // and the product is out of stock,
@@ -887,6 +913,7 @@ function get_catalog_detail($properties) {
                 
             $output_recipient_rows = '';
             $output_quantity_row = '';
+            $output_amount_row = '';
             $output_add_button = '';
             
             // if there are available products, then prepare recipient rows, quantity row, and add button
@@ -908,6 +935,14 @@ function get_catalog_detail($properties) {
                 }
 
                 $output_quantity_row = '';
+
+                if ($amount_box !== '') {
+                    $output_amount_row =
+                        '<tr id="amount_row">
+                            <td><strong><label for="donation_amount_' . $page_id . '">' . h(pg_sw_amount_label($amount_for)) . ':</label></strong></td>
+                            <td class="mobile_left">' . VISITOR_CURRENCY_SYMBOL . ' ' . $form->output_field(array('type'=>'text', 'inputmode'=>'decimal', 'autocomplete'=>'off', 'name'=>'donation_amount', 'id'=>'donation_amount_' . $page_id, 'size'=>'8', 'class'=>'software_input_text', 'style'=>'display: inline-block; width: auto; text-align: right')) . ' ' . h(VISITOR_CURRENCY_CODE_FOR_OUTPUT) . '</td>
+                        </tr>';
+                }
                 
                 // if non donation products exist, then output quantity row
                 if ($non_donation_products_exist == true) {
@@ -972,6 +1007,7 @@ function get_catalog_detail($properties) {
                         ' . $output_product_row . '
                         ' . $output_recipient_rows . '
                         ' . $output_quantity_row . '
+                        ' . $output_amount_row . '
                     </table>
                     ' . $output_button_container_start . $output_add_button . $output_back_button . $output_button_container_end . '
                 ' . $output_form_end;
@@ -1362,7 +1398,7 @@ function get_catalog_detail($properties) {
 
                     foreach ($products as $product) {
 
-                        $product['description'] = h(pg_product_store_name($product['short_description'], $product['name'])) . ' (' . pg_product_price_output($product['id'], $product['price'], $product['discounted'], $product['discounted_price'], $format) . ')';
+                        $product['description'] = h(pg_product_store_name($product['short_description'], $product['name'])) . ($product['amount_asked'] ? '' : ' (' . pg_product_price_output($product['id'], $product['price'], $product['discounted'], $product['discounted_price'], $format) . ')');
 
                         // if inventory is enabled for the product,
                         // and the product is out of stock,
@@ -1644,6 +1680,11 @@ function get_catalog_detail($properties) {
             'address_name' => $item['address_name']));
 
         $content = $form->prepare($content);
+
+        // The amount box, whatever the site's own layout file is.
+        if (($amount_box !== '') && preg_match('~<form\b[^>]*/catalog_detail\.php"~', $content, $found, PREG_OFFSET_CAPTURE)) {
+            $content = pg_product_donation_place($content, $amount_box, '/<(?:button|input)\b[^>]*\stype=["\']?submit\b/i', $found[0][1]);
+        }
 
         $form->remove();
 

@@ -283,6 +283,30 @@ function test_site_keeper_summary_tells_the_end_of_the_trial_week_once()
 	pg_assert_contains('It ends on 2026-03-12 12:00.', $out['said']);
 }
 
+// Allowing a changed plan moves the row's date of the permission: what ran
+// before it stays in the summary, the trial week's mail and the estimate.
+function test_site_keeper_summary_a_changed_permission_loses_no_run()
+{
+	$out = site_keeper_summary_test_run('
+		$first = $noon - 5 * 86400;
+		$history = array(array("at" => $first, "by" => 1, "code" => "allowed", "lines" => array()), array("at" => $noon - 7200, "by" => 1, "code" => "allowed", "lines" => array()));
+		$changed = array("allowed_at" => $noon - 7200, "permission" => array("history" => $history) + $keeper["permission"]) + $keeper;
+		job("a", $noon - 2 * 86400, array("applied" => 1));
+		$out["month"] = ws_keeper_month($changed, 900, TIMEZONE, $noon)["expected"];
+		$out["trial"] = array(ws_keeper_trial_mail($changed, 900, $noon + 3600, $noon)["why"], $mails[0][1][1][1]["lines"][0] ?? "");
+		$out["summary"] = array(ws_keeper_summary_send($changed, 900, 0, $noon + 86400)["why"], $mails[1][1][1][1]["lines"][0] ?? "");
+		$out["since"] = array(ws_keeper_allowed_since($changed) - $first, ws_keeper_allowed_since($keeper) - $keeper["allowed_at"]);');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(5000, $out['month']);
+	pg_assert_same(array('', 'Runs: 1 · Changes: 1 · Tokens: 100'), $out['trial']);
+	pg_assert_same(array('', 'Runs: 1 · Changes: 1 · Tokens: 100'), $out['summary']);
+	pg_assert_same(array(0, 0), $out['since'], 'a permission without a history counts from its own date');
+}
+
 function test_site_keeper_summary_counts_what_was_not_read_apart()
 {
 	$out = site_keeper_summary_test_run(<<<'PHP'

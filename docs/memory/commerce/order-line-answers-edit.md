@@ -31,6 +31,7 @@ module: order_line_answers
 
 ## What does not follow a correction?
 - A form a product created or updated when the order was completed keeps its own copy.
+- A proof keeps the text it was made with. After a save in the panel, View Order says so for a proof the customer has or approved and asks staff for a new version (`pg_order_line_answers_notice()`, #22702); the proof's state is not changed, and the API's answer does not say it.
 
 Tests: `tests/order_line_answers_test.php`.
 

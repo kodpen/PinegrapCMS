@@ -127,13 +127,26 @@
     }
 
     // What the person sets for a step as they press: a switch or a tick, its
-    // sentence following it.
-    function choiceRow(one, step, choice) {
+    // sentence following it. A tick the step needs is an answer to its
+    // sentence, so beside other words it is asked again. The card may stand in
+    // several places: what is set in one shows in all.
+    function choiceRow(one, step, choice, drawn) {
         var set = one.set[step.position] = one.set[step.position] || {};
         var row = el("div", "ws-change-choice");
         var said = el("p", "ws-change-warning mb-0");
         var label = el("label", "d-inline-flex align-items-center gap-2 mt-2");
         var box = el("input", choice.form === "tick" ? "pg-checkbox" : "pg-switch");
+        var name = step.position + "." + choice.key;
+        var words = choice.off + "\n" + choice.on;
+
+        // The other places' boxes follow this one.
+        function follow() {
+            one.drawn.forEach(function (other) {
+                if (other !== drawn && other.shown[name]) {
+                    other.shown[name]();
+                }
+            });
+        }
 
         function tell() {
             said.textContent = set[choice.key] ? choice.on : choice.off;
@@ -156,18 +169,23 @@
             box.addEventListener("input", function () {
                 typed[choice.key] = true;
                 set[choice.key] = box.value;
+                follow();
             });
+            drawn.shown[name] = function () { box.value = set[choice.key]; };
             said.textContent = choice.on;
             label = el("label", "pg-text-2 d-block mt-2 mb-1", choice.label);
             label.htmlFor = box.id;
             [said, label, box].forEach(function (part) { row.appendChild(part); });
             if (!one.off[step.position]) {
-                one.ticks.push(box);
+                drawn.ticks.push(box);
             }
 
             return row;
         }
         said.setAttribute("aria-live", "polite");
+        if (choice.form === "tick" && one.words[name] !== words) {
+            set[choice.key] = false;
+        }
         box.type = "checkbox";
         box.checked = !!set[choice.key];
         box.disabled = one.running || !!one.off[step.position];
@@ -176,15 +194,21 @@
         box.setAttribute("aria-describedby", said.id);
         box.addEventListener("change", function () {
             set[choice.key] = box.checked;
+            one.words[name] = words;
             tell();
+            follow();
         });
+        drawn.shown[name] = function () {
+            box.checked = !!set[choice.key];
+            tell();
+        };
         tell();
         label.appendChild(box);
         label.appendChild(el("span", "pg-text-2", choice.label));
         row.appendChild(said);
         row.appendChild(label);
         if (box.required && !one.off[step.position]) {
-            one.ticks.push(box);
+            drawn.ticks.push(box);
         }
 
         return row;
@@ -267,7 +291,7 @@
         }
         if (chain.state !== "done") {
             step.choices.forEach(function (choice) {
-                body.appendChild(choiceRow(one, step, choice));
+                body.appendChild(choiceRow(one, step, choice, drawn));
             });
             if (step.state === "failed" && step.error) {
                 body.appendChild(el("p", "pg-text-meta fg-danger", step.error));
@@ -371,7 +395,7 @@
         return list;
     }
 
-    function buttons(one) {
+    function buttons(one, drawn) {
         var words = one.data.words;
         var chain = one.data.chain;
         var list = [];
@@ -381,10 +405,10 @@
         }
 
         if (chain.state === "waiting" && chain.can_apply) {
-            add("apply", "yes", applyWords(one), !ticked(one).length, function () { press(one, "step"); });
+            add("apply", "yes", applyWords(one), !ticked(one).length, function () { press(one, "step", drawn); });
         }
         if (chain.state === "stopped" && chain.can_try) {
-            add("again", "yes", words.again, false, function () { press(one, "again"); });
+            add("again", "yes", words.again, false, function () { press(one, "again", drawn); });
         }
         if (chain.can_leave) {
             add("leave", "no", (chain.applied > 0 || chain.state === "stopped") ? words.leave : words.dismiss, false, function () { leave(one); });
@@ -400,11 +424,12 @@
         var title = el("span", "");
         var list = el("ol", "pg-assistant-chain-steps");
         var notes = [];
-        var foot = buttons(one);
+        var foot = buttons(one, drawn);
 
         drawn.states = {};
         drawn.keys = {};
-        one.ticks = [];
+        drawn.ticks = [];
+        drawn.shown = {};
         title.appendChild(chain.head.html ? markup(chain.head.html) : document.createTextNode(data.name || data.action));
         if (chain.head.meta) {
             title.appendChild(el("span", "pg-text-meta", " · " + chain.head.meta));
@@ -588,9 +613,9 @@
         return window.pgConfirm({title: words.money_ask, message: going, confirmText: applyWords(one), cancelText: words.cancel, variant: "danger", look: "a"});
     }
 
-    function press(one, what) {
+    function press(one, what, drawn) {
         var steps = ticked(one);
-        var missing = one.ticks.filter(function (box) { return !box.checkValidity(); })[0];
+        var missing = drawn.ticks.filter(function (box) { return !box.checkValidity(); })[0];
 
         if (one.running) {
             return;
@@ -636,7 +661,7 @@
         var drawn = {node: el("div", ""), given: given || {}};
 
         if (!one) {
-            one = held[data.chain.id] = {off: {}, set: {}, typed: {}, drawn: [], holders: [], warnings: [], error: "", at: 0, running: false, ticks: []};
+            one = held[data.chain.id] = {off: {}, set: {}, typed: {}, words: {}, drawn: [], holders: [], warnings: [], error: "", at: 0, running: false};
         }
         if (one.running && one.data) {
             // Read before the steps that ran meanwhile.

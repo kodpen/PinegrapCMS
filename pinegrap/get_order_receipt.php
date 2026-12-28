@@ -1407,9 +1407,10 @@ function get_order_receipt_content($properties) {
             if (pg_order_paid_with_method($payment_method, $card_type)) {
                 $output_credit_debit_card_information = h(lang('Paid with')) . ': ' . h($card_type) . '<br />';
             } elseif ($payment_method == 'Credit/Debit Card') {
+                // A renewal's order keeps neither: the card was given at the first order.
                 $output_credit_debit_card_information =
-                    h(lang('Card Type')) . ': ' . h($card_type) . '<br />
-                    ' . h(lang('Card Number')) . ': ' . $card_number . '<br />';
+                    (((string) $card_type !== '') ? h(lang('Card Type')) . ': ' . h($card_type) . '<br />' : '')
+                    . (((string) $card_number !== '') ? h(lang('Card Number')) . ': ' . $card_number . '<br />' : '');
             }
             
             $output_payment_information =

@@ -2220,12 +2220,14 @@ function pg_submitted_form_export_fields($page_id)
  *               'label' and 'type' of the first field, 'excel' => what the
  *               column holds: pg_submitted_form_export_type(), 'text' where
  *               the pages' fields differ), and 'retired' => true when no
- *               page asks the question any more
+ *               page asks the question any more, and 'types' => field id =>
+ *               type where the pages' fields differ in it
  */
 function pg_submitted_form_export_merge($page_ids, $rows)
 {
     $fields = array();
     $index = array();
+    $types = array();
 
     foreach ($page_ids as $page_id) {
         foreach ($rows as $row) {
@@ -2248,6 +2250,13 @@ function pg_submitted_form_export_merge($page_ids, $rows)
             }
 
             $fields[$index[$name]]['ids'][] = (string) $row['id'];
+            $types[$index[$name]][(string) $row['id']] = (string) ($row['type'] ?? '');
+        }
+    }
+
+    foreach ($types as $place => $of) {
+        if (count(array_unique($of)) > 1) {
+            $fields[$place]['types'] = $of;
         }
     }
 
@@ -2467,15 +2476,35 @@ function pg_submitted_form_answer_cells($fields, $ids)
 
     foreach ($stored as $id => $values) {
         foreach ($fields as $key => $field) {
-            if (isset($kinds[(int) $field['id']])) {
-                $field['reference'] = $kinds[(int) $field['id']];
-            }
-
-            $cells[$id][$key] = pg_submitted_form_answer_cell($field, $values);
+            $cells[$id][$key] = pg_submitted_form_answer_cell(pg_submitted_form_answer_field_of($field, $values, $kinds), $values);
         }
     }
 
     return $cells;
+}
+
+/**
+ * A column's field as one record's own page has it: a column of a form name
+ * holds a field of each page, and one page's may be a date or name a record
+ * where another's is text. The first page's for a record without an answer.
+ * Pure.
+ *
+ * @param array $field  a field of pg_submitted_form_export_fields()
+ * @param array $values field id => the record's stored answers
+ * @param array $kinds  pg_submitted_form_reference_kinds()
+ * @return array $field with that field's 'type', and its 'reference' if any
+ */
+function pg_submitted_form_answer_field_of($field, $values, $kinds)
+{
+    foreach ($field['ids'] as $id) {
+        if (isset($values[(string) $id])) {
+            $field['type'] = $field['types'][(string) $id] ?? $field['type'];
+
+            return $field + (isset($kinds[(int) $id]) ? array('reference' => $kinds[(int) $id]) : array());
+        }
+    }
+
+    return $field;
 }
 
 /**

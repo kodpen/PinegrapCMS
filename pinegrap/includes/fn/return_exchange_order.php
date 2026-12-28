@@ -176,6 +176,12 @@ function pg_return_exchange_settled($return)
         return $plan['rest'] <= 0;
     }
 
+    // An order paid in part, with nothing of it left beyond the goods the
+    // buyer keeps: the rest is what they never paid.
+    if (!empty($plan['part'])) {
+        return true;
+    }
+
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
 
     return $plan['rest'] <= (int) pg_order_return_paid_row(array('id' => $plan['order']['id']))['gift_card_short'];
@@ -384,7 +390,9 @@ function pg_return_exchange_difference_charged($difference, $include, $charged, 
  *                    sale and earlier (pg_return_exchange_order_price()),
  *                    worth, charged (delivery), refusal (plain text, '' when
  *                    an order can be made) and lines: order item id => id,
- *                    name, product_id, gift_card, quantity, wish, exchanges
+ *                    name, product_id, gift_card, quantity, pieces (the
+ *                    numbers of those that come back, empty while not said),
+ *                    wish, exchanges
  *                    (product id => label, difference, rate, name)
  */
 function pg_return_exchange_order_read($return, $now)
@@ -434,6 +442,7 @@ function pg_return_exchange_order_read($return, $now)
             'gift_card'  => $first['lines'][$id]['gift_card'],
             'quantity'   => (int) $item['quantity'],
             'returnable' => (int) $item['quantity'],
+            'pieces'     => (array) ($item['pieces'] ?? array()),
             'wish'       => (int) ($item['exchange_product_id'] ?? 0),
             'exchanges'  => array(),
         );
@@ -525,6 +534,15 @@ function pg_return_exchange_order_refusal($return, array $plan, array $lines, $m
     }
 
     if (((int) $plan['estimate'] > 0) && ((int) $plan['credit_remaining'] <= 0)) {
+        $part = (array) ($plan['part'] ?? array());
+
+        // Paid in part, and no more than the goods the buyer keeps come to.
+        if (((int) ($part['received'] ?? 0) > 0) && ((int) $part['received'] <= (int) $part['kept'])) {
+            return lang(array('string' => '{var:1} was received for this order, and what the customer keeps of it comes to {var:2}, shipping and fees included: nothing of it is left to pay for another order.',
+                'vars' => array(pg_return_money_text((int) $part['received'], $plan['order']), pg_return_money_text((int) $part['kept'], $plan['order']))))
+                . (((int) $part['open'] > 0) ? ' ' . lang('If the rest of the payment has arrived, record its receipt first.') : '');
+        }
+
         return lang('The money of this order went back already, so the return cannot pay for another one.');
     }
 
@@ -534,6 +552,11 @@ function pg_return_exchange_order_refusal($return, array $plan, array $lines, $m
 
     if (!array_filter(array_column($lines, 'exchanges'))) {
         return lang('None of these products has another size or colour that can be bought now.');
+    }
+
+    // A refund by lines gave the money of these same pieces back.
+    if (((int) $plan['estimate'] > 0) && ((int) ($plan['went'] ?? 0) > 0) && ((int) $plan['rest'] <= 0)) {
+        return lang('The money of this order went back already, so the return cannot pay for another one.');
     }
 
     return '';

@@ -465,3 +465,20 @@ function test_customer_rhythm_pass_returned_units_are_not_bought()
 		pg_assert_contains('pg_customer_rhythm_returned_units(', $source, $file);
 	}
 }
+
+// A sample an offer put in every order at no price was not bought: no
+// reminder names it. A gift the customer paid part of, and a line they made
+// free with a code, are what they chose.
+function test_customer_rhythm_pass_free_gift_is_not_bought()
+{
+	$db = new PDO('sqlite::memory:');
+	$db->exec('CREATE TABLE order_items (id INTEGER, order_id INT, product_id INT, quantity INT, price INT, added_by_offer INT, saved_for_later INT)');
+	$db->exec('INSERT INTO order_items VALUES (1, 10, 5, 1, 1999, 0, 0), (2, 10, 6, 1, 0, 1, 0), (3, 10, 7, 1, 500, 1, 0), (4, 11, 8, 1, 0, 0, 0), (5, 11, 9, 1, 900, 0, 1), (6, 12, 5, 1, 1999, 0, 0)');
+
+	pg_assert_same(array(1, 3, 4), array_map('intval', $db->query(pg_customer_rhythm_lines_sql(array(10, 11), ' AND (order_items.saved_for_later = 0)') . ' ORDER BY id')->fetchAll(PDO::FETCH_COLUMN, 1)));
+
+	foreach (array('customer_rhythm_pass.php', 'customer_rhythm_report.php') as $file) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $file);
+		pg_assert_same(1, substr_count(str_replace('function pg_customer_rhythm_lines_sql(', '', $source), 'pg_customer_rhythm_lines_sql('), $file);
+	}
+}

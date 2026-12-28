@@ -852,8 +852,9 @@ function ws_talk_canvas_board_ops()
 /**
  * Keeps the outline on the requests the line just made, before any of them
  * ran: the asker's own open requests of that line with no state yet (a
- * line with a file may have sent Claude's already). The notes and the
- * outline are kept by the line as well, whether it asked or not.
+ * line with a file may have sent Claude's already), or beside the line in
+ * the running work it joined. The notes and the outline are kept by the
+ * line as well, whether it asked or not.
  *
  * @param int   $message_id
  * @param int   $user_id
@@ -883,13 +884,8 @@ function ws_talk_canvas_keep($message_id, $user_id, $outline)
         $asked['picture'] = ws_talk_canvas_picture_meta($outline['picture']);
     }
 
-    foreach ((array) db_items("SELECT id FROM ws_ai_requests WHERE message_id = '" . (int) $message_id . "' AND requested_by = '" . (int) $user_id . "' AND status IN ('queued', 'sent')") as $request) {
-        ws_talk_work_file_change((int) $request['id'], function ($file) use ($asked) {
-            $file['canvas_asked'] = $asked;
-
-            return $file;
-        });
-    }
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_added.php');
+    ws_talk_added_with((int) $message_id, (int) $user_id, array('canvas_asked' => $asked));
 }
 
 // The most operations one answer carries to the open canvas, and one call.

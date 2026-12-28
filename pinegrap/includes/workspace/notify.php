@@ -730,7 +730,7 @@ function ws_inbox_describe($viewer, $row)
         case 'assigned':
             return array(
                 'title' => lang(array('string' => '{var:1} gave you a task', 'vars' => $actor)),
-                'body'  => $task_title . ($task ? ' — ' . ws_task_due_label($task) : ''),
+                'body'  => $task_title . ($task ? ' — ' . ws_task_due_label($task, ws_task_today_of($viewer['id'])) : ''),
                 'url'   => $base . 'workspace_tasks.php?task=' . (int) $row['task_id'],
                 'icon'  => 'bi-check2-square',
             );
@@ -1247,13 +1247,15 @@ function ws_inbox_describe($viewer, $row)
         case 'task_reminder':
             return array(
                 'title' => lang(array('string' => 'Reminder: {var:1}', 'vars' => $task ? mb_substr((string) $task['title'], 0, 150) : '')),
-                'body'  => $task ? ws_task_number($task['id']) . ' · ' . lang(array('string' => 'Due: {var:1}', 'vars' => ws_task_due_label($task))) : '',
+                'body'  => $task ? ws_task_number($task['id']) . ' · ' . lang(array('string' => 'Due: {var:1}', 'vars' => ws_task_due_label($task, ws_task_today_of($viewer['id'])))) : '',
                 'url'   => $base . 'workspace_tasks.php?task=' . (int) $row['task_id'],
                 'icon'  => 'bi-alarm',
             );
 
         case 'task_overdue':
             return array(
+                // The moment it went overdue is the site's, so is the day beside
+                // it: "is overdue — Due: Today" would contradict itself.
                 // Finished or given a later date before the line was read.
                 'title' => ($task && !ws_task_is_late_now($task, time()))
                     ? lang(array('string' => '{var:1} was overdue', 'vars' => ws_task_number($task['id'])))
@@ -1268,7 +1270,7 @@ function ws_inbox_describe($viewer, $row)
         case 'calendar_refused':
             return array(
                 'title' => lang(array('string' => 'The move of {var:1} in your calendar was not kept', 'vars' => $task ? ws_task_number($task['id']) : '')),
-                'body'  => $task ? (string) $task['title'] . ' — ' . lang(array('string' => 'Due: {var:1}', 'vars' => ws_task_due_label($task))) : '',
+                'body'  => $task ? (string) $task['title'] . ' — ' . lang(array('string' => 'Due: {var:1}', 'vars' => ws_task_due_label($task, ws_task_today_of($viewer['id'])))) : '',
                 'url'   => $base . 'workspace_tasks.php?task=' . (int) $row['task_id'],
                 'icon'  => 'bi-calendar-x',
             );
@@ -1289,7 +1291,7 @@ function ws_inbox_describe($viewer, $row)
             if (is_array($event) && ((int) $event['ends_at'] <= time())) {
                 return array(
                     'title' => lang(array('string' => 'This meeting is over: {var:1}', 'vars' => mb_substr((string) $event['title'], 0, 150))),
-                    'body'  => ws_day_label(date('Y-m-d', (int) $event['starts_at'])) . ' ' . pg_short_time_text((int) $event['starts_at'], 'time'),
+                    'body'  => ws_day_label_told(date('Y-m-d', (int) $event['starts_at'])) . ' ' . pg_short_time_text((int) $event['starts_at'], 'time'),
                     'url'   => $base . 'workspace_calendar.php?month=' . date('Y-m', (int) $event['starts_at']) . '&event=' . (int) $event['id'],
                     'icon'  => 'bi-camera-video',
                     'join'  => '',

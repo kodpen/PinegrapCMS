@@ -82,6 +82,9 @@ function test_site_keeper_screen_ready_duties_hold_a_time_and_no_right_of_their_
 		pg_assert_same(1, preg_match('/^(Every|When|Once a) /', $one['text']), $key . ' says first when it wakes');
 	}
 
+	// No event tells of a new comment, so a duty that waits for one never wakes.
+	pg_assert_same(array('orders'), array_keys(array_filter($ready, function ($one) { return stripos($one['text'], 'when a new ') !== false; })), 'only a new order is an event of the site');
+
 	foreach (array('watch_site', 'watch_security', 'forms') as $key) {
 		pg_assert_contains('Change nothing.', $ready[$key]['text'], $key . ' only looks');
 	}

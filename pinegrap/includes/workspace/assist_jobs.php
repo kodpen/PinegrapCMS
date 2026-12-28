@@ -470,9 +470,10 @@ function ws_assist_memory_text($entries, $max)
  *
  * @param array $actor
  * @param array $memory  ws_step_assist_normalize() memory
+ * @param int   $limit   the records of a tag at most, of those they may read
  * @return array[] id, channel_id, title, text
  */
-function ws_assist_memory_entries($actor, $memory)
+function ws_assist_memory_entries($actor, $memory, $limit = WS_ASSIST_MEMORY_RECORDS_MAX)
 {
     $kind = (string) ($memory['kind'] ?? 'none');
 
@@ -486,10 +487,32 @@ function ws_assist_memory_entries($actor, $memory)
         $rows = (array) db_items("SELECT * FROM ws_channel_memory WHERE channel_id = 0 AND " . ws_memory_shared_sql() . " AND " . $live . " ORDER BY pinned DESC, updated_at DESC, id DESC LIMIT 200");
     } elseif ($kind === 'tag') {
         $tag = (string) ($memory['tag'] ?? '');
-        $rows = array_filter((array) db_items("SELECT * FROM ws_channel_memory WHERE FIND_IN_SET('" . e($tag) . "', REPLACE(tags, ' ', '')) AND " . ws_memory_shared_sql() . " AND " . $live . "
-            ORDER BY (channel_id = 0) DESC, pinned DESC, updated_at DESC, id DESC LIMIT 200"), function ($row) use ($tag) {
-            return in_array($tag, ws_memory_tags((string) $row['tags']), true);
-        });
+        $ids = array();
+        $open = array();
+
+        // Who may read a record and whether it holds this very tag are asked
+        // before the records are counted, or the others would take the places
+        // of the ones to hand over: the column's collation finds a tag that
+        // differs by its accents alone too. The texts are read of those left.
+        foreach ((array) db_items("SELECT id, channel_id, tags FROM ws_channel_memory WHERE FIND_IN_SET('" . e($tag) . "', REPLACE(tags, ' ', '')) AND " . ws_memory_shared_sql() . " AND " . $live . "
+            ORDER BY (channel_id = 0) DESC, pinned DESC, updated_at DESC, id DESC") as $row) {
+            $channel_id = (int) $row['channel_id'];
+
+            if (!isset($open[$channel_id])) {
+                $open[$channel_id] = ws_memory_can_read($actor, array('channel_id' => $channel_id));
+            }
+
+            if ($open[$channel_id] && in_array($tag, ws_memory_tags((string) $row['tags']), true)) {
+                $ids[] = (int) $row['id'];
+
+                if (count($ids) >= (int) $limit) {
+                    break;
+                }
+            }
+        }
+
+        $held = $ids ? array_column((array) db_items("SELECT * FROM ws_channel_memory WHERE id IN (" . implode(', ', $ids) . ")"), null, 'id') : array();
+        $rows = array_values(array_intersect_key(array_replace(array_flip($ids), $held), $held));
     } else {
         $rows = array();
 
@@ -514,6 +537,18 @@ function ws_assist_memory_entries($actor, $memory)
 }
 
 /**
+ * The prompt's line of the kinds a job looks up. Pure.
+ *
+ * @param array $readable type => label
+ * @return string
+ */
+function ws_assist_reads_line($readable)
+{
+    return empty($readable) ? '- No kind of record can be looked up in this job: read with the tools you were given.'
+        : '- Records of these kinds can be looked up with search_records and read with read_record: ' . implode(', ', array_keys($readable)) . '. Read a record before you propose a change to it; never guess an id.';
+}
+
+/**
  * The job's system prompt: who the assistant is, the job's rules and its
  * tools, then the rules every prompt ends with. Nothing in it changes from
  * one turn of a job to the next (no moment, no count of changes left: the
@@ -521,7 +556,7 @@ function ws_assist_memory_entries($actor, $memory)
  * starts with the same bytes and the provider reads them from its cache.
  *
  * @param array $asker    the run's actor
- * @param array $readable ws_ai_readable_types()
+ * @param array $readable the kinds the job may read (ws_assist_job_readable())
  * @param bool  $list     a turn of a list: one record, given in the brief
  * @return string
  */
@@ -531,7 +566,7 @@ function ws_assist_system_prompt($asker, $readable, $list = false)
         '',
         'The job:',
         '- You are doing a job of an automated flow of this site, in its name. Nobody reads along while you work: the instruction in the first message says what to do with the site\'s records.',
-        '- Records of these kinds can be looked up with search_records and read with read_record: ' . (empty($readable) ? 'none' : implode(', ', array_keys($readable))) . '. Read a record before you propose a change to it; never guess an id.',
+        ws_assist_reads_line($readable),
         '- Calls for the same record make one change; the end of the first message says how many may still be proposed.',
         '- You only propose; the job\'s permissions decide what becomes of each change, and the site writes it beside your answer. Never write that something was changed, nor that it waits or needs a person\'s approval: say what you propose and why.',
         '- When a record needs a person\'s choice before it can be changed, call ask_question about it with up to ' . WS_ASSIST_CHOICES_MAX . ' short choices, and propose nothing for that record.',
@@ -672,11 +707,13 @@ function ws_assist_tools($types, $changes = null)
         $tool('fail', 'Give the job up, saying why.', array(
             'reason' => array('type' => 'string'),
         ), array('reason')),
-        $tool('search_records', 'Find records by a word, a name or a number. Answers tags with names.', array(
+        // An enum with nothing in it is no valid schema: a job that reads no
+        // kind of record gets none of the tools that name one.
+        !$types ? null : $tool('search_records', 'Find records by a word, a name or a number. Answers tags with names.', array(
             'type'  => array('type' => 'string', 'enum' => array_merge(array('all'), $types)),
             'query' => array('type' => 'string'),
         ), array('type', 'query')),
-        $tool('read_record', 'Read one record: its state and its fields as they are now.', array(
+        !$types ? null : $tool('read_record', 'Read one record: its state and its fields as they are now.', array(
             'type' => array('type' => 'string', 'enum' => $types),
             'id'   => array('type' => 'integer'),
         ), array('type', 'id')),
@@ -705,7 +742,7 @@ function ws_assist_tools($types, $changes = null)
             'reason' => array('type' => 'string', 'description' => ws_ai_reason_told()),
             'rule'   => array('type' => 'string', 'description' => 'Title of the memory entry whose rule this follows.'),
         ), array('page', 'words')) : null,
-        $tool('ask_question', 'Ask a person for their choice about one record.', array(
+        !$types ? null : $tool('ask_question', 'Ask a person for their choice about one record.', array(
             'type'     => array('type' => 'string', 'enum' => $types),
             'id'       => array('type' => 'integer'),
             'question' => array('type' => 'string'),
@@ -2122,7 +2159,7 @@ function ws_assist_start($row, $asker, $logs = true)
         if ($keeper) {
             // No more of a customer than its own read_record gives.
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_customers.php');
-            $fields = ws_keeper_answer($row, 'read_record', array('type' => (string) $item['record_type']), $fields);
+            $fields = ws_keeper_answer($row, 'read_record', array('type' => (string) $item['record_type'], 'id' => (int) $item['record_id']), $fields);
         }
 
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_record_note.php');
@@ -2149,7 +2186,7 @@ function ws_assist_start($row, $asker, $logs = true)
 
     $state = array(
         'messages'    => array(
-            array('role' => 'system', 'content' => ws_assist_system_prompt($asker, ws_ai_readable_types($asker), (bool) $item)),
+            array('role' => 'system', 'content' => ws_assist_system_prompt($asker, ws_assist_job_readable($row, ws_ai_readable_types($asker)), (bool) $item)),
             array('role' => 'user', 'content' => ($rules ? implode("\n", $rules) . "\n" : '') . $brief . "\n\n" . ws_assist_cap_line($changes_max)),
         ),
         'proposals'   => array('changes' => array()),
@@ -2951,14 +2988,7 @@ function ws_assist_request_failed($row, $reason)
     $item = ((string) $job['mode'] === 'list') ? ws_assist_request_item($row) : null;
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/fail_words.php');
 
-    // A list keeps a record's reason on its item; the job's error is the
-    // last request's once every record failed.
-    if (!$item) {
-        db("UPDATE ws_assist_jobs SET error = '" . e(ws_fail_short($reason)) . "' WHERE id = '" . (int) $job['id'] . "'");
-    }
-
     ws_assist_request_tokens($row);
-    ws_assist_log((int) $job['id'], 'failed', array('error' => ws_fail_short($reason)), $item ? (int) $item['id'] : 0);
 
     // Refused for its tokens (a model assistant's month, Pinegrap AI's day):
     // the job is left unfinished rather than failed, a list's records left
@@ -2969,6 +2999,23 @@ function ws_assist_request_failed($row, $reason)
     $refusal = ($model && function_exists('ws_agent_token_refusal')) ? ws_agent_token_refusal($model) : '';
     $spent = ws_assist_tokens_spent($refusal, $ai && function_exists('pg_ai_quota') ? pg_ai_quota() : null)
         || ($ai && !pg_user_id_is_keeper($job['actor_id']) && ws_assist_site_ai_spent());
+
+    // A run the keeper's pause or its ceiling ended did not fail: the stop is
+    // its reason. The paused keeper is no asker any more, so the request says
+    // that somebody left the workspace.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allowance.php');
+    $cut = (!$item && !$spent) ? ws_keeper_job_stop($job, null, time()) : '';
+    $reason = ($cut !== '') ? ws_keeper_cut_said(ws_keeper_job_cut($job['id'])) : (string) $reason;
+
+    // A list keeps a record's reason on its item; the job's error is the
+    // last request's once every record failed.
+    if (!$item) {
+        db("UPDATE ws_assist_jobs SET error = '" . e(ws_fail_short($reason)) . "' WHERE id = '" . (int) $job['id'] . "'");
+    }
+
+    if ($cut === '') {
+        ws_assist_log((int) $job['id'], 'failed', array('error' => ws_fail_short($reason)), $item ? (int) $item['id'] : 0);
+    }
 
     // The kind of the failure, for whoever is not told the reason itself.
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_told.php');
@@ -2981,12 +3028,7 @@ function ws_assist_request_failed($row, $reason)
     });
 
     if (!$item) {
-        // A run the keeper's pause ended did not fail either.
-        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allowance.php');
-
-        if (!$spent) {
-            ws_keeper_job_stop($job, null, time());
-        } else {
+        if ($spent) {
             ws_assist_log((int) $job['id'], 'stopped', array('why' => 'tokens'));
         }
 
@@ -3115,6 +3157,13 @@ function ws_assist_job_settle($job_id)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making.php');
     $held = json_decode((string) $job['config'], true);
     $counts['made'] = count(ws_assist_made_done($held)) + count(ws_assist_made_done($held, 'live_pages')) + count(ws_assist_made_done($held, 'posts')) + count((array) ($held['live_edits'] ?? array()));
+
+    // A picture drawn for an article that was refused is no change.
+    if (pg_user_id_is_keeper($job['actor_id']) && ($counts['made'] > 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/keeper_unused_picture.php');
+        $counts['made'] = ws_keeper_run_unused($held, ws_assist_log_lines((string) $job['log']), $counts) ? 0 : $counts['made'];
+    }
+
     $outcome = ws_assist_outcome($counts);
 
     // Each item's state from its changes.
@@ -3152,6 +3201,11 @@ function ws_assist_job_settle($job_id)
     }
 
     ws_assist_log((int) $job['id'], 'ended', array('outcome' => $outcome));
+
+    if (pg_user_id_is_keeper($job['actor_id'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/keeper_unused_picture.php');
+        ws_keeper_pictures_clear($job, $outcome);
+    }
 
     // "No card when there is nothing to do": the card of a job that ended
     // on nothing is taken away; the run's record keeps what it looked at. A
