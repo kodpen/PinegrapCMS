@@ -222,6 +222,8 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
     }
 
     $facts['person'] = $facts['person'] && !in_array($allowed, array('propose', 'apply'), true);
+    // Nor what it leaves alone whatever is named (site_keeper_guards.php).
+    $facts['never'] = $facts['never'] || ($keeper && $change && (ws_keeper_leaves_alone(ws_keeper_job_duty($job), $type, $action, $id, array_map('strval', (array) $fields), $area) !== ''));
 
     // A job that knows words from outside publishes nothing by itself, the
     // Site keeper's included.
