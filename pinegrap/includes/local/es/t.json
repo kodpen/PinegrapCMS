@@ -455,6 +455,7 @@
     "Tax exemption can be asked for": "Se puede solicitar la exención de impuestos",
     "Tax exemption is allowed": "Se permite la exención de impuestos",
     "Tax exemption label": "Etiqueta de exención de impuestos",
+    "Tax included": "Impuestos incluidos",
     "Tax is charged": "Se cobra impuesto",
     "Tax is on, but no tax zone covers a country: no tax is charged": "Los impuestos están activados, pero ninguna zona fiscal cubre un país: no se cobran impuestos",
     "Tax is on, but no tax zone has the shop's own country, so buyers there pay no tax. Add a tax zone for it.": "Los impuestos están activados, pero ninguna zona fiscal tiene el país de la tienda, así que allí los compradores no pagan impuestos. Añada una zona fiscal para él.",
