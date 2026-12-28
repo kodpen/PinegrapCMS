@@ -40,8 +40,8 @@ if (!function_exists("ws_bulk_work_open")) { function ws_bulk_work_open($spec, $
 $pdo = $GLOBALS["pdo"];
 $pdo->exec("CREATE TABLE products (id INTEGER PRIMARY KEY, name TEXT)");
 $pdo->exec("INSERT INTO products VALUES (229, \'Cup\'), (230, \'Plate\')");
-$pdo->exec("CREATE TABLE ws_labels (id INTEGER PRIMARY KEY, channel_id INTEGER, name TEXT)");
-$pdo->exec("INSERT INTO ws_labels VALUES (5, 0, \'Urgent\'), (6, 0, \'Later\'), (7, 9, \'Secret\')");
+$pdo->exec("CREATE TABLE ws_labels (id INTEGER PRIMARY KEY, channel_id INTEGER, name TEXT, archived_at INTEGER DEFAULT 0)");
+$pdo->exec("INSERT INTO ws_labels (id, channel_id, name) VALUES (5, 0, \'Urgent\'), (6, 0, \'Later\'), (7, 9, \'Secret\')");
 $pdo->exec("CREATE TABLE ws_tasks (id INTEGER PRIMARY KEY, title TEXT)");
 $pdo->exec("INSERT INTO ws_tasks VALUES (71, \'Blocker\'), (72, \'Other\')");
 $GLOBALS["tables"] = array("label" => "ws_labels", "task" => "ws_tasks");
@@ -131,7 +131,7 @@ $cup();
 return array(is_array($ids), $before, $told(1), $told(2), $told(1, array("hidden" => true)));');
 
 	if ($ran !== null) {
-		$says = 'Deleted since this was proposed, so Apply leaves it out: ';
+		$says = 'Deleted or archived since this was proposed, so Apply leaves it out: ';
 		pg_assert_same(array(true, array(''), array($says . 'Product “Cup”'), array($says . 'Product'), array('')), $ran['out']);
 	}
 }
@@ -147,13 +147,13 @@ $card = function ($person) { return ws_change_tags_told(array("id" => $person, "
 return array($done["ok"], $done["error"], $done["warnings"] ?? null, $after["status"], json_decode($after["fields"], true), $card(1), $card(2));');
 
 	if ($ran !== null) {
-		pg_assert_same(array(true, '', array('Left out of the task, as it was deleted: Product “Cup”'), 'applied'), array_slice($ran['out'], 0, 4), json_encode($ran));
+		pg_assert_same(array(true, '', array('Left out of the task, as it was deleted or archived: Product “Cup”'), 'applied'), array_slice($ran['out'], 0, 4), json_encode($ran));
 		pg_assert_same(array('title', 'refs'), array_column($ran['out'][4], 'name'));
 		pg_assert_same(array('product:230'), $ran['out'][4][1]['to']);
-		pg_assert_same('Left out of the task, as it was deleted: Product “Cup”', $ran['out'][5][0]['note'], 'its card goes on saying it');
-		pg_assert_same('Left out of the task, as it was deleted: Product', $ran['out'][6][0]['note']);
+		pg_assert_same('Left out of the task, as it was deleted or archived: Product “Cup”', $ran['out'][5][0]['note'], 'its card goes on saying it');
+		pg_assert_same('Left out of the task, as it was deleted or archived: Product', $ran['out'][6][0]['note']);
 		pg_assert_same(array('{"title":"Order more","refs":["product:230"]}'), $ran['did']);
-		pg_assert_contains('Left out of the task, as it was deleted: Product', implode("\n", $ran['told']));
+		pg_assert_contains('Left out of the task, as it was deleted or archived: Product', implode("\n", $ran['told']));
 		pg_assert_false(strpos(implode("\n", $ran['told']), 'Cup'), 'the channel reads the kind');
 	}
 }
@@ -190,7 +190,7 @@ $refs = array("name" => "refs", "from" => array("product:230"), "to" => array("p
 return array($at(array("product:230"), array($refs)), $at(array("product:230"), array($refs, array("name" => "title", "to" => "T"))), $at(array("product:229"), array($refs)));');
 
 	if ($ran !== null) {
-		pg_assert_same(array(array('product:229'), array(), 'What this change adds was deleted: Product “Cup”'), $ran['out'][0]);
+		pg_assert_same(array(array('product:229'), array(), 'What this change adds was deleted or archived: Product “Cup”'), $ran['out'][0]);
 		pg_assert_same(array(array('product:229'), array('title' => 'T'), ''), $ran['out'][1]);
 		pg_assert_same(array(), $ran['out'][2][0], 'a tag the task holds stays');
 	}
@@ -225,11 +225,11 @@ $done = ws_change_apply(array("id" => 1, "role" => 0), 1);
 return array($made, $before, $after, $done["ok"], $done["error"], $done["warnings"] ?? null, array_column(json_decode($row(1)["fields"], true), "to", "name"));');
 
 	if ($ran !== null) {
-		$says = 'Deleted since this was proposed, so Apply leaves it out: ';
+		$says = 'Deleted or archived since this was proposed, so Apply leaves it out: ';
 		pg_assert_same(array('', ''), $ran['out'][1], json_encode($ran));
 		pg_assert_same(array($says . 'Label “Urgent”, Task “T-71”', $says . 'Label'), $ran['out'][2][0], 'a label its asker may not read has no name');
 		pg_assert_same(array($says . 'Label, Task', $says . 'Label'), $ran['out'][2][1]);
-		pg_assert_same(array(true, '', array('Left out of the task, as it was deleted: Label “Urgent”, Task “T-71”')), array_slice($ran['out'], 3, 3), json_encode($ran));
+		pg_assert_same(array(true, '', array('Left out of the task, as it was deleted or archived: Label “Urgent”, Task “T-71”')), array_slice($ran['out'], 3, 3), json_encode($ran));
 		pg_assert_same(array('title' => 'Later', 'labels' => array(6)), $ran['out'][6]);
 		pg_assert_same(array('{"title":"Later","labels":[6]}'), $ran['did']);
 	}
@@ -247,7 +247,48 @@ db("DELETE FROM ws_labels WHERE id = 5");
 return array($at(array($labels)), $at(array(array("to" => array()) + $labels)));');
 
 	if ($ran !== null) {
-		pg_assert_same(array(array('labels:5'), array(), 'What this change adds was deleted: Label'), $ran['out'][0], json_encode($ran));
+		pg_assert_same(array(array('labels:5'), array(), 'What this change adds was deleted or archived: Label'), $ran['out'][0], json_encode($ran));
 		pg_assert_same(array(array(), array('labels' => array()), ''), $ran['out'][1], 'a list that is emptied stays so');
+	}
+}
+
+// A label is never deleted from a screen: archiving it is what a person can do.
+function test_workspace_change_tag_gone_an_archived_label()
+{
+	$ran = pg_test_tag_gone('
+$checked = ws_changes_input(array(array("type" => "task", "action" => "create", "fields" => array("title" => "Window", "labels" => array(5, 6)))), 1, 3);
+ws_changes_store(array("id" => 1, "channel_id" => 3, "requested_by" => 1), 9, $checked["rows"]);
+$before = $told(1);
+db("UPDATE ws_labels SET archived_at = 1700000000 WHERE id = 5");
+$after = $told(1);
+db("UPDATE ws_labels SET archived_at = 0 WHERE id = 5");
+$back = $told(1);
+db("UPDATE ws_labels SET archived_at = 1700000000 WHERE id = 5");
+$done = ws_change_apply(array("id" => 1, "role" => 0), 1);
+return array($before, $after, $back, $done["ok"], $done["error"], $done["warnings"] ?? null);');
+
+	if ($ran !== null) {
+		pg_assert_same(array(''), $ran['out'][0], json_encode($ran));
+		pg_assert_same(array('Deleted or archived since this was proposed, so Apply leaves it out: Label “Urgent”'), $ran['out'][1]);
+		pg_assert_same(array(''), $ran['out'][2], 'a label taken out of the archive goes on the task again');
+		pg_assert_same(array(true, '', array('Left out of the task, as it was deleted or archived: Label “Urgent”')), array_slice($ran['out'], 3), json_encode($ran));
+		pg_assert_same(array('{"title":"Window","labels":[6]}'), $ran['did']);
+	}
+}
+
+function test_workspace_change_tag_gone_an_archived_label_the_task_carries_stays()
+{
+	$ran = pg_test_tag_gone('
+$at = function ($held, $to) {
+	$fields = array(array("name" => "labels", "from" => $held, "to" => $to));
+	$left = ws_change_tags_left(array("id" => 1), array("requested_by" => 1), array("__labels" => $held), $fields, array("labels" => $to));
+	return array($left["gone"], $left["values"], $left["error"]);
+};
+db("UPDATE ws_labels SET archived_at = 1700000000 WHERE id = 5");
+return array($at(array(5), array(5, 6)), $at(array(6), array(6, 5)));');
+
+	if ($ran !== null) {
+		pg_assert_same(array(array(), array('labels' => array(5, 6)), ''), $ran['out'][0], json_encode($ran));
+		pg_assert_same(array(array('labels:5'), array(), 'What this change adds was deleted or archived: Label'), $ran['out'][1], 'one put on anew is left out');
 	}
 }
