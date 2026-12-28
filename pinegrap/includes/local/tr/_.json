@@ -3275,6 +3275,7 @@
     "{var:1} takes an e-mail address.": "{var:1} bir e-posta adresi alır.",
     "{var:1} takes at most {var:2} variants.": "{var:1} en çok {var:2} varyant alır.",
     "{var:1} takes length, width and height, such as {var:2}.": "{var:1} uzunluk, genişlik ve yükseklik alır; örneğin {var:2}.",
+    "{var:1} takes one of {var:2}, or nothing for a donation or a payment on an account, which is not withdrawn from.": "{var:1} şunlardan birini alır: {var:2}; cayma hakkı olmayan bağış veya hesaba ödeme için boş bırakılır.",
     "{var:1} takes one of {var:2}, or nothing for a product that has the right of withdrawal.": "{var:1} şunlardan birini alır: {var:2}; cayma hakkı olan bir ürün için boş bırakılır.",
     "{var:1} takes plain text, not HTML such as {var:2}: visitors would read the tags as code. Write it without tags; a link can only be its bare address.": "{var:1} düz metin alır, {var:2} gibi HTML almaz: ziyaretçiler etiketleri kod olarak okur. Etiketsiz yazın; bağlantı yalnızca adresin kendisi olabilir.",
     "{var:1} takes the file name of each picture with its text, at most {var:2} characters.": "{var:1}, her görselin dosya adını ve en fazla {var:2} karakterlik metnini alır.",
