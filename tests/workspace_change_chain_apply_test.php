@@ -471,3 +471,20 @@ return steps();');
 		pg_assert_contains('1. <#order:7> – undone', $ran['told'][0]);
 	}
 }
+
+// A chain that deletes a record and then works on it could only stop half
+// way, with the record in the Recycle Bin.
+function test_workspace_change_chain_apply_nothing_on_a_record_an_earlier_step_deletes()
+{
+	$ran = workspace_change_chain_apply_test_run('
+db("INSERT INTO records (id, kind, title, order_id) VALUES (20, \'product\', \'Cup\', 7)");
+$bin = array("type" => "product", "action" => "delete", "id" => 20);
+$name = array("type" => "product", "id" => 20, "fields" => array("short_description" => "Mug"));
+return array(propose(array($bin, $name)), propose(array($name, $bin)));');
+
+	if ($ran !== null) {
+		pg_assert_true(is_string($ran['out'][0]), 'refused as it is proposed');
+		pg_assert_contains('chain[1]', $ran['out'][0]);
+		pg_assert_same(array(1, 2), $ran['out'][1], 'the other way round it can be done');
+	}
+}

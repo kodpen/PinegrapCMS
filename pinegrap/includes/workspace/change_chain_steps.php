@@ -478,6 +478,7 @@ function ws_change_chain_input($chain, $asker, $channel_id, $task_id, $for_propo
     $aliases = array();
     $lifted = array();
     $written = array();
+    $deleted = array();
     $moves = array();
     $abouts = array();
     $rows = array();
@@ -598,6 +599,15 @@ function ws_change_chain_input($chain, $asker, $channel_id, $task_id, $for_propo
         }
 
         $own = ($on > 0) ? 'step:' . $on : $type . ':' . (int) $row['record_id'];
+
+        if (isset($deleted[$own])) {
+            return $refuse($at . lang(array('string' => 'Step {var:1} deletes this record, so no later step can work on it.', 'vars' => $deleted[$own])));
+        }
+
+        if ($action === 'delete') {
+            $deleted[$own] = $position;
+        }
+
         $follows = ws_change_chain_followed($moves, $types, $row, $record, $own, $position, (int) ($asker['id'] ?? 0));
 
         if ($follows['error'] !== '') {
