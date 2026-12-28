@@ -3724,6 +3724,23 @@ function _pg_privacy_erase_apply_comments($where, array $fields, array $scope, $
 }
 
 /**
+ * A site chat goes with the bell line that told the operator of it and quotes
+ * the visitor's words, as pg_chat_delete() does.
+ */
+function _pg_privacy_erase_apply_chat_conversations($where, array $fields, array $scope, $name)
+{
+    require_once(PG_FUNCTIONS_DIR . '/chat.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/notifications.php');
+
+    foreach (array_chunk((array) db_values("SELECT id FROM chat_conversations WHERE " . $where), 500) as $chunk) {
+        $marks = array_map('pg_chat_bell_mark', $chunk);
+        pg_notification_delete((array) db_values("SELECT id FROM notifications WHERE (action = 'custom') AND " . _pg_privacy_export_in('send_to', $marks)));
+    }
+
+    _pg_privacy_erase_write('chat_conversations', $where, array(), $name);
+}
+
+/**
  * An order keeps its row without its buyer; so does the bell row that told
  * the staff of it, whose user column holds the buyer's name and address.
  */

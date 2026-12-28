@@ -2561,8 +2561,8 @@ function pgChatMount(options) {
     }
 
     // Who wrote a line: the person themselves, the visitor (the
-    // conversation's title), the other account, or the operator of a site
-    // conversation that is not the viewer's. key groups one author's lines.
+    // conversation's title), the other account, or in a site conversation the
+    // colleague who answered (sender_name). key groups one author's lines.
     function lineAuthor(message, mine) {
         var talk = state.conversation || {};
 
@@ -2576,6 +2576,12 @@ function pgChatMount(options) {
 
         if (talk.peer && (talk.peer.id === message.sender_user_id)) {
             return { key: 'u' + talk.peer.id, name: talk.peer.name || '', person: talk.peer };
+        }
+
+        // Several people answer a site chat: a colleague's line never stands
+        // under the customer's name.
+        if (message.sender_name) {
+            return { key: 'u' + message.sender_user_id, name: message.sender_name, person: null };
         }
 
         var operator = (talk.operator && (talk.operator.id === message.sender_user_id)) ? talk.operator.username : '';
