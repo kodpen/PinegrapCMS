@@ -28,6 +28,10 @@ module: product_content_screen
 ## Why is the box called "Content amount"?
 - "Amount" is an amount of money in the panel ("Tutar" in Turkish).
 
-Tests: `tests/product_content_screen_test.php`.
+## How wide are Content amount, Unit and the other short fields?
+- By their row, not the window: `.pg-pb-quarter` is a quarter of the row from 36rem, half under it, all of it under 17rem; `.pg-pb-third` (GTIN, MPN, Barcode) a third from 28rem, else all. Plain `width` arithmetic in `pg_pb_render_styles()`, no query container. A new short field of the product screen takes one of them, never `md:col-3` or `lg:col-3`.
+- Why: beside the open Assistant column a 1280 px window leaves the row 245 px; a quarter by the window showed no unit, "33" for 330, and no weight (issue #23050). The narrowest text room is now 81 px for the unit (`adet` needs 30).
+
+Tests: `tests/product_content_screen_test.php`, `tests/product_screen_card_width_test.php`.
 
 Related: docs/memory/commerce/product-content-unit-price.md, docs/memory/commerce/unit-price-shop-window.md

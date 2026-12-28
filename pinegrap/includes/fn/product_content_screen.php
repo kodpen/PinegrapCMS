@@ -301,11 +301,11 @@ function pg_content_row($values, $product_id)
                     'help'    => '<span data-pg-content="on">' . lang('What one of this product contains, without its packaging. The shop shows the price per kilo, litre, metre or piece from it.') . '</span>'
                         . ($on ? '<span data-pg-content="off" class="d-none">' . lang('The save takes the content away. The price, the stock and the shipping weight stay as they are.') . '</span>' : ''),
                     'panel'   =>
-                        '<div class="col-6 md:col-3">
+                        '<div class="pg-pb-quarter">
                             <label for="content_amount" class="form-label">' . lang('Content amount') . '</label>
                             <input value="' . h($values['content_amount'] ?? '') . '" type="text" name="content_amount" id="content_amount" aria-describedby="content_line" class="form-control" maxlength="16" inputmode="decimal" autocomplete="off" />
                         </div>
-                        <div class="col-6 md:col-3">
+                        <div class="pg-pb-quarter">
                             <label for="content_unit" class="form-label">' . lang('Unit') . '</label>
                             <select name="content_unit" id="content_unit" aria-describedby="content_line" class="form-control">' . $units . '</select>
                         </div>

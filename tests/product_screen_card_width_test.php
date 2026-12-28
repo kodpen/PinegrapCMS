@@ -4,8 +4,9 @@
  *
  * Create Product and Edit Product: the rows of "Variants to Create" fold by
  * the width of their card and not of the window, the box a switch opens
- * leaves its arrow room under the label, the head draws no deleted picture
- * and the Pictures card says which pictures are not public.
+ * leaves its arrow room under the label, the short fields take their share of
+ * the row and not of the window, the head draws no deleted picture and the
+ * Pictures card says which pictures are not public.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -60,6 +61,24 @@ function test_variant_table_folds_by_its_card()
 	pg_assert_true($fallback !== false, 'a browser without container queries has the window');
 	pg_assert_same(1, preg_match_all('/@media[^{]*\{\s*\.pg-pb-vtable/', $styles, $match, PREG_OFFSET_CAPTURE), 'one rule of the table asks the window');
 	pg_assert_true($match[0][0][1] > $fallback, 'and it is the one for those browsers');
+}
+
+function test_short_fields_follow_their_row()
+{
+	$files = array('/product_builder.php', '/includes/fn/product_bins.php', '/includes/fn/product_content_screen.php');
+
+	foreach ($files as $file) {
+		$source = pg_test_read_source(PG_FUNCTIONS_DIR . $file);
+
+		pg_assert_same(0, preg_match('/(?<![\w-])(?:sm|md|lg|xl):col-[1-3](?![0-9])/', $source, $match), $file . ' gives a field a quarter of the window: ' . ($match[0] ?? ''));
+		pg_assert_contains('class="pg-pb-quarter', str_replace("'pg-pb-quarter'", 'class="pg-pb-quarter"', $source), $file . ' has short fields');
+	}
+
+	$styles = pg_pb_render_styles();
+
+	foreach (array('quarter', 'third') as $share) {
+		pg_assert_same(1, preg_match('/\.row > \.pg-pb-' . $share . '\s*\{[^}]*width:[^;]*rem - 100%/', $styles), 'a ' . $share . ' is worked out from its row');
+	}
 }
 
 function test_switch_box_leaves_its_arrow_room()
