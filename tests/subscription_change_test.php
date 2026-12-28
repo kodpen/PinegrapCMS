@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/functions.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_change_account.php');
 
 const SUBSCRIPTION_CHANGE_NOW = 1800000000;
 
