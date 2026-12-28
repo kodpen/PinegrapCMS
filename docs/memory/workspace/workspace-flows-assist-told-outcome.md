@@ -15,7 +15,7 @@ description: What the assistant of a flow's "Complete with an assistant" box is 
 
 ## What does propose_change answer in a job?
 - Where the job's gate answers `apply` for the whole change: "Kept for this job, not done yet; the site writes what became of it", and no person (`ws_assist_words_note()`). At "Proposes", and in a talk: "the person who asked applies it".
-- A chain is applied by a person at every level, so its note keeps the person. A job has no `propose_bulk_change`.
+- A chain and a change over many records are never applied by the job itself, whatever the level, so their notes may name a person.
 - Symptom: with the job's rule alone put right, 6 of 9 answers still said that the applied change waits (#22422). Words told to a model lower that; what keeps it out of `summary` is the site's own line (`workspace-flows-assist-words.md`).
 
 ## What do the page tools say?
