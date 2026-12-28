@@ -94,6 +94,8 @@ if (!empty($case['pages'])) {
 	// call beside the currency.
 	$code = 'namespace OrderPages;
 	function pg_return_load($id) { return array("id" => $id, "order_id" => $id, "items" => array()); }
+	function pg_credit_points_lines_counted($order_id, $except_return_id = 0) { return array(); }
+	function pg_return_units_open($quantities, $sold, $counts) { return $quantities; }
 	function pg_order_mail_address($order_id) { return "buyer@example.test"; }
 	function pg_return_tickets_lines($lines) { return $lines; }
 	function pg_return_pieces_lines($items) { return $items; }

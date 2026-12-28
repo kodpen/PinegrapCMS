@@ -551,6 +551,11 @@ function pg_return_exchange_order_refusal($return, array $plan, array $lines, $m
         return lang('None of these products has another size or colour that can be bought now.');
     }
 
+    // A refund by lines gave the money of these same pieces back.
+    if (((int) $plan['estimate'] > 0) && ((int) ($plan['went'] ?? 0) > 0) && ((int) $plan['rest'] <= 0)) {
+        return lang('The money of this order went back already, so the return cannot pay for another one.');
+    }
+
     return '';
 }
 
