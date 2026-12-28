@@ -23,14 +23,13 @@ module: preorder
 
 ## Who asks how many are left?
 - `pg_preorder_left_now($product_id, $order_id)`: limit less sold less what other checkouts are paying for; null is no limit.
-- Add to cart, order form and product page: `pg_preorder_add_refusal()`. Cart and checkout: `pg_preorder_cart_check()` in `check_inventory()` cuts or removes the line with a notice. Counter sale: `local_sale_stock_error()`. API and MCP orders: `pg_preorder_line_errors()`. A bundle draws on its own limit and on its products'.
+- Add to cart, order form and product page: `pg_preorder_add_refusal()`. Cart and checkout: `pg_preorder_cart_check()` in `check_inventory()` cuts or removes the line with a notice. Counter sale: none, it refuses a running pre-order (`counter-sale-preorder.md`). API and MCP orders: `pg_preorder_line_errors()`. A bundle draws on its own limit and on its products'.
 - A unit box larger than what is left: "Only N can still be pre-ordered; please lower the quantity."
 - When full: the note "The pre-order is full" in place of the date, and the product feeds say `out_of_stock`. The old catalog RSS still says in stock, as for every back order.
 
 ## Two buyers at the last piece?
 - `pg_stock_hold_place()` counts again under the product's lock right before the payment and claims the pieces in `stock_holds`, location 0 (`pg_stock_hold_claims()`): the second buyer goes back to the checkout, uncharged.
 - A payment that returns after its claim ran out completes: a paid order is never cut, so the count can pass the limit by it (`stock-holds-placing.md`).
-- The counter sale reads the claims and places none, as with stock.
 
 ## What does the API take?
 - `preorder_limit` on GET and POST /products (null, or 1 and up); without a running pre-order 422. PATCH does not take it: `products_update` has no bytes left (`api/mcp-brief-params.md`). PATCH moving the date keeps the limit, ending the pre-order clears it.
