@@ -1076,6 +1076,7 @@
 - page-form-reads-once.md: Create Page and Edit Page draw the settings of every page type: the calendars' ticks and the contact group lists are read once, not twice a calendar and three times a group
 - page-form-refused-save.md: Create Page and Edit Page come back with what was typed when a save is refused: the stored post, the redraw helpers in includes/forms/page_form.php, what is not redrawn
 - page-form-refused-switches.md: After a refused save of Create or Edit Page the switches kept outside the type's table come back as set: Waits for a reply, WhatsApp, calendars, form list views, old address (#18006)
+- page-into-workspace-folder.md: No door files a page under the Workspace folder: Move, Paste, Duplicate, folder copies and moves in the File Manager and the API's folder_id / parent_id refuse it as Add Page does
 - page-list-hunt.md: Bug hunt of the Pages list screen (2026-12-19, view_pages.php, includes/fn/page_list.php): two faults fixed, what read clean on the sandbox, what was left
 - page-list-large-site.md: The Pages list on a site with 50,000 pages and two years of visits: how the visits behind Impact are read, the figures on MariaDB and MySQL, what takes the time that is left
 - page-list-paging.md: The pages list (view_pages.php) on the list table driver (paged since #6114, issues #6076 #6088): views, source, bulk actions by selection, folder access in SQL, inherited styles
