@@ -342,16 +342,18 @@ function ws_channel_board_date_columns($cards, $figure, $today)
  * @param string $figure a key of ws_channel_board_figure_keys(), or ''
  * @param string $status the List view's choice: open, closed or all
  * @param int    $now    timestamp
+ * @param string $today  Y-m-d, the day the figures are read on; '' the
+ *                       site's day at $now
  * @return array ws_tasks_list() filters: status, limit, from, to,
  *               updated_since
  */
-function ws_channel_board_list_read($figure, $status, $now)
+function ws_channel_board_list_read($figure, $status, $now, $today = '')
 {
     if (!in_array((string) $figure, ws_channel_board_figure_keys(), true)) {
         return array('status' => (string) $status, 'limit' => WS_CHANNEL_BOARD_READ_LIMIT);
     }
 
-    $today = date('Y-m-d', (int) $now);
+    $today = ((string) $today !== '') ? (string) $today : date('Y-m-d', (int) $now);
 
     if ($figure === 'week') {
         return array('status' => 'open', 'limit' => WS_CHANNEL_BOARD_READ_LIMIT, 'from' => $today, 'to' => ws_channel_board_week_end($today));
@@ -369,8 +371,24 @@ function ws_channel_board_list_read($figure, $status, $now)
 }
 
 /**
+ * The day a read of the board calls today: the one its caller hands over
+ * (the screen the reader's, ws_task_reader_today(), as My Tasks), else the
+ * site's (the API, a board's share link).
+ *
+ * @param array $options today
+ * @return string Y-m-d
+ */
+function ws_channel_board_today($options)
+{
+    $today = (string) ($options['today'] ?? '');
+
+    return (preg_match('/^\d{4}-\d{2}-\d{2}$/D', $today) === 1) ? $today : date('Y-m-d');
+}
+
+/**
  * What the toolbar narrows the channel's tasks to, as ws_tasks_list()
- * filters; the status, the figure and the limit are the caller's.
+ * filters, and the day their due texts are read on; the status, the figure
+ * and the limit are the caller's.
  *
  * @param array $viewer
  * @param array $channel
@@ -378,7 +396,7 @@ function ws_channel_board_list_read($figure, $status, $now)
  *                       label (a label id, -1 the tasks without one), field
  *                       and field_value (ws_task_field_filter_check()); a
  *                       field or a value that is not there any more narrows
- *                       nothing
+ *                       nothing; today (ws_channel_board_today())
  * @return array
  */
 function ws_channel_board_filters($viewer, $channel, $options)
@@ -386,6 +404,7 @@ function ws_channel_board_filters($viewer, $channel, $options)
     return array(
         'scope'      => 'channel',
         'channel_id' => (int) $channel['id'],
+        'today'      => ws_channel_board_today($options),
         'search'     => (string) ($options['q'] ?? ''),
         'priority'   => (string) ($options['priority'] ?? ''),
         'people'     => array((int) ($options['person'] ?? 0), !empty($options['mine']) ? (int) $viewer['id'] : 0),
@@ -406,7 +425,8 @@ function ws_channel_board_filters($viewer, $channel, $options)
  * @param array $options status (open, closed or all), q, priority, person (a
  *                       user id, -1 nobody), mine, label (a label id, -1 the
  *                       tasks without one), field, field_value, figure,
- *                       after (the after of the batch before)
+ *                       after (the after of the batch before), today
+ *                       (ws_channel_board_today())
  * @return array tasks (briefs), total (every task the view holds, in this
  *               batch or not), after ('' when nothing follows)
  */
@@ -414,7 +434,8 @@ function ws_channel_board_list($viewer, $channel, $options)
 {
     $figure = in_array((string) ($options['figure'] ?? ''), ws_channel_board_figure_keys(), true) ? (string) $options['figure'] : '';
     $now = time();
-    $filters = ws_channel_board_list_read($figure, (string) ($options['status'] ?? 'all'), $now) + ws_channel_board_filters($viewer, $channel, $options);
+    $today = ws_channel_board_today($options);
+    $filters = ws_channel_board_list_read($figure, (string) ($options['status'] ?? 'all'), $now, $today) + ws_channel_board_filters($viewer, $channel, $options);
     $place = ws_tasks_cursor_decode((string) ($options['after'] ?? ''));
     $paged = ($place !== null);
 
@@ -422,7 +443,7 @@ function ws_channel_board_list($viewer, $channel, $options)
     // before and changed since): the next one is read in its place.
     do {
         $more = null;
-        $tasks = ws_channel_board_list_figure(ws_tasks_list($viewer, $filters + (($place !== null) ? array('after' => $place) : array()), $more), $figure);
+        $tasks = ws_channel_board_list_figure(ws_tasks_list($viewer, $filters + (($place !== null) ? array('after' => $place) : array()), $more), $figure, $today);
         $place = $more;
     } while (empty($tasks) && ($place !== null));
 
@@ -430,7 +451,7 @@ function ws_channel_board_list($viewer, $channel, $options)
 
     if (($paged || ($place !== null)) && ws_can_read_channel($viewer, $channel)) {
         $where = ws_channel_board_where(array('status' => ($figure !== '') ? 'all' : $filters['status']) + ws_channel_board_filters($viewer, $channel, $options));
-        $total = ws_channel_board_tally($where, array('total' => ws_channel_board_figure_sql($figure, date('Y-m-d', $now), $now)))['total'];
+        $total = ws_channel_board_tally($where, array('total' => ws_channel_board_figure_sql($figure, $today, $now)))['total'];
     }
 
     return array('tasks' => $tasks, 'total' => $total, 'after' => ($place !== null) ? ws_tasks_cursor_encode($place) : '');
@@ -443,9 +464,10 @@ function ws_channel_board_list($viewer, $channel, $options)
  *
  * @param array[] $briefs
  * @param string  $figure
+ * @param string  $today  Y-m-d
  * @return array[]
  */
-function ws_channel_board_list_figure($briefs, $figure)
+function ws_channel_board_list_figure($briefs, $figure, $today)
 {
     $briefs = array_values((array) $briefs);
 
@@ -463,7 +485,6 @@ function ws_channel_board_list_figure($briefs, $figure)
         }
     }
 
-    $today = date('Y-m-d');
     $now = time();
 
     return array_values(array_filter($briefs, function ($brief) use ($figure, $finished, $today, $now) {
@@ -990,7 +1011,7 @@ function ws_tasks_status_board($briefs, $status, $today, $covers = array(), $pla
  * @param array $channel
  * @param array $options priority, person (a user id, -1 nobody), mine, q,
  *                       label (a label id, -1 the tasks without one),
- *                       field, field_value
+ *                       field, field_value, today
  * @param bool  $part    set to whether the channel may hold more tasks than
  *                       were read
  * @return array[]
@@ -1005,26 +1026,30 @@ function ws_channel_board_tasks($viewer, $channel, $options, &$part = null)
     // leave out the ones finished lately; those are read on their own.
     if (count($briefs) >= WS_CHANNEL_BOARD_READ_LIMIT) {
         $part = true;
+        // Finished lately is a length of time and counted from the site's
+        // day (the cutoff of ws_channel_board()), whoever reads.
         $briefs = ws_channel_board_merge_briefs($briefs, ws_tasks_list($viewer, array(
             'status'        => 'closed',
             'updated_since' => strtotime('-' . WS_CHANNEL_BOARD_DONE_DAYS . ' days', strtotime(date('Y-m-d') . ' 00:00:00')),
         ) + $filters));
     }
 
-    return ws_channel_board_cards($channel, $briefs);
+    return ws_channel_board_cards($channel, $briefs, $filters['today']);
 }
 
 /**
  * The cards of some of the channel's tasks, named by id: each batch goes
  * through ws_tasks_list(), which keeps the ones the reader may see.
  *
- * @param array $viewer
- * @param array $channel
- * @param int[] $ids
+ * @param array  $viewer
+ * @param array  $channel
+ * @param int[]  $ids
+ * @param string $today  Y-m-d, '' for the site's day
  * @return array[]
  */
-function ws_channel_board_tasks_by_id($viewer, $channel, $ids)
+function ws_channel_board_tasks_by_id($viewer, $channel, $ids, $today = '')
 {
+    $today = ws_channel_board_today(array('today' => $today));
     $briefs = array();
 
     foreach (array_chunk(array_values(array_unique(array_map('intval', (array) $ids))), WS_CHANNEL_BOARD_READ_LIMIT) as $batch) {
@@ -1033,11 +1058,12 @@ function ws_channel_board_tasks_by_id($viewer, $channel, $ids)
             'channel_id' => (int) $channel['id'],
             'status'     => 'all',
             'ids'        => $batch,
+            'today'      => $today,
             'limit'      => WS_CHANNEL_BOARD_READ_LIMIT,
         )));
     }
 
-    return ws_channel_board_cards($channel, $briefs);
+    return ws_channel_board_cards($channel, $briefs, $today);
 }
 
 /**
@@ -1045,9 +1071,10 @@ function ws_channel_board_tasks_by_id($viewer, $channel, $ids)
  *
  * @param array   $channel
  * @param array[] $briefs ws_tasks_list() rows
+ * @param string  $today  Y-m-d, the day the due chips are read on
  * @return array[]
  */
-function ws_channel_board_cards($channel, $briefs)
+function ws_channel_board_cards($channel, $briefs, $today)
 {
     if (empty($briefs)) {
         return array();
@@ -1081,7 +1108,6 @@ function ws_channel_board_cards($channel, $briefs)
     }
 
     $priorities = ws_task_priorities();
-    $today = date('Y-m-d');
     $out = array();
 
     foreach ($briefs as $brief) {
@@ -1274,7 +1300,7 @@ function ws_channel_board_whole_columns($viewer, $channel, $tasks, $grouping, $w
     }
 
     if (!empty($wanted)) {
-        $cards = ws_channel_board_tasks_by_id($viewer, $channel, $wanted);
+        $cards = ws_channel_board_tasks_by_id($viewer, $channel, $wanted, $grouping['today']);
         $cards = ws_tasks_with_covers($cards, ws_task_covers_map($viewer, $cards));
         $drawn = ws_channel_board_columns(array_merge($tasks, $cards), $grouping);
     }
@@ -1304,7 +1330,8 @@ function ws_channel_board_whole_columns($viewer, $channel, $tasks, $grouping, $w
  *                        done_all (every finished task), figure (a key of ws_channel_board_figure_keys(): only
  *                        its tasks), figures_only (the figures and the stamp,
  *                        for the List view), rows (column key => how many of
- *                        its cards to show, where it holds more than were read)
+ *                        its cards to show, where it holds more than were
+ *                        read), today (ws_channel_board_today())
  * @return array group_by, figure, figures, columns (key, title, icon, drop, add, items, more, total: every
  *               task in it, its card among the items or not), counts, members, stamp,
  *               filter_fields (the fields "Filter" offers), field_kept (whether
@@ -1320,7 +1347,7 @@ function ws_channel_board($viewer, $channel, $options = array())
 
     $q = trim(mb_substr((string) ($options['q'] ?? ''), 0, 100));
     $options['q'] = $q;
-    $today = date('Y-m-d');
+    $today = ws_channel_board_today($options);
     $now = time();
     $part = false;
     $tasks = ws_channel_board_tasks($viewer, $channel, $options, $part);
@@ -1372,7 +1399,8 @@ function ws_channel_board($viewer, $channel, $options = array())
         'group_by'  => $group_by,
         'figure'    => $figure,
         'today'     => $today,
-        'cutoff'    => strtotime('-' . WS_CHANNEL_BOARD_DONE_DAYS . ' days', strtotime($today . ' 00:00:00')),
+        // From the site's day, so every reader has the same finished tasks.
+        'cutoff'    => strtotime('-' . WS_CHANNEL_BOARD_DONE_DAYS . ' days', strtotime(date('Y-m-d', $now) . ' 00:00:00')),
         'cancelled' => !empty($options['cancelled']),
         'done_all'  => !empty($options['done_all']),
         'stages'    => $own_stages,

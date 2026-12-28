@@ -1,6 +1,6 @@
 ---
 name: workspace-channel-board-today
-description: Whose day is "today" on a channel's Board tab (Board, List, Timeline): the reader's, as on My Tasks (ws_channel_board()'s today option); what keeps the site's day; when a Timeline date says its year
+description: Whose day is "today" on a channel's Board tab (Board, List, Timeline): the reader's, as on My Tasks (ws_channel_board()'s today option); what keeps the site's day
 ---
 
 ## Whose day is "today" on a channel's Board tab?
@@ -13,3 +13,7 @@ description: Whose day is "today" on a channel's Board tab (Board, List, Timelin
 - A caller that hands no `today` over: the API (`workspace.channels.board.get`, as every day the API answers, `api/api-meta-language-timezone.md`) and a board's share link, one page for everybody who has it.
 - "Finished earlier" on Done (`WS_CHANNEL_BOARD_DONE_DAYS`): a length of time, not a due date, so every reader has the same cards there. "Done in the last 7 days" counts seconds and reads no day.
 - What the site does by itself: a rule of the board, a reminder, a repeating task's next copy, "Ran n times this week".
+
+Tests: `tests/workspace_channel_board_over_limit_test.php` (the same board read with the site's day and with the next one).
+
+Related: docs/memory/workspace/workspace-my-tasks-screen.md, docs/memory/workspace/channel-list-week-end.md
