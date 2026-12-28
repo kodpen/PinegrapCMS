@@ -245,3 +245,44 @@ function test_waiting_desk_left_by_a_person_who_is_gone()
 	pg_assert_contains('pg_waiting_desk_release_left(', pg_test_function_source('pg_waiting_desk_remove'));
 	pg_assert_contains('pg_waiting_desk_free($desk)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/queue_desk.php'), 'the screen offers it');
 }
+
+// The add drawer says what a service is, why a place needs one and how its
+// numbers begin; the sentence of a refused add says the first of it.
+function test_queue_add_place_says_what_a_service_is()
+{
+	$drawer = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_queue_places.php');
+	$hint = 'What people take a number for, such as payments or returns. A place needs at least one to give numbers; you can add more later. Its numbers start with A: A-001, A-002.';
+
+	pg_assert_contains('aria-describedby="queue_add_service_help"><div class="pg-field-help" id="queue_add_service_help">\' . h(lang(\'' . $hint . '\'))', $drawer);
+	pg_assert_contains('placeholder="\' . h(lang(\'For example: Payments\'))', $drawer);
+	pg_assert_contains('placeholder="\' . h(lang(\'For example: City centre shop\'))', $drawer);
+
+	$refused = 'Give the place a name and at least one service: what people take a number for.';
+	pg_assert_contains("lang('" . $refused . "')", (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_queue_place.php'));
+
+	// The label follows the word a booked service has in each language.
+	foreach (array('tr' => 'hizmet', 'de' => 'leistung', 'es' => 'servicio', 'fr' => 'service') as $language => $word) {
+		pg_assert_contains($word, strtolower((string) lang(array('string' => 'First service', 'language' => $language, 'if_known' => true))), $language);
+
+		foreach (array($hint, $refused) as $text) {
+			pg_assert_true(lang(array('string' => $text, 'language' => $language, 'if_known' => true)) !== null, $language . ': ' . $text);
+		}
+	}
+}
+
+// Spaces pass the browser's own check, so the add is refused on the server.
+function test_queue_refused_add_keeps_what_was_typed()
+{
+	$save = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_queue_place.php');
+	$list = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_queue_places.php');
+
+	$refused = substr($save, (int) strpos($save, 'if ($qp_new_id === 0) {'));
+	$refused = substr($refused, 0, (int) strpos($refused, "go(\$qp_list . '?add=1');"));
+
+	foreach (array('name' => '$qp_new_name', 'service' => '$qp_new_service') as $field => $value) {
+		pg_assert_contains("\$qp_list_form->assign_field_value('" . $field . "', " . $value . ');', $refused);
+		pg_assert_same(1, preg_match('~id="queue_add_' . $field . '" name="' . $field . '" value="\' \. h\(\$places_add\[\'' . $field . '\'\]\) \. \'"~', $list), 'drawn escaped: ' . $field);
+	}
+
+	pg_assert_contains("\$places_add[\$field] = isset(\$_GET['add']) ? (string) \$liveform->get_field_value(\$field) : '';", $list, 'only on the screen the refused add opens');
+}

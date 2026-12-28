@@ -225,6 +225,8 @@ function ws_api_highlight_message_ok($viewer, $message_id)
 {
     $row = ws_message((int) $message_id);
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+
     return ws_api_message_present($viewer, $row, ws_refs_resolve($viewer, ws_tokens($row['body'])));
 }
 

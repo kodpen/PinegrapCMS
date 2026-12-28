@@ -9,7 +9,7 @@ module: designer_ai_console, designer_ai_browser
 - Code: `includes/workspace/design_look_browser.php` (loaded where it is used), `askedCheck()` in `designer_ai.js`, panel action `ai_look_check`.
 
 ## When does the browser look?
-- `ws_design_browser_why()`: a Studio request of an assistant the site runs, with a change on its own page, the server's look clean, a round left, the asker's own lock on the page beating (`pg_collab_user_edits()`), and nothing seen of these same operations yet.
+- `ws_design_browser_why()`: a Studio request of an assistant the site runs, with a change on its own page (without one: `studio-assistant-check-unchanged-page.md`), the server's look clean, a round left, the asker's own lock on the page beating (`pg_collab_user_edits()`), and nothing seen of these same operations yet.
 - Only the request's own page is looked at, never the other pages of a set or a shared component: the check after the answer has the same limit.
 - With no Studio open `check_design` says so, and the check runs after the answer.
 

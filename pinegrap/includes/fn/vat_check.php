@@ -504,6 +504,12 @@ function pg_vat_check($id, array $options = array())
             $kept['cached'] = true;
             return $kept;
         }
+
+        $kept = isset($options['http']) ? null : pg_vat_check_unanswered($clean['id']);
+
+        if ($kept !== null) {
+            return $kept;
+        }
     }
 
     $request = pg_vat_check_request($clean, (string) ($options['requester'] ?? ''));
@@ -525,5 +531,28 @@ function pg_vat_check($id, array $options = array())
 
     pg_vat_cache_put($result);
 
+    if ($result['status'] === 'unavailable') {
+        pg_vat_check_unanswered($clean['id'], $result);
+    }
+
     return $result;
+}
+
+/**
+ * The answer a request got when the service could not be reached, so that the
+ * same request does not wait for it a second time. A later request asks again.
+ *
+ * @param string     $id   the cleaned VAT id
+ * @param array|null $set  the answer to keep
+ * @return array|null
+ */
+function pg_vat_check_unanswered($id, $set = null)
+{
+    static $kept = array();
+
+    if ($set !== null) {
+        $kept[$id] = $set;
+    }
+
+    return $kept[$id] ?? null;
 }

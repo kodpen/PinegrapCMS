@@ -367,7 +367,7 @@ function ws_ai_post_pages_homes($viewer, $max)
 
         $seen[$folder] = true;
 
-        if (!pg_folder_edit_access($folder, $viewer['id'], $viewer['role'])) {
+        if (!pg_folder_edit_access($folder, $viewer['id'], $viewer['role']) || pg_folder_hidden($folder, $viewer)) {
             continue;
         }
 

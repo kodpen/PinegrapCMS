@@ -1,15 +1,17 @@
 ---
 name: workspace-ai-answer-mention
-description: The asker's mention in front of Pinegrap AI's channel answer, and why a leading plain "@name" of the asker is dropped (#17156)
+description: The asker's mention in front of an assistant's channel answer, put once: the model's own leading mentions of the asker, as a tag or as "@name", are taken off (#17156, #22193)
 ---
 
 ## Where is the asker mentioned?
-- `ws_ai_deliver()` (`includes/workspace/ai.php`) puts `<@user:ID>` of the asker before a channel answer unless the answer holds that tag. A talk's answer has no mention.
+- Before a channel answer, a reason for giving up and an application's proposals: Pinegrap AI and a model assistant (`ws_ai_deliver()`, `ws_ai_finish_fail()`), Claude (`api_claude.php`), an application's agent (`ws_agent_answer_text()`), `api_proposals.php`, `api_canvas.php`. A talk's answer, the daily summary and an agent's answer to another agent have none.
+- All of them ask `ws_answer_mentioned()` (`includes/workspace/answer_mention.php`, required where it is used).
 
-## Why is a plain "@name" dropped?
-- The model sometimes opened with the asker's name as text ("@admin"); the tag was not found and the answer showed "@admin @admin …" (dev, 2026-12-20).
-- `ws_ai_drop_asker_name()` drops a leading `@` + the asker's user name or name, any case, followed by a space, a comma or a colon and more words. Someone else's name, a tag and a name further in stay.
-- The system text says the answer is posted under the asker's mention, so it never opens with their name.
+## What does the model's text lose?
+- Every mention of the asker it begins with: `<@user:ID>`, or `@` and their user name or name, any letter case (the Turkish i and ı alike), followed by a space, a comma or a colon. Then the site puts one tag.
+- Why: the model sometimes opened with the asker's name or tag although the system text says not to, and the answer showed "@admin @admin …".
+- Another person's mention stays. A mention of the asker further in stays, and as a tag it is the mention: none is put in front.
+- A mention with a suffix ("<@user:4>'in siparişi") is part of the sentence and stays.
 
 ## Where is it tested?
-- `tests/workspace_ai_allowance_test.php` (`test_workspace_ai_mention_*`).
+- `tests/workspace_answer_mention_test.php`.

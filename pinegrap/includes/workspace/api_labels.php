@@ -317,6 +317,9 @@ function ws_api_labels_archive($params)
 function ws_api_task_labels_set($params)
 {
     $viewer = ws_api_viewer();
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+
     $task = ws_api_task_or_404($viewer, $params['id']);
     $data = array('labels' => (array) ($params['labels'] ?? array()));
     $checked = ws_task_update_check($viewer, $task, $data);

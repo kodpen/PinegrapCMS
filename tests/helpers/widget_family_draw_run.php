@@ -26,6 +26,7 @@ define('PG_FUNCTIONS_DIR', dirname(dirname(__DIR__)) . '/pinegrap');
 define('PG_TEST_RUNNER', true);
 define('PATH', '/');
 define('SOFTWARE_DIRECTORY', 'pinegrap');
+define('ECOMMERCE', true);
 
 require PG_FUNCTIONS_DIR . '/functions.php';
 require __DIR__ . '/source_reader.php';

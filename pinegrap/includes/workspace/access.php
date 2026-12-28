@@ -26,6 +26,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
+
 /**
  * Is the schema in place?
  *
@@ -717,7 +719,8 @@ function ws_can_audit_channel($rights, $channel)
  * it where only the person who asked reads the answer. Else the place
  * itself, the channel whose readers read it with its discussions, and the
  * public channels, which everybody in the team reads; with somebody from
- * outside the team among the readers, the place alone.
+ * outside the team among the readers, the place alone. The answer of a
+ * flow's job may be read in more places (also): all of them are asked.
  *
  * @param array $place   ws_ai_answer_place()
  * @param array $channel
@@ -726,6 +729,12 @@ function ws_can_audit_channel($rights, $channel)
 function ws_answer_draws_on($place, $channel)
 {
     $id = (int) ($channel['id'] ?? 0);
+
+    foreach ((array) ($place['also'] ?? array()) as $other) {
+        if (!ws_answer_draws_on($other, $channel)) {
+            return false;
+        }
+    }
 
     if (!empty($place['alone']) || (($id > 0) && ($id === (int) $place['channel']))) {
         return true;
@@ -784,6 +793,12 @@ function ws_can_read_channel($rights, $channel)
     }
 
     if (isset($rights['both']) && ((int) $channel['id'] !== $rights['both']['channel']) && !ws_can_read_channel($rights['both']['viewer'], $channel)) {
+        return false;
+    }
+
+    // The Site keeper reads no channel, the one it writes its cards in
+    // included: what a member writes there is no duty and no order.
+    if (pg_user_id_is_keeper($rights['id'] ?? 0)) {
         return false;
     }
 
@@ -874,6 +889,12 @@ function ws_channels_can_read_ahead($rights, $channels)
  */
 function ws_can_post_channel($rights, $channel)
 {
+    // The Site keeper writes in the one channel it reports to and reads none.
+    if (is_array($channel) && pg_user_id_is_keeper($rights['id'] ?? 0)) {
+        return $rights['member'] && ((int) ($rights['report_channel'] ?? 0) > 0) && ((int) $rights['report_channel'] === (int) $channel['id'])
+            && ((int) $channel['archived_at'] === 0);
+    }
+
     if (!ws_can_read_channel($rights, $channel) || ((int) $channel['archived_at'] > 0)) {
         return false;
     }

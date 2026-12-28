@@ -500,7 +500,7 @@
                 item.appendChild(el('span', 'ws-roadmap-count pg-tabular', window.PGWsRoadmap.progress(event)));
             }
 
-            item.title = event.title + (event.layer ? ' · ' + event.layer : '') + (event.owner ? ' · ' + s('plan_of').replace('{1}', event.owner) : '')
+            item.title = event.title + (event.layer ? ' · ' + event.layer : '') + (event.owner ? ' · ' + s('plan_of').replace('{1}', function () { return event.owner; }) : '')
                 + (planSpan(event) ? '\n' + planSpan(event) : '');
 
             if (mover) {
@@ -757,7 +757,7 @@
 
             day.events.forEach(function (event) {
                 section.appendChild(movable(listRow(el('span', 'ws-cal-event-dot ws-kind-' + event.kind), event.title,
-                    event.plan_id ? (event.owner ? s('plan_of').replace('{1}', event.owner) : s('my_plan')) + (event.repeat_label ? ' · ' + event.repeat_label : '') + (planSpan(event) ? ' · ' + planSpan(event) : '') + (event.steps_total && window.PGWsRoadmap ? ' · ' + window.PGWsRoadmap.label(event, s) : '') : (event.layer || (event.readonly ? s('own_calendar') : (h.cfg.event_kinds && h.cfg.event_kinds[event.kind]) || '')) + (planSpan(event) ? ' · ' + planSpan(event) : ''),
+                    event.plan_id ? (event.owner ? s('plan_of').replace('{1}', function () { return event.owner; }) : s('my_plan')) + (event.repeat_label ? ' · ' + event.repeat_label : '') + (planSpan(event) ? ' · ' + planSpan(event) : '') + (event.steps_total && window.PGWsRoadmap ? ' · ' + window.PGWsRoadmap.label(event, s) : '') : (event.layer || (event.readonly ? s('own_calendar') : (h.cfg.event_kinds && h.cfg.event_kinds[event.kind]) || '')) + (planSpan(event) ? ' · ' + planSpan(event) : ''),
                     event.continues && event.time ? '' : (window.PGWsDates.clock(event.time, event.time_zone) || h.t('all_day')),
                     (event.url || event.plan_id || !event.readonly) ? function () { openEvent(event); } : null), { plan: event }, function () { openEvent(event); }));
             });
@@ -887,7 +887,7 @@
             lock.appendChild(h.icon('bi-lock', 'me-1'));
             var mine = !plan || plan.mine;
 
-            var lockText = document.createTextNode(mine ? s('plan_private') : s('plan_shared_by').replace('{1}', plan.owner_name));
+            var lockText = document.createTextNode(mine ? s('plan_private') : s('plan_shared_by').replace('{1}', function () { return plan.owner_name; }));
 
             lock.appendChild(lockText);
             body.appendChild(lock);

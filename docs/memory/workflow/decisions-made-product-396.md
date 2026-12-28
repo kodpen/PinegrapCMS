@@ -18,7 +18,7 @@ description: Decisions made, product part 396 (2026-12-26, owner): the assistant
 ## What does the assistant do with a command of several steps on one record? (owner, 2026-12-26; poll 566)
 - His words: "gelen xxx siparişi ya da son siparişin 'faturasını kes, irsaliyesini kes, iptal et' gibi komutlar verildiğinde tüm işlemleri bizim için hazırlasın ve onay sorsun. onayladığımızda işlemler tamamlansın ve sohbete fatura yolu, irsaliye yolu ve/veya sipariş yoluyla ilgili dosyaları verebilsin … başka site özelliklerinde de kurgulansın".
 - Poll 566, which money actions: "İade, kredi ve ödendi işareti girsin; silme girmesin". A refund, store credit and "Mark as paid" may be steps, always asked; deleting an order is never one.
-- Architect: such a card always asks, whatever leave was given; PDFs go into a channel only by a tick on the card, as everybody there could open them. Built by `plans/assistant-chains.md`.
+- Architect: such a card always asks, whatever leave was given; PDFs go into a channel only by a tick on the card, as everybody there could open them. Rules and files: `workspace/assistant-chains-rules.md`.
 
 ## What happens to a line written while the assistant works? (owner, 2026-12-26)
 - His words: "sohbeti sürdürdün ancak sürdürmene engelleyecek şeyi de sıraya aldın. pinegrap asistanı içinde aynısını yapmak isterim". It opens no second request: the run reads it at its next step. `plans/assistant-message-while-working.md`.

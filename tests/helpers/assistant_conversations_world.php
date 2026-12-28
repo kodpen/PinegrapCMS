@@ -57,7 +57,8 @@ function db($sql)
 function db_items($sql) { return db($sql)->fetchAll(PDO::FETCH_ASSOC); }
 function db_item($sql) { $rows = db_items($sql); return $rows ? $rows[0] : ''; }
 function db_values($sql) { return db($sql)->fetchAll(PDO::FETCH_COLUMN); }
-function db_value($sql) { $rows = db_values($sql); return $rows ? $rows[0] : ''; }
+// A table named in $unread fails its read, as db_value() does: null.
+function db_value($sql) { if (!empty($GLOBALS['unread']) && (strpos($sql, $GLOBALS['unread']) !== false)) { return null; } $rows = db_values($sql); return $rows ? $rows[0] : ''; }
 function pg_schema_has($table, $column = null) { global $linked; return $linked || !in_array($column, array('continues_id', 'pinned_at', 'era_continues'), true); }
 function pg_schema_column_type($table, $column) { return "enum('public','assistant')"; }
 function waf_table_has_column($table, $column) { return pg_schema_has($table, $column); }
@@ -176,6 +177,53 @@ function ws_message_payloads($viewer, $rows)
 	}, $rows);
 }
 function h($text) { return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8'); }
+
+PHP
+		. $scenario);
+}
+
+/**
+ * Runs $scenario in the world of assistant_conversations_test_view() with
+ * the search field's readers and "Save as note" loaded, over the search box's
+ * own rule (search_words.php). ws_message_hides holds what a person deleted
+ * for themselves; notes are written by a stand-in of ws_note_save().
+ *
+ * @param string $scenario echoes one JSON value
+ * @return mixed
+ */
+function assistant_conversations_test_search($scenario)
+{
+	return assistant_conversations_test_view(<<<'PHP'
+define('URL_SCHEME', 'https://');
+define('HOSTNAME_SETTING', 'site.test');
+define('WS_NOTE_MAX', 2000);
+function escape_like($text) { return addcslashes($text, '\\%_'); }
+function ws_voice_schema_ready() { return false; }
+function ws_message_hides_ready() { return true; }
+function ws_rows_as_read($viewer, $rows) { return array_map(function ($row) { return ((int) $row['id'] === ($GLOBALS['titled'] ?? 0)) ? array('body' => 'A title held back') + $row : $row; }, $rows); }
+function ws_note_own_sql($alias) { return ''; }
+function ws_tokens_normalise($body) { return $body; }
+function ws_person_name($id) { return 'Person ' . $id; }
+function ws_change_types() { return array('contact' => array('tag' => 'contact'), 'setting' => array('tag' => '')); }
+function ws_note_save($viewer, $data) { db("INSERT INTO ws_notes (user_id, title, body) VALUES (" . $viewer['id'] . ", '" . e($data['title']) . "', '" . e($data['body']) . "')"); return array('ok' => true, 'error' => '', 'note_id' => (int) $GLOBALS['pdo']->lastInsertId()); }
+foreach (array('name_search', 'unspaced_text') as $file) { require_once $pg_dir . '/includes/fn/' . $file . '.php'; }
+eval(str_replace('function pg_list_search_connection_charset(', 'function real_search_charset(', substr((string) file_get_contents($pg_dir . '/includes/fn/list_paging.php'), 5)));
+function pg_list_search_connection_charset() { return 'utf8mb4'; }
+foreach (array('search_words', 'assistant_conversations_search', 'assistant_conversations_note') as $file) {
+	eval(preg_replace(array('/^ *require_once.*$/m', '/function ws_search_people\(/'), array('', 'function real_search_people('), substr((string) file_get_contents($pg_dir . '/includes/workspace/' . $file . '.php'), 5)));
+}
+function ws_search_people() { return array(6 => ws_search_fold('Zoë')); }
+// Of commands.php and palette.php the letters' and the excerpt's functions alone.
+foreach (array('commands' => array('ws_fold', 'ws_text_like_sql'), 'palette' => array('ws_palette_text_columns', 'ws_palette_snippet', 'ws_palette_nearest', 'ws_palette_cut')) as $file => $names) {
+	$source = (string) file_get_contents($pg_dir . '/includes/workspace/' . $file . '.php');
+	foreach ($names as $name) { preg_match('/^function ' . $name . '\(.*?^}/ms', $source, $found); eval($found[0]); }
+}
+pg_test_sqlite_function($pdo, 'GET_LOCK', function () { return 1; });
+pg_test_sqlite_function($pdo, 'RELEASE_LOCK', function () { return 1; });
+$pdo->exec("ALTER TABLE ws_messages ADD COLUMN kind TEXT DEFAULT 'message'; ALTER TABLE ws_messages ADD COLUMN parent_id INT DEFAULT 0; ALTER TABLE ws_messages ADD COLUMN file_id INT DEFAULT 0;
+CREATE TABLE ws_message_hides (message_id INT, user_id INT); CREATE TABLE ws_notes (id INTEGER PRIMARY KEY, user_id INT, title TEXT, body TEXT);
+CREATE TABLE ws_ai_changes (id INTEGER PRIMARY KEY, record_type TEXT, record_id INT, action TEXT, status TEXT); CREATE TABLE ws_refs (source_type TEXT, source_id INT, ref_type TEXT, ref_id INT); INSERT INTO ws_refs VALUES ('message', 23, 'user', 6);");
+$find = function ($viewer, $query, $before = '') { $answer = ws_conversations_answer($viewer, array('query' => $query, 'before' => $before))['data']; return array_map(function ($row) { return array($row['key'], isset($row['hit']) ? (int) $row['hit']['id'] : null); }, $answer['rows']); };
 
 PHP
 		. $scenario);

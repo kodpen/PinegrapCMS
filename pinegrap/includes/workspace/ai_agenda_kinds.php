@@ -76,6 +76,7 @@ function ws_ai_agenda_kinds($bookings = null)
     if (!defined('CALENDARS') || (CALENDARS === true)) {
         $kinds['calendar'] = array(
             'label'    => lang('Calendar'),
+            'area'     => 'calendar',
             'right'    => 'calendars',
             'tag'      => '',
             'scope'    => $scopes['calendar']['read'],
@@ -94,6 +95,7 @@ function ws_ai_agenda_kinds($bookings = null)
     if (($bookings === null) ? ws_ai_agenda_bookings_ready() : (bool) $bookings) {
         $kinds['booking'] = array(
             'label'      => lang('Booking'),
+            'area'       => 'calendar', 'hint' => 'an appointment',
             'right'      => '',
             'tag'        => '',
             'scope'      => $scopes['booking']['read'],
@@ -120,7 +122,7 @@ function ws_ai_agenda_kinds($bookings = null)
             ),
             'tier3'      => array('status', 'reason', 'staff_id', 'start_at', 'notify'),
             'ask_always' => true,
-            'guide'      => 'A new one books a free time: service_id, staff_id (0 where nobody takes it), start_at in the site\'s time zone (free: read_module booking_times or GET /bookings/slots), name, an e-mail or a phone, and always status: confirmed (mails the customer) or requested. update sets status: confirmed, no_show or done (both from its start) or cancelled (reason goes to its notes; the customer is told); or, apart from a status, moves it: staff_id hands it over (name it first), start_at is its new time (whole-day service: the day alone); the customer is mailed unless notify is false. email (no fields) sends its customer its link again. Money back: a chain that cancels it, then refunds its order_id. Its customer is changed on the agenda',
+            'guide'      => 'A new one books a free time: service_id, staff_id (0 where nobody takes it), start_at in the site\'s time zone (free: read_module booking_times or GET /bookings/slots), name, an e-mail or a phone, and always status: confirmed (mails the customer) or requested. update sets status: confirmed, no_show or done (both from its start) or cancelled (reason goes to its notes; the customer is told); or, apart from a status, moves it: staff_id hands it over (name it first), start_at is its new time (whole-day service: the day alone); the customer is mailed unless notify is false. email (no fields) sends its customer its link again: say that the customer gets the e-mail, never write the address. Money back: a chain that cancels it, then refunds its order_id; without an order_id nothing was paid for it: say so, propose the cancellation alone, look for no order and ask for no number. Its customer is changed on the agenda',
         );
     }
 
@@ -649,7 +651,8 @@ function ws_change_write_booking($viewer, $action, $record, $values)
             return array('ok' => false, 'error' => lang('The booking could not be saved.'), 'id' => 0);
         }
 
-        pg_booking_agenda_audit('create', $written['id'], array(), (array) db_item("SELECT * FROM bookings WHERE id = '" . (int) $written['id'] . "'"));
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda_rooms.php');
+        pg_booking_agenda_audit('create', $written['id'], array(), pg_booking_agenda_with_rooms((array) db_item("SELECT *" . pg_booking_row_took_sql() . " FROM bookings WHERE id = '" . (int) $written['id'] . "'")));
 
         return array('ok' => true, 'error' => '', 'id' => (int) $written['id']);
     }

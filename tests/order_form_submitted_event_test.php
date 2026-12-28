@@ -175,7 +175,7 @@ function test_order_form_submitted_event_says_its_source_at_every_door()
 function test_order_form_submitted_event_condition_on_the_source()
 {
 	$outputs = array_column(ws_flow_event_outputs()['form.submitted'], null, 'key');
-	pg_assert_same(array('source', 'order_id', 'order_number'), array_keys($outputs));
+	pg_assert_same(array('source', 'source_text', 'order_id', 'order_number'), array_keys($outputs));
 	pg_assert_same(ws_flow_form_sources(), $outputs['source']['values']);
 
 	$graph = array('nodes' => array(array('id' => 'start', 'kind' => 'event', 'label' => 'Sent', 'config' => array('event' => 'form.submitted', 'page_id' => 4))), 'edges' => array());

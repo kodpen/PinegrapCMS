@@ -738,7 +738,7 @@ function pg_email_campaign_prepare_html_body($body, $tracking_name, $with_footer
 			     </body>';
 
     if ($with_footer) {
-        $body = preg_replace('/<\/body>/i', $footer, $body);
+        $body = preg_replace('/<\/body>/i', pg_regex_replacement($footer), $body);
     }
 
     return (string) $body;

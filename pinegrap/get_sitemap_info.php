@@ -566,7 +566,7 @@ function get_sitemap_info(&$records = null) {
     // (pg_sw_page_item()). The detail page itself is usually left out of the
     // sitemap, since bare it shows no item; only its folder and its noindex
     // setting decide whether the items behind it are listed.
-    if (function_exists('pg_sw_widget_pages') && function_exists('_pg_find_system_widget_on_page')) {
+    if (function_exists('pg_sw_widget_pages')) {
         $added_urls = array();
 
         $add_url = function ($url, $timestamp) use (&$added_urls, &$output_sitemap_urls) {

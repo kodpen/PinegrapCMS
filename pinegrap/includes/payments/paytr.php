@@ -189,7 +189,10 @@ function pg_payment_paytr_max_installment($value)
  * checkout page itself after a refusal, so the visitor can choose again, in the language the page was drawn in. Neither
  * address confirms anything.
  *
- * @param array $payment the checkout's values (basket_id: the checkout page,
+ * A payment with a return address of its own (a booking's deposit, a form's
+ * fee) comes back there either way.
+ *
+ * @param array $payment the checkout's values (return_url; basket_id: the checkout page,
  *                       checkout_type: express_order or order_preview). A page
  *                       that is no checkout any more gives way to the site's
  *                       checkout, and its settings name no next page.
@@ -197,6 +200,10 @@ function pg_payment_paytr_max_installment($value)
  */
 function pg_payment_paytr_return_urls($payment)
 {
+    if (is_array($payment) && (string) ($payment['return_url'] ?? '') !== '') {
+        return array('ok_url' => (string) $payment['return_url'], 'fail_url' => (string) $payment['return_url']);
+    }
+
     $page_id = (is_array($payment) && isset($payment['basket_id'])) ? (int) $payment['basket_id'] : 0;
     $type_value = (is_array($payment) && isset($payment['checkout_type'])) ? (string) $payment['checkout_type'] : '';
     $served = ($type_value === '') || pg_checkout_page_serves($type_value, $page_id);

@@ -64,6 +64,7 @@ function ws_ai_mk_kinds()
     return array(
         'mail_state' => array(
             'label'   => lang('E-mail conversation'),
+            'area'    => 'contacts', 'hint' => 'close, take over',
             'right'   => '',
             'tag'     => '',
             'scope'   => ws_ai_mk_scopes()['mail_state']['scopes'][0],

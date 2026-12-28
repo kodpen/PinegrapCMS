@@ -105,6 +105,7 @@ function ws_change_is_item($type, $name) { return false; }
 function ws_change_source($source) { }
 function ws_change_notice_lines($done) { return array(); }
 function ws_order_booking_unasked($fields, $asked) { return $fields; }
+function ws_flow_unread_turned_on($row) { return ''; }
 function ws_order_restock_unasked($fields, $asked) { return $fields; }
 function ws_off_sale_facts_after($type, $action, $record, $values, $done) { return array(); }
 function ws_off_sale_said($facts) { return ''; }
@@ -141,7 +142,7 @@ require_once PG_FUNCTIONS_DIR . '/includes/workspace/assist_diff.php';
 define('WS_CHANGES_PER_ANSWER', 5);
 define('WS_MESSAGE_MAX', 4000);
 
-foreach (array('change_moves' => array('ws_change_moves', 'ws_change_does_something'), 'changes' => array('ws_changes_input', 'ws_change_plain_text'), 'scheduled' => array('ws_scheduled_change_fields', 'ws_scheduled_action_input', 'ws_scheduled_change_gone', 'ws_scheduled_change_held', 'ws_scheduled_change'), 'steps' => array('ws_step_change_ask')) as $box_file => $box_functions) {
+foreach (array('change_moves' => array('ws_change_moves', 'ws_change_does_something'), 'changes' => array('ws_changes_input', 'ws_change_plain_text', 'ws_change_name_text'), 'scheduled' => array('ws_scheduled_change_fields', 'ws_scheduled_action_input', 'ws_scheduled_change_gone', 'ws_scheduled_change_held', 'ws_scheduled_change'), 'steps' => array('ws_step_change_ask')) as $box_file => $box_functions) {
 	$box_source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/' . $box_file . '.php'));
 
 	// The files of the other kinds stay out: this catalogue has none of them.

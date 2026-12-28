@@ -120,7 +120,7 @@ function pg_explorer_handle_folder_access_get($type, $request, $user)
 
     $folder = db_item("SELECT folder_id, folder_name, folder_parent, folder_access_control_type FROM folder WHERE folder_id = '" . e($folder_id) . "'");
 
-    if (!$folder) {
+    if (!$folder || pg_folder_hidden($folder_id)) {
         respond(array('status' => 'error', 'message' => lang('Sorry, the folder could not be found.')));
     }
 
@@ -239,7 +239,7 @@ function pg_explorer_handle_folder_access_set($type, $request, $user)
 
     $folder = db_item("SELECT folder_id, folder_name FROM folder WHERE folder_id = '" . e($folder_id) . "'");
 
-    if (!$folder) {
+    if (!$folder || pg_folder_hidden($folder_id)) {
         respond(array('status' => 'error', 'message' => lang('Sorry, the folder could not be found.')));
     }
 

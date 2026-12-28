@@ -87,6 +87,7 @@ function pg_order_cancel_stock_offer($id) { return $GLOBALS['stock']; }
 // The shop has no content rules (content_rules.php): nothing waits for them.
 function ws_content_rules_stamp($request, $row) { return $row['snapshot']; }
 function ws_content_rules_marked($change) { return false; }
+function ws_flow_unread_turned_on($row) { return ''; }
 
 // A step of a chain is no twin of a card (change_twins.php): nothing to close.
 function ws_change_twins_stored($request) {}
@@ -195,6 +196,11 @@ define('WS_TIER_IRREVERSIBLE', 3);
 
 function ws_change_value($field, $value)
 {
+	// The records a task is linked to, where a scene takes their reader.
+	if ($field[0] === 'task_refs') {
+		return ws_task_whole_refs($value);
+	}
+
 	if ($field[0] !== 'ids') {
 		return is_scalar($value) ? trim((string) $value) : null;
 	}

@@ -59,6 +59,7 @@ function db_q($sql, $params = array()) { if (strpos($sql, 'SET snapshot') !== fa
 function db_item($sql) { return $GLOBALS['row']; }
 function ws_change_deletes_upload($row) { return false; }
 function ws_change_takes_canvas($row) { return false; }
+function ws_flow_unread_turned_on($row) { return ''; }
 function db_value($sql) { return $GLOBALS['row']['snapshot']; }
 function ws_changes_ready() { return true; }
 function ws_change_types() { return array('thing' => array('tag' => 'thing', 'fields' => array(), 'choices' => array(

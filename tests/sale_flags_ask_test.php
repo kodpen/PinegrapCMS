@@ -24,6 +24,8 @@ if (!defined('PG_API_PANEL')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/sale_flag_gate.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_flows.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
 
 // The two fields with the values that switch them on and off.
 function sale_flags_ask_test_fields()
@@ -207,7 +209,7 @@ function test_sale_flags_ask_a_job()
 {
 	$types = ws_change_types();
 
-	pg_assert_contains("\$facts['person'] || (\$change && ws_change_asks_always(\$type, \$action, (array) \$fields, \$types)\n        && empty(\$job['as_allowed']) && !ws_assist_gate_standing(\$job, \$type, \$action, \$id, (array) \$fields))", pg_test_function_source('ws_assist_gate'));
+	pg_assert_contains("\$facts['person'] || (\$change && !\$makes && ws_change_asks_always(\$type, \$action, (array) \$fields, \$types)\n        && empty(\$job['as_allowed']) && !ws_assist_gate_standing(\$job, \$type, \$action, \$id, (array) \$fields))", pg_test_function_source('ws_assist_gate'));
 	pg_assert_contains('ws_change_row_asks_always($change)', pg_test_function_source('ws_assist_rn_apply_refusal'));
 
 	$facts = array('may_read' => true, 'may_change' => true, 'never' => false, 'kind_level' => 'apply', 'action_level' => 'apply', 'inside' => true, 'ceiling' => 'apply',
@@ -368,6 +370,7 @@ function test_sale_flags_ask_a_flow_with_such_a_box()
 		. 'function ws_flow($id) { return isset(world::$all["flows"][$id]) ? array("id" => $id, "version_id" => $id) : null; }'
 		. 'function ws_flow_version($id) { return array("id" => $id); }'
 		. 'function ws_flow_graph_of($version) { return world::$all["flows"][$version["id"]]; }'
+		. 'function ws_flow_unread_turned_on($row) { return (($row["record_id"] === 4) && !empty(\ws_change_row_values($row)["live"])) ? "said" : ""; }'
 		. 'function ws_scheduled_action($id) { return world::$all["actions"][$id] ?? null; }';
 
 	foreach (array('ws_flow_graph_asks', 'ws_flow_box_change_asks', 'ws_flow_asks', 'ws_flow_action_asks', 'ws_change_row_asks_always') as $function) {
@@ -390,6 +393,8 @@ function test_sale_flags_ask_a_flow_with_such_a_box()
 	pg_assert_true($start('run', 1));
 	pg_assert_false($start('run', 3));
 	pg_assert_false($start('live', 1));
+	pg_assert_true($start('live', 4), 'one that writes an answer nobody reads first');
+	pg_assert_false($start('run', 4));
 }
 
 // The Site API's own writes: only an assistant's key is stopped.

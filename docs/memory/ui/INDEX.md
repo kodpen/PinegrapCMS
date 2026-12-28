@@ -27,10 +27,13 @@
 - arrival-date-cutoff-rows.md: Shipping Cut-offs table on the arrival date screen: how rows are numbered, which posted rows the save reads, when the left-out notice shows, a deleted row
 - arrival-date-shared-form.md: The arrival date create and edit screens share includes/forms/arrival_date_form.php: what it holds, what stays in the screens
 - ascii-names-in-urls-iis.md: IIS hands non-ASCII paths over in the ANSI code page: file names made ASCII, the request address read back as UTF-8 (pg_request_uri_utf8); no stored file name ends in a dot
+- assistant-card-asks-once-more.md: When Apply on an assistant's card asks once more, in a channel and in the Assistant column alike: the card's own warning, the choices set on it, what asks nothing (#22323)
 - assistant-card-press-answer.md: A press on an Assistant card (Apply, Dismiss, Apply all, a leave, a bulk step) while the talk is drawn again: how its answer reaches the card on the screen, and when a sync redraws
 - assistant-chain-card-drawn.md: How the one card of a chain of changes is drawn and pressed in every assistant window and under a channel answer: its lines, ticks, the run step by step, the danger confirm, who sees no button
+- assistant-column-behind-question.md: Below 1200 px the Assistant column waits behind a question window (pgConfirm, ws-ask): the data-pg-question sign, which windows carry it, what stays in place, focus and Escape (#22216)
 - assistant-column-escape.md: Escape in the assistant's windows (column, canvas, Studio) closes only the topmost dialog, menu or box (#21872); a class name of the assistant's CSS has one use (#21875)
 - assistant-column-floating-parts.md: Where a floating part of the Assistant column goes: floatHost() in pg_assistant_talk.js puts it above the canvas window, a dialog or a full screen; presses beside it and focus (#21283)
+- assistant-column-other-tab.md: A question asked in the Assistant column of one browser tab shows in the others: when a tab reads its talk once (entered again, column opened again, told of a sent line) and when it asks nothing
 - assistant-column-place-kept.md: The Assistant column keeps its scroll places and caret when a window takes it in or gives it back, and reads once what another window wrote into the same talk (catchUp, leave)
 - assistant-conversations-list.md: The list Conversations in every place that shows a person's talk with an assistant: a clean New conversation, the rows, reading an earlier one, Rename, whose it is, keys and phone, what it costs [decision: here]
 - assistant-conversations-search.md: The list Conversations' search field, Pin and "Save as note": what a search reads and never finds, how a hit opens, what the note holds, why pressing twice makes one, times
@@ -79,6 +82,7 @@
 - binned-page-theme-screens-hunt.md: Bug hunt of Edit Page, Edit Theme, their lists and the Site API with pages and themes in the Recycle Bin (2026-12-22): a binned theme is not made the live theme; what read clean, what was left
 - binned-row-name-kept.md: Edit Page, Edit Theme, the page toolbar, lists, pickers and reports show a page, theme or folder in the Recycle Bin under its own name, never pgbin_<id>_; no rename until it is restored
 - booking-agenda-hunt.md: Bug hunt of the bookings staff agenda (2026-12-19): a stale or second save refused, a failed save's message; what read clean, what was left; the owner's answer on No-show, Done and late cancels [decision: decisions-made-product-257.md]
+- booking-agenda-rooms.md: Rooms and devices on the staff's booking screens: the agenda's cards, the filter "Room or device", what is marked, New booking's line on what it takes, the selects of Edit Booking, what a move says
 - booking-agenda-start-rules.md: Booking agenda and API: No-show and Done only from the booking's start; a booking past its end is cancelled without a message to the customer (owner 2026-12-19) [decision: here]
 - booking-agenda.md: Booking agenda (view_bookings.php, edit_booking.php, #6231): views, who sees what, staff-made bookings, status moves, cancel reason, audit, search
 - booking-edit-form-fields.md: The booking screen (edit_booking.php, new and existing) draws every field as a labelled form-field box; the help texts are form-text the fields name (step B11)
@@ -88,7 +92,7 @@
 - booking-settings-hunt.md: The bug hunt of Settings › Bookings (2026-12-19): what it fixed (stored step, past exception row, lead time past horizon, failed writes), what read clean, what was left [decision: here]
 - booking-settings-messages.md: Settings › Bookings, the Messages row: value rows Mails and Text messages naming the four booking events, on or not, the Reminders warning, the button that makes the reminder e-mail
 - booking-settings-rooms-rows.md: Settings › Bookings, the Rooms and equipment row: rooms and devices edited in drawers, the part Needs of a service's drawer, what the save refuses, one shared set of boxes, figures with 200 rooms
-- booking-settings-rows.md: Settings › Bookings as folded rows with lines of state; services as list rows edited in drawers, Move up and Move down, the drawer a refused save opens
+- booking-settings-rows.md: Settings › Bookings as folded rows with lines of state; services as list rows edited in drawers, Move up and Move down, the drawer a refused save opens [decision: decisions-made-schema-135.md]
 - booking-settings-rule-boxes.md: Settings › Bookings, Booking rules number boxes (Lead time, Booking horizon, Hold, Cancellation window): an empty box keeps its value, a bad one is refused with its bounds
 - booking-settings-staff-rows.md: Settings › Bookings, the Staff row: members as list rows each edited in a drawer, Add a staff member's drawer and the hours a new member starts with, the drawer a refused staff box opens
 - booking-settings.md: Settings › Bookings: seven folded rows, services and staff in drawers, a new member's days, the Messages row, rules and texts in config_text, what the save refuses [decision: decisions-made-product-303.md]
@@ -120,7 +124,7 @@
 - calendar-event-locations-hunt.md: Bug hunt of calendar event locations (2026-12-06, #13956): two room check faults fixed, what was read clean, the Workspace move left as bug issue #13960
 - calendar-event-max-repeats.md: A calendar event repeats at most 999 times ("Up To"); a larger count is refused, stored ones stay; the repeating room check reads each location once (#13619) [decision: here]
 - calendar-event-shared-form.md: add_calendar_event.php and edit_calendar_event.php draw and check the event form through includes/forms/calendar_event_form.php; what differs between the two calls
-- calendar-grid-day-link.md: The panel's calendar (calendars.php, get_calendar()): a day starts Create Event on that day, the unpublished star is named and explained under the grid, the filter row's widths and its two phone rows
+- calendar-grid-day-link.md: The panel's calendar (calendars.php, get_calendar()): a day starts Create Event on that day, how an event's state is said (star, tooltip, pill, line), the filter row's widths and its two phone rows
 - calendar-grid.md: The server-drawn calendar grid (pg_calendar_grid_html()) of Communication › Sends › Calendar and a Data table's Calendar view: what it draws, what a screen hands in, how a further screen uses it
 - calendar-large-site.md: The site's calendar and every page that carries the calendar widget with thousands of events: what each event cost, how the calendars of the events are read now, the figures on MariaDB and MySQL
 - calendar-location-availability.md: How check_calendar_event_location_availability() finds a room already booked, including recurring, overnight and multi-day events
@@ -152,7 +156,7 @@
 - chat-page.md: The panel chat's own page (conversations.php, #12558): no launcher, the main menu's "Chat" row (slot 30) and its count, the list and the talk, the doors
 - chat-push-recipient.md: Who a chat message wakes on their devices; a member who started a site conversation is woken when staff answer
 - chat-select-many.md: Panel chat's "Select" mode (#19141): several conversations picked, then closed or deleted together; who is left out and named, the time limit of a request, the chat page and the Workspace list [decision: here]
-- chat-window-close-delete-ai.md: Panel chat page: close/delete leave only on success, one closing line when two close at once, the closer's read cursor, image attachments as links, the AI Chat snippet's texts and theme
+- chat-window-close-delete-ai.md: Panel chat page: close/delete leave only on success, one closing line when two close at once, the closer's read cursor, image attachments as links; the AI Chat that is gone [decision: here]
 - chat-window-contrast.md: Panel chat page colours readable in both themes (own lines as a channel's, read ticks, current row, emoji tool, send button) and text and box sizes in rem
 - chat-window-keyboard.md: The panel chat page (chat_backend.src.js) from the keyboard: rows as buttons, focus back to the row after a talk, Escape for the emoji palette, focus kept across the 15 s list refresh
 - chat-window-send-and-unread.md: Panel chat send rules (body check before the row, 2000-character limit), header button names and sizes, close confirmation, closed tag, the unread count beside a talk
@@ -571,7 +575,7 @@
 - image-editor-assistant-line-scene.md: An assistant's answer on the Artifact Canvas runs with the scope, the chosen layers and the scene of the line it answers (#17729): closed scenes, deleted scenes and layers, reused ids
 - image-editor-assistant-looks.md: How the open canvas runs change_canvas's looks (assistLooks()), the ground's gradient and texture, a device, a layout and a ready look, and the rows they leave
 - image-editor-assistant-notes-seen.md: The canvas notes' numbers drawn on the picture an assistant gets, and a sent note's faded mark: placing, colours, which canvas a sent line is known to belong to, when it goes
-- image-editor-assistant-notes.md: The notes pinned on the Artifact Canvas for the assistant, the editor's side: the floating bar, marks, note box, chips above the writing box, what is refused before sending, session storage
+- image-editor-assistant-notes.md: The notes pinned on the Artifact Canvas for the assistant, the editor's side: the floating bar, marks, note box, chips above the writing box, what is refused before sending, session storage [decision: decisions-made-product-335.md]
 - image-editor-assistant-picture-hunt.md: The bug hunt of the Artifact Canvas Assistant's picture (2026-12-21): what was fixed, what read clean, what was left
 - image-editor-assistant-picture.md: The canvas picture a line from the Artifact Canvas's Assistant tab carries (#17190's builder): drawn ahead, its limits, kept as a file, shown to Pinegrap AI with the first turn
 - image-editor-assistant-steps.md: The assistant's steps on the open Artifact Canvas: an answer's operations run at once, one undo step each, rows under the answer, the quiet line with Undo [decision: here]
@@ -1409,6 +1413,7 @@
 - site-button-box-without-storage.md: The page editing box over a site page (get_page.php) where the browser refuses sessionStorage: the arrow holds its answer for the open page (#18045); how unguarded storage uses are searched
 - site-button-box.md: Editing buttons over a site page (get_page.php): top-right corner box in the page's colours (#3316), collapse arrow, open by default at every width (#11187), SEO panel and save pair under it [decision: decisions-made-panel.md]
 - site-by-touch.md: The public site under a finger (#18388): a classic Pop-up menu's first tap opens the sub-items, fields an iPhone does not zoom in on, a pop-up's close button, pinch zoom on sign-in screens
+- site-calendar-reservation-words.md: The site's calendar page says in words whether an event takes reservations: the hidden text beside the dot, the filled and the hollow dot, the line under the calendar
 - site-calendar-view-hunt.md: Bug hunt of the site side of calendars (calendar view, event page, RSS feed, .ics), 2026-12-15: what was fixed, what read clean, what was left [decision: here]
 - site-chat-keyboard.md: The site chat window (chat_site.src.js and its hand-made twin) without a mouse: a picture is a link, a member's list rows open with Enter, the puzzle piece moves with the arrow keys
 - site-chat-operator-gone.md: No chat bubble while the person chosen under "Who answers visitors" is deleted or disabled (#18268): the one check, what an open chat does, what Site Settings says

@@ -5,7 +5,7 @@ description: Decisions made, product part 335 (2026-12-24): the owner on notes p
 
 ## Where are the rules and the earlier parts?
 - `decisions-made.md`; the generated `DECISIONS.md` lists every part's entries. The part before: `decisions-made-product-334.md`.
-- Built by the plan `plans/canvas-notes-for-assistant.md`.
+- Built (#20138, #20244, #20343): the server in `workspace/assistant-talk-canvas-notes.md`, the editor in `ui/image-editor-assistant-notes.md`, the numbered marks in the picture in `workspace/assistant-canvas-picture.md`.
 
 ## Can a person point at a place on the Artifact Canvas and tell the assistant what to change there? (owner, 2026-12-24)
 - Yes. Owner: "artifact canvasta asistan açıkken pin leme gelsin pinlenmiş alan üstünden bir text yorum kutusu çıksın pini sürüklediğin yer veya artifact canvasta seçtiğin alanlar attığım görsellerdeki gibi sohbete bağlansın ve pinegrap ai veya claude için tarif, düzenlensin talebi olsun. altınada göndermeden önce mesaj girilebilir olsun."

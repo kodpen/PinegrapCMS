@@ -53,6 +53,17 @@ function test_item_is_a_product_in_every_pack()
 	}
 }
 
+// "Article" is a written text, the news post of the bike shop's form; the word
+// for a product belongs to "Item" alone.
+function test_article_is_a_written_text()
+{
+	$packs = array('tr' => 'Yazı', 'de' => 'Artikel', 'es' => 'Artículo', 'fr' => 'Article');
+
+	foreach ($packs as $code => $word) {
+		pg_assert_same($word, item_word_in('Article', $code), 'Article in ' . $code);
+	}
+}
+
 // The headings of the shop read the plain key, so the product word reaches
 // them: a cart, an order, a receipt, a packing slip, an invoice.
 function test_the_shop_headings_read_the_product_word()

@@ -575,7 +575,7 @@ function pg_subscription_settle_card($row, $state, $can_ask, $allowed, array $sa
                         <button type="button" class="pg-button pg-button-quiet" data-bs-toggle="dialog" data-bs-target="#settle_paid_dialog"><i class="bi bi-check-circle" aria-hidden="true"></i>' . h(lang('The money arrived')) . '</button>'
             . $form('settle_unpaid', '<button type="submit" class="pg-button pg-button-quiet" data-confirm-content="' . h($says['unpaid']) . '"><i class="bi bi-x-circle" aria-hidden="true"></i>' . h(lang('No money was taken')) . '</button>');
         $dialog = '
-            <dialog class="dialog" id="settle_paid_dialog" aria-labelledby="settle_paid_title"' . ($wrong ? ' data-reopen="1"' : '') . '>
+            <dialog class="dialog" id="settle_paid_dialog" aria-labelledby="settle_paid_title" data-pg-question' . ($wrong ? ' data-reopen="1"' : '') . '>
                 <form action="view_subscriptions.php?id=' . $id . '" method="post" class="d-contents disable_shortcut">
                     ' . $token . '
                     <input type="hidden" name="id" value="' . $id . '">

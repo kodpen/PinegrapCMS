@@ -27,7 +27,7 @@ description: Decisions made, product part 336 (2026-12-24): the owner on 3D draw
 - The plan's reading: the object turns by pictures drawn from all sides, not by a 3D engine on the page; the 3D file (GLB) is a download.
 
 ## Is the model behind Pinegrap AI good enough for it? (owner, 2026-12-24)
-- He asked for a trial, "her birisi 1 görsel üretsin ki kapasitesini gerçek ölçelim", and saw every result as it came, the weak ones too (`plans/canvas-3d-drawings-assistant.md`). His answer: "gayet yeterli".
+- He asked for a trial, "her birisi 1 görsel üretsin ki kapasitesini gerçek ölçelim", and saw every result as it came, the weak ones too (`workspace/assistant-3d-drawings-budget.md`). His answer: "gayet yeterli".
 - The plan's reading: 3D drawings need no stronger model, and the list of ready things stays as it is for now.
 
 ## Who may draw, and how much?
@@ -38,4 +38,4 @@ description: Decisions made, product part 336 (2026-12-24): the owner on 3D draw
 - Sound for these drawings: left for later by the owner.
 - A site's own drawing service in place of Kodpen's: named in the plan as a later step.
 
-Related: docs/memory/plans/canvas-3d-drawings.md, docs/memory/workflow/decisions-made-product-251.md, docs/memory/ui/image-editor-content-sources.md
+Related: docs/memory/platform/drawing-3d-overview.md, docs/memory/workflow/decisions-made-product-251.md, docs/memory/ui/image-editor-content-sources.md

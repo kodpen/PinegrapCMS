@@ -60,7 +60,7 @@ function pg_import_squarespace_mapping($file = '')
 
     return array(
         'product_group' => array('label' => lang('Product group the categories go under'), 'type' => 'product_group', 'required' => false),
-        'file_folder'   => array('label' => lang('Folder for pictures'), 'type' => 'folder', 'required' => false),
+        'file_folder'   => pg_import_folder_row('pictures'),
         'weight_unit'   => pg_import_measure_unit_row('weight_unit', 'lb'),
         'dimension_unit' => pg_import_measure_unit_row('dimension_unit', 'in'),
     );

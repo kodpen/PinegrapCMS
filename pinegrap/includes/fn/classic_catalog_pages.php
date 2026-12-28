@@ -346,6 +346,7 @@ function pg_catalog_browse_later_page($page_id, $page_slug)
         $group_id = (int) db_value("SELECT id FROM product_groups WHERE parent_id = '0' LIMIT 1");
     }
 
+    pg_widget_load('catalog');
     $shown = pg_catalog_browse_page($requested, pg_catalog_browse_total(_pg_catalog_listing_resolve_active_group($group_id, (string) $page_slug)));
 
     return ($shown['page'] > 1) ? $shown : $none;

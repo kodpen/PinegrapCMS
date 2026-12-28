@@ -412,6 +412,7 @@ function ws_assist_rn_kinds($types)
     return array(
         'record_new' => array(
             'label'    => lang('New record'),
+            'area'     => 'forms', 'hint' => 'in a job',
             'right'    => 'forms',
             'tag'      => 'form',
             'table'    => 'forms',
@@ -426,6 +427,7 @@ function ws_assist_rn_kinds($types)
         ),
         'product_new' => array(
             'label'    => lang('New product'),
+            'area'     => 'products', 'hint' => 'in a job',
             'right'    => 'ecommerce',
             'tag'      => 'product',
             'table'    => 'products',
@@ -754,6 +756,7 @@ function ws_change_write_product_new($viewer, $action, $record, $values)
  */
 function ws_assist_rn_tool($changes, $which = 'record')
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_everyday_words.php');
     // A job that only reads changes nothing a check could hold back.
     if (($which === 'checks') && empty($changes)) {
         return null;
@@ -795,7 +798,7 @@ function ws_assist_rn_tool($changes, $which = 'record')
             'answers' => array('type' => 'object', 'additionalProperties' => array('type' => 'string'), 'description' => 'For record_new: field name => answer.'),
             'files'   => array('type' => 'object', 'description' => 'For record_new: upload field name => the id of a file already on the site, not an address or a name, or a picture made in this job (m1) or a photo {source, id}.'),
             'fields'  => array('type' => 'object', 'additionalProperties' => array('type' => 'string'), 'description' => 'For product_new: field => value; name (its Product ID / SKU, a code) is required, product_name is its Product Name, which customers see; images is a JSON list of file names already on the site, the main picture first; zone_ids is a JSON list of shipping zone ids, every zone when left out; options is a JSON list of {"attribute_id": n, "option_id": n}, one per attribute, or a row for each option of an attribute a product can have several of; market_prices is a JSON object of market id: minor units; compare_at_price is the "was" price in minor units; address is the last part of the page address. enabled: true only when the instruction asks for the product on sale: such a proposal always waits for a person.'),
-            'reason'  => array('type' => 'string', 'description' => 'One line on why.'),
+            'reason'  => array('type' => 'string', 'description' => ws_ai_reason_told()),
             'rule'    => array('type' => 'string', 'description' => 'Title of the memory entry whose rule this follows.'),
         ), 'required' => array('type')),
     ));
@@ -1085,13 +1088,14 @@ function ws_assist_rn_diff_html($data, $change, $labels, $where)
     $title = '';
 
     $product_kind = $product ? (ws_change_types()['product_new'] ?? array()) : array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_plain_fields.php');
 
     // A product's name is plain text, whole ("Size <M>"); an answer may be
     // formatted.
     foreach ($rows as $name => $value) {
         if (($title === '') && is_scalar($value)) {
             $title = ($product ? ws_change_name_value($product_kind, ws_change_field($product_kind, (string) $name), $value) : null)
-                ?? trim(strip_tags((string) $value));
+                ?? ws_plain_field_words($value);
         }
     }
 
@@ -1124,7 +1128,7 @@ function ws_assist_rn_diff_html($data, $change, $labels, $where)
             // It comes as plain text: a "<" in it is part of the value.
             $text = $product
                 ? ws_change_show('product_new', (string) $name, $value)
-                : trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags((string) $value), ENT_QUOTES, 'UTF-8')));
+                : ws_plain_field_words($value);
 
             if ($text !== '') {
                 $list .= '<tr class="ws-fn-row"><td>' . h((string) ($labels[$name] ?? $name)) . '</td><td>' . h((mb_strlen($text) > 300) ? rtrim(mb_substr($text, 0, 299)) . '…' : $text) . '</td></tr>';

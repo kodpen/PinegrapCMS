@@ -16,6 +16,11 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
+// Include-only: opened by its address, nothing has defined the constant.
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_link_gone.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_catalog.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_catalog_pages.php');

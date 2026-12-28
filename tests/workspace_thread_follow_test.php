@@ -26,6 +26,7 @@ if (!defined('PG_INIT_LOADED')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_threads.php');
 
 function workspace_thread_follow_test_source($function)
 {

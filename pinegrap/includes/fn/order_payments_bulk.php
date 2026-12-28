@@ -907,7 +907,7 @@ function pg_order_payments_posted($posted, $max)
  */
 function pg_order_payments_dialog($list_tab)
 {
-    return '<dialog id="order_payments_dialog" class="dialog" aria-labelledby="order_payments_title">
+    return '<dialog id="order_payments_dialog" class="dialog" aria-labelledby="order_payments_title" data-pg-question>
                         <form method="post" action="view_orders.php" class="disable_shortcut" id="order_payments_form">
                             ' . get_token_field() . '
                             ' . pg_list_tab_field($list_tab) . '

@@ -369,6 +369,17 @@ window.pgAssistantPlans.attach({holder: canvas, plans: plans(true), send: functi
 out.push(pill(canvas), row(canvas));
 window.pgAssistantPlans.detach(canvas);
 out.push(pill(canvas), row(canvas));
+
+// The switch of the past conversations beside it: each follows its own
+// action alone, and it draws no pill.
+var both = new Node("div");
+window.pgAssistantPlans.attach({holder: both, plans: plans(false), send: function () {}});
+window.pgAssistantPlans.attach({holder: both, plans: {action: "assistant_talk_past", on: true, label: "l", help: "h"}, send: function () {}});
+out.push(pill(both));
+tab.onmessage({data: {on: true, action: "assistant_talk_past"}});
+out.push(pill(both));
+tab.onmessage({data: {on: true, action: "assistant_talk_plans"}});
+out.push(pill(both));
 console.log(JSON.stringify(out));
 JS
 	);
@@ -378,5 +389,5 @@ JS
 	@unlink($file);
 
 	pg_assert_same(0, $status, 'the Node script runs: ' . implode("\n", array_slice($out, 0, 8)));
-	pg_assert_same(array(true, false, false, true, true, true, false, false), json_decode(end($out), true));
+	pg_assert_same(array(true, false, false, true, true, true, false, false, false, false, true), json_decode(end($out), true));
 }

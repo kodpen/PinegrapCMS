@@ -122,20 +122,20 @@ function test_workspace_side_chats_unread_count()
 }
 
 // The sections under Channels and their fold keys: "Chats" (directs) holds
-// the people, the door to Chat, the assistants and AI Chat; "Site visitors"
+// the people, the door to Chat and the assistants; "Site visitors"
 // (visitors) only while a visitor conversation exists. The talks-only list
 // has no channels and no assistants. The keys threads and assistants are
 // never a section's.
 function test_workspace_side_chats_sections()
 {
 	$answer = workspace_side_chats_test_run(array(
-		array('sections', array('talks' => false, 'directs' => true, 'door' => false, 'assistants' => 2, 'ai' => true, 'visitors' => 0)),
-		array('sections', array('talks' => false, 'directs' => true, 'door' => false, 'assistants' => 0, 'ai' => false, 'visitors' => 3)),
-		array('sections', array('talks' => false, 'directs' => false, 'door' => true, 'assistants' => 0, 'ai' => false, 'visitors' => 0)),
-		array('sections', array('talks' => false, 'directs' => false, 'door' => false, 'assistants' => 1, 'ai' => false, 'visitors' => 0)),
-		array('sections', array('talks' => false, 'directs' => false, 'door' => false, 'assistants' => 0, 'ai' => false, 'visitors' => 0)),
-		array('sections', array('talks' => true, 'directs' => false, 'door' => true, 'assistants' => 2, 'ai' => false, 'visitors' => 1)),
-		array('sections', array('talks' => true, 'directs' => false, 'door' => false, 'assistants' => 0, 'ai' => true, 'visitors' => 0)),
+		array('sections', array('talks' => false, 'directs' => true, 'door' => false, 'assistants' => 2, 'visitors' => 0)),
+		array('sections', array('talks' => false, 'directs' => true, 'door' => false, 'assistants' => 0, 'visitors' => 3)),
+		array('sections', array('talks' => false, 'directs' => false, 'door' => true, 'assistants' => 0, 'visitors' => 0)),
+		array('sections', array('talks' => false, 'directs' => false, 'door' => false, 'assistants' => 1, 'visitors' => 0)),
+		array('sections', array('talks' => false, 'directs' => false, 'door' => false, 'assistants' => 0, 'visitors' => 0)),
+		array('sections', array('talks' => true, 'directs' => false, 'door' => true, 'assistants' => 2, 'visitors' => 1)),
+		array('sections', array('talks' => true, 'directs' => false, 'door' => false, 'assistants' => 0, 'visitors' => 0)),
 	));
 
 	if ($answer === null) {
@@ -149,24 +149,21 @@ function test_workspace_side_chats_sections()
 		array('channels', 'directs'),
 		array('channels'),
 		array('visitors'),
-		array('directs'),
+		array(),
 	), $answer);
 }
 
 // With Unread "Chats" is drawn only with something under or on its heading:
 // direct messages on (the heading's "+"), an assistant whose answer waits
-// (assistants counts those then), AI Chat while it is open. The door to the
-// Chat switch and a closed AI Chat are not drawn there, so they alone drew
-// a bare heading over nothing.
+// (assistants counts those then). The door to the Chat switch is not drawn
+// there, so it alone drew a bare heading over nothing.
 function test_workspace_side_chats_sections_with_unread()
 {
 	$answer = workspace_side_chats_test_run(array(
-		array('sections', array('directs' => false, 'door' => true, 'assistants' => 0, 'ai' => false, 'visitors' => 0, 'unread' => true)),
-		array('sections', array('directs' => false, 'door' => false, 'assistants' => 0, 'ai' => true, 'visitors' => 0, 'unread' => true)),
-		array('sections', array('directs' => false, 'door' => false, 'assistants' => 0, 'ai' => true, 'aiOpen' => true, 'visitors' => 0, 'unread' => true)),
-		array('sections', array('directs' => false, 'door' => true, 'assistants' => 1, 'ai' => true, 'visitors' => 0, 'unread' => true)),
-		array('sections', array('directs' => true, 'door' => false, 'assistants' => 0, 'ai' => false, 'visitors' => 0, 'unread' => true)),
-		array('sections', array('directs' => false, 'door' => true, 'assistants' => 0, 'ai' => true, 'visitors' => 2, 'unread' => true)),
+		array('sections', array('directs' => false, 'door' => true, 'assistants' => 0, 'visitors' => 0, 'unread' => true)),
+		array('sections', array('directs' => false, 'door' => true, 'assistants' => 1, 'visitors' => 0, 'unread' => true)),
+		array('sections', array('directs' => true, 'door' => false, 'assistants' => 0, 'visitors' => 0, 'unread' => true)),
+		array('sections', array('directs' => false, 'door' => true, 'assistants' => 0, 'visitors' => 2, 'unread' => true)),
 	));
 
 	if ($answer === null) {
@@ -175,8 +172,6 @@ function test_workspace_side_chats_sections_with_unread()
 
 	pg_assert_same(array(
 		array('channels'),
-		array('channels'),
-		array('channels', 'directs'),
 		array('channels', 'directs'),
 		array('channels', 'directs'),
 		array('channels', 'visitors'),
@@ -232,8 +227,7 @@ function test_workspace_side_chats_shut_sum()
 	), $answer);
 }
 
-// What the list draws: one "Chats" heading with its two runs, AI Chat among
-// the assistants and out of the chat's frame list; one quiet line in an
+// What the list draws: one "Chats" heading with its two runs; one quiet line in an
 // empty group; the Channels heading's "+" with its menu; no "New group" row.
 function test_workspace_side_chats_drawing()
 {
@@ -246,8 +240,6 @@ function test_workspace_side_chats_drawing()
 	pg_assert_false(strpos($side, "'section:assistants'") !== false);
 	pg_assert_false(strpos($side, "closedParts.assistants") !== false, 'the assistants key is no longer read');
 	pg_assert_contains("'ws-side-run", $side, 'people and assistants in runs');
-	pg_assert_contains("ai: false", $side, 'the frame list leaves AI Chat to the list');
-	pg_assert_contains('frame.ai !== false', $chat);
 	pg_assert_contains('frame.rows', $chat, 'the frame says how many conversations it holds');
 	pg_assert_contains("'ws-group-empty ws-group-empty-line'", $side);
 	pg_assert_contains("t('side_group_none')", $side);

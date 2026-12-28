@@ -4,7 +4,7 @@ description: Held files, what the architect allowed from 2026-11-20 on: auth.php
 ---
 
 ## Where is the rule and the earlier list?
-- `held-file-registry-rows.md`: a registry's own rows, or a function the holder's hunks are not in, after the architect's word in the agent channel. Its "What was allowed?" holds the cases up to 2026-11-17.
+- `held-file-registry-rows.md`: a registry's own rows, or a function no holder's hunks are in; it holds the cases up to 2026-11-17. The architect's word was asked for each case until 2026-12-28 (`held-file-allowed-3.md`).
 
 ## What was added to the rule? (architect, 2026-11-21, channel messages 11218 and 11221)
 - A root script with top-level code and no functions, such as `custom_form.php`: one call line of the step's own function, far from every holder's hunk, counts as a function the holder does not touch. More than that one line waits for the holder to land.

@@ -11,3 +11,4 @@ description: Decisions made, schema part 132 (2026-12-27, owner's poll 605): ws_
 - He chose "Evet, eklensin; varsayılanı açık": `ws_profiles.assistant_past TINYINT UNSIGNED NOT NULL DEFAULT 1`. On, the assistant looks into that person's own past conversations, and only when the person asks; the person turns it off in the menu.
 - Not chosen: the same column with the default off; no column and no switch.
 - Written as `ws_profiles.assistant_memory` is (`decisions-made-schema-129.md`): added by one step of the open version with the idempotent helpers, run twice; a read that fails counts as off; the value goes with the profile. The step takes the next free number at its merge.
+- What the switch does: `workspace/assistant-looks-in-the-past.md`.

@@ -318,6 +318,7 @@ function ws_js_strings()
         'tr_back'                => lang('Back'),
         'tr_clear'               => lang('Clear'),
         'tr_discard'             => lang('Give up what you wrote in the description?'),
+        'tr_draft_over'          => lang('The description was changed after you wrote this. Saving puts your words in its place.'),
         'tr_discard_yes'         => lang('Give up'),
         'tr_due_time'            => lang('Due time'),
         'tr_done'                => lang('Done'),

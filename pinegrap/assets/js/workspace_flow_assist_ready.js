@@ -56,7 +56,10 @@
 
         var id = 'assist-ready-' + node.id;
         var head = caption.closest('.wsf-field-head');
-        var open = K.button('pg-button pg-button-ghost pg-button-sm ms-auto flex-shrink-0', t('fl_assist_ready'));
+        // A "?" in the line already takes the free room to its left; a second
+        // automatic margin would leave it standing in the middle.
+        var asked = head && head.querySelector('.wsf-help-ask');
+        var open = K.button('pg-button pg-button-ghost pg-button-sm flex-shrink-0' + (asked ? '' : ' ms-auto'), t('fl_assist_ready'));
         var list = K.el('div', 'wsf-values-list d-none');
 
         // The field's name and the button on one line.

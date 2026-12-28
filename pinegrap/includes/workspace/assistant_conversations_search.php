@@ -38,13 +38,16 @@ define('WS_CONVERSATION_HITS_OF_ONE', 5);
  * @param array   $viewer
  * @param array[] $talks ws_conversation_talks()
  * @param string  $query
+ * @param int[]   $days  the first second and the one after the last, for the
+ *                       lines written between them; words may be left out then
  * @return array[] id, channel_id
  */
-function ws_conversation_hit_lines($viewer, $talks, $query)
+function ws_conversation_hit_lines($viewer, $talks, $query, $days = array())
 {
     $words = ws_search_words_sql($query, ws_search_message_fields(true));
+    $days = $days ? "created_at >= '" . (int) $days[0] . "' AND created_at < '" . (int) $days[1] . "'" : '';
 
-    if (!$talks || ($words === '')) {
+    if (!$talks || (($words === '') && ($days === ''))) {
         return array();
     }
 
@@ -57,7 +60,7 @@ function ws_conversation_hit_lines($viewer, $talks, $query)
             AND deleted_at = 0 AND sender_kind <> 'system' AND NOT (kind = 'decision' AND parent_id > 0)
             AND NOT (sender_kind = 'app' AND parent_id > 0 AND file_name <> '')"
         . (ws_message_hides_ready() ? " AND id NOT IN (SELECT message_id FROM ws_message_hides WHERE user_id = '" . (int) $viewer['id'] . "')" : '') . "
-            AND " . $words . "
+            AND " . implode(' AND ', array_filter(array($words, $days), 'strlen')) . "
         ORDER BY id DESC
         LIMIT " . WS_CONVERSATION_HITS);
 }
@@ -130,12 +133,17 @@ function ws_conversation_hits_by_key($chains, $lines)
         $talk = (int) $line['channel_id'];
         $id = (int) $line['id'];
 
+        // Of a talk none of these conversations stands in.
+        if (!isset($parts[$talk])) {
+            continue;
+        }
+
         while (isset($parts[$talk][$at[$talk]]) && ($parts[$talk][$at[$talk]][0] > $id)) {
             $at[$talk]++;
         }
 
         // One part may stand in two conversations that go on from it.
-        for ($next = $at[$talk] ?? 0; isset($parts[$talk][$next]) && ($parts[$talk][$next][0] === $parts[$talk][$at[$talk]][0]); $next++) {
+        for ($next = $at[$talk]; isset($parts[$talk][$next]) && ($parts[$talk][$next][0] === $parts[$talk][$at[$talk]][0]); $next++) {
             list(, $last, $key) = $parts[$talk][$next];
 
             if (($last >= $id) && (count($found[$key] ?? array()) < WS_CONVERSATION_HITS_OF_ONE)) {

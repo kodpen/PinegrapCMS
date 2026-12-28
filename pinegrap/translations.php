@@ -1455,7 +1455,7 @@ echo pg_page_shell(array(
                 if (window.pgUI) { window.pgUI.dialog.show(document.getElementById("pg_tr_import")); }
             });
         </script>' : '') . '
-        <dialog class="dialog" id="pg_tr_clear_modal" aria-labelledby="pg_tr_clear_modal_title">
+        <dialog class="dialog" id="pg_tr_clear_modal" aria-labelledby="pg_tr_clear_modal_title" data-pg-question>
                     <div class="dialog-header">
                         <h5 class="dialog-title" id="pg_tr_clear_modal_title">' . lang('Clear translations') . '</h5>
                         <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="' . h(lang('Close')) . '"></button>
@@ -1473,7 +1473,7 @@ echo pg_page_shell(array(
                         <button type="button" class="pg-button pg-button-danger pg-tr-clear" data-machine="' . $clear_machine_count . '" data-all="' . $clear_all_count . '"><i class="bi bi-eraser" aria-hidden="true"></i>' . lang('Clear translations') . '</button>
                     </div>
         </dialog>
-        <dialog class="dialog" id="pg_tr_review_all_modal" aria-labelledby="pg_tr_review_all_modal_title">
+        <dialog class="dialog" id="pg_tr_review_all_modal" aria-labelledby="pg_tr_review_all_modal_title" data-pg-question>
                     <div class="dialog-header">
                         <h5 class="dialog-title" id="pg_tr_review_all_modal_title">' . lang('Approve all') . '</h5>
                         <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="' . h(lang('Close')) . '"></button>
@@ -1492,7 +1492,7 @@ echo pg_page_shell(array(
                         <button type="button" class="pg-button pg-button-fill pg-tr-review-all-go" data-plain="' . (int) $review_all_count . '" data-flagged="' . (int) $review_all_flagged . '"><i class="bi bi-check2-all" aria-hidden="true"></i>' . lang('Approve') . '</button>
                     </div>
         </dialog>
-        <dialog class="dialog" id="pg_tr_accept_modal" aria-labelledby="pg_tr_accept_modal_title">
+        <dialog class="dialog" id="pg_tr_accept_modal" aria-labelledby="pg_tr_accept_modal_title" data-pg-question>
                     <div class="dialog-header">
                         <h5 class="dialog-title" id="pg_tr_accept_modal_title">' . lang('Keep as in the source and approve') . '</h5>
                         <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="' . h(lang('Close')) . '"></button>
@@ -1506,7 +1506,7 @@ echo pg_page_shell(array(
                         <button type="button" class="pg-button pg-button-fill pg-tr-accept-go"><i class="bi bi-check2-square" aria-hidden="true"></i>' . lang('Approve') . '</button>
                     </div>
         </dialog>
-        <dialog class="dialog" id="pg_tr_again_modal" aria-labelledby="pg_tr_again_modal_title">
+        <dialog class="dialog" id="pg_tr_again_modal" aria-labelledby="pg_tr_again_modal_title" data-pg-question>
                     <div class="dialog-header">
                         <h5 class="dialog-title" id="pg_tr_again_modal_title">' . lang('Translate again') . '</h5>
                         <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="' . h(lang('Close')) . '"></button>
@@ -1524,7 +1524,7 @@ echo pg_page_shell(array(
                         <button type="button" class="pg-button pg-button-fill pg-tr-again-go"><i class="bi bi-arrow-repeat" aria-hidden="true"></i>' . lang('Translate again') . '</button>
                     </div>
         </dialog>
-        <dialog class="dialog" id="pg_tr_clear_picked_modal" aria-labelledby="pg_tr_clear_picked_modal_title">
+        <dialog class="dialog" id="pg_tr_clear_picked_modal" aria-labelledby="pg_tr_clear_picked_modal_title" data-pg-question>
                     <div class="dialog-header">
                         <h5 class="dialog-title" id="pg_tr_clear_picked_modal_title">' . lang('Clear translations') . '</h5>
                         <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="' . h(lang('Close')) . '"></button>

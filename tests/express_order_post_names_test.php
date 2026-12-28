@@ -99,7 +99,7 @@ function test_express_order_updates_the_customers_own_address_of_another_languag
 function test_express_order_contact_update_without_a_session_value()
 {
 	$source = pg_test_checkout_source('express_order.php');
-	pg_assert_same(1, preg_match('/if \((!USER_LOGGED_IN or \$ghost or .*update_contact.*)\) \{\n/', $source, $found), 'the condition has moved');
+	pg_assert_same(1, preg_match('/if \((!\$signed_in or .*update_contact.*)\) \{\n/', $source, $found), 'the condition has moved');
 
 	$had = isset($_SESSION) ? $_SESSION : null;
 	$warnings = array();
@@ -107,8 +107,9 @@ function test_express_order_contact_update_without_a_session_value()
 		$warnings[] = $text;
 		return true;
 	});
-	$ghost = false;
-	$ask = 'return (' . str_replace('USER_LOGGED_IN', 'true', $found[1]) . ');';
+	$signed_in = true;
+	$names_nobody = false;
+	$ask = 'return (' . $found[1] . ');';
 	$_SESSION = array();
 	$ticked = eval($ask);
 	$_SESSION = array('software' => array('update_contact' => false));

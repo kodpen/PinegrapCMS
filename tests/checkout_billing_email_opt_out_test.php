@@ -39,7 +39,7 @@ function test_checkout_billing_email_keeps_an_unsubscribe()
 {
 	foreach (_checkout_billing_email_sources() as $file => $source) {
 		pg_assert_contains(
-			"if (!\$opt_in_written['answered'] && " . array('submit_order.php' => '!$contact_made_here', 'express_order.php' => "!\$contact_taken['made']", 'billing_information.php' => 'empty($new_contact_id)')[$file] . " && pg_email_given(\$contact_old_email, \$liveform->get_field_value('billing_email_address'))) {"
+			"if (!\$opt_in_written['answered'] && " . array('submit_order.php' => '!$contact_made_here', 'express_order.php' => "!\$contact_taken['made']", 'billing_information.php' => "!\$contact_taken['made']")[$file] . " && pg_email_given(\$contact_old_email, \$liveform->get_field_value('billing_email_address'))) {"
 				. " pg_email_keep_opt_out((int) \$contact_id, \$liveform->get_field_value('billing_email_address'), true, ((int) \$user_id > 0)); }",
 			$source,
 			$file . ': the opt-out holds');

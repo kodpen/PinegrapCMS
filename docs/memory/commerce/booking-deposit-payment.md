@@ -11,7 +11,7 @@ module: booking_deposit_pay
 ## How is it paid?
 - `pg_booking_pay_html()`: a plain form posted to `booking_slots.php` (`pg_booking_pay=1` + `get_token_field()`), the form step's markup (`pg_form_payment_step_html()` with `offline_note`), offline labelled "Pay on arrival". `pg_booking.js` puts it in the details step in place of the form and loads its scripts in order (card service, `payment_hosted.js`), so the card box works as on a form.
 - `booking_slots.php`: a `?mode=<return mode>` request → `pg_booking_pay_return()`; a form post → token check, hold rate limit, `pg_booking_pay_retry()` → `pg_booking_pay_charge()`. The charge keeps the hold first (gone → "expired"), then as `pg_form_payment_charge()`: `authorize()` with `basket_id` `booking-<id>`, `return_url` `booking_slots.php?mode=`; `pg_form_payment_answered()` settles and completes the order.
-- Every end goes back to the page with `#pg-booking-payment`; the widget then posts `{"action":"payment"}` (`pg_booking_pay_state_request()`): `open` (the payment again, the refusal said once, the same order), `done` (`pg_booking_pay_done_text()`), `expired`, `other_window`, `none`. The page stays the same for everyone (page cache).
+- Every end goes back to the page with `#pg-booking-payment`; the widget then posts `{"action":"payment"}` (`pg_booking_pay_state_request()`): `open` (the payment again, the refusal said once, the same order), `done` (`pg_booking_pay_done_text()`), `expired`, `other_window`, `none`. At its plain address: [[booking-payment-waiting-mark]].
 
 ## What does each payment do to the booking?
 - Card paid: the order's completion runs `pg_booking_deposit_mark_paid()` (confirmed; a hold that ran out: [[booking-deposit-late-payment]]).
@@ -23,7 +23,7 @@ module: booking_deposit_pay
 - Agenda: `pg_booking_deposit_badge()` beside the status in day/week cards and the list; `edit_booking.php` fact "Deposit" with the time and the order (link for roles 0-2 or `manage_ecommerce`). Manage page fact and My bookings line. API Booking: `order_id`, `order_number`, `paid_at` (null without).
 
 ## Tested?
-- `tests/booking_deposit_pay_test.php`: the view, badge, return page, offline line, API fields, wiring; gateway return: [[booking-deposit-gateway-return]]. No browser, card key or dev DB run.
+- `tests/booking_deposit_pay_test.php`: the view, badge, return page, offline line, API fields, wiring; gateway return: [[booking-deposit-gateway-return]]. No card key run.
 
 Related: docs/memory/commerce/booking-deposits.md, docs/memory/designer/custom-form-payment-step.md, docs/memory/designer/booking-widget-confirm.md
 

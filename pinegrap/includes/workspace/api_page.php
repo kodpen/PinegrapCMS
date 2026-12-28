@@ -268,6 +268,8 @@ function ws_api_pages_create($params)
 
     $row = ws_message($result['message_id']);
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+
     api_ok(array(
         'message' => ws_api_message_present($viewer, $row, ws_refs_resolve($viewer, ws_tokens($row['body']))),
         'page'    => ws_api_page_present($row),

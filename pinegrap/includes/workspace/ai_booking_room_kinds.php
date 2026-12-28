@@ -43,6 +43,7 @@ function ws_ai_br_kinds($ready = null)
     return array(
         'booking_room' => array(
             'label'      => lang('Room or device'),
+            'area'       => 'calendar', 'hint' => 'or device',
             'right'      => '',
             'tag'        => '',
             'scope'      => 'bookings:read',
@@ -66,6 +67,7 @@ function ws_ai_br_kinds($ready = null)
         ),
         'booking_needs' => array(
             'label'      => lang('What a service needs'),
+            'area'       => 'calendar', 'hint' => 'rooms a service takes',
             'right'      => '',
             'tag'        => '',
             'scope'      => 'bookings:read',

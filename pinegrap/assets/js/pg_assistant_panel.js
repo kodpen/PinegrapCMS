@@ -66,11 +66,13 @@
  * While a modal window is open (Site Settings, any panel dialog) the column
  * lives in it, above its backdrop and inside its focus loop; Escape there
  * closes the window, and shutting the column gives the focus back inside
- * the window. The Workspace's flow layer (.ws-flow-layer, workspace.js) takes
- * it the same way, told by place(); Escape there shuts a column that lies
- * over the layer. body.pg-assistant-over (workspace.js) says that a docked
- * column would leave the Workspace's centre too narrow, so it lies over the
- * page at that width too. The talk, and every box of the column that was
+ * the window. Below 1200 px a window that asks a question
+ * (data-pg-question) never takes it in: the column waits behind it. The
+ * Workspace's flow layer (.ws-flow-layer, workspace.js) takes it the same
+ * way, told by place(); Escape there shuts a column that lies over the
+ * layer. body.pg-assistant-over (workspace.js) says that a docked column
+ * would leave the Workspace's centre too narrow, so it lies over the page
+ * at that width too. The talk, and every box of the column that was
  * scrolled, stands after a move where it stood before (remember()).
  *
  * @author      Erdal Güral (Kodpen)
@@ -436,7 +438,12 @@
         // (the bell's) lies over the column's own edge and is left alone too.
         // Where the column is not docked it would cover a window that one of
         // its own cards opened (Compare, "Apply 2 changes?"): that window
-        // stands over the column, which waits behind it.
+        // stands over the column, which waits behind it. Below 1200 px so
+        // does every window that asks a question (data-pg-question: pgConfirm,
+        // the Workspace's ask(), a small window of a screen's own), wherever
+        // it was opened: its text and its buttons are read as they stand. The
+        // column stays where it was then, in the page or in the window under
+        // the question.
         var pressedHere = false;
 
         ["pointerdown", "keydown"].forEach(function (name) {
@@ -451,7 +458,8 @@
         });
 
         function covered(node) {
-            return node.hasAttribute("data-pg-assistant-own") && over();
+            return (node.hasAttribute("data-pg-question") && !!covering && covering.matches)
+                || (node.hasAttribute("data-pg-assistant-own") && over());
         }
 
         function modal(node) {
@@ -466,8 +474,8 @@
             var open = document.querySelectorAll("dialog.dialog[open]");
 
             for (var i = open.length - 1; i >= 0; i--) {
-                if (!open[i].classList.contains("hiding") && !column.contains(open[i]) && modal(open[i])) {
-                    return covered(open[i]) ? null : open[i];
+                if (!open[i].classList.contains("hiding") && !column.contains(open[i]) && modal(open[i]) && !covered(open[i])) {
+                    return open[i];
                 }
             }
 
@@ -984,13 +992,21 @@
 
         window.addEventListener("hashchange", openFromAddress);
 
-        if (phone) {
-            if (phone.addEventListener) {
-                phone.addEventListener("change", shield);
-            } else if (phone.addListener) {
-                phone.addListener(shield);
+        function onChange(query, run) {
+            if (query && query.addEventListener) {
+                query.addEventListener("change", run);
+            } else if (query && query.addListener) {
+                query.addListener(run);
             }
         }
+
+        // A tablet turned with a question open: docked, the question makes
+        // room for the column, which lives in it; narrower, it waits behind.
+        onChange(covering, place);
+        // The event is no `off`: turned to a phone's width, the page is shut off.
+        onChange(phone, function () {
+            shield();
+        });
         shield();
 
         // Printed open by the header: the talk is read, the focus stays

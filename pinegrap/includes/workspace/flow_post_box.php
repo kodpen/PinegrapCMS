@@ -499,8 +499,19 @@ function ws_step_post_box_nodes($graph)
 }
 
 /**
- * A draft an assistant or a connection writes, its "Publish without asking"
- * switches as a person left them: on only where the draft before it has the
+ * The switches of a box that only a person turns on, by its kind: a post put
+ * on the site unread, and words from outside reaching visitors unread. Pure.
+ *
+ * @return array kind => setting
+ */
+function ws_step_person_switches()
+{
+    return array('write_post' => 'publish', 'assist' => 'outside_texts');
+}
+
+/**
+ * A draft an assistant or a connection writes, the switches of
+ * ws_step_person_switches() as a person left them: on only where the draft before it has the
  * same box with the switch on, off on every other. A post nobody reads
  * first is ordered by a person, on the box itself. Pure.
  *
@@ -511,26 +522,28 @@ function ws_step_post_box_nodes($graph)
 function ws_step_post_box_switch_kept($graph, $before)
 {
     $read = ws_flow_graph_normalize($graph);
-    $boxes = ws_step_post_box_nodes($read);
+    $switches = ws_step_person_switches();
     $kept = array();
 
-    if (empty($boxes)) {
+    if (!array_intersect(array_column((array) $read['nodes'], 'kind'), array_keys($switches))) {
         return array('graph' => $graph, 'kept' => $kept);
     }
 
-    $was = ($before !== null) ? ws_step_post_box_nodes(ws_flow_graph_normalize($before)) : array();
+    $was = ($before !== null) ? array_column((array) ws_flow_graph_normalize($before)['nodes'], null, 'id') : array();
 
     foreach ($read['nodes'] as $at => $node) {
         $id = (string) $node['id'];
 
-        if (!isset($boxes[$id]) || ($node['kind'] !== 'write_post')) {
+        $switch = $switches[$node['kind']] ?? '';
+
+        if ($switch === '') {
             continue;
         }
 
-        $on = isset($was[$id]) && !empty($was[$id]['config']['publish']);
+        $on = isset($was[$id]) && ($was[$id]['kind'] === $node['kind']) && !empty($was[$id]['config'][$switch]);
 
-        if (!empty($node['config']['publish']) !== $on) {
-            $read['nodes'][$at]['config']['publish'] = $on;
+        if (!empty($node['config'][$switch]) !== $on) {
+            $read['nodes'][$at]['config'][$switch] = $on;
             $kept[] = $id;
         }
     }
@@ -541,7 +554,8 @@ function ws_step_post_box_switch_kept($graph, $before)
 /**
  * What a person reads of the "Write a post" boxes in a flow an assistant
  * drafted: that the post is a draft and where the switch is, or that a box
- * they switched on still publishes. Pure but for lang().
+ * they switched on still publishes; and the boxes that write an answer
+ * nobody reads first (flow_unread_answers.php). Pure but for lang().
  *
  * @param array         $graph ws_flow_graph_normalize()
  * @param string[]|null $ids   only these boxes (those a patch touched)
@@ -562,7 +576,8 @@ function ws_step_post_box_draft_notes($graph, $ids = null)
             : lang(array('string' => 'The box {var:1} saves its post as a draft. To put it on the site at once, turn on “Publish without asking” in the box\'s settings.', 'vars' => $names[$id] ?? ws_flow_box_name($node)));
     }
 
-    return $notes;
+    // Of the whole flow: a change that touches one box may wire another.
+    return array_merge($notes, array_column(ws_flow_unread_warnings($graph), 'text'));
 }
 
 /**
@@ -578,6 +593,13 @@ function ws_step_post_box_switch_warnings($graph, $kept)
 {
     $names = ws_flow_box_names($graph['nodes']);
     $warnings = array();
+
+    foreach ((array) $graph['nodes'] as $node) {
+        if (((string) $node['kind'] === 'assist') && in_array((string) $node['id'], array_map('strval', (array) $kept), true)) {
+            $warnings[] = ws_flow_problem('publish_kept', (string) $node['id'], null, lang(array('string' => 'The box {var:1}: only a person turns “{var:2}” on or off, on the box\'s Permissions tab, so it stayed as it was.',
+                'vars' => array($names[(string) $node['id']] ?? ws_flow_box_name($node), lang('May change the site, answer and publish after reading from outside')))), true);
+        }
+    }
 
     foreach (ws_step_post_box_nodes($graph) as $id => $node) {
         if (in_array((string) $id, array_map('strval', (array) $kept), true)) {

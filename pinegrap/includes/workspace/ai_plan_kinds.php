@@ -61,6 +61,7 @@ function ws_ai_pk_kinds()
     if (function_exists('ws_person_status_ready') && ws_person_status_ready()) {
         $kinds['own_status'] = array(
             'label'    => lang('Your status'),
+            'area'     => 'own', 'hint' => 'busy, out',
             'right'    => '',
             'tag'      => '',
             'scope'    => $scopes['own_status']['scopes'][0],
@@ -83,6 +84,7 @@ function ws_ai_pk_kinds()
     if (function_exists('ws_quiet_hours_ready') && ws_quiet_hours_ready()) {
         $kinds['own_quiet_hours'] = array(
             'label'    => lang('Quiet hours'),
+            'area'     => 'own', 'hint' => 'no notifications',
             'right'    => '',
             'tag'      => '',
             'scope'    => $scopes['own_quiet_hours']['scopes'][0],
@@ -103,6 +105,7 @@ function ws_ai_pk_kinds()
     if (function_exists('ws_personal_plans_ready') && ws_personal_plans_ready()) {
         $kinds['own_plan'] = array(
             'label'    => lang('Your plan'),
+            'area'     => 'own', 'hint' => 'repeating, with steps',
             'right'    => '',
             'tag'      => '',
             'scope'    => $scopes['own_plan']['scopes'][0],

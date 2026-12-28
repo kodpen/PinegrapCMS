@@ -39,6 +39,10 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 define('WS_AI_READS_LIMIT_MAX', 50);
 define('WS_AI_READS_LIMIT', 20);
 
+// What the tool says of the order of its lists; a side read has it from the
+// list it opens.
+define('WS_AI_READS_ORDER', ' Lists come newest first, the store settings by name or in their own order, and the answer says it in order. Products, product groups, pages and offers go by their last change, or by when they were added with sort added.');
+
 /**
  * The kinds read_site reads: key => area (store or content), list (the
  * list route's id), get (the one-record route's id, '' when there is
@@ -59,7 +63,7 @@ function ws_ai_reads_catalogue()
         // ── Store ──
         'products'              => $kind('store', 'products.list', 'products.get', 'products:read', 'search', '', '', 'products'),
         'products_picture_no_text' => $kind('store', 'products.list', 'products.get', 'products:read', 'search', '', '', 'the products with a picture that has no alternative text, total says how many: image_details tells which pictures, alt empty')
-            + array('view' => array('without_alt' => 'true', 'include_count' => 'true')),
+            + array('view' => array('without_alt' => 'true', 'include_count' => 'true', 'sort' => 'newest')),
         'product_groups'        => $kind('store', 'product_groups.list', 'product_groups.get', 'products:read', 'search', '', 'parent_id', 'product groups (of_id: the parent group)'),
         'product_attributes'    => $kind('store', 'product_attributes.list', 'product_attributes.get', 'products:read', 'q', '', '', 'product attributes and their options'),
         'inventory'             => $kind('store', 'inventory.list', '', 'products:read', 'location', '', 'product_id', 'stock by location (of_id: a product; search: a location code)'),
@@ -89,7 +93,7 @@ function ws_ai_reads_catalogue()
         'verified_addresses'    => $kind('store', 'store.verified_addresses.list', 'store.verified_addresses.get', 'orders:read', '', '', 'state_id', 'store settings: verified addresses'),
 
         // ── Content ──
-        'pages'                 => $kind('content', 'pages.list', 'pages.get', 'pages:read', 'q', '', 'folder_id', 'pages (of_id: a folder)'),
+        'pages'                 => $kind('content', 'pages.list', 'pages.get', 'pages:read', 'q', '', 'folder_id', 'pages (of_id: a folder; status recycled: those in the Recycle Bin, else left out)'),
         'site_content'          => $kind('content', 'pages.content', '', 'pages:read', 'about', '', '', 'what the site already says: its published pages and posts with summary and key words (search: a subject or a text, the nearest first; look so before you write a new article)'),
         'folders'               => $kind('content', 'folders.list', 'folders.get', 'pages:read', 'q', '', 'parent_id', 'folders (of_id: the parent folder)'),
         'menus'                 => $kind('content', 'menus.list', 'menus.get', 'pages:read', 'q', '', '', 'menus and their items'),
@@ -166,12 +170,13 @@ function ws_ai_reads_tools($tool, $keys)
     }
 
     return array(
-        $tool('read_site', 'List the site\'s store and content records, or read one by id, as the Site API answers, within Pinegrap AI\'s permissions and what the person who asked may open: ' . implode('; ', $about) . '. ' . WS_AI_MONEY_TOLD . '. Nothing is changed.', array(
+        $tool('read_site', 'List the site\'s store and content records, or read one by id, as the Site API answers, within Pinegrap AI\'s permissions and what the person who asked may open: ' . implode('; ', $about) . '. ' . WS_AI_MONEY_TOLD . '.' . WS_AI_READS_ORDER . ' Nothing is changed.', array(
             'kind'   => array('type' => 'string', 'enum' => array_values($keys)),
             'id'     => array('type' => 'integer', 'description' => 'Optional: one record\'s id; the list is read when left out.'),
             'search' => array('type' => 'string', 'description' => 'Optional, for a list: a word, a name or a code, where the kind says so.'),
             'status' => array('type' => 'string', 'description' => 'Optional, for a list of a kind that has states (orders, returns, offers, gift cards, comments...).'),
             'of_id'  => array('type' => 'integer', 'description' => 'Optional, for a list: the record it belongs to, as the kind names it.'),
+            'sort'   => array('type' => 'string', 'enum' => array('added', 'changed'), 'description' => 'Products, product_groups, pages, offers: added ("the last added") or changed, the default.'),
             'limit'  => array('type' => 'integer', 'description' => 'Optional: rows to list, 1 to ' . WS_AI_READS_LIMIT_MAX . ', ' . WS_AI_READS_LIMIT . ' when left out.'),
             'cursor' => array('type' => 'string', 'description' => 'Optional: next_cursor of the last answer, for the next rows.'),
         ), array('kind')),
@@ -220,6 +225,15 @@ function ws_ai_reads_query($kind, $args)
         $query['empty_carts'] = 'exclude';
     }
 
+    if (ws_ai_reads_by_added($kind['list'], $args)) {
+        $query['sort'] = 'added';
+    }
+
+    // A page in the Recycle Bin is no page of the site.
+    if ($kind['list'] === 'pages.list') {
+        $query['recycled'] = (stripos($text($args['status'] ?? '', 100), 'recycle') !== false) ? 'true' : 'false';
+    }
+
     // inventory.locations, store.zones and their like list everything at
     // once, without a limit or a cursor.
     if (!in_array($kind['list'], ws_ai_reads_unpaged(), true)) {
@@ -242,7 +256,8 @@ function ws_ai_reads_query($kind, $args)
  * opens on Complete or Exported, newest placed first: an order not
  * completed (a cart, a counter sale left open) and a cancelled one are not
  * on it, and "the last orders" are the newest. A status the model names
- * takes the status's place. Pure.
+ * takes the status's place. The lists that go the oldest first by themselves
+ * are read the newest first, as "the last two products" are asked for. Pure.
  *
  * @param string $list a list route's id
  * @return array query parameter => value
@@ -253,7 +268,55 @@ function ws_ai_reads_list_view($list)
         return array('status' => 'complete,exported', 'sort' => 'placed_desc');
     }
 
-    return array();
+    $oldest_first = array('products.list', 'product_groups.list', 'product_attributes.list', 'inventory.list', 'commissions.list', 'commissions.recurring_profiles.list',
+        'offers.list', 'pages.list', 'folders.list', 'menus.list', 'files.list');
+
+    return in_array($list, $oldest_first, true) ? array('sort' => 'newest') : array();
+}
+
+/**
+ * Whether a list is read by when its rows were added: asked for, and one that
+ * goes by the last change else. Pure.
+ *
+ * @param string $list a list route's id
+ * @param array  $args the tool's arguments
+ * @return bool
+ */
+function ws_ai_reads_by_added($list, $args)
+{
+    return (($args['sort'] ?? '') === 'added') && in_array($list, array('products.list', 'product_groups.list', 'pages.list', 'offers.list'), true);
+}
+
+/**
+ * The order a list comes in, for its answer. Pure.
+ *
+ * @param string $key  a key of ws_ai_reads_catalogue()
+ * @param array  $args the tool's arguments
+ * @return string
+ */
+function ws_ai_reads_order($key, $args = array())
+{
+    $changed = 'last changed first, not last added (sort added)';
+    $set = 'in the order set on its screen';
+    $orders = array(
+        'products' => $changed, 'products_picture_no_text' => $changed, 'product_groups' => $changed, 'pages' => $changed, 'offers' => $changed,
+        'commissions' => 'last changed first', 'recurring_commissions' => 'last changed first',
+        'product_attributes' => 'last added first', 'inventory' => 'the product added last first', 'folders' => 'last added first', 'menus' => 'last added first',
+        'files' => 'last uploaded or changed first', 'artifacts' => 'last uploaded or changed first', 'orders' => 'last placed first',
+        'inventory_locations' => 'the default first, then in their own order', 'supplier_feeds' => 'by name', 'shipping_methods' => 'by name', 'zones' => 'by name',
+        'tax_zones' => 'by name', 'countries' => 'by name', 'currencies' => 'the base currency first, then by name', 'markets' => $set, 'arrival_dates' => $set,
+        'referral_sources' => $set, 'ship_date_adjustments' => 'by postal code',
+    );
+
+    if (ws_ai_reads_by_added(ws_ai_reads_catalogue()[$key]['list'] ?? '', $args)) {
+        return 'last added first';
+    }
+
+    if (($key === 'site_content') && is_scalar($args['search'] ?? null) && (trim((string) $args['search']) !== '')) {
+        return 'the nearest to the text first';
+    }
+
+    return $orders[$key] ?? 'newest first';
 }
 
 /**
@@ -317,9 +380,11 @@ function ws_ai_reads_left_out_queries($kind, $args, $listed)
  * @param array $left   cancelled, carts => the answer of each read of
  *                      ws_ai_reads_left_out_queries()
  * @param array $listed the list route's answer
+ * @param bool  $aside  told to the reader of a side read, who writes a
+ *                      summary and speaks to nobody
  * @return string '' when none was left out
  */
-function ws_ai_reads_left_out_note($left, $listed)
+function ws_ai_reads_left_out_note($left, $listed, $aside = false)
 {
     $cancelled = (int) ($left['cancelled']['page']['total'] ?? 0);
     $carts = (int) ($left['carts']['page']['total'] ?? 0);
@@ -344,7 +409,7 @@ function ws_ai_reads_left_out_note($left, $listed)
     }
 
     return $lines
-        ? 'The panel\'s Orders list opens on Complete or Exported. ' . implode(' ', $lines) . ' Tell the person in one line, and read them with status cancelled or incomplete when asked.'
+        ? 'The panel\'s Orders list opens on Complete or Exported. ' . implode(' ', $lines) . ($aside ? ' Say so in the summary; status cancelled or incomplete lists them.' : ' Tell the person in one line, and read them with status cancelled or incomplete when asked.')
         : '';
 }
 
@@ -435,8 +500,8 @@ function ws_ai_reads_refused_by($scope, $app, $effective)
  */
 function ws_ai_reads_rows_held($body)
 {
-    // Room for the kind, the cursor and the line on what was left out.
-    $length = ws_ai_answer_length(array('data' => array()) + $body) + 700;
+    // Room for the kind, the order, the cursor and the line on what was left out.
+    $length = ws_ai_answer_length(array('data' => array()) + $body) + 780;
     $held = 0;
 
     foreach ($body['data'] as $row) {
@@ -525,9 +590,10 @@ function ws_ai_reads_run_fit($run, $query)
  * @param string $key      a key of ws_ai_reads_catalogue()
  * @param array  $body     the route's answer
  * @param string $left_out the line on rows left out, '' when none
+ * @param string $order    ws_ai_reads_order() of a list's first page, else ''
  * @return array
  */
-function ws_ai_reads_answer($key, $body, $left_out = '')
+function ws_ai_reads_answer($key, $body, $left_out = '', $order = '')
 {
     $body = (array) $body;
 
@@ -564,19 +630,26 @@ function ws_ai_reads_answer($key, $body, $left_out = '')
         $first['left_out'] = $left_out;
     }
 
-    return $first + $body;
+    return (($order !== '') ? array('order' => $order) : array()) + $first + $body;
 }
 
 /**
  * The long texts a read of the kind does not carry, said so that a text that
- * is not there is not told as an empty one. Pure.
+ * is not there is not told as an empty one. The list of a side read brings
+ * them when they are named, which its sheet says (ws_side_read_list_open()):
+ * that they are read elsewhere is not true there. Pure.
  *
- * @param string $key a key of ws_ai_reads_catalogue()
- * @param bool   $one one record, not the list
+ * @param string $key   a key of ws_ai_reads_catalogue()
+ * @param bool   $one   one record, not the list
+ * @param bool   $aside told to the reader of a side read
  * @return string '' when none
  */
-function ws_ai_reads_texts_left_out($key, $one)
+function ws_ai_reads_texts_left_out($key, $one, $aside = false)
 {
+    if ($aside && !$one) {
+        return '';
+    }
+
     $texts = array(
         'products'       => 'full_description, details, meta_description, meta_keywords and keywords',
         'product_groups' => $one ? '' : 'description, meta_description, meta_keywords and keywords',
@@ -615,7 +688,8 @@ function ws_ai_reads_read($row, $asker, $args)
 
     ws_report_ai_api_load();
 
-    $owner = api_load_owner((int) $asker['id']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_actor.php');
+    $owner = ws_ai_asker_owner($asker);
 
     if ($owner === null) {
         return array('error' => 'The person who asked is no longer an active user.');
@@ -680,7 +754,7 @@ function ws_ai_reads_read($row, $asker, $args)
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_side_read_list.php');
     }
 
-    $done = ($id > 0) ? call_user_func($run, array()) : (empty($row['whole_rows']) ? ws_ai_reads_run_fit($run, ws_ai_reads_query($kind, (array) $args)) : ws_side_read_whole($run, ws_ai_reads_query($kind, (array) $args), (array) ($route['params'] ?? array())));
+    $done = ($id > 0) ? call_user_func($run, array()) : (empty($row['whole_rows']) ? ws_ai_reads_run_fit($run, ws_ai_reads_query($kind, (array) $args)) : ws_side_read_whole($run, ws_ai_reads_query($kind, (array) $args), (array) ($route['params'] ?? array()), $args['fields'] ?? null));
 
     if ($done['status'] === 404) {
         return array('error' => 'There is no ' . $key . ' record ' . $id . '.');
@@ -704,9 +778,17 @@ function ws_ai_reads_read($row, $asker, $args)
         }
     }
 
-    $left_out = trim(ws_ai_reads_left_out_note($left, (array) $done['body']) . ' ' . ws_ai_reads_texts_left_out($key, $id > 0));
+    // A menu no page draws is told as such.
+    if ($key === 'menus') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_menu_use.php');
+        $done['body'] = ws_ai_menu_use_site($asker, (array) $done['body'], is_scalar($args['search'] ?? null) ? (string) $args['search'] : '');
+    }
 
-    return array('kind' => $key, 'read' => ws_ai_reads_answer($key, (array) $done['body'], $left_out))
+    $left_out = trim(ws_ai_reads_left_out_note($left, (array) $done['body'], !empty($row['whole_rows'])) . ' ' . ws_ai_reads_texts_left_out($key, $id > 0, !empty($row['whole_rows'])));
+
+    $order = (($id > 0) || !empty($args['cursor'])) ? '' : ws_ai_reads_order($key, (array) $args);
+
+    return array('kind' => $key, 'read' => ws_ai_reads_answer($key, (array) $done['body'], $left_out, $order))
         + (isset($done['total']) ? array('total' => $done['total']) : array())
         + (($drafts || empty($args['drafts'])) ? array() : array('drafts_note' => WS_AI_DRAFT_READS_ELSEWHERE));
 }

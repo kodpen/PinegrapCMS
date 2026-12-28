@@ -10,6 +10,7 @@ description: What the assistant job of a flow box reads beside records: files, p
 
 ## What of a kind that no area holds?
 - Orders, store settings, accounting, bookings, volunteers and campaigns (`own:<about>` in the map): read with nothing but the person's own rights, and the job record says so in words. A new kind without a row is one of these too: give it its area.
+- `own:watch` (`read_watch`: alerts, firewall counts, backups, missing pages, scheduled jobs) is given only to a job whose box names its kinds: `watch-reads.md`.
 
 ## Who is asked, in which order?
 - `ws_assist_reading_run()`: `ws_assist_gate($job, '', 'read', 0, array(), $area)` first; an area that is Off refuses, the model is answered and the record gets "Outside its permission". "Reads", "Proposes" and "Applies" read alike.

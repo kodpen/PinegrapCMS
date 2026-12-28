@@ -206,6 +206,25 @@ window.pgTokenFetch = function (body) {
     });
 })();
 
+// "Logout" takes what the task drawer kept of unsent notes along
+// (PREFIX in workspace_task_drafts.js): pressed on any panel screen, also
+// where the Workspace's own script is not loaded.
+document.addEventListener('click', function (event) {
+    var link = (event.target && event.target.closest) ? event.target.closest('a[href*="/logout.php"]') : null;
+
+    if (!link) {
+        return;
+    }
+
+    try {
+        Object.keys(window.sessionStorage).forEach(function (key) {
+            if (key.indexOf('pgws.draft.') === 0) {
+                window.sessionStorage.removeItem(key);
+            }
+        });
+    } catch (e) {}
+}, true);
+
 // The licence key field: four groups of four of 0-9 and A-Z without I, L, O
 // and U, typed in any case and shown in upper case; the dashes are added by
 // the mask and dropped again when Site Settings saves the key.
@@ -12876,6 +12895,8 @@ function pgConfirmFocusAction(variant) {
             modalEl.setAttribute('aria-labelledby', 'pg-confirm-title');
             modalEl.setAttribute('aria-modal', 'true');
             modalEl.setAttribute('role', 'dialog');
+            // The Assistant column waits behind it (pg_assistant_panel.js).
+            modalEl.setAttribute('data-pg-question', '');
             modalEl.innerHTML =
                 '<div class="dialog-header">' +
                             '<h5 class="dialog-title" id="pg-confirm-title">' + escapeHtml(title) + '</h5>' +
@@ -13804,7 +13825,7 @@ function pgUserRightsSummary() {
     }
 
     if (also.length) {
-        said.push(String(box.getAttribute('data-pg-also')).replace('{list}', also.join(', ')));
+        said.push(String(box.getAttribute('data-pg-also')).replace('{list}', function () { return also.join(', '); }));
     }
 
     said.push(box.getAttribute('data-pg-rest') || '');

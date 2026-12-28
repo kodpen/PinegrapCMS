@@ -19,6 +19,7 @@ description: Working notes of the assistant job box: the report channel's entry,
 
 ## How do jobs read it?
 - `ws_assist_notes_with()` adds the entry last to what `ws_assist_memory_given()` hands over, while `notes` is on and the person may read it; another box's notes are not handed over. The record's "Memory read" names it "Working notes (N)" (`ws_assist_notes_read_title()`).
+- A note that may repeat words from outside marks the job it is given to: `job-outside-words-mark.md`.
 
 ## What is the dismissal offered as a rule?
 - At a job's end (`ws_assist_job_settle()`, after `ended`) with a proposal a person dismissed (`status` dismissed, `decided_by` > 0) and `notes` on, `ws_assist_notes_ask_later()` asks the assistant once, after the response has gone, for one rule in a sentence (`pg_ai_chat()`, a model assistant through `ws_model_running()`). Claude is not asked: it has no one-call route.

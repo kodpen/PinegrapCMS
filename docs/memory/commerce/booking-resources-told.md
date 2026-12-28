@@ -13,7 +13,8 @@ module: booking_resources, booking_messages, booking_mail_profiles, booking_mana
 
 ## Where do the staff read it?
 - Every name, also one kept from customers: the card and the # list of a booking tag, the assistant's reading of bookings (`resources` in `ws_ai_agenda_rows()`), the field "Room or device" of a flow's booking record. The rights are the agenda's, as before.
-- Not yet: the agenda and Edit Booking, the API, webhooks, the assistant's own booking tools (steps BR4 and BR6 of `plans/booking-resources.md`). The bell line and the staff member's calendar do not name it.
+- On the agenda, New booking and Edit Booking: `ui/booking-agenda-rooms.md`.
+- Not yet: the API, webhooks, the assistant's own booking tools (step BR6 of `plans/booking-resources.md`). The bell line and the staff member's calendar do not name it.
 
 ## Which name, when the room changed after the booking?
 - The booking keeps the room (`booking_resource_uses`); its name and its switch are those of the moment of reading, also for one switched off since. The table holds no name of its own.

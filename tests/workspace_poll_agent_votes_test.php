@@ -40,8 +40,14 @@ function workspace_poll_agent_votes_test_run($scenario)
 
 	$api = '';
 
-	foreach (array('ws_api_polls_vote', 'ws_api_person_only', 'ws_api_own_words_only', 'ws_api_poll_refused', 'ws_api_device_writes_as_person') as $name) {
-		$api .= pg_test_function_text('includes/workspace/api_resources.php', $name) . "\n";
+	foreach (array(
+		'ws_api_polls_vote'              => 'api_resources.php',
+		'ws_api_person_only'             => 'api_caller.php',
+		'ws_api_own_words_only'          => 'api_caller.php',
+		'ws_api_poll_refused'            => 'api_resources.php',
+		'ws_api_device_writes_as_person' => 'api_caller.php',
+	) as $name => $file) {
+		$api .= pg_test_function_text('includes/workspace/' . $file, $name) . "\n";
 	}
 
 	$api = preg_replace('/^\s*require_once\(.*poll_agent_votes\.php.*$/m', '', $api) . pg_test_function_text('includes/workspace/api_agent_requests.php', 'ws_api_agent_caller_row') . "\n";

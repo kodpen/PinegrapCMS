@@ -7,7 +7,7 @@ description: Decisions made, schema part 112 (2026-12-25, owner polls 503 to 506
 - `decisions-made.md`; the generated `DECISIONS.md` lists every part's entries. The part before: `decisions-made-schema-111.md`.
 
 ## May an event take several products that share its places? (owner, 2026-12-25, agent channel poll 503, message 7832)
-- Asked with four choices: the whole plan of eight parts, the core, the shared count alone, not now. Owner: "Evet, tam plan" (`plans/timed-entry-tickets.md`).
+- Asked with four choices: the whole plan of eight parts, the core, the shared count alone, not now. Owner: "Evet, tam plan" (`commerce/timed-entry-tickets.md`).
 - The table `calendar_event_products`: `id`, `calendar_event_id` and `product_id` (INT UNSIGNED NOT NULL DEFAULT 0), `places` (SMALLINT UNSIGNED NOT NULL DEFAULT 1, the places one piece takes, 0 allowed), `sort_order` (INT UNSIGNED NOT NULL DEFAULT 0); a unique key on event and product, a key on `product_id`.
 - `calendar_events.product_id` stays the first kind; an event without rows is read as its one product taking one place. No data step. Two more columns are asked in poll 508.
 

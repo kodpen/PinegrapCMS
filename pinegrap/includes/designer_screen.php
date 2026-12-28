@@ -321,6 +321,7 @@ function pg_designer_screen_render($ctx)
     }
     include_once(PG_FUNCTIONS_DIR . '/includes/settings/registry.php');
     $sd_feature_links = array();
+    pg_widget_load('catalog');
     foreach (pg_sw_feature_setting_links(array_keys(pg_settings_categories_for($user))) as $sd_feature => $sd_feature_href) {
         $sd_feature_links[$sd_feature] = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . $sd_feature_href;
     }
@@ -454,7 +455,7 @@ function pg_designer_screen_render($ctx)
             'signin_providers'     => function_exists('pg_signin_button_state') ? array_values(pg_signin_button_state()['shown']) : array(),
             // Whether the product page's Checkout Options table has a row
             // to show; the site leaves the tab out otherwise.
-            'payment_methods'      => function_exists('pg_civ_payment_method_rows') && pg_civ_payment_method_rows(_pg_civ_payment_settings(false)) !== array(),
+            'payment_methods'      => pg_civ_payment_method_rows(_pg_civ_payment_settings(false)) !== array(),
             // The most installments the checkout offers (the iyzico
             // gateway's setting, _eo_render_installment_box()), 0 when off.
             // Features system widgets belong to (pg_sw_widget_features()):
@@ -495,8 +496,7 @@ function pg_designer_screen_render($ctx)
             // The product page's Checkout Options rows (method, description,
             // fee) the store's payment settings give, as the site fills them
             // (_pg_civ_fill_payment_methods()).
-            'payment_method_rows' => function_exists('pg_civ_payment_method_rows')
-                ? pg_civ_payment_method_rows(_pg_civ_payment_settings(false)) : array(),
+            'payment_method_rows' => pg_civ_payment_method_rows(_pg_civ_payment_settings(false)),
             // The kinds of the shop's choices and the styles of their
             // options (pg_product_attribute_canvas_sample()).
             'attribute_choice' => (object)pg_product_attribute_canvas_sample(),

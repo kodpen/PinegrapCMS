@@ -26,7 +26,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_account_mails.php');
 // The visitor is back from a payment service's 3-D Secure or hosted page for
 // a form's fee: the service's request carries no form token
 // (includes/fn/form_payment_step.php).
-if (isset($_GET['mode']) && is_string($_GET['mode']) && ($_GET['mode'] !== 'paypal_express_checkout_return') && pg_payment_is_return_mode($_GET['mode'])) {
+if (isset($_GET['mode']) && is_string($_GET['mode']) && ($_GET['mode'] !== 'paypal_express_checkout_return') && (($_GET['mode'] === 'payment_back') || pg_payment_is_return_mode($_GET['mode']))) {
     pg_form_payment_return((int) ($_GET['page_id'] ?? 0));
 }
 

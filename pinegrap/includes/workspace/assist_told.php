@@ -52,6 +52,8 @@ function ws_assist_told_reads($name, $args, $kinds)
     switch ((string) $name) {
         case 'propose_change': case 'write_translation': case 'propose_page_text': case 'propose_form': case 'propose_record': case 'propose_page':
         case 'mark_checks': case 'ask_question': case 'note_for_next_time': case 'load_tools': case 'find_photos': case 'draw_picture': case 'draw_canvas':
+        case 'read_3d_guide': case 'draw_3d': case 'find_components': case 'read_recipe':
+        case 'make_live_page':
             return array();
 
         case 'read_record':
@@ -76,7 +78,11 @@ function ws_assist_told_reads($name, $args, $kinds)
             return array((string) (ws_report_ai_catalogue()[$word('report')]['scope'] ?? 'other'));
     }
 
-    return array('other');
+    // A tool of a page's design answers with that page.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
+    $page = isset(ws_assist_design_tool_kinds()[(string) $name]) ? (int) ($args['page_id'] ?? 0) : 0;
+
+    return array(($page > 0) ? 'page:' . $page : 'other');
 }
 
 /**

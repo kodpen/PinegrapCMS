@@ -227,6 +227,8 @@ function ws_api_channel_notes_list($params)
     ));
     $out = array();
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+
     foreach ($page['rows'] as $note) {
         $out[] = ws_api_note_present($viewer, $note);
     }
@@ -302,6 +304,8 @@ function ws_api_notes_move($params)
         api_fail(503, 'service_unavailable', lang('The database has to be updated first.'));
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+
     $note = ws_api_note_or_404($viewer, $params['id']);
     ws_api_note_locked_stop($viewer, $note);
 
@@ -346,6 +350,8 @@ function ws_api_notes_copy_mine($params)
         api_fail(503, 'service_unavailable', lang('The database has to be updated first.'));
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+
     $note = ws_api_note_or_404($viewer, $params['id']);
     ws_api_note_locked_stop($viewer, $note);
 
@@ -380,6 +386,8 @@ function ws_api_notes_word($params)
     if (!ws_notes_ready()) {
         api_fail(503, 'service_unavailable', lang('The database has to be updated first.'));
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
 
     $note = ws_api_note_or_404($viewer, $params['id']);
     ws_api_note_locked_stop($viewer, $note);
@@ -418,6 +426,8 @@ function ws_api_notes_word_send($params)
     if (!ws_notes_ready()) {
         api_fail(503, 'service_unavailable', lang('The database has to be updated first.'));
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
 
     $note = ws_api_note_or_404($viewer, $params['id']);
     ws_api_note_locked_stop($viewer, $note);
@@ -498,6 +508,8 @@ function ws_api_notes_channel_edit($params)
     if (!ws_notes_ready()) {
         api_fail(503, 'service_unavailable', lang('The database has to be updated first.'));
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
 
     $note = ws_api_note_or_404($viewer, $params['id']);
 

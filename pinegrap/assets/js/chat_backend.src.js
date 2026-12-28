@@ -34,8 +34,8 @@
 //           the key of the open talk, count(n) the unread conversations,
 //           rows(n, pickable) the conversations listed and whether one of
 //           them can be picked, picking(on) the "Select" mode went on or
-//           off, ai false leaves AI Chat out, leave() back from a talk;
-//           chat ('ai' or an id) and withUser the talk to open
+//           off, leave() back from a talk; chat (an id) and withUser the
+//           talk to open
 // Returns { filter(text), picking(), pick(on) } for the list, or null when
 // it cannot mount.
 function pgChatMount(options) {
@@ -75,7 +75,7 @@ function pgChatMount(options) {
     var state = {
         open: true,             // the page always shows the chat
         tab: 'conversations',   // 'conversations' | 'online' (New conversation)
-        view: 'list',           // 'list' | 'conversation' | 'ai': what the talk part shows
+        view: 'list',           // 'list' | 'conversation': what the talk part shows
         query: '',              // the search field's text
         conversation: null,     // { id, title, peer, status, sinceId, gone }
         unread: 0,
@@ -1167,7 +1167,7 @@ function pgChatMount(options) {
 
     // Marks the row of the open conversation.
     function markCurrentRow() {
-        var key = state.conversation && state.conversation.id ? 'conversation:' + state.conversation.id : (state.view === 'ai' ? 'ai' : '');
+        var key = state.conversation && state.conversation.id ? 'conversation:' + state.conversation.id : '';
 
         Array.prototype.forEach.call(listPane.querySelectorAll('.pg-chat-row'), function (row) {
             var current = !!key && row.getAttribute('data-pg-chat-key') === key;
@@ -1305,142 +1305,6 @@ function pgChatMount(options) {
         return activatable(row, 'user:' + user.id, onClick);
     }
 
-    // ── AI Chat (Cloudflare AutoRAG snippet) ────────────────────────────
-    // A fixed, always-online list entry for staff (role <= 2); when opened,
-    // the snippet's own UI runs inside the window. The module script loads
-    // once, on first open.
-
-    var aiScriptLoaded = false;
-
-    function ensureAiScript() {
-        if (aiScriptLoaded || !config.ai || !config.ai.script) {
-            return;
-        }
-
-        aiScriptLoaded = true;
-
-        // If the page (e.g. output_header) already loaded the same module
-        // script, a second copy is not added.
-        try {
-            if (document.querySelector('script[src="' + config.ai.script + '"]')) {
-                return;
-            }
-        } catch (error) {}
-
-        var moduleScript = document.createElement('script');
-        moduleScript.type = 'module';
-        moduleScript.src = config.ai.script;
-        document.head.appendChild(moduleScript);
-    }
-
-    function aiRow() {
-        var row = el('div', 'pg-chat-row');
-
-        var avatarWrap = el('div', 'position-relative flex-shrink-0');
-        var avatar = el('div', 'pg-chat-ai-avatar');
-        avatar.appendChild(el('i', 'bi bi-robot'));
-        avatarWrap.appendChild(avatar);
-
-        var dot = el('span', 'position-absolute rounded-circle border border-2 border-white pg-chat-dot pg-chat-dot-online');
-        dot.title = STR.online;
-        avatarWrap.appendChild(dot);
-
-        var main = el('div', 'pg-chat-row-main');
-        var nameLine = el('div', 'd-flex align-items-center gap-1');
-        nameLine.appendChild(el('span', 'pg-chat-row-name fw-semibold', config.ai.label));
-
-        var badgeAi = el('span', 'badge rounded-pill theme-success flex-shrink-0', 'AI');
-        badgeAi.style.fontSize = '0.625rem';
-        nameLine.appendChild(badgeAi);
-
-        main.appendChild(nameLine);
-        main.appendChild(el('div', 'pg-chat-row-sub', STR.online));
-
-        row.appendChild(avatarWrap);
-        row.appendChild(main);
-        row.setAttribute('data-pg-chat-search', config.ai.label);
-
-        return activatable(row, 'ai', openAiView);
-    }
-
-    function openAiView() {
-        state.view = 'ai';
-        state.conversation = null;
-        stopTimer('conversation');
-        ensureAiScript();
-
-        panel.textContent = '';
-        root.classList.add('pg-chat-talking');
-        markCurrentRow();
-
-        var header = el('div', 'ws-head');
-
-        var backButton = el('button', 'btn btn-sm btn-link fg-secondary p-0 me-2 pg-chat-head-btn pg-chat-back');
-        backButton.type = 'button';
-        backButton.title = STR.back;
-        backButton.setAttribute('aria-label', STR.back);
-        backButton.appendChild(el('i', 'bi bi-arrow-left'));
-        backButton.addEventListener('click', leaveAiView);
-        header.appendChild(backButton);
-
-        var titleWrap = el('div', 'flex-grow-1 overflow-hidden');
-        var titleLine = el('div', 'fw-semibold text-truncate', config.ai.label);
-        titleLine.style.fontSize = '0.8125rem';
-        titleWrap.appendChild(titleLine);
-        titleWrap.appendChild(el('small', 'fg-secondary', STR.online));
-        header.appendChild(titleWrap);
-
-        panel.appendChild(header);
-
-        // The snippet draws its own UI; the panel only hosts it.
-        var frame = el('div', 'pg-chat-ai-frame bg-body');
-        var snippet = document.createElement('chat-page-snippet');
-        snippet.setAttribute('api-url', config.ai.api);
-        snippet.setAttribute('hide-branding', 'true');
-
-        // Panel language for the snippet's texts. Its colours follow the
-        // panel theme through the --search-snippet-* properties set on the
-        // element in chat.php, not the operating system's colour scheme.
-        if (config.ai.translations) {
-            snippet.setAttribute('translations', JSON.stringify(config.ai.translations));
-        }
-        frame.appendChild(snippet);
-        panel.appendChild(frame);
-
-        // The snippet opens with its sidebar visible, too wide beside the
-        // list; once ready, .toggle-sidebar-button is triggered once
-        // to hide it (searched inside the shadow DOM as well; gives up
-        // after 5 s).
-        var sidebarTries = 0;
-        var sidebarTimer = setInterval(function () {
-            sidebarTries++;
-
-            var toggle = null;
-
-            try {
-                toggle = snippet.querySelector ? snippet.querySelector('.toggle-sidebar-button') : null;
-
-                if (!toggle && snippet.shadowRoot) {
-                    toggle = snippet.shadowRoot.querySelector('.toggle-sidebar-button');
-                }
-            } catch (error) {
-                toggle = null;
-            }
-
-            if (toggle) {
-                toggle.click();
-                clearInterval(sidebarTimer);
-            } else if (sidebarTries > 25 || state.view !== 'ai') {
-                clearInterval(sidebarTimer);
-            }
-        }, 200);
-    }
-
-    function leaveAiView() {
-        state.focusAfterList = 'ai';
-        leaveConversationView();
-    }
-
     function renderOnlineUsers(body, users) {
         body.textContent = '';
 
@@ -1484,7 +1348,7 @@ function pgChatMount(options) {
         row.setAttribute('data-pg-menu-label', name);
         row.setAttribute('data-pg-chat-search', name);
         // The tick redraws the rows: the focused one takes focus again.
-        row.setAttribute('data-pg-chat-key', (key === 'ai') ? 'ai' : 'conversation:' + key);
+        row.setAttribute('data-pg-chat-key', 'conversation:' + key);
 
         if (frame.current === key) {
             row.setAttribute('aria-current', 'page');
@@ -1501,8 +1365,7 @@ function pgChatMount(options) {
     }
 
     // The frame's rows: the person's chat conversations, newest first, each
-    // unread one counted once as the menu row counts them; staff's AI Chat
-    // last.
+    // unread one counted once as the menu row counts them.
     function renderFrameConversations(body, conversations) {
         body.textContent = '';
 
@@ -1517,14 +1380,6 @@ function pgChatMount(options) {
             face.classList.add('ws-side-face');
             body.appendChild(frameRow(String(conversation.id), conversation.title || '', face, frameUnread(conversation)));
         });
-
-        // The Workspace list may draw AI Chat itself (frame.ai false).
-        if (config.ai && (frame.ai !== false) && !state.pick) {
-            var robot = el('span', 'ws-ch-icon');
-
-            robot.appendChild(el('i', 'bi bi-robot'));
-            body.appendChild(frameRow('ai', config.ai.label, robot, false));
-        }
 
         // How many conversations the rows hold, for the list to show or
         // hide their section; the mode's result stays with none left.
@@ -1654,13 +1509,6 @@ function pgChatMount(options) {
                 body.appendChild(sections[channel]);
             }
         });
-
-        // Staff's AI Chat, the last row.
-        if (config.ai && !state.pick) {
-            var aiSection = el('div', 'ws-side-section');
-            aiSection.appendChild(aiRow());
-            body.appendChild(aiSection);
-        }
 
         body.appendChild(noMatchLine());
         applyFilter();
@@ -3179,9 +3027,7 @@ function pgChatMount(options) {
         }
 
         if (hasTalk) {
-            if ((frame.chat === 'ai') && config.ai) {
-                openAiView();
-            } else if (frame.withUser) {
+            if (frame.withUser) {
                 openWith(frame.withUser);
             } else {
                 openById(frame.chat);

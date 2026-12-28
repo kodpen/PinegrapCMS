@@ -1,0 +1,201 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Runs the closing words of an assistant job over rows held in memory: the
+ * real assist_words.php and the pure rules it stands on, with stand-ins for
+ * the job's own reads and writes. Prints what each step leaves as JSON
+ * after @@RESULT@@.
+ *
+ * Not a test file: tests/workspace_flow_assist_words_test.php runs it as a
+ * process of its own, because it declares its own database helpers.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (PHP_SAPI !== 'cli') {
+	exit;
+}
+
+error_reporting(E_ALL);
+ini_set('display_errors', '1');
+
+define('PG_FUNCTIONS_DIR', dirname(__DIR__, 2) . '/pinegrap');
+define('WS_ASSIST_ANSWER_MAX', 4000);
+
+class db
+{
+	public static $pdo;
+	public static $touched = 0;
+}
+
+require_once(__DIR__ . '/sqlite.php');
+db::$pdo = pg_test_sqlite();
+db::$pdo->exec("CREATE TABLE ws_assist_jobs (id INT, mode TEXT, summary TEXT DEFAULT '', config TEXT, log TEXT DEFAULT '')");
+db::$pdo->exec('CREATE TABLE ws_ai_changes (id INTEGER PRIMARY KEY, assist_job_id INT, request_id INT, status TEXT)');
+db::$pdo->exec('CREATE TABLE ws_ai_requests (id INT, assist_job_id INT)');
+db::$pdo->exec('CREATE TABLE design_proposals (id INTEGER PRIMARY KEY, request_id INT, page_id INT, status TEXT, decided_by INT DEFAULT 0)');
+
+function db_items($sql)
+{
+	return db::$pdo->query($sql)->fetchAll(PDO::FETCH_ASSOC);
+}
+
+function db_q($sql, $values)
+{
+	return db::$pdo->prepare($sql)->execute($values);
+}
+
+function lang($text)
+{
+	if (!is_array($text)) {
+		return $text;
+	}
+
+	$out = $text['string'];
+
+	foreach (array('var' => $text['vars'], 'suffix' => $text['suffix'] ?? array()) as $name => $values) {
+		foreach (array_values((array) $values) as $at => $value) {
+			$out = str_replace('{' . $name . ':' . ($at + 1) . '}', (string) $value, $out);
+		}
+	}
+
+	return $out;
+}
+
+function pg_schema_has()
+{
+	return true;
+}
+
+function ws_assist_job($id)
+{
+	return db_items('SELECT * FROM ws_assist_jobs WHERE id = ' . (int) $id)[0] ?? null;
+}
+
+function ws_assist_config_change($id, $change)
+{
+	return db_q('UPDATE ws_assist_jobs SET config = ? WHERE id = ?', array(json_encode($change(json_decode(ws_assist_job($id)['config'], true)), JSON_UNESCAPED_UNICODE), $id));
+}
+
+function ws_assist_card_touch()
+{
+	db::$touched++;
+}
+
+// The request says itself what it follows.
+function ws_assist_followup_of($row)
+{
+	return $row['follows'];
+}
+
+function ws_ai_claims_done($text)
+{
+	return strpos($text, 'I changed') !== false;
+}
+
+foreach (array('ws_assist_counts', 'ws_assist_log_lines', 'ws_assist_log_line', 'ws_assist_two_sentences', 'ws_assist_answer_words') as $function) {
+	preg_match('/^function ' . $function . '\(.*?^}$/ms', file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/assist_jobs.php'), $code);
+	eval($code[0]);
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_words.php');
+
+$out = array();
+$look = function ($name) use (&$out) {
+	$job = ws_assist_job(1);
+	$out[$name] = array('text' => $job['summary'], 'card' => ws_assist_words_short($job), 'touched' => db::$touched);
+	db::$touched = 0;
+};
+$job = function ($mode = 'single') {
+	db::$pdo->exec('DELETE FROM ws_assist_jobs; DELETE FROM ws_ai_changes; DELETE FROM ws_ai_requests; DELETE FROM design_proposals');
+	db_q("INSERT INTO ws_assist_jobs (id, mode, config) VALUES (1, ?, '{\"flow_name\":\"Prices\"}')", array($mode));
+};
+$change = function ($id, $request, $status) {
+	db_q('INSERT INTO ws_ai_changes VALUES (?, 1, ?, ?)', array($id, $request, $status));
+};
+$status = function ($id, $status) {
+	db_q('UPDATE ws_ai_changes SET status = ? WHERE id = ?', array($status, $id));
+	ws_assist_words_renew(1);
+};
+$ask = function ($id, $follows) {
+	return array('id' => $id, 'assist_job_id' => 1, 'follows' => $follows);
+};
+
+// A question, its answer that applies a change, a reply, and the undo.
+$job();
+ws_assist_words_kept($ask(1, ''), 'I proposed no change. Which price?');
+$look('asked');
+$change(1, 2, 'applied');
+ws_assist_words_kept($ask(2, 'answer'), 'I changed the price.');
+$look('answered');
+ws_assist_words_renew(1);
+$look('same');
+ws_assist_words_kept($ask(3, 'reply'), 'You are welcome.');
+$look('replied');
+$status(1, 'undone');
+$look('undone');
+$out['config'] = json_decode(ws_assist_job(1)['config'], true);
+
+// A page design a person applies, then takes back.
+$job();
+db::$pdo->exec("INSERT INTO ws_ai_requests VALUES (4, 1); INSERT INTO design_proposals VALUES (1, 4, 9, 'pending', 0)");
+ws_assist_words_kept($ask(4, ''), 'The design is ready as a proposal. A person must approve it. Three blocks.');
+$look('design');
+db::$pdo->exec("UPDATE design_proposals SET status = 'applied'");
+ws_assist_words_renew(1);
+$look('design_applied');
+db::$pdo->exec("UPDATE design_proposals SET status = 'reverted'");
+ws_assist_words_renew(1);
+$look('design_undone');
+
+// Two proposals of a product, one approved and one dismissed.
+$job();
+$change(1, 1, 'pending');
+$change(2, 1, 'pending');
+ws_assist_words_kept($ask(1, ''), 'I changed both.');
+$look('two');
+$status(1, 'applied');
+$look('one_of_two');
+$status(2, 'dismissed');
+$look('one_dismissed');
+$status(1, 'dismissed');
+$look('none');
+
+// A newer proposal takes the place of one that waited.
+$job();
+$change(1, 1, 'dismissed');
+$change(2, 2, 'applied');
+db_q('UPDATE ws_assist_jobs SET log = ?', array(ws_assist_log_line(array('t' => 1, 'kind' => 'decided', 'values' => array('change' => 1, 'status' => 'replaced')))));
+ws_assist_words_kept($ask(2, 'answer'), 'I changed it.');
+$look('replaced');
+
+// A newer design of a page takes the place of the one that waited, but not
+// of one a person dismissed.
+$job();
+db::$pdo->exec("INSERT INTO ws_ai_requests VALUES (4, 1), (5, 1);
+	INSERT INTO design_proposals VALUES (1, 4, 9, 'dismissed', 0), (2, 5, 9, 'applied', 0)");
+ws_assist_words_kept($ask(5, 'answer'), 'I changed the page.');
+$look('design_replaced');
+db::$pdo->exec('UPDATE design_proposals SET decided_by = 74 WHERE id = 1');
+ws_assist_words_renew(1);
+$look('design_refused');
+
+// A list: the last record's own changes.
+$job('list');
+$change(1, 1, 'dismissed');
+$change(2, 2, 'applied');
+ws_assist_words_kept($ask(2, ''), 'I changed the second.');
+$look('list');
+
+// A job whose words were not kept.
+$job();
+db_q('UPDATE ws_assist_jobs SET summary = ?', array('As it was.'));
+$change(1, 1, 'applied');
+ws_assist_words_renew(1);
+$look('older');
+
+echo '@@RESULT@@' . json_encode($out, JSON_UNESCAPED_UNICODE);

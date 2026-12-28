@@ -648,6 +648,9 @@ function ws_api_office_file_read($params)
 
     ws_api_direct_reads_open();
     $viewer = ws_api_viewer();
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+
     $found = ws_api_message_file_or_404($viewer, (int) $params['id'], true);
     $message = $found['message'];
     $format = pg_office_preview_kind((string) $message['file_name']);
@@ -962,6 +965,8 @@ function ws_api_office_post($viewer, $channel, $name, $bytes, $parent_id, $field
 
     $row = ws_message($result['message_id']);
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+
     api_ok(ws_api_message_present($viewer, $row, ws_refs_resolve($viewer, ws_tokens($row['body']))), 201);
 }
 
@@ -1062,6 +1067,8 @@ function ws_api_office_file_replace($params)
 
     $row = ws_message($message['id']);
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+
     api_ok(ws_api_message_present($viewer, $row, ws_refs_resolve($viewer, ws_tokens($row['body']))));
 }
 
@@ -1075,6 +1082,9 @@ function ws_api_office_file_copy($params)
     pg_office_load();
 
     $viewer = ws_api_viewer();
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+
     $found = ws_api_message_file_or_404($viewer, (int) $params['id']);
     $message = $found['message'];
     $channel = ws_channel($message['channel_id']);

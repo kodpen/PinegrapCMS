@@ -72,11 +72,11 @@ function ws_keeper_report($report)
  */
 function ws_keeper_report_to($keeper)
 {
-    $allowed = $keeper['permission']['allowed']['report_to'] ?? null;
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_permission.php');
+    $allowed = ws_keeper_permission($keeper)['allowed'];
 
-    return is_array($allowed)
-        ? array_values(array_intersect(ws_keeper_report($keeper['report'] ?? null)['to'], ws_scheduled_draft_addresses($allowed)))
-        : array();
+    return $allowed ? array_values(array_intersect(ws_keeper_report($keeper['report'] ?? null)['to'], $allowed['report_to'])) : array();
 }
 
 /**
@@ -362,6 +362,11 @@ function ws_keeper_report_codes()
             'comment_waiting' => lang('A comment waits for an answer'),
             'page_error'      => lang('A page answers with an error'),
             'site_alert'      => lang('The site raised an alert'),
+            'share_spent'     => lang('Too little is left of its share of the day\'s tokens, so a duty waits until the day turns'),
+            'allowance_unread' => lang('The assistant\'s allowance could not be read, so no duty starts'),
+            'allowance_spent' => lang('The assistant\'s allowance is used up, so no duty starts until it renews'),
+            'licence_ended'   => lang('The subscription is not valid now, so no duty starts'),
+            'duty_paused'     => lang('A duty failed three times in a row and is paused; the other duties go on'),
         ),
         'did' => array(
             'changed'   => lang('Changed'),
@@ -410,7 +415,8 @@ function ws_keeper_report_lines($matter)
                 'type'  => (($id > 0) && is_string($line['type'] ?? null)) ? $line['type'] : '',
                 'id'    => $id,
                 'count' => max(1, ws_scheduled_draft_int($line['count'] ?? 1)),
-                'about' => ($code === 'site_alert') ? $about : '',
+                // Of its own stops it tells one matter from another: the day, or the duty.
+                'about' => in_array($code, array('site_alert', 'share_spent', 'allowance_unread', 'allowance_spent', 'licence_ended', 'duty_paused'), true) ? $about : '',
             );
         }
     }
@@ -469,7 +475,9 @@ function ws_keeper_report_sentences($lines, $codes, $numbers)
  */
 function ws_keeper_report_duties($keeper)
 {
-    $plan = ws_keeper_plan($keeper['permission']['allowed'] ?? null);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_permission.php');
+    $plan = ws_keeper_permission($keeper)['allowed'];
     $names = array();
 
     foreach (($plan !== null) ? $plan['duties'] : array() as $duty) {

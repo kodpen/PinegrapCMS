@@ -1,6 +1,6 @@
 ---
 name: model-assistant-site-log
-description: The Site Log line of a model assistant's answer: "@handle answered a request in #channel (its name)" through ws_ai_log_answered() and ws_ai_log_line(); Pinegrap AI's own lines unchanged (#8454)
+description: The Site Log line of an assistant's answer in a channel: who answered and how it is signed; a conversation without a name is said in words (#8454, #22330)
 ---
 
 ## How is a model assistant's answer logged?
@@ -9,6 +9,10 @@ description: The Site Log line of a model assistant's answer: "@handle answered 
 - `ws_ai_log($what)` signs every line through `ws_ai_log_line($what)`, in brackets after the sentence: "(Pinegrap AI)", or the running assistant's name, where an application agent's line carries "(API: <application>)" (`ws_api_log()`).
 - The user the line is logged under is the owner of the application the answer is written through (`ws_ai_app()`, the assistant's own while it runs).
 - Only the channel answer has a sentence of the assistant's: a request from the Page Design Studio, in a note or on a task is never an agent's (its requests are made by a message in a channel).
+
+## What does the line say for a conversation without a name?
+- A person's own conversation with an assistant (`ws_channels.kind` 'assistant') has no name. Its line is "Pinegrap AI answered a request in a conversation with it" (Claude and "@handle" alike): `ws_channel_log_answered($who, $channel, $named)` in `channel_names.php`, asked by all four writers: `ws_ai_log_answered()`, `ws_model_log_answered()`, `ws_api_claude_answer()`, `ws_api_agent_request_answer()`. A new writer of this line asks it too.
+- The line carries nothing of what was said there. Lines read "in #" with nothing after the sign before (#22330); those already written stay as they are.
 
 ## What did it fix? (PR #8454)
 - The assistant's answer was logged as "Pinegrap AI answered a request in #… (Pinegrap AI)". In a throwaway local install (2026-11-10, Turkish) the row read "Pinegrap AI #deneme-acik kanalındaki bir isteği yanıtladı (Pinegrap AI)" before and "@yardimci, #deneme-acik kanalındaki bir isteği yanıtladı (Deneme Asistanı)" after.

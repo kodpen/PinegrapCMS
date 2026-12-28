@@ -585,7 +585,8 @@ function api_bookings_create($params) {
 
 	}
 
-	pg_booking_agenda_audit('create', $written['id'], array(), (array)api_row("SELECT * FROM bookings WHERE id = '" . (int)$written['id'] . "'"));
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda_rooms.php');
+	pg_booking_agenda_audit('create', $written['id'], array(), pg_booking_agenda_with_rooms((array)api_row("SELECT *" . pg_booking_row_took_sql() . " FROM bookings WHERE id = '" . (int)$written['id'] . "'")));
 
 	api_booking_answer($written['id'], $scope, 201);
 

@@ -18,10 +18,14 @@ In this order, all in `includes/fn/order_checks.php`:
 - On a payment's return (`$returned`) only the gift card limit and the free line alone are asked: the money may be taken already.
 
 ## Where is the contact of a checkout written?
-In `includes/fn/checkout_contact.php`, for `submit_order.php` and `express_order.php`:
+In `includes/fn/checkout_contact.php`, for `submit_order.php`, `express_order.php` and `billing_information.php`:
 - `pg_checkout_contact_take()` finds the contact (the buyer's own, else the order's unless it is a user's, else a new one opted out), puts it in the Orders group and on the order.
-- `pg_checkout_contact_write()` writes the billing block, the tax fields, the consents.
-- `billing_information.php` still has its own copy.
+- `pg_checkout_contact_write()` writes the billing block, the tax fields, the consents: [[checkout-contact-card-update]].
+- `pg_checkout_contact_announce()` announces `customer.created` once, when the billing block that filled a new contact was whole. One made by a refused submit waits in `$_SESSION['ecommerce']['contact_to_announce']`. Before, a customer the purchase itself made was never announced.
+
+## What do the callers do differently?
+- `submit_order.php` takes the contact at once, even when the submit is refused later, and traces the empty row as made and then as changed.
+- The other two take it only once the billing block is whole (`$billing_whole`), mark the order's billing complete and trace the filled row as made.
 
 ## Which variables does a page's own code find there?
 - [[checkout-page-code-variables]]

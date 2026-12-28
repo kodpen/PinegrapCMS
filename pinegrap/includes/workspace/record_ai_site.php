@@ -240,7 +240,8 @@ function ws_record_site_reader($row, $asker, $kind)
         return array('error' => 'Site records are not read for a channel closed to the assistant.');
     }
 
-    $owner = api_load_owner((int) $asker['id']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_actor.php');
+    $owner = ws_ai_asker_owner($asker);
 
     if ($owner === null) {
         return array('error' => 'The person who asked is no longer an active user.');

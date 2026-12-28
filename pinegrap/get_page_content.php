@@ -578,7 +578,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
     // record the sender passed with it (a form's confirmation: form_id; an
     // order receipt: order_id), which on an e-mail page no URL carries.
     if (function_exists('pg_sw_item_missing')) pg_sw_item_missing(false);
-    if (function_exists('pg_sw_catalog_left') && !$email) pg_sw_catalog_left(false);
+    if (!$email) pg_sw_catalog_left(false);
     if (function_exists('pg_sw_item_view_bare') && !$email) pg_sw_item_view_bare(false);
     // Whether a widget read the address segment; a page drawn meanwhile (an
     // e-mail, another page) keeps the answer of the one drawn around it.
@@ -649,7 +649,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
     }
     // Nor is one the page's product list and its product detail left to each
     // other.
-    if (!$email && ($mode != 'edit') && function_exists('pg_sw_catalog_left') && pg_sw_catalog_left()) {
+    if (!$email && ($mode != 'edit') && pg_sw_catalog_left()) {
         pg_sw_item_missing(true);
     }
     if ($pg_segment_read_prev) pg_sw_segment_read(true);
@@ -2327,6 +2327,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
             // product's, not the list's.
             if ($_pg_sw_listing_widget && $_pg_sw_item_widget) {
                 if ($_pg_sw_structured_data_enabled && ($page_home != 'yes')) {
+                    pg_widget_load('catalog');
                     $_pg_sw_product = _pg_catalog_item_address_product($_pg_sw_item_widget['product_group_id']);
                 }
 
@@ -2384,6 +2385,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                     // in its order and number, at the addresses its cards
                     // link to; nothing when it showed none.
                     $_pg_sw_shown = pg_jsonld_list_shown($_pg_sw_listing_widget['widget_id']);
+                    pg_widget_load('catalog');
                     $_pg_sw_jsonld = is_array($_pg_sw_shown)
                         ? _pg_build_catalog_listing_jsonld($_pg_sw_shown['products'], $page_name, $_pg_sw_shown['detail_page_name'])
                         : null;
@@ -2408,6 +2410,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 }
 
                 if ($_pg_sw_structured_data_enabled) {
+                    pg_widget_load('catalog');
                     $_pg_sw_product = _pg_catalog_item_resolve_product($_pg_sw_item_widget['product_group_id']);
                     if (is_array($_pg_sw_product)) {
                         $_pg_sw_product_widget = $_pg_sw_item_widget;
@@ -2467,6 +2470,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                     : ($_pg_sw_list_page ? (int) $_pg_sw_list_page['root'] : 0);
                 // A product's answered questions, while the page's
                 // questions widget shows them.
+                pg_widget_load('catalog');
                 $_pg_sw_jsonld = _pg_build_product_jsonld($_pg_sw_product, $_pg_sw_product_url,
                     pg_comment_product_view_rating_shown($page_id, $_pg_sw_product_id),
                     pg_product_question_markup_shown($page_id, $_pg_sw_product_id) ? pg_product_question_jsonld($page_id, $_pg_sw_product_id) : array(),
@@ -2839,6 +2843,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                                 $legacy_catalog_group_id = (int) db_value("SELECT id FROM product_groups WHERE parent_id = '0' LIMIT 1");
                             }
 
+                            pg_widget_load('catalog');
                             $legacy_catalog_group_id = _pg_catalog_listing_resolve_active_group($legacy_catalog_group_id, (string) ($_GET['page'] ?? ''));
                             require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_catalog_pages.php');
                             $legacy_catalog_products = pg_catalog_browse_products($legacy_catalog_group_id, $_GET['page_number'] ?? null);

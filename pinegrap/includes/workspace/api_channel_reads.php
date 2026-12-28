@@ -179,6 +179,8 @@ function ws_api_channel_detail_present($channel, $detail, $open_items = array())
     $pin = $detail['pin'] ?? null;
     $counts = (array) ($detail['tab_counts'] ?? array());
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+
     return array(
         'channel'           => $channel,
         'owner'             => ws_api_person_ref((int) ($detail['owner_id'] ?? 0), array((int) ($detail['owner_id'] ?? 0) => array('name' => (string) ($detail['owner_name'] ?? '')))),
@@ -298,6 +300,8 @@ function ws_api_channel_get($params)
     $viewer = ws_api_viewer();
     $channel = ws_api_channel_or_404($viewer, $params['id']);
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+
     api_ok(ws_api_channel_detail_present(ws_api_channel_present(ws_api_channel_brief($viewer, $channel)), ws_channel_detail($viewer, $channel),
         ws_channel_open_items($viewer, $channel, ws_api_open_items_caller())));
 }
@@ -316,6 +320,9 @@ function ws_api_channel_files_list($params)
     // The tab leaves out what the person deleted for themselves.
     $hidden = ws_message_hidden_ids($viewer['id'], array_map(function ($row) { return (int) $row['id']; }, $rows));
     $rows = array_values(array_filter($rows, function ($row) use ($hidden) { return !isset($hidden[(int) $row['id']]); }));
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+
     $out = ws_api_messages_present($viewer, $rows);
 
     api_ok_list($out, count($out));
@@ -630,6 +637,8 @@ function ws_api_channel_activity_get($params)
 function ws_api_channel_era_present($era)
 {
     $title = (string) ($era['title'] ?? '');
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
 
     return array(
         'id'              => (int) $era['id'],

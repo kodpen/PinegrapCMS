@@ -11,7 +11,7 @@ description: After draw_canvas and edit_canvas an assistant gets the picture and
 
 ## What does the check find?
 - `ws_canvas_check($doc, $measure)` (`canvas_check.php`): `outside`, `edge` (words past the artboard), `wide`, `tall` (words against the shape they stand in), `covered`, `empty`; every scene; the layer named as the outline names it; words inside an svg layer too.
-- No finding: a shape or picture that bleeds over the edge, a ground, a clipping mask and what it cuts, a hidden, moving or attached layer, a stripe or a marker behind words. 2 px or 2 % over is let go.
+- No finding: a shape or picture that bleeds over the edge, a ground, a clipping mask and what it cuts, a hidden, moving or attached layer, a stripe or a marker behind words, a glow or a faint shape (`canvas-check-boxes-and-letters.md`). 2 px or 2 % over is let go.
 - The server measures words with its own renderer where it can (`ws_canvas_check_server_measure()`); elsewhere they are estimated, a little short, so a small overflow is missed rather than invented.
 - Empty picture frames stay with `canvas_empty_frames.php`; `ws_canvas_check_warnings()` joins both for the API.
 

@@ -10,8 +10,8 @@
  * argv[1] is JSON in base64: question, turns (each a text, or a list of calls
  * [name, arguments]), count of products, and asides (how many side reads the
  * turns are for, 1 when left out) and no_total (the list does not say how
- * many it has). Prints as JSON what each turn was answered, what the request
- * was told, the conversation the last call of the model was sent, and the
+ * many it has) and guest (somebody outside the team reads the answer). Prints as JSON what each turn was answered, what the request
+ * was told, the conversation each call of the model was sent (role, content), and the
  * reads the site was asked for.
  *
  * @author      Erdal Güral (Kodpen)
@@ -34,7 +34,7 @@ set_error_handler(function ($level, $text, $file, $line) {
 $run = json_decode((string) base64_decode($argv[1]), true);
 $told = $reads = array();
 $sent = 0;
-$seen = array();
+$seen = $turns_seen = array();
 $saved = array('messages' => array());
 
 function lang($text) { return is_array($text) ? $text['string'] : $text; }
@@ -58,7 +58,10 @@ function ws_ai_save($row, $state, $steps) { $GLOBALS['saved'] = json_decode(json
 
 function ws_ai_tool_message($id, $result, $hint = '', $most = 12000)
 {
-	$GLOBALS['told'][] = $result;
+	// The conversation begun again writes the same answer once more, without a call's id.
+	if ($id !== '') {
+		$GLOBALS['told'][] = $result;
+	}
 
 	return array('role' => 'tool', 'tool_call_id' => $id, 'content' => json_encode($result, JSON_UNESCAPED_UNICODE));
 }
@@ -77,6 +80,9 @@ function ws_ai_http($method, $path, $payload = null, $timeout = 15)
 	$GLOBALS['sent'] += mb_strlen((string) json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
 
 	$GLOBALS['seen'] = array_column($payload['messages'], 'content');
+	$GLOBALS['turns_seen'][] = array_map(function ($message) {
+		return array($message['role'], (string) ($message['content'] ?? ''));
+	}, $payload['messages']);
 
 	if ($turn === null) {
 		throw new RuntimeException('The script has no turn left.');
@@ -111,6 +117,11 @@ function ws_ai_permission_tool_run($row, &$state, $name, $args)
 		return array('results' => array(), 'count' => 0);
 	}
 
+	// One product read by its id has its parts too.
+	if (isset($args['id'])) {
+		return array('kind' => 'products', 'read' => array('id' => (int) $args['id'], 'name' => 'CGB-' . (35 + $args['id']), 'parts' => array()));
+	}
+
 	$rows = array();
 	$from = (int) ($args['cursor'] ?? 0);
 	$to = min((int) $GLOBALS['run']['count'], $from + (int) $args['limit']);
@@ -119,12 +130,14 @@ function ws_ai_permission_tool_run($row, &$state, $name, $args)
 		$rows[] = array('id' => $id, 'name' => 'CGB-' . (35 + $id), 'short_description' => 'Mug ' . $id . str_repeat(' of clay', 8), 'price' => '$1.50');
 	}
 
-	return array('read' => array('data' => $rows, 'next_cursor' => ($to < (int) $GLOBALS['run']['count']) ? (string) $to : ''), 'total' => empty($GLOBALS['run']['no_total']) ? (int) $GLOBALS['run']['count'] : null);
+	return array('read' => array('data' => $rows, 'next_cursor' => ($to < (int) $GLOBALS['run']['count']) ? (string) $to : ''), 'total' => empty($GLOBALS['run']['no_total']) ? (int) $GLOBALS['run']['count'] : null)
+		+ (empty($GLOBALS['run']['guest']) ? array() : array('note' => WS_CONTACT_VALUES_OUTSIDE . ' End the answer with this sentence: "In our own talk."'));
 }
 
 // The tools' own files would bring the site behind them, which stands above.
 eval('?>' . str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');", '', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/ai_side_read.php')));
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_answer_shapes.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values.php');
 
 $row = array('requested_by' => 1, 'ai_attempts' => 0);
 
@@ -140,4 +153,4 @@ for ($n = 0; $n < (int) ($run['asides'] ?? 1); $n++) {
 	}
 }
 
-echo json_encode(array('told' => $told, 'messages' => array_column($saved['messages'], 'content'), 'turns' => ws_side_read_turns($saved), 'reads' => array_count_values($reads), 'seen' => $seen, 'sent' => $sent, 'left' => count($run['turns'])), JSON_UNESCAPED_UNICODE);
+echo json_encode(array('told' => $told, 'messages' => array_column($saved['messages'], 'content'), 'turns' => ws_side_read_turns($saved), 'reads' => array_count_values($reads), 'seen' => $seen, 'turns_seen' => $turns_seen, 'sent' => $sent, 'left' => count($run['turns'])), JSON_UNESCAPED_UNICODE);

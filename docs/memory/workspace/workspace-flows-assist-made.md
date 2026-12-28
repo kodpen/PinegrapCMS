@@ -16,7 +16,7 @@ description: What the assistant job of a flow box makes (photos, a picture, a ca
 ## Who is asked, in which order?
 - `ws_assist_gate()` for the area first, then the tokens (the day, the job's budget), `made_max`, and the person's upload right on the folder: before drawing and again as the file is written. A missing function refuses.
 - A limit logs `stopped` (why `made`, `budget`, `tokens`), a closed folder `refused`; the model is answered in words.
-- A photo search, a chosen photo and a change of a made design do not count in `made_max`.
+- A photo search, a chosen photo and a change of a made design do not count in `made_max`; a live page does (`-live-page.md`).
 
 ## How is nothing made twice?
 - The job's `config.made` holds each thing with its key (request and place), a sum of what was asked and a token. The place is reserved before the drawing; the same ask answers with the thing already there, and a worker that lost its place throws its file away.
@@ -28,7 +28,7 @@ description: What the assistant job of a flow box makes (photos, a picture, a ca
 - A job that only made things ends `changed`, with the pill "Made".
 
 ## What is refused?
-- A picture or design this server cannot draw (`platform/image-server-draw.md`): nobody's browser stands behind a job. It is refused in words, not saved and not counted. Fonts are Google families with a file on the server, Roboto among them; svg shapes need its SVG reader.
+- A picture or design this server cannot draw (`platform/image-server-draw.md`): nobody's browser stands behind a job. The refusal names the layer and the part; nothing is saved or counted. Where it draws nothing the tools are not offered: `workspace-flows-assist-makes-server.md`.
 - An Unsplash photo (only a browser draws it), a file of Files unless the box's area Files is on, a table's rows while its area Workspace is Off, a design somebody moved to another folder.
 - A trial holds the makers and makes nothing; the second pair of eyes has none of them.
 

@@ -57,8 +57,6 @@
 include('init.php');
 pg_widget_load('booking');
 
-pg_error_throws(true);
-
 /**
  * Sends one JSON answer and stops.
  *
@@ -80,7 +78,7 @@ function booking_slots_answer($data, $status = 200)
 
 // Back from a payment service's 3-D Secure or hosted page for a deposit:
 // the service's request carries no form token.
-if (isset($_GET['mode']) && is_string($_GET['mode']) && ($_GET['mode'] !== 'paypal_express_checkout_return') && pg_payment_is_return_mode($_GET['mode'])) {
+if (isset($_GET['mode']) && is_string($_GET['mode']) && ($_GET['mode'] !== 'paypal_express_checkout_return') && (($_GET['mode'] === 'payment_back') || pg_payment_is_return_mode($_GET['mode']))) {
     pg_booking_pay_return();
 }
 
@@ -94,6 +92,10 @@ if (isset($_POST['pg_booking_pay'])) {
 
     pg_booking_pay_retry(time());
 }
+
+// From here every answer is JSON; the two doors above are pages, whose
+// refusals are the site's error page.
+pg_error_throws(true);
 
 if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? '')) !== 'POST') {
     header('Allow: POST');
@@ -142,7 +144,7 @@ try {
     }
 
     if ($action === 'payment') {
-        booking_slots_answer(pg_booking_pay_state_request());
+        booking_slots_answer(pg_booking_pay_state_request(!empty($request['waiting'])));
     }
 
     if ($action === 'confirm') {

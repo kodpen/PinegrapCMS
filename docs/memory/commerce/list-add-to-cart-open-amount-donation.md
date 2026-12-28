@@ -6,7 +6,7 @@ module: widgets_catalog
 
 ## Which products get Add to Cart from a list?
 - Only one that goes into the cart with one press. A catalog card (`catalog_listing`) and a Favourites row (`wishlist` widget) drop the button for a product out of stock (tracked, none left, no backorder), for an open-amount donation, and for a product that is only an event's ticket ([[event-ticket-only-by-date]]).
-- Open-amount donation: `products.selection_type = 'donation'` with price 0, `pg_catalog_product_open_amount($row)` (`includes/fn/widgets_catalog.php`). A donation with a price is added as today.
+- Open-amount donation: `products.selection_type = 'donation'` with price 0, `pg_catalog_product_open_amount($row)` (`includes/fn/widget_helpers.php`). A donation with a price is added as today.
 - The card's own link still leads to the product page, where the amount is typed. Templates are not touched; only the button is left out.
 
 ## Where is the rule applied?

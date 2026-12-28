@@ -872,7 +872,7 @@ function ws_agent_answer_wake_refusal($asker, $body)
  * The text an agent's answer (or its reason for giving up) is written with:
  * the person who asked is mentioned in front unless the text names them; a
  * wake and an application's request mention nobody, as the asking agent is
- * woken only when the text names it. Pure.
+ * woken only when the text names it.
  *
  * @param string $text
  * @param int    $requested_by
@@ -881,14 +881,13 @@ function ws_agent_answer_wake_refusal($asker, $body)
  */
 function ws_agent_answer_text($text, $requested_by, $plain)
 {
-    $text = (string) $text;
-    $mention = '<@user:' . (int) $requested_by . '>';
-
-    if ($plain || (strpos($text, $mention) !== false)) {
-        return $text;
+    if ($plain) {
+        return (string) $text;
     }
 
-    return $mention . ' ' . $text;
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_mention.php');
+
+    return ws_answer_mentioned($text, (int) $requested_by);
 }
 
 /* ---------------------------------------------------------------------------
@@ -1090,7 +1089,7 @@ function ws_agent_queue_expire($now = null)
         }
     }
 
-    foreach ((array) db_items("SELECT id, agent, message_id, status, claimed_at, ai_state FROM ws_ai_requests WHERE " . ws_agent_queue_stalled_where($now) . " LIMIT 200") as $row) {
+    foreach ((array) db_items("SELECT id, agent, channel_id, message_id, status, claimed_at, ai_state FROM ws_ai_requests WHERE " . ws_agent_queue_stalled_where($now) . " LIMIT 200") as $row) {
         if (!ws_agent_request_stalled($row, $now)) {
             continue;
         }
@@ -1120,6 +1119,8 @@ function ws_agent_queue_expire($now = null)
         if (function_exists('ws_step_agent_request_closed')) {
             ws_step_agent_request_closed((int) $row['id']);
         }
+
+        ws_claude_added_settle($row);
     }
 }
 
@@ -1639,6 +1640,10 @@ function ws_agent_brief($agent, $row, $scopes, $rules = false)
         if ($message && ((int) $message['deleted_at'] === 0)) {
             $request = ws_plain_text($asker, (string) ws_rows_as_read($asker, array($message))[0]['body']);
             $lines[] = 'Read more of it with GET /workspace/channels/' . (int) $row['channel_id'] . '/context?limit=<n>: ask for only as many messages as the request needs.';
+
+            if (!$by_app) {
+                $lines[] = 'What the person replies under it while you work is read between your steps, and once before you answer, with POST /workspace/agent-requests/' . (int) $row['id'] . '/added.';
+            }
         }
 
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/app_commands.php');

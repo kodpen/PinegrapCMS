@@ -308,6 +308,10 @@ function ws_talk_work_label($tool, $of = '')
         return lang('Read a card');
     }
 
+    if ($tool === 'search_past_talks') {
+        return lang('Looked in past conversations');
+    }
+
     if ($tool === 'read_my_plans') {
         return lang('Read your plans');
     }
@@ -858,8 +862,9 @@ function ws_talk_change_card($change, $icon)
         $note = lang(array('string' => 'Runs with your own account on @{var:1}.', 'vars' => (string) ($change['account']['alias'] ?? '')));
     }
 
-    // Apply asks first, naming how many records a bulk change reaches.
-    $confirm = '';
+    // Apply asks once more, as a channel's card does: with the card's own
+    // warning, or naming how many records a bulk change reaches.
+    $confirm = (string) ($change['warning'] ?? '');
 
     if ($work) {
         $confirm = (string) $bulk['confirm'];
@@ -1153,7 +1158,7 @@ function ws_talk_extras($viewer, $rows, $changes, $lines)
     $made = array();
 
     foreach ($files as $id => $file) {
-        if (!empty($file['videos']) || !empty($file['documents']) || !empty($file['designs']) || !empty($file['pages']) || !empty($file['voices'])) {
+        if (!empty($file['videos']) || !empty($file['documents']) || !empty($file['designs']) || !empty($file['redrawn']) || !empty($file['pages']) || !empty($file['voices'])) {
             $made[$id] = $file;
         }
     }
@@ -1257,7 +1262,13 @@ function ws_talk_extras($viewer, $rows, $changes, $lines)
         $lines[$index]['pictures'] = (array) ($pictures[$requests[$id] ?? 0] ?? array());
         $lines[$index]['videos'] = (array) ($results[$id]['videos'] ?? array());
         $lines[$index]['documents'] = (array) ($results[$id]['documents'] ?? array());
-        $lines[$index]['designs'] = (array) ($drawn[$id] ?? array());
+        // Those of earlier answers it changed, for the lines that hold them.
+        $lines[$index]['redrawn'] = array_values(array_filter((array) ($drawn[$id] ?? array()), function ($card) {
+            return $card['redrawn'];
+        }));
+        $lines[$index]['designs'] = array_values(array_filter((array) ($drawn[$id] ?? array()), function ($card) {
+            return !$card['redrawn'];
+        }));
         $lines[$index]['drawing'] = isset($drawing[$requests[$id] ?? 0]);
         $lines[$index]['pages'] = (array) ($live[$id] ?? array());
         $lines[$index]['voices'] = (array) ($voices[$id] ?? array());

@@ -114,7 +114,6 @@ function test_workspace_change_erp_payment_asks_instead_of_guessing()
 
 	$good = 'array("amount" => 5000, "cash_account_id" => 3)';
 	$ways = array(
-		array('"order_id" => 12', 'This is the invoice of order 12'),
 		array('"status" => "paid", "paid_total" => 15291', 'closed'),
 		array('"status" => "cancelled"', 'cancelled'),
 		array('"direction" => "purchase"', 'Only money received for a sales invoice'),
@@ -170,6 +169,166 @@ function test_workspace_change_erp_payment_is_told_as_its_card_writes_it()
 
 	foreach (array('change_fields.php', 'ai_money.php', 'api_resources.php') as $file) {
 		pg_assert_contains('ws_erp_payment_told(', file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file), $file);
+	}
+}
+
+// What the receipt's screen takes, the card takes: a payment is refused where
+// the order itself waits for it and nowhere else.
+function test_workspace_change_erp_payment_of_an_order_follows_the_receipt_screen()
+{
+	$of = '$GLOBALS["invoice"]["order_id"] = 12; ';
+	$pay = '$card = $pay($GLOBALS["invoice"]["grand_total"] - $GLOBALS["invoice"]["paid_total"]); return array($why($to($card)), press($card), $GLOBALS["invoice"]["status"], press($card));';
+	$taken = array(
+		'a counter sale with Collect later' => '',
+		'a split sale with the rest open' => '$GLOBALS["invoice"]["paid_total"] = 10000; ',
+		'paid by card, the invoice left open' => '$GLOBALS["order"] = array("type" => "online", "payment_method" => "Credit/Debit Card", "transaction_id" => "ch_1", "paid_at" => 1796000000) + $GLOBALS["order"]; ',
+		'a cancelled order whose invoice is open' => '$GLOBALS["order"] = array("status" => "cancelled", "payment_method" => "Offline Payment") + $GLOBALS["order"]; ',
+		'the order is gone' => '$GLOBALS["order"]["id"] = 13; ',
+	);
+
+	foreach ($taken as $label => $scene) {
+		$ran = workspace_change_erp_payment_run($of . $scene . $pay);
+		pg_assert_same('', $ran['out'][0], $label);
+		pg_assert_same(array(array('Receipt recorded.'), 'paid'), array_slice($ran['out'], 1, 2), $label);
+		pg_assert_contains('closed', $ran['out'][3], $label . ', pressed twice');
+		pg_assert_same(1, count(preg_grep('/^settled /', $ran['did'])), $label . ', stored once');
+	}
+
+	$good = 'return $why(array("amount" => 5000, "cash_account_id" => 3));';
+	$refused = array(
+		'the receipt of a card payment was written already' => array('$GLOBALS["order"]["paid_at"] = 1796000000; $GLOBALS["invoice"] = array("status" => "paid", "paid_total" => 15291) + $GLOBALS["invoice"]; ', 'already closed'),
+		'the invoice went with the order' => array('$GLOBALS["order"]["status"] = "cancelled"; $GLOBALS["invoice"]["status"] = "cancelled"; ', 'cancelled'),
+		'a returned order' => array('$GLOBALS["site"]["returned"] = 15291; ', 'already closed'),
+		'a part of it returned' => array('$GLOBALS["site"]["returned"] = 12000; ', '3291 USD open on this invoice'),
+	);
+
+	foreach ($refused as $label => list($scene, $why)) {
+		pg_assert_contains($why, workspace_change_erp_payment_run($of . $scene . $good)['out'], $label);
+	}
+}
+
+function test_workspace_change_erp_payment_is_the_orders_own_while_it_waits()
+{
+	$scene = '$GLOBALS["invoice"]["order_id"] = 12; $GLOBALS["order"] = array("type" => "online", "payment_method" => "Offline Payment") + $GLOBALS["order"]; ';
+	$ask = '$ask = function ($viewer) { return ws_erp_invoice_check("payment", $GLOBALS["invoice"], array("amount" => 5000), $viewer); }; ';
+	list($asker, $others, $rightless, $nobody) = workspace_change_erp_payment_run($scene . $ask . 'return array($ask(array("ecommerce" => true, "names_order" => true)),
+		$ask(array("ecommerce" => true, "names_order" => false)), $ask(array("ecommerce" => false, "names_order" => true)), $ask(array()));')['out'];
+
+	pg_assert_contains('order 1042', $asker, 'before the till is asked for');
+	pg_assert_contains('Payment Received', $asker, 'the button by the name the screen shows');
+	pg_assert_contains('<#invoice:4>', $asker);
+	pg_assert_contains('Payment Received', $others);
+
+	foreach (array($others, $rightless, $nobody) as $text) {
+		pg_assert_same($others, $text);
+		pg_assert_false(strpos($text, '1042') !== false, 'no number for who may not read it');
+		pg_assert_false(strpos($text, '12') !== false);
+	}
+
+	// A part its gift cards left unpaid waits as well; the draft of a waiting
+	// order is refused before a chain issues it.
+	pg_assert_same($others, workspace_change_erp_payment_run('$GLOBALS["invoice"]["order_id"] = 12; $GLOBALS["order"]["gift_card_short"] = 300; return $why(array("amount" => 5000));')['out']);
+	pg_assert_same(array($others, ''), workspace_change_erp_payment_run($scene . '$GLOBALS["invoice"]["status"] = "draft"; $read = ws_erp_invoice_read("payment", 4); return array($read["why"], $read["key"]);')['out']);
+
+	// Read by others wherever nobody but the asker is answered.
+	pg_assert_contains("\$asker['names_order'] = (\$action === 'payment') && !\$for_proposal && !\$typed && ws_erp_payment_order_told(\$asker_id, \$channel_id, \$task_id);", pg_test_function_source('ws_changes_input'));
+}
+
+// Channel 5 is the team's, 6 a guest's room; task 8 stands in the latter.
+function test_workspace_change_erp_payment_names_no_order_where_a_guest_reads()
+{
+	$place = 'require_once(PG_FUNCTIONS_DIR . "/includes/workspace/answer_readers.php");
+		function ws_channel($id) { return in_array($id, array(5, 6), true) ? array("id" => $id, "kind" => "private", "guest" => ($id === 6)) : null; }
+		function ws_task($id) { return ($id === 8) ? array("id" => 8, "channel_id" => 6) : null; }
+		function ws_channel_is_thread($channel) { return false; }
+		function ws_channel_is_assistant_talk($channel) { return false; }
+		function ws_channel_is_guest($channel) { return $channel["guest"]; }
+		function ws_guests_ready() { return false; }
+		$told = function ($channel, $task = 0) { return ws_erp_payment_order_told(1, $channel, $task); }; ';
+
+	pg_assert_same(array(true, false, false, true), workspace_change_erp_payment_run($place . 'return array($told(5), $told(6), $told(0, 8), $told(0));')['out']);
+}
+
+// The money the card is about may be what paid the order since: paid_at
+// leaves the invoice's open amount as it was.
+function test_workspace_change_erp_payment_is_not_recorded_on_an_order_paid_since()
+{
+	$of = '$GLOBALS["invoice"]["order_id"] = 12; $card = $pay(5000); ';
+	$ran = workspace_change_erp_payment_run($of . '$GLOBALS["order"]["paid_at"] = 1796000500; return array($card["fields"][0]["seen"], press($card));');
+	pg_assert_same(array('open' => 15291, 'settles' => 5000, 'paid_at' => 0), $ran['out'][0]);
+	pg_assert_contains('the order of this invoice changed', $ran['out'][1]);
+	pg_assert_false(strpos($ran['out'][1], '1042') !== false, 'a card is read by others');
+	pg_assert_same(array(), $ran['did']);
+
+	$ran = workspace_change_erp_payment_run($of . '$GLOBALS["order"]["payment_method"] = "Offline Payment"; return press($card);');
+	pg_assert_contains('Payment Received', $ran['out'], 'it came to wait for its payment');
+	pg_assert_same(array(), $ran['did']);
+}
+
+// "Invoice ABC7 is paid", its order waiting for the transfer: the model reads
+// the invoice first, so the read says whose payment it is before a till is
+// asked for.
+function test_workspace_change_erp_payment_read_says_the_order_waits()
+{
+	$scene = '$GLOBALS["order"] = array("payment_method" => "Offline Payment", "type" => "online") + $GLOBALS["order"];
+		$GLOBALS["orders"] = array(array("id" => 13, "paid_at" => 1796000500) + $GLOBALS["order"], array("id" => 14, "type" => "local", "payment_method" => "") + $GLOBALS["order"], array("id" => 15) + $GLOBALS["order"]);
+		$row = function ($id, $order_id, $more = array()) { return $more + array("id" => $id, "direction" => "sales", "doc_type" => "invoice", "status" => "issued", "order_id" => $order_id); }; ';
+
+	$ran = workspace_change_erp_payment_run($scene . 'return ws_erp_payment_orders_told($row(4, 12), true);');
+	$note = (string) ($ran['out']['order_waiting_note'] ?? '');
+	pg_assert_same('<#order:12>', $ran['out']['order_waiting'] ?? null);
+	pg_assert_same(4, $ran['out']['id'], 'the invoice as it was');
+	pg_assert_contains('type order', $note);
+	pg_assert_contains('action paid', $note);
+	pg_assert_contains('do not ask which till', $note);
+
+	// A list: the rows that wait, one note, one query.
+	$ran = workspace_change_erp_payment_run($scene . 'return ws_erp_payment_orders_told(array("data" => array($row(4, 12), $row(5, 13), $row(6, 14), $row(7, 0), $row(8, 15, array("status" => "partially_paid")),
+		$row(9, 12, array("doc_type" => "return")), $row(10, 12, array("status" => "cancelled")), $row(11, 12, array("status" => "paid")), $row(16, 12, array("direction" => "purchase"))), "page" => array("limit" => 20)), true);');
+	pg_assert_same(array(4 => '<#order:12>', 8 => '<#order:15>'), array_column(array_filter($ran['out']['data'], function ($row) { return isset($row['order_waiting']); }), 'order_waiting', 'id'),
+		'not one paid, a counter sale, one of no order, a return, a cancelled, a paid or a purchase invoice');
+	pg_assert_same($note, $ran['out']['order_waiting_note']);
+	pg_assert_same(array('limit' => 20), $ran['out']['page']);
+	pg_assert_same(array('orders 12,13,14,15'), $ran['did']);
+
+	// The one record under data, as a route may answer it.
+	pg_assert_same('<#order:12>', workspace_change_erp_payment_run($scene . 'return ws_erp_payment_orders_told(array("data" => $row(4, 12)), true);')['out']['data']['order_waiting']);
+
+	// Without the right to orders nothing is proposed, and no order is named.
+	$out = workspace_change_erp_payment_run($scene . 'return ws_erp_payment_orders_told($row(4, 12), false);')['out'];
+	pg_assert_same(true, $out['order_waiting']);
+	pg_assert_contains('do not ask which till', $out['order_waiting_note']);
+	pg_assert_false(strpos($out['order_waiting_note'], 'propose_change') !== false);
+
+	// Nothing waits: the answer as it was, and no query without an order.
+	pg_assert_same(array(array('data' => array()), array()), array_values(workspace_change_erp_payment_run('return ws_erp_payment_orders_told(array("data" => array()), true);')));
+	pg_assert_false(isset(workspace_change_erp_payment_run($scene . 'return ws_erp_payment_orders_told($row(5, 13), true);')['out']['order_waiting_note']));
+
+	// Said by read_module before the answer is measured and fitted.
+	$read = pg_test_function_source('ws_ai_module_reads_read');
+	$told = strpos($read, 'ws_erp_payment_orders_told($done[\'body\'], $orders)');
+	pg_assert_true($told !== false);
+	pg_assert_true($told < strpos($read, 'ws_ai_reads_run_fit('));
+	pg_assert_contains("\$orders = isset(\$readable['order']) && ws_change_allowed(\$asker, 'order');", $read);
+}
+
+// The order's screen and the card ask one question and name one button.
+function test_workspace_change_erp_payment_asks_what_the_order_screen_asks()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_payment_received.php');
+	$waits = array('payment_method' => 'Offline Payment', 'transaction_id' => '', 'paid_at' => 0, 'status' => 'complete', 'total' => 500);
+	pg_assert_true(pg_order_payment_received_offered($waits));
+	pg_assert_false(pg_order_payment_received_offered(array('payment_method' => '', 'type' => 'local') + $waits), 'a counter sale');
+	pg_assert_false(pg_order_payment_received_offered(array_diff_key($waits, array('paid_at' => 0))), 'before the upgrade nothing tells');
+
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_order.php');
+	pg_assert_contains('$order_awaiting_payment    = pg_order_payment_received_offered($row);', $screen);
+	pg_assert_contains('if (!pg_order_payment_received_offered($paid_row)) {', $screen);
+	pg_assert_true(preg_match('/if \(\$order_awaiting_payment\) \{\s+\$output_mark_paid_button =.{1,1400}?name="submit_mark_paid".{1,600}?lang\(\'Payment Received\'\)/s', $screen) === 1, 'the button and its name');
+	pg_assert_contains("lang('Payment Received')", pg_test_function_source('ws_erp_payment_order_refusal'));
+
+	foreach (array('ai.php', 'claude.php') as $file) {
+		pg_assert_false(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file), 'Mark as paid') !== false, $file);
 	}
 }
 

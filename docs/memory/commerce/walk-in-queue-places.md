@@ -6,11 +6,11 @@ module: walk_in_queue_places
 
 ## Where are the places set up?
 - Calendars › Queue (`view_queue_places.php`, list table driver) and a place's screen (`edit_queue_place.php`), roles 0-2 (`validate_area_access($user, 'manager')`). The menu link sits after Bookings once `pg_waiting_ready()`. Role-3 staff: `walk-in-queue-desk.md`.
-- Code: `includes/fn/walk_in_queue_places.php`; pure parts tested in `tests/walk_in_queue_places_test.php`. Step WQ2 of the walk-in-queue plan.
+- Code: `includes/fn/walk_in_queue_places.php`; pure parts tested in `tests/walk_in_queue_places_test.php`.
 
 ## How is the screen put together?
-- List: Place, Services, Desks open (`1 of 3`), Waiting now, the pill (`pg_waiting_place_pill()`: Open teal, Paused amber, Closed grey). "Add place" (fill) opens a drawer asking the name and the first service (letter A, 10 minutes); the place starts closed with the priority groups Elderly, Disabled person, Pregnant. Row menu: "Print the QR poster", Delete (danger).
-- A place: name and pill in the head; "Open the queue" / "Close the queue" is quiet beside the tab's one fill (Save on Set-up, "Add desk" on Desks). Tabs Set-up, Desks, Today (the desk screen, `walk-in-queue-desk.md`) and Report (`walk-in-queue-report.md`) (`pg_waiting_place_tabs()`).
+- List: Place, Services, Desks open (`1 of 3`), Waiting now, the pill (`pg_waiting_place_pill()`: Open teal, Paused amber, Closed grey). "Add place" (fill) opens a drawer asking name and first service (letter A, 10 minutes), each with an example and a hint (#22231); a refused add keeps both (#22244); the place starts closed with the priority groups Elderly, Disabled person, Pregnant. Row menu: "Print the QR poster", Delete (danger).
+- A place: name and pill in the head; "Open the queue" / "Close the queue" is quiet beside the tab's one fill (Save on Set-up, "Add desk" on Desks). Tabs Set-up, Desks, Today (the desk screen, `walk-in-queue-desk.md`) and Report (`walk-in-queue-report.md`).
 - Set-up: name and address, then six folded rows drawn with `pg_settings_fold()` (Site Settings' helper, loaded through `PG_SETTINGS_ENTRY`): Services, Hours, Taking a number, Messages, Calling order, Keep personal data. A row that keeps the place closed carries "Not set" and opens first. Foot: Save, Cancel.
 - Desks: a row each (name, its services, Closed / Paused / "Open · <person>"), Edit (`walk-in-queue-desk-services.md`), Remove (danger, confirm; only on a Closed desk, `pg_waiting_desk_removable()`: a paused one may hold a called number, #11352). "Add desk": the name and the services (all ticked; one at least).
 

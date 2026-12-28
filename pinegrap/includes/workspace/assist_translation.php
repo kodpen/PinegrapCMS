@@ -158,6 +158,7 @@ function ws_assist_tr_types($languages)
         // Translations screen lists them.
         'translation' => array(
             'label'   => lang('Translation'),
+            'area'    => 'translations', 'hint' => 'a page\'s',
             'right'   => '',
             'tag'     => 'page',
             'table'   => 'page',
@@ -169,6 +170,7 @@ function ws_assist_tr_types($languages)
         // A collection record's texts (owner form_records of its form).
         'record_translation' => array(
             'label'   => lang('Translation'),
+            'area'    => 'translations',
             'right'   => 'forms',
             'tag'     => 'form',
             'table'   => 'forms',
