@@ -268,7 +268,7 @@ function ws_keeper_run_clean($job)
  * Is a tool call, by itself a reading from outside, one of the site's own
  * words? A published post is opened; the list of what the site says comes
  * narrowed (ws_keeper_site_rows()); the homes of its posts come without the
- * titles of the posts beside a subject.
+ * titles of the posts beside a subject, and a free photo as its number.
  *
  * @param array  $job  ws_assist_jobs row
  * @param string $name
@@ -285,6 +285,11 @@ function ws_keeper_site_read($job, $name, &$args)
         $id = (int) $word('id');
 
         return ws_keeper_run_clean($job) && isset(ws_keeper_site_texts(array($id))[$id]);
+    }
+
+    // The keeper is told a photo's number, size and licence (site_keeper_photo.php).
+    if ($name === 'find_photos') {
+        return pg_user_id_is_keeper($job['actor_id'] ?? 0);
     }
 
     if (($name !== 'find_post_homes') && (($name !== 'read_site') || ($word('kind') !== 'site_content'))) {

@@ -378,12 +378,12 @@ function test_site_keeper_after_web_stands_the_duties_own_order_of_calls()
 	pg_assert_same(array('outside_words' => 1, 'outside_own' => 1), $out['listed'], 'known as words, so no other right acts on them');
 	pg_assert_same(array(true, true, true), array($out['homes'], $out['article'], $out['publish']));
 	pg_assert_same("1970-01-02 Lamp 51 | /a\n1970-01-02 Lamp 50 | /a", $out['found'], 'title, address and day; not the one of another hand, nor another form\'s');
-	pg_assert_contains('Draw its cover with draw_picture. Looking for photos', $out['said'][0]);
+	pg_assert_contains('Draw its cover with draw_picture; where you have no such tool, take a photo by its number', $out['said'][0]);
 	pg_assert_same('', $out['said'][1]);
 	pg_assert_contains('ws_keeper_after_web_said($duty)', pg_test_function_source('ws_keeper_wake_brief'));
 	pg_assert_same(array(array(53), array(53), 'F'), $out['others'], 'another hand\'s is a number, and goes to the reader apart');
 	pg_assert_same(array('', $out['found']), array($out['none'], $out['posts']));
-	pg_assert_same(array('read_outside_source', 'find_post_homes', 'read_site', 'search_records', 'read_posts'), ws_keeper_after_web_named());
+	pg_assert_same(array('read_outside_source', 'find_post_homes', 'read_site', 'search_records', 'read_posts', 'find_photos'), ws_keeper_after_web_named());
 	pg_assert_same(array('ws_keeper_site_titles', array(true)), array($out['narrow'], $out['node']));
 }
 
@@ -427,12 +427,12 @@ function test_site_keeper_after_web_each_other_reading_closes_it()
 		'a server'               => array('read_outside_source', array('source' => 'mcp')),
 		'a visitor\'s report'    => array('read_watch', array('kind' => 'site_alerts', 'id' => 4)),
 		'a picture'              => array('view_image', array('id' => 4)),
-		'a look for photos'      => array('find_photos', array('query' => 'lamp')),
 		'a file'                 => array('read_file', array('id' => 4)),
 		'a tool of tomorrow'     => array('read_something', array()),
 	);
 	$out = site_keeper_after_web_test_calls('
 		foreach (json_decode(' . var_export(json_encode($calls), true) . ', true) as $name => $one) { $knows(array()); $source(); $before = $open(); $said = $call($one[0], $one[1]); $out[$name] = array($before, $said, $open()); }
+		$knows(array()); $source(); $call("find_photos", array("q" => "lamp")); $out["photos"] = $open();
 		$knows(array()); $duty["mcp"] = array(array("name" => "Finder")); $source(); $call("read_outside_source", array("source" => "list")); $out["names a server"] = $open();
 		$knows(array()); $duty["mcp"] = array(); $duty["after_web"] = false; $source(); $out["no right"] = $call("search_records", array("type" => "form"));');
 
@@ -444,6 +444,7 @@ function test_site_keeper_after_web_each_other_reading_closes_it()
 		pg_assert_same(array(true, null, false), $out[$name], $name);
 	}
 
+	pg_assert_same(true, $out['photos'], 'a photo by its number');
 	pg_assert_same(false, $out['names a server'], 'a list with a server\'s own words');
 	pg_assert_same(null, $out['no right'], 'a duty without the right reads as before');
 }
