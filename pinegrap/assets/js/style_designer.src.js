@@ -53903,6 +53903,21 @@ const StyleDesigner = (function () {
         _sdCondWriteRows(node, rows, _sdCondJoin(node));
     }
 
+    // Whether a condition of `node` compares with a text nobody wrote yet:
+    // the site cannot read it, so it leaves the element out for everybody,
+    // whichever way the conditions join (pg_sw_cond_specs() false). Not where
+    // the conditions decide nothing: on a required form field, and outside a
+    // widget with a value the page does not read.
+    function _sdCondBlank(node) {
+        var rows = _sdCondRowsOf(node);
+        if (!rows.some(function (r) { return _sdCondRowBlank(r); }) || _sdCondHoldsRequired(node)) return false;
+        return !!(_isInsideSystemWidget(node) || _sdPartSidAt(node) || _sdPageFactRows(node));
+    }
+    function _sdCondRowBlank(r) {
+        var entry = _sdCondOp(r.op);
+        return !!(entry && entry[2]) && r.value.trim() === '';
+    }
+
     // The canvas chip of a node with conditions: "Only when: <value's
     // name> <operator> <compared text>", then "or …" or "and …" for each
     // further one, the three as numbered parts so a language can order
@@ -53919,7 +53934,7 @@ const StyleDesigner = (function () {
                 .filter(function (f) { return f[0] === r.token; })[0];
             // A value picked from the panel's list is named as the list does.
             var choice = ((fact && fact[2]) || []).filter(function (c) { return c.value === r.value; })[0];
-            var parts = [fact ? fact[1] : _swBindLabel(kind, r.token), entry ? entry[1] : String(r.op), (entry && entry[2]) ? (choice ? choice.label : r.value) : ''];
+            var parts = [fact ? fact[1] : _swBindLabel(kind, r.token), entry ? entry[1] : String(r.op), _sdCondRowBlank(r) ? _sdT('(no value yet)') : (entry && entry[2]) ? (choice ? choice.label : r.value) : ''];
             if (!i) return _sdT('Only when: {var:1} {var:2} {var:3}', parts);
             return any ? _sdT('or {var:1} {var:2} {var:3}', parts) : _sdT('and {var:1} {var:2} {var:3}', parts);
         }).join(' ').replace(/\s+/g, ' ').trim();
@@ -54172,6 +54187,9 @@ const StyleDesigner = (function () {
             }
             html += '</div>';
         });
+        html += '<div class="sd-sw-cond-blank" role="status" style="font-size:.66rem;color:#b45309;margin-top:3px;line-height:1.45' + (_sdCondBlank(node) ? '' : ';display:none') + '">' +
+            '<span class="bi bi-exclamation-triangle me-1"></span>' +
+            esc(_sdT('Write or choose the value to compare with. While it is empty, the page shows this element to nobody.')) + '</div>';
         if (!required && rows.length && shown.length === rows.length && rows.length < SD_COND_NAMES.length) {
             html += '<button type="button" class="btn btn-link btn-sm p-0 mt-1 sd-sw-cond-add">' + esc(_sdT('Add a condition')) + '</button>';
         }
@@ -63159,6 +63177,10 @@ const StyleDesigner = (function () {
             return _sdCondRowsOf(selectedNode)[i] || { token: '', op: 'not_empty', value: '' };
         };
         var _sdCondEl = function (cls, i) { return document.querySelector('.' + cls + '[data-cond-row="' + i + '"]'); };
+        var _sdCondBlankShow = function () {
+            var line = document.querySelector('.sd-sw-cond-blank');
+            if (line) line.style.display = _sdCondBlank(selectedNode) ? '' : 'none';
+        };
         var _sdCondRedraw = function () {
             renderCanvas();
             if (typeof renderProperties === 'function') renderProperties();
@@ -63189,6 +63211,7 @@ const StyleDesigner = (function () {
                 _sdCondWrite(selectedNode, _sdCondNow(i).token, this.value, val ? val.value : '', i);
                 var entry = _sdCondOp(this.value);
                 if (val) val.style.display = (entry && entry[2]) ? '' : 'none';
+                _sdCondBlankShow();
                 renderCanvas();
             });
         });
@@ -63199,6 +63222,7 @@ const StyleDesigner = (function () {
                 saveState(_sdEditRun('cond:value:' + i));
                 var now = _sdCondNow(i);
                 _sdCondWrite(selectedNode, now.token, now.op, this.value, i);
+                _sdCondBlankShow();
                 renderCanvas();
             });
         });
