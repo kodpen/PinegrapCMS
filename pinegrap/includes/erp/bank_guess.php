@@ -171,7 +171,7 @@ function erp_bank_cell_is_money($text)
     $sign = '(?:\([-−–—]\)|[-+−–—(])?';
     $end = '(?:[-−–—)]|\([-−–—]\))?';
     $currency = '(?:\p{L}{0,3}\p{Sc}|\p{L}{1,3}\.?|\p{L}\.\p{L}\.)?';
-    $number = '(?:\d{1,3}(?:[.,\'’\s]\d{3})+(?:[.,]\d{1,4})?|\d+(?:[.,]\d{1,4})?|[.,]\d{1,2})';
+    $number = '(?:\d{1,3}(?:[.,\'’\s]\d{3})+(?:[.,]\d{1,4})?|\d{1,2}(?:,\d{2})+,\d{3}(?:\.\d{1,4})?|\d+(?:[.,]\d{1,4})?|[.,]\d{1,2})';
 
     if ((preg_match('/^\D*0\d/u', $text) === 1) || (preg_match_all('/\d/', $text) > 13)) {
         return false;
@@ -212,6 +212,11 @@ function erp_bank_amount_mark($text)
     // One separator more than once groups the thousands; the other one
     // is then the decimals'.
     if (($commas + $points) > 1) {
+        // 1,23,456 in India: pairs above the thousands.
+        if (preg_match('/^\d{1,2}(?:,\d{2})+,\d{3}$/', $digits) === 1) {
+            return 'point';
+        }
+
         return (preg_match('/^\d{1,3}(?:[.,]\d{3})+$/', $digits) === 1) ? ($comma_last ? 'point' : 'comma') : '';
     }
 

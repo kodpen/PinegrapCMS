@@ -193,3 +193,18 @@ function test_erp_bank_files_years_of_another_calendar()
 	pg_assert_same('', erp_bank_other_calendar(array('rows' => array(array('23/09/2026', 'Order 1405/07/01', '-800.00'), array('12/2569', '', '')))));
 	pg_assert_contains('erp_bank_other_calendar($read)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/bank_import.php'));
 }
+
+function test_erp_bank_files_lakh_grouping()
+{
+	$csv = "Date,Narration,Amount,Balance\n23/09/2026,Rent,\"-1,23,456.00\",\"8,76,544.00\"\n24/09/2026,Sale,\"2,00,000.00\",\"10,76,544.00\"";
+	pg_assert_same(array('2026-09-23 -12345600 Rent', '2026-09-24 20000000 Sale'), erp_bank_files_test_read($csv));
+
+	foreach (array('1,23,456.00', '₹1,23,456', '12,34,56,789.50', '-1,23,456.00') as $text) {
+		pg_assert_same(true, erp_bank_cell_is_money($text), $text);
+		pg_assert_same('point', erp_bank_amount_mark($text), $text);
+	}
+
+	foreach (array('1,23,45', '12,34', '1.23.456') as $text) {
+		pg_assert_same($text === '12,34', erp_bank_cell_is_money($text), $text);
+	}
+}
