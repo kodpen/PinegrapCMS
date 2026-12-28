@@ -219,24 +219,6 @@ function ws_assist_pn_own_draft($job, $page_id)
 }
 
 /**
- * The page whose making is being written now, its change not marked applied
- * yet (ws_assist_pn_publish_after()); 0 for none.
- *
- * @param int|null $page_id to keep it
- * @return int
- */
-function ws_assist_pn_made_now($page_id = null)
-{
-    static $made = 0;
-
-    if ($page_id !== null) {
-        $made = (int) $page_id;
-    }
-
-    return $made;
-}
-
-/**
  * Why a publication waits for a person though "May publish" is on, for the
  * job's journal. '' for another change, or where nothing of this holds it.
  *
@@ -713,9 +695,10 @@ function ws_change_write_page_new($viewer, $action, $record, $values)
     ws_change_log(lang(array('string' => 'Page ({var:1}) was made as a draft in the Workspace, on an assistant\'s proposal.', 'vars' => $address)));
 
     if (!empty($values['publish'])) {
-        ws_assist_pn_made_now($page_id);
+        $up = ws_assist_up_in_hand();
+        ws_assist_pn_making(array('job' => (int) ($up['assist_job_id'] ?? 0), 'page' => $page_id, 'change' => (int) ($up['id'] ?? 0)));
         ws_assist_pn_publish_after($page_id);
-        ws_assist_pn_made_now(0);
+        ws_assist_pn_making(array());
     }
 
     return array('ok' => true, 'error' => '', 'id' => $page_id);
@@ -753,10 +736,8 @@ function ws_assist_pn_publish_after($page_id)
 
     if (is_array($row)) {
         $was = ws_assist_applying();
-        ws_assist_pn_making(array('job' => (int) $job['id'], 'page' => (int) $page_id, 'change' => (int) $change['id']));
         ws_assist_apply_at_once(array('made_page' => (int) $page_id) + $job, ws_ai_viewer((int) $job['actor_id']), $row, 0);
         ws_assist_applying($was);
-        ws_assist_pn_making(array());
     }
 }
 

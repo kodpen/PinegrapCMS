@@ -347,17 +347,6 @@ function ws_keeper_publishes_page($job, $change)
 }
 
 /**
- * Has a person saved a page since its run made it? Pure.
- *
- * @param int $user_id who saved it last
- * @return string '' | changed
- */
-function ws_keeper_page_moved($user_id)
-{
-    return pg_user_id_is_keeper($user_id) ? '' : 'changed';
-}
-
-/**
  * Is a page's publication refused for the words from outside its run read,
  * and not for the permission, which holds it?
  *
@@ -439,7 +428,8 @@ function ws_keeper_apply_why($job, $change, $now, $last = false)
     $type = (string) $change['record_type'];
     $id = (int) $change['record_id'];
     $marks = ws_keeper_record_marks($type, $id, $types);
-    $moved = ws_keeper_publishes_page($kept, $change) ? ws_keeper_page_moved((int) db_value("SELECT page_user FROM page WHERE page_id = '" . $id . "'"))
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_page.php');
+    $moved = ws_keeper_publishes_page($kept, $change) ? (ws_keeper_page_touched($id) ? 'changed' : '')
         : ws_keeper_record_moved($change, $read[$type . ':' . $id] ?? null, $marks);
 
     if ($moved !== '') {

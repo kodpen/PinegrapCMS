@@ -59,7 +59,7 @@ function test_site_keeper_publish_what_goes_out_silently()
 // journal names no page for it yet, and the job is read anew.
 function test_site_keeper_publish_a_page_right_after_it_was_made()
 {
-	eval('namespace PgKeeperPageTest; ' . pg_test_function_source('ws_assist_pn_own_draft') . pg_test_function_source('ws_assist_pn_making') . pg_test_function_source('ws_keeper_second_made')
+	eval('namespace PgKeeperPageLiveTest; ' . pg_test_function_source('ws_assist_pn_own_draft') . pg_test_function_source('ws_assist_pn_making') . pg_test_function_source('ws_keeper_second_made')
 		. pg_test_function_source('ws_keeper_publishes_page') . pg_test_function_source('ws_keeper_publish_after_words') . '
 		function db_value($sql) { return 0; }
 		function db_item($sql) { return (strpos($sql, "id = \'21\'") !== false) ? array("id" => 21, "fields" => \'[{"name":"publish","to":true}]\') : null; }
@@ -68,21 +68,18 @@ function test_site_keeper_publish_a_page_right_after_it_was_made()
 	$job = array('id' => 4);
 	$change = array('record_type' => 'page_publish', 'record_id' => 9);
 
-	pg_assert_same(false, \PgKeeperPageTest\ws_keeper_publishes_page($job, $change), 'a page nobody made');
-	\PgKeeperPageTest\ws_assist_pn_making(array('job' => 4, 'page' => 9, 'change' => 21));
-	pg_assert_same(true, \PgKeeperPageTest\ws_keeper_publishes_page($job, $change), 'its own, being made');
-	pg_assert_same(21, \PgKeeperPageTest\ws_keeper_second_made($job, $change), 'the check saw it with its making');
-	pg_assert_same(0, \PgKeeperPageTest\ws_keeper_second_made($job, array('record_type' => 'page_text') + $change), 'and nothing else');
-	pg_assert_same(false, \PgKeeperPageTest\ws_keeper_publishes_page(array('id' => 5), $change), 'another job');
-	pg_assert_same(false, \PgKeeperPageTest\ws_keeper_publishes_page($job, array('record_id' => 8) + $change), 'another page');
-	pg_assert_same(false, \PgKeeperPageTest\ws_keeper_publish_after_words($job, $change));
-	pg_assert_same(true, \PgKeeperPageTest\ws_keeper_publish_after_words(array('words' => true) + $job, $change), 'the words are the reason, not the permission');
-	pg_assert_same(false, \PgKeeperPageTest\ws_keeper_publish_after_words(array('words' => true, 'may' => false) + $job, $change), 'which does not hold it here');
-	\PgKeeperPageTest\ws_assist_pn_making(array());
-	pg_assert_same(false, \PgKeeperPageTest\ws_keeper_publishes_page($job, $change), 'over');
-
-	pg_assert_same('', ws_keeper_page_moved(PG_SITE_KEEPER_ID));
-	pg_assert_same('changed', ws_keeper_page_moved(12), 'a person saved it since');
+	pg_assert_same(false, \PgKeeperPageLiveTest\ws_keeper_publishes_page($job, $change), 'a page nobody made');
+	\PgKeeperPageLiveTest\ws_assist_pn_making(array('job' => 4, 'page' => 9, 'change' => 21));
+	pg_assert_same(true, \PgKeeperPageLiveTest\ws_keeper_publishes_page($job, $change), 'its own, being made');
+	pg_assert_same(21, \PgKeeperPageLiveTest\ws_keeper_second_made($job, $change), 'the check saw it with its making');
+	pg_assert_same(0, \PgKeeperPageLiveTest\ws_keeper_second_made($job, array('record_type' => 'page_text') + $change), 'and nothing else');
+	pg_assert_same(false, \PgKeeperPageLiveTest\ws_keeper_publishes_page(array('id' => 5), $change), 'another job');
+	pg_assert_same(false, \PgKeeperPageLiveTest\ws_keeper_publishes_page($job, array('record_id' => 8) + $change), 'another page');
+	pg_assert_same(false, \PgKeeperPageLiveTest\ws_keeper_publish_after_words($job, $change));
+	pg_assert_same(true, \PgKeeperPageLiveTest\ws_keeper_publish_after_words(array('words' => true) + $job, $change), 'the words are the reason, not the permission');
+	pg_assert_same(false, \PgKeeperPageLiveTest\ws_keeper_publish_after_words(array('words' => true, 'may' => false) + $job, $change), 'which does not hold it here');
+	\PgKeeperPageLiveTest\ws_assist_pn_making(array());
+	pg_assert_same(false, \PgKeeperPageLiveTest\ws_keeper_publishes_page($job, $change), 'over');
 }
 
 function test_site_keeper_publish_the_day_and_the_quiet_hours()
