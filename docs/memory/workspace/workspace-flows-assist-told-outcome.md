@@ -8,6 +8,9 @@ description: What the assistant of a flow's "Complete with an assistant" box is 
 - At "Applies" the description of `read_page` says that the design is written once the answer is in, or waits where something asks for a person (a content rule, a photo, the page open in the Studio, a second pair of eyes), and asks for neither claim. At "Proposes" it says that a person applies it. Code: `ws_assist_design_level_told()`, `includes/workspace/assist_design.php`.
 - Symptom: the page showed the new design, while the card, `summary` and `answer` read "Applied 1 change." and then that it waits for a person's approval (#22306).
 
+## What do the job's own rules say?
+- One line of `ws_assist_system_prompt()`: the job's permissions decide what becomes of each change and the site writes it, so the assistant says neither that something was changed nor that it waits. It holds no level, so the prompt stays the same bytes from turn to turn. Symptom before: after "Applied 1 change." of a record, `answer` said that a person still has to approve it.
+
 ## What do the page tools say?
 - They serve the windows and the jobs alike, so their words promise no person's press: `read_page` with the request's own changes in it says "They are not on the site yet", `replace_text_many` that its places are shown with the proposal. A tool that names a person's press is right only where the job cannot write the change either (`bind_list`, a photo: the Studio applies them).
 

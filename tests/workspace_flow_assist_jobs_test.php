@@ -496,3 +496,18 @@ function test_workspace_flow_assist_jobs_record_handed_over_once()
 	pg_assert_contains("AND status = 'queued'", substr($advance, $claim, 300));
 	pg_assert_true($claim < strpos($advance, 'ws_assist_request_add('), 'before its request is written');
 }
+
+// The model writes before the changes are applied or held, so its rules ask
+// for neither claim: the site says which it was.
+function test_workspace_flow_assist_jobs_prompt_claims_no_outcome()
+{
+	$source = workspace_flow_assist_jobs_test_source('ws_assist_system_prompt');
+	preg_match_all("/^ *'- You only propose.*$/m", $source, $lines);
+
+	pg_assert_same(1, count($lines[0]), 'one entry of the list');
+	$line = (string) ($lines[0][0] ?? '');
+	pg_assert_same(false, strpos($line, 'a person applies'), 'a job at "Applies" writes it itself');
+	pg_assert_contains('Never write that something was changed, nor that it waits', $line);
+	pg_assert_contains('the site writes it beside your answer', $line);
+	pg_assert_same(false, strpos($line, 'ask_question'), 'a line with that word is another rule');
+}
