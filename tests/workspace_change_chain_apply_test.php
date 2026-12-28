@@ -488,3 +488,29 @@ return array(propose(array($bin, $name)), propose(array($name, $bin)));');
 		pg_assert_same(array(1, 2), $ran['out'][1], 'the other way round it can be done');
 	}
 }
+
+// What the assistant said of a step when it proposed it holds for the record
+// as it was: it is not shown any more once the step stopped at a changed one.
+function test_workspace_change_chain_apply_a_moved_step_drops_the_old_reason()
+{
+	$ran = workspace_change_chain_apply_test_run('
+propose(array(array("type" => "order", "id" => 7, "fields" => array("place" => "Hall")), $visit));
+$GLOBALS["cards"] = function ($ids) {
+	return array($ids[0] => array_map(function ($row) {
+		return array("id" => (int) $row["id"], "type" => $row["record_type"], "type_label" => "Order", "action" => $row["action"], "action_label" => "", "record_html" => "A", "record_label" => "", "fields" => array(), "reason" => "Moves it from the Shop.", "warning" => "", "hidden" => false, "error" => $row["error"]);
+	}, db_items("SELECT * FROM ws_ai_changes ORDER BY id")));
+};
+$said = function () { return array_column(ws_change_chain_card(array("id" => 1, "role" => 0), 1)["steps"], "reason"); };
+$before = $said();
+alter(7, "place", "Yard");
+press(1, "step", 1, array("sure"));
+$stopped = array(steps()[1], $said());
+db("UPDATE ws_ai_changes SET status = \'pending\' WHERE id = 1");
+return array($before, $stopped, $said());');
+
+	if ($ran !== null) {
+		$both = array('Moves it from the Shop.', 'Moves it from the Shop.');
+		$one = array('', 'Moves it from the Shop.');
+		pg_assert_same(array($both, array('stale', $one), $one), $ran['out']);
+	}
+}

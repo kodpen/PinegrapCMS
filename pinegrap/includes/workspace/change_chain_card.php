@@ -377,7 +377,8 @@ function ws_change_chain_card($viewer, $chain_id, $entries = null)
                 ? h(ws_change_new_of_step($entry['type_label'], (int) $meta['on'])) : $entry['record_html'],
             'record_label' => $entry['record_label'],
             'fields'       => $entry['fields'],
-            'reason'       => $entry['reason'],
+            // Said of the record as it was: a figure in it may not hold now.
+            'reason'       => empty($meta['moved']) ? $entry['reason'] : '',
             'warning'      => $entry['warning'],
             'hidden'       => !empty($entry['hidden']),
             // To who may not see the record, only that it is for good.

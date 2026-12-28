@@ -1,6 +1,6 @@
 ---
 name: assistant-chain-whole-hunt
-description: A bug hunt of a chain of changes on one card (2026-12-28): what was looked at, the seven faults fixed, what was left and what reads sound
+description: A bug hunt of a chain of changes on one card (2026-12-28): what was looked at, the eight faults fixed, what was left and what reads sound
 ---
 
 ## What was looked at?
@@ -14,10 +14,11 @@ description: A bug hunt of a chain of changes on one card (2026-12-28): what was
 - A chain that works on a record an earlier step deletes was taken, and stopped half way.
 - A needed tick stayed set when its sentence changed ("3 pieces go back" to "5 pieces").
 - The same card in two places: a tick set in one did not show in the other, and the press in the first was held back.
+- A step stopped at a changed record still showed the assistant's sentence with the old figure ("for $500.00") beside the new total.
 
 ## Which rules hold since?
 - A chain with a step on a record an earlier step deletes is refused as it is proposed (`ws_change_chain_input()`): the record would be in the Recycle Bin.
-- A stale step shows the record's values as they are now and offers its choices again (`ws_change_chain_card()`). A form reply held back has no newer value to show and keeps its own reason (`ws_change_chain_relay()`).
+- A stale step shows the record's values as they are now and offers its choices again; the assistant's sentence about it is not shown from then on, also after "Try again from here" (`moved` in `snapshot.chain`, `ws_change_chain_card()`). A form reply held back has no newer value to show and keeps its own reason (`ws_change_chain_relay()`).
 - A step that makes a record of another kind (a quote its invoice) and died before that was kept is answered by the quote's own `invoice_id`, never by the quote's number (`ws_change_chain_made()`).
 
 ## What was left?

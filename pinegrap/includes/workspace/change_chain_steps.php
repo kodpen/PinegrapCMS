@@ -677,6 +677,8 @@ function ws_change_chain_input($chain, $asker, $channel_id, $task_id, $for_propo
  * - on: the step whose record it is made on, raw: the change as it was sent,
  *   checked again with that record's id; gone once it was applied
  * - began: while it is being written, so that a write that died is known
+ * - moved: its record changed under it once, so the reason given with the
+ *   proposal is not shown any more
  * - already: it was done before; made: the record it made or found (type, id)
  *
  * @param array $row ws_ai_changes

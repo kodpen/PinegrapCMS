@@ -441,6 +441,7 @@ function ws_change_chain_run($viewer, $step, $steps, $choices)
         // The card says why and shows the record as it is now.
         $done['error'] = ws_change_chain_relay($step, (string) $done['error']);
         db_q("UPDATE ws_ai_changes SET error = ? WHERE id = ? AND status = 'stale'", array(mb_substr($done['error'], 0, 250), (int) $step['id']));
+        $meta['moved'] = true;
     }
 
     ws_change_chain_meta_keep((int) $step['id'], $meta);
