@@ -435,6 +435,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_ws_claude_key_before();   // 11.0.446
 	upgrade_2026_11_0_ws_profile_past();        // 11.0.447
 	upgrade_2026_11_0_page_trouble_kinds();     // 11.0.448
+	upgrade_2026_11_0_version_end();            // 11.0.450
 
 }
 
@@ -16177,5 +16178,73 @@ function upgrade_2026_11_0_page_trouble_kinds() {
 	}
 
 	install_note(lang('Clicks and scrolling: where it is switched on, the site now also counts rage clicks, dead clicks and forms left after a field was filled. The privacy text in Features says so; a copy of it on your site has to be renewed.'));
+
+}
+
+// 11.0.450 - The end of the version: every other step stands before this one.
+// The steps 11.0.394 to 11.0.441 that brought the tables and columns of a
+// feature before the feature itself told nothing; its notes are here. Then the
+// search index is asked for anew and the kept pages are made old, once, after
+// all that may change what a page shows (config.page_cache_generation comes
+// with 11.0.29). No schema change and no row of the site's own is written: a
+// second run asks for one more index and one more drawing of the pages.
+function upgrade_2026_11_0_version_end() {
+
+	install_note(lang('Calendar events: an event can sell several kinds of ticket that share its places, and its bookings can close before it starts. The events you already have stay as they are.'));
+	install_note(lang('Products: a product can be marked as having no right of withdrawal, with the reason. No product is marked yet.'));
+	install_note(lang('Returns: a buyer can ask for another size or colour instead of their money back. The returns already recorded stay money back.'));
+	install_note(lang('Orders: cancelling an order lets its one-use key code be used again. Orders placed before this update do not name their key code, so theirs stays used.'));
+	install_note(lang('Orders: an order now keeps the tax number and tax office it was placed with. Existing orders took the ones on their contact card, so a card changed later no longer changes an old order.'));
+	install_note(lang('Orders and submitted forms: an order names the form record a product made in it, and the record names its order, from the orders completed after this upgrade.'));
+	install_note(lang('Workspace: how often an agent may be woken in an hour is typed on its form. The agents already there keep 30.'));
+	install_note(lang('Orders: each order line keeps why it was sold without tax. The lines of earlier orders stay as they are.'));
+	install_note(lang('Orders: a refund is written down before the payment service is asked, so none is sent twice after a lost answer. The refunds you already have stay as they are.'));
+
+	// The two services' webhooks are new in this version, so only a site that set
+	// one up with an earlier build of it has one without the message.
+	$services = install_table_exists('connect_apps')
+		? (array) db_values("SELECT provider FROM connect_apps WHERE (provider IN ('payment_stripe', 'payment_paypal')) AND (secret <> '')")
+		: array();
+
+	if (in_array('payment_stripe', $services, true)) {
+
+		install_note(lang('Stripe: add the event refund.failed to your webhook if it does not have it yet. Without it the shop is not told when a refund fails later.'));
+
+	}
+
+	if (in_array('payment_paypal', $services, true)) {
+
+		install_note(lang('PayPal: add the event Payment refund failed to your webhook if it does not have it yet. Without it the shop is not told when a refund fails later.'));
+
+	}
+
+	install_note(lang('Each option of a gender or an age group can say which of Google\'s values it is. The options already there go out as before.'));
+	install_note(lang('Fediverse accounts whose addresses differ only in a letter\'s case or accent are now told apart among followers, reactions, comments, blocks and deliveries.'));
+	install_note(lang('Workspace: an agent can vote in the polls of its agent channel, and the result tells people and agents apart. The votes already there stay as they are.'));
+	install_note(lang('Bookings: a service can need a room or a device, and a time is offered only when one is free. The services already there need none.'));
+	install_note(lang('Submitted forms: the Summary adds up a number box. For a form whose design could not be read, the totals come when the design is saved.'));
+	install_note(lang('Workspace: a connected application changes and deletes the task notes it writes. The notes already there stay as they are.'));
+	install_note(lang('ERP: a receipt or a payment can be marked as a deposit that is to be given back; it then covers no open invoice until it is set against one.'));
+	install_note(lang('ERP: on an account that holds a deposit in another currency, the deposit and the open invoices each have an exchange difference of their own. One written while both were open is taken back at the account\'s next movement, or on its Balance card.'));
+	install_note(lang('ERP allocations of a closed period stay as they were filed. What is taken back or added later is dated the first open day.'));
+	install_note(lang('Cash and Bank: a new receipt or payment takes a number of its own. Those recorded before the update stay without one.'));
+	install_note(lang('ERP: a unit price can be typed with up to four decimals, and stock costs are kept finer than a hundredth. The prices already there are not changed.'));
+	install_note(lang('Cash and Bank: a bank account can hold an account number in place of an IBAN, the bank\'s local code and its SWIFT code. A buyer who pays by transfer reads those that are filled in.'));
+	install_note(lang('ERP: money paid on the customer\'s behalf can be marked on products, invoice lines and expenses. Nothing already there is marked.'));
+	install_note(lang('Accounting: an invoice made from an order now names each of its taxes. The invoices you already have stay as they are.'));
+	install_note(lang('Accounting: while a deposit is held, the reconciliation letter asks for the debt and for each deposit by itself. A letter template you saved tells both in its sentence but keeps its one reply row; reset it to get a reply for each.'));
+	install_note(lang('Accounting: cancelling a return to a supplier brings the average cost back to where it stood before the return. For returns made before this update it is worked out as before.'));
+
+	if (function_exists('pg_search_index_rebuild_soon')) {
+
+		pg_search_index_rebuild_soon();
+
+	}
+
+	if (function_exists('pg_page_cache_bump')) {
+
+		pg_page_cache_bump();
+
+	}
 
 }
