@@ -1086,6 +1086,13 @@ function ws_assist_api_changes_propose($params)
         api_fail_validation(ws_contact_values_refusal($place, ws_assist_api_error_said($job, $sent, $checked['error']), $sent), (strpos($checked['error'], 'chain') === 0) ? 'chain' : 'changes');
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency.php');
+    $unsaid = ws_change_currency_job_refusal($job, null, $sent);
+
+    if ($unsaid !== '') {
+        api_fail_validation($unsaid, 'changes');
+    }
+
     if (empty($checked['rows'])) {
         api_fail_validation(lang('changes names at least one change.'), 'changes');
     }
