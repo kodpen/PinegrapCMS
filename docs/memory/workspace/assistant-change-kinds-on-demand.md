@@ -32,4 +32,4 @@ description: propose_change names each kind by its key, an area a line, and tell
 - `tests/workspace_ai_step_size_test.php` holds a step with the change group at 20,000 characters above one without, and on a site with every kind (`tests/helpers/change_kinds_all.php guides`) at 13,000 while no rules are told, the guide in propose_change at 5,000 of it.
 - One more kind costs its key, about 15 characters, 30 with a hint. Its rules (40 to 9,900 characters) count only in a request that starts with it, inside the 8,300.
 - Kinds of one score keep the list's order; PHP 7 shuffled them.
-- Measured on 104 kinds: 12,592 with nothing told, 20,670 for a made-up request naming every kind (2026-12-28). Its 20,700 is a watch figure: the PR that crosses it raises it to the next hundred, never above 21,300; no hint is cut.
+- Measured on 105 kinds: 20,727 for a made-up request naming every kind (2026-12-28). Its 20,800 is a watch figure: the PR that crosses it raises it to the next hundred, never above 21,300; no hint is cut.

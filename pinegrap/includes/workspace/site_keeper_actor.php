@@ -48,7 +48,19 @@ function ws_site_keeper_viewer()
 {
     $keeper = ws_site_keeper();
 
-    if (!ws_site_keeper_acts($keeper)) {
+    return ws_site_keeper_acts($keeper) ? ws_site_keeper_viewer_of($keeper) : null;
+}
+
+/**
+ * The same of a keeper that may be paused, for the site's own hand in its
+ * name: what a run published and stands broken is taken back all the same.
+ *
+ * @param array|null $keeper ws_site_keeper()
+ * @return array|null null where there is none
+ */
+function ws_site_keeper_viewer_of($keeper)
+{
+    if (!is_array($keeper) || empty($keeper['living'])) {
         return null;
     }
 

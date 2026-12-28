@@ -5,7 +5,8 @@
  * Workspace - the store's writes an assistant proposes beside the kinds of
  * changes.php: a return request moved (approved, rejected, sent back,
  * received, closed, refunded), a gift card issued or deleted, a
- * commission's status set, a cart quote made or cancelled, a product
+ * commission's status set, a cart quote made or cancelled, a subscription
+ * moved (change_subscription.php), a product
  * attribute made, changed or deleted, the store's settings
  * (ai_store_setting_kinds.php), and the checks and write of a new offer (a
  * kind of changes.php). Each is a kind of ws_change_types(), so
@@ -59,6 +60,8 @@ function ws_ai_store_scopes()
         // PATCH /commissions/{id}; POST /cart-quotes and its cancel.
         'commission' => array('read' => 'commissions:read', 'write' => 'commissions:write'),
         'cart_quote' => array('read' => 'orders:read', 'write' => 'orders:write'),
+        // POST /customers/{id}/subscriptions/{subscription_id}/skip and the rest.
+        'subscription' => array('read' => 'customers:read', 'write' => 'customers:write'),
         // The product_attributes routes.
         'product_attribute' => array('read' => 'products:read', 'write' => 'products:write'),
         // The store.* routes (ai_store_setting_kinds.php).
@@ -199,6 +202,10 @@ function ws_ai_store_kinds()
             'ask_always' => true,
             'guide'    => 'A link that fills a cart. A new one names lines (each "product_id x quantity", e.g. "12 x 3"), optional contact_id (whom it is for) and valid_until (its last day). Its link is shown once to nobody here: the person who asked gives it out with New link on the Cart Quotes screen. update only cancels an open one (status cancelled). Find the id with search_records (type cart_quote)',
         );
+    }
+
+    if (function_exists('pg_subscriptions_ready') && pg_subscriptions_ready()) {
+        $kinds['subscription'] = ws_subscription_kind($scopes['subscription']);
     }
 
     if (function_exists('pg_schema_has') && pg_schema_has('product_attributes', 'label')) {
@@ -483,6 +490,10 @@ function ws_ai_store_check($viewer, $type, $action, $record, $values)
 
     if ($type === 'commission') {
         return ws_ai_store_commission_refusal($record, (array) $values);
+    }
+
+    if ($type === 'subscription') {
+        return ws_subscription_refusal(ws_subscription_row(is_array($record) ? (int) $record['id'] : 0), (array) $values);
     }
 
     if ($type === 'product_attribute') {
@@ -1078,6 +1089,11 @@ function ws_ai_store_record_of($type, $row)
         return array_merge($row, array('__options_sent' => array(), '__options_removed' => array(), '__option_colors' => array(), '__option_pictures' => array(), '__option_meanings' => array()));
     }
 
+    // The stored card's reference is no matter of a change.
+    if ($type === 'subscription') {
+        unset($row['card_ref']);
+    }
+
     if ($type === 'return') {
         $row['__goods'] = array();
     }
@@ -1192,7 +1208,7 @@ function ws_ai_store_card_type($type, $action)
 
 /**
  * The name of a record of this file's kinds as a card gives it: its name, a
- * return by its number and order, a gift card and a cart quote by their
+ * return by its number and order, a subscription by its product, a gift card and a cart quote by their
  * number (a gift card's code is money). '' for any other kind.
  *
  * @param string $type
@@ -1207,6 +1223,10 @@ function ws_ai_store_record_label($type, $id)
 
     if ($type === 'return') {
         return ws_ai_store_return_label((int) $id, (array) ws_ai_store_return_order((int) $id));
+    }
+
+    if ($type === 'subscription') {
+        return ws_subscription_label((int) $id);
     }
 
     $kind = ws_change_types()[$type] ?? array();

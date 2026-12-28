@@ -1702,6 +1702,20 @@ function pg_order_gift_card_short_waits(array $order): bool
 }
 
 /**
+ * Whether an order made in exchange for a return still lacks a part of its
+ * payment, asked for or not. Its paid_at does not tell: that is the day it
+ * was made. Pure.
+ *
+ * @param array $order Row carrying follows_kind and gift_card_short (absent:
+ *                     no such order)
+ * @return bool
+ */
+function pg_order_exchange_unpaid(array $order): bool
+{
+    return ((string) ($order['follows_kind'] ?? '') === 'exchange') && ((int) ($order['gift_card_short'] ?? 0) > 0);
+}
+
+/**
  * Whether orders.gift_card_short exists (2026.11.0): before the upgrade no
  * order is known to wait for its gift cards.
  *

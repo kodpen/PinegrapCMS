@@ -1176,6 +1176,20 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-431.md: Which currency is a bank statement's line in? (architect, 2026-12-28, #22681)
 - decisions-made-product-431.md: What does the "no right of withdrawal" mark do on the customer's return form? (architect, 2026-12-28, #22696)
 - decisions-made-product-431.md: Does a customer see a mailing list's text on E-mail Preferences? (architect, 2026-12-28, #22657)
+- decisions-made-product-432.md: Does the keeper's publishing hang on the site switch "Jobs that cannot be undone"? (architect, 2026-12-28)
+- decisions-made-product-432.md: Who ticks a required box that is a person's statement? (architect, 2026-12-28)
+- decisions-made-product-432.md: Which publish date has an article the keeper publishes? (architect, 2026-12-28)
+- decisions-made-product-432.md: Does a removed date of an event close a customer's own cancel? (architect, 2026-12-28, #22721)
+- decisions-made-product-433.md: How does a site's copyright line get the current year? (architect, 2026-12-28, #22734)
+- decisions-made-product-433.md: Does the update renew the year on pages already saved?
+- decisions-made-product-433.md: Do a kept page and an exported page follow the year?
+- decisions-made-product-433.md: What does a person's Dismiss of a Site keeper's change hold? (architect, 2026-12-28, #22743)
+- decisions-made-product-434.md: What becomes of an assistant's change whose record lies in the Recycle Bin? (architect, 2026-12-28)
+- decisions-made-product-434.md: What does the customer's list of orders say of an order that owes less than its total? (architect, 2026-12-28)
+- decisions-made-product-434.md: May a flow name what an order still owes? (architect, 2026-12-28)
+- decisions-made-product-434.md: What does the invoice's e-mail say of a paid order whose invoice waits for the receipt? (architect, 2026-12-28)
+- decisions-made-product-435.md: Which reads leave the Site keeper's right to publish after reading the web standing? (architect, 2026-12-28, #22748)
+- decisions-made-product-435.md: Does a receipt on an exchange order's invoice pay the order's difference? (architect, 2026-12-28)
 - decisions-made-product-44.md: May a hero video play by itself? (owner, 2026-11-11, #8687)
 - decisions-made-product-44.md: Can a whole design be light, dark or follow the system? (owner, 2026-11-11, #8687)
 - decisions-made-product-45.md: Does the Kodpen API client go on before its release keys exist? (owner, 2026-11-11, #8755)
@@ -3718,6 +3732,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/share-links.md: Share by link (SL1-SL6, BD12): an agent channel's file, note, table or checklist, or a channel's board, by an unguessable address with an end; who makes one, when it closes
 - workspace/shift-hand-over-decisions.md: Shift hand-over in the Workspace: who is told a task was taken over (bell only), a plan from 22:00 to 06:00 ends the next day, what the overview counts of a cleared channel
 - workspace/site-keeper-actor.md: Who acts in the Site keeper's runs: a number no account can have (PG_SITE_KEEPER_ID), what loads it, where it is nobody, whom a failure is told to, the closed list of a job's tools outside the gate
+- workspace/site-keeper-after-web.md: The Site keeper's right "Publishes after reading the web" (site_keeper_after_web.php): one new article or page a run, what else waits, how the draft is published in the same run, the quiet hours
 - workspace/site-keeper-allowance.md: The Site keeper's allowance (site_keeper_allowance.php): its share of the day, a run's token ceiling, when a duty waits, what counts as a failed run and pauses a duty, which mail tells it
 - workspace/site-keeper-alone-list.md: The single changes a Site keeper's duty makes by itself after words from outside (site_keeper_alone_list.php): kind, field, allowed values; how it is checked and asked again
 - workspace/site-keeper-alone.md: The Site keeper's run without a person: what it applies by itself, the guard right before the write, words from outside, the record lock, the name on every row it writes, what is not covered
@@ -3727,6 +3742,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/site-keeper-duties.md: The Site keeper's duties as flows: how the stored permission makes them, which wake is the start box, the channel they report to, why nobody else lists, opens, saves, copies or runs one
 - workspace/site-keeper-gate.md: The Site keeper's permission at the gate of its jobs (site_keeper_gate.php): what is read and done, what the job's log says was not done, which tools a keeper is not given, who decides on a proposal
 - workspace/site-keeper-licence-answer.md: What the licence's daily answer may carry for the Site keeper: ai.unattended_stop, the model versions that must not run unattended, and how the site compares them (site_keeper_model.php)
+- workspace/site-keeper-look-after.md: After a run of the Site keeper published a post or a page, the site opens it as a signed-out visitor; the run mends once, else the publication is taken back by its own Undo
 - workspace/site-keeper-news-read.md: Site keeper, how the duty that follows sources reads one: a call without tools gives fields, the site checks each quote, the run sees the fields alone; ws_keeper_read_apart, no matter told twice
 - workspace/site-keeper-news.md: Site keeper, the ready duty that follows sources: the look before a run, what counts as new at a page or feed, the marks kept and when they move on, the person's list and picture tick
 - workspace/site-keeper-notebook.md: The Site keeper's notebook (site_keeper_notebook.php): one page a duty and one common page, what a line may hold, the mark of words from outside, the size, who reads, deletes and puts back a line
@@ -3745,6 +3761,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/site-keeper-summary.md: The Site keeper's summary by e-mail (site_keeper_summary.php): when it is due, how each figure is counted, what was not done and why, the month against the estimate, the trial week's mail
 - workspace/site-keeper-tell.md: What a run of the Site keeper tells at once (site_keeper_tell.php): the closing answer's yes and its lines of codes, what the site adds itself, the wait for the second check, the mail of a failed run
 - workspace/site-keeper-upkeep.md: How the Site keeper's notebook is kept clean (site_keeper_upkeep.php) and what it learns from an Undo (site_keeper_lesson.php): which lines go, removed lines, the kind of change paused after two Undos
+- workspace/site-keeper-waiting.md: The Site keeper's proposals that wait for a person (site_keeper_waiting.php): they hold no run up, one card a record and field, at most 20 a duty, what a run that read from outside does not propose
 - workspace/site-keeper-wakes.md: The Site keeper's wakes (site_keeper_wakes.php): a duty's second and third wake as hidden scheduled actions, the one start by event kept, the alert when it falls silent, when its mails go
 - workspace/source-picture.md: "A job takes a picture from a page it read: the tick at a listed source, the guards, the source line written by code, what Undo takes"
 - workspace/support-request-page.md: A customer's own support requests (HC4): My Account section requests, support_request.php by a signed link in the automatic answer, the mails shown, the Reply box
@@ -3856,6 +3873,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/workspace-flow-draft-card-window.md: The flow draft card (D8b #3032, V7a #3393, K3 #6630): a still picture at rest, a click or Enter opens the read-only Flows canvas in a 20 rem pane; the strip below with link and try
 - workspace/workspace-flow-layer.md: flowLayer() in workspace.js: the whole Flows editor in a full-screen layer over a channel; ways in, Add › New flow, bar, inert page, Escape, Close with flush
 - workspace/workspace-flows-adding.md: Recipe for a new flow box or start event, never one example: is it there already, then every place it is named (server, canvas, Pinegrap AI, bundle, tests)
+- workspace/workspace-flows-assist-abilities.md: What a flow's assistant can do beside changing records (pictures, 3D, documents, page designs, live pages, tasks), under which area, what a job never gets and why
 - workspace/workspace-flows-assist-answers.md: An assistant job's question answered on its card, and a decider's reply under the card as a further instruction: who is read, the replaced proposal, the cap of 5
 - workspace/workspace-flows-assist-area-keys.md: The fourteen areas of the assistant box's Permissions tab by key and label (Page information … Workspace): change kinds, actions, narrowing, default level
 - workspace/workspace-flows-assist-drawing.md: Pictures of the "Complete with an assistant" box's screens (workspace/flows-assist-drawing/): which picture shows which part, and the rule that a change to one of its screens opens its picture first

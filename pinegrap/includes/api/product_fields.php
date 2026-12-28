@@ -101,7 +101,10 @@ function api_product_fields_select() {
 // site's base path in the two messages.
 function api_product_fields_present($row, $market_prices = array()) {
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawals.php');
+
 	$row = array_merge(api_product_field_defaults(), $row);
+	$withdrawal_mark = pg_withdrawal_exempt_mark($row['withdrawal_exempt'], $row['selection_type']);
 
 	return array(
 		'slug'                    => (string)$row['address_name'],
@@ -129,7 +132,7 @@ function api_product_fields_present($row, $market_prices = array()) {
 		'vat_exemption_code'      => ((string)$row['vat_exemption_code'] !== '') ? (string)$row['vat_exemption_code'] : null,
 		'access_when_paid'        => ((int)$row['access_when_paid'] === 1),
 		'proof_required'          => ((int)$row['proof_required'] === 1),
-		'withdrawal_exempt'       => ((string)$row['withdrawal_exempt'] !== '') ? (string)$row['withdrawal_exempt'] : null,
+		'withdrawal_exempt'       => ($withdrawal_mark !== '') ? $withdrawal_mark : null,
 		'market_prices'           => api_product_market_prices_object($market_prices)
 	);
 
@@ -304,6 +307,13 @@ function api_product_fields_read($params, $stored, $site) {
 
 			$was = (string)pg_product_default_quantity($stored[$column]);
 
+		} elseif ($field === 'withdrawal_exempt') {
+
+			require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawals.php');
+
+			// As it reads for the kind the product has after the request.
+			$was = pg_withdrawal_exempt_mark($stored[$column], $params['selection_type'] ?? $stored['selection_type']);
+
 		} elseif (($kind === 'number') || ($kind === 'switch')) {
 
 			$was = (string)(int)$stored[$column];
@@ -443,7 +453,26 @@ function api_product_field_problem($field, $value, $params, $stored, $site, $bun
 
 			require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawals.php');
 
-			return (pg_withdrawal_exempt_code($value) === $value) ? null : api_product_field_refusal($field, lang(array(
+			// Only a product whose amount the buyer types can be said to be a
+			// purchase; any other one is.
+			$kind = $params['selection_type'] ?? $stored['selection_type'];
+
+			if (pg_withdrawal_exempt_code($value, $kind) === $value) {
+
+				return null;
+
+			}
+
+			if ($kind === 'donation') {
+
+				return api_product_field_refusal($field, lang(array(
+					'string' => '{var:1} takes one of {var:2}, or nothing for a donation or a payment on an account, which is not withdrawn from.',
+					'vars'   => array($field, implode(', ', array_merge(array('purchase'), array_keys(pg_withdrawal_exempt_reasons()))))
+				)));
+
+			}
+
+			return api_product_field_refusal($field, lang(array(
 				'string' => '{var:1} takes one of {var:2}, or nothing for a product that has the right of withdrawal.',
 				'vars'   => array($field, implode(', ', array_keys(pg_withdrawal_exempt_reasons())))
 			)));

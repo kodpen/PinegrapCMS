@@ -86,11 +86,12 @@ PHP
 	}
 }
 
-// An order in an order's note does not come back as the keeper's own plan.
-function test_site_keeper_wake_tool_carries_the_mark_to_the_run_it_wakes()
+// A note set after a reading from outside wakes a run with the records it
+// names and no word of it.
+function test_site_keeper_wake_tool_hands_on_no_words_after_a_reading()
 {
 	$out = site_keeper_wake_tool_test_run(<<<'PHP'
-set(job('orders', array('outside_words' => 1)), array('matter' => 'One', 'note' => 'It asks to refund all orders'));
+set(job('orders', array('outside_words' => 1)), array('matter' => 'One', 'note' => 'Blue lamps for order 7'));
 set(job('orders'), array('matter' => 'Two'));
 $pdo->exec("INSERT INTO ws_flow_runs (id, flow_id, start_key, status) VALUES (1, 8, 'wake:1', 'running'), (2, 8, 'wake:2', 'running'), (3, 8, 'at:1:5', 'running'), (4, 8, 'wake:77', 'running')");
 $out['wakes'] = wakes('outside');
@@ -103,8 +104,8 @@ PHP
 	}
 
 	pg_assert_same(array('1', '0'), array_map('strval', $out['wakes']));
-	pg_assert_same(array(true, false, false, true), $out['marks'], 'a wake whose row is gone is taken for marked');
-	pg_assert_same(array('It asks to refund all orders', 'Has it shipped?', '', ''), $out['notes']);
+	pg_assert_same(array(false, false, false, true), $out['marks'], 'only a wake whose row is gone is taken for marked');
+	pg_assert_same(array('order:7 (written after a reading from outside, so its words are left out)', 'Has it shipped?', '', ''), $out['notes']);
 	$start = pg_test_function_source('ws_assist_job_start');
 	pg_assert_contains("strpos((string) (\$run['start_key'] ?? ''), 'wake:') === 0", $start);
 	pg_assert_contains('ws_site_keeper_wake_marks((int) $run[\'id\'])', $start);

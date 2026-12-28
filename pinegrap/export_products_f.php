@@ -296,6 +296,14 @@ function pg_products_export_value($product, $column)
         return (($value === '') || ($value === null)) ? '' : sprintf('%01.2lf', $value / 100);
     }
 
+    // A mark another kind of product does not take reads as empty, so the file
+    // never holds a cell the importer refuses.
+    if (($column['column'] == 'withdrawal_exempt') && ($value !== '')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawals.php');
+
+        return pg_withdrawal_exempt_mark($value, $product['selection_type'] ?? '');
+    }
+
     return (string) $value;
 }
 

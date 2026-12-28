@@ -96,13 +96,31 @@ function pg_withdrawal_exempt_reasons()
 }
 
 /**
- * A typed or sent reason as products.withdrawal_exempt holds it. Pure.
+ * What a product's mark says, for its kind. "purchase" is no reason: it says
+ * that a product whose amount the buyer types is bought all the same, so the
+ * buyer has the right. On any other kind, which is a purchase anyway, it reads
+ * as empty. Pure.
+ *
+ * @param mixed $mark           products.withdrawal_exempt
+ * @param mixed $selection_type products.selection_type
+ * @return string
+ */
+function pg_withdrawal_exempt_mark($mark, $selection_type)
+{
+    $mark = trim((string) $mark);
+
+    return (($mark === 'purchase') && ((string) $selection_type !== 'donation')) ? '' : $mark;
+}
+
+/**
+ * A typed or sent mark as products.withdrawal_exempt holds it. Pure.
  *
  * @param mixed $value
- * @return string|null a code, '' for a product that has the right, null for
- *                     a word that is neither
+ * @param mixed $selection_type the kind of the product, which alone takes
+ *                              "purchase" when it is "donation"
+ * @return string|null a code, '' for none, null for a word that is neither
  */
-function pg_withdrawal_exempt_code($value)
+function pg_withdrawal_exempt_code($value, $selection_type = '')
 {
     if (($value !== null) && !is_scalar($value)) {
         return null;
@@ -110,25 +128,47 @@ function pg_withdrawal_exempt_code($value)
 
     $code = strtolower(trim((string) $value));
 
+    if (($code === 'purchase') && ((string) $selection_type === 'donation')) {
+        return $code;
+    }
+
     return (($code === '') || array_key_exists($code, pg_withdrawal_exempt_reasons())) ? $code : null;
 }
 
 /**
- * The options of the select "Right of withdrawal" on the product screen.
+ * What an empty mark says, by the kind of the product: a donation or a
+ * payment on an account is not withdrawn from, a purchase is. Pure but for
+ * lang().
  *
- * @param string $selected products.withdrawal_exempt
+ * @param mixed $selection_type products.selection_type
+ * @return string plain text
+ */
+function pg_withdrawal_exempt_none($selection_type)
+{
+    return ((string) $selection_type === 'donation') ? lang('A donation or a payment on an account: no withdrawal') : lang('The buyer has it');
+}
+
+/**
+ * The options of the select "Right of withdrawal" on the product screen. The
+ * two that follow the kind of the product carry what the screen's script needs
+ * when another kind is chosen there.
+ *
+ * @param string $selected       products.withdrawal_exempt
+ * @param string $selection_type products.selection_type
  * @return string HTML
  */
-function pg_withdrawal_exempt_options($selected)
+function pg_withdrawal_exempt_options($selected, $selection_type = '')
 {
-    $selected = (string) pg_withdrawal_exempt_code($selected);
+    $selected = (string) pg_withdrawal_exempt_code($selected, $selection_type);
+    $typed = ($selection_type === 'donation');
     $options = '';
 
     foreach (pg_withdrawal_exempt_reasons() as $code => $words) {
         $options .= '<option value="' . h($code) . '"' . (($code === $selected) ? ' selected' : '') . '>' . h($words) . '</option>';
     }
 
-    return '<option value=""' . (($selected === '') ? ' selected' : '') . '>' . h(lang('The buyer has it')) . '</option>'
+    return '<option value=""' . (($selected === '') ? ' selected' : '') . ' data-pg-words="' . h(pg_withdrawal_exempt_none('')) . '" data-pg-words-donation="' . h(pg_withdrawal_exempt_none('donation')) . '">' . h(pg_withdrawal_exempt_none($selection_type)) . '</option>'
+        . '<option value="purchase"' . (($selected === 'purchase') ? ' selected' : '') . ($typed ? '' : ' hidden disabled') . '>' . h(lang('It is a purchase: the buyer has it')) . '</option>'
         . '<optgroup label="' . h(lang('No right of withdrawal, because:')) . '">' . $options . '</optgroup>';
 }
 
@@ -150,8 +190,8 @@ function pg_withdrawal_exempt_conditions()
  * Why a line of an order carries no right of withdrawal: the mark its product
  * has at this moment, for orders already placed too, or that it is no
  * purchase. A donation and a payment on an account are one kind of product,
- * the one whose amount the buyer types. A line whose product is gone has the
- * right, as nothing can be read. Whatever says that a buyer has the right or
+ * the one whose amount the buyer types, unless the shop marked it as a
+ * purchase. A line whose product is gone has the right, as nothing can be read. Whatever says that a buyer has the right or
  * not asks here. Pure.
  *
  * @param array $line the line joined with its product (LEFT JOIN):
@@ -161,6 +201,10 @@ function pg_withdrawal_exempt_conditions()
 function pg_withdrawal_line_exempt($line)
 {
     $mark = trim((string) ($line['withdrawal_exempt'] ?? ''));
+
+    if ($mark === 'purchase') {
+        return '';
+    }
 
     return (($mark === '') && (($line['selection_type'] ?? '') === 'donation')) ? 'no_purchase' : $mark;
 }

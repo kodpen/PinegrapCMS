@@ -509,14 +509,16 @@ function ws_assist_outside_walk($url, $may, $request)
  * @param callable|null $request given an address, answers as
  *                               api_http_request() with response_headers;
  *                               null for the site's guarded fetch
+ * @param callable|null $may     whether an address may be asked, in place of
+ *                               the list
  * @return array ok, refused, error, url, text, bytes, cut, and of a read page
  *               pictures (ws_source_pictures_of_page())
  */
-function ws_assist_outside_fetch($url, $list, $request = null)
+function ws_assist_outside_fetch($url, $list, $request = null, $may = null)
 {
     $out = array('ok' => false, 'refused' => '', 'error' => '', 'url' => '', 'text' => '', 'bytes' => 0, 'cut' => false);
 
-    $walked = ws_assist_outside_walk($url, function ($address) use ($list) {
+    $walked = ws_assist_outside_walk($url, $may ?? function ($address) use ($list) {
         return ws_assist_outside_address_match($address, $list) !== '';
     }, $request ?? ws_assist_outside_request(WS_ASSIST_OUTSIDE_READ_MAX, WS_ASSIST_OUTSIDE_TIMEOUT));
 
@@ -808,7 +810,12 @@ function ws_assist_outside_run($job, &$state, $args)
 
     if ($source === 'web') {
         $address = (string) ($args['address'] ?? '');
-        $read = ws_assist_outside_fetch($address, $config['web']);
+        // An article a listed feed names is read as the feed is, and a
+        // redirect of it anywhere on the same host, never down to http. It
+        // was read under the address the feed names, wherever that led.
+        $named = $follows && (ws_assist_outside_address_match($address, $config['web']) === '') && (ws_keeper_news_named_by($duty, $address) !== '');
+        $read = ws_assist_outside_fetch($address, $config['web'], null, $named ? ws_keeper_news_may($address) : null);
+        $read['url'] = ($named && $read['ok']) ? ws_assist_outside_address($address) : $read['url'];
         $name = ws_assist_outside_address_label(($read['url'] !== '') ? $read['url'] : (ws_assist_outside_address($address) ?: mb_substr($address, 0, 120)));
 
         if (!$read['ok']) {

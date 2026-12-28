@@ -93,6 +93,8 @@ function ws_assist_record_tile($kind, $values)
         $tile = array('bi-eye-slash', 'rose');
     } elseif (($kind === 'decided') && ((string) ($values['status'] ?? '') === 'applied')) {
         $tile = array('bi-check2-all', 'teal');
+    } elseif ($kind === 'visited') {
+        $tile = array('bi-globe2', array('fine' => 'teal', 'back' => 'rose', 'left' => 'rose')[(string) ($values['state'] ?? '')] ?? 'amber');
     }
 
     return array('icon' => $tile[0], 'tone' => $tile[1]);
@@ -205,6 +207,12 @@ function ws_assist_record_sentence($line, $context)
 
             return array('text' => lang('Looked up'), 'detail' => ws_assist_reading_detail($values, (string) (($context['names'] ?? array())[(int) ($values['by'] ?? 0)] ?? '')));
 
+        // What the Site keeper published, opened as a visitor.
+        case 'visited':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_look_after.php');
+
+            return ws_keeper_look_record_sentence($values, $title($values['record_type'] ?? '', $values['record_id'] ?? 0));
+
         // A picture or a design (assist_making.php): its name stays with the
         // card, which asks the reader's right on the file.
         case 'made':
@@ -271,8 +279,22 @@ function ws_assist_record_sentence($line, $context)
                 return array('text' => lang('Not done: the same proposal waits for a person already'), 'detail' => array());
             }
 
+            if ((string) ($values['why'] ?? '') === 'away') {
+                return array('text' => lang('Not done: after a reading from outside nothing is taken away from visitors'), 'detail' => array());
+            }
+
             if ((string) ($values['why'] ?? '') === 'full') {
                 return array('text' => lang('Not done: too many proposals of this duty wait for a person'), 'detail' => array());
+            }
+
+            if ((string) ($values['why'] ?? '') === 'approval') {
+                return array('text' => lang('Not done: it waits for an approval'), 'detail' => array());
+            }
+
+            if ((string) ($values['why'] ?? '') === 'touch') {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_guards.php');
+
+                return array('text' => lang('Not done: on the "Do not touch" list'), 'detail' => array_values(array_intersect_key(ws_keeper_touch_topics(), array_flip(array_map('strval', (array) ($values['names'] ?? array()))))));
             }
 
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan.php');
@@ -286,6 +308,11 @@ function ws_assist_record_sentence($line, $context)
             // A second article on a subject (site_keeper_articles.php).
             if ((string) ($values['why'] ?? '') === 'twin') {
                 return array('text' => lang('Refused: the site has an article on this subject'), 'detail' => array((string) ($values['what'] ?? '')));
+            }
+
+            // On a subject it wrote on before (site_keeper_twins.php).
+            if ((string) ($values['why'] ?? '') === 'own_twin') {
+                return array('text' => lang('Refused: it wrote on this subject before, and that one waits'), 'detail' => array_filter(array((string) ($values['what'] ?? '')), 'strlen'));
             }
 
             // A claim of the Site keeper that rests on nothing its run read.

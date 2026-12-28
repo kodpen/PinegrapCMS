@@ -884,6 +884,7 @@ function api_customer_subscriptions_select_sql() {
 
 	return "SELECT s.id, s.user_id, s.product_id, s.order_id, o.order_number, s.driver, s.status, s.period, s.amount, s.currency,
 			s.next_charge_at, s.retry_count, s.card_last4, s.created_at, s.updated_at, s.cancelled_at, s.ended_at,
+			" . pg_subscription_skip_facts_sql() . ",
 			COALESCE(oi.product_name, p.name, '') AS product_name,
 			COALESCE(u.user_contact, 0) AS customer_id,
 			TRIM(CONCAT(COALESCE(o.billing_first_name, ''), ' ', COALESCE(o.billing_last_name, ''))) AS customer_name,
@@ -958,6 +959,8 @@ function api_subscription_present($row, $order_data = false) {
 		'new_amount_reason' => $told['new_amount_reason'],
 		'retry_count'    => (int)$row['retry_count'],
 		'card_last4'     => $order_data ? (string)$row['card_last4'] : null,
+		// The day of the delivery left out, until the next charge.
+		'skipped_date'   => (pg_subscription_skip_left_out($row) !== '') ? pg_subscription_skip_left_out($row) : null,
 		'actions'        => array_values(array_diff(pg_subscription_customer_actions($row), array('update_card'))),
 		'delivery_address' => ($order_data && is_array($row['delivery']['address'] ?? null)) ? api_subscription_address_present($row['delivery']) : null,
 		'created_at'     => api_time($row['created_at']),
@@ -991,6 +994,7 @@ function api_subscription_schema() {
 		'new_amount_reason' => 'string?',
 		'retry_count'    => 'integer',
 		'card_last4'     => 'string?',
+		'skipped_date'   => 'date?',
 		'actions'        => 'string[]',
 		'delivery_address' => 'SubscriptionAddress?',
 		'created_at'     => 'datetime?',
@@ -1241,6 +1245,40 @@ function api_customers_subscriptions_resume($params) {
 
 }
 
+function api_customers_subscriptions_skip($params) {
+
+	$row = api_customer_subscription_move_check($params, 'skip');
+	api_customer_subscription_day_or_fail($row, 'skip', $params['date'] ?? null);
+
+	api_dry_run_stop('skipped', 'subscription', array('id' => (int)$row['id'], 'next_charge_at' => api_time(pg_subscription_skip_date($row))));
+
+	api_customer_subscription_move($row, 'skip');
+
+}
+
+function api_customers_subscriptions_unskip($params) {
+
+	$row = api_customer_subscription_move_check($params, 'unskip');
+	api_customer_subscription_day_or_fail($row, 'unskip', $params['date'] ?? null);
+
+	api_dry_run_stop('unskipped', 'subscription', array('id' => (int)$row['id'], 'next_charge_at' => api_time(pg_subscription_skip_back_date($row))));
+
+	api_customer_subscription_move($row, 'unskip');
+
+}
+
+// Refuses a skip or its take back asked for another day than the row's: a
+// charge or another move came after the caller read it. No day is no question.
+function api_customer_subscription_day_or_fail($row, $action, $day) {
+
+	if (($day !== null) && ($day !== '') && !pg_subscription_skip_shown_fits($row, $action, $day)) {
+
+		api_fail(409, 'subscription_move_refused', lang('The subscription changed meanwhile. Look at it again and retry.'));
+
+	}
+
+}
+
 function api_customers_subscriptions_cancel($params) {
 
 	$row = api_customer_subscription_move_check($params, 'cancel');
@@ -1272,9 +1310,8 @@ function api_customer_subscription_row_or_fail($params) {
 	api_customer_reachable_or_fail($id, 'contacts.id');
 
 	$row = pg_subscriptions_ready()
-		? api_row("SELECT * FROM subscriptions
-			WHERE (id = '" . (int)$params['subscription_id'] . "')
-				AND user_id IN (SELECT user_id FROM user WHERE user_contact = '" . $id . "')
+		? api_row(pg_subscription_with_skip_facts_sql((int)$params['subscription_id']) . "
+				AND s.user_id IN (SELECT user_id FROM user WHERE user_contact = '" . $id . "')
 			LIMIT 1")
 		: null;
 
@@ -1288,8 +1325,8 @@ function api_customer_subscription_row_or_fail($params) {
 
 }
 
-// Pause, resume or cancel at the period's end: the moves the customer has in
-// My Account, under the same status rules. Answers the row, or refuses with
+// Pause, resume, skip, its take back or cancel at the period's end: the moves
+// the customer has in My Account, under the same status rules. Answers the row, or refuses with
 // 404 (not this customer's subscription) or 409.
 function api_customer_subscription_move_check($params, $action) {
 

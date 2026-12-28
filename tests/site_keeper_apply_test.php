@@ -69,6 +69,8 @@ function site_keeper_apply_test_why($change, $world = array())
 			function ws_change_types() { return \site_keeper_apply_test_types(); }
 			function ws_outside_words_read($job) { return S::$w["outside"]; }
 			function ws_assist_job_settings($job) { return array("outside_texts" => S::$w["switch"]); }
+			function ws_keeper_after_web_unheard($duty, $job, $change, $outside) { return S::$w["unheard"]; }
+			function ws_keeper_after_web_holds($duty, $job, $change) { return S::$w["web"]; }
 			function ws_keeper_record_open($change, $types) { return S::$w["open"]; }
 			function ws_keeper_made_already($job, $change) { return S::$w["made"]; }
 			function ws_keeper_held_why($job, $change, $types, $now) { return S::$w["held"]; }
@@ -76,7 +78,7 @@ function site_keeper_apply_test_why($change, $world = array())
 			function ws_keeper_record_marks($type, $id, $types) { return S::$w["now"]; }');
 	}
 
-	\PgKeeperApplyTest\S::$w = $world + array('refused' => '', 'trial' => 0, 'level' => 'apply', 'status' => 'running', 'run' => 'waiting', 'outside' => false, 'switch' => false, 'open' => false, 'made' => false, 'large' => false, 'held' => '',
+	\PgKeeperApplyTest\S::$w = $world + array('refused' => '', 'trial' => 0, 'level' => 'apply', 'status' => 'running', 'run' => 'waiting', 'outside' => false, 'switch' => false, 'open' => false, 'made' => false, 'large' => false, 'held' => '', 'unheard' => false, 'web' => false,
 		'duty' => array('key' => 'a'), 'wrote' => array(), 'now' => array('title' => 'm1', 'price' => 'm2'), 'read' => array('page:5' => array('title' => 'm1'), 'product:5' => array('price' => 'm2')));
 
 	return \PgKeeperApplyTest\ws_keeper_apply_why(array('id' => 7, 'run_id' => 3), $change, 1000);
@@ -113,13 +115,28 @@ function test_site_keeper_apply_what_stops_a_change()
 	pg_assert_same('changed', site_keeper_apply_test_why($change, array('now' => null)), 'the record is gone');
 }
 
+// The right to publish after reading the web passes the words from outside,
+// and nothing else of the guard.
+function test_site_keeper_apply_the_right_after_the_web_passes_the_words_alone()
+{
+	$change = site_keeper_apply_test_change('page', array('title' => 'New'));
+	$web = array('outside' => true, 'web' => true);
+	pg_assert_same('', site_keeper_apply_test_why($change, $web));
+
+	foreach (array('address' => array('unheard' => true), 'trial' => array('trial' => 1001), 'permission' => array('level' => 'read'), 'open' => array('open' => true), 'made' => array('made' => true), 'changed' => array('now' => array('title' => 'm9')), 'day' => array('held' => 'day'), 'second' => array('held' => 'second'), 'quiet' => array('held' => 'quiet')) as $why => $world) {
+		pg_assert_same($why, site_keeper_apply_test_why($change, $world + $web), $why);
+	}
+
+	pg_assert_contains("=== 'day'", pg_test_function_source('ws_keeper_held_more'), 'the day\'s count is asked of every publication');
+}
+
 function test_site_keeper_apply_every_reason_has_its_words()
 {
 	preg_match_all('/(?:\\? |return |: )\'([a-z]+)\'/', pg_test_function_source('ws_keeper_apply_why') . pg_test_function_source('ws_keeper_record_moved') . pg_test_function_source('ws_keeper_held_more') . pg_test_function_source('ws_keeper_own_held') . pg_test_function_source('ws_keeper_before_held') . pg_test_function_source('ws_keeper_held_why'), $found);
 	$codes = array_diff(array_unique($found[1]), array('proposes', 'second_waits'));
 	sort($codes);
 
-	pg_assert_same(array('assistant', 'changed', 'day', 'embed', 'large', 'links', 'made', 'mailed', 'open', 'own', 'permission', 'quiet', 'replaced', 'second', 'stopped', 'trial', 'twin', 'unchecked', 'unread', 'words'), $codes);
+	pg_assert_same(array('address', 'assistant', 'broken', 'changed', 'day', 'embed', 'large', 'links', 'made', 'mailed', 'open', 'own', 'permission', 'quiet', 'repeated', 'replaced', 'second', 'stopped', 'trial', 'twin', 'unchecked', 'unread', 'words'), $codes);
 
 	foreach ($codes as $code) {
 		pg_assert_true(ws_keeper_why_said($code) !== '', $code);
