@@ -1192,6 +1192,21 @@ function pg_preorder_days_text($product_ids)
 }
 
 /**
+ * Why a product cannot be sold at the counter for its pre-order, or '' when
+ * it can: the sale hands the goods over, and those of a running pre-order are
+ * not here before its day. Plain text.
+ *
+ * @param  int $product_id
+ * @return string
+ */
+function pg_preorder_counter_refusal($product_id)
+{
+    $day = pg_preorder_days_text(array($product_id))[(int) $product_id] ?? '';
+
+    return ($day === '') ? '' : (string) lang(array('string' => 'This is a pre-order that ships from {var:1}: it cannot be sold at the counter until that day. It can be ordered on the site.', 'vars' => array($day)));
+}
+
+/**
  * The query of pg_preorder_labels(): the products that can be a pre-order.
  *
  * @param  array $ids     Whole numbers above 0.
