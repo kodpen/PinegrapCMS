@@ -442,7 +442,9 @@ function pg_subscription_later_start_at($start_date, $now)
         return 0;
     }
 
-    return (int) mktime(0, 0, 0, (int) $parts[2], (int) $parts[3], (int) $parts[1]);
+    // Not mktime(): where the clock goes back at midnight the day has two, and
+    // which of them it answers differs between PHP builds.
+    return (int) strtotime($start_date . ' 00:00:00');
 }
 
 /**
