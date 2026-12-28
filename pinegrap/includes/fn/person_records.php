@@ -424,7 +424,6 @@ function pg_person_ledger_html($records, $may_open)
             : '';
     }
 
-    $html = '';
     $named = $from_account || (count($records['accounts']) > 1);
     $balances = array();
 
@@ -434,11 +433,16 @@ function pg_person_ledger_html($records, $may_open)
         }
     }
 
-    if ($balances) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+    $more = !empty($records['more_accounts']) ? pg_person_more_html() : '';
+
+    if (!$balances) {
+        return $more;
     }
 
-    $deposits = $balances ? erp_held_deposit_beside($balances) : array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+
+    $deposits = erp_held_deposit_beside($balances);
+    $html = '';
 
     foreach ($records['accounts'] as $account) {
         if (!$account['known'] || !empty($account['own'])) {
@@ -455,7 +459,7 @@ function pg_person_ledger_html($records, $may_open)
             . (isset($deposits[(int) $account['id']]) ? '<div class="small fg-secondary">' . h($deposits[(int) $account['id']]) . '</div>' : '');
     }
 
-    return $html . (!empty($records['more_accounts']) ? pg_person_more_html() : '');
+    return $html . $more;
 }
 
 /**
