@@ -54,7 +54,7 @@ function ws_ai_answer_place($row) { return array('alone' => true); }
 $GLOBALS['no_viewer'] = true;
 take('ai', array('ws_ai_changes_count', 'ws_ai_change_out'));
 take('ai_standing', array('ws_ai_standing_id'));
-take('ai_change_kinds', array('ws_ai_change_kinds_gate'));
+take('ai_change_kinds', array('ws_ai_change_kinds_gate', 'ws_ai_change_kinds_job', 'ws_ai_change_kind_mapped'));
 take('ai_chain', array('ws_ai_chain_steps', 'ws_ai_propose_chain'));
 take('ai_chain_apart', array('ws_ai_apart_named', 'ws_ai_apart_told'));
 $row = array('requested_by' => 1, 'channel_id' => 3);
