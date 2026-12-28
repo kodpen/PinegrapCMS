@@ -205,6 +205,7 @@ function pg_short_link_address_target($name) {
 	return isset($pages[$page]) ? array('script' => 'page', 'open' => $pages[$page][0], 'item' => $page !== $name, 'access' => $pages[$page][1]) : null;
 }
 function ws_assist_job($id) { return array('id' => $id, 'actor_id' => 900); }
+function ws_assist_second_is($row) { return !empty($row['note_text']); }
 function ws_assist_log($id, $kind, $values) { $GLOBALS['log'][] = array($kind, $values); $GLOBALS['pdo']->exec("UPDATE ws_assist_jobs SET log = log || '" . e(json_encode(array('kind' => $kind, 'values' => $values))) . "' || char(10)"); }
 function ws_assist_log_lines($text) { return array_map(function ($line) { return json_decode($line, true); }, array_filter(explode("\n", $text))); }
 function ws_record_kinds() { return array('order' => array('prefixes' => array('o', 'order'))); }
@@ -248,6 +249,7 @@ $out[] = ws_keeper_matter_read(ws_assist_job(1), $state, array('duty' => 'a', 's
 $out[] = count($log);
 $out[] = ws_keeper_refused_many(1);
 $out[] = ws_keeper_words_said(array('assist_job_id' => 1, 'ai_state' => null), 'Order 7 is late.');
+$out[] = ws_keeper_words_said(array('assist_job_id' => 1, 'ai_state' => null, 'note_text' => 'x'), 'Change #9: suitable');
 PHP
 	);
 
@@ -262,6 +264,7 @@ PHP
 	pg_assert_same(2, $out[4]);
 	pg_assert_same(true, $out[5], 'five refusals make a run a failed one');
 	pg_assert_same('Not verified.', $out[6], 'an answer written before anything was read');
+	pg_assert_same('Change #9: suitable', $out[7], 'the second check names the changes it was given');
 }
 
 function test_site_keeper_proof_mails_take_nothing_from_the_keeper()

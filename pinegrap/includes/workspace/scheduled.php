@@ -4009,6 +4009,12 @@ function ws_scheduled_run($limit = WS_SCHEDULED_BATCH, $flow_budget = 0)
         ws_acks_run();
     }
 
+    // What the Site keeper's quiet hours held and no longer do.
+    if ($workspace) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_held.php');
+        ws_keeper_held_apply(time());
+    }
+
     // The boxes of the flows' runs that are due, the ones the events above
     // woke among them (flow_runs.php).
     if (function_exists('ws_flow_advance')) {
