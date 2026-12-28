@@ -311,6 +311,23 @@ function pg_subscription_first_charge($item, $period, $now)
 }
 
 /**
+ * The time of a placed order's own payment, which its subscriptions run from:
+ * the order's date (pg_order_charged_at()). The rows can be made later, by the
+ * visitor's return after the payment service's message. Pure.
+ *
+ * @param array $order the orders row: status, order_date
+ * @param int   $now   taken for an order that is not placed: its date is the
+ *                     cart's
+ * @return int unix time
+ */
+function pg_subscription_order_at($order, $now)
+{
+    $placed = in_array((string) ($order['status'] ?? ''), array('complete', 'exported'), true) ? (int) ($order['order_date'] ?? 0) : 0;
+
+    return (($placed > 0) && ($placed <= (int) $now)) ? $placed : (int) $now;
+}
+
+/**
  * The subscriptions row for a paid order line, not yet written.
  *
  * @param array  $order    the orders row
@@ -805,7 +822,7 @@ function pg_subscription_event_write($subscription_id, $kind, $order_id = 0, $am
  * Makes a subscription from a paid order line. Only for a driver in store
  * mode: any other driver keeps its own recurring path.
  *
- * @param array  $order
+ * @param array  $order    id, user_id, status, order_date
  * @param array  $item
  * @param string $driver
  * @param string $period
@@ -829,11 +846,13 @@ function pg_subscription_create_from_order_line($order, $item, $driver, $period,
     }
 
     $row = pg_subscription_row_from_order_line($order, $item, $driver, $period, $currency,
-        pg_subscription_card_ref_seal($card_token), $card_last4, time());
+        pg_subscription_card_ref_seal($card_token), $card_last4, pg_subscription_order_at($order, time()));
 
     if ($row === null) {
         return 0;
     }
+
+    $row['updated_at'] = time();
 
     $columns = array_keys($row);
 
@@ -961,7 +980,7 @@ function pg_subscription_checkout_create($order_id, $driver, $answer, $lines)
         return array();
     }
 
-    $order = db_item("SELECT id, user_id" . (pg_order_charged_ready() ? ', charged_currency' : '') . " FROM orders WHERE id = '" . e((int) $order_id) . "'");
+    $order = db_item("SELECT id, user_id, status, order_date" . (pg_order_charged_ready() ? ', charged_currency' : '') . " FROM orders WHERE id = '" . e((int) $order_id) . "'");
 
     if (!$order) {
         return array();
