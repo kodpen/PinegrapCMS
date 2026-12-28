@@ -23,7 +23,10 @@ function design_template_figures_translated_bare($source)
 	$figure = "'(?:24\/7|\d+\.\d%?(?: ?\/ ?5)?|\d{1,3}(?:,\d{3})+\+?|\d+%)'";
 	preg_match_all("/(?:'(?:value|hours|abv)' *=> *|\\\$(?:stat|result)\()" . $figure . '/', $source, $found);
 
-	return $found[0];
+	$bare = $found[0];
+	preg_match_all("/'strength' *=> *'\\d[^']*'/", $source, $found);
+
+	return array_merge($bare, $found[0]);
 }
 
 function test_design_template_figures_are_translated()
