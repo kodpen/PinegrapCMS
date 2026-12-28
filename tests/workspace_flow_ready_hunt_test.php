@@ -150,3 +150,14 @@ function test_flow_ready_hunt_no_hole_where_a_shift_has_no_place()
 		pg_assert_contains('{{trigger.place|', $text, $key);
 	}
 }
+
+// Pinegrap AI and a connection name a setup and a template by the key alone:
+// two of the same key, and the second is never reached.
+function test_flow_ready_hunt_no_template_has_a_setups_key()
+{
+	$setups = array_column(ws_flow_quick_recipes(array('me' => 5)), 'key');
+	$templates = array_keys(flow_ways_test_marked());
+
+	pg_assert_same(array(), array_values(array_intersect($setups, $templates)));
+	pg_assert_true(in_array('win_back', $setups, true) && in_array('win_back_steps', $templates, true));
+}

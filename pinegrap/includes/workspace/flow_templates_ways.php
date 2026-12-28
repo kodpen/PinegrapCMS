@@ -333,7 +333,7 @@ function ws_flow_templates_ways($fill, $days)
         $words = ws_flow_ways_winback_words();
         $sms = !empty($ways['sms']);
         $second = array('second' => $mail($words['second_subject'], $words['second'], 'marketing'));
-        $spec = array('key' => 'win_back', 'category' => 'sales', 'icon' => 'bi-arrow-counterclockwise',
+        $spec = array('key' => 'win_back_steps', 'category' => 'sales', 'icon' => 'bi-arrow-counterclockwise',
             'title' => lang('Win back a quiet customer'),
             'help' => lang('A customer without an order for 30 days gets an e-mail, a week later a second message, and a week after that a task to call them. An order ends it at once. Only those who agreed to marketing are written to.'),
             'leave' => array(array('event' => 'order.created')),
