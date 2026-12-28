@@ -229,6 +229,11 @@ function ws_talk_card($change)
     foreach (is_array($fields) ? ws_ai_money_card((string) ($change['record_type'] ?? ''), $fields, null, $id) : array() as $field => $value) {
         $field = (is_array($value) && is_scalar($value['name'] ?? null)) ? (string) $value['name'] : $field;
 
+        // A deletion keeps every field of the record: the filled ones tell it.
+        if (is_array($value) && array_key_exists('to', $value) && ($value['to'] === null) && in_array($value['from'] ?? '', array('', '0', 0, false, array()), true)) {
+            continue;
+        }
+
         $rows[] = ws_change_card_row_told((string) ($change['record_type'] ?? ''), $field, ws_talk_cut(ws_ai_money_card_value($value, (string) ($change['record_type'] ?? ''), (string) $field), 160, true));
     }
 

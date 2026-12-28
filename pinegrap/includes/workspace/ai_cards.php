@@ -269,6 +269,11 @@ function ws_ai_card_change_whole($change, $asker = null)
     foreach (is_array($fields) ? ws_ai_money_card($type, $fields, null, $record) : array() as $field => $value) {
         $field = (is_array($value) && is_scalar($value['name'] ?? null)) ? (string) $value['name'] : $field;
 
+        // A deletion keeps every field of the record: the filled ones tell it.
+        if (is_array($value) && array_key_exists('to', $value) && ($value['to'] === null) && in_array($value['from'] ?? '', array('', '0', 0, false, array()), true)) {
+            continue;
+        }
+
         $rows[] = ws_change_card_row_told($type, $field, ws_ai_money_card_value($value, $type, (string) $field));
     }
 

@@ -382,6 +382,18 @@ function test_workspace_ai_money_a_card_tells_every_amount()
 	pg_assert_contains(ws_ai_money_text(500), $rules);
 }
 
+// A deletion's card tells what the record held, not fifty empty fields.
+function test_workspace_ai_money_a_deletion_told_later()
+{
+	$change = array('id' => 12, 'record_type' => 'product', 'action' => 'delete', 'record_id' => 3, 'status' => 'pending', 'fields' => json_encode(array(
+		array('name' => 'name', 'from' => 'WT-3', 'to' => null), array('name' => 'price', 'from' => 1000, 'to' => null), array('name' => 'details', 'from' => '', 'to' => null))));
+	$name = ws_change_field(ws_change_types()['product'], 'name')[2];
+
+	foreach (array(ws_talk_card($change)['rows'], ws_ai_card_change_whole($change)['rows']) as $rows) {
+		pg_assert_same(array($name . ': WT-3', 'Unit Price: ' . ws_ai_money_text(1000)), $rows);
+	}
+}
+
 // Two currencies with one sign are told apart.
 function test_workspace_ai_money_a_shared_sign_names_its_currency()
 {

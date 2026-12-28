@@ -648,8 +648,8 @@ function ws_ai_money_card($type, $fields, $types = null, $record_id = 0)
 }
 
 /**
- * What a field of a stored card is told with: the value it proposes, a
- * choice and a yes or no by the word the card writes, a list of plain values
+ * What a field of a stored card is told with: the value it proposes, of a
+ * deletion the one the record had, a choice and a yes or no by the word the card writes, a list of plain values
  * one after the other, anything else as it is kept.
  *
  * @param mixed  $value a {name, from, to} row, or a value
@@ -660,7 +660,7 @@ function ws_ai_money_card($type, $fields, $types = null, $record_id = 0)
 function ws_ai_money_card_value($value, $type = '', $name = '')
 {
     if (is_array($value) && array_key_exists('to', $value)) {
-        $value = $value['to'];
+        $value = $value['to'] ?? ($value['from'] ?? '');
     }
 
     $kind = ws_change_types()[$type] ?? null;
