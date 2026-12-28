@@ -11,7 +11,7 @@ description: What the assistant of a flow's "Complete with an assistant" box is 
 ## What do the job's own rules say?
 - One line of `ws_assist_system_prompt()`: the job's permissions decide what becomes of each change and the site writes it, so the assistant says neither that something was changed nor that it waits. It holds no level, so the prompt stays the same bytes from turn to turn. Symptom before: after "Applied 1 change." of a record, `answer` said that a person still has to approve it.
 
-- The shared rule "you only propose, and a person decides" is given to a job without the person: profile `job` of `pg_ai_prompt_rules()`, put in as the job starts (`ws_assist_words_prompt()`). The second pair of eyes keeps the assistant's.
+- The shared rule "you only propose, and a person decides" is given to a job without the person: profile `job` of `pg_ai_prompt_rules()`, put in as the job starts (`ws_assist_words_started()`). The second pair of eyes keeps the assistant's.
 
 ## What does propose_change answer in a job?
 - Where the job's gate answers `apply` for the whole change: "Kept for this job, not done yet; the site writes what became of it", and no person (`ws_assist_words_note()`). At "Proposes", and in a talk: "the person who asked applies it".
