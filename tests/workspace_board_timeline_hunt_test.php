@@ -148,3 +148,40 @@ function test_workspace_board_timeline_focus_stays_where_the_reader_is()
 	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_board_channel.js');
 	pg_assert_contains('window.PGWsTimeline.focusAfter(self.timeline.focusId, hadBar, elsewhere)', $js, 'asked before each drawing');
 }
+
+function test_workspace_board_timeline_a_part_keeps_the_focus_when_drawn_again()
+{
+	$out = workspace_board_timeline_node(workspace_board_timeline_fake_dom() . "
+El.prototype.contains = function (n) { for (; n; n = n.parent) { if (n === this) { return true; } } return false; };
+El.prototype.removeChild = function (c) { if (c.contains(document.activeElement)) { document.activeElement = document.body; } c.remove(); };
+Object.defineProperty(El.prototype, 'firstChild', { get: function () { return this.children[0]; } });
+Object.defineProperty(El.prototype, 'parentNode', { get: function () { return this.parent; } });
+El.prototype.querySelectorAll = function () { var out = []; (function walk(n) { (n.children || []).forEach(function (c) { if (c.hasAttribute && c.hasAttribute('data-ws-btl-part')) { out.push(c); } walk(c); }); }(this)); return out; };
+document.body = new El('body'); document.documentElement = new El('html');
+window.matchMedia = function () { return { matches: true }; };
+k.button = function (cls, text) { return new El('button', cls, text); }; k.avatar = function () { return new El('i'); };
+var items = []; for (var i = 1; i <= 60; i++) { items.push({ id: i, number: 'T-' + i, title: 't' + i }); }
+items.push({ id: 90, number: 'T-90', title: 'dated', due_date: '2026-12-29' });
+ctx.data = { today: '2026-12-28', columns: [{ key: 'todo', title: 'To do', items: items }] };
+var host = new El('div'), at = function () { var n = document.activeElement; return (n && n.getAttribute('data-ws-btl-part')) || ''; };
+document.body.appendChild(host);
+var press = function (cls) { var n = host.find(cls)[0]; n.focus(); n.fire('click'); return at(); };
+T.draw(host, ctx);
+out = [press('ws-btl-nodate'), press('ws-btl-more')];
+host.find('ws-btl-week-row')[0].focus(); T.draw(host, ctx); out.push(at());
+document.activeElement = document.body; T.draw(host, ctx); out.push(at());");
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same('nodate', $out[0], 'the fold "No date" keeps the focus once pressed');
+	pg_assert_same('row:51', $out[1], '"Show more" hands it to the first row it brought');
+	pg_assert_same('row:90', $out[2], 'a task\'s line keeps it over a new reading');
+	pg_assert_same('', $out[3], 'and nothing takes it that did not have it');
+
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_board_channel.js');
+	pg_assert_contains('self.timeline.focusPart = hadPart;', $js, 'also when the whole board is drawn again');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_board_timeline.js');
+	pg_assert_contains("part(head, 'group:' + key);", $js, 'a group\'s fold too');
+}

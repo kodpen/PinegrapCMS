@@ -61,6 +61,9 @@
     // A bar's tone by its task's status; rose only says "starts too early".
     var STATUS_TONES = { todo: 'gray', doing: 'blue', waiting: 'amber', done: 'teal', cancelled: 'gray' };
 
+    // Where a part's name is kept (part()).
+    var PART = 'data-ws-btl-part';
+
     // ── Pure parts ──
 
     // A Y-m-d date as a day number (days since 1970-01-01), null for none.
@@ -414,7 +417,7 @@
     // day at the grid's left edge, the moves being saved (task id: its new
     // days, done once the server has them).
     function freshState() {
-        return { folded: {}, noDateOpen: null, noDateShown: NO_DATE_PAGE, leftDay: null, leftScale: '', focusId: 0, saving: {} };
+        return { folded: {}, noDateOpen: null, noDateShown: NO_DATE_PAGE, leftDay: null, leftScale: '', focusId: 0, focusPart: '', saving: {} };
     }
 
     // A row on the days being saved for it: the cards still carry the old
@@ -431,6 +434,39 @@
             if (state.saving[id].done) {
                 delete state.saving[id];
             }
+        });
+    }
+
+    // The parts pressed or reached with the keys have a name that stays when
+    // they are drawn again: the one that had the focus gets it back.
+    function part(node, name) {
+        node.setAttribute(PART, name);
+    }
+
+    function focusedPart(host) {
+        var node = document.activeElement;
+
+        return (node && host.contains(node)) ? (node.getAttribute(PART) || '') : '';
+    }
+
+    function refocus(root, ctx) {
+        var name = ctx.state.focusPart;
+        var active = document.activeElement;
+
+        ctx.state.focusPart = '';
+
+        if (!name || (active && (active !== document.body))) {
+            return;
+        }
+
+        Array.prototype.some.call(root.querySelectorAll('[' + PART + ']'), function (node) {
+            if (node.getAttribute(PART) !== name) {
+                return false;
+            }
+
+            node.focus({ preventScroll: true });
+
+            return true;
         });
     }
 
@@ -501,6 +537,8 @@
             (column.items || []).forEach(function (item) { ctx.byId[item.id] = item; });
         });
 
+        ctx.state.focusPart = ctx.state.focusPart || focusedPart(host);
+
         while (host.firstChild) {
             host.removeChild(host.firstChild);
         }
@@ -515,6 +553,7 @@
             empty.appendChild(k.el('span', '', ctx.t('cb_tl_empty_line')));
             root.appendChild(empty);
             noDate(root, ctx, sorted.undated, true);
+            refocus(root, ctx);
             return;
         }
 
@@ -525,6 +564,7 @@
         }
 
         noDate(root, ctx, sorted.undated, false);
+        refocus(root, ctx);
     }
 
     // The task pane and the grid.
@@ -554,6 +594,7 @@
             var folded = !!ctx.state.folded[key];
             var head = k.button('ws-btl-group');
 
+            part(head, 'group:' + key);
             head.setAttribute('aria-expanded', folded ? 'false' : 'true');
             head.appendChild(k.icon(folded ? 'bi-chevron-right' : 'bi-chevron-down', 'ws-btl-chevron'));
             head.appendChild(columnDot(ctx, group.column));
@@ -579,6 +620,7 @@
                 var lane = k.el('div', 'ws-btl-lane');
                 var person = face(ctx, item, '22px');
 
+                part(paneRow, 'row:' + item.id);
                 paneRow.appendChild(k.el('span', 'ws-btl-number', item.number));
                 paneRow.appendChild(k.el('span', 'ws-btl-title', item.title));
 
@@ -639,6 +681,9 @@
         var today = k.button('pg-button pg-button-sm', ctx.t('cb_tl_today'));
         var next = k.button('pg-icon-button pg-icon-button-sm ws-btl-nav', '', 'bi-chevron-right', ctx.t('cb_tl_next'));
 
+        part(back, 'back');
+        part(today, 'today');
+        part(next, 'next');
         back.addEventListener('click', function () { right.scrollBy({ left: -STEPS[ctx.scale] * w, behavior: 'smooth' }); });
         next.addEventListener('click', function () { right.scrollBy({ left: STEPS[ctx.scale] * w, behavior: 'smooth' }); });
         today.addEventListener('click', function () { right.scrollTo({ left: todayLeft(ctx, right, w, origin), behavior: 'smooth' }); });
@@ -1552,6 +1597,7 @@
                 var late = lateText(ctx, item);
                 var person = face(ctx, item, '26px');
 
+                part(line, 'row:' + item.id);
                 line.appendChild(columnDot(ctx, row.column));
                 mid.appendChild(k.el('span', 'ws-btl-week-title', item.title));
 
@@ -1586,6 +1632,7 @@
         var shown = noDateShown(ctx.state, open);
         var fold = k.button('ws-btl-nodate');
 
+        part(fold, 'nodate');
         fold.setAttribute('aria-expanded', shown ? 'true' : 'false');
         fold.appendChild(k.icon(shown ? 'bi-chevron-down' : 'bi-chevron-right', 'ws-btl-chevron'));
         fold.appendChild(k.el('span', '', ctx.t('cb_tl_no_date')));
@@ -1607,6 +1654,7 @@
             var chip = k.el('span', 'ws-btl-chip');
             var person = face(ctx, item, '22px');
 
+            part(line, 'row:' + item.id);
             line.appendChild(k.el('span', 'ws-btl-number', item.number));
             line.appendChild(k.el('span', 'ws-btl-title', item.title));
             chip.appendChild(columnDot(ctx, entry.column));
@@ -1624,7 +1672,10 @@
         if (undated.length > ctx.state.noDateShown) {
             var more = k.button('pg-button pg-button-quiet pg-button-sm ws-btl-more', ctx.t('cb_tl_more'));
 
+            part(more, 'more');
             more.addEventListener('click', function () {
+                // On to the first row it brings.
+                ctx.state.focusPart = 'row:' + undated[ctx.state.noDateShown].item.id;
                 ctx.state.noDateShown += NO_DATE_PAGE;
                 draw(root.parentNode, ctx);
             });
@@ -1658,6 +1709,7 @@
         dayDate: dayDate,
         moveRequest: moveRequest,
         focusAfter: focusAfter,
+        focusedPart: focusedPart,
         steer: steer,
         carryByTitle: carryByTitle,
         barNode: barNode,
