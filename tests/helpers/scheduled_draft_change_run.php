@@ -5,7 +5,8 @@
  * Runs the drafting step of a scheduled action
  * (includes/workspace/scheduled_draft.php) over a catalogue of a few kinds of
  * record, a drafting call that answers what the test gives and no database,
- * for tests/workspace_scheduled_draft_change_test.php.
+ * for tests/workspace_scheduled_draft_change_test.php and
+ * tests/workspace_draft_start_condition_test.php.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -67,10 +68,30 @@ scheduled_draft_change_load('scheduled.php', array('ws_scheduled_change_skipped'
 scheduled_draft_change_load('ai_list.php', array('ws_change_flow_kinds'));
 scheduled_draft_change_load('flows.php', array('ws_flow_change_offers'));
 eval(preg_replace('/^function (ws_scheduled_draft_lists|ws_scheduled_draft_ready|ws_scheduled_draft_flow_row|ws_scheduled_draft_outline)\(.*?^}$/ms', '', str_replace(
-	array('<?php', "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency_draft.php');"),
+	array('<?php', "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency_draft.php');", "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/draft_start_condition.php');"),
 	'',
 	str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/scheduled_draft.php'))
 )));
+
+// The part that hands a condition over, with the reading of a sum.
+scheduled_draft_change_load('change_currency.php', array('ws_change_currency_spoken', 'ws_change_currency_named', 'ws_change_currency_number', 'ws_change_currency_minors'));
+eval(str_replace(array('<?php', "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency.php');", "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_ready.php');"), '',
+	str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/draft_start_condition.php'))));
+
+function ws_change_currencies() { return array('USD' => array('name' => 'US Dollar', 'symbol' => '$', 'rate' => '1'), 'TRY' => array('name' => 'Turkish Lira', 'symbol' => '₺', 'rate' => '51.604')); }
+function ws_flow_ready_ai_entry($entry, $area) { return array('key' => $entry['key'], 'area' => $area, 'title' => $entry['title'], 'address' => '/flows?quick=' . $entry['key']); }
+
+// One setup of each sort: the right one, another start, no amount, one the site cannot run.
+function ws_flow_ready_for($viewer, $kind)
+{
+	global $ask;
+	$entry = function ($key, $start, $amount_in, $usable) {
+		return array('key' => $key, 'title' => 'Setup ' . $key, 'start' => $start, 'amount_in' => $amount_in, 'usable' => $usable);
+	};
+
+	return !empty($ask['no_ready']) ? array() : array($entry('big_order', 'event:order.created', 'USD', true), $entry('paid', 'event:order.paid', 'USD', true),
+		$entry('thanks', 'event:order.created', '', true), $entry('erp', 'event:order.created', 'USD', false));
+}
 
 function ws_change_currency_metric_guide($metrics) { return ''; }
 function ws_change_currency_held($row, $request, $amounts) { return ''; }
@@ -89,7 +110,7 @@ function ws_ai_request_turns($row, $state) { return WS_AI_MAX_STEPS; }
 function ws_scheduled_draft_lists($viewer, $channel_id)
 {
 	return array('today' => '2026-12-28', 'tomorrow' => '2026-12-29', 'now' => '06:30', 'weekday' => 'Monday', 'next' => array(), 'next_month' => '2027-01-01',
-		'self' => 1, 'here' => 3, 'chains' => true, 'channels' => array(3 => 'design'), 'people' => array(1 => 'Ada'), 'events' => array(), 'metrics' => array(),
+		'self' => 1, 'here' => 3, 'chains' => true, 'channels' => array(3 => 'design'), 'people' => array(1 => 'Ada'), 'events' => array('order.created' => array('label' => 'New order')), 'metrics' => array(),
 		'repeats' => array('none', 'daily'), 'digest' => array('open'), 'priorities' => array('normal'), 'formats' => array('text'), 'outcomes' => array('done', 'failed'),
 		'changes' => function_exists('ws_scheduled_draft_change_kinds') ? ws_scheduled_draft_change_kinds($viewer) : array());
 }

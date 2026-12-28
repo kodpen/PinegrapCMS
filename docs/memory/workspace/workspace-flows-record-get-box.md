@@ -18,8 +18,9 @@ description: The Read a record box of flows (record_get): kinds and fields, the 
 - `record_id`, `found` (1 or 0), then the kind's fields (`ws_flow_record_get_outputs()`): money, numbers and yes/no typed number, the rest text.
 - `ws_step_record_get_data()` (pure): money as units with two decimals (`ws_flow_record_get_money()`, "12.50"), a unix time as `Y-m-d H:i`, a DATE's zero date as '', yes as '1'.
 - A form's answers: one "name: answer" a line (choices, boxes and dates too, `ws_flow_form_answers_named()`; no file or signature); one that points at a record has its title beside it (`ui/form-mail-reference-titles.md`).
+- `status` is the record's, not the box's (`ws_step_box_values()`).
 - `ws_step_result_data()` keeps every field as text (decimals survive), `record_id`/`found` as numbers.
-- Never a field: card digits, cardholder, a booking's manage token, an IP address (asserted by the test).
+- Never a field: card digits, cardholder, a booking's manage token, an IP address.
 
 ## Who reads what?
 - `ws_step_outputs_held()` holds all its values from readers without edit; `ws_step_result_shown()` gives them "A record was read." / "No record was read."; `ws_flow_graph_present()` empties `id` (the kind stays).
@@ -29,4 +30,4 @@ description: The Read a record box of flows (record_get): kinds and fields, the 
 - API: named in the `nodes` and `edges` descriptions of POST /workspace/flows; GET /workspace/flow-kinds and Pinegrap AI's catalogue read it from the kinds, with a hint in `ws_flow_ai_catalogue_hints()`.
 
 ## Why an ERP invoice?
-- For Find records' rounds over overdue ones (`workspace-flows-records-find-box.md`, PR #21212). Its open amount is as of today, credit notes and payments taken off.
+- For Find records' rounds over overdue ones (`workspace-flows-records-find-box.md`). Its open amount is as of today, credit notes and payments taken off.

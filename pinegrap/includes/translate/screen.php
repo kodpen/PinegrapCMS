@@ -802,8 +802,9 @@ function pg_tr_screen_share($translated, $total)
  * Why a translation is flagged suspicious, in the words a row's "Details"
  * shows: the check (pg_tr_result_check()) stores only the flag, so the
  * reason is read again from the two texts. An answer that is the source
- * given back, case and outer spaces aside, is the one; anything else was
- * flagged for its length.
+ * given back, case and outer spaces aside, is one; a length out of proportion
+ * (pg_tr_result_length_off()) the second; what is neither was flagged because
+ * it looks like the neighbour's translation (pg_tr_answer_is_beside()).
  *
  * @param string $source
  * @param string $text
@@ -815,7 +816,11 @@ function pg_tr_screen_suspicious_reason($source, $text)
         return lang('The translation is the same as the source text.');
     }
 
-    return lang('The length of the translation is out of proportion to the source text.');
+    if (pg_tr_result_length_off($source, $text)) {
+        return lang('The length of the translation is out of proportion to the source text.');
+    }
+
+    return lang('This may be the translation of the text before or after it.');
 }
 
 /**

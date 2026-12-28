@@ -172,6 +172,8 @@ function test_site_keeper_allowance_ceiling_is_tied_to_the_duty()
 	pg_assert_same(100000, ws_keeper_run_ceiling(50000, 100000), 'at most the setting');
 	pg_assert_same(150000, ws_keeper_run_ceiling(150000, 100000), 'never below the estimate');
 	pg_assert_same(100000, ws_keeper_run_ceiling(0, 100000), 'no estimate');
+	pg_assert_same(60000, ws_keeper_run_ceiling(2000, 100000), 'a duty allowed with a low figure gets through as well');
+	pg_assert_same(30000, ws_keeper_run_ceiling(2000, 30000), 'and keeps to the setting');
 	pg_assert_same(array('day_tokens' => 1000000, 'run_tokens' => 100000), ws_keeper_allowance_settings(null));
 	pg_assert_same(array('day_tokens' => 10000, 'run_tokens' => 10000000), ws_keeper_allowance_settings(array('day_tokens' => 1, 'run_tokens' => '99999999999')));
 }

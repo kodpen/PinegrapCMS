@@ -186,18 +186,32 @@ function pg_waiting_booking_window($place, $now)
  * The bookings that already have a number in the queue: every number naming
  * one but those that left it. A person who pressed "Leave the queue" may
  * come back with the same booking; a number waiting, called, served or not
- * here keeps it. Pure.
+ * here keeps it. A booking moved to another time since frees itself from a
+ * number that is over or of an earlier day: that one was for the old time.
+ * Pure.
  *
- * @param array $tickets rows with booking_id, state
+ * @param array $tickets rows with booking_id, booking_at, state, day
+ * @param int[] $starts  the bookings' present starts by id
+ * @param int[] $days    the days in the queue now
  * @return int[]
  */
-function pg_waiting_bookings_in_queue($tickets)
+function pg_waiting_bookings_in_queue($tickets, $starts = array(), $days = array())
 {
     $ids = array();
 
     foreach ((array) $tickets as $ticket) {
-        if (is_array($ticket) && ((int) ($ticket['booking_id'] ?? 0) > 0) && (($ticket['state'] ?? '') !== 'left')) {
-            $ids[] = (int) $ticket['booking_id'];
+        $id = is_array($ticket) ? (int) ($ticket['booking_id'] ?? 0) : 0;
+        $state = $ticket['state'] ?? '';
+
+        if (($id < 1) || ($state === 'left')) {
+            continue;
+        }
+
+        $moved = isset($starts[$id]) && ((int) ($ticket['booking_at'] ?? 0) !== (int) $starts[$id]);
+        $standing = in_array($state, array('waiting', 'called'), true) && in_array((int) ($ticket['day'] ?? 0), array_map('intval', $days), true);
+
+        if (!$moved || $standing) {
+            $ids[] = $id;
         }
     }
 
@@ -235,7 +249,8 @@ function pg_waiting_booking_find($place, $phone, $email, $now = null, $name = ''
         return null;
     }
 
-    $in_queue = pg_waiting_bookings_in_queue((array) db_items("SELECT booking_id, state FROM waiting_tickets WHERE booking_id IN (" . implode(',', array_map('intval', array_column($rows, 'id'))) . ")"));
+    $starts = array_column($rows, 'start_at', 'id');
+    $in_queue = pg_waiting_bookings_in_queue((array) db_items("SELECT booking_id, booking_at, state, day FROM waiting_tickets WHERE booking_id IN (" . implode(',', array_map('intval', array_column($rows, 'id'))) . ")"), $starts, pg_waiting_place_queue_days($place, $now));
 
     return pg_waiting_booking_pick($rows, $in_queue, $now, $name);
 }

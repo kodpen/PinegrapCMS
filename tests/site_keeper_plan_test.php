@@ -436,7 +436,35 @@ function test_site_keeper_plan_estimate_counts_the_heaviest_day()
 	$guess = site_keeper_plan_test_one(array('areas' => array('records' => 'read')));
 	pg_assert_true($guess['guess'], 'no figure given is a guess');
 	pg_assert_same(WS_KEEPER_RUN_TOKENS_GUESS, $guess['tokens_run'], 'the site\'s');
-	pg_assert_false(site_keeper_plan_test_full()['guess'], 'the assistant\'s own is not');
+	pg_assert_false(site_keeper_plan_test_one(array('areas' => array('records' => 'read'), 'tokens' => 45000))['guess'], 'the assistant\'s own is not');
+}
+
+// The assistant cannot know what the site sends with each turn: its own low
+// figure never stands under the site's, for a ready duty or one by hand.
+function test_site_keeper_plan_a_low_figure_of_the_assistant_is_raised()
+{
+	$at = array(array('type' => 'at', 'repeat' => 'daily', 'time' => '09:00'));
+	$event = array(array('type' => 'event', 'event' => 'order.created'));
+	$counts = array('counts' => array('order' => 5000, 'comment' => 30, 'product' => 27, 'page' => 4, 'contact' => 3), 'run' => array('records' => 50, 'tokens' => 100000));
+	$cases = array(
+		'watch_security' => array(2000, array(), array(), $at, 20000),
+		'watch_site'     => array(2000, array(), array(), $at, 20000),
+		'orders'         => array(6000, array(), array('order'), $at, 100000),
+		'comments'       => array(4000, array('comments' => 'propose'), array(), $at, 75000),
+		'catalogue'      => array(5000, array('products' => 'propose'), array(), $at, 67500),
+		''               => array(1, array(), array('contact'), $at, 20000),
+	);
+
+	foreach ($cases as $ready => $case) {
+		list($tokens, $areas, $reads, $wakes, $least) = $case;
+		$entry = array('duty' => 1, 'areas' => $areas, 'reads' => $reads, 'wakes' => $wakes, 'tokens' => $tokens);
+		$duty = ws_keeper_plan_check(array('duties' => array($entry)), array(array('key' => 'a1', 'text' => 'Look at the site.', 'ready' => $ready)), site_keeper_plan_test_lists($counts), 'ai')['duties'][0];
+		pg_assert_same($least, $duty['tokens_run'], ($ready !== '') ? $ready : 'a duty written by hand');
+		pg_assert_true($duty['guess'], 'the figure is the site\'s');
+	}
+
+	pg_assert_same(20000, site_keeper_plan_test_one(array('reads' => array('order'), 'wakes' => $event, 'tokens' => 900), 'On a new order.', $counts)['tokens_run'], 'an event is about one record');
+	pg_assert_same(90000, site_keeper_plan_test_one(array('areas' => array('products' => 'propose'), 'tokens' => 90000), 'Look.', $counts)['tokens_run'], 'a higher one of its own stands');
 }
 
 function test_site_keeper_plan_what_an_entry_allows()

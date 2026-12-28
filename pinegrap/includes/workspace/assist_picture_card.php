@@ -50,8 +50,13 @@ function ws_assist_picture_sides($viewer, $changes, $files = false)
 
     $jobs = array();
 
-    foreach (array_unique(array_map('intval', array_column($changes, 'assist_job_id'))) as $job_id) {
-        $jobs[$job_id] = ws_assist_picture_list($job_id);
+    // A job is read only where a picture of its own is named.
+    foreach ($changes as $change) {
+        $job_id = (int) $change['assist_job_id'];
+
+        if (!isset($jobs[$job_id]) && preg_match(WS_ASSIST_PICTURE_ID, (string) $change['fields'])) {
+            $jobs[$job_id] = ws_assist_picture_list($job_id);
+        }
     }
 
     $types = ws_change_types();
@@ -64,7 +69,7 @@ function ws_assist_picture_sides($viewer, $changes, $files = false)
             $shape = ws_assist_picture_shape($field);
 
             if (($shape !== '') && (($files && ($shape === 'files')) || !empty($item['put']) || ws_assist_picture_ids($item['to'] ?? null, $shape))) {
-                $plan[(int) $change['id']][(string) $item['name']] = ws_assist_picture_plan($item, $jobs[(int) $change['assist_job_id']], $shape, (int) ($change['record_id'] ?? 0));
+                $plan[(int) $change['id']][(string) $item['name']] = ws_assist_picture_plan($item, $jobs[(int) $change['assist_job_id']] ?? array(), $shape, (int) ($change['record_id'] ?? 0));
             }
         }
     }
@@ -115,22 +120,47 @@ function ws_assist_picture_sides($viewer, $changes, $files = false)
  */
 function ws_assist_picture_canvases($plan)
 {
+    $files = array();
+
+    foreach ($plan as $fields) {
+        foreach ($fields as $sides) {
+            foreach ($sides['to'] as $one) {
+                if (!empty($one['canvas'])) {
+                    $files[$one['canvas']] = 0;
+                }
+            }
+        }
+    }
+
+    if (!$files) {
+        return $plan;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_cover.php');
+    $messages = array();
+
+    foreach (array_keys($files) as $canvas) {
+        $files[$canvas] = ws_change_cover_file($canvas);
+
+        if ($files[$canvas] === 0) {
+            $messages[] = (int) $canvas;
+        }
+    }
+
+    // Read in sets, however many proposals a page of cards has.
+    foreach ($messages ? (array) db_items("SELECT id, file_id FROM ws_messages WHERE deleted_at = 0 AND id IN (" . implode(',', $messages) . ")") : array() as $message) {
+        $files[(int) $message['id']] = (int) $message['file_id'];
+    }
+
+    $states = ws_canvas_message_states($files);
+
     foreach ($plan as $change_id => $fields) {
         foreach ($fields as $name => $sides) {
             foreach ($sides['to'] as $at => $one) {
-                if (empty($one['canvas'])) {
-                    continue;
+                if (!empty($one['canvas'])) {
+                    $file_id = $files[$one['canvas']];
+                    $plan[$change_id][$name]['to'][$at] = array('file_id' => $file_id, 'blank' => !empty($states[$file_id]['pending'])) + $one;
                 }
-
-                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_cover.php');
-                $file_id = ws_change_cover_file($one['canvas']);
-
-                if ($file_id === 0) {
-                    $message = ws_message((int) $one['canvas']);
-                    $file_id = ($message && empty($message['deleted_at'])) ? (int) $message['file_id'] : 0;
-                }
-
-                $plan[$change_id][$name]['to'][$at] = array('file_id' => $file_id, 'blank' => ($file_id > 0) && !empty(ws_canvas_message_state($file_id)['pending'])) + $one;
             }
         }
     }

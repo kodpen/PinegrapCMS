@@ -133,6 +133,24 @@ function test_workspace_variant_set_rows_refusals()
 	pg_assert_contains('variants[1].name', ws_change_variant_rows(array($base[0], array('name' => 'TS-RED-S') + $base[1]), $limit), 'the refusal names the row and the field');
 }
 
+// A field a row does not have is named, not dropped: the variant would be made
+// without the weight, the stock or the name that was asked for.
+function test_workspace_variant_set_rows_name_an_unknown_field()
+{
+	$limit = workspace_variant_set_change_test_limit();
+	$base = workspace_variant_set_change_test_rows();
+
+	foreach (array('weight' => '250 g', 'inventory_quantity' => 7, 'product_name' => 'Red', 'enabled' => false) as $name => $value) {
+		$out = ws_change_variant_rows(array($base[0], array($name => $value) + $base[1]), $limit);
+
+		pg_assert_true(is_string($out), $name . ' is refused');
+		pg_assert_contains('variants[1].' . $name, is_string($out) ? $out : '', 'the row and the field are named');
+		pg_assert_contains('short_description', is_string($out) ? $out : '', 'with the fields a row takes');
+	}
+
+	pg_assert_true(is_array(ws_change_variant_rows(array($base[0], array('weight' => null, 'notes' => '') + $base[1]), $limit)), 'a field left empty asks for nothing');
+}
+
 // Rules as POST /product-groups/variant-sets takes them, laid out as the
 // catalogue keeps them; an amount not in whole minor units is refused, not
 // rounded.

@@ -76,6 +76,9 @@
     var line = Promise.resolve();
     // The page's own fetch() requests under way while values are written.
     var asking = 0;
+    // A box is being pressed by the writer: a browser calls the change that
+    // follows trusted, as if a hand had made it.
+    var pressing = false;
 
     function watch() {
         return window.pgAssistantWatch;
@@ -515,6 +518,55 @@
         return found;
     }
 
+    // scan() with the keys a look gave its fields. Repeats of one name are
+    // told apart by a number, which moves on when a row before them is taken
+    // away or added: while one of them still stands on the page each keeps
+    // its own key, one that is gone leaves its key empty and a new one gets
+    // a number of its own. els: key => element.
+    function known(column, els) {
+        var found = scan(column);
+        var out = {};
+        var groups = {};
+
+        function base(key) {
+            return key.replace(/~\d+$/, "");
+        }
+        function group(key) {
+            var name = base(key);
+
+            groups[name] = groups[name] || {now: [], then: []};
+
+            return groups[name];
+        }
+
+        Object.keys(els).forEach(function (key) {
+            group(key).then.push(key);
+        });
+        Object.keys(found).forEach(function (key) {
+            group(key).now.push(key);
+        });
+        Object.keys(found).forEach(function (key) {
+            var one = group(key);
+            var own = one.then.filter(function (each) {
+                return els[each] === found[key].el;
+            })[0];
+            var moved = (one.now.length > 1 || one.then.length > 1) && one.then.some(function (each) {
+                return els[each].isConnected;
+            });
+
+            if (!moved || own) {
+                out[own || key] = found[key];
+                return;
+            }
+            for (var n = 2; els[base(key) + "~" + n] || out[base(key) + "~" + n]; n++) {
+                // The next number nobody has.
+            }
+            out[base(key) + "~" + n] = found[key];
+        });
+
+        return out;
+    }
+
     function choicesOf(ref) {
         if ((ref.type === "select") || (ref.type === "multi")) {
             return optionsOf(ref.el).map(function (option) {
@@ -705,6 +757,15 @@
     function refresh(el) {
         if (el.pgFieldKind && window.pgFields) {
             window.pgFields.refresh(el);
+        }
+    }
+
+    function press(el) {
+        pressing = true;
+        try {
+            el.click();
+        } finally {
+            pressing = false;
         }
     }
 
@@ -1016,7 +1077,7 @@
             // A click, as a hand gives it: a box's own script often listens
             // to that alone.
             if (el.checked !== (value === "on")) {
-                el.click();
+                press(el);
                 why = (el.checked === (value === "on")) ? "" : "value";
             }
 
@@ -1031,7 +1092,7 @@
                 return Promise.resolve("choice");
             }
             if (!one.checked) {
-                one.click();
+                press(one);
             }
 
             return Promise.resolve(one.checked ? "" : "value");
@@ -1060,6 +1121,21 @@
             return Promise.resolve(((text === "") || (moneyNumber(el.value, radixOf(el)) === moneyNumber(text, radixOf(el)))) ? "" : "value");
         }
 
+        // A mask of numbers makes another number of what it does not take
+        // (12,5 becomes 125, one over the most becomes the most).
+        var digits = el.inputmask ? {integer: 0, decimal: 20, numeric: 20}[el.getAttribute("data-inputmask-alias")] : undefined;
+
+        if (digits !== undefined) {
+            var number = moneyText(value, radixOf(el), digits && parseInt(el.getAttribute("data-inputmask-digits") || digits, 10));
+
+            if (number === null) {
+                return Promise.resolve("value");
+            }
+            putText(el, number);
+
+            return Promise.resolve(((number === "") || (moneyNumber(el.value, radixOf(el)) === moneyNumber(number, radixOf(el)))) ? "" : "value");
+        }
+
         why = el.inputmask ? "" : takes(el, String(value));
         if (!why) {
             putText(el, String(value));
@@ -1083,7 +1159,7 @@
             break;
         case "checkbox":
             if (el.checked !== value) {
-                el.click();
+                press(el);
             }
             break;
         case "radio":
@@ -1093,7 +1169,7 @@
                         one.checked = false;
                         fire(one, ["input", "change"]);
                     } else {
-                        one.click();
+                        press(one);
                     }
                 }
             });
@@ -1163,8 +1239,25 @@
     // Holds back what a field's own script would start while values are
     // written: a form sent, a page left, a window opened. Let go at the
     // person's first press or key, whose acts are their own. Answers the
-    // function that lets go.
+    // function that lets go. Two may hold at once (a fill, and the screen
+    // that follows its record): the last to let go frees the page.
+    var holding = null;
+
     function still() {
+        var hold = holding || (holding = {free: holdBack(), by: 0});
+        var on = true;
+
+        hold.by++;
+
+        return function () {
+            if (on && (--hold.by === 0)) {
+                hold.free();
+            }
+            on = false;
+        };
+    }
+
+    function holdBack() {
         var proto = window.HTMLFormElement ? window.HTMLFormElement.prototype : {};
         var was = {submit: proto.submit, request: proto.requestSubmit, open: window.open, fetch: window.fetch};
         var on = true;
@@ -1201,6 +1294,7 @@
                 return;
             }
             on = false;
+            holding = null;
             proto.submit = was.submit;
             if (was.request) {
                 proto.requestSubmit = was.request;
@@ -1233,6 +1327,54 @@
         }
 
         return off;
+    }
+
+    // What the person does on the page while values are written or put back:
+    // on() says whether their hand was in a field, place() where they are.
+    function hands() {
+        var kinds = ["pointerdown", "mousedown", "keydown", "input", "change", "paste", "drop"];
+        var touched = [];
+        var place = document.activeElement;
+
+        function seen(event) {
+            if (!event.isTrusted || pressing) {
+                return;
+            }
+            if ((event.type === "mousedown") || (event.type === "keydown")) {
+                // Once the browser has moved the focus.
+                window.setTimeout(function () {
+                    place = document.activeElement;
+                }, 0);
+            }
+            if ((event.type !== "keydown") || !/^(Tab|Shift|Control|Alt|Meta|Escape)$/.test(event.key || "")) {
+                touched.push(event.target);
+            }
+        }
+
+        kinds.forEach(function (kind) {
+            document.addEventListener(kind, seen, true);
+        });
+
+        return {
+            on: function (ref) {
+                var editor = (ref.type === "rich") ? watch().editor(ref.el) : null;
+                var boxes = ref.els.concat([ref.el.pgChipsBox, editor && editor.container && editor.container.$, ref.el.closest("[data-pg-picker-field]")]).concat(PARTS[ref.type] ? [document.querySelector(PARTS[ref.type].card)] : []).filter(Boolean);
+
+                return touched.some(function (node) {
+                    return boxes.some(function (box) {
+                        return box.contains(node);
+                    });
+                });
+            },
+            place: function () {
+                return place;
+            },
+            off: function () {
+                kinds.forEach(function (kind) {
+                    document.removeEventListener(kind, seen, true);
+                });
+            }
+        };
     }
 
     function snapshot(refs) {
@@ -1325,7 +1467,7 @@
                 return;
             }
             window.setTimeout(function () {
-                var refs = scan(job.column);
+                var refs = filled(job);
 
                 Object.keys(job.marks).forEach(function (key) {
                     if (!refs[key] || !same(raw(refs[key]), job.after[key])) {
@@ -1366,7 +1508,7 @@
         }
 
         var id = page + "-" + (++count);
-        var look = {address: address(), screen: column.getAttribute("data-pg-assistant-screen") || "", keys: keys, was: {}, records: {}};
+        var look = {address: address(), screen: column.getAttribute("data-pg-assistant-screen") || "", keys: keys, was: {}, records: {}, els: {}};
         var fields = keys.map(function (key) {
             var ref = refs[key];
             var editor = (ref.type === "rich") ? watch().editor(ref.el) : null;
@@ -1380,6 +1522,7 @@
             // no telling then whether the person changed it.
             look.was[key] = (editor && (editor.status !== "ready")) ? undefined : raw(ref);
             look.records[key] = recordOf(ref.el);
+            look.els[key] = ref.el;
             if (screen) {
                 out.screen = screen;
             }
@@ -1445,11 +1588,53 @@
         }) ? "away" : "";
     }
 
+    // The look a fill is written by: its last one, with each field as the
+    // look its value was given on held it.
+    function lookOf(fill) {
+        var last = looks[fill.look];
+        var out = last ? {address: last.address, screen: last.screen, keys: last.keys.slice(), was: Object.assign({}, last.was), records: Object.assign({}, last.records), els: Object.assign({}, last.els)} : null;
+
+        fill.fields.forEach(function (one) {
+            var own = (one.look && (one.look !== fill.look)) ? looks[one.look] : null;
+
+            if (out && own && (own.keys.indexOf(one.key) >= 0)) {
+                out.was[one.key] = own.was[one.key];
+                out.records[one.key] = own.records[one.key];
+                if (out.els[one.key] !== own.els[one.key]) {
+                    // The row it was given for has another number there.
+                    Object.keys(out.els).forEach(function (key) {
+                        if (out.els[key] === own.els[one.key]) {
+                            delete out.els[key];
+                        }
+                    });
+                    out.els[one.key] = own.els[one.key];
+                }
+            }
+        });
+
+        return out;
+    }
+
+    // A field went from one value to another by a fill or its Undo, not by
+    // the person: the looks made before it, whose answers are still to
+    // come, hold the new one.
+    function moved(ref, from, to) {
+        Object.keys(looks).forEach(function (id) {
+            var look = looks[id];
+
+            Object.keys(look.els).forEach(function (key) {
+                if ((look.els[key] === ref.el) && (look.was[key] !== undefined) && same(look.was[key], from)) {
+                    look.was[key] = to;
+                }
+            });
+        });
+    }
+
     function run(job) {
         var fill = job.fill;
         var column = job.column;
-        var look = looks[fill.look];
-        var refs = scan(column);
+        var look = lookOf(fill);
+        var refs = look ? known(column, look.els) : {};
         var why = refused(fill, look, refs);
 
         if (why) {
@@ -1463,8 +1648,25 @@
         var left = {};
         var wrote = {};
         var held = {};
-        var focus = document.activeElement;
+        var theirs = {};
+        var hand = hands();
         var release = still();
+
+        // The person has another value in the field than stood there before
+        // or was written: it is theirs from here on.
+        function taken(ref, key) {
+            var known = got.hasOwnProperty(key) ? got[key] : before[key];
+
+            if (!theirs[key] && before.hasOwnProperty(key) && hand.on(ref) && !same(raw(ref), known)) {
+                theirs[key] = true;
+                delete got[key];
+                if (values[key] !== undefined) {
+                    left[key] = "touched";
+                }
+            }
+
+            return !!theirs[key];
+        }
 
         // Does a written value stand. The variants' rows follow other fields
         // (a price, a code), so only what was asked of them is.
@@ -1497,10 +1699,13 @@
         });
 
         function put(key) {
-            var now = scan(column)[key];
+            var now = known(column, look.els)[key];
 
             if (!now || now.after) {
                 left[key] = now ? "behind" : "gone";
+                return Promise.resolve();
+            }
+            if (taken(now, key)) {
                 return Promise.resolve();
             }
 
@@ -1535,10 +1740,14 @@
                 return left[key] === "choice";
             }) ? LIST : STILL);
         }).then(function () {
-            var now = scan(column);
+            var now = known(column, look.els);
             // A list filled by another field, a field that has come up, a
             // value the screen's own script took back.
             var again = keys.filter(function (key) {
+                if (now[key] && taken(now[key], key)) {
+                    return false;
+                }
+
                 return got.hasOwnProperty(key) ? (!now[key] || !stands(now[key], key)) : (["choice", "gone", "behind"].indexOf(left[key]) >= 0);
             });
 
@@ -1546,8 +1755,12 @@
                 return rest(column);
             }) : undefined;
         }).then(function () {
-            var now = scan(column);
+            var now = known(column, look.els);
             var lost = keys.filter(function (key) {
+                if (now[key] && taken(now[key], key)) {
+                    return false;
+                }
+
                 return got.hasOwnProperty(key) && (!now[key] || !stands(now[key], key));
             });
 
@@ -1562,8 +1775,19 @@
                 return (ref && before.hasOwnProperty(key)) ? restore(ref, before[key]) : undefined;
             });
         }).then(function () {
-            var now = scan(column);
+            var now = known(column, look.els);
 
+            // Theirs is neither written nor a change that followed.
+            Object.keys(before).forEach(function (key) {
+                if (now[key]) {
+                    taken(now[key], key);
+                }
+            });
+            Object.keys(now).forEach(function (key) {
+                look.els[key] = now[key].el;
+            });
+            // Undo needs it when the looks kept have long moved on.
+            job.look = look;
             job.before = before;
             job.after = snapshot(now);
             job.labels = {};
@@ -1585,10 +1809,15 @@
             });
             // What followed from the written values.
             job.also = Object.keys(before).filter(function (key) {
-                return now[key] && !got.hasOwnProperty(key) && !same(before[key], job.after[key]);
+                return now[key] && !theirs[key] && !got.hasOwnProperty(key) && !same(before[key], job.after[key]);
             });
             job.also.forEach(function (key) {
                 job.labels[key] = labelOf(now[key].el, now[key].type);
+            });
+            job.refs = {};
+            Object.keys(got).concat(job.also).forEach(function (key) {
+                job.refs[key] = now[key];
+                moved(now[key], before[key], job.after[key]);
             });
             job.marks = {};
             job.rows.forEach(function (row) {
@@ -1605,9 +1834,11 @@
             follow(job);
         }).then(function () {
             release();
-            giveBack(focus);
+            hand.off();
+            giveBack(hand.place());
         }, function (error) {
             release();
+            hand.off();
             throw error;
         });
     }
@@ -1626,12 +1857,26 @@
         return one ? (one.label || one.key) : key;
     }
 
+    // The page's fields for a written fill: those on the screen, and those
+    // it changed that stand on a part the person has left since (a tab, a
+    // folded part), which are still saved with the form.
+    function filled(job) {
+        var now = known(job.column, job.look.els);
+
+        Object.keys(job.refs).forEach(function (key) {
+            if (!now[key] && job.refs[key].el.isConnected) {
+                now[key] = job.refs[key];
+            }
+        });
+
+        return now;
+    }
+
     // The old values back, each field the fill or its followers changed;
     // one the person changed since keeps theirs.
     function undo(job) {
         var column = job.column;
-        var refs = scan(column);
-        var look = looks[job.fill.look];
+        var refs = filled(job);
         var mine = job.rows.map(function (row) {
             return row.key;
         }).concat(job.also);
@@ -1639,14 +1884,16 @@
             return mine.indexOf(key) >= 0;
         });
 
-        if (refused(job.fill, look, refs)) {
-            job.state = "away";
+        job.stuck = [];
+        if (refused(job.fill, job.look, refs)) {
+            // The values stand where they were written.
+            job.stuck = keys;
             return Promise.resolve();
         }
 
         var theirs = {};
         var needed = [];
-        var focus = document.activeElement;
+        var hand = hands();
         var release = still();
 
         keys.forEach(function (key) {
@@ -1655,13 +1902,33 @@
             }
         });
 
+        // What they type while the old values come back is theirs too.
+        function heed(now) {
+            keys.forEach(function (key) {
+                var value = (now[key] && hand.on(now[key])) ? raw(now[key]) : undefined;
+
+                if ((value !== undefined) && !same(value, job.before[key]) && !same(value, job.after[key])) {
+                    theirs[key] = value;
+                }
+            });
+        }
+
         function back() {
-            var now = scan(column);
+            var now = filled(job);
+
+            heed(now);
 
             return each(keys.filter(function (key) {
                 return now[key] && !same(raw(now[key]), theirs.hasOwnProperty(key) ? theirs[key] : job.before[key]);
             }), function (key) {
-                var ref = scan(column)[key];
+                var ref = filled(job)[key];
+
+                if (ref) {
+                    var one = {};
+
+                    one[key] = ref;
+                    heed(one);
+                }
 
                 return ref ? restore(ref, theirs.hasOwnProperty(key) ? theirs[key] : job.before[key]).then(function () {
                     adoptRef(ref);
@@ -1672,7 +1939,7 @@
         }
 
         function lost() {
-            var now = scan(column);
+            var now = filled(job);
 
             return Object.keys(theirs).filter(function (key) {
                 return !now[key] || !same(raw(now[key]), theirs[key]);
@@ -1688,7 +1955,7 @@
             }
 
             return each(keys.filter(function (key) {
-                return !theirs.hasOwnProperty(key) && ["select", "multi", "radio", "checkbox", "picker"].indexOf((scan(column)[key] || {}).type) >= 0;
+                return !theirs.hasOwnProperty(key) && ["select", "multi", "radio", "checkbox", "picker"].indexOf((filled(job)[key] || {}).type) >= 0;
             }), function (key) {
                 var before = lost();
 
@@ -1711,11 +1978,15 @@
 
         // Twice: a list's old value waits for the field that fills the list.
         return back().then(back).then(keepNeeded).then(function () {
-            var now = scan(column);
+            var now = filled(job);
 
+            heed(now);
             keys.forEach(function (key) {
                 if (now[key]) {
                     adoptRef(now[key]);
+                    if (!theirs.hasOwnProperty(key)) {
+                        moved(now[key], job.after[key], raw(now[key]));
+                    }
                 }
             });
             job.needed = needed;
@@ -1734,9 +2005,11 @@
             job.state = "undone";
         }).then(function () {
             release();
-            giveBack(focus);
+            hand.off();
+            giveBack(hand.place());
         }, function (error) {
             release();
+            hand.off();
             throw error;
         });
     }

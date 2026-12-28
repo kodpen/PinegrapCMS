@@ -248,6 +248,27 @@ if (!$_POST) {
         ));
     }
 
+    // The dialog reads the pane again right before it posts a save, to see what
+    // changed while it stood open. That read hands nothing over and puts
+    // nothing away: what waits for the next real read stays in the session.
+    if (isset($_GET['again'])) {
+
+        pg_settings_pane_let_go(false);
+
+        $kept = $_SESSION;
+
+        try {
+            $redrawn = pg_settings_fragment($pane, $user, $liveform);
+        } catch (Throwable $error) {
+            $_SESSION = $kept;
+            pg_settings_pane_respond(array('status' => 'error', 'message' => pg_settings_pane_complaint($error)), 500, true);
+        }
+
+        $_SESSION = $kept;
+
+        pg_settings_pane_respond(array('status' => 'success', 'html' => $redrawn['html'], 'modals' => $redrawn['modals']), 200, true);
+    }
+
     pg_settings_pane_let_go(true);
 
     try {
