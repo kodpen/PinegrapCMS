@@ -674,6 +674,11 @@ function erp_bank_rows_from_heading($rows)
 
     foreach (array_slice($rows, 0, 60) as $index => $cells) {
         if (erp_bank_cells_are_movement($cells)) {
+            // An opening row of 0,00 stands between the heading and it.
+            while (($index > 0) && erp_bank_cells_are_zero($rows[$index - 1])) {
+                $index--;
+            }
+
             return array_slice($rows, max(0, $index - 1));
         }
     }
@@ -724,6 +729,26 @@ function erp_bank_cells_are_movement($cells)
     }
 
     return $dated ? ($amount || ($compact > 0)) : ($amount && ($compact > 0));
+}
+
+/**
+ * Whether a row's cells hold a date and an amount of nothing: the opening
+ * balance of a new account.
+ *
+ * @param array $cells
+ * @return bool
+ */
+function erp_bank_cells_are_zero($cells)
+{
+    $dated = false;
+    $zero = false;
+
+    foreach ((array) $cells as $cell) {
+        $dated = $dated || (erp_bank_date($cell) !== '') || (erp_bank_date($cell, 'mdy') !== '');
+        $zero = $zero || (preg_match('/^\P{N}{0,5}0(?:[.,]0+)?\P{N}{0,5}$/u', trim((string) $cell)) === 1);
+    }
+
+    return $dated && $zero;
 }
 
 /**

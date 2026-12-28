@@ -243,3 +243,17 @@ function test_erp_bank_files_longer_than_a_statement_can_be()
 	pg_assert_same(erp_bank_too_long(), erp_bank_files_test_rows($csv(ERP_BANK_IMPORT_MAX_ROWS)), 'the last line is not left out in silence');
 	pg_assert_same(2, substr_count((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/bank_import.php'), "'error' => erp_bank_too_long()"), 'a CSV and a workbook');
 }
+
+function test_erp_bank_files_opening_row_of_nothing()
+{
+	$csv = "Date;Description;Debit;Credit;Balance\n01.09.2026;Opening balance;0,00;0,00;0,00\n02.09.2026;Sale;;500,00;500,00\n03.09.2026;Rent;200,00;;300,00";
+	$rows = erp_bank_files_test_rows($csv);
+	pg_assert_same('Date', $rows[0][0]);
+	pg_assert_same(array('2026-09-02 50000 Sale', '2026-09-03 -20000 Rent'), erp_bank_files_test_read($csv));
+
+	// The bank's title block above the heading still goes.
+	$rows = erp_bank_files_test_rows("Example Bank;;;;\nAccount;1;;;\n" . $csv);
+	pg_assert_same('Date', $rows[0][0]);
+	$rows = erp_bank_files_test_rows("Taken on;03.09.2026;;\n02.09.2026;Sale;500,00;500,00\n03.09.2026;Rent;-200,00;300,00");
+	pg_assert_same('Taken on', $rows[0][0]);
+}
