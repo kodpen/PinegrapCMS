@@ -2247,6 +2247,7 @@
     "{var:1} live pages": "{var:1} canlı sayfa",
     "{var:1} locations": "{var:1} konum",
     "{var:1} locations, {var:2} off": "{var:1} konum, {var:2} kapalı",
+    "{var:1} locked layers kept their colours and fonts.": "{var:1} kilitli katman renklerini ve yazı tiplerini korudu.",
     "{var:1} locked notes were left out of this export. Export a locked note on its own with the lock open.": "{var:1} kilitli not bu dışa aktarıma alınmadı. Kilitli bir notu, kilit açıkken tek başına dışa aktarın.",
     "{var:1} looked at": "{var:1} bakıldı",
     "{var:1} looked at this screen, {var:2}": "{var:1} bu ekrana baktı, {var:2}",

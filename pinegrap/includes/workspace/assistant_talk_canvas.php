@@ -1054,7 +1054,7 @@ function ws_talk_canvas_ops_text()
         . 'order (layer, to front|back|forward|backward), name (layer, name), lock (layer, locked), '
         . 'size (w, h: the board\'s sides, ' . WS_TALK_CANVAS_SIDE_MIN . ' to ' . WS_TALK_CANVAS_SIDE_MAX . '; the layers stay where they are), '
         . 'background (color, gradient: linear, radial or {kind blobs, colors 3-5, seed 1+, soft 0-100}, texture: the ground of a blank canvas), scene (name: adds a scene), '
-        . 'look (look ' . implode(', ', ws_talk_canvas_looks()) . ': the Canvas tool\'s ready look, the document\'s colours and fonts mapped to it). '
+        . 'look (look ' . implode(', ', ws_talk_canvas_looks()) . ': the Canvas tool\'s ready look, the document\'s colours and fonts mapped to it; a [locked] layer keeps its own). '
         . ws_canvas_look_text() . ' '
         . 'A modern piece: one grainy gradient or blob ground, one accent colour, big type; glass only over a busy ground. '
         . ws_talk_canvas_over_photo_text() . ' '
