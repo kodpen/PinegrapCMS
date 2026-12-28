@@ -4953,6 +4953,7 @@
     "The deposit that is to be given back (a sentence)": "Geri verilecek depozito (bir cümle)",
     "The deposit was set against the document.": "Depozito belgeye sayıldı.",
     "The deposit you paid is not refunded automatically. Please contact us about it.": "Ödediğiniz kapora otomatik olarak iade edilmez. Kaporanız için lütfen bizimle iletişime geçin.",
+    "The deposits paid for these bookings are not given back by the erasure. Refund what is owed from the order before the erasure: afterwards the order no longer says whose money it is.": "Bu randevular için ödenen kaporalar silme işlemiyle geri verilmez. İade edilecek tutarı silmeden önce siparişten iade edin: silmeden sonra sipariş paranın kime ait olduğunu göstermez.",
     "The deposits that hold your places on a tour, and gift cards towards any journey.": "Bir turda yerlerinizi ayıran kaporalar ve her seyahatte kullanılabilen hediye kartları.",
     "The description above the offer code input.": "Teklif kodu kutusunun üstündeki açıklama.",
     "The description at /openapi.json names every endpoint and parameter. It is served to anyone only while this is on; otherwise it needs a valid application key like every other call.": "/openapi.json adresindeki tanım her uç noktayı ve parametreyi adıyla sayar. Yalnız bu açıkken herkese sunulur; aksi halde diğer her çağrı gibi geçerli bir uygulama anahtarı ister.",
