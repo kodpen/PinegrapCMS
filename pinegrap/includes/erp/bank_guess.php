@@ -171,7 +171,7 @@ function erp_bank_cell_is_money($text)
     $sign = '(?:\([-−–—]\)|[-+−–—(])?';
     $end = '(?:[-−–—)]|\([-−–—]\))?';
     $currency = '(?:\p{L}{0,3}\p{Sc}|\p{L}{1,3}\.?|\p{L}\.\p{L}\.)?';
-    $number = '(?:\d{1,3}(?:[.,\'’\s]\d{3})+(?:[.,]\d{1,4})?|\d+(?:[.,]\d{1,4})?|[.,]\d{1,2})';
+    $number = '(?:\d{1,3}(?:[.,\'’\s]\d{3})+(?:[.,]\d{1,4})?|\d{1,2}(?:,\d{2})+,\d{3}(?:\.\d{1,4})?|\d+(?:[.,]\d{1,4})?|[.,]\d{1,2})';
 
     if ((preg_match('/^\D*0\d/u', $text) === 1) || (preg_match_all('/\d/', $text) > 13)) {
         return false;
@@ -212,6 +212,11 @@ function erp_bank_amount_mark($text)
     // One separator more than once groups the thousands; the other one
     // is then the decimals'.
     if (($commas + $points) > 1) {
+        // 1,23,456 in India: pairs above the thousands.
+        if (preg_match('/^\d{1,2}(?:,\d{2})+,\d{3}$/', $digits) === 1) {
+            return 'point';
+        }
+
         return (preg_match('/^\d{1,3}(?:[.,]\d{3})+$/', $digits) === 1) ? ($comma_last ? 'point' : 'comma') : '';
     }
 
@@ -664,12 +669,13 @@ function erp_bank_guess_amounts($rows, $profiles, $headings, $card = false, $dat
     }
 
     // A pair splits the money: no line stands in both, and neither mixes
-    // signs. A line in neither (an opening balance) is passed over; without
-    // two headings they have to be few.
+    // signs, but for a payment taken back under a heading of its own. A line
+    // in neither (an opening balance) is passed over; without two headings
+    // they have to be few.
     $splits = function ($out, $in, $named = false) use ($money, $rows, $minus, $plus) {
         $neither = 0;
 
-        if (($minus[$out] && $plus[$out]) || ($minus[$in] && $plus[$in])) {
+        if (!$named && (($minus[$out] && $plus[$out]) || ($minus[$in] && $plus[$in]))) {
             return false;
         }
 
@@ -685,13 +691,21 @@ function erp_bank_guess_amounts($rows, $profiles, $headings, $card = false, $dat
 
         return $named || ($neither <= 0.2 * count($rows));
     };
-    $series = function ($amount, $out, $in) use ($money, $rows) {
+    // An amount of a pair without its column's usual sign is taken back.
+    $usual = array_map(function ($values) {
+        $signs = array_count_values(array_map(function ($value) {
+            return ($value < 0) ? 'minus' : (($value > 0) ? 'plus' : '');
+        }, $values));
+
+        return (($signs['minus'] ?? 0) > ($signs['plus'] ?? 0)) ? -1 : 1;
+    }, $money);
+    $series = function ($amount, $out, $in) use ($money, $rows, $usual) {
         $signed = array();
 
         foreach ($rows as $at => $cells) {
             $signed[$at] = ($amount >= 0)
                 ? (float) $money[$amount][$at]
-                : (($in >= 0) ? abs((float) $money[$in][$at]) : 0) - (($out >= 0) ? abs((float) $money[$out][$at]) : 0);
+                : (($in >= 0) ? $usual[$in] * (float) $money[$in][$at] : 0) - (($out >= 0) ? $usual[$out] * (float) $money[$out][$at] : 0);
         }
 
         return $signed;
@@ -1198,6 +1212,7 @@ function erp_bank_remembered_side($mapping, $fresh, $rows, $card)
     };
 
     if ($mapping['amount'] < 0) {
+        $mapping['back'] = erp_bank_pair_back($body, $mapping, $card);
         $check = erp_bank_balance_check($body, $mapping, $card);
 
         return (($check !== null) && ($check['line'] !== null)) ? array('refit' => true) + $fresh : $mapping;
@@ -1275,10 +1290,12 @@ function erp_bank_remembered_side($mapping, $fresh, $rows, $card)
  *                        'sign' and 'minus' '' where nothing was chosen
  * @param array $rows
  * @param bool  $card     whether the statement is a credit card's
+ * @param string $currency the bank account's; amounts that name another are
+ *                        refused, '' tells nothing of it
  * @return array ['mapping' => array, 'errors' => array field => sentence,
  *               'balance' => erp_bank_balance_check()'s, null while something is missing]
  */
-function erp_bank_mapping_check($mapping, $rows, $card = false)
+function erp_bank_mapping_check($mapping, $rows, $card = false, $currency = '')
 {
     $errors = array();
     $mapping += array('direction' => -1, 'balance' => -1, 'sign' => '', 'minus' => '', 'directions' => array(), 'letters' => array(), 'sign_asked' => false);
@@ -1386,6 +1403,16 @@ function erp_bank_mapping_check($mapping, $rows, $card = false)
     } elseif ($mapping['amount'] < 0) {
         $mapping['sign'] = '';
     }
+
+    // Taken in, 1.250,00 USD would be booked as 1.250,00 of the account's own.
+    foreach (erp_bank_other_currency($body, $mapping, $currency) as $name => $other) {
+        $errors += array('col_' . $name => lang(array(
+            'string' => 'An amount in this column is in {var:1}, and the bank account is kept in {var:2}. Choose the column with the amounts in {var:2}, or take the statement into the account it belongs to.',
+            'vars' => array($other, strtoupper(trim((string) $currency))),
+        )));
+    }
+
+    $mapping['back'] = erp_bank_pair_back($body, $mapping, $card);
 
     return array('mapping' => $mapping, 'errors' => $errors, 'balance' => $errors ? null : erp_bank_balance_check($body, $mapping, $card));
 }

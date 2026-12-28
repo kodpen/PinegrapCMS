@@ -110,8 +110,9 @@ function test_designer_types_rendered_variant_attr_marker()
 		array('renderStyle' => 'radio', 'labelClass' => '', 'itemClass' => 'form-check-inline', 'cssClass' => ''),
 		array('renderStyle' => 'button_group', 'controlClass' => 'w-1/2 "x" <b> & \'y\''),
 		array('renderStyle' => 'button_list', 'itemClass' => "ölçü-ğüş \u{2028} \u{1F600}", 'cssClass' => 'mt-2'),
-		// The Display settings stay out of the marker on both sides.
-		array('renderStyle' => 'radio', 'cssClass' => 'mb-4', 'display' => 'flex', 'width' => '50%', 'shadow' => 'sm'),
+		// The element's own look goes along on both sides.
+		array('renderStyle' => 'radio', 'cssClass' => 'mb-4', 'width' => '50%', 'focusRing' => true, 'inlineStyle' => 'color: red;'),
+		array('fontFamily' => 'IBM Plex Mono', 'srOnly' => true, 'cssClass' => 'visually-hidden', '_attrs' => array(array('name' => 'style', 'value' => 'background:url("a/b.jpg");'))),
 	);
 
 	$out = array();
@@ -124,7 +125,12 @@ function test_designer_types_rendered_variant_attr_marker()
 	$js = designer_types_rendered_test_js();
 	$registry = designer_types_rendered_test_registry('CONTENT');
 	$to_html = designer_types_rendered_test_cut($registry['variant_attr'], 'toHTML: function', "\n            }") . "\n}";
-	$script = designer_types_rendered_test_cut($js, '    function _sdVariantAttrCfg(', "\n    }") . "\n}\n"
+	$script = '';
+	foreach (array('_sdVariantAttrCfg', '_sdVariantAttrOwnCfg', '_sdUniqueClasses', '_sdUserAttrValue', '_sdNodeStyle', '_sdFontFamilyCss',
+		'getNodeExtraClasses', 'getNodeExtraStyle', '_sdSizingValue', '_sdCssLen', '_sdRatioCss') as $name) {
+		$script .= designer_types_rendered_test_cut($js, '    function ' . $name . '(', "\n    }") . "\n}\n";
+	}
+	$script .= ''
 		. 'var node = {' . $to_html . "};\n"
 		. 'console.log(JSON.stringify(' . json_encode($cases) . ".map(function (p) { return node.toHTML(Array.isArray(p) ? {} : p, '    '); })));";
 	$file = tempnam(sys_get_temp_dir(), 'pgvarattr');

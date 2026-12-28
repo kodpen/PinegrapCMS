@@ -341,12 +341,12 @@ function ws_assist_job_tools($row, $types)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_notebook.php');
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/page_mending.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_single_wakes.php');
     $wake = ws_site_keeper_wakes_ready() ? array(ws_site_keeper_wake_tool(ws_site_keeper_wake_limits(pg_config_text(WS_SITE_KEEPER_WAKES_ROW)))) : array();
-
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_tell.php');
 
-    return array_merge(ws_keeper_tell_tools($tools, ws_keeper_job_duty($job)), ws_keeper_tools_given($more), array(ws_keeper_note_tool()), $wake);
+    return array_merge(ws_keeper_tell_tools($tools, ws_keeper_job_duty($job)), ws_keeper_tools_given($more), array(ws_keeper_note_tool()), ws_mend_cause_tools(ws_mend_job_duty($job)), $wake);
 }
 
 /**
@@ -2075,6 +2075,13 @@ function ws_assist_start($row, $asker)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
     $rules = ws_content_rules_start($instruction, 'job');
 
+    // The Site keeper's duty that writes for visitors or customers reads them
+    // whatever its words say (site_keeper_articles.php).
+    if ($keeper && !$rules) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_articles.php');
+        $rules = ws_keeper_voice_lines(ws_keeper_job_duty($job), ws_keeper_voice());
+    }
+
     $state = array(
         'messages'    => array(
             array('role' => 'system', 'content' => ws_assist_system_prompt($asker, ws_ai_readable_types($asker), (bool) $item)),
@@ -2458,6 +2465,12 @@ function ws_assist_tool_run($row, &$state, $name, $args)
 
             return empty($job['trial']) ? ws_keeper_note_run($job, $args, time()) : ws_assist_trial_held($job, $name, $args);
 
+        case 'name_stuck_cause':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_trial.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/page_mending.php');
+
+            return empty($job['trial']) ? ws_mend_cause_run($job, $args, time()) : ws_assist_trial_held($job, $name, $args);
+
         case 'set_wake':
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_trial.php');
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_single_wakes.php');
@@ -2483,7 +2496,7 @@ function ws_assist_tool_run($row, &$state, $name, $args)
 
             return $read;
 
-        case 'read_file': case 'view_image': case 'read_module': case 'read_report': case 'read_site': case 'read_watch': case 'find_post_homes': case 'read_posts':
+        case 'read_file': case 'view_image': case 'read_module': case 'read_report': case 'read_site': case 'read_watch': case 'read_stuck_pages': case 'find_post_homes': case 'read_posts':
         case 'read_flow': case 'read_flow_runs': case 'list_mail': case 'read_mail_conversation': case 'search_messages':
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_reading.php');
 
@@ -3196,7 +3209,9 @@ function ws_assist_recheck($step)
             ws_assist_log((int) $job['id'], 'stopped', array('why' => 'time'));
         }
 
-        ws_ai_finish_fail($request, lang(array('string' => 'The assistant did not finish the job within {var:1} minutes.', 'vars' => (int) (($config['time'] ?? WS_ASSIST_TIME) / 60))));
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_outside.php');
+        ws_ai_finish_fail($request, ws_keeper_outside_is($job) ? ws_keeper_outside_late_said($request)
+            : lang(array('string' => 'The assistant did not finish the job within {var:1} minutes.', 'vars' => (int) (($config['time'] ?? WS_ASSIST_TIME) / 60))));
     } elseif ($verdict === 'close') {
         // "When the time ends": Close, or Apply what may be written
         // (assist_deciders.php).

@@ -223,11 +223,11 @@ function install_cli_read($env, $defaults, $starter_sites) {
 
 	$password = $value('PG_INSTALL_ADMIN_PASSWORD');
 
-	// The classic sample site brings its own region; the form's fields are read by an
-	// installation from the baseline alone.
+	// The classic sample site brings its own region: of the form's two fields only the country
+	// is read, for the checkout legal documents.
 	if (($design === '') && (($country !== '') || ($timezone !== ''))) {
 
-		$notes[] = 'PG_INSTALL_COUNTRY and PG_INSTALL_TIMEZONE are not used by the classic sample site, which keeps its own country, currency, time zone, taxes and shipping; change them in the control panel.';
+		$notes[] = 'The classic sample site keeps its own country, currency, time zone, taxes and shipping; change them in the control panel. PG_INSTALL_COUNTRY only decides whether its checkout asks for the Turkish legal documents, and PG_INSTALL_TIMEZONE is not used.';
 
 	}
 

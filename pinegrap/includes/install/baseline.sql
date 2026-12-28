@@ -5641,6 +5641,13 @@ CREATE TABLE `push_subscriptions` (
   KEY `idx_user` (`user_id`),
   KEY `idx_auth_selector` (`auth_selector`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE `record_likes` (
+  `form_id` int(10) unsigned NOT NULL,
+  `user_id` int(10) unsigned NOT NULL,
+  `created_timestamp` int(10) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`form_id`,`user_id`),
+  KEY `idx_user` (`user_id`,`created_timestamp`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `record_revisions` (
   `revision_id` int(10) unsigned NOT NULL AUTO_INCREMENT,
   `form_id` int(10) unsigned NOT NULL DEFAULT 0,

@@ -436,7 +436,8 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_ws_profile_past();        // 11.0.447
 	upgrade_2026_11_0_page_trouble_kinds();     // 11.0.448
 	upgrade_2026_11_0_booking_service_place();  // 11.0.449
-	upgrade_2026_11_0_ws_site_keeper_wakes();   // 11.0.450
+	upgrade_2026_11_0_record_likes();           // 11.0.450
+	upgrade_2026_11_0_ws_site_keeper_wakes();   // 11.0.451
 
 }
 
@@ -16224,7 +16225,23 @@ function upgrade_2026_11_0_booking_service_place() {
 
 }
 
-// 11.0.450 - ws_site_keeper_wakes: the single wakes a run of the Site keeper
+// 11.0.450 - A signed-in member's like of a record (includes/fn/
+// record_likes.php, record_like.php). record_likes holds one row a member and
+// record (forms.id); the primary key counts a record's likes, idx_user finds
+// an account's for its data export and its deletion. No data is moved.
+function upgrade_2026_11_0_record_likes() {
+
+	install_create_table('record_likes', "CREATE TABLE record_likes (
+		form_id           INT UNSIGNED NOT NULL,
+		user_id           INT UNSIGNED NOT NULL,
+		created_timestamp INT UNSIGNED NOT NULL DEFAULT 0,
+		PRIMARY KEY (form_id, user_id),
+		KEY idx_user (user_id, created_timestamp)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+}
+
+// 11.0.451 - ws_site_keeper_wakes: the single wakes a run of the Site keeper
 // sets for its own duty (includes/workspace/site_keeper_single_wakes.php).
 // living is 1 while a wake waits and NULL after, so the unique key lets one
 // wait for a matter (the md5 of the duty and what it is about) and keeps the

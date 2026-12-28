@@ -420,6 +420,22 @@ function ws_keeper_agent_is($assistant)
 }
 
 /**
+ * Has the time of an application agent's run passed? The box's longest time,
+ * from its start: nothing of it runs here, so no turn of the site's own
+ * runner would end it. Pure.
+ *
+ * @param array $job ws_assist_jobs row
+ * @param int   $now
+ * @return bool
+ */
+function ws_keeper_run_late($job, $now)
+{
+    $time = (int) (json_decode((string) ($job['config'] ?? ''), true)['time'] ?? WS_ASSIST_TIME);
+
+    return ws_keeper_agent_is($job['assistant'] ?? '') && ((int) ($job['started_at'] ?? 0) > 0) && ((int) $now - (int) $job['started_at'] >= $time);
+}
+
+/**
  * The most one run of a duty spends: three times the estimate the person was
  * shown, at most the setting, never less than the estimate. Pure.
  *
@@ -442,9 +458,10 @@ function ws_keeper_run_ceiling($estimate, $most)
  * @param array    $job     ws_assist_jobs
  * @param int|null $changes proposed so far, null to count those that are written
  * @param int      $now
- * @return string paused | duty_held | model | ceiling | share | ''
+ * @param bool     $log     false for a rehearsed call, which writes nothing
+ * @return string paused | duty_held | model | time | ceiling | share | ''
  */
-function ws_keeper_job_stop($job, $changes, $now)
+function ws_keeper_job_stop($job, $changes, $now, $log = true)
 {
     if (!pg_user_id_is_keeper($job['actor_id'] ?? 0)) {
         return '';
@@ -453,12 +470,25 @@ function ws_keeper_job_stop($job, $changes, $now)
     $keeper = ws_site_keeper();
     $values = array();
 
-    if (!ws_site_keeper_acts($keeper)) {
+    $outside = ws_keeper_agent_is($job['assistant'] ?? '');
+
+    if ($outside) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_outside.php');
+    }
+
+    // A run of an assistant that is the keeper no more hands out nothing: a
+    // site has one keeper.
+    if (!ws_site_keeper_acts($keeper) || ((string) $keeper['assistant'] !== (string) ($job['assistant'] ?? '')) || ($outside && !ws_keeper_outside_may((string) $job['assistant']))) {
         $values = array('why' => 'paused');
     } elseif (isset(ws_keeper_stops($keeper['id'])['stops']['paused'][preg_replace('/^d_/', '', (string) ($job['node_id'] ?? ''))])) {
         $values = array('why' => 'duty_held');
     } elseif (ws_keeper_model_stopped((string) $keeper['assistant'], $now) !== '') {
         $values = array('why' => 'model');
+    } elseif ($outside) {
+        // Its tokens were counted by the estimate as the run began: its time
+        // and what it opens and calls cut it here.
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_context.php');
+        $values = ws_keeper_run_late($job, $now) ? array('why' => 'time') : ws_keeper_context_full($job);
     } else {
         $allowance = ws_keeper_allowance($keeper, $now);
         $ceiling = ws_keeper_run_ceiling((int) (json_decode((string) $job['config'], true)['token_budget'] ?? 0), $allowance['run_tokens']);
@@ -477,7 +507,7 @@ function ws_keeper_job_stop($job, $changes, $now)
         }
     }
 
-    if ($values && !isset(ws_keeper_job_cut($job['id'])['looked'])) {
+    if ($values && $log && !isset(ws_keeper_job_cut($job['id'])['looked'])) {
         ws_assist_log((int) $job['id'], 'stopped', $values + ws_keeper_stood($job, $changes));
     }
 
@@ -649,15 +679,17 @@ function ws_keeper_stops_change($keeper_id, $change)
  * @param string $state done | failed
  * @param string $why   why its job was cut, '' for one that was not
  * @param int    $job_id its job, 0 for none
+ * @param bool   $outside done by an application agent, whose time counts: one that
+ *                        never comes would go unseen
  * @return bool|null null for a wait
  */
-function ws_keeper_run_failed($state, $why, $job_id)
+function ws_keeper_run_failed($state, $why, $job_id, $outside = false)
 {
     if (in_array((string) $why, array('share', 'tokens', 'paused', 'duty_held', 'person', 'model'), true) || (((int) $job_id <= 0) && ((string) $state !== 'failed'))) {
         return null;
     }
 
-    return ((string) $state === 'failed') || (((string) $why === 'ceiling') && ws_keeper_cut_failed($job_id));
+    return ((string) $state === 'failed') || ($outside && ((string) $why === 'time')) || (((string) $why === 'ceiling') && ws_keeper_cut_failed($job_id));
 }
 
 /**
@@ -690,7 +722,7 @@ function ws_keeper_run_ended($run, $state, $now)
     $key = ws_site_keeper_duty_of(ws_flow_run_graph($run));
     $job_id = (int) db_value("SELECT id FROM ws_assist_jobs WHERE run_id = '" . (int) $run['id'] . "' ORDER BY id DESC LIMIT 1");
     $why = (string) (ws_keeper_job_cut($job_id)['why'] ?? '');
-    $failed = ws_keeper_run_failed($state, $why, $job_id);
+    $failed = ws_keeper_run_failed($state, $why, $job_id, ws_keeper_agent_is(ws_assist_job($job_id)['assistant'] ?? ''));
 
     // Refused by the site again and again: as good as failed.
     if ($failed === false) {

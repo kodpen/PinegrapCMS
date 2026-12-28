@@ -6617,9 +6617,12 @@ else {
 			? pg_install_first_day_answers($liveform->get_field_value('site_purpose'), ($install_design_template != '') ? 'template' : $liveform->get_field_value('design_template'))
 			: array();
 
-		// The language chosen at the installation: the checkout legal documents follow it on
-		// every path, the classic sample site's English folder included.
+		// The language chosen at the installation and the site's country: the checkout legal
+		// documents follow the country on every path, the classic sample site included, and
+		// without one the language's home country.
 		$install_restore['owed']['chosen_language'] = pg_install_owed_chosen_language($install_new_site_language, (string) $liveform->get_field_value('default_software_language'));
+
+		$install_restore['owed']['country'] = pg_install_owed_country($install_restore['owed'], $install_country);
 
 		// A site from the baseline (a template or "later") is owed the "Sample pictures"
 		// folder; the classic sample site and a backup are not.
@@ -9948,6 +9951,7 @@ function get_tables() {
 		'page_item_translations',
 		'page_drafts',
 		'page_revisions',
+		'record_likes',
 		'record_revisions',
 		'shipment_labels',
 		'shipment_problems',
