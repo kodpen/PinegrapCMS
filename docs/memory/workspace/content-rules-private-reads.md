@@ -9,7 +9,7 @@ description: What counts as private material on a site with content rules, so a 
 ## Does it matter how a thing reached the request?
 - Architect (2026-12-28): no. One function says whether a thing is private material, `ws_content_rules_private_thing()`, and every way it reaches a request or a job asks it.
 - What a request carries before a call is asked at each of its steps (`ws_content_rules_told()`): a record tagged in its words counts as the call that would have read it, a message's picture its turns show as `view_image`. Lines written meanwhile and messages that waited with it are in it. A tag the asker may not open is told as hidden and does not count.
-- What a flow's start hands a job in its brief is not judged.
+- What a flow's start hands a job in its brief counts too: `workspace-flows-assist-values.md`.
 
 ## When does a forwarded copy count?
 - Architect (2026-12-28): by the place it was forwarded from, in the person's own talk and in an open channel alike. One from an open channel (or a discussion of one) does not count; one whose place is gone does.

@@ -11707,6 +11707,10 @@
             footer.appendChild(cancel);
             footer.appendChild(save);
 
+            // The form as it opened: a save says it, and the server writes
+            // only what the person changed since (ws_task_form_request()).
+            self.valuesStart = task ? self.values() : null;
+
             if (editable) {
                 self.check();
             }
@@ -11833,6 +11837,10 @@
             }
 
             data.force = force ? 1 : 0;
+
+            if (self.valuesStart) {
+                data.was = self.valuesStart;
+            }
 
             api('ws_task_save', data).then(function (result) {
                 if (result.needs_confirm) {
@@ -12026,6 +12034,10 @@
                     if (field) {
                         field.set(data.task.description, data.task.description_labels);
                         self.fields.descriptionStart = data.task.description;
+
+                        if (self.valuesStart) {
+                            self.valuesStart.description = data.task.description;
+                        }
                     }
 
                     self.drawWork(data.task);
@@ -12063,10 +12075,11 @@
             Array.prototype.forEach.call(container.querySelectorAll('input[data-ws-check]'), function (input) {
                 input.addEventListener('change', function () {
                     var item = parseInt(input.getAttribute('data-ws-check'), 10);
+                    var mark = input.getAttribute('data-ws-item-mark') || '';
                     var checked = input.checked ? 1 : 0;
                     var request = (kind === 'task')
-                        ? api('ws_task_tick', { task_id: id, item: item, checked: checked })
-                        : api('ws_check', { message_id: id, item: item, checked: checked }).then(function () {
+                        ? api('ws_task_tick', { task_id: id, item: item, mark: mark, checked: checked })
+                        : api('ws_check', { message_id: id, item: item, mark: mark, checked: checked }).then(function () {
                             return api('ws_task_get', { task_id: self.task.id });
                         });
 
@@ -13091,6 +13104,26 @@
         return box;
     }
 
+    // What a settings window changed since it opened, so that its save leaves
+    // what somebody else changed meanwhile. The customer's type and number
+    // are one value.
+    function changedValues(opened, now) {
+        var out = {};
+
+        Object.keys(now).forEach(function (key) {
+            if (now[key] !== opened[key]) {
+                out[key] = now[key];
+            }
+        });
+
+        if (('customer_type' in out) || ('customer_id' in out)) {
+            out.customer_type = now.customer_type;
+            out.customer_id = now.customer_id;
+        }
+
+        return out;
+    }
+
     function channelForm(channel, defaults, onDone) {
         var node = offcanvas('ws-channel-form', '');
         var body = clear(node.querySelector('.drawer-body'));
@@ -13572,7 +13605,7 @@
         }
 
 
-        save.addEventListener('click', function () {
+        function formValues() {
             var data = {
                 name: name.value,
                 topic: topic.value,
@@ -13601,6 +13634,14 @@
             if (agentSwitch) {
                 data.agent_channel = agentSwitch.checked ? 1 : 0;
             }
+
+            return data;
+        }
+
+        var opened = channel ? formValues() : null;
+
+        save.addEventListener('click', function () {
+            var data = opened ? changedValues(opened, formValues()) : formValues();
 
             if (!channel && defaults.group_id) {
                 data.group_id = defaults.group_id;
@@ -25312,8 +25353,11 @@
 
             button.disabled = true;
 
+            var box = button.closest('li') ? button.closest('li').querySelector('[data-ws-item-mark]') : null;
+
             api('ws_check_task', {
                 message_id: message.id,
+                mark: box ? box.getAttribute('data-ws-item-mark') : '',
                 item: parseInt(button.getAttribute('data-ws-item-task'), 10)
             }).then(function (result) {
                 self.replaceMessage(result.message);
@@ -25383,6 +25427,7 @@
                     api('ws_check', {
                         message_id: message.id,
                         item: parseInt(box.getAttribute('data-ws-check'), 10),
+                        mark: box.getAttribute('data-ws-item-mark') || '',
                         checked: box.checked ? 1 : 0
                     }).then(function (result) {
                         self.replaceMessage(result.message);
@@ -38650,11 +38695,8 @@
 
         if (!event || event.can_edit) {
             var save = part.save(t('save'));
-            save.addEventListener('click', function () {
-                // One click makes one item: a second click while the request
-                // runs would post another insert.
-                save.disabled = true;
-                api('ws_event_save', {
+            var formValues = function () {
+                return {
                     id: event ? event.id : 0,
                     kind: kind.value,
                     title: title.value,
@@ -38669,7 +38711,20 @@
                     note: note.value,
                     meeting_url: meeting ? meeting.value.trim() : undefined,
                     contact_id: (customer && customer.changed) ? customer.id : undefined
-                }).then(function (answer) {
+                };
+            };
+            // The form as it opened: what the person leaves alone keeps what
+            // a colleague stored meanwhile (ws_event_form_request()).
+            var opened = event ? formValues() : undefined;
+
+            save.addEventListener('click', function () {
+                var sent = formValues();
+
+                // One click makes one item: a second click while the request
+                // runs would post another insert.
+                sent.was = opened;
+                save.disabled = true;
+                api('ws_event_save', sent).then(function (answer) {
                     save.disabled = false;
                     hideOffcanvas(node);
                     planItemSaved(answer);
@@ -41362,18 +41417,22 @@
             });
         }
 
-        // The lines that ask Claude are sent when one of them is finished with
-        // Enter; the same line is never asked twice.
-        function askClaude() {
-            var tokens = assistantTokens();
+        // The names a line may ask by when typed by hand: @ai and @claude
+        // where the site knows them, connected or not (the server then says
+        // how to set them up), and the model assistants' handles.
+        function assistantNames() {
+            return { ai: !!BOOT.ai, claude: !!BOOT.claude, handles: (BOOT.models || []).map(function (model) { return model.handle; }), fold: foldText };
+        }
 
-            if (!current || !field || !tokens.length) {
+        // A line that asks an assistant is sent when Enter has ended it;
+        // before: the text up to where Enter was pressed
+        // (workspace_note_ask.js). The same line is never asked twice.
+        function askClaude(before) {
+            if (!current || !field) {
                 return;
             }
 
-            var lines = field.value().split('\n').filter(function (line) {
-                return tokens.some(function (token) { return line.indexOf(token) !== -1; });
-            });
+            var lines = window.PGWsNoteAsk.ended(before, field.value(), assistantTokens(), assistantNames());
 
             if (!lines.length) {
                 return;
@@ -43853,12 +43912,10 @@
                 // A picture pasted into the note is attached, as a dropped one.
                 pasteFiles: function (files) { attach(files); },
                 onKeydown: function (event) {
-                    if (event.key === 'Enter' && !event.shiftKey && assistantTokens().length) {
-                        setTimeout(function () {
-                            if (field && assistantTokens().some(function (token) { return field.value().indexOf(token) !== -1; })) {
-                                askClaude();
-                            }
-                        }, 0);
+                    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && (BOOT.claude || BOOT.ai || (BOOT.models || []).length)) {
+                        var before = field.rich.markupBefore();
+
+                        setTimeout(function () { askClaude(before); }, 0);
                     }
 
                     return false;
@@ -44167,6 +44224,7 @@
             }), channels.length ? channels[0].id : 0);
             var list = el('div');
             var picked = [];
+            var seen = '';
 
             node.querySelector('.drawer-title').textContent = t('meeting_transfer_title');
             choice.id = nextId('ws-mt-channel-');
@@ -44208,11 +44266,13 @@
 
             function load() {
                 go.disabled = true;
+                seen = '';
                 picked = [];
                 clear(list);
                 list.appendChild(skeleton(2, 'ws-skeleton-sm'));
 
                 api('ws_meeting_transfer', { note_id: note.id, channel_id: parseInt(choice.value, 10) || 0 }).then(function (data) {
+                    seen = data.seen || '';
                     clear(list);
 
                     if (!data.decisions.length && !data.actions.length) {
@@ -44258,7 +44318,7 @@
 
                 go.disabled = true;
 
-                api('ws_meeting_transfer', { note_id: note.id, channel_id: channelId, confirm: 1, decisions: chosen.decisions, actions: chosen.actions }).then(function (data) {
+                api('ws_meeting_transfer', { note_id: note.id, channel_id: channelId, confirm: 1, decisions: chosen.decisions, actions: chosen.actions, seen: seen }).then(function (data) {
                     hideOffcanvas(node);
                     toast(t('meeting_transfer_result', data.decisions, data.tasks), 'success', { label: t('open_channel'), href: CFG.urls.workspace + '?channel=' + channelId });
 
@@ -44271,6 +44331,11 @@
                 }).catch(function (error) {
                     go.disabled = false;
                     fail(error);
+
+                    // The rows are others now: the list is drawn again.
+                    if (error && (error.field === 'changed_meanwhile')) {
+                        load();
+                    }
                 });
             });
 

@@ -28,6 +28,6 @@ description: Where "New collection with pages" (DO23) puts what it makes: the co
 - Whoever opens a private folder today: an administrator, a designer, a manager, anyone else by the folder's rights. No new right.
 
 ## What about a collection that is there, and a stop half way?
-- "One that is there": the collection's page is not moved, renamed or changed; only the two pages are made, as drafts.
+- "One that is there": the collection's page is not moved, renamed or changed; only the two pages are made, as drafts. Where its page stands is told in the Pages window: `collection-page-open-line.md`.
 - A stop half way keeps the collection's page where it is; "Try again" makes no second folder and no second collection.
 Related: docs/memory/designer/designer-options-collection-drawing.md, docs/memory/designer/designer-options-collection-drawing-made.md, docs/memory/designer/page-drafts.md

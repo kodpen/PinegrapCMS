@@ -8,7 +8,7 @@ description: What functions.php must load and what a caller loads itself: the te
 - Run `php tools/test.php functions_manifest_load`: it lists every function that names the module without having it (28 s). Each gets `require_once(PG_FUNCTIONS_DIR . '/includes/fn/<module>.php');` before that line, outside a branch the line does not stand in; a screen loads it once at its top.
 - In a function many requests run, load it only where it is needed: `pg_order_list_status_html()` loads `parasut.php` only for an order that has a Paraşüt invoice.
 - Then measure (`platform/request-memory-limit.md`) and set a ceiling in `tools/load_peaks.php` lower where its rule gives less; none goes up.
-- Taken out so far: `parasut.php` (0.7 MB in every load), the 15 office files (2.7 to 3 MB, `office-files-load.md`), the 14 picture files (2.8 to 3.1 MB, `picture-files-load.md`), thirty-two widget families (7.7 MB on 7.1, `widget-files-load.md`).
+- Taken out so far: `parasut.php` (0.7 MB in every load), the 15 office files (2.7 to 3 MB, `office-files-load.md`), the 14 picture files (2.8 to 3.1 MB, `picture-files-load.md`), thirty-two widget families (7.7 MB on 7.1, `widget-files-load.md`), the change of a subscription's goods (`subscription_change.php`, `subscription_change_account.php`: 0.16 MB in every load; the account file loads the other).
 - A family that calls itself gets one loader function in a small module that stays in the list (`pg_office_load()`, `pg_picture_load()`; `pg_widget_load('<family>')` takes the family's name); the test follows it.
 
 ## What does the test say?

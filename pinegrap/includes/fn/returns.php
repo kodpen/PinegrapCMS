@@ -1229,7 +1229,8 @@ function pg_return_quantity_box($typed, $left)
  * of the delivery's, none above what is left on it.
  *
  * @param mixed $requested order item id => quantity
- * @param array $lines     order item id => name, returnable, gift_card
+ * @param array $lines     order item id => name, returnable, gift_card,
+ *                         kept_part (pg_return_kept_part_lines())
  * @return array ok, error, lines (order item id => quantity)
  */
 function pg_return_check_lines($requested, $lines)
@@ -1286,14 +1287,16 @@ function pg_return_check_lines($requested, $lines)
 
         $returnable = isset($lines[$id]['returnable']) ? (int) $lines[$id]['returnable'] : 0;
 
-        if (($count > $returnable) && !empty($lines[$id]['limited'])) {
-            return $refuse(pg_return_sent_refusal($lines[$id]));
-        }
-
         if ($count > $returnable) {
-            return $refuse(lang(array(
-                'string' => '{var:1}: at most {var:2} can be returned.',
-                'vars'   => array($name, $returnable))));
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_sent.php');
+
+            $error = !empty($lines[$id]['limited'])
+                ? pg_return_sent_refusal($lines[$id])
+                : lang(array(
+                    'string' => '{var:1}: at most {var:2} can be returned.',
+                    'vars'   => array($name, $returnable)));
+
+            return $refuse(trim($error . ' ' . pg_return_kept_part_text($lines[$id])));
         }
 
         $out[$id] = $count;
@@ -1549,7 +1552,8 @@ function pg_return_counter_goods($product, $shipping_on)
  *               returnable (0 on a gift card line; without $staff at most
  *               what was sent), exempt (pg_withdrawal_line_exempt(), read
  *               without $staff alone), sent, refunded, limited
- *               (pg_return_sent_lines()), and its pieces
+ *               (pg_return_sent_lines()), kept_part
+ *               (pg_return_kept_part_lines()), and its pieces
  *               (pg_return_pieces_lines())
  */
 function pg_return_order_lines($order_id, $ship_to_id = 0, $staff = false, $withdrawal_id = 0)
@@ -1630,7 +1634,7 @@ function pg_return_order_lines($order_id, $ship_to_id = 0, $staff = false, $with
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_sent.php');
 
-    return pg_return_pieces_lines(pg_return_sent_lines($order_id, $lines, $staff));
+    return pg_return_pieces_lines(pg_return_kept_part_lines($order_id, pg_return_sent_lines($order_id, $lines, $staff), $staff));
 }
 
 /**
@@ -2375,8 +2379,9 @@ function pg_return_create($order_id, $ship_to_id, $quantities, $reason, $note, $
  * What an order.return.* event carries. The order comes first, as in every
  * order.* event: id is the ORDER's id (the Workspace finds the record an
  * order.* event is about under id, ws_events_record_of()), then the return.
- * The lines are ids, quantities and the numbers of the pieces the return
- * names; the names, and what a piece's form says, are GET /orders/{id}'s.
+ * The lines are ids, quantities, the numbers of the pieces the return names
+ * and what came back of a set; the names, and what a piece's form says, are
+ * GET /orders/{id}'s.
  *
  * @param array  $return       a row of pg_return_load(), with its items
  * @param string $order_number
@@ -2387,7 +2392,9 @@ function pg_return_create($order_id, $ship_to_id, $quantities, $reason, $note, $
  *               move), source, reason, without_goods (they are not wanted
  *               back), items (order_item_id, quantity, pieces: the units
  *               that come back, null while not said, exchange_product_id:
- *               the variant wished for instead, null for money back),
+ *               the variant wished for instead, null for money back, parts:
+ *               a set's products as GET /returns/{id} gives them, empty while
+ *               not said),
  *               exchange_order_id and exchange_order_number (null for none,
  *               read from exchange_made), then $extra
  */
@@ -2401,6 +2408,7 @@ function pg_return_event_payload($return, $order_number, $extra = array())
             'quantity'      => (int) $item['quantity'],
             'pieces'        => !empty($item['pieces']) ? $item['pieces'] : null,
             'exchange_product_id' => !empty($item['exchange_product_id']) ? (int) $item['exchange_product_id'] : null,
+            'parts'         => isset($item['parts']) ? $item['parts'] : array(),
         );
     }
 
@@ -2446,6 +2454,10 @@ function pg_return_announce($event, $return, $extra = array())
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_exchange_order.php');
         $return['exchange_made'] = pg_return_exchange_order($return);
     }
+
+    // Read here: the row may be from before the goods were written.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_kept.php');
+    $return = pg_return_rows_parts(array($return))[0];
 
     pg_announce($event, pg_return_event_payload($return, (string) $order_number, $extra));
 }
@@ -2764,9 +2776,11 @@ function pg_return_present($return, $enabled, $format_date)
 
     $requested = $day($return['requested_at']);
 
-    // The pieces of each line, for pg_return_pieces_told().
+    // The pieces of each line and what was kept of a set, for
+    // pg_return_pieces_told().
     foreach (array_values((array) ($return['items'] ?? array())) as $at => $item) {
-        $lines[$at] += array_intersect_key($item, array('forms' => 0, 'texts' => 0, 'pieces' => 0, 'tickets' => 0, 'shared' => 0, 'exchange' => 0, 'event' => ''));
+        $lines[$at] += array_intersect_key(!empty($item['kept']) ? pg_return_kept_translated($item) : $item,
+            array('forms' => 0, 'texts' => 0, 'pieces' => 0, 'tickets' => 0, 'shared' => 0, 'exchange' => 0, 'event' => '', 'kept' => 0, 'kept_whole' => 0));
     }
 
     return array(
@@ -2847,7 +2861,9 @@ function pg_return_customer_view($order_id, $format_date = null, $today = '')
     $order_open = pg_return_refund_order_open((string) ($order['status'] ?? ''));
     $payment = null;
 
-    foreach (pg_return_rows_exchanged(pg_returns_of_order($order_id)) as $return) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_kept.php');
+
+    foreach (pg_return_rows_parts(pg_return_rows_exchanged(pg_returns_of_order($order_id))) as $return) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_tickets.php');
         $return['items'] = pg_return_tickets_lines(pg_return_pieces_lines($return['items']), 0, false);
 
@@ -2953,7 +2969,7 @@ function pg_return_customer_view($order_id, $format_date = null, $today = '')
         }
 
         foreach ($lines as $at => $line) {
-            $shown[$at] += array_intersect_key($line, array('forms' => 0, 'texts' => 0, 'pieces_held' => 0, 'sent' => 0, 'held' => 0, 'refunded' => 0));
+            $shown[$at] += array_intersect_key($line, array('forms' => 0, 'texts' => 0, 'pieces_held' => 0, 'sent' => 0, 'held' => 0, 'refunded' => 0, 'kept_part' => 0));
         }
 
         if ($left > 0) {
@@ -3075,7 +3091,7 @@ function pg_return_form_html($deliveries, $form)
                     . ' name="qty[' . $id . ']" value="' . h($box['value']) . '"' . ($box['invalid'] ? ' aria-invalid="true"' . (!empty($form['classic']) ? ' style="border: red 1px solid"' : '') : '')
                     . ' aria-label="' . h(lang(array('string' => 'How many to return: {var:1}', 'vars' => array((string) $line['name'])))) . '">';
             } else {
-                $cell = '<span class="small text-muted">' . h(pg_return_none_text($line)) . '</span>';
+                $cell = '<div class="small text-muted" style="white-space:normal">' . h(pg_return_none_text($line)) . '</div>';
             }
 
             $rows .= '<tr><td>' . h((string) $line['name']) . pg_return_sent_html($line, 'small text-muted') . pg_return_exempt_html($line, 'small text-muted') . pg_return_pieces_form_html($line, $mine ? ($sent['pieces'][$id] ?? array()) : array()) . '</td>'
@@ -3668,8 +3684,9 @@ function pg_return_send_request_mail($return_id)
  *                    order's charged_currency, for pg_return_money_text()),
  *                    language (the order's legal_acceptance, for
  *                    pg_order_mail_lang()), lines (name as the shop wrote
- *                    it, quantity, and its pieces), from_name; null when the return is gone,
- *                    there is no address or the site has no sender
+ *                    it, quantity, its pieces and what the buyer kept of a
+ *                    set), from_name; null when the return is gone, there is
+ *                    no address or the site has no sender
  */
 function pg_return_mail_context($return_id)
 {
@@ -3699,8 +3716,11 @@ function pg_return_mail_context($return_id)
 
     $lines = array();
 
-    foreach (pg_return_tickets_lines(pg_return_pieces_lines($return['items']), 0, false) as $item) {
-        $lines[] = array_intersect_key($item, array('order_item_id' => 0, 'event' => '', 'name' => '', 'quantity' => 0, 'forms' => 0, 'texts' => 0, 'pieces' => 0, 'tickets' => 0, 'shared' => 0, 'exchange' => 0));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_kept.php');
+    $told = pg_return_rows_parts(array($return))[0]['items'];
+
+    foreach (pg_return_tickets_lines(pg_return_pieces_lines($told), 0, false) as $item) {
+        $lines[] = array_intersect_key($item, array('order_item_id' => 0, 'event' => '', 'name' => '', 'quantity' => 0, 'forms' => 0, 'texts' => 0, 'pieces' => 0, 'tickets' => 0, 'shared' => 0, 'exchange' => 0, 'kept' => 0, 'kept_whole' => 0));
     }
 
     return array(
@@ -3719,9 +3739,10 @@ function pg_return_mail_context($return_id)
 }
 
 /**
- * The lines of a return's mail with each product named in the language held
- * at the moment (pg_order_mail_lang()), or as the shop wrote it when the name
- * has no translation. The event date each reserved is written in it too.
+ * The lines of a return's mail with each product, and each part of a set the
+ * buyer kept, named in the language held at the moment (pg_order_mail_lang()),
+ * or as the shop wrote it when the name has no translation. The event date
+ * each reserved is written in it too.
  *
  * @param array $lines pg_return_mail_context()'s lines
  * @return array the same lines
@@ -3732,6 +3753,7 @@ function pg_return_mail_lines(array $lines)
     $lines = pg_return_event_lines($lines);
 
     foreach ($lines as $key => $line) {
+        $lines[$key] = !empty($line['kept']) ? pg_return_kept_translated($line) : $line;
         $lines[$key]['name'] = (string) pg_tr_data_text((string) $line['name']);
     }
 
@@ -5402,9 +5424,11 @@ function pg_return_staff_open($order_id, $type, $today)
     } elseif (!$deliveries) {
         // The closed returns that may be what is in the way.
         $kept = pg_return_kept_hint(pg_returns_of_order($order_id));
+        $part = pg_return_kept_part_names($lines);
         $empty = (((string) $type === 'local')
                 ? lang('Nothing on this counter sale can be returned: every item is already in a return or is not goods handed over at the counter.')
                 : lang('Nothing on this order can be returned: every item is already in a return or is not something that can be given back.'))
+            . (($part !== '') ? ' ' . $part : '')
             . (($kept !== '') ? ' ' . $kept : '');
     }
 

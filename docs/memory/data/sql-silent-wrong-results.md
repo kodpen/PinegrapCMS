@@ -29,5 +29,6 @@ description: SQL that runs without an error but reads or writes the wrong thing:
 ## Which table-specific traps are known?
 - `products_images_xref` has `id` and `sort_order` only from 2026.11.0 on: `products-images-xref-columns.md`.
 - Product forms: `commerce/form-fields-zero-id-query-trap.md`. IP address columns: `waf/waf-ipv6-ban-column-width.md`. Orders: `orders-table-write-traps.md`.
+- `ws_flow_variables.num_value` of a text row is its private mark, not a number (`workspace/workspace-flows-variables.md`).
 
 Related: docs/memory/data/db-helpers-and-error-contract.md

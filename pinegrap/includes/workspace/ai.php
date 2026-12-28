@@ -2974,10 +2974,11 @@ function ws_ai_final($row, $state, $model)
         $text = pg_design_ai_channel_words($text);
     }
 
-    // An order's number inside a tag, where a side read looked at that order.
-    if (!empty($state['asides_done'])) {
+    // An order's number inside a tag, where a side read looked at that order
+    // or the assistant was told the number alone.
+    if (strpos($text, '<#order:') !== false) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/order_number_tags.php');
-        $text = ws_answer_aside_numbers_said($row, $state, $text);
+        $text = ws_answer_told_numbers_said($row, $state, ws_answer_aside_numbers_said($row, $state, $text));
     }
 
     $agreed = ws_ai_new_agreed($row, $state, $text, null, $settled);
@@ -3019,10 +3020,11 @@ function ws_ai_finish_answer($row, $state, $text, $steps, $content = '', $call_i
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_request_asks.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_chain_apart.php');
 
-    // An order's number inside a tag, where a side read looked at that order.
-    if (!empty($state['asides_done'])) {
+    // An order's number inside a tag, where a side read looked at that order
+    // or the assistant was told the number alone.
+    if (strpos($text, '<#order:') !== false) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/order_number_tags.php');
-        $text = ws_answer_aside_numbers_said($row, $state, $text);
+        $text = ws_answer_told_numbers_said($row, $state, ws_answer_aside_numbers_said($row, $state, $text));
     }
 
     // What a canvas, a live page or the open screen took is no proposal, and
@@ -4623,7 +4625,9 @@ function ws_ai_propose_change($row, &$state, $args)
             // One value alone is refused by the check of the whole below.
             // A new record's is not: that one waits for its other fields.
             if (($refused === '') && (($sent > 1) || ($action === 'create'))) {
-                $refused = ws_ai_field_value_refusal($kind, $name, $value);
+                // In the shape its kind keeps: a label by its id, not its name.
+                $kept = ws_ai_field_kept($row, $change, $name, $value, $values + $change['fields'], $args['currency'] ?? '');
+                $refused = ($kept === null) ? '' : (($kept['error'] !== '') ? $kept['error'] : ws_ai_field_value_refusal($kind, $name, $kept['value']));
             }
 
             if ($refused !== '') {
@@ -8070,7 +8074,8 @@ function ws_ai_tool_run($row, &$state, $name, $args)
 
             // Counted only when no line of the page was one they may not see.
             return array('results' => $found) + ws_search_count_told(count($found), !$cut, ($cut && (count($found) >= 10)) ? ws_search_count_records($asker, $type, $matched) : null) + array('matched' => $matched) + (($order !== '') ? array('order' => $order) : array()) + array(
-                'note' => empty($found) ? 'Nothing matched. Try one shorter word.' : 'Read a record with read_record before you state its details. A field in left_out is filled and too long for this list, not empty.');
+                'note' => empty($found) ? 'Nothing matched. Try one shorter word.' : 'Read a record with read_record before you state its details. A field in left_out is filled and too long for this list, not empty.')
+                + ((($type === 'label') && isset($readable['task'])) ? ws_ai_task_labels_beside($asker, ws_ai_request_channel($row, $asker)) : array());
 
         case 'read_record':
             $type = strtolower(trim((string) ($args['type'] ?? '')));

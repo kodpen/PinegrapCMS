@@ -12,7 +12,8 @@
  * update_order() check (ship and delivery dates, shipped quantity), the
  * column of cards the screen stacks, and the order lines under them; the
  * side panel's address block, its "Same as the shipping address" check, the
- * count of the contact's orders and the rows of its label and value lists.
+ * count of the contact's orders and the rows of its label and value lists;
+ * the lines whose pre-order is not out.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -157,6 +158,38 @@ function pg_order_view_line_fact($label, $value_html, $for = '', $strong = false
         : '<div class="small fg-secondary">' . $label . '</div>';
 
     return '<div class="order-line-fact">' . $caption . '<div class="text-break' . ($strong ? ' fw-semibold' : '') . '">' . $value_html . '</div></div>';
+}
+
+/**
+ * The lines of a placed order whose goods are not out yet: sold on pre-order,
+ * the day still to come and not sent ahead of it. The day is the product's
+ * own, so it follows one that was moved.
+ *
+ * @param int  $order_id
+ * @param bool $counter only the lines with no address, as a counter sale's:
+ *                      no pack tells of those (pg_pack_order_view_states())
+ * @return array order_items.id => "Pre-order, ships from <date>", plain text
+ */
+function pg_order_view_preorders($order_id, $counter = false)
+{
+    if (!pg_preorder_address_ready()) {
+        return array();
+    }
+
+    $notes = array();
+
+    foreach ((array) db_items(
+        "SELECT order_items.id, " . pg_preorder_line_day_sql() . " AS day
+        FROM order_items
+        INNER JOIN orders ON orders.id = order_items.order_id AND orders.status IN ('complete', 'exported')
+        LEFT JOIN products ON products.id = order_items.product_id
+        WHERE order_items.order_id = '" . (int) $order_id . "'" . ($counter ? " AND order_items.ship_to_id = 0" : '') . pg_order_item_active_sql() . "
+            AND order_items.shipped_quantity < order_items.quantity
+            AND " . pg_preorder_line_waits_sql(pg_preorder_today())) as $line) {
+        $notes[(int) $line['id']] = lang(array('string' => 'Pre-order, ships from {var:1}', 'vars' => array(pg_preorder_date_text(substr((string) $line['day'], 0, 10)))));
+    }
+
+    return $notes;
 }
 
 /**

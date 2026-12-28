@@ -234,3 +234,76 @@ function test_workspace_flow_variables_source()
 
 	pg_assert_true(strpos($publish, 'ws_flow_variables_declare(') !== false, 'publishing declares the variables');
 }
+
+/**
+ * The statements publishing a version sends for the variables it declares.
+ */
+function workspace_flow_variables_test_declared($declared, $rows)
+{
+	static $made = false;
+
+	if (!$made) {
+		$made = true;
+		$own = 'class S { public static $rows = array(); public static $sent = array(); }
+			function ws_flow_variables_ready() { return true; }
+			function ws_flow_variable_rows($flow_id) { return S::$rows; }
+			function db_q($sql, $values = array()) { S::$sent[] = array($sql, $values); return true; }';
+
+		foreach (array('ws_flow_variable_kinds', 'ws_flow_variable_name_valid', 'ws_flow_variables_plan', 'ws_flow_variables_declare') as $name) {
+			$own .= "\n" . pg_test_function_source($name);
+		}
+
+		eval('namespace PgTestFlowVariablesDeclared; ' . $own);
+	}
+
+	\PgTestFlowVariablesDeclared\S::$rows = $rows;
+	\PgTestFlowVariablesDeclared\S::$sent = array();
+	\PgTestFlowVariablesDeclared\ws_flow_variables_declare(5, array('variables' => $declared));
+
+	return \PgTestFlowVariablesDeclared\S::$sent;
+}
+
+// A text's private mark stands in the row's num_value, which a text does not
+// use: it never becomes a number's value, no answer shows it, and nothing
+// beside the store's functions names the field.
+function test_workspace_flow_variables_the_mark_stays_a_text_s_own()
+{
+	$row = function ($kind, $number, $text) {
+		return array('id' => 1, 'flow_id' => 5, 'name' => 'said', 'kind' => $kind, 'num_value' => $number, 'text_value' => $text, 'changed_at' => 9, 'changed_by' => 0, 'changed_run' => 3);
+	};
+	$marked = $row('text', '1.000000', 'word');
+
+	pg_assert_true(ws_flow_variable_private($marked));
+	pg_assert_false(ws_flow_variable_private($row('text', '0.000000', 'word')));
+	pg_assert_false(ws_flow_variable_private($row('number', '1.000000', '')), 'a number is never marked');
+	pg_assert_false(ws_flow_variable_private(null));
+
+	// Answered as a text without it is.
+	pg_assert_same(ws_flow_variable_present($row('text', '0.000000', 'word')), ws_flow_variable_present($marked));
+
+	// A changed kind starts again: the mark goes, and is no number's value.
+	$sent = workspace_flow_variables_test_declared(array(array('name' => 'said', 'kind' => 'number', 'start' => '7')), array('said' => $marked));
+	pg_assert_same(1, count($sent));
+	pg_assert_same(array('number', '7', ''), array_slice($sent[0][1], 0, 3), 'a marked text made a number');
+
+	$sent = workspace_flow_variables_test_declared(array(array('name' => 'said', 'kind' => 'text', 'start' => 'new')), array('said' => $row('number', '1.000000', '')));
+	pg_assert_same(array('text', '0', 'new'), array_slice($sent[0][1], 0, 3), 'a number made a text');
+
+	// A new row, as a copy of a flow or an imported one gets, is unmarked;
+	// the same name and kind keeps its value and its mark.
+	$sent = workspace_flow_variables_test_declared(array(array('name' => 'said', 'kind' => 'text', 'start' => 'new')), array());
+	pg_assert_same(array(5, 'said', 'text', '0', 'new'), array_slice($sent[0][1], 0, 5));
+	pg_assert_same(array(), workspace_flow_variables_test_declared(array(array('name' => 'said', 'kind' => 'text', 'start' => 'new')), array('said' => $marked)));
+
+	// A copy, an export and an import hold the graph alone: no other file
+	// reads or writes the stored rows or the field.
+	$store = PG_FUNCTIONS_DIR . '/includes/workspace/flow_variables.php';
+
+	foreach (array_merge(glob(PG_FUNCTIONS_DIR . '/*.php'), glob(PG_FUNCTIONS_DIR . '/includes/*.php'), glob(PG_FUNCTIONS_DIR . '/includes/fn/*.php'), glob(PG_FUNCTIONS_DIR . '/includes/api/*.php'), glob(PG_FUNCTIONS_DIR . '/includes/workspace/*.php')) as $file) {
+		if ($file !== $store) {
+			$source = (string) file_get_contents($file);
+			pg_assert_false((strpos($source, 'num_value') !== false) && (strpos($source, 'flow_variable') !== false), basename($file) . ' names the field');
+			pg_assert_false((bool) preg_match('/(FROM|INTO|UPDATE)\s+`?ws_flow_variables\b/i', $source), basename($file) . ' reads or writes the rows');
+		}
+	}
+}

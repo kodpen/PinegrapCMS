@@ -639,7 +639,7 @@ function pg_order_export_tracking(array $filter, array $ids)
 /**
  * The answers of several lines' product forms, as rows of the single file:
  * the line's own form, then under its name that of each product inside a
- * bundle.
+ * bundle. A line with pieces given back has the column given_back.
  *
  * @param array  $lines  pg_order_export_lines()
  * @param string $indent the empty cells before the answers
@@ -652,8 +652,10 @@ function pg_order_export_product_forms(array $lines, $indent)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_part_forms.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_made_state.php');
 
     $answers = array();
+    $back = pg_orders_units_back(array_column($lines, 'order_id'));
 
     foreach (db_items(
         "SELECT
@@ -683,7 +685,7 @@ function pg_order_export_product_forms(array $lines, $indent)
             $answers[$id] .= (($part > 0) ? pg_order_export_row(array(csv_cell(pg_order_part_form_name(array(
                     'title' => (string) $rows[0]['part_title'], 'code' => (string) $rows[0]['part_code'],
                     'gone' => empty($rows[0]['part_id']) || !empty($rows[0]['part_recycled'])), true))), $indent) : '')
-                . pg_product_form_pieces_csv($rows, $indent);
+                . pg_product_form_pieces_csv($rows, $indent, ($part > 0) ? null : ($back[$id] ?? null));
         }
     }
 

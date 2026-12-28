@@ -194,7 +194,7 @@ $bm_hidden = get_token_field()
 // A move: the free days of a month, then the times of the chosen day.
 if ($bm_engine !== null) {
     $bm_months = pg_booking_manage_months($bm_now, (int) $bm_policy['horizon_days'], $bm_policy['zone']);
-    $bm_month = (is_string($_GET['m'] ?? null) && in_array($_GET['m'], $bm_months, true)) ? $_GET['m'] : $bm_months[0];
+    $bm_month = pg_booking_manage_month($_GET['m'] ?? null, $bm_months, (int) $bm_row['start_at'], $bm_policy['zone']);
     $bm_index = array_search($bm_month, $bm_months, true);
     $bm_days = pg_booking_manage_days($bm_row, $bm_engine, $bm_month, $bm_now);
     $bm_day = (is_string($_GET['d'] ?? null) && in_array($_GET['d'], $bm_days, true)) ? $_GET['d'] : '';

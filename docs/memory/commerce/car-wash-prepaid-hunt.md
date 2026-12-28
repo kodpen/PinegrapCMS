@@ -20,7 +20,6 @@ description: "Bug hunt of a car wash (2026-12-28, #22899): bookings by bay, prep
 - A service without a deposit asks no payment at booking.
 
 ## What was left?
-- `booking-manage.md` still says "latest 50" of My bookings: #22864 changes the line beside it. Correct it once that has landed.
 - The orders on account that only a return invoice took back count in the group rules: the order itself says nothing went back.
 - An offer's "new customer" and "at most N per customer" count an order given back.
 

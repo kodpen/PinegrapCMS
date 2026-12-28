@@ -1,6 +1,6 @@
 ---
 name: workspace-flows-assist-list
-description: Jobs of the flow box "Complete with an assistant" over a list: the source registry, the three filters, the cursor, skip by hash, one request a record, limits, Preview
+description: Jobs of the flow box "Complete with an assistant" over a list: sources, filters, cursor, skip by hash, limits, Preview
 ---
 
 ## Where is it?
@@ -12,7 +12,7 @@ description: Jobs of the flow box "Complete with an assistant" over a list: the 
 - The box keeps `source` as its key (`ws_assist_source_key()`).
 
 ## Which filters?
-- `ws_assist_filters()`, kept as `{kind, days}`, each kind once: `review_due` (`content_review.review_on` <= today), `not_looked` (default 30 days, 1-365; no look of this box), `changed` (no look started since the source's `changed` time), `translation_missing` (`workspace-flows-assist-translations.md`); upkeep: `workspace-flows-assist-upkeep.md`.
+- `ws_assist_filters()`, kept as `{kind, days}`, each kind once: `review_due` (`content_review.review_on` <= today), `not_looked` (default 30 days, 1-365; no look of this box), `changed` (no look started since the source's `changed` time), `new` (`workspace-flows-assist-new-records.md`), `translation_missing` (`workspace-flows-assist-translations.md`); upkeep: `workspace-flows-assist-upkeep.md`.
 - A look: an item ended `nothing`, `proposed`, `applied`, `rejected`, `question`; a skip is none.
 
 ## How does a run pick its records?

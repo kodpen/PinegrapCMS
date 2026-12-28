@@ -69,7 +69,7 @@ function pg_order_mail_address($order_id) { return 'home@example.com'; }
 function pg_encryption_key_own() { return 'a key of the test'; }
 function get_token_field() { return '<input type="hidden" name="token" value="t">'; }
 function pg_mail_queue_ready() { return true; }
-function pg_mail_job_alive() { return db::$job; }
+function pg_mail_last_queued() { return db::$job; }
 
 function pg_return_period_days_of($day)
 {

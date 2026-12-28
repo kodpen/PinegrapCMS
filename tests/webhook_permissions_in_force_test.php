@@ -168,3 +168,22 @@ function test_webhook_permissions_the_panel_asks_the_same()
 
 	pg_assert_contains('api_settings_hook_stopped_text(', substr($panel, $start, 2500), 'Send again would throw the held events away');
 }
+
+// Every save announces something. The modules' event lists bring the whole
+// Workspace, so they are read only for a subscription that listens to the
+// event.
+function test_webhook_enqueue_leaves_the_modules_alone()
+{
+	$cases = array(
+		array('order.created', array('order.shipped'), false, 'nobody listens to a core event'),
+		array('workspace.task.created', array('order.created'), false, 'nobody listens to a module\'s event'),
+		array('no.such_event', array('no.such_event'), true, 'a name no list has'),
+	);
+
+	foreach ($cases as $case) {
+		$run = webhook_permissions_in_force_test_run(array('announce' => array($case[0]), 'events' => $case[1], 'waiting' => ''));
+
+		pg_assert_same($case[2], $run['modules'], $case[3]);
+		pg_assert_same(array(), $run['queued'], $case[3] . ': queued');
+	}
+}

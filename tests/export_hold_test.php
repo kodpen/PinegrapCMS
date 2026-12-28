@@ -36,7 +36,7 @@ function export_hold_test_request($code)
 		. ' register_shutdown_function(function () { file_put_contents(__DIR__ . "/state", json_encode(array("status" => http_response_code(), "peak" => memory_get_peak_usage()))); });'
 		. $code;
 	file_put_contents($folder . '/request.php', $script);
-	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($folder . '/request.php') . ' > ' . escapeshellarg($folder . '/body'));
+	exec(escapeshellarg(PHP_BINARY) . ' -d opcache.enable_cli=0 ' . escapeshellarg($folder . '/request.php') . ' > ' . escapeshellarg($folder . '/body'));
 
 	// A request that ran out of memory may have none left to write its state.
 	$state = is_file($folder . '/state') ? (string) file_get_contents($folder . '/state') : '';

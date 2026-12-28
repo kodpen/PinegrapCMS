@@ -5,7 +5,7 @@ description: What the next copy of a repeating Workspace task takes from the new
 
 ## What does the next copy take?
 - The newest copy is the template (`ws_recurrence_spawn()`, recurrence.php): title, description with its ticks taken off, people, priority, estimate, department, channel, labels, fields, and its record tags.
-- So a change made for one copy goes on to every later one: a stand-in, a line, a photo added with "Add" under "Files" (it is written into the description). Which of these should stay with their copy is asked in issue #22800; a moved day is the one change that asks.
+- So a change made for one copy goes on to every later one: a stand-in, a line, a photo added with "Add" under "Files" (it is written into the description). The task page and the repeat box say so; a choice of "this copy only" is not built (`task-repeat-next-copy-takes.md`). A moved day is the one change that asks.
 
 ## Which files stay with their copy?
 - A file only a note names (#22788). `ws_recurrence_copy_refs()` (pure) leaves it out of the tags the copy takes; a file the description names goes along, also when a note names it too.
