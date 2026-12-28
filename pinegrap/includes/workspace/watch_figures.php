@@ -452,3 +452,343 @@ function ws_watch_job($key, $now)
         'ended'         => ($stop === null) ? null : ws_watch_text(pg_job_stop_text($stop)),
     ));
 }
+
+// ---- Sign-ins --------------------------------------------------------------
+
+/**
+ * The Site Log's sentences about a sign-in, by what each is counted as. A
+ * sentence that names an account, a provider or an address holds a
+ * placeholder there. Pure.
+ *
+ * @return array successful => sentences, locks => sentences, refused =>
+ *               (reason => sentences)
+ */
+function ws_watch_sign_in_sentences()
+{
+    return array(
+        // pg_sign_in_log_text() writes these.
+        'successful' => array(
+            'user signed in with a password',
+            'user signed in with {var:1} and two-step verification ({var:2})',
+            'user signed in by a remembered browser',
+            'user signed in with {var:1}',
+            'user signed in with a passkey ({var:1})',
+            'User set password and was automatically logged in.',
+            'user signed in after clearing older devices',
+            'user opened an account and was signed in',
+            'user was auto-logged in by custom form auto-registration',
+            'user was auto-logged in by order auto-registration',
+            'user signed in from the last screen of the installation',
+            'user signed in',
+        ),
+        'locks' => array('sign-in locked for {var:1} after {var:2} failed attempts'),
+        'refused' => array(
+            'wrong password' => array('access denied (password invalid) (email or username: {var:1})'),
+            'unknown account' => array('access denied (email or username invalid: {var:1})'),
+            'wrong password or account, from a device' => array('access denied from a device (email or username: {var:1})'),
+            'two-step code not accepted' => array(
+                'access denied (two-step code invalid)',
+                'access denied (sign-in code sent by SMS not accepted)',
+                'access denied from a device (two-step code invalid)',
+            ),
+            'too many two-step attempts' => array('access denied (too many two-step verification attempts)'),
+            'two-step verification not possible on the device' => array(
+                'access denied from a device (two-step verification by passkey only)',
+                'access denied from a device (two-step verification not set up)',
+            ),
+            'passkey not accepted' => array('access denied (passkey not accepted: {var:1})'),
+            'blocked e-mail address' => array(
+                'sign-in refused because the email address is blocked ({var:1})',
+                'remembered sign-in refused because the email address is blocked',
+            ),
+            'device limit reached' => array('sign-in refused because the account is at its device limit ({var:1})'),
+            'sign-in with a provider' => array(
+                '{var:1} sign-in refused: {var:2}',
+                '{var:1} sign-in failed: the private key could not sign',
+                '{var:1} sign-in refused: the e-mail address is too long to open an account with ({var:2})',
+                'sign-in refused: no sign-in started in this browser session was waiting for the answer',
+            ),
+        ),
+    );
+}
+
+/**
+ * The patterns a Site Log line is recognised by: each sentence in every
+ * language the log may have been written in, whole from its first character
+ * to its last. What stands in a placeholder may be a visitor's words, so the
+ * pattern with the longest fixed beginning is asked first and a line is
+ * counted once. Pure but for the language files.
+ *
+ * @return array[] like, as (successful, locks or a reason)
+ */
+function ws_watch_sign_in_patterns()
+{
+    $sentences = ws_watch_sign_in_sentences();
+    $patterns = array();
+
+    foreach (array('successful' => $sentences['successful'], 'locks' => $sentences['locks']) + $sentences['refused'] as $as => $texts) {
+        foreach ($texts as $text) {
+            foreach (pg_lang_wordings($text) as $wording) {
+                $parts = preg_split('/\{var:\d+\}/', $wording);
+                $like = implode('%', array_map('escape_like', $parts));
+                $patterns[$like] = $patterns[$like] ?? array('like' => $like, 'as' => (string) $as, 'fixed' => strlen($parts[0]), 'words' => strlen(implode('', $parts)));
+            }
+        }
+    }
+
+    usort($patterns, function ($a, $b) {
+        return ($b['fixed'] <=> $a['fixed']) ?: (($b['words'] <=> $a['words']) ?: strcmp($a['like'], $b['like']));
+    });
+
+    return $patterns;
+}
+
+/**
+ * The sign-ins as counts. Pure.
+ *
+ * @param array $counts what a line was counted as => lines
+ * @param bool  $lock   failed attempts lock a sign-in on this site
+ * @return array
+ */
+function ws_watch_sign_ins_told($counts, $lock)
+{
+    $refused = array();
+
+    foreach (array_keys(ws_watch_sign_in_sentences()['refused']) as $reason) {
+        if ((int) ($counts[$reason] ?? 0) > 0) {
+            $refused[$reason] = (int) $counts[$reason];
+        }
+    }
+
+    arsort($refused);
+    $locks = (int) ($counts['locks'] ?? 0);
+
+    return array(
+        'state'                  => ($locks > 0) ? 'sign-ins were locked' : ($refused ? 'some refused' : 'none refused'),
+        'verdict'                => WS_WATCH_NOT_COUNTED,
+        'successful'             => (int) ($counts['successful'] ?? 0),
+        'refused'                => array_sum($refused),
+        'refused_by_reason'      => $refused,
+        'locks'                  => $locks,
+        'lock_after_failures'    => $lock ? 'on' : 'off',
+        'refused_while_locked'   => WS_WATCH_NOT_COUNTED,
+        'note'                   => 'Counted from the Site Log, which names each of them: who it was is read there, not here. The site gives no verdict on these counts.',
+    );
+}
+
+/**
+ * The sign-ins of the period.
+ *
+ * @param int $days
+ * @param int $now
+ * @return array
+ */
+function ws_watch_sign_ins($days, $now)
+{
+    $since = $now - ($days * 86400);
+    $cases = '';
+    $values = array();
+
+    foreach (ws_watch_sign_in_patterns() as $pattern) {
+        // A line of a sign-in that succeeded always names its account.
+        $cases .= ' WHEN log_description LIKE ?' . (($pattern['as'] === 'successful') ? " AND log_user NOT IN ('', 'UNKNOWN')" : '') . ' THEN ?';
+        $values[] = $pattern['like'];
+        $values[] = $pattern['as'];
+    }
+
+    $values[] = $since;
+    $result = db_q("SELECT counted, COUNT(*) AS lines_count FROM (SELECT CASE" . $cases . " ELSE '' END AS counted FROM log WHERE log_timestamp >= ?) AS sign_ins WHERE counted <> '' GROUP BY counted", $values);
+    $first = $result ? db_q('SELECT MIN(log_timestamp) AS first_line FROM log') : false;
+
+    if (!$first) {
+        return array('error' => 'The Site Log could not be read now. Say so; do not take it for zero.');
+    }
+
+    $from = (int) (mysqli_fetch_assoc($first)['first_line'] ?? 0);
+
+    // A log that was emptied, or a new site's, does not cover the period.
+    return array('days' => $days, 'records_from' => (($from === 0) || ($from > $since)) ? ws_watch_time($from) : ws_watch_time($since))
+        + ws_watch_sign_ins_told(array_column(mysqli_fetch_items($result), 'lines_count', 'counted'), pg_login_throttle_enabled());
+}
+
+// ---- File integrity --------------------------------------------------------
+
+/**
+ * The file names a Site Log line of the integrity check holds. Pure but for
+ * the language files.
+ *
+ * @param mixed $line
+ * @return string[]|null null for a line of another kind
+ */
+function ws_watch_integrity_line($line)
+{
+    foreach (pg_lang_wordings('Tampered or missing files detected: {var:1}') as $wording) {
+        list($before, $after) = explode('{var:1}', $wording, 2) + array('', '');
+
+        if (($before !== '') && preg_match('/^' . preg_quote($before, '/') . '(.*)' . preg_quote($after, '/') . '$/s', (string) $line, $found)) {
+            return array_values(array_filter(array_map('trim', explode(', ', $found[1])), 'strlen'));
+        }
+    }
+
+    return null;
+}
+
+/**
+ * The check's last result as System Status words it. Pure.
+ *
+ * @param string     $result  the kept result, '' for none
+ * @param int        $checked when, 0 for never
+ * @param bool       $off     development mode, in which nothing is checked
+ * @param array|null $line    id and names of the Site Log line, null for none
+ * @return array
+ */
+function ws_watch_integrity_told($result, $checked, $off, $line)
+{
+    $words = array(
+        'success'                      => array('intact', 'All files are intact.'),
+        'missing_or_tampered_files'    => array('changed', 'Warning: Missing or tampered files detected!'),
+        'unable_to_fetch_reference'    => array('not known', 'The integrity reference for this version could not be retrieved from GitHub. The version may not be released yet, or GitHub may be unreachable from this server.'),
+        'unable_to_resolve_directory'  => array('not known', 'Unable to resolve directory for file integrity check.'),
+    );
+
+    if ($off) {
+        return array(
+            'state'      => 'off',
+            'verdict'    => 'This feature cannot be used in development mode. For security, disable development mode if it is not required.',
+            'last_check' => ws_watch_time($checked),
+        );
+    }
+
+    if (($checked < 1) || ($result === '')) {
+        return array('state' => 'never checked', 'verdict' => WS_WATCH_NOT_COUNTED, 'last_check' => null, 'note' => 'The site has not checked its files yet, so say neither that they are intact nor that they changed.');
+    }
+
+    $told = array(
+        'state'      => $words[$result][0] ?? 'not known',
+        'verdict'    => $words[$result][1] ?? WS_WATCH_NOT_COUNTED,
+        'last_check' => ws_watch_time($checked),
+    );
+
+    if ($result !== 'missing_or_tampered_files') {
+        return $told;
+    }
+
+    if ($line === null) {
+        return $told + array('files' => WS_WATCH_NOT_COUNTED, 'id' => null);
+    }
+
+    $missing = count(preg_grep('/ \(missing\)$/', $line['names']));
+
+    return $told + array('files' => count($line['names']), 'changed' => count($line['names']) - $missing, 'missing' => $missing, 'id' => $line['id']);
+}
+
+/**
+ * The integrity check's last result. The check itself hashes the site's files
+ * and may ask GitHub, so it is never called: its kept answer is read.
+ *
+ * @return array
+ */
+function ws_watch_integrity()
+{
+    // Its one reader of the kept answer.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/problem_report.php');
+
+    $kept = pg_problem_report_source_integrity(0, 0);
+    $checked = (int) strtotime($kept['checked']);
+    $line = null;
+
+    if ($kept['result'] === 'missing_or_tampered_files') {
+        // The check writes its line right after it kept its answer, with the
+        // database's clock.
+        $result = db_q("SELECT log_id, log_description FROM log WHERE log_timestamp >= ? AND log_user = 'SYSTEM' ORDER BY log_timestamp, log_id LIMIT 200", array($checked - 60));
+
+        foreach ($result ? mysqli_fetch_items($result) : array() as $row) {
+            $names = ws_watch_integrity_line($row['log_description']);
+
+            if ($names !== null) {
+                $line = array('id' => (int) $row['log_id'], 'names' => $names);
+                break;
+            }
+        }
+    }
+
+    return ws_watch_integrity_told($kept['result'], $checked, pg_development_mode(), $line);
+}
+
+/**
+ * The files one check found, opened: their names, cut short, never what they
+ * hold.
+ *
+ * @param int $id
+ * @return array
+ */
+function ws_watch_integrity_files($id)
+{
+    $result = db_q("SELECT log_id, log_description, log_timestamp FROM log WHERE log_id = ? AND log_user = 'SYSTEM'", array($id));
+    $row = $result ? mysqli_fetch_assoc($result) : null;
+    $names = $row ? ws_watch_integrity_line($row['log_description']) : null;
+
+    if ($names === null) {
+        return array('error' => 'There is no such record of the integrity check.');
+    }
+
+    return array('check' => array(
+        'id'    => (int) $row['log_id'],
+        'at'    => ws_watch_time($row['log_timestamp']),
+        'files' => count($names),
+        'names' => ws_watch_text(implode(', ', $names)),
+    ));
+}
+
+// ---- Software update -------------------------------------------------------
+
+/**
+ * The update state as System Status words it. Pure.
+ *
+ * @param string $state    pg_update_check_state()
+ * @param int    $asked    the last check, 0 for never
+ * @param int    $answered the last answer, 0 for none
+ * @param string $warning  pg_update_one_signature_warning()
+ * @return array
+ */
+function ws_watch_update_told($state, $asked, $answered, $warning)
+{
+    $words = array(
+        'available' => 'A software update is available.',
+        'off'       => 'Update checks are turned off in data/config.php (SOFTWARE_UPDATE_CHECK), so it is not known whether an update is waiting.',
+        'never'     => 'The software has never been checked for updates, so it is not known whether one is waiting.',
+        'failed'    => 'The last update check got no answer from the update server, so it is not known whether an update is waiting. The Site Log has the reason.',
+        'stale'     => 'The last answer of the update server is more than a week old, so it is not known whether an update is waiting.',
+        'current'   => 'The software is up to date.',
+    );
+
+    return array(
+        'state'             => (string) $state,
+        'verdict'           => $words[$state] ?? WS_WATCH_NOT_COUNTED,
+        'installed_version' => defined('VERSION') ? (string) VERSION : null,
+        'waiting_version'   => WS_WATCH_NOT_COUNTED,
+        'last_check'        => ws_watch_time($asked),
+        'last_answer'       => ws_watch_time($answered),
+    ) + (($warning !== '') ? array('warning' => (string) $warning) : array());
+}
+
+/**
+ * The update state now, by what the site keeps of its last check.
+ *
+ * @param int $now
+ * @return array
+ */
+function ws_watch_update($now)
+{
+    $asked = defined('LAST_SOFTWARE_UPDATE_CHECK_TIMESTAMP') ? (int) LAST_SOFTWARE_UPDATE_CHECK_TIMESTAMP : 0;
+    $answered = pg_update_check_last_answer();
+    $state = pg_update_check_state(
+        defined('SOFTWARE_UPDATE_AVAILABLE') && SOFTWARE_UPDATE_AVAILABLE,
+        !(defined('SOFTWARE_UPDATE_CHECK') && (SOFTWARE_UPDATE_CHECK != true)),
+        $asked,
+        $answered,
+        $now
+    );
+
+    return ws_watch_update_told($state, $asked, $answered, pg_update_one_signature_warning());
+}

@@ -33,7 +33,7 @@ function ws_keeper_ready_duties()
         'watch_security' => array(
             'icon'  => 'bi-shield-check',
             'label' => lang('Watch security'),
-            'text'  => lang('Every hour, look at what the firewall counted and at the site\'s security alerts. Tell me at once when something is unusual. Change nothing.'),
+            'text'  => lang('Every hour, look at the site\'s security alerts, what the firewall counted, the sign-ins and the refused sign-ins, the last result of the file integrity check and whether a software update is waiting. Tell me at once when something is unusual. Change nothing.'),
         ),
         'orders' => array(
             'icon'  => 'bi-bag-check',
