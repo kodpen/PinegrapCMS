@@ -22,6 +22,9 @@ module: order_currency
 - The person's sum is set by another amount of the same change, or of the same box of a flow: the small one came along from the record.
 - An amount the call says is in another currency than the figure's.
 
+## When is a word a figure ("on", "one", "six")?
+- A word that is a number in one language and something else in another counts only where the words around it make it one. "to 400 TL on 5 January" holds no ten: the taken sum leaves a mark, so the words on its two sides never meet. Before, the check gave up there and a flow was drafted at $0.08 (#22649).
+
 ## Can a rightful amount still be refused?
 - Only when it comes from a file or a record and happens to be an exact hundredth of a sum in the line. The refusal says to ask; a line that holds the smaller sum passes.
 
