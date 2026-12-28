@@ -26,13 +26,13 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
 
 /**
  * What a job of the keeper keeps of its run as it begins; nothing for a job
- * of anybody else. Pure but for the row given.
+ * of anybody else.
  *
  * @param array      $run     ws_flow_runs row
  * @param array      $actor   the run's actor
  * @param string     $node_id the box, which names the duty
  * @param array|null $keeper  ws_site_keeper()
- * @return array keeper_run (duty, rev, wake), or none
+ * @return array keeper_run (duty, rev, wake, and in_list for a single wake that goes on with the duty's list), or none
  */
 function ws_keeper_run_config($run, $actor, $node_id, $keeper)
 {
@@ -40,11 +40,13 @@ function ws_keeper_run_config($run, $actor, $node_id, $keeper)
         return array();
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_goes_on.php');
+
     return array('keeper_run' => array(
         'duty' => (string) $node_id,
         'rev'  => ws_keeper_permission($keeper)['rev'],
         'wake' => mb_substr((string) ($run['start_key'] ?? ''), 0, 100),
-    ));
+    ) + (ws_keeper_wake_in_list($run, $node_id) ? array('in_list' => true) : array()));
 }
 
 /**

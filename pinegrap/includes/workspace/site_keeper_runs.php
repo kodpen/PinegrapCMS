@@ -19,6 +19,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_report.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allowance.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_single_wakes.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_lesson.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
 
@@ -123,11 +124,16 @@ function ws_keeper_runs_none_html()
 /**
  * What woke a run, by the key its flow was started with. Pure but for lang().
  *
- * @param string $wake keeper_run.wake of the job's config
+ * @param string $wake    keeper_run.wake of the job's config
+ * @param bool   $carries it goes on with a run that was cut
  * @return string '' where it is not known
  */
-function ws_keeper_run_woke($wake)
+function ws_keeper_run_woke($wake, $carries = false)
 {
+    if ($carries) {
+        return lang('Goes on with a run that was cut');
+    }
+
     $said = array('at' => lang('Woken at its time'), 'event' => lang('Woken by an event on the site'), 'wake' => lang('Woken by a wake it had set itself'));
 
     return $said[explode(':', (string) $wake, 2)[0]] ?? '';
@@ -223,7 +229,7 @@ function ws_keeper_run_html($viewer, $keeper, $job, $offered)
     $cut = ws_keeper_job_cut($job['id']);
     $summary = $shown['told'] ? trim((string) $job['summary']) : '';
     $id = 'ws-keeper-why-' . (int) $job['id'];
-    $kicker = implode(' · ', array_filter(array(ws_keeper_run_woke((string) ($config['keeper_run']['wake'] ?? '')), lang(array('string' => 'Run number {var:1}', 'vars' => (int) $job['run_id']))), 'strlen'));
+    $kicker = implode(' · ', array_filter(array(ws_keeper_run_woke((string) ($config['keeper_run']['wake'] ?? ''), !empty(ws_site_keeper_wake_of((int) $job['run_id'])['carries'])), lang(array('string' => 'Run number {var:1}', 'vars' => (int) $job['run_id']))), 'strlen'));
     $kept = array_values(array_filter(ws_assist_log_lines((string) $job['log']), function ($line) {
         return (string) $line['kind'] === 'not_translated';
     }));

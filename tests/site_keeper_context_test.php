@@ -109,6 +109,7 @@ function site_keeper_context_test_run($script)
 	return pg_test_php_run('define("PG_FUNCTIONS_DIR", $pg_dir); require $pg_dir . "/../tests/helpers/sqlite.php";' . "\n" . <<<'PHP'
 $pdo = pg_test_sqlite();
 $pdo->exec("CREATE TABLE ws_flow_runs (id INTEGER PRIMARY KEY, start_key TEXT, context TEXT DEFAULT '')");
+$pdo->exec("CREATE TABLE ws_site_keeper_wakes (id INTEGER PRIMARY KEY, duty TEXT, matter TEXT, note TEXT DEFAULT '', outside INTEGER DEFAULT 0, chain INTEGER DEFAULT 0, due_at INTEGER DEFAULT 0, run_id INTEGER)");
 $pdo->exec("CREATE TABLE ws_assist_jobs (id INTEGER PRIMARY KEY, run_id INTEGER, flow_id INTEGER, node_id TEXT, actor_id INTEGER, status TEXT, outcome TEXT, config TEXT, log TEXT NULL, started_at INTEGER, finished_at INTEGER)");
 $pdo->exec("CREATE TABLE orders (id INTEGER, last_modified_timestamp INTEGER, status TEXT)");
 $pdo->exec("ALTER TABLE ws_assist_jobs ADD COLUMN trial INTEGER DEFAULT 0");
@@ -363,6 +364,17 @@ $ran(8, array('order:5', 'order:6', 'order:7'), array('order:6', 'order:7'), arr
 $out['goes on'] = ws_keeper_pass($now(9), true);
 $out['one matter'] = array(ws_keeper_pass($now(9, 'event:12'), true)['runs'], ws_keeper_pass($now(9, 'wake:12'), true)['runs']);
 $out['events alone'] = ws_keeper_pass($now(9, 'event:12'), false)['runs'];
+// Whose run it is asks for the keeper's own number.
+function ws_flow_run($id) { return db_items('SELECT * FROM ws_flow_runs WHERE id = ' . (int) $id)[0] ?? null; }
+function ws_flow_run_context($run) { return json_decode($run['context'], true); }
+$ran(9, array('order:8'), array(), array('actor_id' => PG_SITE_KEEPER_ID));
+// Run 12 is the site's own wake after a cut run, run 13 one the assistant set.
+$pdo->exec("INSERT INTO ws_flow_runs (id, start_key) VALUES (12, 'wake:4'), (13, 'wake:5')");
+$listed = array('keeper_run' => array('wake' => 'wake:4', 'in_list' => true));
+$out['by a wake'] = array(ws_keeper_pass(array('config' => json_encode($listed)) + $now(12), true)['runs'], ws_keeper_pass($now(12, 'wake:5'), true)['runs']);
+$ran(11, array('order:9', 'order:10'), array()); $out['after the button'] = ws_keeper_pass($now(12), true)['runs']; db_items("DELETE FROM ws_assist_jobs WHERE id = 11");
+job(12, array('log' => '{"kind":"stopped","values":{"why":"steps"}}', 'config' => json_encode($listed + array('keeper' => array('opened' => array('order:8')))))); $ran(13, array('order:96'), array());
+$out['after a wake'] = array(ws_keeper_pass($now(14), true)['runs'], in_array('order:8', ws_keeper_pass($now(14), true)['done'], true), in_array('order:96', ws_keeper_pass($now(14), true)['done'], true));
 PHP
 	);
 
@@ -374,6 +386,9 @@ PHP
 	pg_assert_same(array('runs' => 2, 'done' => array('order:3', 'order:4', 'order:5'), 'open' => array('order:6', 'order:7')), $out['goes on'], 'one that waits for a person was cut too; a failed one closes nothing');
 	pg_assert_same(array(0, 0), $out['one matter']);
 	pg_assert_same(3, $out['events alone'], 'a duty with no wake by the clock');
+	pg_assert_same(array(2, 0), $out['by a wake'], 'the site\'s own wake goes on with the list, one for a matter does not');
+	pg_assert_same(3, $out['after the button'], 'a run that is no wake counts');
+	pg_assert_same(array(3, true, false), $out['after a wake']);
 }
 
 // A list longer than one run, over days: each run reads the list anew, opens

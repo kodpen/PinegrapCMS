@@ -168,7 +168,8 @@ function ws_keeper_news_of($areas, $reads)
  * to its own end. One that failed or was cut has not seen everything, and one
  * an event, a single wake or a person's order started looked at one matter: what changed is
  * counted from the run before it. A duty that only events wake has no other
- * runs, so there an event's run counts.
+ * runs, so there an event's run counts. One that ended early with a wake of
+ * its own was told what had changed, so it counts too.
  *
  * @param array $job   ws_assist_jobs row of this run
  * @param bool  $timed the duty has a wake by the clock
@@ -176,11 +177,13 @@ function ws_keeper_news_of($areas, $reads)
  */
 function ws_keeper_last_look($job, $timed = true)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_single_wakes.php');
+
     return (int) db_value("SELECT started_at FROM ws_assist_jobs
         WHERE flow_id = '" . (int) $job['flow_id'] . "' AND node_id = '" . e((string) $job['node_id']) . "' AND id < '" . (int) $job['id'] . "'
             AND actor_id = '" . (int) $job['actor_id'] . "' AND finished_at > 0 AND status = 'done' AND outcome <> 'failed'
             AND COALESCE(log, '') NOT LIKE '%\"kind\":\"stopped\"%'
-            AND NOT EXISTS (SELECT 1 FROM ws_flow_runs r WHERE r.id = ws_assist_jobs.run_id AND (r.start_key LIKE 'wake:%' OR (r.start_key LIKE 'manual:%' AND r.context LIKE '%\"told\":%')" . ($timed ? " OR r.start_key LIKE 'event:%'" : '') . "))
+            AND NOT EXISTS (SELECT 1 FROM ws_flow_runs r WHERE r.id = ws_assist_jobs.run_id AND (" . ws_site_keeper_wake_apart_sql() . " OR (r.start_key LIKE 'manual:%' AND r.context LIKE '%\"told\":%')" . ($timed ? " OR r.start_key LIKE 'event:%'" : '') . "))
         ORDER BY id DESC LIMIT 1");
 }
 
@@ -600,6 +603,13 @@ function ws_keeper_tool_run($row, &$state, $name, $args)
         $result = ws_keeper_list_lean($name, ws_keeper_list_total($args, $result));
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_proof.php');
         $state['keeper_told'] = ws_keeper_told_by((array) ($state['keeper_told'] ?? array()), $name, $args, $result, $opened);
+    }
+
+    // After what is kept as read: a text of the run may rest on no such figure.
+    if (is_array($result)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_carry_on.php');
+        $result['run'] = ws_keeper_left_said(WS_KEEPER_TURNS - 1 - (int) ($row['ai_steps'] ?? 0),
+            ws_keeper_context_settings(pg_config_text(WS_KEEPER_CONTEXT_ROW))['calls'] - ws_keeper_run_kept($job_id)['calls']);
     }
 
     return $result;

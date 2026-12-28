@@ -290,6 +290,7 @@ function test_times_on_the_site_clock_no_new_fixed_pattern()
 		'includes/workspace/runs_ai.php' => 5,
 		'includes/workspace/scheduled_draft.php' => 1,
 		'includes/workspace/search_ai.php' => 1,
+		'includes/workspace/site_keeper_carry_on.php' => 2,
 		'includes/workspace/site_keeper_news_read.php' => 1,
 		'includes/workspace/site_keeper_context.php' => 2,
 		'includes/workspace/site_keeper_single_wakes.php' => 3,

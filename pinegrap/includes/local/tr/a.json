@@ -480,6 +480,7 @@
     "A catalogue page is scored from the products it lists, so run it after the SEO score job.": "Bir katalog sayfası listelediği ürünlerden puanlanır; bu yüzden SEO puanı işinden sonra çalıştırın.",
     "A catamaran": "Bir katamaran",
     "A cause was seen": "Bir neden görüldü",
+    "A ceiling cut its run, so it goes on where that one stopped.": "Çalışması bir üst sınıra takıldı; kaldığı yerden devam eder.",
     "A cell picks one of its rows, shown by its key or first text.": "Bir hücre onun satırlarından birini seçer; satır anahtarıyla ya da ilk metniyle gösterilir.",
     "A cell that starts with = is worked out: =B2*C2, =SUM(D2:D5) (TOPLA), + - * / and %. The header is row 1.": "= ile başlayan hücre hesaplanır: =B2*C2, =TOPLA(D2:D5) (SUM), + - * / ve %. Başlık 1. satırdır.",
     "A cell the formula uses holds text, not a number.": "Formülün kullandığı bir hücrede sayı değil metin var.",

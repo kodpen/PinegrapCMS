@@ -38,7 +38,8 @@ $pdo->exec("CREATE TABLE ws_flow_runs (id INTEGER PRIMARY KEY AUTOINCREMENT, flo
 $pdo->exec("ALTER TABLE ws_assist_jobs ADD COLUMN run_id INTEGER DEFAULT 0");
 require_once $pg_dir . '/includes/workspace/site_keeper_permission.php';
 function db($sql) { db::$hit = $GLOBALS['pdo']->exec(str_replace('START TRANSACTION', 'BEGIN', $sql)); }
-eval(str_replace(array('<?php', "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_wakes.php');", 'mysqli_affected_rows('), array('', '', 'mysqli_affected('), (string) file_get_contents($pg_dir . '/includes/workspace/site_keeper_single_wakes.php')));
+eval(str_replace(array('<?php', "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_wakes.php');", 'mysqli_affected_rows(', "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_goes_on.php');"), array('', '', 'mysqli_affected(', ''), (string) file_get_contents($pg_dir . '/includes/workspace/site_keeper_single_wakes.php')));
+function ws_keeper_goes_through($job, $timed) { return true; }
 function set($job, $set = array(), $keep = true) { return ws_site_keeper_wake_run(ws_assist_job($job), $set + array('at' => date('Y-m-d H:i', 5600), 'matter' => 'Order 7', 'note' => 'Has it shipped?'), 2000, $keep); }
 function wakes($columns = 'duty, note, outside') { return array_map(function ($row) { return implode('|', $row); }, db_items("SELECT $columns FROM ws_site_keeper_wakes ORDER BY id")); }
 PHP

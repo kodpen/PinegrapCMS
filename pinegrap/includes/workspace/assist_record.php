@@ -577,7 +577,7 @@ function ws_assist_record_sentence($line, $context)
                 : lang(array('string' => 'Handed over to a person as task {var:1}', 'vars' => $task)), 'detail' => array());
 
         case 'wake_set':
-            return array('text' => lang('Set a single wake'), 'detail' => array_values(array_filter(array(pg_short_time_text((int) ($values['at'] ?? 0)), ((string) ($values['note'] ?? '') !== '') ? '"' . (string) $values['note'] . '"' : ''))));
+            return array('text' => empty($values['carries']) ? lang('Set a single wake') : lang('The site wakes the duty once more to go on where this run was cut'), 'detail' => array_values(array_filter(array(pg_short_time_text((int) ($values['at'] ?? 0)), ((string) ($values['note'] ?? '') !== '') ? '"' . (string) $values['note'] . '"' : ''))));
 
         // Its request goes on at the next tick (assist_carry.php).
         case 'waits_tick':

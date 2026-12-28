@@ -3252,6 +3252,12 @@ function ws_assist_job_settle($job_id)
         AND note_text NOT LIKE '" . e(WS_ASSIST_SECOND_MARK) . "%' ORDER BY id DESC LIMIT 1");
     $status = is_array($request) ? (string) $request['status'] : 'failed';
 
+    // A run of the Site keeper that a ceiling cut is gone on with.
+    if (pg_user_id_is_keeper($job['actor_id'] ?? 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_carry_on.php');
+        ws_keeper_carry_on($job, $status === 'answered', time());
+    }
+
     $items = (array) db_items("SELECT * FROM ws_assist_items WHERE job_id = '" . (int) $job['id'] . "' ORDER BY position");
     $list = ((string) $job['mode'] === 'list');
 

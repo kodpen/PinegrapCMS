@@ -723,6 +723,7 @@
     "Goes on the site {var:1}": "{var:1} yayına alınır",
     "Goes on the site {var:1}; comes off it again {var:2}.": "{var:1} yayına alınır; {var:2} yeniden yayından kaldırılır.",
     "Goes on the site {var}.": "{var} yayına alınır.",
+    "Goes on with a run that was cut": "Kesilen bir çalışmaya devam ediyor",
     "Goes out as soon as the goods are marked as received.": "Ürünler teslim alındı olarak işaretlenir işaretlenmez gider.",
     "Goes out as soon as the order is placed.": "Sipariş verilir verilmez gider.",
     "Goes out as:": "Gönderilen hali:",

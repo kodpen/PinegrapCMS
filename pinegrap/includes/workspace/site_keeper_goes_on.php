@@ -6,7 +6,8 @@
  * takes over: the turns of the model it may take, what its record keeps when
  * it is cut, and the records the runs before it opened while the duty's list
  * was not through. All of it is read from the jobs' own rows, so nothing is
- * kept twice: a run that comes to its own end begins the list anew.
+ * kept twice: once a run ends by itself and leaves no wake, the list begins
+ * anew.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -19,6 +20,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_single_wakes.php');
 
 /**
  * Turns of the model a run of the keeper may take, the last one its answer.
@@ -121,10 +123,62 @@ function ws_keeper_run_done($kept)
 }
 
 /**
+ * Whether a run goes through its duty's list: not one for a wake it had set
+ * for one matter, or for an event where the duty has a wake by the clock. A
+ * wake that goes on with the list is marked as its job is written
+ * (ws_keeper_wake_in_list()).
+ *
+ * @param array $job   ws_assist_jobs row
+ * @param bool  $timed the duty has a wake by the clock
+ * @return bool
+ */
+function ws_keeper_goes_through($job, $timed)
+{
+    $run = (array) (json_decode((string) ($job['config'] ?? ''), true)['keeper_run'] ?? array());
+    $woke = (string) ($run['wake'] ?? '');
+
+    if ($timed && (strpos($woke, 'event:') === 0)) {
+        return false;
+    }
+
+    return (strpos($woke, 'wake:') !== 0) || !empty($run['in_list']);
+}
+
+/**
+ * Whether the run of a single wake goes on with its duty's list: the site's
+ * own wake for a run that was cut, and one that a run going through the list
+ * had set, unless the list came to its end since. Asked as its job is written.
+ *
+ * @param array  $run     ws_flow_runs row
+ * @param string $node_id the box, which names the duty
+ * @return bool
+ */
+function ws_keeper_wake_in_list($run, $node_id)
+{
+    $woke = (strpos((string) ($run['start_key'] ?? ''), 'wake:') === 0) ? ws_site_keeper_wake_of((int) $run['id']) : null;
+
+    if (!$woke || $woke['carries']) {
+        return (bool) $woke;
+    }
+
+    $set_by = ws_assist_job($woke['job_id']);
+
+    if (!$set_by || empty(json_decode((string) $set_by['config'], true)['keeper']['more'])) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allowance.php');
+    $job = array('id' => PHP_INT_MAX, 'run_id' => 0, 'flow_id' => (int) $run['flow_id'], 'node_id' => (string) $node_id, 'config' => '{}') + $set_by;
+
+    return ws_keeper_pass($job, in_array('at', array_column(ws_keeper_job_duty($job)['wakes'] ?? array(), 'type'), true))['runs'] > 0;
+}
+
+/**
  * What the runs before this one did of the duty's list while none of them came
- * to its end: a run that failed is passed over, one that ended by itself
- * closes the list. A run for an event or a single wake looks at one matter,
- * so it neither goes on nor counts, but in a duty that has no other runs.
+ * to its end: a run that failed is passed over. One that ended by itself
+ * closes the list, unless it asked for a wake (config.keeper.more): then it
+ * ended early, and all it opened is done. A run for one matter
+ * (ws_keeper_goes_through()) neither goes on nor counts.
  *
  * @param array $job   ws_assist_jobs row of this run
  * @param bool  $timed the duty has a wake by the clock
@@ -133,9 +187,8 @@ function ws_keeper_run_done($kept)
 function ws_keeper_pass($job, $timed)
 {
     $none = array('runs' => 0, 'done' => array(), 'open' => array());
-    $woke = (string) (json_decode((string) ($job['config'] ?? ''), true)['keeper_run']['wake'] ?? '');
 
-    if ((strpos($woke, 'wake:') === 0) || ($timed && (strpos($woke, 'event:') === 0))) {
+    if (!ws_keeper_goes_through($job, $timed)) {
         return $none;
     }
 
@@ -145,19 +198,20 @@ function ws_keeper_pass($job, $timed)
     foreach ((array) db_items("SELECT status, log, config FROM ws_assist_jobs
         WHERE flow_id = '" . (int) $job['flow_id'] . "' AND node_id = '" . e((string) $job['node_id']) . "' AND id < '" . (int) $job['id'] . "'
             AND actor_id = '" . (int) $job['actor_id'] . "' AND trial = 0 AND status IN ('done', 'failed', 'stopped', 'waiting')
-            AND NOT EXISTS (SELECT 1 FROM ws_flow_runs r WHERE r.id = ws_assist_jobs.run_id AND (r.start_key LIKE 'wake:%'" . ($timed ? " OR r.start_key LIKE 'event:%'" : '') . "))
+            AND NOT EXISTS (SELECT 1 FROM ws_flow_runs r WHERE r.id = ws_assist_jobs.run_id AND (" . ws_site_keeper_wake_apart_sql() . ($timed ? " OR r.start_key LIKE 'event:%'" : '') . "))
         ORDER BY id DESC LIMIT " . WS_KEEPER_PASS_RUNS) as $run) {
         $cut = in_array('stopped', array_column(ws_assist_log_lines((string) $run['log']), 'kind'), true);
+        $kept = (array) (json_decode((string) $run['config'], true)['keeper'] ?? array());
 
         if (!$cut && ((string) $run['status'] === 'failed')) {
             continue;
         }
 
-        if (!$cut) {
+        if (!$cut && empty($kept['more'])) {
             break;
         }
 
-        $runs[] = ws_keeper_run_done((array) (json_decode((string) $run['config'], true)['keeper'] ?? array()));
+        $runs[] = $cut ? ws_keeper_run_done($kept) : array('done' => array_map('strval', (array) ($kept['opened'] ?? array())), 'open' => array());
     }
 
     $done = array();
@@ -207,7 +261,7 @@ function ws_keeper_pass_said($pass, $outside = false)
         return '';
     }
 
-    $said = 'The run before this one was cut before its work was done, so this one goes on where it stopped.';
+    $said = 'The run before this one stopped before the list was through, so this one goes on from there.';
     $told = array();
 
     foreach (array_slice($pass['done'], -WS_KEEPER_PASS_TOLD) as $record) {
@@ -223,7 +277,7 @@ function ws_keeper_pass_said($pass, $outside = false)
         }
 
         $said .= ' Opened and done with since the list was begun: ' . count($pass['done']) . ((count($pass['done']) > WS_KEEPER_PASS_TOLD) ? ' records, the last ones' : ' records') . ":\n" . implode("\n", $lines)
-            . "\nLeave these and take the others; open one of them again only where it changed since." . ($outside ? '' : ' In a list they carry "opened_before", and pages that hold nothing else are passed over.');
+            . "\nLeave these and take the others; open one of them again only where it changed since, or where the note of this wake names it." . ($outside ? '' : ' In a list they carry "opened_before", and pages that hold nothing else are passed over.');
     }
 
     if ($pass['open']) {
