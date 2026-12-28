@@ -570,7 +570,8 @@ $columns = array(
     'status' => array('heading' => lang('Status'), 'kind' => 'badge', 'card' => true),
 ) + ($edoc_column ? array('edoc' => array('heading' => lang('e-Document'), 'kind' => 'badge')) : array()) + array(
     'order' => array('heading' => lang('Order')),
-    'tax' => array('heading' => erp_tax_label('tax'), 'kind' => 'money'),
+    // The amount holds both taxes of a document that carries two.
+    'tax' => array('heading' => erp_line_tax_label('tax', (bool) array_filter(array_column($invoices, 'tax2_total'))), 'kind' => 'money'),
     'total' => array('heading' => lang('Total'), 'kind' => 'money', 'card' => true),
     'outstanding' => array('heading' => lang('Outstanding'), 'kind' => 'money'),
     'actions' => array('heading' => lang('Action'), 'kind' => 'actions'),

@@ -338,6 +338,7 @@
 - lang-placeholders.md: How lang() fills {var:N}, its case modifiers and {suffix}: one strtr() pass, values never re-scanned, plain {var} left for JavaScript
 - language-added-later-hunt.md: Bug hunt of a second and third language added to a site open for a while (2026-12-23): index answers, prefixes, default language changed, languages switched off and on; what read clean, what is left
 - language-first-day.md: The day a language's week starts on (pg_software_language_first_day()): shipped first_day, else CLDR week data by region; picker options and the booking month follow it [decision: decisions-made-product-295.md]
+- lighter-load-hunt.md: Bug hunt over every door after files left the general load (2026-12-28): how silent function_exists() misses were recorded while the site ran, the one fixed, what was read clean and left
 - limited-role-panel-hunt.md: Bug hunt of the panel as people of limited role meet it (content, orders, contacts, calendars, forms, designer, manager), 2026-12-22: what was fixed, what read clean, what was left
 - list-import-goes-on.md: Import Contacts and Import Users cut off (time limit, closed connection, restart) go on from the row reached: Continue, Begin Again, Give Up, the kept files, the log of each row, no row twice
 - list-import-key-codes-and-forms.md: Import Key Codes and Import Submitted Forms cut off go on from the row reached (PR #20709): how a row is known again, Begin Again with other choices, a changed form
@@ -649,6 +650,7 @@
 - visitor-account-pages-hunt.md: Bug hunt of a site visitor's account pages (2026-12-21, #17264): sign in, sign out, password pages, E-mail Preferences, address book; four fixes, what read clean, what was left
 - visitor-form-list-fields.md: Visitor form handlers with a field posted as a list: member registration and activation, the reservation and watcher forms' session index, the built-in CAPTCHA answer (PR #11061)
 - visitor-long-date.md: The long date a visitor reads on the event page: _pg_sw_long_date(), the order from the page's language, "27 Aralık 2026 Pazar", what the booking widget writes (#18309)
+- visitor-page-person.md: A visitor's page sends its work only as the member it was opened by - favourite hearts (pg_wishlist.js), "Mark as done" (pg_course.js), a Data table on a site page (pg_data.js); the keyed digest
 - volunteer-account-list.md: My Account's account.volunteering list (the member's coming volunteer shifts), its tokens, and the designer twins of the volunteering section and list
 - volunteer-board.md: A volunteer programme's Shifts tab (VS3): the week's board by day, role pills and their three colours, Add shift with Repeat weekly, Copy last week, a shift's drawer with Call volunteers and Remove
 - volunteer-certificate.md: Volunteer hours certificate (VS7): volunteer_certificate.php, its signed code with nothing stored, who may open it, the public check; thank-you e-mails at 50, 100 and 250 approved hours

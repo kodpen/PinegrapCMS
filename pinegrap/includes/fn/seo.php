@@ -4029,13 +4029,29 @@ function pg_product_jsonld_meanings($product_id)
 }
 
 /**
+ * The content a Product offer's price is for, where the page tells a price
+ * per kilo, litre, metre or piece at that price.
+ *
+ * @param int   $product_id
+ * @param array $price      pg_product_jsonld_price()
+ * @return array|null pg_unit_price_google()
+ */
+function pg_product_jsonld_unit_price($product_id, $price)
+{
+    $product = pg_unit_price_products(array($product_id))[(int) $product_id] ?? null;
+
+    return $product ? pg_unit_price_google($product, $price['cents'], $price['currency']) : null;
+}
+
+/**
  * Puts the parts both Product builders share into a Product block: image
  * (a string or a list, left out when ''), category (left out when ''),
- * the offer's priceValidUntil (left out when '') and what the product's
- * options mean (pg_product_jsonld_meanings()). Pure.
+ * the offer's priceValidUntil (left out when ''), the content its price is
+ * for (pg_product_jsonld_unit_price()) and what the product's options mean
+ * (pg_product_jsonld_meanings()). Pure.
  *
  * @param array $data  the Product block
- * @param array $parts image, category, price_valid_until, meanings
+ * @param array $parts image, category, price_valid_until, unit_price, meanings
  * @return array
  */
 function pg_product_jsonld_apply_parts($data, $parts)
@@ -4058,6 +4074,10 @@ function pg_product_jsonld_apply_parts($data, $parts)
 
     if (isset($data['offers']) && is_array($data['offers']) && ((string) ($parts['price_valid_until'] ?? '') !== '')) {
         $data['offers']['priceValidUntil'] = (string) $parts['price_valid_until'];
+    }
+
+    if (isset($data['offers']) && is_array($data['offers'])) {
+        $data['offers'] = pg_unit_price_jsonld_offer($data['offers'], $parts['unit_price'] ?? null);
     }
 
     return $data + ($parts['meanings'] ?? array());

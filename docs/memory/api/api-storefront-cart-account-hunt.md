@@ -23,6 +23,6 @@ module: address_book, member_profile, ship_to_choice
 - `pg_state_code_among()` (`includes/fn/country_states.php`) and `api_storefront_cart_state()` (`storefront_cart_shipping.php`, #22444) answer the same question; the second can call the first once both are in.
 
 ## What was not tried?
-- Prices agreed with a customer's account, a dated ticket, a product with a form, and a live carrier rate: read in the code or covered by unit tests only.
+- A live carrier rate: read in the code only. Prices agreed with a customer's account, a dated ticket and a product with a form were run since and read clean (`api-walks-left-untried-hunt.md`).
 
 Related: docs/memory/api/api-storefront-cart.md, docs/memory/api/api-storefront-cart-shipping.md, docs/memory/api/api-storefront-customer-addresses-returns.md, docs/memory/api/api-storefront-customer-account.md

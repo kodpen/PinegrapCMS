@@ -219,3 +219,58 @@ function test_workspace_publish_is_said_in_the_run_record()
 	$said = ws_assist_record_sentence(array('kind' => 'box_left', 'values' => array('record_type' => 'form', 'record_id' => 4, 'box' => 'I wrote this')), $context);
 	pg_assert_contains('I wrote this', $said['text']);
 }
+
+function test_workspace_answer_points_at_a_record_by_name_or_code()
+{
+	$choices = array('AB12CD34EF' => 'Ayşe Demir', 'GH56IJ78KL' => 'Şule Işık', 'MN90OP12QR' => 'Same', 'ST34UV56WX' => 'same');
+
+	pg_assert_same('AB12CD34EF', ws_answer_pointed($choices, 'AB12CD34EF'));
+	pg_assert_same('AB12CD34EF', ws_answer_pointed($choices, ' ayşe demir '));
+	pg_assert_same('GH56IJ78KL', ws_answer_pointed($choices, 'Şule Işık'));
+	pg_assert_same('', ws_answer_pointed($choices, ''));
+	pg_assert_same(null, ws_answer_pointed($choices, 'Nobody'));
+	pg_assert_same(null, ws_answer_pointed($choices, 'Same'), 'two records of one name: only the code tells them apart');
+
+	$field = array('type' => 'pick list', 'multiple' => '0', 'kind' => 'reference', 'control' => '');
+	pg_assert_true(ws_assist_rn_fills($field), 'the artist of a new artwork');
+	pg_assert_same(false, ws_assist_rn_fills(array('multiple' => '1') + $field));
+	pg_assert_same(false, ws_answer_points(array('kind' => '') + $field));
+	pg_assert_contains('name or the code', ws_plain_fields_told('form', array('__answer_kinds' => array('artist' => array('type' => 'pick list', 'points' => true))))['text_fields']['artist']);
+}
+
+function test_workspace_answer_points_is_told_by_write_a_post()
+{
+	require_once PG_FUNCTIONS_DIR . '/includes/workspace/ai_posts.php';
+	$field = array('name' => 'artist', 'label' => 'Artist', 'type' => 'pick list', 'required' => true, 'options' => array());
+	$home = array('page_id' => 5, 'name' => 'Artworks');
+
+	pg_assert_contains('name or the code', ws_ai_posts_home_present($home, 'collection', 'studio', array($field + array('kind_target' => array('form_id' => 4))))['fields'][0]['takes']);
+	pg_assert_same(false, isset(ws_ai_posts_home_present($home, 'collection', 'studio', array($field))['fields'][0]['takes']));
+	pg_assert_contains('ws_answers_pointed($caller[\'owner\'], $values, (int) $home[\'home\'])', pg_test_function_source('ws_ai_posts_input'));
+	pg_assert_contains('ws_ai_posts_input($caller, $home, $values, $live)', pg_test_function_source('ws_ai_posts_write'));
+	pg_assert_contains('ws_ai_posts_input($caller, $home, $values)', pg_test_function_source('ws_ai_posts_check'));
+}
+
+function test_workspace_answer_never_names_a_record_the_person_may_not_read()
+{
+	$read = function ($role, $answers, $new = true) {
+		$out = shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/answer_points_run.php') . ' ' . escapeshellarg(json_encode(array('role' => $role, 'answers' => $answers, 'new' => $new))) . ' 2>&1');
+		$got = json_decode((string) $out, true);
+		pg_assert_true(is_array($got), (string) $out);
+
+		return $got;
+	};
+
+	pg_assert_same(array('answers' => array('artist' => 'BBBBBBBBBB'), 'error' => ''), $read(1, array('artist' => 'hidden')), 'a manager names it');
+
+	foreach (array('Hidden', 'BBBBBBBBBB', 'Nobody', '') as $asked) {
+		$error = $read(3, array('artist' => $asked))['error'];
+		pg_assert_contains('Ada (AAAAAAAAAA)', $error);
+		pg_assert_same(false, strpos($error, 'Hidden'));
+		pg_assert_same(false, strpos($error, 'BBBBBBBBBB'));
+	}
+
+	pg_assert_same('AAAAAAAAAA', $read(3, array('artist' => ' ada '))['answers']['artist']);
+	pg_assert_same(array('answers' => array('title' => 'A'), 'error' => ''), $read(1, array('title' => 'A'), false), 'a change leaves out what it does not write');
+	pg_assert_same(array('artist' => 'AAAAAAAAAA'), $read(1, array('artist' => 'Ada'))['answers'], 'nor is an optional one added');
+}

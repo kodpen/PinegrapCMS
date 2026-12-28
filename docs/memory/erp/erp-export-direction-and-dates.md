@@ -46,3 +46,10 @@ preselects invoices. Before, the ERP right alone wrote the whole cash book.
 it gets the warning of `erp_export_limit_warning()`: record the run and
 export again with "Only records not yet exported in this format", or a
 shorter range. Before, the file was cut without a word.
+
+## Which column of the invoices CSV holds a second tax?
+
+Its own ones alone (`erp_export_rows_csv_invoices()`): VAT is the first tax,
+so net, VAT and the second tax add up to the total. Before PR #22896 VAT held
+both and the second was written twice. With the second tax's name cleared in
+the settings there are no such columns and VAT holds the whole tax.

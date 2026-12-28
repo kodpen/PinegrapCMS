@@ -174,7 +174,7 @@ function test_site_keeper_own_draft_stands_where_words_are_marked_and_before_the
 	// The mark of all rows is no field: among the run's own marks a deletion would find it changed.
 	$written = pg_test_function_source('ws_keeper_written');
 	pg_assert_true((strpos($written, '\'wrote\' => $now + $rows)') !== false) && (substr_count($written, '$rows') === 4));
-	pg_assert_true(strpos($run, 'if (!ws_keeper_own_opened($job, $name, (array) $args) && !ws_keeper_site_read($job, $name, $args)) {') !== false);
+	pg_assert_true(strpos($run, 'if (!$judged && !ws_keeper_own_opened($job, $name, (array) $args) && !ws_keeper_site_read($job, $name, $args)) {') !== false);
 	pg_assert_true(strpos(pg_test_function_source('ws_keeper_held_more'), 'ws_keeper_own_held($job, $change)') !== false, 'asked before the write and once more right at it');
 	pg_assert_true(strpos(pg_test_function_source('ws_keeper_apply_why'), 'ws_keeper_outside_waits(') < strpos(pg_test_function_source('ws_keeper_apply_why'), 'ws_keeper_held_more('), 'words from outside read beside it still hold');
 }

@@ -355,7 +355,7 @@ function ws_webhook_event_payloads()
 		),
 
 		'workspace.flow.run.left' => array(
-			'fields' => $run + array('left_on' => array('string', 'The event the leave rule that ended it names, such as order.cancelled.')),
+			'fields' => $run + array('left_on' => array('string', 'The event the leave rule that ended it names, such as order.cancelled; empty when the run was about somebody who is gone.')),
 			'sample' => $run_sample('left', '2026-11-18T14:20:00Z') + array('left_on' => 'order.cancelled')
 		),
 

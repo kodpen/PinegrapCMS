@@ -12,7 +12,8 @@
  * on the account. The day, the method, the rate and the text that were not
  * given are filled in and kept with the proposal, so the card shows what will
  * be stored. The invoice of an order that waits for its own payment is paid on
- * the order; every other follows the receipt's screen.
+ * the order, a part of it by these same functions (change_order_part_paid.php);
+ * every other follows the receipt's screen.
  *
  * Loaded with require_once where a payment is proposed, shown or applied.
  *
@@ -76,10 +77,11 @@ function ws_erp_payment_order_refusal($invoice, $names)
         return '';
     }
 
-    return $names
+    return ($names
         ? lang(array('string' => 'Invoice {var:1} is of order {var:2}, which waits for its payment: that is recorded on the order, with "{var:3}" on the order\'s screen.',
             'vars' => array('<#invoice:' . (int) $invoice['id'] . '>', (string) ($order['order_number'] ?: $order['id']), lang('Payment Received'))))
-        : lang(array('string' => 'The order of this invoice waits for its payment: that is recorded on the order, with "{var:1}" on the order\'s screen.', 'vars' => lang('Payment Received')));
+        : lang(array('string' => 'The order of this invoice waits for its payment: that is recorded on the order, with "{var:1}" on the order\'s screen.', 'vars' => lang('Payment Received'))))
+        . ' ' . lang('A part of it is recorded on the order too, with its amount and the till or bank account it went into.');
 }
 
 /**
@@ -142,7 +144,7 @@ function ws_erp_payment_orders_told($body, $order, $way = 'tool')
  */
 function ws_erp_payment_waiting_note($order, $way = 'tool')
 {
-    $note = 'The order of an invoice with order_waiting waits for its payment, which is recorded on the order and never on the invoice: do not ask which till or bank account it went to. ';
+    $note = 'The order of an invoice with order_waiting waits for its payment, which is recorded on the order and never on the invoice: when all of it came in, do not ask which till or bank account it went to. ';
 
     if (!$order) {
         return $note . 'The person who asked may not change orders: say that somebody with the right to orders records it on the order\'s screen.';
@@ -152,7 +154,7 @@ function ws_erp_payment_waiting_note($order, $way = 'tool')
         return $note . 'This turn changes no order: say that the payment is recorded on the order\'s screen.';
     }
 
-    return $note . 'Told that it was paid, propose it at once ' . (($way === 'answer') ? 'among the changes of your answer' : 'with propose_change') . ': type order, the id in order_waiting, action paid, no field.';
+    return $note . 'Told that it was paid, propose it at once ' . (($way === 'answer') ? 'among the changes of your answer' : 'with propose_change') . ': type order, the id in order_waiting, action paid, no field for the whole. For a part of it amount in minor units, and cash_account_id once the person named it.';
 }
 
 /**
@@ -685,9 +687,11 @@ function ws_erp_payment_warning()
  * @param int   $user_id
  * @param array $values
  * @param array $seen    field => what the card was drawn on
+ * @param int   $order_id the order whose part it is, kept with the receipt as
+ *                        its screen does when it is opened from the order
  * @return array error, told, made (type, id)
  */
-function ws_erp_payment_record($invoice, $user_id, $values, $seen)
+function ws_erp_payment_record($invoice, $user_id, $values, $seen, $order_id = 0)
 {
     $laid = ws_erp_payment_laid($invoice, $values);
 
@@ -705,7 +709,7 @@ function ws_erp_payment_record($invoice, $user_id, $values, $seen)
         ) + $laid['data'];
     }
 
-    $done = erp_post_receipt(array('created_by' => (int) $user_id, 'expected_open' => (int) ($seen['amount']['open'] ?? -1)) + $laid['data']);
+    $done = erp_post_receipt(array('created_by' => (int) $user_id, 'expected_open' => (int) ($seen['amount']['open'] ?? -1), 'order_id' => (int) $order_id) + $laid['data']);
 
     if (empty($done['success'])) {
         return array('error' => (string) $done['error'], 'told' => array());

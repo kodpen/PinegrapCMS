@@ -310,6 +310,61 @@ function test_site_keeper_plan_a_lost_narrowing_never_widens()
 	pg_assert_same(array('page_info' => array('folder' => 3), 'translations' => array('languages' => array('de'))), $duty['scope'], 'a language and a folder that are there');
 }
 
+// Contents no list includes in the translation are said on the card.
+function test_site_keeper_plan_says_which_contents_are_not_in_translation()
+{
+	$entry = array('areas' => array('translations' => array('level' => 'propose'), 'records' => array('level' => 'propose'), 'page_info' => 'read'), 'scope' => array('translations' => array('languages' => array('tr')), 'records' => array('forms' => array(12))));
+	$text = 'Every Monday write a blog post and publish it.';
+	site_keeper_plan_test_has(site_keeper_plan_test_one($entry, $text, array('translated' => array(14))), 'untranslated', 'form:12 Blog', 'the collection, with its number for the link');
+	pg_assert_same(false, in_array('untranslated', array_column(site_keeper_plan_test_one($entry, $text, array('translated' => array(12)))['notes'], 'code'), true));
+
+	// Not narrowed: said where no collection at all is included.
+	$open = array('areas' => array('records' => 'read') + $entry['areas'], 'scope' => array('translations' => $entry['scope']['translations']));
+	site_keeper_plan_test_has(site_keeper_plan_test_one($open, $text, array('translated' => array())), 'untranslated', '', 'none is included');
+	pg_assert_same(false, in_array('untranslated', array_column(site_keeper_plan_test_one($open, $text, array('translated' => array(14)))['notes'], 'code'), true));
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allow.php');
+	$note = array('code' => 'untranslated', 'about' => 'form:12 Blog');
+	pg_assert_same(array($note), ws_keeper_allow_held(array($note)), 'open on the card');
+	pg_assert_contains('“Blog”', ws_keeper_note_text($note), 'its name alone is said');
+}
+
+// A translation is written from the page the run opened, so the plan holds
+// that reading before it is shown and allowed.
+function test_site_keeper_plan_a_translation_reads_its_page()
+{
+	$translates = array('areas' => array('translations' => array('level' => 'propose')), 'scope' => array('translations' => array('languages' => array('tr'))));
+	$duty = site_keeper_plan_test_one($translates);
+	pg_assert_same(array('propose', 'read'), array($duty['areas']['translations'], $duty['areas']['page_info'] ?? 'off'));
+	site_keeper_plan_test_has($duty, 'needs', 'page_info', 'the card says why');
+	pg_assert_contains('added to read', ws_keeper_note_text(array('code' => 'needs', 'about' => 'page_info')));
+
+	// More than reading stays as it is, and nothing is said.
+	$duty = site_keeper_plan_test_one(array('areas' => $translates['areas'] + array('page_info' => array('level' => 'propose'))) + $translates);
+	pg_assert_same('propose', $duty['areas']['page_info']);
+	pg_assert_same(false, in_array('needs', array_column($duty['notes'], 'code'), true));
+
+	// Records are not added: the card says what the duty cannot do without them.
+	$duty = site_keeper_plan_test_one($translates);
+	pg_assert_same(false, isset($duty['areas']['records']));
+	site_keeper_plan_test_has($duty, 'unread', 'records', 'said before it is allowed');
+	pg_assert_contains('cannot translate posts', ws_keeper_note_text(array('code' => 'unread', 'about' => 'records')));
+	pg_assert_contains('cannot translate pages', ws_keeper_note_text(array('code' => 'unread', 'about' => 'page_info')));
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allow.php');
+	pg_assert_same(array(array('code' => 'unread', 'about' => 'records')), ws_keeper_allow_held($duty['notes']), 'and it stands open on the card');
+	$reads = site_keeper_plan_test_one(array('areas' => $translates['areas'] + array('records' => 'read')) + $translates);
+	pg_assert_same(false, in_array('unread', array_column($reads['notes'], 'code'), true), 'nothing to say with both');
+
+	// The reading taken away again on the card is said too, and once.
+	$less = ws_keeper_plan_cut(ws_keeper_plan(array('v' => 1, 'duties' => array($duty))), site_keeper_plan_test_holder(array('areas' => array('translations' => 'apply'))))['duties'][0];
+	site_keeper_plan_test_has($less, 'unread', 'page_info', 'who allows it holds no page information');
+	pg_assert_same(2, count(array_keys(array_column($less['notes'], 'code'), 'unread', true)));
+
+	// Never above what the site lets an assistant do, and not for a duty that translates nothing.
+	pg_assert_same(false, isset(site_keeper_plan_test_one($translates, 'Every Monday write a blog post and publish it.', array('areas' => array('translations' => 'apply')))['areas']['page_info']));
+	pg_assert_same(false, isset(site_keeper_plan_test_one(array('areas' => array('comments' => 'read')))['areas']['page_info']));
+}
+
 function test_site_keeper_plan_a_duty_it_cannot_do()
 {
 	$duty = site_keeper_plan_test_one(array('areas' => array('records' => 'read'), 'can' => false, 'cannot' => array('The site has no weather.', array('x'))));
