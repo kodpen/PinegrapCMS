@@ -94,22 +94,27 @@ function erp_waybill_units_match(array $goods, array $line)
  * - The next note takes the units that left and are on no note, once some
  *   have left and others have not; otherwise, and where those are all noted,
  *   all that is on no note.
+ * - Goods whose proof the buyer has not approved are not made yet: they stay
+ *   off the next note while other goods can go.
  *
  * @param array $items     the address's goods: rows of id, product_id,
  *                         product_name, short_description, quantity
- * @param array $units     pg_units_to_send() of the order
+ * @param array $units     pg_units_to_send() of the order; proof_waits on a
+ *                         line that waits for its proof
  * @param array $waybills  the address's open notes, oldest first, with their
  *                         lines (erp_waybill_units_notes())
  * @return array|null  null when the units of a line are not known; otherwise
  *                     goods (key => product_id, description, words, ordered,
  *                     refunded, total, sent, noted), total, noted, left,
  *                     lines (the next note's), offered (their units),
+ *                     waits (descriptions left off it for their proof),
  *                     numbers (the notes' numbers)
  */
 function erp_waybill_units_state(array $items, array $units, array $waybills)
 {
     $goods = array();
     $rows = array();
+    $waiting = array();
     $sent = 0;
     $to_send = 0;
 
@@ -129,13 +134,16 @@ function erp_waybill_units_state(array $items, array $units, array $waybills)
         if (!isset($goods[$key])) {
             $goods[$key] = array('product_id' => $product_id, 'description' => $description, 'words' => $words,
                 'ordered' => 0, 'refunded' => 0, 'total' => 0, 'sent' => 0, 'noted' => 0.0);
+            $waiting[$key] = 0;
         }
 
         $goods[$key]['ordered'] += $line['ordered'];
         $goods[$key]['refunded'] += $line['refunded'];
         $goods[$key]['total'] += $total;
         $goods[$key]['sent'] += $line['sent'];
-        $rows[] = array('key' => $key, 'total' => $total, 'product_id' => $product_id, 'description' => $description);
+        $waits = !empty($line['proof_waits']);
+        $waiting[$key] += $waits ? max(0, $line['to_send']) : 0;
+        $rows[] = array('key' => $key, 'total' => $total, 'product_id' => $product_id, 'description' => $description, 'waits' => $waits);
         $sent += $line['sent'];
         $to_send += $line['to_send'];
     }
@@ -169,19 +177,23 @@ function erp_waybill_units_state(array $items, array $units, array $waybills)
     }
 
     $state = array('goods' => $goods, 'total' => 0.0, 'noted' => 0.0, 'left' => 0.0, 'lines' => array(), 'offered' => 0.0,
-        'numbers' => array_map('strval', array_column($waybills, 'full_number')));
+        'waits' => array(), 'numbers' => array_map('strval', array_column($waybills, 'full_number')));
     $left = array();
     $gone = array();
+    $free = array();
 
     foreach ($goods as $key => $good) {
         $left[$key] = max(0.0, erp_quantity_round($good['total'] - $good['noted']));
         $gone[$key] = min($left[$key], max(0.0, erp_quantity_round($good['sent'] - $good['noted'])));
+        $free[$key] = max(0.0, erp_quantity_round($left[$key] - $waiting[$key]));
         $state['total'] += max((float) $good['total'], $good['noted']);
         $state['noted'] += $good['noted'];
         $state['left'] += $left[$key];
     }
 
-    $offer = (($sent > 0) && ($to_send > 0) && (array_sum($gone) > 0)) ? $gone : $left;
+    $in_part = ($sent > 0) && ($to_send > 0) && (array_sum($gone) > 0);
+    $leaves_off = !$in_part && (array_sum($free) > 0) && (array_sum($free) < array_sum($left));
+    $offer = $in_part ? $gone : ($leaves_off ? $free : $left);
     $state['offered'] = (float) array_sum($offer);
 
     // One line of the note for each line of the order: the units on earlier
@@ -189,6 +201,11 @@ function erp_waybill_units_state(array $items, array $units, array $waybills)
     $held = array_combine(array_keys($goods), array_column($goods, 'noted'));
 
     foreach ($rows as $row) {
+        if ($leaves_off && $row['waits']) {
+            $state['waits'][$row['key']] = $row['description'];
+            continue;
+        }
+
         $covered = min((float) $row['total'], $held[$row['key']]);
         $held[$row['key']] = erp_quantity_round($held[$row['key']] - $covered);
         $quantity = min(erp_quantity_round($row['total'] - $covered), $offer[$row['key']]);
@@ -291,6 +308,19 @@ function erp_waybill_units_text(array $state)
 }
 
 /**
+ * Which goods the next note leaves off as their proof is not approved yet.
+ *
+ * @param array $state  erp_waybill_units_state()
+ * @return string  plain text, '' when it leaves none off
+ */
+function erp_waybill_units_waits_text(array $state)
+{
+    return $state['waits']
+        ? lang(array('string' => 'Left off, as the buyer has not approved the proof yet: {var:1}.', 'vars' => array(implode(', ', $state['waits']))))
+        : '';
+}
+
+/**
  * The open notes of one address. Pure.
  *
  * @param array $waybills    erp_waybills_for_order() rows
@@ -336,7 +366,8 @@ function erp_waybill_units_notes(array $waybills)
  * note.
  *
  * @param array $order_ids
- * @return array  order id => pg_units_to_send()
+ * @return array  order id => pg_units_to_send(), with proof_waits on each line
+ *                that waits for its proof
  */
 function erp_waybill_units_of_orders(array $order_ids)
 {
@@ -347,8 +378,23 @@ function erp_waybill_units_of_orders(array $order_ids)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs.php');
 
-    return pg_orders_units_to_send(array_map('intval', (array) db_values("SELECT id FROM orders WHERE id IN (" . implode(', ', $order_ids) . ") AND type <> 'local'")));
+    $units = pg_orders_units_to_send(array_map('intval', (array) db_values("SELECT id FROM orders WHERE id IN (" . implode(', ', $order_ids) . ") AND type <> 'local'")));
+
+    if (!$units || !pg_order_proofs_ready()) {
+        return $units;
+    }
+
+    foreach ((array) db_items("SELECT order_items.id, order_items.order_id FROM order_items
+        INNER JOIN orders ON orders.id = order_items.order_id
+        WHERE (order_items.order_id IN (" . implode(', ', array_map('intval', array_keys($units))) . ")) AND " . pg_order_proof_line_waits_sql('order_items')) as $line) {
+        if (isset($units[(int) $line['order_id']][(int) $line['id']])) {
+            $units[(int) $line['order_id']][(int) $line['id']]['proof_waits'] = true;
+        }
+    }
+
+    return $units;
 }
 
 /**

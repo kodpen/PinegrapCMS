@@ -14,6 +14,7 @@ module: booking_deposits
 
 ## How is the order written?
 - `pg_booking_deposit_order_write($booking_id)`: the form fee's one-line order (`pg_form_payment_order_columns()` + `pg_form_payment_order_insert()`, shared with `forms`), billing from the booking's name (split on the last space), e-mail, phone, user. Offline payment is allowed when the store allows it ("paid on arrival"). A booking with an order keeps it, so a retry charges the same order.
+- A gift card as the deposit product (the fee comes off the dress later): the line gets its `order_item_gift_cards` row, sent to the buyer's own name and e-mail, so the card is mailed once paid. A form's fee does the same. Before, the card was made and nobody was told its code.
 
 ## How is it marked paid?
 - `pg_booking_deposit_mark_paid($order_id)`, called beside `pg_form_payment_mark_paid()` by `pg_order_complete()` (only when the completion wrote `paid_at`) and `pg_order_mark_paid()`. Under the staff lock, one UPDATE joined on `orders.paid_at > 0`, `bookings.paid_at = 0` and the status it read. An offline completion marks nothing.

@@ -892,6 +892,11 @@ function pg_sw_finish_widget_html($html, $scope)
 
     $cut  = false;
     $html = pg_sw_lists_expand($html, $nonce, $scope, $published, $cut);
+    // A donation without a price leaves its product line's "(price)" empty.
+    if (($kind === 'catalog_item_view') && (strpos($html, ' data-pg-donation-amount') !== false)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_donation_box.php');
+        $html = pg_product_donation_no_brackets($html);
+    }
     // The sub-item lists' rows have their own ids by now.
     if ($kind === 'menu_region') {
         pg_widget_load('menu');

@@ -247,7 +247,8 @@ function ws_pf_pair($field, $from, $to)
         return ws_pt_pair($from, $to);
     }
 
-    if (!in_array($field[0], array('stock_places', 'shelves'), true)) {
+    // A table row's cells too: a change holds the ones it names.
+    if (!in_array($field[0], array('stock_places', 'shelves'), true) && (($field[3] ?? '') !== '__cells')) {
         return array('from' => $from, 'to' => $to);
     }
 
@@ -284,7 +285,8 @@ function ws_pf_now($field, $now, $was)
         return ws_pt_now($now, $was);
     }
 
-    if (!in_array($field[0], array('stock_places', 'shelves'), true)) {
+    // A table row's cells too: a change holds the ones it names.
+    if (!in_array($field[0], array('stock_places', 'shelves'), true) && (($field[3] ?? '') !== '__cells')) {
         return $now;
     }
 
@@ -331,6 +333,11 @@ function ws_pf_record($row)
         return array('product_id' => (int) $item['product_id'], 'quantity' => (int) $item['quantity']);
     }, pg_bundle_items($id));
     $row['default_quantity'] = pg_product_default_quantity($row['default_quantity'] ?? null);
+
+    if (isset($row['withdrawal_exempt'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawals.php');
+        $row['withdrawal_exempt'] = pg_withdrawal_exempt_mark($row['withdrawal_exempt'], $row['selection_type'] ?? '');
+    }
 
     ws_ps_load();
 
@@ -540,7 +547,9 @@ function ws_pf_choices($name)
     if ($name === 'withdrawal_exempt') {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawals.php');
 
-        return array('' => lang('The buyer has it')) + pg_withdrawal_exempt_reasons();
+        // A card does not know the kind of the product, which an empty mark
+        // goes by.
+        return array('' => lang('The buyer has it, unless it is a donation or a payment on an account'), 'purchase' => lang('It is a purchase: the buyer has it')) + pg_withdrawal_exempt_reasons();
     }
 
     $choices = array(

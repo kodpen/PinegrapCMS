@@ -26,6 +26,7 @@ description: The Site keeper's ready duty "Daily digest": whose the day's digest
 
 ## Where does it go, and how is it told apart?
 - Into the digest's channel, with a request row marked like the site's own digest: its agent is the setting's writer, `requested_by` is the keeper. "Written today", the dashboard's Assistant card and the change of hands read that row.
+- A digest answered after midnight is kept as the day's it was begun on (`ws_keeper_digest_moment()`), so the new day still gets its own.
 - The duty's own card says only that the digest was written, never its text: that card stands in another channel with other readers.
 - The setting's row says "Written by the Site keeper"; the dashboard's card has the keeper's name and time.
 

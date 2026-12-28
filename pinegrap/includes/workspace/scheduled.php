@@ -4014,10 +4014,14 @@ function ws_scheduled_run($limit = WS_SCHEDULED_BATCH, $flow_budget = 0)
         ws_acks_run();
     }
 
-    // What the Site keeper's quiet hours held and no longer do.
+    // What the Site keeper's quiet hours held and no longer do, and the look
+    // at its permission.
     if ($workspace) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_held.php');
         ws_keeper_held_apply(time());
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_actor.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_rights_look.php');
+        ws_keeper_rights_look_tell(time());
     }
 
     // The boxes of the flows' runs that are due, the ones the events above
@@ -5202,9 +5206,17 @@ function ws_scheduled_do($viewer, $row, $action, $context = array())
 
                 $data = is_array($action['data'] ?? null) ? $action['data'] : array();
                 $marketing = !empty($action['marketing']);
-                $body = ws_flow_mail_in_language($action, function () use ($page, $data) {
-                    return (string) get_page_content((int) $page['page_id'], '', '', 'preview', true, array('email_sent' => true) + (array) $data);
+                $drawn = ws_flow_mail_in_language($action, function () use ($page, $data) {
+                    return pg_mail_page_drawn(function () use ($page, $data) {
+                        return (string) get_page_content((int) $page['page_id'], '', '', 'preview', true, array('email_sent' => true) + (array) $data);
+                    });
                 });
+
+                if ($drawn['error'] !== '') {
+                    return $fail(lang(array('string' => 'The page to send could not be drawn: {var:1}', 'vars' => $drawn['error'])));
+                }
+
+                $body = $drawn['html'];
                 $format = 'html';
 
                 // A flow's page goes as a campaign's page: a base tag and

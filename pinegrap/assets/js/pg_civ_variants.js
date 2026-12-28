@@ -191,6 +191,15 @@
         data.products.forEach(function (p) {
             if (String(p.id) === currentPid) drawnProduct = p;
         });
+        // A price the API answered, but for a donation whose amount the
+        // visitor types: that one keeps its row's, which holds no amount.
+        function keptPrice(id, field, value) {
+            if (['price_formatted', 'price_range', 'price_block_html'].indexOf(field) === -1) return value;
+            data.products.forEach(function (row) {
+                if (String(row.id) === String(id) && String(row.amount_asked) === '1') value = row[field];
+            });
+            return value;
+        }
         function drawnValue(field) {
             if (!drawnProduct || !(field in drawnProduct)) return undefined;
             var v = drawnProduct[field];
@@ -494,13 +503,18 @@
             //     (data-pg-variant-flag); the one that does not fit the
             //     chosen variant is hidden. rating_count is '' without a
             //     review; out_of_stock is '1' for a product that cannot be
-            //     bought for want of stock.
+            //     bought for want of stock; amount_asked is '1' for a donation
+            //     whose amount the visitor types.
             var rated = ('rating_count' in p) && p.rating_count !== null && p.rating_count !== undefined && String(p.rating_count) !== '';
             scope.querySelectorAll('[data-pg-variant-flag]').forEach(function (el) {
                 var flag = el.getAttribute('data-pg-variant-flag');
                 if (flag === 'has_rating' && ('rating_count' in p)) el.hidden = !rated;
                 else if (flag === 'no_rating' && ('rating_count' in p)) el.hidden = rated;
                 else if (flag === 'can_notify' && ('out_of_stock' in p)) el.hidden = String(p.out_of_stock) !== '1';
+                // A donation without a price: the amount box in place of
+                // the quantity box.
+                else if (flag === 'amount_asked' && ('amount_asked' in p)) el.hidden = String(p.amount_asked) !== '1';
+                else if (flag === 'quantity_asked' && ('amount_asked' in p)) el.hidden = String(p.amount_asked) === '1';
             });
 
             // 1c. Boxes marked "hide if empty" around a value just redrawn.
@@ -846,7 +860,8 @@
                     // offer lowers it, else the amount. price_formatted is
                     // the amount in the answer, for the layouts that read
                     // it; price_block_html is the block. price_tax_note
-                    // ("Tax included") follows the price in both.
+                    // (the price per kilo or litre, "Tax included") follows
+                    // the price in both, as the server wrote it.
                     if ('price_block_html' in p) {
                         p.price_block_html += p.price_tax_note || '';
                         p.price_formatted = (String(p.has_discount) === '1') ? p.price_block_html : p.price_formatted + (p.price_tax_note || '');
@@ -865,7 +880,7 @@
                             var prop  = parts[0].trim();
                             var field = parts[1].trim();
                             if (!(field in p)) return;
-                            var v = p[field];
+                            var v = keptPrice(productId, field, p[field]);
                             if (v === null || v === undefined) v = '';
                             setProp(el, prop, String(v), field, drawnValue(field));
                         });

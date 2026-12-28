@@ -243,10 +243,19 @@ if ($output_products === '') {
 $notes = array();
 
 if ((int) $report['uncomputed'] > 0) {
-    $notes[] = h(lang(array(
-        'string' => '{var:1} finished order(s) of this period are not worked out yet; the general job adds them within the hour.',
-        'vars' => (int) $report['uncomputed'],
-    )));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/maintenance_cron_list.php');
+    $unkept = pg_maintenance_cron_unkept_now('erp_order_profit_job', $user['role']);
+
+    // Nothing runs the job: the hour the other sentence promises never comes.
+    $notes[] = ($unkept !== '')
+        ? h(lang(array(
+            'string' => '{var:1} finished order(s) of this period are not worked out yet.',
+            'vars' => (int) $report['uncomputed'],
+        ))) . ' ' . $unkept
+        : h(lang(array(
+            'string' => '{var:1} finished order(s) of this period are not worked out yet; the general job adds them within the hour.',
+            'vars' => (int) $report['uncomputed'],
+        )));
 }
 
 if ((int) $all['incomplete'] > 0) {

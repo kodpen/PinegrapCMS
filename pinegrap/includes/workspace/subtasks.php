@@ -452,13 +452,14 @@ function ws_subtask_list_parts($viewer, $task, $can_edit, $checks)
     }
 
     $people = ws_people(array_values($first));
+    $today = ws_task_reader_today();
     $html = array();
     $seen = array();
 
     foreach ($items as $item => $row) {
         $id = (int) $row['id'];
         $seen[$id] = ws_can_see_task($viewer, $row, $assignees[$id] ?? array());
-        $html[$item] = ws_subtask_tag_html($row, isset($first[$id]) ? ($people[$first[$id]] ?? null) : null, $seen[$id]);
+        $html[$item] = ws_subtask_tag_html($row, isset($first[$id]) ? ($people[$first[$id]] ?? null) : null, $seen[$id], $today);
     }
 
     return array(

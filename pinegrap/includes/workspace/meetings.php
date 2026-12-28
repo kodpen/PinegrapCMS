@@ -381,7 +381,7 @@ function ws_meeting_note_read($viewer, $note, $channel)
             'task'   => $parsed,
             'title'  => $parsed['title'],
             'people' => array_values(ws_people($parsed['assignees'])),
-            'due'    => $parsed['due_date'] ? ws_task_due_label(array('due_date' => $parsed['due_date'], 'due_time' => $parsed['due_time'], 'status' => 'todo'), '', true) : lang('No due date'),
+            'due'    => $parsed['due_date'] ? ws_task_due_label(array('due_date' => $parsed['due_date'], 'due_time' => $parsed['due_time'], 'status' => 'todo'), ws_task_reader_today(), true) : lang('No due date'),
             'error'  => $error,
             'done'   => $done,
         );
@@ -404,7 +404,7 @@ function ws_meeting_action_task($viewer, $text, $channel, $team)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
 
-    return ws_command_task_labels($viewer, $channel, ws_command_typed_assignees(ws_command_parse_task($text), $team));
+    return ws_command_task_labels($viewer, $channel, ws_command_typed_assignees(ws_command_parse_task($text, ws_task_reader_today()), $team));
 }
 
 /**

@@ -312,3 +312,37 @@ function test_custom_form_payment_order_keeps_a_long_address()
 	pg_assert_same(str_repeat('b', 60), $order['billing_address_2']);
 	pg_assert_same(50, mb_strlen(pg_form_payment_order_columns($fee, $contact, 'Fee', 'TRY', false)['order']['billing_address_1'], 'UTF-8'), 'before the upgrade');
 }
+
+// A gift card bought through a fee: its code is mailed from the row the
+// checkout's recipient form would have written.
+function test_custom_form_payment_order_of_a_gift_card_names_its_recipient()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/form_payments.php');
+	$source = str_replace('mysqli_insert_id(db::$con)', '$GLOBALS["written"]', preg_replace('/^<\?php/', '', $source));
+	$run = function ($gift_card, $email) use ($source) {
+		return pg_test_php_run('define("PG_FUNCTIONS_DIR", $pg_dir);
+			$written = 0;
+			$count = 0;
+			$rows = array();
+			function pg_schema_has($table, $column = "") { return false; }
+			function generate_order_reference_code() { return "NEW"; }
+			function pg_address_line_length() { return 50; }
+			function output_error($text) { exit($text); }
+			function db_value($sql) { $GLOBALS["written"] = 0; return (strpos($sql, "gift_card") !== false) ? ' . var_export($gift_card, true) . ' : ""; }
+			function db_q($sql, $params = array()) {
+				preg_match("/^INSERT INTO (\\w+) \\(([^)]*)\\)/", $sql, $match);
+				$GLOBALS["written"] = ++$GLOBALS["count"];
+				$GLOBALS["rows"][$match[1]] = array_combine(explode(", ", $match[2]), $params);
+				return true;
+			}
+			eval(' . var_export($source, true) . ');
+			pg_form_payment_order_insert(pg_form_payment_order_columns(array("ok" => true, "amount" => 2500, "product_id" => 7),
+				array("first_name" => "Ada", "last_name" => "Kaya", "email_address" => ' . var_export($email, true) . '), "Voucher", "TRY", false));
+			echo json_encode($rows["order_item_gift_cards"] ?? "none");');
+	};
+
+	pg_assert_same(array('order_id' => 1, 'order_item_id' => 2, 'quantity_number' => 1, 'from_name' => 'Ada Kaya', 'recipient_email_address' => 'ada@example.test', 'message' => '', 'delivery_date' => '0000-00-00'),
+		$run('1', 'ada@example.test'));
+	pg_assert_same('', $run('1', '')['recipient_email_address'], 'no address was asked: the card is still made and named on the order');
+	pg_assert_same('none', $run('0', 'ada@example.test'), 'any other product');
+}

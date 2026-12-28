@@ -270,7 +270,7 @@ function ws_change_types()
                 'gives_tickets'           => array('bool', 0, lang('Gives tickets'), 'gives_tickets'),
                 'access_when_paid'        => array('bool', 0, lang('Open when the order is paid'), 'access_when_paid'),
                 'proof_required'          => array('bool', 0, lang('Needs a proof before it is made'), 'proof_required'),
-                'withdrawal_exempt'       => array('enum', array('', 'made_to_order', 'perishable', 'sealed_hygiene', 'sealed_media', 'mixed', 'dated', 'digital', 'service_done',
+                'withdrawal_exempt'       => array('enum', array('', 'purchase', 'made_to_order', 'perishable', 'sealed_hygiene', 'sealed_media', 'mixed', 'dated', 'digital', 'service_done',
                     'urgent_repair', 'periodical', 'market_price', 'later_drinks', 'auction'), lang('Right of withdrawal'), 'withdrawal_exempt'),
                 'primary_weight_points'   => array('int', array(0, 4294967295), lang('Primary Weight Points'), 'primary_weight_points'),
                 'secondary_weight_points' => array('int', array(0, 4294967295), lang('Secondary Weight Points'), 'secondary_weight_points'),
@@ -757,7 +757,7 @@ function ws_change_types()
                 'address'          => array('page_address', 100, lang('Page Name'), 'page_name'),
                 'folder_id'        => array('int', array(1, 2147483647), lang('Folder'), '__page_folder'),
                 'nofollow'         => array('bool', 0, lang('Do Not Follow Links on This Page (nofollow)'), 'nofollow'),
-                'canonical_url'    => array('text', 2000, lang('Canonical Address'), 'canonical_url'),
+                'canonical_url'    => array('text', 2000, lang('Canonical Address'), 'canonical_url', 'whole'),
                 'noarchive'        => array('bool', 0, lang('Do Not Keep a Cached Copy (noarchive)'), 'noarchive'),
                 'max_snippet'      => array('decimal', array(-1, 10000, 0, true), lang('Snippet Length (max-snippet)'), 'max_snippet'),
                 'style'            => array('int', array(0, 2147483647), lang('Desktop Page Style'), 'page_style'),
@@ -783,7 +783,7 @@ function ws_change_types()
             'fields'   => array(
                 'description' => array('text', 255, lang('Description'), 'description'),
                 'folder_id'   => array('int', array(1, 2147483647), lang('Folder'), 'folder'),
-                'content'     => array('long', defined('WS_FILE_TEXT_MAX') ? WS_FILE_TEXT_MAX : 524288, lang('Content'), 'content'),
+                'content'     => array('long', defined('WS_FILE_TEXT_MAX') ? WS_FILE_TEXT_MAX : 524288, lang('Content'), 'content', 'whole'),
             ),
             'create'   => array(
                 'canvas' => array('int', array(1, 2147483647), lang('Canvas'), ''),
@@ -1368,6 +1368,10 @@ function ws_change_value($field, $value)
                 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_note.php');
 
                 return pg_order_note_text($value, (int) $field[1]);
+            }
+
+            if ((($field[4] ?? '') === 'whole') && (mb_strlen(trim(str_replace("\r\n", "\n", (string) $value))) > (int) $field[1])) {
+                return null;
             }
 
             return trim(mb_substr(str_replace("\r\n", "\n", (string) $value), 0, (int) $field[1]));
@@ -3775,6 +3779,15 @@ function ws_change_check($viewer, $type, $action, $record, $values)
                 return lang('Only the words of a text file (Markdown, plain text, CSV and the like) are changed from here.');
             }
 
+            if (array_key_exists('content', $values)) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_file_kinds.php');
+                $made = ws_ai_wf_file_bytes(ws_file_text_read((int) $record['id'], true), $values['content'], ws_file_text_source_encoding((int) $record['id']));
+
+                if (!$made['ok']) {
+                    return $made['error'];
+                }
+            }
+
             if (array_key_exists('folder_id', $values)) {
                 $folder = (int) $values['folder_id'];
 
@@ -4544,6 +4557,29 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
             $foreign = $sent['named'];
         }
 
+        // A table row's cells, by its table's own columns (ai_ws_kinds.php).
+        if ($type === 'table_row') {
+            $sent = ws_ai_wk_cells_taken($asker, $record, $fields);
+
+            if ($sent['error'] !== '') {
+                return $refuse($sent['error']);
+            }
+
+            $fields = $sent['fields'];
+        }
+
+        // A new plan item and the person's status, as they will be written
+        // (ai_plan_kinds.php).
+        if (($type === 'plan_item') || ($type === 'own_status')) {
+            $sent = ws_ai_pk_sent($asker, $type, $action, $fields);
+
+            if ($sent['error'] !== '') {
+                return $refuse($sent['error']);
+            }
+
+            $fields = $sent['fields'];
+        }
+
         // Reference tags an assistant wrote where a field holds plain words.
         if (!$typed && ($action !== 'delete')) {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_plain_fields.php');
@@ -4563,6 +4599,17 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
         // names another.
         if (in_array($type, array('task_note', 'task_file'), true) && ((int) $task_id > 0) && empty($fields['task_id'])) {
             $fields['task_id'] = array((int) $task_id);
+        }
+
+        // A short link's name as it will be stored, so the card shows the
+        // address that opens.
+        if (($type === 'short_link') && is_string($fields['name'] ?? null)) {
+            $stored = pg_short_link_name_from_address($fields['name']);
+            $fields['name'] = ($stored !== '') ? $stored : $fields['name'];
+        }
+
+        if (($type === 'menu_item') && ($action !== 'delete')) {
+            $fields = ws_ai_content_menu_link_fill($fields, ($action === 'update') ? $record : null, defined('PATH') ? PATH : '/');
         }
 
         if ($action === 'delete') {
@@ -4760,6 +4807,12 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
                     : array('name' => $name, 'from' => $from, 'to' => $to, 'from_engines' => $engines);
             }
 
+            // An all-day event holds the whole of its days.
+            if ($type === 'calendar_event') {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_event_times.php');
+                $list = ws_change_event_times_fill($action, $record, $list);
+            }
+
             if ($action === 'update') {
                 // A reason on its own changes nothing; a move does.
                 $sets = $types[$type]['fields'] + ($types[$type]['job'] ?? array());
@@ -4881,6 +4934,11 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
         // so is what the cancel does to the stock.
         if (($type === 'order') && ($action === 'update')) {
             $list = ws_order_restock_fill($record_id, ws_order_booking_fill($asker, $record_id, $list));
+        }
+
+        // The search switch a page's noindex takes with it is on the card.
+        if (($type === 'page') && ($action === 'update') && function_exists('ws_page_reach_search_fill')) {
+            $list = ws_page_reach_search_fill($list, $record, array_keys($types['page']['fields']));
         }
 
         // Whether the customer is told of a booking's move is on the card.
@@ -5368,6 +5426,11 @@ function ws_change_show($type, $name, $value, $limit = 300, $record_id = 0)
         return ws_change_ea_show($type, $name, $value) ?? '';
     }
 
+    // Its credit limit of nothing is none.
+    if (($type === 'erp_account') && ($name === 'credit_limit') && is_numeric($value) && ((int) $value === 0)) {
+        return lang('No limit');
+    }
+
     // A page's folder with who may open it there, a style by its name.
     $page = function_exists('ws_page_reach_show') ? ws_page_reach_show($type, $name, $value) : null;
 
@@ -5468,6 +5531,11 @@ function ws_change_show($type, $name, $value, $limit = 300, $record_id = 0)
                 return ws_ai_agenda_form_name((int) $value);
             }
 
+            // No page, no parent: said in words, not as a nought.
+            if (((int) $value === 0) && in_array(ws_change_points_to($type, $name), array('page', 'product', 'product_group', 'file', 'menu_item'), true)) {
+                return lang('None');
+            }
+
             return (string) (int) $value;
 
         // An order's parcels: "number (carrier)".
@@ -5520,6 +5588,11 @@ function ws_change_show($type, $name, $value, $limit = 300, $record_id = 0)
             return ($day !== '') ? $day : (string) $value;
 
         case 'datetime':
+            // The marks a column holds for no time at all.
+            if (in_array(substr((string) $value, 0, 10), array('0000-00-00', '1000-01-01'), true)) {
+                return lang('(empty)');
+            }
+
             $at = (int) strtotime((string) $value);
 
             return ($at > 0) ? pg_short_time_text($at) : mb_substr((string) $value, 0, 16);
@@ -5809,8 +5882,11 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
                 }
             }
 
-            // The channel or the file a field names by its number.
-            $tokens = array_merge($tokens, ws_tokens(ws_change_point_tag((string) $row['record_type'], (string) ($item['name'] ?? ''), $item['to'] ?? 0)));
+            // The channel, the file or the page a field names by its number,
+            // before the change and after it.
+            foreach (array($item['from'] ?? 0, $item['to'] ?? 0) as $number) {
+                $tokens = array_merge($tokens, ws_tokens(ws_change_point_tag((string) $row['record_type'], (string) ($item['name'] ?? ''), $number)));
+            }
         }
     }
 
@@ -5910,6 +5986,8 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
             $may = $asker && $sees && ws_change_allowed($viewer, $type, 0);
             $asks = $pending && ws_change_row_asks_always($row, $types);
             $items = array();
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency_doubt.php');
+            $doubt = ($sees && $pending && !$work && is_array($spec)) ? ws_change_currency_doubt_line($row, $spec) : '';
 
             foreach ($sees ? $bulk['sample'] : array() as $sample) {
                 $items[] = array('label' => (string) $sample['label'], 'from' => (string) $sample['from'], 'to' => (string) $sample['to'], 'html' => '')
@@ -5929,7 +6007,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
                 'count'        => $bulk['total'],
                 'hidden'       => !$sees,
                 'reason'       => $sees ? ws_plain_text($viewer, (string) $row['reason'], $refs) : '',
-                'warning'      => ($work && $sees && $pending) ? ws_bulk_work_warning($spec, $held) : '',
+                'warning'      => ($work && $sees && $pending) ? ws_bulk_work_warning($spec, $held) : $doubt,
                 // Asked every time: the card's two answers.
                 'words'        => $asks ? ws_change_asks_words() : null,
                 'note'         => ($pending && ws_change_no_way_back($row, $types)) ? lang('This cannot be undone.') : '',
@@ -6086,6 +6164,17 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
                 continue;
             }
 
+            // A table row's cells, a row each under its column.
+            if ($field[3] === '__cells') {
+                $items = array_merge($items, ws_ai_wk_cell_rows($action, $item, (int) ($values['table_id'] ?? 0), (int) $row['record_id'], $viewer, ($uncut > 0) ? 0 : 300));
+                continue;
+            }
+
+            if (ws_ai_wk_is_table($type, $name)) {
+                $items[] = array('name' => $name, 'label' => $field[2], 'from' => '', 'to' => ws_ai_wk_table_words($viewer, (int) ($item['to'] ?? 0)), 'html' => '');
+                continue;
+            }
+
             // The records a text names, by their names.
             if (ws_plain_field_draws_tags($type, $name, $field)) {
                 $item['from'] = ws_plain_field_named($item['from'] ?? null, $refs);
@@ -6111,11 +6200,23 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
                 $entry['html'] = ws_render_inline(ws_change_ids_tokens($field, $item['to'] ?? array()), $refs);
             }
 
-            $point = ($action !== 'delete') ? ws_change_points_to($type, $name) : '';
-            $shown = ($point !== '') ? ws_change_point_show($viewer, $point, (int) ($item['to'] ?? 0), $refs) : null;
+            $point = ws_change_points_to($type, $name);
+            $shown = (($point !== '') && ($action !== 'delete')) ? ws_change_point_show($viewer, $point, (int) ($item['to'] ?? 0), $refs) : null;
 
             if ($shown !== null) {
                 $entry = array_merge($entry, $shown);
+            }
+
+            // What it pointed at before, by its name too. The script draws it
+            // beside the tag of the new one where the entry says so.
+            $held = (($point !== '') && ($entry['from'] !== '')) ? ws_change_point_show($viewer, $point, (int) ($item['from'] ?? 0), $refs) : null;
+
+            if ($held !== null) {
+                $entry['from'] = $held['to'];
+            }
+
+            if (($point !== '') && ($action !== 'delete') && ($entry['from'] !== '')) {
+                $entry['was'] = true;
             }
 
             if (($type === 'calendar_event') && ws_change_reader_field($type, $name)) {
@@ -6265,6 +6366,12 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
         $choices = $sees ? ws_change_choices_load($types[$type]) : array();
         $choices_html = '';
         $chosen = array();
+
+        // A repeating event is deleted with every date it has.
+        if ($sees && $pending && ($type === 'calendar_event') && ($action === 'delete')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/event_repeats.php');
+            $warning = trim(ws_event_repeats_delete_warning((int) $row['record_id']) . ' ' . $warning);
+        }
 
         if ($choices) {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_choices.php');
@@ -6426,6 +6533,10 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_money_left.php');
         $out = ws_order_money_told($rows, $out);
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_gone.php');
+
+    $out = ws_change_gone_told(ws_change_gone_ids($rows, $types), $out);
 
     // The steps of a chain: no card of one change decides about them.
     if (array_filter(array_column($rows, 'chain_id'))) {
@@ -6669,6 +6780,11 @@ function ws_change_apply_record_check($viewer, $change)
         // The zero date and '' are the same empty date (the record gives ''),
         // whichever of the two the stored proposal names.
         $was = (($field[0] === 'date') && ($item['from'] === '0000-00-00')) ? '' : $item['from'];
+
+        // A room's days start at today, which may be a later day by now.
+        if (($type === 'booking_room') && ($field[3] === '__days')) {
+            $was = ws_ai_br_days_since($was, date('Y-m-d'));
+        }
 
         // A page's words are compared at the texts the change names.
         $now = ($field[3] !== '') ? ws_change_current_value($field, $record) : null;
@@ -7455,12 +7571,30 @@ function ws_change_decision_text(array $types, $type, $action, array $fields, ar
             continue;
         }
 
-        $point = ($action !== 'delete') ? ws_change_point_tag($type, (string) $item['name'], $item['to']) : '';
+        if ($field[3] === '__cells') {
+            foreach (ws_ai_wk_cell_rows($action, $item, (int) ($record['table_id'] ?? ($values['table_id'] ?? 0)), $record_id, null, 120) as $cell) {
+                $lines[] = $cell['label'] . ': ' . (($action === 'update') ? '“' . $cell['from'] . '” → ' : '') . '“' . $cell['to'] . '”';
+            }
+
+            continue;
+        }
+
+        $point = ws_change_point_tag($type, (string) $item['name'], ($action !== 'delete') ? $item['to'] : ($item['from'] ?? 0));
 
         if ($field[0] === 'ids') {
             $lines[] = $field[2] . ': ' . ws_change_ids_tokens($field, $item['to']);
         } elseif ($point !== '') {
             $lines[] = $field[2] . ': ' . $point;
+        } elseif (($action === 'update') && (ws_change_points_to($type, (string) $item['name']) === 'menu_item')) {
+            // Both parents are items of the record's own menu, so whoever may
+            // read the record's name may read theirs.
+            $sides = array();
+
+            foreach (array($item['from'] ?? 0, $item['to']) as $number) {
+                $sides[] = ((int) $number > 0) ? ws_change_name_text((string) db_value("SELECT name FROM menu_items WHERE id = '" . (int) $number . "'")) : lang('None');
+            }
+
+            $lines[] = $field[2] . ': “' . implode('” → “', $sides) . '”';
         } elseif ($action === 'update') {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_difference.php');
             $lines[] = ($field[3] === '')
@@ -10004,13 +10138,14 @@ function ws_change_write_file($viewer, $action, $record, $values)
     // The words of a text file, written in place: its name and address stay.
     if (array_key_exists('content', $values)) {
         $path = FILE_DIRECTORY_PATH . '/' . $record['name'];
-        $text = (string) $values['content'];
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_file_kinds.php');
+        $made = ws_ai_wf_file_bytes(ws_file_text_read($id, true), $values['content'], ws_file_text_source_encoding($id));
 
-        if (substr((string) $record['content'], -1) === "\n") {
-            $text .= "\n";
+        if (!$made['ok']) {
+            return array('ok' => false, 'error' => $made['error'], 'id' => $id);
         }
 
-        if (@file_put_contents($path, $text, LOCK_EX) === false) {
+        if (!pg_file_write_whole($path, $made['bytes'])) {
             return array('ok' => false, 'error' => lang('The file could not be saved.'), 'id' => $id);
         }
 
@@ -10021,6 +10156,12 @@ function ws_change_write_file($viewer, $action, $record, $values)
     pg_cloudflare_note_files(array($id));
     db("UPDATE files SET " . implode(', ', $parts) . ", timestamp = UNIX_TIMESTAMP(), user = '" . (int) $viewer['id'] . "'
         WHERE id = '" . $id . "' LIMIT 1");
+
+    // A moved picture's languages go along, as in the file manager.
+    if (array_key_exists('folder_id', $values)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_translation.php');
+        pg_picture_tr_follow(array($id));
+    }
 
     ws_change_log(lang(array('string' => 'File ({var:1}) was changed in the Workspace, on Claude\'s proposal.', 'vars' => (string) $record['name'])));
 

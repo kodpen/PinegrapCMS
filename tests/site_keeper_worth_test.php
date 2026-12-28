@@ -190,7 +190,7 @@ function test_site_keeper_worth_names_the_duties_that_brought_nothing()
 
 function test_site_keeper_worth_stands_in_the_summary()
 {
-	$did = array('runs' => 4, 'changes' => 0, 'waits' => 0, 'refused' => 0, 'tokens' => 100, 'reasons' => array());
+	$did = array('runs' => 4, 'ended' => 4, 'changes' => 0, 'waits' => 0, 'refused' => 0, 'tokens' => 100, 'reasons' => array());
 	$names = array('a' => 'Write', 'b' => 'Watch', 'c' => 'Idle');
 	$was = array('a' => $did, 'b' => $did);
 	$figures = ws_keeper_worth_into($was, array('readings' => array('b' => 12, 'gone' => 5), 'nothing' => array('a' => 1200, 'c' => 7), 'url' => 'https://shop.example/x'));
