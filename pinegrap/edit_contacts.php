@@ -237,19 +237,22 @@ if ($contact_ids) {
         // if contacts are being deleted
         case 'delete':
             $audit_before = array();
+            $deletable_ids = array();
 
-            foreach ($contact_ids as $contact_id) {
+            foreach (array_unique($contact_ids) as $contact_id) {
                 // if user has access to contact, then continue
                 if (validate_contact_access($user, $contact_id) == true) {
-                    // A contact a user account or an ERP account holds stays
-                    // and is named in the notice; the others are deleted.
-                    $refused = pg_contact_delete_refusals(array($contact_id));
+                    $deletable_ids[] = $contact_id;
+                }
+            }
 
-                    if ($refused) {
-                        $delete_refusals = ($delete_refusals ?? array()) + $refused;
-                        continue;
-                    }
+            // A contact a user account or an ERP account holds, or whose
+            // order waits for its invoice, stays and is told in the notice;
+            // the others are deleted. Asked once for the whole selection.
+            $delete_refusals = pg_contact_delete_refusals($deletable_ids);
 
+            foreach ($deletable_ids as $contact_id) {
+                if (!isset($delete_refusals[(int) $contact_id])) {
                     $audit_before += pg_audit_fetch_many('contacts', array($contact_id));
 
                     // delete contact
@@ -282,7 +285,7 @@ if ($contact_ids) {
             $liveform_view_contacts->add_notice( lang(array('string'=>'{var:1} contact(s) were deleted','vars'=>pg_format_number($number_of_contacts, 0) )) );
 
             if (!empty($delete_refusals)) {
-                $liveform_view_contacts->add_warning(h(pg_contact_delete_refused_notice($delete_refusals)));
+                $liveform_view_contacts->add_warning(h(pg_contact_delete_refused_notice($delete_refusals, pg_contact_orders_may_name($user))));
             }
             
             break;

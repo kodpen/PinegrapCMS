@@ -471,6 +471,7 @@ function pg_privacy_rules_labels()
         'skips' => array(
             'staff'       => lang('Staff account'),
             'open_order'  => lang('Open order'),
+            'invoice'     => lang('Order without an invoice'),
             'open_return' => lang('Open return'),
             'refund'      => lang('Refund not settled'),
             'balance'     => lang('Gift card or store credit balance'),
@@ -1100,7 +1101,7 @@ function pg_privacy_rule_amazon_bases(array $rule, $now, $provider = 'amazon')
  */
 function pg_privacy_rule_skip_reasons()
 {
-    return array('staff', 'open_order', 'open_return', 'refund', 'balance', 'booking', 'request', 'link', 'active');
+    return array('staff', 'open_order', 'invoice', 'open_return', 'refund', 'balance', 'booking', 'request', 'link', 'active');
 }
 
 /**
@@ -1395,10 +1396,12 @@ function pg_privacy_rule_facts(array $found, array $scope, $now, $active = null)
 
     // A person whose privacy request is open is answered first, and one whose
     // download link is live gets to take the copy, never taken by the passive
-    // contacts rule (pg_privacy_erase() holds the same).
+    // contacts rule (pg_privacy_erase() holds the same). An order that waits
+    // for its invoice needs the contact as its buyer.
     if ($active !== null) {
         $facts['request'] = count(pg_privacy_erase_open_requests($scope));
         $facts['link'] = count(pg_privacy_erase_live_links($scope));
+        $facts['invoice'] = count(pg_contact_orders_to_invoice($scope['contact_ids']));
         $facts['active'] = _pg_privacy_rule_active($found, $scope, (int) $active);
     }
 

@@ -625,7 +625,8 @@ function pg_privacy_request_answer_state($work)
  *                 ticked) | refused (the
  *                 erasure or the export was refused) | request (the person
  *                 has another open request that is not an erasure request:
- *                 it is answered first) | file
+ *                 it is answered first) | link (a download link not used
+ *                 yet) | invoice (an order of theirs waits for its invoice) | file
  *                 (the export could not be written) | busy (another erasure
  *                 runs) | unfinished (sections of the erasure are left) |
  *                 answer (the person is erased, the answer could not be
@@ -704,6 +705,10 @@ function pg_privacy_request_send(array $request, $text, array $operator, $refuse
 
         if ($dry['status'] === 'link') {
             return 'link';
+        }
+
+        if ($dry['status'] === 'invoice') {
+            return 'invoice';
         }
 
         if ($dry['status'] === 'choose') {
@@ -1071,7 +1076,7 @@ function pg_privacy_request_input(array $request, array $choice = array())
  * @param array $choice    who is meant when several people share the
  *                         address: people, address_only
  * @return array  mode, status (ok | not_found | empty | refused | self |
- *                choose | request | link), people (pg_privacy_people(), none
+ *                choose | request | link | invoice), people (pg_privacy_people(), none
  *                when the address is not shared), choice, left (records left
  *                out as they name nobody), lists (pg_privacy_request_gather_lists()),
  *                raw and own (what the lists were made of: the answer names
@@ -1080,7 +1085,8 @@ function pg_privacy_request_input(array $request, array $choice = array())
  *                an erasure, pg_privacy_names_left_html()), gifts (for an
  *                erasure, pg_privacy_gift_html()),
  *                requests (the other open requests, for an erasure), links
- *                (the requests whose live link holds it), work (for an
+ *                (the requests whose live link holds it), to_invoice (the
+ *                orders that hold it), work (for an
  *                erasure, pg_privacy_erase_work()): the lists then hold what
  *                an unfinished erasure has done, too
  */
@@ -1105,6 +1111,7 @@ function pg_privacy_request_gather(array $request, array $operator, array $choic
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_gift_recipients.php');
 
         return array('work' => $dry['work'], 'people' => $dry['found']['people'] ?? array(), 'choice' => $choice, 'left' => (int) ($dry['left'] ?? 0), 'mode' => $mode, 'status' => $dry['status'], 'lists' => pg_privacy_request_gather_lists($mode, $dry, 1), 'raw' => array('tables' => $dry['tables'] ?? array()), 'own' => 1, 'requests' => isset($dry['requests']) ? $dry['requests'] : array(), 'links' => isset($dry['links']) ? $dry['links'] : array(),
+            'to_invoice' => $dry['to_invoice'] ?? array(),
             'threads' => $dry['threads'], 'bookings' => $dry['bookings'], 'coming' => $dry['coming'], 'unsure_forms' => $dry['unsure_forms'],
             'gifts' => !empty($dry['gifts']) ? pg_privacy_gift_html($dry['gifts'], 'tick') : '',
             'names_left' => (!empty($dry['names_left']) || !empty($dry['scope']['vat_unshown']) || !empty($dry['scope']['ws_conversations'])) ? pg_privacy_names_left_html($dry['names_left'], $dry['scope'], (int) ($operator['role'] ?? 3), array(), false) : '',
@@ -1632,6 +1639,10 @@ function pg_privacy_request_answer_pane(array $request, $gathered, $draft = '')
         // "Withdraw the link"; this request can still be refused.
         $gather = '<div class="alert theme-warning small py-3 mb-0">' . h(lang('The person has not downloaded the copy of their data sent to them yet. Erasing waits until it is downloaded, the link ends or the link is withdrawn.'))
             . pg_privacy_request_link_links((array) ($gathered['links'] ?? array()), time()) . '</div>';
+    } elseif ($gathered['status'] === 'invoice') {
+        // The order is invoiced or cancelled first; this request can still
+        // be refused.
+        $gather = '<div class="alert theme-warning small py-3 mb-0">' . h(pg_privacy_erase_invoice_text((array) ($gathered['to_invoice'] ?? array()))) . '</div>';
     } elseif (isset($problems[$gathered['status']])) {
         $gather = '<div class="alert theme-warning small py-3 mb-0">' . h($problems[$gathered['status']]) . '</div>';
     } elseif ($erase) {
@@ -2081,7 +2092,7 @@ function pg_privacy_request_drawer(array $request, array $labels, $now, $tab = '
     $answer = ($tab === 'answer');
     $steps = pg_privacy_request_answer_steps($request, $gathered);
     $erase = ($request['kind'] === 'erasure');
-    $held = is_array($gathered) && in_array($gathered['status'] ?? '', array('request', 'link'), true);
+    $held = is_array($gathered) && in_array($gathered['status'] ?? '', array('request', 'link', 'invoice'), true);
     $begun = $erase && ($work !== null);
     $unanswered = $begun && ($work->request === $id) && pg_privacy_erase_answer_left($work);
     $unreached = $unanswered
@@ -2096,7 +2107,8 @@ function pg_privacy_request_drawer(array $request, array $labels, $now, $tab = '
             . '<span class="flex-grow-1"></span>'
             . '<button type="button" class="pg-button pg-button-quiet" data-bs-dismiss="drawer">' . h(lang('Cancel')) . '</button>'
             . '<button type="submit" name="action" value="save" class="pg-button pg-button-fill" data-privacy-foot="request"' . ($answer ? ' hidden' : '') . '>' . h(lang('Save')) . '</button>'
-            // While another open request or a live link holds the erasure,
+            // While another open request, a live link or an order without its
+            // invoice holds the erasure,
             // "Erase and send" is not offered: Refuse stays on the Request tab.
             . ($held ? '' : '<button type="submit" name="action" value="send" class="pg-button ' . ($erase ? 'pg-button-danger' : 'pg-button-fill') . '" data-privacy-foot="answer"'
                 . ($erase ? ' data-confirm-content="' . h($warns) . '"' : '')

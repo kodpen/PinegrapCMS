@@ -1,6 +1,6 @@
 ---
 name: personal-data-erasure
-description: privacy_erase.php (#1706): erasing one person after a dry run; whose records are taken, what is deleted, what stays with personal fields replaced, the checks, the audit line
+description: privacy_erase.php (#1706): erasing one person after a dry run; what is deleted, what stays with personal fields replaced, the checks, the audit line
 ---
 
 ## What is it?
@@ -27,13 +27,13 @@ description: privacy_erase.php (#1706): erasing one person after a dry run; whos
 - Subscriptions end, card forgotten: `data/personal-data-hunt.md`.
 
 ## Who may erase whom?
-- The export's rule (`pg_privacy_export_allowed()`), also applied to users whose `user_email` is one of the person's addresses; they are checked, not erased. Nobody erases their own account (status `self`).
-- An open privacy request holds it (status `request`): `privacy-request-holds-erasure.md`.
+- The export's rule (`pg_privacy_export_allowed()`), also applied to users whose `user_email` is one of the person's addresses; checked, not erased. Nobody erases themselves (status `self`).
+- An open request holds it (`request`: `privacy-request-holds-erasure.md`), and an order without invoice (`invoice`: `contact-delete-refusals.md`).
 
 ## What does the audit trail keep?
-- One line: `pg_audit('erase', 'person', 0, [], after, '')`, `after` = token (more: `others`), ids, counts; no address or name.
+- One line: `pg_audit('erase', 'person', 0, [], after, '')`, `after` = token (more: `others`), ids, counts, no address or name.
 - Refusals kept: `staff-answer-consent-rows.md`.
-- Earlier lines about the person (user, order, return by id; export by address; contact: `core/audit-trail-contacts.md`): `pg_privacy_erase_audit_row()` replaces the field list's columns in before/after and clears a user's or export's label. Actor, time and action stay.
+- Earlier lines of the person (user, order, return by id; export by address; contact: `core/audit-trail-contacts.md`): `pg_privacy_erase_audit_row()` replaces the field list's columns in before/after and clears a user's or export's label. Actor, time, action stay
 
 ## Not reached?
 - Paraşüt's copies, customer channels, `visitors`; Data tables others open (`account-own-workspace-rows.md`).

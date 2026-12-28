@@ -4189,14 +4189,16 @@ function ws_change_binned($type)
  * Why a contact is not deleted, by the rule and in the words of Edit Contact,
  * or '' when nothing holds it.
  *
- * @param int $contact_id
+ * @param int  $contact_id
+ * @param bool $names_orders  the sentence may name an order: it is told to a
+ *                            person who may see orders, and kept for no other
  * @return string
  */
-function ws_change_contact_held($contact_id)
+function ws_change_contact_held($contact_id, $names_orders = false)
 {
     $refusals = pg_contact_delete_refusals(array((int) $contact_id));
 
-    return isset($refusals[(int) $contact_id]) ? pg_contact_delete_refusal_text($refusals[(int) $contact_id]) : '';
+    return isset($refusals[(int) $contact_id]) ? pg_contact_delete_refusal_text($refusals[(int) $contact_id], $names_orders) : '';
 }
 
 /**
@@ -4204,9 +4206,10 @@ function ws_change_contact_held($contact_id)
  *
  * @param string $type
  * @param array  $record
+ * @param bool   $names_orders  see ws_change_contact_held()
  * @return string
  */
-function ws_change_delete_blocked($type, $record)
+function ws_change_delete_blocked($type, $record, $names_orders = false)
 {
     if (!empty($record['recycled'])) {
         return lang('This record is already in the Recycle Bin.');
@@ -4222,9 +4225,10 @@ function ws_change_delete_blocked($type, $record)
         }
     }
 
-    // A contact a user account or an ERP account holds stays.
+    // A contact a user account, an ERP account or an order without its
+    // invoice holds stays.
     if ($type === 'contact') {
-        return ws_change_contact_held((int) $record['id']);
+        return ws_change_contact_held((int) $record['id'], $names_orders);
     }
 
     // The theme the site is drawn with, for desktop or for mobile.
@@ -4566,7 +4570,9 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
         }
 
         if ($action === 'delete') {
-            $blocked = ws_change_delete_blocked($type, $record);
+            // An order is named to the asker alone, who may see it: what a
+            // flow or an application is told is kept for other readers.
+            $blocked = ws_change_delete_blocked($type, $record, !$for_proposal && !$typed && !empty($asker['ecommerce']));
 
             if ($blocked !== '') {
                 return $refuse($blocked);

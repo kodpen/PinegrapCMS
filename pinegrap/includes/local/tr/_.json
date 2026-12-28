@@ -1364,6 +1364,8 @@
     "{var:1} contact(s) have been merged successfully.": "{var:1} kişi başarıyla birleştirildi.",
     "{var:1} contact(s) have placed orders but have no account. Open an account for each of them from their contact card?": "{var:1} kişi sipariş vermiş ama cari hesabı yok. Her biri için kişi kartından bir cari açılsın mı?",
     "{var:1} contact(s) were deleted": "{var:1} kişi silindi.",
+    "{var:1} contact(s) were not deleted because a finished order of theirs has no invoice yet. Someone who may see orders has to invoice or cancel it first.": "{var:1} kişi, tamamlanmış bir siparişinin henüz faturası olmadığı için silinmedi. Önce siparişleri görebilen birinin siparişi faturalaması ya da iptal etmesi gerekir.",
+    "{var:1} contact(s) were not deleted because a finished order of theirs has no invoice yet: {var:2}. Invoice the orders, mark them as invoiced outside Pinegrap or cancel them first.": "{var:1} kişi, tamamlanmış bir siparişinin henüz faturası olmadığı için silinmedi: {var:2}. Önce siparişleri faturalayın, Pinegrap dışında faturalandı olarak işaretleyin ya da iptal edin.",
     "{var:1} contact(s) were not deleted because a user account or an ERP account holds them: {var:2}.": "{var:1} kişi silinmedi, çünkü bir kullanıcı hesabı ya da ERP hesabı onları tutuyor: {var:2}.",
     "{var:1} contact(s) were not taken out of their groups: a contact must stay in at least one of your contact groups.": "{var:1} kişi gruplarından çıkarılmadı: bir kişi gruplarınızdan en az birinde kalmalıdır.",
     "{var:1} contact(s) were opted-in": "{var:1} kişiye ileti izni verildi.",

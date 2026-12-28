@@ -1822,11 +1822,13 @@ function api_customers_update($params) {
 // this exists for is an erasure request: a person asks a shop to forget them,
 // and the system that received the request is not the panel.
 //
-// Two records are refused where the panel would go ahead. A contact that is a
+// Three records are refused, as the panel refuses them. A contact that is a
 // user account's own is the name and address of somebody who signs in, and the
 // account would be left without them. A contact linked to an ERP account
-// carries the ledger's name for that account. Both are decisions an operator
-// makes while looking at the person, so the API says which one it is and stops.
+// carries the ledger's name for that account. A contact whose finished order
+// has no invoice yet is the buyer the invoice is made out to. All are decisions
+// an operator makes while looking at the person, so the API says which one it
+// is and stops.
 //
 // Orders keep their own copy of the billing and shipping details, so an order
 // placed by this customer stays complete; its contact_id points at nothing
@@ -1840,12 +1842,19 @@ function api_customers_delete($params) {
 	$existing = api_customer_reachable_or_fail($id, 'contacts.id, contacts.email_address');
 
 	// The panel's rule (pg_contact_delete_refusals()): a user account's own
-	// contact, or one an ERP account is linked to, stays.
+	// contact, one an ERP account is linked to, or one whose order waits for
+	// its invoice, stays. The order is named to who reads orders.
 	$refusals = pg_contact_delete_refusals(array($id));
 
 	if (isset($refusals[$id]) && ($refusals[$id]['reason'] === 'account')) {
 
 		api_fail(409, 'customer_has_account', lang('This contact belongs to a user account and is not deleted through the API.'));
+
+	}
+
+	if (isset($refusals[$id]) && ($refusals[$id]['reason'] === 'order')) {
+
+		api_fail(409, 'customer_has_order_to_invoice', pg_contact_delete_refusal_text($refusals[$id], api_has_scope(api_current_scopes(), 'orders:read')));
 
 	}
 
