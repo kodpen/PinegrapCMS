@@ -7184,6 +7184,7 @@
     "The loop is ready. Save lays it beside the canvas as a file.": "Döngü hazır. Kaydet, onu tuvalin yanına dosya olarak koyar.",
     "The loop is waiting for its turn…": "Döngü sırasını bekliyor…",
     "The loop lies on the drawing: play it in Animate.": "Döngü çizimin üzerinde: Animasyon bölümünde oynatın.",
+    "The loop lies on the drawing: play it in Animate. Save lays it beside the canvas as a file too.": "Döngü çizimin üzerinde: Animasyon bölümünde oynatın. Kaydet, onu tuvalin yanına dosya olarak da koyar.",
     "The loop markers of a system widget cannot change.": "Sistem widget'ının döngü işaretleri değiştirilemez.",
     "The loop of {var:1} can run {var:2} boxes ({var:3} items × {var:4} boxes in it); with the rest of the flow a run can pass its limit of {var:5} boxes, and a long list then fails on its last items.": "{var:1} döngüsü {var:2} kutu çalıştırabilir ({var:3} öğe × içindeki {var:4} kutu); akışın geri kalanıyla bir çalıştırma {var:5} kutu sınırını aşabilir ve uzun bir listede son öğeler başarısız olur.",
     "The loop of {var:1} has a second End box, {var:2}.": "{var:1} döngüsünün ikinci bir Son kutusu var: {var:2}.",

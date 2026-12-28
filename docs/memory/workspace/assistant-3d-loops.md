@@ -22,7 +22,7 @@ description: An assistant makes a 3D drawing move: seconds of draw_3d, the way a
 ## What happens on a design of a talk?
 - `ws_canvas_loop3d_order()` orders it as the design is kept, so the version holds the loop's id; `ws_canvas_loop3d_wait()` adds a piece of kind `loop`, way `address`.
 - `ws_canvas_loop3d_run()` asks every 3 seconds, every 10 after a minute, carried by the talk's poll and the hourly job. The work list counts: "Making the loop: picture 12 of 96".
-- Done: with a ground an MP4 beside the design and the locked video layer over the drawing (`pg_drawing_3d_loop_lay()`, twin of `M.drawing3dLoopSync()`, held by a test); without one the WebP and its still beside it, as a save would lay them. A new version, over the one just read; another save meanwhile is read again.
+- Done: the file beside the design (an MP4; without a ground the WebP and its still) and the locked layer over the drawing (`pg_drawing_3d_loop_lay()`, twin of `M.drawing3dLoopSync()`, held by a test). A new version, over the one just read; another save meanwhile is read again.
 - The design open in the canvas asks after the loop itself: the server leaves it to that canvas until 60 seconds after its last question (`{id}-watched`), so no version is made behind the person's back.
 - The drawing changed or gone: stopped at the address, "The loop was stopped: its drawing was changed or taken away." Refused, used up, or not kept after five tries: `want` goes and the row says so.
 
@@ -32,7 +32,7 @@ description: An assistant makes a 3D drawing move: seconds of draw_3d, the way a
 
 ## What else did a wait of minutes need?
 - A talk that only waits for pieces is `resting`: it is read on, and the person may write. Before, the box offered Stop until the piece was done.
-- An outline tells `loop` awaited or made; the design's card offers "Video (MP4)" for a loop.
+- An outline tells `loop`: awaited, on the canvas, or made (finished, not shown there); the design's card offers "Video (MP4)" for a loop.
 
 Tests: `tests/canvas_ai_loop3d_test.php`.
 

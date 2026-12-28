@@ -4,10 +4,11 @@
  *
  * A 3D drawing on the Artifact Canvas that moves: a loop of a few seconds,
  * ordered at the drawing address and never waited for inside a request (it
- * takes minutes): the browser asks how far it is. One with a ground is an
- * MP4 kept in Files at once, for a video layer over the drawing; one without
- * is an animated WebP, which a save lays beside the canvas with its first
- * picture as a still (includes/fn/picture_loop.php). The address itself is
+ * takes minutes): the browser asks how far it is. It plays in a video layer
+ * over the drawing. One with a ground is an MP4 kept in Files at once; one
+ * without is an animated WebP, which a save lays beside the canvas with its
+ * first picture as a still (includes/fn/picture_loop.php) and which the
+ * layer reads by the loop's id until then. The address itself is
  * asked by includes/fn/drawing_3d.php alone; the editor's side is
  * assets/js/pg_image_editor_drawing3dloop.js
  * (docs/memory/ui/image-editor-drawing-3d-loop.md).
@@ -143,8 +144,26 @@ function pg_drawing_3d_loop_stands($layer)
 }
 
 /**
- * A finished loop with a ground laid over its drawing: the video layer the
- * editor would make of it (drawing3dLoopSync()), right above the drawing. A
+ * The address a finished loop's layer plays from (filmSource() of
+ * pg_image_editor_drawing3dloop.js): its file, or loop3d:<id> for one
+ * without a ground that is no file yet. Pure.
+ *
+ * @param mixed $made the drawing's loop's made
+ * @return string '' for no layer: none is made, or it was made before a loop
+ *                without a ground had a layer (no film)
+ */
+function pg_drawing_3d_loop_source($made)
+{
+    if (!($made instanceof stdClass) || (!empty($made->clear) && empty($made->film))) {
+        return '';
+    }
+
+    return !empty($made->url) ? (string) $made->url : (!empty($made->clear) ? 'loop3d:' . $made->id : '');
+}
+
+/**
+ * A finished loop laid over its drawing: the video layer the editor would
+ * make of it (drawing3dLoopSync()), right above the drawing. A
  * page nothing else moves on becomes as long as the loop. Pure.
  *
  * @param stdClass $page a document or one of its scenes; changed in place
@@ -158,7 +177,9 @@ function pg_drawing_3d_loop_lay(stdClass $page, stdClass $layer)
         return ($one->loop3d ?? null) !== $layer->id;
     }));
 
-    if (!($made instanceof stdClass) || !empty($made->clear) || empty($made->url) || !pg_drawing_3d_loop_stands($layer) || !pg_drawing_3d_loop_plain($layer)) {
+    $src = pg_drawing_3d_loop_source($made);
+
+    if (($src === '') || !pg_drawing_3d_loop_stands($layer) || !pg_drawing_3d_loop_plain($layer)) {
         return false;
     }
 
@@ -189,10 +210,12 @@ function pg_drawing_3d_loop_lay(stdClass $page, stdClass $layer)
 
     $film = (object) (array(
         'id' => $id, 'type' => 'video', 'loop3d' => $layer->id, 'locked' => true, 'start' => 0, 'speed' => 1, 'volume' => 1, 'muted' => true, 'sound' => false, 'opacity' => 1,
-        'src' => $made->url, 'fileId' => $made->fileId, 'name' => $made->name, 'length' => $length, 'width' => $made->width, 'height' => $made->height, 'from' => 0, 'to' => $length,
-    ) + $box + array('rot' => $layer->rot ?? 0));
+        'src' => $src, 'fileId' => $made->fileId ?? 0, 'name' => $made->name ?? '', 'length' => $length, 'width' => $made->width, 'height' => $made->height, 'from' => 0, 'to' => $length,
+    ) + $box + array('rot' => $layer->rot ?? 0) + (!empty($made->clear) ? array('picture' => true) : array()));
 
-    foreach (array('anim', 'grp', 'gfx', 'att') as $key) {
+    // Without a ground the film stands in the drawing's place, with its
+    // shadow.
+    foreach (array_merge(array('anim', 'grp', 'gfx', 'att'), !empty($made->clear) ? array('shadow') : array()) as $key) {
         if (!empty($layer->{$key})) {
             $film->{$key} = json_decode((string) json_encode($layer->{$key}));
         }
@@ -438,7 +461,7 @@ function pg_drawing_3d_loop_put($id, $bytes, $type, $stem, $folder, $user, $stil
  * made and is no file yet. Pure.
  *
  * @param mixed $doc decoded as objects
- * @return stdClass[] each drawing's made: id
+ * @return stdClass[] each drawing's loop: made
  */
 function pg_drawing_3d_loops_waiting($doc)
 {
@@ -458,7 +481,7 @@ function pg_drawing_3d_loops_waiting($doc)
             // One made of an older picture of the drawing is not wanted.
             if (($made instanceof stdClass) && !empty($made->clear) && empty($made->fileId) && is_string($made->id ?? null) && (preg_match('/\A[0-9a-f]{32}\z/', $made->id) === 1)
                 && (($loop->of ?? null) === ($field->id ?? '')) && empty($field->change)) {
-                $waiting[] = $made;
+                $waiting[] = $loop;
             }
         }
     }
@@ -469,7 +492,8 @@ function pg_drawing_3d_loops_waiting($doc)
 /**
  * After a canvas's save that succeeded: each loop without a ground laid
  * beside the canvas as a file, and the document told of it before it is
- * kept, so the next save lays no second one.
+ * kept, so the next save lays no second one and its layer plays from the
+ * file. One no longer to be had goes with its layer.
  *
  * @param array $record  pg_image_editor_record()'s answer
  * @param array $request the save's; its doc_object is changed
@@ -490,7 +514,9 @@ function pg_drawing_3d_loops_saved($record, &$request, $folder, $user, array $co
     pg_time_limit(120);
     $loops = array();
 
-    foreach ($waiting as $made) {
+    foreach ($waiting as $loop) {
+        $made = $loop->made;
+
         if (!array_key_exists($made->id, $loops)) {
             $file = pg_drawing_3d_loop_file($made->id, 'loop', $context);
             $still = ($file['result'] === 'ok') ? pg_drawing_3d_loop_file($made->id, 'still', $context)['bytes'] : '';
@@ -502,8 +528,12 @@ function pg_drawing_3d_loops_saved($record, &$request, $folder, $user, array $co
             $made->fileId = $loops[$made->id]['id'];
             $made->name = $loops[$made->id]['name'];
             $made->url = $loops[$made->id]['url'];
+        } elseif ($loops[$made->id] === false) {
+            unset($loop->made, $loop->of);
         }
     }
+
+    pg_drawing_3d_loops_filed($request['doc_object'], $loops);
 
     // One that could not be written is tried again by the next save.
     $record[0]['loops'] = (object) array_filter($loops, function ($loop) {
@@ -511,6 +541,43 @@ function pg_drawing_3d_loops_saved($record, &$request, $folder, $user, array $co
     });
 
     return $record;
+}
+
+/**
+ * The layers of the loops a save made files of, in every scene, pointed at
+ * them; the layer of one no longer to be had taken away. Pure.
+ *
+ * @param stdClass $doc   changed in place
+ * @param array    $loops the loop's id => {id, name, url}, false or null
+ */
+function pg_drawing_3d_loops_filed(stdClass $doc, array $loops)
+{
+    foreach (array_merge(array($doc), is_array($doc->scenes ?? null) ? $doc->scenes : array()) as $page) {
+        if (!is_array($page->layers ?? null)) {
+            continue;
+        }
+
+        $layers = array();
+
+        foreach ($page->layers as $layer) {
+            $src = !empty($layer->loop3d) ? (string) ($layer->src ?? '') : '';
+            $file = (strpos($src, 'loop3d:') === 0) ? ($loops[substr($src, 7)] ?? null) : null;
+
+            if ($file === false) {
+                continue;
+            }
+
+            if ($file) {
+                $layer->src = $file['url'];
+                $layer->fileId = $file['id'];
+                $layer->name = $file['name'];
+            }
+
+            $layers[] = $layer;
+        }
+
+        $page->layers = $layers;
+    }
 }
 
 // ── The Artifact Canvas's side ───────────────────────────────────────────────
@@ -561,6 +628,29 @@ function pg_image_editor_action_drawing3d_loop_read($request, $user)
     }
 
     return pg_image_editor_drawing3d_answer(pg_drawing_3d_loop_told(pg_drawing_3d_read($id, 0)));
+}
+
+/**
+ * Action drawing3d_loop_file: a finished loop without a ground, its bytes,
+ * for the canvas whose save has not made it a file yet.
+ *
+ *   { id: string } -> the animated WebP
+ *
+ * @return array array(payload, HTTP status)
+ */
+function pg_image_editor_action_drawing3d_loop_file($request, $user)
+{
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        session_write_close();
+    }
+
+    $file = is_string($request['id'] ?? null) ? pg_drawing_3d_loop_file($request['id'], 'loop') : array('result' => 'missing', 'bytes' => '');
+
+    if (($file['result'] !== 'ok') || !pg_drawing_3d_file_fits($file['bytes'], 'image/webp')) {
+        return pg_image_editor_refusal(lang('The loop is no longer kept. Make it again.'));
+    }
+
+    return array(array('data' => $file['bytes'], 'type' => 'image/webp'), 200);
 }
 
 /**
@@ -675,6 +765,7 @@ function pg_image_editor_strings_drawing3dloop()
         'drawing3dLoopStep'    => lang('Making the loop: picture {n} of {of}'),
         'drawing3dLoopTab'     => lang('Save the canvas and you may close it: the loop is taken up when it is opened again.'),
         'drawing3dLoopReady'   => lang('The loop lies on the drawing: play it in Animate.'),
+        'drawing3dLoopLies'    => lang('The loop lies on the drawing: play it in Animate. Save lays it beside the canvas as a file too.'),
         'drawing3dLoopSave'    => lang('The loop is ready. Save lays it beside the canvas as a file.'),
         'drawing3dLoopFile'    => lang('The loop is in Files: {name}'),
         'drawing3dLoopOld'     => lang('The drawing has changed since its loop was made. Make it again.'),
