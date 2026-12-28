@@ -148,7 +148,7 @@ function ws_keeper_history_text($viewer, $item, $went)
             $text = in_array($item['code'], array('address', 'web', 'mcp'), true) ? (string) $item['about'] : ws_keeper_named($item['about']);
     }
 
-    return lang(array('string' => 'Taken away: {var:1}', 'vars' => $text));
+    return ($text !== '') ? lang(array('string' => 'Taken away: {var:1}', 'vars' => $text)) : '';
 }
 
 /**

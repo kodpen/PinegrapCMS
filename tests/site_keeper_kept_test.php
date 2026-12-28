@@ -59,6 +59,7 @@ function test_site_keeper_kept_history_tells_what_came_and_what_went()
 	pg_assert_same($gone(ws_keeper_named('products') . ': ' . lang('Applies')), $say('level', 'products', 'apply'));
 	pg_assert_same($gone(ws_keeper_named('product.delete')), $say('tier3', 'product.delete'));
 	pg_assert_same('', $say('assistant', 'ai'), 'the one that came says it');
+	pg_assert_same('', $say('text'), 'nothing to name');
 	pg_assert_same(lang('A new duty'), $say('duty', '', '', false));
 	pg_assert_same('', $say('of another version', '', '', false));
 
