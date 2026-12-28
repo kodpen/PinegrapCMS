@@ -15,7 +15,7 @@ Tills made before foreign currency kept a blank default. The check used to skip 
 
 Yes. An expense payment (`erp_expense_till_row_refusal()`, #16621), a receipt or payment (`erp_receipt_till_currency_refusal()`, asked by `erp_post_receipt_check()` since the receipts hunt), the API transfer (`erp_api_cash_till_currency()`), the cheque bank step (`erp_cheque_bank_till_id_refusal()`) and bank import (`erp_bank_line_currency()`) already read a blank till as the base currency.
 
-With foreign currency off a till counts as home unless it really holds another currency (`erp-till-currency-switch-off.md`).
+With foreign currency off a till counts as home unless it really holds another currency (`erp-foreign-till-switch-off.md`).
 
 ## Is a blank till in the base-currency totals?
 

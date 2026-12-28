@@ -1,5 +1,5 @@
 ---
-name: erp-till-currency-switch-off
+name: erp-foreign-till-switch-off
 description: With foreign currencies switched off again, a till that holds euros still counts as euros for a transfer, cheque, receipt or expense; the fixed code of old versions still counts as home
 module: order_payments_bulk
 ---
