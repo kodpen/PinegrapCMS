@@ -5372,6 +5372,7 @@ function _render_system_widget_my_account($tree_json, $widget_id, $cfg = array()
     // A list of the member's orders (widgets_lists_order.php): the order
     // history's rows, filed only when the tree drew one.
     if (pg_sw_list_wanted('account')) {
+        pg_widget_load('order_lists');
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_event_tickets.php');
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_volunteering.php');
         pg_sw_list_publish('account', pg_sw_list_account_rows($values['account_id'], $extras['orders'], $extras['order_view_url'], pg_sw_default_date_format('date'))
@@ -9871,7 +9872,10 @@ function pg_ov_layout_flags_named($tree_json)
 // (pg_sw_item_missing()).
 function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array())
 {
+    pg_widget_load('cart_lists');
     pg_widget_load('express_order');
+    pg_widget_load('order_lists');
+    pg_widget_load('part_forms');
     $widget_id = (int)$widget_id;
     if ($tree_json === '' || $tree_json === null) return '';
     if (!is_array($cfg)) $cfg = array();

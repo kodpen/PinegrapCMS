@@ -8,7 +8,7 @@ description: A bug hunt's fix may change the text of its own route's row in incl
   - it changes only the text (`summary`, `description`, `details`) of the row of the route it fixes, inside `api_schema()`;
   - `git merge-tree` merges the file clean with every open head that touches it;
   - its PR body names those PRs.
-- A new or changed parameter, a new route row, a reordering, or any other function of the file asks first, as `held-file-registry-rows.md` says.
+- From 2026-12-28 the rest of a route's own entry (a parameter, a new route row) and a function no holder is in go the same way, as `held-file-registry-rows.md` says; a reordering is asked of the architect.
 - Two fixes on the same route's row go one after the other.
 
 ## Why?

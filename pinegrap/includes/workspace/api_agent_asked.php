@@ -39,7 +39,11 @@ function ws_agent_asked_only($agent_id)
  */
 function ws_agent_asked_only_kept($agent)
 {
-    return '';
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper.php');
+    $keeper = ws_site_keeper();
+
+    return ($keeper && $keeper['living'] && ($keeper['assistant'] === 'agent:' . (int) $agent['id']))
+        ? lang('This agent is the Site keeper, which works only on what it is asked. Choose another assistant for the Site keeper first.') : '';
 }
 
 /**

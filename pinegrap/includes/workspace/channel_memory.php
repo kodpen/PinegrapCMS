@@ -711,6 +711,24 @@ function ws_memory_person_on($user_id)
 }
 
 /**
+ * Whether the switch is what keeps assistants from this person's own memory:
+ * they turned "Use my memory" off. False where there is no such memory, or
+ * where the read failed: ws_memory_person_on() is false there too, and no
+ * switch is the reason.
+ *
+ * @param int $user_id
+ * @return bool
+ */
+function ws_memory_person_off($user_id)
+{
+    if (((int) $user_id <= 0) || !ws_memory_person_ready() || !pg_schema_has('ws_profiles', 'assistant_memory')) {
+        return false;
+    }
+
+    return (int) db_value("SELECT COUNT(*) FROM ws_profiles WHERE user_id = '" . (int) $user_id . "' AND assistant_memory = 0") > 0;
+}
+
+/**
  * Whether this person may read a record: a channel's by the channel's
  * readers, a person's own by that person alone, the general memory's by
  * ws_memory_general_reach(). An application acts as the person who owns it,

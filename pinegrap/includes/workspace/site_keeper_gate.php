@@ -303,7 +303,9 @@ function ws_keeper_call_refused($job, &$state, $name, $args)
         return 'There is no tool named ' . $name . ' in this job. Go on without it; nobody can be asked.';
     }
 
-    return '';
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_proof.php');
+
+    return ws_keeper_unread_refused($job, $state, $name, $args);
 }
 
 /**

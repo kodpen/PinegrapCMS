@@ -8,10 +8,10 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
-// A module of functions.php: the order view's forms drawn as default parts
+// The order view's forms drawn as default parts
 // (widgets_parts.php): the cancel form and the return request form.
 //
-// Loaded by functions.php through require_once, never on its own.
+// Loaded by pg_widget_load('part_forms') (includes/fn/widget_load.php).
 //
 // Every element of these forms is the designer's; what a control sends and
 // whether it is required are the system's. A form element bound to the

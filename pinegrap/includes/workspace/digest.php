@@ -515,10 +515,19 @@ function ws_digest_changed($digest, $stored)
  * @param string $problem      ws_digest_problem()
  * @return array line, pill, attention
  */
-function ws_digest_fold($digest, $writer_ready, $channel_name, $problem = '')
+function ws_digest_fold($digest, $writer_ready, $channel_name, $problem = '', $keeper = null)
 {
     if (empty($digest['on'])) {
         return array('line' => lang('Off'), 'pill' => array(lang('Off'), 'pg-tone-gray'), 'attention' => false);
+    }
+
+    // The Site keeper's duty writes it; the writer below stands in.
+    if ($keeper && ($channel_name !== '')) {
+        return array(
+            'line'      => (($keeper['when'] !== '') ? lang(array('string' => 'Every day at {var:1}', 'vars' => $keeper['when'])) . ' · ' : '') . lang('Written by the Site keeper') . ' · #' . $channel_name,
+            'pill'      => array(lang('On'), 'pg-tone-teal'),
+            'attention' => false,
+        );
     }
 
     $writer = ws_digest_writer_name($digest['writer']);
@@ -609,6 +618,8 @@ function ws_digest_settings_values()
 
     $channel_name = ws_digest_channel_name($digest);
     $problem = '';
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_digest.php');
+    $keeper = ws_keeper_digest_setting($digest, time());
 
     if ($digest['on'] && ($channel_name !== '') && isset($writers[$digest['writer']])) {
         $app = ($digest['writer'] !== 'claude') ? ws_talk_assistant_app($digest['writer']) : null;
@@ -624,7 +635,8 @@ function ws_digest_settings_values()
         'channels'     => $channels,
         'channel_name' => $channel_name,
         'offered'      => $offered,
-        'fold'         => ws_digest_fold($digest, isset($writers[$digest['writer']]), $channel_name, $problem),
+        'fold'         => ws_digest_fold($digest, isset($writers[$digest['writer']]), $channel_name, $problem, $keeper),
+        'keeper'       => $keeper,
     );
 }
 
@@ -717,7 +729,9 @@ function ws_digest_settings_card_html($v, $admin)
                         <input class="pg-switch" type="checkbox" name="ws_digest_on" value="1" id="ws_digest_on" aria-describedby="ws_digest_on-help"' . ($digest['on'] ? ' checked' : '') . $disabled . '>
                         <div><label class="pg-text-2" for="ws_digest_on">' . h(lang('Write a daily digest')) . '</label>
                         <div class="pg-field-help m-0" id="ws_digest_on-help">' . h(lang('A few lines on what waits today, written into a channel and shown on the dashboard.')) . '</div></div>
-                    </div>
+                    </div>'
+                    . (!empty($v['keeper']) ? '
+                    <div class="pg-field-help m-0" id="ws_digest_keeper">' . h(lang('The Site keeper writes it, as its duty "Daily digest". The writer and the hour below are used on a day it does not.')) . '</div>' : '') . '
                     <div class="row g-4">
                         <div class="md:col-6">
                             <label class="pg-field-label" for="ws_digest_writer">' . h(lang('Written by')) . '</label>

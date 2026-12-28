@@ -480,6 +480,13 @@ function ws_api_agent_request_brief($params)
         api_fail(409, 'closed', lang('This request is already closed.'));
     }
 
+    // The question for the Site keeper's plan (site_keeper_plan_queue.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan_queue.php');
+
+    if (ws_keeper_question_of($row) !== null) {
+        ws_keeper_question_brief($row);
+    }
+
     // A flow job's hand-over (assist_agents.php).
     if ((int) ($row['assist_job_id'] ?? 0) > 0) {
         $briefing = ws_assist_agent_brief($agent, $row, !empty($params['content_rules']));
@@ -976,6 +983,13 @@ function ws_api_agent_request_answer($params)
     if ((int) ($row['task_id'] ?? 0) > 0) {
         ws_api_request_place_stop($row);
         ws_api_agent_task_answer($agent, $viewer, $row, $params, $model, $context);
+        return;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan_queue.php');
+
+    if (ws_keeper_question_of($row) !== null) {
+        ws_keeper_question_answer($agent, $viewer, $row, $params);
         return;
     }
 

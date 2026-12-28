@@ -17,7 +17,7 @@ description: A Board card keeps the place it is dropped at, on a channel's Board
 - A move to another column by any other way (the task drawer, "Move to", a flow, the API), to another channel, or with its deleted column sets the place to 0: the card stands first there. A new, duplicated or imported task starts at 0; one restored from "Deleted tasks" keeps its number.
 
 ## How does the screen do it?
-- `workspace_board_channel.js`: while a card is dragged it leaves the column and the place it would take opens at the pointer, the card's height (`.ws-cb-place`).
+- `workspace_board_channel.js`: while a card is dragged it leaves the column and the place it would take opens at the pointer, the card's height (`.ws-cb-place`; [[workspace-board-held-card]]).
 - The card stands at its place at once, before the answer; the saves go one after the other, a failed one puts the cards back as last read (`asRead()`), and a new reading waits while a card is in hand (`released()`).
 - Keyboard: Space picks a card up, Left/Right choose the column, Up/Down a place ("Place n of m"), Enter puts it down.
 - At phone width the card's menu adds "Move up" / "Move down". Only on a task the reader may change.

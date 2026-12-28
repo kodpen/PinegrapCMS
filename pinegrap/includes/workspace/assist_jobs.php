@@ -475,7 +475,7 @@ function ws_assist_system_prompt($asker, $readable, $list = false)
         '- You are doing a job of an automated flow of this site, in its name. Nobody reads along while you work: the instruction in the first message says what to do with the site\'s records.',
         '- Records of these kinds can be looked up with search_records and read with read_record: ' . (empty($readable) ? 'none' : implode(', ', array_keys($readable))) . '. Read a record before you propose a change to it; never guess an id.',
         '- Calls for the same record make one change; the end of the first message says how many may still be proposed.',
-        '- You only propose: a person applies or sets aside each change, or the job applies it where its permissions allow. Never write that something was changed.',
+        '- You only propose; the job\'s permissions decide what becomes of each change, and the site writes it beside your answer. Never write that something was changed, nor that it waits or needs a person\'s approval: say what you propose and why.',
         '- When a record needs a person\'s choice before it can be changed, call ask_question about it with up to ' . WS_ASSIST_CHOICES_MAX . ' short choices, and propose nothing for that record.',
         '- A tool may answer that something is outside the job\'s permission: leave that record and go on with the others.',
         '- Finish with one call of answer: two sentences on what you looked at and what you propose or asked. Call fail only when the job cannot be done at all.',
@@ -597,7 +597,10 @@ function ws_assist_tools($types, $changes = null)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency.php');
-    $currency = array_filter(array_keys($changes), 'ws_change_currency_kind') ? ws_change_currency_params() : array();
+    $holds_money = (bool) array_filter(array_keys($changes), 'ws_change_currency_kind');
+    $currency = $holds_money ? ws_change_currency_params() : array();
+    // A talk reads this beside each field (ws_ai_changes_guide()).
+    $money = $holds_money ? ' An amount is a whole number of hundredths in every currency, with no point or comma, as its _minor is read: 31.00 is sent as 3100.' : '';
 
     $tools = array(
         $tool('answer', 'End the job with its summary, once, after the proposals and questions.', array(
@@ -620,7 +623,7 @@ function ws_assist_tools($types, $changes = null)
             'action' => array('type' => 'string', 'enum' => $actions),
             'id'     => array('type' => 'integer', 'description' => 'The record id, as read.'),
             'field'  => array('type' => 'string', 'description' => 'In place of fields, when you set a single field.'),
-            'value'  => array('type' => 'string', 'description' => 'With field: its new value as text; a form\'s answers as a JSON object of field name => answer.'),
+            'value'  => array('type' => 'string', 'description' => 'With field: its new value as text; a form\'s answers as a JSON object of field name => answer.' . $money),
             'fields' => array('type' => 'string', 'description' => 'Everything the call sets on the record: a JSON object of field => value, each value as value takes it.'),
             'reason' => array('type' => 'string', 'description' => ws_ai_reason_told()),
             'rule'   => array('type' => 'string', 'description' => 'Title of the memory entry whose rule this follows.'),
@@ -997,14 +1000,15 @@ function ws_assist_recheck_verdict($job, $request, $now)
 }
 
 /**
- * The first two sentences of a text, at most 500 characters. Pure.
+ * The first two sentences of a text, at most 500 characters; a full stop
+ * inside a quotation ends none. Pure.
  *
  * @param string $text
  * @return string
  */
 function ws_assist_two_sentences($text)
 {
-    $sentences = preg_split('/(?<=[.!?…])\s+/u', trim((string) $text), 3, PREG_SPLIT_NO_EMPTY);
+    $sentences = preg_split('/(?:"[^"\n]*"|“[^”\n]*”|«[^»\n]*»)(*SKIP)(*FAIL)|(?<=[.!?…])\s+/u', trim((string) $text), 3, PREG_SPLIT_NO_EMPTY);
 
     return mb_substr(implode(' ', array_slice((array) $sentences, 0, 2)), 0, 500);
 }
@@ -1553,6 +1557,12 @@ function ws_assist_job_begin($job, $actor, $channel, $config)
         return ws_assist_card_post(ws_assist_job($job_id), $channel, $config) > 0;
     };
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_digest_job.php');
+
+    if (ws_keeper_digest_ends($job, time())) {
+        return array('state' => 'empty', 'error' => '');
+    }
+
     if (!$quiet && !$card()) {
         return $failed(lang('The assistant cannot write in the report channel.'));
     }
@@ -1853,14 +1863,14 @@ function ws_assist_kick_later()
 }
 
 /**
- * The record of one turn of a list with its fields as they are now. A kind
- * with no tag (a comment, a logged address) is no record the reading tools
- * open: its kind's list gives the fields, to whoever may change it.
+ * A record a job reads, for a turn's brief and for read_record. A kind with
+ * no tag (a comment, a logged address) is found by no tag lookup: its kind's
+ * list gives the name and the fields, to whoever may change it.
  *
  * @param array  $asker
  * @param string $type
  * @param int    $id
- * @return array fields, or error
+ * @return array tag, name, fields, or error
  */
 function ws_assist_item_present($asker, $type, $id)
 {
@@ -1874,11 +1884,11 @@ function ws_assist_item_present($asker, $type, $id)
         $fields = ((string) $source['type'] === $type) ? $source['fields']($asker, $id) : null;
 
         if (is_array($fields)) {
-            return array('fields' => $fields);
+            return array('tag' => '<#' . $type . ':' . (int) $id . '>', 'name' => (string) $source['title']($asker, $id), 'fields' => $fields);
         }
     }
 
-    return array('error' => 'gone');
+    return array('error' => 'There is no such record, or the person who asked may not see it.');
 }
 
 /**
@@ -1930,10 +1940,14 @@ function ws_assist_start($row, $asker)
 
     $brief .= ($closed !== '') ? "\n\n" . $closed : '';
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_digest_job.php');
+    $brief .= ws_keeper_digest_brief($job, time());
+
     // What it made before: a run tried again, the second assistant and the
     // next record go on from it.
     $brief .= ws_step_assist_values_brief($config) . ws_assist_made_brief($config);
-    $brief .= $keeper ? ws_keeper_wake_brief($job) : '';
+    $keeper_told = array();
+    $brief .= $keeper ? ws_keeper_wake_brief($job, $keeper_told) : '';
     $told = strlen($brief);
 
     // An answer to its question or a reply on its card: the job's brief and
@@ -1999,6 +2013,10 @@ function ws_assist_start($row, $asker)
         'request'     => $instruction,
         'changes_max' => $changes_max,
     );
+
+    if ($keeper) {
+        $state['keeper_told'] = $keeper_told;
+    }
 
     if ($rules) {
         $state['content_rules_at'] = -1;
@@ -2118,7 +2136,7 @@ function ws_assist_tool_run($row, &$state, $name, $args)
 
             // A page's or a record's texts, where translations are not off.
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_money.php');
-            $present = ws_assist_tr_read(ws_ai_money_record($type, ws_ai_record_present(ws_ai_asker($row), $type, $id)), $job, $type, $id);
+            $present = ws_assist_tr_read(ws_ai_money_record($type, ws_assist_item_present(ws_ai_asker($row), $type, $id)), $job, $type, $id);
 
             if (in_array($type, array('order', 'erp_quote'), true)) {
                 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_order.php');
@@ -2484,6 +2502,8 @@ function ws_assist_answered($row, $text, $logged = false)
         return;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_digest_job.php');
+    ws_keeper_digest_answered($job, $row, (string) $text, time());
     ws_assist_job_settle((int) $job['id']);
 }
 

@@ -27,8 +27,10 @@ description: Start file of the site-keeper-* cluster: an assistant that keeps th
 - The permission in a job: reads, changes, tools, MCP servers, who decides on a proposal: `site-keeper-gate.md`.
 - The duties as flows, their wakes and the report channel: `site-keeper-duties.md`.
 - What it may spend, what cuts a run, what pauses a duty: `site-keeper-allowance.md`.
-- What a run is given and reads: `site-keeper-reads.md`; its ceilings of records and calls, what a cut run counts as: `site-keeper-ceilings.md`.
 - The mail at once: `site-keeper-report.md`; the summary by mail: `site-keeper-summary.md`.
+- The ready duty "Daily digest" and whose the day's digest is: `keeper-digest-duty.md`.
+- What a run is given and reads: `site-keeper-reads.md`; its ceilings of records and calls, what a cut run counts as: `site-keeper-ceilings.md`.
+- What a run may claim, and what is refused: `site-keeper-checks.md`.
 - What was tried of the box "Complete with an assistant" with nobody signed in: `site-keeper-proofs.md`.
 
 ## How is a new part added?

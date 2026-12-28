@@ -35,12 +35,26 @@ function widget_load_test_families()
 	return $families;
 }
 
+// The names of these families' files, in the order a sorted list has them.
+function widget_load_test_names($families)
+{
+	$names = array();
+
+	foreach ($families as $family) {
+		$names = array_merge($names, array_map('basename', widget_load_test_families()[$family]));
+	}
+
+	sort($names);
+
+	return $names;
+}
+
 // The files each step brings, in a process that has functions.php alone.
 function test_a_widget_family_comes_alone()
 {
 	$families = array_diff_key(widget_load_test_families(), array('template' => true));
 
-	pg_assert_same(25, count($families), 'the families apart');
+	pg_assert_same(32, count($families), 'the families apart');
 
 	list($exit, $output) = pg_load_run('
 $files = function () { return array_map("basename", get_included_files()); };
@@ -94,7 +108,10 @@ function test_a_drawn_widget_brings_its_family()
 	pg_assert_same('<p>No widget</p>', $answer['plain']['html']);
 
 	foreach ($kinds as $kind => $family) {
-		pg_assert_same(array('widgets_' . $family . '.php'), $answer['kinds'][$kind]['files'], $kind . ' brings its family alone');
+		// The first one with a list brings the names of the lists too.
+		$files = ($family === 'folder_view') ? array('folder_view', 'list_sources') : array($family);
+
+		pg_assert_same(widget_load_test_names($files), $answer['kinds'][$kind]['files'], $kind . ' brings its family alone');
 		pg_assert_same('', $answer['kinds'][$kind]['undefined'], $kind . ' finds all it calls');
 	}
 
@@ -116,7 +133,7 @@ function test_a_drawn_checkout_widget_brings_the_steps_it_asks()
 {
 	$kinds = array(
 		'cart_link' => array('cart_link'),
-		'shopping_cart' => array('cart', 'express_order'),
+		'shopping_cart' => array('cart', 'express_order', 'part_forms'),
 		'express_order' => array('cart', 'express_order'),
 		'order_form' => array('account', 'cart', 'order_form'),
 		'order_preview' => array('cart', 'express_order', 'order_preview'),
@@ -131,7 +148,7 @@ function test_a_drawn_checkout_widget_brings_the_steps_it_asks()
 		sort($files);
 
 		pg_assert_same(array(), $answer['plain']['files'], 'a page without a widget brings no widget file');
-		pg_assert_same(array_map(function ($family) { return 'widgets_' . $family . '.php'; }, $families), $files, $kind . ' brings what it asks');
+		pg_assert_same(widget_load_test_names($families), $files, $kind . ' brings what it asks');
 		pg_assert_same('', $answer['kinds'][$kind]['undefined'], $kind . ' finds all it calls');
 	}
 
@@ -167,7 +184,7 @@ function test_a_drawn_account_widget_brings_its_family()
 		sort($files);
 
 		pg_assert_same(array(), $answer['plain']['files'], 'a page without a widget brings no widget file');
-		pg_assert_same(array_map(function ($family) { return 'widgets_' . $family . '.php'; }, $families), $files, $kind . ' brings what it asks');
+		pg_assert_same(widget_load_test_names($families), $files, $kind . ' brings what it asks');
 		pg_assert_same('', $answer['kinds'][$kind]['undefined'], $kind . ' finds all it calls');
 	}
 
@@ -183,7 +200,7 @@ function test_a_drawn_shop_widget_brings_its_family()
 {
 	$kinds = array(
 		'catalog_listing' => array('catalog'),
-		'catalog_item_view' => array('catalog'),
+		'catalog_item_view' => array('catalog', 'list_sources'),
 		'wishlist' => array('wishlist'),
 	);
 
@@ -193,7 +210,7 @@ function test_a_drawn_shop_widget_brings_its_family()
 		sort($files);
 
 		pg_assert_same(array(), $answer['plain']['files'], 'a page without a widget brings no widget file');
-		pg_assert_same(array_map(function ($family) { return 'widgets_' . $family . '.php'; }, $families), $files, $kind . ' brings what it asks');
+		pg_assert_same(widget_load_test_names($families), $files, $kind . ' brings what it asks');
 		pg_assert_same('', $answer['kinds'][$kind]['undefined'], $kind . ' finds all it calls');
 	}
 
@@ -202,6 +219,83 @@ function test_a_drawn_shop_widget_brings_its_family()
 	foreach (array_keys($kinds) as $kind) {
 		pg_assert_same('', $answer['kinds'][$kind]['undefined'], $kind . ' beside the others');
 	}
+}
+
+// The order's page, which has no file of its own, and the views of a form's
+// records, which need none.
+function test_a_drawn_order_view_brings_the_lists_and_the_forms()
+{
+	$answer = widget_load_test_draw(array('order_view'));
+	$files = $answer['kinds']['order_view']['files'];
+	sort($files);
+
+	pg_assert_same(array(), $answer['plain']['files'], 'a page without a widget brings no widget file');
+	pg_assert_same(widget_load_test_names(array('cart_lists', 'express_order', 'order_lists', 'part_forms')), $files, 'the order view brings what it asks');
+	pg_assert_same('', $answer['kinds']['order_view']['undefined'], 'the order view finds all it calls');
+}
+
+// Runs code in a process that has what functions.php loads and no more;
+// what it leaves in $said.
+function widget_load_test_alone($code)
+{
+	list($exit, $output) = pg_load_run('define("PATH", "/"); define("SOFTWARE_DIRECTORY", "pinegrap"); define("ECOMMERCE", true); define("URL_SCHEME", "https://");
+require_once(PG_FUNCTIONS_DIR . "/functions.php");
+' . $code . '
+echo "said:" . json_encode(array($said, array_values(preg_grep("/^widgets_(lists_(cart|checkout|order|sources)|parts_forms|starters|gallery)/", array_map("basename", get_included_files())))));', '256M');
+	$said = json_decode(substr($output, (int) strpos($output, 'said:') + 5), true);
+
+	pg_assert_true(($exit === 0) && is_array($said), 'it runs to its end: ' . substr($output, 0, 400));
+
+	return $said;
+}
+
+// A default part is named in a list of pairs, which the reading of the code
+// takes for a mere word: each one is built here from the token that asks for
+// it, and once at the end of a layout that places none. Each in a process
+// where it is the first, as another part may have brought its file.
+function test_every_default_part_is_built_in_a_process_of_its_own()
+{
+	$parts = pg_sw_default_part_tokens();
+	$built = 0;
+
+	foreach (array('order_view', 'shopping_cart') as $kind) {
+		foreach (array_merge(array(''), array_column($parts[$kind], 0)) as $token) {
+			list($said, $files) = widget_load_test_alone('
+$tree = json_encode(array("type" => "root", "props" => array(), "children" => array(
+	array("type" => "content", "props" => array("contentType" => "custom_html", "html" => "<p>^^' . $token . '^^</p>"), "children" => array()),
+	array("type" => "loop_area", "props" => array(), "children" => array(array("type" => "heading", "props" => array("content" => "One"), "children" => array()))),
+)));
+$said = strlen(pg_sw_default_parts_apply($tree, "' . $kind . '")) > strlen($tree);');
+			$built++;
+
+			pg_assert_same(true, $said, $kind . ' is given its part for ' . $token);
+			pg_assert_same(array('widgets_parts_forms.php'), $files, $kind . ' brings the forms and no list for ' . $token);
+		}
+	}
+
+	pg_assert_same(13, $built, 'the parts of the two kinds and a layout without any');
+}
+
+// A kind without such a form brings no file of it.
+function test_a_default_part_of_the_shop_brings_no_forms()
+{
+	list(, $files) = widget_load_test_alone('$said = strlen(pg_sw_default_parts_apply(\'{"type":"root","props":{},"children":[{"type":"content","props":{"html":"^^__breadcrumb_html^^"},"children":[]}]}\', "catalog_listing"));');
+
+	pg_assert_same(array(), $files);
+}
+
+// What the lists are called and the layouts of the gallery, each asked first.
+function test_the_lists_and_the_layouts_come_with_the_question()
+{
+	list($sources, $files) = widget_load_test_alone('$said = array_keys(pg_sw_list_sources());');
+
+	pg_assert_same(array('widgets_lists_sources.php'), $files, 'the names of the lists bring no reader of rows');
+	pg_assert_same(array(), array_values(array_diff(array('order.items', 'account.orders', 'cart.items', 'checkout.offers', 'shipping.items'), $sources)));
+
+	list($layouts, $files) = widget_load_test_alone('pg_widget_load("gallery"); $said = count(pg_sw_starter_layouts("shopping_cart"));');
+
+	pg_assert_true($layouts > 0, 'the cart has a starter');
+	pg_assert_true(in_array('widgets_starters.php', $files, true), 'the gallery brings the starters');
 }
 
 // The record of the threads the widgets drew is one, wherever its reader and

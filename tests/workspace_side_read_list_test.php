@@ -606,12 +606,12 @@ function test_a_list_of_orders_brings_the_delivery_address_when_it_is_named()
 
 	// The rows are put away; the ids stay, the addresses do not.
 	$done = ws_side_read_noted($read, $aside, array('found' => array(array('id' => '900', 'note' => 'postal code missing'))), 5, time() + 60);
-	pg_assert_same('900 to 846', $done['ids_to_open_one']);
+	pg_assert_same('900 (5000) to 846 (4946)', $done['ids_to_open_one'], 'an order by its number too, as the notes name it');
 	pg_assert_same(false, strpos(json_encode($aside), 'Secret Lane'));
 	$end = ws_side_read_told('One order has no postal code.', '', array('orders' => 55), false, $aside);
 	pg_assert_contains('- 900 (5000): postal code missing', $end);
 	pg_assert_contains('Read of each: delivery_addresses, nothing else.', $end);
-	pg_assert_contains('Their ids: 900 to 846', ws_side_read_begun(array('messages' => array(array(), array())) + $aside)['messages'][2]['content']);
+	pg_assert_contains('Their ids: 900 (5000) to 846 (4946)', ws_side_read_begun(array('messages' => array(array(), array())) + $aside)['messages'][2]['content']);
 
 	// Other fields: the list is not asked for the addresses, nor told how to note them.
 	$asked = array();
@@ -740,4 +740,83 @@ function test_a_side_read_says_how_many_texts_it_saw_cut()
 	ws_side_read_uncut($aside, 'read_module', array('kind' => 'things', 'id' => '2'));
 	pg_assert_same(false, strpos(ws_side_read_looked($aside['lists'][0]), 'goes on'), 'read whole one by one');
 	pg_assert_same(false, ws_side_read_is_cut(array('a' => 'x', 'b' => array('y'), 'c' => 3)));
+}
+
+// A record opened whole after its row was noted "to be read": it is noted
+// anew before the summary, and the full text does not stay in the conversation.
+function test_a_record_opened_whole_is_noted_anew()
+{
+	$note = function ($found, $more = array()) {
+		return array(array('note_found', array('found' => $found) + $more));
+	};
+	$got = side_read_scripted('Which never speak of a warranty?', array(
+		array(array('read_site', array('kind' => 'products', 'fields' => array('short_description')))),
+		$note(array(array('id' => 41, 'note' => 'cut, to be read whole', 'yes' => true), array('id' => 3, 'note' => 'nothing', 'yes' => true))),
+		array(array('read_record', array('type' => 'product', 'id' => 41)), array('read_record', array('type' => 'product', 'id' => 999))),
+		array(array('read_site', array('kind' => 'pages'))),
+		$note(array(array('id' => 41, 'note' => 'two years', 'yes' => false))),
+		'One of the two.',
+	), 1, 20 + 30);
+
+	if (!$got) { return; }
+
+	$asked = end($got['turns_seen'][3])[1];
+	pg_assert_contains('Call note_found with what each record you opened says now', $asked);
+	pg_assert_contains('First call note_found', $got['told'][4]['error'], 'nothing else is read before that');
+	pg_assert_contains('Call note_found with what each record', end($got['turns_seen'][4])[1], 'and it is asked for again');
+
+	$left = $got['turns_seen'][5];
+	pg_assert_same(3, count($left), 'the conversation begins again');
+	pg_assert_contains('- 41 (CGB-76) no: two years', $left[2][1]);
+	pg_assert_same(false, strpos(json_encode($left), 'to be read whole'));
+	pg_assert_same(false, strpos(json_encode($left), 'A mug of clay'), 'without the full text');
+
+	$end = $got['messages'][0];
+	pg_assert_contains('Of the records noted 1 are among those the question asks for (yes) and 1 are not (no).', $end);
+	pg_assert_contains('leave none out by a rule of your own', $end);
+	pg_assert_contains('48 have no note: they were looked at, and the reader had nothing to say of them.', $end);
+	pg_assert_contains('Looked at, without a note: 1 (CGB-36), 2 (CGB-37), 4 (CGB-39)', $end);
+}
+
+function test_no_record_is_opened_without_a_call_to_note_it()
+{
+	$calls = array();
+	$read = side_read_site(60, $calls);
+	$aside = array('messages' => array());
+	$args = array('type' => 'product', 'id' => 5);
+	pg_assert_true(!isset(ws_side_read_run($read, $aside, array(), 'read_record', $args, time() + 60, 1)['error']), 'a read of no list is not held up');
+	pg_assert_true(empty($aside['opened']));
+
+	$aside = array('messages' => array(), 'lists' => array(array('kind' => 'products', 'type' => 'product', 'looked' => 9, 'ids' => array(5 => 'P5'))));
+	pg_assert_contains('no call left to note', ws_side_read_run($read, $aside, array(), 'read_record', $args, time() + 60, 1)['error']);
+	pg_assert_true(!isset(ws_side_read_run($read, $aside, array(), 'read_record', $args, time() + 60, 2)['error']));
+	pg_assert_same(array('products:5' => true), $aside['opened']);
+
+	// A record of no list gone through waits for nothing.
+	unset($aside['opened']);
+	ws_side_read_opened($aside, 'read_record', array('type' => 'page', 'id' => 5));
+	ws_side_read_opened($aside, 'read_record', array('type' => 'product', 'id' => 6));
+	pg_assert_true(empty($aside['opened']));
+	ws_side_read_opened($aside, 'read_site', array('kind' => 'products', 'id' => 5));
+	pg_assert_same(array('products:5' => true), $aside['opened']);
+}
+
+function test_the_rows_without_a_note_are_named_as_far_as_they_fit()
+{
+	$list = array('kind' => 'products', 'from' => 0, 'looked' => 400, 'total' => 400, 'want' => 0, 'end' => 'all', 'whole' => true);
+	$aside = array('lists' => array($list + array('ids' => array_combine(range(1, 400), array_map(function ($id) {
+		return 'Product ' . $id;
+	}, range(1, 400))))), 'found' => array('products:1' => array('id' => '1', 'is' => 'Product 1', 'note' => 'x', 'yes' => false)));
+	$aside['unnoted'] = ws_side_read_unnoted($aside);
+	pg_assert_same(399, count($aside['unnoted']));
+
+	$told = ws_side_read_told('None.', '', array('products' => 400), false, $aside);
+	pg_assert_contains('399 have no note', $told);
+	pg_assert_true((bool) preg_match('/ and (\\d+) more/', $told, $more));
+	pg_assert_same(399 - (int) $more[1], substr_count($told, '(Product ') - 1);
+	pg_assert_true(mb_strlen($told) < WS_SIDE_READ_SUMMARY + WS_SIDE_READ_UNNOTED + 1200);
+	pg_assert_same(false, strpos($told, 'by a rule of your own'), 'none has a yes');
+
+	// Without any note there is nothing to tell them apart from.
+	pg_assert_same(false, strpos(ws_side_read_told('None.', '', array('products' => 400), false, array('found' => array()) + $aside), 'have no note'));
 }

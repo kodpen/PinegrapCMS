@@ -1,18 +1,25 @@
 ---
 name: widget-families-left
-description: The widget families still loaded by functions.php: files, functions, MB each frees, who calls them from outside, the functions to move to the helpers first
+description: The widget and comment files that stay in functions.php though a page may not need them: what each would free, how many places name it, why it stays
 ---
 
-## Which families are left, and what does each free?
-Measured 2026-12-26 at CI's path: the family's lines taken out of `functions.php`, a visitor's page read with `tools/load_peaks.php` (80.46 MB on PHP 7.1, 78.01 on 8.6, the comments, cart, checkout, account, catalog and Favourites widgets still in; they have left since, `widget-comments-load.md`, `widget-cart-load.md`, `widget-account-load.md`, `widget-catalog-load.md`). "Asked from" counts the files outside the family that call it or name it in a string, the core and other families included.
+## Which files stay in every load, and what would each free?
+Measured 2026-12-27 at CI's path: the file's line taken out of `functions.php`, a visitor's page read as `tools/load_peaks.php` does (75.10 MB on PHP 7.1, 70.55 on 8.6). "Places" are the functions outside the file `tests/functions_manifest_load_test.php` then names.
 
-| Family | `fn/widgets_*` files | Functions | MB 7.1 | MB 8.6 | Asked from |
-|---|---|---|---|---|---|
-| starters | starters | 66 | 0.30 | 0.29 | 3, and 37 design template files |
-| placement, gallery, row_fit | one each | 7, 6, 4 | 0.09 | 0.07 | 1, 2, 2 |
+| File | MB 7.1 | MB 8.6 | Places |
+|---|---|---|---|
+| `comments.php` | 0.42 | 0.46 | 119 |
+| `comment_likes.php`, `comment_own.php`, `comment_announce.php` | | 0.05, 0.04, 0.04 | |
+| `widgets_entity_fields.php` | 0.15 | 0.13 | 21 |
+| `widgets_lists_product.php` | | 0.08 | |
+| `widgets_lists_tree.php`, `widgets_lists_calendar.php` | | 0.04 each | |
+| `widgets_placement.php` | 0.04 | 0.03 | 2 |
+| `widgets_lists_menu.php`, `widgets_lists_paging.php`, `widgets_lists_data.php` | | 0.03, 0.01, 0.01 | |
+| `widgets_row_fit.php` | 0.01 | 0.01 | 2 |
 
-## Which function makes a family look asked for everywhere?
-Files that ask it; moved to the helpers (or the core) first, the rest of the family has few callers.
-- starters: the templates ask `pg_sw_order_event_lines()` (36 files) and `pg_sw_stock_note()` (33); what they ask about comments is in the core (`widgets_parts.php`), which loads that family itself.
+## Why do they stay?
+- `comments.php` is asked by the panel, the jobs, the Workspace, the migrations and the privacy tools: 119 places that each need a load, for less than half a megabyte.
+- `widgets_placement.php` is named where every widget is drawn, and the lists of product, menu, tree and calendar by `pg_sw_list_sources()`: a page with a widget would bring them back.
+- The core itself: the figures in `widget-files-load.md`.
 
-Related: docs/memory/core/widget-files-load.md, docs/memory/core/functions-manifest-load.md
+Related: docs/memory/core/widget-files-load.md, docs/memory/core/widget-small-families-load.md, docs/memory/core/functions-manifest-load.md
