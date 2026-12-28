@@ -69,28 +69,25 @@ function test_runner_filter_a_list_in_another_order_stops_the_run()
 	}
 }
 
-// A run in parts gives every file to one process, whatever their number.
+// A run in parts gives every file to one of them, whatever their number.
 function test_runner_parts_share_out_every_file_once()
 {
-	foreach (array(0, 1, 49, 50, 51, 1234) as $count) {
+	foreach (array(0, 1, PG_TEST_PART_FILES - 1, PG_TEST_PART_FILES, PG_TEST_PART_FILES + 1, 1234) as $count) {
 		$files = array();
 
 		for ($index = 0; $index < $count; $index++) {
 			$files[] = 'file_' . $index . '_test.php';
 		}
 
-		foreach (array(1, 2, 3, 4, 7) as $parts) {
-			$given = array();
+		$given = array();
 
-			for ($part = 0; $part < $parts; $part++) {
-				$given = array_merge($given, pg_test_part_files($files, $part, $parts));
-			}
-
-			sort($given);
-			$all = $files;
-			sort($all);
-			pg_assert_same($all, $given, $count . ' files, ' . $parts . ' parts');
+		for ($part = 0; $part < ceil($count / PG_TEST_PART_FILES); $part++) {
+			$share = pg_test_part_files($files, $part);
+			pg_assert_true(count($share) > 0, $count . ' files: part ' . $part . ' has some');
+			$given = array_merge($given, $share);
 		}
+
+		pg_assert_same($files, $given, $count . ' files');
 	}
 }
 

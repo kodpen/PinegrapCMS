@@ -11,10 +11,10 @@
  *         With a filter, only test files whose name contains it, and test
  *         functions whose name contains it, are run. The files after the last
  *         one that matches are not loaded.
- *         With --parts the test files are shared out between <n> processes
- *         that run side by side, one a processor and at most four unless
- *         <n> says otherwise. The same tests run, each once, and any
- *         process that fails or ends early makes the run red.
+ *         With --parts the test files are cut into parts, each run by a
+ *         process of its own, <n> of them side by side: one a processor and
+ *         at most four unless <n> says otherwise. The same tests run, each
+ *         once, and any part that fails or ends early makes the run red.
  * Exit:   0 when every test passes, 1 on any failure or error (or when a
  *         filter matched nothing, or a test ended the run).
  *
@@ -47,14 +47,14 @@ error_reporting(E_ALL);
 ini_set('display_errors', '1');
 
 $filter = '';
-$parts = 0;
+$side_by_side = 0;
 $part = null;
 
 foreach (array_slice($argv, 1) as $argument) {
 	if (preg_match('/^--parts(?:=([1-9][0-9]?))?$/', $argument, $matches)) {
-		$parts = isset($matches[1]) ? (int) $matches[1] : pg_test_parts_default();
+		$side_by_side = isset($matches[1]) ? (int) $matches[1] : pg_test_parts_default();
 	} elseif (preg_match('/^--part=([0-9]+)\/([1-9][0-9]*)$/', $argument, $matches)) {
-		// One of the processes --parts starts.
+		// What --parts starts: this part, of so many.
 		$part = array((int) $matches[1], (int) $matches[2]);
 	} elseif (strpos($argument, '--') === 0) {
 		echo 'Unknown option: ' . $argument . "\n";
@@ -105,11 +105,12 @@ function pg_test_folder_remove($folder)
 
 // -- the run in parts --------------------------------------------------------
 
-// How many test files in a row go to one process: neighbours share what they
-// load and read, and the heavy ones still spread over all of them.
-define('PG_TEST_PART_FILES', 50);
+// How many test files in a row make a part. A process loads the files before
+// its own as well, some seconds, and keeps what its tests have read until it
+// ends: many small parts cost time, a few large ones memory.
+define('PG_TEST_PART_FILES', 500);
 
-// One process a processor, four at most: each holds up to two gigabytes.
+// One process a processor, four at most: the largest takes some gigabytes.
 function pg_test_parts_default()
 {
 	$processors = (int) getenv('NUMBER_OF_PROCESSORS');
@@ -123,24 +124,16 @@ function pg_test_parts_default()
 	return max(1, min(4, $processors));
 }
 
-// The test files of process $part of $parts, out of all of them in order.
-function pg_test_part_files($files, $part, $parts)
+// The test files of part $part, counted from 0, out of all of them in order.
+function pg_test_part_files($files, $part)
 {
-	$share = array();
-
-	foreach (array_values($files) as $index => $file) {
-		if ((int) floor($index / PG_TEST_PART_FILES) % $parts === $part) {
-			$share[] = $file;
-		}
-	}
-
-	return $share;
+	return array_slice(array_values($files), $part * PG_TEST_PART_FILES, PG_TEST_PART_FILES);
 }
 
-// What the processes of a run answered, put together. $answers holds for each
+// What the parts of a run answered, put together. $answers holds for each
 // its exit code and what it wrote of itself (null when it ended before that),
 // $files the names of all test files. 'problems' says why the run is red
-// beside the tests that failed: a process that ended early, a file that ran in
+// beside the tests that failed: a part that ended early, a file that ran in
 // none of them or in two.
 function pg_test_parts_total($answers, $files, $filter)
 {
@@ -183,10 +176,10 @@ function pg_test_parts_total($answers, $files, $filter)
 	return $total;
 }
 
-// Starts the processes, waits for them and prints what each said, one after
-// the other. Each has a temporary folder of its own: some tests look at, or
-// clear, everything of one name there.
-function pg_test_parts_run($parts, $filter, $folder, $files)
+// Runs the parts, so many side by side, and prints what each said once it and
+// those before it have ended. Each has a temporary folder of its own: some
+// tests look at, or clear, everything of one name there.
+function pg_test_parts_run($side_by_side, $filter, $folder, $files)
 {
 	$settings = '';
 
@@ -194,32 +187,56 @@ function pg_test_parts_run($parts, $filter, $folder, $files)
 		$settings .= ' -d ' . $name . '=' . escapeshellarg((string) ini_get($name));
 	}
 
+	$parts = max(1, (int) ceil(count($files) / PG_TEST_PART_FILES));
 	$running = array();
+	$codes = array();
 	$answers = array();
+	$next = 0;
 
-	for ($part = 0; $part < $parts; $part++) {
-		$own = $folder . '/part-' . ($part + 1);
-		mkdir($own, 0700, true);
+	while (count($answers) < $parts) {
+		for (; ($next < $parts) && (count($running) < $side_by_side); $next++) {
+			$own = $folder . '/part-' . $next;
+			mkdir($own, 0700, true);
 
-		foreach (array('TMPDIR', 'TMP', 'TEMP') as $name) {
-			putenv($name . '=' . $own);
+			foreach (array('TMPDIR', 'TMP', 'TEMP') as $name) {
+				putenv($name . '=' . $own);
+			}
+
+			// The process itself compiles for itself, as a run without parts does.
+			$process = proc_open(escapeshellarg(PHP_BINARY) . $settings . ' -d opcache.enable_cli=0 ' . escapeshellarg(__FILE__)
+				. ' --part=' . $next . '/' . $parts . (($filter !== '') ? ' ' . escapeshellarg($filter) : ''),
+				array(0 => array('file', (DIRECTORY_SEPARATOR === '\\') ? 'NUL' : '/dev/null', 'r'), 1 => array('file', $own . '.out', 'a'), 2 => array('file', $own . '.out', 'a')), $pipes);
+
+			if (is_resource($process)) {
+				$running[$next] = $process;
+			} else {
+				$codes[$next] = -1;
+			}
 		}
 
-		// The process itself compiles for itself, as a run without parts does.
-		$running[$part] = proc_open(escapeshellarg(PHP_BINARY) . $settings . ' -d opcache.enable_cli=0 ' . escapeshellarg(__FILE__)
-			. ' ' . escapeshellarg('--part=' . $part . '/' . $parts) . (($filter !== '') ? ' ' . escapeshellarg($filter) : ''),
-			array(0 => array('file', (DIRECTORY_SEPARATOR === '\\') ? 'NUL' : '/dev/null', 'r'), 1 => array('file', $own . '.out', 'w'), 2 => array('file', $own . '.out', 'a')), $pipes);
-	}
+		foreach ($running as $part => $process) {
+			$status = proc_get_status($process);
 
-	foreach ($running as $part => $process) {
-		$own = $folder . '/part-' . ($part + 1);
-		$code = is_resource($process) ? proc_close($process) : -1;
-		$told = is_file($own . '.json') ? json_decode((string) file_get_contents($own . '.json'), true) : null;
-		$answers[] = array('code' => $code, 'told' => $told);
+			if (!$status['running']) {
+				// The code is told once: the first time it has ended.
+				$codes[$part] = $status['exitcode'];
+				proc_close($process);
+				unset($running[$part]);
+			}
+		}
 
-		echo 'Part ' . ($part + 1) . ' of ' . $parts . "\n";
-		readfile($own . '.out');
-		echo "\n";
+		while (isset($codes[count($answers)])) {
+			$part = count($answers);
+			$own = $folder . '/part-' . $part;
+			$told = is_file($own . '.json') ? json_decode((string) file_get_contents($own . '.json'), true) : null;
+			$answers[] = array('code' => $codes[$part], 'told' => $told);
+
+			echo 'Part ' . ($part + 1) . ' of ' . $parts . "\n";
+			@readfile($own . '.out');
+			echo "\n";
+		}
+
+		usleep(20000);
 	}
 
 	return pg_test_parts_total($answers, $files, $filter);
@@ -264,10 +281,10 @@ if ($part === null) {
 	});
 }
 
-if ($parts > 1) {
+if ($side_by_side > 1) {
 	$started = microtime(true);
 	$files = array_map('basename', (array) glob($tests_directory . '/*_test.php'));
-	$total = pg_test_parts_run($parts, $filter, $run_folder, $files);
+	$total = pg_test_parts_run($side_by_side, $filter, $run_folder, $files);
 
 	echo pg_test_slow_text($total['slow']) . "\n";
 
@@ -280,7 +297,7 @@ if ($parts > 1) {
 		echo 'STOPPED: ' . $problem . ".\n";
 	}
 
-	echo 'Ran ' . $total['assertions'] . ' assertion(s) in ' . $parts . ' parts, ' . round(microtime(true) - $started) . " s.\n";
+	echo 'Ran ' . $total['assertions'] . ' assertion(s), ' . $side_by_side . ' parts side by side, ' . round(microtime(true) - $started) . " s.\n";
 	echo $total['passed'] . ' passed, ' . $total['failed'] . ' failed, ' . $total['errors'] . ' errors' . "\n";
 
 	exit((($total['failed'] + $total['errors'] + count($total['problems'])) > 0) ? 1 : 0);
@@ -469,7 +486,7 @@ set_error_handler(function ($severity, $message, $file, $line) use ($vendored_di
 
 $files = is_dir($tests_directory) ? glob($tests_directory . '/*_test.php') : array();
 sort($files);
-$part_files = ($part !== null) ? array_fill_keys(pg_test_part_files($files, $part[0], $part[1]), true) : array_fill_keys($files, true);
+$part_files = ($part !== null) ? array_fill_keys(pg_test_part_files($files, $part[0]), true) : array_fill_keys($files, true);
 
 // A filtered run ends at the last file the filter matches. The files before it
 // are loaded even when they do not match: many tests use a constant, a stand-in
