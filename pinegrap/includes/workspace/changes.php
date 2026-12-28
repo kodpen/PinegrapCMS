@@ -783,7 +783,7 @@ function ws_change_types()
             'fields'   => array(
                 'description' => array('text', 255, lang('Description'), 'description'),
                 'folder_id'   => array('int', array(1, 2147483647), lang('Folder'), 'folder'),
-                'content'     => array('long', defined('WS_FILE_TEXT_MAX') ? WS_FILE_TEXT_MAX : 524288, lang('Content'), 'content'),
+                'content'     => array('long', defined('WS_FILE_TEXT_MAX') ? WS_FILE_TEXT_MAX : 524288, lang('Content'), 'content', 'whole'),
             ),
             'create'   => array(
                 'canvas' => array('int', array(1, 2147483647), lang('Canvas'), ''),
@@ -1368,6 +1368,10 @@ function ws_change_value($field, $value)
                 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_note.php');
 
                 return pg_order_note_text($value, (int) $field[1]);
+            }
+
+            if ((($field[4] ?? '') === 'whole') && (mb_strlen(trim(str_replace("\r\n", "\n", (string) $value))) > (int) $field[1])) {
+                return null;
             }
 
             return trim(mb_substr(str_replace("\r\n", "\n", (string) $value), 0, (int) $field[1]));
@@ -3773,6 +3777,15 @@ function ws_change_check($viewer, $type, $action, $record, $values)
 
             if (array_key_exists('content', $values) && !(function_exists('ws_file_is_text') && ws_file_is_text($record['name']))) {
                 return lang('Only the words of a text file (Markdown, plain text, CSV and the like) are changed from here.');
+            }
+
+            if (array_key_exists('content', $values)) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_file_kinds.php');
+                $made = ws_ai_wf_file_bytes(ws_file_text_read((int) $record['id'], true), $values['content'], ws_file_text_source_encoding((int) $record['id']));
+
+                if (!$made['ok']) {
+                    return $made['error'];
+                }
             }
 
             if (array_key_exists('folder_id', $values)) {
@@ -10013,13 +10026,14 @@ function ws_change_write_file($viewer, $action, $record, $values)
     // The words of a text file, written in place: its name and address stay.
     if (array_key_exists('content', $values)) {
         $path = FILE_DIRECTORY_PATH . '/' . $record['name'];
-        $text = (string) $values['content'];
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_file_kinds.php');
+        $made = ws_ai_wf_file_bytes(ws_file_text_read($id, true), $values['content'], ws_file_text_source_encoding($id));
 
-        if (substr((string) $record['content'], -1) === "\n") {
-            $text .= "\n";
+        if (!$made['ok']) {
+            return array('ok' => false, 'error' => $made['error'], 'id' => $id);
         }
 
-        if (@file_put_contents($path, $text, LOCK_EX) === false) {
+        if (!pg_file_write_whole($path, $made['bytes'])) {
             return array('ok' => false, 'error' => lang('The file could not be saved.'), 'id' => $id);
         }
 
@@ -10030,6 +10044,12 @@ function ws_change_write_file($viewer, $action, $record, $values)
     pg_cloudflare_note_files(array($id));
     db("UPDATE files SET " . implode(', ', $parts) . ", timestamp = UNIX_TIMESTAMP(), user = '" . (int) $viewer['id'] . "'
         WHERE id = '" . $id . "' LIMIT 1");
+
+    // A moved picture's languages go along, as in the file manager.
+    if (array_key_exists('folder_id', $values)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_translation.php');
+        pg_picture_tr_follow(array($id));
+    }
 
     ws_change_log(lang(array('string' => 'File ({var:1}) was changed in the Workspace, on Claude\'s proposal.', 'vars' => (string) $record['name'])));
 
