@@ -163,6 +163,90 @@ function ws_flow_reservation_over_line($context)
 }
 
 /**
+ * Whether a box's words tell how many places the line that started its run
+ * reserved: named in the box itself, or in a box whose value it takes. Pure.
+ *
+ * @param array  $graph
+ * @param string $node_id
+ * @return bool
+ */
+function ws_flow_box_tells_places($graph, $node_id)
+{
+    $nodes = array();
+
+    foreach ((array) ($graph['nodes'] ?? array()) as $node) {
+        $nodes[(string) ($node['id'] ?? '')] = (string) json_encode($node['config'] ?? array());
+    }
+
+    $asked = array();
+    $ask = array((string) $node_id);
+
+    while (!empty($ask)) {
+        $id = array_shift($ask);
+
+        if (isset($asked[$id]) || !isset($nodes[$id])) {
+            continue;
+        }
+
+        $asked[$id] = true;
+
+        if (preg_match('/\{\{trigger\.quantity[|}]|\^\^quantity\^\^/', $nodes[$id]) === 1) {
+            return true;
+        }
+
+        preg_match_all('/\{\{node\.([A-Za-z0-9_-]+)\./', $nodes[$id], $named);
+        $ask = array_merge($ask, $named[1]);
+    }
+
+    return false;
+}
+
+/**
+ * Why a box writes nothing to the person of a calendar reservation, as the
+ * e-mail, SMS and WhatsApp boxes say it: each line of an order starts a run
+ * of its own, and an adult's and a child's ticket for the same date are two
+ * lines, so the same box of the other line's run has already sent them these
+ * words. A box that tells the places of its line writes for each, as the
+ * words differ.
+ *
+ * @param array  $run     ws_flow_runs row
+ * @param array  $graph   the run's graph
+ * @param string $node_id the box
+ * @return string '' when it may write, or for a run of another start
+ */
+function ws_flow_reservation_told_line($run, $graph, $node_id)
+{
+    $context = ws_flow_run_context($run);
+    $about = (array) ($context['event_payload'] ?? array());
+    $order_id = (int) ($about['order_id'] ?? 0);
+
+    if (((string) ($context['event'] ?? '') !== 'calendar_event.reserved') || ($order_id <= 0) || ws_flow_box_tells_places($graph, $node_id)) {
+        return '';
+    }
+
+    foreach ((array) db_items("SELECT ws_flow_runs.context, ws_flow_run_steps.result FROM ws_flow_runs
+        INNER JOIN ws_flow_run_steps ON ws_flow_run_steps.run_id = ws_flow_runs.id
+        WHERE ws_flow_runs.subject_type = '" . e((string) ($run['subject_type'] ?? '')) . "' AND ws_flow_runs.subject_id = '" . (int) ($run['subject_id'] ?? 0) . "'
+            AND ws_flow_runs.flow_id = '" . (int) ($run['flow_id'] ?? 0) . "' AND ws_flow_runs.id <> '" . (int) ($run['id'] ?? 0) . "'
+            AND ws_flow_run_steps.node_id = '" . e((string) $node_id) . "' AND ws_flow_run_steps.status = 'done'
+        ORDER BY ws_flow_runs.id DESC LIMIT 200") as $row) {
+        $other = ws_flow_run_context($row);
+        $line = (array) ($other['event_payload'] ?? array());
+        $sent = json_decode((string) $row['result'], true);
+
+        if (((string) ($other['event'] ?? '') === 'calendar_event.reserved')
+            && ((int) ($line['order_id'] ?? 0) === $order_id)
+            && ((int) ($line['id'] ?? 0) === (int) ($about['id'] ?? 0))
+            && ((int) ($line['recurrence_number'] ?? 0) === (int) ($about['recurrence_number'] ?? 0))
+            && ((int) ($sent['data']['sent'] ?? 0) + (int) ($sent['data']['emailed'] ?? 0) > 0)) {
+            return lang('These words already went out for the same date of the order, so nothing was sent.');
+        }
+    }
+
+    return '';
+}
+
+/**
  * Why a run a site form's submission started writes nothing to its sender,
  * as the e-mail, SMS and WhatsApp boxes say it: the address typed in the
  * form was over its limit for the day (pg_cf_address_limit_outcome()), so
