@@ -6846,7 +6846,8 @@ const StyleDesigner = (function () {
     // node in (_sdPasteFits()) — "I selected this area and pasted into it" —
     // and beside it otherwise, because a paragraph cannot contain a section.
     // Beside means in the tree the node lives in: the page's, or the shared
-    // component's or system widget's own tree (_sdAnyParent()).
+    // component's or system widget's own tree (_sdAnyParent()); a loop area
+    // the site leaves out is stepped out of (_sdBesideLeftOut()).
     function _sdPasteSpot(nodes) {
         var sel = selectedNode;
         if (!sel || sel === tree) return { parent: tree, index: (tree.children || []).length };
@@ -6864,8 +6865,11 @@ const StyleDesigner = (function () {
         }
         var found = _sdAnyParent(sel);
         var par = (found && found.parent) || tree;
+        var after = sel;
+        var beside = _sdBesideLeftOut((nodes || []).map(_sdCopyData), sel);
+        if (beside) { par = beside.parent; after = beside.sib; }
         if (!Array.isArray(par.children)) par.children = [];
-        var at = par.children.indexOf(sel);
+        var at = par.children.indexOf(after);
         return { parent: par, index: at === -1 ? par.children.length : at + 1 };
     }
 
@@ -6939,9 +6943,15 @@ const StyleDesigner = (function () {
         return nodes.every(function (n) {
             if (!n || !n.props) return false;
             if (n.type === 'col' && target.type === 'col') return false;
-            var probe = n.props._locked ? Object.assign({}, n, { props: Object.assign({}, n.props, { _locked: false }) }) : n;
-            return canDrop({ source: 'node', type: n.type, node: probe }, target);
+            return canDrop(_sdCopyData(n), target);
         });
+    }
+
+    // The drag payload canDrop() is asked with for a copy of `n`: a new node
+    // (`copy`), without the lock flag of the node it is copied from.
+    function _sdCopyData(n) {
+        var probe = (n.props && n.props._locked) ? Object.assign({}, n, { props: Object.assign({}, n.props, { _locked: false }) }) : n;
+        return { source: 'node', type: n.type, node: probe, copy: true };
     }
 
     // Pastes a fresh copy of `nodes` where _sdPasteSpot() says, as one
@@ -15961,6 +15971,7 @@ const StyleDesigner = (function () {
         var hideLoop = false;
         var isList = _sdListIsSourced(node);
         if (_sysWidgetRenderCfg && !isList) hideLoop = _sdLoopIsSingle(_sysWidgetRenderCfg);
+        var hideRows = hideLoop && _sdLoopLeftOut(_sysWidgetRenderCfg);
 
         var isRecipient = (node.type === 'recipient_loop_area');
         var listBand = isList ? _sdListBand(node) : null;
@@ -16014,7 +16025,7 @@ const StyleDesigner = (function () {
             if (!el) return;
             if (el.nodeType === 1) {
                 el.classList.add('sd-loop-tr');
-                if (hideLoop) el.classList.add('d-none');
+                if (hideRows) el.classList.add('d-none');
             } else if (el.nodeType === 11) {
                 // Nested fragment (e.g. a loop_area inside a loop_area's <tr> —
                 // not expected in practice, but stay safe rather than dropping it).
@@ -18335,6 +18346,55 @@ const StyleDesigner = (function () {
                (_SW_ONE_SCREEN[rt] === 1);
     }
 
+    // Whether the site prints nothing of the main loop of a widget of `cfg`,
+    // whatever it holds: the kinds whose renderer drops the loop's slot. The
+    // other single kinds print a filled loop once.
+    function _sdLoopLeftOut(cfg) {
+        var rt = (cfg && typeof cfg.regionType === 'string') ? cfg.regionType : '';
+        return (rt === 'my_account' && cfg.show_submissions !== true) ||
+               (_SW_ACCOUNT_SINGLE[rt] === 1) ||
+               (_SW_ONE_SCREEN[rt] === 1);
+    }
+
+    // The loop area the site leaves out that `node` is or stands in
+    // (_sdLoopLeftOut()), or null.
+    function _sdLeftOutAreaOf(node) {
+        var sid = node ? _isInsideSystemWidget(node) : 0;
+        if (!sid || !_sdLoopLeftOut(_sdPaletteCfg(sid))) return null;
+        var loop = _sdFirstLoopArea(_sharedCache[sid].tree);
+        return (loop && (loop === node || isDescendant(loop, node))) ? loop : null;
+    }
+
+    // Whether dropping `data` into `target` would put something new into a
+    // loop area the site leaves out. What already stands in that area may be
+    // moved about in it, and a node aimed into itself is another rule's.
+    function _sdLeftOutBlocks(data, target) {
+        var loop = _sdLeftOutAreaOf(target);
+        if (!loop) return false;
+        var n = (data.source === 'node' && !data.copy) ? data.node : null;
+        return !(n && (n === target || isDescendant(n, target) || (n !== loop && isDescendant(loop, n))));
+    }
+
+    // Where drag payloads aimed at `target` go when it lies in a loop area
+    // the site leaves out: right after that area, one level further out
+    // while the parent does not take them, never out of the widget. Every
+    // way of adding asks here: { parent, sib, ok }, `ok` false when no place
+    // takes them (then the area's own neighbour); null when `target` is fine.
+    function _sdBesideLeftOut(list, target) {
+        var loop = _sdLeftOutAreaOf(target);
+        if (!loop || !list.some(function (d) { return _sdLeftOutBlocks(d, target); })) return null;
+        var first = null;
+        for (var child = loop, guard = 0; guard < 500; guard++) {
+            var up = _sdAnyParent(child);
+            if (!up || !up.parent) break;
+            var parent = up.parent;
+            if (!first) first = { parent: parent, sib: child, ok: false };
+            if (list.every(function (d) { return canDrop(d, parent); })) return { parent: parent, sib: child, ok: true };
+            child = parent;
+        }
+        return first;
+    }
+
     // The rows drawn after a loop's card. A list: none when the site draws
     // nothing for it, at most the rows it shows (props.limit) less the card.
     // The main loop: two rows of the card's values, in a kind that repeats
@@ -18971,7 +19031,8 @@ const StyleDesigner = (function () {
                 // one goes altogether; one holding the layout (a form item
                 // view keeps its fields there) stays, band and frame hidden —
                 // hiding it whole left that layout invisible on the canvas.
-                if (node.children && node.children.length) {
+                // A kind that prints nothing of it shows nothing of it.
+                if (node.children && node.children.length && !_sdLoopLeftOut(_sysWidgetRenderCfg)) {
                     wrapper.classList.add('sd-loop-single');
                 } else {
                     wrapper.classList.add('d-none');
@@ -25249,6 +25310,10 @@ const StyleDesigner = (function () {
         if (data.source === 'node' && data.node && (hasLockedAncestor(data.node) || data.node.props._locked)) return false;
         if (target.props && target.props._locked) return false;
         if (hasLockedAncestor(target)) return false;
+
+        // Nothing new goes where the site prints nothing: the ways of adding
+        // put it beside that area (_sdBesideLeftOut()).
+        if (_sdLeftOutBlocks(data, target)) return false;
 
         // Nested shared components: one may be placed inside another, never
         // inside itself or inside a component it already contains.
@@ -31801,7 +31866,9 @@ const StyleDesigner = (function () {
         // independently of the original.
         (function reId(n) { n._id = gid(); if (n.children) n.children.forEach(reId); })(clone);
         _sdCopyFreshIds(clone, _sdIdsInUse());
-        var idx = p.children.indexOf(node);
+        var beside = _sdBesideLeftOut([_sdCopyData(node)], p);
+        if (beside) p = beside.parent;
+        var idx = p.children.indexOf(beside ? beside.sib : node);
         p.children.splice(idx + 1, 0, clone);
         _sdCoCopyFields(clone, sharedHit ? sharedHit.sid : 0);
         if (sharedHit) {
@@ -31831,8 +31898,13 @@ const StyleDesigner = (function () {
         });
         var clones = made.map(function (m) { return m.clone; });
         _sdCopyFreshIds({ children: clones }, _sdIdsInUse());
+        var put = null;
         made.forEach(function (m) {
-            m.owner.parent.children.splice(m.owner.parent.children.indexOf(m.of) + 1, 0, m.clone);
+            var beside = _sdBesideLeftOut([_sdCopyData(m.of)], m.owner.parent);
+            var at = beside || { parent: m.owner.parent, sib: m.of };
+            // Several copies put beside one area keep their order.
+            if (beside) { at = { parent: beside.parent, sib: (put && put.sib === beside.sib) ? put.last : beside.sib }; put = { sib: beside.sib, last: m.clone }; }
+            at.parent.children.splice(at.parent.children.indexOf(at.sib) + 1, 0, m.clone);
             _sdCoCopyFields(m.clone, m.owner.sid);
             expandAncestors(m.clone, tree);
             if (m.owner.sid) _sharedDirty[m.owner.sid] = true;
@@ -42097,6 +42169,7 @@ const StyleDesigner = (function () {
             case 'empty': return _sdT('{var} holds no other elements', name);
             case 'form': return _sdT('A form cannot go inside another form');
             case 'list': return _sdT('A list takes only list items');
+            case 'off': return _sdT('Nothing new goes into {var}: it is left out of the output', name);
         }
         return _sdT('{var} does not take this element', name);
     }
@@ -42151,6 +42224,7 @@ const StyleDesigner = (function () {
         var dn = data.source === 'node' ? data.node : null;
         if ((parent.props && parent.props._locked) || hasLockedAncestor(parent) ||
             (dn && ((dn.props && dn.props._locked) || hasLockedAncestor(dn)))) return 'locked';
+        if (_sdLeftOutBlocks(data, parent)) return 'off';
         var tag = _semTag(parent);
         var ct = parent.props ? parent.props.contentType : '';
         if (parent.type === 'region' || parent.type === 'shared_ref' ||
@@ -42170,20 +42244,24 @@ const StyleDesigner = (function () {
 
     // One Overview drop target: `parent` takes the element before `sib`, after
     // it with `after`, at its end with no `sib`. `li` is the row whose indent
-    // the line takes; `moving` the elements the drop would move.
+    // the line takes; `moving` the elements the drop would move. A place in a
+    // loop area the site leaves out becomes the one beside it (`beside`).
     function _sdTreeDropTarget(data, parent, sib, after, li, moving) {
+        var beside = _sdBesideLeftOut([data], parent);
+        if (beside && beside.ok) { parent = beside.parent; sib = beside.sib; after = true; }
+        else beside = null;
         var kids = parent.children || [];
         var at = sib ? kids.indexOf(sib) + (after ? 1 : 0) : kids.length;
         // Moved elements already in the parent before the place leave a gap.
         for (var i = 0, n = at; i < n && i < kids.length; i++) if (moving.indexOf(kids[i]) !== -1) at--;
         var dn = data.source === 'node' ? data.node : null;
         var code = '';
-        if (dn && sib === dn) code = 'same';
+        if (dn && (sib === dn || (beside && kids[kids.indexOf(sib) + 1] === dn))) code = 'same';
         else if (dn && (parent === dn || isDescendant(dn, parent))) code = 'self';
         else if (dn && !_sdMayEdit(sib || parent)) code = 'rights';
         else if (!canDrop(data, parent)) code = _sdTreeDropCode(data, parent);
         return { parent: parent, sib: sib, after: after, indent: parseFloat(li.style.getPropertyValue('--sd-ind')) || 0,
-            ok: !code, code: code, name: _sdTreeDropName(parent), place: at + 1 };
+            ok: !code, code: code, name: _sdTreeDropName(parent), place: at + 1, beside: !!beside };
     }
 
     // The targets of the gap above (`zone` 'before') or below a drawn row,
@@ -42704,7 +42782,8 @@ const StyleDesigner = (function () {
     // 'inside'), as a drop on the Overview would: the same rules, canDrop()
     // the judge. { code, why, parent }: code '' when it may, else
     // _sdTreeDropCode()'s and the words of _sdTreeDropWhy(). Into a shared
-    // component is into its own tree.
+    // component is into its own tree; into a loop area the site leaves out
+    // is beside it. `ref` and `pos` in the answer are the place itself.
     function _sdMoveCheck(nodes, ref, pos) {
         var parent = null;
         if (pos === 'inside') {
@@ -42715,7 +42794,11 @@ const StyleDesigner = (function () {
             var pi = _findParentAnywhere(ref);
             parent = pi ? pi.parent : null;
         }
-        var r = { code: '', why: '', parent: parent };
+        var beside = (parent && nodes && nodes.length && nodes.every(Boolean)) ? _sdBesideLeftOut(nodes.map(function (n) {
+            return { source: 'node', node: n, type: n.type };
+        }), parent) : null;
+        if (beside && beside.ok) { parent = beside.parent; ref = beside.sib; pos = 'after'; }
+        var r = { code: '', why: '', parent: parent, ref: ref, pos: pos };
         var name = parent ? _sdTreeDropName(parent) : '<body>';
         var say = function (code, who) { r.code = code; r.why = _sdTreeDropWhy(code, who || name); return r; };
         if (!nodes || !nodes.length || !ref) return say('rule');
@@ -42766,6 +42849,8 @@ const StyleDesigner = (function () {
         }
         saveState();
         var parent = c.parent;
+        ref = c.ref;
+        pos = c.pos;
         nodes.forEach(function (n) {
             var src = _findParentAnywhere(n);
             if (!src) return;
@@ -43364,6 +43449,9 @@ const StyleDesigner = (function () {
         var lockBadge = (node.type !== 'root' && node.props._locked)
             ? '<span class="sd-tree-lock-badge bi bi-lock-fill" title="' + esc(_sdT('Locked')) + '"></span>'
             : '';
+        var offBadge = (node.type === 'loop_area' && _sdLeftOutAreaOf(node) === node)
+            ? '<span class="sd-tree-off-badge bi bi-eye-slash" role="img" title="' + esc(_sdT('Hidden on the canvas')) + '" aria-label="' + esc(_sdT('Hidden on the canvas')) + '"></span>'
+            : '';
         // Shared / system widget badge — shown after the label in the tree panel
         var sharedBadge = '';
         if (node.type === 'shared_ref') {
@@ -43411,7 +43499,7 @@ const StyleDesigner = (function () {
             var _cnt = _sdTreeNodeCount(_sharedRefTree || node);
             if (_cnt) sectCount = '<span class="sd-tree-sect-count" title="' + esc(_sdT('{var} elements inside', _cnt)) + '">' + _cnt + '</span>';
         }
-        li.innerHTML = depthBadge + chevHtml + icon + ' <span class="sd-tree-lbl">' + esc(displayLabel) + '</span>' + hintHtml + idBadge + foldBadge + userLabelBadge + lockBadge + sharedBadge + editableBadge + noteBadge + openBadge + addBtn + sectCount;
+        li.innerHTML = depthBadge + chevHtml + icon + ' <span class="sd-tree-lbl">' + esc(displayLabel) + '</span>' + hintHtml + idBadge + foldBadge + userLabelBadge + lockBadge + offBadge + sharedBadge + editableBadge + noteBadge + openBadge + addBtn + sectCount;
         if (node.type === 'shared_ref') li.classList.add('sd-tree-shared');
         else if (node.props._locked) li.classList.add('sd-tree-locked');
         else if (hasLockedAncestor(node)) li.classList.add('sd-tree-locked-desc');
@@ -43627,7 +43715,7 @@ const StyleDesigner = (function () {
                 return;
             }
             e.preventDefault();
-            li.classList.add('sd-tree-drop-' + zone);
+            li.classList.add('sd-tree-drop-' + (m.list[pick.index].beside ? 'after' : zone));
             li.style.setProperty('--sd-drop-ind', pick.indent + 'px');
             li._dropPos = { zone: zone, t: m.list[pick.index] };
             _sdTreeDropLabel(pick.text, e.clientX, e.clientY, false);
@@ -43650,8 +43738,8 @@ const StyleDesigner = (function () {
             var dp = li._dropPos;
             li._dropPos = null;
             if (!dp) return;
-            var pos = dp.zone === 'inside' ? 'inside' : (dp.t.after ? 'after' : 'before');
-            var tgt = dp.zone === 'inside' ? node : dp.t.sib;
+            var pos = (dp.zone === 'inside' && !dp.t.beside) ? 'inside' : (dp.t.after ? 'after' : 'before');
+            var tgt = pos === 'inside' ? node : dp.t.sib;
 
             // ── Palette → Tree ──────────────────────────────────────────────
             if (dragData && dragData.source === 'palette') {
@@ -46311,7 +46399,7 @@ const StyleDesigner = (function () {
         var head = document.getElementById('sd-props-head');
         if (!head) return;
         head.hidden = !node;
-        head.innerHTML = node ? (mc ? mc.id : _sdIdentityRow(node) + _sdWidgetSwitchRow(node)) + _sdOptTabStrip(shown, _sdOptTab, counts) + (mc ? mc.tail : '') : '';
+        head.innerHTML = node ? (mc ? mc.id : _sdIdentityRow(node) + _sdWidgetSwitchRow(node) + _sdLeftOutHint(node)) + _sdOptTabStrip(shown, _sdOptTab, counts) + (mc ? mc.tail : '') : '';
         if (!node) { _sdSim = null; return; }
         if (_sdSim) _sdSimHead(head);
         if (!mc) { _sdIdentityBind(head, node); _sdWidgetSwitchBind(head, node); }
@@ -47711,6 +47799,24 @@ const StyleDesigner = (function () {
         return sect('bi-list-ul', esc(_sdT('List')), html);
     }
 
+    // The "Hidden on the canvas" note with its reason (markup).
+    function _sdLoopHiddenNote(reason) {
+        return '<div style="font-size:.75rem;color:#b45309;background:rgba(245,158,11,.1);' +
+            'padding:8px 10px 8px 12px;border-radius:4px;line-height:1.45;border:1px solid rgba(245,158,11,.35);margin-bottom:6px">' +
+                '<strong><span class="bi bi-eye-slash me-1" aria-hidden="true"></span>' + esc(_sdT('Hidden on the canvas')) + '</strong><br>' +
+                '<span style="color:var(--sd-text-muted);font-size:.72rem">' + reason + '</span>' +
+            '</div>';
+    }
+
+    // The same note over the options of an element that stands in a loop area
+    // the site leaves out; '' for every other element. The area itself has
+    // its own (propsLoopArea()).
+    function _sdLeftOutHint(node) {
+        var loop = _sdLeftOutAreaOf(node);
+        if (!loop || loop === node) return '';
+        return '<div style="padding:0 8px 2px">' + _sdLoopHiddenNote(esc(_sdT('This element stands in a loop area this widget leaves out of the output. Move it out of the area to show it on the site.'))) + '</div>';
+    }
+
     // Loop area props — explanatory section. Loop area itself has no prop knobs;
     // widget-level configuration (form selection, items per page, search, etc.)
     // is on the parent system widget's props (propsSharedRef).
@@ -47762,13 +47868,9 @@ const StyleDesigner = (function () {
             }
         }
 
-        var _hiddenNote = _laHidden
-            ? '<div style="font-size:.75rem;color:#b45309;background:rgba(245,158,11,.1);' +
-              'padding:8px 10px 8px 12px;border-radius:4px;line-height:1.45;border:1px solid rgba(245,158,11,.35);margin-bottom:6px">' +
-                  '<strong><span class="bi bi-eye-slash me-1"></span>' + esc(_sdT('Hidden on the canvas')) + '</strong><br>' +
-                  '<span style="color:var(--sd-text-muted);font-size:.72rem">' + _laHiddenReason + '</span>' +
-              '</div>'
-            : '';
+        // A single kind that prints a filled area once hides an empty one only.
+        var _laOnce = _laHidden && !!(n.children && n.children.length) && !_sdLeftOutAreaOf(n);
+        var _hiddenNote = (_laHidden && !_laOnce) ? _sdLoopHiddenNote(_laHiddenReason) : '';
 
         var _mainNote = _laHidden
             ? ''
@@ -78218,7 +78320,7 @@ const StyleDesigner = (function () {
     var _SW_ACCOUNT_TYPES  = { logout: 1, change_password: 1, set_password: 1, account_profile: 1, email_preferences: 1, address_book: 1, account_security: 1 };
     var _SW_ACCOUNT_SINGLE = { logout: 1, change_password: 1, set_password: 1, account_profile: 1 };
     // Other widgets that show one screen and never repeat their loop_area.
-    var _SW_ONE_SCREEN = { error_page: 1, login_region: 1, cart_link: 1, account_email: 1, menu_sequence_region: 1 };
+    var _SW_ONE_SCREEN = { error_page: 1, login_region: 1, cart_link: 1, account_email: 1, menu_sequence_region: 1, billing_information: 1, order_preview: 1, affiliate_sign_up_form: 1 };
     function _swTypeInfo(type) {
         for (var i = 0; i < SW_TYPES.length; i++) if (SW_TYPES[i].type === type) return SW_TYPES[i];
         return null;
