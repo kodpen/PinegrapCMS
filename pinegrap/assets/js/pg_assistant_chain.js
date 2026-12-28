@@ -382,6 +382,10 @@
                     takeBack(one, step);
                 });
                 line.top.appendChild(undo);
+                // A record with no Recycle Bin is said beside its button.
+                if (step.undo_asks) {
+                    line.body.appendChild(el("p", "pg-text-meta", step.undo_asks));
+                }
             }
             if (step.error) {
                 line.body.appendChild(el("p", "pg-text-meta fg-danger", step.error));

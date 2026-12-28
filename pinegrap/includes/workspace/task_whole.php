@@ -929,7 +929,7 @@ function ws_task_whole_create($viewer, $values)
 
     ws_task_made_write($viewer, $id, array('labels' => $new['labels'], 'fields' => $new['fields']));
 
-    return array('ok' => true, 'error' => '', 'id' => $id, 'undo' => array('after' => ws_task_whole_state($id)));
+    return array('ok' => true, 'error' => '', 'id' => $id, 'undo' => array('after' => ws_task_whole_state($id), 'channel' => (int) (ws_task($id)['channel_id'] ?? 0)));
 }
 
 /**

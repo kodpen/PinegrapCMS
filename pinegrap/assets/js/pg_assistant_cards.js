@@ -823,7 +823,12 @@
         }
         if (data.can_undo) {
             var undo = {text: words.undo, run: function () {
-                act("undo", [undo.node]);
+                // A record with no Recycle Bin asks first.
+                (data.undo_asks ? askQuestion(data.undo_asks, words, words.undo, true) : Promise.resolve(true)).then(function (yes) {
+                    if (yes) {
+                        act("undo", [undo.node]);
+                    }
+                });
             }};
             ways.push(undo);
         }

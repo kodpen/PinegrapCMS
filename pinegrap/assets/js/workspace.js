@@ -24955,7 +24955,7 @@
                         var undo = button('pg-button pg-button-quiet pg-button-sm mt-2', t('change_undo'), 'bi-arrow-counterclockwise');
 
                         undo.addEventListener('click', function () {
-                            ask(t('change_undo_ask'), t('change_undo'), true).then(function (yes) {
+                            ask(change.undo_asks || t('change_undo_ask'), t('change_undo'), true).then(function (yes) {
                                 if (!yes) {
                                     return;
                                 }

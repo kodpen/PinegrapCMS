@@ -432,9 +432,10 @@ function ws_task_bin_refusal($code, $error, $status)
  *
  * @param array      $viewer
  * @param array|null $task a live task (ws_task())
+ * @param bool       $undo see ws_task_delete()
  * @return array ok, error, code, status
  */
-function ws_task_delete_check($viewer, $task)
+function ws_task_delete_check($viewer, $task, $undo = false)
 {
     if (!ws_task_bin_ready()) {
         return ws_task_bin_refusal('not_ready', lang('This needs the latest database upgrade.'), 503);
@@ -446,7 +447,7 @@ function ws_task_delete_check($viewer, $task)
 
     $manages = ((int) $task['channel_id'] > 0) && ws_can_manage_channel($viewer, ws_channel($task['channel_id']));
 
-    if (!ws_task_delete_allowed((int) $viewer['id'], $task, $manages)) {
+    if (!$undo && !ws_task_delete_allowed((int) $viewer['id'], $task, $manages)) {
         return ws_task_bin_refusal('forbidden', lang('Only who made this task or manages its channel can delete it.'), 403);
     }
 
@@ -476,11 +477,13 @@ function ws_task_bin_repeat_line($task_id, $series)
  *
  * @param array $viewer
  * @param array $task
+ * @param bool  $undo  the Undo of the change that made it: the caller asked
+ *                     who may (change_made_undo.php), not who made the task
  * @return array ok, error, code, status
  */
-function ws_task_delete($viewer, $task)
+function ws_task_delete($viewer, $task, $undo = false)
 {
-    $check = ws_task_delete_check($viewer, $task);
+    $check = ws_task_delete_check($viewer, $task, $undo);
 
     if (!$check['ok']) {
         return $check;

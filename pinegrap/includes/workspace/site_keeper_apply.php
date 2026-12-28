@@ -353,6 +353,14 @@ function ws_keeper_held_more($job, $change, $duty, $now, $last)
         return 'repeated';
     }
 
+    // The Site keeper has no right to put an event before visitors by itself.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_room.php');
+    $shown = ws_keeper_event_held($change);
+
+    if ($shown !== '') {
+        return $shown;
+    }
+
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_restore.php');
 
     if (ws_keeper_restore_waits($job, $change)) {
@@ -518,6 +526,7 @@ function ws_keeper_why_said($why)
         'twin'       => lang('The site has another article on this subject by now.'),
         'links'      => lang('A link in this article leads to nothing a visitor finds any more.'),
         'day'        => lang('This duty has published as many today as it may by itself.'),
+        'calendar'   => lang('Visitors see this calendar, so a person puts the event on it.'),
         'large'      => lang('This run has changed many records already, and this change could not be taken back with them, so a person applies it.'),
         'mailed'     => lang('The Site keeper wrote to this customer about the same thing before.'),
         'second'     => lang('Held by the second check.'),

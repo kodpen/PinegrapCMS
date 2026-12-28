@@ -115,6 +115,8 @@
     "Undo (Ctrl+Z)": "Geri al (Ctrl+Z)",
     "Undo Changes": "Değişiklikleri Geri Al",
     "Undo check-in": "Girişi geri al",
+    "Undo deletes this calendar event for good, as events have no Recycle Bin.": "Geri alınırsa bu takvim etkinliği kalıcı olarak silinir; etkinliklerin Geri Dönüşüm Kutusu yoktur.",
+    "Undo deletes this note for good, as notes have no Recycle Bin.": "Geri alınırsa bu not kalıcı olarak silinir; notların Geri Dönüşüm Kutusu yoktur.",
     "Undo on its card takes the post off the site and pauses the duty.": "Kartındaki Geri al, yazıyı siteden kaldırır ve görevi duraklatır.",
     "Undo takes back the last change.": "Geri al, son değişikliği geri alır.",
     "Undo the change to {var:1}": "{var:1} değişikliğini geri al",
