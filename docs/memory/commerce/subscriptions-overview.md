@@ -23,7 +23,7 @@ module: subscriptions, subscription_renewal, subscription_card_saved
 - Order cancelled: `order-cancel-subscriptions.md`. API: `api/api-customer-subscriptions.md`.
 
 ## What did the hunts find?
-- `subscriptions-hunt.md`, `subscriber-card-expires-hunt.md`.
+- `subscriptions-hunt.md`, `subscriber-card-expires-hunt.md`, `subscriptions-save-card-hunt.md`.
 
 ## Where does the buyer read the renewal before buying?
 - `subscriptions-said-before-buying.md`.
