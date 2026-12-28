@@ -144,6 +144,8 @@ function pg_return_exchange_order($return)
  * Whether a return's worth went into its exchange order to the last cent, so
  * that no money is left to give back. Goods that cost the buyer nothing, those
  * of an order sent again, are worth nothing: their exchange order settles them.
+ * Nor is a part left that the buyer never paid, the difference their own
+ * exchange order still waits for.
  *
  * @param array $return order_returns row; exchange_settled is taken from it
  *                      when the caller asked before
@@ -162,7 +164,21 @@ function pg_return_exchange_settled($return)
     $loaded = isset($return['items']) ? $return : pg_return_load((int) $return['id']);
     $plan = $loaded ? pg_return_refund_plan($loaded) : null;
 
-    return ($plan !== null) && ($plan['rest'] <= 0) && (($plan['exchanged'] > 0) || ((int) ($plan['estimate'] ?? 1) <= 0));
+    if ($plan === null) {
+        return false;
+    }
+
+    if ($plan['exchanged'] <= 0) {
+        return ($plan['rest'] <= 0) && ((int) ($plan['estimate'] ?? 1) <= 0);
+    }
+
+    if (($plan['rest'] <= 0) || ((int) ($plan['credit_remaining'] ?? 1) > 0)) {
+        return $plan['rest'] <= 0;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+
+    return $plan['rest'] <= (int) pg_order_return_paid_row(array('id' => $plan['order']['id']))['gift_card_short'];
 }
 
 /**
@@ -232,9 +248,10 @@ function pg_return_exchange_owing_ids()
  * once: exchange_made (pg_return_exchange_order()), for a return not
  * refunded yet exchange_settled (pg_return_exchange_settled()), and for one
  * whose refund stands exchange_owes (pg_return_exchange_owes()). The
- * refund's own function works out what the goods are worth; a return whose figure needs more than the order's
- * lines (parts of a set the buyer kept, an invoice, an order a move of the
- * currency has not reached) is asked of its refund plan on its own.
+ * refund's own function works out what the goods are worth; a return whose
+ * figure needs more than the order's lines (parts of a set the buyer kept, an
+ * invoice, a price not paid yet, an order a move of the currency has not
+ * reached) is asked of its refund plan on its own.
  *
  * @param array $returns order_returns rows; the others are left as they are
  * @return array the rows, their keys kept
@@ -276,7 +293,7 @@ function pg_return_exchange_rows(array $returns)
     }
 
     $order_ids = $list(array_column($open, 'order_id'));
-    $orders = $keyed(db_items("SELECT id, discount, tax, charged_currency,
+    $orders = $keyed(db_items("SELECT id, discount, tax, charged_currency, gift_card_short,
         " . (pg_schema_has('orders', 'prices_include_tax') ? 'prices_include_tax' : '0 AS prices_include_tax') . ",
         " . (pg_schema_has('orders', 'erp_invoice_id') ? 'erp_invoice_id' : '0 AS erp_invoice_id') . "
         FROM orders WHERE id IN (" . $order_ids . ")"));
@@ -325,7 +342,7 @@ function pg_return_exchange_rows(array $returns)
         // Kept parts only lower the figure: a worth all paid stays so.
         if ($worth <= $paid) {
             $returns[$key]['exchange_settled'] = true;
-        } elseif (($paid <= 0) || (!$erp && empty($kept[(int) $return['id']]))) {
+        } elseif (($paid <= 0) || (!$erp && ((int) $order['gift_card_short'] <= 0) && empty($kept[(int) $return['id']]))) {
             $returns[$key]['exchange_settled'] = false;
         }
     }
