@@ -316,7 +316,7 @@ function pg_pack_items($ship_to_id, array $units = array())
         LEFT JOIN products ON products.id = order_items.product_id
         WHERE order_items.ship_to_id = '" . (int) $ship_to_id . "'" . pg_order_item_active_sql() . "
         ORDER BY order_items.id");
-    $items = pg_pick_pack_expand_bundles(pg_pack_items_with_units($items, $units), pg_pick_pack_bundle_components(array_column($items, 'item_id')));
+    $items = pg_pick_pack_expand_bundles(pg_pack_items_with_units($items, $units), pg_pick_pack_goods(pg_pick_pack_bundle_components(array_column($items, 'item_id'))));
     $facts = pg_pack_product_facts(array_column($items, 'product_id'));
     $out = array();
 

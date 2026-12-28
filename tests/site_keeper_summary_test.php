@@ -117,11 +117,35 @@ function test_site_keeper_summary_counts_the_sites_own_rows()
 	}
 
 	pg_assert_same(array('a', 'b'), array_keys($out));
-	pg_assert_same(array(3, 2, 2, 3, 300), array($out['a']['runs'], $out['a']['changes'], $out['a']['waits'], $out['a']['refused'], $out['a']['tokens']));
+	pg_assert_same(array(3, 2, 2, 3, 300), array($out['a']['ended'], $out['a']['changes'], $out['a']['waits'], $out['a']['refused'], $out['a']['tokens']));
 	pg_assert_same(array('outside' => 3, 'failed' => 1, 'rejected' => 1), $out['a']['reasons']);
 	pg_assert_same(array(3, 0), array($out['b']['runs'], $out['b']['waits']));
 	ksort($out['b']['reasons']);
 	pg_assert_same(array('replaced' => 1, 'time' => 1, 'tokens' => 1), $out['b']['reasons'], 'a value a person changed since is named; a proposal set aside by the site is no refusal');
+}
+
+// A run whose changes wait for a person is still open: it counts as a run
+// from the moment it begins, once, while what it spent and changed is told
+// when it ends.
+function test_site_keeper_summary_counts_a_run_that_waits()
+{
+	$out = site_keeper_summary_test_run('
+		foreach (array(60, 50, 40) as $ago) { $id = job("a", $noon - $ago, array("status" => "waiting", "outcome" => "", "finished_at" => 0, "tokens_in" => 0, "tokens_out" => 0)); $pdo->exec("INSERT INTO ws_ai_changes (assist_job_id, status) VALUES ($id, \'pending\')"); }
+		job("a", $noon - 30, array("status" => "queued", "started_at" => 0, "finished_at" => 0));
+		job("b", $noon - 200, array("finished_at" => $noon - 10, "applied" => 1));
+		$out = ws_keeper_figures(900, $noon - 100, $noon);
+		$out["said"] = array_column(ws_keeper_summary_parts($out, array("a" => "Watch", "b" => "Write", "c" => "Rest"), array("used" => 0, "expected" => 0), array("a" => 50, "b" => 50)), "lines");');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(3, 0, 3, 0), array($out['a']['runs'], $out['a']['changes'], $out['a']['waits'], $out['a']['ended']));
+	pg_assert_same(array(0, 1, 1), array($out['b']['runs'], $out['b']['changes'], $out['b']['ended']), 'begun before, ended now');
+	pg_assert_same('Runs: 3 · Changes: 0 · Tokens: 0', $out['said'][0][0]);
+	pg_assert_same('Runs: 0 · Changes: 1 · Tokens: 100', $out['said'][1][0]);
+	pg_assert_contains('A run spends 100 tokens on average', $out['said'][1][1]);
+	pg_assert_same(array('Did not run'), $out['said'][2]);
 }
 
 // The notebook: what was cleaned, a full page by its duty's name, a changed
@@ -165,7 +189,7 @@ function test_site_keeper_summary_lays_the_month_against_the_estimate()
 function test_site_keeper_summary_names_a_duty_over_its_figure()
 {
 	$out = site_keeper_summary_test_run('
-		$did = array("runs" => 2, "changes" => 0, "waits" => 0, "refused" => 0, "tokens" => 3000, "reasons" => array(), "flow_id" => 1);
+		$did = array("runs" => 2, "ended" => 2, "changes" => 0, "waits" => 0, "refused" => 0, "tokens" => 3000, "reasons" => array(), "flow_id" => 1);
 		foreach (array(array("a" => 1499), array("a" => 1500), array()) as $guesses) { $out[] = array_slice(ws_keeper_summary_parts(array("a" => $did), array("a" => "Watch"), array("used" => 0, "expected" => 0), $guesses)[0]["lines"], 1); }
 		if (!function_exists("ws_keeper_plan")) { function ws_keeper_plan($plan) { return $plan; } }
 		$out[] = ws_keeper_report_guesses(array("permission" => array("v" => 1, "allowed" => array("v" => 1, "duties" => array(array("key" => "a", "tokens_run" => 1499))))));');
@@ -184,7 +208,7 @@ function test_site_keeper_summary_names_a_duty_cut_often()
 		job("a", $noon - 60, $cut); job("a", $noon - 6 * 86400, $cut); job("a", $noon - 50, array("log" => line("record_read", array("title" => "\\"why\\":\\"ceiling\\"")))); job("a", $noon - 8 * 86400);
 		job("b", $noon - 60, $cut); job("b", $noon - 50); job("c", $noon - 60, array("actor_id" => 7) + $cut); job("c", $noon - 60, array("trial" => 1) + $cut);
 		$out["cuts"] = ws_keeper_cut_often(900, $noon);
-		$did = array("runs" => 1, "changes" => 0, "waits" => 0, "refused" => 0, "tokens" => 7000, "reasons" => array(), "flow_id" => 1);
+		$did = array("runs" => 1, "ended" => 1, "changes" => 0, "waits" => 0, "refused" => 0, "tokens" => 7000, "reasons" => array(), "flow_id" => 1);
 		$out["lines"] = array_slice(ws_keeper_summary_parts(array("a" => $did), array("a" => "Watch"), array("used" => 0, "expected" => 0), array("a" => 2000), $out["cuts"])[0]["lines"], 1);');
 
 	if ($out === null) {
@@ -257,6 +281,30 @@ function test_site_keeper_summary_tells_the_end_of_the_trial_week_once()
 	pg_assert_same(array('not_due', '', 'not_due', 'not_due', 'not_due', ''), $out['why']);
 	pg_assert_true($out['trial']);
 	pg_assert_contains('It ends on 2026-03-12 12:00.', $out['said']);
+}
+
+// Allowing a changed plan moves the row's date of the permission: what ran
+// before it stays in the summary, the trial week's mail and the estimate.
+function test_site_keeper_summary_a_changed_permission_loses_no_run()
+{
+	$out = site_keeper_summary_test_run('
+		$first = $noon - 5 * 86400;
+		$history = array(array("at" => $first, "by" => 1, "code" => "allowed", "lines" => array()), array("at" => $noon - 7200, "by" => 1, "code" => "allowed", "lines" => array()));
+		$changed = array("allowed_at" => $noon - 7200, "permission" => array("history" => $history) + $keeper["permission"]) + $keeper;
+		job("a", $noon - 2 * 86400, array("applied" => 1));
+		$out["month"] = ws_keeper_month($changed, 900, TIMEZONE, $noon)["expected"];
+		$out["trial"] = array(ws_keeper_trial_mail($changed, 900, $noon + 3600, $noon)["why"], $mails[0][1][1][1]["lines"][0] ?? "");
+		$out["summary"] = array(ws_keeper_summary_send($changed, 900, 0, $noon + 86400)["why"], $mails[1][1][1][1]["lines"][0] ?? "");
+		$out["since"] = array(ws_keeper_allowed_since($changed) - $first, ws_keeper_allowed_since($keeper) - $keeper["allowed_at"]);');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(5000, $out['month']);
+	pg_assert_same(array('', 'Runs: 1 · Changes: 1 · Tokens: 100'), $out['trial']);
+	pg_assert_same(array('', 'Runs: 1 · Changes: 1 · Tokens: 100'), $out['summary']);
+	pg_assert_same(array(0, 0), $out['since'], 'a permission without a history counts from its own date');
 }
 
 function test_site_keeper_summary_counts_what_was_not_read_apart()

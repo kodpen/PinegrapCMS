@@ -150,6 +150,15 @@ function test_workspace_flow_assist_jobs_tools()
 	pg_assert_same(array('product', 'file'), $tools[4]['function']['parameters']['properties']->type['enum'], 'the kinds its areas propose');
 	pg_assert_same(array('update', 'create'), $tools[4]['function']['parameters']['properties']->action['enum']);
 
+	// A watch duty reads no kind of record: an empty enum is no valid schema,
+	// and the model is not told of kinds the gate refuses.
+	$none = array_map(function ($tool) { return $tool['function']['name']; }, ws_assist_tools(array(), array()));
+	pg_assert_same(array(), array_values(array_intersect(array('search_records', 'read_record', 'ask_question'), $none)));
+	pg_assert_same(array('answer', 'fail', 'read_outside_source'), array_slice($none, 0, 3));
+	pg_assert_contains('No kind of record', ws_assist_reads_line(array()));
+	pg_assert_contains('read with read_record: order, page.', ws_assist_reads_line(array('order' => 'Order', 'page' => 'Page')));
+	pg_assert_contains('ws_assist_job_readable($row, ws_ai_readable_types($asker))', workspace_flow_assist_jobs_test_source('ws_assist_start'), 'the prompt names the kinds the job may read');
+
 	// The loop hands a job its own start, tools, tool runs and ends.
 	pg_assert_contains('ws_assist_start($row, $asker)', workspace_flow_assist_jobs_test_source('ws_ai_start'));
 	pg_assert_contains('ws_assist_job_tools($row, $types)', workspace_flow_assist_jobs_test_source('ws_ai_tools'));

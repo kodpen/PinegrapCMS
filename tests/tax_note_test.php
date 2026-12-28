@@ -112,7 +112,7 @@ function test_tax_note_places()
 		pg_assert_contains('pg_tax_note_cart_html(', (string) file_get_contents($root . $file), $file);
 	}
 
-	foreach (array('_civ_price_shown($original_price_cents, $price_cents, $currency_symbol) . $_civ_tax_note', "empty(\$it['tax_note'])") as $code) {
+	foreach (array('_civ_price_shown($original_price_cents, $price_cents, $currency_symbol)) . $_civ_tax_note', "empty(\$it['tax_note'])") as $code) {
 		pg_assert_contains($code, file_get_contents($root . 'includes/fn/widgets_catalog.php') . file_get_contents($root . 'includes/fn/widgets_lists_product.php'));
 	}
 

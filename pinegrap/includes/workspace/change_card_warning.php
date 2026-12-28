@@ -152,6 +152,12 @@ function ws_change_card_warning($viewer, $row, $types, $fields, $sees, $board)
     $warning = trim($warning . ' ' . (($sees && $pending) ? ws_change_empties_line($row, $types, $fields) : ''));
     $warning = trim($warning . ' ' . (($sees && $pending) ? ws_flow_unread_turned_on($row) : ''));
 
+    // The person's sum, where the amount misses it by a hundred times.
+    if ($sees && $pending) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency_doubt.php');
+        $warning = trim(ws_change_currency_doubt_line($row, $fields) . ' ' . $warning);
+    }
+
     if ($sees && $pending && ($type === 'menu_item')) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_menu_use.php');
         $warning = trim(ws_ai_menu_use_card_line($action, (int) $row['record_id'], $values) . ' ' . $warning);
