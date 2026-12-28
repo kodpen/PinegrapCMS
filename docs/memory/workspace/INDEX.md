@@ -238,7 +238,8 @@
 - assistant-feedback-draft.md: "Feedback to Kodpen": draft_feedback puts an editable Send feedback draft under an answer of a person's talk; only the person's press sends it, through feedback_send
 - assistant-files-cards-hunt.md: Bug hunt of the files an assistant reads and the cards of its talk (ai_files.php, ai_cards.php, api_claude_talk.php, #17686), 2026-12-22: eight faults fixed, what read clean, what was left
 - assistant-give-up-explanation.md: An assistant's explanation of why it gave a request up (fail) reaches the person whole; only the column ws_ai_requests.error is cut, at a word's end (#21929)
-- assistant-invoice-read-order-waits.md: Pinegrap AI's read of invoices says when the invoice's order waits for its payment (order_waiting, order_waiting_note), so it proposes the order's action paid and asks for no till (#22300)
+- assistant-hundredth-refused.md: A proposed amount that is a hundredth of the sum the person wrote (400 for "400 TL", 31 for "fiyatı 31 yap") is refused: what counts as a sum, what passes, one currency, a job
+- assistant-invoice-read-order-waits.md: An assistant's read of a sales invoice (read_module, read_record, a job, Claude) says when its order waits for the payment (order_waiting), so no till is asked for (#22300, #22406)
 - assistant-job-goes-on.md: A job that goes on by itself after "Apply all" or "For this job" under a leave: when, what stops it and the sentence it says, why two tabs start one round, "Go on" without a leave
 - assistant-job-leave-kept.md: Where the leave of an assistant's job is kept (the request's work file, its keys), who writes it, how a change applied under it is marked and undone
 - assistant-job-leave.md: A talk's leave for one job: what a job is ("Go on"), the card that asks, each choice, what always asks, where it is kept, applied_by_kind assist with no job [decision: decisions-made-product-390.md]
@@ -640,8 +641,9 @@
 - job-outside-words-switch.md: After words from outside, what a job writes or publishes for people outside the team waits for a person unless the box's own switch (outside_texts) lets it; what the switch is and who turns it on
 - keeper-digest-duty.md: The Site keeper's ready duty "Daily digest": whose the day's digest is, a missed day, the subjects it leaves out and names, its own part and who may not read it [decision: here]
 - keeper-permission-step.md: The step "Permission" of the Site keeper (site_keeper_allow.php): what a duty's card says, which act has a switch, what "Allow and start" sends and refuses, a duty that does not start
+- keeper-running-screen.md: The Site keeper's screen once something is allowed (site_keeper_running.php): the status band, "Duties", a person's pause of one duty, what is seen where the keeper is not offered any more
 - keeper-setup-screen.md: The Site keeper's screen (site_keeper.php): what opens it, what it shows before a keeper can be had, the set-up steps "Assistant" and "Duties", which assistant may be the keeper, the ready duties [decision: here]
-- kind-tags.md: A tag that names a change's kind and no record type (<#product_attribute:5>) said in words: where it is changed, who reads the record's name, what a new kind needs
+- kind-tags.md: A tag of a change's kind (<#product_attribute:5>) said in words, and an assistant's tag written with &lt; or without its brackets read as a tag: where, whose names, what a new kind needs
 - law-office-hours-hunt.md: Bug hunt of a law office's quarter (2026-12-25, #20680): private matter, name check, deadlines, billed hours, a returned invoice, erasure
 - leave-bookings-other-ways.md: What /away, a holiday added in the settings, the API, a Pinegrap AI card and Edit User say when a leave or a switched-off account leaves bookings ahead
 - leave-corrected-and-told.md: Who changes or removes a leave on the Workspace plan, which of the two people concerned hears of it in the inbox, and days in a row read as a range in the warnings [decision: here]
@@ -1184,6 +1186,7 @@
 - workspace-channel-board-rules.md: The rules of a channel's board on the server (BM4 #11567): the four ready rules, which flows are the rules, a rule made, published, resumed and paused, the gate, the panel actions
 - workspace-channel-board-tab.md: A channel's one Board tab (BM1 #11555, BM2): Board, List and Timeline views, tasks only, four groupings, the toolbar and its "⋯" menu, the kept view, ?view=, a room without it [decision: decisions-made-workspace-51.md]
 - workspace-channel-board-timeline-moving.md: Moving a task on the Board tab's "Timeline" (BD14), #13884: a bar, an end or a diamond by pointer and keys, who may, through ws_task_move and ws_task_save [decision: decisions-made-workspace-95.md]
+- workspace-channel-board-timeline-rows.md: A row of the Board tab's "Timeline" moved up or down changes the Board's order: which direction decides, where it lands, what a drop saves, the keys, who may; dates move sideways only
 - workspace-channel-board-timeline.md: The Board tab's "Timeline" view (BD11): rows by column, bars, diamonds, ws_task_links arrows, "starts too early", the scales, "No date", the phone list by week; moving a bar is in -moving [decision: decisions-made-workspace-61.md, decisions-made-workspace-95.md]
 - workspace-channel-cards-drawing.md: Drawing of a channel's message cards on the real screen (2026-12-08, phone 360 px): one shell, a tinted round tile, the warning inside the e-mail card, the status pill, soft poll options [decision: decisions-made-workspace-65.md]
 - workspace-channel-cards.md: A channel's e-mail, poll, approval and task cards since WC1: the shared .ws-card shell, head and foot, the e-mail status pill, each card's foot buttons, the checklist line [decision: decisions-made-workspace-65.md]
@@ -1337,6 +1340,7 @@
 - workspace-flows-ai-box-canvas.md: The Pinegrap AI box on the flow canvas (B2's second PR): KINDS.ai, a classifying box's named arrows through kindOf(), the palette gate, aiFields(), extract's values
 - workspace-flows-ai-box-tries.md: Why an Ask Pinegrap AI box of a flow waited: each call that gave no answer stays named in the run, a call cut off before it could say anything, a late answer kept, and when the next box starts
 - workspace-flows-ai-box.md: The Pinegrap AI box of flows (kind ai, B2): modes, settings, classify's named outcomes as arrows, what is sent, the wait on its own step, the call after the response, the hourly look and the deadline [decision: decisions-made-product-33.md]
+- workspace-flows-amount-currency.md: The shop's currency beside an amount in the Flows quick setup and on the canvas (condition, find, change), and what read_flow with ready tells an assistant about a setup's amount (#22402)
 - workspace-flows-anchors.md: Flow start boxes at a time, on an event, on a join (F4d, #2006, flow_anchors.php): the hidden anchor, the converted anchor (anchor column 11.0.88), publish sync, starts, write-back, lists
 - workspace-flows-api-audit.md: The flows' layout, variables and return arrows over the Site API, MCP and Pinegrap AI (#15806): what each route and propose_flow takes, the MCP budget, the sandbox run through mcp.php
 - workspace-flows-api-filters.md: Flow list filters start, status, channel_id, updated_since and the start/start_text of GET /workspace/flows/{id} (A1, PR #2122); the Flows screen's start filter (C4, PR #2391)

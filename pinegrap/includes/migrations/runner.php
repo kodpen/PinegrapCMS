@@ -105,6 +105,7 @@ $install_runner = array(
 	'active' => false,
 	'version' => '',
 	'notes' => array(),
+	'told' => array(),
 	'executed' => 0,
 	'skipped' => 0,
 	'lock_name' => '',
@@ -310,10 +311,15 @@ function install_server_problem($version_string = null) {
 
 // ─── Notes ───────────────────────────────────────────────────────────────────
 
-// A line about what a step did or did not do, kept per version and shown on the screen
-// under the step. "config.waf_enabled already exists" is what tells an operator that the
-// run they are looking at is a second run.
-function install_note($text) {
+// A line about what a step did or did not do, kept per version. All of them stand under
+// the message when the version stops: "config.waf_enabled already exists" is what tells an
+// operator that the run they are looking at is a second run. $kind says whom it speaks to:
+//   tell  a person: what is new or different. Folded under the result of an update that
+//         went well (includes/install/told.php).
+//   do    the operator, who has something to do, check or enter, or something was not
+//         done: shown open under the result. Written through lang().
+//   work  nobody after a run that went well: what was done to a table.
+function install_note($text, $kind = 'tell') {
 
 	global $install_runner;
 
@@ -326,6 +332,12 @@ function install_note($text) {
 	}
 
 	$install_runner['notes'][$version][] = $text;
+
+	if ($kind !== 'work') {
+
+		$install_runner['told'][$version][] = array((string) $text, ($kind === 'do') ? 'do' : 'tell');
+
+	}
 
 	install_progress_write();
 
@@ -342,6 +354,15 @@ function install_notes($version = '') {
 	}
 
 	return isset($install_runner['notes'][$version]) ? $install_runner['notes'][$version] : array();
+
+}
+
+// The notes of this request that speak to people: version => list of array(text, kind).
+function install_told() {
+
+	global $install_runner;
+
+	return $install_runner['told'];
 
 }
 
@@ -439,7 +460,7 @@ function install_ran($text) {
 
 	$install_runner['executed']++;
 
-	install_note($text);
+	install_note($text, 'work');
 
 	return true;
 
@@ -451,7 +472,7 @@ function install_skipped($text) {
 
 	$install_runner['skipped']++;
 
-	install_note($text);
+	install_note($text, 'work');
 
 	return false;
 
@@ -473,7 +494,8 @@ function install_undone($step, $text) {
 
 	$install_runner['undone'][$step] = array('version' => (string) $version, 'text' => (string) $text);
 
-	install_note($text);
+	// The result names it among the steps left undone.
+	install_note($text, 'work');
 
 	return false;
 
@@ -1085,7 +1107,7 @@ function install_place_keep($name, $value) {
 // a time. Never returns.
 function install_pause($note, $wait = 0) {
 
-	install_note($note);
+	install_note($note, 'work');
 
 	$exception = new InstallPauseException($note);
 
@@ -1135,7 +1157,7 @@ function install_query_failed($query, $errno, $error) {
 
 		$install_runner['skipped']++;
 
-		install_note(lang(array('string' => 'already applied (MySQL {var:1}): {var:2}', 'vars' => array($errno, $head))));
+		install_note(lang(array('string' => 'already applied (MySQL {var:1}): {var:2}', 'vars' => array($errno, $head))), 'work');
 
 		install_log($install_runner['version'] . ' skipped, MySQL ' . $errno . ' ' . $error . ' :: ' . $head);
 
@@ -2110,7 +2132,7 @@ function install_run_upgrades($versions, $from_key, $options = array()) {
 
 			} elseif ($first_key !== 'has_key') {
 
-				install_note(lang('The site has no encryption key yet. System Status says what to do.'));
+				install_note(lang('The site has no encryption key yet. System Status says what to do.'), 'do');
 
 				if (count($result['undone']) > 0) {
 

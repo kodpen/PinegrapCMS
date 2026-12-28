@@ -50,8 +50,12 @@ function ws_keeper_setup_html($viewer, $keeper, $step, $question = null, $said =
     $assistants = ws_keeper_setup_assistants($viewer);
     $duties = array();
 
+    // One that is allowed is taken away on the list of duties, at once; left
+    // out here it would stay allowed.
+    $kept = $permission['allowed'] ? array_column($permission['allowed']['duties'], 'key') : array();
+
     foreach ($plan ? $plan['duties'] : array() as $duty) {
-        $duties[] = array('key' => $duty['key'], 'ready' => $duty['ready'], 'text' => $duty['text']);
+        $duties[] = array('key' => $duty['key'], 'ready' => $duty['ready'], 'text' => $duty['text'], 'kept' => in_array($duty['key'], $kept, true));
     }
 
     // Asked of an agent and not answered yet, or not with a plan.
@@ -287,7 +291,7 @@ function ws_keeper_setup_duties_html($ready, $duties, $quiet, $said = '')
 /**
  * A duty's box. Pure but for lang().
  *
- * @param array  $duty  key, ready, text
+ * @param array  $duty  key, ready, text, kept (it is allowed already)
  * @param string $label the ready duty's name, '' for one of the person's own
  * @param string $at    what makes its ids its own
  * @return string HTML
@@ -296,8 +300,8 @@ function ws_keeper_setup_duty_html($duty, $label, $at)
 {
     $id = 'ws-keeper-duty-' . $at;
 
-    return '<div class="ws-keeper-duty" data-ws-keeper-duty data-key="' . h($duty['key']) . '" data-ready="' . h($duty['ready']) . '">'
+    return '<div class="ws-keeper-duty" data-ws-keeper-duty data-key="' . h($duty['key']) . '" data-ready="' . h($duty['ready']) . '"' . (empty($duty['kept']) ? '' : ' data-kept') . '>'
         . '<div class="ws-keeper-duty-head"><label class="pg-field-label" for="' . h($id) . '">' . h(($label !== '') ? $label : lang('A duty of your own')) . '</label>'
-        . '<button type="button" class="pg-icon-button pg-icon-button-sm" data-ws-keeper-remove aria-label="' . h(lang('Remove this duty')) . '" title="' . h(lang('Remove this duty')) . '"><i class="bi bi-trash" aria-hidden="true"></i></button></div>'
+        . (!empty($duty['kept']) ? '<span class="pg-text-meta">' . h(lang('Remove it in the list of duties')) . '</span></div>' : '<button type="button" class="pg-icon-button pg-icon-button-sm" data-ws-keeper-remove aria-label="' . h(lang('Remove this duty')) . '" title="' . h(lang('Remove this duty')) . '"><i class="bi bi-trash" aria-hidden="true"></i></button></div>')
         . '<textarea class="pg-input" id="' . h($id) . '" rows="3" maxlength="' . WS_KEEPER_DUTY_TEXT_MAX . '" placeholder="' . h(lang('For example: every morning, look at the new orders and tell me about the unpaid ones.')) . '">' . h($duty['text']) . '</textarea></div>';
 }

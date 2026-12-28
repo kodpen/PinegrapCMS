@@ -60,14 +60,14 @@ Workspace module: channels, tasks, plan board, rights, Claude in channels.
 - `workspace-bulk-*`: 6 files.
 - `workspace-calendar-*`: 9 files.
 - `workspace-change-*`: 20 files; start at `workspace-change-overview.md`.
-- `workspace-channel-*`: 52 files; start at `workspace-channel-overview.md`.
+- `workspace-channel-*`: 53 files; start at `workspace-channel-overview.md`.
 - `workspace-claude-*`: 6 files.
 - `workspace-command-*`: 18 files; start at `workspace-command-overview.md`.
 - `workspace-composer-*`: 6 files.
 - `workspace-daily-*`: 7 files.
 - `workspace-editor-*`: 9 files.
 - `workspace-file-*`: 19 files; start at `workspace-file-overview.md`.
-- `workspace-flows-*`: 289 files; start at `workspace-flows-overview.md`.
+- `workspace-flows-*`: 290 files; start at `workspace-flows-overview.md`.
 - `workspace-guest-*`: 7 files.
 - `workspace-mcp-*`: 6 files.
 - `workspace-menu-*`: 8 files.

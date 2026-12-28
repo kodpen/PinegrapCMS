@@ -929,6 +929,7 @@
     "Paused · v{var:1}": "Duraklatıldı · v{var:1}",
     "Paused · {var:1}": "Duraklatıldı · {var:1}",
     "Paused. Files already moved stay where they are.": "Duraklatıldı. Taşınmış dosyalar oldukları yerde kalır.",
+    "Paused: no duty starts and one at work stops. Its permission stays as it is.": "Duraklatıldı: hiçbir görev başlamaz, çalışan görev durur. İzni olduğu gibi kalır.",
     "Pay": "Öde",
     "Pay Online": "Çevrim İçi Öde",
     "Pay Per Click": "Tıklama Başına Ödeme",

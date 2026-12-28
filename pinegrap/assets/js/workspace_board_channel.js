@@ -934,6 +934,7 @@
         var k = kit();
         var pane = self.body;
         var hadFocus = focusedCard(pane);
+        var hadBar = (document.activeElement && pane.contains(document.activeElement)) ? parseInt(document.activeElement.getAttribute('data-ws-btl-bar'), 10) || 0 : 0;
         // The columns stay scrolled sideways as they were.
         var scrolled = (self.colsNode && pane.contains(self.colsNode)) ? self.colsNode.scrollLeft : 0;
 
@@ -972,25 +973,52 @@
             }
 
             self.timeline = self.timeline || window.PGWsTimeline.freshState();
+            // The bar that had the keyboard keeps it, as a card does.
+            self.timeline.focusId = self.timeline.focusId || hadBar;
 
             // The Timeline empties its own place when it draws itself again;
             // what it does not show yet is said under it.
-            var place = k.el('div');
+            var grid = k.el('div');
             var rest = partNode(self, self.data.columns || [], 'timeline');
 
-            pane.appendChild(place);
+            pane.appendChild(grid);
 
             if (rest) {
                 pane.appendChild(rest);
             }
 
-            window.PGWsTimeline.draw(place, {
+            window.PGWsTimeline.draw(grid, {
                 k: k,
                 t: t,
                 data: self.data,
                 scale: prefs.scale,
                 state: self.timeline,
                 open: function (item) { openCard(self, item); },
+                // A row held (item) or let go (null): what is read meanwhile
+                // waits, and near an edge the page scrolls.
+                hold: function (item) {
+                    self.drag = item ? { item: item } : null;
+
+                    if (item) {
+                        edgeStart(self, grid, null, false);
+                    } else {
+                        edgeStop(self);
+                        released(self);
+                    }
+                },
+                near: function (x, y) {
+                    if (self.edge) {
+                        self.edge.move(x, y);
+                    }
+                },
+                // A row put down, as a card dropped on the Board; null where
+                // no place is kept.
+                place: placing(self) ? function (item, from, to, after, before) {
+                    self.drag = null;
+                    edgeStop(self);
+                    place(self, item, from, to, after, before);
+                    draw(self);
+                } : null,
                 // A bar moved: saved as the board's date column saves, the
                 // newest copy of a repeating task asking about the copies
                 // after it; putBack when nothing was saved.
@@ -1307,7 +1335,7 @@
             card.addEventListener('dragstart', function (event) {
                 self.drag = { item: item, column: columnIndex, card: card, height: card.offsetHeight };
                 card.classList.add('ws-cb-dragging');
-                edgeStart(self);
+                edgeStart(self, self.colsNode, self.colsNode, true);
                 event.dataTransfer.effectAllowed = 'move';
                 event.dataTransfer.setData('text/plain', String(item.id));
 
@@ -2466,27 +2494,36 @@
         };
     }
 
-    function edgeStart(self) {
+    // node: what stands in the page scrolled up and down; cols: the strip
+    // scrolled sideways, null for none; drags: the browser's own drag tells
+    // the pointer's place, else whoever holds the row does (edge.move()).
+    function edgeStart(self, node, cols, drags) {
         edgeStop(self);
 
-        var cols = self.colsNode;
-        var edge = self.edge = { cols: cols, page: pageOf(cols), x: 0, y: 0, seen: 0, last: 0, top: 0, left: 0, frame: 0, over: null };
+        var edge = self.edge = { cols: cols, page: pageOf(node), x: 0, y: 0, seen: 0, last: 0, top: 0, left: 0, frame: 0, over: null, move: null };
 
-        edge.over = function (event) {
-            edge.x = event.clientX;
-            edge.y = event.clientY;
+        edge.move = function (x, y) {
+            edge.x = x;
+            edge.y = y;
             edge.seen = window.performance.now();
 
             if (!edge.frame) {
                 edge.last = edge.seen;
                 edge.top = edge.page.scrollTop;
-                edge.left = edge.cols.scrollLeft;
+                edge.left = cols ? cols.scrollLeft : 0;
                 edge.frame = window.requestAnimationFrame(function (now) { edgeStep(self, edge, now); });
             }
         };
-        document.addEventListener('dragover', edge.over, true);
+
+        if (drags) {
+            edge.over = function (event) { edge.move(event.clientX, event.clientY); };
+            document.addEventListener('dragover', edge.over, true);
+        }
+
         // Snapping would pull each small step back.
-        cols.classList.add('ws-cb-held');
+        if (cols) {
+            cols.classList.add('ws-cb-held');
+        }
     }
 
     function edgeStop(self) {
@@ -2495,9 +2532,15 @@
         self.edge = null;
 
         if (edge) {
-            document.removeEventListener('dragover', edge.over, true);
             window.cancelAnimationFrame(edge.frame);
-            edge.cols.classList.remove('ws-cb-held');
+
+            if (edge.over) {
+                document.removeEventListener('dragover', edge.over, true);
+            }
+
+            if (edge.cols) {
+                edge.cols.classList.remove('ws-cb-held');
+            }
         }
     }
 
@@ -2518,20 +2561,23 @@
     function edgeStep(self, edge, now) {
         edge.frame = 0;
 
-        if ((self.edge !== edge) || !self.drag || (now - edge.seen > EDGE_HOLD)) {
+        if ((self.edge !== edge) || !self.drag || (edge.over && (now - edge.seen > EDGE_HOLD))) {
             return;
         }
 
         var seconds = Math.max(0, Math.min(now - edge.last, 50)) / 1000;
         var view = pageView(edge.page);
-        var strip = edge.cols.getBoundingClientRect();
+        var strip = edge.cols ? edge.cols.getBoundingClientRect() : null;
         var down = edgeSpeed(edge.y, view.top, view.bottom);
-        var side = ((edge.y >= strip.top) && (edge.y <= strip.bottom)) ? edgeSpeed(edge.x, Math.max(0, strip.left), Math.min(window.innerWidth, strip.right)) : 0;
+        var side = (strip && (edge.y >= strip.top) && (edge.y <= strip.bottom)) ? edgeSpeed(edge.x, Math.max(0, strip.left), Math.min(window.innerWidth, strip.right)) : 0;
 
         edge.last = now;
 
         edge.top = edgeMove(edge.page, 'scrollTop', down * seconds, edge.top);
-        edge.left = edgeMove(edge.cols, 'scrollLeft', side * seconds, edge.left);
+
+        if (strip) {
+            edge.left = edgeMove(edge.cols, 'scrollLeft', side * seconds, edge.left);
+        }
 
         if (down || side) {
             edge.frame = window.requestAnimationFrame(function (next) { edgeStep(self, edge, next); });

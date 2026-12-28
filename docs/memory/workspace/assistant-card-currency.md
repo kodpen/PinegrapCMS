@@ -27,7 +27,7 @@ description: A sum the person names in another currency on an assistant's change
 - An offer's Message and a shipping method's description are refused while they name a sum in another currency than the amounts of the same change; the refusal lists those amounts as the card writes them.
 
 ## What does a shop with one currency see?
-- Nothing: no line in the guide, no parameter, no check, no query beyond the list of currencies.
+- No line in the guide, no parameter, no question about a currency. Only a hundredth of the sum the person wrote is refused there too: `assistant-hundredth-refused.md`.
 
 ## And a drafted flow or scheduled action?
 - Held and converted by the same functions: `assistant-draft-currency.md`.

@@ -642,6 +642,7 @@ function pg_assistant_panel_pick($assistants, $asked)
  * until then), whether a request of it is open, the about line and the
  * words. floor is the talk's last New conversation: an answer with another
  * one than the screen drew says that a new one began in another window.
+ * moment is when it was read: the next assistant_talk_sync sends it.
  *
  * @param array $user    validate_user()
  * @param array $request kind, id, view (the screen's source), assistant, before_id
@@ -649,6 +650,7 @@ function pg_assistant_panel_pick($assistants, $asked)
  */
 function pg_assistant_talk_open($user, $request)
 {
+    $moment = time();
     $viewer = ws_viewer($user);
     $assistants = pg_assistant_panel_assistants(ws_assistants());
     $data = array('words' => pg_assistant_panel_words() + pg_assistant_panel_context_words(), 'assistants' => $assistants);
@@ -686,6 +688,7 @@ function pg_assistant_talk_open($user, $request)
     $data['assistant'] = $key;
     $data['lines'] = $page['lines'];
     $data['earlier'] = $page['earlier'];
+    $data['moment'] = $moment;
     $data['floor'] = $talk ? ws_channel_floor((int) $talk['id']) : 0;
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_continue.php');
     // The conversation it goes on from, drawn above its lines.
@@ -1065,16 +1068,20 @@ function pg_assistant_talk_again($given)
  * while one runs; once none is, the Context figure after it too.
  *
  * @param array $user    validate_user()
- * @param array $request assistant, after_id, kind, id, view; drawing (the
+ * @param array $request assistant, after_id, since (the moment of the
+ *                       reading before), kind, id, view; drawing (the
  *                       piece this tab draws: piece, done, failed); look
  *                       (the screen's text, answering a look)
- * @return array a respond() answer: lines, floor, running, work, held, pieces; again (the lines its again names, read once more)
+ * @return array a respond() answer: lines, moment (when it was read),
+ *               reacted (the lines up to after_id whose reactions changed
+ *               since: id, reactions), floor, running, work, held, pieces; again (the lines its again names, read once more)
  *               (those this tab may take), context (once ended), look (a
  *               look waits for the screen's text), waits (why its
  *               assistant does not work on it yet, '' for nothing)
  */
 function pg_assistant_talk_sync($user, $request)
 {
+    $moment = time();
     $viewer = ws_viewer($user);
     $key = pg_assistant_panel_pick(pg_assistant_panel_assistants(ws_assistants()), $request['assistant'] ?? '');
     $talk = ($key !== '') ? ws_talk_find($viewer, $key) : null;
@@ -1114,6 +1121,10 @@ function pg_assistant_talk_sync($user, $request)
         'pieces'  => $pieces['offered'],
         // The marks of the lines written while it worked (assistant_talk_added.php).
         'added'   => ws_talk_added_now($viewer, $talk),
+        'moment'  => $moment,
+        // Read after the open requests: an answer leaves its reaction on the
+        // question as it closes the request.
+        'reacted' => ws_talk_reacted($viewer, $talk, $request['since'] ?? 0, $request['after_id'] ?? 0),
     );
 
     // The questions that wait, null while they are those the screen holds.
