@@ -15,7 +15,7 @@ description: A row of the Board tab's "Timeline" moved up or down changes the Bo
 
 ## Who may, and from the keyboard?
 - As a card on the Board: `can_edit` of the task and `can_place` of the answer; for the others up and down does nothing.
-- On a focused bar Space picks the row up, Up and Down choose the place, on into the next open group ("Place n of m" to the live region, n among the rows drawn), Enter or Space puts it down, Esc or leaving the bar puts it back. Left and Right move the dates, not while a row is held. Space opened the task before; Enter still does.
+- On a focused bar Space picks the row up, Up and Down choose the place, on into the next open group ("Place n of m" to the live region, n among the rows drawn), Enter or Space puts it down, Esc or leaving the bar puts it back. Left and Right move the dates, not while a row is held. Enter not on a held row opens the task. A key held down counts once, and Space does nothing while the dates are being saved (#22542).
 - Under 768 px nothing changes: the list by week has no rows to move.
 
 Tests: `tests/workspace_board_timeline_test.php`.
