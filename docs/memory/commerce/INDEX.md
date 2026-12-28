@@ -1054,6 +1054,7 @@
 - preorder-out-question-speed.md: How a list asks whether a pre-order is out (pg_preorder_out_lately()) on a shop with a million orders: the index on the lines' day (11.0.432), one answer a request, figures, which readers have no key
 - preorder-said-everywhere.md: Where sold out and a running pre-order are said besides the shop widgets: the shipped cards' stock note, the page's Product block and feed, Edit Product's head, the dashboard's To ship
 - preorder-ship-dates.md: The ship and delivery date of an advance order, when its wait ends before the day (goods came early, pre-order taken off by hand), and how far back the shop's lists look for it
+- presale-campaign-hunt.md: Bug hunt of a board game maker's pre-sale campaign (2026-12-28, PR #23070): add-on, set, limit, refunds and cancels before delivery, extra sent first, goods in two deliveries; fixed, clean, left
 - price-change-names-subscriptions.md: A price changed in a list, in bulk or by an import says how many running subscriptions follow it, from when the new price is charged and whether the customers are e-mailed
 - price-changed-while-checkout-open.md: What a checkout page left open does when a price, a tax or an offer changes meanwhile: which change goes through at the amount shown and which sends the shopper back [decision: here]
 - price-history-hunt.md: Price history bug hunts (2026-12-11, 2026-12-18): legacy pages print the reference, rows of another currency, the recorder after a failed chunk, the supplier source; what read clean, what was left
@@ -1583,6 +1584,7 @@
 - walk-in-queue-store.md: Walk-in queue tables waiting_places, waiting_desks, waiting_tickets (11.0.266, WQ1b): what each holds, states, the keep-period clear, erase, export, inventory, contact merge [decision: here]
 - walk-in-queue.md: Walk-in queue features W1 to W14 (Calendars › Queue, queue.php, the desk, lobby, kiosk, report, events, API): what each does, the file that holds it and the PR that built it [decision: decisions-made-product-93.md, decisions-made-schema-47.md]
 - walk-in-tickets-hunt.md: Bug hunt of walk-in queue tickets (taking a number, the notices, the number page), 2026-12-05: three faults fixed in #13705, issue #13709 for a decision, what read clean
+- water-dealer-bottles-hunt.md: Bug hunt of a drinking water dealer with two vans (2026-12-28, #23099): the site order, the caller, the round on paper and a phone, bottles by place, a deposit given back
 - water-delivery-hunt.md: Bug hunt of a firm that brings bottled water every week (2026-12-28, #22668): deposits given back before the payment, offices on account, the driver's till; fixed, read clean, left [decision: decisions-made-schema-136.md]
 - webhook-payloads-hunt.md: The bug hunt in outgoing webhook bodies (webhook_payloads.php and what announces each event): what was fixed, what was read clean, what is left
 - wedding-list-hunt.md: Bug hunt of a wedding list (2026-12-25, #20729): guests who buy presents for one couple, gift cards, a return by the receiver, erasure; whose billing address, the recipient's name; fixed, clean, left [decision: decisions-made-product-379.md, decisions-made-product-381.md]
