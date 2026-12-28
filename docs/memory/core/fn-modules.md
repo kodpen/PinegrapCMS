@@ -1222,7 +1222,7 @@ description: Generated from the module field of the memory files: each includes/
 - `subscription_address_shop`: [[subscriptions-address-hunt]], [[subscriptions-address-shop]]
 - `subscription_card_move`: [[subscriptions-card-moves-service]], [[subscriptions-save-card-hunt]]
 - `subscription_card_saved`: [[subscriptions-overview]], [[subscriptions-save-card-checkout]], [[subscriptions-save-card-hunt]]
-- `subscription_change`: [[subscriptions-change]]
+- `subscription_change`: [[subscriptions-change]], [[subscriptions-change-mail]]
 - `subscription_change_account`: [[subscriptions-change]]
 - `subscription_customer_price`: [[subscription-price-rise-hunt]], [[subscriptions-customer-price]]
 - `subscription_exemption`: [[days-ahead-by-calendar]], [[subscriptions-renewal-certificate]], [[tax-exemption-certificates-hunt]]
