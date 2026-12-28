@@ -479,7 +479,11 @@ function pg_subscription_change_io()
         'event' => function ($id, $amount, $detail) {
             return pg_subscription_event_write($id, 'changed', 0, $amount, '', $detail);
         },
+        'notice' => function ($id, $amount, $detail) {
+            return pg_subscription_event_write($id, 'price_notice', 0, $amount, '', $detail);
+        },
         'mail' => 'pg_subscription_mail_send',
+        'mails' => 'pg_subscription_change_mails',
     ) + array_intersect_key(pg_subscription_customer_io(), array('lock' => 1, 'unlock' => 1));
 }
 
@@ -496,7 +500,8 @@ function pg_subscription_change_io()
  *                            the answers as they are
  * @param array      $shown   amount (minor units) and day (Y-m-d of the next
  *                            charge) the change was agreed to with
- * @param string     $who     for the history
+ * @param string     $who     for the history: customer, or who of the shop,
+ *                            whose dearer goods are told first
  * @param array|null $io      stand-ins for tests; null for the database
  * @param int|null   $now     null is the current time
  * @return array result: done, or a code of
@@ -575,24 +580,98 @@ function pg_subscription_change_set($id, $user_id, array $asked, array $shown, $
             return $refused('gone');
         }
 
+        $effect = pg_subscription_change_effect($row, (int) $quote['amount'], !$same && ($who !== 'customer'), $now);
+
         if (!$same) {
-            $fields += array('product_id' => $product_id, 'quantity' => $quantity, 'amount' => (int) $quote['amount']);
+            $fields += array('product_id' => $product_id, 'quantity' => $quantity, 'amount' => $effect['charged']);
         }
 
         if (!call_user_func($io['write'], $row, $fields, $now)) {
             return $refused('busy');
         }
 
-        $event_id = (int) call_user_func($io['event'], $id, $same ? 0 : (int) $quote['amount'], pg_subscription_change_detail(date('Y-m-d', $now), $quote['today'] ?? null, $who,
+        $event_id = (int) call_user_func($io['event'], $id, $same ? 0 : $effect['charged'], pg_subscription_change_detail(date('Y-m-d', $now), $quote['today'] ?? null, $who,
             $same ? '' : (int) $row['change_quantity'] . ' × #' . (int) $row['change_product_id'] . ' → ' . $quantity . ' × #' . $product_id));
+
+        // Told as every price rise is; the change's own event before it has
+        // settled what was told for the old goods.
+        $notice_id = ($effect['from'] > 0)
+            ? (int) call_user_func($io['notice'], $id, $effect['amount'], pg_subscription_notice_detail(date('Y-m-d', $effect['from']), '', $quote['today'] ?? null)) : 0;
     } finally {
         call_user_func($io['unlock'], $id);
     }
 
     // With the lock let go: a mail never holds up a renewal.
-    call_user_func($io['mail'], $id, $event_id, 'changed', (string) $row['status'], (string) $row['status']);
+    // One mail tells both; the price mail stands in where the shop sends none
+    // about a change, as a rise is never left untold.
+    $by_price = ($notice_id > 0) && !call_user_func($io['mails']);
+    call_user_func($io['mail'], $id, $by_price ? $notice_id : $event_id, $by_price ? 'price_notice' : 'changed', (string) $row['status'], (string) $row['status']);
 
-    return array('result' => 'done', 'amount' => (int) $quote['amount'], 'product' => $product);
+    return array('result' => 'done', 'amount' => (int) $quote['amount'], 'product' => $product, 'effect' => $effect);
+}
+
+/**
+ * What a change of the goods does to the amount. The customer agrees to the
+ * new amount by saving, so it is charged from the next charge on. The shop
+ * cannot agree for the customer: goods that cost more go out at once, the new
+ * amount is told and waits as every price rise does; an equal or a lower one
+ * counts at once.
+ *
+ * @param array    $row     the row with its facts, before the change
+ * @param int      $amount  the new amount, pg_subscription_change_quote()
+ * @param bool     $by_shop
+ * @param int|null $now     null is the current time
+ * @return array amount (the new one), charged (what the row charges until
+ *               the new one counts), from (when a waiting amount begins, 0
+ *               for none waiting) and ends (true when the last payment comes
+ *               before a rise could begin, so the amount stays)
+ */
+function pg_subscription_change_effect($row, $amount, $by_shop, $now = null)
+{
+    $charged = (int) ($row['amount'] ?? 0);
+
+    if (!$by_shop || ((int) $amount <= $charged)) {
+        return array('amount' => (int) $amount, 'charged' => (int) $amount, 'from' => 0, 'ends' => false);
+    }
+
+    $from = pg_subscription_price_effective_at($row, $row, ($now === null) ? time() : (int) $now);
+    $reached = ($from > 0) && pg_subscription_price_reached($row, $row, $from);
+
+    return array('amount' => (int) $amount, 'charged' => $charged, 'from' => $reached ? $from : 0, 'ends' => !$reached);
+}
+
+/**
+ * Whether the shop sends a mail about a change.
+ *
+ * @return bool
+ */
+function pg_subscription_change_mails()
+{
+    return (int) db_value("SELECT COUNT(*) FROM email_campaign_profiles
+        WHERE (enabled = 1) AND (action = 'subscription_updated') AND (action_item_id = 0)") > 0;
+}
+
+/**
+ * The price fields of the mail about a change: the amount that waits, when
+ * the shop changed to goods that cost more. Its sentence goes to the end of
+ * a text that does not name it, so no customer misses a rise.
+ *
+ * @param array $row the subscriptions row after the change, with vat_id
+ * @return array fields of a campaign profile
+ */
+function pg_subscription_change_mail_fields($row)
+{
+    $told = pg_subscription_price_pending($row);
+    $fields = pg_subscription_price_mail_fields($row, $told ? array('amount' => $told['amount'], 'detail' => $told['date']) : null);
+
+    if ($told) {
+        $fields[2]['data'] = trim(lang(array(
+            'string' => 'New amount from {var:1}: {var:2}',
+            'vars'   => array(_pg_sw_short_date((int) strtotime($told['date']), pg_sw_default_date_format('date')), $fields[0]['data']),
+        )) . '. ' . pg_subscription_notice_reason_text($told['reason'] ?? '', $row['vat_id'] ?? ''));
+    }
+
+    return $fields;
 }
 
 /**
@@ -675,7 +754,7 @@ function pg_subscription_change_detail($day, $today, $who, $lines)
         $reason = empty($state['exemption']) ? 'vat_ended' : 'exemption_ended';
     }
 
-    return mb_substr(pg_subscription_notice_detail($day, $reason, $today) . '; ' . str_replace('; ', ', ', (string) $who) . (($lines !== '') ? '; ' . $lines : ''), 0, 255);
+    return mb_substr(pg_subscription_notice_detail($day, $reason, $today) . '; ' . mb_substr(str_replace('; ', ', ', (string) $who), 0, 150) . (($lines !== '') ? '; ' . $lines : ''), 0, 255);
 }
 
 /**

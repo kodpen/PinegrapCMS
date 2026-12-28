@@ -2532,6 +2532,9 @@ function pg_subscription_mail_send($id, $event_id, $event, $status_before, $stat
             $row['vat_id'] = (string) ($first['vat']['id'] ?? '');
             $notice = db_item("SELECT amount, detail FROM subscription_events WHERE id = '" . e((int) $event_id) . "'");
             $unless_named = array('subscription_change_reason');
+        } elseif ($action === 'subscription_updated') {
+            $row['vat_id'] = (string) ($first['vat']['id'] ?? '');
+            $unless_named = array('subscription_change_reason');
         }
 
         // The day told before, said in every text about it.
@@ -2555,6 +2558,10 @@ function pg_subscription_mail_send($id, $event_id, $event, $status_before, $stat
                 require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_change.php');
 
                 $shown = array('amount' => pg_subscription_change_due($row)) + $row;
+            }
+
+            if ($action === 'subscription_updated') {
+                return array_merge(pg_subscription_mail_fields($shown, $context), pg_subscription_change_mail_fields($row));
             }
 
             return array_merge(

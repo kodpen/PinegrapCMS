@@ -48,6 +48,8 @@ function subscription_change_test_io($row, &$made, array $over = array())
 		'write'   => function ($row, $fields) use (&$made) { $made[] = $fields; return true; },
 		'event'   => function ($id, $amount, $detail) use (&$made) { $made[] = array($id, $amount, $detail); return 55; },
 		'mail'    => function (...$told) use (&$made) { $made[] = array('mail' => $told); },
+		'mails'   => function () { return true; },
+		'notice'  => function ($id, $amount, $detail) use (&$made) { $made[] = array('notice' => array($amount, $detail)); return 56; },
 	), $over);
 }
 
@@ -303,4 +305,41 @@ function test_subscription_change_mails_the_customer()
 	require_once(PG_FUNCTIONS_DIR . '/includes/forms/email_campaign_profile_form.php');
 	$form = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/email_campaign_profile_form.php');
 	pg_assert_contains('$commerce_options[lang(\'Subscription Changed\')] = \'subscription_updated\';', str_replace('\\$', '$', $form), 'offered in the form');
+}
+
+// The customer agrees by saving. The shop cannot agree for them, so dearer
+// goods go out at the old amount until the new one was told in time.
+function test_subscription_change_by_the_shop_tells_a_rise_first()
+{
+	$soon = subscription_change_test_row();
+	$later = subscription_change_test_row(array('next_charge_at' => SUBSCRIPTION_CHANGE_NOW + 20 * 86400));
+
+	pg_assert_same(array('amount' => 3000, 'charged' => 3000, 'from' => 0, 'ends' => false), pg_subscription_change_effect($soon, 3000, false, SUBSCRIPTION_CHANGE_NOW), 'the customer');
+	pg_assert_same(array('amount' => 900, 'charged' => 900, 'from' => 0, 'ends' => false), pg_subscription_change_effect($soon, 900, true, SUBSCRIPTION_CHANGE_NOW), 'less counts at once');
+
+	$rise = pg_subscription_change_effect($soon, 3000, true, SUBSCRIPTION_CHANGE_NOW);
+	pg_assert_same(array(1200, false), array($rise['charged'], $rise['ends']));
+	pg_assert_true($rise['from'] >= SUBSCRIPTION_CHANGE_NOW + 13 * 86400, 'told two weeks before it is charged');
+	pg_assert_same($later['next_charge_at'], pg_subscription_change_effect($later, 3000, true, SUBSCRIPTION_CHANGE_NOW)['from'], 'a charge that far away takes it');
+}
+
+function test_subscription_change_by_the_shop_writes_the_goods_and_the_notice()
+{
+	$row = subscription_change_test_row();
+	$set = function (array $io, &$made) use ($row) {
+		$made = array();
+
+		return pg_subscription_change_set(7, null, array('product_id' => 45, 'quantity' => 2, 'answers' => null), array('amount' => 3000, 'day' => date('Y-m-d', $row['next_charge_at'])),
+			'operator: ayse (#5)', subscription_change_test_io($row, $made, $io), SUBSCRIPTION_CHANGE_NOW);
+	};
+	$result = $set(array(), $made);
+
+	pg_assert_same('done', $result['result']);
+	pg_assert_same(array(45, 2, 1200), array($made[1]['product_id'], $made[1]['quantity'], $made[1]['amount']), 'the goods at once, the amount as it was');
+	pg_assert_same(1200, $made[2][1], 'settles what was told for the old goods');
+	pg_assert_same(array('notice' => array(3000, date('Y-m-d', $result['effect']['from']))), $made[3]);
+	pg_assert_same(array('mail' => array(7, 55, 'changed', 'active', 'active')), $made[5], 'one mail');
+
+	$set(array('mails' => function () { return false; }), $made);
+	pg_assert_same(array('mail' => array(7, 56, 'price_notice', 'active', 'active')), $made[5], 'the price mail when the shop sends none about a change');
 }
