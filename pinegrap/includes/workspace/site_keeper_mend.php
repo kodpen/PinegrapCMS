@@ -548,6 +548,13 @@ function ws_keeper_mends_look($now)
             }, $mend['rows']));
         }
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/designer_collab.php');
+
+        // Open in the Studio it cannot be put back: it is looked at again in an hour.
+        if (($result === 'not_helped') && !pg_collab_may_edit_page('', (int) $mend['page_id'])) {
+            continue;
+        }
+
         $back = ($result === 'not_helped') ? ws_keeper_mend_back($job, $mend, $now) : false;
         ws_keeper_mends_change(function ($mends) use ($mend, $result, $today) {
             foreach ($mends as $at => $one) {

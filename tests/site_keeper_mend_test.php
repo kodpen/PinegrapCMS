@@ -248,3 +248,36 @@ PHP
 	pg_assert_same(array(array('not_done failed'), array(), array()), $out['not kept'], 'no other design is closed with it');
 	pg_assert_same(array(array(), array(), array()), $out['save'], 'the write itself adds no second line');
 }
+
+function test_site_keeper_mend_a_page_open_in_the_studio_is_looked_at_again()
+{
+	$out = pg_test_php_run('define("PG_FUNCTIONS_DIR", $pg_dir); define("WS_SITE_KEEPER_ALONE", true); define("WS_MEND_SETTINGS", "s");' . "\n" . <<<'PHP'
+$mends = array(array('page_id' => 7, 'page' => 'services', 'design' => 3, 'job' => 5, 'rows' => array(array()), 'result' => '', 'looked' => '')); $free = false; $back = 0;
+function pg_site_keeper_works() { return true; }
+function ws_keeper_mends() { return $GLOBALS['mends']; }
+function ws_keeper_mends_change($change) { $GLOBALS['mends'] = $change($GLOBALS['mends']); }
+function ws_keeper_mend_due($mend) { return ($mend['result'] === '') ? array('2026-12-02', '2026-12-06') : null; }
+function ws_keeper_mend_result($results) { return $results[0]; }
+function ws_keeper_mend_back() { $GLOBALS['back']++; return true; }
+function ws_mend_looked_back() { return 'not_helped'; }
+function ws_mend_since() { return array(); }
+function ws_mend_settings() { return array(); }
+function ws_mend_job_duty() { return array('key' => 'd'); }
+function ws_assist_job($id) { return array('id' => $id); }
+function ws_assist_log() {}
+function pg_config_text() { return ''; }
+function pg_design_ai_proposal() { return array('status' => 'applied'); }
+function pg_collab_may_edit_page() { return $GLOBALS['free']; }
+PHP
+	. "\n" . preg_replace('/^\s*require_once\(.+\);$/m', '', site_keeper_mend_test_functions('site_keeper_mend.php', array('ws_keeper_mends_look'))) . "\n" . <<<'PHP'
+$out[] = array(ws_keeper_mends_look(1), $back, $mends[0]['result']);
+$free = true; $out[] = array(ws_keeper_mends_look(1), $back, $mends[0]['result']);
+echo json_encode($out);
+PHP
+	);
+
+	if ($out !== null) {
+		pg_assert_same(array(0, 0, ''), $out[0], 'left as it is while somebody has it open');
+		pg_assert_same(array(1, 1, 'not_helped'), $out[1], 'put back once it is free');
+	}
+}

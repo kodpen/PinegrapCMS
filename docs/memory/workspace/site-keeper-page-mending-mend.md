@@ -22,7 +22,7 @@ description: How "Mend the pages" writes a page's design by itself: what is aske
 
 ## When is it looked back at?
 - `workspace_recurring_job.php` calls `ws_keeper_mends_look()`: once the five whole days after the mend are over, so on day 6, still inside the 7 days of Take back. The site does it, not a wake of the assistant: it costs no tokens and nothing the assistant reads can talk it out of it. Nothing is looked at while the keeper is paused.
-- Not helped: the page as it was, a line in the duty's notebook, a task for the administrators. A page saved since stays, and the task says so. The summary counts "Mends looked back at".
+- Not helped: the page as it was, a line in the duty's notebook, a task for the administrators. A page saved since stays, and the task says so. A page open in the Studio then is left for the next hour's look. The summary counts "Mends looked back at".
 - What is kept: `ws_site_keeper_mends` in `config_text`, 40 at most, with the counts of the elements it was made for.
 - A page rests until its mend was looked back at. Two that did not help, or one a person took back, close it to this duty.
 
