@@ -583,8 +583,12 @@ function erp_order_profit_given_back($order, $returns, $charge_tax = 0, $cards =
     $by_refund = ($beside > 0) || ($more > 0);
     $by_return = ($tied > 0) || (($rest_gross > 0) && ($free <= $rest_gross));
 
+    // Everything paid was given back: the parts, each rounded on its own, may
+    // come to a cent less than the whole.
+    $all = ($goods_gross > 0) && ($refunded >= $goods_gross + (int) $cards);
+
     return array(
-        'amount' => max(0, min($goods, $tied + $beside + $rest + $more)),
+        'amount' => max(0, $all ? $goods : min($goods, $tied + $beside + $rest + $more)),
         'used' => $by_return ? ($by_refund ? 'both' : 'return') : ($by_refund ? 'refund' : ''),
         'once' => ($refunded > 0) && ($ties || (($free > 0) && ($rest_gross > 0))),
         'split' => $split,

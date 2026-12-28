@@ -807,7 +807,9 @@ function erp_order_flow_reverse_steps($order, $invoice, $account, $provider_labe
             $step['reason'] .= ' ' . lang('The figure is the account\'s credit; if part of it belongs to another sale, change it on the form.');
         }
         if ((string) ($order['refund_status'] ?? '') === 'refunded') {
-            $step['reason'] .= ' ' . lang('The card payment has already been refunded through the payment provider.');
+            $step['reason'] .= ' ' . (erp_order_flow_paid_by_card($order)
+                ? lang('The card payment has already been refunded through the payment provider.')
+                : lang('On the order the refund is marked as processed.'));
         }
     } elseif (($money['in'] === 0) && empty($money['refunds'])) {
         $step['state'] = 'unavailable';
@@ -878,9 +880,19 @@ function erp_order_flow_refund_method(array $receipts, array $refunds, $order)
         return (string) key($methods);
     }
 
-    $card = ((string) ($order['transaction_id'] ?? '') !== '') || (stripos((string) ($order['payment_method'] ?? ''), 'card') !== false);
+    return erp_order_flow_paid_by_card($order) ? 'card' : 'cash';
+}
 
-    return $card ? 'card' : 'cash';
+/**
+ * Whether an order was paid through a payment provider, by its own row: a
+ * bank transfer and money taken by hand leave no transaction. Pure.
+ *
+ * @param array $order orders row
+ * @return bool
+ */
+function erp_order_flow_paid_by_card($order)
+{
+    return ((string) ($order['transaction_id'] ?? '') !== '') || (stripos((string) ($order['payment_method'] ?? ''), 'card') !== false);
 }
 
 /**

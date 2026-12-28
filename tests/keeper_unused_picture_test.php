@@ -60,8 +60,11 @@ function test_keeper_unused_picture_run_that_made_no_record()
 function test_keeper_unused_picture_which_go()
 {
 	$config = keeper_unused_picture_test_config(array('record_refused' => 'record_new'));
+	// Once applied, the field names the public file and keeps the job's own id in put.
 	$offer = function ($id, $status) {
-		return array('status' => $status, 'fields' => json_encode(array(array('name' => 'files', 'to' => array('cover' => array('id' => $id))))));
+		$field = ($status === 'applied') ? array('to' => array('cover' => array('id' => 7030)), 'put' => array(array('id' => $id))) : array('to' => array('cover' => array('id' => $id)));
+
+		return array('status' => $status, 'fields' => json_encode(array(array('name' => 'files') + $field)));
 	};
 
 	pg_assert_same(array('m1', 'm2'), array_column(ws_keeper_pictures_unused($config, array(), 'nothing'), 'id'));
@@ -69,8 +72,17 @@ function test_keeper_unused_picture_which_go()
 	pg_assert_same(array(), ws_keeper_pictures_unused($config, array($offer('m2', 'dismissed'), $offer('m2', 'pending')), 'rejected'), 'a card still offers it');
 	pg_assert_same(array(), ws_keeper_pictures_unused($config, array($offer('m2', 'dismissed'), $offer('m2', 'applied')), 'rejected'));
 
-	foreach (array('changed', 'partial', 'failed', 'question') as $outcome) {
-		pg_assert_same(array(), ws_keeper_pictures_unused($config, array($offer('m1', 'dismissed')), $outcome), $outcome);
+	// A run of two articles: each picture goes by its own article.
+	$two = array($offer('m1', 'applied'), $offer('m2', 'dismissed'));
+
+	foreach (array('changed', 'question') as $outcome) {
+		pg_assert_same(array('m2'), array_column(ws_keeper_pictures_unused($config, $two, $outcome), 'id'), $outcome);
+		pg_assert_same(array(), ws_keeper_pictures_unused($config, array($offer('m2', 'applied'), $offer('m2', 'dismissed')), $outcome), 'both articles have it');
+		pg_assert_same(array(), ws_keeper_pictures_unused($config, array(), $outcome), 'no article was offered with one');
+	}
+
+	foreach (array('partial', 'failed') as $outcome) {
+		pg_assert_same(array(), ws_keeper_pictures_unused($config, $two, $outcome), 'its next try takes them along: ' . $outcome);
 	}
 }
 

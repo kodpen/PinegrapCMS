@@ -199,17 +199,32 @@ function pg_booking_change_closed($row, $policy, $now)
  * The plain-text body of a booking's e-mail before its fields are filled
  * (pure but for the language files): once nothing can be changed online, the
  * built-in line that offers it names the page only and the contact follows,
- * in the language the line was stored in. Every other text is given back as
- * it is.
+ * in the language the line was stored in. The built-in cancellation line is
+ * followed by what became of the booking's unpaid order. Every other text is
+ * given back as it is.
  *
- * @param string $body    the profile's
- * @param bool   $closed  pg_booking_change_closed()
- * @param array  $contact pg_booking_contact()
+ * @param string $body        the profile's
+ * @param bool   $closed      pg_booking_change_closed()
+ * @param array  $contact     pg_booking_contact()
+ * @param bool   $order_ended pg_booking_cancel_order_ended()
  * @return string
  */
-function pg_booking_mail_body($body, $closed, $contact)
+function pg_booking_mail_body($body, $closed, $contact, $order_ended = false)
 {
     $body = (string) $body;
+    $languages = array_unique(array_merge(array('en'), array_keys(pg_software_languages())));
+
+    if ($order_ended) {
+        foreach ($languages as $code) {
+            $line = pg_lang_wording('Your appointment has been cancelled.', $code);
+
+            if (strpos($body, $line) !== false) {
+                $body = str_replace($line, $line . ' ' . pg_lang_wording('Its unpaid order was cancelled too.', $code), $body);
+                break;
+            }
+        }
+    }
+
     $field = ': ^^booking_manage_url^^';
 
     if (!$closed || (strpos($body, $field) === false)) {
@@ -220,7 +235,7 @@ function pg_booking_mail_body($body, $closed, $contact)
     // name a field.
     $line = str_replace(array('^^', '[[', ']]', '||'), ' ', pg_booking_contact_line($contact));
 
-    foreach (array_unique(array_merge(array('en'), array_keys(pg_software_languages()))) as $code) {
+    foreach ($languages as $code) {
         $offer = pg_lang_wording('Change or cancel your booking', $code) . $field;
 
         if (strpos($body, $offer) !== false) {

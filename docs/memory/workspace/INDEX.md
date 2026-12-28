@@ -341,7 +341,7 @@
 - assistant-screen-folded.md: "Watch my screen" names a folded section by its title and each card by its header; what the assistant is told to say of a setting that is not in the text (#22304)
 - assistant-screen-last-look.md: The line "Claude looked at this screen, 14:32" under "Watching this screen" in the Assistant column: which look it names, who sees it, on which screen, when it goes, how it is spoken once
 - assistant-screen-links.md: The assistant names a screen as a link (Notes, Tasks, Planning Board, a panel screen): the brief's screens block, find_screen, the link check of an answer, the screen link buttons (#17183)
-- assistant-screen-list-order.md: A list screen's Sort: and Rows shown: in a talk's screen block, read from the list when the line goes; the answer names the order it read when its tool cannot sort so [decision: here]
+- assistant-screen-list-order.md: A list screen's Sort: and Rows shown: in a talk's screen block, read from the list when the line goes; the answer names the order it read when its tool cannot sort so [decision: decisions-made-product-448.md]
 - assistant-screen-look.md: Looking at the screen again while a request runs: look_at_screen and Claude's /screen route, the switch stamp, the ask answered by the column's next sync [decision: decisions-made-product-389.md]
 - assistant-screen-mcp.md: The open panel screen over MCP: workspace.screen.get and workspace.screen.fill for a person's own connection, the screen permission, the card "Claude has 12 fields for this screen", what is refused
 - assistant-screen-named.md: A screen an assistant's answer names in bold or quotes without a link is linked, so its button stands under the answer; which names count
@@ -695,7 +695,7 @@
 - hours-draft-rate-per-person.md: A rate for each person on the invoice draft made from a channel's time (task_time_rates.php): the boxes, which lines they make, the line's key, what is kept
 - hours-stored-rates.md: Stored hourly rates of tracked time (ws_time_rates, time_rates.php): person, customer, channel; which one fills an invoice draft, where each is typed, who reads one, what it goes with [decision: here]
 - job-outside-words-kinds.md: The one named list of the kinds of change somebody outside the team reads (ws_outside_texts_kinds()), which of them wait for a person after words from outside, and why the others do not [decision: here]
-- job-outside-words-mark.md: The mark of an assistant's job that knows words from outside the team (outside_words.php): what sets it, what counts as inside, who asks it; such a job never publishes by itself [decision: decisions-made-product-435.md]
+- job-outside-words-mark.md: The mark of an assistant's job that knows words from outside the team (outside_words.php): what sets it, what counts as inside, who asks it; such a job never publishes by itself [decision: decisions-made-product-435.md, decisions-made-product-449.md]
 - job-outside-words-switch.md: After words from outside, what a job writes or publishes for people outside the team waits for a person unless the box's own switch (outside_texts) lets it; what the switch is and who turns it on
 - job-post-with-cover.md: A job (the Site keeper's too) makes a post with its cover in one change: a cover that fails, the text first, two posts in one run, the alt text, what Undo takes (#22576)
 - keeper-digest-duty.md: The Site keeper's ready duty "Daily digest": whose the day's digest is, a missed day, the subjects it leaves out and names, its own part and who may not read it [decision: here]
@@ -1613,6 +1613,7 @@
 - workspace-flows-from-table.md: Run from a workflow table (F6c-a #3145, F6c-b, decision #3122): rows compiled into a draft flow (ws_flow_from_wtable()), rights; Run's optional customer, one open run per flow and contact [decision: decisions-made-workspace-2.md]
 - workspace-flows-layout-down.md: A flow laid out top to bottom (#15605): the graph's layout key, the control beside Tidy, Tidy in rows, arrows from foot to head, the "+" and the add list
 - workspace-flows-leave-before-start.md: A leave event that comes while a flow's start still waits in the queue: the run is written and leaves at once (ws_flow_leave_before_start(), #17824); which starts have the gap
+- workspace-flows-leave-bookings.md: Leaving a flow by a booking (#22871): a run a booking started is about its person, which events of another booking of theirs end it and which do not, runs begun before
 - workspace-flows-leave.md: Leaving a flow (FE14, flow_leave.php): leave rules in the graph, events offered, a run's subject from its event, the hook by idx_subject, status left, the name window's part
 - workspace-flows-list-form-redraw.md: Flows, List view (phone): the open box's form is drawn again in its place after a change (drawOutlineForm(), issue #17828, PR #17849); drawSettings(true) for the side card alone; what is kept
 - workspace-flows-list.md: The Flows screen's flow list (#3172, #3222): table, start words with the next run, kept in a row after opening (#9127), converted flows, search, chips, Not converted group, the way back

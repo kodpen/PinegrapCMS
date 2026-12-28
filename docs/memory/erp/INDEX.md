@@ -498,3 +498,4 @@
 - self-storage-year-hunt.md: Bug hunt of a self-storage firm's year (2026-12-25): 180 units let by the month, card and transfer, a move, a January rise, late payers, leavers, a firm, an heir; fixed, read clean, left
 - service-contract-year-hunt.md: Bug hunt of a yearly service contract from its sales quote to its renewal (2026-12-23): signature, twelve repeating invoices, a price rise, an added service, an unpaid month, the end and the renewal
 - translation-agency-hunt.md: Bug hunt of a translation agency with freelancers (2026-12-25, #20461), from the quote for 8,430 words to the freelancers' bills and the month's figures: fixed, read clean, left [decision: decisions-made-product-359.md]
+- year-end-books-hunt.md: Bug hunt (2026-12-28, #22906) of one shop's December and first January days, every new part used together: which figures must agree, how, what was found, what is a difference by design

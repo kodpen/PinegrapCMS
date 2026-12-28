@@ -35,6 +35,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 // What the deposit's order says went back, which pg_booking_deposit_view() reads.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_deposit_back.php');
+// The unpaid deposit order of a booking that is cancelled.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_cancel_order.php');
 
 /**
  * The fragment the widget's page is opened with after a payment, so the
