@@ -28,7 +28,7 @@ module: image_editor
 ## Where does a dropped file land?
 - Each file goes through `importFile()` in its order (`dropFiles()`), so kinds, checks, uploads and refusals stay Import's (`ui/image-editor-import.md`); one undo step a file.
 - A picture (animated: a clip): `dropFiles()` hands `addPicture()` a spot (`dropSpot`, read at its start), and `M.dropPlace()` puts it centred on the pointer, each next picture of the drop 24 screen px right and down, moved back inside what the stage shows of the document; one larger than that is centred on it. Size as Import (at most 60 %).
-- Dropped off the stage (rail, panel, top bar): the middle of what the stage shows, the same steps. Several pictures chosen (Import, the Image tool) or pasted go the same way (`dropFiles(files, null)`, #23087): before, they lay exactly on each other and only the last was seen.
+- Dropped off the stage (rail, panel, top bar): the middle of what the stage shows, the same steps. Several pictures chosen (Import, the Image tool) or pasted go the same way (`dropFiles(files, null)`, #23087); before, they hid each other.
 - On a photo frame: `frameDropAt()` notes the frame before the files and the first picture fills it, as before; the others are layers.
 - An SVG, a video and a sound land as Import places them (a sound at the playhead).
 

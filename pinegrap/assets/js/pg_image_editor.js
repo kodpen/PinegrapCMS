@@ -2939,8 +2939,11 @@
     // url: another endpoint that takes the same body (save.url).
     Editor.prototype.request = function (body, url) {
         return post(body, url).then(function (res) {
-            // A refusal is JSON too; anything else reads as no answer.
-            return res.json().catch(function () { return null; });
+            // A refusal is JSON too; anything else reads as no answer, save
+            // a body the web server or PHP turned away for its size.
+            return res.json().catch(function () {
+                return (res.status === 413) ? { status: 'error', message: t('saveTooLarge') } : null;
+            });
         });
     };
 

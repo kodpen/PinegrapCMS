@@ -14004,6 +14004,7 @@
     "This is being sent to the marketplace right now. Look again in a moment.": "Bu işlem şu anda pazaryerine gönderiliyor. Birazdan yeniden bakın.",
     "This is how we are going to make {var:1} from order #{var:2}.": "#{var:2} numaralı siparişinizdeki {var:1} ürününü bu şekilde yapacağız.",
     "This is its trial week: it changes nothing by itself, a change waits for a person.": "Bu, deneme haftası: Site bekçisi kendi başına hiçbir şeyi değiştirmez, her değişiklik bir kişiyi bekler.",
+    "This is larger than the server takes, so nothing was saved. Take out some pictures or use smaller ones, then try again.": "Bu, sunucunun aldığından büyük; bu yüzden hiçbir şey kaydedilmedi. Birkaç görseli çıkarın ya da daha küçüklerini kullanın, sonra yeniden deneyin.",
     "This is no text of copied duties.": "Bu, kopyalanmış görevlerin metni değil.",
     "This is not a .pptx file. In Canva: Share, Download, then PPTX.": "Bu bir .pptx dosyası değil. Canva'da: Paylaş, İndir, ardından PPTX.",
     "This is not a Cloudflare API token: it is letters, digits, \"-\" and \"_\", with no spaces.": "Bu bir Cloudflare API token'ı değil: token harf, rakam, \"-\" ve \"_\" karakterlerinden oluşur, boşluk içermez.",

@@ -104,6 +104,7 @@ function pg_image_editor_strings_core()
         // Save leaves the canvas open: the line over the stage says it.
         'saved'          => lang('Saved'),
         'saveError'      => lang('The image could not be saved.'),
+        'saveTooLarge'   => lang('This is larger than the server takes, so nothing was saved. Take out some pictures or use smaller ones, then try again.'),
         // A new canvas sent before anything was put on it.
         'canvasEmpty'    => lang('The canvas is empty. Add something to it first.'),
         'done'           => lang('Done'),
