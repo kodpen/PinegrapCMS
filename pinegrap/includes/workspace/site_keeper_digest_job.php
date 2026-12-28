@@ -257,6 +257,24 @@ function ws_keeper_digest_written($now)
 }
 
 /**
+ * The moment a digest job counts as: now on the day it was made, the last
+ * second of that day once midnight has passed. A digest begun at 23:50 and
+ * answered at 00:02 is the old day's and takes nothing from the new one. Pure.
+ *
+ * @param array $job
+ * @param int   $now
+ * @return int
+ */
+function ws_keeper_digest_moment($job, $now)
+{
+    $made = (int) ($job['created_at'] ?? 0);
+
+    return (($made > 0) && (date('Y-m-d', $made) < date('Y-m-d', (int) $now)))
+        ? (int) strtotime(date('Y-m-d', $made) . ' 23:59:59')
+        : (int) $now;
+}
+
+/**
  * The lines the site adds under a digest of the keeper: the subjects left
  * out and, with no reader from outside in the channel, the keeper's own part
  * since the last digest.
@@ -307,7 +325,7 @@ function ws_keeper_digest_tail($duty, $left, $channel, $now)
  *
  * @param array  $job
  * @param string $text
- * @param int    $now
+ * @param int    $now  ws_keeper_digest_moment()
  * @return bool false when today's is there, or the channel cannot be written in
  */
 function ws_keeper_digest_post($job, $text, $now)
@@ -374,7 +392,9 @@ function ws_keeper_digest_ends($job, $now)
     $digest = ws_digest_config(true);
     $channel = ws_channel((int) $digest['channel_id']);
 
-    if ($digest['on'] && $channel && !ws_keeper_digest_written($now)) {
+    $day = ws_keeper_digest_moment($job, $now);
+
+    if ($digest['on'] && $channel && !ws_keeper_digest_written($day)) {
         $reads = ws_keeper_digest_reads($job, $digest);
 
         if (ws_keeper_digest_sheet($job, $reads, $now)) {
@@ -386,9 +406,9 @@ function ws_keeper_digest_ends($job, $now)
         $tail = $reads['topics'] ? ws_keeper_digest_tail($duty, $reads['left'], $channel, $now) : null;
 
         if ($tail) {
-            ws_keeper_digest_post($job, implode("\n", array_merge(array(lang('Nothing needs anybody today in what the Site keeper reads.')), $tail)), $now);
+            ws_keeper_digest_post($job, implode("\n", array_merge(array(lang('Nothing needs anybody today in what the Site keeper reads.')), $tail)), $day);
         } elseif ($tail !== null) {
-            ws_digest_sheet_mark_quiet($now);
+            ws_digest_sheet_mark_quiet($day);
         }
     }
 
@@ -438,7 +458,7 @@ function ws_keeper_digest_answered($job, $row, $text, $now)
     $channel = ws_channel((int) $digest['channel_id']);
     $text = ws_digest_ai_text($text);
     $posted = $channel && ($text !== '') && ws_keeper_digest_post($job, implode("\n", array_merge(array($text),
-        ws_keeper_digest_tail($duty, ws_keeper_digest_reads($job, $digest)['left'], $channel, $now))), $now);
+        ws_keeper_digest_tail($duty, ws_keeper_digest_reads($job, $digest)['left'], $channel, $now))), ws_keeper_digest_moment($job, $now));
 
     db_q("UPDATE ws_assist_jobs SET summary = ? WHERE id = ?", array($posted ? lang('The daily digest was written.') : lang('The daily digest was not posted: today\'s is written already, or its channel cannot be written in.'), (int) $job['id']));
 }

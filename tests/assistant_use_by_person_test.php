@@ -82,7 +82,7 @@ function test_assistant_use_query()
 	pg_assert_contains('SUM(r.tokens_cached) AS cached', ws_assistant_use_sql(1000, 2000, true, true), 'what the provider read from its cache');
 
 	// Never a line, a question's words or a place.
-	foreach (array('note_text', 'note_reply', 'ai_state', 'channel_id', 'page_id', 'node_id', 'design_base', 'error') as $column) {
+	foreach (array('note_text', 'note_reply', 'ai_state', 'channel_id', 'page_id', 'r.node_id', 'design_base', 'error') as $column) {
 		pg_assert_same(false, strpos(ws_assistant_use_sql(1000, 2000, true, true, true), $column), 'no ' . $column);
 	}
 
@@ -109,6 +109,9 @@ function test_assistant_use_counts_what_a_person_asked()
 	$pdo->exec("CREATE TABLE ws_ai_requests (id INTEGER PRIMARY KEY, message_id INTEGER, requested_by INTEGER, status, agent, mcp_task_note DEFAULT '',
 		tokens_in INTEGER DEFAULT 0, tokens_out INTEGER DEFAULT 0, tokens_cached INTEGER DEFAULT 0, assist_job_id INTEGER DEFAULT 0, created_at INTEGER)");
 	$pdo->exec('CREATE TABLE ws_polls (id INTEGER PRIMARY KEY, message_id INTEGER, agent_question INTEGER)');
+	// Job 5 is a flow's, job 6 a rehearsal somebody started.
+	$pdo->exec("CREATE TABLE ws_assist_jobs (id INTEGER PRIMARY KEY, trial INTEGER, node_id TEXT)");
+	$pdo->exec("INSERT INTO ws_assist_jobs VALUES (5, 0, 'n1'), (6, 1, '~k6'), (7, 1, '~7')");
 	// Message 50 carries an agent's question, 51 a person's poll.
 	$pdo->exec('INSERT INTO ws_polls (message_id, agent_question) VALUES (50, 1), (51, 0)');
 
@@ -126,6 +129,8 @@ function test_assistant_use_counts_what_a_person_asked()
 	$add(7, 'agent:2', 60, 1620);
 	$add(7, 'await:2', 61, 1630);
 	$add(7, 'ai', 0, 1640, '', 90, 5);
+	$add(7, 'ai', 0, 1650, '', 90, 7);
+	$add(9, 'ai', 0, 1660, '', 30, 6);
 	// User 8 asked: Claude, Pinegrap AI on a poll's message, an agent, one
 	// older row of an application agent on a message.
 	$add(8, 'claude', 70, 1500);
@@ -138,7 +143,7 @@ function test_assistant_use_counts_what_a_person_asked()
 	// The Site keeper's own wake is nobody's; the run user 9 asked it for is
 	// theirs, whichever assistant is the keeper. The mark counts on the
 	// keeper's rows alone: an outside server writes that column too.
-	$add(PG_SITE_KEEPER_ID, 'ai', 0, 1500, '', 500, 6);
+	$add(PG_SITE_KEEPER_ID, 'ai', 0, 1500, '', 500, 5);
 	$add(PG_SITE_KEEPER_ID, 'ai', 0, 1550, 'person:9', 30, 7);
 	$add(PG_SITE_KEEPER_ID, 'model:4', 0, 1560, 'person:9', 12, 8);
 	$add(8, 'mcp', 73, 1540, 'person:9', 5);
@@ -151,7 +156,7 @@ function test_assistant_use_counts_what_a_person_asked()
 
 	pg_assert_same(array(0, 0, 0), $rows[7] ?? array(0, 0, 0), 'the owner of an agent asked nothing');
 	pg_assert_same(array(5, 145, 1540), $rows[8] ?? null, 'five questions; the answered one adds its tokens alone');
-	pg_assert_same(array(2, 42, 1560), $rows[9] ?? null, 'what they asked the Site keeper for');
+	pg_assert_same(array(3, 72, 1660), $rows[9] ?? null, 'what they asked the Site keeper for, and the rehearsal they started');
 	pg_assert_false(isset($rows[PG_SITE_KEEPER_ID]) && ($rows[PG_SITE_KEEPER_ID][1] === 0), 'the keeper has no empty row');
 
 	$table = ws_assistant_use_table(array(array('requested_by' => 7, 'requests' => 0, 'tokens' => 0, 'last_at' => 0)), array(7), array(7 => assistant_use_test_person(7, 'Erdal')), array(7 => true), 2000);

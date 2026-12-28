@@ -62,7 +62,7 @@ function test_ws_ai_wk_scope_refusal_names_the_permission()
 }
 
 // Stored cells read by column name (a status by its label, a list one item
-// a line, empty cells left out) and written back by column id.
+// a line, an empty cell as '') and written back by column id.
 function test_ws_ai_wk_cells_round_trip()
 {
 	$columns = array(
@@ -74,7 +74,7 @@ function test_ws_ai_wk_cells_round_trip()
 	);
 
 	$named = ws_ai_wk_cells_named($columns, array('4' => 'Acme', '5' => 's2', '6' => array('a', 'b'), '7' => 12, '8' => ''));
-	pg_assert_same(array('Customer' => 'Acme', 'Stage' => 'Won', 'Tags' => "a\nb", 'column 7' => '12'), $named, 'by name, as the model reads them');
+	pg_assert_same(array('Customer' => 'Acme', 'Stage' => 'Won', 'Tags' => "a\nb", 'column 7' => '12', 'Empty' => ''), $named, 'by name, as the model reads them');
 
 	$back = ws_ai_wk_cells_by_id($columns, array('customer' => 'Beta', 'Stage' => 'new', 'column 7' => '3', 'Owner' => 'x'));
 	pg_assert_same(array('4' => 'Beta', '5' => 's1', '7' => '3'), $back['cells'], 'names matched without case, a status label to its key');

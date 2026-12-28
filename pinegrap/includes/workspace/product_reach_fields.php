@@ -247,7 +247,8 @@ function ws_pf_pair($field, $from, $to)
         return ws_pt_pair($from, $to);
     }
 
-    if (!in_array($field[0], array('stock_places', 'shelves'), true)) {
+    // A table row's cells too: a change holds the ones it names.
+    if (!in_array($field[0], array('stock_places', 'shelves'), true) && (($field[3] ?? '') !== '__cells')) {
         return array('from' => $from, 'to' => $to);
     }
 
@@ -284,7 +285,8 @@ function ws_pf_now($field, $now, $was)
         return ws_pt_now($now, $was);
     }
 
-    if (!in_array($field[0], array('stock_places', 'shelves'), true)) {
+    // A table row's cells too: a change holds the ones it names.
+    if (!in_array($field[0], array('stock_places', 'shelves'), true) && (($field[3] ?? '') !== '__cells')) {
         return $now;
     }
 

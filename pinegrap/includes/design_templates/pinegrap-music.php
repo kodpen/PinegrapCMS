@@ -280,7 +280,7 @@ return array(
     'contact_groups' => array(
         'newsletter' => array(
             'name'         => lang('Music Mailing List'),
-            'description'  => lang('The addresses left on the mailing list form of the band.'),
+            'description'  => lang('Our news by e-mail. You can leave this list at any time.'),
             'subscription' => true,
         ),
     ),

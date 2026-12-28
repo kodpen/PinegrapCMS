@@ -88,7 +88,8 @@ function ws_assistant_use_bounds($period, $now)
  * on idx_status (status, created_at) as a range of each; the hint keeps
  * MariaDB from scanning the table, which it chose even for a week of two
  * years' rows (3.8 ms against 48 ms on 100,000). What no person asked is
- * left out: a flow's assistant job, a record change an application proposed
+ * left out: a flow's assistant job (a rehearsal of the Site keeper's duty is
+ * the person's who started it), a record change an application proposed
  * by itself (ws_proposal_where()) and a wake of an agent no person caused
  * (ws_agent_wake_cause()). An assistant woken by the answer to its own
  * question goes on with what it was asked before: its tokens count, a
@@ -122,7 +123,7 @@ function ws_assistant_use_sql($from, $to, $has_job_column, $has_cached_column = 
             AND r.requested_by > 0
             AND " . ws_proposal_where('r', false) . "
             AND NOT ((r.agent LIKE 'agent:%' OR r.agent LIKE 'model:%' OR r.agent LIKE 'await:%' OR r.agent LIKE 'mwait:%') AND r.mcp_task_note <> 'person'" . ($has_job_column ? " AND NOT " . $theirs : "") . ")" . ($has_job_column ? "
-            AND (r.assist_job_id = 0 OR " . $theirs . ")" : "") . "
+            AND (r.assist_job_id = 0 OR " . $theirs . " OR EXISTS (SELECT 1 FROM ws_assist_jobs j WHERE j.id = r.assist_job_id AND j.trial = 1 AND j.node_id LIKE '~k%'))" : "") . "
         GROUP BY " . $who;
 }
 
