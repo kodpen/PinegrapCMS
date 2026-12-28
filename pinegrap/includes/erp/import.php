@@ -1141,18 +1141,23 @@ function erp_import_plan($rows, $mapping, $defaults, $marks = array())
     $seen = array();
     $claimed = array();
     $accounts = array();
+    $all_digests = array();
 
+    // An erased person's row takes no part: no other row repeats it.
     foreach ($rows as $key => $row) {
-        $accounts[$key] = erp_import_normalize_row($row['cells'], $mapping, $defaults);
+        $all_digests[$key] = pg_import_mark_digests($row['cells']);
+
+        if (!array_intersect($all_digests[$key], $marks)) {
+            $accounts[$key] = erp_import_normalize_row($row['cells'], $mapping, $defaults);
+        }
     }
 
     $shared = erp_import_shared_emails($accounts);
 
     foreach ($rows as $key => $row) {
-        $digests = pg_import_mark_digests($row['cells']);
+        $digests = $all_digests[$key];
 
-        // An erased person's row takes no part: no other row repeats it.
-        if (array_intersect($digests, $marks)) {
+        if (!isset($accounts[$key])) {
             $plan[] = array('line' => (int) $row['line'], 'account' => array(), 'errors' => array(), 'existing_id' => 0, 'match_by' => '', 'duplicate_of' => 0, 'digests' => $digests, 'erased' => true);
             continue;
         }
