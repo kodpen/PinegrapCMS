@@ -5,12 +5,11 @@ description: Which days and Today lines show a person's own iCal events (ws_pers
 
 ## On which days is an event of a person's own calendar drawn?
 - `ws_personal_ical_touches($event, $day_start, $day_end)` decides for the Work Calendar (`ws_personal_ical_place()`) and the Today card (`ws_home_calendar()`): `starts_at < day end` and `ends_at > day start`, the end being the moment the event stops; an event with no length counts at its start.
-- Before, both used `ends_at < day start` / `>= start`, so an event until midnight (22:00–00:00) was also drawn on the next day as a "00:00" line, and on the next day's Today card. The Work Calendar's plan items had the same fault (`workspace-calendar-month-days.md`).
+- Before, both used `ends_at < day start` / `>= start`, so an event until midnight (22:00–00:00) was also drawn on the next day as a "00:00" line, and on the next day's Today card.
 
 ## How does a repeating all-day event end?
 - At 23:59:59 of its last calendar day: `ws_personal_ical_events()` turns its length into whole days (`round(length / 86400)`) and adds them to each occurrence with `modify('+N days')`.
 - Before, the master's length in seconds was added: an occurrence on the 23-hour day of spring forward ended at 00:59:59 of the next day (drawn on two days), one on the 25-hour day of fall back at 22:59:59.
-- Test: `tests/workspace_personal_ical_test.php` (midnight end, clock change in Europe/Berlin).
 
 ## Is a repeating event that began years ago still drawn?
 - Yes: without COUNT, `ws_personal_ical_events()` starts its walk at the last period that cannot reach the window (step taken at its longest: 1, 7, 31 or 366 days × INTERVAL); with COUNT it walks from DTSTART, since COUNT counts from the first occurrence, over up to 500 + COUNT periods (COUNT bounded at 100,000), so `DAILY;COUNT=1000` begun two years ago still reaches the window. `WS_PERSONAL_ICAL_REPEAT_MAX` (500) bounds the occurrences kept in the window.
