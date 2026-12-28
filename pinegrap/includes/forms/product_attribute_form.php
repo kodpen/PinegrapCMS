@@ -548,18 +548,18 @@ function pg_product_attribute_form_layout($cards, $buttons)
 
 /**
  * The options a save of the form leaves, each with whether it is new or
- * renamed, as pg_product_attribute_options_refusal() takes them. Pure.
+ * changed, as pg_product_attribute_options_refusal() takes them. Pure.
  *
  * @param array $options pg_product_attribute_form_clean_options()
- * @param array $stored  the attribute's options now (id, label)
+ * @param array $stored  the attribute's options now (id, label, no_value)
  * @return array $options, each with touched
  */
 function pg_product_attribute_form_final_options($options, $stored)
 {
-    $labels = array_column((array) $stored, 'label', 'id');
+    $stored = array_column((array) $stored, null, 'id');
 
-    return array_map(function ($option) use ($labels) {
-        return $option + array('touched' => !isset($labels[(int) $option['id']]) || ((string) $labels[(int) $option['id']] !== (string) $option['label']));
+    return array_map(function ($option) use ($stored) {
+        return $option + array('touched' => pg_product_attribute_option_touched($stored[(int) $option['id']] ?? null, $option));
     }, (array) $options);
 }
 
@@ -613,7 +613,7 @@ function pg_product_attribute_form_check($liveform, $id)
     $meaning = $sent['meaning'] ?? $before['meaning'];
     $allowed = pg_product_attribute_meaning_value_ready() ? pg_product_attribute_meaning_allowed($meaning) : array();
     $options = pg_product_attribute_form_clean_options(json_decode((string) $liveform->get_field_value('options'), true), $allowed ? array_merge($columns, array('meaning_value')) : $columns);
-    $stored = ($id === null) ? array() : db_items("SELECT id, label" . ($columns ? ", image_name" : "") . " FROM product_attribute_options WHERE product_attribute_id = '" . (int) $id . "'");
+    $stored = ($id === null) ? array() : db_items("SELECT id, label, no_value" . ($columns ? ", image_name" : "") . " FROM product_attribute_options WHERE product_attribute_id = '" . (int) $id . "'");
     $refusal = '';
 
     foreach ($options as $index => $option) {
