@@ -70,6 +70,19 @@ function test_scheduled_draft_change_goes_to_the_flow_tool()
 	pg_assert_contains('propose_flow', $run['told'], 'is a flow');
 }
 
+// The step that drafts leaves the call's row on the work list, once it is
+// known how the draft came out; what is a flow leaves none here.
+function test_scheduled_draft_change_row_on_the_work_list()
+{
+	$rows = function ($draft) {
+		return scheduled_draft_change_test_run(array('draft' => $draft))['rows'] ?? array();
+	};
+
+	pg_assert_same(array(array('propose_scheduled_action', array('drafted' => true))), $rows(scheduled_draft_change_test_draft(array('type' => 'post', 'channel_id' => 3, 'body' => 'x'))), 'drafted');
+	pg_assert_same(array(array('propose_scheduled_action', array('error' => 'not drafted'))), $rows(null), 'nothing readable came');
+	pg_assert_same(array(), $rows(scheduled_draft_change_test_draft(scheduled_draft_change_test_product())), 'handed over to propose_flow');
+}
+
 function test_scheduled_draft_change_does_not_go_round()
 {
 	$run = scheduled_draft_change_test_run(array('draft' => scheduled_draft_change_test_draft(scheduled_draft_change_test_product())));

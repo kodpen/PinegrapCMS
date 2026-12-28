@@ -50,7 +50,7 @@ function test_assistant_cards_work_list()
 	pg_assert_same(3, $lines[0]['n'], 'the oldest go');
 
 	$rows = ws_talk_work_rows(array(array('tool' => 'read_report', 'ok' => true), array('tool' => 'propose_change', 'ok' => false)));
-	pg_assert_same(array(array('text' => 'Read a report', 'ok' => true), array('text' => 'Prepared a proposal', 'ok' => false)), $rows);
+	pg_assert_same(array(array('text' => 'Read a report', 'ok' => true), array('text' => 'Proposal not made', 'ok' => false)), $rows);
 	pg_assert_same('Used a tool', ws_talk_work_label('something_new'));
 
 	// Kept only for a request asked in a talk, after each of Pinegrap AI's
@@ -58,6 +58,35 @@ function test_assistant_cards_work_list()
 	pg_assert_contains('ws_channel_is_assistant_talk($channel)', pg_test_function_source('ws_talk_work_tool'));
 	pg_assert_contains("/data/assistant_talk/request-", pg_test_function_source('ws_talk_work_path'));
 	pg_assert_contains('ws_talk_work_tool($row, $name, $call[\'args\'], $result);', pg_test_function_source('ws_ai_step'));
+}
+
+// A proposing call says that a proposal was prepared only where one was.
+function test_assistant_cards_work_list_proposals()
+{
+	$rows = function ($name, $result) {
+		$line = ws_talk_work_line($name, array(), $result, 5);
+
+		return $line ? ws_talk_work_rows(array($line)) : array();
+	};
+	$made = array(array('text' => 'Prepared a proposal', 'ok' => true));
+	$not = array(array('text' => 'Proposal not made', 'ok' => false));
+
+	foreach (array('propose_task', 'propose_change', 'propose_bulk_change', 'propose_flow', 'propose_new_kind') as $name) {
+		pg_assert_same($made, $rows($name, array('ok' => true)), $name);
+		pg_assert_same($not, $rows($name, array('error' => 'x')), $name . ' refused');
+		pg_assert_same(array(), $rows($name, array('rules' => 'x', 'note' => 'y')), $name . ' answered with the rules of a kind');
+	}
+
+	pg_assert_same($made, $rows('propose_bulk_change', array('ok' => true, 'left_out' => 3)), 'rows left out: the card stands');
+
+	// Drafted in the step after the call, which leaves the row.
+	pg_assert_same(array(), $rows('propose_scheduled_action', array('ok' => true, 'note' => 'Not drafted yet')));
+	pg_assert_same($made, $rows('propose_scheduled_action', array('ok' => true, 'drafted' => true)));
+	pg_assert_same($not, $rows('propose_scheduled_action', array('error' => 'x')));
+	pg_assert_contains('ws_talk_work_tool(', pg_test_function_source('ws_scheduled_draft_ai_step'));
+
+	// The other tools are worded as before.
+	pg_assert_same(array(array('text' => 'Wrote a document', 'ok' => false)), $rows('write_document', array('error' => 'x')));
 }
 
 function pg_test_talk_change($over = array())

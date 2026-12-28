@@ -7,7 +7,7 @@ description: What a proposing call leaves on the work list of an assistant's ans
 - Kept: "Prepared a proposal". A bulk change that leaves rows out is kept too: its card says which.
 - Refused or failed (`error`): "Proposal not made", with the x.
 - The rules of a kind given in place of a card (`rules`, `ws_ai_change_kinds_gate()`): no row. Nothing went wrong and the call is made again.
-- `propose_scheduled_action`: no row when it is taken, as the draft is made in the next step; `ws_scheduled_draft_ai_step()` then writes one, kept or not made. None where the model is sent on to `propose_flow`: that call leaves its own.
+- `propose_scheduled_action`: no row when it is taken, as the draft is made in the next step; `ws_scheduled_draft_ai_step()` then writes one, kept or not made. None where the sentence changes a record, which is `propose_flow`'s work: that call leaves its own.
 - Before, a row was worded by its tool's name alone, so all of these said "Prepared a proposal", the last two with a check.
 
 ## Where are the words read?
@@ -20,6 +20,6 @@ description: What a proposing call leaves on the work list of an assistant's ans
 - A refused tool that writes at once does not hold back the answer of its turn: #22589.
 
 ## Tests?
-- `tests/assistant_panel_cards_test.php`, `tests/workspace_assistant_talk_short_test.php`.
+- `tests/assistant_panel_cards_test.php`, `tests/workspace_assistant_talk_short_test.php`, `tests/workspace_scheduled_draft_change_test.php`.
 
 Related: docs/memory/ui/assistant-panel-cards.md, workspace-ai-turn-calls.md

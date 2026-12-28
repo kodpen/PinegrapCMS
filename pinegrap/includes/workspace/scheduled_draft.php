@@ -1108,6 +1108,14 @@ function ws_scheduled_draft_ai_step($row, $state, $steps)
 
     ws_ai_save($row, $state, $steps + 1);
 
+    // The row of the call on a talk's work list, now that its outcome is known
+    // (assistant_talk_cards.php). A sentence that is a flow's work leaves none.
+    $kept = isset($made['row']) && in_array($made['row'], (array) ($state['proposals']['scheduled'] ?? array()), true);
+
+    if (($kept || !$result['ok']) && (($result['change'] ?? '') === '') && function_exists('ws_talk_work_tool')) {
+        ws_talk_work_tool($row, 'propose_scheduled_action', array(), $kept ? array('drafted' => true) : array('error' => 'not drafted'));
+    }
+
     return 'step';
 }
 

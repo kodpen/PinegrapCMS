@@ -125,6 +125,9 @@ function ws_ai_save($row, $state, $steps)
 	$out['steps'] = $steps;
 }
 
+// The row the drafting step leaves on a talk's work list.
+function ws_talk_work_tool($row, $name, $args, $result) { $GLOBALS['out']['rows'][] = array($name, $result); }
+
 function pg_ai_chat($messages, $options)
 {
 	global $ask, $out;
