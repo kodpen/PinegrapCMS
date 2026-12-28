@@ -3633,7 +3633,7 @@ function pg_return_mail_context($return_id)
     $lines = array();
 
     foreach (pg_return_tickets_lines(pg_return_pieces_lines($return['items']), 0, false) as $item) {
-        $lines[] = array_intersect_key($item, array('name' => '', 'quantity' => 0, 'forms' => 0, 'texts' => 0, 'pieces' => 0, 'tickets' => 0, 'shared' => 0, 'exchange' => 0));
+        $lines[] = array_intersect_key($item, array('order_item_id' => 0, 'event' => '', 'name' => '', 'quantity' => 0, 'forms' => 0, 'texts' => 0, 'pieces' => 0, 'tickets' => 0, 'shared' => 0, 'exchange' => 0));
     }
 
     return array(
@@ -3654,13 +3654,16 @@ function pg_return_mail_context($return_id)
 /**
  * The lines of a return's mail with each product named in the language held
  * at the moment (pg_order_mail_lang()), or as the shop wrote it when the name
- * has no translation.
+ * has no translation. The event date each reserved is written in it too.
  *
  * @param array $lines pg_return_mail_context()'s lines
  * @return array the same lines
  */
 function pg_return_mail_lines(array $lines)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_tickets.php');
+    $lines = pg_return_event_lines($lines);
+
     foreach ($lines as $key => $line) {
         $lines[$key]['name'] = (string) pg_tr_data_text((string) $line['name']);
     }
