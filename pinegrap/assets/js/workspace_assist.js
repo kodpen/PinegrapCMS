@@ -367,10 +367,12 @@
                 // "Approve all" carries no choice: one that is set is said to stay behind.
                 var set = wrap.querySelector('[data-ws-choice]:checked');
                 var left = set ? ' ' + set.getAttribute('data-alone') : '';
+                // The changes the card names now, not one proposed while the question stands.
+                var listed = Array.prototype.map.call(wrap.querySelectorAll('[data-ws-assist="apply"]'), function (one) { return one.getAttribute('data-change'); }).join(',');
 
                 h.ask(h.t('assist_apply_ask', button.getAttribute('data-count')) + left, h.t('assist_apply_all')).then(function (yes) {
                     if (yes) {
-                        send(all(), view, h, 'ws_assist_decide_all', { job_id: card.job_id, decision: 'apply' }, function (answer) {
+                        send(all(), view, h, 'ws_assist_decide_all', { job_id: card.job_id, decision: 'apply', listed: listed }, function (answer) {
                             // An approval that waits for the other deciders wrote nothing yet.
                             h.toast(answer.text, answer.left || answer.failed || answer.waiting ? 'warning' : 'success');
                         });

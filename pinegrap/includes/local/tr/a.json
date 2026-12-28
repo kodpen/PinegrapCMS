@@ -9361,6 +9361,7 @@
     "Approver's name": "Onaylayacak kişinin adı",
     "Approver: {var}": "Onaylayacak: {var}",
     "Approvers of design prototypes and their review mails": "Tasarım prototiplerini onaylayanlar ve inceleme e-postaları",
+    "Approving puts it on the site.": "Onaylarsanız sayfa sitede yayımlanır.",
     "Approving the {var:1} puts it on the page it belongs to.": "{var:1} onaylarsanız ait olduğu sayfada görünmeye başlar.",
     "Approving the {var:1} puts them on the pages they belong to.": "{var:1} onaylarsanız ait oldukları sayfalarda görünmeye başlar.",
     "Approving the {var:1} waiting comments puts them on the pages they belong to.": "Bekleyen {var:1} yorumu onaylarsanız ait oldukları sayfalarda görünürler.",
