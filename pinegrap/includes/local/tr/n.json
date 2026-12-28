@@ -3028,6 +3028,7 @@
     "No run in the last {var:1} days; last started on {var:2}": "Son {var:1} günde çalışmadı; son başlama: {var:2}",
     "No run of this flow is open.": "Bu akışın açık çalıştırması yok.",
     "No run to show": "Gösterilecek çalıştırma yok",
+    "No run yet. Each run stands here with what it read, changed and left.": "Henüz çalışma yok. Her çalışma, ne okuduğu, neyi değiştirdiği ve neyi bıraktığıyla burada durur.",
     "No run: left empty": "Çalıştırma yok: boş bırakılır",
     "No running balance in the file says it. Compare a line you know.": "Dosyada bunu söyleyen bir yürüyen bakiye yok. Bildiğiniz bir satırla karşılaştırın.",
     "No rush": "Acele yok",

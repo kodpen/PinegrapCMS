@@ -3186,6 +3186,7 @@
     "Run from table": "Tablodan çalıştır",
     "Run it {var:1}.": "Çalışma sıklığı: {var:1}.",
     "Run now": "Şimdi çalıştır",
+    "Run number {var:1}": "{var:1} numaralı çalışma",
     "Run of {var:1}": "{var:1} çalıştırması",
     "Run record": "Çalıştırma kaydı",
     "Run the SEO check": "SEO denetimini çalıştır",

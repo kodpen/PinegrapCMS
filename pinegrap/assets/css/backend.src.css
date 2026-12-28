@@ -49139,6 +49139,42 @@ body.workspace.workspace_site_keeper .ws-shell-main {
 .ws-keeper-share-row > .pg-input {
   width: 6rem;
 }
+/* The runs: a fold a run, its result at the end of its line. */
+.ws-keeper-runs-of {
+  width: auto;
+  max-width: 50%;
+}
+[data-ws-keeper-run] > .pg-sub-fold-head {
+  align-items: center;
+}
+[data-ws-keeper-run] .pg-sub-fold-chevron {
+  margin-inline-start: 0;
+}
+[data-ws-keeper-run-body] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.ws-keeper-run-words {
+  font-size: var(--pg-text-2);
+  overflow-wrap: anywhere;
+}
+.ws-keeper-share-row > .ws-keeper-why {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+}
+@media (max-width: 575.98px) {
+  [data-ws-keeper-run] > .pg-sub-fold-head {
+    flex-wrap: wrap;
+  }
+  [data-ws-keeper-run] .pg-sub-fold-name {
+    flex: 1 1 100%;
+  }
+  [data-ws-keeper-run] .pg-sub-fold-state {
+    white-space: normal;
+  }
+}
 /* The notebook: a line with what it is under it, its buttons at its end. */
 .ws-keeper-note-list {
   display: grid;

@@ -86,6 +86,119 @@
         place.replaceChildren.apply(place, message ? [line] : []);
     }
 
+    // The list of runs: a run is read as it is opened first, and again after
+    // an act on it.
+    function runs() {
+        var list = root.querySelector('[data-ws-keeper-run-list]');
+        var of = root.querySelector('[data-ws-keeper-runs-of]');
+        var asked = 0;
+
+        function told(message, tone) {
+            speak(root.querySelector('[data-ws-keeper-says]'), message, tone);
+        }
+
+        function read(fold, body, button) {
+            var place = fold.querySelector('[data-ws-keeper-run-body]');
+
+            body.key = fold.getAttribute('data-ws-keeper-run');
+
+            if (button) {
+                button.disabled = true;
+            }
+
+            window.pgTokenFetch(body).then(function (answer) {
+                var fine = answer && (answer.status === 'success');
+
+                if (fine) {
+                    place.innerHTML = answer.data.html;
+                    fold.setAttribute('data-read', '');
+                } else if (button) {
+                    button.disabled = false;
+                } else {
+                    speak(place, (answer && answer.message) || root.getAttribute('data-lost'), 'theme-danger');
+                }
+
+                if (button) {
+                    told(fine ? answer.data.said : ((answer && answer.message) || root.getAttribute('data-lost')), fine ? 'theme-success' : 'theme-danger');
+                    fold.querySelector('summary').focus();
+                }
+            }, function () {
+                if (button) {
+                    button.disabled = false;
+                    told(root.getAttribute('data-lost'), 'theme-danger');
+                } else {
+                    speak(place, root.getAttribute('data-lost'), 'theme-danger');
+                }
+            });
+        }
+
+        function more(before, older) {
+            var mine = ++asked;
+
+            window.pgTokenFetch({ action: 'ws_site_keeper_runs', duty: of ? of.value : '', before: before }).then(function (answer) {
+                var next = document.createElement('div');
+                var first;
+
+                if (mine !== asked) {
+                    return;
+                }
+
+                if (!answer || (answer.status !== 'success')) {
+                    told((answer && answer.message) || root.getAttribute('data-lost'), 'theme-danger');
+                    return;
+                }
+
+                next.innerHTML = answer.data.html;
+                first = next.querySelector('summary');
+
+                if (older) {
+                    older.remove();
+                } else {
+                    list.replaceChildren();
+                }
+
+                list.append.apply(list, Array.prototype.slice.call(next.childNodes));
+
+                if (older && first) {
+                    first.focus();
+                }
+            }, function () {
+                told(root.getAttribute('data-lost'), 'theme-danger');
+            });
+        }
+
+        // A fold tells its opening to itself alone.
+        list.addEventListener('toggle', function (event) {
+            if (event.target.open && event.target.matches('[data-ws-keeper-run]') && !event.target.hasAttribute('data-read')) {
+                read(event.target, { action: 'ws_site_keeper_run' });
+            }
+        }, true);
+
+        list.addEventListener('click', function (event) {
+            var older = event.target.closest('[data-ws-keeper-runs]');
+            var undo = event.target.closest('[data-assist-undo-run]');
+            var why = event.target.closest('[data-ws-keeper-run-why]');
+
+            if (older) {
+                more(older.getAttribute('data-ws-keeper-runs'), older.closest('[data-ws-keeper-older]'));
+            } else if (undo) {
+                window.pgConfirm({ title: list.getAttribute('data-undo-title'), message: list.getAttribute('data-undo-message'), confirmText: undo.textContent.trim(), variant: 'danger', afterClose: true }).then(function (yes) {
+                    if (yes) {
+                        read(undo.closest('details'), { action: 'ws_site_keeper_run_undo' }, undo);
+                    }
+                });
+            } else if (why) {
+                read(why.closest('details'), { action: 'ws_site_keeper_run_why', value: why.closest('div').querySelector('input').value }, why);
+            }
+        });
+
+        if (of) {
+            of.addEventListener('change', function () {
+                more(0, null);
+            });
+        }
+    }
+
     // A keeper at work: a press or the switch sends its act, a question first
     // where the control holds one; a refusal puts the switch back.
     function running() {
@@ -136,6 +249,7 @@
                 act(button);
             }
         });
+        runs();
         root.addEventListener('change', function (event) {
             if (event.target.matches('input[data-ws-keeper-do]')) {
                 act(event.target);

@@ -9344,6 +9344,7 @@
     "The reason for the error is written above.": "Hatanın nedeni yukarıda yazılmıştır.",
     "The reason is at most {var:1} characters.": "Gerekçe en çok {var:1} karakter olabilir.",
     "The reason is for the books and is not shown to the customer or supplier.": "Bu sebep defter içindir; müşteriye veya tedarikçiye gösterilmez.",
+    "The reason is in the notebook.": "Neden deftere yazıldı.",
     "The reason is on the tile.": "Nedeni karonun üzerinde yazıyor.",
     "The reason is required.": "Sebep zorunludur.",
     "The reason is sent to the person and the request is closed.": "Gerekçe kişiye gönderilir ve başvuru kapatılır.",
