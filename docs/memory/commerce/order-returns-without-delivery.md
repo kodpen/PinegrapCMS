@@ -21,6 +21,10 @@ module: returns, return_pieces, return_tickets
 - As pieces: a tick per ticket, its number is the ticket's `unit`. A void ticket and one another return holds cannot be ticked; a checked-in one says so and staff decide. Nothing ticked: unchecked first, highest unit first.
 - They can still be named on the return's screen until the refund.
 
+## How is the event's date told?
+- Under the line's name stands the event, its day, hours and place: Record a Return Request, View Return, the customer's list and the return mails (`pg_return_event_lines()`, called by `pg_return_tickets_lines()`; the mail writes it again in its own language). View Order's "Choose what came back" box has it too (`erp_order_refund_lines_events()`), also when its lines are the invoice's.
+- Before, four nights of one stay were four equal lines "First dog, one night", and the wrong night's place could go back on sale (#22790).
+
 ## What does the API do?
 - `POST /orders/{id}/returns` and its MCP tool take the same lines: when every named line has no delivery, `ship_to_id` is left out and the return answers `received`. With `customer_rules` they are refused as before (409 `no_shipping_address`).
 
@@ -30,6 +34,6 @@ module: returns, return_pieces, return_tickets
 ## Where is the code loaded?
 - `includes/fn/return_tickets.php` is not in `functions.php`: each screen or function that calls it loads it first (a test holds this).
 
-Tests: `tests/returns_without_delivery_test.php`, `tests/event_tickets_returns_test.php`.
+Tests: `tests/returns_without_delivery_test.php`, `tests/return_event_date_test.php`, `tests/event_tickets_returns_test.php`.
 
 Related: docs/memory/commerce/event-tickets-returns-which.md, docs/memory/commerce/order-returns-pieces.md, docs/memory/commerce/order-returns-staff-request.md

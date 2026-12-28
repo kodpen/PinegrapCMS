@@ -24,6 +24,17 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
+ * May a duty put a post or a page on the site by itself? Pure.
+ *
+ * @param array $duty ws_keeper_duty()
+ * @return bool
+ */
+function ws_keeper_duty_publishes($duty)
+{
+    return !empty($duty['can']) && (!empty($duty['publish']) || ((($duty['areas']['records'] ?? '') === 'apply') && in_array('form.update.complete', (array) ($duty['tier3'] ?? array()), true)));
+}
+
+/**
  * Does a change put a post or a page on the site? Pure.
  *
  * @param string $type
@@ -51,6 +62,28 @@ function ws_keeper_change_publishes($change)
     $fields = json_decode((string) ($change['fields'] ?? ''), true);
 
     return ws_keeper_publication((string) $change['record_type'], (string) $change['action'], array_column(is_array($fields) ? $fields : array(), 'to', 'name'));
+}
+
+/**
+ * Does completing a record send nothing? A record the keeper made and puts on
+ * the site itself is its publication and nobody's submission: none of the
+ * form's own e-mails and no automatic campaign.
+ *
+ * @param int $user_id who completes it
+ * @param int $id      forms.id
+ * @return bool
+ */
+function ws_keeper_publishes_silently($user_id, $id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
+
+    if (!pg_user_id_is_keeper($user_id)) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_own_draft.php');
+
+    return ws_keeper_own_mark(ws_keeper_own_entries($id)) !== null;
 }
 
 /**
@@ -196,4 +229,120 @@ function ws_keeper_publication_undone($change, $now)
     ws_site_keeper_duties_sync($now);
 
     return true;
+}
+
+/**
+ * Do the fields of a change publish a post and nothing else? The Status and
+ * the date the site filled at the publication, so that the page shows the post
+ * ("filled" of the answers), belong to it; a word the run wrote does not. Pure.
+ *
+ * @param array $fields the change's fields
+ * @return bool
+ */
+function ws_keeper_publication_alone($fields)
+{
+    $names = array_column($fields, 'name');
+
+    if ($names === array('complete')) {
+        return true;
+    }
+
+    $answers = $fields[1] ?? null;
+
+    if (($names !== array('complete', 'answers')) || !is_array($answers['from'] ?? null) || !is_array($answers['to'] ?? null) || empty($answers['filled']) || !is_array($answers['filled'])) {
+        return false;
+    }
+
+    $changed = array();
+
+    foreach ($answers['from'] + $answers['to'] as $name => $ignored) {
+        if (!array_key_exists($name, $answers['from']) || !array_key_exists($name, $answers['to']) || ($answers['from'][$name] !== $answers['to'][$name])) {
+            $changed[] = (string) $name;
+        }
+    }
+
+    $filled = array_map('strval', array_values($answers['filled']));
+    sort($changed);
+    sort($filled);
+
+    return $changed === $filled;
+}
+
+/**
+ * Is a change the publication of a post by a run of the keeper's alone, which a
+ * person may take back? Completing any other record has no Undo, as it writes
+ * to people. Pure.
+ *
+ * @param array $change ws_ai_changes row
+ * @return bool
+ */
+function ws_keeper_publication_own($change)
+{
+    $fields = json_decode((string) ($change['fields'] ?? ''), true);
+
+    return ((string) ($change['record_type'] ?? '') === 'form') && ((string) ($change['action'] ?? '') === 'update') && ((string) ($change['applied_by_kind'] ?? '') === 'assist')
+        && pg_user_id_is_keeper($change['requested_by'] ?? 0) && ((int) ($change['assist_job_id'] ?? 0) > 0)
+        && is_array($fields) && ws_keeper_publication_alone($fields) && ws_keeper_change_publishes($change);
+}
+
+/**
+ * The card of a change of the keeper's that puts a post on the site or takes it
+ * off, in the words of a post: "Draft → Published", not a submission's status.
+ * One that stands has the post's address, empty while no visitor finds it.
+ *
+ * @param array $row   ws_ai_changes row
+ * @param array $entry a change's entry of ws_changes_map()
+ * @return array
+ */
+function ws_keeper_publication_entry($row, $entry)
+{
+    $fields = (array) json_decode((string) $row['fields'], true);
+    $complete = ws_change_field(ws_change_types()['form'], 'complete');
+    $words = ws_change_bool_words('form', 'complete');
+    $post = array($words[0] => lang('Published on the site'), $words[1] => lang('Draft'));
+
+    if (!in_array('complete', array_column($fields, 'name'), true) || !$complete) {
+        return $entry;
+    }
+
+    foreach ((array) $entry['fields'] as $at => $item) {
+        if ((string) ($item['label'] ?? '') === (string) $complete[2]) {
+            $entry['fields'][$at]['from'] = $post[(string) $item['from']] ?? $item['from'];
+            $entry['fields'][$at]['to'] = $post[(string) $item['to']] ?? $item['to'];
+        }
+    }
+
+    if (((string) $row['status'] === 'applied') && ws_keeper_publication_own($row)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_look_after.php');
+        $entry['published'] = array('url' => (string) ws_keeper_look_address($row, 'post')['url']);
+    }
+
+    return $entry;
+}
+
+/**
+ * Tells of a publication by mail once it was looked at as a visitor: of a run
+ * that knew words from outside always, whatever its duty's report says, as
+ * nobody read them before; of any other where its duty tells at once.
+ *
+ * @param array  $job    ws_assist_jobs row
+ * @param array  $change ws_ai_changes row
+ * @param string $state  live | back (taken back, it was broken) | left (broken, and it stays)
+ * @param int    $now
+ * @return array ws_keeper_tell_now(); why "summary" where the duty's summary tells it
+ */
+function ws_keeper_publication_told($job, $change, $state, $now)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_tell.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
+
+    if (!ws_outside_words_read($job) && !ws_keeper_tells(ws_keeper_job_duty($job))) {
+        return array('sent' => false, 'why' => 'summary');
+    }
+
+    $type = ((string) $change['record_type'] === 'page_publish') ? 'page' : 'post';
+
+    return ws_keeper_tell_duty(preg_replace('/^d_/', '', (string) $job['node_id']), array(
+        'saw' => array(array('code' => 'article_' . $state, 'type' => $type, 'id' => (int) $change['record_id']))), $now);
 }

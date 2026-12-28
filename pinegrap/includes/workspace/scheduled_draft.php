@@ -1609,7 +1609,8 @@ function ws_scheduled_draft_flow_open($viewer, $change_id)
 // ─── Small readers ──────────────────────────────────────────────────────
 
 /**
- * A text on one line, cut to a length.
+ * A text on one line, cut to a length. No space stands at its end, so that
+ * it reads the same the second time.
  *
  * @param mixed $value
  * @param int   $max
@@ -1617,11 +1618,11 @@ function ws_scheduled_draft_flow_open($viewer, $change_id)
  */
 function ws_scheduled_draft_line($value, $max)
 {
-    return is_scalar($value) ? mb_substr(trim(preg_replace('/\s+/u', ' ', (string) $value)), 0, (int) $max) : '';
+    return is_scalar($value) ? rtrim(mb_substr(trim(preg_replace('/\s+/u', ' ', (string) $value)), 0, (int) $max)) : '';
 }
 
 /**
- * A text of several lines, cut to a length.
+ * A text of several lines, cut to a length, as ws_scheduled_draft_line().
  *
  * @param mixed $value
  * @param int   $max
@@ -1629,7 +1630,7 @@ function ws_scheduled_draft_line($value, $max)
  */
 function ws_scheduled_draft_text($value, $max)
 {
-    return is_scalar($value) ? mb_substr(trim(str_replace("\r\n", "\n", (string) $value)), 0, (int) $max) : '';
+    return is_scalar($value) ? rtrim(mb_substr(trim(str_replace("\r\n", "\n", (string) $value)), 0, (int) $max)) : '';
 }
 
 /**

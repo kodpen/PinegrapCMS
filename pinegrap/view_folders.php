@@ -7107,6 +7107,24 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         return { token: '<#' + item.kind + ':' + item.id + '>', label: String(item.name || ''), icon: (item.kind === 'page') ? 'bi-window' : 'bi-file-earmark' };
     }
 
+    // The tags of the picked items and how many are picked, in the order of
+    // the list; null for an item that is not one of them.
+    function assistantPicked(item) {
+        if (!item || !state.selection[itemKey(item)]) { return null; }
+
+        var picked = selectedItems();
+
+        return { refs: picked.map(assistantRef).filter(Boolean), count: picked.length };
+    }
+
+    // What "Ask the assistant" carries: the picked items' tags, else the
+    // item's own; null with none.
+    function assistantAsked(item) {
+        var picked = assistantPicked(item);
+
+        return (picked && window.PGWsRefDrag) ? window.PGWsRefDrag.gather(picked.refs, picked.count) : assistantRef(item);
+    }
+
     function assistantRefAttrs(item) {
         var ref = assistantRef(item);
 
@@ -9710,8 +9728,8 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             }
 
             // Only on a screen that draws the Assistant column (output.php).
-            if (assistantRef(item) && window.pgAssistantPanel && document.body.classList.contains('pg-assistant-on')) {
-                html += menuItem('bi-stars', L.ask_assistant, 'ask_assistant', multi);
+            if (assistantAsked(item) && window.pgAssistantPanel && document.body.classList.contains('pg-assistant-on')) {
+                html += menuItem('bi-stars', L.ask_assistant, 'ask_assistant');
             }
 
             // A folder is edited here, with no screen of its own: renamed in
@@ -10083,9 +10101,11 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             case 'tree_pin_toggle': if (node) { togglePin(node.id, node.name); } break;
             case 'ws_send': if (item) { openWsSend(item); } break;
             case 'ask_assistant':
-                if (assistantRef(item) && window.pgAssistantPanel) {
+                var asked = assistantAsked(item);
+
+                if (asked && window.pgAssistantPanel) {
                     // Focus comes back to the row when the column shuts.
-                    window.pgAssistantPanel.ask(assistantRef(item), document.querySelector('#explorer_content .explorer-item[data-kind="' + item.kind + '"][data-id="' + item.id + '"]'));
+                    window.pgAssistantPanel.ask(asked, document.querySelector('#explorer_content .explorer-item[data-kind="' + item.kind + '"][data-id="' + item.id + '"]'));
                 }
                 break;
             case 'where_used':
@@ -13894,6 +13914,12 @@ body.col-resizing { cursor: col-resize; user-select: none; }
     function attachDragHandlers() {
         var content = document.getElementById('explorer_content');
 
+        // The items picked, for a drag into a writing box
+        // (workspace_ref_drag.js).
+        content.pgRefPicked = function (element) {
+            return assistantPicked(findItem(element.getAttribute('data-kind'), element.getAttribute('data-id')));
+        };
+
         content.addEventListener('dragstart', function (event) {
             var element = event.target.closest('.explorer-item');
             if (!element) { return; }
@@ -13913,18 +13939,12 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             // While the browser is capturing the drag image and entering the
             // native drag loop, the page must hold still: restyling the
             // dragged tile or loading a preview here has frozen the tab on
-            // Windows. Selection is therefore updated a tick later, and the
-            // preview pane stays untouched until the drag ends.
+            // Windows. The preview pane stays untouched until the drag ends.
             dragPreviewHold = true;
 
-            var items;
-
-            if (state.selection[itemKey(item)]) {
-                items = selectedItems();
-            } else {
-                items = [item];
-                window.setTimeout(function () { if (dragState) { setSelection([item], item); } }, 0);
-            }
+            // One of the picked takes them all along; any other goes alone
+            // and leaves the picking as it was.
+            var items = state.selection[itemKey(item)] ? selectedItems() : [item];
 
             items = items.filter(function (selectedItem) {
                 if (selectedItem.kind === 'file') { return selectedItem.can_edit; }

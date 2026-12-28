@@ -125,3 +125,27 @@ function test_recurring_job_copy_takes_labels_fields_and_cover()
 	$write = strpos($spawn, 'ws_task_made_write(');
 	pg_assert_true(($write !== false) && ($write < strpos($spawn, 'ws_message_send(')), 'written before the card is posted');
 }
+
+function test_workspace_recurring_job_copy_leaves_the_files_of_notes()
+{
+	$refs = array(
+		array('ref_type' => 'file', 'ref_id' => '11'),
+		array('ref_type' => 'file', 'ref_id' => '12'),
+		array('ref_type' => 'file', 'ref_id' => '13'),
+		array('ref_type' => 'product', 'ref_id' => '4'),
+		array('ref_type' => 'user', 'ref_id' => '2'),
+		array('ref_type' => 'dept', 'ref_id' => '3'),
+	);
+
+	pg_assert_same(
+		array('<#file:11>', '<#file:13>', '<#product:4>'),
+		ws_recurrence_copy_refs($refs, 'The plan <#file:11>', array('After the work <#file:12> <#product:4>', 'As in the plan <#file:11>')),
+		'a photo put into a note stays with its own copy; the text\'s files, a file tagged by itself and the records go along'
+	);
+	pg_assert_same(array('<#file:12>'), ws_recurrence_copy_refs(array(array('ref_type' => 'file', 'ref_id' => 12)), '', array('<#file:123>')), 'another file\'s number is not this one');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/recurrence.php');
+	$spawn = (string) substr($source, (int) strpos($source, 'function ws_recurrence_spawn('), 3000);
+	pg_assert_contains('ws_recurrence_copy_refs(', $spawn, 'the run asks it');
+	pg_assert_contains('nt.recurrence_id', $spawn, 'the notes of every copy, so a photo carried earlier goes no further');
+}

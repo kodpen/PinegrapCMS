@@ -680,3 +680,18 @@ function test_site_keeper_permission_a_persons_switch()
 	$weak = $allow($propose(site_keeper_permission_test_keeper($allow($asked, array(), $holder))), array('a'), array('areas' => array('page_info' => 'propose')) + $holder, 2)['allowed']['duties'][0];
 	pg_assert_same(array('apply', false, true), array($weak['areas']['page_info'], $weak['outside_texts'], in_array(array('code' => 'right', 'about' => 'outside_texts'), $weak['notes'], true)), 'nobody gives more than they hold');
 }
+
+// A plan is held against its mark as it is read again: a text that was cut
+// at a space reads the same the second time.
+function test_site_keeper_permission_a_cut_name_keeps_its_mark()
+{
+	$duty = array('key' => 'a1', 'text' => 'Look', 'name' => str_repeat('a', 79) . ' and more', 'does' => 'Looks', 'can' => true);
+	$plan = ws_keeper_plan(array('v' => WS_KEEPER_PLAN_VERSION, 'assistant' => 'ai', 'duties' => array($duty)));
+
+	pg_assert_same(str_repeat('a', 79), $plan['duties'][0]['name']);
+	pg_assert_same($plan, ws_keeper_plan(json_decode(json_encode($plan), true)));
+
+	$keeper = array('id' => 3, 'living' => true, 'assistant' => 'ai', 'share' => 30, 'permission' => array());
+	$keeper['permission'] = json_decode(json_encode(array('v' => WS_KEEPER_PERMISSION_VERSION, 'rev' => 1) + ws_keeper_permission_propose($keeper, $plan, 1, 1000)), true);
+	pg_assert_true(ws_keeper_proposal($keeper, $keeper['permission']['proposed']['mark'], 1001) !== null, 'it can still be allowed');
+}
