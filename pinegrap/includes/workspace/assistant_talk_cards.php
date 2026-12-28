@@ -171,7 +171,7 @@ function ws_talk_work_append($lines, $line)
  * @param array  $args   what it was called with
  * @param mixed  $result what the model was told
  * @param int    $now
- * @return array|null tool, ok, report, at; from, to for a report of days; page for the page report; side for the aging of purchases; of for a page read as a visitor
+ * @return array|null tool, ok, report, at; page, from, to for the page report; of for a page read as a visitor
  */
 function ws_talk_work_line($name, $args, $result, $now)
 {
@@ -207,8 +207,8 @@ function ws_talk_work_line($name, $args, $result, $now)
     $report = (($name === 'read_report') && $ok && is_scalar($args['report'] ?? null)) ? (string) $args['report'] : '';
     $line = array('tool' => $name, 'ok' => $ok, 'report' => $report, 'at' => (int) $now);
 
-    // A report keeps the days its route read, the page report its page and
-    // aging whose invoices, for the link button that opens them
+    // A report keeps the days its route read (from, to), the page report its
+    // page and aging whose invoices (side), for the link button that opens them
     // (ws_talk_report_link()).
     if ($report !== '') {
         $figures = (array) ($result['figures'] ?? array());

@@ -1212,22 +1212,22 @@ function ws_ai_store_record_label($type, $id)
     $kind = ws_change_types()[$type] ?? array();
     $row = empty($kind['names']) ? array() : db_item("SELECT " . implode(', ', $kind['names']) . " FROM " . $kind['table'] . " WHERE id = '" . (int) $id . "'");
 
-    return ws_ai_store_name_of($kind, (int) $id, $row);
+    return ws_ai_store_name_of($kind, (int) $id, (array) $row);
 }
 
 /**
  * A record by the first of its kind's name columns that is filled, whole
- * (ws_change_name_text()), else by its number; one that is gone as a tag
- * says it. Unescaped. Pure but for lang().
+ * (ws_change_name_text()), else by its number. Unescaped. Pure.
  *
- * @param array      $kind one of ws_ai_store_kinds()
- * @param int        $id
- * @param array|null $row  null for a record that is gone
+ * @param array $kind one of ws_ai_store_kinds()
+ * @param int   $id
+ * @param array $row
  * @return string
  */
 function ws_ai_store_name_of($kind, $id, $row)
 {
-    if (!is_array($row)) {
+    // No row: the record is gone, and its number is no name.
+    if (empty($row) && !empty($kind['names'])) {
         return lang('Deleted record');
     }
 
