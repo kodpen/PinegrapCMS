@@ -5321,6 +5321,7 @@
     "About your withdrawal": "Sobre su desistimiento",
     "About your withdrawal from order #{var:1}": "Sobre su desistimiento del pedido n.º {var:1}",
     "About {var:1} minutes": "Unos {var:1} minutos",
+    "About {var:1} runs and {var:2} tokens a month.": "Unas {var:1} ejecuciones y {var:2} tokens al mes.",
     "About {var:1} today": "Unos {var:1} hoy",
     "About {var} years": "Unos {var} años",
     "About: this list": "Sobre: esta lista",

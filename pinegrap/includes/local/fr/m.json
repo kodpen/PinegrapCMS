@@ -1981,6 +1981,7 @@
     "More than {var:1} other submitted forms name it in a Reference field: they are not deleted, but they no longer show this name.": "Plus de {var:1} autres formulaires envoyés le citent dans un champ Référence : ils ne sont pas supprimés, mais ils n’affichent plus ce nom.",
     "More than {var:1} other submitted forms name one of them in a Reference field: they are not deleted, but they no longer show that name.": "Plus de {var:1} autres formulaires envoyés citent l’un d’eux dans un champ Référence : ils ne sont pas supprimés, mais ils n’affichent plus ce nom.",
     "More than {var:1} repeating events can be on in this window. Name a calendar or a search.": "Plus de {var:1} événements récurrents peuvent avoir lieu dans cette période. Indiquez un calendrier ou une recherche.",
+    "More than {var:1} times": "Plus de {var:1} fois",
     "More things": "Plus d’objets",
     "More tools": "Autres outils",
     "More topics in this board": "Autres sujets de ce forum",

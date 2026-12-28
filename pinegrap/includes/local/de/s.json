@@ -4895,6 +4895,7 @@
     "Skipped by {var:1} after: {var:2}": "Von {var:1} übersprungen nach: {var:2}",
     "Skipped: \"{var:1}\" is being edited by {var:2}.": "Übersprungen: „{var:1}“ wird von {var:2} bearbeitet.",
     "Skipped: \"{var:1}\" is being edited in the Page Design Studio.": "Übersprungen: „{var:1}“ wird im Page Design Studio bearbeitet.",
+    "Skipped: it does not start then.": "Übersprungen: Dann startet sie nicht.",
     "Skipped: no page uses a style of this set any more. A set moved before keeps its classic styles.": "Übersprungen: Keine Seite verwendet mehr einen Stil dieses Sets. Ein früher umgezogenes Set behält seine klassischen Stile.",
     "Skipped: no style of this set can be moved.": "Übersprungen: Kein Stil dieses Sets kann umgezogen werden.",
     "Skipped: the Page Design Studio does not open this style.": "Übersprungen: Das Page Design Studio öffnet diesen Stil nicht.",

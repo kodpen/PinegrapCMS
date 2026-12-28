@@ -5321,6 +5321,7 @@
     "About your withdrawal": "À propos de votre rétractation",
     "About your withdrawal from order #{var:1}": "À propos de votre rétractation de la commande n° {var:1}",
     "About {var:1} minutes": "Environ {var:1} minutes",
+    "About {var:1} runs and {var:2} tokens a month.": "Environ {var:1} exécutions et {var:2} tokens par mois.",
     "About {var:1} today": "Environ {var:1} aujourd’hui",
     "About {var} years": "Environ {var} ans",
     "About: this list": "À propos : cette liste",

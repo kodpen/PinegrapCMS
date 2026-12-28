@@ -45,6 +45,7 @@ function ws_keeper_running_html($viewer, $keeper, $now, $run = 0)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_summary.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_wakes.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_wakes_card.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_week_screen.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_worth.php');
 
     $permission = ws_keeper_permission($keeper);
@@ -79,6 +80,7 @@ function ws_keeper_running_html($viewer, $keeper, $now, $run = 0)
             'people'    => ($keeper['assistant'] === 'ai') ? ws_keeper_people_left($keeper['share'], (int) (ws_assist_site_settings()['ai_share'] ?? 0)) : null,
         ))
         . ws_keeper_duties_html($viewer, $permission['allowed'], ws_keeper_last_runs(), $week, $stops, $offered, $ahead, $now)
+        . ws_keeper_week_card($keeper, $now)
         . (ws_site_keeper_wakes_ready() ? ws_keeper_wakes_html($waiting, $now) : '')
         . ws_keeper_runs_html(ws_keeper_runs($keeper, '', 0), ws_keeper_report_duties($keeper), ws_keeper_run_of($keeper, $run))
         . ws_keeper_notes_html(ws_keeper_notebook($viewer, $now))
@@ -321,7 +323,7 @@ function ws_keeper_duty_row_html($viewer, $duty, $last, $week, $paused, $next, $
  *
  * @param string $action
  * @param array  $viewer
- * @param array  $request on, value, key (a duty's, or a line's, a run's or a wake's number); every, day, hour of the summary;
+ * @param array  $request on, value, key (a duty's, or a line's, a run's or a wake's number, or "duty:time" of a start); every, day, hour of the summary;
  *                        duty, before of a list of runs
  * @param int    $now
  * @return array
@@ -368,6 +370,12 @@ function ws_keeper_running_action($action, $viewer, $request, $now)
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_runs.php');
 
             return ws_keeper_runs_action($action, $viewer, $request);
+
+        case 'ws_site_keeper_week_skip':
+        case 'ws_site_keeper_week_start':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_week_screen.php');
+
+            return ws_keeper_week_action($action, $viewer, $key, $now);
 
         case 'ws_site_keeper_note_delete':
         case 'ws_site_keeper_note_back':
