@@ -51,8 +51,9 @@ function ws_ai_content_scopes()
  */
 function ws_ai_content_kinds()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/explorer/short_links.php');
     $scopes = ws_ai_content_scopes();
-    $destinations = function_exists('pg_short_link_types') ? pg_short_link_types() : array('page', 'product_group', 'product', 'url', 'file');
+    $destinations = pg_short_link_types();
 
     return array(
         'menu_item' => array(

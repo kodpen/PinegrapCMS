@@ -332,6 +332,11 @@ function test_site_content_look()
 	pg_assert_same(array('https://shop.example/post?r=NEW'), $look('Cold brew at home', '', "INSERT INTO forms (id, page_id, reference_code, complete, last_modified_timestamp) VALUES (9, 5, 'NEW', 1, 199000);
 		INSERT INTO form_fields (id, name, rss_field) VALUES (53, 'title', 'title');
 		INSERT INTO form_data (form_id, form_field_id, data) VALUES (9, 53, 'Cold brew at home')"), 'published a moment ago');
+
+	// A record given another title since the index read it.
+	$renamed = "UPDATE forms SET last_modified_timestamp = 199000 WHERE id = 1; INSERT INTO form_fields (id, name, rss_field) VALUES (53, 'title', 'title'); INSERT INTO form_data (form_id, form_field_id, data) VALUES (1, 53, 'Milk frothers compared')";
+	pg_assert_same(array(), $look('Choosing a coffee grinder', '', $renamed), 'not by the title it had');
+	pg_assert_same($there, $look('Milk frothers compared', '', $renamed), 'by the one it has');
 }
 
 // A reading may be narrowed: whole pages of what is left, nothing that was passed over.

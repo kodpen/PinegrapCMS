@@ -57,9 +57,11 @@ function ws_keeper_outside_why($change, $types = null)
 
 /**
  * Does a change wait for a person because its job knows words from outside?
+ * The duty's list of single changes is asked first (ws_keeper_alone_holds()).
  * The duty's own switch lets it go on, but for an assistant whose reads are
  * not seen here.
  *
+ * @param array|null $duty    ws_keeper_plan_duty()
  * @param array      $change  ws_ai_changes row
  * @param bool       $outside ws_outside_words_read()
  * @param bool       $switch  the duty's outside_texts
@@ -67,9 +69,9 @@ function ws_keeper_outside_why($change, $types = null)
  * @param array|null $types   ws_change_types()
  * @return bool
  */
-function ws_keeper_outside_waits($change, $outside, $switch, $unseen, $types = null)
+function ws_keeper_outside_waits($duty, $change, $outside, $switch, $unseen, $types = null)
 {
-    if (!$outside || ($switch && !$unseen)) {
+    if (!$outside || ws_keeper_alone_holds($duty, $change, $types) || ($switch && !$unseen)) {
         return false;
     }
 
@@ -357,6 +359,34 @@ function ws_keeper_held_more($job, $change, $duty, $now, $last)
 }
 
 /**
+ * Is a change the publication of a page that the same job made? It knows what
+ * it wrote there and opens it no second time.
+ *
+ * @param array $job    ws_assist_jobs row
+ * @param array $change ws_ai_changes row
+ * @return bool
+ */
+function ws_keeper_publishes_page($job, $change)
+{
+    return ((string) $change['record_type'] === 'page_publish') && ws_assist_pn_own_draft($job, (int) $change['record_id']);
+}
+
+/**
+ * Is a page's publication refused for the words from outside its run read,
+ * and not for the permission, which holds it?
+ *
+ * @param array $job    ws_assist_jobs row
+ * @param array $change ws_ai_changes row
+ * @return bool
+ */
+function ws_keeper_publish_after_words($job, $change)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
+
+    return ws_keeper_publishes_page($job, $change) && !empty(ws_assist_job_settings($job)['publish']) && ws_outside_words_read($job);
+}
+
+/**
  * Why a change of a keeper's job is not written now, by a code; '' where it
  * may be. Everything is read anew.
  *
@@ -382,6 +412,10 @@ function ws_keeper_apply_why($job, $change, $now, $last = false)
 
     $level = ws_assist_gate($kept, (string) $change['record_type'], (string) $change['action'], (int) $change['record_id'], ws_assist_change_fields($change));
 
+    if (($level === 'read') && ws_keeper_publish_after_words($kept, $change)) {
+        return 'words';
+    }
+
     if ($level !== 'apply') {
         return ($level === 'propose') ? 'proposes' : 'permission';
     }
@@ -403,7 +437,7 @@ function ws_keeper_apply_why($job, $change, $now, $last = false)
 
     // Mending what it has just published is a part of that publication.
     if (!ws_keeper_look_mend_is(ws_keeper_look_mending(json_decode((string) $kept['config'], true) ?: array()), $change)
-        && ws_keeper_outside_waits($change, ws_outside_words_read($kept), !empty(ws_assist_job_settings($kept)['outside_texts']), ws_content_rules_job_unseen((string) $kept['assistant']), $types)) {
+        && ws_keeper_outside_waits($duty, $change, ws_outside_words_read($kept), !empty(ws_assist_job_settings($kept)['outside_texts']), ws_content_rules_job_unseen((string) $kept['assistant']), $types)) {
         return 'words';
     }
 
@@ -423,7 +457,9 @@ function ws_keeper_apply_why($job, $change, $now, $last = false)
     $type = (string) $change['record_type'];
     $id = (int) $change['record_id'];
     $marks = ws_keeper_record_marks($type, $id, $types);
-    $moved = ws_keeper_record_moved($change, $read[$type . ':' . $id] ?? null, $marks);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_page.php');
+    $moved = ws_keeper_publishes_page($kept, $change) ? (ws_keeper_page_touched($id) ? 'changed' : '')
+        : ws_keeper_record_moved($change, $read[$type . ':' . $id] ?? null, $marks);
 
     if ($moved !== '') {
         return $moved;

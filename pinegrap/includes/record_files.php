@@ -1884,12 +1884,14 @@ function pg_record_file_classic_list_shows($list, $form_page_id, $form_id, $view
  *   item                                   the item view the list names, or
  *                                          null: layout, folder_public,
  *                                          submitter_security
+ *   complete                               the record is Complete
  *
  * The list shows it when its layout prints the field
  * (pg_record_file_layout_prints()), its folder is public, it has no viewer
  * filter (only a signed-in visitor passes one, and there is no way past it)
  * and it shows the record. Otherwise the item view shows it when that prints
- * the field, in a public folder, without submitter security.
+ * the field, in a public folder, without submitter security, and the record
+ * is Complete (pg_classic_record_shown()).
  *
  * @param mixed  $view
  * @param string $field_name
@@ -1905,7 +1907,7 @@ function pg_record_file_classic_view_shows($view, $field_name, $media = false)
         if (!empty($view['shows'])) return true;
     }
     $item = isset($view['item']) ? $view['item'] : null;
-    if (!is_array($item)) return false;
+    if (!is_array($item) || empty($view['complete'])) return false;
     return pg_record_file_layout_prints(isset($item['layout']) ? (string)$item['layout'] : '', $field_name, $media)
         && !empty($item['folder_public'])
         && (int)(isset($item['submitter_security']) ? $item['submitter_security'] : 0) !== 1;
@@ -1961,6 +1963,8 @@ function pg_record_file_classic_anonymous_access($custom_form_page_id, $form_id,
 {
     $custom_form_page_id = (int)$custom_form_page_id;
     if ($custom_form_page_id <= 0) return false;
+    $record = pg_record_file_rows("SELECT complete FROM forms WHERE id = '" . (int)$form_id . "'");
+    $complete = $record && (int)$record[0]['complete'] === 1;
     $views = pg_record_file_rows(
         "SELECT page.page_id, form_list_view_pages.layout, form_list_view_pages.form_item_view_page_id,
                 form_list_view_pages.viewer_filter, page.page_folder AS folder_id
@@ -1974,6 +1978,7 @@ function pg_record_file_classic_anonymous_access($custom_form_page_id, $form_id,
             'folder_public' => pg_record_file_folder_public($row['folder_id']),
             'viewer_filter' => (int)$row['viewer_filter'],
             'item'          => null,
+            'complete'      => $complete,
         );
         // Asked only of a list that would open the file.
         $view['shows'] = $view['folder_public'] && $view['viewer_filter'] !== 1

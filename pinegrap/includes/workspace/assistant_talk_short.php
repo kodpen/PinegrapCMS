@@ -148,7 +148,7 @@ function ws_talk_short_ask($viewer, $channel, $request_id, $message_id)
 
     $before = ws_talk_short_before($row, $message_id);
     $name = ws_talk_assistant_name((string) $row['agent']);
-    $work = $talk ? array_column(ws_talk_work_rows(ws_talk_work_read($request_id)), 'text') : null;
+    $work = $talk ? ws_talk_short_work(ws_talk_work_rows(ws_talk_work_read($request_id))) : null;
     $messages = ws_talk_short_messages($name, (string) ($texts[(int) $row['message_id']] ?? ''), $work, $words, ws_ai_request_language($words, true), $rules, $before);
 
     // The window may be closed meanwhile: the words are kept for the others.
@@ -263,6 +263,20 @@ function ws_talk_short_messages($name, $question, $work, $line, $language, $read
             . "\n\n" . 'Answer that line in ' . $language . ', in one or two short sentences.'
             . ($later ? ' Speak of that line alone: do not repeat what was asked before it, and name no value a later line changed.' : '')),
     );
+}
+
+/**
+ * The rows of the work list as the model is told them: a refused one says so,
+ * as its mark on the screen does. Pure.
+ *
+ * @param array[] $rows ws_talk_work_rows()
+ * @return string[]
+ */
+function ws_talk_short_work($rows)
+{
+    return array_map(function ($row) {
+        return $row['text'] . (empty($row['ok']) ? ' (refused, not done)' : '');
+    }, array_values((array) $rows));
 }
 
 /**

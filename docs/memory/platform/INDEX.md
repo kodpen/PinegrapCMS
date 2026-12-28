@@ -175,6 +175,7 @@
 - export-file-whole.md: ERP Audit Trail, Visitor Report, Orders and Submitted Forms exports: the file is sent only once every row was read; a failed read gives an error page and no file, and marks no order
 - export-rows-by-portion.md: Contacts, Products, Gift Cards, Key Codes and ERP exports read their rows a portion at a time, in the order of the file; the reader they share, the measured sizes, why an order ends in the id
 - failed-query-answer.md: What a request or scheduled job answers when a database query fails: output_error() asks the guard first, API code database_unavailable, pg_db_failed() for the jobs (#18185)
+- faster-screens-same-content-hunt.md: Hunt (2026-12-28) of the screens made faster on 21-22 December 2026 (settings pane, My Notes, Data tables, Incoming e-mail, the logs, cron starts): do they still show, count, order and save the same?
 - fediverse-hunt.md: Bug hunts of the Fediverse (ActivityPub) feature, 2026-12-11 and 2026-12-18: what was fixed, what read clean, what was left
 - feedback-answer-test.md: Test mode of the survey answer page (feedback.php?p=): the test e-mail's signed links, 7 days, survey and user named, the page drawn as the real one with a strip, nothing written [decision: here]
 - feedback-answer.md: Satisfaction survey's message and answer page (FD4a): pg_feedback_message_send(), e-mail buttons, SMS kind, feedback.php, the page-side score write, 7-day change, review invitation, Don't ask me again [decision: decisions-made-product-253.md]

@@ -94,6 +94,44 @@ function test_practice_waiting_messages_are_taken_back()
 	pg_assert_same(0, preg_match($pattern, pg_booking_sms_reference(array('id' => 66) + $row, 'confirmed')), 'another booking');
 }
 
+// A booking moved twice before the first mail went out: both would be written
+// again to the present time at the send, and read the same.
+function test_practice_second_move_sends_one_mail()
+{
+	$seen = pg_test_php_run(
+		'function pg_email_retry_ready() { return true; }
+		function db_q($sql, $values) { $GLOBALS["seen"][] = array(preg_replace("/\s+/", " ", $sql), $values); return false; }
+		function db_items($sql) { $GLOBALS["read"] = preg_replace("/\s+/", " ", $sql); return $GLOBALS["rows"]; }
+		class db { public static $con; }
+		$seen = array();
+		' . pg_test_function_source('pg_booking_moved_mail_waiting_sql') . '
+		' . pg_test_function_source('pg_booking_moved_mails_older') . '
+		' . pg_test_function_source('pg_booking_moved_mail_once') . '
+		$rows = array(array("id" => 9, "email_campaign_profile_id" => 4), array("id" => 7, "email_campaign_profile_id" => 4), array("id" => 8, "email_campaign_profile_id" => 5));
+		pg_booking_moved_mail_once(6);
+		$rows = array(array("id" => 9, "email_campaign_profile_id" => 4));
+		pg_booking_moved_mail_once(6);
+		echo json_encode(array($seen, $read));');
+
+	if ($seen === null) {
+		return;
+	}
+
+	pg_assert_same(1, count($seen[0] ?? array()), 'one waiting mail of a profile stays as it is');
+	pg_assert_contains('id IN (7)', $seen[0][0][0] ?? '', 'the older mail of the same profile');
+	pg_assert_contains("status IN ('ready', 'paused')", $seen[1] ?? '', 'only what waits');
+	pg_assert_contains('claimed_at > 0', $seen[0][0][0] ?? '', 'not one a run took meanwhile');
+	pg_assert_contains("action_item_id = '6'", $seen[1] ?? '');
+
+	pg_assert_same(array(3, 7), pg_booking_moved_mails_older(array(
+		array('id' => 3, 'email_campaign_profile_id' => 4), array('id' => 12, 'email_campaign_profile_id' => 4),
+		array('id' => 5, 'email_campaign_profile_id' => 6), array('id' => 7, 'email_campaign_profile_id' => 4))));
+	pg_assert_same(array(), pg_booking_moved_mails_older(array()));
+
+	$changed = pg_test_function_source('pg_booking_changed');
+	pg_assert_true(strpos($changed, 'pg_booking_message_send($row, $event);') < strpos($changed, 'pg_booking_moved_mail_once($id);'), 'once the new mail is written');
+}
+
 function test_practice_messages_are_taken_back_before_the_new_one()
 {
 	$source = pg_test_function_source('pg_booking_changed');

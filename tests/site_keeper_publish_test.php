@@ -48,6 +48,61 @@ function test_site_keeper_publish_what_is_a_publication()
 	pg_assert_same(false, ws_keeper_change_publishes(array('fields' => null) + $change));
 }
 
+function test_site_keeper_publish_what_goes_out_silently()
+{
+	$mark = json_encode(array('keeper' => array('duty' => 'd_blog', 'job' => 7)));
+	eval('namespace PgKeeperSilentTest; ' . pg_test_function_source('ws_keeper_publishes_silently') . '
+		function ws_keeper_own_entries($id) { return ($id === 5) ? array(array("status" => "applied", "requested_by" => PG_SITE_KEEPER_ID, "decided_at" => 1000, "snapshot" => \'' . $mark . '\')) : array(); }');
+	pg_assert_same(true, \PgKeeperSilentTest\ws_keeper_publishes_silently(PG_SITE_KEEPER_ID, 5), 'the keeper, a record it made');
+	pg_assert_same(false, \PgKeeperSilentTest\ws_keeper_publishes_silently(PG_SITE_KEEPER_ID, 6), 'a visitor\'s');
+	pg_assert_same(false, \PgKeeperSilentTest\ws_keeper_publishes_silently(12, 5), 'a person');
+}
+
+// A page's publication is asked while its making is still being written: the
+// journal names no page for it yet, and the job is read anew.
+function test_site_keeper_publish_a_page_right_after_it_was_made()
+{
+	eval('namespace PgKeeperPageLiveTest; ' . pg_test_function_source('ws_assist_pn_own_draft') . pg_test_function_source('ws_assist_pn_making') . pg_test_function_source('ws_keeper_second_made')
+		. pg_test_function_source('ws_keeper_publishes_page') . pg_test_function_source('ws_keeper_publish_after_words') . '
+		function db_value($sql) { return 0; }
+		function db_item($sql) { return (strpos($sql, "id = \'21\'") !== false) ? array("id" => 21, "fields" => \'[{"name":"publish","to":true}]\') : null; }
+		function ws_assist_job_settings($job) { return array("publish" => $job["may"] ?? true); }
+		function ws_outside_words_read($job) { return !empty($job["words"]); }');
+	$job = array('id' => 4);
+	$change = array('record_type' => 'page_publish', 'record_id' => 9);
+
+	pg_assert_same(false, \PgKeeperPageLiveTest\ws_keeper_publishes_page($job, $change), 'a page nobody made');
+	\PgKeeperPageLiveTest\ws_assist_pn_making(array('job' => 4, 'page' => 9, 'change' => 21));
+	pg_assert_same(true, \PgKeeperPageLiveTest\ws_keeper_publishes_page($job, $change), 'its own, being made');
+	pg_assert_same(21, \PgKeeperPageLiveTest\ws_keeper_second_made($job, $change), 'the check saw it with its making');
+	pg_assert_same(0, \PgKeeperPageLiveTest\ws_keeper_second_made($job, array('record_type' => 'page_text') + $change), 'and nothing else');
+	pg_assert_same(false, \PgKeeperPageLiveTest\ws_keeper_publishes_page(array('id' => 5), $change), 'another job');
+	pg_assert_same(false, \PgKeeperPageLiveTest\ws_keeper_publishes_page($job, array('record_id' => 8) + $change), 'another page');
+	pg_assert_same(false, \PgKeeperPageLiveTest\ws_keeper_publish_after_words($job, $change));
+	pg_assert_same(true, \PgKeeperPageLiveTest\ws_keeper_publish_after_words(array('words' => true) + $job, $change), 'the words are the reason, not the permission');
+	pg_assert_same(false, \PgKeeperPageLiveTest\ws_keeper_publish_after_words(array('words' => true, 'may' => false) + $job, $change), 'which does not hold it here');
+	\PgKeeperPageLiveTest\ws_assist_pn_making(array());
+	pg_assert_same(false, \PgKeeperPageLiveTest\ws_keeper_publishes_page($job, $change), 'over');
+}
+
+// A draft lies in the drafts' folder, which no permission names: its
+// publication is inside where the folder it goes to is.
+function test_site_keeper_publish_a_page_into_the_named_folder()
+{
+	eval('namespace PgKeeperFolderTest; ' . pg_test_function_source('ws_assist_scope_reaches') . '
+		function db_value($sql) { return (strpos($sql, "page_id = \'9\'") !== false) ? 99 : 7; }
+		function pg_page_judged_folder($id, $folder) { return ($folder === 99) ? 5 : $folder; }
+		function ws_assist_folder_tree($id) { return array($id, $id + 1); }');
+	$scope = function ($folder) {
+		return array('page_new' => array('folder' => $folder), 'page_info' => array('folder' => $folder));
+	};
+
+	pg_assert_same(true, \PgKeeperFolderTest\ws_assist_scope_reaches($scope(5), 'page_publish', 'update', 9), 'it goes into the folder');
+	pg_assert_same(true, \PgKeeperFolderTest\ws_assist_scope_reaches($scope(4), 'page_publish', 'update', 9), 'or one below it');
+	pg_assert_same(false, \PgKeeperFolderTest\ws_assist_scope_reaches($scope(6), 'page_publish', 'update', 9), 'and not elsewhere');
+	pg_assert_same(false, \PgKeeperFolderTest\ws_assist_scope_reaches($scope(5), 'page_publish', 'update', 10), 'a page of another folder');
+}
+
 function test_site_keeper_publish_the_day_and_the_quiet_hours()
 {
 	$duty = ws_keeper_duty(array('key' => 'blog'));

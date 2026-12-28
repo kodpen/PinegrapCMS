@@ -1067,6 +1067,16 @@ function ws_agent_change_undo($viewer, $change_id, $reverse = null)
 
     // A new page its own job put on the site comes off it first.
     if (($type === 'page_new') && ($reverse['action'] === 'delete')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
+
+        if (pg_user_id_is_keeper($change['requested_by'] ?? 0)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_page.php');
+
+            if (ws_keeper_page_touched((int) $change['record_id'])) {
+                return $fail(lang('The record changed after this change, so it cannot be undone.'));
+            }
+        }
+
         $held = ws_assist_pn_undo_publishing($viewer, $change);
 
         if ($held !== '') {

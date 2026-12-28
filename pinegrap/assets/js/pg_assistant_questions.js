@@ -273,13 +273,11 @@
                 view.take(answer && answer.data ? answer.data.questions : null);
 
                 var about = (answer && answer.data && answer.data.poll_id) || view.questions.front;
-                var note = view.questionNotes[view.channel.id];
 
                 if (ids().indexOf(about) >= 0) {
                     view.questions.front = about;
                 }
-                // Words of a question that left stay in the line.
-                view.noteQuestions({pollId: about, text: (answer && answer.message) || t("error_generic"), words: note ? note.words : ""});
+                view.noteQuestions({pollId: about, text: (answer && answer.message) || t("error_generic"), words: ""});
                 view.drawQuestions();
                 host.look();
             }
@@ -386,20 +384,6 @@
             var plus = host.foot.querySelector(".pg-assistant-add");
 
             ((window.matchMedia("(pointer: coarse)").matches && plus) || host.field).focus({preventScroll: true});
-        };
-
-        // The words of each question that left are kept in the line, one
-        // after the other.
-        view.questionDropped = function (item, wasFront) {
-            var before = view.questionNotes[view.channel.id];
-
-            parts.methods.questionDropped.call(view, item, wasFront);
-
-            var note = view.questionNotes[view.channel.id];
-
-            if (before && before.words && note && (note !== before)) {
-                note.words = before.words + (note.words ? "\n" + note.words : "");
-            }
         };
 
         // The card's button: the way to the next question without an answer,

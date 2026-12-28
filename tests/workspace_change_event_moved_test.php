@@ -135,8 +135,10 @@ function test_workspace_change_event_moved_failure_takes_both_back()
 // The card's warning, only while the change waits.
 function test_workspace_change_event_moved_card_says_it()
 {
-	pg_assert_contains("(\$type === 'calendar_event') && (\$action === 'update') && (\$row['status'] === 'pending')) {\n            \$warning = ws_change_calendar_event_dates_warning(",
-		workspace_change_event_moved_test_body('ws_changes_map'));
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_card_warning.php');
+	pg_assert_contains("(\$type === 'calendar_event') && (\$action === 'update') && \$pending) {\n        \$warning = ws_change_calendar_event_dates_warning(",
+		pg_test_function_source('ws_change_card_warning'));
+	pg_assert_contains('$warning = ws_change_card_warning(', workspace_change_event_moved_test_body('ws_changes_map'));
 	pg_assert_contains('ws_change_calendar_event_clears_dates($record, $values)', workspace_change_event_moved_test_body('ws_change_calendar_event_dates_warning'));
 }
 

@@ -96,6 +96,8 @@ function get_form_item_view($properties) {
             forms.id,
             forms.user_id as submitter_id,
             forms.form_editor_user_id,
+            forms.reference_code AS record_code,
+            forms.complete AS record_complete,
             submitter.user_badge AS submitter_badge,
             submitter.user_badge_label AS submitter_badge_label,
             last_modifier.user_badge AS last_modifier_badge,
@@ -114,8 +116,34 @@ function get_form_item_view($properties) {
             AND ($where)";
         $result = db_q($query, array_merge(array((string) $page_id, (string) $custom_form_page_id), $where_values)) or output_error('Query failed.');
         
+        $submitted_form = mysqli_fetch_assoc($result);
+
+        // A record that is not Complete is there for its sender and for
+        // whoever this page lets edit it; for anybody else it is an unknown
+        // one. An e-mail drawn for a record the server named goes to the
+        // people it was made for.
+        if ($submitted_form && !(($form_id != '') && !empty(pg_sw_render_context()['email']))) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_record_shown.php');
+
+            if (!pg_classic_record_sees(
+                array(
+                    'submitter_security'                         => $submitter_security,
+                    'submitted_form_editable_by_registered_user' => $submitted_form_editable_by_registered_user,
+                ),
+                array(
+                    'complete'            => $submitted_form['record_complete'],
+                    'reference_code'      => $submitted_form['record_code'],
+                    'submitter_id'        => $submitted_form['submitter_id'],
+                    'form_editor_user_id' => $submitted_form['form_editor_user_id'],
+                    'form_page_id'        => $custom_form_page_id,
+                    'form_folder_id'      => db_value("SELECT page_folder FROM page WHERE page_id = '" . e($custom_form_page_id) . "'"),
+                ))) {
+                $submitted_form = null;
+            }
+        }
+
         // if page is not being edited and a form was not found for reference code, then determine what to do.
-        if (($editable == false) && (mysqli_num_rows($result) == 0)) {
+        if (($editable == false) && !$submitted_form) {
             // If a form id was passed into this function, then that means a system is calling this like an API
             // (e.g. confirmation for a custom form, site search indexing), so just return an empty string.
             if ($form_id != '') {
@@ -135,8 +163,6 @@ function get_form_item_view($properties) {
             }
         }
         
-        $submitted_form = mysqli_fetch_assoc($result);
-
         // Tell visitor tracking which submitted form (blog article, listing,
         // directory entry) this request displayed. The page name reaching the
         // tracker is the form item view page, which is the same for every

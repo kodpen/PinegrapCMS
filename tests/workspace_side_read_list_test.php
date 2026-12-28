@@ -1104,3 +1104,107 @@ function test_rows_left_open_go_through_the_loop()
 	pg_assert_contains('Of the records noted 2 are among those the question asks for (yes) and 58 are not (no).', $got['messages'][0]);
 	pg_assert_same(false, strpos($got['messages'][0], 'not judged'));
 }
+
+// A site as read_record gives it: a text cut at what the call may bring,
+// its markup counted, and named in shortened.
+function side_read_cutting_site($texts, &$asked)
+{
+	return function ($name, $args, $most = 2000) use ($texts, &$asked) {
+		if ($name === 'read_record') {
+			$asked[] = $most;
+			$text = $texts[(int) $args['id']];
+			$cut = (mb_strlen($text) > $most);
+
+			return ($cut ? array('shortened' => array('full_description' => 'the first ' . $most . ' of ' . mb_strlen($text) . ' characters')) : array())
+				+ array('fields' => array('full_description' => $cut ? mb_substr($text, 0, $most) . '…' : $text));
+		}
+
+		if (isset($args['id'])) {
+			return array('read' => array('id' => $args['id'], 'name' => 'P' . $args['id']));
+		}
+
+		$rows = array();
+
+		foreach (array_keys($texts) as $id) {
+			$rows[] = array('id' => $id, 'name' => 'P' . $id);
+		}
+
+		return array('read' => array('data' => $rows, 'next_cursor' => ''), 'total' => count($rows));
+	};
+}
+
+function test_a_row_shown_whole_holds_what_stands_after_the_cut_of_read_record()
+{
+	$asked = array();
+	$aside = array('messages' => array());
+	$read = side_read_cutting_site(array(
+		1 => '<p>' . str_repeat('clay ', 600) . 'three years of warranty</p>',
+		2 => str_repeat('<span class="long-class-name-of-an-editor"></span>', 60) . str_repeat('mug ', 200) . 'warranty',
+		3 => 'short',
+		4 => str_repeat('clay ', 3000) . 'warranty',
+		5 => str_repeat('clay ', 3000) . 'warranty',
+		6 => str_repeat('clay ', 20000) . 'warranty',
+	), $asked);
+	$list = array('kind' => 'products', 'fields' => array('full_description'));
+	$told = ws_side_read_list_open($read, $aside, array(), 'read_site', $list, time() + 60);
+	pg_assert_contains('…[cut, 3023 characters in all]', $told['rows'][0]['full_description'], 'the length of the whole text');
+	pg_assert_contains('…[cut, ', $told['rows'][1]['full_description'], 'markup alone in the first 2,000 characters');
+	pg_assert_contains('…[cut, 100008 characters in all]', $told['rows'][5]['full_description']);
+
+	$told = ws_side_read_noted($read, $aside, array('found' => array(), 'open' => array('1', '2', '4', '5', '6'), 'rest' => 'not_in_the_answer'), 6, time() + 60);
+	pg_assert_same(array('1', '2', '4', '5', '6'), array_column($told['rows'], 'id'));
+	pg_assert_contains('three years of warranty', $told['rows'][0]['full_description']);
+	pg_assert_contains('mug warranty', $told['rows'][1]['full_description']);
+	pg_assert_contains('…[cut, 15008 characters in all]', $told['rows'][2]['full_description']);
+	pg_assert_same(true, mb_strlen($told['rows'][2]['full_description']) > WS_SIDE_READ_ONE);
+	pg_assert_contains('…[cut', $told['now'], 'and the reader is told that some go on');
+
+	// Of those that go on a yes stands; a no, said or left to the rest, does not.
+	$told = ws_side_read_noted($read, $aside, array('found' => array(
+		array('id' => '1', 'note' => 'three years', 'yes' => true),
+		array('id' => '4', 'note' => 'named', 'yes' => true),
+		array('id' => '5', 'note' => 'none', 'yes' => false),
+	), 'rest' => 'not_in_the_answer'), 5, time() + 60);
+	pg_assert_contains('2 of them were not judged', $told['done']);
+	pg_assert_same(array('5 (P5)', '6 (P6)'), ws_side_read_unjudged($aside));
+	pg_assert_same(true, $aside['found']['products:4']['yes']);
+	pg_assert_same(false, isset($aside['found']['products:5']['yes']));
+	pg_assert_same(false, isset($aside['found']['products:6']['yes']));
+	pg_assert_same(false, $aside['found']['products:2']['yes'], 'read to its end');
+	pg_assert_same(array(WS_SIDE_READ_RAW), array_values(array_unique(array_slice($asked, 1))), 'the first asks for the names of the fields alone');
+}
+
+function test_the_sheet_names_no_cut_as_a_field()
+{
+	$fields = ws_side_read_record_fields(array('shortened' => array('details' => 'the first 2000 of 2316 characters', 'other' => 'x'), 'fields' => array('details' => 'clay…', 'code' => 'A')));
+	pg_assert_same(array('details', 'code'), array_keys($fields));
+	pg_assert_same('clay …[cut, 2316 characters in all]', ws_side_read_cell($fields['details']));
+	pg_assert_same('A', $fields['code']);
+	// An unclosed tag at the cut does not take the mark with it.
+	pg_assert_same('clay …[cut, 2316 characters in all]', ws_side_read_cell('clay <a href="x …[cut, 2316 characters in all]'));
+}
+
+function test_one_opened_and_still_cut_stays_among_those_not_read_to_the_end()
+{
+	$asked = array();
+	$read = side_read_cutting_site(array(1 => str_repeat('clay ', 600), 2 => str_repeat('clay ', 100)), $asked);
+	$list = array('kind' => 'products', 'type' => 'product', 'ids' => array('1' => 'P1', '2' => 'P2'), 'cut' => array('1', '2'), 'unread' => array('1', '2'));
+	$aside = array('messages' => array(), 'lists' => array($list));
+
+	foreach (array(1, 2) as $id) {
+		ws_side_read_run($read, $aside, array(), 'read_record', array('type' => 'product', 'id' => $id), time() + 60, 6);
+	}
+
+	pg_assert_same(array(2000, 2000), $asked, 'one opened alone comes as short as before');
+	pg_assert_same(array('1'), $aside['lists'][0]['cut']);
+	pg_assert_same(array('1'), $aside['lists'][0]['unread']);
+}
+
+// The longer text goes through the call every reader makes, with its rights.
+function test_the_whole_text_is_asked_through_the_same_tool_call()
+{
+	$reader = pg_test_function_source('ws_side_read_reader');
+	pg_assert_contains("\$as['whole_texts'] = (int) \$most", $reader);
+	pg_assert_contains('ws_ai_permission_tool_run($as, $state, $name, $args)', $reader);
+	pg_assert_contains("(int) (\$row['whole_texts'] ?? 2000)", pg_test_function_source('ws_ai_tool_run'));
+}

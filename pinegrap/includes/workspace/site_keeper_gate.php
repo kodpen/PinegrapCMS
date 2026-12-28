@@ -67,7 +67,9 @@ function ws_keeper_duty_of($keeper, $job)
 
     foreach ($plan ? $plan['duties'] : array() as $duty) {
         if (ws_site_keeper_duty_node($duty['key']) === $box) {
-            return ws_keeper_plan_duty($plan, $duty['key']);
+            $duty = ws_keeper_plan_duty($plan, $duty['key']);
+
+            return $duty ? $duty + array('about' => ws_keeper_alone_about(json_decode((string) ($job['config'] ?? ''), true))) : null;
         }
     }
 
@@ -97,9 +99,13 @@ function ws_keeper_job_duty($job)
 function ws_keeper_job_settings($settings, $duty)
 {
     $box = ws_keeper_duty_box($duty ?: ws_keeper_duty(null));
+    // The pages the permission names as templates are never changed.
+    $never = array_map(function ($page_id) {
+        return array('type' => 'page', 'id' => (int) $page_id, 'label' => '');
+    }, (array) ($duty['templates'] ?? array()));
 
     return array('memory' => array('kind' => 'none', 'ids' => array(), 'tag' => ''), 'notes' => false,
-        'deciders' => array('kind' => 'channel', 'ids' => array(), 'need' => 'one'), 'on_close' => 'dismiss') + $box + $settings;
+        'deciders' => array('kind' => 'channel', 'ids' => array(), 'need' => 'one'), 'on_close' => 'dismiss', 'never' => array_merge($never, (array) ($settings['never'] ?? array()))) + $box + $settings;
 }
 
 /**
@@ -162,6 +168,32 @@ function ws_keeper_gate_allows($duty, $type, $action, $fields, $area = null, $ty
     }
 
     return ((string) $action === 'read') ? ws_assist_level_min($level, 'read') : $level;
+}
+
+/**
+ * Is a change the publication of a record that the job's duty made itself, in
+ * a collection its permission names? The person's own yes stands for the
+ * site's "Jobs that cannot be undone" then, for this one change and no other:
+ * the status alone, of a draft that is as its run left it.
+ *
+ * @param array      $job    ws_assist_jobs row
+ * @param array|null $duty   ws_keeper_job_duty()
+ * @param string     $type
+ * @param string     $action
+ * @param int        $id
+ * @param string[]   $fields
+ * @return bool
+ */
+function ws_keeper_publishes_own($job, $duty, $type, $action, $id, $fields)
+{
+    if (((string) $type . '.' . $action !== 'form.update') || (array_values((array) $fields) !== array('complete')) || ((int) $id <= 0)
+        || !ws_keeper_job_is($job) || !ws_keeper_publish_placed($duty)) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_own_draft.php');
+
+    return ws_keeper_own_draft((int) $id, (string) ($job['node_id'] ?? ''));
 }
 
 /**

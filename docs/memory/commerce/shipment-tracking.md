@@ -6,7 +6,7 @@ module: shipment_tracking
 
 ## What does the job do?
 - `shipment_tracking_job.php`, entry `shipment_tracking_job` of `pg_cron_jobs()` (hourly, light lane). `pg_shipment_tracking_run()` (`includes/fn/shipment_tracking.php`, not in `functions.php`: required by the job and the Shipping card's save) asks the driver that made each open parcel where it stands (`track()` through `pg_label_call()`, `carrier-label-drivers.md`) and writes the answer back. The rule: `carrier-label-roadmap.md`.
-- Switched on with a service: `pg_label_settings_save()` calls `pg_shipment_tracking_job_switch_on()` when a driver that can track is saved on, as İYS and the feeds do. Without e-commerce or a ready tracking driver a run records itself and reads nothing.
+- Switched on with a service: `pg_label_settings_save()` calls `pg_shipment_tracking_job_switch_on()` when a driver that can track is switched on, as the feeds do. Without e-commerce or a ready tracking driver a run records itself and reads nothing.
 
 ## Which parcels are open?
 - `pg_shipment_tracking_open()`: an `active` label with a reference, not a return label, of a driver that is on, ready and defines `track` (`pg_shipment_tracking_drivers()`), made in the last 60 days (`PG_SHIPMENT_TRACKING_DAYS`), joined to its parcel row on (`ship_to_id`, `number`) with `delivered_at` 0 and status neither delivered nor returned, on an order not incomplete or cancelled. A pruned parcel row drops its label out.

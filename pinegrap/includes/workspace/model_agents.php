@@ -883,7 +883,7 @@ function ws_model_anthropic_answer($json)
     }
 
     $stop = (string) ($json['stop_reason'] ?? '');
-    $finish = array('tool_use' => 'tool_calls', 'max_tokens' => 'length', 'refusal' => 'content_filter');
+    $finish = array('tool_use' => 'tool_calls', 'max_tokens' => 'length', 'model_context_window_exceeded' => 'length', 'refusal' => 'content_filter');
 
     $out = array(
         'id'      => (string) ($json['id'] ?? ''),
@@ -1354,6 +1354,90 @@ function ws_model_key_hidden($text, $key)
 }
 
 /**
+ * The words of a model assistant's answer, with a line after them when they
+ * were cut off at the length an answer may have: half an answer otherwise
+ * reads as the whole one.
+ *
+ * @param string $text     the answer's words
+ * @param array  $response ws_ai_http()
+ * @return string
+ */
+function ws_model_cut_told($text, $response)
+{
+    if (!ws_model_running() || ((string) ($response['json']['choices'][0]['finish_reason'] ?? '') !== 'length')) {
+        return $text;
+    }
+
+    return rtrim((string) $text) . "\n\n" . lang('The answer was cut off here: it reached its length limit.');
+}
+
+/**
+ * A turn's tool calls, each with an id of its own: one that came without an
+ * id, or with the id of a call before it, is given one. Pure.
+ *
+ * @param array[] $calls the answer's tool_calls
+ * @param int     $step
+ * @return array[]
+ */
+function ws_model_call_ids($calls, $step)
+{
+    $taken = array();
+
+    foreach ($calls as $index => $call) {
+        if (!is_array($call)) {
+            continue;
+        }
+
+        $id = is_scalar($call['id'] ?? null) ? (string) $call['id'] : '';
+
+        if (($id === '') || isset($taken[$id])) {
+            $id = 'call_' . (int) $step . '_' . $index;
+            $calls[$index]['id'] = $id;
+        }
+
+        $taken[$id] = true;
+    }
+
+    return $calls;
+}
+
+/**
+ * What follows an answer of a model assistant without a word or a call.
+ * Every further call is paid for: thinking that used up the length is asked
+ * once more with more room, an answer the provider withheld is not asked
+ * again, and one empty for no reason told is asked twice more. Pinegrap AI's
+ * own request goes on as it did.
+ *
+ * @param array  $state  the conversation; the counts are kept in it
+ * @param string $finish the answer's finish_reason
+ * @return string '' to ask again, else the ws_ai_loop_sentence() it ends with
+ */
+function ws_model_nothing_said(&$state, $finish)
+{
+    if (!ws_model_running()) {
+        return '';
+    }
+
+    if ($finish === 'content_filter') {
+        return 'withheld';
+    }
+
+    if ($finish === 'length') {
+        if (!empty($state['more_room'])) {
+            return 'no_room';
+        }
+
+        $state['more_room'] = WS_MODEL_THINK_ROOM;
+
+        return '';
+    }
+
+    $state['nothing_said'] = (int) ($state['nothing_said'] ?? 0) + 1;
+
+    return ($state['nothing_said'] > 2) ? 'unfinished' : '';
+}
+
+/**
  * A failure sentence of the loop the assistant shares with Pinegrap AI
  * (ws_ai_loop_sentence()), naming the assistant.
  *
@@ -1377,6 +1461,12 @@ function ws_model_loop_sentence($agent, $which)
 
         case 'unfinished':
             return lang(array('string' => '{var:1} could not finish the answer.', 'vars' => $name));
+
+        case 'no_room':
+            return lang(array('string' => '{var:1} used up the length of its answer before it wrote anything. Ask for less at once, or choose another model for it.', 'vars' => $name));
+
+        case 'withheld':
+            return lang(array('string' => 'The model provider of {var:1} withheld the answer to this request.', 'vars' => $name));
 
         case 'channel':
             return lang(array('string' => '{var:1} may not be asked in this channel.', 'vars' => $name));
@@ -1600,6 +1690,56 @@ function ws_model_hold($agent, $error)
 }
 
 /**
+ * Does a save end a model assistant's hold? Its failures were met with the
+ * provider, model, address and key it had; with another of them its waiting
+ * requests are tried at once. Pure.
+ *
+ * @param array|null  $current    ws_agent_shape(), null for a new assistant
+ * @param array       $values     provider, model, door_url as they are saved
+ * @param string|null $key_sealed the key written, null when kept
+ * @return bool
+ */
+function ws_model_hold_clears($current, $values, $key_sealed)
+{
+    if (!$current || ((string) ($current['kind'] ?? '') !== 'model')) {
+        return false;
+    }
+
+    foreach (array('provider', 'model', 'door_url') as $field) {
+        if (trim((string) ($current[$field] ?? '')) !== trim((string) ($values[$field] ?? ''))) {
+            return true;
+        }
+    }
+
+    return $key_sealed !== null;
+}
+
+/**
+ * The held assistants a provider's connection gives the key: those of the
+ * provider without a key of their own. Pure.
+ *
+ * @param string $provider
+ * @return string SQL condition on ws_agents
+ */
+function ws_model_connection_held_where($provider)
+{
+    return "kind = 'model' AND provider = '" . e((string) $provider) . "' AND door_failures > 0 AND (key_sealed IS NULL OR key_sealed NOT LIKE '%:%')";
+}
+
+/**
+ * A new key was saved for a provider's connection: the assistants that call
+ * with it do not wait out the failures of the one before.
+ *
+ * @param string $provider
+ */
+function ws_model_connection_put_right($provider)
+{
+    if (ws_agents_ready()) {
+        db("UPDATE ws_agents SET door_failures = 0, door_error = '' WHERE " . ws_model_connection_held_where($provider));
+    }
+}
+
+/**
  * What ws_model_agent_lack() reads of many assistants, read once: a key a
  * provider's connection holds and every application's status, so a list
  * costs no query for each assistant.
@@ -1733,6 +1873,25 @@ function ws_model_agent_blocked($agent)
    --------------------------------------------------------------------------- */
 
 /**
+ * Did a running request get no answer in time? One whose last call failed
+ * hangs in nothing: it waits for its assistant's next try, which
+ * ws_model_hold_seconds() puts up to an hour away, and its attempts end it.
+ * It is given up after a day, as one never taken up is. Pure.
+ *
+ * @param array      $row   ws_ai_requests: sent_at, claimed_at
+ * @param array|null $agent the raw row, null when it is gone
+ * @param int        $now
+ * @return bool
+ */
+function ws_model_request_stale($row, $agent, $now)
+{
+    $since = max((int) ($row['sent_at'] ?? 0), (int) ($row['claimed_at'] ?? 0));
+    $waits = $agent && ((int) ($agent['door_failures'] ?? 0) > 0) && ((int) ($agent['door_last_knock'] ?? 0) >= $since);
+
+    return $since < ((int) $now - ($waits ? WS_AI_QUEUE_TTL : WS_AI_STALE));
+}
+
+/**
  * The model assistants' requests gone stale: running too long, or queued
  * for a day.
  */
@@ -1751,6 +1910,11 @@ function ws_model_watchdog()
         WHERE agent LIKE 'model:%' AND status IN ('sent', 'running') AND GREATEST(sent_at, claimed_at) < '" . ($now - WS_AI_STALE) . "'
         LIMIT 50") as $row) {
         $agent = ws_model_agent_row(ws_model_agent_id_of($row['agent']));
+
+        if (!ws_model_request_stale($row, $agent, $now)) {
+            continue;
+        }
+
         ws_model_run_as($agent, function () use ($row, $agent) {
             ws_ai_finish_fail($row, lang(array('string' => '{var:1} did not answer in time.', 'vars' => $agent ? (string) $agent['name'] : lang('The assistant'))));
         });

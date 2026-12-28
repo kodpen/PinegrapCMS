@@ -244,7 +244,7 @@ function ws_keeper_report_site()
  * light and on a dark ground. Pure but for lang().
  *
  * @param string  $title
- * @param array[] $parts each: title ('' for none), lines (string[])
+ * @param array[] $parts each: title ('' for none), lines (string[]), maybe link (url, text)
  * @param bool    $trial the trial week runs
  * @return string HTML
  */
@@ -262,6 +262,10 @@ function ws_keeper_report_html($title, $parts, $trial)
 
         foreach ($part['lines'] as $text) {
             $html .= $line . h($text) . '</p>';
+        }
+
+        if (isset($part['link'])) {
+            $html .= $line . '<a href="' . h($part['link']['url']) . '" style="color: #2b7de9;">' . h($part['link']['text']) . '</a></p>';
         }
     }
 

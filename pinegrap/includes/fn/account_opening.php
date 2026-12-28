@@ -297,9 +297,12 @@ function pg_account_opening_order_mail($order_id, $order_number, $email_address,
     try {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_receipt_notes.php');
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_account.php');
+        // The lines gave their days before this e-mail is drawn.
+        pg_order_receipt_before_lines(true);
         $notes = pg_order_receipt_notes($order_id);
         $waits = pg_order_access_waiting($order_id)['reason'] !== '';
     } finally {
+        pg_order_receipt_before_lines(false);
         pg_order_receipt_audience($audience);
     }
 

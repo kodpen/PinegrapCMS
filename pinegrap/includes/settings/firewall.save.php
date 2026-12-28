@@ -146,6 +146,24 @@ if (!defined('PG_SETTINGS_ENTRY')) {
             }
         }
 
+        // A mistyped address or range matches no proxy, so every visitor behind
+        // it would share the proxy's own address: refused, not stored. One an
+        // earlier release stored that way stops no save.
+        $waf_wrong_proxies = function_exists('waf_proxy_ranges')
+            ? array_values(array_filter(array_diff(
+                waf_proxy_ranges($waf_post_proxies),
+                waf_proxy_ranges((string) db_value("SELECT waf_trusted_proxies FROM config"))
+            ), function ($range) {
+                return !waf_valid_ip_pattern($range);
+            }))
+            : array();
+
+        if ($waf_wrong_proxies) {
+            $liveform->mark_error('waf_trusted_proxies', lang(array('string' => 'Not an IP address or range: {var:1}', 'vars' => array(h(implode(', ', $waf_wrong_proxies))))));
+
+            return;
+        }
+
         if (function_exists('waf_proxy_list_on_save')) {
             $waf_post_proxies = waf_proxy_list_on_save($waf_post_proxies, (string) db_value("SELECT waf_trusted_proxies FROM config"));
         }
