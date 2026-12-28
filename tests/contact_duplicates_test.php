@@ -280,10 +280,14 @@ function test_contact_duplicates_pager_names_what_is_shown()
 	pg_assert_same('', pg_contact_duplicates_pager_html(array('pages' => 1) + $page, 'abc'), 'one page needs none');
 }
 
-function test_contact_duplicates_screen_prints_a_page()
+function test_contact_duplicates_screen_prints_a_page_and_exports_it()
 {
 	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_contacts.php');
 
 	pg_assert_contains("'duplicates_page' => max(1,", $screen, 'the screen asks one page: the whole view of a large shop is more than the memory');
 	pg_assert_contains("\$list_page['total'] = \$list_source['duplicates_page']['total'];", $screen, 'the count beside the title is the whole view\'s');
+
+	$export = strpos($screen, 'pg_list_view_export_printed($list_source, $list_page[\'rows\'])');
+	pg_assert_true($export !== false, 'the export\'s second GET is answered with the file');
+	pg_assert_true($export < strpos($screen, 'pg_page_shell('), 'before anything is printed');
 }

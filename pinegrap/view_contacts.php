@@ -753,6 +753,13 @@ if ((($_GET['submit_data'] ?? '') == 'Export Contacts') || pg_list_excel_asked()
         $list_page['total'] = $list_source['duplicates_page']['total'];
     }
 
+    // "Export this view to Excel" of rows printed at once: this second GET
+    // carries the session's ticket and answers with the file.
+    if (isset($_GET['pg_list_view_export']) && is_string($_GET['pg_list_view_export']) && $list_source['all']) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_view_export.php');
+        pg_list_view_export_printed($list_source, $list_page['rows']);
+    }
+
 
     // if the advanced filters are off
     if ($advanced_filters == false) {
