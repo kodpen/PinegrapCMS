@@ -9694,8 +9694,8 @@ function pg_image_editor_strings_resize()
 // -- Looks (pg_image_editor_looks.js) --
 
 /**
- * The Looks part of the Canvas tool's panel: its name, Shuffle and the
- * fixed looks' names.
+ * The Looks part of the Canvas tool's panel: its name, Shuffle, the
+ * fixed looks' names and what an applied look says of locked layers.
  *
  * @return array key => translated text
  */
@@ -9710,6 +9710,9 @@ function pg_image_editor_strings_looks()
         'lookNight'   => lang('Night'),
         'lookPastel'  => lang('Pastel'),
         'lookMono'    => lang('Monochrome'),
+        // After a look is applied, here and by the assistant.
+        'lookLeftOne' => lang('1 locked layer kept its colours and font.'),
+        'lookLeft'    => lang(array('string' => '{var:1} locked layers kept their colours and fonts.', 'vars' => '{n}')),
     );
 }
 

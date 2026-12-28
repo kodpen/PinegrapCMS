@@ -18,7 +18,7 @@ module: image_editor
 - Both answer one row, "Added …" with the first layer's name.
 
 ## How is a ready look applied?
-- look: `M.lookApply(doc, look)` with the look of `LOOKS_READY` of that id; the new document's parts replace the old. Row "Applied a look" (`assistDidLook`, `pg_image_editor_strings_assistant()`). On a picture `noboard`, an unknown id `nofit`.
+- look: `M.lookApply(doc, look)` with the look of `LOOKS_READY` of that id; the new document's parts replace the old. Row "Applied a look" (`assistDidLook`, `pg_image_editor_strings_assistant()`). On a picture `noboard`, an unknown id `nofit`. Locked layers stay; the answer's `kept` counts them and the row says it (`image-editor-looks-locked.md`).
 
 ## Tests?
 - `tests/canvas_look_fields_test.php` under Node. Added by plan `image-editor-modern-looks.md`, step ML20.
