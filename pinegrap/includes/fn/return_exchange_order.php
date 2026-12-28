@@ -166,9 +166,72 @@ function pg_return_exchange_settled($return)
 }
 
 /**
+ * Whether a return marked refunded still owes the buyer money: the exchange
+ * order it paid was cancelled, or another took its place and cost less. Only
+ * its refund, or a further exchange, ends that.
+ *
+ * @param array $return order_returns row; exchange_owes is taken from it when
+ *                      the caller asked before
+ * @return bool
+ */
+function pg_return_exchange_owes($return)
+{
+    if (isset($return['exchange_owes'])) {
+        return (bool) $return['exchange_owes'];
+    }
+
+    if (!pg_return_exchange_freed($return)) {
+        return false;
+    }
+
+    $loaded = isset($return['items']) ? $return : pg_return_load((int) $return['id']);
+    $plan = $loaded ? pg_return_refund_plan($loaded) : null;
+
+    return ($plan !== null) && pg_return_refund_order_open($plan['order']['status']) && (min((int) $plan['rest'], (int) $plan['credit_remaining']) > 0);
+}
+
+/**
+ * Such a return as one that waits for its refund, for whoever reads its
+ * status: it was marked refunded with the exchange, not with money.
+ *
+ * @param array $return order_returns row
+ * @return array the row, unchanged when it owes nothing
+ */
+function pg_return_exchange_reopened($return)
+{
+    if (!pg_return_exchange_owes($return)) {
+        return $return;
+    }
+
+    return array('status' => pg_return_without_goods($return) ? 'approved' : 'received', 'refunded_at' => 0, 'exchange_owes' => true, 'exchange_settled' => false) + $return;
+}
+
+/**
+ * The returns marked refunded that owe the buyer money.
+ *
+ * @return int[] ids
+ */
+function pg_return_exchange_owing_ids()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+
+    if (!pg_order_return_paid_ready() || !pg_schema_has('order_returns', 'exchange_order_id')) {
+        return array();
+    }
+
+    $rows = (array) db_items("SELECT order_returns.* FROM order_returns
+        INNER JOIN orders ON orders.id = order_returns.exchange_order_id
+        WHERE (order_returns.status = 'refunded') AND (orders.follows_kind = 'exchange') AND (orders.return_paid > 0)
+            AND ((orders.status = 'cancelled') OR (orders.order_date > order_returns.refunded_at))");
+
+    return array_map('intval', array_column(array_filter($rows, 'pg_return_exchange_owes'), 'id'));
+}
+
+/**
  * Return rows with what their exchange orders say, read for all of them at
- * once: exchange_made (pg_return_exchange_order()) and, for a return not
- * refunded yet, exchange_settled (pg_return_exchange_settled()). The
+ * once: exchange_made (pg_return_exchange_order()), for a return not
+ * refunded yet exchange_settled (pg_return_exchange_settled()), and for one
+ * whose refund stands exchange_owes (pg_return_exchange_owes()). The
  * refund's own function works out what the goods are worth; a return whose figure needs more than the order's
  * lines (parts of a set the buyer kept, an invoice, an order a move of the
  * currency has not reached) is asked of its refund plan on its own.
@@ -189,12 +252,19 @@ function pg_return_exchange_rows(array $returns)
         return $returns;
     }
 
-    $made = $keyed(db_items("SELECT id, order_number, status, total, gift_card_short, charged_currency, user_id, type, contact_id, follows_kind, return_paid FROM orders
-        WHERE (id IN (" . $list(array_column($exchanged, 'exchange_order_id')) . ")) AND (follows_kind = 'exchange') AND (status NOT IN ('incomplete', 'cancelled'))"));
+    $made = $keyed(db_items("SELECT id, order_number, status, total, gift_card_short, charged_currency, user_id, type, contact_id, follows_kind, return_paid, order_date FROM orders
+        WHERE (id IN (" . $list(array_column($exchanged, 'exchange_order_id')) . ")) AND (follows_kind = 'exchange') AND (status <> 'incomplete')"));
     $open = array();
 
     foreach ($exchanged as $key => $return) {
-        $returns[$key]['exchange_made'] = $made[(int) $return['exchange_order_id']] ?? null;
+        $order = $made[(int) $return['exchange_order_id']] ?? null;
+        $standing = ($order !== null) && ((string) $order['status'] !== 'cancelled');
+        $returns[$key]['exchange_made'] = $standing ? $order : null;
+
+        // The few others are asked one by one.
+        if (($order === null) || ($standing && ((int) $order['order_date'] <= (int) ($return['refunded_at'] ?? 0)))) {
+            $returns[$key]['exchange_owes'] = false;
+        }
 
         if (($returns[$key]['exchange_made'] !== null) && ((int) ($return['refunded_at'] ?? 0) <= 0)) {
             $open[$key] = $return;

@@ -26,7 +26,6 @@ module: return_exchange_press, return_exchange_card, order_return_paid
 ## What does the affiliate earn?
 - The first order's affiliate and nobody else's. The first commission taken back: the full one on the new goods (100.00 for 110.00 at 10%: 11.00). The first one stands or was paid out: only the difference, never below 0 (two lines, one exchanged: 20.00 + 1.00; for something cheaper 20.00 + 0, as a refund in part takes nothing back).
 - A returned set the buyer kept a part of (`order-returns-set-kept-amount.md`): the return pays less, and the kept share stays in the first commission (108.25, 30.00 kept: 78.25 paid, 3.77 earned).
-- The Commissions list, Edit Commission and the API (`exchange_for_order_number`) name the first order.
 
 ## How are its papers closed in the ERP?
 - The new invoice is issued in full with its own day's tax; a receipt is written only for money that comes in. Until the return invoice is issued the new invoice reads open by the return's part: the card links to that step.

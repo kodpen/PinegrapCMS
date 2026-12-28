@@ -46,7 +46,7 @@ define('PG_FUNCTIONS_DIR', $pg_dir);
 $pdo = new PDO('sqlite::memory:');
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 $pdo->exec("CREATE TABLE orders (id INTEGER, order_number TEXT, status TEXT, user_id INTEGER, type TEXT DEFAULT '', contact_id INTEGER DEFAULT 0, follows_order_id INTEGER DEFAULT 0, follows_kind TEXT DEFAULT '',
-	total INTEGER DEFAULT 0, return_paid INTEGER DEFAULT 0, gift_card_short INTEGER DEFAULT 0, charged_currency TEXT DEFAULT '')");
+	total INTEGER DEFAULT 0, return_paid INTEGER DEFAULT 0, gift_card_short INTEGER DEFAULT 0, charged_currency TEXT DEFAULT '', order_date INTEGER DEFAULT 0)");
 $pdo->exec("INSERT INTO orders (id, order_number, status, user_id, follows_order_id, follows_kind, total, return_paid, gift_card_short) VALUES
 	(5, '1005', 'complete', 7, 0, '', 10000, 0, 0), (6, '1006', 'complete', 7, 5, 'exchange', 12000, 10000, 2000), (8, '1008', 'cancelled', 7, 5, 'exchange', 10000, 10000, 0),
 	(9, '1009', 'complete', 7, 5, 'resend_wrong', 0, 0, 0), (10, '1010', 'incomplete', 7, 5, 'exchange', 10000, 0, 0), (11, '1011', 'complete', 8, 5, 'exchange', 10000, 10000, 0),
@@ -143,6 +143,56 @@ function test_order_follow_names_no_refund_date_once_the_exchange_took_it_all()
 	pg_assert_same('', pg_return_refund_due(array('exchange_settled' => true, 'status' => 'received', 'received_at' => strtotime('2026-05-03')) + $return, 'complete', 100));
 	pg_assert_true(pg_return_refund_due(array('exchange_settled' => false) + $return, 'complete', 100) !== '', 'money is left, or the exchange order was cancelled');
 	pg_assert_true(pg_return_refund_due(array('exchange_order_id' => 0) + $return, 'complete', 100) !== '', 'a wish alone changes nothing');
+}
+
+/**
+ * Exchange order 6 stands and is older than the refund, 8 was cancelled, 11
+ * was made only after it, in the place of a cancelled one.
+ */
+function test_order_follow_names_a_cancelled_exchange_owes_the_money_again()
+{
+	order_follow_names_test_check('require $pg_dir . "/includes/fn/return_exchange_order.php";
+		$pdo->exec("UPDATE orders SET order_date = 200 WHERE id = 11");
+		$return = function ($made, $more = array()) { return $more + array("id" => 1, "status" => "refunded", "refunded_at" => 100, "received_at" => 90, "exchange_order_id" => $made, "refund_unclear" => 0, "items" => array()); };
+		' . pg_test_function_source('pg_return_exchange_freed') . '
+		' . pg_test_function_source('pg_return_without_goods') . '
+		function pg_return_refund_order_open($status) { return $status === "complete"; }
+		$ask = function ($return, $rest, $left = 9000, $order = "complete") {
+			$GLOBALS["plan"] = array("rest" => $rest, "credit_remaining" => $left, "order" => array("status" => $order));
+			$row = pg_return_exchange_reopened($return);
+			return array(pg_return_exchange_owes($return), $row["status"], $row["refunded_at"]);
+		};
+		$out = array($ask($return(8), 5000), $ask($return(8, array("received_at" => 0)), 5000), $ask($return(8), 0), $ask($return(8), 5000, 0), $ask($return(8), 5000, 9000, "cancelled"),
+			$ask($return(6), 5000), $ask($return(11), 500), $ask($return(8, array("status" => "received", "refunded_at" => 0)), 5000), $ask($return(8, array("refund_unclear" => 1)), 5000), $ask($return(0), 5000));
+		foreach (pg_return_exchange_rows(array($return(6), $return(8), $return(11))) as $row) { $out[] = $row["exchange_owes"] ?? null; }', array(
+		array(true, 'received', 0),
+		array(true, 'approved', 0),
+		array(false, 'refunded', 100),
+		array(false, 'refunded', 100),
+		array(false, 'refunded', 100),
+		array(false, 'refunded', 100),
+		array(true, 'received', 0),
+		array(false, 'received', 0),
+		array(false, 'refunded', 100),
+		array(false, 'refunded', 100),
+		false,
+		null,
+		null,
+	), 'cancelled; its goods waived; nothing left of it; nothing left of the order; the order cancelled too; standing; replaced for less; not refunded; unclear; no exchange; and the rows know at once which cannot');
+}
+
+function test_order_follow_names_money_owed_again_has_its_day_and_its_place()
+{
+	$return = array('id' => 1, 'status' => 'refunded', 'shipped_at' => strtotime('2026-05-01'), 'received_at' => strtotime('2026-05-03'), 'refunded_at' => strtotime('2026-05-04'), 'exchange_order_id' => 8);
+
+	pg_assert_same(pg_return_refund_deadline('2026-05-01', '2026-05-03'), pg_return_refund_due(array('exchange_owes' => true) + $return, 'complete', 100), 'the day the goods set');
+	pg_assert_same('', pg_return_refund_due(array('exchange_owes' => false) + $return, 'complete', 100));
+	pg_assert_same('', pg_return_refund_due(array('exchange_order_id' => 0) + $return, 'complete', 100), 'its money went back');
+	pg_assert_same(array(lang(array('string' => 'Open ({var:1})', 'vars' => array(5))), lang(array('string' => 'All ({var:1})', 'vars' => array(7)))),
+		array_values(array_intersect_key(pg_return_filter_options(array('received' => 3, 'refunded' => 4), 2), array('open' => 0, 'all' => 0))), 'counted among the open ones, once among all');
+	pg_assert_contains('$return = pg_return_exchange_reopened($return);', pg_test_function_source('pg_return_customer_view'), 'the buyer reads that the goods are back, not that money is');
+	pg_assert_contains('$owing = pg_return_exchange_owing_ids();', pg_test_function_source('pg_return_remind_refunds'), 'the bell reminds of it');
+	pg_assert_contains("pg_returns_panel_rows(pg_return_filter_statuses(\$filter), PG_RETURN_PANEL_LIMIT, (\$filter === 'open') ? \$owing", pg_test_read_source(PG_FUNCTIONS_DIR . '/view_returns.php'), 'the Returns list shows it as open');
 }
 
 function test_order_follow_names_settled_asks_the_refund_plan()
