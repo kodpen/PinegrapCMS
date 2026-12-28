@@ -315,14 +315,19 @@ function pg_subscription_change_products($row, $only = 0)
     $first = ((int) $row['change_ship_to_id'] > 0) ? pg_subscription_address_first_recipient((int) $row['id']) : null;
     $address = is_array($first) ? pg_subscription_address((int) $row['id'])['address'] : null;
 
-    foreach ($others as $product) {
-        if ((pg_cart_add_stock_refusal($product, 1) === '')
-            && (((int) $row['change_ship_to_id'] <= 0) || pg_subscription_change_delivered((int) $product['id'], $address, $first))) {
-            $products[(int) $product['id']] = $product;
-        }
-    }
+    // What the address and the methods are is read once for all of them.
+    return pg_db_keeping(function () use ($products, $others, $row, $address, $first) {
+        pg_product_shipping_zones_keep(is_array($address) ? array_column($others, 'id') : array());
 
-    return $products;
+        foreach ($others as $product) {
+            if ((pg_cart_add_stock_refusal($product, 1) === '')
+                && (((int) $row['change_ship_to_id'] <= 0) || pg_subscription_change_delivered((int) $product['id'], $address, $first))) {
+                $products[(int) $product['id']] = $product;
+            }
+        }
+
+        return $products;
+    });
 }
 
 /**
