@@ -21,7 +21,7 @@ module: memory_secret_status, privacy_own_memory
 
 ## What of words from outside?
 - A line keeps whether its run knew them (`ws_outside_words_read()`), says so where it is read, and marks the run that is given it (`ws_outside_words_mark()`).
-- Architect (2026-12-28): a duty that publishes after reading the web (`after_web`) is given such a line without its words, as they would close that right: number, day, kind and the records it names as kind:id (`ws_keeper_page_given()`, `ws_keeper_pointers()`). Its run is not marked for it. An administrator reads the whole line.
+- Architect (2026-12-28): a duty that publishes after reading the web (`after_web`) is given such a line without its words, as they would close that right: number, day, kind and the records it names as kind:id (`ws_keeper_page_given()`, `ws_keeper_pointers()`). Its run is not marked. An administrator reads it whole.
 - A single wake's note is treated the same (`site-keeper-single-wakes.md`). Titles and addresses are not handed on either: they are words too.
 - The common page is written only by a run without the mark whose duty names nothing in `reads`: every duty's run reads it, so one marked line would mark them all, and a duty could read there what it has no right to.
 
