@@ -319,20 +319,13 @@ if ($liveform->check_form_errors()) {
     }
 
     if (waf_table_has_column('config', 'erp_fx_enabled')) {
-        $erp_fx_codes = array();
         $erp_fx_known = array();
 
         foreach ((array) db_items("SELECT code FROM currencies WHERE base != 1") as $erp_fx_row) {
             $erp_fx_known[] = strtoupper(trim((string) $erp_fx_row['code']));
         }
 
-        foreach ((array) post_value('erp_fx_currencies') as $erp_fx_code) {
-            $erp_fx_code = strtoupper(trim((string) $erp_fx_code));
-
-            if (preg_match('/^[A-Z]{3}$/', $erp_fx_code) && in_array($erp_fx_code, $erp_fx_known, true) && !in_array($erp_fx_code, $erp_fx_codes, true)) {
-                $erp_fx_codes[] = $erp_fx_code;
-            }
-        }
+        $erp_fx_codes = erp_fx_codes_to_store((array) post_value('erp_fx_currencies'), $erp_fx_known, (string) db_value("SELECT erp_fx_currencies FROM config"));
 
         $sql_erp_fx = "erp_fx_enabled = '" . ((post_value('erp_fx_enabled') == 1) ? 1 : 0) . "',
             erp_fx_currencies = '" . escape(substr(implode(',', $erp_fx_codes), 0, 64)) . "',
