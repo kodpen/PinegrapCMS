@@ -83,6 +83,7 @@
 - audit-trail-writers.md: Which save paths write audit_log rows, how they read the row before and after (pg_audit_fetch, pg_audit_record), which paths are not hooked
 - auto-campaign-group-opt-out.md: A commercial "joined a contact group" campaign profile skips a contact whose opt_in row for that subscription group is 0, as a manual campaign to the group does (#7596)
 - auto-registration-set-password-link.md: Accounts a form auto-registers or an administrator creates (add user, import) get a single-use set password link, not the password; who sees it, what $auto_registration_password holds.
+- blood-donor-centre-hunt.md: Bug hunt: three months of a blood donor centre without a shop (booking a place, health questions, put off, urgent call, reminder, cancelled visit, erasure), read at the seams
 - boxpacker-embedding.md: The bundled BoxPacker (includes/boxpacker, 1.x): which code loads it, and the local patch that keeps it quiet on PHP 8.5 (#10323)
 - browser-prints-right-to-left.md: Papers the browser prints (order summary, signature receipt, posters, certificates, slips) in Arabic or Hebrew - which take dir, how a Latin address keeps its order, what is left
 - build-url-host-parts.md: build_url() keeps the port and user information of the URL it is given unless a hostname property replaces the host.
