@@ -545,7 +545,7 @@ function ws_content_rules_answer_read($row, &$state, $name, $args, $result)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_memory_write.php');
     ws_memory_outside_seen((int) $row['id'], $name, $args, $result);
 
-    if (ws_content_rules_private_found($name, $result)) {
+    if (ws_content_rules_private_found($name, $result) || ws_content_rules_talk_read_is($row, $name, (array) $args, $result)) {
         $state['read_private'] = 1;
         ws_content_rules_private_read((int) $row['id'], true);
     }
@@ -564,6 +564,125 @@ function ws_content_rules_answer_read($row, &$state, $name, $args, $result)
 function ws_content_rules_private_found($name, $result)
 {
     return ((string) $name === 'search_records') && (preg_match('/#(?:note|plan):[0-9]/', (string) json_encode($result)) === 1);
+}
+
+/**
+ * Whether a tool gave a talk or a channel a message's file, or a task that is
+ * not open to everybody. A flow's job has its own list
+ * (ws_content_rules_job_read_is()).
+ *
+ * @param array  $row    ws_ai_requests
+ * @param string $name
+ * @param array  $args
+ * @param mixed  $result
+ * @return bool
+ */
+function ws_content_rules_talk_read_is($row, $name, $args, $result)
+{
+    if (((int) ($row['assist_job_id'] ?? 0) > 0) || !is_array($result) || !empty($result['error'])) {
+        return false;
+    }
+
+    return ws_content_rules_talk_file((int) ($row['channel_id'] ?? 0), $name, $args)
+        || ws_content_rules_task_private(ws_content_rules_task_ids($name, $args, $result));
+}
+
+/**
+ * Whether a call read a message's file, whichever channel the message stands
+ * in. Not one of the person's own talk the request was asked in: its files
+ * are part of the talk. Nor a picture of the site, which visitors see.
+ *
+ * @param int    $asked_in the request's channel
+ * @param string $name
+ * @param array  $args
+ * @return bool
+ */
+function ws_content_rules_talk_file($asked_in, $name, $args)
+{
+    if ((string) $name === 'view_image') {
+        // The site's picture is shown when both are given (ws_ai_view_image_run()).
+        if (is_scalar($args['file'] ?? null) && (trim((string) $args['file']) !== '')) {
+            return false;
+        }
+
+        $message = ws_message((int) ($args['message_id'] ?? 0));
+    } elseif ((string) $name === 'read_file') {
+        $message = ws_message((int) ($args['message'] ?? 0));
+    } else {
+        return false;
+    }
+
+    return !$message || ((int) $message['channel_id'] !== (int) $asked_in) || !ws_channel_is_assistant_talk(ws_channel((int) $asked_in));
+}
+
+/**
+ * The tasks an answer gives: the one a call names, and each the answer lists,
+ * by its tag or by its number. A task a text only mentions is not one. Pure.
+ *
+ * @param string $name
+ * @param array  $args
+ * @param array  $result
+ * @return int[]
+ */
+function ws_content_rules_task_ids($name, $args, $result)
+{
+    // A proposal reads nothing.
+    if (strpos((string) $name, 'propose_') === 0) {
+        return array();
+    }
+
+    $ids = array();
+    $type = is_scalar($args['type'] ?? null) ? strtolower(trim((string) $args['type'])) : '';
+
+    if (((string) $name === 'read_task') || (((string) $name === 'read_record') && ($type === 'task'))) {
+        $ids[] = (int) ($args['id'] ?? 0);
+    }
+
+    // A value that is the tag and nothing else: inside a text the quotes
+    // beside it are escaped.
+    preg_match_all('/"<#task:([0-9]{1,10})>"/', (string) json_encode($result, JSON_PARTIAL_OUTPUT_ON_ERROR), $tags);
+    $ids = array_merge($ids, $tags[1]);
+
+    // Two lists of read_module give a task's number and no tag.
+    $kind = ((string) $name === 'read_module') ? (string) ($result['kind'] ?? '') : '';
+
+    if (in_array($kind, array('task_bin', 'time_entries'), true)) {
+        foreach ((array) ($result['read']['data'] ?? array()) as $line) {
+            $ids[] = (int) (($kind === 'task_bin') ? ($line['id'] ?? 0) : ($line['task']['id'] ?? 0));
+        }
+    }
+
+    return array_values(array_unique(array_filter(array_map('intval', $ids))));
+}
+
+/**
+ * Whether one of these tasks is not open to everybody: its channel, of a
+ * discussion the channel it is in, is anything but open. One that stands in
+ * no channel is the person's own, like their plans.
+ *
+ * @param int[] $ids
+ * @return bool
+ */
+function ws_content_rules_task_private($ids)
+{
+    if (!$ids) {
+        return false;
+    }
+
+    // Read here, not with ws_task(), which gives no deleted task.
+    $rows = (array) db_items("SELECT id, channel_id FROM ws_tasks WHERE id IN (" . implode(', ', array_map('intval', $ids)) . ")");
+
+    foreach (array_unique(array_map('intval', array_column($rows, 'channel_id'))) as $channel_id) {
+        $channel = ($channel_id > 0) ? ws_channel($channel_id) : null;
+        $channel = ws_channel_is_thread($channel) ? ws_thread_parent_channel($channel) : $channel;
+
+        if (!$channel || ((string) $channel['kind'] !== 'public')) {
+            return true;
+        }
+    }
+
+    // A task that cannot be read again is not known to be open.
+    return count($rows) < count($ids);
 }
 
 /**
