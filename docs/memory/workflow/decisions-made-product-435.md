@@ -1,6 +1,6 @@
 ---
 name: decisions-made-product-435
-description: Decisions made, product part 435 (2026-12-28): which reads leave the Site keeper's right to publish after reading the web standing: its own addresses, the site's homes, an article the team wrote
+description: Decisions made, product part 435 (2026-12-28): which reads leave the Site keeper's right to publish after reading the web standing; a receipt that pays an exchange order's difference
 ---
 
 ## Where are the rules and the other parts?
@@ -18,4 +18,11 @@ description: Decisions made, product part 435 (2026-12-28): which reads leave th
 - Each read that stops counting is named where the closed list is asked; anything not named counts. A test holds a visitor's record with a planted title: the right stays closed.
 - Before, the shipped news duty could never publish by itself: its first call, the list of its sources, closed the right. The right itself: `site-keeper-after-web.md`.
 
-Related: docs/memory/workspace/job-outside-words-mark.md, docs/memory/workspace/site-keeper-alone.md
+## Does a receipt on an exchange order's invoice pay the order's difference? (architect, 2026-12-28)
+- Yes, by the owner's rule that an order follows its invoice (`decisions-made-product-278.md`). One place decides, `erp_invoice_refresh_paid()`, in the same transaction, for every way the buyer's money comes onto that invoice or leaves it.
+- Covered: the buyer's own money on the invoice is at least the difference; what the return moved there never counts (`erp_order_exchange_moved()`). The difference is then recorded as paid on the order by the function Payment Received uses.
+- Less than the difference: the order goes on waiting, and what it still asks is lowered by the buyer's money already there, so Payment Received, My Invoices, the invoice's e-mail and the late fee ask for the rest alone.
+- Once that money no longer covers the difference the order asks for it again, also where staff had pressed Payment Received. The payment mail goes once and names the difference.
+- No schema. Before, the order went on asking, and a bulk Payment Received would have booked the difference a second time.
+
+Related: docs/memory/workspace/job-outside-words-mark.md, docs/memory/workspace/site-keeper-alone.md, docs/memory/commerce/order-exchange-press.md, docs/memory/erp/erp-awaiting-transfer-orders.md
