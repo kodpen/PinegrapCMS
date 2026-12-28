@@ -1958,6 +1958,7 @@ function ws_assist_request_add($job, $config)
 
 /**
  * The turns a job's request may take: its job's, for each record of a list.
+ * A run of the Site keeper has its own (ws_keeper_turns()).
  *
  * @param array $row ws_ai_requests, with assist_job_id
  * @return int
@@ -1970,7 +1971,8 @@ function ws_assist_turns($row)
     if (!isset($turns[$id])) {
         $job = ws_assist_job($id);
         $config = $job ? json_decode((string) $job['config'], true) : null;
-        $turns[$id] = max(2, min(WS_ASSIST_STEPS_SINGLE, (int) ($config['steps'] ?? WS_ASSIST_STEPS_SINGLE)));
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_goes_on.php');
+        $turns[$id] = ws_keeper_turns($job) ?: max(2, min(WS_ASSIST_STEPS_SINGLE, (int) ($config['steps'] ?? WS_ASSIST_STEPS_SINGLE)));
     }
 
     return $turns[$id];
@@ -2034,7 +2036,9 @@ function ws_assist_turn_ends($row, $state, $steps, $most)
 
     // A turn the provider did not answer is asked again: one line of it.
     if (($stop === '') && !in_array('stopped', array_column(ws_assist_log_lines((string) $job['log']), 'kind'), true)) {
-        ws_assist_log((int) $job['id'], 'stopped', array('why' => $why));
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_goes_on.php');
+        ws_assist_log((int) $job['id'], 'stopped', ws_keeper_cut_line($job, array('why' => $why) + (pg_user_id_is_keeper($job['actor_id'] ?? 0) ? array('ceiling' => (int) $most) : array()),
+            count((array) ($state['proposals']['changes'] ?? array()))));
     }
 
     if (($stop === '') && ($why !== 'budget')) {
@@ -3092,6 +3096,12 @@ function ws_assist_request_failed($row, $reason)
     // that somebody left the workspace.
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allowance.php');
     $cut = (!$item && !$spent) ? ws_keeper_job_stop($job, null, time()) : '';
+
+    // Its last turn may end without words: its turns are the reason then.
+    if (($cut === '') && !$item && !$spent && pg_user_id_is_keeper($job['actor_id'] ?? 0) && ((ws_keeper_job_cut($job['id'])['why'] ?? '') === 'steps')) {
+        $cut = 'steps';
+    }
+
     $reason = ($cut !== '') ? ws_keeper_cut_said(ws_keeper_job_cut($job['id'])) : (string) $reason;
 
     // A list keeps a record's reason on its item; the job's error is the
@@ -3116,7 +3126,8 @@ function ws_assist_request_failed($row, $reason)
 
     if (!$item) {
         if ($spent) {
-            ws_assist_log((int) $job['id'], 'stopped', array('why' => 'tokens'));
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_goes_on.php');
+            ws_assist_log((int) $job['id'], 'stopped', ws_keeper_cut_line($job, array('why' => 'tokens')));
         }
 
         ws_assist_job_settle((int) $job['id']);
@@ -3484,7 +3495,8 @@ function ws_assist_recheck($step)
 
         // An answer or a reply on the card that ran out of time fails alone.
         if (($verdict === 'time') && ((int) $request['message_id'] === 0) && !ws_assist_second_is($request)) {
-            ws_assist_log((int) $job['id'], 'stopped', array('why' => 'time'));
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_goes_on.php');
+            ws_assist_log((int) $job['id'], 'stopped', ws_keeper_cut_line($job, array('why' => 'time')));
         }
 
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_outside.php');

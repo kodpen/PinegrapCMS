@@ -136,6 +136,10 @@ function test_site_keeper_digest_part_is_names_with_the_reason_behind_a_link()
 	pg_assert_contains('[Watch the site](/pinegrap/workspace.php?channel=7&message=29)', $text);
 	pg_assert_contains('[Mend the pages](/pinegrap/workspace.php?channel=7&message=30)', $text, 'a name breaks neither its link nor its line');
 
+	$stuck = ws_keeper_digest_part_lines($part, '/pinegrap/', false, array('bb' => 'It was cut.', 'cc' => 'It was cut too.'));
+	pg_assert_same(4, count($stuck), 'and one for a duty that does not move on, where it could not finish');
+	pg_assert_same('Watch the site: It was cut.', $stuck[2]);
+
 	foreach (array('Daily digest', 'Quiet one', 'gone', 'failed') as $word) {
 		pg_assert_false(strpos($text, $word) !== false, $word . ' is not told in the channel');
 	}

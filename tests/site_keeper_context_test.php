@@ -44,7 +44,7 @@ function test_site_keeper_context_first_message_holds_the_wake_alone()
 	pg_assert_true(strlen($text) < 2000, 'however many changed');
 	pg_assert_true(strpos(ws_keeper_wake_said($none, 'order:7', '', '', array(), $settings), 'the record <#order:7>. It is not opened yet, and it may stand for others') !== false);
 	pg_assert_true(strpos(ws_keeper_wake_said($none, '', '', '', array(), $settings), 'nothing is counted') !== false);
-	pg_assert_true(strpos(ws_keeper_wake_said($none, '', 'order:50', '', array(), $settings), 'opened is <#order:50>: go on after it') !== false);
+	pg_assert_contains("\n\nGo on after 50.\n\n", ws_keeper_wake_said($none, '', 'Go on after 50.', '', array(), $settings), 'what the runs before did');
 
 	$long = ws_keeper_wake_said(array('note' => 'Look at order 9', 'page' => str_repeat('ğ', 40000), 'common' => 'x'), '', '', '', array(), array('page_kb' => 1) + $settings);
 	pg_assert_true((strlen($long) < 4500) && (preg_match('//u', $long) === 1), 'a page is cut at its size, on a whole letter');
@@ -111,9 +111,11 @@ $pdo = pg_test_sqlite();
 $pdo->exec("CREATE TABLE ws_flow_runs (id INTEGER PRIMARY KEY, start_key TEXT, context TEXT DEFAULT '')");
 $pdo->exec("CREATE TABLE ws_assist_jobs (id INTEGER PRIMARY KEY, run_id INTEGER, flow_id INTEGER, node_id TEXT, actor_id INTEGER, status TEXT, outcome TEXT, config TEXT, log TEXT NULL, started_at INTEGER, finished_at INTEGER)");
 $pdo->exec("CREATE TABLE orders (id INTEGER, last_modified_timestamp INTEGER, status TEXT)");
+$pdo->exec("ALTER TABLE ws_assist_jobs ADD COLUMN trial INTEGER DEFAULT 0");
 function e($text) { return str_replace("'", "''", $text); }
 function db_value($sql) { return $GLOBALS['pdo']->query($sql)->fetchColumn(); }
 function db_item($sql) { $row = $GLOBALS['pdo']->query($sql)->fetch(PDO::FETCH_ASSOC); return $row ?: null; }
+function db_items($sql) { return $GLOBALS['pdo']->query($sql)->fetchAll(PDO::FETCH_ASSOC); }
 function ws_assist_log_lines($text) { return array_values(array_filter(array_map(function ($line) { return json_decode($line, true); }, explode("\n", $text)), 'is_array')); }
 function db_values($sql) { return $GLOBALS['pdo']->query($sql)->fetchAll(PDO::FETCH_COLUMN); }
 function pg_config_text($name) { return $GLOBALS['settings'] ?? ''; }
@@ -339,4 +341,80 @@ function test_site_keeper_context_says_when_the_run_began()
 
 	pg_assert_contains("\n\nThis run began at 2026-03-11 08:30 by the site's clock.", $said);
 	pg_assert_false(strpos(ws_keeper_wake_said($given, '', '', '', array(), ws_keeper_context_settings('')), 'began at'));
+}
+
+// What stands done of a duty's list: the runs before that were cut, as far
+// back as the last one that came to its own end.
+function test_site_keeper_context_goes_on_with_the_list_of_the_runs_before()
+{
+	$out = site_keeper_context_test_run(<<<'PHP'
+require_once $pg_dir . '/includes/workspace/site_keeper_goes_on.php';
+$ran = function ($id, $opened, $last, $set = array()) { return job($id, $set + array('log' => '{"kind":"stopped","values":{"why":"steps"}}', 'config' => json_encode(array('keeper' => array('opened' => $opened, 'last' => $last))))); };
+$now = function ($id, $wake = 'at:1') { return array('id' => $id, 'flow_id' => 1, 'node_id' => 'd_a', 'actor_id' => 900, 'config' => json_encode(array('keeper_run' => array('wake' => $wake)))); };
+$ran(1, array('order:1'), array());
+$ran(2, array('order:2'), array(), array('log' => null));
+$out['ended'] = ws_keeper_pass($now(3), true);
+$ran(3, array('order:3', 'order:4', 'order:5'), array('order:5'));
+$ran(4, array('order:90'), array(), array('status' => 'failed', 'outcome' => 'failed', 'log' => '{"kind":"failed"}'));
+$ran(5, array('order:91'), array(), array('node_id' => 'd_b'));
+$ran(6, array('order:92'), array(), array('trial' => 1));
+$ran(7, array('order:93'), array()); $pdo->exec("INSERT INTO ws_flow_runs VALUES (7, 'event:9')");
+$ran(8, array('order:5', 'order:6', 'order:7'), array('order:6', 'order:7'), array('status' => 'waiting', 'finished_at' => 0));
+$out['goes on'] = ws_keeper_pass($now(9), true);
+$out['one matter'] = array(ws_keeper_pass($now(9, 'event:12'), true)['runs'], ws_keeper_pass($now(9, 'wake:12'), true)['runs']);
+$out['events alone'] = ws_keeper_pass($now(9, 'event:12'), false)['runs'];
+PHP
+	);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('runs' => 0, 'done' => array(), 'open' => array()), $out['ended'] ?? $out, 'the run before ended by itself');
+	pg_assert_same(array('runs' => 2, 'done' => array('order:3', 'order:4', 'order:5'), 'open' => array('order:6', 'order:7')), $out['goes on'], 'one that waits for a person was cut too; a failed one closes nothing');
+	pg_assert_same(array(0, 0), $out['one matter']);
+	pg_assert_same(3, $out['events alone'], 'a duty with no wake by the clock');
+}
+
+// A list longer than one run, over days: each run reads the list anew, opens
+// what stands in it unopened and is cut. No record is left out, none is done
+// twice, and once the list is through it begins anew.
+function test_site_keeper_context_a_list_longer_than_a_run_is_gone_through()
+{
+	$out = site_keeper_context_test_run(<<<'PHP'
+$settings = json_encode(array('records' => 50, 'calls' => 500));
+$answer = function ($name, $args) {
+	if ($name === 'read_record') { return array('name' => 'Order'); }
+	$from = (int) ($args['cursor'] ?? 0); $rows = array();
+	for ($id = $from + 1; $id <= min(95, $from + $args['limit']); $id++) { $rows[] = array('tag' => '<#order:' . $id . '>'); }
+	return array('kind' => 'orders', 'total' => 95, 'read' => array('has_more' => $from + $args['limit'] < 95) + (($from + $args['limit'] < 95) ? array('next_cursor' => (string) ($from + $args['limit'])) : array()) + array('data' => $rows));
+};
+for ($day = 1; $day <= 5; $day++) {
+	job($day, array('status' => 'running', 'finished_at' => 0)); $state = array(); $opened = array(); $turn = 0; $cursor = array(); $calls = 0; $more = true; $list = array();
+	// 28 turns of tools: one reads a page, each of the others opens one record.
+	while (($turn < 28) && ($list || $more)) {
+		$row = array('assist_job_id' => $day, 'ai_steps' => $turn++);
+		if (!$list) {
+			$page = ws_keeper_tool_run($row, $state, 'read_site', array('kind' => 'orders') + $cursor); $calls++;
+			foreach ($page['read']['data'] as $one) { if (empty($one['opened_before'])) { $list[] = (int) preg_replace('/\D/', '', $one['tag']); } }
+			$more = !empty($page['read']['has_more']); $cursor = $more ? array('cursor' => $page['read']['next_cursor']) : array(); continue;
+		}
+		$opened[] = $id = array_shift($list); ws_keeper_tool_run($row, $state, 'read_record', array('type' => 'order', 'id' => $id));
+	}
+	$cut = $list || $more;
+	$pdo->exec("UPDATE ws_assist_jobs SET status = 'done', finished_at = 1, log = " . ($cut ? "'{\"kind\":\"stopped\",\"values\":{\"why\":\"steps\"}}'" : 'NULL') . " WHERE id = $day");
+	$out[$day] = array(reset($opened), end($opened), count($opened), $calls, $cut);
+}
+PHP
+	);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(1, 26, 26, 2, true), $out[1] ?? $out);
+	pg_assert_same(array(26, 51, 26, 2, true), $out[2], 'begins at the one the last turn opened, with no turn spent on the page that is done');
+	pg_assert_same(array(51, 76, 26, 2, true), $out[3]);
+	pg_assert_same(array(76, 95, 20, 2, false), $out[4], 'the list is through');
+	pg_assert_same(array(1, 26, 26, 2, true), $out[5], 'and begins anew');
 }
