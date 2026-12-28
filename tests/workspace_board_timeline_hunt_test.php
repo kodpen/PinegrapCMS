@@ -77,3 +77,21 @@ var third = put(); press(third); saved(); out.told = put().end; T.settle(ctx.sta
 	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_board_channel.js');
 	pg_assert_contains('window.PGWsTimeline.settle(self.timeline);', $js, 'a new reading holds what was saved before it was asked');
 }
+
+function test_workspace_board_timeline_a_second_finger_moves_nothing()
+{
+	$out = workspace_board_timeline_carry(1, "
+bar.fire('pointerdown', { button: 0, clientX: 100, clientY: 100, pointerId: 1, isPrimary: true });
+bar.fire('pointermove', { clientX: 160, clientY: 100, pointerId: 1 });
+bar.fire('pointerdown', { button: 0, clientX: 300, clientY: 100, pointerId: 2, isPrimary: false });
+bar.fire('pointermove', { clientX: 160, clientY: 100, pointerId: 1 });
+bar.fire('pointermove', { clientX: 330, clientY: 100, pointerId: 2 });
+bar.fire('pointerup', { clientX: 330, clientY: 100, pointerId: 2, type: 'pointerup' });
+bar.fire('pointerup', { clientX: 160, clientY: 100, pointerId: 1, type: 'pointerup' });");
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('2026-12-17'), $out['dates'], 'the day under the finger that took the bar is saved, not one counted from the second finger');
+}

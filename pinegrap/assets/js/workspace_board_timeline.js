@@ -1058,16 +1058,18 @@
         bar.addEventListener('pointerdown', function (event) {
             var grip = event.target.closest('.ws-btl-grip');
 
-            if ((event.button !== 0) || keyed || busy() || (taken && taken.held())) {
+            // A second finger takes nothing: the first one's days would be
+            // counted from it.
+            if ((event.button !== 0) || (event.isPrimary === false) || drag || keyed || busy() || (taken && taken.held())) {
                 return;
             }
 
-            drag = { x: event.clientX, y: event.clientY, started: false, way: '', grip: !!grip, mode: row.span.one ? 'bar' : (grip ? (grip.classList.contains('is-start') ? 'start' : 'end') : 'bar') };
+            drag = { id: event.pointerId, x: event.clientX, y: event.clientY, started: false, way: '', grip: !!grip, mode: row.span.one ? 'bar' : (grip ? (grip.classList.contains('is-start') ? 'start' : 'end') : 'bar') };
             bar.setPointerCapture(event.pointerId);
             document.addEventListener('keydown', onKeyEsc, true);
         });
         bar.addEventListener('pointermove', function (event) {
-            if (!drag) {
+            if (!drag || (event.pointerId !== drag.id)) {
                 return;
             }
 
@@ -1093,8 +1095,13 @@
             bar.classList.add('is-dragging');
             show(drag.mode, moved(row.span, drag.mode, snapDays(event.clientX - drag.x, w)));
         });
-        bar.addEventListener('pointerup', end);
-        bar.addEventListener('pointercancel', end);
+        ['pointerup', 'pointercancel'].forEach(function (name) {
+            bar.addEventListener(name, function (event) {
+                if (drag && (event.pointerId === drag.id)) {
+                    end(event);
+                }
+            });
+        });
 
         bar.addEventListener('keydown', function (event) {
             var step = keyMove(event.key, event.shiftKey, event.altKey);
