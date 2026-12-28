@@ -39,7 +39,7 @@ $card = ((string) $statement['till_kind'] === 'credit_card');
 $currency = (string) $statement['till_currency'];
 // The lines the choices are asked for: without the ones of another currency.
 $own_body = function ($rows, $mapping) use ($currency) {
-    return erp_bank_own_rows(erp_bank_body($rows, $mapping), $mapping, $currency)['rows'];
+    return erp_bank_own_body($rows, $mapping, $currency)['rows'];
 };
 $preview_html = function ($mapping, $rows, $ask_sign = false) use ($statement, $card, $currency, $own_body) {
     // The currency stands once, in the title: four columns fit a phone then.
@@ -76,10 +76,12 @@ $preview_html = function ($mapping, $rows, $ask_sign = false) use ($statement, $
 
     // A column of currencies nobody chose is said, not passed over.
     foreach (($check['mapping']['currency'] < 0) ? erp_bank_guess($rows, $card, $currency)['currency_seen'] : array() as $column) {
-        $tried = array('currency' => $column, 'currencies' => array()) + $check['mapping'];
+        $tried = array('currency' => $column, 'currencies' => array(), 'named' => array()) + $check['mapping'];
         // With the signs nobody was asked for.
         $named = erp_bank_own_rows(erp_bank_body($rows, $tried), $tried, $currency)['others']
-            + array_column(erp_bank_currency_values(erp_bank_body($rows, $tried), $tried, $currency), 'lines', 'label');
+            + array_column(array_filter(erp_bank_currency_values(erp_bank_body($rows, $tried), $tried, $currency), function ($value) {
+                return $value['place'] === 'column';
+            }), 'lines', 'label');
 
         if ($named) {
             $html .= '<div class="alert theme-warning small mb-3" data-erp-bank-currency-unread>' . h(lang(array(
@@ -109,7 +111,7 @@ $preview_html = function ($mapping, $rows, $ask_sign = false) use ($statement, $
 // the amounts, and what a minus beside one means where the file does not say.
 $sides_html = function ($mapping, $rows, $marks = null, $wrong = array()) use ($card, $currency, $own_body) {
     $body = $own_body($rows, $mapping);
-    $currencies = erp_bank_currency_values(erp_bank_body($rows, $mapping), $mapping, $currency);
+    $currencies = erp_bank_currency_asked($rows, $mapping, $currency);
 
     if (!erp_bank_currency_fits($currencies)) {
         $currencies = array();
@@ -176,7 +178,7 @@ $sides_html = function ($mapping, $rows, $marks = null, $wrong = array()) use ($
 
     // A sign or a name of several currencies: only the person knows.
     foreach ($currencies as $key => $value) {
-        $asked .= $select(erp_bank_currency_field($mapping['currency'], $key), lang(array('string' => '{var:1} · {var:2} line(s)', 'vars' => array(erp_bank_direction_label($value['label']), $value['lines']))),
+        $asked .= $select(erp_bank_currency_field(($value['place'] === 'column') ? $mapping['currency'] : -1, $key), lang(array('string' => '{var:1} · {var:2} line(s)', 'vars' => array(erp_bank_direction_label($value['label']), $value['lines']))),
             array('own' => h(lang(array('string' => '{var:1}, as the bank account', 'vars' => $currency))), 'other' => lang('Another currency, left out')), (string) ($mapping['currencies'][$key] ?? ''), false);
     }
 
@@ -226,9 +228,10 @@ if ($_POST) {
             // The split shown on the screen, not one posted with the columns.
             'separator' => erp_bank_csv_separator_key(erp_bank_statement_mapping($statement)['separator'] ?? 'auto'),
         );
+        $mapping['named'] = erp_bank_statement_named($statement['raw_rows'], $mapping['separator']);
 
-        foreach (array_keys(erp_bank_currency_values(erp_bank_body($rows, $mapping), $mapping, $currency)) as $key) {
-            $answer = $_POST[erp_bank_currency_field($mapping['currency'], $key)] ?? '';
+        foreach (erp_bank_currency_asked($rows, $mapping, $currency) as $key => $value) {
+            $answer = $_POST[erp_bank_currency_field(($value['place'] === 'column') ? $mapping['currency'] : -1, $key)] ?? '';
 
             if (in_array($answer, array('own', 'other'), true)) {
                 $mapping['currencies'][$key] = $answer;
@@ -512,6 +515,7 @@ if ((string) $statement['status'] === 'mapping') {
     $rows = erp_bank_statement_rows($statement['raw_rows'], $separator_key);
     // The columns come chosen: the bank account's remembered ones, or a guess
     // from the headings and the values. Nothing of it is stored here.
+    $mapping['named'] = erp_bank_statement_named($statement['raw_rows'], $separator_key);
     $mapping = erp_bank_screen_mapping($mapping, $rows, $card, $currency);
     $width = 0;
     foreach (array_slice($rows, 0, 12) as $cells) {
@@ -638,6 +642,7 @@ if ((string) $statement['status'] === 'mapping') {
     $shown['minus'] = (string) $chosen('minus', 'minus');
     $shown['directions'] = $mapping['directions'];
     $shown['currencies'] = $mapping['currencies'];
+    $shown['named'] = $mapping['named'];
     $shown['letters'] = $mapping['letters'];
     $side_marks = array_merge(array_map(function ($key) use ($shown) {
         return erp_bank_direction_field($shown['direction'], $key);
@@ -647,8 +652,8 @@ if ((string) $statement['status'] === 'mapping') {
     $side_errors = array();
 
     if ($posted) {
-        foreach (array_keys(erp_bank_currency_values(erp_bank_body($rows, $shown), $shown, $currency)) as $key) {
-            $field = erp_bank_currency_field($shown['currency'], $key);
+        foreach (erp_bank_currency_asked($rows, $shown, $currency) as $key => $value) {
+            $field = erp_bank_currency_field(($value['place'] === 'column') ? $shown['currency'] : -1, $key);
 
             if ($liveform->field_in_session($field)) {
                 $shown['currencies'][$key] = (string) $liveform->get_field_value($field);
