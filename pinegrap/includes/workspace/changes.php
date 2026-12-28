@@ -200,7 +200,7 @@ function ws_change_types()
             'fields'   => array(
                 // Named as the product screen names them: the merchant's code, and
                 // the name customers see.
-                'name'                    => array('text', 100, lang('Product ID / SKU'), 'name'),
+                'name'                    => array('text', 100, lang('Product ID / SKU'), 'name', 'whole'),
                 'title'                   => array('text', 255, lang('Web Browser Title'), 'title'),
                 'short_description'       => array('long', 100, lang('Product Name'), 'short_description'),
                 'full_description'        => array('long', 60000, lang('Full Description'), 'full_description'),
@@ -3561,6 +3561,7 @@ function ws_change_check($viewer, $type, $action, $record, $values)
             }
 
             $refusal = ws_pf_bundle_refusal($action, $record, (array) $values);
+            $refusal = ($refusal !== '') ? $refusal : ws_pf_code_refusal($action, $record, (array) $values);
             $refusal = ($refusal !== '') ? $refusal : ws_pr_check($viewer, $action, $record, (array) $values);
 
             return ($refusal !== '') ? $refusal : ws_pf_check($action, $record, (array) $values, ws_change_types()['product']['fields'], $viewer);
