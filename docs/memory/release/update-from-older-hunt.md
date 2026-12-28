@@ -12,7 +12,7 @@ module: update
 ## Which updates end well?
 - Filled sites, 19 and 5 versions: the schema of a new site, no row lost beyond what a step says it removes.
 - SIGKILL about 19 times over the run, the browser closed half way, two administrators pressing Start: same schema, same data.
-- The database server's disk full (3, 8 and 14 MB free, MariaDB 10.11): the version stops with the server's own words, the site's version stays at the last whole one, and Start goes on once there is room; nothing lost.
+- The database server's disk full (3, 8 and 14 MB free, MariaDB 10.11): the version stops, the site's version stays at the last whole one, and Start goes on once there is room; nothing lost (what the screen says: `platform/disk-full-restore-trial.md`).
 - A style, common region, theme file and layout edited by the owner, and an edited "Online Store" design template of 2026.4.6: kept, every page answers.
 - Visitors' German on a 2026.4.6 site (274 translations, `/de/` pages): every translated text still shown.
 
