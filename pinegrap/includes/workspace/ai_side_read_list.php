@@ -223,15 +223,25 @@ function ws_side_read_flat($row, $before = '')
     return $out;
 }
 
+/** What a text ends in where it was cut, for preg_match(). */
+define('WS_SIDE_READ_CUT', '/ …\[cut, (\d+) characters in all\]$/u');
+
 /**
- * The fields read_record adds to a row, by path. Pure.
+ * The fields read_record adds to a row, by path; a text it cut ends in the
+ * side read's own mark. Pure.
  *
  * @return array path => value
  */
 function ws_side_read_record_fields($answer)
 {
     $answer = isset($answer['error']) ? array() : (array) $answer;
-    $fields = (array) ($answer['fields'] ?? array()) + array_diff_key($answer, array_flip(array('fields', 'tag', 'name', 'about', 'status', 'can_now', 'open_to', 'search_engines', 'note')));
+    $fields = (array) ($answer['fields'] ?? array()) + array_diff_key($answer, array_flip(array('fields', 'shortened', 'tag', 'name', 'about', 'status', 'can_now', 'open_to', 'search_engines', 'note')));
+
+    foreach ((array) ($answer['shortened'] ?? array()) as $name => $says) {
+        if (is_string($fields[$name] ?? null) && preg_match('/ of (\d+) characters$/', (string) $says, $of)) {
+            $fields[$name] = preg_replace('/…$/u', '', $fields[$name]) . ' …[cut, ' . $of[1] . ' characters in all]';
+        }
+    }
 
     return ws_side_read_flat($fields);
 }
@@ -246,6 +256,14 @@ function ws_side_read_record_fields($answer)
  */
 function ws_side_read_cell($value, $most = WS_SIDE_READ_TEXT)
 {
+    // Cut before it came here: its mark stands behind the markup taken off.
+    $before = 0;
+
+    if (is_string($value) && preg_match(WS_SIDE_READ_CUT, $value, $of)) {
+        $before = (int) $of[1];
+        $value = substr($value, 0, -strlen($of[0]));
+    }
+
     if (is_array($value)) {
         $value = $value ? (string) json_encode(ws_side_read_lean($value), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) : '';
     } elseif (is_string($value) && (strpos($value, '<') !== false)) {
@@ -262,7 +280,7 @@ function ws_side_read_cell($value, $most = WS_SIDE_READ_TEXT)
     $value = trim((string) preg_replace('/\s+/u', ' ', $value));
     $length = mb_strlen($value);
 
-    return ($length > $most) ? mb_substr($value, 0, $most) . ' …[cut, ' . $length . ' characters in all]' : $value;
+    return (($length > $most) || $before) ? mb_substr($value, 0, $most) . ' …[cut, ' . ($before ? $before : $length) . ' characters in all]' : $value;
 }
 
 /**
@@ -394,7 +412,7 @@ function ws_side_read_ids_told($list)
 function ws_side_read_is_cut($shown)
 {
     foreach ($shown as $value) {
-        if (is_string($value) && preg_match('/ …\[cut, \d+ characters in all\]$/u', $value)) {
+        if (is_string($value) && preg_match(WS_SIDE_READ_CUT, $value)) {
             return true;
         }
     }
@@ -884,7 +902,7 @@ function ws_side_read_hand($read, &$aside, $until, $first = false)
             }
 
             if ($list['record']) {
-                $record = (array) $read('read_record', array('type' => $list['type'], 'id' => (int) $id));
+                $record = (array) $read('read_record', array('type' => $list['type'], 'id' => (int) $id), WS_SIDE_READ_RAW);
                 $more = ws_side_read_record_fields($record);
 
                 foreach ($list['record'] as $path) {
@@ -960,7 +978,7 @@ function ws_side_read_row_whole($read, $list, $id)
     }
 
     if (($list['type'] !== '') && ($list['record'] || array_diff($list['fields'], array_keys($one)))) {
-        $record = ws_side_read_record_fields($read('read_record', array('type' => $list['type'], 'id' => (int) $id)));
+        $record = ws_side_read_record_fields($read('read_record', array('type' => $list['type'], 'id' => (int) $id), WS_SIDE_READ_RAW));
     }
 
     $label = (string) ($list['ids'][$id] ?? '');
@@ -1038,7 +1056,8 @@ function ws_side_read_hand_whole($read, &$aside, $until)
     return $rows ? array(
         'list' => $list['kind'],
         'rows' => $rows,
-        'now'  => 'These are the ' . count($rows) . ' rows you left open, their texts whole. Call note_found with what each says now; it takes the place of what you noted from the cut text.',
+        'now'  => 'These are the ' . count($rows) . ' rows you left open, their texts whole. Call note_found with what each says now; it takes the place of what you noted from the cut text.'
+            . ($cut ? ' Where a text still ends in "…[cut", give a yes only if what is shown settles it: any other stays open.' : ''),
     ) : array();
 }
 
@@ -1139,6 +1158,14 @@ function ws_side_read_noted($read, &$aside, $args, $left, $until, $fresh = false
         }
     }
 
+    // Longer than what was shown: only a yes can rest on a part of a text.
+    foreach (($whole && !$fresh) ? (array) $aside['list']['table']['cut'] : array() as $id) {
+        if (empty($aside['found'][$kind . ':' . $id]['yes'])) {
+            $open[] = (string) $id;
+            unset($aside['found'][$kind . ':' . $id]['yes']);
+        }
+    }
+
     // The rows on the table that were not noted, where the reader says what they are.
     if (($rest !== null) && isset($aside['list']) && !$fresh) {
         foreach ($aside['list']['table']['ids'] as $id) {
@@ -1166,7 +1193,7 @@ function ws_side_read_noted($read, &$aside, $args, $left, $until, $fresh = false
 
     // Noted from their whole texts, they are open no more.
     if ($whole) {
-        $list['open'] = array_diff_key($list['open'], array_flip($list['table']['ids']));
+        $list['open'] = array_diff_key($list['open'], array_flip(array_diff($list['table']['ids'], $open)));
     }
 
     foreach ((array) ($list['table']['amounts'] ?? array()) as $one) {
