@@ -284,7 +284,7 @@ function ws_keeper_setup_duties_html($ready, $duties, $quiet, $said = '', $lacks
             . '<div role="status" class="ws-keeper-lacks">' . $lacks . '</div>'
             . '<div class="ws-keeper-duties" data-ws-keeper-duties data-max="' . WS_KEEPER_DUTIES_MAX . '">' . $boxes . '</div>'
             . '<template data-ws-keeper-blank>' . ws_keeper_setup_duty_html(array('key' => '', 'ready' => '', 'text' => ''), '', 'NEW') . '</template>'
-            . '<template data-ws-keeper-sources-blank>' . ws_keeper_setup_sources_html(array(), array(), 'NEW') . '</template>'
+            . '<template data-ws-keeper-sources-blank>' . ws_keeper_setup_ending_html($ready[WS_KEEPER_NEWS]['text'] ?? '', 'NEW') . ws_keeper_setup_sources_html(array(), array(), 'NEW') . '</template>'
             . '<div><button type="button" class="pg-button pg-button-quiet pg-button-sm" data-ws-keeper-own><i class="bi bi-plus-lg" aria-hidden="true"></i>' . h(lang('Write a duty of your own')) . '</button></div>'
             . pg_sub_fold(lang('Quiet hours'), $quiet ? $quiet['start'] . ' – ' . $quiet['end'] : lang('None'),
                 '<div class="ws-keeper-times">' . $time('quiet-start', lang('Start time'), $quiet['start'] ?? '') . $time('quiet-end', lang('End time'), $quiet['end'] ?? '') . '</div>'
@@ -350,7 +350,35 @@ function ws_keeper_setup_duty_html($duty, $label, $at)
         . '<div class="ws-keeper-duty-head"><label class="pg-field-label" for="' . h($id) . '">' . h(($label !== '') ? $label : lang('A duty of your own')) . '</label>'
         . (!empty($duty['kept']) ? '<span class="pg-text-meta">' . h(lang('Remove it in the list of duties')) . '</span></div>' : '<button type="button" class="pg-icon-button pg-icon-button-sm" data-ws-keeper-remove aria-label="' . h(lang('Remove this duty')) . '" title="' . h(lang('Remove this duty')) . '"><i class="bi bi-trash" aria-hidden="true"></i></button></div>')
         . '<textarea class="pg-input" id="' . h($id) . '" rows="3" maxlength="' . WS_KEEPER_DUTY_TEXT_MAX . '" placeholder="' . h(lang('For example: every morning, look at the new orders and tell me about the unpaid ones.')) . '">' . h($duty['text']) . '</textarea>'
-        . (($duty['ready'] === WS_KEEPER_NEWS) ? ws_keeper_setup_sources_html((array) ($duty['sources'] ?? array()), (array) ($duty['pictures'] ?? array()), $at) : '') . '</div>';
+        . (($duty['ready'] === WS_KEEPER_NEWS) ? ws_keeper_setup_ending_html((string) $duty['text'], $at) . ws_keeper_setup_sources_html((array) ($duty['sources'] ?? array()), (array) ($duty['pictures'] ?? array()), $at) : '') . '</div>';
+}
+
+/**
+ * Who publishes an article of "Follow the news": a choice that writes the
+ * last sentence of the duty's words. Drawn only where the right to publish
+ * after reading the web can be given. Pure but for lang().
+ *
+ * @param string $text the duty's words
+ * @param string $at   what makes its ids its own
+ * @return string HTML
+ */
+function ws_keeper_setup_ending_html($text, $at)
+{
+    if (!ws_keeper_after_web_apart(array('ready' => WS_KEEPER_NEWS))) {
+        return '';
+    }
+
+    $id = 'ws-keeper-ending-' . $at;
+    $held = ws_keeper_ready_ending($text);
+    $items = '';
+
+    foreach (ws_keeper_ready_endings() as $key => $one) {
+        $items .= '<label class="pg-seg-item"><input type="radio" class="visually-hidden" name="' . h($id) . '" value="' . h($key) . '" data-text="' . h($one['text']) . '"' . (($held === $key) ? ' checked' : '') . '>' . h($one['label']) . '</label>';
+    }
+
+    return '<div class="ws-keeper-ending" role="radiogroup" aria-label="' . h(lang('Who publishes an article?')) . '" data-ws-keeper-ending><div class="pg-field-label mb-0">' . h(lang('Who publishes an article?')) . '</div>'
+        . '<div class="pg-seg pg-seg-wrap">' . $items . '</div>'
+        . '<p class="pg-field-help mb-0">' . h(lang('The choice writes the last sentence of the duty. To let it publish, name in the duty the collection it writes in as well; without that each article waits for you.')) . '</p></div>';
 }
 
 /**

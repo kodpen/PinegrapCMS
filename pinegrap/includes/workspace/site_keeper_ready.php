@@ -58,7 +58,7 @@ function ws_keeper_ready_duties()
         'news' => array(
             'icon'  => 'bi-newspaper',
             'label' => lang('Follow the news'),
-            'text'  => lang('Every 30 minutes, look for what is new at the addresses below. One matter is one article, also when two sources tell it. Write it in your own words, each fact with its source; a quotation is short and marked, and what only one source says stands as "according to" it. Never copy a source\'s text. Propose each article to me; I read it and publish it myself.'),
+            'text'  => lang('Every 30 minutes, look for what is new at the addresses below. One matter is one article, also when two sources tell it. Write it in your own words, each fact with its source; a quotation is short and marked, and what only one source says stands as "according to" it. Never copy a source\'s text.') . ' ' . ws_keeper_ready_endings()['ask']['text'],
         ),
         'catalogue' => array(
             'icon'  => 'bi-box-seam',
@@ -66,6 +66,36 @@ function ws_keeper_ready_duties()
             'text'  => lang('Every Monday at 09:00, look for products with no picture, no price or no description. Propose the missing descriptions and tell me the rest. Never change a price or a stock figure.'),
         ),
     );
+}
+
+/**
+ * The two ways the words of "Follow the news" can end: a person publishes
+ * each article, or the keeper does. The words alone ask for the right; the
+ * step "Permission" shows what came of them. Pure but for lang().
+ *
+ * @return array key => label, text; the first is the default
+ */
+function ws_keeper_ready_endings()
+{
+    return array(
+        'ask'   => array('label' => lang('Propose each article to me'), 'text' => lang('Propose each article to me; I read it and publish it myself.')),
+        'alone' => array('label' => lang('Publish it and tell me'), 'text' => lang('When an article is ready, publish it yourself without asking me, and tell me by e-mail at once.')),
+    );
+}
+
+/**
+ * Which ending a duty's words hold. Pure but for lang().
+ *
+ * @param string $text
+ * @return string key of ws_keeper_ready_endings(), '' where the person wrote it otherwise
+ */
+function ws_keeper_ready_ending($text)
+{
+    $held = array_keys(array_filter(ws_keeper_ready_endings(), function ($one) use ($text) {
+        return strpos((string) $text, $one['text']) !== false;
+    }));
+
+    return (count($held) === 1) ? (string) $held[0] : '';
 }
 
 /**

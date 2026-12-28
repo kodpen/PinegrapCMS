@@ -581,3 +581,18 @@ function test_workspace_flow_assist_card_run_ended_keeps_proposals_decidable()
 	$working = ws_assist_card_data(workspace_flow_assist_card_test_job(), workspace_flow_assist_card_test_items(array(array('proposed'))), array($change), array(101 => $entry), workspace_flow_assist_card_test_reader(), 2000);
 	pg_assert_same(array(), $working['rows'][0]['buttons']);
 }
+
+function test_workspace_flow_assist_card_a_new_record_goes_by_its_title()
+{
+	$fields = array(
+		array('name' => 'form', 'label' => 'Collection', 'to' => 'News'),
+		array('name' => 'answers', 'label' => 'Section', 'to' => 'Science'),
+		array('name' => 'answers', 'label' => 'Headline', 'to' => 'A new rose'),
+	);
+
+	pg_assert_same('A new rose', ws_assist_card_new_name($fields, 'answers', array('Headline')));
+	pg_assert_same('Science', ws_assist_card_new_name($fields, 'answers', array()), 'a form without a title field');
+	pg_assert_same('Science', ws_assist_card_new_name(array_slice($fields, 0, 2), 'answers', array('Headline')), 'a title its reader is not shown');
+	pg_assert_same('', ws_assist_card_new_name($fields, 'title', array()));
+	pg_assert_same(array(), ws_assist_card_title_labels(array('record_type' => 'product_new', 'fields' => '')));
+}

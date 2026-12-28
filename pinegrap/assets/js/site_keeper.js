@@ -485,10 +485,11 @@
 
         // The ready duty that follows addresses has their list under its words.
         if (ready === 'news') {
-            var sources = root.querySelector('[data-ws-keeper-sources-blank]').content.firstElementChild.cloneNode(true);
-
-            box.appendChild(sources);
-            number(sources.querySelector('[data-ws-keeper-source]'));
+            box.appendChild(root.querySelector('[data-ws-keeper-sources-blank]').content.cloneNode(true));
+            number(box.querySelector('[data-ws-keeper-source]'));
+            box.querySelectorAll('[data-ws-keeper-ending] input').forEach(function (one) {
+                one.name = 'ws-keeper-ending-new-' + made;
+            });
         }
 
         list.appendChild(box);
@@ -558,6 +559,31 @@
         });
 
         return out;
+    }
+
+    function endings(box) {
+        return Array.prototype.slice.call(box.querySelectorAll('[data-ws-keeper-ending] input'));
+    }
+
+    // The chosen ending takes the other one's place in the duty's words, or
+    // stands after them where the person wrote an ending of their own.
+    function endWith(box, radio) {
+        var words = textOf(box);
+        var old = endings(box).map(function (one) {
+            return one.getAttribute('data-text');
+        }).find(function (text) {
+            return words.value.indexOf(text) !== -1;
+        });
+        var next = radio.getAttribute('data-text');
+
+        words.value = old ? words.value.split(old).join(next) : (words.value.trim() + ' ' + next).trim();
+    }
+
+    // Words written by hand show the ending they hold, or none.
+    function endingShown(box) {
+        endings(box).forEach(function (one) {
+            one.checked = textOf(box).value.indexOf(one.getAttribute('data-text')) !== -1;
+        });
     }
 
     function remove(box, focus) {
@@ -701,6 +727,18 @@
         } else if (button.getAttribute('data-ws-model-test-do') === 'model') {
             // Its model is a field of its settings, which are not here.
             window.location.assign(button.closest('[data-settings]').getAttribute('data-settings'));
+        }
+    });
+
+    root.addEventListener('change', function (event) {
+        if (event.target.closest('[data-ws-keeper-ending]')) {
+            endWith(event.target.closest('[data-ws-keeper-duty]'), event.target);
+        }
+    });
+
+    root.addEventListener('input', function (event) {
+        if (event.target.matches('[data-ws-keeper-duty] textarea')) {
+            endingShown(event.target.closest('[data-ws-keeper-duty]'));
         }
     });
 

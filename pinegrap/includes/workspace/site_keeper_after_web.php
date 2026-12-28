@@ -472,6 +472,40 @@ function ws_keeper_after_web_lets($job, $change)
 }
 
 /**
+ * Why a draft was not put on the site, as a person reads it: the refusal
+ * without the name of the call's part it stands for. Pure but for lang().
+ *
+ * @param string $error of ws_changes_input()
+ * @return string
+ */
+function ws_keeper_after_web_stays_said($error)
+{
+    $error = trim(preg_replace('/^changes\[\d+\]:\s*/', '', (string) $error));
+
+    return ($error === '') ? lang('It stays a draft and is not on the site.') : lang(array('string' => 'It stays a draft and is not on the site: {var:1}', 'vars' => $error));
+}
+
+/**
+ * Keeps why the run's new record stayed a draft, on the row of its card and
+ * in the job's record: the draft itself was written, so nothing else shows
+ * that its publication was refused.
+ *
+ * @param array  $job
+ * @param array  $change the new record's, applied
+ * @param int    $id     the record
+ * @param string $error  of ws_changes_input()
+ * @param int    $item
+ */
+function ws_keeper_after_web_stays($job, $change, $id, $error, $item)
+{
+    $said = mb_substr(ws_keeper_after_web_stays_said($error), 0, 250);
+
+    db_q("UPDATE ws_ai_changes SET error = ? WHERE id = ? AND status = 'applied'", array($said, (int) $change['id']));
+    ws_message_touch((int) $change['message_id']);
+    ws_assist_log((int) $job['id'], 'not_applied', array('change' => (int) $change['id'], 'record_type' => 'form', 'record_id' => (int) $id, 'error' => $said, 'why' => 'draft'), $item);
+}
+
+/**
  * Publishes what a run just made: the publication is stored as a change of
  * its own under the same request and goes through the same guard. A page's
  * is stored by its writer where the run asked for it
@@ -503,6 +537,8 @@ function ws_keeper_after_web_follow($job, $actor, $change, $item)
         if (!empty($checked['ok']) && !empty($checked['rows'])) {
             ws_changes_store($request, (int) $change['message_id'], $checked['rows']);
             $row = db_item($waiting);
+        } elseif (empty($checked['ok']) && empty($checked['same'])) {
+            ws_keeper_after_web_stays($job, $change, $id, (string) ($checked['error'] ?? ''), $item);
         }
     }
 

@@ -292,3 +292,18 @@ function test_site_keeper_after_web_a_page_counts_once_a_day()
 	pg_assert_contains("'type' => 'page_publish'", pg_test_function_source('ws_assist_pn_publish_after'));
 	pg_assert_contains("'page_publish')", pg_test_function_source('ws_keeper_published_today'));
 }
+
+// A draft whose publication is refused says on its row and in the record
+// what stopped it, in the refusal's own words.
+function test_site_keeper_after_web_a_draft_that_stays_says_why()
+{
+	pg_assert_same(lang(array('string' => 'It stays a draft and is not on the site: {var:1}', 'vars' => 'My statement is required.')), ws_keeper_after_web_stays_said('changes[0]: My statement is required.'));
+	pg_assert_same(lang('It stays a draft and is not on the site.'), ws_keeper_after_web_stays_said(''));
+	pg_assert_contains('ws_keeper_after_web_stays(', pg_test_function_source('ws_keeper_after_web_follow'));
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_card.php');
+	$row = function ($error, $sees) {
+		return ws_assist_card_change_row('done', 'T', 'record_new', array('id' => 1, 'status' => 'applied', 'error' => $error), array('by_agent' => true, 'type_label' => 'News'), $sees)['line'];
+	};
+	pg_assert_same(array('Why · News', 'News', 'News'), array($row('Why', true), $row('Why', false), $row('', true)));
+}
