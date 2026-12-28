@@ -171,3 +171,39 @@ function test_workspace_flow_post_box_hunt_formats()
 	pg_assert_false(strpos($messages[0]['content'], 'A date is YYYY-MM-DD') !== false);
 	pg_assert_contains('2026-12-28', $messages[0]['content']);
 }
+
+// Why the site refused a post reaches the model until a post is written: a
+// call in between that failed for another reason does not lose it.
+function test_workspace_flow_post_box_hunt_refusal_kept()
+{
+	wfpbh_copy('ws_step_post_box_call', array(
+		'ws_step_ai_key'               => 'return "ai:9";',
+		'ws_step_ai_tries'             => 'return array();',
+		'ws_step_post_box_normalize'   => 'return array("home" => 12, "publish" => false);',
+		'ws_step_post_box_ready'       => 'return array("ok" => true, "owner" => array("id" => 5), "home" => array("kind" => "blog", "__fields" => array()));',
+		'ws_step_ai_stored'            => 'return $GLOBALS["wfpbh_kept"];',
+		'ws_ai_posts_caller'           => 'return array("error" => "");',
+		'ws_ai_posts_read'             => 'return $GLOBALS["wfpbh_read"];',
+		'ws_step_post_box_choices_of'  => 'return null;',
+		'ws_step_post_box_choices'     => 'return func_get_arg(0);',
+		'ws_step_post_box_messages'    => 'return array();',
+		'ws_ai_site_language_name'     => 'return "English";',
+		'ws_content_rules_writer'      => 'return "";',
+		'pg_ai_chat'                   => 'return array("ok" => false, "text" => "");',
+		'ws_step_post_box_parse'       => 'return null;',
+		'ws_step_ai_unread'            => 'return "x";',
+		'ws_step_ai_ask_later'         => '$GLOBALS["wfpbh_extra"] = func_num_args() > 4 ? func_get_arg(4) : array(); return false;',
+	), 'wfpbhc_');
+	$step = array('id' => 9, 'effect' => 'ai:9', 'result' => '');
+	$read = array('posts' => array(), 'by' => '');
+
+	foreach (array('no answer' => $read, 'posts not read' => array('error' => 'x')) as $case => $GLOBALS['wfpbh_read']) {
+		$GLOBALS['wfpbh_kept'] = array('prompt' => 'P', 'refused' => 'The Price field is not a number.');
+		wfpbhc_ws_step_post_box_call($step, array('id' => 1), array('config' => array()));
+		pg_assert_same(array('refused' => 'The Price field is not a number.'), $GLOBALS['wfpbh_extra'], $case);
+
+		$GLOBALS['wfpbh_kept'] = array('prompt' => 'P');
+		wfpbhc_ws_step_post_box_call($step, array('id' => 1), array('config' => array()));
+		pg_assert_same(array(), $GLOBALS['wfpbh_extra'], $case . ', nothing refused before');
+	}
+}

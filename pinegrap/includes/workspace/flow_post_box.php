@@ -1040,13 +1040,15 @@ function ws_step_post_box_call($step, $run, $node)
     }
 
     $kept = ws_step_ai_stored($step['result'] ?? '');
+    // Why the site refused the post before stays known until one is written.
+    $still = ((string) ($kept['refused'] ?? '') !== '') ? array('refused' => (string) $kept['refused']) : array();
     $asked = time();
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_posts.php');
     $reader = ws_ai_posts_caller($ready['owner'], ($ready['home']['kind'] === 'page') ? 'pages:read' : 'forms:read');
     $read = empty($reader['error']) ? ws_ai_posts_read($reader, $ready['home'], WS_STEP_POST_BOX_POSTS) : array('posts' => array());
 
     if (!empty($read['error'])) {
-        return ws_step_ai_ask_later($step, $asked, lang('The newest posts could not be read.'));
+        return ws_step_ai_ask_later($step, $asked, lang('The newest posts could not be read.'), 0, $still);
     }
 
     $home = ws_step_post_box_choices($ready['home'], ws_step_post_box_choices_of($ready['owner']));
@@ -1064,7 +1066,7 @@ function ws_step_post_box_call($step, $run, $node)
     }
 
     if ($values === null) {
-        return ws_step_ai_ask_later($step, $asked, ws_step_ai_unread($reply));
+        return ws_step_ai_ask_later($step, $asked, ws_step_ai_unread($reply), 0, $still);
     }
 
     // The answer took minutes: the run may have ended and the rights may
