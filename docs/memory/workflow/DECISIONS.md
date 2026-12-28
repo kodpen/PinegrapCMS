@@ -1194,7 +1194,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-436.md: How does the keeper know the site's other articles while it holds that right? (architect, 2026-12-28)
 - decisions-made-product-436.md: May the Site keeper's mail name the title of what it published by itself? (architect, 2026-12-28)
 - decisions-made-product-437.md: What reprices when a customer changes a subscription? (architect, 2026-12-28)
-- decisions-made-product-437.md: Which alert may turn the maintenance page on by itself, and who does it? (architect, 2026-12-28, #22770)
+- decisions-made-product-437.md: Which alert may turn the maintenance page on by itself, and when is it built? (owner, 2026-12-28, agent channel message 12039; the shape: architect, #22770)
 - decisions-made-product-438.md: What of a new variant set that no list of the site shows? (architect, 2026-12-28)
 - decisions-made-product-438.md: Where does a new product go in its group, and what of a page's one buy button? (architect, 2026-12-28)
 - decisions-made-product-438.md: What of a price or a missing picture in a ready design's page? (architect, 2026-12-28)
@@ -1216,6 +1216,10 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-443.md: Does an invoice made from an order say which event date a line is for? (architect, 2026-12-28, #22818)
 - decisions-made-product-443.md: Does a Look on the Artifact Canvas recolour a locked layer? (architect, 2026-12-28, #22808)
 - decisions-made-product-443.md: What else holds for the lines of an opening balance? (architect, 2026-12-28)
+- decisions-made-product-444.md: Does an hourly duty of the Site keeper that found nothing post a card? (architect, 2026-12-28)
+- decisions-made-product-444.md: What of a daily duty whose hour fell into an outage of the provider? (architect, 2026-12-28)
+- decisions-made-product-444.md: What of the unpaid deposit order of a cancelled booking? (architect, 2026-12-28, #22845)
+- decisions-made-product-444.md: Does an assistant set a contact's opt-in when it fills an open screen? (architect, 2026-12-28)
 - decisions-made-product-45.md: Does the Kodpen API client go on before its release keys exist? (owner, 2026-11-11, #8755)
 - decisions-made-product-45.md: Does the api2 server stay open? (owner, 2026-11-11, #8755)
 - decisions-made-product-46.md: Does a picture saved again from the Artifact Canvas show at once? (owner, 2026-11-12, #8882)
@@ -2314,7 +2318,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/product-picture-deleted.md: Does a product picture count whose file was deleted from the File Manager? No: the SEO check, "On Sale Without a Picture" and the warnings say the file was deleted
 - commerce/product-picture-fetched.md: What happens to a product picture given as an address on another site, by Import Products or the Site API? The general job fetches it into Files: waiting list, place, tries, failures
 - commerce/product-review-locked.md: A verified buyer's review keeps its own stars and words (architect 2026-12-13, #15330): Edit Comment draws them as text, no panel save or API update writes them
-- commerce/product-review-request-left-out.md: Whom the review request e-mail leaves alone (#20548): items reviewed or refunded, an order with nothing left, a renewal whose subscription was asked; asked at the start and again at sending
+- commerce/product-review-request-left-out.md: Whom the review request e-mail leaves alone (#20548): items reviewed, refunded or of a date called off, an order with nothing left, a renewal already asked; at the start and at sending
 - commerce/product-reviews-hunt.md: Bug hunt of product reviews (2026-12-13): four faults fixed (moderation stars, the assistant's reply, #15330 locked words, #15331 API reviews), what read clean, what was left
 - commerce/product-set-part-off-listed.md: A set's page lists every part its sale hands over: one switched off or in the Recycle Bin by name and quantity alone, its link drawn as text; which readers follow (#21335)
 - commerce/product-shown-in.md: A product on sale in no product group: "Shown in" on Create Product, the sentence and its button after a save and on the product's screen, the view "On sale, in no group", the assistants' card
@@ -3670,6 +3674,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/data-tables-api.md: Data tables in the API and MCP with the Workspace off: the data module, what it merges (34 routes, row events, objects), the channel parts refused (403), its scope row and ceiling
 - workspace/data-tables-gate.md: The one gate of Data tables, pg_data_enabled(), and pg_data_user_may(): Data on at every site whose four ws_wtable tables are there, with the Workspace off too; who asks it
 - workspace/data-tables-of-deleted-account.md: Who gets a person's own Data tables when their account is deleted - hand over or delete at every door, the API's fields, an erasure, tables left by earlier deletions
+- workspace/design-shop-events-hunt.md: Bug hunt of what an assistant adds to the ready designs' shops, calendars and bookings, as a visitor sees it: mended, read clean, decided
 - workspace/direct-messages-chat-move.md: The team's old chat talks moved into direct messages by step 11.0.297: which talks, a line's mapping, read cursors, files, the separator line, and the chat refusing two people of the team
 - workspace/direct-messages-scope.md: What a direct message does not do, and why: no close or delete of the whole talk, only its two people's session over the API, no talk of three or agent; typing line, Mark as unread
 - workspace/direct-messages-workspace-off.md: Direct messages with the Workspace off: the talk actions let through, the screen gate, slot 23's "Chat" form, the talks-only list and its "Workspace" card, where its close is kept

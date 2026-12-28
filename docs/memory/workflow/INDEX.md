@@ -470,6 +470,7 @@
 - decisions-made-product-441.md: Decisions made, product part 441 (2026-12-28): correcting an account's opening balance; what the lines of an opening balance hold and who reads them
 - decisions-made-product-442.md: Decisions made, product part 442 (2026-12-28): a search that only lists visitors' records leaves the Site keeper's right to publish after reading the web open; a title with no line of change behind it
 - decisions-made-product-443.md: Decisions made, product part 443 (2026-12-28): a flow run about somebody who is gone; an event date on an invoice line; a Look and locked layers; an opening balance's lines, their due date and split
+- decisions-made-product-444.md: Decisions made, product part 444 (2026-12-28): a Site keeper's run that found nothing, a missed daily run; a cancelled booking's unpaid deposit order; a contact's opt-in on an open screen
 - decisions-made-product-45.md: Decisions list, product part 45 (2026-11-11 on): the Kodpen API client goes on before its release keys exist; the api2 client branches leave in the next open version; the api2 server stays open
 - decisions-made-product-46.md: Decisions list, product part 46 (2026-11-12 on): a picture saved again from the Artifact Canvas shows at once; the Legacy helper after its census (#8942); a plan for the custom layouts
 - decisions-made-product-47.md: Decisions list, product part 47 (2026-11-12 on): WhatsApp as a channel, templates, offer codes (#8950); one messages area, campaign profiles turned into flows (#8961)

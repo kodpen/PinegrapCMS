@@ -511,7 +511,7 @@
 - change-kind-channel-message.md: The change kind channel_message: an assistant proposes a message or a forward in another channel and a person presses it, never at once; what the card says, who presses [decision: here]
 - change-kind-maintenance-page.md: Change kind maintenance_page: "Maintenance page on" as a card a person applies and undoes while the site is closed; its writer, its mark, when Undo refuses, what emergency steps need [decision: decisions-made-product-437.md]
 - change-order-cancel-money.md: What a card, a chain's step, a scheduled "cancel", the API and an assistant say of the money of an order a change cancelled: refunded, to give back by hand, no clear answer
-- change-tier-fields.md: Fields a kind marks as tier 3 (a file's folder, tax, offer dates, mail addresses), a contact's opt-in and replaced address, the journal's line of a held field, how a new field gets its tier
+- change-tier-fields.md: Fields a kind marks as tier 3 (a file's folder, tax, offer dates, mail addresses), a contact's opt-in and replaced address, the journal's line of a held field, how a new field gets its tier [decision: decisions-made-product-444.md]
 - channel-activity-hunt.md: Bug hunt of the channel Activity tab (2026-12-19): what was fixed, what read clean, what was left
 - channel-activity-repositories.md: The Activity tab's repository block when a channel has more than one repository link (#13820): every repository named, counts said to cover all, no label line linked [decision: decisions-made-product-181.md]
 - channel-activity-tab.md: The Activity tab of Channel info (#10751, #10813, #10810, #10803, #11617): when it shows, what it tells under the agents block, the one read behind it, how repository numbers are counted [decision: decisions-made-product-181.md, decisions-made-workspace-42.md]
@@ -633,6 +633,8 @@
 - data-view.md: A Data table shown on a site page (#15961): the description's check with columns and where, the site reader and the columns it hands out, the SVG chart, the HTML table, the staff line
 - data-window-refused-form.md: A refused form of the Data screen (New table, a table's name, a new or changed column, the import card) comes back open with what was typed and the field marked
 - department-split-hunt.md: Hunt of a department split in two and archived (#19051): what follows its people, tasks, repeats, channels, mail and days off, the faults fixed, what was left
+- design-collections-hunt.md: Every ready design's collections tried for an assistant (create, publish, seen by a visitor): what was found, starting values of draft_post, what was read clean
+- design-shop-events-hunt.md: Bug hunt of what an assistant adds to the ready designs' shops, calendars and bookings, as a visitor sees it: mended, read clean, decided [decision: here]
 - direct-messages-chat-move.md: The team's old chat talks moved into direct messages by step 11.0.297: which talks, a line's mapping, read cursors, files, the separator line, and the chat refusing two people of the team [decision: here]
 - direct-messages-first-use.md: Direct messages on first use: the list's "Direct messages are off. Turn on Chat" row, New direct message in a team of one, the person card, the bell's two rows, the "/" words, Turkish "direkt mesaj"
 - direct-messages-hunt.md: Bug hunt of Workspace direct messages (2026-12-02, plan chat-direct-messages CD1-CD6, FU1): five faults fixed, what was read clean, the screens opened on a sandbox with the Workspace on and off
@@ -694,6 +696,8 @@
 - keeper-digest-duty.md: The Site keeper's ready duty "Daily digest": whose the day's digest is, a missed day, the subjects it leaves out and names, its own part and who may not read it [decision: here]
 - keeper-duty-worth.md: What a duty of the Site keeper is worth (site_keeper_worth.php): the figures of the summary, when a duty brought nothing for four weeks, "Close this duty?" in the mail and on the screen
 - keeper-kept-screen.md: "Permission" and "Report" on the Site keeper's screen (site_keeper_kept.php): what is allowed and by whom, its history, "Remove the keeper", when the summary goes and who gets it
+- keeper-left-screen.md: "Removed keeper" on the Site keeper's screen (site_keeper_left.php): where the card stands, what a fold shows, "Download" as text through the panel action, when "Keep the notebook" is offered
+- keeper-news-who-publishes.md: Site keeper, the news duty: who publishes an article, where a withheld right and a refused publication are said, the waiting run in "In 7 days", the title on the card
 - keeper-notes-screen.md: "Notebook" on the Site keeper's screen (site_keeper_notes.php): a fold a page with its size, its lines and what each is, a paused kind of change, removed lines, how one card is drawn anew
 - keeper-permission-step.md: The step "Permission" of the Site keeper (site_keeper_allow.php): what a duty's card says, which act has a switch, what "Allow and start" sends and refuses, a duty that does not start
 - keeper-run-words.md: Who reads what a run of the Site keeper found and why it failed: administrators alone, on its card and its screen, never in a channel message; what everybody else reads instead (#22552) [decision: decisions-made-product-421.md]
@@ -997,6 +1001,7 @@
 - site-keeper-hand-over.md: What the Site keeper cannot solve becomes a task (site_keeper_hand_over.php): the tool hand_over, one open task a matter, whom it is given to, what its text never holds, when no task is made
 - site-keeper-licence-answer.md: What the licence's daily answer may carry for the Site keeper: ai.unattended_stop, the model versions that must not run unattended, and how the site compares them (site_keeper_model.php) [decision: here]
 - site-keeper-look-after.md: After a run of the Site keeper published a post or a page, the site opens it as a signed-out visitor; the run mends once, else the publication is taken back by its own Undo [decision: here]
+- site-keeper-look-own-answer.md: Only an answer the site signed itself says that a publication of the Site keeper is broken or in order; a front server's error, a cache or another site is "could not be looked at"
 - site-keeper-news-read.md: Site keeper, how the duty that follows sources reads one: a call without tools gives fields, the site checks each quote, the run sees the fields alone; ws_keeper_read_apart, no matter told twice [decision: here]
 - site-keeper-news.md: Site keeper, the ready duty that follows sources: the look before a run, what counts as new at a page or feed, the marks kept and when they move on, the person's list and picture tick [decision: here]
 - site-keeper-notebook.md: The Site keeper's notebook (site_keeper_notebook.php): one page a duty and one common page, what a line may hold, the mark of words from outside, the size, who reads, deletes and puts back a line [decision: here]
@@ -1005,6 +1010,7 @@
 - site-keeper-overview.md: Start file of the site-keeper-* cluster: an assistant that keeps the site by itself inside a permission a person gave; the binding decisions, the parts and which file holds each
 - site-keeper-own-draft.md: When the Site keeper publishes a draft it wrote itself without a person (site_keeper_own_draft.php): the proof from the journal's entry, what makes it wait, what was tried [decision: here]
 - site-keeper-page-design.md: Page design in the Site keeper's permission: held by the ready duty "Mend the pages" alone, given by a person who may design pages; what "Applies" and "Proposes" do with it [decision: decisions-made-product-423.md, decisions-made-product-424.md]
+- site-keeper-page-mending-mend.md: How "Mend the pages" writes a page's design by itself: what is asked first, the second check, the "Not done" line, Take back, and the look back by the hourly job after five whole days
 - site-keeper-page-mending-rules.md: The duty "Mend the pages" (SK18b): which element stands out in a week, which pages are never touched, the causes it may name, the look back on day 5; the site judges, not the assistant [decision: here]
 - site-keeper-page-mending-run.md: A run of the duty "Mend the pages": what read_stuck_pages tells, why only words of the page's own design, how a cause is named, where "Not verified" is kept
 - site-keeper-page-template.md: The Site keeper makes a new page as a copy of one template page a person names (site_keeper_page.php): which page may be one, one a run, the save, Undo [decision: here]
@@ -1065,6 +1071,7 @@
 - task-page-hunt.md: Bug hunt of the Workspace task page and New task form (#15288): the five faults fixed, the two left (a reminder blocks clearing the due date, the Due picker's foot below its scroll), what read clean
 - task-reminders-hunt.md: Bug hunt of Workspace task reminders (reminders.php, PR #13614): the three faults it fixed and what read clean
 - task-repeat-kept-day.md: Repeating task on the 29th, 30th or 31st: a new end date or "every N" set while the newest copy is on a short month's last day keeps the day of the month (#22544) [decision: decisions-made-product-418.md]
+- task-repeat-what-goes-along.md: What the next copy of a repeating Workspace task takes from the newest one: people, text, labels, the description's files; a file only a note names stays with its copy (#22788) [decision: decisions-made-product-439.md]
 - task-run-read-scope.md: What a request on a task gives the assistant it is addressed to: the task block and the brief by one function, ws_task_run_given(), without tasks:read, while the request is open (#12500) [decision: here]
 - task-start-question.md: Where "Start work" asks "Start anyway?" for a Workspace task that waits for an open task, how each menu gets the open blockers, and the places that ask nothing (#17650, #17868)
 - task-time-subtasks-hunt.md: Bug hunt of Workspace task time logs and sub-tasks (task_time.php, subtasks.php, workspace_task_time.js), 2026-12-13, PR #15338: three faults fixed, issue #15341 opened, what read clean
