@@ -2218,6 +2218,7 @@ function _pg_my_account_extras($logged_in, $cfg = array(), $tree = array())
              WHERE " . $history_sql . "
              ORDER BY order_date DESC, id DESC LIMIT 50");
         if ($orders) {
+            pg_widget_load('order_lists');
             $view = _pg_acct_page_url(0, 'view order');
             $out['sections']['order_history'] = pg_acct_order_history_html(pg_sw_list_account_rows(0, $orders, $view, pg_sw_default_date_format('date'))['account.orders'][0],
                 $view !== '', array_map(function ($o) {

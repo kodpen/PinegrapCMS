@@ -17,7 +17,7 @@ module: assistant_panel
 ## What does the switch "Use my memory" do?
 - At the end of the tab Mine's first line. `ws_memory_use` writes `ws_profiles.assistant_memory` for the viewer alone (`ws_my_memory_keep()`); a person's id in the request is not read. No record is changed or deleted.
 - Off: "Paused" beside the switch and at the end of every "My memory" link. The screen says each press with the document's event `pg-assistant-memory`; the browser's other tabs hear it over a BroadcastChannel, another browser with its next reading of the talk.
-- What it holds back is `ws_memory_person_on()`'s callers: the digest, the reading, the writing (`assistant-memory-digest.md`) and the API (`ws_api_memory_paused_stop()`).
+- What it holds back is `ws_memory_person_on()`'s callers: the digest, the reading, the writing (`assistant-memory-digest.md`) and the API (`ws_api_memory_paused_stop()`). What is asked for it then goes into no other memory: `assistant-memory-switch-off.md`.
 
 ## How does a written record name itself?
 - The decided line of the one card builder (`decided.record` in `pgAssistantAsk.card()`) and the Workspace's card draw the title as a link once it is written, for who may read it; no read a card, so a record deleted since is told of by the screen. The Studio draws lines asked in another window read only, with neither link nor Undo; what was asked there has both.

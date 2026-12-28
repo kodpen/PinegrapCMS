@@ -119,11 +119,13 @@ function ws_assistant_memory_place($row, $asker, $claude = false)
  * @param array      $viewer who the memory is read as
  * @param array|null $place  ws_assistant_memory_place(), or channel and app
  *                           (an application's brief)
- * @return array general (bool), channel (the row, or null), person (user id, 0 for none)
+ * @return array general (bool), channel (the row, or null), person (user id, 0
+ *               for none), off (their own would be read here, and their switch
+ *               "Use my memory" is off)
  */
 function ws_assistant_memory_reach($viewer, $place)
 {
-    $reach = array('general' => false, 'channel' => null, 'person' => 0);
+    $reach = array('general' => false, 'channel' => null, 'person' => 0, 'off' => false);
 
     if (!is_array($place) || !ws_memory_ready()) {
         return $reach;
@@ -145,8 +147,9 @@ function ws_assistant_memory_reach($viewer, $place)
     $reach['general'] = empty($place['outside']) && !ws_memory_guests_read($channel) && ws_memory_can_read($viewer, array('channel_id' => 0));
     $own = array('channel_id' => 0, 'user_id' => (int) ($viewer['id'] ?? 0));
 
-    if (!empty($place['private']) && !$channel && (ws_memory_kind($own) === 'person') && ws_memory_can_read($viewer, $own) && ws_memory_person_on($own['user_id'])) {
-        $reach['person'] = $own['user_id'];
+    if (!empty($place['private']) && !$channel && (ws_memory_kind($own) === 'person') && ws_memory_can_read($viewer, $own)) {
+        $reach['person'] = ws_memory_person_on($own['user_id']) ? $own['user_id'] : 0;
+        $reach['off'] = ($reach['person'] === 0) && ws_memory_person_off($own['user_id']);
     }
 
     return $reach;
@@ -359,7 +362,8 @@ function ws_assistant_memory_reader($row, $claude)
 }
 
 /**
- * ws_assistant_memory_parts() of a stored request.
+ * ws_assistant_memory_parts() of a stored request. Claude has no tool that
+ * tells it of a person's memory that is switched off, so a line does.
  *
  * @param array $row
  * @param array $asker
@@ -370,7 +374,18 @@ function ws_assistant_memory_told($row, $asker, $claude = false)
 {
     $place = ws_assistant_memory_place($row, $asker, $claude);
 
-    return ($place === null) ? array() : ws_assistant_memory_parts($asker, $place, ws_assistant_memory_reader($row, $claude), $claude);
+    if ($place === null) {
+        return array();
+    }
+
+    $parts = ws_assistant_memory_parts($asker, $place, ws_assistant_memory_reader($row, $claude), $claude);
+
+    if ($claude && ws_assistant_memory_reach($asker, $place)['off']) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_memory_write.php');
+        array_push($parts, ws_memory_own_off_told(), '');
+    }
+
+    return $parts;
 }
 
 /**

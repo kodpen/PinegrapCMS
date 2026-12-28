@@ -43,6 +43,24 @@ function ws_assist_design_tool_kinds()
 }
 
 /**
+ * What read_page tells a job of the fate of its page design. At "Applies" the
+ * design is written once the answer is in, unless something asks for a person
+ * (ws_assist_design_keep()); which it was is not known while the model
+ * writes, so its words are to claim neither. Pure.
+ *
+ * @param string $level propose | apply, as ws_assist_gate() answers
+ * @return string
+ */
+function ws_assist_design_level_told($level)
+{
+    $told = ' Its look is changed with the page tools (it tells how): the changes of a page are one proposal on this job\'s card, and ';
+
+    return $told . (($level === 'apply')
+        ? 'once you have answered it is written to the page at once, or waits on the card for a person where something asks for one. The site says which itself: write neither that the page was changed nor that it waits.'
+        : 'the page stays as it is until a person applies it.');
+}
+
+/**
  * The page tools of a job, none where its area is off or the person it runs
  * for designs no pages; a box that only reads has the reading ones.
  *
@@ -58,7 +76,8 @@ function ws_assist_design_tools($row, $job, $actor)
     }
 
     $kinds = ws_assist_design_tool_kinds();
-    $changes = in_array(ws_assist_gate($job, 'page', 'design', 0, array(), 'page_design'), array('propose', 'apply'), true);
+    $level = ws_assist_gate($job, 'page', 'design', 0, array(), 'page_design');
+    $changes = in_array($level, array('propose', 'apply'), true);
     // A photo comes from find_photos, a tool of "Pictures and designs".
     $photos = in_array(ws_assist_gate($job, '', 'make', 0, array(), 'makes'), array('propose', 'apply'), true);
     $tools = array();
@@ -72,7 +91,7 @@ function ws_assist_design_tools($row, $job, $actor)
         }
 
         if (($name === 'read_page') && $changes) {
-            $tool['function']['description'] .= ' Its look is changed with the page tools (it tells how): the changes of a page are one proposal on this job\'s card, and the page stays as it is until a person applies it.';
+            $tool['function']['description'] .= ws_assist_design_level_told($level);
         }
 
         $tools[] = $tool;

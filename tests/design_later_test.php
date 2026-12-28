@@ -88,8 +88,8 @@ function test_design_later_doors()
 	$install = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/install_first_day.php');
 	pg_assert_contains("UPDATE config SET maintenance_mode = '1', maintenance_until = '0'", $install);
 
-	$save = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/maintenance.save.php');
-	pg_assert_contains("if (\$maintenance_switched) {\n            pg_config_text_save(pg_install_design_later_name(), '');", $save);
+	$save = pg_test_function_source('pg_maintenance_write');
+	pg_assert_contains("if (\$switched) {\n        pg_config_text_save(pg_install_design_later_name(), '');", $save);
 
 	$gate = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/maintenance_mode.php');
 	$holds = strpos($gate, "if (!pg_maintenance_holds(\$settings['on'], \$settings['until'], \$now)) {");

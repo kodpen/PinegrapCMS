@@ -219,7 +219,7 @@ function ws_contact_values_read($row, $name, $result)
     if (($out !== $result) || in_array($name, array('read_talk', 'read_card'), true)) {
         $says = ws_ai_answer_own_talk_says($row);
         $out['note'] = trim((is_string($out['note'] ?? null) ? $out['note'] : '') . ' ' . WS_CONTACT_VALUES_OUTSIDE
-            . (($says !== '') ? ' End the answer with this sentence, in the language of the request: "' . $says . '"' : ''));
+            . (($says !== '') ? ' End the answer with this sentence, put into the language of the request when that is another one: "' . $says . '"' : ''));
     }
 
     return $out;

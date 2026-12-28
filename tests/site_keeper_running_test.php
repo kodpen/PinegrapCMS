@@ -46,6 +46,10 @@ function test_site_keeper_running_is_seen_wherever_something_is_allowed()
 	};
 
 	pg_assert_same(array('allowed', 'allowed', '3', '2'), array($view($both, ''), $view($both, 'x'), $view($both, '3'), $view($both, '2')), 'a changed plan that waits does not hide the keeper');
+	$asked = function ($step) use ($both) {
+		return ws_keeper_screen_view(array('ready' => true, 'open' => true, 'offered' => true, 'asked' => true), $both, $step);
+	};
+	pg_assert_same(array('allowed', 'waiting', '1', '2'), array($asked(''), $asked('3'), $asked('1'), $asked('2')), 'nor does a question an agent still works on');
 	pg_assert_same(array('allowed', 'allowed', 'offer', 'offer'), array($view($both, '', false), $view($both, '2', false), $view($keeper, '', false), $view(null, '', false)));
 	pg_assert_same('offer', $view(array('living' => false) + $both, '', false), 'a removed keeper is none');
 	pg_assert_same('closed', $view($both, '', false, false));

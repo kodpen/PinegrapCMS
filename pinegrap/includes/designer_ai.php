@@ -6762,7 +6762,7 @@ function pg_design_ai_tools($row = null)
             'name'      => array('type' => 'string', 'description' => 'The design\'s name, up to 100 characters.'),
             'meta_tags' => $meta_tags,
         ), array('page_id')),
-        $tool('replace_text_many', 'Find and replace words on the page, several pairs at once, as the Find and Replace window does. The places each pair changes are shown before the person applies it.', array(
+        $tool('replace_text_many', 'Find and replace words on the page, several pairs at once, as the Find and Replace window does. The places each pair changes are shown with the proposal.', array(
             'page_id'    => $page,
             'pairs'      => array('type' => 'array', 'items' => array('type' => 'object', 'properties' => (object) array('find' => array('type' => 'string'), 'replace' => array('type' => 'string')), 'required' => array('find', 'replace'))),
             'node'       => array('type' => 'string', 'description' => 'Only inside this element; empty for the whole page.'),
@@ -7421,7 +7421,7 @@ function pg_design_ai_read_now($tree, $ops, $saved)
         return array('tree' => $tree, 'changed' => false, 'note' => 'This is the page without your ' . $n . ' change(s) of this request: they no longer fit it (' . $result['error'] . ').');
     }
 
-    return array('tree' => $result['tree'], 'changed' => true, 'note' => 'This is the page with your ' . $n . ' change(s) of this request in it. Nothing on the site changes until the person applies them; saved true reads the page without them.');
+    return array('tree' => $result['tree'], 'changed' => true, 'note' => 'This is the page with your ' . $n . ' change(s) of this request in it. They are not on the site yet; saved true reads the page without them.');
 }
 
 /**

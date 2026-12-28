@@ -85,6 +85,8 @@ function assistant_memory_load()
 		'ws_memory_ready'                  => 'return true;',
 		'ws_memory_project_ready'          => 'return true;',
 		'ws_memory_person_on'              => 'return $GLOBALS["amt"]["switch"];',
+		'ws_memory_person_off'             => 'return $GLOBALS["amt"]["switched_off"] ?? !$GLOBALS["amt"]["switch"];',
+		'ws_memory_own_off_told'           => 'return "The switch is off.";',
 		'ws_memory_general_can'            => 'return !empty(func_get_arg(0)["keeps"]);',
 		'ws_agent_channel_is'              => 'return !empty(func_get_arg(0)["agent_channel"]);',
 		'ws_user_may_use_assistants'       => 'return in_array((int) func_get_arg(0), array(3, 4), true);',
@@ -232,6 +234,48 @@ function test_assistant_memory_a_persons_own()
 
 	$source = pg_test_function_source('ws_memory_person_on');
 	pg_assert_contains("AND assistant_memory = 0\") === '0'", $source, 'on without a profile row, off when the read fails');
+	pg_assert_contains('ws_memory_person_ready()', $source);
+}
+
+// Off is told only where the person's own memory would be read, and never of
+// a memory that is missing for another reason.
+function test_assistant_memory_switched_off_is_told()
+{
+	assistant_memory_load();
+	$rows = assistant_memory_rows();
+	$off = function ($row, $asker = null) {
+		$asker = $asker ?: assistant_memory_asker();
+
+		return amt_ws_assistant_memory_reach($asker, amt_ws_assistant_memory_place($row, $asker))['off'];
+	};
+	$line = function ($row, $claude) {
+		return strpos(implode("\n", amt_ws_assistant_memory_told($row, assistant_memory_asker(), $claude)), 'The switch is off.') !== false;
+	};
+
+	foreach ($rows as $window => $row) {
+		pg_assert_false($off($row), $window . ', switched on');
+	}
+
+	$GLOBALS['amt']['switch'] = false;
+
+	foreach ($rows as $window => $row) {
+		$private = in_array($window, array('talk', 'canvas', 'studio'), true);
+		pg_assert_same($private, $off($row), $window);
+		// Pinegrap AI and a model assistant have it with the tool that writes.
+		pg_assert_same($private, $line($row, true), $window . ', Claude');
+		pg_assert_false($line($row, false), $window . ', Pinegrap AI');
+	}
+
+	pg_assert_false($off(array('channel_id' => 16) + $rows['talk']), 'a talk that is not the asker\'s');
+	pg_assert_false($off($rows['talk'], assistant_memory_asker(array('member' => false))), 'nobody of the team');
+
+	// No column, or a failed read: held back, and no switch is the reason.
+	$GLOBALS['amt']['switched_off'] = false;
+	pg_assert_false($off($rows['talk']));
+	pg_assert_false($line($rows['talk'], true));
+
+	$source = pg_test_function_source('ws_memory_person_off');
+	pg_assert_contains("AND assistant_memory = 0\") > 0", $source);
 	pg_assert_contains('ws_memory_person_ready()', $source);
 }
 
@@ -489,6 +533,6 @@ function test_assistant_memory_the_sites_chat_reads_none()
 	assistant_memory_load();
 
 	foreach (array(array('id' => 0, 'guest_id' => 3, 'member' => false), array('id' => 3, 'member' => false, 'role' => 3), array()) as $visitor) {
-		pg_assert_same(array('general' => false, 'channel' => null, 'person' => 0), amt_ws_assistant_memory_reach($visitor + array('id' => 0), array('channel' => null, 'private' => true)), 'nor would the gate let a visitor in');
+		pg_assert_same(array('general' => false, 'channel' => null, 'person' => 0, 'off' => false), amt_ws_assistant_memory_reach($visitor + array('id' => 0), array('channel' => null, 'private' => true)), 'nor would the gate let a visitor in');
 	}
 }

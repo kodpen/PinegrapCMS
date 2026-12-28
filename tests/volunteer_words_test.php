@@ -64,7 +64,7 @@ function test_volunteer_screens_read_their_own_keys()
 function test_studio_volunteer_parts_read_the_role_of_a_volunteer()
 {
 	$role = volunteer_words_read('Role (of a volunteer)', 'Role');
-	$lists = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_lists_order.php');
+	$lists = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_lists_sources.php');
 	$parts = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_volunteering.php');
 	$editor = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$js = "_sdT('Role (of a volunteer)', null, 'Role')";

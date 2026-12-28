@@ -108,7 +108,7 @@ function test_workspace_changes_refusal_names_a_value_out_of_range()
 	pg_assert_same($range, ws_change_value_refusal($price, -1, 'price'), 'a negative amount');
 	pg_assert_same($range, ws_change_value_refusal($price, '1e30', 'price'), 'far beyond any integer');
 	pg_assert_same($kind, ws_change_value_refusal($price, 'ucuz', 'price'), 'a word is the wrong kind');
-	pg_assert_same($kind, ws_change_value_refusal($price, 125.5, 'price'), 'so is a fraction of a minor unit');
+	pg_assert_contains(' 3100', ws_change_value_refusal($price, 125.5, 'price'), 'a fraction is told how an amount is sent');
 	pg_assert_same($kind, ws_change_value_refusal($price, array(1), 'price'), 'and a list');
 	pg_assert_same($kind, ws_change_value_refusal($price, true, 'price'), 'and a yes/no');
 
@@ -130,7 +130,7 @@ function test_workspace_changes_writers_use_the_refusal_sentence()
 	foreach (array('changes.php' => 'return $refuse(ws_change_value_refusal(', 'bulk.php' => 'return $fail(ws_change_value_refusal(', 'scheduled.php' => 'return $fail(ws_change_value_refusal(') as $file => $call) {
 		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file);
 
-		pg_assert_same(($file === 'bulk.php') ? 2 : 1, substr_count($source, $call), $file . ' names the refusal');
+		pg_assert_same(($file === 'bulk.php') ? 3 : 1, substr_count($source, $call), $file . ' names the refusal');
 	}
 }
 

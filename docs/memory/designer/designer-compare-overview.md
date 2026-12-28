@@ -15,6 +15,7 @@ description: Start file for the designer-compare-* files: what the Compare windo
 ## Which file holds which part?
 - The window, the pictures (`compare_render`), the slider, Side by side, the width, the foot, "Load this revision": `designer-compare-look-tab.md`.
 - The change reader `PgCompareChanges` (matching, kinds, order, sentences): `designer-compare-changes.md`; what it never compares and how a text's words are read: `designer-compare-reader-skips.md`.
+- What changed inside a placed component, and a page whose settings alone changed: `designer-compare-placed-components.md`.
 - "What changed" and its rows, the outline, the narrow window: `designer-compare-what-changed.md`; the focus after a row is chosen and the outline's tag: `designer-compare-row-focus.md`.
 - The Code tab: `designer-compare-code-tab.md`.
 - The drawings: `designer-compare-live-drawing.md` (L1-L3, L6), `designer-compare-live-list-drawing.md` (L4-L6).

@@ -36302,10 +36302,12 @@ html[data-bs-theme="dark"] .ws-cb-chip.active {
     padding-bottom: .5rem;
     overflow-x: auto;
 }
+/* As tall as the tallest column beside it: it takes a drop all the way. */
 .ws-cb-col {
     display: flex;
     flex: 0 0 17rem;
     flex-direction: column;
+    align-self: stretch;
     min-width: 0;
     border: 2px solid transparent;
     border-radius: var(--ws-radius);
@@ -37376,6 +37378,9 @@ label.ws-cb-mi:hover {
    sideways. */
 .ws-mt-board .ws-cb-cols {
     scroll-snap-type: x mandatory;
+}
+.ws-mt-board .ws-cb-cols.ws-cb-held {
+    scroll-snap-type: none;
 }
 .ws-mt-board .ws-cb-col {
     scroll-snap-align: start;

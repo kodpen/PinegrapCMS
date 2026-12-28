@@ -669,5 +669,6 @@
 - widget-cart-load.md: How the cart and checkout widgets' files are loaded since functions.php no longer names them: who calls pg_widget_load(), where the functions others ask went, what it saved
 - widget-catalog-load.md: How the catalog and Favourites widgets' files are loaded since functions.php no longer names them: who calls pg_widget_load(), where the functions others ask went, what it saved
 - widget-comments-load.md: How the comments widgets' two files are loaded since functions.php no longer names them: who calls pg_widget_load('comments'), what every drawn page asks without them, what it saved
-- widget-families-left.md: The widget families still loaded by functions.php: files, functions, MB each frees, who calls them from outside, the functions to move to the helpers first
+- widget-families-left.md: The widget and comment files that stay in functions.php though a page may not need them: what each would free, how many places name it, why it stays
 - widget-files-load.md: How the files of a site's widgets are loaded: pg_widget_load() by family, the doors that call it, the helpers in widget_helpers.php that stay in every load, what the core costs a page
+- widget-small-families-load.md: How the order, cart and checkout lists, the part forms and the layout gallery's starters are loaded since functions.php no longer names them, and what it saved

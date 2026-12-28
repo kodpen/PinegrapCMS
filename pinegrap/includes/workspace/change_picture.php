@@ -748,8 +748,8 @@ function ws_cp_thumb($name)
 }
 
 /**
- * The card rows of these fields, one per upload field, with the pictures
- * side by side (key pictures: from and to, each array(name, url) or null);
+ * The card rows of these fields, one per upload field under its label, with
+ * the pictures side by side (key pictures: from and to, each array(name, url) or null);
  * while the change waits, what the press does to the old file and who does
  * not see the new one. Null for any other field.
  *
@@ -785,6 +785,9 @@ function ws_cp_rows($row, $field, $item, $action)
 
     $named = (array) (($action === 'delete') ? ($item['from'] ?? array()) : ($item['to'] ?? array()));
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_record_title.php');
+    $asked = ws_change_form_known(ws_change_form_id_of($row, array_column((array) json_decode((string) ($row['fields'] ?? ''), true), 'to', 'name')))['fields'];
+
     foreach ($named as $name => $file) {
         $old = ws_cp_file_shown(($action === 'create') ? null : ($item['from'][$name] ?? null));
         $new = ($action === 'delete') ? null : ws_cp_file_shown($file);
@@ -801,7 +804,7 @@ function ws_cp_rows($row, $field, $item, $action)
             continue;
         }
 
-        $rows[] = ws_cp_row((string) $item['name'], (string) $name, $old, ($action === 'delete') ? null : ($new ?? array('name' => lang('No file'), 'url' => '')));
+        $rows[] = ws_cp_row((string) $item['name'], ws_change_answer_label($asked[$name]['label'] ?? '', $name), $old, ($action === 'delete') ? null : ($new ?? array('name' => lang('No file'), 'url' => '')));
 
         if ($waits) {
             $rows = array_merge($rows, ws_cp_file_notes((int) $row['record_id'], (array) ($item['from'][$name] ?? array()), (array) $file),

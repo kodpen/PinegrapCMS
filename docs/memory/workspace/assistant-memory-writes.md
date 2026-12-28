@@ -34,4 +34,4 @@ description: How an assistant writes the three memories: remember, correct_memor
 
 Tests: `tests/assistant_memory_write_test.php`.
 
-Related: channel-memory-kinds.md, channel-memory-secrets.md, agent-risk-tiers.md, ui/assistant-panel-cards.md
+Related: assistant-memory-switch-off.md, channel-memory-secrets.md, agent-risk-tiers.md, ui/assistant-panel-cards.md

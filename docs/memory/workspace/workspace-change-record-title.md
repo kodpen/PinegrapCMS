@@ -10,6 +10,7 @@ description: A proposed change's card names a submission by its title and its fo
 
 ## And its answers?
 - A row each under the label the form draws (`ws_change_answer_rows()`), an empty one left out of a new record; a change shows only the answers it changes, an emptied one too. The label is the one a decision names (`ws_change_answer_label()`).
+- The row of a file (an upload field, `ws_cp_rows()` in `change_picture.php`) stands under the same label, also in "See the difference" of a flow's job (#22340). Symptom: `cover_image:` above the picture while the other answers had their labels.
 - "Status: Incomplete" instead of "Complete: No": the words of Submitted Forms.
 
 ## Does a title reach a decision?
