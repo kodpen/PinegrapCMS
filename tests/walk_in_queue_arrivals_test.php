@@ -175,5 +175,23 @@ function test_walk_in_queue_arrivals_booking_of_a_number_that_left_may_join_agai
 	// any more, so "I have a booking" finds it again.
 	pg_assert_same(array(6, 7, 8, 9), pg_waiting_bookings_in_queue($tickets));
 	pg_assert_same(array(), pg_waiting_bookings_in_queue(array()));
-	pg_assert_true(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/walk_in_queue_arrivals.php'), 'pg_waiting_bookings_in_queue((array) db_items("SELECT booking_id, state FROM waiting_tickets') !== false, 'the lookup reads the state');
+	pg_assert_true(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/walk_in_queue_arrivals.php'), 'pg_waiting_bookings_in_queue((array) db_items("SELECT booking_id, booking_at, state, day FROM waiting_tickets') !== false, 'the lookup reads the state');
+}
+
+// The shop moved the booking after its number was used up: the visit at the
+// new time is another one, and "I have a booking" finds it.
+function test_walk_in_queue_arrivals_moved_booking_may_join_again()
+{
+	$ticket = function ($id, $state, $day, $booked = 1000) {
+		return array('booking_id' => $id, 'booking_at' => $booked, 'state' => $state, 'day' => $day);
+	};
+	$tickets = array($ticket(1, 'no_show', 20261123), $ticket(2, 'served', 20261124), $ticket(3, 'waiting', 20261123),
+		$ticket(4, 'waiting', 20261124), $ticket(5, 'called', 20261124), $ticket(6, 'no_show', 20261124, 9000));
+	$starts = array_fill_keys(range(1, 6), 9000);
+
+	pg_assert_same(array(4, 5, 6), pg_waiting_bookings_in_queue($tickets, $starts, array(20261124)),
+		'a number still in today\'s queue and one for the present time keep the booking');
+	pg_assert_same(array(1, 2, 3, 4, 5), pg_waiting_bookings_in_queue(array_slice($tickets, 0, 5), array_fill_keys(range(1, 5), 1000), array(20261124)), 'not moved');
+
+	pg_assert_contains('$starts, pg_waiting_place_queue_days($place, $now))', pg_test_function_source('pg_waiting_booking_find'));
 }
