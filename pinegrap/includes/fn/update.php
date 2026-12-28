@@ -802,9 +802,10 @@ function pg_ca_bundle_probe_file()
  */
 function pg_ca_bundle_php_store_present($cainfo, $locations)
 {
+    // Silent: open_basedir on shared hosting leaves these paths outside.
     $cainfo = trim((string) $cainfo);
 
-    if (($cainfo !== '') && is_file($cainfo)) {
+    if (($cainfo !== '') && @is_file($cainfo)) {
         return true;
     }
 
@@ -813,13 +814,13 @@ function pg_ca_bundle_php_store_present($cainfo, $locations)
     }
 
     foreach (array('ini_cafile', 'default_cert_file') as $key) {
-        if (!empty($locations[$key]) && is_string($locations[$key]) && is_file($locations[$key])) {
+        if (!empty($locations[$key]) && is_string($locations[$key]) && @is_file($locations[$key])) {
             return true;
         }
     }
 
     foreach (array('ini_capath', 'default_cert_dir') as $key) {
-        if (!empty($locations[$key]) && is_string($locations[$key]) && is_dir($locations[$key])) {
+        if (!empty($locations[$key]) && is_string($locations[$key]) && @is_dir($locations[$key])) {
             return true;
         }
     }
