@@ -583,6 +583,7 @@ if (!$_POST) {
     // Why a product has no right of withdrawal: a row whose cell is no reason
     // there is is left out whole and named in the result.
     $withdrawal_position = array_search('withdrawal_exempt', $column_names, true);
+    $selection_type_position = array_search('selection_type', $column_names, true);
 
     $inventory_quantity_position = array_search('inventory_quantity', $column_names, true);
 
@@ -875,7 +876,7 @@ if (!$_POST) {
 
             $row = $row_flags;
 
-            $row_withdrawal = pg_products_import_withdrawal_row($row, $withdrawal_position);
+            $row_withdrawal = pg_products_import_withdrawal_row($row, $withdrawal_position, pg_products_import_withdrawal_kind($row, $withdrawal_position, $selection_type_position, (string) $row[$name_key]));
 
             if ($row_withdrawal === false) {
                 $rows_not_withdrawal[] = $row_label;
@@ -1786,7 +1787,7 @@ if (!$_POST) {
     // Rows left out because their reason for no right of withdrawal is none.
     if ($rows_not_withdrawal) {
         $rows_listed = implode(', ', array_slice($rows_not_withdrawal, 0, 50)) . ((count($rows_not_withdrawal) > 50) ? ', ...' : '');
-        $liveform_view_products->add_error(lang(array('string' => 'These rows were not imported because their withdrawal_exempt cell is no reason there is: {var:1}. It takes one of {var:2}, or 0 for a product that has the right of withdrawal.', 'vars' => array($rows_listed, implode(', ', array_keys(pg_withdrawal_exempt_reasons()))))));
+        $liveform_view_products->add_error(lang(array('string' => 'These rows were not imported because their withdrawal_exempt cell is no reason there is: {var:1}. It takes one of {var:2}, or 0 for none of them; a product whose selection_type is donation takes purchase too.', 'vars' => array($rows_listed, implode(', ', array_keys(pg_withdrawal_exempt_reasons()))))));
     }
 
     // Pictures named by an address on another site, never written.
