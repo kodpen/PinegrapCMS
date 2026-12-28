@@ -2572,6 +2572,7 @@
     "Send the offer": "Teklifi gönder",
     "Send the parcel with {var:1} and give them this return code:": "Paketi {var:1} ile gönderin ve bu iade kodunu verin:",
     "Send the parcel with {var:1}.": "Paketi {var:1} ile gönderin.",
+    "Send the plan as one JSON object that names duties.": "Planı, görevleri sayan tek bir JSON nesnesi olarak gönderin.",
     "Send the product ids to add, to remove, or both.": "Eklenecek, çıkarılacak ya da her iki türden ürün kimliklerini gönderin.",
     "Send the report": "Şikâyeti gönder",
     "Send the report to Kodpen": "Raporu Kodpen'e gönder",
