@@ -190,6 +190,36 @@ function test_site_keeper_screen_lists_the_addresses_of_the_news()
 	pg_assert_true(in_array('news', ws_keeper_outside_ready_not(array('order', 'form', 'page', 'product')), true), 'an application agent has no reading call');
 }
 
+// The watch duties read with one application, which is made without the
+// permissions some of their kinds ask.
+function test_site_keeper_screen_names_what_a_watch_duty_may_not_read()
+{
+	$groups = array('system' => array('label' => 'System', 'read' => 'system:read', 'write' => ''), 'site_log' => array('label' => 'Site Log', 'read' => 'site_log:read', 'write' => ''),
+		'seo' => array('label' => 'SEO', 'read' => 'seo:read', 'write' => 'seo:write'));
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/watch_reads.php');
+	$labels = ws_watch_labels();
+	$kinds = array_keys(ws_watch_kinds());
+
+	foreach (ws_keeper_ready_watches() as $key => $reads) {
+		pg_assert_true(isset(ws_keeper_ready_duties()[$key]), $key);
+		pg_assert_same(array(), array_diff($reads, $kinds), $key);
+	}
+
+	pg_assert_same(array(), ws_keeper_ready_lacking(array('system:read', 'site_log:read', 'seo:read'), $groups));
+	pg_assert_same(array('watch_security' => array('reads' => array($labels['sign_in_counts']), 'permissions' => array(lang('Site Log')))), ws_keeper_ready_lacking(array('system:read', 'seo:read'), $groups));
+
+	$lacking = ws_keeper_ready_lacking(array('seo:read'), $groups);
+	pg_assert_same(array(lang('System')), $lacking['watch_site']['permissions'], 'each permission once');
+	pg_assert_same(false, in_array($labels['missing_pages'], $lacking['watch_site']['reads'], true));
+	pg_assert_same(array(lang('System'), lang('Site Log')), $lacking['watch_security']['permissions']);
+
+	$html = ws_keeper_setup_lacking_html($lacking, '<b>App</b>');
+	pg_assert_contains('&lt;b&gt;App&lt;/b&gt;', $html);
+	pg_assert_contains('href="api_settings.php"', $html);
+	pg_assert_same(array(1, 1), array(substr_count($html, 'data-ws-keeper-lacks="watch_site"'), substr_count($html, 'data-ws-keeper-lacks="watch_security"')));
+	pg_assert_same('', ws_keeper_setup_lacking_html(array(), 'App'));
+}
+
 function test_site_keeper_screen_actions_take_the_token()
 {
 	foreach (ws_keeper_screen_actions() as $action) {

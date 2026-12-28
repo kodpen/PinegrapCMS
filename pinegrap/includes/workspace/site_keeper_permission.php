@@ -141,7 +141,7 @@ function ws_keeper_plan_over($allowed, $plan)
  * @param array $plan ws_keeper_plan()
  * @param mixed $off  duty key => true for the whole duty, or areas (key =>
  *                    the level it goes down to), and lists of what goes:
- *                    tier3, reads, web, mcp (server ids), wakes (positions);
+ *                    tier3, reads, web, alone (names), mcp (server ids), wakes (positions);
  *                    publish, outside_texts and web_search as true; report_to a list of
  *                    addresses and report_channel true for the keeper's own
  * @return array ws_keeper_plan()
@@ -165,6 +165,7 @@ function ws_keeper_plan_narrow($plan, $off)
         }
 
         $less = is_array($less) ? $less : array();
+        $was = $duty['tier3'];
 
         foreach (is_array($less['areas'] ?? null) ? $less['areas'] : array() as $area => $level) {
             if (isset($duty['areas'][$area])) {
@@ -185,6 +186,12 @@ function ws_keeper_plan_narrow($plan, $off)
             $duty[$key] = $duty[$key] && empty($less[$key]);
         }
 
+        // One turned off without its name, as an older script sends it, takes them all.
+        $gone = (($less['alone'] ?? null) === true) ? array_column($duty['alone'], 'name') : ws_keeper_texts($less['alone'] ?? null);
+        $duty['alone'] = array_values(array_filter($duty['alone'], function ($entry) use ($gone) {
+            return !in_array($entry['name'], $gone, true);
+        }));
+
         $servers = ws_keeper_texts($less['mcp'] ?? null);
         $duty['mcp'] = array_values(array_filter($duty['mcp'], function ($server) use ($servers) {
             return !in_array((string) $server['id'], $servers, true);
@@ -195,7 +202,7 @@ function ws_keeper_plan_narrow($plan, $off)
         // longer changes anything.
         $names = array();
 
-        foreach ($duty['tier3'] as $name) {
+        foreach (array_merge($duty['tier3'], $was) as $name) {
             $parts = explode('.', $name);
             $names[$name] = array('area' => ws_assist_area_of($parts[0], $parts[1] ?? ''));
         }
@@ -310,6 +317,14 @@ function ws_keeper_permission_allow($keeper, $mark, $off, $holder, $by, $now, $o
     $permission = ws_keeper_permission($keeper);
     $before = $permission['allowed'];
     $permission['allowed'] = ws_keeper_plan_cut_new($before, ws_keeper_plan_switched(ws_keeper_plan_narrow($proposed['plan'], $off), $on), $holder);
+
+    // What is put back is narrowed again to what the person may allow. A wake
+    // is named by its place in the plan shown and says nothing about another.
+    foreach (is_array($off['duties'] ?? null) ? $off['duties'] : array() as $key => $less) {
+        $off['duties'][$key] = is_array($less) ? array_diff_key($less, array('wakes' => 1)) : $less;
+    }
+
+    $permission['allowed'] = ws_keeper_plan_narrow($permission['allowed'], $off);
     $permission['proposed'] = null;
 
     return ws_keeper_permission_told($permission, $before, 'allowed', $by, $now);

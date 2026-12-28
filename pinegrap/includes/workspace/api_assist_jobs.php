@@ -45,6 +45,9 @@ define('WS_ASSIST_API_PROPOSE_ROUTE', 'workspace.assist_jobs.changes.propose');
 /** The route a job is read through; its own token reads it too. */
 define('WS_ASSIST_API_GET_ROUTE', 'workspace.assist_jobs.get');
 
+/** The routes that list and run the job's own tools (assist_tools_api.php). */
+define('WS_ASSIST_API_TOOLS_ROUTES', 'workspace.assist_jobs.tools.');
+
 // The kinds of change only a job writes, which the proposal route's changes
 // text does not name, with their fields (ws_change_types() and the assist
 // files that add to it).
@@ -536,7 +539,8 @@ function ws_assist_api_gate($job, $route, $params, $keeps = true)
     $route_id = (string) ($route['id'] ?? '');
 
     // Each change of the job's own route meets the gate there.
-    if ($route_id === WS_ASSIST_API_PROPOSE_ROUTE) {
+    // So does each tool of the job.
+    if (($route_id === WS_ASSIST_API_PROPOSE_ROUTE) || (strpos($route_id, WS_ASSIST_API_TOOLS_ROUTES) === 0)) {
         return;
     }
 
@@ -671,7 +675,52 @@ function ws_assist_api_routes()
                 ws_api_chain_param(),
             ),
         ),
+        array(
+            'id'          => WS_ASSIST_API_TOOLS_ROUTES . 'list',
+            'method'      => 'GET',
+            'path'        => '/workspace/assist-jobs/{id}/tools',
+            'scope'       => 'workspace:read',
+            'handler'     => 'ws_assist_tools_api_get',
+            'file'        => 'workspace/assist_tools_api.php',
+            'returns'     => 'WorkspaceAssistJobTools',
+            'summary'     => 'The tools of an assistant job',
+            'description' => 'For an assistant handed a flow job with its token (header X-Pinegrap-Job, MCP argument job): what this job may use beside its records now, by its permission: pictures and designs, documents, page designs, live pages, tasks, drafted posts, readings. Each with its first sentence; names gives the whole of those named, with their arguments as a JSON schema. 409 closed once the request is answered.',
+            'params'      => array(
+                array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+                array('name' => 'names', 'in' => 'query', 'type' => 'string', 'max_length' => 500, 'description' => 'Tool names separated by commas.'),
+            ),
+        ),
+        array(
+            'id'          => WS_ASSIST_API_TOOLS_ROUTES . 'run',
+            'method'      => 'POST',
+            'path'        => '/workspace/assist-jobs/{id}/tools',
+            'scope'       => 'workspace:write',
+            'handler'     => 'ws_assist_tools_api_run',
+            'file'        => 'workspace/assist_tools_api.php',
+            'dry_run'     => true,
+            'returns'     => 'WorkspaceAssistJobToolRun',
+            'summary'     => 'Run a tool of an assistant job',
+            'description' => 'Runs one tool GET /workspace/assist-jobs/{id}/tools lists, with the job\'s token. What it makes stands under the job\'s card at once; what it proposes waits with the request and comes onto the card with the answer. 422 tool_refused says why a call was not done: outside the permission, over a limit, a wrong argument.',
+            'details'     => 'The tool is the job\'s own: it passes the job\'s permission in the name of the person the flow runs for, counts in the job\'s limits (Made things a run, the most changes, the token budget) and leaves its line in the job\'s record. It reaches no more than the application\'s own scopes. A repeated call with the same arguments makes nothing twice. A dry run says whether the job is open and offers the tool; the tool does not run, so its own refusals are not in it. A request ended with fail, or left unanswered, brings none of its proposals onto the card.',
+            'params'      => array(
+                array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+                array('name' => 'tool', 'in' => 'body', 'type' => 'string', 'max_length' => 60, 'required' => true, 'description' => 'Its name, as listed.'),
+                array('name' => 'arguments', 'in' => 'body', 'type' => 'object', 'description' => 'What it takes, by its parameters.'),
+            ),
+        ),
     );
+}
+
+// The tools a job may use.
+function ws_assist_api_tools_schema()
+{
+    return array('job_id' => 'integer', 'tools' => array(array('name' => 'string', 'description' => 'string', 'parameters' => 'object?')));
+}
+
+// What a tool of the job answered.
+function ws_assist_api_tool_run_schema()
+{
+    return array('job_id' => 'integer', 'tool' => 'string', 'result' => 'object');
 }
 
 // What ws_assist_api_job_present() returns.
@@ -1158,7 +1207,7 @@ function ws_assist_api_changes_propose($params)
     }
 
     $config = json_decode((string) $job['config'], true);
-    $proposed = (int) db_value("SELECT COUNT(*) FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "'");
+    $proposed = ws_assist_proposed_count((int) $job['id']);
     $max = ws_assist_changes_cap((int) (is_array($config) ? ($config['changes_max'] ?? WS_ASSIST_CHANGES_DEFAULT) : WS_ASSIST_CHANGES_DEFAULT), $proposed);
 
     // Kept under the job's open request, so a further request's changes
@@ -1169,7 +1218,11 @@ function ws_assist_api_changes_propose($params)
         ? (int) db_value("SELECT COUNT(*) FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND status = 'pending' AND request_id <> '" . (int) $request['id'] . "'")
         : 0;
 
-    if (count($checked['rows']) > ws_assist_api_changes_left($max, $proposed, $waiting)) {
+    // What its tools hold until the answer counts as well.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_tools_api.php');
+    $held = is_array($request) ? ws_assist_tools_api_count($request) : 0;
+
+    if (count($checked['rows']) > ws_assist_api_changes_left($max, $proposed + $held, $waiting)) {
         db_value("SELECT RELEASE_LOCK(" . $lock . ")");
         ws_assist_log((int) $job['id'], 'stopped', array('why' => 'changes'));
         api_fail(422, 'limit_reached', lang(array('string' => 'This job has reached its limit of {var:1} changes.', 'vars' => array($max))), 'changes');

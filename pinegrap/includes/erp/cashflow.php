@@ -62,6 +62,26 @@ function erp_cashflow_quick_ranges($today, $start)
 }
 
 /**
+ * The quick range the period select shows for the report's days. Two ranges
+ * can be the same days ("This month" and "This year" in the first month of
+ * the year): the one picked, else the first of them. Pure.
+ *
+ * @param array  $ranges  erp_cashflow_quick_ranges()
+ * @param string $from    Y-m-d
+ * @param string $to      Y-m-d
+ * @param string $picked  the key picked in the select, '' for none
+ * @return string  a key of $ranges, '' when the days are none of them
+ */
+function erp_cashflow_quick_range_shown($ranges, $from, $to, $picked)
+{
+    $same = array_keys(array_filter($ranges, function ($range) use ($from, $to) {
+        return ($range[1] === $from) && ($range[2] === $to);
+    }));
+
+    return in_array($picked, $same, true) ? $picked : (string) ($same[0] ?? '');
+}
+
+/**
  * The bucket sizes the report offers.
  *
  * @return array  key => label

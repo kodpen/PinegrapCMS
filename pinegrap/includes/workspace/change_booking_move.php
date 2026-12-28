@@ -383,16 +383,23 @@ function ws_booking_move_show($name, $value, $record_id = 0)
 
 /**
  * The line of a waiting card about the customer: said while the tick is on,
- * by what the site sends for a moved booking and what the booking holds. ''
+ * by what the site sends for a moved booking and what the booking holds. A
+ * room or device names the bookings it leaves standing (ws_ai_br_left()). ''
  * for any other kind.
  *
  * @param string $type
- * @param int    $booking_id
+ * @param int    $booking_id a room's id for a room
  * @param array  $values     the change's fields
  * @return string
  */
 function ws_booking_move_warning($type, $booking_id, $values)
 {
+    if ((string) $type === 'booking_room') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_booking_room_kinds.php');
+
+        return ((int) $booking_id > 0) ? ws_ai_br_left(ws_ai_br_record('booking_room', (int) $booking_id), $values) : '';
+    }
+
     if (((string) $type !== 'booking') || ((int) $booking_id <= 0) || !ws_booking_move_asked($values) || empty($values['notify'])) {
         return '';
     }

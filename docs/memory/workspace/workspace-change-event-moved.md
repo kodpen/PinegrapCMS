@@ -10,6 +10,7 @@ description: A repeating calendar event moved to another day by a Workspace chan
 
 ## Does the person know before they approve?
 - Yes: while the card waits, its warning line says how many cancelled dates take place again (`ws_change_calendar_event_dates_warning()`). This part is left out when the event has none, or when only the clock time changes. Before it the line says that the event repeats and that the change applies to all its dates (`workspace-event-repeat-told.md`).
+- The assistant that proposed it is told the same line, so its answer does not say that the date stays cancelled (`workspace-change-card-warning-told.md`).
 
 ## Which ways of changing an event go through this writer?
 - An approved card, the record drawer, a bulk change, a scheduled change and a flow's change: all of them reach `ws_change_write()`. The Site API and its MCP tool have their own writer (`api/api-calendar-event-move.md`).

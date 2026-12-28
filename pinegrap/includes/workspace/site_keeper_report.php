@@ -244,7 +244,7 @@ function ws_keeper_report_site()
  * light and on a dark ground. Pure but for lang().
  *
  * @param string  $title
- * @param array[] $parts each: title ('' for none), lines (string[])
+ * @param array[] $parts each: title ('' for none), lines (string[]), maybe link (url, text)
  * @param bool    $trial the trial week runs
  * @return string HTML
  */
@@ -262,6 +262,10 @@ function ws_keeper_report_html($title, $parts, $trial)
 
         foreach ($part['lines'] as $text) {
             $html .= $line . h($text) . '</p>';
+        }
+
+        if (isset($part['link'])) {
+            $html .= $line . '<a href="' . h($part['link']['url']) . '" style="color: #2b7de9;">' . h($part['link']['text']) . '</a></p>';
         }
     }
 
@@ -418,6 +422,7 @@ function ws_keeper_report_codes()
             'allowance_spent' => lang('The assistant\'s allowance is used up, so no duty starts until it renews'),
             'assistant_unfit' => lang('Its assistant has not passed its test, or its model changed since, so no duty starts'),
             'licence_ended'   => lang('The subscription is not valid now, so no duty starts'),
+            'model_stopped'   => lang('The version of its assistant must not work unattended for now, so no duty starts'),
             'duty_paused'     => lang('A duty failed three times in a row and is paused; the other duties go on'),
         ),
         'did' => array(
@@ -468,7 +473,7 @@ function ws_keeper_report_lines($matter)
                 'id'    => $id,
                 'count' => max(1, ws_scheduled_draft_int($line['count'] ?? 1)),
                 // Of its own stops it tells one matter from another: the day, or the duty.
-                'about' => in_array($code, array('site_alert', 'share_spent', 'allowance_unread', 'allowance_spent', 'licence_ended', 'assistant_unfit', 'duty_paused'), true) ? $about : '',
+                'about' => in_array($code, array('site_alert', 'share_spent', 'allowance_unread', 'allowance_spent', 'licence_ended', 'assistant_unfit', 'model_stopped', 'duty_paused'), true) ? $about : '',
             );
         }
     }

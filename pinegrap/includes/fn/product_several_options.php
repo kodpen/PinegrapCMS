@@ -441,7 +441,9 @@ function pg_product_option_texts($rows)
 
 /**
  * One product's options as a product feed takes them: the attribute's title
- * => its option, the options of a quality in one value.
+ * without its closing colon => its option, the options of a quality in one
+ * value. Two attributes may have one title: the first, a choice before a
+ * quality, keeps it, and the other goes by its name.
  *
  * @param array $rows the product's of pg_product_several_rows()
  * @return array
@@ -449,10 +451,20 @@ function pg_product_option_texts($rows)
 function pg_product_option_values($rows)
 {
     $values = array();
+    $keys = array();
 
     foreach (pg_product_several_fold_rows($rows) as $row) {
         if (empty($row['no_value'])) {
-            $values[pg_product_attribute_title($row['label'], $row['name'])] = (string) $row['option_label'];
+            $id = (int) $row['attribute_id'];
+            $title = rtrim(pg_product_attribute_title($row['label'], $row['name']), ': ');
+            $key = $keys[$id] ?? (isset($values[$title]) ? rtrim(trim((string) $row['name']), ': ') : $title);
+
+            for ($number = 2; !isset($keys[$id]) && isset($values[$key]); $number++) {
+                $key = $title . ' ' . $number;
+            }
+
+            $keys[$id] = $key;
+            $values[$key] = (string) $row['option_label'];
         }
     }
 

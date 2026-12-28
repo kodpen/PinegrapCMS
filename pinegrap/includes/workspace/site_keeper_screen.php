@@ -83,9 +83,10 @@ function ws_keeper_screen_view($facts, $keeper, $step)
  *
  * @param array  $viewer ws_viewer(), an administrator
  * @param string $step
+ * @param int    $run    a run to open, 0 for none
  * @return string HTML
  */
-function ws_keeper_screen_html($viewer, $step)
+function ws_keeper_screen_html($viewer, $step, $run = 0)
 {
     $ready = ws_site_keeper_ready();
     $keeper = $ready ? ws_site_keeper() : null;
@@ -119,7 +120,9 @@ function ws_keeper_screen_html($viewer, $step)
         case 'allowed':
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_running.php');
 
-            return ws_keeper_running_html($viewer, $keeper, time());
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_worth.php');
+
+            return ws_keeper_worth_around(ws_keeper_running_html($viewer, $keeper, time(), $run), ws_keeper_worth_nothing($keeper, PG_SITE_KEEPER_ID, time()));
     }
 
     return pg_fields_script() . ws_keeper_setup_html($viewer, $keeper, (int) $view, isset($facts['asked']) ? $question : null, $said);
@@ -166,7 +169,7 @@ function ws_keeper_screen_waiting_html($question)
 function ws_keeper_screen_actions()
 {
     return array('ws_site_keeper_ask', 'ws_site_keeper_assistants', 'ws_site_keeper_allow', 'ws_site_keeper_question',
-        'ws_site_keeper_state', 'ws_site_keeper_trial_end', 'ws_site_keeper_share', 'ws_site_keeper_duty_pause', 'ws_site_keeper_duty_resume', 'ws_site_keeper_duty_remove', 'ws_site_keeper_remove', 'ws_site_keeper_report', 'ws_site_keeper_test_mail');
+        'ws_site_keeper_state', 'ws_site_keeper_trial_end', 'ws_site_keeper_share', 'ws_site_keeper_duty_pause', 'ws_site_keeper_duty_resume', 'ws_site_keeper_duty_remove', 'ws_site_keeper_remove', 'ws_site_keeper_report', 'ws_site_keeper_test_mail', 'ws_site_keeper_note_delete', 'ws_site_keeper_note_back', 'ws_site_keeper_runs', 'ws_site_keeper_run', 'ws_site_keeper_run_undo', 'ws_site_keeper_run_why');
 }
 
 /**
