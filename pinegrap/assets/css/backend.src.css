@@ -49137,6 +49137,7 @@ body.workspace.workspace_site_keeper .ws-shell-main {
     grid-column: 1 / -1;
   }
 }
+.ws-keeper-left .pg-list-row-title,
 .ws-keeper-duty-row .pg-list-row-title {
   flex-shrink: 1;
   white-space: normal;
