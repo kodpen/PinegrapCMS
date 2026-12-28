@@ -306,18 +306,31 @@
     }
 
     // One request at a time: the buttons wait while it runs, and every
-    // answer ends in a fresh read of the conversation.
+    // answer ends in a fresh read of the conversation. A done request draws
+    // the card anew without them; one that left something as it was (a run
+    // whose undo was refused answers so too) may change nothing on the card,
+    // so they are given back.
     function send(buttons, view, h, action, data, done) {
-        buttons.forEach(function (button) { button.disabled = true; });
+        var off = function (on) {
+            buttons.forEach(function (button) { button.disabled = on; });
+        };
+
+        off(true);
 
         h.api(action, data).then(function (answer) {
+            answer = answer || {};
+
             if (done) {
-                done(answer || {});
+                done(answer);
+            }
+
+            if (answer.failed || answer.left || (answer.done === 0)) {
+                off(false);
             }
 
             view.sync();
         }).catch(function (error) {
-            buttons.forEach(function (button) { button.disabled = false; });
+            off(false);
             h.fail(error);
             view.sync();
         });
