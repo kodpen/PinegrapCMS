@@ -24,8 +24,11 @@ module: calendar_event_days
 
 ## What are the limits?
 - A window longer than 366 days, or one that ends before it starts: 422 `validation_failed` on `to`.
-- More than 2,000 repeating events the owner may see that can reach the window: 422 on `from`, which says to name a calendar or a search. Nothing is left out in silence.
+- More than 1,000 repeating events the owner may see that can reach the window: 422 on `from`, which says to name a calendar or a search. Nothing is left out in silence.
 - A stored repeat count above 2,000 is found by its first date alone, `count` is null and `summary` says so.
+
+- Only the dates of the page's events are kept: over a year, all of 1,000 events' dates took 175 MB more.
+- Measured on a sandbox (2026-12-28): 1,500 random events, a page of a year 0.3 s, and the same events in the same order as a walk of every event without the SQL, over seven windows in five time zones. 1,000 daily events of 2,000 dates each: 2.5 s for a week, 3 to 4 s for a year.
 
 ## Who sees what?
 - As before: the calendars of `api_calendar_ids_visible()` are part of both reads, before any limit, so a limit tells nothing of a calendar the owner may not open.

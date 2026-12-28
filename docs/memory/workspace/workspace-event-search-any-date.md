@@ -24,9 +24,9 @@ module: calendar_event_days
 ## Who may see such an event?
 - As before: the ids go through `ws_refs_resolve()` for the person who asked; a role 3 user gets the events of their own calendars.
 
-## Which reads by a range still look at the first start alone?
-- `GET /calendars/events` of the Site API and MCP: `starts_after` and `starts_before` are documented as the first start, and its cursor is the stored start. `upcoming` gives every repeating event.
-- `read_module` with `calendar_events`: its from/to are those two parameters.
+## How do the other reads by a range find one?
+- `GET /calendars/events` (Site API, MCP) and `read_module` with `calendar_events`: by any of its dates, through from and to: `api/api-calendar-events-window.md`. `starts_after` and `starts_before` stay the first start.
+- The SQL that leaves out what cannot reach the range is shared: `pg_calendar_event_repeats_sql()`, `pg_calendar_event_reaches_sql()`.
 
 ## What did it fix?
 - PR #22420: a weekly event that began in November was not found for "what is on next week?", so the assistant said that nothing was on. Tests: `tests/calendar_event_days_test.php`, `tests/workspace_ai_search_tools_test.php`.

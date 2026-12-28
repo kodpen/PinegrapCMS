@@ -210,3 +210,36 @@ function pg_calendar_event_days_between_told(array $days, $walked = true)
         . '. Name these as the dates asked for; the start given is that of its first date.'
         . ($walked ? '' : ' It has too many dates to work out: which others are on these days is not known.');
 }
+
+/**
+ * The SQL condition of a calendar event that has more than one date. Pure.
+ *
+ * @return string
+ */
+function pg_calendar_event_repeats_sql()
+{
+    return "(recurrence = 1 AND recurrence_number > 0 AND recurrence_type <> '')";
+}
+
+/**
+ * The SQL condition of a repeating calendar event that can still be running
+ * at a moment: its latest possible end is at or after it. That end is never
+ * too early (a daily repeat on some days of the week takes a week for that
+ * many repeats, a monthly one may fall later in its month), so which dates
+ * there are is left to pg_calendar_event_days_between(). A count that is not
+ * walked reaches no further than the first date. Pure.
+ *
+ * @param int $start timestamp
+ * @return string
+ */
+function pg_calendar_event_reaches_sql($start)
+{
+    $ends = 'GREATEST(start_time, end_time)';
+    $weekdays = array('recurrence_day_sun', 'recurrence_day_mon', 'recurrence_day_tue', 'recurrence_day_wed', 'recurrence_day_thu', 'recurrence_day_fri', 'recurrence_day_sat');
+
+    return "CASE WHEN recurrence_number > " . PG_CALENDAR_EVENT_DAYS_WALKED . " THEN " . $ends . "
+            WHEN recurrence_type = 'day' THEN DATE_ADD(" . $ends . ", INTERVAL CEIL(recurrence_number / GREATEST(1, " . implode(' + ', $weekdays) . ")) * 7 DAY)
+            WHEN recurrence_type = 'week' THEN DATE_ADD(" . $ends . ", INTERVAL recurrence_number * 7 DAY)
+            WHEN recurrence_type = 'month' THEN DATE_ADD(" . $ends . ", INTERVAL recurrence_number + 1 MONTH)
+            ELSE DATE_ADD(" . $ends . ", INTERVAL recurrence_number * 12 + 1 MONTH) END >= '" . date('Y-m-d H:i:s', (int) $start) . "'";
+}
