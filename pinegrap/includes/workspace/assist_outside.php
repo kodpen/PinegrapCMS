@@ -550,6 +550,8 @@ function ws_assist_outside_fetch($url, $list, $request = null, $may = null)
     return array_merge($out, array(
         'ok'    => true,
         'url'   => $walked['url'],
+        // As it was before a redirect: the one a feed names.
+        'asked' => ws_assist_outside_address($url),
         'text'  => ws_assist_outside_page_text($body, $type),
         'bytes' => strlen($body),
         'cut'   => (strlen($body) >= WS_ASSIST_OUTSIDE_READ_MAX),
