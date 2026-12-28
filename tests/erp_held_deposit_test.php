@@ -201,6 +201,31 @@ function test_erp_held_deposit_covers_no_rent()
 	pg_assert_same(array(true, $run['without'], 2), array($run['on'], $run['again'], $run['log']), 'marked later it covers nothing, and both changes are logged');
 }
 
+// A balance printed alone says "you owe" to a customer who owes the rent and
+// left a deposit: what it is without the deposit stands beside it.
+function test_erp_held_deposit_stands_beside_a_bare_balance()
+{
+	$run = erp_held_deposit_test_run('
+		$beside = function () { $GLOBALS["asked"] = array(); $texts = erp_held_deposit_beside(array_column(db_items("SELECT id, balance FROM erp_accounts"), "balance", "id")); return array($texts, count($GLOBALS["asked"])); };
+		list($none, $reads) = $beside();
+		$one = deposit(3, 250000, 5); list($held) = $beside();
+		back($one, 250000); list($gone) = $beside();
+		$answers = array($none, $reads, array_keys($held), $held[3], $gone);');
+
+	if ($run === null) {
+		return;
+	}
+
+	list($none, $reads, $who, $text, $gone) = $run;
+
+	pg_assert_same(array(), $none, 'no deposit, no sentence');
+	pg_assert_same(2, $reads, 'one question beside the balances themselves');
+	pg_assert_same(array(3), $who, 'the account with the deposit alone');
+	pg_assert_contains('Deposit held, to be given back: £2,500.00.', $text);
+	pg_assert_contains('Without it: £2,000.00 owes you.', $text);
+	pg_assert_same(array(), $gone, 'none once it went back');
+}
+
 // Given back in part and then whole; a wrong movement is cancelled first.
 function test_erp_held_deposit_goes_back_in_parts()
 {
