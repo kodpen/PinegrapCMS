@@ -76,6 +76,9 @@
     var line = Promise.resolve();
     // The page's own fetch() requests under way while values are written.
     var asking = 0;
+    // A box is being pressed by the writer: a browser calls the change that
+    // follows trusted, as if a hand had made it.
+    var pressing = false;
 
     function watch() {
         return window.pgAssistantWatch;
@@ -708,6 +711,15 @@
         }
     }
 
+    function press(el) {
+        pressing = true;
+        try {
+            el.click();
+        } finally {
+            pressing = false;
+        }
+    }
+
     function putText(el, text) {
         el.value = text;
         adopt([el]);
@@ -1016,7 +1028,7 @@
             // A click, as a hand gives it: a box's own script often listens
             // to that alone.
             if (el.checked !== (value === "on")) {
-                el.click();
+                press(el);
                 why = (el.checked === (value === "on")) ? "" : "value";
             }
 
@@ -1031,7 +1043,7 @@
                 return Promise.resolve("choice");
             }
             if (!one.checked) {
-                one.click();
+                press(one);
             }
 
             return Promise.resolve(one.checked ? "" : "value");
@@ -1083,7 +1095,7 @@
             break;
         case "checkbox":
             if (el.checked !== value) {
-                el.click();
+                press(el);
             }
             break;
         case "radio":
@@ -1093,7 +1105,7 @@
                         one.checked = false;
                         fire(one, ["input", "change"]);
                     } else {
-                        one.click();
+                        press(one);
                     }
                 }
             });
@@ -1233,6 +1245,54 @@
         }
 
         return off;
+    }
+
+    // What the person does on the page while values are written or put back:
+    // on() says whether their hand was in a field, place() where they are.
+    function hands() {
+        var kinds = ["pointerdown", "mousedown", "keydown", "input", "change", "paste", "drop"];
+        var touched = [];
+        var place = document.activeElement;
+
+        function seen(event) {
+            if (!event.isTrusted || pressing) {
+                return;
+            }
+            if ((event.type === "mousedown") || (event.type === "keydown")) {
+                // Once the browser has moved the focus.
+                window.setTimeout(function () {
+                    place = document.activeElement;
+                }, 0);
+            }
+            if ((event.type !== "keydown") || !/^(Tab|Shift|Control|Alt|Meta|Escape)$/.test(event.key || "")) {
+                touched.push(event.target);
+            }
+        }
+
+        kinds.forEach(function (kind) {
+            document.addEventListener(kind, seen, true);
+        });
+
+        return {
+            on: function (ref) {
+                var editor = (ref.type === "rich") ? watch().editor(ref.el) : null;
+                var boxes = ref.els.concat([ref.el.pgChipsBox, editor && editor.container && editor.container.$, ref.el.closest("[data-pg-picker-field]")]).concat(PARTS[ref.type] ? [document.querySelector(PARTS[ref.type].card)] : []).filter(Boolean);
+
+                return touched.some(function (node) {
+                    return boxes.some(function (box) {
+                        return box.contains(node);
+                    });
+                });
+            },
+            place: function () {
+                return place;
+            },
+            off: function () {
+                kinds.forEach(function (kind) {
+                    document.removeEventListener(kind, seen, true);
+                });
+            }
+        };
     }
 
     function snapshot(refs) {
@@ -1463,8 +1523,25 @@
         var left = {};
         var wrote = {};
         var held = {};
-        var focus = document.activeElement;
+        var theirs = {};
+        var hand = hands();
         var release = still();
+
+        // The person has another value in the field than stood there before
+        // or was written: it is theirs from here on.
+        function taken(ref, key) {
+            var known = got.hasOwnProperty(key) ? got[key] : before[key];
+
+            if (!theirs[key] && before.hasOwnProperty(key) && hand.on(ref) && !same(raw(ref), known)) {
+                theirs[key] = true;
+                delete got[key];
+                if (values[key] !== undefined) {
+                    left[key] = "touched";
+                }
+            }
+
+            return !!theirs[key];
+        }
 
         // Does a written value stand. The variants' rows follow other fields
         // (a price, a code), so only what was asked of them is.
@@ -1503,6 +1580,9 @@
                 left[key] = now ? "behind" : "gone";
                 return Promise.resolve();
             }
+            if (taken(now, key)) {
+                return Promise.resolve();
+            }
 
             var old = raw(now);
 
@@ -1539,6 +1619,10 @@
             // A list filled by another field, a field that has come up, a
             // value the screen's own script took back.
             var again = keys.filter(function (key) {
+                if (now[key] && taken(now[key], key)) {
+                    return false;
+                }
+
                 return got.hasOwnProperty(key) ? (!now[key] || !stands(now[key], key)) : (["choice", "gone", "behind"].indexOf(left[key]) >= 0);
             });
 
@@ -1548,6 +1632,10 @@
         }).then(function () {
             var now = scan(column);
             var lost = keys.filter(function (key) {
+                if (now[key] && taken(now[key], key)) {
+                    return false;
+                }
+
                 return got.hasOwnProperty(key) && (!now[key] || !stands(now[key], key));
             });
 
@@ -1564,6 +1652,12 @@
         }).then(function () {
             var now = scan(column);
 
+            // Theirs is neither written nor a change that followed.
+            Object.keys(before).forEach(function (key) {
+                if (now[key]) {
+                    taken(now[key], key);
+                }
+            });
             job.before = before;
             job.after = snapshot(now);
             job.labels = {};
@@ -1585,7 +1679,7 @@
             });
             // What followed from the written values.
             job.also = Object.keys(before).filter(function (key) {
-                return now[key] && !got.hasOwnProperty(key) && !same(before[key], job.after[key]);
+                return now[key] && !theirs[key] && !got.hasOwnProperty(key) && !same(before[key], job.after[key]);
             });
             job.also.forEach(function (key) {
                 job.labels[key] = labelOf(now[key].el, now[key].type);
@@ -1605,9 +1699,11 @@
             follow(job);
         }).then(function () {
             release();
-            giveBack(focus);
+            hand.off();
+            giveBack(hand.place());
         }, function (error) {
             release();
+            hand.off();
             throw error;
         });
     }
@@ -1646,7 +1742,7 @@
 
         var theirs = {};
         var needed = [];
-        var focus = document.activeElement;
+        var hand = hands();
         var release = still();
 
         keys.forEach(function (key) {
@@ -1655,13 +1751,33 @@
             }
         });
 
+        // What they type while the old values come back is theirs too.
+        function heed(now) {
+            keys.forEach(function (key) {
+                var value = (now[key] && hand.on(now[key])) ? raw(now[key]) : undefined;
+
+                if ((value !== undefined) && !same(value, job.before[key]) && !same(value, job.after[key])) {
+                    theirs[key] = value;
+                }
+            });
+        }
+
         function back() {
             var now = scan(column);
+
+            heed(now);
 
             return each(keys.filter(function (key) {
                 return now[key] && !same(raw(now[key]), theirs.hasOwnProperty(key) ? theirs[key] : job.before[key]);
             }), function (key) {
                 var ref = scan(column)[key];
+
+                if (ref) {
+                    var one = {};
+
+                    one[key] = ref;
+                    heed(one);
+                }
 
                 return ref ? restore(ref, theirs.hasOwnProperty(key) ? theirs[key] : job.before[key]).then(function () {
                     adoptRef(ref);
@@ -1713,6 +1829,7 @@
         return back().then(back).then(keepNeeded).then(function () {
             var now = scan(column);
 
+            heed(now);
             keys.forEach(function (key) {
                 if (now[key]) {
                     adoptRef(now[key]);
@@ -1734,9 +1851,11 @@
             job.state = "undone";
         }).then(function () {
             release();
-            giveBack(focus);
+            hand.off();
+            giveBack(hand.place());
         }, function (error) {
             release();
+            hand.off();
             throw error;
         });
     }

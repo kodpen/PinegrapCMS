@@ -1,0 +1,112 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the writer of the assistant's fill (assets/js/pg_assistant_fill.js)
+ * beside a person who works on the same form: on the small page of
+ * helpers/assistant_fill_page.js, the assistant's answer made up.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+
+// Runs $script with P the page, in an async function; answers what it
+// returns, null without Node.
+function assistant_screen_fill_hand_test_node($script)
+{
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		pg_assert_true(true, 'node is not available');
+
+		return null;
+	}
+
+	$file = tempnam(sys_get_temp_dir(), 'pghand');
+	file_put_contents($file, 'const P = require(' . json_encode(__DIR__ . '/helpers/assistant_fill_page.js') . ');'
+		. '(async () => {' . $script . '})().then((got) => { console.log(JSON.stringify(got)); process.exit(0); }, (error) => { console.log(error.stack); process.exit(1); });');
+	$out = array();
+	exec('node ' . escapeshellarg($file) . ' ' . escapeshellarg(PG_FUNCTIONS_DIR . '/assets') . ' 2>&1', $out, $code);
+	unlink($file);
+	pg_assert_same(0, $code, implode("\n", $out));
+
+	return json_decode((string) end($out), true);
+}
+
+// What the person types while the values are written stays, is no part of
+// the fill and is not taken back by its Undo; so does the place they are in.
+function test_assistant_screen_fill_hand_typed_meanwhile()
+{
+	$got = assistant_screen_fill_hand_test_node('
+		const a = P.field("a", "old"), b = P.field("b", "b0"), c = P.field("c", "c0"), chat = P.cards.appendChild(P.node("textarea", {id: "chat"}));
+		chat.focus();
+		const item = P.fill(P.look(), [["a", "AI"], ["b", "B"]]);
+		await P.wait(150);
+		const wrote = a.value;
+		P.type(a, "mine");
+		P.type(c, "typed");
+		const card = await P.done(item), now = [a.value, b.value, c.value], place = document.activeElement.name;
+		await P.undo(item);
+		return {wrote: wrote, card: card, now: now, place: place, back: [a.value, b.value, c.value]};');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same('AI', $got['wrote']);
+	pg_assert_same(array('mine', 'B', 'typed'), $got['now']);
+	pg_assert_same('FILLED 1b: b0 → BLEFT 1a: touchedUNSAVED · Undo', $got['card']);
+	pg_assert_same('c', $got['place'], 'the field the person went to');
+	pg_assert_same(array('mine', 'b0', 'typed'), $got['back']);
+}
+
+// Typed while Undo puts the values back.
+function test_assistant_screen_fill_hand_typed_in_undo()
+{
+	$got = assistant_screen_fill_hand_test_node('
+		const a = P.field("a", "old"), b = P.field("b", "b0");
+		const item = P.fill(P.look(), [["a", "AI"], ["b", "B"]]);
+		await P.done(item);
+		const undone = P.undo(item);
+		await P.wait(150);
+		const back = a.value;
+		P.type(a, "mine");
+		return {back: back, card: await undone, now: [a.value, b.value]};');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same('old', $got['back']);
+	pg_assert_same(array('mine', 'b0'), $got['now']);
+	pg_assert_true(strpos($got['card'], 'KEPT a') !== false, $got['card']);
+}
+
+// A box the fill itself presses is not the person's, though a browser calls
+// its change trusted.
+function test_assistant_screen_fill_hand_box_pressed_by_the_fill()
+{
+	$got = assistant_screen_fill_hand_test_node('
+		const box = P.field("box", "1", {type: "checkbox"});
+		let times = 0;
+		box.addEventListener("change", () => { if (++times === 1) { P.wait(100).then(() => { box.checked = false; }); } });
+		const item = P.fill(P.look(), [["box", "on"]]);
+		const card = await P.done(item);
+		return {card: card, on: box.checked};');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_true($got['on'], 'written once more: ' . $got['card']);
+}
