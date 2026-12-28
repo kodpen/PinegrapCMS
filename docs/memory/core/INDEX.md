@@ -267,7 +267,7 @@
 - form-double-opt-in.md: Double opt-in for custom forms that add to a contact group (11.0.27): the switch, the signed stateless link, confirm_subscription.php, consent_log pending/granted, contacts.opt_in switched on [decision: decisions-made-product-148.md, decisions-made-product-395.md]
 - form-field-binding-text.md: form_fields.contact_field is plain text (poll 468): the SMS Opt-In binding was stored empty; the one list every posted binding passes, the step that writes lost bindings
 - form-item-view-closed-form.md: While a form is switched off a page's edit rights change no sent answer; staff and a Form Editor go on; the function that decides, the doors that ask it, what is not covered (#20797) [decision: here]
-- form-item-view-edit-access.md: Who may edit or delete a submitted form from a site's form item view page: the page must be one the person may open, then its own settings (pg_submitted_form_item_view_edit_refusal())
+- form-item-view-edit-access.md: Who may edit or delete a submitted form from a site's form item view page: the page must be one the person may open, then its own settings (pg_submitted_form_item_view_edit_refusal()) [decision: decisions-made-product-424.md]
 - form-item-view-hunt.md: Bug hunt of the classic form item view, its Edit Form Item View screen and the form view directory (2026-12-06): what was fixed, read clean and left
 - form-item-view-offered-fields.md: A visitor's save from a form item view page writes the fields the page offers, and how those are worked out
 - form-item-view-own-edit-form.md: An edit form written by hand on a form item view page counts as offering its fields; where it may stand, how it is told, and the Site Log line of a refused field
@@ -284,6 +284,7 @@
 - function-file-reader.md: How the test reads that a function's file is loaded on every path that calls it: one strict pass over the product, what it follows, what gets a require_once instead, its cost
 - functions-manifest-load.md: What functions.php must load and what a caller loads itself: the test that names a use of a module outside the manifest without a load before it, how a module is taken out, which modules are worth it
 - functions-php-split-rules.md: Why functions.php became a manifest over includes/fn/ modules (2026-09-12), what it loads, and the rules for adding a function or a module, paths, PHPMailer use and old line references. [decision: here]
+- german-terms-newer-parts.md: German words of the newer parts of the panel: the Site keeper, withdrawals, returns, flows, tax, the canvas; continues lang-pack-german-terms
 - get-file-shared-code.md: get_file.php never loads functions.php: the shared files (authentication.php, image_engine.php, http_range.php, record_files.php), what they may call, and the copies check_copies.php allows.
 - guest-page-language.md: The language and direction of a page only an outsider opens by a mailed link: pg_guest_page_language(), what it writes for staff, where the pages are listed
 - guest-session-flag.md: $_SESSION['software']['guest'] exists only after a visitor picks Guest; every guest-access check reads it with ?? false

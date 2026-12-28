@@ -294,7 +294,7 @@ function pg_withdrawal_exempt_products(array $ids)
     if ($missing) {
         $known += array_fill_keys($missing, false);
 
-        foreach ((array) db_items("SELECT id, withdrawal_exempt FROM products WHERE (id IN (" . implode(', ', $missing) . ")) AND (withdrawal_exempt != '')") as $product) {
+        foreach ((array) db_items("SELECT id, withdrawal_exempt, selection_type FROM products WHERE (id IN (" . implode(', ', $missing) . ")) AND ((withdrawal_exempt != '') OR (selection_type = 'donation'))") as $product) {
             $known[(int) $product['id']] = pg_withdrawal_line_exempt($product) !== '';
         }
     }
