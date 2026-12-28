@@ -324,6 +324,22 @@ function test_assistant_memory_write_a_second_word_adds_to_the_first()
 	pg_assert_same(array('text' => 'Closed'), $state['proposals']['memory']['id:9']['fields']);
 }
 
+// The same title in two memories is two records.
+function test_assistant_memory_write_one_title_in_two_memories()
+{
+	$state = array('proposals' => array());
+
+	assistant_memory_write_tool($state, 'remember', array('title' => 'Hours', 'text' => 'I start at 10'));
+	assistant_memory_write_tool($state, 'remember', array('title' => 'Hours', 'text' => 'The shop opens at 9', 'memory' => 'general'));
+	pg_assert_same(array('I start at 10', 'The shop opens at 9'), array_column(array_column(array_values($state['proposals']['memory']), 'fields'), 'text'));
+
+	// Said again for one of them, it takes that one's place, also at the limit.
+	assistant_memory_write_tool($state, 'remember', array('title' => 'Third', 'text' => 'C'));
+	assistant_memory_write_tool($state, 'remember', array('title' => 'HOURS', 'text' => 'I start at 11', 'memory' => 'mine'));
+	pg_assert_same(array('I start at 11', 'The shop opens at 9', 'C'), array_column(array_column(array_values($state['proposals']['memory']), 'fields'), 'text'));
+	pg_assert_contains('at most 3 times', (string) (assistant_memory_write_tool($state, 'remember', array('title' => 'Third', 'text' => 'D', 'memory' => 'general'))['error'] ?? ''));
+}
+
 function test_assistant_memory_write_whose_and_who_reads_it()
 {
 	$fields = function ($memory) {

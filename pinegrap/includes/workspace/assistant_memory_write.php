@@ -622,15 +622,16 @@ function ws_memory_record_tool_run($row, &$state, $asker, $name, $args)
     $before = (array) ($state['proposals']['memory'] ?? array());
     $action = array('remember' => 'create', 'correct_memory' => 'update', 'forget_memory' => 'delete')[$name];
     $id = is_scalar($args['id'] ?? null) ? (int) ltrim((string) $args['id'], '# ') : 0;
+    $laid = ws_memory_record_sent($row, $asker, array('action' => $action, 'id' => $id, 'fields' => $args), false);
+
     // One change a record: a second word takes the first one's place, or adds
-    // to it where both correct the record.
-    $key = ($action === 'create') ? 'new:' . ws_memory_record_fold(is_scalar($args['title'] ?? null) ? (string) $args['title'] : '') : 'id:' . $id;
+    // to it where both correct the record. A new record is known by its
+    // memory and its title.
+    $key = ($action === 'create') ? 'new:' . ($laid['change']['fields']['memory'] ?? '') . ':' . ws_memory_record_fold(is_scalar($args['title'] ?? null) ? (string) $args['title'] : '') : 'id:' . $id;
 
     if (!isset($before[$key]) && (count($before) + ws_memory_record_count($state['proposals']['changes'] ?? array()) >= WS_MEMORY_RECORD_WRITES)) {
         return array('error' => WS_MEMORY_RECORD_OVER);
     }
-
-    $laid = ws_memory_record_sent($row, $asker, array('action' => $action, 'id' => $id, 'fields' => $args), false);
 
     if ($laid['error'] !== '') {
         return array('error' => $laid['error']);
