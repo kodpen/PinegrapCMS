@@ -180,7 +180,7 @@ function test_image_editor_clip_server()
 {
 	pg_assert_same('mp4', pg_image_editor_clip_format("\x00\x00\x00\x18ftypisom\x00\x00\x02\x00isomiso2"), 'an ftyp box first');
 	pg_assert_same('webm', pg_image_editor_clip_format("\x1a\x45\xdf\xa3\x9f\x42\x86\x81\x01\x42\x82\x84webm"), 'EBML with the webm doctype');
-	pg_assert_same('', pg_image_editor_clip_format('GIF89a'), 'an animation is not a video to add');
+	pg_assert_same('gif', pg_image_editor_clip_format('GIF89a'), 'an animated picture is a clip too');
 	pg_assert_same('', pg_image_editor_clip_format("\x1a\x45\xdf\xa3\x9f\x42\x82\x88matroska"), 'plain Matroska is refused');
 	pg_assert_same('', pg_image_editor_clip_format(''), 'nothing');
 

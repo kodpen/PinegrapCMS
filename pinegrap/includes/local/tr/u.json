@@ -586,6 +586,7 @@
     "Uploaded {var}.": "{var} tarihinde yüklendi.",
     "Uploaded · {done} / {total}": "Yüklendi · {done} / {total}",
     "Uploading": "Yükleniyor",
+    "Uploading the animated picture into Files...": "Hareketli görsel Dosyalar'a yükleniyor...",
     "Uploading the sound into Files...": "Ses Dosyalar'a yükleniyor...",
     "Uploading the video into Files...": "Video Dosyalar'a yükleniyor...",
     "Uploading {file}": "{file} yükleniyor",
