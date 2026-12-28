@@ -147,7 +147,7 @@
 - approval-guests-wait-send.md: An approval request an application makes to people outside the team is sent when a person of the staff presses Send; the card, the states of an e-mail, the API's fields, the bell (#21615)
 - approval-line-who-decided.md: The inbox and bell line of an approval request: what a reader who answered already sees, and the sentence naming who decided a closed one (#21088)
 - approvals-hunt.md: Bug hunt of Workspace approval requests (2026-12-19, #16624): a deadline past the column, Take back after the deadline, a deleted request message
-- assist-diff-record-picture.md: "See the difference" of a flow's job shows the picture a record's upload field gets, whichever kind it is - a site's file, a canvas, a made picture, a photo - by the reader's right on it
+- assist-diff-record-picture.md: The drawer ("See the difference") and the work card of a flow's job show the picture an upload field gets - site file, canvas, made picture, photo - by the reader's right on it
 - assist-form-new-hunt.md: Second bug hunt of the assistant job's "Creating forms and fields" area (form_new, propose_form, the new form's drawer): what was read, fixed and left
 - assist-job-api-hunt.md: Bug hunt of an assistant job on the external API and the MCP server (api_assist_jobs.php): two faults fixed, what read clean, what was left [decision: decisions-made-workspace-86.md]
 - assist-new-hunt.md: Bug hunt of the assistant job's New page, new record and new form areas (assist_page_new, assist_record_new, assist_form_new): what was read, fixed in #14327 and left
@@ -169,6 +169,7 @@
 - assistant-booking-move.md: The assistants propose a booking's move or hand-over as a change card (staff_id, start_at, notify): free times they read, whose rights count, when the card is out of date, no undo
 - assistant-booking-rooms.md: The assistants read rooms and devices of bookings and a service's needs, and propose changes to them as cards: kinds booking_room and booking_needs, their lines, who applies, always asked
 - assistant-bulk-card-told.md: What Pinegrap AI is told of a card of many rows (orders, tasks, plan items): records and rows counted apart, the records of each step by name, refused rows; the later turn and read_card
+- assistant-bulk-cards-hunt.md: Bug hunt of one assistant card that changes many records (orders, reminders, tasks, plan items, records by filter): what was read, what was fixed, what is left
 - assistant-bulk-refused-rows.md: The refused rows of a bulk card of tasks or plan items: named by the record's number, drawn for the asker under "Not proposed", asked about again at each drawing
 - assistant-bulk-work.md: Work given out or changed as one bulk card (AA5): task and plan_item rows, tasks changed by filter or hand-over, refused rows named, one row applied alone, Undo of the whole card
 - assistant-canvas-3d-drawings.md: Pinegrap AI draws in 3D on the open Artifact Canvas: read_3d_guide, draw_3d, the add drawing3d of change_canvas, words on a thing (on), names d1 d2, the limits, what is told where 3D is off
@@ -316,6 +317,7 @@
 - assistant-return-refund-moved.md: A return refund an assistant proposed is refused at Apply when the order was refunded meanwhile (#18117): from_refunded, refunded_was, the other store kinds checked
 - assistant-screen-block.md: What an assistant is told of the screen a talk line was asked on (the brief's screen block), one page's figures (page report, GET /reports/pages page_id) and its "Open visitors" button [decision: decisions-made-product-271.md]
 - assistant-screen-fill-claude.md: Claude reads and fills the open panel form from the panel's talk: the fields of GET …/screen, fill of POST …/answer, whose screen, what is refused and with which code
+- assistant-screen-fill-hunt.md: Bug hunt of the assistant filling the open panel form (2026-12-28, #22611): what was looked at, the eight faults fixed, what read clean, what was left as issues
 - assistant-screen-fill-product.md: The assistant fills Add Product and Edit Product: the variants and the pictures as fields of their own, fields behind a switch, what Undo brings back, what is never filled or made
 - assistant-screen-fill-writer.md: How the Assistant column writes values into the open form: keys, each field's own setter, waiting for dependent lists, what is refused, Undo, when nothing is written, the marks
 - assistant-screen-fill.md: The assistant fills the open panel form: fill_screen, which fields the server lets through, the closed screens, the way of a fill from the look to the card, what builds on it
@@ -345,6 +347,7 @@
 - assistant-side-read-record-fields.md: Where a side read finds a field its list does not show: more_fields come when named, an order's delivery address too, only_in_the_single_record by the ids; the words a side read is not given
 - assistant-side-read-second-pass.md: When a side read may go through a list it went through already: for fields it has not read; what bounds the passes, what the request is told, how the reader finds the right field first
 - assistant-side-read-sum.md: A total over the rows of a list Pinegrap AI read ("the last 50 orders") is the site's own sum, per currency, over exactly the rows looked at; how refunds and cancelled orders count in it
+- assistant-side-read-whole-texts.md: How a side read judges a long text it saw only the start of: rows left open, shown once more with their texts whole, up to 12,000 characters; a text longer still stays "not judged"
 - assistant-side-read.md: A side read of Pinegrap AI and model assistants (read_aside): many records or pages read for one question in a conversation of its own, whose summary alone reaches the request
 - assistant-standing-leave.md: "Allow for good" on an assistant's change card and the two switches on Settings, Assistants: whose work a standing permission covers, who gives it, when it holds, how it is taken back
 - assistant-stored-picture.md: An assistant gives a stored post (kinds form, record_new) or a stored page (kind page) a picture by a file's id - who may use the file, what the card shows, what becomes of the old one, undo
