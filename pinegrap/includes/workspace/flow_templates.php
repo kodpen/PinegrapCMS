@@ -576,7 +576,7 @@ function ws_flow_templates_specs($fill)
         'boxes' => array(
             'start' => $on('workspace.flow.run.failed', array('channel_id' => $channel)) + array('setting' => array('channel', 'channel_id')),
             'tell'  => array('kind' => 'post', 'config' => array('channel_id' => $channel,
-                'body' => lang('A run of the flow {{record_title}} failed (run {{trigger.run_id}}). {{message}}')), 'setting' => array('channel', 'channel_id')),
+                'body' => lang('A run failed: {{record_title}} (run {{trigger.run_id}}). {{message}}')), 'setting' => array('channel', 'channel_id')),
         ),
         'edges' => array(array('start', 'tell', 'next')));
 
@@ -588,11 +588,11 @@ function ws_flow_templates_specs($fill)
         'help' => lang('When an invoice becomes overdue, a task to collect it; you are told if it is still not collected seven days later.'),
         'boxes' => array(
             'start'   => $on('erp.invoice.overdue'),
-            'collect' => array('kind' => 'task', 'config' => array('title' => lang('Collect the overdue invoice {{record_title}}'),
+            'collect' => array('kind' => 'task', 'config' => array('title' => lang('Overdue, collect it: {{record_title}}'),
                 'description' => '{{record}}' . "\n" . lang('Due on {{trigger.due_date}}, {{trigger.days_overdue}} days overdue.') . "\n" . '{{record_link}}',
                 'assignees' => array($me), 'due_in' => 7, 'priority' => 'high', 'timeout' => 168), 'setting' => array('person', 'assignees')),
             'late'    => array('kind' => 'notify', 'config' => array('user_ids' => array($me),
-                'text' => lang('The overdue invoice {{record_title}} is still not collected after seven days.')), 'setting' => array('person', 'user_ids')),
+                'text' => lang('Overdue and still not collected after seven days: {{record_title}}')), 'setting' => array('person', 'user_ids')),
         ),
         'edges' => array(array('start', 'collect', 'next'), array('collect', 'late', 'timeout')));
 
@@ -619,7 +619,7 @@ function ws_flow_templates_specs($fill)
             'start'   => $on('subscription.failed'),
             'told'    => array('kind' => 'notify', 'config' => array('user_ids' => array($me),
                 'text' => lang('A subscription renewal payment failed: {{record}}')), 'setting' => array('person', 'user_ids')),
-            'contact' => $task(lang('Contact {{record_title}} about the failed subscription payment'), 'high'),
+            'contact' => $task(lang('Get in touch about the failed subscription payment: {{record_title}}'), 'high'),
         ),
         'edges' => array(array('start', 'told', 'next'), array('start', 'contact', 'next')));
 
@@ -667,8 +667,8 @@ function ws_flow_templates_specs($fill)
             'sort'    => array('kind' => 'ai', 'config' => array('mode' => 'classify',
                 'prompt' => lang('Sort this submitted web form. Sales: a question about buying, prices or an offer. Support: help with something already bought or in use. Spam: advertising, nonsense or anything not meant for us.'),
                 'text' => '{{node.read.answers}}', 'classes' => array(lang('Sales'), lang('Support'), lang('Spam')), 'closes_in' => 24)),
-            'sales'   => $task(lang('Answer the sales question {{record_title}}'), 'high'),
-            'support' => $task(lang('Answer the support request {{record_title}}'), 'normal'),
+            'sales'   => $task(lang('Answer the sales question: {{record_title}}'), 'high'),
+            'support' => $task(lang('Answer the support request: {{record_title}}'), 'normal'),
             'spam'    => array('kind' => 'end', 'config' => array()),
             'unsure'  => array('kind' => 'notify', 'config' => array('user_ids' => array($me),
                 'text' => lang('Pinegrap AI could not sort a submitted form: {{record}}')), 'setting' => array('person', 'user_ids')),
@@ -698,17 +698,17 @@ function ws_flow_templates_specs($fill)
                 'prompt' => lang('Sort this submitted web form. Sale: a question about buying, prices or an offer. Help: a question about something already bought or in use. Complaint: somebody unhappy with a product, a service or a person.'),
                 'text' => '{{node.read.answers}}', 'classes' => array(lang('Sale'), lang('Help'), lang('Complaint')), 'closes_in' => 24)),
             'lead'      => array('kind' => 'lead', 'config' => array('private' => false, 'user_ids' => array())),
-            'sale'      => $follow(lang('Answer the sales question {{record_title}}'), 'high'),
+            'sale'      => $follow(lang('Answer the sales question: {{record_title}}'), 'high'),
             'mail'      => array('kind' => 'email', 'config' => array('to' => '', 'recipient' => 'record_person', 'purpose' => 'info', 'page_id' => 0,
                 'subject' => lang('We received your message'),
                 'body' => lang('Hello,') . "\n\n" . lang('Thank you for writing to us. We received your message and will answer soon.'))),
-            'help'      => $follow(lang('Answer the support request {{record_title}}'), 'normal'),
-            'ask'       => array('kind' => 'approval', 'config' => array('channel_id' => $channel, 'title' => lang('Take up the complaint {{record_title}}?'),
+            'help'      => $follow(lang('Answer the support request: {{record_title}}'), 'normal'),
+            'ask'       => array('kind' => 'approval', 'config' => array('channel_id' => $channel, 'title' => lang('Take up the complaint? {{record_title}}'),
                 'text' => '{{record}}' . "\n" . lang('Approve it to open a task for it.'), 'approvers' => array($me), 'rule' => 'any', 'closes_in' => 48),
                 'setting' => array('channel', 'channel_id')),
             'unsure'    => array('kind' => 'notify', 'config' => array('user_ids' => array($me),
                 'text' => lang('Pinegrap AI could not sort a submitted form: {{record}}')), 'setting' => array('person', 'user_ids')),
-            'complaint' => $follow(lang('Settle the complaint {{record_title}}'), 'high'),
+            'complaint' => $follow(lang('Settle the complaint: {{record_title}}'), 'high'),
             'closed'    => array('kind' => 'end', 'config' => array()),
             'remind'    => array('kind' => 'notify', 'config' => array('user_ids' => array($me),
                 'text' => lang('Your task for {{record}} is still open after two days.')), 'setting' => array('person', 'user_ids')),

@@ -1349,7 +1349,7 @@
     "Next slide": "Sonraki slayt",
     "Next step": "İleri",
     "Next step date": "Sonraki adım tarihi",
-    "Next step for the accepted application {{record_title}} ({{trigger.program_name}})": "Kabul edilen başvuru için sonraki adım: {{record_title}} ({{trigger.program_name}})",
+    "Next step for the accepted application: {{record_title}} ({{trigger.program_name}})": "Kabul edilen başvuru için sonraki adım: {{record_title}} ({{trigger.program_name}})",
     "Next step: {{record_title}}": "Sonraki adım: {{record_title}}",
     "Next task when approved": "Onaylanınca sonraki görev",
     "Next telescope nights": "Sıradaki teleskop geceleri",
