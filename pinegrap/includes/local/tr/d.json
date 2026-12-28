@@ -627,6 +627,7 @@
     "Delete this draft? It is not sent and cannot be brought back.": "Bu taslak silinsin mi? Gönderilmez ve geri getirilemez.",
     "Delete this experiment?": "Bu deney silinsin mi?",
     "Delete this file": "Bu dosyayı sil",
+    "Delete this line for good?": "Bu satır kalıcı olarak silinsin mi?",
     "Delete this memory entry? It cannot be undone.": "Bu bellek kaydı silinsin mi? Geri alınamaz.",
     "Delete this message and its {var:1} file{suffix:1}?": "Bu mesaj ve {var:1} dosyası silinsin mi?",
     "Delete this message from your view? The others still see it.": "Bu mesaj sizin görünümünüzden silinsin mi? Diğerleri görmeye devam eder.",

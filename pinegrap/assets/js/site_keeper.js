@@ -42,7 +42,9 @@
         button.disabled = true;
         button.setAttribute('aria-busy', 'true');
         window.pgTokenFetch(body).then(function (answer) {
-            if (answer && (answer.status === 'success') && answer.data.html) {
+            if (answer && (answer.status === 'success') && answer.data.part) {
+                part(answer.data);
+            } else if (answer && (answer.status === 'success') && answer.data.html) {
                 root.innerHTML = answer.data.html;
                 root.querySelector('h2').focus();
             } else if (answer && (answer.status === 'success') && answer.data.said) {
@@ -56,6 +58,24 @@
         }, function () {
             failed(null);
         });
+    }
+
+    // One card of a running keeper drawn anew, its folds open as they were.
+    function part(data) {
+        var card = root.querySelector('[data-ws-keeper-part="' + data.part + '"]');
+        var open = Array.prototype.map.call(card.querySelectorAll('details[open]'), function (one) {
+            return one.id;
+        });
+        var next = document.createElement('div');
+
+        next.innerHTML = data.html;
+        next = next.firstElementChild;
+        next.querySelectorAll('details').forEach(function (one) {
+            one.open = open.indexOf(one.id) !== -1;
+        });
+        card.replaceWith(next);
+        next.querySelector('h2').focus({ preventScroll: true });
+        speak(root.querySelector('[data-ws-keeper-says]'), data.said, 'theme-success');
     }
 
     function speak(place, message, tone) {

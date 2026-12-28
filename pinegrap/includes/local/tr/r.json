@@ -1592,6 +1592,7 @@
     "Removed from this group. It is now in no group, and only the All Products view will show it.": "Bu gruptan çıkarıldı. Artık hiçbir grupta değil; yalnızca Tüm Ürünler görünümünde çıkar.",
     "Removed from this group. It is still in {var:1} other group(s).": "Bu gruptan çıkarıldı. Hâlâ {var:1} grupta daha bulunuyor.",
     "Removed from {var:1}: {var:2}. The account was signed out everywhere.": "{var:1} hesabından kaldırıldı: {var:2}. Hesabın her yerdeki oturumu kapatıldı.",
+    "Removed lines": "Çıkarılan satırlar",
     "Removed mailbox": "Kaldırılmış posta kutusu",
     "Removed role": "Kaldırılmış görev",
     "Removed staff member": "Kaldırılmış personel",

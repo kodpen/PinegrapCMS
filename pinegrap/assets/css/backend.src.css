@@ -49139,6 +49139,29 @@ body.workspace.workspace_site_keeper .ws-shell-main {
 .ws-keeper-share-row > .pg-input {
   width: 6rem;
 }
+/* The notebook: a line with what it is under it, its buttons at its end. */
+.ws-keeper-note-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ws-keeper-note-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 0;
+}
+.ws-keeper-note-row + .ws-keeper-note-row {
+  border-top: 1px solid var(--pg-border-color-translucent);
+}
+.ws-keeper-note-text {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--pg-text-2);
+  overflow-wrap: anywhere;
+}
 /* The permission as it stands, its changes and when the summary goes. */
 .ws-keeper-kept {
   gap: 8px;
