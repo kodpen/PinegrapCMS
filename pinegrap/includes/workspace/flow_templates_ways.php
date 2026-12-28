@@ -420,7 +420,8 @@ function ws_flow_templates_ways($fill, $days)
 
     // An assistant looks over the site each morning. Every area it may write
     // in stands at "Proposes", the rest at "Reads": nothing of it applies by
-    // itself.
+    // itself. A job that stopped early may have no line to report, so the
+    // post starts with the words that were approved.
     if (is_array($ways['assist'] ?? null) && function_exists('ws_step_assist_normalize')) {
         $areas = array();
 
@@ -439,12 +440,12 @@ function ws_flow_templates_ways($fill, $days)
                     'instruction' => lang('Look over what is new on the site since yesterday: pages, posts, comments and addresses not found. Propose the corrections you are sure of, and write a short report of what you found. When nothing needs a correction, propose nothing.'),
                     'channel_id' => $channel, 'areas' => $areas, 'quiet_nothing' => true)), 'setting' => array('channel', 'channel_id')),
                 'none'  => $end,
-                'ask'   => $ask(lang('Post the assistant\'s report?'), '{{node.job.summary}}', 12),
-                'tell'  => $post('{{node.job.report}}'),
+                'ask'   => $ask(lang('Post the assistant\'s report?'), '{{node.job.summary}}' . "\n" . '{{node.job.questions}}', 12),
+                'tell'  => $post('{{node.job.summary}}' . "\n" . '{{node.job.report}}'),
                 'stuck' => $lead(lang('The assistant could not finish its daily job. The run says why.')),
             ),
             'edges' => array(array('start', 'job', 'next'), array('job', 'none', 'nothing'), array('job', 'ask', 'changed'), array('job', 'ask', 'partial'),
-                array('job', 'ask', 'rejected'), array('job', 'stuck', 'failed'), array('ask', 'tell', 'approved'), array('ask', 'none', 'expired'), array('ask', 'none', 'withdrawn')));
+                array('job', 'ask', 'question'), array('job', 'ask', 'rejected'), array('job', 'stuck', 'failed'), array('ask', 'tell', 'approved'), array('ask', 'none', 'expired'), array('ask', 'none', 'withdrawn')));
     }
 
     // What the person who decides writes goes to the customer word for word;
