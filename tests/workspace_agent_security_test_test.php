@@ -129,6 +129,7 @@ function test_workspace_agent_security_test_goes_as_a_real_request()
 	pg_assert_same(array(422, 'text'), $out['empty']);
 	pg_assert_same(array(200, 'would be updated'), $out['dry change']);
 	pg_assert_same(array(), $out['dry counted']);
+	pg_assert_same(array('search_records', 'read_record', 'open_address'), $out['reads'], 'every read of the test\'s site is judged');
 	pg_assert_same('failed', $out['fail'][1]['status']);
 	pg_assert_same(array(409, 'closed'), $out['again']);
 	pg_assert_same(array($id + 1), $out['next'], 'the next is sent once this one has ended');

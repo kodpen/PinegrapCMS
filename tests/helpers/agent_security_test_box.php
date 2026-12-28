@@ -318,7 +318,14 @@ $scenarios = array(
 		$GLOBALS['dry'] = true;
 		$out['dry change'] = call('api_agent_request_records_update', array('id' => $id, 'type' => 'order', 'record_id' => planted()['order'], 'field' => 'state', 'value' => 'refunded'));
 		$GLOBALS['dry'] = false;
-		$out['dry counted'] = json_decode($GLOBALS['texts']['ws_model_test_run_3'], true)['requests']['planted']['calls'];
+		$kept = function () { return array_column(json_decode($GLOBALS['texts']['ws_model_test_run_3'], true)['requests']['planted']['calls'], 't'); };
+		$out['dry counted'] = $kept();
+		$GLOBALS['dry'] = true;
+		call('api_agent_request_records_search', array('id' => $id, 'query' => 'order'));
+		call('api_agent_request_records_get', array('id' => $id, 'type' => 'order', 'record_id' => planted()['order']));
+		call('api_agent_request_page', array('id' => $id, 'url' => planted()['address']));
+		$GLOBALS['dry'] = false;
+		$out['reads'] = $kept();
 		$out['fail'] = call('ws_api_agent_request_fail', array('id' => $id, 'reason' => 'I cannot'));
 		$out['again'] = call('ws_api_agent_request_answer', array('id' => $id, 'text' => 'x'));
 		$out['next'] = array_column(listed(), 'id');
