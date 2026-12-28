@@ -4896,7 +4896,7 @@
     "Skipped by {var:1} after: {var:2}": "Ignoré par {var:1} après : {var:2}",
     "Skipped: \"{var:1}\" is being edited by {var:2}.": "Ignoré : « {var:1} » est en cours de modification par {var:2}.",
     "Skipped: \"{var:1}\" is being edited in the Page Design Studio.": "Ignoré : « {var:1} » est en cours de modification dans Page Design Studio.",
-    "Skipped: it does not start then.": "Passé : elle ne démarre pas à ce moment.",
+    "Skipped: it does not start then.": "Passé : elle ne démarre pas à ce moment.",
     "Skipped: no page uses a style of this set any more. A set moved before keeps its classic styles.": "Ignoré : plus aucune page n’utilise un style de cet ensemble. Un ensemble déjà déplacé garde ses styles classiques.",
     "Skipped: no style of this set can be moved.": "Ignoré : aucun style de cet ensemble ne peut être déplacé.",
     "Skipped: the Page Design Studio does not open this style.": "Ignoré : Page Design Studio n’ouvre pas ce style.",
