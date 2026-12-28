@@ -852,6 +852,23 @@ function ws_step_post_box_messages($home, $posts, $prompt, $text, $language, $to
 }
 
 /**
+ * The words of a one-line field, which the site shows as they are written:
+ * without the tags that stand around words, its entities as signs. Pure.
+ *
+ * @param string $text
+ * @return string
+ */
+function ws_step_post_box_line($text)
+{
+    do {
+        $was = $text;
+        $text = (string) preg_replace('~<(h[1-6]|p|strong|b|em|i|u|span)(?:\s[^<>]*)?>(.*?)</\1>~isu', '$2', $was);
+    } while (($text !== $was) && ($text !== ''));
+
+    return trim(html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+}
+
+/**
  * The values of the model's answer the post is written with: those of the
  * fields the box fills, by name, and nothing else the answer says. Null
  * when it cannot be read, or gives no title or no text. The text may stand
@@ -891,6 +908,10 @@ function ws_step_post_box_parse($fields, $content)
 
             // A text box holds several codes joined by commas.
             $list = ((string) $field['type'] === 'text box') ? array(implode(',', $list)) : $list;
+        }
+
+        if (((string) $field['type'] === 'text box') && !isset($field['choices'])) {
+            $list = array(ws_step_post_box_line((string) $list[0]));
         }
 
         $values[$name] = (is_array($given[$name]) && !empty($field['multiple'])) ? array_map('strval', $list) : (string) $list[0];

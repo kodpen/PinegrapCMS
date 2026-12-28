@@ -223,3 +223,22 @@ function test_workspace_flow_post_box_hunt_list_date()
 	pg_assert_false(strpos($system('gone'), 'newest first by') !== false, 'a field the box does not fill');
 	pg_assert_contains("(string) (\$read['by'] ?? '')", pg_test_function_source('ws_step_post_box_call'));
 }
+
+// A one-line field holds words: tags around them and entities would be read
+// on the site as they are written.
+function test_workspace_flow_post_box_hunt_plain_title()
+{
+	$fields = wfpbh_home(array(wfpbh_field('lead', 'text area')))['__fields'];
+	$title = function ($title) use ($fields) {
+		return ws_step_post_box_parse($fields, json_encode(array('values' => array('title' => $title, 'body' => '<p>R&amp;D</p>', 'lead' => 'a &amp; b'))))['title'];
+	};
+
+	pg_assert_same('Bells & "whistles"', $title('<h1><strong>Bells &amp; &quot;whistles&quot;</strong></h1>'));
+	pg_assert_same('It’s the shop\'s', $title('It’s the shop&#39;s'));
+	pg_assert_same('Prices < 5 and > 3', $title('Prices < 5 and > 3'), 'a sign is no tag');
+	pg_assert_same('How to use <video> tags', $title('How to use <video> tags'), 'a tag that is written about stays');
+	pg_assert_same(null, ws_step_post_box_parse($fields, '{"values": {"title": "<b> </b>", "body": "<p>B</p>"}}'), 'tags alone are no title');
+
+	$read = ws_step_post_box_parse($fields, '{"values": {"title": "T", "body": "<p>R&amp;D</p>", "lead": "a &amp; b"}}');
+	pg_assert_same(array('<p>R&amp;D</p>', 'a &amp; b'), array($read['body'], $read['lead']), 'long fields are left alone');
+}
