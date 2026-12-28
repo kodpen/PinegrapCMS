@@ -30,6 +30,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 define('WS_ASSIST_INSTRUCTION_MAX', 4000);
 define('WS_ASSIST_MEMORY_MAX', 8000);
 
+/** The records of a tag one job is handed at most. */
+define('WS_ASSIST_MEMORY_RECORDS_MAX', 200);
+
 /** Records one run looks at: at most, and by default. */
 define('WS_ASSIST_RECORDS_MAX', 50);
 define('WS_ASSIST_RECORDS_DEFAULT', 20);
