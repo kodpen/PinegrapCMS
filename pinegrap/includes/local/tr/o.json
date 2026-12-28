@@ -3800,6 +3800,7 @@
     "of the required subtotal": "bu kadar yakınsa göster",
     "of these conditions": "bu koşullardan",
     "of which {var:1} estimated at today's average cost": "{var:1} tutarı bugünkü ortalama maliyetle tahmin edildi",
+    "of which {var:1} paid on the customer's behalf": "bunun {var:1} kadarı müşteri adına ödendi",
     "of {var:1}": "/ {var:1}",
     "of {var:1} units received": "teslim alınan {var:1} adetten",
     "off": "kapalı",

@@ -1018,6 +1018,7 @@
 - prices-with-tax-cart.md: "Prices include tax" (plan shop-prices-with-tax) in the cart and the checkout: tax said, not added; the price of a buyer who pays none; the order's mark; who else follows it
 - prices-with-tax-doors.md: "Prices include tax" (plan shop-prices-with-tax) outside the web checkout: the counter sale and POST /orders, a subscription's renewals, a payment service's basket, the price sent to a marketplace
 - prices-with-tax-papers.md: "Prices include tax" (plan shop-prices-with-tax) on a placed order's papers: receipt, mail, View Order, widgets, the panel's order, list, export and returns follow the order's mark
+- prices-with-tax-parts-hunt.md: Bug hunt of prices that include their tax and of a tax named in parts (GST + QST), to the cent (2026-12-28): three faults fixed, what read clean, what was left [decision: decisions-made-product-416.md]
 - prices-with-tax-rule.md: "Prices include tax" (plan shop-prices-with-tax), the rule in code: which function works the tax out of a price, says what an order's tax adds to its total, gives a line without its tax
 - prices-with-tax-switch.md: "Prices include tax" (plan shop-prices-with-tax), the switch: where a shop turns it on, the question before it, who may, open carts and checkout pages, which new sites start with it on
 - prices-with-tax-window.md: "Prices include tax" (plan shop-prices-with-tax) in the shop window: which places write "Tax included" beside a price, what feeds and structured data send, what the panel and the API say

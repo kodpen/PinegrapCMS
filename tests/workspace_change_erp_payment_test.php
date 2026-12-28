@@ -432,7 +432,9 @@ function test_workspace_change_erp_payment_needs_the_cash_right()
 
 	// Asked as it is proposed, as a card is drawn and as a later step.
 	pg_assert_contains('ws_erp_payment_refused($asker', pg_test_function_source('ws_changes_input'));
-	pg_assert_contains('ws_erp_payment_refused($viewer', pg_test_function_source('ws_changes_map'));
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_card_warning.php');
+	pg_assert_contains('ws_erp_payment_refused($viewer', pg_test_function_source('ws_change_card_sees'));
+	pg_assert_contains('ws_change_card_sees($viewer', pg_test_function_source('ws_changes_map'));
 	pg_assert_contains('ws_erp_payment_refused($viewer', pg_test_function_source('ws_erp_payment_later'));
 }
 
