@@ -111,11 +111,11 @@ function test_site_keeper_apply_what_stops_a_change()
 
 function test_site_keeper_apply_every_reason_has_its_words()
 {
-	preg_match_all('/(?:\\? |return |: )\'([a-z]+)\'/', pg_test_function_source('ws_keeper_apply_why') . pg_test_function_source('ws_keeper_record_moved') . pg_test_function_source('ws_keeper_held_more'), $found);
+	preg_match_all('/(?:\\? |return |: )\'([a-z]+)\'/', pg_test_function_source('ws_keeper_apply_why') . pg_test_function_source('ws_keeper_record_moved') . pg_test_function_source('ws_keeper_held_more') . pg_test_function_source('ws_keeper_own_held') . pg_test_function_source('ws_keeper_before_held'), $found);
 	$codes = array_diff(array_unique($found[1]), array('proposes'));
 	sort($codes);
 
-	pg_assert_same(array('assistant', 'changed', 'made', 'open', 'permission', 'replaced', 'stopped', 'trial', 'unread', 'words'), $codes);
+	pg_assert_same(array('assistant', 'changed', 'embed', 'links', 'made', 'open', 'own', 'permission', 'replaced', 'stopped', 'trial', 'twin', 'unread', 'words'), $codes);
 
 	foreach ($codes as $code) {
 		pg_assert_true(ws_keeper_why_said($code) !== '', $code);

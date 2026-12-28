@@ -279,6 +279,7 @@ function ws_assist_record_sentence($line, $context)
                 $about = array(
                     'record' => $title($values['record_type'] ?? '', $values['record_id'] ?? 0),
                     'link'   => (string) ($values['what'] ?? ''),
+                    'embed'  => lang('a script, a form or an embedded page'),
                     'number' => lang('a figure that stands in nothing it read'),
                     'unlisted' => lang('a link to no content a visitor finds') . ': ' . (string) ($values['what'] ?? ''),
                     'language' => lang('a link to content in another language') . ': ' . (string) ($values['what'] ?? ''),

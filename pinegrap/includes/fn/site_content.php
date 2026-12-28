@@ -532,6 +532,24 @@ function pg_site_content_present($row)
 }
 
 /**
+ * Narrows the lists of this request: what each batch of open rows goes through
+ * before it is counted and told. Set for one reading, taken away after it.
+ *
+ * @param callable|null|false $rows false only asks
+ * @return callable|null
+ */
+function pg_site_content_narrow($rows = false)
+{
+    static $kept = null;
+
+    if ($rows !== false) {
+        $kept = $rows;
+    }
+
+    return $kept;
+}
+
+/**
  * The site's published content, a page at a time: the newest in the index
  * first, or, for a subject or a text, the nearest first.
  *
@@ -546,9 +564,10 @@ function pg_site_content_list($about, $limit, $after = 0)
     $lists = null;
     $rows = array();
     $next = 0;
+    $narrow = pg_site_content_narrow() ?? 'array_values';
 
     if (trim((string) $about) !== '') {
-        $near = pg_site_content_nearest($about, $folders);
+        $near = $narrow(pg_site_content_nearest($about, $folders));
         $rows = array_slice($near, $after, $limit);
         $next = (count($near) > $after + $limit) ? $after + $limit : 0;
     } else {
@@ -557,7 +576,7 @@ function pg_site_content_list($about, $limit, $after = 0)
         do {
             $read = pg_site_content_rows($folders, ($after > 0) ? 'search_items.id < ?' : '', ($after > 0) ? array($after) : array(), 'ORDER BY search_items.id DESC LIMIT 100', '', 700);
 
-            foreach (pg_site_content_open($read, $folders, $lists) as $row) {
+            foreach ($narrow(pg_site_content_open($read, $folders, $lists)) as $row) {
                 if (count($rows) === $limit) {
                     $next = (int) $rows[$limit - 1]['id'];
                     break 2;

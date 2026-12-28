@@ -1,0 +1,279 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Workspace - what of the site's own posts is no reading from outside for the
+ * Site keeper: a published record whose text only staff or the keeper wrote.
+ * What a visitor can write and what an application changed stay outside
+ * (outside_words.php). Nothing says of a record who wrote each word, so it is
+ * proved from what stands beside it, and a record that cannot be proved is
+ * outside.
+ *
+ * A clean run of a duty that may write by itself is given the list of what the
+ * site says (read_site site_content) with those records only, by their title
+ * and description: the search index keeps a page as it was drawn, a visitor's
+ * comment under it included.
+ *
+ * A caller loads this file itself, after bootstrap.php.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+// An application's last call is noted at most this much later than it was made.
+define('WS_KEEPER_APP_LAG', 120);
+
+// Told with a narrowed list, so that a post missing in it is not taken for one that is not there.
+define('WS_KEEPER_SITE_LISTED', 'Only the pages and posts written by the site\'s own people are listed. The site may have others.');
+
+/**
+ * Did only staff or this keeper write a record's text? Pure.
+ *
+ * @param array $facts record (the forms row), staff (user id => true), entries (the journal's rows
+ *                     of the record, the newest first: status, requested_by, decided_at, snapshot,
+ *                     clean: its job knew no words from outside), foreign (rows that name another
+ *                     hand: given to an account, saved through the API), rows (what it holds now,
+ *                     ws_keeper_own_rows()), apps (spans in which an application was there: from, to),
+ *                     since (when this keeper was made)
+ * @return bool
+ */
+function ws_keeper_site_text_holds($facts)
+{
+    $record = $facts['record'];
+    $ours = function ($user_id) use ($facts) {
+        return pg_user_id_is_keeper($user_id) || isset($facts['staff'][(int) $user_id]);
+    };
+
+    if (!is_array($record) || ((int) $record['complete'] !== 1) || !$ours($record['user_id']) || !$ours($record['last_modified_user_id'])
+        || (((int) $record['form_editor_user_id'] > 0) && !$ours($record['form_editor_user_id'])) || ((int) $facts['foreign'] > 0)) {
+        return false;
+    }
+
+    // What only a form sent from the site leaves.
+    foreach (array('ip_address', 'contact_id', 'order_id', 'made_by_order_item_id') as $column) {
+        if ((int) $record[$column] !== 0) {
+            return false;
+        }
+    }
+
+    if (((string) $record['http_referer'] !== '') || ((string) $record['tracking_code'] !== '')) {
+        return false;
+    }
+
+    $stands = false;
+
+    foreach (array_values((array) $facts['entries']) as $at => $entry) {
+        // An assistant's words count as this keeper's alone, from a run that read none from outside.
+        if (!pg_user_id_is_keeper($entry['requested_by']) || ((int) $entry['decided_at'] < (int) $facts['since']) || empty($entry['clean'])) {
+            return false;
+        }
+
+        if (($at === 0) && ((string) $entry['status'] === 'applied')) {
+            $wrote = ((array) json_decode((string) $entry['snapshot'], true))['keeper']['wrote']['rows'] ?? null;
+            $stands = ($wrote !== null) && ($wrote === ($facts['rows']['rows'] ?? null));
+        }
+    }
+
+    // It holds what the keeper stored last, so nobody else's hand is in it.
+    if ($stands) {
+        return true;
+    }
+
+    // An application writes in its owner's name and leaves no mark of its own.
+    foreach ((array) $facts['apps'] as $span) {
+        if (($span[0] <= (int) $record['last_modified_timestamp']) && ($span[1] + WS_KEEPER_APP_LAG >= (int) $record['submitted_timestamp'])) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
+ * The times in which an application could have written to the site: those of
+ * now and, from the audit trail, those deleted since.
+ *
+ * @return array[] from, to
+ */
+function ws_keeper_app_spans()
+{
+    $spans = array();
+
+    foreach (array('api_apps', 'api_devices') as $table) {
+        foreach (pg_schema_has($table, 'last_used_timestamp') ? (array) db_items("SELECT created_timestamp, last_used_timestamp FROM " . $table . " WHERE last_used_timestamp > 0") : array() as $row) {
+            $spans[] = array((int) $row['created_timestamp'], (int) $row['last_used_timestamp']);
+        }
+    }
+
+    foreach (pg_audit_ready() ? (array) db_items("SELECT created_at, before_json FROM audit_log WHERE entity_type IN ('api_app', 'api_device', 'oauth_client') AND action IN ('delete', 'revoke')") : array() as $row) {
+        $was = (array) json_decode((string) $row['before_json'], true);
+        $spans[] = array((int) ($was['created_timestamp'] ?? 0), (int) $row['created_at']);
+    }
+
+    return $spans;
+}
+
+/**
+ * Which records of forms are inside, everything read anew.
+ *
+ * @param int[] $ids forms.id
+ * @return array id => true
+ */
+function ws_keeper_site_texts($ids)
+{
+    $ids = array_values(array_unique(array_filter(array_map('intval', (array) $ids))));
+    $keeper = ws_site_keeper();
+
+    if (!$ids || !$keeper) {
+        return array();
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_own_draft.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_apply.php');
+    $in = implode(',', $ids);
+    $records = (array) db_items("SELECT id, complete, user_id, last_modified_user_id, form_editor_user_id, ip_address, contact_id, order_id, made_by_order_item_id,
+        http_referer, tracking_code, submitted_timestamp, last_modified_timestamp FROM forms WHERE id IN (" . $in . ")");
+    $people = array_unique(array_map('intval', array_merge(array_column($records, 'user_id'), array_column($records, 'last_modified_user_id'), array_column($records, 'form_editor_user_id'))));
+    $staff = $people ? array_fill_keys(array_map('intval', (array) db_values("SELECT user_id FROM user WHERE user_role < 3 AND user_id IN (" . implode(',', $people) . ")")), true) : array();
+    $entries = array();
+    $clean = array();
+
+    foreach ((array) db_items("SELECT record_id, status, requested_by, decided_at, snapshot, assist_job_id FROM ws_ai_changes
+        WHERE record_type IN ('record_new', 'form') AND record_id IN (" . $in . ") AND status IN ('applied', 'applying', 'undone') ORDER BY id DESC") as $entry) {
+        $job_id = (int) $entry['assist_job_id'];
+
+        if (!isset($clean[$job_id])) {
+            $job = ($job_id > 0) ? ws_assist_job($job_id) : null;
+            $clean[$job_id] = $job && ws_keeper_job_is($job) && empty($job['trial']) && !ws_outside_words_read($job);
+        }
+
+        $entries[(int) $entry['record_id']][] = array('clean' => $clean[$job_id]) + $entry;
+    }
+
+    $foreign = array();
+    $asked = array_merge(
+        pg_audit_ready() ? (array) db_values("SELECT entity_id FROM audit_log WHERE entity_type = 'submitted_form' AND entity_id IN (" . $in . ") AND (action = 'given' OR source = 'api')") : array(),
+        pg_schema_has('record_revisions', 'source') ? (array) db_values("SELECT form_id FROM record_revisions WHERE form_id IN (" . $in . ")
+            AND (source = 'api' OR (user_id <> '" . PG_SITE_KEEPER_ID . "' AND user_id NOT IN (SELECT user_id FROM user WHERE user_role < 3)))") : array()
+    );
+
+    foreach ($asked as $id) {
+        $foreign[(int) $id] = 1;
+    }
+
+    $apps = ws_keeper_app_spans();
+    $out = array();
+
+    foreach ($records as $record) {
+        $id = (int) $record['id'];
+
+        if (ws_keeper_site_text_holds(array('record' => $record, 'staff' => $staff, 'entries' => $entries[$id] ?? array(), 'foreign' => $foreign[$id] ?? 0,
+            'rows' => isset($entries[$id]) ? ws_keeper_own_rows($id) : array(), 'apps' => $apps, 'since' => $keeper['created_at']))) {
+            $out[$id] = true;
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * The pages among some that an application changed, as the audit trail has it.
+ *
+ * @param int[] $ids page.page_id
+ * @return array id => true
+ */
+function ws_keeper_pages_by_apps($ids)
+{
+    $ids = array_values(array_unique(array_filter(array_map('intval', (array) $ids))));
+
+    return ($ids && pg_audit_ready()) ? array_fill_keys(array_map('intval', (array) db_values("SELECT entity_id FROM audit_log
+        WHERE entity_type = 'page' AND entity_id IN (" . implode(',', $ids) . ") AND source = 'api'")), true) : array();
+}
+
+/**
+ * Rows of the site's content list (pg_site_content_open()) as a clean run is
+ * told them: those that are inside, without the words a page was drawn with.
+ *
+ * @param array[] $rows
+ * @return array[]
+ */
+function ws_keeper_site_rows($rows)
+{
+    $records = ws_keeper_site_texts(array_column($rows, 'form'));
+    $pages = ws_keeper_pages_by_apps(array_column($rows, 'page_id'));
+    $out = array();
+
+    foreach ($rows as $row) {
+        if (($row['kind'] === 'record') ? isset($records[(int) $row['form']]) : !isset($pages[(int) $row['page_id']])) {
+            $out[] = array('content' => '', 'keywords' => '') + $row;
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * Is a run one whose clean reading is worth keeping: a duty of the keeper that
+ * may write something by itself, no words from outside yet, and no person's
+ * switch that lets it write after them?
+ *
+ * @param array $job ws_assist_jobs row
+ * @return bool
+ */
+function ws_keeper_run_clean($job)
+{
+    if (!ws_keeper_job_is($job)) {
+        return false;
+    }
+
+    $settings = ws_assist_job_settings($job);
+
+    return in_array('apply', (array) ($settings['areas'] ?? array()), true) && empty($settings['outside_texts']) && !ws_outside_words_read($job);
+}
+
+/**
+ * Is a tool call, by itself a reading from outside, one of the site's own
+ * words? A published post is opened; the list of what the site says comes
+ * narrowed (ws_keeper_site_rows()); the homes of its posts come without the
+ * titles of the posts beside a subject.
+ *
+ * @param array  $job  ws_assist_jobs row
+ * @param string $name
+ * @param array  $args by reference
+ * @return bool
+ */
+function ws_keeper_site_read($job, $name, &$args)
+{
+    $word = function ($key) use ($args) {
+        return is_scalar($args[$key] ?? null) ? strtolower(trim((string) $args[$key])) : '';
+    };
+
+    if (($name === 'read_record') && ($word('type') === 'form')) {
+        $id = (int) $word('id');
+
+        return ws_keeper_run_clean($job) && isset(ws_keeper_site_texts(array($id))[$id]);
+    }
+
+    if ((($name !== 'find_post_homes') && (($name !== 'read_site') || ($word('kind') !== 'site_content'))) || !ws_keeper_run_clean($job)) {
+        return false;
+    }
+
+    if ($name === 'find_post_homes') {
+        // A second article on a subject is refused as it is written.
+        unset($args['about']);
+
+        return true;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_content.php');
+    pg_site_content_narrow('ws_keeper_site_rows');
+
+    return true;
+}
