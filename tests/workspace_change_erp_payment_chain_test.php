@@ -161,7 +161,8 @@ return array(press(1, "skip", 1), press(1, "step", 2), press(1, "again", 2), ope
 	pg_assert_same(700, $ran['out'][3]);
 }
 
-// The same in a chain that writes the invoice itself.
+// The same in a chain that writes the invoice itself, and for a draft that
+// was there and changed before its issue step.
 function test_workspace_change_erp_payment_chain_on_an_invoice_the_chain_writes()
 {
 	$ran = workspace_change_erp_payment_chain_test_invoice('
@@ -185,6 +186,24 @@ return array($open(array()), $open($left), $open(ws_erp_payment_chain_left($left
 	pg_assert_contains('$moves[\'step:\' . $on][\'left\']', pg_test_function_source('ws_change_chain_input'), 'the chain hands it on');
 }
 
+function test_workspace_change_erp_payment_chain_a_changed_draft_is_issued_on_the_second_press()
+{
+	$ran = workspace_change_erp_payment_chain_test_invoice('
+$card = card("issue");
+$GLOBALS["lines"][0]["unit_price"] = 9999;
+$first = press($card);
+$laid = ws_erp_invoice_relaid("issue", $GLOBALS["invoice"], $card["fields"]);
+return array($first, $laid["fields"][0]["to"] > $card["fields"][0]["to"], press(array("fields" => $laid["fields"]) + $card));');
+
+	if ($ran === null) {
+		return;
+	}
+
+	pg_assert_contains('The draft changed', $ran['out'][0]);
+	pg_assert_same(true, $ran['out'][1], 'the card shows the new amount');
+	pg_assert_same('numbered', $ran['out'][2]);
+}
+
 // A rate recorded for the day since does not replace the one on the card.
 function test_workspace_change_erp_payment_chain_keeps_the_rate_of_the_card()
 {
@@ -202,4 +221,26 @@ return array($laid["error"], $new["exchange_rate"] === $old["exchange_rate"], $n
 	if ($ran !== null) {
 		pg_assert_same(array('', true, 15191), $ran['out']);
 	}
+}
+
+// An address corrected meanwhile is shown and mailed on the second press; an
+// invoice mailed meanwhile is not mailed again.
+function test_workspace_change_erp_payment_chain_a_changed_address_is_mailed_on_the_second_press()
+{
+	$ran = workspace_change_erp_payment_chain_test_invoice('
+$GLOBALS["invoice"]["status"] = "issued";
+$card = card("email", array("subject" => "Hi"));
+$GLOBALS["account"]["email"] = "other@example.test";
+$first = press($card);
+$laid = array("fields" => ws_erp_invoice_relaid("email", $GLOBALS["invoice"], $card["fields"])["fields"]) + $card;
+$names = array_column($laid["fields"], "to", "name");
+$second = press($laid);
+$again = array("fields" => ws_erp_invoice_relaid("email", $GLOBALS["invoice"], $laid["fields"])["fields"]) + $card;
+return array($first, $names["to"], $names["subject"], $second, press($again));');
+
+	pg_assert_contains('address changed', $ran['out'][0]);
+	pg_assert_same(array('other@example.test', 'Hi'), array_slice($ran['out'], 1, 2));
+	pg_assert_same(false, strpos((string) json_encode($ran['out'][3]), 'changed'));
+	pg_assert_contains('not sent again', $ran['out'][4]);
+	pg_assert_contains("'email'), true)", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_apply.php'), 'the chain lays it again');
 }

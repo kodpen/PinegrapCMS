@@ -216,7 +216,7 @@ function ws_change_chain_relay($row, $why = '')
     $says = lang('The record changed after this was proposed. Look at the values as they are now and try again.');
 
     // An invoice's refusal names what changed, and what to check first.
-    if (is_array($record) && is_array($fields) && ((string) $row['record_type'] === 'erp_invoice') && in_array((string) $row['action'], array('payment'), true)) {
+    if (is_array($record) && is_array($fields) && ((string) $row['record_type'] === 'erp_invoice') && in_array((string) $row['action'], array('issue', 'payment', 'email'), true)) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_invoice.php');
         $laid = ws_erp_invoice_relaid((string) $row['action'], $record, $fields);
         $fields = $laid['fields'];

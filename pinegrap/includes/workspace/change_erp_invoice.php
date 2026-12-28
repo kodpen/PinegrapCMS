@@ -499,9 +499,11 @@ function ws_erp_invoice_moved($action, $record, $fields)
 }
 
 /**
- * The items of a chain's payment that was stopped because its invoice
- * changed, laid on the invoice as it is now. What the person gave stays, the
- * rate of the card too.
+ * The items of a chain's step that was stopped because its invoice changed,
+ * laid on the invoice as it is now: the amount a draft is issued at, the
+ * open amount a payment is measured against, or the address it is mailed to.
+ * What the person gave stays, the rate of the card too. An invoice mailed
+ * meanwhile stays stopped: the mail the card knew is kept.
  *
  * @param string  $action
  * @param array   $record
@@ -510,6 +512,22 @@ function ws_erp_invoice_moved($action, $record, $fields)
  */
 function ws_erp_invoice_relaid($action, $record, $fields)
 {
+    if ($action === 'issue') {
+        return array('fields' => ws_erp_invoice_fill('issue', $record, $fields), 'error' => '');
+    }
+
+    if ($action === 'email') {
+        $to = array_column(ws_erp_invoice_fill('email', $record, array()), null, 'name')['to'] ?? null;
+
+        foreach ($fields as $index => $item) {
+            if (($item['name'] === 'to') && $to && ((string) $to['to'] !== '')) {
+                $fields[$index]['to'] = $to['to'];
+            }
+        }
+
+        return array('fields' => $fields, 'error' => '');
+    }
+
     $rate = array_column($fields, null, 'name')['exchange_rate'] ?? null;
     $laid = ws_erp_invoice_fill('payment', $record, $fields);
 
