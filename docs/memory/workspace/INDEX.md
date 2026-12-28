@@ -331,6 +331,7 @@
 - assistant-screen-fill-claude.md: Claude reads and fills the open panel form from the panel's talk: the fields of GET …/screen, fill of POST …/answer, whose screen, what is refused and with which code
 - assistant-screen-fill-hunt.md: Bug hunt of the assistant filling the open panel form (2026-12-28, #22611): what was looked at, the eight faults fixed, what read clean, what was left as issues
 - assistant-screen-fill-product.md: The assistant fills Add Product and Edit Product: the variants and the pictures as fields of their own, fields behind a switch, what Undo brings back, what is never filled or made
+- assistant-screen-fill-rows.md: How fields of one label are told apart when the assistant fills the open form: the word of the row or part beside the label, on the card, in the list the model reads and in the report
 - assistant-screen-fill-writer.md: How the Assistant column writes values into the open form: keys, each field's own setter, waiting for dependent lists, what is refused, Undo, when nothing is written, the marks
 - assistant-screen-fill.md: The assistant fills the open panel form: fill_screen, which fields the server lets through, the closed screens, the way of a fill from the look to the card, what builds on it
 - assistant-screen-folded.md: "Watch my screen" names a folded section by its title and each card by its header; what the assistant is told to say of a setting that is not in the text (#22304)
@@ -983,6 +984,7 @@
 - site-keeper-checks-numbers.md: Which numbers and plain-text addresses of a Site keeper's text are asked about (order #777777, /no-such-page) and which stay free (3 steps, a year, 24/7), in which languages
 - site-keeper-checks.md: What a run of the Site keeper may claim (site_keeper_proof.php): an unopened record, a made-up number, link or amount, a web text without "Sources" are refused; "Not verified" in its report [decision: here]
 - site-keeper-customers.md: How little of a customer reaches the Site keeper (site_keeper_customers.php): records about people by a closed list, a visitor's text covered and cut, where every answer passes
+- site-keeper-days-hunt.md: Bug hunt of the Site keeper from its set-up to its removal, without publishing (2026-12-28): what was fixed, what was walked and held, how to move a sandbox's clock for it, what was not tried [decision: decisions-made-product-433.md]
 - site-keeper-duties.md: The Site keeper's duties as flows: how the stored permission makes them, which wake is the start box, the channel they report to, why nobody else lists, opens, saves, copies or runs one [decision: here]
 - site-keeper-gate.md: The Site keeper's permission at the gate of its jobs (site_keeper_gate.php): what is read and done, what the job's log says was not done, which tools a keeper is not given, who decides on a proposal [decision: decisions-made-product-432.md, decisions-made-product-436.md]
 - site-keeper-guards.md: What the Site keeper leaves alone whatever its permission says (site_keeper_guards.php): the "Do not touch" lines, a record that waits for an approval, a locked layer; an act done once, an update
@@ -993,6 +995,7 @@
 - site-keeper-news.md: Site keeper, the ready duty that follows sources: the look before a run, what counts as new at a page or feed, the marks kept and when they move on, the person's list and picture tick [decision: here]
 - site-keeper-notebook.md: The Site keeper's notebook (site_keeper_notebook.php): one page a duty and one common page, what a line may hold, the mark of words from outside, the size, who reads, deletes and puts back a line [decision: here]
 - site-keeper-outside-agent.md: The Site keeper when it is an application agent (site_keeper_outside.php): how a duty reaches it, what it reads and whose rows, its deadline, what its runs count as, never a deletion [decision: here]
+- site-keeper-oversight-parts.md: How people stay over the Site keeper: "Rehearse", "This week" and "Skip", a duty's cost a month, "Copy the duties", the look at the permission every 90 days; functions for its screen [decision: here]
 - site-keeper-overview.md: Start file of the site-keeper-* cluster: an assistant that keeps the site by itself inside a permission a person gave; the binding decisions, the parts and which file holds each
 - site-keeper-own-draft.md: When the Site keeper publishes a draft it wrote itself without a person (site_keeper_own_draft.php): the proof from the journal's entry, what makes it wait, what was tried [decision: here]
 - site-keeper-page-design.md: Page design in the Site keeper's permission: held by the ready duty "Mend the pages" alone, given by a person who may design pages; what "Applies" and "Proposes" do with it [decision: decisions-made-product-423.md, decisions-made-product-424.md]
@@ -1017,6 +1020,7 @@
 - site-keeper-summary.md: The Site keeper's summary by e-mail (site_keeper_summary.php): when it is due, how each figure is counted, what was not done and why, the month against the estimate, the trial week's mail [decision: here]
 - site-keeper-tell.md: What a run of the Site keeper tells at once (site_keeper_tell.php): the closing answer's yes and its lines of codes, what the site adds itself, the wait for the second check, the mail of a failed run [decision: here]
 - site-keeper-twins.md: No second article of the Site keeper beside its own draft, proposal or page (site_keeper_twins.php); a draft of somebody else is named and stops nothing; which titles a run is told
+- site-keeper-unused-picture.md: "A run of the Site keeper that drew a picture for an article that was refused or dismissed: it counts as nothing changed, and the picture goes to the Recycle Bin; which pictures stay"
 - site-keeper-upkeep.md: How the Site keeper's notebook is kept clean (site_keeper_upkeep.php) and what it learns from an Undo (site_keeper_lesson.php): which lines go, removed lines, the kind of change paused after two Undos [decision: decisions-made-product-433.md]
 - site-keeper-waiting.md: The Site keeper's proposals that wait for a person (site_keeper_waiting.php): they hold no run up, one card a record and field, at most 20 a duty, what a run that read from outside does not propose [decision: here]
 - site-keeper-wakes.md: The Site keeper's wakes (site_keeper_wakes.php): a duty's second and third wake as hidden scheduled actions, the one start by event kept, the alert when it falls silent, when its mails go [decision: here]
@@ -1524,6 +1528,7 @@
 - workspace-flows-assist-values.md: Values in the instruction of "Complete with an assistant" and in the prompts of the two Pinegrap AI boxes go over as data; which records count as read, what the try shows
 - workspace-flows-assist-words.md: An assistant job's closing sentence on its card and in summary and answer follows what became of its changes; the card names a tagged record for each reader
 - workspace-flows-assist-work.md: Tasks with their parts, task notes, scheduled actions and drafted posts of a flow's assistant job: which level each asks, how several new tasks keep apart, "Open as a flow" on the work card
+- workspace-flows-booking-wait-moved.md: A Wait box that counts from a booking's start or end, read by Read a record, moves with the booking, earlier or later (#22582): what is moved, what is left, why no second start or template
 - workspace-flows-box-form.md: PGWsFlow.boxForm() and its siblings in workspace_flow.js: a box's canvas settings drawn in another screen (the quick setup's step setting) with its own state, safe beside a mounted canvas
 - workspace-flows-box-lists.md: Flow boxes that choose from a list (table, contact group, list page, record kind, agent, MCP server, action, flow, channel): why the list is empty, the way out, a chosen value that is gone
 - workspace-flows-box-look.md: How a flow box looks: a 196 x 72 card, group colour on tile, kind and port, three cut lines, tooltip, 8 px ports, ring, problem and run lines, 1.75 px arrows, List view entry
