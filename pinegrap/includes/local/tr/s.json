@@ -3115,6 +3115,7 @@
     "Set of Four Coasters": "Dörtlü Bardak Altlığı",
     "Set of Six Cards": "Altılı Kart Seti",
     "Set on a quote the customer signed, empty otherwise; show a block with {{#signature}} ... {{/signature}}": "Müşterinin imzaladığı teklifte dolu, aksi hâlde boş; bloğu {{#signature}} ... {{/signature}} ile gösterin",
+    "Set on {var:1}": "Kurulduğu zaman: {var:1}",
     "Set or print the barcode in the barcode panel": "Barkodu barkod panelinde belirleyin veya yazdırın",
     "Set out the works from the drawings": "Çizimlerden aplikasyon yapmak",
     "Set out the works, check quality and keep the programme on one of our building sites.": "Şantiyelerimizden birinde aplikasyonu yapın, kaliteyi kontrol edin ve iş programını takip edin.",

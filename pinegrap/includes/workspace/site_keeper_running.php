@@ -42,13 +42,15 @@ function ws_keeper_running_html($viewer, $keeper, $now)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_runs.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_summary.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_wakes.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_wakes_card.php');
 
     $permission = ws_keeper_permission($keeper);
     $allowance = ws_keeper_allowance($keeper, $now);
     $offered = ws_site_keeper_offered();
     $on = $keeper['state'] === 'set_up';
     $stops = ws_keeper_stops($keeper['id'])['stops'];
-    $ahead = $on ? ws_keeper_wakes_ahead(ws_site_keeper_next_wakes(), $permission['allowed']['duties'], $stops['paused'], $now) : array();
+    $waiting = ws_site_keeper_wakes_waiting($viewer, ws_keeper_report_duties($keeper));
+    $ahead = $on ? ws_keeper_wakes_ahead(ws_keeper_wakes_with_single(ws_site_keeper_next_wakes(), $waiting, $now), $permission['allowed']['duties'], $stops['paused'], $now) : array();
     $names = array_map('ws_keeper_duty_called', array_column($permission['allowed']['duties'], null, 'key'));
 
     return '<div class="ws-keeper-running" data-ws-keeper-running data-lost="' . h(lang('The connection was lost. Try again.')) . '">'
@@ -67,6 +69,7 @@ function ws_keeper_running_html($viewer, $keeper, $now)
             'people'    => ($keeper['assistant'] === 'ai') ? ws_keeper_people_left($keeper['share'], (int) (ws_assist_site_settings()['ai_share'] ?? 0)) : null,
         ))
         . ws_keeper_duties_html($viewer, $permission['allowed'], ws_keeper_last_runs(), ws_keeper_figures(PG_SITE_KEEPER_ID, (int) $now - 7 * 86400, $now), $stops, $offered, $ahead, $now)
+        . (ws_site_keeper_wakes_ready() ? ws_keeper_wakes_html($waiting, $now) : '')
         . ws_keeper_runs_html(ws_keeper_runs($keeper, '', 0), ws_keeper_report_duties($keeper))
         . ws_keeper_notes_html(ws_keeper_notebook($viewer, $now))
         . ws_keeper_kept_html($viewer, $keeper, $permission, $offered)
@@ -270,7 +273,7 @@ function ws_keeper_duty_row_html($viewer, $duty, $last, $week, $paused, $next, $
  *
  * @param string $action
  * @param array  $viewer
- * @param array  $request on, value, key (a duty's, a line's or a run's number); every, day, hour of the summary;
+ * @param array  $request on, value, key (a duty's, or a line's, a run's or a wake's number); every, day, hour of the summary;
  *                        duty, before of the list of runs
  * @param int    $now
  * @return array
@@ -292,6 +295,12 @@ function ws_keeper_running_action($action, $viewer, $request, $now)
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_report.php');
             $done = ws_keeper_report_save($viewer, array_filter(array_intersect_key($request, array('every' => 1, 'day' => 1, 'hour' => 1)), 'is_scalar'), $now);
             break;
+
+        case 'ws_site_keeper_wake_remove':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_report.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_wakes_card.php');
+
+            return ws_keeper_wakes_action($viewer, (int) $key, $now);
 
         case 'ws_site_keeper_runs':
         case 'ws_site_keeper_run':
