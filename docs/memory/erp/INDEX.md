@@ -501,3 +501,4 @@
 - translation-agency-hunt.md: Bug hunt of a translation agency with freelancers (2026-12-25, #20461), from the quote for 8,430 words to the freelancers' bills and the month's figures: fixed, read clean, left [decision: decisions-made-product-359.md]
 - translation-bureau-hunt.md: Bug hunt of a translation bureau's two months, books in lira and quotes in euro, from the request form in three languages to the month's reports: walked, fixed, clean, left
 - year-end-books-hunt.md: Bug hunt (2026-12-28, #22906) of one shop's December and first January days, every new part used together: which figures must agree, how, what was found, what is a difference by design
+- year-end-mails-and-lists-hunt.md: Bug hunt (2026-12-28) of the Customers Report, the daily digest, the overdue mails and the lists' Excel files on one shop's December: what was fixed, what read clean, how the figures differ
