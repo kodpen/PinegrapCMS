@@ -20368,6 +20368,7 @@ const StyleDesigner = (function () {
         '__error_message': _sdT('Sorry, the item could not be found.'),
         '__requested_url': '/old-page',
         '__group_name': _sdT('Newsletter'),
+        '__group_description': _sdT('News and campaigns, once a month.'),
         '__opt_in_sms_label': _sdT('Yes, you may send me text messages.'),
         '__recipient_full_name': _sdT('Jane Doe'),
         '__recipient_address': _sdT('Sample Street 1, 34000 Istanbul, Türkiye'),
@@ -20866,7 +20867,7 @@ const StyleDesigner = (function () {
     // The record statistics a form list can order by (the detail page's
     // counters, the record's newest activity and its star rating); the same
     // list as pg_sw_form_order_counters() (includes/fn/widgets.php).
-    var _SW_FORM_ORDER_COUNTERS = ['number_of_views', 'number_of_comments', 'recent_views', 'newest_activity_date_and_time', 'comment_rating_average'];
+    var _SW_FORM_ORDER_COUNTERS = ['number_of_views', 'number_of_comments', 'recent_views', 'newest_activity_date_and_time', 'comment_rating_average', 'record_like_count'];
 
     // Preview values for the system fields of a submitted form and for the
     // account fields beside them. Without these a reference code would fall
@@ -48278,6 +48279,7 @@ const StyleDesigner = (function () {
                         html += '<option value="recent_views"'       + (selected === 'recent_views'       ? ' selected' : '') + '>' + esc(_sdT('Views in recent days')) + '</option>';
                         html += '<option value="newest_activity_date_and_time"' + (selected === 'newest_activity_date_and_time' ? ' selected' : '') + '>' + esc(_sdT('Newest Activity Date & Time')) + '</option>';
                         html += '<option value="comment_rating_average"' + (selected === 'comment_rating_average' ? ' selected' : '') + '>' + esc(_sdT('Average star rating')) + '</option>';
+                        html += '<option value="record_like_count"' + (selected === 'record_like_count' ? ' selected' : '') + '>' + esc(_sdT('Number of likes')) + '</option>';
                         html += '</optgroup>';
                         if (_ff.length) {
                             html += '<optgroup label="' + esc(_sdT('Form fields')) + '">';
@@ -52828,7 +52830,9 @@ const StyleDesigner = (function () {
         ['__page_number',   _sdT('Page shown')],
         ['__page_count',    _sdT('Number of pages')],
         ['__prev_page_url', _sdT('Previous page link')],
-        ['__next_page_url', _sdT('Next page link')]
+        ['__next_page_url', _sdT('Next page link')],
+        // How many members like the row's record (pg_record_like_counts()).
+        ['record_like_count', _sdT('Number of likes (empty at none)')]
     ];
     var SW_BUILTIN_FIELD_OPTIONS = SW_STANDARD_FIELD_OPTIONS.concat(SW_FORM_LIST_VIEW_TOKENS);
 
@@ -54745,7 +54749,8 @@ const StyleDesigner = (function () {
         ]},
         { label: _sdT('Mailing List (loop_area)'), tokens: [
             ['__group_id',          _sdT('List ID')],
-            ['__group_name',        _sdT('List name')]
+            ['__group_name',        _sdT('List name')],
+            ['__group_description', _sdT('List description')]
         ]},
         { label: _sdT('Links (href)'), tokens: [
             ['__my_account_url',    _sdT('My account page address (the link drops when there is none)')],
@@ -60867,7 +60872,8 @@ const StyleDesigner = (function () {
             ['is_signed_out',      _sdT('The visitor is signed out and has no campaign link')],
             ['has_contact_groups', _sdT('There are mailing lists to choose')],
             ['no_contact_groups',  _sdT('There are no mailing lists to choose')],
-            ['shows_opt_in_sms',   _sdT('The SMS box is offered (SMS is on and the contact has a mobile number)')]
+            ['shows_opt_in_sms',   _sdT('The SMS box is offered (SMS is on and the contact has a mobile number)')],
+            ['group_has_description', _sdT('Row: the mailing list has a description')]
         ],
         address_book: [
             ['is_signed_in',   _sdT('The visitor is signed in')],
@@ -85898,7 +85904,9 @@ const StyleDesigner = (function () {
                             _attrs: [{ name: 'type', value: 'checkbox' }, { name: 'name', value: 'contact_group' },
                                      { name: 'value', value: '1' }] }),
                         createNode('semantic', { tag: 'label', cssClass: 'form-check-label', text: _sdT('List name'), customName: _sdT('Label'),
-                            _attrs: [{ name: 'for', value: 'contact_group' }], _bindings: { text: '__group_name' } })
+                            _attrs: [{ name: 'for', value: 'contact_group' }], _bindings: { text: '__group_name' } }),
+                        createNode('content', { contentType: 'paragraph', text: _sdT('List description'), cssClass: 'small text-muted mb-0',
+                            _bindings: { text: '__group_description' } })
                     ])
                 ]);
                 return _swAcctPage(_sdT('Email Preferences Card'), '8', '6', [

@@ -2362,7 +2362,9 @@ Work through the queue:
           access it sells open when the order is paid, on for a new product),
           proof_required (an order of it waits for an approved proof),
           withdrawal_exempt (why the buyer has no right of withdrawal, a code
-          such as made_to_order; "" is that they have it),
+          such as made_to_order; "" is that they have it, but for the
+          selection_type donation, a donation or a payment on an account, which
+          has none; there "purchase" says that the buyer has it),
           primary_weight_points, secondary_weight_points,
           container_required, preparation_time (days), selection_type
           (checkbox, quantity, donation or autoselect), default_quantity and

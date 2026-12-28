@@ -1184,8 +1184,38 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-433.md: Does the update renew the year on pages already saved?
 - decisions-made-product-433.md: Do a kept page and an exported page follow the year?
 - decisions-made-product-433.md: What does a person's Dismiss of a Site keeper's change hold? (architect, 2026-12-28, #22743)
+- decisions-made-product-434.md: What becomes of an assistant's change whose record lies in the Recycle Bin? (architect, 2026-12-28)
+- decisions-made-product-434.md: What does the customer's list of orders say of an order that owes less than its total? (architect, 2026-12-28)
+- decisions-made-product-434.md: May a flow name what an order still owes? (architect, 2026-12-28)
+- decisions-made-product-434.md: What does the invoice's e-mail say of a paid order whose invoice waits for the receipt? (architect, 2026-12-28)
+- decisions-made-product-435.md: Which reads leave the Site keeper's right to publish after reading the web standing? (architect, 2026-12-28, #22748)
+- decisions-made-product-435.md: Does a receipt on an exchange order's invoice pay the order's difference? (architect, 2026-12-28)
+- decisions-made-product-436.md: Does the site's switch "Jobs that cannot be undone" hold the Site keeper's right to publish after reading the web? (architect, 2026-12-28, #22748)
+- decisions-made-product-436.md: How does the keeper know the site's other articles while it holds that right? (architect, 2026-12-28)
+- decisions-made-product-436.md: May the Site keeper's mail name the title of what it published by itself? (architect, 2026-12-28)
+- decisions-made-product-437.md: What reprices when a customer changes a subscription? (architect, 2026-12-28)
+- decisions-made-product-437.md: Which alert may turn the maintenance page on by itself, and who does it? (architect, 2026-12-28, #22770)
+- decisions-made-product-438.md: What of a new variant set that no list of the site shows? (architect, 2026-12-28)
+- decisions-made-product-438.md: Where does a new product go in its group, and what of a page's one buy button? (architect, 2026-12-28)
+- decisions-made-product-438.md: What of a price or a missing picture in a ready design's page? (architect, 2026-12-28)
+- decisions-made-product-439.md: Is a delivery note written for goods that still wait for their proof? (architect, 2026-12-28, #22715)
+- decisions-made-product-439.md: May a buyer cancel an order after approving its proof? (architect, 2026-12-28, #22716)
+- decisions-made-product-439.md: What of a change made for one visit of a repeating task? (architect, 2026-12-28, #22800)
+- decisions-made-product-439.md: May a contact be deleted while a finished order of it has no invoice? (architect, 2026-12-28, #22804)
+- decisions-made-product-439.md: What quantity does a purchase order started from Minimum stock offer? (architect, 2026-12-28, #22807)
 - decisions-made-product-44.md: May a hero video play by itself? (owner, 2026-11-11, #8687)
 - decisions-made-product-44.md: Can a whole design be light, dark or follow the system? (owner, 2026-11-11, #8687)
+- decisions-made-product-440.md: Does an assistant tick a required box that is a person's consent or statement? (architect, 2026-12-28)
+- decisions-made-product-440.md: How does a vote of likes end? (architect, 2026-12-28, plan record-likes)
+- decisions-made-product-440.md: What may lower the file check's red on a site that runs from a git checkout? (architect, 2026-12-28)
+- decisions-made-product-441.md: May an opening balance typed wrong be corrected? (architect, 2026-12-28, hunt #22797)
+- decisions-made-product-441.md: What do the lines of an opening balance hold, and who reads them? (architect, 2026-12-28; the owner's yes: `decisions-made-schema-140.md`)
+- decisions-made-product-442.md: Does a search that only lists a visitor's record close the right to publish after reading the web? (architect, 2026-12-28)
+- decisions-made-product-442.md: Is the title told of a published record in the keeper's name with no line of change behind it? (architect, 2026-12-28)
+- decisions-made-product-443.md: What of a flow run about somebody who is gone? (architect, 2026-12-28, #22828, #22829)
+- decisions-made-product-443.md: Does an invoice made from an order say which event date a line is for? (architect, 2026-12-28, #22818)
+- decisions-made-product-443.md: Does a Look on the Artifact Canvas recolour a locked layer? (architect, 2026-12-28, #22808)
+- decisions-made-product-443.md: What else holds for the lines of an opening balance? (architect, 2026-12-28)
 - decisions-made-product-45.md: Does the Kodpen API client go on before its release keys exist? (owner, 2026-11-11, #8755)
 - decisions-made-product-45.md: Does the api2 server stay open? (owner, 2026-11-11, #8755)
 - decisions-made-product-46.md: Does a picture saved again from the Artifact Canvas show at once? (owner, 2026-11-12, #8882)
@@ -1495,6 +1525,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-137.md: How is a member's like on a record stored? (owner, 2026-12-28, agent channel polls 614 and 615, messages 11502 and 11524, #19378)
 - decisions-made-schema-138.md: How is a make stored? (owner, 2026-12-28, agent channel polls 614 and 617, messages 11502 and 11561, #20547)
 - decisions-made-schema-139.md: How is a product's content stored? (owner, 2026-12-28, agent channel poll 614, message 11502, #19491)
+- decisions-made-schema-140.md: May an account's opening balance be stored as several lines? (owner, 2026-12-28, agent channel poll, message 12076)
 - decisions-made-schema-18.md: May a mail draft keep its files in a column of ws_mail_items? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which tables hold a person's own plans? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which columns do the mailbox features get? (owner, 2026-11-14, in the architect's window)
@@ -2764,7 +2795,6 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - designer/prototype-zoom.md: The Prototype view's zoom to a frame (PX1, #10476): a double-click or Enter on a frame shows it whole; Esc or "All" goes back to the view from before; what forgets the zoom
 - designer/record-edit-in-place-overview.md: Start file of record edit in place: "Edit content here" in the Preview, "Edit this record's content" / "Open the record" on the canvas; why, what binds it, which file holds what
 - designer/record-file-ownership.md: Which files a collection item or submitted form owns (its uploads, never a chosen library picture), what a door that lets a file go must do, and the uploads only its History names
-- designer/record-list-order-by-stars.md: A record list ordered by the average of its records' star ratings (#19378): one rating a member, the newest; ties, unrated records, the one query behind every average, the classic list
 - designer/record-old-file-address.md: A replaced upload's old address leads to the file the record's field has now: form_old_file, who is sent on, the plain 404, kept names, when the rows go (#19358)
 - designer/record-update-time-and-video.md: The field kinds `video` (a YouTube or Vimeo address, a play button by <field>__player) and `updated` (an update time later than the publication); News and Magazine articles
 - designer/record-view-staff-preview.md: Staff see a record that is not live (draft, future date) on its record page: who, the "not live" strip, noindex, no cache, "View on the page" (#12788)
@@ -2819,7 +2849,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - erp/erp-audit-erased-own-address.md: Personal data erasure and the ERP audit trail: the person's own e-mail address leaves every "was e-mailed to" line; which addresses are known, when a shared one stays and is counted
 - erp/erp-auto-receipt-taken-back.md: "How a refunded or cancelled order takes its automatic receipt back out of the till: a payment out for the money that really went back, once, and the note on the ERP card"
 - erp/erp-auto-receipts.md: Automatic receipts by payment method, off by default: the switch and the till for each payment method and currency, their config_text rows, reader and writer, what is left out and why
-- erp/erp-bank-statement-currency.md: A bank statement's Currency column, and a currency in the amount's own cell: lines of another currency are left out, counted and named; what is asked, the balance, what is not read
+- erp/erp-bank-statement-currency-places.md: A bank statement's currency named in the amount's heading (Amount (USD)), above the table (Currency: EUR) or by a cell's number format; which place speaks, what is certain, what is asked
+- erp/erp-bank-statement-currency.md: A bank statement's Currency column, and a currency in the amount's own cell: lines of another currency are left out, counted and named; what is asked, the balance
 - erp/erp-base-currency-move.md: What a base currency move does in the ERP (BC4; architect, 2026-12-23): every base figure and rate re-expressed at the move's rate, tills, foreign currency switched on, the period lock
 - erp/erp-cash-row-pair.md: erp_cash_transactions.transfer_pair_id has two uses: the other half of a transfer between tills, and on a receipt or payment the deposit it gives back; who writes and reads each (#20387)
 - erp/erp-close-remainder.md: Close the remainder: a few cents left on an ERP invoice given up, up to a limit of the shop's own; what it writes, foreign invoices, returns, the period lock, rights, the API (#19118)
@@ -2968,6 +2999,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - platform/messages-area-sends-speed.md: How fast Communication › Sends reads 500,000 rows a queue and automatic messages by send time (#18850): the 300 ms limit, keyset bounds per branch, measured batches, what is still slow
 - platform/messages-area-sends.md: Communication › Sends (MA2 #9252, MA2b #9275, WA2b #9409): the list of six branches, row ids, filters, buttons, e-mail sources, measured batch times, what the old queue screen left to it
 - platform/new-site-closed-to-search.md: A new site starts open to visitors and closed to search engines (robots.txt "Disallow: /") until "Go live"; the installer's last step search_closed, which starts get it, who never does
+- platform/new-version-new-year-hunt.md: Bug hunt of 2026.11.0 over New Year (2026-12-28): what landed since 22 December, played from 29 December to 5 January on a moved clock; fixed, read clean, left
 - platform/not-found-log-slash-variants.md: 404 log and a trailing or doubled slash: slash variants of live addresses stay out; an old address under a live page is recorded when no item has its name (#15094)
 - platform/notification-channels.md: Chat notification channels (includes/fn/notify_channels.php): Slack, Teams and Telegram targets, the pure builders, the settings card and the Test button
 - platform/office-direction.md: Where Office files stand in the product (owner 2026-11-28): the own types (note, table, canvas) are the centre, Office files the way in and out; in-place editing is not grown further
@@ -3741,6 +3773,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/site-keeper-news.md: Site keeper, the ready duty that follows sources: the look before a run, what counts as new at a page or feed, the marks kept and when they move on, the person's list and picture tick
 - workspace/site-keeper-notebook.md: The Site keeper's notebook (site_keeper_notebook.php): one page a duty and one common page, what a line may hold, the mark of words from outside, the size, who reads, deletes and puts back a line
 - workspace/site-keeper-outside-agent.md: The Site keeper when it is an application agent (site_keeper_outside.php): how a duty reaches it, what it reads and whose rows, its deadline, what its runs count as, never a deletion
+- workspace/site-keeper-oversight-parts.md: How people stay over the Site keeper: "Rehearse", "This week" and "Skip", a duty's cost a month, "Copy the duties", the look at the permission every 90 days; functions for its screen
 - workspace/site-keeper-own-draft.md: When the Site keeper publishes a draft it wrote itself without a person (site_keeper_own_draft.php): the proof from the journal's entry, what makes it wait, what was tried
 - workspace/site-keeper-page-design.md: Page design in the Site keeper's permission: held by the ready duty "Mend the pages" alone, given by a person who may design pages; what "Applies" and "Proposes" do with it
 - workspace/site-keeper-page-mending-rules.md: The duty "Mend the pages" (SK18b): which element stands out in a week, which pages are never touched, the causes it may name, the look back on day 5; the site judges, not the assistant

@@ -466,6 +466,23 @@ function test_assistant_screen_reader_icon_with_a_label()
 	pg_assert_same(array('yes' => 'Yes', 'none' => 'A'), $got);
 }
 
+// A long table says which rows are read, and that the rest stand on the screen too.
+function test_assistant_screen_reader_long_table()
+{
+	$got = assistant_screen_reader_test_read('(function () { var rows = []; for (var i = 1; i <= 100; i++) { var made = el("tr", {}, [el("td", {}, ["Mug " + i])]); made.cells = made.childNodes; rows.push(made); }'
+		. ' var table = el("table", {}, rows); table.rows = table.childNodes; return table; })()');
+
+	if ($got === null) {
+		pg_assert_true(true, 'node is not available');
+		return;
+	}
+
+	pg_assert_same('Table (100 rows shown, the first 50 read here)', $got[1]);
+	pg_assert_same('Row: Mug 50', $got[51]);
+	pg_assert_same('Rows not read: 50 more rows stand on the screen below these, so a record missing above may still be on it', $got[52]);
+	pg_assert_same(53, count($got));
+}
+
 // A button drawn twice for two widths is told once; two equal rows of a
 // table are two rows.
 function test_assistant_screen_reader_equal_rows()

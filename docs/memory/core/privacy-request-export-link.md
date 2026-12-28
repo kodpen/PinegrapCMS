@@ -32,6 +32,6 @@ module: privacy_request_link
 
 ## Tests?
 - `tests/privacy_request_link_test.php`: file name, signature parts and prefix, past 7 days / changed signature / withdrawn all invalid, the drawer state, the page's sentence and headers, no attachment, the API steps.
-- Not seen with a mail server or a browser when written.
+- Tried on a sandbox (#22687): the mail, the signed download, "Send a new link" (the old one 410), "Withdraw the link" (410, the file gone).
 
 Related: [[privacy-request-answer]], [[privacy-requests]], [[personal-data-export]]

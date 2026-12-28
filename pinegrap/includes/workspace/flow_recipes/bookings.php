@@ -29,7 +29,7 @@ function ws_flow_recipes_bookings($make)
                 lang('Your booking for {{trigger.service_name}} is confirmed.') . "\n" . lang('Start: {{trigger.start_text}}'),
                 lang('We look forward to seeing you.'))),
             $make->tell(lang('New booking: {{record}}')),
-        ), lang('A booking that waits for your approval gets the e-mail once you confirm it.')),
+        ), lang('A booking that waits for your approval gets the e-mail once you confirm it.') . ' ' . lang('If the site sends its own e-mail for a confirmed booking, the guest gets two.')),
         $make->recipe('booking_moved', lang('Tell me when a booking moves'), 'bi-calendar2-week', array('event:booking.rescheduled'), array(
             $make->tell(lang('The booking of {{node.read.name}} for {{node.read.service}} was moved. It now starts at {{node.read.start}}.')),
         ), lang('The customer already gets the site\'s own e-mail with the new time.')),

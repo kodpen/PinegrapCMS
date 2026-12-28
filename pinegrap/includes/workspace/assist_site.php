@@ -404,7 +404,7 @@ function ws_assist_site_ai_spent()
         return false;
     }
 
-    $used = (int) db_value("SELECT COALESCE(SUM(tokens_in + tokens_out), 0) FROM ws_assist_jobs WHERE assistant = 'ai' AND actor_id <> " . PG_SITE_KEEPER_ID . " AND started_at >= '" . (int) strtotime('today') . "'");
+    $used = (int) db_value("SELECT COALESCE(SUM(tokens_in + tokens_out), 0) FROM ws_assist_jobs WHERE assistant = 'ai' AND actor_id <> " . PG_SITE_KEEPER_ID . " AND node_id NOT LIKE '~k%' AND started_at >= '" . (int) strtotime('today') . "'");
 
     return ws_assist_site_ai_share_spent($quota, (int) ws_assist_site_settings()['ai_share'], $used);
 }

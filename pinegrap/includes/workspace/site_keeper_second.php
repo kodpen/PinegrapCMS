@@ -133,6 +133,11 @@ function ws_keeper_held_why($job, $change, $types, $now)
     }
 
     if (ws_keeper_second_needed($change, $types)) {
+        // It would let through what it is not shown.
+        if (ws_keeper_second_hidden($change)) {
+            return 'unseen';
+        }
+
         $config = json_decode((string) $job['config'], true) ?: array();
         $verdict = $config['second_seen'][(int) $change['id']] ?? ($config['second_seen'][ws_keeper_second_made($job, $change)] ?? null);
 
@@ -205,8 +210,56 @@ function ws_keeper_second_ask($job, $row)
 }
 
 /**
+ * The fields of a stored change by name, of a value with parts (the answers of
+ * a form record, kept whole before and after) only those that differ. Pure.
+ *
+ * @param array $change ws_ai_changes row
+ * @return array name => name, from, to
+ */
+function ws_keeper_second_fields($change)
+{
+    $fields = array();
+
+    foreach ((array) json_decode((string) $change['fields'], true) as $field) {
+        if (is_array($field['to'] ?? null) && is_array($field['from'] ?? null) && is_string(key($field['to']))) {
+            $from = $field['from'];
+            $field['to'] = array_filter($field['to'], function ($value, $part) use ($from) {
+                return !array_key_exists($part, $from) || ($from[$part] !== $value);
+            }, ARRAY_FILTER_USE_BOTH);
+            $field['from'] = array_intersect_key($from, $field['to']);
+        }
+
+        $fields[(string) ($field['name'] ?? '')] = $field;
+    }
+
+    return $fields;
+}
+
+/**
+ * The fields of a change the check is not shown: a customer's data, by the
+ * rule the run itself is held to, of a new record too.
+ *
+ * @param array $change ws_ai_changes row
+ * @return string[]
+ */
+function ws_keeper_second_hidden($change)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_shown.php');
+    $hidden = array();
+
+    foreach (ws_keeper_second_fields($change) as $name => $field) {
+        if (ws_keeper_change_not_given((string) $change['record_type'], (string) $change['action'], (int) $change['record_id'], array($name => $field['to'] ?? null), true)) {
+            $hidden[] = (string) $name;
+        }
+    }
+
+    return $hidden;
+}
+
+/**
  * A change as the check is given it: each field with its kind and what it
- * holds before and after. What a visitor wrote is named and left out. Pure.
+ * holds before and after. What a visitor wrote is named and left out, and of
+ * a customer's data only that it changes.
  *
  * @param array $change ws_ai_changes row
  * @param array $types  ws_change_types()
@@ -214,14 +267,15 @@ function ws_keeper_second_ask($job, $row)
  */
 function ws_keeper_second_change($change, $types)
 {
+    $hidden = ws_keeper_second_hidden($change);
     $type = (string) $change['record_type'];
     $action = (string) $change['action'];
     // A comment and a submission hold a visitor's words.
     $visitor = in_array($type, array('comment', 'form', 'submission'), true);
     $fields = array();
 
-    foreach ((array) json_decode((string) $change['fields'], true) as $field) {
-        $name = (string) ($field['name'] ?? '');
+    foreach (ws_keeper_second_fields($change) as $name => $field) {
+        $name = (string) $name;
         $spec = $types[$type]['fields'][$name] ?? ($types[$type]['create'][$name] ?? null);
         $line = array('kind' => is_array($spec) ? (string) $spec[0] : '');
 
@@ -229,7 +283,7 @@ function ws_keeper_second_change($change, $types)
             $line['before'] = $visitor ? '(may hold a visitor\'s words, left out)' : ($field['from'] ?? null);
         }
 
-        $fields[$name] = $line + array('after' => $field['to'] ?? null);
+        $fields[$name] = in_array($name, $hidden, true) ? array('kind' => $line['kind'], 'changed' => true) : $line + array('after' => $field['to'] ?? null);
     }
 
     return array('type' => $type, 'action' => $action, 'id' => (int) $change['record_id'], 'fields' => $fields);

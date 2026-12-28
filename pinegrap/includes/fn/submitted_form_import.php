@@ -32,7 +32,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/import_dates.php');
  * @param mixed         $cell
  * @param array         $field  'type', 'multiple', 'kind' (pg_coll_field_kinds()' kind or ''),
  *                              'options' (the option values, pg_submitted_form_option_values()),
- *                              'labels' (option value => label, pg_submitted_form_import_choices())
+ *                              'labels' (option value => label, pg_submitted_form_import_choices()),
+ *                              'rules' (for its "Other" option)
  * @param callable|null $code_of code => the code or id as its record has it, null for one the field may not
  *                              name (pg_submitted_form_import_choice_code()); null for a field that names nothing
  * @return array 'values' => list of strings, 'problem' => '' | 'date' | 'number' | 'duration' | 'choice'
@@ -77,9 +78,11 @@ function pg_submitted_form_import_values($cell, $field, $code_of = null)
     ) {
         // A label that holds a comma, typed in another case, is one option.
         $whole = pg_submitted_form_import_choices($values, $field);
+        $other = pg_cf_field_other($field);
         $values = ($whole !== $values) ? $whole : pg_submitted_form_import_split($data, array_merge(
             (array) ($field['options'] ?? array()),
-            array_map('pg_submitted_form_import_label_text', array_values((array) ($field['labels'] ?? array())))));
+            array_map('pg_submitted_form_import_label_text', array_values((array) ($field['labels'] ?? array())))),
+            ($other !== null) ? pg_cf_other_labels($other) : array());
     }
 
     $values = pg_submitted_form_import_choices($values, $field);
@@ -292,13 +295,15 @@ function pg_submitted_form_import_choice_code($kind, $code)
  * The items of a check box group's or multiple pick list's cell, which the
  * export joins with ', '. An option whose value holds a comma stays one
  * item: the longest run of pieces that is an option's value is taken
- * first, and a piece of no option is an item of its own. Pure.
+ * first, and a piece of no option is an item of its own. The text typed
+ * beside "Other" stays whole too (pg_cf_other_leading()). Pure.
  *
- * @param string $cell
- * @param array  $options the field's option values
+ * @param string   $cell
+ * @param array    $options the field's option values
+ * @param string[] $others  pg_cf_other_labels() of its "Other" option
  * @return array of trimmed strings
  */
-function pg_submitted_form_import_split($cell, $options)
+function pg_submitted_form_import_split($cell, $options, $others = array())
 {
     $known = array();
     foreach ($options as $option) {
@@ -317,6 +322,11 @@ function pg_submitted_form_import_split($cell, $options)
                 $take = $length;
                 break;
             }
+        }
+
+        if (($take === 1) && $others) {
+            $typed = pg_cf_other_leading($others, ltrim(implode(',', array_slice($parts, $start))), $options);
+            $take = ($typed === null) ? 1 : substr_count($typed, ',') + 1;
         }
 
         $values[] = trim(implode(',', array_slice($parts, $start, $take)));

@@ -219,8 +219,8 @@ function ws_keeper_held_until($act, $now)
 // ----------------------------------------------------------------------------
 
 /**
- * Where a mail's link leads: the settings pane that has the keeper's row. The
- * panel asks for the sign-in first.
+ * Where a mail's link leads: the keeper's own screen. The panel asks for the
+ * sign-in first.
  *
  * @return string
  */

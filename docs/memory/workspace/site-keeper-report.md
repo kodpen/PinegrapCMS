@@ -12,7 +12,7 @@ module: ops_alerts
 - None of the assistant's words, with one exception, the public title of what the keeper published by itself (`site-keeper-report-made.md`): they could carry a customer's name or an order hidden in a text from outside, and no check finds a name reliably. They stand behind the link, after sign-in.
 - A line is a code of `ws_keeper_report_codes()` (`payment_failed`, `order_late`, `stock_low`…) with a record's kind, number and a count; an order by its order number. An unknown code is left out and counted under "More is in the panel". `site_alert` names an operations alert by its label. A new thing to say is a new code there, fine enough to be worth a mail.
 - The duty's name stands in it: an administrator wrote it.
-- The foot says that a reply is no order. One link of its own, to the keeper's screen (`ws_keeper_report_url()`); a part may bring more (`link`, `links`); nothing acts from the mail.
+- The foot says that a reply is no order. One link of its own, to the keeper's screen (`ws_keeper_report_url()`, `site_keeper.php`); a part may bring more (`link`, `links`); nothing acts from the mail.
 - What it published: `site-keeper-report-made.md`.
 
 ## Who gets it?

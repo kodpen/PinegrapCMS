@@ -310,6 +310,11 @@ function ws_assist_record_sentence($line, $context)
                 return array('text' => lang('Refused: the site has an article on this subject'), 'detail' => array((string) ($values['what'] ?? '')));
             }
 
+            // On a subject it wrote on before (site_keeper_twins.php).
+            if ((string) ($values['why'] ?? '') === 'own_twin') {
+                return array('text' => lang('Refused: it wrote on this subject before, and that one waits'), 'detail' => array_filter(array((string) ($values['what'] ?? '')), 'strlen'));
+            }
+
             // A claim of the Site keeper that rests on nothing its run read.
             if (in_array((string) ($values['why'] ?? ''), array('unread', 'unsaid'), true)) {
                 $about = array(
@@ -320,6 +325,7 @@ function ws_assist_record_sentence($line, $context)
                     'unlisted' => lang('a link to no content a visitor finds') . ': ' . (string) ($values['what'] ?? ''),
                     'language' => lang('a link to content in another language') . ': ' . (string) ($values['what'] ?? ''),
                     'amount' => lang('a figure that stands in nothing it read'),
+                    'field'  => lang('a field it is not given') . ': ' . (string) ($values['what'] ?? ''),
                     'source' => lang('a text from the web without its source'),
                     'found'  => lang('an address from a search that is not said to be unchecked'),
                 );

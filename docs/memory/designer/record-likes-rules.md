@@ -28,4 +28,4 @@ module: record_likes
 - `pg_record_likes_forget_user()`: `pg_user_delete()`; a personal data erasure deletes by `user_id` (its entry `record_likes`). The export has a section `record_likes` (record, form, time).
 - Merging contacts moves no account, so likes stay.
 
-Related: docs/memory/designer/record-likes-page.md, docs/memory/designer/comment-likes.md, docs/memory/designer/record-list-order-by-stars.md
+Related: docs/memory/designer/record-likes-page.md, docs/memory/designer/record-likes-lists.md, docs/memory/designer/comment-likes.md, docs/memory/designer/record-list-order-by-stars.md

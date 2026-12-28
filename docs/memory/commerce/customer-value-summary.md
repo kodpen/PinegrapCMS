@@ -6,8 +6,8 @@ module: customer_values
 
 ## Which orders count, and who is the customer?
 - `pg_customer_value_order_counts()`: status `complete` or `exported`, no `cancelled_at`, not refunded in full (`refunded_amount >= total` with a refund). A free order counts. Exchanges: [[order-follows-counts]].
-- An order with no date (`order_date` 0) is left out: the walk reads `order_date > 0` as the pass's `total` counts.
-- `pg_customer_value_order_amount()`: `pg_order_revenue()` less `refunded_amount`, never below 0.
+- An order with no date (`order_date` 0) is left out of the walk and of `total`.
+- `pg_customer_value_order_amount()`: `pg_order_revenue()` less what came off: [[customer-value-return-invoices]].
 - `pg_customer_value_order_unit()`: the base currency; only a `type = 'marketplace'` order takes its `currency_code` (a web order's code is only what the visitor saw, `refund-amounts-base-currency.md`). An order in another unit leaves the figures, counted in `apart` per unit.
 - A web order charged in a market's currency counts in base at its rate: `pg_customer_value_order_base()`.
 - `pg_customer_value_key()`: the billing e-mail trimmed and folded to lower case, hashed (`e` + 20 hex of md5); no e-mail: `c<contact_id>`; neither: not placed (`unplaced`). Nothing stores the key. An order that goes by its contact joins the address that contact gives: [[customer-value-one-customer]].

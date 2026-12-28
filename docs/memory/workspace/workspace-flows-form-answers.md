@@ -14,6 +14,7 @@ description: Read a record with a form picked gives each answer as a value of it
 
 ## How does an answer go into a column?
 - A cell that is one answer alone is read for its column (`ws_flow_form_answer_cell()`): a number and an amount as typed on the site, a date by the site's date order, a status by its label, a check box as a tick, several choices as a list's items.
+- The text typed beside an "Other" option, commas and all, is one item, as is an option renamed since that holds a comma. Words older than a date or time field are given whole, so a date column refuses them (#22658).
 - One that does not fit, or longer than a text cell, fails the box with the column's name; nothing is cut. A text that begins like a formula stays that text (the CSV download guards it).
 
 ## How does the row keep the submission's link?

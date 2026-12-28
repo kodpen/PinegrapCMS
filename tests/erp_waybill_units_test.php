@@ -114,6 +114,52 @@ function test_erp_waybill_units_a_line_that_did_not_leave_waits()
 	pg_assert_same(array('Table 1'), _erp_waybill_units_next(_erp_waybill_units_of($lines, array(_erp_waybill_units_note(1, array(array(5, 'Wardrobe', 1)))))));
 }
 
+// A line whose proof the buyer has not approved is not made yet: the note of
+// the goods that can go leaves it off, and says so.
+function test_erp_waybill_units_a_line_that_waits_for_its_proof()
+{
+	$items = _erp_waybill_units_items(array(1 => array(5, 'Printed shirt', 2), 2 => array(6, 'Mug', 3), 3 => array(5, 'Printed shirt', 1)));
+	$units = function (array $waits, array $sent = array()) {
+		$read = array();
+
+		foreach (array(1 => 2, 2 => 3, 3 => 1) as $id => $ordered) {
+			$read[] = array('id' => $id, 'quantity' => $ordered, 'shipped_quantity' => $sent[$id] ?? 0, 'show_shipped_quantity' => isset($sent[$id]) ? 1 : 0, 'refunded' => 0, 'returned' => 0);
+		}
+
+		$units = pg_units_to_send(array('type' => '', 'order_date' => 99900000), $read, 100000000, 90);
+
+		foreach ($waits as $id) {
+			$units[$id]['proof_waits'] = true;
+		}
+
+		return $units;
+	};
+
+	$state = erp_waybill_units_state($items, $units(array(1, 3)), array());
+	pg_assert_same(array('Mug 3'), _erp_waybill_units_next($state));
+	pg_assert_same(array(6.0, 3.0), array($state['left'], $state['offered']), 'the shirts stay to be noted');
+	pg_assert_contains('Printed shirt', erp_waybill_units_waits_text($state));
+
+	// The same shirt twice, one of them approved.
+	$state = erp_waybill_units_state($items, $units(array(1)), array());
+	pg_assert_same(array('Mug 3', 'Printed shirt 1'), _erp_waybill_units_next($state));
+
+	// Approved, or sent all the same: the figures of before.
+	$state = erp_waybill_units_state($items, $units(array()), array());
+	pg_assert_same(array('Printed shirt 2', 'Mug 3', 'Printed shirt 1'), _erp_waybill_units_next($state));
+	pg_assert_same('', erp_waybill_units_waits_text($state));
+	$state = erp_waybill_units_state($items, $units(array(1, 3), array(1 => 1, 2 => 0, 3 => 0)), array());
+	pg_assert_same(array('Printed shirt 1'), _erp_waybill_units_next($state), 'what left is what the note says');
+
+	// Nothing else is left to go: the note is the person's to write.
+	$state = erp_waybill_units_state($items, $units(array(1, 3)), array(_erp_waybill_units_note(1, array(array(6, 'Mug', 3)))));
+	pg_assert_same(array('Printed shirt 2', 'Printed shirt 1'), _erp_waybill_units_next($state));
+	pg_assert_same('', erp_waybill_units_waits_text($state));
+
+	pg_assert_contains('pg_order_proof_line_waits_sql(', pg_test_function_source('erp_waybill_units_of_orders'));
+	pg_assert_contains('erp_waybill_units_waits_text(', pg_test_function_source('erp_waybill_form_source'));
+}
+
 // A unit refunded after its note stays on it and is not missing; one that
 // came back had been delivered, so its note keeps holding it.
 function test_erp_waybill_units_refunded_after_the_note()

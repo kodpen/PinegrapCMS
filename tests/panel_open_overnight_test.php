@@ -267,10 +267,10 @@ function test_panel_open_overnight_workspace_day_follows_the_clock()
 	// clock two hours behind; nine hours later it is Tuesday.
 	$r = panel_overnight_node('var clock = Date.parse("2026-12-21T18:30:00Z"); Date.now = function () { return clock; };'
 		. 'var t = function (key) { return key; };'
-		. 'var CFG = { today: "2026-12-21", now: Date.parse("2026-12-21T20:30:00Z") / 1000, timezone: "Europe/Istanbul" };' . "\n"
+		. 'var CFG = { today: "2026-12-21", now: Date.parse("2026-12-21T20:30:00Z") / 1000, timezone: "Europe/Istanbul", reader_today: "2026-12-22", reader_timezone: "Pacific/Auckland" };' . "\n"
 		. $block . $add . $presets . "\n"
 		. 'var when = function () { return [CFG.today].concat(smPresets().slice(1).map(function (p) { return p.when.date; })); };'
-		. 'var out = { printed: when() }; clock += 29 * 60000; out.before = CFG.today; clock += 9 * 3600000; out.next = when();'
+		. 'var out = { printed: when(), reader: CFG.reader_today }; clock += 29 * 60000; out.before = CFG.today; clock += 9 * 3600000; out.next = when(); clock += 9 * 3600000; out.later = CFG.reader_today;'
 		. 'out.unknown = siteDay(clock, "No/Zone", "2026-12-21"); console.log(JSON.stringify(out));');
 
 	if ($r === null) {
@@ -279,13 +279,15 @@ function test_panel_open_overnight_workspace_day_follows_the_clock()
 
 	pg_assert_same(array(
 		'printed' => array('2026-12-21', '2026-12-22', '2026-12-28'),
+		'reader' => '2026-12-22',
 		'before' => '2026-12-21',
 		'next' => array('2026-12-22', '2026-12-23', '2026-12-28'),
+		'later' => '2026-12-23',
 		'unknown' => '2026-12-21',
 	), $r, 'tomorrow is counted from today');
 
 	pg_assert_contains("'now'          => time(),", panel_overnight_source('includes/workspace/screen.php'), 'the server\'s clock goes with the page');
-	pg_assert_contains("(self.view === 'home') && self.homeDay && (self.homeDay !== CFG.today)", $source, 'Today is drawn again on another day');
+	pg_assert_contains("(self.view === 'home') && self.homeDay && (self.homeDay !== CFG.today + CFG.reader_today)", $source, 'Today is drawn again on another day');
 }
 
 // The dashboard: on another day the greeting card comes from the page as it

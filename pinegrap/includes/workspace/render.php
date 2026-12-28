@@ -1440,6 +1440,20 @@ function ws_day_label($date, $with_year = false)
 }
 
 /**
+ * A day for a line that may be read in another year than the day's: the year
+ * is written when it is not the one of $now. "Fri 26.09" alone reads as this
+ * year's day.
+ *
+ * @param string   $date Y-m-d
+ * @param int|null $now  null for this moment
+ * @return string
+ */
+function ws_day_label_told($date, $now = null)
+{
+    return ws_day_label($date, substr((string) $date, 0, 4) !== date('Y', ($now === null) ? time() : (int) $now));
+}
+
+/**
  * A day with its month in words, in the site's date order and the reader's
  * language: "Fri 8 Jan 2027", "Fri Jan 8 2027". The answer to a date somebody
  * typed: in digits it would be as unclear as what was typed.

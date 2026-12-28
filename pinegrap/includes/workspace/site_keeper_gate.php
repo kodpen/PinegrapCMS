@@ -255,7 +255,8 @@ function ws_keeper_not_done($duty, $type, $action, $fields, $inside = true, $typ
 function ws_keeper_tell_not_done($job, $type, $action, $record_id, $fields)
 {
     $fields = array_map('strval', (array) $fields);
-    $duty = ws_keeper_job_duty($job);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_rehearsal.php');
+    $duty = ws_keeper_job_duty($job) ?: ws_keeper_rehearsed($job);
     $inside = ((string) $action === 'read') || !$duty || ws_assist_scope_reaches($duty['scope'], $type, $action, (int) $record_id, $fields);
     $told = ws_keeper_not_done($duty, $type, $action, $fields, $inside);
 
@@ -364,6 +365,13 @@ function ws_keeper_call_refused($job, &$state, $name, $args)
 
     if (ws_keeper_reading_not($name)) {
         return 'There is no tool named ' . $name . ' in this job. Go on without it; nobody can be asked.';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_twins.php');
+    $own = ws_keeper_own_twin_refused($job, $name, $args);
+
+    if ($own !== '') {
+        return $own;
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_articles.php');

@@ -265,8 +265,9 @@ function pg_order_proof_line_given_back_sql($line)
 
 /**
  * The condition a line meets while it waits for a proof:
- * pg_order_proof_line_state(), pg_order_proof_order_open() and
- * pg_order_proof_line_done_sql() in one. '(1 = 0)' before the upgrade.
+ * pg_order_proof_line_state(), pg_order_proof_order_open(),
+ * pg_order_proof_line_done_sql() and pg_order_proof_booking_ahead_sql() in
+ * one. '(1 = 0)' before the upgrade.
  *
  * @param string $line   the alias of the order_items row in the query
  * @param string $orders the name or alias of its orders row
@@ -295,7 +296,29 @@ function pg_order_proof_line_waits_sql($line, $orders = 'orders')
                 SELECT 1 FROM order_item_proofs AS proof_open
                 WHERE (proof_open.order_item_id = " . $line . ".id) AND (proof_open.status IN ('sent', 'changes')))
         )
-        AND NOT " . pg_order_proof_line_done_sql($line, $orders) . ")";
+        AND NOT " . pg_order_proof_line_done_sql($line, $orders) . pg_order_proof_booking_ahead_sql($line) . ")";
+}
+
+/**
+ * What a booking adds to the condition above. The order of its deposit never
+ * leaves the shop, so the work is over with the booking: one that was
+ * cancelled, not kept or done, or whose time has passed, waits for no answer.
+ * '' where no booking points at an order.
+ *
+ * @param string $line the alias of the order_items row in the query
+ * @return string
+ */
+function pg_order_proof_booking_ahead_sql($line)
+{
+    if (!function_exists('pg_booking_deposit_ready') || !pg_booking_deposit_ready()) {
+        return '';
+    }
+
+    return "
+        AND NOT EXISTS (
+            SELECT 1 FROM bookings AS proof_booking
+            WHERE (proof_booking.order_id = " . $line . ".order_id)
+                AND ((proof_booking.status IN ('cancelled', 'no_show', 'done')) OR (proof_booking.end_at <= " . time() . ")))";
 }
 
 /**
@@ -443,6 +466,8 @@ function pg_order_proof_line($order_item_id)
  * Marks the lines of an order whose products need a proof now. Called once,
  * as the order completes (pg_order_complete_lines()); only a line inserted into
  * a complete order brings its mark (pg_order_proof_line_mark_sql()). A set goes by its own mark, not by its parts'.
+ * An order sent again (orders.follows_kind resend_*) gets none: its goods had
+ * left the shop once, so their proof is behind them. Staff may still send one.
  *
  * @param int $order_id
  */
@@ -452,11 +477,13 @@ function pg_order_proof_mark_lines($order_id)
         return;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
+
     db_q(
         "UPDATE order_items
         SET proof_required = 1
         WHERE
-            (order_id = ?)" . pg_order_item_active_sql() . "
+            (order_id IN (SELECT orders.id FROM orders WHERE (orders.id = ?)" . pg_order_gave_sql() . "))" . pg_order_item_active_sql() . "
             AND (product_id IN (SELECT products.id FROM products WHERE products.proof_required = 1))",
         array((int) $order_id));
 }
