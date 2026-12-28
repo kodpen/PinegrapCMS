@@ -18,6 +18,7 @@ description: What the Site keeper cannot solve becomes a task (site_keeper_hand_
 - A run that knew words from outside says so in the task, and its title is the site's own words alone.
 
 ## When is no task made?
+- A refused hand-over holds back the answer written in the same turn (`ws_ai_holds_answer()`), as that would tell of a task that is not there.
 - While `WS_SITE_KEEPER_ALONE` is false and in the trial week: the run says the matter in its answer.
 
 Tests: `tests/site_keeper_hand_over_test.php`.
