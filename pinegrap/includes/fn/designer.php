@@ -7573,9 +7573,10 @@ function _pg_svg_read_tag($s, $p)
 // The marker of a Variant Attribute element: its settings, which the product
 // page widget turns into one control for each attribute of the product group
 // (_civ_expand_variant_attr_markers()). An empty class field takes its
-// default. Twin of _sdVariantAttrCfg() and CONTENT.variant_attr.toHTML() in
-// the designer, byte for byte.
-function _pg_variant_attr_marker($props)
+// default. The node's own look goes along: its Display & Sizing classes after
+// its class, and `style` when it has one. Twin of _sdVariantAttrOwnCfg() and
+// CONTENT.variant_attr.toHTML() in the designer, byte for byte.
+function _pg_variant_attr_marker($props, $sizing = array('class' => '', 'style' => ''))
 {
     $cfg = array(
         'renderStyle'  => 'select',
@@ -7588,6 +7589,13 @@ function _pg_variant_attr_marker($props)
         if (isset($props[$name]) && is_scalar($props[$name]) && (string)$props[$name] !== '') {
             $cfg[$name] = (string)$props[$name];
         }
+    }
+    if ($sizing['class'] !== '') {
+        $cfg['cssClass'] = _pg_unique_classes($cfg['cssClass'] . ' ' . $sizing['class']);
+    }
+    $style = _compose_inline_css($props, '', $sizing['style']);
+    if ($style !== '') {
+        $cfg['style'] = $style;
     }
     return '<!--pg-variant-attr:'
         . base64_encode(json_encode($cfg, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_LINE_TERMINATORS))
@@ -7909,11 +7917,9 @@ function _render_content_html($props, $pad, $kids = '')
 
         case 'variant_attr':
             // The product page widget puts the attributes' controls in the
-            // marker's place; anywhere else it prints nothing. It carries
-            // the element's own class alone, without the sizing classes, as
-            // the designer writes it.
+            // marker's place; anywhere else it prints nothing.
             $props['cssClass'] = $own_class;
-            $html .= $pad . _pg_variant_attr_marker($props) . "\n";
+            $html .= $pad . _pg_variant_attr_marker($props, $sz) . "\n";
             break;
 
         case 'messages':

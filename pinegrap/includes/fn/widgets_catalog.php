@@ -4942,6 +4942,7 @@ function _civ_expand_variant_attr_markers($html, $vattrs, $defaults = array(), $
             $ctlCls   = isset($cfg['controlClass']) ? (string)$cfg['controlClass'] : '';
             $itmCls   = isset($cfg['itemClass'])    ? (string)$cfg['itemClass']    : '';
             $rootCls  = isset($cfg['cssClass'])     ? (string)$cfg['cssClass']     : 'mb-3';
+            $rootCss  = isset($cfg['style'])        ? (string)$cfg['style']        : '';
 
             $out = '';
             foreach ($vattrs as $aid => $adef) {
@@ -4956,7 +4957,8 @@ function _civ_expand_variant_attr_markers($html, $vattrs, $defaults = array(), $
                 $list_id    = $id_base . ($copy > 1 ? '_list' . $copy_end : '');
                 $post_name  = 'attribute_' . $aid_int . $copy_end;
 
-                $out .= '<div class="pg-civ-variant-attr-wrap ' . h($rootCls) . '" data-pg-civ-attr-wrap="' . $aid_int . '">';
+                $out .= '<div class="pg-civ-variant-attr-wrap ' . h($rootCls) . '" data-pg-civ-attr-wrap="' . $aid_int . '"'
+                      . ($rootCss !== '' ? ' style="' . h($rootCss) . '"' : '') . '>';
 
                 if (($style === 'select') && isset($looks[$aid_int])) {
                     $out .= _civ_variant_attr_by_kind($aid_int, $label, $options, $sel_oid, $looks[$aid_int], $copy_end, array($lblCls, $ctlCls, $itmCls)) . '</div>';

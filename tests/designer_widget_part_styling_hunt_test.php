@@ -165,7 +165,7 @@ JS
 		pg_assert_same(array(true, true, true, true, false, false, false, false), $got, 'the elements the site prints no box for');
 	}
 	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
-	pg_assert_contains('if (!_sdNoOwnBox(node)) _sdApplyNodeAttrs(innerEl, node);', $js, 'the canvas draws no look on them');
+	pg_assert_contains('if (!_sdNoOwnBox(node) && !_sdLookInMarkup(node)) _sdApplyNodeAttrs(innerEl, node);', $js, 'the canvas draws no look on them');
 	pg_assert_contains('(_sdNoOwnBoxNote(selectedNode) || rowCss(selectedNode))', $js, 'the panel of one element says so in the place of the settings');
 	pg_assert_contains('noBox ? _sdNoOwnBoxNote(noBox) : textHtml + rowCss(proxy)', $js, 'so does the panel of several');
 	// What it rests on: the site's side writes nothing of the element.
@@ -199,4 +199,23 @@ function test_designer_widget_part_messages_box_takes_its_style()
 		$_SESSION = $kept;
 	}
 	pg_assert_contains(' style="color: red;width:50%;letter-spacing:2px" role="alert"', $html, 'the page writes the element\'s style on the box');
+}
+
+// The style of a Variant Attribute element reaches the box of every
+// attribute; the canvas draws it there too, once.
+function test_designer_widget_part_variant_attribute_takes_its_style()
+{
+	$vattrs = array(4 => array('label' => 'Color', 'options' => array(3 => 'Oak')), 5 => array('label' => 'Size', 'options' => array(6 => 'S')));
+	foreach (array('select', 'radio', 'button_group') as $style) {
+		$marker = _render_tree_node(array('type' => 'content', 'props' => array(
+			'contentType' => 'variant_attr', 'renderStyle' => $style, 'cssClass' => 'my-look', 'inlineStyle' => 'color:red', 'fontFamily' => 'IBM Plex Mono',
+		), 'children' => array()), 0);
+		$html = _civ_expand_variant_attr_markers($marker, $vattrs);
+		pg_assert_same(2, preg_match_all('/<div class="pg-civ-variant-attr-wrap my-look" data-pg-civ-attr-wrap="\d" style="font-family:&#0?39;IBM Plex Mono&#0?39;,sans-serif;color:red">/', $html), $style . ': ' . $html);
+	}
+	$bare = _render_tree_node(array('type' => 'content', 'props' => array('contentType' => 'variant_attr'), 'children' => array()), 0);
+	pg_assert_false(strpos(_civ_expand_variant_attr_markers($bare, $vattrs), ' style="'), 'no style, no attribute');
+
+	$body = _test_part_style_cut('    function _sdVariantAttrHtml(');
+	pg_assert_contains("esc(_sdSitePath(cfg.style))", $body, 'the canvas writes it on the same box');
 }

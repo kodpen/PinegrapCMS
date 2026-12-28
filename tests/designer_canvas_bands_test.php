@@ -480,7 +480,7 @@ function test_canvas_bands_skip_a_selection_gone_while_loading()
 	$core = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js'));
 	$fns = '';
 
-	foreach (array('_sdNoOwnBox', '_sdBandsNode', '_sdBandsDraw') as $name) {
+	foreach (array('_sdNoOwnBox', '_sdLookInMarkup', '_sdBandsNode', '_sdBandsDraw') as $name) {
 		$start = strpos($core, "\n    function " . $name . '(');
 		$end = ($start === false) ? false : strpos($core, "\n    }\n", $start);
 

@@ -8860,7 +8860,7 @@ const StyleDesigner = (function () {
                     // sd-editor-ph: a sample, left out of the canvas audit.
                     s.className = 'sd-editor-ph';
                     s.setAttribute('inert', '');
-                    s.innerHTML = _sdVariantAttrStyles() + _sdVariantAttrHtml(_sdVariantAttrCfg(p), SD_VARIANT_ATTR_SAMPLE, SD_VARIANT_ATTR_PICKED, _sdVariantAttrLooks())
+                    s.innerHTML = _sdVariantAttrStyles() + _sdVariantAttrHtml(_sdVariantAttrOwnCfg(p), SD_VARIANT_ATTR_SAMPLE, SD_VARIANT_ATTR_PICKED, _sdVariantAttrLooks())
                         + '<div class="small text-body-secondary fst-italic">' + esc(_sdT('The backend fills one copy for each attribute (Color, Size, …)')) + '</div>';
                     return s;
                 }
@@ -8883,7 +8883,7 @@ const StyleDesigner = (function () {
                 return d;
             },
             toHTML: function (p, pad) {
-                var cfg = _sdVariantAttrCfg(p);
+                var cfg = _sdVariantAttrOwnCfg(p);
                 var b64 = btoa(unescape(encodeURIComponent(JSON.stringify(cfg))));
                 return pad + '<!--pg-variant-attr:' + b64 + '-->\n';
             }
@@ -18491,6 +18491,13 @@ const StyleDesigner = (function () {
         return ct === 'breadcrumb' || ct === 'applied_offers';
     }
 
+    // A Variant Attribute draws one box for every attribute: each carries the
+    // node's class and style (_sdVariantAttrOwnCfg()), the element around them
+    // is the canvas's own.
+    function _sdLookInMarkup(node) {
+        return node.type === 'content' && node.props.contentType === 'variant_attr';
+    }
+
     // The line the panel shows in the place of the look's settings.
     function _sdNoOwnBoxNote(node) {
         if (!_sdNoOwnBox(node)) return '';
@@ -19175,7 +19182,7 @@ const StyleDesigner = (function () {
         var innerEl = _selfWrap ? wrapper : buildInnerElement(doc, node);
         if (innerEl) {
             if (_sdTextInnerHost(node)) innerEl.setAttribute('data-sd-inner-host', '');
-            if (!_sdNoOwnBox(node)) _sdApplyNodeAttrs(innerEl, node);
+            if (!_sdNoOwnBox(node) && !_sdLookInMarkup(node)) _sdApplyNodeAttrs(innerEl, node);
             // A column's inner holder: see-through when it carries nothing of
             // its own (its children are then laid out by the column, and an
             // h-100 card fills it); otherwise it fills the column's height.
@@ -56754,6 +56761,19 @@ const StyleDesigner = (function () {
         };
     }
 
+    // The settings with the node's own look: the Display & Sizing classes
+    // after its class, and `style` when it has one. The box around every
+    // attribute takes both. Twin of _pg_variant_attr_marker().
+    function _sdVariantAttrOwnCfg(p) {
+        var cfg = _sdVariantAttrCfg(p);
+        var node = { type: 'content', props: p };
+        var extra = getNodeExtraClasses(node);
+        if (extra) cfg.cssClass = _sdUniqueClasses(cfg.cssClass + ' ' + extra);
+        var style = _sdNodeStyle(p, '', getNodeExtraStyle(node));
+        if (style) cfg.style = style;
+        return cfg;
+    }
+
     // The attributes the canvas draws a Variant Attribute node with: a
     // product in a variant group of colours and sizes, its first variant
     // picked.
@@ -56834,7 +56854,7 @@ const StyleDesigner = (function () {
                 });
                 return s + '</select>';
             };
-            out += '<div class="pg-civ-variant-attr-wrap ' + esc(rootCls) + '" data-pg-civ-attr-wrap="' + aid + '">';
+            out += '<div class="pg-civ-variant-attr-wrap ' + esc(rootCls) + '" data-pg-civ-attr-wrap="' + aid + '"' + (cfg.style ? ' style="' + esc(_sdSitePath(cfg.style)) + '"' : '') + '>';
             // _civ_variant_attr_by_kind()
             if (style === 'select' && looks && looks[aid]) {
                 var look = looks[aid], chosen = '', items = '';
@@ -72173,7 +72193,7 @@ const StyleDesigner = (function () {
         var node = (selectedNode && selectedNodes.length <= 1) ? selectedNode : null;
         var show = !!(node && node.props && node.type !== 'root' && canvasDoc && canvasDoc.body && canvasIframe &&
             _collab.mayEdit && !_sdProto.open && !dragData && !_sdGuidesOff() &&
-            !_sdNoOwnBox(node) && !_sdPanelLockReason([node]) && _sdCanvasInnerOf(node));
+            !_sdNoOwnBox(node) && !_sdLookInMarkup(node) && !_sdPanelLockReason([node]) && _sdCanvasInnerOf(node));
         return show ? node : null;
     }
 
