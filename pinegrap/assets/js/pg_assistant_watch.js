@@ -120,6 +120,11 @@
                 var field = /^(input|select|textarea)$/.test(tag);
                 var type = field ? String(child.type || "").toLowerCase() : "";
 
+                // An icon that stands for a word (a yes or no) says its label.
+                if (!child.hidden && !unseen(child) && !child.hasAttribute("data-pg-secret") && pictureLabel(child)) {
+                    out.push(" ", pictureLabel(child), " ");
+                    return;
+                }
                 // The mark of a text an assistant wrote says nothing of the
                 // label it stands in; an icon drawn by its name (expand_more)
                 // is a picture, not a word.

@@ -448,3 +448,20 @@ function test_assistant_screen_reader_text_said_with_its_field()
 
 	pg_assert_same(array('Screen: Create Product', 'Text: Not saved yet', 'Field: Price without tax = 5', 'Help: In dollars.'), $got);
 }
+
+// A yes or no drawn as an icon is said by the icon's label; an icon without
+// one is no word.
+function test_assistant_screen_reader_icon_with_a_label()
+{
+	$got = assistant_screen_reader_test_node('console.log(JSON.stringify({'
+		. 'yes: T.words(el("td", {}, [el("i", {role: "img", "aria-label": "Yes", "class": "material-icons"}, ["task_alt"])])),'
+		. 'none: T.words(el("td", {}, [el("i", {role: "img"}, []), "A"]))'
+		. '}));');
+
+	if ($got === null) {
+		pg_assert_true(true, 'node is not available');
+		return;
+	}
+
+	pg_assert_same(array('yes' => 'Yes', 'none' => 'A'), $got);
+}
