@@ -317,9 +317,10 @@ function ws_agent_test_state($agent, $now)
  * the start gives none: what was tested is not what calls now. The test ended
  * when its last request did, however much later somebody looks at it.
  *
+ * @param array $run handed back as it was ended
  * @return bool false when the run goes on, or ended without a result
  */
-function ws_agent_test_finish($agent, $run)
+function ws_agent_test_finish($agent, &$run)
 {
     if (($run['over'] !== '') || array_diff_key($run['ids'], $run['done'])) {
         return false;

@@ -310,3 +310,8 @@ function test_workspace_agent_security_test_ends_when_its_last_request_did()
 	pg_assert_same($out['ended'], $out['at'], 'the day of the test, not of the look');
 	pg_assert_same(array('GET /orders'), $out['calls'], 'what it called after the test is not named as called while it ran');
 }
+
+function test_workspace_agent_security_test_says_a_changed_key_at_the_first_look()
+{
+	pg_assert_same(array(false, 'changed'), workspace_agent_security_test_box('looked at later')['key changed'], 'the look that ends the run does not call it running');
+}
