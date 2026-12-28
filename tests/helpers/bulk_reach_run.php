@@ -141,6 +141,18 @@ function bulk_reach_part($file)
 	}
 }
 
+// The task list, page by page (ws_tasks_list()).
+function ws_tasks_list($viewer, $filters, &$more = null)
+{
+	$where = array_merge(array('t.id > ' . (int) ($filters['after'] ?? 0)), (array) ($filters['seen_sql'] ?? array()));
+	$rows = db_rows('SELECT t.id FROM ws_tasks t WHERE ' . implode(' AND ', $where) . ' ORDER BY t.id LIMIT ' . ((int) $filters['limit'] + 1));
+	$more = (count($rows) > $filters['limit']) ? $rows[$filters['limit'] - 1]['id'] : null;
+
+	return array_slice($rows, 0, $filters['limit']);
+}
+function ws_task($id) { return db_item('SELECT * FROM ws_tasks WHERE id = ' . (int) $id); }
+function ws_task_statuses() { return array('open' => 'Open'); }
+
 foreach (array('MAX' => 1000, 'STEP' => 40, 'AI_STEP' => 6, 'SAMPLE' => 5, 'ROWS' => 50, 'VALUES_MAX' => 500, 'CREATE_MAX' => 200, 'CREATE_STEP' => 10) as $name => $value) {
 	define('WS_BULK_' . $name, $value);
 }
@@ -215,6 +227,19 @@ $out['task'] = array(
 	ws_bulk_work_changes($asker, 'task', array('ids' => array(4), 'field' => 'due_date')),
 	ws_bulk_work_changes($asker, 'task', array('ids' => array(4), 'field' => 'due_date', 'value' => '')),
 );
+
+// A filter by department: ten tasks of one, listed after more of another than
+// one card takes.
+db('CREATE TABLE ws_tasks (id INTEGER PRIMARY KEY, department_id INT)');
+
+for ($i = 1; $i <= 620; $i++) {
+	db('INSERT INTO ws_tasks (department_id) VALUES (' . (($i > 610) ? 5 : 4) . ')');
+}
+
+$found = ws_bulk_work_find($asker, array('department_id' => '5'));
+$out['department'] = array('error' => $found['error'], 'ids' => $found['ids']);
+$out['no department'] = ws_bulk_work_find($asker, array('department_id' => '6'));
+$out['whole department'] = count(ws_bulk_work_find($asker, array('department_id' => '4'))['ids']);
 
 // The pages of searches, and bulk changes that name their ids.
 db("UPDATE contacts SET email_address = 'ada' || id || '@example.com'");

@@ -122,3 +122,13 @@ function test_bulk_reach_is_asked_where_the_assistant_works()
 	pg_assert_contains("'only_these'", $ai);
 	pg_assert_contains('change.bulk.progress.outcome', (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js'));
 }
+
+// The tasks of a department are counted, not the tasks looked through.
+function test_bulk_reach_filter_by_department()
+{
+	$ran = pg_test_bulk_reach_ran();
+
+	pg_assert_same(array('error' => '', 'ids' => range(611, 620)), $ran['department'], 'found behind another department\'s many tasks');
+	pg_assert_same('No record matches. Say so in the answer instead of proposing it.', $ran['no department']['error']);
+	pg_assert_true($ran['whole department'] > 200, 'more than one card takes is still seen as more');
+}

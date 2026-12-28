@@ -467,6 +467,12 @@ function ws_bulk_work_find($asker, $filter)
         }
     }
 
+    // Asked in the query: the pages below stop once a card is full, so a
+    // department picked out afterwards would miss its later tasks.
+    if (isset($filter['department_id'])) {
+        $asks['seen_sql'] = array("t.department_id = '" . (int) $filter['department_id'] . "'");
+    }
+
     $ids = array();
 
     // Page by page: the list reads a stretch of rows and gives those the
@@ -480,12 +486,6 @@ function ws_bulk_work_find($asker, $filter)
 
         $asks['after'] = $more;
     } while (($more !== null) && (count($ids) <= WS_BULK_CREATE_MAX));
-
-    if (isset($filter['department_id'])) {
-        $ids = array_values(array_filter($ids, function ($id) use ($filter) {
-            return (int) (ws_task($id)['department_id'] ?? 0) === (int) $filter['department_id'];
-        }));
-    }
 
     return empty($ids) ? $fail(lang('No record matches. Say so in the answer instead of proposing it.')) : array('error' => '', 'ids' => $ids);
 }
