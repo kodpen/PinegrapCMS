@@ -497,7 +497,7 @@ function ws_assist_reading_run($row, &$state, $job, $name, $args)
 
         case 'read_stuck_pages':
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/page_mending.php');
-            $read = (ws_mend_job_duty($job) !== null) ? ws_mend_tool_read(date('Y-m-d')) : array('error' => 'There is no tool named ' . $name . ' in this job.');
+            $read = (ws_mend_job_duty($job) !== null) ? ws_mend_tool_read($job, date('Y-m-d')) : array('error' => 'There is no tool named ' . $name . ' in this job.');
             break;
 
         case 'find_post_homes':

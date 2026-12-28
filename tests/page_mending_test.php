@@ -261,3 +261,55 @@ function test_page_mending_only_the_page_s_own_words_are_told()
 
 	pg_assert_false(ws_outside_words_tool('read_stuck_pages', array()), 'so the run stays free of words from outside');
 }
+
+// ── Naming a cause ─────────────────────────────────────────────────────────
+
+function page_mending_test_given()
+{
+	return array('abc' => array('page_id' => 7, 'page_name' => 'services', 'kind' => 'dead', 'role' => 'image', 'label' => 'Our van', 'url' => '/files/van.jpg', 'share' => 0.12));
+}
+
+function test_page_mending_a_cause_is_named_of_what_was_given_and_opened()
+{
+	$ask = function ($args, $opened = array('page:7'), $named = array()) {
+		return ws_mend_named(page_mending_test_given(), $opened, $named, $args);
+	};
+	$seen = array('element' => 'abc', 'cause' => 'looks_like_link', 'seen' => 'It has a frame and an arrow.');
+
+	pg_assert_same(array('element' => 'abc', 'page_id' => 7, 'page' => 'services', 'label' => 'Our van', 'what' => 'dead', 'cause' => 'looks_like_link', 'seen' => 'It has a frame and an arrow.'), $ask($seen));
+	pg_assert_contains('read_stuck_pages', $ask(array('element' => 'zzz') + $seen)['error'], 'an element nobody gave');
+	pg_assert_contains('read_stuck_pages', $ask(array('element' => array('abc')) + $seen)['error']);
+	pg_assert_contains('Read the page', $ask($seen, array('page:8'))['error'], 'a cause of a page the run did not open');
+	pg_assert_contains('already', $ask($seen, array('page:7'), array('abc'))['error']);
+	pg_assert_same('not_verified', $ask(array('seen' => '') + $seen)['cause'], 'with nothing seen for it there is none');
+}
+
+function test_page_mending_the_notebook_keeps_what_had_no_cause()
+{
+	$given = page_mending_test_given()['abc'];
+	$line = ws_mend_line('abc', $given, 'a1', 44, false);
+
+	pg_assert_same(array('page' => 'a1', 'kind' => 'seen', 'record' => 'page:7', 'job' => 44, 'outside' => false), array_intersect_key($line, array('page' => 1, 'kind' => 1, 'record' => 1, 'job' => 1, 'outside' => 1)));
+	pg_assert_contains('Our van', $line['text']);
+	pg_assert_true(strlen($line['about']) <= 80);
+
+	$other = array('about' => 'the blog', 'text' => 'x', 'id' => 9);
+	pg_assert_same(array('abc' => 0.12), ws_mend_lines_kept(array($other, array('id' => 3) + $line)), 'read back with its share');
+	pg_assert_same(array(3), ws_mend_lines_of(array($other, array('id' => 3) + $line), 'abc'), 'the older line a new one replaces');
+}
+
+function test_page_mending_the_record_and_the_summary_say_it()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_record.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_summary.php');
+	$say = function ($cause, $seen) {
+		return ws_assist_record_sentence(array('kind' => 'cause', 'values' => array('page' => 'services', 'label' => 'Our van', 'what' => 'dead', 'cause' => $cause, 'seen' => $seen)), array('title' => function () { return ''; }, 'place' => function () { return ''; }));
+	};
+
+	pg_assert_same(lang('Not verified: no cause could be seen'), $say('not_verified', '')['text']);
+	pg_assert_same(array('Our van', 'services', lang('Dead click')), $say('not_verified', '')['detail']);
+	pg_assert_same(lang('A cause was seen'), $say('covered', 'A layer.')['text']);
+	pg_assert_true(in_array(ws_mend_cause_labels()['covered'], $say('covered', 'A layer.')['detail'], true) && in_array('A layer.', $say('covered', 'A layer.')['detail'], true));
+	pg_assert_same(array_keys(ws_mend_causes()), array_keys(ws_mend_cause_labels()));
+	pg_assert_same(lang('No cause could be seen'), ws_keeper_reason('not_verified'));
+}

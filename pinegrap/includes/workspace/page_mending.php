@@ -538,7 +538,7 @@ function ws_mend_told(array $pages, array $names, $left_out)
             return $cause['about'];
         }, ws_mend_causes()),
         'note'     => $out
-            ? 'What stood out in the last whole week. what: rage is three clicks on one element within a second, dead a click on something that is no link and changed nothing, left a form left at this field. Read the page with read_page and look at it at the width of the device named. Name a cause of the list only with what you saw for it; where you see none, say "Not verified" and change nothing for that element.'
+            ? 'What stood out in the last whole week. what: rage is three clicks on one element within a second, dead a click on something that is no link and changed nothing, left a form left at this field. Read the page with read_page and look at it at the width of the device named. Name a cause of the list only with what you saw for it; where you see none, call it not_verified and change nothing for that element ("Not verified"). Name one for each element with name_stuck_cause, before anything is changed.'
             : 'Nothing stood out on a page that may be mended. Change nothing.',
     );
 }
@@ -628,17 +628,25 @@ function ws_mend_page_texts($page_id)
  * that are never touched and what is not the page's own, on as many pages as
  * a run mends.
  *
+ * An element that ended as "Not verified" is left alone by its line in the
+ * notebook. What is given is kept with the job, for naming the causes.
+ *
+ * @param array  $job
  * @param string $today Y-m-d
  * @return array ws_mend_told()
  */
-function ws_mend_tool_read($today)
+function ws_mend_tool_read($job, $today)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_notebook.php');
+    $duty = ws_mend_job_duty($job);
+    $kept = ws_mend_lines_kept(ws_keeper_lines(ws_site_keeper(), (string) ($duty['key'] ?? '')));
+    $given = array();
     $settings = ws_mend_settings(json_decode(pg_config_text(WS_MEND_SETTINGS), true));
     $names = array();
     $pages = array();
     $left_out = 0;
 
-    foreach (ws_mend_pages(ws_mend_read($today, $settings), PHP_INT_MAX) as $page_id => $rows) {
+    foreach (ws_mend_pages(ws_mend_not_seen_yet(ws_mend_read($today, $settings), $kept), PHP_INT_MAX) as $page_id => $rows) {
         if (count($pages) >= $settings['pages']) {
             break;
         }
@@ -666,8 +674,203 @@ function ws_mend_tool_read($today)
         if ($own) {
             $pages[$page_id] = $own;
             $names[$page_id] = (string) $page['page_name'];
+
+            foreach ($own as $row) {
+                $given[$row['element']] = array('page_id' => $page_id, 'page_name' => $names[$page_id]) + array_intersect_key($row, array_flip(array('kind', 'role', 'label', 'url', 'share')));
+            }
         }
     }
 
+    ws_assist_config_change((int) $job['id'], function ($config) use ($given) {
+        $config['mend'] = $given;
+
+        return $config;
+    });
+
     return ws_mend_told($pages, $names, $left_out);
+}
+
+// ---- Naming a cause --------------------------------------------------------
+
+/**
+ * The causes as a person reads them. Pure but for lang().
+ *
+ * @return string[] code => label
+ */
+function ws_mend_cause_labels()
+{
+    return array(
+        'looks_like_link' => lang('Looks like a link and is none'),
+        'covered'         => lang('Another layer takes the click'),
+        'too_small'       => lang('Too small for a finger'),
+        'broken_link'     => lang('The link leads nowhere'),
+        'field_refuses'   => lang('The field refuses without saying why'),
+    );
+}
+
+/**
+ * The tool a cause is named with, for the duty's job alone. Pure.
+ *
+ * @param array|null $duty ws_mend_job_duty()
+ * @return array[]
+ */
+function ws_mend_cause_tools($duty)
+{
+    if (!is_array($duty)) {
+        return array();
+    }
+
+    return array(array('type' => 'function', 'function' => array(
+        'name'        => 'name_stuck_cause',
+        'description' => 'Name what you saw at one element read_stuck_pages gave, after you read its page. One call an element. It changes nothing on the page.',
+        'parameters'  => array('type' => 'object', 'properties' => (object) array(
+            'element' => array('type' => 'string', 'description' => 'The element, as read_stuck_pages gave it.'),
+            'cause'   => array('type' => 'string', 'enum' => array_merge(array_keys(ws_mend_causes()), array('not_verified'))),
+            'seen'    => array('type' => 'string', 'description' => 'What on the page shows it, in one sentence. Without it the cause counts as not_verified.'),
+        ), 'required' => array('element', 'cause')),
+    )));
+}
+
+/**
+ * What a call of name_stuck_cause comes to: the values of its line in the
+ * run's record, or why it is refused. Pure.
+ *
+ * @param array    $given  element => page_id, page_name, kind, role, label, url, share
+ * @param string[] $opened the records the run opened, "page:7"
+ * @param string[] $named  the elements named in this run
+ * @param array    $args   element, cause, seen
+ * @return array element, page_id, page, label, what, cause, seen; or error
+ */
+function ws_mend_named(array $given, array $opened, array $named, array $args)
+{
+    $element = is_string($args['element'] ?? null) ? $args['element'] : '';
+    $row = $given[$element] ?? null;
+
+    if ($row === null) {
+        return array('error' => 'There is no such element. Take it as read_stuck_pages gave it in this run.');
+    }
+
+    if (in_array($element, $named, true)) {
+        return array('error' => 'Its cause is named already. Go on.');
+    }
+
+    if (!in_array('page:' . (int) $row['page_id'], $opened, true)) {
+        return array('error' => 'Read the page first with read_page: a cause is what you saw on it.');
+    }
+
+    $cause = ws_mend_cause($row, $args);
+
+    return array('element' => $element, 'page_id' => (int) $row['page_id'], 'page' => (string) $row['page_name'],
+        'label' => ((string) $row['label'] !== '') ? (string) $row['label'] : (string) $row['url'], 'what' => (string) $row['kind'], 'cause' => $cause['cause'], 'seen' => $cause['seen']);
+}
+
+/**
+ * The notebook's line of an element that had no cause to be seen. Its matter
+ * holds the element and its share in tenths of a percent, which
+ * ws_mend_lines_kept() reads back. Pure.
+ *
+ * @param string $element
+ * @param array  $row     of the job's given elements
+ * @param string $page    the duty's page of the notebook
+ * @param int    $job_id
+ * @param bool   $outside the run knows words from outside
+ * @return array
+ */
+function ws_mend_line($element, array $row, $page, $job_id, $outside)
+{
+    $label = ((string) $row['label'] !== '') ? (string) $row['label'] : (string) $row['url'];
+
+    return array(
+        'page' => (string) $page, 'kind' => 'seen', 'record' => 'page:' . (int) $row['page_id'], 'job' => (int) $job_id, 'outside' => (bool) $outside,
+        'about' => 'stuck ' . $element . ' ' . (int) round((float) $row['share'] * 1000),
+        'text'  => 'No cause could be seen at "' . $label . '" on ' . $row['page_name'] . ' (' . round((float) $row['share'] * 100, 1) . ' % of the page views). The site opens it again when its share grows.',
+    );
+}
+
+/**
+ * The elements the notebook says had no cause, each with its share then. Pure.
+ *
+ * @param array[] $lines ws_keeper_lines()
+ * @return array element => share
+ */
+function ws_mend_lines_kept(array $lines)
+{
+    $kept = array();
+
+    foreach ($lines as $line) {
+        if (preg_match('/\Astuck ([a-z0-9]+) (\d{1,4})\z/', (string) $line['about'], $found)) {
+            $kept[$found[1]] = (int) $found[2] / 1000;
+        }
+    }
+
+    return $kept;
+}
+
+/**
+ * The numbers of an element's older lines. Pure.
+ *
+ * @param array[] $lines
+ * @param string  $element
+ * @return int[]
+ */
+function ws_mend_lines_of(array $lines, $element)
+{
+    return array_values(array_column(array_filter($lines, function ($line) use ($element) {
+        return strpos((string) $line['about'], 'stuck ' . $element . ' ') === 0;
+    }), 'id'));
+}
+
+/**
+ * The tool name_stuck_cause of a run. The line in the record and the one in
+ * the notebook are the site's own, by what it gave the run.
+ *
+ * @param array $job
+ * @param array $args
+ * @param int   $now
+ * @return array what the model is told
+ */
+function ws_mend_cause_run($job, $args, $now)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_context.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_notebook.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
+    $duty = ws_mend_job_duty($job);
+
+    if ($duty === null) {
+        return array('error' => 'There is no tool named name_stuck_cause in this job.');
+    }
+
+    // The row in hand is older than this call.
+    $row = db_item("SELECT config, log FROM ws_assist_jobs WHERE id = '" . (int) $job['id'] . "'");
+    $given = (array) (json_decode((string) ($row['config'] ?? ''), true)['mend'] ?? array());
+    $named = array();
+
+    foreach (ws_assist_log_lines((string) ($row['log'] ?? '')) as $line) {
+        if ($line['kind'] === 'cause') {
+            $named[] = (string) ($line['values']['element'] ?? '');
+        }
+    }
+
+    $told = ws_mend_named($given, ws_keeper_run_kept((int) $job['id'])['opened'], $named, (array) $args);
+
+    if (isset($told['error'])) {
+        return $told;
+    }
+
+    ws_assist_log((int) $job['id'], 'cause', $told);
+
+    if ($told['cause'] !== 'not_verified') {
+        return array('ok' => true, 'note' => 'Noted.');
+    }
+
+    $lines = ws_keeper_lines(ws_site_keeper(), $duty['key']);
+    $line = ws_mend_line($told['element'], $given[$told['element']], $duty['key'], (int) $job['id'], ws_outside_words_read($job));
+
+    // A full page keeps nothing new; the element is then only opened again.
+    if ((ws_keeper_page_percent(array_merge($lines, array(array('id' => 0, 'at' => (int) $now) + $line)), ws_keeper_page_max()) <= 100)
+        && (ws_keeper_line_write($line, (string) $job['assistant'], $now) > 0)) {
+        ws_keeper_lines_remove(ws_mend_lines_of($lines, $told['element']), 'replaced', $now);
+    }
+
+    return array('ok' => true, 'note' => 'Not verified: change nothing for this element. It is not given again while its share stays where it is.');
 }
