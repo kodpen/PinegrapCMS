@@ -232,6 +232,10 @@ function ws_keeper_source_read($job, $duty, $read, $chat = null)
     $wait = ($listed === $read['url']) ? ($kept[$listed]['wait'] ?? array()) : array();
     $source = ws_keeper_source_parts($read['text'], $read['url'], $wait);
 
+    ws_assist_config_change((int) $job['id'], function ($config) {
+        return array('read_apart' => 1) + $config;
+    });
+
     if (!$source['parts']) {
         return array('ok' => true, 'source' => $read['url'], 'note' => 'This source shows no text. Go on with the others.');
     }
@@ -288,14 +292,37 @@ function ws_keeper_source_items($text)
 }
 
 /**
- * The run's list of its sources, with those that have something new.
+ * Was all this job knows from outside the site read apart, as fields the
+ * site checked? No for a job that read none so, and once it read an MCP
+ * server's answer. Words of the site's visitors are not asked here.
  *
+ * @param array $job ws_assist_jobs row
+ * @return bool
+ */
+function ws_keeper_read_apart($job)
+{
+    $config = json_decode((string) db_value("SELECT config FROM ws_assist_jobs WHERE id = '" . (int) $job['id'] . "'"), true);
+
+    return is_array($config) && !empty($config['read_apart']) && empty($config['read_whole']) && empty($config['web_search']);
+}
+
+/**
+ * The run's list of its sources, with those that have something new and the
+ * titles of what the duty's runs of a week wrote, so that no matter is told
+ * twice.
+ *
+ * @param array $job    ws_assist_jobs row
  * @param array $duty   ws_keeper_duty()
  * @param array $answer ws_assist_outside_list_answer()
  * @return array
  */
-function ws_keeper_source_list($duty, $answer)
+function ws_keeper_source_list($job, $duty, $answer)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_posts.php');
+    $written = array_filter(array_map(function ($texts) {
+        return mb_substr(trim(ws_ai_posts_title($texts, array())), 0, 200);
+    }, ws_keeper_news_texts("assist_job_id IN (SELECT id FROM ws_assist_jobs WHERE flow_id = '" . (int) $job['flow_id'] . "' AND created_at > '" . (time() - 7 * 86400) . "')")), 'strlen');
+    $answer += $written ? array('written' => pg_ai_data_block('written already', "- " . implode("\n- ", $written)), 'about_written' => 'These articles are written already or wait for a person: write no second one on such a matter.') : array();
     $new = array();
 
     foreach (ws_keeper_news_kept(pg_config_text(WS_KEEPER_NEWS_ROW . $duty['key']))['sources'] as $url => $one) {

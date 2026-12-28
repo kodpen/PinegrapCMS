@@ -168,9 +168,10 @@ function ws_keeper_news_pack($kept)
  * @param callable $read   ws_assist_outside_fetch() of an address
  * @param callable $spent  the seconds this look took so far
  * @param string[] $unread addresses that run could not read: their news comes again
+ * @param string[] $told   addresses of entries that run wrote of before it failed
  * @return array kept, new (address => how many new things)
  */
-function ws_keeper_news_look($kept, $urls, $before, $now, $read, $spent, $unread = array())
+function ws_keeper_news_look($kept, $urls, $before, $now, $read, $spent, $unread = array(), $told = array())
 {
     $kept += ws_keeper_news_kept('');
 
@@ -203,6 +204,7 @@ function ws_keeper_news_look($kept, $urls, $before, $now, $read, $spent, $unread
         $answer = $read($url);
         $one = $sources[$url];
         $marks = $answer['ok'] ? ws_keeper_news_marks($answer['text'], $one['known'] ? $one['at'] : 0) : array();
+        $one['marks'] = $told ? ws_keeper_news_joined(ws_keeper_news_told_marks($answer['ok'] ? $answer['text'] : '', $told), $one['marks']) : $one['marks'];
         $one['at'] = (int) $now;
         $one['bad'] = $answer['ok'] ? ((empty($marks) && (ws_keeper_feed_entries($answer['text']) === null)) ? 'empty' : '') : (string) $answer['refused'];
 
@@ -275,7 +277,7 @@ function ws_keeper_news_waits($flow_id, $graph, $fill, $now)
     $name = WS_KEEPER_NEWS_ROW . $key;
     $stored = pg_config_text($name);
     $kept = ws_keeper_news_kept($stored);
-    list($before, $unread) = ws_keeper_news_run($flow_id, $kept['began'], $now);
+    list($before, $unread, $told) = ws_keeper_news_run($flow_id, $kept['began'], $now);
 
     if ($before === 'open') {
         return lang('The run before is still at work.');
@@ -286,7 +288,7 @@ function ws_keeper_news_waits($flow_id, $graph, $fill, $now)
         return ws_assist_outside_fetch($url, $duty['web']);
     }, function () use ($began) {
         return microtime(true) - $began;
-    }, $unread);
+    }, $unread, $told);
 
     // Of two looks at the same moment one goes on.
     if (!pg_config_text_claim($name, $stored, ws_keeper_news_pack($look['kept']))) {
@@ -302,24 +304,89 @@ function ws_keeper_news_waits($flow_id, $graph, $fill, $now)
  * @param int $flow_id
  * @param int $began   when that look was, 0 when it started none
  * @param int $now
- * @return array open | well | badly | none, and the addresses it could not read
+ * @return array open | well | badly | none, the addresses it could not read, and those a run that
+ *               ended badly wrote of already
  */
 function ws_keeper_news_run($flow_id, $began, $now)
 {
     if (ws_site_keeper_works($flow_id, $now)) {
-        return array('open', array());
+        return array('open', array(), array());
     }
 
-    $job = ($began > 0) ? db_item("SELECT status, outcome, log, config FROM ws_assist_jobs WHERE flow_id = '" . (int) $flow_id . "' AND actor_id = '" . PG_SITE_KEEPER_ID . "' AND created_at >= '" . (int) $began . "' ORDER BY id LIMIT 1") : null;
+    $job = ($began > 0) ? db_item("SELECT id, status, outcome, log, config FROM ws_assist_jobs WHERE flow_id = '" . (int) $flow_id . "' AND actor_id = '" . PG_SITE_KEEPER_ID . "' AND created_at >= '" . (int) $began . "' ORDER BY id LIMIT 1") : null;
 
     if (!is_array($job)) {
-        return array('none', array());
+        return array('none', array(), array());
     }
 
     // One that waits has told its news: what is left is a person's decision.
     $ended = in_array((string) $job['status'], array('done', 'waiting'), true) && ((string) $job['outcome'] !== 'failed');
 
-    return array(($ended && (strpos((string) $job['log'], '"kind":"stopped"') === false)) ? 'well' : 'badly', (array) (json_decode((string) $job['config'], true)['news_unread'] ?? array()));
+    $well = $ended && (strpos((string) $job['log'], '"kind":"stopped"') === false);
+
+    return array($well ? 'well' : 'badly', (array) (json_decode((string) $job['config'], true)['news_unread'] ?? array()), $well ? array() : ws_keeper_news_told(ws_keeper_news_texts("assist_job_id = '" . (int) $job['id'] . "'")));
+}
+
+/**
+ * The texts of what a duty's runs made or proposed, as one text each; what
+ * was dismissed, undone or not written is left out.
+ *
+ * @param string $where of ws_ai_changes
+ * @return array[] each the values of one new record
+ */
+function ws_keeper_news_texts($where)
+{
+    $out = array();
+
+    foreach ((array) db_items("SELECT fields FROM ws_ai_changes WHERE " . $where . " AND requested_by = '" . PG_SITE_KEEPER_ID . "' AND action = 'create' AND status IN ('pending', 'applying', 'applied') ORDER BY id DESC LIMIT 20") as $row) {
+        $texts = array();
+        $fields = (array) json_decode((string) $row['fields'], true);
+        array_walk_recursive($fields, function ($value, $name) use (&$texts) {
+            // A record's answers are kept as a text of their own.
+            $inner = is_string($value) ? json_decode($value, true) : null;
+
+            foreach (is_array($inner) ? $inner : array($name => $value) as $key => $text) {
+                if (is_string($text) && (trim($text) !== '')) {
+                    $texts[(string) $key] = $text;
+                }
+            }
+        });
+        $out[] = $texts;
+    }
+
+    return $out;
+}
+
+/**
+ * The web addresses in those texts, as sources are written. Pure.
+ *
+ * @param array[] $texts ws_keeper_news_texts()
+ * @return string[]
+ */
+function ws_keeper_news_told($texts)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_proof.php');
+    $out = array();
+
+    foreach ($texts as $one) {
+        $out = array_merge($out, array_map('ws_assist_outside_address', ws_keeper_links_in(implode("\n", $one))));
+    }
+
+    return array_values(array_unique(array_filter($out, 'strlen')));
+}
+
+/**
+ * The marks of a feed's entries that stand at one of the addresses. Pure.
+ *
+ * @param string   $text
+ * @param string[] $told
+ * @return string[]
+ */
+function ws_keeper_news_told_marks($text, $told)
+{
+    return array_map('ws_keeper_news_entry_mark', array_filter((array) ws_keeper_feed_entries($text), function ($entry) use ($told) {
+        return ($entry['url'] !== '') && in_array($entry['url'], $told, true);
+    }));
 }
 
 /**

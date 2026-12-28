@@ -761,7 +761,7 @@ function ws_assist_outside_run($job, &$state, $args)
     if (($source !== 'web') && ($source !== 'mcp')) {
         $list = ws_assist_outside_list_answer($config['web'], $servers);
 
-        return $follows ? ws_keeper_source_list($duty, $list) : $list;
+        return $follows ? ws_keeper_source_list($job, $duty, $list) : $list;
     }
 
     if ((int) ($state['outside_calls'] ?? 0) >= WS_ASSIST_OUTSIDE_CALLS) {
@@ -784,6 +784,12 @@ function ws_assist_outside_run($job, &$state, $args)
         ws_assist_log((int) $job['id'], 'source_read', array('source' => 'web', 'name' => $name, 'bytes' => $read['bytes'], 'cut' => $read['cut']), $item);
 
         return $follows ? ws_keeper_source_read($job, $duty, $read) : ws_assist_outside_data('web', $read['url'], $read['text'], $read['cut']);
+    }
+
+    if ($follows) {
+        ws_assist_config_change((int) $job['id'], function ($config) {
+            return array('read_whole' => 1) + $config;
+        });
     }
 
     return ws_assist_outside_mcp_run($job, $servers, $args, $item);

@@ -197,6 +197,7 @@ $pdo->exec("CREATE TABLE ws_assist_jobs (id INTEGER PRIMARY KEY AUTOINCREMENT, f
 $pdo->exec("CREATE TABLE config_text (name TEXT, value TEXT)");
 function pg_schema_has() { return true; }
 function db_q($sql, $values) { $made = $GLOBALS['pdo']->prepare($sql); return $made->execute($values); }
+$pdo->exec("CREATE TABLE ws_ai_changes (id INTEGER PRIMARY KEY AUTOINCREMENT, assist_job_id INTEGER, requested_by INTEGER, action TEXT, status TEXT, fields TEXT)");
 $rows = array(); $asked = array(); $web = array();
 function e($text) { return str_replace("'", "''", (string) $text); }
 function lang($text) { return is_array($text) ? $text['string'] : $text; }
@@ -288,6 +289,29 @@ PHP
 		'a duty is removed'            => array('ws_site_keeper_news_a', 'ws_site_keeper_stops'),
 		'the keeper is removed'        => array('ws_site_keeper_stops'),
 	), $out);
+}
+
+// It wrote of the first matter, then failed: the second comes again alone.
+function test_site_keeper_news_a_run_that_wrote_and_then_failed()
+{
+	$out = site_keeper_news_test_run(<<<'PHP'
+$entry = function ($n) { return '<item><title>Matter ' . $n . '</title><link>https://b.example/feed/' . $n . '?a=1&amp;b=2</link></item>'; };
+$items = function ($list) use ($entry) { return array('body' => '<rss><channel>' . implode('', array_map($entry, $list)) . '</channel></rss>', 'headers' => array('content-type' => 'application/rss+xml')); };
+$waits = function () use ($b) { return count(ws_keeper_news_kept($GLOBALS['rows']['ws_site_keeper_news_a'])['sources'][$b]['wait']); };
+$wrote = function ($status, $n) use ($pdo) { $pdo->prepare("INSERT INTO ws_ai_changes (assist_job_id, requested_by, action, status, fields) SELECT MAX(id), ?, 'create', ?, ? FROM ws_assist_jobs")->execute(array(PG_SITE_KEEPER_ID, $status, json_encode(array('form' => 4, 'answers' => json_encode(array('title' => 'M', 'body' => '<p>Sources: <a href="https://b.example/feed/' . $n . '?a=1&amp;b=2">b</a></p>')))))); };
+$web[$b] = $items(array(1)); $start(1000);
+$web[$b] = $items(array(3, 2, 1)); $start(2800); $out['two new'] = $waits();
+$job(2860, 'failed', 'failed'); $wrote('applied', 3); $wrote('dismissed', 2);
+$out['the other alone'] = array($start(4600), $waits());
+$job(4660, 'done', 'changed'); $wrote('pending', 2);
+$out['both told'] = $start(6400) !== '';
+$web[$b] = $items(array(3, 2)); $out['and later'] = $start(8200) !== '';
+PHP
+	);
+
+	if ($out !== null) {
+		pg_assert_same(array('two new' => 2, 'the other alone' => array('', 1), 'both told' => true, 'and later' => true), $out);
+	}
 }
 
 function test_site_keeper_news_sources_that_misbehave()

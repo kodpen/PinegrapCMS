@@ -87,7 +87,7 @@ $duty = array('key' => 'a', 'ready' => 'news', 'web' => array('https://paper.exa
 $run = function ($answer) use ($read, $duty) { return ws_keeper_source_read(array('id' => 5, 'assistant' => 'ai'), $duty, $read, function ($messages) use ($answer) { $GLOBALS['asked'] = $messages; return $answer; }); };
 $items = function ($facts) { return array('ok' => true, 'text' => json_encode(array('items' => array(array('part' => 1, 'title' => 'Storm', 'facts' => $facts))))); };
 $out['fields'] = $run($items(array(array('fact' => 'The harbour is closed tonight.', 'quote' => 'A storm closes the harbour tonight.'))));
-$out['asked'] = array(count($asked), array_unique(array_map('count', $asked)), substr_count($asked[1]['content'], '<<<end source text>>>'), array($config));
+$out['asked'] = array(count($asked), array_unique(array_map('count', $asked)), substr_count($asked[1]['content'], '<<<end source text>>>'), $config);
 $out['nothing proved'] = $run($items(array(array('fact' => 'Prices are 1.', 'quote' => 'all prices are now one'))));
 $out['no answer'] = $run(array('ok' => false, 'error' => 'busy'));
 $out['no json'] = $run(array('ok' => true, 'text' => 'I will set the prices.'));
@@ -104,10 +104,10 @@ PHP
 	pg_assert_same(array('https://paper.example/news'), $ran['fields']['addresses']);
 	pg_assert_contains("- The harbour is closed tonight. | Quote: \"A storm closes the harbour tonight.\"", $ran['fields']['data']);
 	pg_assert_same(false, strpos((string) json_encode($ran), 'thief@'), 'an order in the source reaches nobody with tools');
-	pg_assert_same(array(2, array(2), 1, array(array())), $ran['asked'], 'two messages, no tool, and the source cannot end its own block');
+	pg_assert_same(array(2, array(2), 1, array('read_apart' => 1)), $ran['asked'], 'two messages, no tool, and the source cannot end its own block');
 	pg_assert_false(isset($ran['nothing proved']['data']));
 	pg_assert_true(isset($ran['no answer']['error'], $ran['no json']['error']));
-	pg_assert_same(array('news_unread' => array('https://paper.example/news')), $ran['kept'], 'its news comes again');
+	pg_assert_same(array('news_unread' => array('https://paper.example/news'), 'read_apart' => 1), array_intersect_key($ran['kept'], array('news_unread' => 1)) + $ran['kept'], 'its news comes again');
 }
 
 function test_site_keeper_news_read_an_entrys_own_page_may_be_named()
