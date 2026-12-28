@@ -180,6 +180,12 @@ function ws_keeper_digest_duty($job)
 {
     $duty = (ws_keeper_job_is($job) && empty($job['trial'])) ? ws_keeper_job_duty($job) : null;
 
+    // A person's own order to that duty writes no digest.
+    if ($duty) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_person.php');
+        $duty = (ws_keeper_order_of($job) === '') ? $duty : null;
+    }
+
     return $duty ? ws_keeper_ready_duty(array('assistant' => (string) $job['assistant'], 'duties' => array($duty)), 'daily_digest') : null;
 }
 

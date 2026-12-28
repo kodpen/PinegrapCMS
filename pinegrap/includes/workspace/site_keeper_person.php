@@ -73,7 +73,7 @@ function ws_keeper_run_for($viewer, $key, $order, $token, $now)
         return $refuse(lang('This duty is at work already. Try again when it has ended.'));
     }
 
-    ws_scheduled_execute((int) $anchor['id'], true, array('start_key' => $start_key, 'by_user' => (int) $viewer['id'], 'order' => trim($order)));
+    ws_scheduled_execute((int) $anchor['id'], true, array('start_key' => $start_key, 'by_user' => (int) $viewer['id'], 'told' => trim($order)));
     $run_id = $made();
 
     if ($run_id) {
@@ -117,7 +117,26 @@ function ws_keeper_order_of($job)
 {
     $run = ws_keeper_asked_by($job) ? ws_flow_run((int) $job['run_id']) : null;
 
-    return $run ? (string) (ws_flow_run_context($run)['order'] ?? '') : '';
+    return $run ? (string) (ws_flow_run_context($run)['told'] ?? '') : '';
+}
+
+/**
+ * The settings a job of a duty starts with where a person asked for the run:
+ * who asked, and their order in the place of the duty's text. The values the
+ * text was filled with go with it; everything else, the rights above all, is
+ * the duty's. Pure.
+ *
+ * @param array $action  the box as the run filled it
+ * @param array $context ws_flow_run_context()
+ * @return array the box
+ */
+function ws_keeper_box_told($action, $context)
+{
+    if ((int) ($context['by_hand'] ?? 0) < 1) {
+        return $action;
+    }
+
+    return ((string) ($context['told'] ?? '') !== '') ? array('instruction' => (string) $context['told'], 'values' => '') + $action : $action;
 }
 
 /**

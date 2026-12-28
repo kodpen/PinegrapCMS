@@ -1457,8 +1457,19 @@ function ws_assist_job_start($run, $step, $node, $actor, $action)
         return;
     }
 
+    // What a person told the Site keeper stands in the place of its duty's
+    // text (site_keeper_person.php).
+    $asked = 0;
+
+    if (pg_user_id_is_keeper($actor['id'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_person.php');
+        $asked = (int) (ws_flow_run_context($run)['by_hand'] ?? 0);
+        $action = ws_keeper_box_told($action, ws_flow_run_context($run));
+    }
+
     // The settings as this run filled them, with the limits the job keeps.
     $config = ws_step_assist_normalize($action);
+    $config += array_filter(array('asked_by' => $asked));
     // What the instruction's values hold, and the record that started the
     // run by the run's own id, which no text has to name.
     $config += array('values' => (string) ($action['values'] ?? ''), 'started' => ws_assist_started_record(ws_flow_run_context($run)));

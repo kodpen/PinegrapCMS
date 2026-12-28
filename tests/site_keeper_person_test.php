@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_person.php');
 require_once(__DIR__ . '/helpers/php_run.php');
+require_once(__DIR__ . '/helpers/source_reader.php');
 
 function test_site_keeper_person_starts_a_duty_once_a_press()
 {
@@ -43,9 +44,9 @@ function ws_flow_start_key($token) { return 'manual:' . sha1($token); }
 function ws_flow_run($id) { $row = $GLOBALS['pdo']->query("SELECT * FROM ws_flow_runs WHERE id = " . (int) $id)->fetch(PDO::FETCH_ASSOC); return $row ?: null; }
 function ws_flow_run_context($run) { return json_decode($run['context'], true); }
 function ws_scheduled_execute($id, $by_hand, $context) {
-	$GLOBALS['asked'][] = array($by_hand, $context['by_user'], $context['order']);
+	$GLOBALS['asked'][] = array($by_hand, $context['by_user'], $context['told']);
 	if ($GLOBALS['stands'] !== '') { $GLOBALS['pdo']->prepare("INSERT INTO ws_scheduled_runs (action_id, by_hand, detail) VALUES (1, 1, ?)")->execute(array(json_encode(array(array('text' => $GLOBALS['stands']))))); return 'skipped'; }
-	$GLOBALS['pdo']->prepare("INSERT INTO ws_flow_runs (flow_id, start_key, context) VALUES (8, ?, ?)")->execute(array($context['start_key'], json_encode(array_filter(array('by_hand' => $context['by_user'], 'order' => $context['order'])))));
+	$GLOBALS['pdo']->prepare("INSERT INTO ws_flow_runs (flow_id, start_key, context) VALUES (8, ?, ?)")->execute(array($context['start_key'], json_encode(array_filter(array('by_hand' => $context['by_user'], 'told' => $context['told'])))));
 	return 'ran';
 }
 eval(str_replace(array('<?php', "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_wakes.php');"), '', (string) file_get_contents($pg_dir . '/includes/workspace/site_keeper_person.php')));
@@ -83,9 +84,25 @@ function test_site_keeper_person_order_stands_in_the_runs_context()
 	$of = function ($fill) use ($flow, $box) {
 		$context = ws_flow_anchor_context($flow, $box, $fill);
 
-		return array($context['by_hand'] ?? 0, $context['order'] ?? '');
+		return array($context['by_hand'] ?? 0, $context['told'] ?? '');
 	};
 
-	pg_assert_same(array(5, 'Look'), $of(array('by_hand' => true, 'by_user' => 5, 'order' => 'Look')));
-	pg_assert_same(array(0, ''), $of(array('order' => 'Look')), 'a wake of its own carries no order');
+	pg_assert_same(array(5, 'Look'), $of(array('by_hand' => true, 'by_user' => 5, 'told' => 'Look')));
+	pg_assert_same(array(0, ''), $of(array('told' => 'Look')), 'a wake of its own carries no order');
+}
+
+// The order takes the place of the duty's words and of nothing else.
+function test_site_keeper_person_order_is_the_jobs_instruction()
+{
+	$box = array('instruction' => 'Watch the shop', 'values' => 'order 7', 'areas' => array('products' => 'read'), 'tier3' => false);
+
+	pg_assert_same($box, ws_keeper_box_told($box, array('told' => 'Look at order 501')), 'nobody pressed: a wake of its own takes no order');
+	pg_assert_same($box, ws_keeper_box_told($box, array('by_hand' => 5)), 'Run now goes by the duty\'s text');
+	$told = ws_keeper_box_told($box, array('by_hand' => 5, 'told' => 'Look at order 501'));
+	pg_assert_same(array('Look at order 501', ''), array($told['instruction'], $told['values']));
+	pg_assert_same(array_diff_key($box, array('instruction' => 1, 'values' => 1)), array_diff_key($told, array('instruction' => 1, 'values' => 1)), 'no right comes with it');
+
+	$start = pg_test_function_source('ws_assist_job_start');
+	pg_assert_true(strpos($start, 'ws_keeper_box_told($action,') < strpos($start, 'ws_step_assist_normalize($action)'), 'before the settings are read');
+	pg_assert_contains("ws_keeper_person_mark(ws_keeper_asked_by(\$job))", pg_test_function_source('ws_assist_second_request'), 'the second check counts on whom the run counts on');
 }

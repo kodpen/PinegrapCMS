@@ -1211,8 +1211,8 @@ function ws_flow_anchor_context($flow, $trigger, $fill)
         $context['by_hand'] = (int) $fill['by_user'];
 
         // What a person told the Site keeper (site_keeper_person.php).
-        if ((string) ($fill['order'] ?? '') !== '') {
-            $context['order'] = (string) $fill['order'];
+        if ((string) ($fill['told'] ?? '') !== '') {
+            $context['told'] = (string) $fill['told'];
         }
     }
 

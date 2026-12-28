@@ -179,7 +179,12 @@ function ws_keeper_spent($assistant, $from)
     if ($agent) {
         foreach ((array) db_items("SELECT config FROM ws_assist_jobs WHERE actor_id = '" . PG_SITE_KEEPER_ID . "' AND assistant = '" . e((string) $assistant) . "'
             AND trial = 0 AND started_at >= '" . (int) $from . "'") as $job) {
-            $spent += (int) (json_decode((string) $job['config'], true)['token_budget'] ?? 0) ?: WS_KEEPER_DUTY_TOKENS;
+            $config = json_decode((string) $job['config'], true);
+
+            // One a person asked for counts on that person.
+            if (empty($config['asked_by'])) {
+                $spent += (int) ($config['token_budget'] ?? 0) ?: WS_KEEPER_DUTY_TOKENS;
+            }
         }
     }
 
