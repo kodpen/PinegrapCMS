@@ -19,6 +19,7 @@ description: Hunt of 2026-12-28 on what the merge trains of 26-28 December joine
 ## What looks like a loss and is none?
 - A function gone with its callers: the other side had one rule for the same question. Read whether the rule holds in the new place, not whether the name does.
 - A check moved out of a screen into `includes/fn/` (`order_checks.php`, `erp_waybill_list.php`, `checkout_contact.php`), or a migration step folded into its neighbour before it landed (`orders.return_paid` in 11.0.430).
+- A part its author took out to land in a PR of its own: four routes of the site keeper's agent and their test file left #22298 and are the whole of #22679. Look at the plan's open PRs first.
 - A pattern `function name(` misses `function &name(`.
 
 ## What read clean?
