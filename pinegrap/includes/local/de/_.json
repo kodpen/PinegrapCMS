@@ -3829,7 +3829,7 @@
     "{what} changed": "{what} geändert",
     "{what} look changed": "Look von {what} geändert",
     "{what} moved down": "{what} nach unten verschoben",
-    "{what} moved into another {what}": "{what} in anderes Element verschoben: {what}",
+    "{what} moved into another {what}": "{what} verschoben, jetzt in einem anderen Element: {what}",
     "{what} moved into {where}": "{what} in {where} verschoben",
     "{what} moved to the top level of the page": "{what} auf die oberste Ebene der Seite verschoben",
     "{what} moved up": "{what} nach oben verschoben",
