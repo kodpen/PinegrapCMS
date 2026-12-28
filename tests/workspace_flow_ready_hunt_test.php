@@ -51,3 +51,21 @@ function test_flow_ready_hunt_guest_is_told_of_a_confirmed_booking()
 
 	pg_assert_same(pg_short_time_text(strtotime('2026-12-30T11:00:00Z')), $values['start_text']);
 }
+
+// A box left empty at a sign-up, a checkout or a form is kept as a refusal
+// too: each new customer who ticked nothing opened a task per channel.
+function test_flow_ready_hunt_an_empty_box_is_no_withdrawn_consent()
+{
+	$rows = flow_ready_hunt_test_recipe('consent_withdrawn')['only_when'];
+	$left_out = array();
+
+	foreach ($rows as $row) {
+		if (($row['field'] === 'trigger.consent_source') && ($row['op'] === 'neq')) {
+			$left_out[] = $row['value'];
+		}
+	}
+
+	pg_assert_same(array('signup', 'checkout', 'form'), $left_out);
+	pg_assert_same(array(), array_diff($left_out, pg_consent_log_sources()), 'sources the log writes');
+	pg_assert_true(in_array(array('field' => 'trigger.consent_status', 'op' => 'eq', 'value' => 'refused'), $rows, true));
+}
