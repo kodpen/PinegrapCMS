@@ -2088,6 +2088,7 @@
     "It said that a change was made that was only proposed.": "Yalnızca önerilen bir değişikliğin yapıldığını söyledi.",
     "It sends at a time of day before the calendar event's start, which a Wait box would move to later.": "Takvim etkinliğinin başlangıcından önce günün bir saatinde gönderiyor; bir Bekle kutusu bunu daha sonraya kaydırırdı.",
     "It sends before its action, which no Wait box can do.": "Eyleminden önce gönderiyor; bunu hiçbir Bekle kutusu yapamaz.",
+    "It sets one itself when it wants to look at something again.": "Bir şeye yeniden bakmak istediğinde bunları kendisi kurar.",
     "It sets the base unit and the distance between sections.": "Temel birimi ve bölümler arasındaki mesafeyi belirler.",
     "It signs in as a user of the site; nothing stored says it is used.": "Sitenin bir kullanıcısı olarak oturum açar; kullanıldığını söyleyen kayıtlı bir şey yok.",
     "It signs in instead of a password; the user name is the mailbox's address.": "Parola yerine bu hesapla oturum açılır; kullanıcı adı posta kutusunun adresidir.",
