@@ -46,6 +46,8 @@ function api_product_present($row, $extras = array(), $with_issues = false, $met
 
 	$id = (int)$row['id'];
 
+	$content = pg_product_content_parse($row['content_amount'] ?? null, $row['content_unit'] ?? null) ?: null;
+
 	return array(
 		'id'                => (int)$row['id'],
 		// The merchant SKU is the product id.
@@ -69,6 +71,12 @@ function api_product_present($row, $extras = array(), $with_issues = false, $met
 		// null when it has none. It is not what the article sells at: an
 		// offer still changes the price paid without touching either field.
 		'compare_at_price'  => api_product_compare_at_price($row),
+		// What one of it contains (250 and g), null for none, and price for
+		// one kilo, litre, metre or piece of that: worked out, never sent,
+		// null where the shop window writes none (includes/fn/unit_price.php).
+		'content_amount'    => ($content !== null) ? (float)$content['amount'] : null,
+		'content_unit'      => ($content !== null) ? $content['unit'] : null,
+		'unit_price'        => ($content !== null) ? pg_unit_price($row['price'], $row, pg_shop_money_step()) : null,
 		'title'             => $row['title'],
 		'short_description' => $row['short_description'],
 		'brand'             => $row['brand'],
@@ -389,6 +397,7 @@ function api_product_select() {
 
 	return "SELECT products.id, products.name, products.enabled, products.price,
 			" . (pg_compare_at_price_ready() ? "products.compare_at_price," : "NULL AS compare_at_price,") . "
+			" . (pg_product_content_ready() ? "products.content_amount, products.content_unit, products.gift_card," : "NULL AS content_amount, '' AS content_unit, 0 AS gift_card,") . "
 			products.title, products.short_description, products.brand,
 			products.gtin, products.mpn, products.image_name, products.taxable,
 			products.shippable, products.free_shipping, products.weight,
@@ -747,6 +756,7 @@ function api_products_create($params) {
 
 	}
 
+	$product = array_merge($product, api_product_read_or_fail(api_products_content_read($params)));
 	$product = array_merge($product, api_products_customs_param($params));
 	$product = array_merge($product, api_products_preorder_param($params));
 	$product = array_merge($product, api_products_tickets_param($params));
@@ -980,6 +990,91 @@ function api_products_customs_read($params) {
 function api_products_customs_param($params) {
 
 	return api_product_read_or_fail(api_products_customs_read($params));
+
+}
+
+// What the product contains as a write asks for it: both columns, or a
+// refusal; array() when neither field is sent. One sent alone goes with what
+// the product has ($stored), null for either takes the content off. 503
+// before the 11.0.453 step has added the columns.
+function api_products_content_read($params, $stored = array()) {
+
+	$sent = array_values(array_intersect(array('content_amount', 'content_unit'), array_keys($params)));
+
+	if (!$sent) {
+
+		return array();
+
+	}
+
+	if (!pg_product_content_ready()) {
+
+		return api_product_field_refusal($sent[0], lang('The database has to be updated first.'), 503, 'service_unavailable');
+
+	}
+
+	$values = array();
+
+	foreach (array('content_amount', 'content_unit') as $field) {
+
+		$values[$field] = trim((string)(array_key_exists($field, $params) ? $params[$field] : ($stored[$field] ?? '')));
+
+	}
+
+	foreach ($sent as $field) {
+
+		if ($values[$field] !== '') {
+
+			continue;
+
+		}
+
+		// The other one, sent with a value, says that it has a content.
+		if ((count($sent) === 1) || (implode('', $values) === '')) {
+
+			return pg_product_content_columns(null);
+
+		}
+
+		return api_products_content_apart($field);
+
+	}
+
+	if (!isset(pg_product_content_units()[$values['content_unit']])) {
+
+		return ($values['content_unit'] === '') ? api_products_content_apart('content_unit') : api_product_field_refusal('content_unit', lang(array(
+			'string' => '{var:1} must be one of: {var:2}',
+			'vars'   => array('content_unit', implode(', ', array_keys(pg_product_content_units())))
+		)));
+
+	}
+
+	if ($values['content_amount'] === '') {
+
+		return api_products_content_apart('content_amount');
+
+	}
+
+	$content = pg_product_content_parse($values['content_amount'], $values['content_unit']);
+
+	return $content ? pg_product_content_columns($content)
+		: api_product_field_refusal('content_amount', lang('content_amount is a number above zero, with at most 8 digits before the point and 4 after it; null takes the content off.'));
+
+}
+
+// The refusal of one of the two without the other.
+function api_products_content_apart($missing) {
+
+	return api_product_field_refusal($missing, lang('content_amount and content_unit go together: send both, or null to take the content off.'));
+
+}
+
+// The content a product has, asked only where a write sends one of the two.
+function api_products_content_stored($params, $id) {
+
+	$alone = array_key_exists('content_amount', $params) !== array_key_exists('content_unit', $params);
+
+	return ($alone && pg_product_content_ready()) ? (array)api_row("SELECT content_amount, content_unit FROM products WHERE id = '" . (int)$id . "' LIMIT 1") : array();
 
 }
 
@@ -1787,6 +1882,12 @@ function api_products_update($params) {
 	foreach (api_products_tickets_param($params) as $column => $value) {
 
 		$set[] = $column . " = '" . escape($value) . "'";
+
+	}
+
+	if ($content = api_product_read_or_fail(api_products_content_read($params, api_products_content_stored($params, $id)))) {
+
+		$set[] = pg_product_content_set_sql($content);
 
 	}
 
@@ -3059,6 +3160,9 @@ function api_product_schema() {
 		'prices_include_tax' => 'boolean',
 		// NULL for none: a product made by any path starts without one.
 		'compare_at_price'  => 'integer?',
+		'content_amount'    => 'number?',
+		'content_unit'      => 'string?',
+		'unit_price'        => 'integer?',
 		'title'             => 'string',
 		// A nullable column: an import whose sheet has no such column leaves it unset.
 		'short_description' => 'string?',

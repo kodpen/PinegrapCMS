@@ -975,7 +975,7 @@ function ws_bulk_new_value($spec, $field, $record)
 
 /**
  * What a row of new products sets beside its names, price and pictures, each
- * under its field's label: options, compare-at price, prices by market and
+ * under its field's label: options, compare-at price, content, prices by market and
  * address.
  *
  * @param string $type
@@ -987,7 +987,7 @@ function ws_bulk_create_more($type, $values)
     $kind = ws_change_types()[$type] ?? array('fields' => array());
     $out = array();
 
-    foreach (array('options', 'compare_at_price', 'market_prices', 'address') as $name) {
+    foreach (array('options', 'compare_at_price', 'content', 'market_prices', 'address') as $name) {
         $field = !empty($values[$name]) ? ws_change_field($kind, $name) : null;
 
         if ($field) {

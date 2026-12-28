@@ -4,7 +4,7 @@
  *
  * Workspace - the fields of the product screen a change reaches beside the
  * ones of product_reach.php: the barcode, the HS code and the country of
- * origin, the pre-order date, stock and shelf by location, a bundle with its
+ * origin, its content, the pre-order date, stock and shelf by location, a bundle with its
  * items and pricing, "Gives tickets", and the shipping and ordering numbers.
  * They are fields of the product kind of ws_change_types() (changes.php),
  * which calls these to read, check, show and write them.
@@ -50,7 +50,7 @@ function ws_pf_load()
  */
 function ws_pf_all_names()
 {
-    return array_merge(array('barcode', 'hs_code', 'origin_country', 'preorder_date', 'stock_by_location', 'shelf',
+    return array_merge(array('barcode', 'content', 'hs_code', 'origin_country', 'preorder_date', 'stock_by_location', 'shelf',
         'bundle', 'bundle_pricing', 'bundle_discount_bp', 'bundle_items', 'gives_tickets', 'access_when_paid', 'proof_required', 'withdrawal_exempt',
         'primary_weight_points', 'secondary_weight_points', 'container_required', 'preparation_time',
         'selection_type', 'default_quantity', 'tax_class', 'on_behalf', 'maximum_quantity_scope', 'maximum_quantity_days'), ws_ps_names());
@@ -64,7 +64,7 @@ function ws_pf_all_names()
  */
 function ws_pf_field_names()
 {
-    return array_merge(array('barcode', 'preorder_date', 'stock_by_location', 'shelf', 'bundle', 'bundle_pricing', 'bundle_discount_bp', 'bundle_items'), ws_ps_names());
+    return array_merge(array('barcode', 'content', 'preorder_date', 'stock_by_location', 'shelf', 'bundle', 'bundle_pricing', 'bundle_discount_bp', 'bundle_items'), ws_ps_names());
 }
 
 /**
@@ -79,6 +79,7 @@ function ws_pf_not_ready()
 
     $ready = array(
         'image_alts'        => pg_schema_has('products_images_xref', 'sort_order'),
+        'content'           => pg_product_content_ready(),
         'hs_code'           => pg_product_customs_ready(),
         'origin_country'    => pg_product_customs_ready(),
         'preorder_date'     => pg_product_preorder_ready(),
@@ -206,6 +207,14 @@ function ws_pf_value($field, $value)
 
             return ($code !== false) ? $code : (is_scalar($value) ? trim((string) $value) : null);
 
+        case 'content':
+            // As the record keeps it, "750ML" the same as "750 ml"; a text
+            // that is no content stays as it is, for the check to say so.
+            $content = pg_product_content_read($value);
+
+            return ($content === false) ? (is_scalar($value) ? trim((string) $value) : null)
+                : pg_product_content_plain(pg_product_content_columns($content));
+
         case 'stock_places':
             return ws_pf_places_value($value, $field[1]);
 
@@ -330,6 +339,7 @@ function ws_pf_record($row)
     $row['__bundle_items'] = array_map(function ($item) {
         return array('product_id' => (int) $item['product_id'], 'quantity' => (int) $item['quantity']);
     }, pg_bundle_items($id));
+    $row['content'] = pg_product_content_plain($row);
     $row['default_quantity'] = pg_product_default_quantity($row['default_quantity'] ?? null);
 
     if (isset($row['withdrawal_exempt'])) {
@@ -363,6 +373,26 @@ function ws_pf_refusal($read, $fields)
     $message = (string) $read['refused']['message'];
 
     return ((mb_stripos($message, $label) !== false) || (mb_stripos($message, $asked) !== false)) ? $message : $label . ': ' . $message;
+}
+
+/**
+ * What a change makes of a product's content, in the shape of the API's
+ * readers: its columns, a refusal, or array() when it is not in the change.
+ * Pure but for the translation.
+ *
+ * @param array $values
+ * @return array
+ */
+function ws_pf_content_read($values)
+{
+    if (!array_key_exists('content', (array) $values)) {
+        return array();
+    }
+
+    $content = pg_product_content_read($values['content']);
+
+    return ($content !== false) ? pg_product_content_columns($content)
+        : api_product_field_refusal('content', lang(array('string' => 'Content is an amount above zero with its unit, such as 250 g; the units are {var:1}.', 'vars' => array(implode(', ', array_keys(pg_product_content_units()))))));
 }
 
 /**
@@ -470,6 +500,7 @@ function ws_pf_check($action, $record, $values, $fields, $viewer = null)
     }
 
     $reads = array(
+        ws_pf_content_read($values),
         api_products_customs_read($params),
         api_products_tickets_read($params),
         api_products_preorder_read($params),
@@ -599,6 +630,10 @@ function ws_pf_show($type, $name, $value, $limit = 300)
             $parts[] = isset($names[$value]) ? pg_product_origin_country_label($value, $names[$value]) : (string) $value;
             break;
 
+        case 'content':
+            $parts[] = pg_product_content_figure(pg_product_content_read($value) ?: null) ?: (string) $value;
+            break;
+
         case 'bundle_discount_bp':
             return rtrim(rtrim(sprintf('%.2F', (int) $value / 100), '0'), '.') . '%';
 
@@ -677,13 +712,14 @@ function ws_pf_write($record, $values)
     $id = (int) $record['id'];
     $set = array();
 
+    $content = ws_pf_content_read($values);
     $preorder = api_products_preorder_read($values);
     $barcode = api_products_barcode_read($values, $id);
     $bundle = api_products_bundle_read($values, $id);
     $sale = ws_ps_read($id, $values);
 
     // Another writer took the barcode, or a product went, since the check.
-    foreach (array($preorder, $barcode, $bundle) as $read) {
+    foreach (array($content, $preorder, $barcode, $bundle) as $read) {
         if (($refusal = ws_pf_refusal($read, array())) !== '') {
             return $refusal;
         }
@@ -691,6 +727,10 @@ function ws_pf_write($record, $values)
 
     if (($refusal = ws_ps_refusal($sale, ws_change_types()['product']['fields'])) !== '') {
         return $refusal;
+    }
+
+    if ($content) {
+        $set[] = pg_product_content_set_sql($content);
     }
 
     foreach ((array) $preorder as $column => $value) {
