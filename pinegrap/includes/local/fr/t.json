@@ -9478,7 +9478,6 @@
     "The record to make": "L’enregistrement à créer",
     "The record was changed on the site after the preview, so it was left as it is.": "L’enregistrement a été modifié sur le site après l’aperçu ; il a donc été laissé tel quel.",
     "The record was given to {var:1}.": "L’enregistrement a été attribué à {var:1}.",
-    "The record {var:1} could not be found.": "L’enregistrement {var:1} est introuvable.",
     "The record's number, or one value, such as {{trigger.record_id}} for the record that started the run. It is checked with your rights as you publish and again each time the box runs.": "Le numéro de l’enregistrement, ou une valeur, comme {{trigger.record_id}} pour l’enregistrement qui a lancé l’exécution. Il est vérifié avec vos droits à la publication puis à chaque exécution du bloc.",
     "The record's number, or one value, such as {{trigger.record_id}}. A record that is not there, or one the owner may not read, gives found 0 and empty fields.": "Le numéro de l’enregistrement, ou une valeur, comme {{trigger.record_id}}. Un enregistrement qui n’existe pas, ou que le propriétaire ne peut pas lire, donne found 0 et des champs vides.",
     "The recording could not be converted to text.": "Impossible de convertir l’enregistrement audio en texte.",

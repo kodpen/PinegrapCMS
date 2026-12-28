@@ -1128,7 +1128,8 @@ function ws_bulk_work_write($viewer, $change, $spec, &$state, $key)
 
     $undo = $done['undo'] ?? ws_bulk_work_changed($before, ws_bulk_work_state($type, $id));
     $state['undo'][$key] = array('id' => $id) + $undo;
-    $say('done');
+    // Every reader of the card reads it: the kind of a tag left out, no name.
+    $say('done', empty($laid['tags_gone']) ? '' : ws_change_tags_out(ws_change_tags_words($laid['tags_gone'])));
 
     if (($type === 'task') && (count($state['lines']) < 30)) {
         $state['lines'][] = '<#task:' . $id . '>';

@@ -5223,6 +5223,13 @@ function ws_change_store_row($request, $message_id, $row, $made)
     $row['snapshot'] = ws_content_rules_stamp($request, $row);
     $snapshot = ($row['snapshot'] !== null) ? json_encode($row['snapshot'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR) : null;
 
+    // What a task is tagged with, by name: its record may be deleted before
+    // the press.
+    if ($row['type'] === 'task') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_gone.php');
+        $row['fields'] = ws_change_tags_named($row['fields'], 'task', (int) $request['requested_by']);
+    }
+
     if (($job_id > 0) && ($row['action'] === 'create')) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_posts.php');
         $row['fields'] = ws_keeper_marked_fields($job_id, $row);
@@ -6428,6 +6435,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_gone.php');
+    $out = ws_change_tags_told($viewer, $rows, $out);
 
     $out = ws_change_gone_told(ws_change_gone_ids($rows, $types), $out);
 
@@ -6779,6 +6787,21 @@ function ws_change_apply_record_check($viewer, $change)
         $values = $pressed['values'];
     }
 
+    // A tag of a task whose record was deleted since costs the tag alone.
+    $tags = array('gone' => array(), 'words' => '');
+
+    if (($type === 'task') && ($action !== 'delete')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_gone.php');
+        $tags = ws_change_tags_left($viewer, $change, $record, $fields, $values);
+
+        if ($tags['error'] !== '') {
+            return $fail($tags['error']);
+        }
+
+        $fields = $tags['fields'];
+        $values = $tags['values'];
+    }
+
     $ask = function () use ($viewer, $type, $action, $record, $values) {
         return ws_change_check($viewer, $type, $action, $record, ($action === 'delete') ? array() : $values);
     };
@@ -6813,7 +6836,7 @@ function ws_change_apply_record_check($viewer, $change)
         }
     }
 
-    return array('ok' => true, 'error' => '', 'stale' => false, 'record' => $record, 'fields' => $fields, 'values' => $values);
+    return array('ok' => true, 'error' => '', 'stale' => false, 'record' => $record, 'fields' => $fields, 'values' => $values, 'tags_gone' => $tags['gone'], 'tags_words' => $tags['words']);
 }
 
 /**
@@ -7131,6 +7154,15 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
 
     if ($bookings !== null) {
         $warnings[] = $bookings['text'];
+    }
+
+    // The tags left out: by name to who applied it, by kind in the decision.
+    // The change keeps what was written.
+    if (!empty($laid['tags_gone'])) {
+        $warnings[] = ws_change_tags_out($laid['tags_words']);
+        $notice = trim($notice . "\n" . ws_change_tags_out(ws_change_tags_words($laid['tags_gone'])));
+        $change['fields'] = (string) json_encode($fields, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        db_q("UPDATE ws_ai_changes SET fields = ? WHERE id = ?", array($change['fields'], (int) $change['id']));
     }
 
     // So are the other ways in of an account given another e-mail address:

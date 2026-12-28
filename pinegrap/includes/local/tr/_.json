@@ -435,6 +435,7 @@
     "(optional)": "(isteğe bağlı)",
     "(other values)": "(diğer değerler)",
     "(signed)": "(imzalandı)",
+    "(tag {var:1})": "({var:1}. etiket)",
     "(test mode)": "(test modu)",
     "(the newest {var:1} are listed)": "(en yeni {var:1} tanesi listeleniyor)",
     "(the organization logo)": "(kuruluş logosu)",

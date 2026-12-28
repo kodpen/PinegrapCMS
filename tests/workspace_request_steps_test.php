@@ -849,6 +849,7 @@ function ws_change_points_to() { return ''; }
 function ws_ai_tw_warning() { return ''; }
 function ws_ai_setting_renamed() { return ''; }
 function ws_change_decision_numbered() { return true; }
+function ws_change_tags_told($viewer, $rows, $out) { return $out; }
 function ws_change_cards_told($rows, $out) { return $out; }
 function ws_change_gone_told($gone, $out) { return $out; }
 function ws_after_look_told($viewer_id, $rows, $out) { return $out; }
