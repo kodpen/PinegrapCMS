@@ -954,6 +954,8 @@ if (!$_POST) {
 
     // What was answered on each line, its own form's and its parts'.
     $order_forms = pg_order_form_parts($id);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_made_state.php');
+    $order_units_back = pg_orders_units_back(array($id));
 
     // The shipment cards (board O1, marks 2 and 3), one per address with
     // lines, in the order the addresses are read: their parts are gathered
@@ -1808,6 +1810,11 @@ if (!$_POST) {
                         if ($number_of_forms > 1) {
                             $output_legend_content .= ' (' . lang(array( 'string'=>'{var:1} of {var:2}','vars'=>array($quantity_number,$number_of_forms) )) . ')';  
                         }
+
+                        // The answers of a piece given back are nobody's order any more.
+                        if (pg_order_piece_is_back($order_units_back[(int) $order_item_id] ?? null, $quantity_number, $number_of_forms)) {
+                            $output_legend_content .= ' ' . pg_pill(lang('Returned'), 'rose');
+                        }
                         
                         $output_forms .=
                             pg_order_view_line_part($output_legend_content, '<table>' . pg_order_long_words_breakable(get_submitted_product_form_content_without_form_fields($order_item_id, $quantity_number, 'backend')) . '</table>' . pg_order_line_answers_button($id, $order_item_id, $quantity_number));
@@ -2112,6 +2119,11 @@ if (!$_POST) {
                     // if number of forms is greater than 1, then add quantity number to legend
                     if ($number_of_forms > 1) {
                         $output_legend_content .= ' (' . lang(array( 'string'=>'{var:1} of {var:2}','vars'=>array($quantity_number,$number_of_forms) )) . ')';
+                    }
+
+                    // The answers of a piece given back are nobody's order any more.
+                    if (pg_order_piece_is_back($order_units_back[(int) $order_item_id] ?? null, $quantity_number, $number_of_forms)) {
+                        $output_legend_content .= ' ' . pg_pill(lang('Returned'), 'rose');
                     }
                     
                     $output_forms .=
