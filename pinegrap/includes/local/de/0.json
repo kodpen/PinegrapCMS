@@ -598,6 +598,8 @@
     "3D Secure Enabled For your security.": "3D Secure aktiviert – zu Ihrer Sicherheit.",
     "3D Secure is required": "3D Secure ist erforderlich",
     "3D Secure verification failed. Please try again.": "Die 3D-Secure-Prüfung ist fehlgeschlagen. Bitte versuchen Sie es erneut.",
+    "3D drawings were switched off for this site.": "3D-Zeichnungen wurden für diese Website ausgeschaltet.",
+    "3D drawings were switched on for this site.": "3D-Zeichnungen wurden für diese Website eingeschaltet.",
     "3DS state insert failed.": "Einfügen des 3DS-Status fehlgeschlagen.",
     "3DS state select failed.": "Abfrage des 3DS-Status fehlgeschlagen.",
     "3x on Orbit One, 5x on Orbit One Plus": "3x beim Orbit One, 5x beim Orbit One Plus",

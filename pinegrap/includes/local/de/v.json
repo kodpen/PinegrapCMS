@@ -601,6 +601,7 @@
     "Visitors are sent to a host the site does not otherwise use.": "Besucher werden an einen Host gesendet, den die Website sonst nicht verwendet.",
     "Visitors book a time on this page.": "Besucher buchen auf dieser Seite eine Zeit.",
     "Visitors by country": "Besucher nach Land",
+    "Visitors by kind": "Besucher nach Art",
     "Visitors by landing page": "Besucher nach Einstiegsseite",
     "Visitors by source": "Besucher nach Quelle",
     "Visitors by {var:1}": "Besucher nach {var:1}",
