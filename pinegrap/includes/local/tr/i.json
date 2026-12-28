@@ -2169,6 +2169,7 @@
     "It would propose {var:1} change{suffix:1}.": "{var:1} değişiklik önerirdi.",
     "It writes one backup a day at most; a developer can switch it off in config.php.": "Günde en fazla bir yedek alır; bir geliştirici config.php içinden kapatabilir.",
     "It writes to these addresses and adds none by itself. Put a comma between two.": "Bu adreslere yazar, kendiliğinden adres eklemez. İki adresin arasına virgül koyun.",
+    "It wrote down what it found. The administrators read it on the Site keeper's screen.": "Bulduklarını yazdı. Yöneticiler bunları Site bekçisi ekranında okur.",
     "Italian": "İtalyanca",
     "Italic": "İtalik",
     "Italic (Ctrl+I)": "İtalik (Ctrl+I)",
