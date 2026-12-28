@@ -221,3 +221,24 @@ function test_workspace_change_order_ship_names_as_the_country_writes_them()
 
 	pg_assert_same(array('Nagy Anna, Pécs', array('70 (Nagy Anna)', '71 (Bo Lee)')), $out, json_encode($out));
 }
+
+// A row of many orders ships one address: what waits at another is no word
+// about it.
+function test_workspace_change_order_ship_row_tells_of_its_address_alone()
+{
+	$out = workspace_change_order_ship_test_two_addresses('$does = function ($address) { return ws_bulk_orders_does("ship", array("id" => 7), array(array("name" => "address_id", "to" => $address))); };
+$out = array($does(70), $does(71));
+$rows = array(70 => $rows[70]);
+$out[] = ws_bulk_orders_does("ship", array("id" => 7), array());
+return $out;');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(
+		'Mark as shipped · Nagy Anna, Pécs · Open the box first. The customer is told by e-mail.',
+		'Mark as shipped · Bo Lee, Leeds · 2 units wait. The customer is told by e-mail.',
+		'Mark as shipped · Open the box first. The customer is told by e-mail.',
+	), $out, json_encode($out, JSON_UNESCAPED_UNICODE));
+}

@@ -424,9 +424,11 @@ function ws_order_ship_show($type, $name, $value)
  * shop yet.
  *
  * @param int $order_id
+ * @param int $address_id the address that is shipped, 0 for every one of
+ *                        the order's, each named
  * @return string
  */
-function ws_order_ship_mail_warning($order_id)
+function ws_order_ship_mail_warning($order_id, $address_id = 0)
 {
     ws_order_ship_load();
 
@@ -435,7 +437,9 @@ function ws_order_ship_mail_warning($order_id)
     $order = is_array($order) ? $order : array();
 
     $lines = array();
-    $addresses = ws_order_ship_addresses((int) $order_id);
+    $addresses = array_filter(ws_order_ship_addresses((int) $order_id), function ($address) use ($address_id) {
+        return ((int) $address_id <= 0) || ((int) $address['id'] === (int) $address_id);
+    });
 
     foreach ($addresses as $address) {
         $mark = pg_order_ship_mark_read((int) $order_id, (int) $address['id']);
