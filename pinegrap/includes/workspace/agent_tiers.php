@@ -1298,11 +1298,6 @@ function ws_agent_change_undo($viewer, $change_id, $reverse = null)
     $types = ws_change_types();
     $proposer = function_exists('ws_change_proposer') ? ws_change_proposer($change) : '';
 
-    // The two assistants that carry no name of their own there.
-    if ($proposer === '') {
-        $proposer = pg_user_id_is_keeper($change['requested_by'] ?? 0) ? lang('Site keeper') : ((function_exists('ws_ai_proposed') && ws_ai_proposed($change)) ? 'Pinegrap AI' : 'Claude');
-    }
-
     // Named by the rule of the decision it undoes: the whole channel reads both.
     $label = (($types[$type]['tag'] === '') && ($reverse['action'] !== 'delete') && function_exists('ws_assist_up_record_label')) ? ws_assist_up_record_label($type, (int) $change['record_id']) : '';
     $named = ws_change_decision_named($viewer, $type, $laid['record'], $channel, array('action' => $reverse['action'], 'id' => (int) $change['record_id'],
