@@ -154,6 +154,10 @@ function ws_keeper_plan_difference($old, $new)
             }
         }
 
+        foreach (array_diff($duty['pictures'], $was['pictures']) as $about) {
+            $say('pictures', $duty, $about);
+        }
+
         foreach ($duty['wakes'] as $wake) {
             $covered = array_filter($was['wakes'], function ($allowed) use ($wake) {
                 return ws_keeper_wake_covers($allowed, $wake);
@@ -372,6 +376,9 @@ function ws_keeper_difference_text($viewer, $item, $assistant = '')
         case 'web':
         case 'mcp':
             return lang(array('string' => 'A new source: {var:1}', 'vars' => $about));
+
+        case 'pictures':
+            return lang(array('string' => 'It may use the pictures of: {var:1}', 'vars' => ws_assist_outside_address_label($about)));
 
         case 'wake':
             return lang(array('string' => 'A new time to wake: {var:1}', 'vars' => $about));
