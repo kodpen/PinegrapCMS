@@ -2136,7 +2136,10 @@ function pg_calendar_event_repeat_left(array $event, array $exceptions, $now)
  * pg_calendar_occurrence_date(): a daily repeat names its days of the week,
  * and a monthly or yearly repeat on a date some months lack (the 29th to the
  * 31st, 29 February) falls back to the month's last day, where a bare
- * FREQ=MONTHLY skips those months. Pure.
+ * FREQ=MONTHLY skips those months. A daily repeat whose first date is on a
+ * day of the week it does not name also names that day, as a calendar may
+ * drop a DTSTART its rule does not give: the dates this adds are left out by
+ * pg_calendar_event_rrule_extra_dates(). Pure.
  *
  * @param array $event recurrence, recurrence_type, recurrence_month_type,
  *                     start_date, total_recurrence_number, recurrence_days
@@ -2151,19 +2154,22 @@ function pg_calendar_event_rrule($event)
     $start_date = (string) ($event['start_date'] ?? '');
     $day = (int) substr($start_date, 8, 2);
     $rule = '';
+    $extra_dates = array();
 
     switch ((string) ($event['recurrence_type'] ?? '')) {
         case 'day':
             $rule = 'FREQ=DAILY';
             $by_day = array();
+            $extra_dates = pg_calendar_event_rrule_extra_dates($event);
+            $start_day = strtolower(date('D', strtotime($start_date)));
 
             foreach (array('sun' => 'SU', 'mon' => 'MO', 'tue' => 'TU', 'wed' => 'WE', 'thu' => 'TH', 'fri' => 'FR', 'sat' => 'SA') as $name => $code) {
-                if ((int) ($event['recurrence_days'][$name] ?? 0) === 1) {
+                if (((int) ($event['recurrence_days'][$name] ?? 0) === 1) || ($name === $start_day)) {
                     $by_day[] = $code;
                 }
             }
 
-            if ((count($by_day) > 0) && (count($by_day) < 7)) {
+            if (in_array(1, array_map('intval', (array) ($event['recurrence_days'] ?? array())), true) && (count($by_day) < 7)) {
                 $rule .= ';BYDAY=' . implode(',', $by_day);
             }
             break;
@@ -2196,7 +2202,38 @@ function pg_calendar_event_rrule($event)
             return '';
     }
 
-    return $rule . ';COUNT=' . ((int) ($event['total_recurrence_number'] ?? 0) + 1);
+    // COUNT is taken before EXDATE leaves the extra dates out.
+    return $rule . ';COUNT=' . ((int) ($event['total_recurrence_number'] ?? 0) + 1 + count($extra_dates));
+}
+
+/**
+ * The dates pg_calendar_event_rrule() gives and the event does not have, to
+ * be written as EXDATE: a daily repeat that starts on a Friday and is held on
+ * Mondays and Wednesdays names Friday too, and these are the Fridays between
+ * its first date and its last. None for any other repeat. Pure.
+ *
+ * @param array $event as pg_calendar_event_rrule() takes it
+ * @return string[] YYYY-MM-DD
+ */
+function pg_calendar_event_rrule_extra_dates($event)
+{
+    $days = (array) ($event['recurrence_days'] ?? array());
+    $start_date = (string) ($event['start_date'] ?? '');
+
+    if (((string) ($event['recurrence'] ?? '') !== '1') || ((string) ($event['recurrence_type'] ?? '') !== 'day')
+        || !in_array(1, array_map('intval', $days), true)
+        || ((int) ($days[strtolower(date('D', strtotime($start_date)))] ?? 0) === 1)) {
+        return array();
+    }
+
+    $last_date = pg_calendar_occurrence_date($start_date, 'day', '', $days, (int) ($event['total_recurrence_number'] ?? 0));
+    $dates = array();
+
+    for ($week = 1; ($date = date('Y-m-d', strtotime($start_date . ' 12:00:00 +' . $week . ' weeks'))) <= $last_date; $week++) {
+        $dates[] = $date;
+    }
+
+    return $dates;
 }
 
 /**
