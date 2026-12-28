@@ -224,3 +224,21 @@ function test_a_guest_who_only_reads_is_not_asked_to_write()
 	pg_assert_contains("t(state.readOnly ? 'empty_read' : 'empty')", $js);
 	pg_assert_same(lang('No messages yet.'), $strings['empty_read'] ?? '');
 }
+
+// A lost phone, or a colleague who takes over: the channel was shared
+// already, so the line says a new link was given, not that it is shared.
+function test_ws_guest_link_line_says_shared_once()
+{
+	$guest = array('name' => 'Mehmet', 'access' => 'write');
+	$who = array('<@user:7>', 'Mehmet');
+	$how = lang('to read and write');
+
+	pg_assert_same(lang(array('string' => '{var:1} shared this channel with {var:2} ({var:3}), with a one-time link', 'vars' => array($who[0], $who[1], $how))),
+		ws_guest_link_line(7, $guest, true, false, 0));
+	pg_assert_same(lang(array('string' => '{var:1} gave {var:2} a new one-time link', 'vars' => $who)), ws_guest_link_line(7, $guest, true, true, 0));
+	pg_assert_same(lang(array('string' => '{var:1} gave {var:2} a new link, valid until {var:3}', 'vars' => array($who[0], $who[1], pg_short_time_text(1900000000)))),
+		ws_guest_link_line(7, $guest, true, true, 1900000000));
+	pg_assert_same(lang(array('string' => '{var:1} gave {var:2} a new one-time link', 'vars' => $who)), ws_guest_link_line(7, $guest, false, false, 0));
+	// A share that was stopped is shared again.
+	pg_assert_contains("(int) \$guest['ended_at'] === 0)", pg_test_function_source('ws_channel_share_change'));
+}

@@ -247,6 +247,34 @@ function ws_guest_link_choice_error($mode, $duration, $durations)
 }
 
 /**
+ * The line a room gets with a guest's link. A channel of the team says who
+ * it is shared with once; another link for the same guest is a new link. Pure.
+ *
+ * @param int   $user_id who gives the link
+ * @param array $guest
+ * @param bool  $shared  a channel of the team, not a room of the guest's own
+ * @param bool  $again   the channel is shared with this guest already
+ * @param int   $expires when a timed link ends, 0 for a one-time link
+ * @return string
+ */
+function ws_guest_link_line($user_id, $guest, $shared, $again, $expires)
+{
+    $vars = array('<@user:' . (int) $user_id . '>', (string) $guest['name']);
+
+    if ($shared && !$again) {
+        $vars[] = ws_guest_reads_only($guest) ? lang('to read only') : lang('to read and write');
+
+        return ($expires > 0)
+            ? lang(array('string' => '{var:1} shared this channel with {var:2} ({var:3}), with a link valid until {var:4}', 'vars' => array_merge($vars, array(pg_short_time_text($expires)))))
+            : lang(array('string' => '{var:1} shared this channel with {var:2} ({var:3}), with a one-time link', 'vars' => $vars));
+    }
+
+    return ($expires > 0)
+        ? lang(array('string' => '{var:1} gave {var:2} a new link, valid until {var:3}', 'vars' => array_merge($vars, array(pg_short_time_text($expires)))))
+        : lang(array('string' => '{var:1} gave {var:2} a new one-time link', 'vars' => $vars));
+}
+
+/**
  * Gives the guest a new way in. The links given before that are still open
  * are closed: one guest, one link.
  *
@@ -254,9 +282,10 @@ function ws_guest_link_choice_error($mode, $duration, $durations)
  * @param array  $guest
  * @param string $mode     once | timed
  * @param int    $duration seconds, for a timed link
+ * @param bool   $again    the channel is shared with this guest already
  * @return array ok, error, url, link_id
  */
-function ws_guest_link_issue($viewer, $guest, $mode, $duration = 0)
+function ws_guest_link_issue($viewer, $guest, $mode, $duration = 0, $again = false)
 {
     $fail = function ($message) {
         return array('ok' => false, 'error' => $message, 'url' => '', 'link_id' => 0);
@@ -302,17 +331,7 @@ function ws_guest_link_issue($viewer, $guest, $mode, $duration = 0)
     // and whether they may write.
     $room = ws_channel($guest['channel_id']);
 
-    if ($room && !ws_channel_is_guest($room)) {
-        $how = ws_guest_reads_only($guest) ? lang('to read only') : lang('to read and write');
-
-        ws_message_system($guest['channel_id'], ($mode === 'timed')
-            ? lang(array('string' => '{var:1} shared this channel with {var:2} ({var:3}), with a link valid until {var:4}', 'vars' => array('<@user:' . (int) $viewer['id'] . '>', (string) $guest['name'], $how, pg_short_time_text($expires))))
-            : lang(array('string' => '{var:1} shared this channel with {var:2} ({var:3}), with a one-time link', 'vars' => array('<@user:' . (int) $viewer['id'] . '>', (string) $guest['name'], $how))));
-    } else {
-        ws_message_system($guest['channel_id'], ($mode === 'timed')
-            ? lang(array('string' => '{var:1} gave {var:2} a new link, valid until {var:3}', 'vars' => array('<@user:' . (int) $viewer['id'] . '>', (string) $guest['name'], pg_short_time_text($expires))))
-            : lang(array('string' => '{var:1} gave {var:2} a new one-time link', 'vars' => array('<@user:' . (int) $viewer['id'] . '>', (string) $guest['name']))));
-    }
+    ws_message_system($guest['channel_id'], ws_guest_link_line($viewer['id'], $guest, $room && !ws_channel_is_guest($room), $again, $expires));
 
     log_activity(lang(array('string' => 'a workspace guest link was made for ({var:1})', 'vars' => (string) $guest['name'])), (string) ($_SESSION['sessionusername'] ?? ''));
 
@@ -768,7 +787,7 @@ function ws_channel_share_change($viewer, $channel, $guest_id, $what, $mode = 'o
             db("UPDATE ws_guests SET ended_at = 0, ended_by = 0 WHERE id = '" . (int) $guest['id'] . "'");
         }
 
-        $link = ws_guest_link_issue($viewer, ws_guest($guest['id']), $mode, $duration);
+        $link = ws_guest_link_issue($viewer, ws_guest($guest['id']), $mode, $duration, (int) $guest['ended_at'] === 0);
 
         return array('ok' => $link['ok'], 'error' => $link['error'], 'url' => $link['url']);
     }
