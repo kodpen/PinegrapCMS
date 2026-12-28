@@ -44,6 +44,9 @@ define('WS_SIDE_READ_IDS', 600);
 /** Characters of the rows without a note, by id and name, the request is told. */
 define('WS_SIDE_READ_UNNOTED', 1500);
 
+/** Rows of one list whose cut text is shown whole, where the reader asks for it. */
+define('WS_SIDE_READ_WHOLE', 30);
+
 /** The fields one pass of a list reads; the others asked for are named. */
 define('WS_SIDE_READ_FIELDS', 12);
 
@@ -86,9 +89,14 @@ function ws_side_read_reader_tools($tools)
 /**
  * The tool the reader keeps its findings with. It writes to the side read
  * alone, nothing of the site. Pure.
+ *
+ * @param bool $cut a row on the table shows a text cut: it can be left open
+ * @return array
  */
-function ws_side_read_note_tool()
+function ws_side_read_note_tool($cut = false)
 {
+    $open = array('open' => array('type' => 'array', 'items' => array('type' => 'string'), 'description' => 'Ids of rows whose text ends in "…[cut" and that only the part not shown can decide. Give them no yes or no and no guess: after the last rows the site shows their text whole, ' . WS_SIDE_READ_WHOLE . ' rows at most. Leave out a row that what is shown decides.'));
+
     return array('type' => 'function', 'function' => array(
         'name'        => 'note_found',
         'description' => 'Keep what you found in the records you were shown, then get the next rows of the list. The site keeps the notes and does the counting. Leave out every record the question is not about.',
@@ -105,6 +113,7 @@ function ws_side_read_note_tool()
                     'required'   => array('id', 'note', 'yes'),
                 )),
                 'rest'    => array('type' => 'string', 'enum' => array('in_the_answer', 'not_in_the_answer'), 'description' => 'Where most of the rows are alike: whether every row you did not note is one of those the question asks for. Asked which rows lack something, a row that lacks it is in_the_answer. The site then counts and lists them.'),
+            ) + ($cut ? $open : array()) + array(
                 'remarks' => array('type' => 'string', 'description' => 'What holds for no single record, in a sentence.'),
                 'enough'  => array('type' => 'boolean', 'description' => 'true when the question is answered and the rows still to come cannot change it'),
             ),
@@ -230,8 +239,12 @@ function ws_side_read_record_fields($answer)
 /**
  * A field as the reader sees it: a text without its markup and spaces, a
  * long one cut with its whole length said. Pure.
+ *
+ * @param mixed $value
+ * @param int   $most  characters
+ * @return mixed
  */
-function ws_side_read_cell($value)
+function ws_side_read_cell($value, $most = WS_SIDE_READ_TEXT)
 {
     if (is_array($value)) {
         $value = $value ? (string) json_encode(ws_side_read_lean($value), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) : '';
@@ -249,7 +262,7 @@ function ws_side_read_cell($value)
     $value = trim((string) preg_replace('/\s+/u', ' ', $value));
     $length = mb_strlen($value);
 
-    return ($length > WS_SIDE_READ_TEXT) ? mb_substr($value, 0, WS_SIDE_READ_TEXT) . ' …[cut, ' . $length . ' characters in all]' : $value;
+    return ($length > $most) ? mb_substr($value, 0, $most) . ' …[cut, ' . $length . ' characters in all]' : $value;
 }
 
 /**
@@ -392,7 +405,7 @@ function ws_side_read_is_cut($shown)
 /**
  * A record whose text a list showed cut was read whole by its id. Pure.
  *
- * @param array  $aside by reference: lists
+ * @param array  $aside by reference: lists, their cut and unread
  * @param string $name  the tool
  * @param array  $args  its arguments
  */
@@ -403,6 +416,7 @@ function ws_side_read_uncut(&$aside, $name, $args)
     foreach ((array) ($aside['lists'] ?? array()) as $at => $list) {
         if (!empty($list['cut']) && ((($name === 'read_record') && (($args['type'] ?? '') === $list['type'])) || (($name === 'read_module') && (($args['kind'] ?? '') === $list['kind'])))) {
             $aside['lists'][$at]['cut'] = array_values(array_diff($list['cut'], array($id)));
+            $aside['lists'][$at]['unread'] = array_values(array_diff((array) ($list['unread'] ?? array()), array($id)));
         }
     }
 }
@@ -919,9 +933,113 @@ function ws_side_read_hand($read, &$aside, $until, $first = false)
         + ($added ? array('the_site_adds_up' => implode(', ', $added) . ': note no row for a sum') : array()) + array(
         'rows' => $rows,
         'now'  => 'Call note_found with every one of these ' . count($rows) . ' rows that matters to the question; ' . (($list['end'] === '') ? 'the next rows come as its answer' : 'they are the last; for other fields call the list again after it') . '.'
+            . ($cut ? ' Where a text ends in "…[cut" and only what follows decides, put the id in open: the text comes whole after the last rows.' : '')
             . ($first ? ' Judge each row by itself. Keep the notes short: they are what is left of the rows.' : '')
             . (($first && in_array('delivery_addresses', $list['fields'], true)) ? ' Note what is missing or wrong in an address, never the address itself unless the question asks for it.' : ''),
     );
+}
+
+/**
+ * One row of a list with its texts whole: a field of the list from the
+ * record read by its id, else from read_record, as the fields only the
+ * record has. Pure but for $read.
+ *
+ * @param callable $read
+ * @param array    $list
+ * @param string   $id
+ * @return array|null null where nothing more than the list showed could be read
+ */
+function ws_side_read_row_whole($read, $list, $id)
+{
+    $one = $record = array();
+
+    if ($list['fields']) {
+        $answer = (array) $read($list['name'], array('id' => (int) $id) + array_diff_key($list['args'], array('fields' => 1)));
+        $body = (array) ($answer['read'] ?? array());
+        $one = (!isset($answer['error']) && ((string) ($body['id'] ?? '') === $id)) ? ws_side_read_flat($body) : array();
+    }
+
+    if (($list['type'] !== '') && ($list['record'] || array_diff($list['fields'], array_keys($one)))) {
+        $record = ws_side_read_record_fields($read('read_record', array('type' => $list['type'], 'id' => (int) $id)));
+    }
+
+    $label = (string) ($list['ids'][$id] ?? '');
+    $row = array('id' => $id) + ((($label !== '') && ($label !== $id)) ? array('is' => $label) : array());
+    $fields = array_merge($list['fields'], $list['record']);
+    $most = (int) min(WS_SIDE_READ_ONE, WS_SIDE_READ_LIST / max(1, count($fields)));
+    $more = false;
+
+    foreach ($fields as $path) {
+        // An address is never cut.
+        if ($path === 'delivery_addresses') {
+            continue;
+        }
+
+        $known = array_key_exists($path, $one) ? $one : $record;
+        $row[$path] = array_key_exists($path, $known) ? ws_side_read_cell($known[$path], $most) : '(could not be read)';
+        $more = $more || (array_key_exists($path, $known) && ws_side_read_is_cut(array(ws_side_read_cell($known[$path]))));
+    }
+
+    return $more ? $row : null;
+}
+
+/**
+ * Lays the rows the reader left open on the table once more, their texts
+ * whole, after the last rows of the list. Those that cannot be read, or are
+ * more than WS_SIDE_READ_WHOLE, stay open.
+ *
+ * @param callable $read
+ * @param array    $aside by reference: list, with open (id => tried)
+ * @param int      $until a Unix time
+ * @return array rows and what to do with them; empty when there are none
+ */
+function ws_side_read_hand_whole($read, &$aside, $until)
+{
+    $list = $aside['list'];
+    $rows = $cut = array();
+    $length = 0;
+
+    foreach ((array) ($list['open'] ?? array()) as $id => $tried) {
+        $id = (string) $id;
+
+        if (($list['opened'] ?? 0) >= WS_SIDE_READ_WHOLE || ($rows && (time() >= $until))) {
+            break;
+        }
+
+        if ($tried) {
+            continue;
+        }
+
+        $row = ws_side_read_row_whole($read, $list, $id);
+        $size = mb_strlen((string) json_encode($row, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)) + 1;
+
+        if ($rows && ($length + $size > WS_SIDE_READ_LIST)) {
+            break;
+        }
+
+        $list['open'][$id] = true;
+
+        if ($row === null) {
+            continue;
+        }
+
+        $length += $size;
+        $rows[] = $row;
+        $list['opened'] = ($list['opened'] ?? 0) + 1;
+        $cut = array_merge($cut, ws_side_read_is_cut($row) ? array($id) : array());
+    }
+
+    if ($rows) {
+        $list['table'] = array('ids' => array_column($rows, 'id'), 'rows' => 0, 'amounts' => array(), 'cut' => $cut, 'whole' => true);
+    }
+
+    $aside['list'] = $list;
+
+    return $rows ? array(
+        'list' => $list['kind'],
+        'rows' => $rows,
+        'now'  => 'These are the ' . count($rows) . ' rows you left open, their texts whole. Call note_found with what each says now; it takes the place of what you noted from the cut text.',
+    ) : array();
 }
 
 /**
@@ -929,7 +1047,7 @@ function ws_side_read_hand($read, &$aside, $until, $first = false)
  * record that was shown; an order's number is taken for its id.
  *
  * @param array    $aside by reference: found, remarks, words, list, lists
- * @param array    $args  found, rest, remarks, enough
+ * @param array    $args  found, rest, open, remarks, enough
  * @param int      $left  model calls left after this one
  * @param bool     $fresh the rows on the table came in this same turn, unseen
  * @param bool     $words the reader wrote its findings as plain words, in remarks
@@ -972,10 +1090,15 @@ function ws_side_read_noted($read, &$aside, $args, $left, $until, $fresh = false
         $by_label += ($label !== '') ? array($label => (string) $id) : array();
     }
 
+    $meant = function ($given) use ($shown, $by_label) {
+        $id = is_scalar($given) ? trim((string) preg_replace('/^<?#(?:[a-z_]+:)?|>$/', '', trim((string) $given))) : '';
+
+        return isset($shown[$id]) ? $id : ($by_label[$id] ?? '');
+    };
+
     foreach (is_array($args['found'] ?? null) ? $args['found'] : array() as $one) {
-        $id = is_array($one) && is_scalar($one['id'] ?? null) ? trim((string) preg_replace('/^<?#(?:[a-z_]+:)?|>$/', '', trim((string) $one['id']))) : '';
         $note = is_array($one) && is_scalar($one['note'] ?? null) ? trim((string) preg_replace('/\s+/u', ' ', (string) $one['note'])) : '';
-        $id = isset($shown[$id]) ? $id : ($by_label[$id] ?? '');
+        $id = is_array($one) ? $meant($one['id'] ?? null) : '';
 
         if ($id === '') {
             $not[] = is_array($one) && is_scalar($one['id'] ?? null) ? mb_substr((string) $one['id'], 0, 40) : '?';
@@ -999,12 +1122,29 @@ function ws_side_read_noted($read, &$aside, $args, $left, $until, $fresh = false
     $rest = ($rest === null) ? ws_side_read_rest($remark['given']['rest'] ?? null) : $rest;
     $enough = !empty($args['enough']) || (($remark['given']['enough'] ?? '') === 'true');
 
+    // Rows only their whole text decides are neither yes nor no until then.
+    $whole = !empty($aside['list']['table']['whole']);
+    $open = array();
+
+    if (isset($aside['list']) && !$whole) {
+        $cut = array_map('strval', array_merge((array) ($aside['list']['cut'] ?? array()), $fresh ? array() : (array) ($aside['list']['table']['cut'] ?? array())));
+
+        foreach (array_filter(array_map($meant, (array) ($args['open'] ?? array())), 'strlen') as $id) {
+            $open[] = (string) $id;
+
+            if (in_array((string) $id, $cut, true)) {
+                $aside['list']['open'] = ($aside['list']['open'] ?? array()) + array($id => false);
+                unset($aside['found'][$kind . ':' . $id]['yes']);
+            }
+        }
+    }
+
     // The rows on the table that were not noted, where the reader says what they are.
     if (($rest !== null) && isset($aside['list']) && !$fresh) {
         foreach ($aside['list']['table']['ids'] as $id) {
             $had = $aside['found'][$kind . ':' . $id] ?? array('id' => (string) $id, 'kind' => $kind, 'is' => (string) ($aside['list']['ids'][$id] ?? ''), 'note' => '', 'before' => '', 'pass' => -1);
 
-            if ($had['pass'] !== $pass) {
+            if (!in_array((string) $id, $open, true) && (($had['pass'] !== $pass) || ($whole && !isset($had['yes'])))) {
                 $aside['found'][$kind . ':' . $id] = array('yes' => $rest, 'pass' => $pass) + $had;
             }
         }
@@ -1022,7 +1162,12 @@ function ws_side_read_noted($read, &$aside, $args, $left, $until, $fresh = false
 
     $list = &$aside['list'];
     $list['looked'] += $list['table']['rows'];
-    $list['cut'] = array_merge((array) ($list['cut'] ?? array()), (array) ($list['table']['cut'] ?? array()));
+    $list['cut'] = array_merge(array_diff((array) ($list['cut'] ?? array()), $whole ? $list['table']['ids'] : array()), (array) ($list['table']['cut'] ?? array()));
+
+    // Noted from their whole texts, they are open no more.
+    if ($whole) {
+        $list['open'] = array_diff_key($list['open'], array_flip($list['table']['ids']));
+    }
 
     foreach ((array) ($list['table']['amounts'] ?? array()) as $one) {
         $list['sums'] = ws_side_read_sums_add($list['sums'], $one[0], $one[1]);
@@ -1042,7 +1187,13 @@ function ws_side_read_noted($read, &$aside, $args, $left, $until, $fresh = false
     $more = ($list['end'] === '');
     unset($list);
 
-    return $said + ($more ? ws_side_read_hand($read, $aside, $until) : ws_side_read_list_done($aside));
+    if ($more) {
+        return $said + ws_side_read_hand($read, $aside, $until);
+    }
+
+    $opened = ($left >= 2) ? ws_side_read_hand_whole($read, $aside, $until) : array();
+
+    return $said + ($opened ? $opened : ws_side_read_list_done($aside));
 }
 
 /**
@@ -1074,12 +1225,17 @@ function ws_side_read_list_done(&$aside)
  */
 function ws_side_read_list_close(&$aside, $list)
 {
-    // Rows still on the table were handed out, not judged.
-    if (($list['end'] === '') || !empty($list['table']['ids'])) {
+    // Rows still on the table were handed out, not judged; those shown a
+    // second time, whole, were looked at and stay open.
+    $new = empty($list['table']['whole']) ? (array) ($list['table']['ids'] ?? array()) : array();
+
+    if (($list['end'] === '') || $new) {
         $list['end'] = 'turns';
     }
 
-    foreach ((array) ($list['table']['ids'] ?? array()) as $id) {
+    $list['unread'] = array_map('strval', array_keys((array) ($list['open'] ?? array())));
+
+    foreach ($new as $id) {
         unset($list['ids'][$id]);
     }
 
@@ -1095,7 +1251,7 @@ function ws_side_read_list_close(&$aside, $list)
         }
     }
 
-    $aside['lists'][] = array_intersect_key($list, array_flip(array('key', 'kind', 'from', 'looked', 'total', 'want', 'end', 'why', 'ids', 'sums', 'sum_of', 'type', 'cut')))
+    $aside['lists'][] = array_intersect_key($list, array_flip(array('key', 'kind', 'from', 'looked', 'total', 'want', 'end', 'why', 'ids', 'sums', 'sum_of', 'type', 'cut', 'unread')))
         + array('whole' => ($list['end'] === 'all'), 'fields' => array_merge($list['fields'], $list['record']))
         + array_intersect_key($list, array('columns' => 1));
 }
@@ -1114,6 +1270,8 @@ function ws_side_read_looked($list)
         : implode(', ', $list['fields']) . ', nothing else') . '.';
     $cut = count((array) ($list['cut'] ?? array()));
     $read .= $cut ? ' In ' . (($cut === $list['looked']) ? 'all' : $cut) . ' of them a text goes on after the ' . WS_SIDE_READ_TEXT . ' characters that were read: say so where what follows could change the answer.' : '';
+    $unread = count((array) ($list['unread'] ?? array()));
+    $read .= $unread ? ' ' . $unread . ' of them ' . (($unread === 1) ? 'was' : 'were') . ' not judged, as the text that decides was not read to its end: neither yes nor no.' : '';
     $rows = ($list['from'] > 0) ? 'numbers ' . ($list['from'] + 1) . ' to ' . $to : (string) $list['looked'];
 
     if ($list['looked'] === 0) {
@@ -1188,13 +1346,54 @@ function ws_side_read_unnoted($aside)
 
     foreach ((array) ($aside['lists'] ?? array()) as $list) {
         foreach (($list['looked'] > 0) ? array_slice((array) ($list['ids'] ?? array()), -$list['looked'], null, true) : array() as $id => $is) {
-            if (!isset($aside['found'][$list['kind'] . ':' . $id])) {
+            if (!isset($aside['found'][$list['kind'] . ':' . $id]) && !in_array((string) $id, (array) ($list['unread'] ?? array()), true)) {
                 $out[$list['kind'] . ':' . $id] = ws_side_read_row_named((string) $list['kind'], (string) $id, (string) $is);
             }
         }
     }
 
     return array_values($out);
+}
+
+/**
+ * The rows only their whole text decides that were not read whole, by id and
+ * name. Pure.
+ *
+ * @param array $aside lists, with their ids
+ * @return string[]
+ */
+function ws_side_read_unjudged($aside)
+{
+    $out = array();
+
+    foreach ((array) ($aside['lists'] ?? array()) as $list) {
+        foreach ((array) ($list['unread'] ?? array()) as $id) {
+            $out[$list['kind'] . ':' . $id] = ws_side_read_row_named((string) $list['kind'], (string) $id, (string) ($list['ids'][$id] ?? ''));
+        }
+    }
+
+    return array_values($out);
+}
+
+/**
+ * Names in one line, as far as they fit. Pure.
+ *
+ * @param string[] $names
+ * @return string
+ */
+function ws_side_read_names_told($names)
+{
+    $told = '';
+
+    foreach ($names as $place => $one) {
+        if (mb_strlen($told . $one) > WS_SIDE_READ_UNNOTED) {
+            return $told . ' and ' . (count($names) - $place) . ' more';
+        }
+
+        $told .= (($told !== '') ? ', ' : '') . $one;
+    }
+
+    return $told;
 }
 
 /**
