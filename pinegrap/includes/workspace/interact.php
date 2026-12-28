@@ -1529,8 +1529,9 @@ function ws_poll_vote_state($poll, $in_past, $now = null)
         return array('ok' => false, 'error' => ws_poll_withdrawn_text($poll), 'field' => 'withdrawn_at', 'expired' => false);
     }
 
+    // An agent question is closed by its answer alone.
     if ((int) $poll['closed_at'] > 0) {
-        return array('ok' => false, 'error' => lang('The poll is closed.'), 'field' => 'closes_at', 'expired' => false);
+        return array('ok' => false, 'error' => ws_agent_question_is($poll) ? lang('The question was already answered.') : lang('The poll is closed.'), 'field' => 'closes_at', 'expired' => false);
     }
 
     if (((int) $poll['closes_at'] > 0) && ((int) $poll['closes_at'] <= $now)) {

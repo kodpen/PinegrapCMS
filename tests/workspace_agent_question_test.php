@@ -106,6 +106,16 @@ function test_ws_poll_vote_settles_an_agent_question()
 	pg_assert_contains('ws_agent_question_is($poll)', ws_agent_question_test_source('ws_guest_vote'));
 }
 
+// Who answers second is told that somebody answered, not that a poll closed:
+// the question box and the stack never call it a poll.
+function test_ws_poll_vote_state_of_an_answered_agent_question()
+{
+	$poll = array('closed_at' => 50, 'closes_at' => 0);
+
+	pg_assert_same('The question was already answered.', ws_poll_vote_state(array('agent_question' => 1) + $poll, false, 100)['error']);
+	pg_assert_same('The poll is closed.', ws_poll_vote_state($poll, false, 100)['error']);
+}
+
 // A card drawn before the agent changed the question or its options answers
 // nothing: the option keeps its id under other words.
 function test_ws_agent_question_answer_is_to_the_words_the_reader_saw()
