@@ -15,7 +15,7 @@ description: What a person asks of the Site keeper (site_keeper_person.php): "Ru
 
 ## What does the run know?
 - The order takes the place of the duty's text in the job's instruction (`ws_keeper_box_told()`), and of nothing else: areas, limits and guards are the duty's. An order to the duty "Daily digest" writes no digest.
-- Its context has `by_hand` (who pressed) and `told`; `ws_keeper_asked_by($job)` and `ws_keeper_order_of($job)` read them. Its key is `manual:…`.
+- Its context has `by_hand` (who pressed) and `told`; `ws_keeper_asked_by($job)` and `ws_keeper_order_of($job)` read them. Its key is `manual:…`. A run for an order looked at one matter, so the next run counts what changed from the run before it (`ws_keeper_last_look()`).
 
 Tests: `tests/site_keeper_person_test.php`, `tests/assistant_use_by_person_test.php`.
 Related: docs/memory/workspace/site-keeper-allowance.md, docs/memory/workspace/assistant-use-what-counts.md

@@ -108,7 +108,7 @@ function site_keeper_context_test_run($script)
 
 	return pg_test_php_run('define("PG_FUNCTIONS_DIR", $pg_dir); require $pg_dir . "/../tests/helpers/sqlite.php";' . "\n" . <<<'PHP'
 $pdo = pg_test_sqlite();
-$pdo->exec("CREATE TABLE ws_flow_runs (id INTEGER PRIMARY KEY, start_key TEXT)");
+$pdo->exec("CREATE TABLE ws_flow_runs (id INTEGER PRIMARY KEY, start_key TEXT, context TEXT DEFAULT '')");
 $pdo->exec("CREATE TABLE ws_assist_jobs (id INTEGER PRIMARY KEY, run_id INTEGER, flow_id INTEGER, node_id TEXT, actor_id INTEGER, status TEXT, outcome TEXT, config TEXT, log TEXT NULL, started_at INTEGER, finished_at INTEGER)");
 $pdo->exec("CREATE TABLE orders (id INTEGER, last_modified_timestamp INTEGER, status TEXT)");
 function e($text) { return str_replace("'", "''", $text); }
@@ -145,7 +145,7 @@ function test_site_keeper_context_since_the_run_that_came_to_its_end()
 {
 	$out = site_keeper_context_test_run(<<<'PHP'
 job(1); job(2, array('outcome' => 'failed', 'status' => 'failed')); job(3, array('outcome' => 'partial', 'log' => '{"t":1,"kind":"stopped"}')); job(4, array('node_id' => 'd_b')); job(5, array('actor_id' => 7));
-$pdo->exec("INSERT INTO ws_flow_runs VALUES (1, 'at:4:100'), (7, 'event:12-1'), (8, 'wake:3')");
+$pdo->exec("INSERT INTO ws_flow_runs (id, start_key, context) VALUES (1, 'at:4:100', '{}'), (7, 'event:12-1', '{}'), (8, 'wake:3', '{}'), (10, 'manual:a', '{\"by_hand\":5,\"told\":\"Order 7\"}'), (11, 'manual:b', '{\"by_hand\":5}')");
 $out[] = ws_keeper_last_look(job(6, array('status' => 'running', 'finished_at' => 0)));
 $out[] = ws_keeper_last_look(array('id' => 1, 'flow_id' => 1, 'node_id' => 'd_a', 'actor_id' => 900));
 $pdo->beginTransaction();
@@ -155,6 +155,8 @@ $pdo->commit();
 job(7); job(8);
 $out['one matter'] = ws_keeper_last_look(job(9, array('status' => 'running', 'finished_at' => 0)));
 $out['events alone'] = ws_keeper_last_look(array('id' => 9, 'flow_id' => 1, 'node_id' => 'd_a', 'actor_id' => 900), false);
+job(10); $next = array('id' => 12, 'flow_id' => 1, 'node_id' => 'd_a', 'actor_id' => 900); $pdo->exec('DELETE FROM ws_assist_jobs WHERE id = 9');
+$out['an order'] = ws_keeper_last_look($next); job(11); $out['run now'] = ws_keeper_last_look($next);
 $news = ws_keeper_news(array('order'), 1001)['order'];
 $out[] = array($news['count'], count($news['ids']), $news['ids'][0]);
 $out[] = ws_keeper_news(array('order'), 5001)['order'];
@@ -169,6 +171,7 @@ PHP
 	pg_assert_same(0, $out[1], 'the first run');
 	pg_assert_same(700, $out['events alone'] ?? null, 'where no wake goes by the clock an event\'s run is the look, a single wake\'s never');
 	pg_assert_same(100, $out['one matter'], 'a run for an event or a single wake looked at one matter alone');
+	pg_assert_same(array(100, 1100), array($out['an order'], $out['run now']), 'a person\'s order is one matter, Run now the whole duty');
 	pg_assert_same(array(4000, 20, 5000), $out[2], 'a count, and the newest numbers alone');
 	pg_assert_same(array('kind' => 'order', 'count' => 0, 'ids' => array()), $out[3]);
 }
