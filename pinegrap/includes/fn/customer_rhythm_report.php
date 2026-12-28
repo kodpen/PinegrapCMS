@@ -1078,11 +1078,14 @@ function _pg_customer_rhythm_orders_read($where, $params)
 {
     $columns = array('id', 'order_date', 'total', 'currency_code', 'status', 'billing_email_address', 'contact_id');
 
-    foreach (array('follows_kind', 'return_paid', 'refunded_amount', 'type', 'cancelled_at', 'charged_currency', 'charged_rate') as $column) {
+    foreach (array('follows_kind', 'return_paid', 'type', 'cancelled_at', 'charged_currency', 'charged_rate') as $column) {
         if (pg_schema_has('orders', $column)) {
             $columns[] = $column;
         }
     }
+
+    // With what return invoices credit, as the walk over the orders reads it.
+    $columns[] = pg_customer_value_order_back_sql('orders', pg_schema_has('orders', 'refunded_amount')) . ' AS refunded_amount';
 
     $orders = array();
 
