@@ -151,8 +151,7 @@ function ws_keeper_publish_refused($job, $name, $args, $now)
 
     ws_assist_log((int) $job['id'], 'refused', array('tool' => (string) $name, 'record_type' => $type, 'action' => $action, 'record_id' => $id, 'why' => 'keeper_' . $why));
 
-    return 'Not published: ' . (($why === 'quiet') ? 'the site publishes nothing in its quiet hours.' : 'this duty has published as many today as it may.')
-        . ' The draft stays as it is and a later run publishes it. Do not call this again in this run; say in your answer that it waits.';
+    return 'Not published: this duty has published as many today as it may. The draft stays as it is and a later run publishes it. Do not call this again in this run; say in your answer that it waits.';
 }
 
 /**
