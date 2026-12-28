@@ -33,7 +33,7 @@ function _workspace_ai_content_cards_run($script)
 			"INSERT INTO menus (id, name) VALUES (3, \'Main\')",
 			"CREATE TABLE menu_items (id INTEGER PRIMARY KEY, menu_id INTEGER, parent_id INTEGER, name TEXT, sort_order INTEGER, link_page_id INTEGER DEFAULT 0, link_url TEXT DEFAULT \'\', link_target TEXT DEFAULT \'Same Window\', security INTEGER DEFAULT 0, class TEXT DEFAULT \'\', created_user_id INTEGER, created_timestamp INTEGER, last_modified_user_id INTEGER, last_modified_timestamp INTEGER)",
 			"INSERT INTO menu_items (id, menu_id, parent_id, name, sort_order, link_page_id, link_url) VALUES (20, 3, 0, \'Company\', 1, 7, \'\'), (21, 3, 20, \'Team\', 1, 0, \'/team\'), (22, 3, 21, \'Founders\', 1, 8, \'\'), (23, 3, 0, \'Blog\', 2, 0, \'https://blog.example.com/\')",
-			"CREATE TABLE short_links (id INTEGER PRIMARY KEY, name TEXT, destination_type TEXT, page_id INTEGER DEFAULT 0, product_group_id INTEGER DEFAULT 0, product_id INTEGER DEFAULT 0, url TEXT DEFAULT \'\', file_id INTEGER DEFAULT 0, tracking_code TEXT DEFAULT \'\', last_modified_user_id INTEGER, last_modified_timestamp INTEGER)",
+			"CREATE TABLE short_links (id INTEGER PRIMARY KEY, name TEXT, destination_type TEXT, page_id INTEGER DEFAULT 0, product_group_id INTEGER DEFAULT 0, product_id INTEGER DEFAULT 0, url TEXT DEFAULT \'\', file_id INTEGER DEFAULT 0, tracking_code TEXT DEFAULT \'\', created_user_id INTEGER, created_timestamp INTEGER, last_modified_user_id INTEGER, last_modified_timestamp INTEGER)",
 			"INSERT INTO short_links (id, name, destination_type, page_id) VALUES (40, \'spring\', \'page\', 7)",
 		) as $sql) { t_db($sql); }
 		$propose = function ($type, $action, $id, $fields, $asker = 1) {
@@ -212,4 +212,20 @@ function test_workspace_ai_content_cards_a_page_closed_to_search_engines_says_it
 	$both = array($row('noindex', false, true), $row('sitemap', true, false));
 	pg_assert_same($both, ws_page_reach_search_fill($both, array('sitemap' => 1), $fields), 'named by the proposal, once');
 	pg_assert_same(array($row('title', 'a', 'b')), ws_page_reach_search_fill(array($row('title', 'a', 'b')), array('sitemap' => 1), $fields));
+}
+
+function test_workspace_ai_content_cards_a_short_link_shows_the_name_it_will_open_under()
+{
+	$out = _workspace_ai_content_cards_run('
+		$new = $propose("short_link", "create", 0, array("name" => "https://shop.example.com/Yaz%20Kampanyası/", "destination_type" => "page", "page_id" => 8));
+		$out = array($rows($new)["name"] ?? $rows($new), press($new), t_value("SELECT name FROM short_links ORDER BY id DESC LIMIT 1"));
+		$GLOBALS["has"][] = "short_links.is_pattern";
+		return array_merge($out, array(ws_ai_content_kinds()["short_link"]["fields"]["name"][1], ws_ai_content_kinds()["short_link"]["fields"]["url"][1]));');
+
+	if ($out !== null) {
+		pg_assert_same(array('', 'Yaz_Kampanyası'), $out[0], 'the address that opens, not the one typed');
+		pg_assert_same('ok', $out[1]);
+		pg_assert_same('Yaz_Kampanyası', $out[2]);
+		pg_assert_same(array(191, 2048), array_slice($out, 3), 'as long as the short links screen takes');
+	}
 }

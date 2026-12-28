@@ -4554,6 +4554,13 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
             $fields['task_id'] = array((int) $task_id);
         }
 
+        // A short link's name as it will be stored, so the card shows the
+        // address that opens.
+        if (($type === 'short_link') && is_string($fields['name'] ?? null)) {
+            $stored = pg_short_link_name_from_address($fields['name']);
+            $fields['name'] = ($stored !== '') ? $stored : $fields['name'];
+        }
+
         if (($type === 'menu_item') && ($action !== 'delete')) {
             $fields = ws_ai_content_menu_link_fill($fields, ($action === 'update') ? $record : null, defined('PATH') ? PATH : '/');
         }
