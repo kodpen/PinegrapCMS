@@ -1616,6 +1616,13 @@ function api_openapi_responses($route) {
 
 	}
 
+	// An update names what it got as null and left (api_null_fields()).
+	if (in_array('PATCH', array_merge(array($route['method']), isset($route['also_accepts']) ? $route['also_accepts'] : array()), true)) {
+
+		$success['description'] .= ' null for a field that is not nullable counts as not sent: the field keeps its value and the answer names it in warnings. An empty string clears a field that may be empty.';
+
+	}
+
 	// What the items of its lists held that nobody reads (api_unread_answered()).
 	foreach ((empty($route['binary']) && isset($route['params'])) ? $route['params'] : array() as $param) {
 

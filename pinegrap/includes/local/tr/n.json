@@ -4018,6 +4018,7 @@
     "Not read in this run": "Bu çalışmada okunmadı",
     "Not read yet": "Henüz okunmadı",
     "Not read yet.": "Henüz okunmadı.",
+    "Not read, as null counts as not sent: {var:1}. To clear a field that may be empty, send \"\".": "Okunmadı, çünkü null gönderilmemiş sayılır: {var:1}. Boş olabilen bir alanı temizlemek için \"\" gönderin.",
     "Not read, as the items of the list take no such field: {var:1} and {var:2} more.": "Okunmadı, çünkü listenin öğeleri böyle bir alan almıyor: {var:1} ve {var:2} tane daha.",
     "Not read, as the items of the list take no such field: {var:1}.": "Okunmadı, çünkü listenin öğeleri böyle bir alan almıyor: {var:1}.",
     "Not read: not one of the site's files, it stays as it is.": "Okunmadı: sitenin dosyalarından biri değil, olduğu gibi kalır.",
