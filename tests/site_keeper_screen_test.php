@@ -87,6 +87,10 @@ function test_site_keeper_screen_ready_duties_hold_a_time_and_no_right_of_their_
 	}
 
 	pg_assert_contains('Change no order.', $ready['orders']['text']);
+
+	foreach (array('security alerts', 'firewall', 'refused sign-ins', 'file integrity check', 'software update') as $looked) {
+		pg_assert_contains($looked, $ready['watch_security']['text'], 'what the security watch looks at');
+	}
 }
 
 function site_keeper_screen_test_assistants()

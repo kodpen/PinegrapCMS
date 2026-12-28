@@ -120,7 +120,7 @@ function workspace_flow_waiting_box_retry_load()
 		. 'function ws_flow_run_graph($run) { return array("nodes" => array(array("id" => "box", "kind" => "assist", "config" => \PgTestWaitingBox::$config)),'
 		. ' "edges" => \PgTestWaitingBox::$routed ? array(array("from" => "box", "to" => "end", "on" => "failed")) : array()); }'
 		. 'function ws_flow_run_touch($id) {} function ws_flow_run_refresh($id) {} function ws_flow_run_announce_waiting($id, $key) {}'
-		. 'function ws_ai_viewer($id) { return null; } function ws_message_touch($id) {} function ws_step_agent_handle($id) { return "ada"; } function ws_message($id) { return null; }'
+		. 'function ws_ai_viewer($id) { return null; } function ws_message_touch($id) {} function ws_step_agent_handle($id) { return "ada"; } function ws_message($id) { return null; } function ws_assist_bulk_more($where) { return 0; }'
 		. 'function ws_step_ai_queue($id = 0) { return array(); }';
 
 	eval('namespace PgTestWaitingBoxRun; use \Closure;' . $own . implode("\n", pg_test_functions_followed(array('ws_flow_step_settle', 'ws_flow_retry_wait', 'ws_flow_step_fail', 'ws_flow_again_job', 'ws_flow_again_request', 'ws_assist_step_settle',

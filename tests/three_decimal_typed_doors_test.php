@@ -262,6 +262,7 @@ function el(tag, look, text) {
 function box(kept, typed, meta) {
 	var got = [], notes = 0;
 	var input = changeInput(meta, kept, function (value) { got.push(value); });
+	input.closest = function () { return null; };
 	input.parentNode = { insertBefore: function (note) { notes++; note.parentNode = this; }, removeChild: function (note) { notes--; note.parentNode = null; } };
 	var shown = input.value;
 	input.value = typed;

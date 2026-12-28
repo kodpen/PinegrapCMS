@@ -23,6 +23,7 @@ if (PHP_SAPI !== 'cli') {
 
 $root = dirname(dirname(__DIR__)) . '/pinegrap';
 define('PG_FUNCTIONS_DIR', $root);
+require_once($root . '/includes/fn/site_keeper_number.php');
 define('ERP_ENABLED', true);
 
 class state

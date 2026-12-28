@@ -237,7 +237,7 @@ function test_ws_bulk_reminders_refusal_and_guide()
 	pg_assert_contains('value remind', ws_bulk_reminders_guide());
 	pg_assert_contains('two named ones as well, is one call', ws_bulk_reminders_guide());
 	pg_assert_contains('Leave no account out on your own judgement', ws_bulk_reminders_guide());
-	pg_assert_contains('erp_account: remind.', pg_test_function_source('ws_ai_tools'), 'the tool names it with no kind told');
+	pg_assert_contains('erp_account: remind.', pg_test_function_source('ws_bulk_ai_tool'), 'the tool names it with no kind told');
 	pg_assert_contains('are one propose_bulk_change (operation run, value remind)', pg_test_function_source('ws_ai_changes_guide'));
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_reach.php');

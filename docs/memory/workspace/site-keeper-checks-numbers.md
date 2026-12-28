@@ -1,0 +1,26 @@
+---
+name: site-keeper-checks-numbers
+description: Which numbers and plain-text addresses of a Site keeper's text are asked about (order #777777, /no-such-page) and which stay free (3 steps, a year, 24/7), in which languages
+---
+
+## Which numbers are refused where the run did not read them?
+- An amount: a sign, a currency or a percentage at a number.
+- A record's number (`ws_keeper_record_numbers_in()`): three digits or more after "#" or "№"; and one beside a word for an order, invoice, quote, booking, return or form entry in Turkish, English, German, Spanish and French, with "#", "no", "number", "reference", "code" or the like between them or four digits or more. Also "777777 numaralı sipariş" and "the 777777 order". Quotes, bold and capitals around it change nothing. A word of another language goes into its list.
+- Free: "3 steps", "order 3 or more", "order 1000 TL", "5000 orders", "#1 choice", a year beside such a word (so an order numbered 2026 is asked about only with "#" or "no"), phone numbers, dates.
+
+## Which addresses in plain text?
+- `ws_keeper_paths_in()`: `/no-such-page`, also in backticks, and an address without its scheme (`www.nope.example`, `nope.com/a`), asked about like a link.
+- Free: "24/7", "and/or", "50 € /month", a `code`, `pre`, `style` or `script` element, a fenced block, one plain word after a space ("Red /blue", and so "See /nope" too).
+- The report may also name one a tool gave it, such as a missing page.
+
+## What is not covered?
+- The line drawn (coordinator, 2026-12-28): it stops an assistant that is mistaken, not one that hides something, as a run that read words from outside waits for a person anyway. An honest text refused is worse than an odd form let through: five refusals make a run a failed one.
+- So these pass: a number of up to three digits beside a word without "no" or "#", a number split by spaces or dots, letters before the digits (INV-2026-0045), a line break between word and number, other words (ticket, shipment, customer), full-width digits, a path of one letter.
+
+## Where does it hold?
+- In a change and in the sentences of the report, where such a sentence becomes "Not verified". A small number beside a record's word is asked about there too, however many calls the run made.
+- The changed record's own number stands, and so does what its text held before. A redirect and a new page address name what is not on the site yet, so they are not asked. A value that is a colour is no number.
+- A number from the web stands only with its source under "Sources".
+
+Tests: `tests/site_keeper_proof_test.php` (a refused and a free example of each, by language).
+Related: docs/memory/workspace/site-keeper-checks.md

@@ -62,6 +62,7 @@ function ws_change_site_bulk_before() { return array(); }
 function ws_change_site_bulk_after() { return array(); }
 function ws_change_decision_named() { return true; }
 function ws_change_bulk_values_said() { return true; }
+function ws_change_told_job($change) {}
 function ws_change_notice_lines() { return array(); }
 function ws_task_taken_hold() { return array(); }
 function ws_task_taken_merge() { return array(); }

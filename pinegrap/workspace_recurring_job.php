@@ -175,6 +175,13 @@ if (ws_enabled() && function_exists('ws_memory_sweep')) {
     ws_memory_sweep();
 }
 
+// The Site keeper's notebook, cleaned once a week
+// (includes/workspace/site_keeper_upkeep.php).
+if (ws_enabled()) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_upkeep.php');
+    ws_keeper_upkeep(time());
+}
+
 // Anonymous polls that take no more votes: who voted is no longer kept
 // (includes/workspace/poll_anonymous.php).
 if (ws_enabled() && function_exists('ws_polls_anonymous_sweep')) {

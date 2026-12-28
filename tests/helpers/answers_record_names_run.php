@@ -152,7 +152,7 @@ function ws_change_viewer_from_row($row)
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/ws_task_bin.php');
 
-foreach (array('rows_ahead', 'flow_assist_box', 'assist_site', 'assist_areas', 'assist_list', 'assist_outside', 'api_resources', 'api_claude', 'api_assist_jobs', 'assist_jobs', 'assist_record', 'assist_card', 'assist_deciders', 'assist_answers', 'assist_second', 'assist_notes', 'assist_diff', 'assist_trial', 'flow_loops', 'delegation', 'tasks', 'task_work', 'claude', 'personal_plan_mail', 'agent_tiers') as $file) {
+foreach (array('answer_inner', 'kind_tags', 'rows_ahead', 'flow_assist_box', 'assist_site', 'assist_areas', 'assist_list', 'assist_outside', 'api_resources', 'api_claude', 'api_assist_jobs', 'assist_jobs', 'assist_record', 'assist_card', 'assist_deciders', 'assist_answers', 'assist_second', 'assist_notes', 'assist_diff', 'assist_trial', 'flow_loops', 'delegation', 'tasks', 'task_work', 'claude', 'personal_plan_mail', 'agent_tiers') as $file) {
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file . '.php');
 }
 

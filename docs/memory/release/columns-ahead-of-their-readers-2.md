@@ -1,15 +1,14 @@
 ---
 name: columns-ahead-of-their-readers-2
-description: Two more columns 2026.11.0 adds before their readers: erp_stock_moves.stock_changed, product_attributes.several; what a dropped job does
+description: One more column 2026.11.0 adds before its reader, erp_stock_moves.stock_changed; product_attributes.several left the table as its job landed; what a dropped job does
 ---
 
 ## Which columns are there before the code that reads them?
 | Column | Poll | The job that reads it |
 |---|---|---|
 | `erp_stock_moves.stock_changed` | 394 | a cancelled or returned ERP sale puts back only what it took (#18854, `workflow/decisions-made-schema-87.md`) |
-| `product_attributes.several` | 442 | an attribute a product can have several options of (#19415, PR #19807, `plans/product-attribute-several-options.md`) |
 
-- `stock_changed` is NULL and `several` is 0 on every row until their job writes them; nothing is filled in backwards.
+- `stock_changed` is NULL on every row until its job writes it; nothing is filled in backwards. `product_attributes.several` (poll 442) left this table when its job landed (#19807, #20291, #20382; `commerce/product-attribute-several.md`).
 - `visitors.ip_match` came in the same PR (#19668); its reader landed before it (#19757, `visitors/visitor-counter-dedup-key.md`).
 
 ## What happens when such a job is dropped?

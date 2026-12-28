@@ -21,6 +21,8 @@
  *   title, help
  *   usable, unusable_code, unusable_reason ('' while usable)
  *   asks      what is left to give, a line each; none while not usable
+ *   amount_in the code of the currency an amount asked is in, '' when none
+ *             is asked; a setup's
  *   records   the kinds of record it works with (ws_flow_ready_records())
  *   note      a setup's word on a live flow that does the same, '' for none
  *   row       the screen's own entry
@@ -263,7 +265,8 @@ function ws_flow_ready_template_asks($template)
  * @param array $recipe    ws_flow_quick_catalogue()'s
  * @param array $catalogue ws_flow_quick_catalogue()
  * @return array asks (string[]), graph (null while a start or a value has to
- *               be chosen first)
+ *               be chosen first), amount_in (the code of the currency an
+ *               amount asked is in, '' when none is asked)
  */
 function ws_flow_ready_setup_laid($recipe, $catalogue)
 {
@@ -281,12 +284,19 @@ function ws_flow_ready_setup_laid($recipe, $catalogue)
         }
     }
 
-    $labels = array_column((array) ($catalogue['starts'][$start]['fields'] ?? array()), 'label', 'key');
+    $fields = array_column((array) ($catalogue['starts'][$start]['fields'] ?? array()), null, 'key');
     $when = (array) $recipe['only_when'];
+    $amount_in = '';
 
     foreach ($when as $n => $row) {
         if ((string) $row['value'] === '') {
-            $asks[] = lang(array('string' => 'Give the value “{var:1}” is compared with.', 'vars' => (string) ($labels[$row['field']] ?? $row['field'])));
+            $field = $fields[$row['field']] ?? array();
+            $label = (string) ($field['label'] ?? $row['field']);
+            $code = empty($field['money']) ? '' : (string) ($catalogue['currency'] ?? '');
+            $amount_in = ($code !== '') ? $code : $amount_in;
+            $asks[] = ($code !== '')
+                ? lang(array('string' => 'Give the amount “{var:1}” is compared with, in {var:2}.', 'vars' => array($label, $code)))
+                : lang(array('string' => 'Give the value “{var:1}” is compared with.', 'vars' => $label));
             $when[$n]['value'] = '1';
         }
     }
@@ -297,7 +307,7 @@ function ws_flow_ready_setup_laid($recipe, $catalogue)
     $laid = ws_flow_quick_graph($catalogue, array('start' => $start, 'config' => $recipe['config'], 'only_when' => $when, 'steps' => $recipe['steps'], 'name' => $recipe['title']));
 
     if (!$laid['ok']) {
-        return array('asks' => $asks, 'graph' => null);
+        return array('asks' => $asks, 'graph' => null, 'amount_in' => $amount_in);
     }
 
     foreach (ws_flow_problems($laid['graph']) as $problem) {
@@ -306,7 +316,7 @@ function ws_flow_ready_setup_laid($recipe, $catalogue)
         }
     }
 
-    return array('asks' => array_values(array_unique($asks)), 'graph' => $whole ? $laid['graph'] : null);
+    return array('asks' => array_values(array_unique($asks)), 'graph' => $whole ? $laid['graph'] : null, 'amount_in' => $amount_in);
 }
 
 /**
@@ -326,11 +336,11 @@ function ws_flow_ready_entries($quick, $templates, $events)
     $areas = array_fill_keys(array_keys(ws_flow_quick_areas()), array());
 
     foreach ((array) ($quick['recipes'] ?? array()) as $recipe) {
-        $laid = $recipe['usable'] ? ws_flow_ready_setup_laid($recipe, $quick) : array('asks' => array(), 'graph' => null);
+        $laid = $recipe['usable'] ? ws_flow_ready_setup_laid($recipe, $quick) : array('asks' => array(), 'graph' => null, 'amount_in' => '');
         $start = (string) (($recipe['start'] !== '') ? $recipe['start'] : (($recipe['fits'][0] === 'record') ? '' : $recipe['fits'][0]));
 
         $areas[$recipe['area']][] = array('kind' => 'setup', 'start' => $start, 'area' => (string) $recipe['area'], 'asks' => $laid['asks'],
-            'records' => ws_flow_ready_records($start, $recipe['steps'], $events, $recipe['area']), 'note' => (string) ($recipe['note'] ?? ''), 'row' => $recipe, 'graph' => $laid['graph']);
+            'records' => ws_flow_ready_records($start, $recipe['steps'], $events, $recipe['area']), 'note' => (string) ($recipe['note'] ?? ''), 'row' => $recipe, 'graph' => $laid['graph'], 'amount_in' => $laid['amount_in']);
     }
 
     foreach ((array) $templates as $template) {
@@ -339,7 +349,7 @@ function ws_flow_ready_entries($quick, $templates, $events)
 
         $areas[$area][] = array('kind' => 'template', 'start' => $start, 'area' => $area,
             'asks' => ws_flow_ready_template_asks($template),
-            'records' => ws_flow_ready_records($start, $template['graph']['nodes'] ?? array(), $events), 'note' => '', 'row' => $template, 'graph' => null);
+            'records' => ws_flow_ready_records($start, $template['graph']['nodes'] ?? array(), $events), 'note' => '', 'row' => $template, 'graph' => null, 'amount_in' => '');
     }
 
     $out = array();
@@ -531,6 +541,34 @@ function ws_flow_ready_ai($entries, $args)
 }
 
 /**
+ * What Pinegrap AI is told of a setup that asks for an amount: the currency
+ * and the unit it is typed in, the shop's rates, and that a sum named in
+ * another currency is converted before the person is told it. Pure.
+ *
+ * @param string $code       the shop's own currency
+ * @param array  $currencies ws_change_currencies()
+ * @return string
+ */
+function ws_flow_ready_amount_told($code, $currencies)
+{
+    $places = pg_currency_written_decimals($code);
+    $rates = array();
+
+    foreach ($currencies as $other => $currency) {
+        if (((string) $other !== $code) && ($currency['rate'] !== '')) {
+            $rates[] = $other . ' ' . $currency['rate'];
+        }
+    }
+
+    $told = 'The amount is typed in ' . $code . ', in whole units (' . (($places > 0) ? number_format(1250.5, $places, '.', '') : '1250') . '), never in its smallest unit. ';
+
+    return $told . ($rates
+        ? 'A sum the person names in another currency is converted first (1 ' . $code . ' = ' . implode(', ', array_slice($rates, 0, WS_CHANGE_CURRENCIES_TOLD)) . '): tell them the ' . $code
+            . ' figure to type, with both amounts and the rate. A currency not listed here: ask them for the amount in ' . $code . '.'
+        : 'A sum the person names in another currency is never told as ' . $code . ': no rate is known here, ask them for the amount in ' . $code . '.');
+}
+
+/**
  * One entry whole, as Pinegrap AI reads it. Pure but for the address.
  *
  * @param array  $entry
@@ -559,6 +597,11 @@ function ws_flow_ready_ai_entry($entry, $area)
     }
 
     $out['asks'] = $entry['asks'];
+
+    if ($entry['amount_in'] !== '') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency.php');
+        $out['amount'] = ws_flow_ready_amount_told($entry['amount_in'], ws_change_currencies());
+    }
 
     if ($entry['note'] !== '') {
         $out['beside'] = $entry['note'];

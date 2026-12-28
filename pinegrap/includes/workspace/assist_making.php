@@ -556,7 +556,7 @@ function ws_assist_making_run($row, &$state, $job, $name, $args)
     if (!empty($job['trial'])) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_trial.php');
 
-        return ws_assist_trial_held($job, $name, $args);
+        return ws_assist_trial_held($job, $name, $args, $state);
     }
 
     // A design changed is no new thing: only the tokens hold it.
