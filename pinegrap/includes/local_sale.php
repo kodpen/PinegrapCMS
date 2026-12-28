@@ -2004,6 +2004,21 @@ function local_sale_doc_type_label($account_id)
 }
 
 /**
+ * What a cart line says of its product under the stock: the day a pre-order
+ * ships from, as nobody at the till can hand it over.
+ *
+ * @param array $line      product_id
+ * @param array $preorders pg_preorder_labels()
+ * @return string HTML
+ */
+function local_sale_line_notes_html(array $line, array $preorders)
+{
+    $preorder = (string) ($preorders[(int) $line['product_id']] ?? '');
+
+    return ($preorder !== '') ? '<span class="pg-sale-psub">' . h($preorder) . '</span>' : '';
+}
+
+/**
  * The rows of the cart table. Both views' figures are printed and the
  * stylesheet shows one set: the till view reads prices with VAT, the
  * document view without it.
@@ -2032,6 +2047,7 @@ function local_sale_render_rows($lines, $line_errors = array(), $flash_id = 0)
     $lines = pg_product_rows_pictures_shown($lines);
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/counter_sale_event.php');
     $sold = pg_counter_event_sold(array_column($lines, 'product_id'));
+    $preorders = pg_preorder_labels(array_column($lines, 'product_id'), false);
 
     $stocks = local_sale_products_stock(array_filter($lines, function ($line) {
         return (int) $line['inventory'] === 1;
@@ -2071,7 +2087,7 @@ function local_sale_render_rows($lines, $line_errors = array(), $flash_id = 0)
         $output .= '<tr data-line="' . $id . '"' . (($classes !== '') ? ' class="' . $classes . '"' : '') . '>'
             . '<td class="pg-sale-c-thumb pg-kasa">' . $image . '</td>'
             . '<td class="pg-sale-c-no pg-belge">' . $number . '</td>'
-            . '<td class="pg-sale-c-name"><span class="pg-sale-pname">' . h($label) . '</span><span class="pg-sale-psub">' . $sub . '</span>' . pg_counter_event_line_html($line, $sold, $label) . pg_counter_required_text($line)
+            . '<td class="pg-sale-c-name"><span class="pg-sale-pname">' . h($label) . '</span><span class="pg-sale-psub">' . $sub . '</span>' . local_sale_line_notes_html($line, $preorders) . pg_counter_event_line_html($line, $sold, $label) . pg_counter_required_text($line)
                 . '<span class="pg-sale-unit-inline">' . $list . '<span class="pg-kasa-inline">' . local_sale_money($line['unit_till']) . '</span><span class="pg-belge-inline">' . local_sale_money($line['unit_net']) . '</span> / ' . lang('each') . '</span></td>'
             . '<td class="pg-sale-c-qty"><span class="pg-sale-step">'
                 . '<button type="button" class="no-submit" data-sale-dec="' . $id . '" aria-label="' . h(lang('Decrease')) . '"><i class="bi bi-dash-lg" aria-hidden="true"></i></button>'
