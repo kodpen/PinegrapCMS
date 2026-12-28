@@ -167,6 +167,8 @@ function ws_keeper_facts_writers($records)
  * - closed: nobody can say whose texts stand in it, so the sources are missing
  * - typed:  a customer, a visitor or another firm can have typed words in it;
  *           counted as closed
+ * - split:  figures split by one value, typed unless only the software or
+ *           staff write that value (ws_keeper_facts_splits())
  *
  * @return array tool => way, or kind => way
  */
@@ -222,14 +224,31 @@ function ws_keeper_facts_ways()
         )),
         // Figures; the name of a page may stand beside one.
         'read_report' => $of(array(
-            // Search words, addresses and campaign names a visitor came with; customers by name.
-            'typed'  => array('visitors', 'traffic', 'search', 'page', 'not_found', 'cart_recovery', 'customer_value', 'lead_sources', 'aging', 'erp_dashboard'),
-            'none' => array('top_content', 'page_clicks', 'vitals', 'seo_issues', 'sales', 'products_sold', 'delivery',
-                'vat', 'profit', 'cash_flow', 'cash_forecast'),
+            // Search words and addresses a visitor came with.
+            'typed'  => array('search', 'not_found'),
+            'split'  => array_keys(ws_keeper_facts_splits()),
+            // The people's rows are cut before (ws_report_ai_figures()).
+            'none'   => array('top_content', 'page_clicks', 'page', 'vitals', 'seo_issues', 'products_sold', 'delivery', 'traffic', 'cart_recovery', 'customer_value',
+                'vat', 'profit', 'cash_flow', 'cash_forecast', 'aging', 'erp_dashboard'),
         )),
         'read_watch'  => $of(array(
             'none' => array('site_alerts', 'firewall_counts', 'backup_state', 'missing_pages', 'scheduled_jobs', 'sign_in_counts', 'file_integrity', 'update_state', 'orders_waiting'),
         )),
+    );
+}
+
+/**
+ * The splits of a report whose rows are named by the software's own codes or
+ * by staff, '' for the one it takes when none is asked. Pure.
+ *
+ * @return array report => values of "by"
+ */
+function ws_keeper_facts_splits()
+{
+    return array(
+        'sales'        => array('', 'offer', 'payment_method', 'currency', 'status'),
+        'visitors'     => array('', 'channel', 'device', 'country'),
+        'lead_sources' => array('', 'channel'),
     );
 }
 
@@ -258,9 +277,13 @@ function ws_keeper_facts_shown($name, $args, $result)
         }, array_values((array) $result['titles_of']))) + $none;
     }
 
-    // One of the watchers' records opened, or sales by the campaign a visitor
-    // came with, holds what a stranger typed; their figures do not.
-    if ((($name === 'read_watch') && ($word('id') !== '')) || (($way === 'none') && ($name === 'read_report') && ($word('by') === 'source'))) {
+    // A campaign or an address a visitor came with is typed; a channel is not.
+    if ($way === 'split') {
+        $way = (is_scalar($args['by'] ?? '') && in_array($word('by'), ws_keeper_facts_splits()[$word('report')], true)) ? 'none' : 'typed';
+    }
+
+    // One of the watchers' records opened holds what a stranger typed.
+    if (($name === 'read_watch') && ($word('id') !== '')) {
         $way = 'typed';
     }
 

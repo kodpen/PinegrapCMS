@@ -12,7 +12,8 @@ description: Which titles, names and descriptions of reports and lists a Site ke
 - `ws_keeper_words_given()`, called once in `ws_keeper_tool_run()`. `ws_keeper_words_looked()` lists the answers it looks through: `read_report` top_content, page_clicks, page, vitals, seo_issues; `read_site` pages, products, products_picture_no_text, inventory, product_groups, files, artifacts.
 - A row that is not proved keeps numbers and the software's own codes and dates alone (`ws_keeper_words_bare()`), so a new text field is left out by itself.
 - `search` and `not_found` are words from outside as before (`job-outside-words-mark.md`).
-- What a customer, a visitor or another firm can type into (orders, bookings, invoices, search words, addresses, campaign names) is `typed` in `ws_keeper_facts_ways()`: an article written after such a reading waits for a person with "sources", also where words from outside were allowed.
+- What a customer, a visitor or another firm can type into (orders, bookings, invoices, search words, missing addresses) is `typed` in `ws_keeper_facts_ways()`: an article written after such a reading waits for a person with "sources", also where words from outside were allowed. Figures alone do not make it wait.
+- Sales, visitors and lead sources depend on what they are split by: `ws_keeper_facts_splits()` lists the values only the software or staff write (channel, device, offer, status); a campaign, a referrer, a country from an order's form or a value not on the list waits.
 
 ## How is it proved?
 - A record of a form: `ws_keeper_site_texts()` (`site-keeper-site-text.md`).

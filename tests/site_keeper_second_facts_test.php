@@ -262,7 +262,7 @@ function test_site_keeper_second_facts_every_tool_of_a_run_is_on_the_list()
 	}
 
 	array_walk_recursive($ways, function ($way) {
-		pg_assert_true(in_array($way, array('none', 'opened', 'rows', 'names', 'typed', 'closed'), true));
+		pg_assert_true(in_array($way, array('none', 'opened', 'rows', 'names', 'typed', 'split', 'closed'), true));
 	});
 }
 
@@ -369,7 +369,7 @@ function test_site_keeper_second_facts_what_a_stranger_can_type_counts_as_a_sour
 		'read_site'   => array('orders', 'returns', 'withdrawals', 'order_proofs', 'pick_waves', 'shipment_problems', 'cart_quotes', 'commissions', 'recurring_commissions', 'gift_cards', 'verified_addresses', 'supplier_feeds'),
 		'read_module' => array('accounts', 'account_transactions', 'invoices', 'invoice_recurrences', 'waybills', 'quotes', 'purchase_orders', 'expenses', 'receipts', 'cheques', 'order_profit', 'profitability',
 			'event_reservations', 'bookings', 'volunteer_hours', 'campaign_recipients'),
-		'read_report' => array('visitors', 'traffic', 'search', 'page', 'not_found', 'cart_recovery', 'customer_value', 'lead_sources', 'aging', 'erp_dashboard'),
+		'read_report' => array('search', 'not_found'),
 	);
 
 	foreach ($typed as $name => $kinds) {
@@ -378,8 +378,25 @@ function test_site_keeper_second_facts_what_a_stranger_can_type_counts_as_a_sour
 		}
 	}
 
-	pg_assert_same(array('unknown:1'), $shown('read_report', array('report' => 'sales', 'by' => 'source')), 'a campaign\'s name stands in the address a visitor came by');
-	pg_assert_same(array(), $shown('read_report', array('report' => 'sales', 'by' => 'country')));
+	// Split by a value a visitor or a buyer brought, or by the software's own.
+	$outside = array('sales' => array('offer_code', 'referral_source', 'country', 'region', 'utm_source', 'utm_campaign'), 'visitors' => array('referrer_host', 'search_terms', 'utm_campaign', 'landing_page', 'form', 'new_split'), 'lead_sources' => array('campaign', 'landing_page'));
+	$inside = array('sales' => array('', 'offer', 'Currency ', 'status'), 'visitors' => array('', 'channel', 'device', 'country'), 'lead_sources' => array('', 'channel'));
+
+	foreach ($outside as $report => $splits) {
+		foreach ($splits as $by) {
+			pg_assert_same(array('unknown:1'), $shown('read_report', array('report' => $report, 'by' => $by)), $report . ' by ' . $by);
+		}
+		foreach ($inside[$report] as $by) {
+			pg_assert_same(array(), $shown('read_report', array('report' => $report, 'by' => $by)), $report . ' by ' . $by);
+		}
+		pg_assert_same(array(), $shown('read_report', array('report' => $report)));
+		pg_assert_same(array('unknown:1'), $shown('read_report', array('report' => $report, 'by' => array('channel'))));
+	}
+
+	foreach (array('traffic', 'page', 'cart_recovery', 'customer_value', 'aging', 'erp_dashboard') as $report) {
+		pg_assert_same(array(), $shown('read_report', array('report' => $report)), $report . ': figures, its people\'s rows cut before');
+	}
+
 	pg_assert_same(array(), $shown('read_report', array('report' => 'products_sold')));
 	pg_assert_same(array(), $shown('read_site', array('kind' => 'currencies')));
 	pg_assert_same(array(), $shown('read_watch', array('kind' => 'site_alerts')), 'counts');
