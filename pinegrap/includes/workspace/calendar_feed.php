@@ -25,7 +25,8 @@
  * due time is a moment at that time. A repeating task's coming copies are
  * there as tentative events. A plan item marked yearly carries a yearly rule
  * rather than a copy per year. Times are written in UTC, which every reader
- * places in its own time zone without a VTIMEZONE block; whole days are dates.
+ * places in its own time zone without a VTIMEZONE block, except a yearly
+ * item's, which are the site's clock time; whole days are dates.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -981,11 +982,17 @@ function ws_ics_event($item, $host)
         $lines[] = 'DTSTART;VALUE=DATE:' . ws_ics_date($item['start']);
         $lines[] = 'DTEND;VALUE=DATE:' . ws_ics_date(date('Y-m-d', strtotime($last . ' 12:00:00 +1 day')));
     } else {
-        $lines[] = 'DTSTART:' . ws_ics_utc($item['start']);
+        // A rule counts its days from DTSTART: in UTC an item just after
+        // midnight would repeat on the day before it.
+        $time = function ($timestamp) use ($item) {
+            return ((string) ($item['rrule'] ?? '') !== '') ? date('Ymd\THis', (int) $timestamp) : ws_ics_utc($timestamp);
+        };
+
+        $lines[] = 'DTSTART:' . $time($item['start']);
 
         // With no end the event is a moment (RFC 5545 3.6.1): a deadline.
         if (!empty($item['end']) && ((int) $item['end'] > (int) $item['start'])) {
-            $lines[] = 'DTEND:' . ws_ics_utc($item['end']);
+            $lines[] = 'DTEND:' . $time($item['end']);
         }
     }
 
