@@ -2060,6 +2060,9 @@ function ws_api_messages_create($params)
         api_fail(403, 'forbidden', lang('You cannot post in that channel.'));
     }
 
+    // An agent reads its request's files before it writes here.
+    ws_agent_files_channel_stop($channel);
+
     $kind = (string) ($params['kind'] ?? 'message');
     $ack = !empty($params['ack']);
 
@@ -4598,6 +4601,9 @@ function ws_api_polls_create($params)
     if (!ws_can_post_channel($viewer, $channel)) {
         api_fail(403, 'forbidden', lang('You cannot post in that channel.'));
     }
+
+    // An agent reads its request's files before it writes here.
+    ws_agent_files_channel_stop($channel);
 
     // Claude asks only in the channel of a request it works on.
     ws_api_claude_write_hold($channel);

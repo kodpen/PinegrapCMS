@@ -193,7 +193,7 @@ function test_order_list_figures_add_the_cells_up()
 	$all = pg_order_list_figures($cells, '');
 	pg_assert_same(array(5, 500, 5, 2), array($all['n'], $all['total'], $all['refunded'], $all['other_currency']), 'the orders Status and Type keep');
 	pg_assert_same(array(10, 12, 28), array($all['without_type'], $all['without_status'], $all['without_both']), 'with a filter off');
-	pg_assert_same(array('n_all' => 5, 'n_awaiting_payment' => 3, 'n_proof' => 2, 'n_to_ship' => 2, 'n_shipped' => 0, 'n_delivered' => 0), $all['quick'], 'the quick filters');
+	pg_assert_same(array('n_all' => 5, 'n_awaiting_payment' => 3, 'n_proof' => 2, 'n_no_certificate' => 0, 'n_to_ship' => 2, 'n_shipped' => 0, 'n_delivered' => 0), $all['quick'], 'the quick filters');
 	pg_assert_same(array('a' => array('n' => 2, 'total' => 200), 'b' => array('n' => 3, 'total' => 300)), $all['buckets'], 'the days');
 
 	$proof = pg_order_list_figures($cells, 'proof');

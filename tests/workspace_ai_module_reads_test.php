@@ -371,8 +371,13 @@ function test_workspace_ai_module_reads_last_day_counts()
 
 	pg_assert_same(
 		array('starts_after' => '2026-12-01', 'starts_before' => '2027-01-01'),
+		ws_ai_module_reads_query(array('query' => array('from' => 'starts_after', 'to' => 'starts_before')), array('from' => '2026-12-01', 'to' => '2026-12-31'), array()),
+		'a bound that is not in it is the day after'
+	);
+	pg_assert_same(
+		array('from' => '2026-12-01', 'to' => '2026-12-31'),
 		ws_ai_module_reads_query($kinds['calendar_events'], array('from' => '2026-12-01', 'to' => '2026-12-31'), array()),
-		'an event on 31 December is in December'
+		'calendar events by the window, a repeating one on each of its days'
 	);
 	pg_assert_same(array('from' => '2026-12-01', 'to' => '2026-12-31'), ws_ai_module_reads_query($kinds['bookings'], array('from' => '2026-12-01', 'to' => '2026-12-31'), array()), 'the day itself');
 

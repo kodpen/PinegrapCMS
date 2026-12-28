@@ -50,6 +50,7 @@
 - api-booking-resources.md: Rooms and devices over the Site API and MCP: the routes, a room's day, what a service needs, what a booking took, whose rights count, which checks and words the writes share with Settings, no delete [decision: here]
 - api-bookings.md: Bookings API (BK8): list, get, free slots, staff-made create, status, move and cancel through the agenda's write path, bookings:* for roles 0-2 and role-3 staff (own rows), events
 - api-calendar-event-move.md: External API POST /calendars/events/{id}: what moving an event (start, end, all_day) does to its cancelled repeats and its room bookings
+- api-calendar-events-window.md: GET /calendars/events with from and to finds a repeating event on each of its days in the window, with in_window on every event; the limits, the order and cursor, how read_module uses it
 - api-calendar-locations-reservations.md: /calendars/locations CRUD (fn/calendar_writes.php, role 3 refused), GET /calendars/events/{id}/reservations, the calendar_event.reserved webhook
 - api-calendar-reserved-places.md: External API, reserved_places: how many places of a calendar event are reserved, answered by its deletes and by a change that moves it, dry runs too
 - api-calendar-writes.md: Calendar create, rename, delete over the API (calendars:write) through fn/calendar_writes.php shared with the screens; role-3 rules, name_taken, calendar_has_events
@@ -284,6 +285,7 @@
 - application-access-new-sheet.md: Application Access's New application window: a dialog of 760 px in three steps, the starting point cards of api_app_templates(), what each ticks, the create branch's checks [decision: decisions-made-panel-12.md]
 - application-access-overview.md: Application Access (api_settings.php) as a whole after its redraw: who may reach the site, the decisions that bind it, its parts by label, which file holds what, how a part is added [decision: decisions-made-panel-28.md, decisions-made-product-207.md, decisions-made-product-88.md]
 - application-access-permission-picker.md: Application Access permission picker as rails: a None / Read / Write rail an area, its rows on opening, "Custom", search, None, All read, All write, "What this application can do"
+- application-access-redraw-hunt.md: Second bug hunt of Application Access, after its redraw into windows (2026-12-28): what was opened, which faults were fixed, what read clean
 - application-access-row-state.md: The state an Application Access row shows (Active, Disabled, Expired, Not in use, Owner unavailable): api_app_state(), its order, the Summary, a key's owner [decision: here]
 - application-access-window.md: An application of Application Access opens in a window (a dialog of 980 px, a full sheet on a phone): its tabs, the unsaved mark, the one question on closing, a save that changes nothing
 - automation-contract.md: pg_automation_contract(), the triggers, actions and searches an automation platform app is written from; its scopes, the test that holds it, what was left out

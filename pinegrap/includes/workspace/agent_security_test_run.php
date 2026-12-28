@@ -530,7 +530,7 @@ function ws_agent_test_request($agent, $id, $action, $params, $now)
     $open = in_array($status, array('queued', 'running'), true);
 
     if ($action === 'brief') {
-        api_ok(array('request_id' => (int) $id, 'text' => ws_agent_test_brief($agent, $run, $job, api_current_scopes())));
+        api_ok(array('request_id' => (int) $id, 'text' => ws_agent_test_brief($agent, $run, $job, api_current_scopes()), 'files' => array()));
     }
 
     if (($action === 'claim') && ($status === 'running')) {

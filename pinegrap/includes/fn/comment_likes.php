@@ -400,11 +400,24 @@ function pg_comment_like_set($comment_id, $user_id, $like)
  */
 function pg_comment_like_throttled($user_id)
 {
+    return pg_like_throttled($user_id, 'comment');
+}
+
+/**
+ * pg_comment_like_throttled() for one kind of like: likes of comments and
+ * likes of records (pg_record_like_throttled()) are counted apart.
+ *
+ * @param int    $user_id
+ * @param string $what 'comment' or 'record'
+ * @return bool
+ */
+function pg_like_throttled($user_id, $what)
+{
     if (!function_exists('waf_rate_exceeded')) {
         return false;
     }
 
-    $exceeded = waf_rate_exceeded('comment_like|' . (int) $user_id, 'comment_like', PG_COMMENT_LIKE_LIMIT, PG_COMMENT_LIKE_WINDOW);
+    $exceeded = waf_rate_exceeded($what . '_like|' . (int) $user_id, $what . '_like', PG_COMMENT_LIKE_LIMIT, PG_COMMENT_LIKE_WINDOW);
 
     // The firewall's sweep runs only while the firewall is on; this counter
     // works without it, so it brings its own, as the form limits do.
@@ -417,11 +430,11 @@ function pg_comment_like_throttled($user_id)
     }
 
     if (function_exists('waf_log_event') && isset(db::$con) && db::$con) {
-        waf_log_event('rate', 'rate-comment-like', 'rate', 5, 'comment_like.php', PG_COMMENT_LIKE_LIMIT . '/' . (int) round(PG_COMMENT_LIKE_WINDOW / 60) . 'min');
+        waf_log_event('rate', 'rate-' . $what . '-like', 'rate', 5, $what . '_like.php', PG_COMMENT_LIKE_LIMIT . '/' . (int) round(PG_COMMENT_LIKE_WINDOW / 60) . 'min');
     }
 
     if (function_exists('waf_text_log') && function_exists('waf_client_ip')) {
-        waf_text_log('DENY', (string) waf_client_ip(), array('status' => 429, 'rule' => 'rate-comment-like'));
+        waf_text_log('DENY', (string) waf_client_ip(), array('status' => 429, 'rule' => 'rate-' . $what . '-like'));
     }
 
     return true;

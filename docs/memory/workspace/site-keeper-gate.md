@@ -29,9 +29,8 @@ description: The Site keeper's permission at the gate of its jobs (site_keeper_g
 ## Who decides on a proposal?
 - Architect (2026-12-27): an administrator who reads the report channel, may open the record and may change it (`ws_keeper_decides()`); one press.
 
-## What is not open?
-- A job of the keeper taken by an outside application over the API: `ws_assist_api_as_person()` finds no account for its number and refuses every read. An outside agent has no permission yet either (`site-keeper-plan-question.md`).
-- The first point of the step that brings an outside agent (SK15 of `plans/site-keeper-steps.md`): that function takes the keeper's own row (`ws_assist_actor_row()`), held to the duty's reads and to what the application's owner may open; `api_load_owner()` stays as it is, as signing in uses it; no deletion for an outside agent.
+## What of a job an outside application takes?
+- An application agent's: `site-keeper-outside-agent.md`. One of Claude or of an MCP server is refused every read (`ws_assist_api_as_person()` finds no account for the keeper's number).
 
 Tests: `tests/site_keeper_gate_test.php`. Tried on a sandbox with a job row made by hand (confirmed 1, 2026-12-27).
 

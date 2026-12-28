@@ -15,7 +15,8 @@ module: designer
 - After the upgrade a stored layout with the element shows the attributes at the element's place and in its style. That is meant.
 
 ## What must stay the same on both sides?
-- The marker is the designer's own (`CONTENT.variant_attr.toHTML()`, `_sdVariantAttrCfg()`) byte for byte: an empty field takes its default, slashes and letters beyond ASCII are not escaped, the Display & Sizing classes stay out.
+- The marker is the designer's own (`CONTENT.variant_attr.toHTML()`, `_sdVariantAttrCfg()`) byte for byte: an empty field takes its default, slashes and letters beyond ASCII are not escaped.
+- The Display & Sizing classes join `cssClass`, and the element's own style is the key `style`, written only when there is one (`_pg_variant_attr_marker($props, $sizing)`, `_sdVariantAttrOwnCfg()`, #22480). Each attribute's wrapper carries both; the canvas's element around them stays bare (`_sdLookInMarkup()`).
 
 ## What stops the next missing type?
 - `tests/designer_content_types_rendered_test.php` lists the designer's content types, the components with a `toHTML()` and the node types from `style_designer.src.js` and fails on one without a `case` in `designer.php`. Only `variant_attr` was missing. A component without `toHTML()` becomes ordinary elements when it is dropped.

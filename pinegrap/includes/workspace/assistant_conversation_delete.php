@@ -147,7 +147,11 @@ function ws_conversation_delete_closed($part)
  */
 function ws_conversation_delete_file_ids($lines, $requests)
 {
-    $in = implode(',', array_map('intval', $lines)) ?: '0';
+    if (!$lines) {
+        return array();
+    }
+
+    $in = implode(',', array_map('intval', $lines));
     $ids = (array) db_values("SELECT file_id FROM ws_messages WHERE id IN (" . $in . ") AND file_id > 0");
 
     if (pg_schema_has('ws_canvas_parts')) {
@@ -353,7 +357,11 @@ function ws_conversation_delete_ask($facts, $all = 0)
  */
 function ws_conversation_delete_requests($lines)
 {
-    $in = implode(',', array_map('intval', $lines)) ?: '0';
+    if (!$lines) {
+        return array();
+    }
+
+    $in = implode(',', array_map('intval', $lines));
 
     // Two reads: each has an index of its own.
     return array_values(array_unique(array_map('intval', array_merge(
@@ -512,7 +520,10 @@ function ws_conversation_delete_lines($viewer, $part, $lines, $parts)
 {
     $in = implode(',', $lines);
     $requests = ws_conversation_delete_requests($lines);
-    $asked = implode(',', $requests) ?: '0';
+    $asked = implode(',', $requests);
+    // A row of no request holds request_id 0, whoever it belongs to: with no
+    // request here nothing is looked for by that column.
+    $of_these = "(message_id IN (" . $in . ")" . ($requests ? " OR request_id IN (" . $asked . ")" : '') . ")";
     $files = ws_conversation_delete_files_free(ws_conversation_delete_file_ids($lines, $requests), $parts);
 
     // A checklist a task carries moves into the task before its text goes.
@@ -551,8 +562,14 @@ function ws_conversation_delete_lines($viewer, $part, $lines, $parts)
     ws_inbox_delete("message_id IN (" . $in . ") AND kind <> 'mail_held'");
 
     // Proposals: what was applied stays as the record of it.
-    ws_conversation_delete_from('ws_ai_changes', "(message_id IN (" . $in . ") OR request_id IN (" . $asked . ")) AND status NOT IN ('applied', 'undone', 'applying')");
-    ws_conversation_delete_from('design_proposals', "(message_id IN (" . $in . ") OR request_id IN (" . $asked . ")) AND agent <> 'editor' AND status NOT IN ('applied', 'reverted')");
+    ws_conversation_delete_from('ws_ai_changes', $of_these . " AND status NOT IN ('applied', 'undone', 'applying')");
+    ws_conversation_delete_from('design_proposals', $of_these . " AND agent <> 'editor' AND status NOT IN ('applied', 'reverted')");
+
+    // A tool run with its form has no request, only the line its answer
+    // stands on: read before that number is taken away below.
+    if (pg_schema_has('ws_mcp_calls', 'arguments')) {
+        db("UPDATE ws_mcp_calls SET arguments = '' WHERE " . $of_these);
+    }
 
     // What stays elsewhere names no line that is gone.
     foreach (array(
@@ -570,11 +587,10 @@ function ws_conversation_delete_lines($viewer, $part, $lines, $parts)
         }
     }
 
-    if (pg_schema_has('ws_mcp_calls', 'arguments')) {
-        db("UPDATE ws_mcp_calls SET arguments = '' WHERE request_id IN (" . $asked . ")");
+    if ($requests) {
+        ws_conversation_delete_requests_emptied($asked, $questions);
     }
 
-    ws_conversation_delete_requests_emptied($asked, $questions);
     db("DELETE FROM ws_messages WHERE id IN (" . $in . ") AND channel_id = '" . (int) $part['talk'] . "'");
     db("COMMIT");
 

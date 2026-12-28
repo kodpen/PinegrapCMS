@@ -66,6 +66,7 @@ function log_activity($line, $who = '') { $GLOBALS['log'][] = $line; }
 function db_value($sql) { return 0; }
 function db_items($sql) { $GLOBALS['asked'][] = $sql; return $GLOBALS['rows']; }
 function pg_config_text($name) { return $GLOBALS['config'][$name] ?? ''; }
+function pg_config_text_claim($name, $was, $value) { if (($GLOBALS['config'][$name] ?? '') !== $was) { return false; } $GLOBALS['config'][$name] = $value; return true; }
 function pg_config_text_save($name, $value) { $GLOBALS['config'][$name] = $value; return true; }
 function email($mail) { if (($GLOBALS['mail_works'] !== true) && !in_array($GLOBALS['mail_works'], $mail['to'], true) && (($mail['keep_refused'] ?? true) !== 'handed')) { return false; } $GLOBALS['mails'][] = $mail; return true; }
 function ws_scheduled_draft_line($value, $max) { return is_scalar($value) ? mb_substr(trim((string) $value), 0, $max) : ''; }
@@ -302,6 +303,40 @@ function test_site_keeper_quiet_hours_hold_what_a_visitor_sees()
 	pg_assert_same(array(false, 'start', array()), $out['refused']);
 	pg_assert_same(array(true, 0), $out['none']);
 	pg_assert_same(array(true, 1800, 0), $out['day']);
+}
+
+// "Send a test mail": to the allowed addresses alone, once in five minutes,
+// and nothing of it counts as a matter that was told.
+function test_site_keeper_report_test_mail()
+{
+	$out = site_keeper_report_test_run('
+		$ann = array("id" => 7, "role" => 0, "member" => true);
+		$press = function ($keeper, $at, $viewer = null) use ($ann) { $done = ws_keeper_report_test($viewer ?: $ann, $keeper, $at); return array($done["ok"], $done["error"]); };
+		$out["first"] = $press($keeper, $noon); $out["mails"] = $mails;
+		$out["again"] = $press($keeper, $noon + 299); $out["after"] = count($mails); $out["later"] = $press($keeper, $noon + 300);
+		$out["set back"] = $press($keeper, $noon - 9000);
+		$out["alerts"] = (string) file_get_contents($state_file); $out["rows"] = array_keys($config);
+		$one = $keeper; $one["permission"]["allowed"]["report_to"] = array(); $was = $config; $out["nobody"] = $press($one, $noon + 9000); $out["kept"] = $was === $config;
+		$out["ended"] = $press(array("living" => false) + $keeper, $noon + 9000);
+		$out["other"] = $press($keeper, $noon + 9000, array("id" => 8, "role" => 1, "member" => true));
+		$mail_works = false; $out["refused"] = $press($keeper, $noon + 9000); $mail_works = true; $out["at once"] = $press($keeper, $noon + 9001);');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(true, ''), $out['first']);
+	pg_assert_same(array(array('ada@shop.example'), array('out@else.example')), array_column($out['mails'], 'to'));
+	pg_assert_same('Shop: Test mail of the Site keeper', $out['mails'][0]['subject']);
+	pg_assert_contains('This is a test.', $out['mails'][0]['body']);
+	pg_assert_same(array(false, 'A test mail has just been sent. Wait five minutes before the next.'), $out['again']);
+	pg_assert_same(2, $out['after']);
+	pg_assert_same(array(array(true, ''), array(true, '')), array($out['later'], $out['set back']), 'a clock that was set back holds nothing up');
+	pg_assert_same(array('', array('ws_site_keeper_test')), array($out['alerts'], $out['rows']));
+	pg_assert_same(array(false, 'The Site keeper has no report address, so nobody gets its mails.'), $out['nobody']);
+	pg_assert_same(array(true, false), array($out['kept'], $out['ended'][0]));
+	pg_assert_same(array(false, 'Only an administrator sets up or changes the Site keeper.'), $out['other']);
+	pg_assert_same(array(false, true), array($out['refused'][0], $out['at once'][0]), 'one that did not go is tried again at once');
 }
 
 // Over the nights the clock changes they end at 08:00 on the site's clock.

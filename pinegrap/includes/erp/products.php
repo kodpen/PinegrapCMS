@@ -195,25 +195,16 @@ function erp_account_zone_rate($account_id)
 /**
  * The tax zone rate of a sale made at the store, the way the checkout would
  * tax a buyer standing at the counter: the store's country and its state
- * (erp_store_tax_state()). false when the store is in no zone,
+ * (pg_shop_zone_rate()). false when the store is in no zone,
  * which is what get_default_tax_rate() answers too.
  *
  * @return string|false
  */
 function erp_store_zone_rate()
 {
-    static $rate = null;
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_shop_rate.php');
 
-    if ($rate === null) {
-        $rate = false;
-        $country = erp_default_country_code();
-
-        if (($country !== '') && function_exists('get_tax_rate_for_address')) {
-            $rate = get_tax_rate_for_address($country, erp_store_tax_state());
-        }
-    }
-
-    return $rate;
+    return pg_shop_zone_rate();
 }
 
 /**

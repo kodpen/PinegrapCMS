@@ -292,3 +292,16 @@ function test_api_app_new_window_copy_refused()
 	pg_assert_true(strpos($screen, 'source.hidden = false;') < strpos($screen, 'selection.selectAllChildren(source);'), 'a hidden value cannot be selected');
 	pg_assert_contains('status.classList.remove("visually-hidden");', $screen);
 }
+
+// Step 3 opens over the page's notice, so a part refused after the
+// application was made is said in it: "Agent in a channel" with a taken
+// handle showed the agent's guide as if the agent were there.
+function test_api_app_new_window_step_3_says_what_was_refused()
+{
+	$step = api_app_new_window_test_step('agent', array('problems' => array('The agent was not made: @a&amp;b is taken.')));
+
+	pg_assert_contains('aria-hidden="true"></i>The agent was not made: @a&amp;b is taken.</div>', $step['html'], 'the sentence');
+	pg_assert_true(strpos($step['html'], 'is taken.') < strpos($step['html'], 'pgkt_'), 'above the token');
+	pg_assert_false(strpos(api_app_new_window_test_step('agent')['html'], 'bi-exclamation-triangle me-1') !== false, 'nothing when all was made');
+	pg_assert_contains("['problems'] = \$made_problems", api_app_new_window_test_source('api_settings.php'), 'handed over by Create');
+}

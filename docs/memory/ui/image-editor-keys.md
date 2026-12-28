@@ -25,5 +25,5 @@ module: image_editor
 - A focused slider or radio button keeps the arrows, Home, End and the page keys (`ownsKey()` again; `tests/image_editor_keys_test.php`), so the opacity slider steps instead of nudging the selected layers; Ctrl+Z and the other shortcuts still reach the editor (#4405).
 
 ## Where does the focus go after a panel button?
-- `render()` notes the focused panel control before `renderPanel()` rebuilds the panel and focuses its new copy (`PgImageEditorModel.focusMatch()`: same label and occurrence, else the same place with the same tag and classes, as a Hide that now reads Show). Only a control that is gone or disabled sends the focus to the stage (#4406).
+- `render()` notes the focused panel control before `renderPanel()` rebuilds the panel and focuses its new copy (`PgImageEditorModel.focusMatch()`: same label and occurrence, else the same place with the same tag and classes, as a Hide that now reads Show). Only a control that is gone, hidden or disabled sends the focus to the stage (#4406).
 - Closing the unsaved-changes question (Keep editing or Escape) gives the focus back to the control that had it when the question opened (`confirmReturn`), else the stage; the removed question's button left it on the page body, where the keys no longer arrive (#4701).
