@@ -568,7 +568,7 @@ function ws_keeper_tool_run($row, &$state, $name, $args)
         $beside = ws_keeper_drafts_beside($name, $args);
         $result += ($beside !== '') ? array('draft_there' => $beside) : array();
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second_facts.php');
-        ws_keeper_facts_shown_keep($job_id, ws_keeper_facts_shown($name, (array) $args, $result));
+        ws_keeper_facts_shown_keep($job_id, ws_keeper_facts_shown($name, (array) $args, $result), isset($result['listed']));
     }
 
     $types = ws_change_types();

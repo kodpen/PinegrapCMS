@@ -24,7 +24,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 define('WS_KEEPER_SECOND_FACTS', 40000);
 
 /** Jobs followed back from a change; behind a longer way its facts count as missing. */
-define('WS_KEEPER_FACTS_JOBS', 60);
+define('WS_KEEPER_FACTS_JOBS', 300);
 
 /**
  * The facts, one told twice standing once. Pure.
@@ -142,8 +142,8 @@ function ws_keeper_facts_writers($records)
     }
 
     // A text nobody can name the writer of has no quotes to hand over.
-    $jobs = isset($ids['drawn']) ? array(0 => array('assistant' => null, 'config' => null)) : array();
-    unset($ids['drawn']);
+    $jobs = isset($ids['unknown']) ? array(0 => array('assistant' => null, 'config' => null)) : array();
+    unset($ids['unknown']);
 
     foreach ($ids as $kinds => $of) {
         foreach ((array) db_items("SELECT DISTINCT c.assist_job_id AS id, j.assistant, j.config FROM ws_ai_changes c LEFT JOIN ws_assist_jobs j ON j.id = c.assist_job_id
@@ -156,37 +156,71 @@ function ws_keeper_facts_writers($records)
 }
 
 /**
- * How the text of an article or a page reaches a run by each reading tool:
- * '' where the record it opens is counted (ws_keeper_opened_by()), 'rows' where
- * every record its answer names is, 'drawn' where nobody can say whose texts
- * stand in the answer, else why nothing is. A new tool is added here. Pure.
+ * What each answer a run of the keeper is given can carry of a text another run
+ * wrote, of an article, a page or any other record. Closed by default: a tool
+ * or a kind that stands here not at all counts as 'closed'. Pure.
  *
- * @return array tool => string, or kinds => string with '' for the others
+ * - none:   no such text, or the way it is known already is named beside it
+ * - opened: the one record it opens is counted (ws_keeper_opened_by())
+ * - rows:   whole texts: every record the answer names, and the one asked for
+ * - names:  titles and short descriptions of the records it names
+ * - closed: nobody can say whose texts stand in it, so the sources are missing
+ *
+ * @return array tool => way, or kind => way
  */
 function ws_keeper_facts_ways()
 {
-    $none = 'no text of an article or a page';
+    $of = function ($groups) {
+        $out = array();
 
-    return array(
-        'read_record'            => '',
-        'read_page'              => '',
-        'read_page_as_visitor'   => 'drawn',
-        'read_module'            => array('form_submissions' => 'rows', 'submission_replies' => 'rows', 'submission_revisions' => 'rows'),
-        'read_site'              => array('site_content' => 'titles and descriptions, to write no second article on a subject'),
-        'search_records'         => 'names of records',
-        'read_posts'             => 'titles, to write no second article on a subject',
-        'find_post_homes'        => 'titles, to write no second article on a subject',
-        'read_outside_source'    => 'its facts are kept with their quotes',
-        'read_file'              => $none,
-        'view_image'             => $none,
-        'read_stuck_pages'       => $none,
-        'read_flow'              => $none,
-        'read_flow_runs'         => $none,
-        'read_report'            => $none,
-        'read_watch'             => $none,
-        'list_mail'              => 'not given to a keeper',
-        'read_mail_conversation' => 'not given to a keeper',
-        'search_messages'        => 'not given to a keeper',
+        foreach ($groups as $way => $names) {
+            $out += array_fill_keys($names, $way);
+        }
+
+        return $out;
+    };
+
+    return $of(array(
+        'opened' => array('read_record', 'read_page'),
+        'rows'   => array('read_posts'),
+        'names'  => array('search_records', 'find_post_homes'),
+        'closed' => array('read_page_as_visitor', 'read_file', 'read_canvas', 'read_live_page', 'read_flow_runs', 'read_memory', 'list_mail', 'read_mail_conversation', 'search_messages'),
+        'none'   => array(
+            // Its facts are kept with their quotes (ws_keeper_source_read()).
+            'read_outside_source',
+            // A picture, or a stranger's words under one.
+            'view_image', 'find_photos', 'draw_picture', 'draw_3d', 'read_3d_guide', 'draw_canvas', 'edit_canvas',
+            'read_stuck_pages', 'read_flow', 'find_components', 'find_collections', 'read_recipe', 'check_design',
+            // They write, and answer what became of it.
+            'propose_change', 'write_translation', 'propose_page_text', 'propose_form', 'propose_record', 'propose_page', 'propose_task', 'propose_scheduled_action', 'propose_bulk_change',
+            'mark_checks', 'ask_question', 'add_task_note', 'draft_post', 'write_document', 'make_live_page', 'edit_live_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css',
+            'page_rewrite', 'page_details', 'replace_text_many', 'place_component', 'bind_list', 'place_photo', 'draw_illustration',
+            'note_for_next_time', 'keeper_note', 'hand_over', 'name_stuck_cause', 'set_wake', 'load_tools', 'answer', 'fail',
+        ),
+    )) + array(
+        'read_module' => $of(array(
+            'rows'   => array('form_submissions', 'submission_replies', 'submission_revisions', 'translation_strings', 'calendar_events'),
+            'closed' => array('application_entries', 'plan_items', 'task_parts', 'task_bin', 'board_parts', 'board_file', 'memory', 'my_day', 'decisions', 'plan_board', 'campaigns', 'sms_campaigns', 'translation_updates'),
+            'none'   => array('languages', 'translation_progress', 'glossary', 'forms', 'form_fields', 'form_record_view', 'application_programmes', 'calendars', 'calendar_locations', 'time_entries', 'departments',
+                'commands', 'meeting_link', 'accounts', 'account_transactions', 'invoices', 'invoice_recurrences', 'waybills', 'quotes', 'purchase_orders', 'expenses', 'expense_categories', 'stock_levels',
+                'stock_moves', 'stock_plan', 'stock_counts', 'order_profit', 'quote_templates', 'profitability', 'receipts', 'cash_accounts', 'cheques', 'event_reservations', 'bookings', 'booking_times',
+                'booking_rooms', 'booking_room_day', 'booking_services', 'volunteer_programmes', 'volunteer_shifts', 'volunteer_hours', 'campaign_recipients', 'campaign_profiles'),
+        )),
+        'read_site'   => $of(array(
+            'opened' => array('comments'),
+            'names'  => array('pages', 'site_content', 'products', 'product_groups', 'files', 'artifacts', 'offers'),
+            'none'   => array('folders', 'menus', 'short_links', 'products_picture_no_text', 'product_attributes', 'inventory', 'inventory_moves', 'inventory_locations', 'supplier_feeds', 'orders', 'returns',
+                'withdrawals', 'order_proofs', 'pick_waves', 'shipment_problems', 'cart_quotes', 'commissions', 'recurring_commissions', 'gift_cards', 'shipping_methods', 'zones', 'tax_zones', 'countries',
+                'currencies', 'markets', 'arrival_dates', 'ship_date_adjustments', 'referral_sources', 'verified_addresses'),
+        )),
+        // Figures; the name of a page may stand beside one.
+        'read_report' => $of(array(
+            'none' => array('visitors', 'traffic', 'search', 'top_content', 'page_clicks', 'page', 'vitals', 'seo_issues', 'not_found', 'sales', 'products_sold', 'cart_recovery', 'customer_value', 'delivery',
+                'lead_sources', 'aging', 'vat', 'profit', 'cash_flow', 'erp_dashboard', 'cash_forecast'),
+        )),
+        'read_watch'  => $of(array(
+            'none' => array('site_alerts', 'firewall_counts', 'backup_state', 'missing_pages', 'scheduled_jobs', 'sign_in_counts', 'file_integrity', 'update_state', 'orders_waiting'),
+        )),
     );
 }
 
@@ -196,43 +230,88 @@ function ws_keeper_facts_ways()
  * @param string $name   the tool
  * @param array  $args
  * @param array  $result
- * @return string[] "kind:id"; "drawn:1" where nobody can say
+ * @return array shown, named: "kind:id" each; "unknown:1" where nobody can say
  */
 function ws_keeper_facts_shown($name, $args, $result)
 {
-    $way = ws_keeper_facts_ways()[(string) $name] ?? '';
-    $kind = is_scalar($args['kind'] ?? null) ? strtolower(trim((string) $args['kind'])) : '';
-    $way = is_array($way) ? ($way[$kind] ?? '') : $way;
+    $word = function ($key) use ($args) {
+        return is_scalar($args[$key] ?? null) ? strtolower(trim((string) $args[$key])) : '';
+    };
+    $way = ws_keeper_facts_ways()[(string) $name] ?? 'closed';
+    $way = is_array($way) ? ($way[$word(($name === 'read_report') ? 'report' : 'kind')] ?? 'closed') : $way;
+    $none = array('shown' => array(), 'named' => array());
 
-    if ($way === 'drawn') {
-        return ((string) ($result['text'] ?? '') !== '') ? array('drawn:1') : array();
+    // The homes themselves are the site's; a page not drawn has no text.
+    unset($result['homes']);
+
+    if (in_array($way, array('none', 'opened'), true) || (($name === 'read_page_as_visitor') && ((string) ($result['text'] ?? '') === ''))) {
+        return $none;
     }
 
-    if ($way !== 'rows') {
-        return array();
+    if ($way === 'closed') {
+        return array('shown' => array('unknown:1')) + $none;
     }
 
-    preg_match_all('/<#((?:form|page):\d+)>/', (string) json_encode($result, JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR), $found);
-    $id = is_scalar($args['id'] ?? null) ? (int) $args['id'] : 0;
+    preg_match_all('/<#([a-z_]+:\d+)>/', (string) json_encode($result, JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR), $found);
+    $records = $found[1];
 
-    return array_values(array_unique(array_merge($found[1], ($id > 0) ? array('form:' . $id) : array())));
+    if (($way === 'rows') && ($word('kind') === 'translation_strings')) {
+        $records[] = 'page:' . (int) $word('of_id');
+    } elseif (($way === 'rows') && ((int) $word('id') > 0)) {
+        $records[] = 'form:' . (int) $word('id');
+    }
+
+    // Titles without the records they are of.
+    if (!$records && ws_keeper_facts_unnamed($result)) {
+        $records[] = 'unknown:1';
+    }
+
+    return array((($way === 'rows') ? 'shown' : 'named') => array_values(array_unique($records))) + $none;
+}
+
+/**
+ * Has an answer that names no record a title or a text all the same? Pure.
+ *
+ * @param array $result
+ * @return bool
+ */
+function ws_keeper_facts_unnamed($result)
+{
+    foreach ((array) $result as $key => $value) {
+        if (is_array($value) ? ws_keeper_facts_unnamed($value) : (in_array((string) $key, array('title', 'name', 'text', 'summary', 'description', 'articles', 'about_facts'), true) && (trim((string) $value) !== ''))) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 /**
  * Keeps them with the job.
  *
- * @param int      $job_id
- * @param string[] $shown ws_keeper_facts_shown()
+ * @param int     $job_id
+ * @param array[] $shown  ws_keeper_facts_shown()
+ * @param bool    $listed the site's texts came narrowed (ws_keeper_site_read()): to a run that knows no words from outside, those that hold none
  */
-function ws_keeper_facts_shown_keep($job_id, $shown)
+function ws_keeper_facts_shown_keep($job_id, $shown, $listed = false)
 {
-    if ($shown) {
-        ws_assist_config_change((int) $job_id, function ($config) use ($shown) {
-            $config['read_shown'] = array_values(array_unique(array_merge((array) ($config['read_shown'] ?? array()), $shown)));
-
-            return $config;
-        });
+    if (!array_filter($shown)) {
+        return;
     }
+
+    ws_assist_config_change((int) $job_id, function ($config) use ($shown, $listed) {
+        if ($listed && empty($config['outside_words'])) {
+            $shown['named'] = array();
+        }
+
+        foreach (array('read_shown' => 'shown', 'read_named' => 'named') as $key => $of) {
+            if ($shown[$of]) {
+                $config[$key] = array_values(array_unique(array_merge((array) ($config[$key] ?? array()), $shown[$of])));
+            }
+        }
+
+        return $config;
+    });
 }
 
 /**
@@ -246,11 +325,19 @@ function ws_keeper_facts_shown_keep($job_id, $shown)
 function ws_keeper_facts_opened($config)
 {
     $clean = (array) ($config['second_clean'] ?? array());
-    // Beside facts of its own the check asks a quote of what other articles say.
-    $from = array_merge((array) ($config['own_web'] ?? array()), empty($config['read_facts']) ? (array) ($config['articles_from'] ?? array()) : array());
-    $opened = array_merge(array_map('strval', array_merge((array) ($config['keeper']['opened'] ?? array()), (array) ($config['read_shown'] ?? array()))), array_map(function ($id) {
-        return 'form:' . (int) $id;
-    }, $from));
+    $forms = function ($ids) {
+        return array_map(function ($id) {
+            return 'form:' . (int) $id;
+        }, (array) $ids);
+    };
+    $opened = array_merge((array) ($config['keeper']['opened'] ?? array()), (array) ($config['read_shown'] ?? array()), $forms($config['own_web'] ?? array()));
+
+    // Beside facts of its own the check asks a quote of every claim, one out of a title too.
+    if (empty($config['read_facts'])) {
+        $opened = array_merge($opened, (array) ($config['read_named'] ?? array()), $forms($config['articles_from'] ?? array()));
+    }
+
+    $opened = array_map('strval', $opened);
 
     return array_values(array_filter(array_unique($opened), function ($record) use ($clean) {
         return !isset($clean[$record]) || ($clean[$record] !== ws_keeper_facts_record_mark($record));

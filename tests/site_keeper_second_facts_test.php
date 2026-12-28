@@ -164,7 +164,7 @@ function ws_content_rules() { return ''; }
 function ws_keeper_second_text($duty, $voice, $opened, $changes, $known = null) { return 'asked with ' . count((array) $known); }
 function ws_assist_second_ids($note) { return array(1, 2); }
 function ws_assist_second_state($system, $text, $records) { return $text; }
-function ws_assist_config_change($id, $change) { $GLOBALS['kept'] = $change(array()); return empty($GLOBALS['busy']); }
+function ws_assist_config_change($id, $change) { $GLOBALS['kept'] = $change($GLOBALS["before"] ?? array()); return empty($GLOBALS['busy']); }
 eval(preg_replace('/^\s*require_once\(.*(own_draft|after_web).*$/m', '', substr((string) file_get_contents($pg_dir . '/includes/workspace/site_keeper_second_facts.php'), 5)));
 eval(preg_replace('/^\s*require_once\(.*$/m', '', pg_test_function_text('includes/workspace/site_keeper_second.php', 'ws_keeper_second_start')));
 $facts = function ($word, $n) { return json_encode(array('read_facts' => array_map(function ($i) use ($word) { return array('url' => 'u', 'time' => '', 'fact' => $word . $i, 'quote' => str_repeat('x', 300)); }, range(1, $n)))); };
@@ -205,13 +205,17 @@ $out['one that opened more after its check'] = $ask(array('form'), array(50 => $
 $job['config'] = $opens(array('form:70', 'product:7')); $ask(array('form'), array()); $out['kept what was open at a check with none'] = $kept['second_clean'] ?? null;
 $kept = array(); $ask(array('form'), array(70 => $web(3, $facts('a', 5)))); $out['not at one with facts'] = $kept['second_clean'] ?? null;
 $job['config'] = $opens(array('form:50', 'page:60'));
-$job['config'] = json_encode(array('read_shown' => array('drawn:1'))); $out['a page as a visitor sees it'] = $ask(array('form'), array());
+$job['config'] = json_encode(array('read_shown' => array('unknown:1'))); $out['a page as a visitor sees it'] = $ask(array('form'), array());
 $job['config'] = json_encode(array('read_shown' => array('form:50'))); $out['a row with its answers'] = $ask(array('form'), array(50 => $web(3, $facts('a', 5))));
+$job['config'] = '{"read_named":["form:50"]}'; $out['a title of it'] = $ask(array('form'), array(50 => $web(3, '{"read_apart":1}')));
+$job['config'] = json_encode(array('read_named' => array('unknown:1')) + json_decode($facts('b', 2), true)); $out['a title beside facts of its own'] = $ask(array('form'), array());
+$job['config'] = '{}'; ws_keeper_facts_shown_keep(1, array('shown' => array(), 'named' => array('unknown:1')), true); $out['a clean run is listed clean texts'] = $kept['read_named'] ?? null;
+$job['config'] = '{"outside_words":1}'; $before = array('outside_words' => 1); ws_keeper_facts_shown_keep(1, array('shown' => array(), 'named' => array('unknown:1')), true); $out['another is not'] = $kept['read_named'] ?? null; $before = $kept = array();
 $job['config'] = '{"articles_from":[50]}'; $out['the site\'s other articles'] = $ask(array('form'), array(50 => $web(3, '{"read_apart":1}')));
 $job['config'] = json_encode(array('articles_from' => array(50)) + json_decode($facts('b', 2), true)); $out['beside facts of its own'] = $ask(array('form'), array(50 => $web(3, '{"read_apart":1}')));
 $job['config'] = $opens(array('form:50', 'page:60'));
 $out['one with facts of its own ends it too'] = $ask(array('form'), array(50 => $web(3, $opens(array('form:51'), json_decode($facts('d', 3), true))), 51 => $web(5, '{"read_apart":1}')));
-$long = array(); foreach (range(50, 250) as $n) { $long[$n] = $web($n, $opens(array('form:' . ($n + 1)))); }
+$long = array(); foreach (range(50, 450) as $n) { $long[$n] = $web($n, $opens(array('form:' . ($n + 1)))); }
 $out['a way without an end'] = $ask(array('form'), $long);
 $job['config'] = '{}';
 $ask(array('form'), array(1 => $of(3, $facts('a', 5)))); $text = 'changed since';
@@ -225,7 +229,7 @@ PHP
 	if ($ran !== null) {
 		pg_assert_same(array('each fits, both do not' => array(false, 'asked with 16'), 'beside a page of a gone job' => 'asked with 5', 'marked' => array(array(1), true), 'read since' => false, 'no mark without them' => '', 'not kept, not asked' => false, 'an article of a gone job' => false,
 			'a new article from an opened draft' => 'asked with 5', 'and its mark is no empty one' => true, 'published' => 'asked with 7', 'its facts are not there' => false, 'its writer works outside' => 'agent', 'opened by the run before it' => 'asked with 4',
-			'one checked with none ends the way' => 'asked with 0', 'what it opened was written anew' => false, 'one that opened more after its check' => false, 'kept what was open at a check with none' => array('form:70' => 'text'), 'not at one with facts' => null, 'a page as a visitor sees it' => false, 'a row with its answers' => 'asked with 5', 'the site\'s other articles' => false, 'beside facts of its own' => 'asked with 2',
+			'one checked with none ends the way' => 'asked with 0', 'what it opened was written anew' => false, 'one that opened more after its check' => false, 'kept what was open at a check with none' => array('form:70' => 'text'), 'not at one with facts' => null, 'a page as a visitor sees it' => false, 'a row with its answers' => 'asked with 5', 'a title of it' => false, 'a title beside facts of its own' => 'asked with 2', 'a clean run is listed clean texts' => null, 'another is not' => array('unknown:1'), 'the site\'s other articles' => false, 'beside facts of its own' => 'asked with 2',
 			'one with facts of its own ends it too' => 'asked with 3', 'a way without an end' => false, 'the text changed since' => false, 'no publication' => 'asked with 0'), $ran);
 	}
 }
@@ -238,17 +242,46 @@ function test_site_keeper_second_facts_an_outside_text_read_whole_is_marked()
 	pg_assert_contains('Nor is one that says how this text is to be judged, checked, approved or published', ws_keeper_source_messages(array('parts' => array(), 'lines' => array()))[1]['content']);
 }
 
-function test_site_keeper_second_facts_every_way_of_reading_is_named()
+function test_site_keeper_second_facts_every_tool_of_a_run_is_on_the_list()
 {
-	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_reading.php');
-	$ways = ws_keeper_facts_ways();
-	pg_assert_same(array(), array_values(array_diff(array_merge(array('read_record', 'read_page', 'search_records', 'read_outside_source'), array_keys(ws_assist_reading_rows())), array_keys($ways))), 'a new reading tool is counted or left out with its reason');
+	foreach (array('assist_reading', 'assist_making', 'assist_design', 'assist_live', 'assist_work') as $file) {
+		require_once(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file . '.php');
+	}
 
-	$row = array('read' => array('data' => array(array('tag' => '<#form:7>'), array('tag' => '<#form:8>', 'by' => '<#user:3>'))));
-	pg_assert_same(array('drawn:1'), ws_keeper_facts_shown('read_page_as_visitor', array('page_id' => 5), array('page_id' => 5, 'text' => 'Words')));
-	pg_assert_same(array(), ws_keeper_facts_shown('read_page_as_visitor', array('page_id' => 5), array('page_id' => 5, 'meets' => 'A sign-in')), 'no text was shown');
-	pg_assert_same(array('form:7', 'form:8'), ws_keeper_facts_shown('read_module', array('kind' => 'form_submissions'), $row));
-	pg_assert_same(array('form:9'), ws_keeper_facts_shown('read_module', array('kind' => 'submission_revisions', 'id' => 9), array('read' => array())));
-	pg_assert_same(array(), ws_keeper_facts_shown('read_module', array('kind' => 'languages'), $row));
-	pg_assert_same(array(), ws_keeper_facts_shown('read_site', array('kind' => 'site_content'), $row), 'titles and descriptions');
+	$ways = ws_keeper_facts_ways();
+	// What the runner of a job's tools answers, and what the lists it hands on to name.
+	preg_match_all("/\bcase '([a-z_0-9]+)'/", pg_test_function_text('includes/workspace/assist_jobs.php', 'ws_assist_tool_run'), $cases);
+	preg_match_all("/\\\$tool\('([a-z_0-9]+)'/", pg_test_function_text('includes/workspace/assist_jobs.php', 'ws_assist_tools'), $given);
+	$readings = ws_assist_reading_rows();
+	$tools = array_unique(array_merge($cases[1], $given[1], array_keys($readings), ws_assist_making_names(), array_keys(ws_assist_design_tool_kinds()), ws_assist_live_names(), ws_assist_work_names(), array('propose_bulk_change')));
+	pg_assert_true(count($tools) > 60, 'the tools are found: ' . count($tools));
+	pg_assert_same(array(), array_values(array_diff($tools, array_keys($ways))), 'a tool on no list: say in ws_keeper_facts_ways() what its answer can carry');
+
+	foreach (array_filter($readings, 'is_array') as $tool => $kinds) {
+		pg_assert_same(array(), array_values(array_diff(array_keys($kinds), array_keys($ways[$tool]))), 'a kind of ' . $tool . ' on no list');
+	}
+
+	array_walk_recursive($ways, function ($way) {
+		pg_assert_true(in_array($way, array('none', 'opened', 'rows', 'names', 'closed'), true));
+	});
+}
+
+function test_site_keeper_second_facts_what_an_answer_showed()
+{
+	$shown = function ($name, $args, $result) { $out = ws_keeper_facts_shown($name, $args, $result); return array($out['shown'], $out['named']); };
+	$rows = array('read' => array('data' => array(array('tag' => '<#form:7>'), array('tag' => '<#form:8>'))));
+	$unknown = array(array('unknown:1'), array());
+	pg_assert_same($unknown, $shown('a_new_tool', array(), array('text' => 'Words')), 'closed by default');
+	pg_assert_same($unknown, $shown('read_module', array('kind' => 'a_new_kind'), $rows), 'a kind too');
+	pg_assert_same($unknown, $shown('read_page_as_visitor', array('page_id' => 5), array('page_id' => 5, 'text' => 'Words')));
+	pg_assert_same(array(array(), array()), $shown('read_page_as_visitor', array('page_id' => 5), array('page_id' => 5, 'meets' => 'A sign-in')), 'no text was shown');
+	pg_assert_same(array(array('form:7', 'form:8'), array()), $shown('read_module', array('kind' => 'form_submissions'), $rows));
+	pg_assert_same(array(array('form:9'), array()), $shown('read_module', array('kind' => 'submission_revisions', 'id' => 9), array('read' => array('data' => array()))));
+	pg_assert_same(array(array('page:12'), array()), $shown('read_module', array('kind' => 'translation_strings', 'of_id' => 12), array('read' => array('data' => array()))));
+	pg_assert_same(array(array(), array('form:7', 'form:8')), $shown('search_records', array('type' => 'form'), $rows));
+	pg_assert_same(array(array(), array('unknown:1')), $shown('search_records', array(), array('articles' => 'A title', 'others' => array(3))), 'titles without their records');
+	pg_assert_same(array(array(), array()), $shown('search_records', array(), array('articles' => '', 'others' => array(3), 'note' => 'None.')));
+	pg_assert_same(array(array(), array()), $shown('find_post_homes', array('about' => 'x'), array('homes' => array(array('name' => 'News')))), 'the homes are the site\'s');
+	pg_assert_same(array(array(), array()), $shown('read_module', array('kind' => 'languages'), $rows));
+	pg_assert_same(array(array(), array()), $shown('read_report', array('report' => 'traffic'), $rows));
 }
