@@ -836,18 +836,33 @@ function ws_assist_outside_run($job, &$state, $args)
             $read['pictures'][$at]['alt'] = 'picture ' . ($at + 1) . ' of the page';
         }
 
+        if ($duty && !$follows) {
+            ws_assist_outside_whole($job);
+        }
+
         $answer = $follows ? ws_keeper_source_read($job, $duty, $read) : ws_assist_outside_data('web', $read['url'], $read['text'], $read['cut']);
 
         return isset($answer['error']) ? $answer : $answer + ws_source_pictures_told($job, $read);
     }
 
-    if ($follows) {
-        ws_assist_config_change((int) $job['id'], function ($config) {
-            return array('read_whole' => 1) + $config;
-        });
+    if ($duty) {
+        ws_assist_outside_whole($job);
     }
 
     return ws_assist_outside_mcp_run($job, $servers, $args, $item);
+}
+
+/**
+ * Marks a job of the Site keeper that was given a source's own words: no
+ * facts with quotes stand for them.
+ *
+ * @param array $job ws_assist_jobs row
+ */
+function ws_assist_outside_whole($job)
+{
+    ws_assist_config_change((int) $job['id'], function ($config) {
+        return array('read_whole' => 1) + $config;
+    });
 }
 
 /**

@@ -522,6 +522,8 @@ function ws_keeper_why_said($why)
         'mailed'     => lang('The Site keeper wrote to this customer about the same thing before.'),
         'second'     => lang('Held by the second check.'),
         'unseen'     => lang('The second check is not shown a customer\'s data, so it waits for a person.'),
+        'sources'    => lang('The second check cannot be given the sources this was written from, so it waits for a person.'),
+        'apart'      => lang('A source of this says two different things about the same matter, so it waits for a person.'),
         'unchecked'  => lang('No other assistant on this site can check it, so it waits for a person.'),
         'quiet'      => lang('The quiet hours hold it; it is written when they end.'),
         'made'       => lang('Another run of the Site keeper has just made the same record.'),

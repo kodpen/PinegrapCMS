@@ -94,13 +94,14 @@ function site_keeper_second_test_why($world, $id = 9)
 		eval('namespace PgKeeperSecondTest; class S { public static $w; } ' . pg_test_function_text('includes/workspace/site_keeper_second.php', 'ws_keeper_held_why') . '
 			function ws_keeper_mailed_already() { return S::$w["mailed"]; }
 			function ws_keeper_second_needed() { return S::$w["needed"]; }
+			function ws_keeper_facts_why() { return S::$w["sourceless"]; }
 			function ws_keeper_second_assistant($own) { return S::$w["checker"]; }
 			function ws_keeper_model_stopped() { return S::$w["stopped"]; }
 			function ws_keeper_job_duty() { return S::$w["night"]; }
 			function ws_keeper_held_until() { return S::$w["until"]; }');
 	}
 
-	\PgKeeperSecondTest\S::$w = $world + array('mailed' => false, 'needed' => true, 'checker' => 'ai', 'seen' => array('ok' => true), 'stopped' => '', 'until' => 0, 'night' => null, 'act' => array('page_publish', 'update'));
+	\PgKeeperSecondTest\S::$w = $world + array('mailed' => false, 'sourceless' => '', 'needed' => true, 'checker' => 'ai', 'seen' => array('ok' => true), 'stopped' => '', 'until' => 0, 'night' => null, 'act' => array('page_publish', 'update'));
 	$job = array('assistant' => 'ai', 'config' => json_encode(array('second_seen' => array(9 => \PgKeeperSecondTest\S::$w['seen']))));
 
 	return \PgKeeperSecondTest\ws_keeper_held_why($job, array('id' => $id) + site_keeper_second_test_change(\PgKeeperSecondTest\S::$w['act'][0], (array('form' => array('complete' => true), 'order' => array())[\PgKeeperSecondTest\S::$w['act'][0]] ?? array('publish' => 1, 'complete' => true)), \PgKeeperSecondTest\S::$w['act'][1]), array(), 1000);
@@ -114,6 +115,8 @@ function test_site_keeper_second_fails_closed()
 	pg_assert_same('second', site_keeper_second_test_why(array('seen' => array())), 'an unclear answer');
 	pg_assert_same('second', site_keeper_second_test_why(array('stopped' => 'x-1')), 'a faulty version checked it');
 	pg_assert_same('', site_keeper_second_test_why(array('needed' => false, 'seen' => null)));
+	pg_assert_same('sources', site_keeper_second_test_why(array('sourceless' => 'sources')), 'a yes given without the sources it was written from does not count');
+	pg_assert_same('apart', site_keeper_second_test_why(array('sourceless' => 'apart', 'seen' => null)), 'and no check is asked');
 	pg_assert_same('mailed', site_keeper_second_test_why(array('mailed' => true, 'seen' => null)));
 	pg_assert_same('quiet', site_keeper_second_test_why(array('until' => 2000)));
 	pg_assert_same('second', site_keeper_second_test_why(array('until' => 2000, 'seen' => array('ok' => false))), 'what may never go is not kept for later');
