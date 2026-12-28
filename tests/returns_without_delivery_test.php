@@ -197,5 +197,5 @@ function test_returns_without_delivery_file_is_loaded_where_it_is_called()
 	$callers = array_values(array_unique($callers));
 	sort($callers);
 
-	pg_assert_same(array('add_return.php', 'change_return_open.php', 'order_refund.php', 'orders.php', 'return_pieces.php', 'returns.php', 'returns_stock.php', 'view_return.php', 'withdrawal_panel.php', 'withdrawal_staff.php'), $callers);
+	pg_assert_same(array('add_return.php', 'change_return_open.php', 'order_refund.php', 'orders.php', 'return_pieces.php', 'returns.php', 'returns_stock.php', 'view_return.php', 'withdrawal_panel.php', 'withdrawal_receipt.php', 'withdrawal_staff.php'), $callers);
 }

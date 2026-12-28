@@ -83,3 +83,13 @@ function test_return_event_date_on_the_order_summary()
 	pg_assert_same(2, substr_count($source, '<?= $line_event($it) ?>'), 'the charged lines and the later ones');
 	pg_assert_contains('pg_calendar_event_order_line(', $source);
 }
+
+// On the withdrawal page the buyer ticks one night of several.
+function test_return_event_date_on_a_withdrawal()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_receipt.php');
+
+	pg_assert_same('First dog, one night - Kennel: December 30', pg_withdrawal_line_name('First dog, one night', 'Kennel: December 30'));
+	pg_assert_same('Mug', pg_withdrawal_line_name('Mug', ''), 'a line without a date as before');
+	pg_assert_contains('pg_return_event_lines(', pg_test_function_source('pg_withdrawal_line_names'));
+}
