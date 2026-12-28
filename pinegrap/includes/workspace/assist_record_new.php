@@ -994,6 +994,8 @@ function ws_assist_rn_tool_run($row, &$state, $name, $args)
     $args = $new ? ws_assist_rn_args_on((array) $args, $begun) : (array) $args;
 
     if (isset($args['error'])) {
+        ws_assist_rn_refused_keep((int) $job['id'], 'record_new');
+
         return $args;
     }
 
@@ -1044,8 +1046,12 @@ function ws_assist_rn_tool_run($row, &$state, $name, $args)
             $state['trial_changes'] = $lists[1];
         }
 
+        ws_assist_rn_refused_keep((int) $job['id'], (string) ($args['type'] ?? ''));
+
         return $out;
     }
+
+    ws_assist_rn_refused_keep((int) $job['id'], '');
 
     if ($new) {
         ws_assist_rn_left_keep((int) $job['id'], ws_assist_rn_left_key($ready['calls'][1]['value'] ?? array()), array_keys($ready['left']));
@@ -1356,6 +1362,45 @@ function ws_assist_rn_left_said($left)
     $why = array_unique(array_filter(array_map('strval', array_column((array) $left, 'why')), 'strlen'));
 
     return trim($said . ' ' . implode(' ', $why));
+}
+
+/**
+ * Keeps in the job's config that its last new record or product was refused,
+ * for the job's own sentence of itself (assist_words.php); one that is
+ * proposed takes the note away.
+ *
+ * @param int    $job_id
+ * @param string $type   record_new, product_new, or '' for one proposed
+ */
+function ws_assist_rn_refused_keep($job_id, $type)
+{
+    $had = (string) (json_decode((string) db_value("SELECT config FROM ws_assist_jobs WHERE id = '" . (int) $job_id . "'"), true)['record_refused'] ?? '');
+
+    if ($had === (string) $type) {
+        return;
+    }
+
+    ws_assist_config_change((int) $job_id, function ($config) use ($type) {
+        unset($config['record_refused']);
+
+        return (($type !== '') ? array('record_refused' => (string) $type) : array()) + $config;
+    });
+}
+
+/**
+ * The line of a job whose last new record or product was refused and never
+ * proposed again, '' for none. Pure but for lang().
+ *
+ * @param mixed $type ws_assist_rn_refused_keep()
+ * @return string
+ */
+function ws_assist_rn_refused_said($type)
+{
+    if (!is_string($type) || ($type === '')) {
+        return '';
+    }
+
+    return ($type === 'product_new') ? lang('A new product could not be made.') : lang('A new record could not be made.');
 }
 
 /**

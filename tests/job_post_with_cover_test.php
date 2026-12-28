@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(__DIR__ . '/workspace_flow_assist_record_new_test.php');
 require_once(__DIR__ . '/workspace_assist_picture_more_test.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_words.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 function test_job_post_with_cover_files_kept()
@@ -92,6 +93,20 @@ function test_job_post_with_cover_said()
 	pg_assert_same(lang('A picture could not be added to the new record.') . ' Gone.', ws_assist_rn_left_said(array('a' => array('names' => array('Cover'), 'why' => 'Gone.'))));
 	pg_assert_contains('2', ws_assist_rn_left_said(array('a' => array('why' => ''), 'b' => array('why' => ''))));
 	pg_assert_true(ws_assist_rn_left_key(array('Title' => 'A')) !== ws_assist_rn_left_key(array('Title' => 'B')));
+}
+
+// A record that was refused and never proposed again: the job's words may
+// still say that it is ready.
+function test_job_post_with_cover_refused_record_said()
+{
+	pg_assert_same('', ws_assist_rn_refused_said(null));
+	pg_assert_same(lang('A new record could not be made.'), ws_assist_rn_refused_said('record_new'));
+	pg_assert_same(lang('A new product could not be made.'), ws_assist_rn_refused_said('product_new'));
+
+	$run = pg_test_function_source('ws_assist_rn_tool_run');
+	pg_assert_same(2, substr_count($run, "ws_assist_rn_refused_keep((int) \$job['id'], (string) (\$args['type'] ?? ''));") + substr_count($run, "ws_assist_rn_refused_keep((int) \$job['id'], 'record_new');"), 'every way out with an error');
+	pg_assert_contains("ws_assist_rn_refused_keep((int) \$job['id'], '');", $run, 'one that is proposed takes the note away');
+	pg_assert_contains('ws_assist_rn_refused_said(', pg_test_function_source('ws_assist_words_renew'));
 }
 
 // The Site keeper reads no channel, so what its job made there is closed to it

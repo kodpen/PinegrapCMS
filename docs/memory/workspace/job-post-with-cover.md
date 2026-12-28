@@ -17,6 +17,9 @@ description: A job (the Site keeper's too) makes a post with its cover in one ch
 - The job's sentence begins with "A picture could not be added to the new record.", as the assistant's own words may say that it is there: `pictures_left` in the job's config, `ws_assist_rn_left_said()`, `ws_assist_words_renew()`. A later cover for the same record takes the note away.
 - A required upload field does not hold the record back: it is saved for later.
 
+## What if the post itself is refused?
+- A job whose last new record or product was refused, and which never proposed it again, says "A new record could not be made." first, whatever its assistant wrote ("the post is ready"): `record_refused` in the job's config, `ws_assist_rn_refused_said()`. The rule that holds an answer back (`ws_ai_holds_answer()`) sends it back once and does not stop a second false one.
+
 ## Two posts in one run?
 - A second `propose_record` whose answers share none with the first is sent back: `another` true keeps both, false puts it in the first one's place. Before, it silently took the first one's place.
 - `files` alone goes on the last one begun. The first steps aside in the turn's list as `record_new:create:<n>` (`ws_assist_rn_aside()`), so `ws_ai_propose_change()` is unchanged.
