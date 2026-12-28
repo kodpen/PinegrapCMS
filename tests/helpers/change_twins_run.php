@@ -380,6 +380,23 @@ switch ($argv[1]) {
 		$out = array('same' => $sent('MUG-1'), 'other' => $sent('MUG-2'), 'again' => $sent('MUG-1', array('again' => true)));
 		break;
 
+	// The same record twice in one answer, then another one.
+	case 'told_twice':
+		$state = array();
+		$price = function ($id, $minor) use (&$state) {
+			return told($state, 'product:update:' . $id, 'update', $id, fields(array('price' => $minor)));
+		};
+		$state['proposals']['changes']['product:create:new'] = array('type' => 'product', 'action' => 'create');
+		$out['half'] = ws_change_twins_told(array('id' => 2, 'channel_id' => 5, 'requested_by' => 7), array(), $state, 'product:create:new');
+		$out['whole'] = told($state, 'product:create:new', 'create', 0, fields($mug));
+		$out['first'] = $price(12, 400);
+		$out['second'] = $price(12, 40000);
+		$out['other'] = $price(13, 40000);
+		$task = array('type' => 'task', 'action' => 'create', 'record_id' => 0, 'fields' => array());
+		$out['task'] = ws_change_twins_told(array('id' => 2, 'channel_id' => 5, 'requested_by' => 7), array($task), $state, 'draft:');
+		$out['task_two'] = ws_change_twins_told(array('id' => 2, 'channel_id' => 5, 'requested_by' => 7), array($task), $state, 'draft:');
+		break;
+
 	// Three cards of their own, then one bulk change of the three.
 	case 'told_bulk':
 		$ids = array();

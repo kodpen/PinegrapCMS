@@ -1825,7 +1825,13 @@ function upgrade_2026_11_0_erp_invoice_recurring_day() {
 
 	}
 
-	install_note('ERP: a repeating invoice started from an invoice dated the 29th, 30th or 31st no longer stays on the 28th, 29th or 30th the first short month cut it to; it goes on to the invoice\'s own day, or the last day of a shorter month. A recurrence whose first date was changed by hand keeps its day: stop it and start it again from the invoice to fix it.');
+	// A row the statement above left on a day the first short month cut it to: its first
+	// date was changed by hand.
+	$cut = (int) db_value("SELECT COUNT(*) FROM erp_invoice_recurrences AS r
+		INNER JOIN erp_invoices AS i ON i.id = r.source_invoice_id
+		WHERE r.status = 'active' AND r.day_of_month IN (28, 29, 30) AND i.issue_date > '0000-00-00' AND DAY(i.issue_date) > r.day_of_month");
+
+	install_note(lang('ERP: a repeating invoice started from an invoice dated the 29th, 30th or 31st no longer stays on the 28th, 29th or 30th the first short month cut it to; it goes on to the invoice\'s own day, or the last day of a shorter month. A recurrence whose first date was changed by hand keeps its day: stop it and start it again from the invoice to fix it.'), ($cut > 0) ? 'do' : 'tell');
 
 }
 
@@ -2105,7 +2111,7 @@ function upgrade_2026_11_0_theme_light_selector_files() {
 
 		if (@file_put_contents($path, $new) === false) {
 
-			install_note('Visual designer: the theme file ' . $name . ' in data/files could not be written, so it still keeps its light colours on a page a theme switcher set to dark. Save the colours as a theme again from the Themes panel.');
+			install_note(lang(array('string' => 'Visual designer: the theme file {var:1} in data/files could not be written, so it still keeps its light colours on a page a theme switcher set to dark. Save the colours as a theme again from the Themes panel.', 'vars' => $name)), 'do');
 
 			continue;
 
@@ -2478,7 +2484,7 @@ function upgrade_2026_11_0_pi_php_removed() {
 
 	} else {
 
-		install_note('The public PHP information page (pi.php) could not be deleted. Delete it by hand or with Clean Up.');
+		install_note(lang('The public PHP information page (pi.php) could not be deleted. Delete it by hand or with Clean Up.'), 'do');
 
 	}
 
@@ -14867,7 +14873,7 @@ function upgrade_2026_11_0_beta_shipping_mail_flow() {
 
 	if ($mark['error'] !== '') {
 
-		install_note(lang('E-mail campaign profiles: they keep sending as profiles, because the data folder cannot be written; make it writable and run the upgrade steps again to turn them into flows.'));
+		install_note(lang('E-mail campaign profiles: they keep sending as profiles, because the data folder cannot be written; make it writable and run the upgrade steps again to turn them into flows.'), 'do');
 
 	} elseif ($mark['marked']) {
 
@@ -16162,6 +16168,13 @@ function upgrade_2026_11_0_ws_profile_past() {
 // own step (11.0.224) creates it so; this one is for a database that ran the
 // earlier shape. The values come after the old ones, so no row is rewritten.
 function upgrade_2026_11_0_page_trouble_kinds() {
+
+	// Only a site that counts already may have the earlier text on a page of its own.
+	if (function_exists('pg_page_clicks_switch_on') && pg_page_clicks_switch_on()) {
+
+		install_note(lang('Clicks and scrolling: renew the copy of the privacy text on your site. The text in Features now names rage clicks, dead clicks and forms left after a field was filled.'), 'do');
+
+	}
 
 	$kind = install_column_info('page_click_daily', 'kind');
 
