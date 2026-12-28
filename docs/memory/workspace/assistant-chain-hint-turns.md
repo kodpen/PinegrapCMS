@@ -20,6 +20,6 @@ description: The hint that single cards belong in one chain is given however man
 - The cards stay as they were: an answer that says why they stand apart, a chain that is refused, or a further single card ends with all of them under the answer.
 - The answer that was sent back is kept in `chain_apart.answer`. When the call after it cannot be made (the day's allowance or the month's tokens used up, the AI service not reached three times), that answer goes out with its cards (`ws_ai_apart_answered()`, `ws_ai_quota_close()`) instead of the request failing.
 
-Tests: `tests/workspace_ai_chain_hint_turns_test.php`, `tests/workspace_ai_chain_apart_test.php`.
+Tests: `tests/workspace_ai_chain_apart_test.php`.
 
 Related: assistant-asked-together-one-chain.md, workspace-ai-turn-calls.md, assistant-side-read.md
