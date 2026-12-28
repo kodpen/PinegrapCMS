@@ -91,11 +91,31 @@
         return drawing3dLayers(doc).reduce(function (sum, l) { return sum + weight(l.drawing3d); }, weight(field)) <= DRAWING3D_ROOM;
     }
 
-    // The drawings of doc before a change, for drawing3dKeep().
-    function drawing3dSeen(doc) {
-        var seen = {};
+    // The page that is open, by its id; a document without pages is what its
+    // first page becomes (M.sceneStart()).
+    function pageOf(doc) {
+        return doc.scene || 's1';
+    }
 
-        drawing3dLayers(doc).forEach(function (l) { seen[l.id] = { src: l.src, id: l.drawing3d.id }; });
+    // fn(layer, key) for every layer of doc that satisfies test. Each page
+    // counts its layers from the start, so key holds the page as well.
+    function eachPlaced(doc, test, fn) {
+        [{ id: pageOf(doc), layers: doc.layers || [] }].concat(Array.isArray(doc.scenes) ? doc.scenes : []).forEach(function (s) {
+            if (s && Array.isArray(s.layers)) {
+                s.layers.filter(function (l) { return !!l && test(l); }).forEach(function (l) { fn(l, s.id + ' ' + l.id); });
+            }
+        });
+    }
+
+    // The drawings of doc before a change, for drawing3dKeep(): at, by where
+    // they stand, and pairs, every drawing with the pixels it had.
+    function drawing3dSeen(doc) {
+        var seen = { at: {}, pairs: {} };
+
+        eachPlaced(doc, drawing3dOn, function (l, key) {
+            seen.at[key] = { src: l.src, id: l.drawing3d.id };
+            seen.pairs[l.drawing3d.id + ' ' + l.src] = true;
+        });
 
         return seen;
     }
@@ -105,15 +125,21 @@
     // emptied) lets its recipe go and is an ordinary picture. A copy keeps
     // it while the document has room for it.
     function drawing3dKeep(seen, doc) {
-        layersOf(doc, function (l) { return !!l.drawing3d; }).forEach(function (l) {
-            var was = seen[l.id];
+        var added = [];
 
-            if (!drawing3dOn(l) || (was && (was.id === l.drawing3d.id) && (was.src !== l.src))) {
+        eachPlaced(doc, function (l) { return !!l.drawing3d; }, function (l, key) {
+            var was = seen.at[key];
+
+            // A page left alone by a deletion has another key, and its
+            // drawing's pixels are among the pairs.
+            if (!drawing3dOn(l) || (was && (was.id === l.drawing3d.id) && (was.src !== l.src) && !seen.pairs[was.id + ' ' + l.src])) {
                 delete l.drawing3d;
+            } else if (!was) {
+                added.push(l);
             }
         });
 
-        drawing3dLayers(doc).filter(function (l) { return !seen[l.id]; }).reverse().forEach(function (l) {
+        added.reverse().forEach(function (l) {
             var field = l.drawing3d;
 
             delete l.drawing3d;

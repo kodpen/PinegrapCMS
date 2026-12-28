@@ -556,3 +556,39 @@ function test_drawing_3d_layer_joined()
 	pg_assert_contains("'fileName', 'drawing3d'];", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_model.js'), 'a slide keeps its picture a picture');
 	pg_assert_contains("['drawing3d']);", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_template_fill.php'), 'a template filled with another picture');
 }
+
+// Every page counts its layers from the start, so l1 of one page and l1 of
+// another are two layers: each keeps or drops its own recipe.
+function test_drawing_3d_layer_same_id_on_two_pages()
+{
+	$r = drawing_3d_layer_test_node(<<<'JS'
+var has = function () { return [e.doc.layers[0]].concat(e.doc.scenes[1].layers).map(function (l) { return l.drawing3d ? l.drawing3d.id : ''; }); }, out = {};
+var other = Object.assign(drawing('l1'), { src: '/other-draft.png', drawing3d: field('d2', 'draft') }), start;
+e.doc.layers = [drawing('l1')];
+e.doc.scene = 's1';
+e.doc.scenes = [{ id: 's1' }, { id: 's2', layers: [other] }];
+start = M.clone(e.doc);
+e.change(function (doc) { doc.layers[0].src = '/photo.png'; });
+out.replaced = has();
+// Two copies of one drawing whose files are not the same one.
+e.doc = M.clone(start);
+e.doc.scenes[1].layers[0].drawing3d.id = 'd1';
+e.change(function (doc) { doc.layers[0].x = 90; });
+out.moved = has();
+// The other page opened: neither has changed.
+e.doc = M.clone(start);
+e.change(function (doc) { M.sceneOpen(doc, 's2'); });
+out.opened = [e.doc.layers[0].drawing3d.id, (e.doc.scenes[0].layers[0].drawing3d || {}).id];
+tell(out);
+JS
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	drawing_3d_layer_test_ran($r);
+	pg_assert_same(array('', 'd2'), $r['replaced'], 'the picture put in its place is an ordinary one');
+	pg_assert_same(array('d1', 'd1'), $r['moved'], 'a page with another file of the same drawing takes nothing from it');
+	pg_assert_same(array('d2', 'd1'), $r['opened']);
+}
