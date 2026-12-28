@@ -430,8 +430,8 @@ function test_person_records_ledger_line_tells_the_accounts_apart()
 
 	pg_assert_same('Ledger account: 123.45 owes you', $run['out'][0], 'one account needs no name');
 	pg_assert_same('Ledger account: 0.00 Passive', $run['out'][1], 'a closed one is marked');
-	pg_assert_same('Ledger account Engine Ltd: 123.45 owes youLedger account Ada &lt;Shop&gt;: 5.00 you owe Passive', $run['out'][2], 'several go by their titles');
-	pg_assert_same('Ledger account Engine Ltd: 123.45 owes you', $run['out'][3], 'another account beside the open one is never taken for it');
+	pg_assert_same('Engine Ltd: 123.45 owes youAda &lt;Shop&gt;: 5.00 you owe Passive', $run['out'][2], 'several go by their titles');
+	pg_assert_same('Engine Ltd: 123.45 owes you', $run['out'][3], 'another account beside the open one is never taken for it');
 }
 
 // A contact with more users or accounts than are read: the card says so.

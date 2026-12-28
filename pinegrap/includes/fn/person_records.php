@@ -403,7 +403,7 @@ function pg_person_may_open_account($user)
  * from an account, the contact's other accounts alone.
  *
  * A balance alone tells no account from another: with several of them, or
- * beside the open one, each goes by its title. A passive one says so.
+ * beside the open one, each goes by its title instead of "Ledger account". A passive one says so.
  *
  * @param array $records  pg_person_records()
  * @param bool  $may_open pg_person_may_open_account()
@@ -438,7 +438,7 @@ function pg_person_ledger_html($records, $may_open)
         $side = ($balance > 0) ? lang('owes you') : (($balance < 0) ? lang('you owe') : '');
         $tone = ($balance > 0) ? ' class="fg-success"' : (($balance < 0) ? ' class="fg-danger"' : '');
 
-        $html .= '<a class="pg-button pg-button-ghost pg-button-sm" href="' . h($account['url']) . '"><i class="bi bi-journal-text" aria-hidden="true"></i><span class="text-wrap text-break text-start">' . h(lang('Ledger account')) . ($named ? ' ' . h($account['name']) : '') . ': <b' . $tone . '>' . h(erp_money_out(abs($balance))) . '</b>'
+        $html .= '<a class="pg-button pg-button-ghost pg-button-sm h-auto max-w-100 py-2 lh-sm" href="' . h($account['url']) . '"><i class="bi bi-journal-text" aria-hidden="true"></i><span class="text-wrap text-break text-start">' . h($named ? $account['name'] : lang('Ledger account')) . ': <b' . $tone . '>' . h(erp_money_out(abs($balance))) . '</b>'
             . (($side !== '') ? ' ' . h($side) : '')
             . (($account['status'] === 'passive') ? ' <span class="badge theme-secondary">' . h(lang('Passive')) . '</span>' : '') . '</span></a>';
     }

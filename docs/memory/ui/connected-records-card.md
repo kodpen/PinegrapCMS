@@ -16,7 +16,7 @@ module: person_records
 
 ## What does the ledger line show?
 - `pg_person_ledger_html()`: every current account of the contact, active first, with the balance and "owes you" / "you owe"; "Open an Account" when there is none, except for the ERP's read-only right. Without the ERP right nothing is drawn, and nothing tells that an account exists.
-- With several accounts, or beside the open one on an ERP screen, each line carries the account's title ("Ledger account Engine Ltd: …"); one alone needs none. A passive account has the "Passive" badge. Before #22613 every line read "Ledger account: <balance>", so nothing told them apart and another account's balance on Edit Account read as the open one's.
+- With several accounts, or beside the open one on an ERP screen, each line reads the account's title ("Engine Ltd: …"); one alone reads "Ledger account: …". A long title wraps (`h-auto`, as a `pg-button` has a fixed height). A passive account has the "Passive" badge. Before #22613 every line read "Ledger account: <balance>", so nothing told them apart and another account's balance on Edit Account read as the open one's.
 - The balance is in the base currency, also for an account kept in another one; the account's own screen shows both.
 - Until PN2 each screen showed the account with the lowest id alone, an inactive one too, and one user of a contact that has several.
 
