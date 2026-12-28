@@ -6,6 +6,7 @@ description: The three kinds of memory in ws_channel_memory (a channel's, a pers
 ## Which three kinds are there?
 - One table, `ws_channel_memory` (#21653, step 11.0.437): `user_id` set is that person's own record (its `channel_id` is 0), `channel_id` set a channel's, both 0 the general memory. `ws_memory_kind()` is the one function that tells them apart (`person`, `channel`, `general`, '' for no record); one with both set counts as the person's. "channel_id 0" alone says nothing.
 - `written_via`: '' when the writer wrote it themselves, else the assistant that wrote it for them (`ws_memory_save(…, $via)`: `pinegrap_ai`, `claude`, `model`); each change sets it anew. `ws_profiles.assistant_memory` (1) is the switch "Use my memory", read by `ws_memory_person_on()`, written by `ws_my_memory_keep()` (`assistant-my-memory.md`): off, no assistant is given the person's index or a text of theirs.
+- What they ask to keep for themselves while it is off goes nowhere else: `assistant-memory-switch-off.md`.
 
 ## Who reads and writes which?
 - `ws_memory_can_read($viewer, $row)` and `ws_memory_can_write($viewer, $place)` decide all three; a place is a channel row, `ws_memory_general_channel()` or `ws_memory_person_place($user_id)`, and `ws_memory_place($row)` gives a record's.
