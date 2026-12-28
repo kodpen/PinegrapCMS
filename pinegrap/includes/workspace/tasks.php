@@ -328,6 +328,22 @@ function ws_task_reader_today()
 }
 
 /**
+ * Today where a person is, who need not be the one signed in: a line of the
+ * bell or a push is worded for its reader, whoever's request wrote it.
+ *
+ * @param int $user_id
+ * @return string Y-m-d, the site's day for a person with no time zone
+ */
+function ws_task_today_of($user_id)
+{
+    if (defined('USER_LOGGED_IN') && USER_LOGGED_IN && defined('USER_ID') && ((int) USER_ID === (int) $user_id)) {
+        return ws_task_reader_today();
+    }
+
+    return ws_task_day_in_zone(time(), (string) db_value("SELECT timezone FROM user WHERE user_id = '" . (int) $user_id . "'"));
+}
+
+/**
  * A task as a panel answers it to the person who asked: its due text and
  * "overdue" by their own day, as in the list the answer is drawn into.
  *

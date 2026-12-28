@@ -181,3 +181,28 @@ function test_workspace_reader_time_zone_answer_after_an_action()
 	pg_assert_contains('ws_task_due_label($task, ws_task_reader_today())', pg_test_function_source('ws_customer_followup_open'), 'Remind me on a customer');
 	pg_assert_contains('ws_task_due_label($task, ws_task_reader_today())', pg_test_function_source('ws_contact_followup_open'), 'Remind me on a contact');
 }
+
+// The bell said "Due: Tomorrow" of a task My Tasks had under Today. The line
+// is worded for its reader, also when a colleague's request writes it.
+function test_workspace_reader_time_zone_bell_says_the_readers_day()
+{
+	$bell = pg_test_function_source('ws_inbox_describe');
+	pg_assert_same(3, substr_count($bell, "ws_task_due_label(\$task, ws_task_today_of(\$viewer['id']))"), 'given, reminded and a move not kept');
+	pg_assert_same(1, substr_count($bell, 'ws_task_due_label($task)'), 'a task gone overdue keeps the day it went overdue by');
+
+	foreach (workspace_reader_time_zone_pairs() as $pair) {
+		$answer = workspace_reader_time_zone_run($pair[0], $pair[1], <<<'PHP'
+$answer = array('own' => ws_task_today_of(7), 'reader' => ws_task_reader_today(), 'site' => date('Y-m-d'));
+PHP
+		);
+
+		if ($answer === null) {
+			return;
+		}
+
+		pg_assert_same($answer['reader'] ?? '', $answer['own'] ?? json_encode($answer), 'the signed-in person');
+		pg_assert_true($answer['own'] !== $answer['site'], 'is on another day than the site');
+	}
+
+	pg_assert_contains("SELECT timezone FROM user WHERE user_id = '", pg_test_function_source('ws_task_today_of'), 'anybody else by their account');
+}
