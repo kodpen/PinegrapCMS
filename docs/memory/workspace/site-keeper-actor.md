@@ -6,7 +6,7 @@ description: Who acts in the Site keeper's runs: a number no account can have (P
 ## What is a duty?
 - Architect (2026-12-27): a flow marked as the keeper's, with one start box and one assistant box. It is listed and changed on the keeper's screen alone, never among a person's flows, so no edit goes around the permission.
 - The mark is its owner: `ws_flows.owner_id` is `PG_SITE_KEEPER_ID`. No column was added.
-- Architect (2026-12-27): events and single wakes sit in the wakes table and start the same flow, as a flow has one start box (`two_triggers`).
+- Architect (2026-12-27): a flow has one start box (`two_triggers`); a duty's further wakes are more hidden rows of the same flow (`site-keeper-wakes.md`), and the wakes table holds single wakes alone.
 
 ## Who acts?
 - Architect (2026-12-27): an actor of its own whose rights are the stored permission and nothing else, no row of the user table.

@@ -8760,6 +8760,7 @@
         instruction: { tab: 'settings', keys: ['assist-instruction-'] },
         memory: { tab: 'settings', keys: ['assist-memory-pick-', 'assist-memory-add-'] },
         channel: { tab: 'limits', keys: ['assist-report-'] },
+        deciders: { tab: 'limits', keys: ['assist-deciders-'] },
         records: { tab: 'settings', keys: ['assist-source-'] }
     };
 

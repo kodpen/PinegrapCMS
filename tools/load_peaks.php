@@ -50,9 +50,9 @@ define("PG_FUNCTIONS_DIR", ' . var_export(dirname(__DIR__) . '/pinegrap', true) 
 function pg_loads()
 {
 	return array(
-		"a visitor's page" => array(77, '128M', ''),
-		'a panel screen' => array(82, '128M', 'require_once(PG_FUNCTIONS_DIR . "/includes/workspace/parts.php"); ws_part("dashboard");'),
-		'the general job, nothing due' => array(83, '256M', 'require_once(PG_FUNCTIONS_DIR . "/includes/workspace/parts.php"); ws_part("job");'),
+		"a visitor's page" => array(76, '128M', ''),
+		'a panel screen' => array(81, '128M', 'require_once(PG_FUNCTIONS_DIR . "/includes/workspace/parts.php"); ws_part("dashboard");'),
+		'the general job, nothing due' => array(82, '256M', 'require_once(PG_FUNCTIONS_DIR . "/includes/workspace/parts.php"); ws_part("job");'),
 		'a Site API call' => array(136, '256M', 'define("PG_API_ENTRY", true); define("PG_INIT_LOADED", true); require_once(PG_FUNCTIONS_DIR . "/includes/api/bootstrap.php"); require_once(PG_FUNCTIONS_DIR . "/includes/workspace/api.php");'),
 	);
 }

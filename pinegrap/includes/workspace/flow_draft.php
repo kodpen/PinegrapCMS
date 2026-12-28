@@ -560,6 +560,7 @@ function ws_flow_draft_mark_opened($viewer, $row, $draft, $flow_id)
 
     if (mysqli_affected_rows(db::$con) === 1) {
         ws_message_touch($row['message_id']);
+        ws_change_told_job($row);
     }
 }
 

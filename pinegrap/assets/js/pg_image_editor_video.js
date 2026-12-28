@@ -12,6 +12,11 @@
  * WebCodecs, or without a decoder for the codec (H.265 in some), gets a
  * message instead.
  *
+ * An animated picture (GIF, APNG, WebP: M.picAnim()) opens as a source of
+ * the same shape, with picture: true and its transparency, its pictures
+ * from the browser's ImageDecoder. Where the browser has none, or none for
+ * the file, the source is still: true and always answers the first picture.
+ *
  * X.video.open(data) -> Promise of a source: { duration (ms), width,
  * height, codec, track, frameAt(ms) -> Promise of a VideoFrame (a copy
  * the caller closes) or null, close() }. Its error's message is a code
@@ -317,15 +322,144 @@
         }
     };
 
+    // ---- an animated picture ----
+
+    // Whether this browser reads the pictures of an animated file.
+    function pictures() {
+        return (typeof window.ImageDecoder === 'function');
+    }
+
+    // info: what M.picAnim() read; dec: the browser's decoder, or null for
+    // a source that stands on its first picture (still: that picture).
+    function PictureSource(bytes, info, dec, still) {
+        this.bytes = bytes;
+        this.picture = true;
+        this.still = !dec;
+        this.codec = '';
+        this.duration = info.duration;
+        this.width = info.width;
+        this.height = info.height;
+        this.sound = false;
+        this.track = { samples: dec ? info.samples : [{ ts: 0, dur: info.duration * 1000, key: true, frame: 0 }] };
+        this.cache = M.videoCache(M.videoCacheSize(info.width, info.height));
+        this.dec = dec;
+        this.first = still || null;
+        this.ticket = 0;
+        this.queue = Promise.resolve();
+        this.closed = false;
+    }
+
+    // As Source.frameAt(): a copy the caller closes, or null; a request
+    // overtaken by a newer one answers from the cache only.
+    PictureSource.prototype.frameAt = function (ms) {
+        var self = this, p = M.videoSeek(this.track, Math.round(ms * 1000)), ticket = ++this.ticket, i, job;
+
+        if (!p || this.closed) {
+            return Promise.resolve(null);
+        }
+
+        if (!this.dec) {
+            return bitmap(this.first);
+        }
+
+        i = this.track.samples[p.frame].frame;
+        job = this.queue.then(function () {
+            if (self.closed || self.cache.has(i) || (ticket !== self.ticket)) {
+                return null;
+            }
+
+            return self.dec.decode({ frameIndex: i }).then(function (r) {
+                if (self.closed) {
+                    r.image.close();
+                } else {
+                    self.cache.put(i, r.image);
+                }
+            });
+        }).then(null, function () {}).then(function () {
+            var f = self.closed ? null : self.cache.get(i);
+
+            return f ? f.clone() : null;
+        });
+        this.queue = job.then(null, function () {});
+
+        return job;
+    };
+
+    PictureSource.prototype.close = function () {
+        this.closed = true;
+        this.cache.clear();
+
+        if (this.dec) {
+            this.dec.close();
+        } else if (this.first) {
+            this.first.close();
+        }
+    };
+
+    // A picture of its own, drawn and closed as a VideoFrame is.
+    function bitmap(from) {
+        return window.createImageBitmap(from).then(function (b) {
+            b.displayWidth = b.width;
+            b.displayHeight = b.height;
+
+            return b;
+        });
+    }
+
+    function openPicture(bytes, info) {
+        var dec = null;
+
+        function still() {
+            if (dec) {
+                dec.close();
+            }
+
+            return bitmap(new Blob([bytes], { type: info.type })).then(function (first) {
+                return new PictureSource(bytes, info, null, first);
+            }, function () {
+                throw fail('video-broken');
+            });
+        }
+
+        if (!pictures()) {
+            return still();
+        }
+
+        return window.ImageDecoder.isTypeSupported(info.type).then(function (ok) {
+            if (!ok) {
+                return still();
+            }
+
+            dec = new window.ImageDecoder({ data: bytes, type: info.type, preferAnimation: true });
+
+            return dec.decode({ frameIndex: 1 }).then(function (r) {
+                var source = new PictureSource(bytes, info, dec, null);
+
+                source.cache.put(1, r.image);
+
+                return source;
+            });
+        }).then(null, function () {
+            return still();
+        });
+    }
+
     // ---- opening ----
 
     function open(data) {
-        if (!supported()) {
-            return Promise.reject(fail('video-webcodecs'));
-        }
-
         return bytesOf(data).then(function (bytes) {
-            var d = M.videoDemux(bytes), tr = M.videoTrack(d, 'video');
+            var info = M.picAnim(bytes), d, tr;
+
+            if (info) {
+                return openPicture(bytes, info);
+            }
+
+            if (!supported()) {
+                throw fail('video-webcodecs');
+            }
+
+            d = M.videoDemux(bytes);
+            tr = M.videoTrack(d, 'video');
 
             if (!tr) {
                 throw fail('video-notrack');
@@ -351,7 +485,7 @@
         return String(t(key)).replace('{var:1}', M.videoCodecName(e && e.codec));
     }
 
-    X.video = { supported: supported, open: open, message: message };
+    X.video = { supported: supported, pictures: pictures, open: open, bytes: bytesOf, message: message };
 
     // Opens a video for the editor; a failure is said in an error toast
     // on the stage and passed on.

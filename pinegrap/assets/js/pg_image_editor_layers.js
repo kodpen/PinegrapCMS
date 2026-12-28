@@ -1243,12 +1243,20 @@
 
     // A picture file as a layer in the middle of the canvas, at most 60 % of
     // it (readPicture(); a save keeps it as a file, fileName naming it); a
-    // dropped one under the pointer (dropSpot, dropPlace()). A promise,
+    // dropped one under the pointer (dropSpot, dropPlace()). An animated
+    // one becomes a clip there (clipPicture()). A promise,
     // rejected for a file the browser cannot open as a picture.
     Editor.prototype.addPicture = function (file) {
         var self = this, spot = this.dropSpot;
+        var clip = this.clipPicture ? this.clipPicture(file, { k: 0.6, spot: spot }) : Promise.resolve(false);
 
-        return this.readPicture(file).then(function (pic) {
+        return clip.then(function (taken) {
+            return taken ? null : self.readPicture(file);
+        }).then(function (pic) {
+            if (!pic) {
+                return;
+            }
+
             var src = pic.src, w = pic.w, h = pic.h;
 
             return self.picture(src).then(function () {

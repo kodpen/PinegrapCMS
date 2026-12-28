@@ -1,6 +1,6 @@
 ---
 name: three-branches-hunt
-description: Bug hunt of a business with three branches (#19083): map cards, "Near me" and bookings past midnight fixed; what read clean; four issues that need a decision
+description: Bug hunt of a business with three branches (#19083): map cards, "Near me" and bookings past midnight fixed; what read clean; the four issues it opened
 module: place_list, bookings
 ---
 
@@ -12,8 +12,8 @@ module: place_list, bookings
 - "Near me" moved the map to the visitor with no branch in sight: `place-list-cards.md`.
 - A service that ends after midnight was not offered: `commerce/booking-past-midnight.md`.
 
-## What was opened as an issue? All need a decision.
-- #19134: every booking names the organization address as its place, also one at another branch.
+## What was opened as an issue?
+- #19134: every booking named the organization address as its place: a service now has its own Place (`commerce/booking-service-place.md`).
 - #19135: units of a stock location that was switched off stay for sale and the cart takes them off.
 - #19136: a queue place open past midnight refuses numbers before it and loses the waiting at 00:00.
 - #19137: a classic form's e-mail address per choice when the form is converted: fixed in #19876 (`designer/layout-form-choices.md`).

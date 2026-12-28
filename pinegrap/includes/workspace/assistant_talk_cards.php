@@ -653,7 +653,7 @@ function ws_talk_change_does($change)
         return lang('Runs this call on the other service. This cannot be undone.');
     }
 
-    if ($type === 'setting') {
+    if (in_array($type, array('setting', 'maintenance_page'), true)) {
         return lang('Changes the whole site.');
     }
 

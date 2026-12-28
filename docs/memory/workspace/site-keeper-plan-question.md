@@ -4,7 +4,7 @@ description: How the Site keeper's assistant is asked for its plan (site_keeper_
 ---
 
 ## Who is asked, and how?
-- `ws_keeper_ask()`: one call without tools, JSON alone, only for an administrator. Pinegrap AI, or a model assistant through `ws_model_run_as()`. Claude, app and MCP agents answer over a queue, not in a call, so they are refused in words here; their answer would go through the same `ws_keeper_plan_check()`.
+- `ws_keeper_ask()`: one call without tools, JSON alone, only for an administrator. Pinegrap AI, or a model assistant through `ws_model_run_as()`. An application agent is asked over its queue (`site-keeper-agent-plan.md`); Claude and MCP agents are refused.
 - The way is that of `scheduled_draft.php`: lists, messages, parse, check. Then the plan is cut to the person (`ws_keeper_holder()`) and laid against the share. Nothing is written.
 - One text a duty, each with a key: at most 30 characters (`WS_KEEPER_KEY_MAX`; its flow's box is "d_" and the key), kept over a changed text, random for a new duty and never used again; the answer names a duty by its number, never by its text.
 

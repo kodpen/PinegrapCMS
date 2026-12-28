@@ -404,6 +404,30 @@ function test_compare_changes_sentences_name_a_thing_once()
 	pg_assert_same(array('Heading moved into another Heading', 'Text moved into another Text'), $res['into'], 'moved into one of its kind');
 }
 
+// A change inside a placed component is told under the component's name, and
+// a page with only such a change is not "same".
+function test_compare_changes_with_the_placed_components()
+{
+	$res = compare_changes_test_node('var H = function (t, c) { return T([N("h", "content", { contentType: "heading", text: t, cssClass: c }), N("k", "content", { contentType: "paragraph", text: "x", cssClass: c })]); };'
+		. ' var page = T([S("a", "A", [])]); var same = C.read(page, page);'
+		. ' var show = function (r) { return [r.state, C.rows(r.changes).map(function (x) { return x.text + "|" + x.place + "|" + x.nodes.length; })]; };'
+		. ' out = [show(C.withParts(same, [{ id: 2, name: "Event", before: H("Old", "a"), after: H("New", "b") }, { id: 3, name: "Footer", before: H("Old", "a"), after: H("Old", "b") }])),'
+		. ' show(C.withParts(same, [{ id: 2, name: "Event", before: null, after: H("New", "b") }])),'
+		. ' show(C.withParts(same, [{ id: 2, name: "Event", before: H("Old", "a"), after: H("Old", "a") }])),'
+		. ' show(C.withParts(same, [])),'
+		. ' C.withParts(C.read(null, page), [{ id: 2, name: "Event", before: null, after: page }]).state];');
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_same(array('changed', array('Heading text changed|Event|1', 'Look changed (2 elements)|Event|2', 'Look changed (2 elements)|Footer|2')), $res[0], 'rows by component');
+	pg_assert_same(array('changed', array('Component changed|Event|1')), $res[1], 'the stored tree is not known');
+	pg_assert_same(array('same', array()), $res[2], 'an equal pair');
+	pg_assert_same(array('same', array()), $res[3], 'no component changed');
+	pg_assert_same('new', $res[4], 'a new page stays new');
+}
+
 // The window hands in a translation for every sentence the reader has.
 function test_compare_changes_every_sentence_is_translated()
 {

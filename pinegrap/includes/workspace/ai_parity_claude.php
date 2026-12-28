@@ -227,6 +227,7 @@ function ws_ai_parity_kinds()
         'booking_needs'        => 'bookings.services.needs',
         'user'                 => 'left_out:plans/assistant-reach-settings',
         'setting'              => 'left_out:plans/assistant-reach-settings',
+        'maintenance_page'     => 'left_out:workspace/change-kind-maintenance-page',
         'channel'              => 'workspace.channels.summary',
         'task_note'            => 'workspace.tasks.notes.create',
         'board_statuses'       => 'workspace.channels.columns.update',

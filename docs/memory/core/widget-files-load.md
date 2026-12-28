@@ -6,8 +6,9 @@ module: widget_load, widget_helpers
 
 ## Who loads a widget's files?
 - `pg_widget_load('<family>')` in `includes/fn/widget_load.php`: one list says which files a family has. The door that draws, saves or reads a widget names the family, never the files.
-- Out of `functions.php` (twenty-five; one file each, `comments` two): `menu`, `ad_region`, `tag_cloud`, `google_reviews`, `accessibility`, `data_view`, `folder_view`, `photo_gallery`, `language`, `error`, `calendar`, `comments` (`widget-comments-load.md`), the eight of the cart and checkout (`widget-cart-load.md`), `account`, `affiliate_sign_up` and `booking` (`widget-account-load.md`), `catalog` and `wishlist` (`widget-catalog-load.md`).
-- A family that has not left `functions.php` yet is loaded there. `template` (what the design template files call: comments, order preview, starters) stands in the list; `widgets_starters.php` is still in `functions.php` too.
+- Out of `functions.php` (thirty-two; one file each, `comments` two): `menu`, `ad_region`, `tag_cloud`, `google_reviews`, `accessibility`, `data_view`, `folder_view`, `photo_gallery`, `language`, `error`, `calendar`.
+- And `comments` (`widget-comments-load.md`), the eight of the cart and checkout (`widget-cart-load.md`), `account`, `affiliate_sign_up` and `booking` (`widget-account-load.md`), `catalog` and `wishlist` (`widget-catalog-load.md`), the lists, part forms and starters (`widget-small-families-load.md`). `template` is what the design template files call.
+- What stays in `functions.php` and why: `widget-families-left.md`.
 - A new widget kind: its file goes in the list, its branch in `_expand_system_widgets()` loads it.
 
 ## Which doors load them?
@@ -17,7 +18,7 @@ module: widget_load, widget_helpers
 
 ## What stays in every load?
 - `includes/fn/widget_helpers.php`: 56 small functions many files ask (which page holds a widget, a product's name, the sign-in address, whether a member is signed in). A function goes in only when it draws nothing and loads nothing. 0.19 MB (PHP 8.6).
-- The core (`widgets.php`, `widgets_parts*`, `widgets_lists*`, conditions, attrs, finish, fill, entity_fields: 19 files) is still in `functions.php`.
+- The core (`widgets.php`, `widgets_parts.php`, `widgets_parts_anywhere.php`, `widgets_lists.php` and the lists of product, menu, tree, calendar, paging and data, conditions, attrs, finish, fill, entity_fields) is still in `functions.php`.
 
 ## What does the core cost a drawn page?
 Measured 2026-12-26 on a sandbox, peak MB of one request without opcache; "out" is the core loaded only when a page holds a widget (confirmed 1, 2026-12-26).

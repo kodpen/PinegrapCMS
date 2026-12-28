@@ -320,9 +320,234 @@ function ws_ai_chain_task_told($row, $state, $result)
 }
 
 /**
+ * What one chain does and another, with the cards beside it, does not. A new
+ * value of a field, another place in the order and a new record called
+ * otherwise lose nothing; a new record of a chain about another record is
+ * the same one only when nothing in it differs. Pure but for the catalogue.
+ *
+ * @param array[] $before the steps that went
+ * @param array[] $after  the steps that stand
+ * @param bool    $apart  the two are about different records
+ * @param bool    $pairs  a new record without a match may stand for one of its kind
+ * @return array[] steps of $before; of an update only the fields not set,
+ *                 with only => true when others are
+ */
+function ws_ai_chain_lost($before, $after, $apart, $pairs = false)
+{
+    $before = array_values($before);
+    $on = function ($step) {
+        return (ws_change_chain_ref($step['id'] ?? null) > 0) ? 'step' : (int) ($step['id'] ?? 0);
+    };
+    $ids = function ($fields) {
+        $sent = $fields['product_ids'] ?? array();
+
+        return array_map('strval', is_array($sent) ? $sent : preg_split('/[\s,;]+/', (string) $sent, -1, PREG_SPLIT_NO_EMPTY));
+    };
+    $equal = function ($one, $other) {
+        ksort($one);
+        ksort($other);
+
+        return json_encode($one) === json_encode($other);
+    };
+    $makes = function ($step, $made) use ($apart, $equal) {
+        if (($step['type'] !== $made['type']) || ($step['action'] !== $made['action'])) {
+            return false;
+        }
+
+        // A record named by its step is another one in another chain.
+        return $apart ? ($equal($step['fields'], $made['fields']) && !preg_match('/\b(step|new):/', (string) json_encode($made['fields'])))
+            : ($equal($step['fields'], $made['fields']) || ws_ai_chain_step_does($step, $made));
+    };
+    $lost = array();
+
+    foreach ($before as $at => $step) {
+        if ($step['action'] !== 'create') {
+            continue;
+        }
+
+        if (!array_filter($after, function ($one) use ($step, $makes) { return $makes($one, $step); })) {
+            $lost[$at] = $step;
+        }
+    }
+
+    // One called otherwise this time.
+    $free = array_filter($pairs ? $after : array(), function ($one) use ($before, $makes) {
+        return ($one['action'] === 'create') && !array_filter($before, function ($step) use ($one, $makes) { return $makes($one, $step); });
+    });
+
+    foreach ($free ? $lost : array() as $at => $step) {
+        foreach ($free as $key => $one) {
+            if ($one['type'] === $step['type']) {
+                unset($lost[$at], $free[$key]);
+                break;
+            }
+        }
+    }
+
+    foreach ($before as $at => $step) {
+        if ($step['action'] === 'create') {
+            continue;
+        }
+
+        $same = array_filter($after, function ($one) use ($step, $on) {
+            return ($one['type'] === $step['type']) && ($one['action'] === $step['action']) && ($on($one) === $on($step));
+        });
+
+        if (!$same || isset($lost[ws_change_chain_ref($step['id'] ?? null) - 1])) {
+            $lost[$at] = $step;
+            continue;
+        }
+
+        $left = array();
+
+        if ($step['action'] === 'update') {
+            $left = $step['fields'];
+
+            foreach ($same as $one) {
+                $left = array_diff_key($left, $one['fields']);
+            }
+        } elseif (array_diff($ids($step['fields']), array_merge(array(), ...array_values(array_map(function ($one) use ($ids) { return $ids($one['fields']); }, $same))))) {
+            $left = array('product_ids' => $step['fields']['product_ids']);
+        }
+
+        if ($left) {
+            $lost[$at] = array('fields' => $left) + $step + ((count($left) < count($step['fields'])) ? array('only' => true) : array());
+        }
+    }
+
+    ksort($lost);
+
+    return array_values($lost);
+}
+
+/**
+ * The record a chain that went was about, for the model and the person: its
+ * tag, which each reader sees by their own right, or the word of its kind.
+ *
+ * @param array $went about, steps
+ * @return string
+ */
+function ws_ai_chain_about_said($went)
+{
+    $types = ws_change_types();
+    $about = explode(':', (string) $went['about']);
+
+    if (in_array($about[0], ws_tag_type_keys(), true) && ((int) ($about[1] ?? 0) > 0)) {
+        return '<#' . $about[0] . ':' . (int) $about[1] . '>';
+    }
+
+    $type = isset($types[$about[0]]) ? $about[0] : (string) (array_column((array) $went['steps'], 'type')[0] ?? '');
+
+    return (string) ($types[$type]['label'] ?? $type);
+}
+
+/**
+ * The chains of an answer that gave their place to another one and still
+ * have steps no proposal of the answer does.
+ *
+ * @param array $state     chain_gone
+ * @param array $proposals as they will be stored
+ * @return array[] about, steps
+ */
+function ws_ai_chain_undone($state, $proposals)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_chain_apart.php');
+    $cards = empty($state['chain_gone']) ? array() : array_column(ws_ai_apart_cards($proposals), 'step');
+    $out = array();
+
+    foreach ((array) ($state['chain_gone'] ?? array()) as $went) {
+        $steps = ws_ai_chain_lost((array) $went['steps'], $cards, true);
+
+        if ($steps) {
+            $out[] = array('steps' => $steps) + $went;
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * Notes the chain that gives its place to the one kept now, and says what
+ * went with it that nothing else of the answer does. '' when nothing did.
+ *
+ * @param array   $state by reference: chain_about, chain_gone; proposals as
+ *                       they stood before
+ * @param array[] $steps ws_ai_chain_steps() of the chain kept now
+ * @param array[] $rows  its checked rows
+ * @param array   $alone ws_ai_chain_beside()
+ * @return string
+ */
+function ws_ai_chain_went(&$state, $steps, $rows, $alone)
+{
+    $types = ws_change_types();
+    $chains = (array) ($state['chain_gone'] ?? array());
+    $kept = (array) ($state['proposals']['changes']['chain']['chain'] ?? array());
+    $was = (string) ($state['chain_about'] ?? '');
+    $now = (string) ($rows[0]['chain']['about'] ?? '');
+
+    // A request begun before the record of a chain was kept with it.
+    foreach (($was === '') ? $kept : array() as $step) {
+        if ((ws_change_chain_ref($step['id'] ?? null) === 0) && ((int) ($step['id'] ?? 0) > 0)) {
+            $was = ws_change_chain_record($types, $step['type'], (int) $step['id']);
+            break;
+        }
+    }
+
+    if ($kept) {
+        $chains[] = array('about' => $was, 'steps' => $kept);
+    }
+
+    $records = array();
+
+    foreach ($chains ? $rows : array() as $index => $row) {
+        $about = ws_change_chain_about($types, $row, null, $index + 1, (int) ($row['chain']['on'] ?? 0));
+        $records = array_merge($records, array($about['own']), $about['hangs']);
+    }
+
+    $gone = array();
+    $less = array();
+
+    foreach ($chains as $went) {
+        $stored = ((string) $went['about'] !== '') && (strpos((string) $went['about'], 'step:') !== 0);
+        $apart = $stored && ((string) $went['about'] !== $now) && !in_array($went['about'], $records, true);
+        $lost = ws_ai_chain_lost((array) $went['steps'], $steps, $apart, $stored && !$apart);
+
+        if (!$lost) {
+            continue;
+        }
+
+        // A chain about a new record is the same one while that is made.
+        $same = $stored ? ((string) $went['about'] === $now) : !in_array('create', array_column($lost, 'action'), true);
+
+        if ($same) {
+            $less = $lost;
+        } else {
+            $gone[$stored ? $went['about'] : json_encode($lost)] = array('about' => (string) $went['about'], 'steps' => $lost);
+        }
+    }
+
+    $state['chain_about'] = $now;
+    $state['chain_gone'] = array_values($gone);
+    $does = function ($steps) {
+        return implode(', ', array_map(function ($step) {
+            return trim(ws_ai_chain_cards(array('changes' => array($step)))[0]) . (empty($step['only']) ? '' : ' (' . implode(', ', array_keys($step['fields'])) . ')');
+        }, $steps));
+    };
+    $chains = array_map(function ($went) use ($does) {
+        return 'the chain about ' . ws_ai_chain_about_said($went) . ' (' . $does($went['steps']) . ')';
+    }, ws_ai_chain_undone($state, $alone));
+    // What a card beside it does is not left out.
+    $less = $less ? ws_ai_chain_lost($less, array_column(ws_ai_apart_cards($alone), 'step'), true) : array();
+
+    return ($less ? ' This chain leaves out of the one before it: ' . $does($less) . '. When that was not meant, send the whole chain again with it.' : '')
+        . ($chains ? ' An answer holds one chain: this one took the place of ' . implode(' and ', $chains) . ', which has no card now. When the request asks for that too, say in your answer which record has a card and which has none yet, and that the person can ask for the other in the next message; do not send it again in this answer.' : '');
+}
+
+/**
  * Keeps a chain for the answer being put together. An answer holds one:
- * another call puts its steps in place of the ones before, and a change or a
- * task proposed on its own that a step does goes with its card.
+ * another call puts its steps in place of the ones before, which the model is
+ * told when something is lost by it, and a change or a task proposed on its
+ * own that a step does goes with its card.
  *
  * @param array $row
  * @param array $state by reference: proposals, seen
@@ -440,6 +665,7 @@ function ws_ai_propose_chain($row, &$state, $args)
         return array('error' => $checked['error'] . ' ' . $fixed);
     }
 
+    $went = ws_ai_chain_went($state, $steps, $checked['rows'], $alone);
     $state['proposals'] = $alone;
     $state['proposals']['changes']['chain'] = $change;
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
@@ -452,7 +678,7 @@ function ws_ai_propose_chain($row, &$state, $args)
         // What the card of each step writes, for the words of the answer.
         'card' => $cards,
         'words' => ws_change_card_told_note($cards),
-        'note' => 'Proposed, not done: the ' . count($steps) . ' steps are shown under your answer, and the person who asked applies them one after another.' . $named['told'] . (($apart !== '') ? '' : ws_ai_chain_beside_told($alone) . ' Then call answer, saying that you propose them.'),
+        'note' => 'Proposed, not done: the ' . count($steps) . ' steps are shown under your answer, and the person who asked applies them one after another.' . $went . $named['told'] . (($apart !== '') ? '' : ws_ai_chain_beside_told($alone) . ' Then call answer, saying that you propose them.'),
     ) + (($apart !== '') ? array('mend' => $apart) : array()) + ws_off_sale_told($checked['rows'], ws_ai_viewer((int) $row['requested_by']));
 }
 

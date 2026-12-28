@@ -32,3 +32,11 @@ function pg_site_keeper_number_taken()
 {
     return (int) db_value("SELECT COUNT(*) FROM user WHERE user_id = '" . PG_SITE_KEEPER_ID . "'") > 0;
 }
+
+// Has the site a keeper that is set up and allowed? One small read, for the
+// jobs that run on every site before they load anything of the keeper.
+function pg_site_keeper_works()
+{
+    return defined('WORKSPACE_ENABLED') && WORKSPACE_ENABLED && pg_schema_has('ws_site_keepers')
+        && (bool) db_value("SELECT id FROM ws_site_keepers WHERE living = 1 AND state = 'set_up' AND allowed_at > 0");
+}

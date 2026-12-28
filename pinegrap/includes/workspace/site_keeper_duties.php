@@ -203,7 +203,7 @@ function ws_site_keeper_flows_sorted($rows)
  *
  * @param int $now
  * @return array duties (key => '' or why it has no flow), waiting (key =>
- *               how many of its wakes no start box makes)
+ *               how many of its wakes could not be made)
  */
 function ws_site_keeper_duties_sync($now)
 {
@@ -277,6 +277,9 @@ function ws_site_keeper_duties_sync($now)
     foreach ($flows['by_key'] as $flow) {
         ws_flow_bin_write($flow, PG_SITE_KEEPER_ID);
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_wakes.php');
+    $out['waiting'] = ws_site_keeper_wakes_sync($viewer, $plan, $now) + $out['waiting'];
 
     return $out;
 }

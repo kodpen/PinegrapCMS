@@ -152,3 +152,40 @@ function test_dashboard_v2_gallery_recommended_pill_follows_list()
 	pg_assert_true(strpos($source, 'pill.hidden = !picks.length;') !== false, 'hidden without picks');
 	pg_assert_true(strpos($source, 'if (!picks.length && (category === "recommended")) {') !== false, 'falls back to All');
 }
+
+// The cards to add stand first and those on the dashboard after them, each
+// part in the list's order; a card added or removed while the panel is open
+// is drawn again without a new order.
+function test_dashboard_v2_gallery_cards_to_add_come_first()
+{
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_dash_panel.js');
+
+	pg_assert_true(preg_match('/\n    function parts\([^)]*\) \{\n.*?\n    \}\n/s', $source, $parts) === 1, 'parts() is there');
+	pg_assert_same(4, substr_count($source, 'drawList(true);'), 'a new order as the panel opens, on Add card, a search and a category');
+	pg_assert_true(preg_match('/changed: function \(\) \{\s*syncTop\(\);\s*drawList\(\);/', $source) === 1, 'the order stays when a card is added or removed');
+
+	$out = array();
+	$status = 1;
+	$file = function_exists('exec') ? @tempnam(sys_get_temp_dir(), 'pggal') : false;
+
+	if ($file === false) {
+		return;
+	}
+
+	file_put_contents($file, (isset($parts[0]) ? $parts[0] : '') . '
+var ids = ["notes", "brief", "map", "orders", "seo"];
+console.log(JSON.stringify([parts(ids, {brief: true, seo: true, gone: true}), parts(ids, {}), parts(["map"], {map: true})]));');
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $status);
+	@unlink($file);
+
+	if ($status !== 0) {
+		return;
+	}
+
+	$result = json_decode(implode("\n", $out), true);
+
+	pg_assert_same(array('notes', 'map', 'orders'), $result[0]['free']);
+	pg_assert_same(array('brief', 'seo'), $result[0]['placed']);
+	pg_assert_same(array(), $result[1]['placed'], 'an empty dashboard has no second part');
+	pg_assert_same(array(), $result[2]['free'], 'nothing left to add');
+}

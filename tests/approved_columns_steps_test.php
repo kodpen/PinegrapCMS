@@ -75,6 +75,7 @@ function approved_columns_test_steps()
 		'upgrade_2026_11_0_order_line_tax_reason' => array('order_items' => array('tax_reason' => "varchar(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT ''")),
 		'upgrade_2026_11_0_component_unit_price' => array('order_item_components' => array('unit_price' => 'bigint(20) NOT NULL DEFAULT 0')),
 		'upgrade_2026_11_0_attribute_option_meaning' => array('product_attribute_options' => array('meaning_value' => "varchar(24) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL DEFAULT ''")),
+		'upgrade_2026_11_0_booking_service_place' => array('booking_services' => array('place' => "varchar(255) NOT NULL DEFAULT ''")),
 	);
 }
 

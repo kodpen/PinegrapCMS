@@ -19,6 +19,6 @@ description: Bug hunt of Calendars › Queue places and desks (2026-12-08, #1434
 
 ## What was left, and why?
 - An open place can be saved without services, hours or ways and stays Open (people are refused). Refusing that save changes the open rule: not done without a decision.
-- After a refused Set-up save a wrong hour range is not shown again; the error names it. A small loss of typing, left.
+- A wrong hour range lost after a refused Set-up save was left then; it stays in its box now (`walk-in-queue-desk-services.md`).
 
 Related: docs/memory/workflow/bug-hunt.md, docs/memory/commerce/walk-in-queue-places.md
