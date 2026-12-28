@@ -543,6 +543,7 @@
     "We contacted you": "Nos pusimos en contacto con usted",
     "We cook and deliver": "Cocinamos y entregamos",
     "We could not accept your request to return items from order #{var:1}.": "No pudimos aceptar su solicitud de devolver artículos del pedido n.º {var:1}.",
+    "We could not accept your withdrawal from order #{var:1} of {var:2}.": "No hemos podido aceptar su desistimiento del pedido n.º {var:1} del {var:2}.",
     "We could not determine which link you wanted to e-mail, so we will include a link to the home page. If you prefer a different link, please browse to the desired page and click to e-mail that link.": "No pudimos determinar qué enlace quería enviar por correo, así que incluiremos un enlace a la página de inicio. Si prefiere otro enlace, vaya a la página deseada y haga clic para enviar ese enlace por correo.",
     "We could not find a shipping method that would guarantee delivery of your shipment by the Requested Arrival Date. Please select a different Requested Arrival Date to continue.": "No encontramos ningún método de envío que garantice la entrega de su envío en la fecha de llegada solicitada. Seleccione otra fecha de llegada solicitada para continuar.",
     "We could not find any shipping methods that would meet the requirements of this recipient.": "No encontramos ningún método de envío que cumpla los requisitos de este destinatario.",
