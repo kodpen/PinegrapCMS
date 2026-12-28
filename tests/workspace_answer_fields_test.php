@@ -208,3 +208,13 @@ function test_workspace_publish_never_writes_over_a_date_that_stands()
 	// Fields the record lacks.
 	pg_assert_same(array(), ws_publish_lay(array($complete), array('Title' => 'A'), $asks, 1, 'UTC')['set']);
 }
+
+function test_workspace_publish_is_said_in_the_run_record()
+{
+	require_once PG_FUNCTIONS_DIR . '/includes/workspace/assist_record.php';
+	$context = array('title' => function () { return 'Article'; }, 'place' => function () { return ''; }, 'assistant' => 'Pinegrap AI');
+	$said = ws_assist_record_sentence(array('kind' => 'shown_set', 'values' => array('record_type' => 'form', 'record_id' => 4, 'set' => array('status' => 'Live', 'publish_date' => '2026-12-29 00:30'))), $context);
+	pg_assert_true(in_array('status: Live', $said['detail'], true) && in_array('publish_date: 2026-12-29 00:30', $said['detail'], true));
+	$said = ws_assist_record_sentence(array('kind' => 'box_left', 'values' => array('record_type' => 'form', 'record_id' => 4, 'box' => 'I wrote this')), $context);
+	pg_assert_contains('I wrote this', $said['text']);
+}

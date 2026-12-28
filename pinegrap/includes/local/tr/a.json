@@ -6199,6 +6199,7 @@
     "Add the show with its date, venue and ticket link; it appears in the tour dates as soon as you send it and moves to the past shows the day after.": "Konseri tarihi, mekânı ve bilet bağlantısıyla ekleyin; gönderdiğiniz anda turne tarihlerinde görünür, ertesi gün geçmiş konserlere geçer.",
     "Add the states of {var:1}": "{var:1} eyalet ve illerini ekle",
     "Add the status webhook address the card shows in the {var:1} panel, so parcel statuses arrive as they change.": "Kartta görünen durum webhook adresini {var:1} paneline ekleyin; böylece kargo durumları değiştikçe gelir.",
+    "Add the submission with complete: false first and complete it afterwards: a single box is then left empty.": "Gönderimi önce complete: false ile ekleyin, sonra tamamlayın: tek kutu o zaman boş bırakılır.",
     "Add the table's columns first: their names and what each holds.": "Önce tablonun sütunlarını ekleyin: adlarını ve her birinin ne tuttuğunu.",
     "Add the tour with its itinerary, price and photos; it appears in the list as soon as you send it. Mark it featured from its Edit button.": "Turu gezi programı, fiyatı ve fotoğraflarıyla ekleyin; gönderir göndermez listede görünür. Öne çıkarmak için Düzenle düğmesini kullanın.",
     "Add the vet with a photo and a few words; they appear in the list as soon as you send it.": "Veteriner hekimi bir fotoğraf ve birkaç cümleyle ekleyin; gönderdiğiniz anda listede görünür.",

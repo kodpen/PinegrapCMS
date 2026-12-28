@@ -78,6 +78,7 @@ function ws_assist_record_tile($kind, $values)
         'note'        => array('bi-journal-bookmark', ''),
         'wake_set'    => array('bi-alarm', ''),
         'box_left'    => array('bi-square', 'amber'),
+        'shown_set'   => array('bi-calendar-check', ''),
         'rule_offered' => array('bi-lightbulb', 'amber'),
         'rule_added'  => array('bi-bookmark-plus', 'teal'),
         'passed'      => array('bi-arrow-left-right', 'amber'),
@@ -426,6 +427,16 @@ function ws_assist_record_sentence($line, $context)
             }
 
             return array('text' => lang('Not applied at once, left as a proposal'), 'detail' => $detail);
+
+        // The Status and the date a publication got (ws_publish_change()).
+        case 'shown_set':
+            $detail[] = $title($values['record_type'] ?? '', $values['record_id'] ?? 0);
+
+            foreach ((array) ($values['set'] ?? array()) as $name => $set) {
+                $detail[] = $name . ': ' . $set;
+            }
+
+            return array('text' => lang('Filled at the publication, so that the page shows it'), 'detail' => $detail);
 
         // A required statement of a person a submission was completed without.
         case 'box_left':

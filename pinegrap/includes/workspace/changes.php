@@ -7116,6 +7116,7 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
         if ($dated !== null) {
             $fields = $dated['fields'];
             $values = $dated['values'];
+            $published = $dated['set'];
             $change['fields'] = (string) json_encode($fields, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
             db_q("UPDATE ws_ai_changes SET fields = ? WHERE id = ?", array($change['fields'], (int) $change['id']));
         }
@@ -7171,6 +7172,11 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
     if ($pictures !== null) {
         $done['notice'] = trim((string) ($done['notice'] ?? '') . "\n" . $pictures['said']);
         ws_change_log($pictures['said']);
+    }
+
+    // What the publication filled so that the page shows the record.
+    if (!empty($published) && ((int) ($change['assist_job_id'] ?? 0) > 0)) {
+        ws_assist_log((int) $change['assist_job_id'], 'shown_set', array('record_type' => $type, 'record_id' => $record_id, 'set' => array_map('strval', $published)));
     }
 
     // The statements of a person it completed a submission without: a job's

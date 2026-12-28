@@ -101,6 +101,8 @@ function test_ws_ai_agenda_form_answers_refusal()
 	pg_assert_contains('email', ws_ai_agenda_form_answers_refusal($fields, array('email' => 'no address'), false), 'a bad address');
 	pg_assert_contains('Full name', ws_ai_agenda_form_answers_refusal($fields, array('email' => ''), true), 'a required text left empty');
 	pg_assert_contains('I agree', ws_ai_agenda_form_answers_refusal($fields, array('full_name' => 'Ada'), true), 'a required choice stops it');
+	pg_assert_contains('complete: false', ws_ai_agenda_form_answers_refusal($fields, array('full_name' => 'Ada'), true), 'with the way on');
+	pg_assert_same(false, strpos(ws_ai_agenda_form_answers_refusal($fields, array('email' => ''), true), 'complete: false'), 'which a text does not need');
 	pg_assert_same('', ws_ai_agenda_form_answers_refusal($fields, array('full_name' => 'Ada'), false), 'saved for later');
 }
 

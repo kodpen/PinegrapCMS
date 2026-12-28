@@ -12,7 +12,7 @@ module: submitted_form_list_edit
 - `pg_submitted_form_statements()` says it: a required check box with one option. A required choice of several is asked for as any field.
 
 ## Who is still asked for it?
-- The page, the panel's Convert Complete and Status, the API, a flow's change box, a scheduled action, what a person types, and a new submission an assistant makes complete.
+- The page, the panel's Convert Complete and Status, the API, a flow's change box, a scheduled action, what a person types, and a new submission an assistant makes complete: its refusal tells the way on, to add it with `complete: false` and complete it afterwards.
 - `by_assistant` on the record of a change lifts it; `ws_changes_input()` and `ws_change_apply_record_check()` set it, and a write without it asks.
 
 ## Where is it said that the box stayed empty?

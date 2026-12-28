@@ -363,7 +363,10 @@ function ws_ai_agenda_form_answers_refusal($fields, $answers, $complete, $files 
         if (!empty($field['required']) && (trim((string) ($answers[(string) $field['name']] ?? '')) === '') && empty($files[(string) $field['name']]['id']) && empty($files[(string) $field['name']]['canvas'])) {
             $caption = trim((string) ($field['label'] ?? '')) !== '' ? trim((string) $field['label']) : (string) $field['name'];
 
-            return lang(array('string' => '{var:1} is required.', 'vars' => $caption));
+            // Completing a stored one leaves a person's statement empty
+            // (ws_change_form_left()): the way on for whoever cannot tick it.
+            return lang(array('string' => '{var:1} is required.', 'vars' => $caption)) . (((string) $field['type'] === 'check box')
+                ? ' ' . lang('Add the submission with complete: false first and complete it afterwards: a single box is then left empty.') : '');
         }
     }
 
