@@ -24,7 +24,7 @@ description: Site keeper, the ready duty that follows sources: the look before a
 
 ## Whose list is it?
 - The person's: `sources` of the duty's input becomes `web` of the plan (`ws_keeper_news_duty()`); what the assistant answers under `web` is dropped. Without an address the duty cannot be done.
-- `pictures`: those of `web` whose pictures may be used, ticked by a person, off at first; a new tick is allowed anew. Asked through `ws_keeper_news_pictures_may($duty, $url)` alone.
+- `pictures`: those of `web` whose pictures may be used, ticked by a person, off at first; a new tick is allowed anew. Asked through `ws_source_picture_may()`: the page read stands under a ticked address, the picture on its host and port (`source-picture.md`).
 
 ## Why is a feed read without an XML parser?
 - A read stops at 64 KB, so a long feed is no whole document: entries are taken one by one and the half one is left out. An entity the feed defines opens nothing.
