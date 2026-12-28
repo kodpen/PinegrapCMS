@@ -53,17 +53,14 @@ function erp_api_cash_till($cash_account_id, $field)
 }
 
 /**
- * The currency a till's movements are written in: its own while foreign
- * currency is switched on, the store's otherwise.
+ * The currency a till's movements are written in (erp_till_money_currency()).
  *
  * @param array $till
  * @return string
  */
 function erp_api_cash_till_currency($till)
 {
-    $currency = erp_fx_enabled() ? strtoupper(trim((string) $till['currency'])) : '';
-
-    return ($currency !== '') ? $currency : erp_base_currency();
+    return erp_till_money_currency($till);
 }
 
 /**
@@ -187,7 +184,7 @@ function erp_api_cash_transfers_create($params)
     // Asked before the dry run, so it answers what the real call does and the
     // refusal names the parameter: two tills in two currencies need both
     // amounts, one foreign currency needs a rate (erp_transfer_money()).
-    $money = erp_transfer_money($from['currency'], $to['currency'], $amount, (int) ($params['amount_received'] ?? 0), $date, $params['exchange_rate'] ?? 0);
+    $money = erp_transfer_money(erp_till_money_currency($from), erp_till_money_currency($to), $amount, (int) ($params['amount_received'] ?? 0), $date, $params['exchange_rate'] ?? 0);
 
     if ($money['error'] !== '') {
         // Unlike the screen, a caller can send the rate that is missing.
