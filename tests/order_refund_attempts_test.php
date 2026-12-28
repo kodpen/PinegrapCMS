@@ -292,6 +292,7 @@ function test_refund_attempt_of_a_return()
 	pg_assert_same(array('refunded', '3259', 'driver', '', '1', '77'), $freed['asked'], 'an exchange order was cancelled: the rest is asked for beside what went back before');
 	pg_assert_same(array(2259, array(array(2259, 'return')), array('refunded', '3259', 'driver')), array($freed['paid']['refunded'], $freed['paid']['refunds'], array_slice($freed['paid']['wrote'], 0, 3)), 'the rest alone is booked');
 	pg_assert_same('0', $freed['paid']['wrote'][5], 'the cancelled order is let go');
+	pg_assert_same(array('refunded', '2259', 'manual', 'By hand', '0', '0'), $freed['first_refund'], 'a first refund lets it go as well: its money is not owed any more');
 	pg_assert_same(array(), array_diff_key($freed['paid']['followed'], array('referral' => 0, 'receipt' => 0)), 'the lines gave theirs back the first time');
 	pg_assert_same(array($stood, true, 0, array()), array($freed['not_paid']['wrote'], $freed['not_paid']['refundable'], $freed['not_paid']['refunded'], $freed['not_paid']['refunds']), 'it did not go out: as the first refund left it');
 	pg_assert_same(array($stood, true), array($freed['closed_not_paid']['wrote'], $freed['closed_not_paid']['refundable']), 'also when somebody closed it meanwhile');

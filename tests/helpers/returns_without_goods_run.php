@@ -497,6 +497,12 @@ $wrote = function () {
 waiting($freed, array());
 $out['freed']['asked'] = $wrote();
 $out['freed']['paid'] = settled($settle(true)) + array('wrote' => $wrote());
+// The exchange order left a part to give back, so the return was never
+// refunded before that order was cancelled.
+shop();
+db_q("UPDATE order_returns SET status = 'received', exchange_order_id = 77 WHERE id = 1");
+pg_return_refund(1, array('method' => 'manual', 'reference' => 'By hand') + $money, 3);
+$out['freed']['first_refund'] = $wrote();
 waiting($freed, array());
 $out['freed']['not_paid'] = settled($settle(false)) + array('wrote' => $wrote());
 waiting($freed, array());

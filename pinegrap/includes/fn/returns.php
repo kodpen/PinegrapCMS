@@ -7317,9 +7317,15 @@ function pg_return_refund_book(array $c)
     // refusal went back to received above with nothing kept. Before the step
     // adds the columns the refund works as it did.
     if ($kept) {
+        // A cancelled exchange order the return still named would read its
+        // money as owed again, though this refund gave it. One that was never
+        // refunded names it as well: its order had left a part to give back.
+        $unnamed = ($plan['exchanged'] <= 0)
+            && ($freed || (((int) ($return['exchange_order_id'] ?? 0) > 0) && pg_order_return_paid_freed((int) $return['exchange_order_id'], time())));
+
         db("UPDATE order_returns
             SET refund_amount = '" . ($given + (int) $amount) . "',
-                " . ($freed ? "refunded_at = '" . time() . "'," . (($plan['exchanged'] > 0) ? "" : " exchange_order_id = 0,") : "") . "
+                " . ($freed ? "refunded_at = '" . time() . "'," : "") . ($unnamed ? " exchange_order_id = 0," : "") . "
                 refund_method = '" . e($method) . "',
                 refund_reference = '" . e($reference) . "',
                 refund_unclear = '" . (($unclear !== null) ? 1 : 0) . "'" . pg_return_touch_sql() . "
