@@ -77,8 +77,8 @@ function pg_cron_start_wait_applies($sapi, $argv, $dispatched)
 
 /**
  * Keep the start wait when this run should, once per process, then note when
- * the job really started (PG_CRON_STARTED), so the wait counts in no time
- * budget (pg_cron_clock()).
+ * the job really started (PG_CRON_STARTED). The wait counts in the limit of a
+ * runner (JOB_TIME_LIMIT), not in PHP's own (pg_cron_clock_start()).
  *
  * @param string $path The software directory.
  *

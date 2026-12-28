@@ -168,6 +168,37 @@ function pg_cron_time_limit_choice($setting, $php_limit)
 }
 
 /**
+ * The moment a process's time limit counts from. Pure.
+ *
+ * JOB_TIME_LIMIT is a runner's limit: it counts from the start of the
+ * process, so the start wait of a command-line run
+ * (includes/cron_start_wait.php) is inside it. Without the setting the job's
+ * own start counts: PHP's limit does not count time spent asleep.
+ *
+ * @param mixed      $setting JOB_TIME_LIMIT, null when not defined.
+ * @param float|null $process When PHP started the process, null if unknown.
+ * @param float|null $waited  When the start wait ended (PG_CRON_STARTED),
+ *                            null when none was kept.
+ * @param float|null $given   The start the caller names, null for none.
+ * @param float      $now     microtime(true).
+ * @return float
+ */
+function pg_cron_clock_start($setting, $process, $waited, $given, $now)
+{
+    if ((((int) $setting) > 0) && ($process !== null)) {
+        return (float) $process;
+    }
+
+    foreach (array($given, $waited, $process) as $started) {
+        if ($started !== null) {
+            return (float) $started;
+        }
+    }
+
+    return (float) $now;
+}
+
+/**
  * Note when the process started and how long it may run. Called by job.php
  * at its top; a job script run alone uses the request's start time.
  *
@@ -180,19 +211,17 @@ function pg_cron_clock($started = null)
 
     if (($started !== null) || ($clock === null)) {
 
-        if ($started === null) {
-            // A command-line run notes its start after its start wait
-            // (includes/cron_start_wait.php), which counts in no budget.
-            if (defined('PG_CRON_STARTED')) {
-                $started = (float) PG_CRON_STARTED;
-            } else {
-                $started = isset($_SERVER['REQUEST_TIME_FLOAT']) ? (float) $_SERVER['REQUEST_TIME_FLOAT'] : microtime(true);
-            }
-        }
+        $setting = defined('JOB_TIME_LIMIT') ? JOB_TIME_LIMIT : null;
 
         $clock = array(
-            'started' => (float) $started,
-            'limit'   => pg_cron_time_limit_choice(defined('JOB_TIME_LIMIT') ? JOB_TIME_LIMIT : null, ini_get('max_execution_time')),
+            'started' => pg_cron_clock_start(
+                $setting,
+                isset($_SERVER['REQUEST_TIME_FLOAT']) ? (float) $_SERVER['REQUEST_TIME_FLOAT'] : null,
+                defined('PG_CRON_STARTED') ? (float) PG_CRON_STARTED : null,
+                $started,
+                microtime(true)
+            ),
+            'limit'   => pg_cron_time_limit_choice($setting, ini_get('max_execution_time')),
         );
     }
 
