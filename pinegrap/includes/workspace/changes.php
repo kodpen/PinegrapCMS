@@ -8040,6 +8040,12 @@ function ws_change_dismiss($viewer, $change_id)
         ws_mcp_call_dismissed($change, $viewer);
     }
 
+    // The Site keeper learns from a person's "no".
+    if (pg_user_id_is_keeper($change['requested_by'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_dismissed.php');
+        ws_keeper_dismissed_told((int) $viewer['id'], array((int) $change['id']), time());
+    }
+
     ws_message_touch($change['message_id']);
     ws_change_told_job($change);
     ws_change_new_decided('change:' . (int) $change['id'], (int) $change['message_id']);

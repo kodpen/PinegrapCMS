@@ -275,6 +275,10 @@ function ws_assist_record_sentence($line, $context)
                 return array('text' => lang('Not done: the site\'s settings'), 'detail' => array());
             }
 
+            if ((string) ($values['why'] ?? '') === 'dismissed') {
+                return array('text' => lang('Not done: a person turned the same proposal down before'), 'detail' => array());
+            }
+
             if ((string) ($values['why'] ?? '') === 'waits') {
                 return array('text' => lang('Not done: the same proposal waits for a person already'), 'detail' => array());
             }
@@ -313,6 +317,11 @@ function ws_assist_record_sentence($line, $context)
             // On a subject it wrote on before (site_keeper_twins.php).
             if ((string) ($values['why'] ?? '') === 'own_twin') {
                 return array('text' => lang('Refused: it wrote on this subject before, and that one waits'), 'detail' => array_filter(array((string) ($values['what'] ?? '')), 'strlen'));
+            }
+
+            // On a subject a person turned down (site_keeper_dismissed.php).
+            if ((string) ($values['why'] ?? '') === 'dismissed_twin') {
+                return array('text' => lang('Refused: a person turned down its proposal on this subject'), 'detail' => array());
             }
 
             // A claim of the Site keeper that rests on nothing its run read.

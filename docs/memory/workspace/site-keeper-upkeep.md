@@ -21,6 +21,7 @@ description: How the Site keeper's notebook is kept clean (site_keeper_upkeep.ph
 ## What does it learn from an Undo?
 - `ws_agent_undo_said()` calls `ws_keeper_lesson()`: one line a run and kind of change (`page.update`) on the duty's page, also while the keeper is paused. `ws_keeper_lesson_why()` adds the reason of the person who undid it.
 - Undone in two runs, that kind is paused in that duty (`ws_keeper_paused()`), and the summary names it. Several changes undone from one run count once. Deleting one of the two lessons ends the pause.
+- A "Dismiss" leaves a line too, which pauses nothing: `site-keeper-dismissed.md`.
 
 ## What does the summary say?
 - Lines cleaned, how full the fullest page is, a full page by its duty, a changed way of working, paused kinds (`ws_keeper_notebook_figures()`).
