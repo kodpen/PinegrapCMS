@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once __DIR__ . '/helpers/function_text.php';
 require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_tickets.php');
 
@@ -153,6 +154,20 @@ function test_returns_without_delivery_tickets_alone()
 	pg_assert_false(pg_return_tickets_alone(array('window' => null), array($ticket)), 'a ticket sent in a parcel');
 	pg_assert_false(pg_return_tickets_alone($state, array()));
 	pg_assert_false(pg_return_tickets_alone(null, array($ticket)));
+}
+
+// Places nobody came to are written as received at once: their refund mail
+// names no goods that arrived.
+function test_returns_without_delivery_refund_mail_of_tickets_says_no_goods_came()
+{
+	$mail = pg_test_function_text('includes/fn/returns.php', 'pg_return_send_refund_mail');
+
+	pg_assert_contains("|| pg_return_tickets_alone(pg_return_delivery_state(\$context['return']['order_id'], \$context['return']['ship_to_id']), \$context['lines']);", $mail);
+	pg_assert_contains("'without_goods' => \$without_goods,", $mail);
+
+	$data = array('customer' => 'Emma', 'order_number' => '1001', 'lines' => array(), 'amount' => '$240.00', 'from_name' => 'Shop');
+	pg_assert_contains('We received the items', pg_return_refund_mail_body($data + array('without_goods' => false)));
+	pg_assert_false(strpos(pg_return_refund_mail_body($data + array('without_goods' => true)), 'We received the items'));
 }
 
 // functions.php does not load the file, so a visitor's page does not carry

@@ -11123,6 +11123,7 @@
     "The submitted form {var:1} gave what it gives through the link in the payer's e-mail.": "Gönderilen {var:1} formunun sağladıkları, ödeyenin e-postasındaki bağlantıyla verildi.",
     "The submitted form {var:1} no longer belongs to this account.": "{var:1} referans kodlu gönderilen form artık bu hesaba ait değil.",
     "The submitted form {var:1} was deleted.": "{var:1} referans kodlu gönderilen form silindi.",
+    "The submitted forms this product made keep the earlier answers: correct them there too.": "Bu ürünün oluşturduğu form kayıtları önceki yanıtları tutuyor: onları da orada düzeltin.",
     "The submitter gets a link to correct the answers named above until the programme closes; the application is then checked again.": "Gönderen, program kapanana kadar yukarıda adı geçen cevapları düzeltmek için bir bağlantı alır; ardından başvuru yeniden denetlenir.",
     "The submitter only": "Sadece gönderen",
     "The submitter's records": "Gönderenin kayıtları",
