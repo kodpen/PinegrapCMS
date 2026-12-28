@@ -72,3 +72,14 @@ function test_return_event_date_in_the_refund_box()
 	$dialog = pg_test_function_source('erp_order_refund_dialog');
 	pg_assert_contains("h((string) \$refund_line['event'])", $dialog);
 }
+
+// The buyer's own sheet of the order names the night under each line, in both
+// of its tables.
+function test_return_event_date_on_the_order_summary()
+{
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/order_invoice_print.php');
+
+	pg_assert_contains('oi.calendar_event_id, oi.recurrence_number', $source);
+	pg_assert_same(2, substr_count($source, '<?= $line_event($it) ?>'), 'the charged lines and the later ones');
+	pg_assert_contains('pg_calendar_event_order_line(', $source);
+}
