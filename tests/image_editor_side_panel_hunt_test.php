@@ -140,3 +140,35 @@ JS
 
 	pg_assert_same(array('steps' => 1, 'undone' => '#000000', 'redo' => true, 'redone' => '#222222', 'after' => 2, 'back' => '#222222'), $r);
 }
+
+// The panel drawn again without the rest of the editor (a style set with no
+// layer selected) gives the focus to the new copy of the control that had
+// it, with a field's caret; the page body would take no key.
+function test_image_editor_side_panel_focus_kept()
+{
+	$r = image_editor_side_panel_run(array(''), <<<'JS'
+var e = editor(), out = {}, controls = ['Bold', 'Italic'], hid = '';
+e.tool = 'demo'; e.dialog = new Node_('dialog'); e.panel = e.dialog.appendChild(new Node_('aside')); e.stage = e.dialog.appendChild(new Node_('main'));
+e.modeSwitch = function () { return null; }; e.selected = function () { return []; };
+Editor.panels.demo = function (body) {
+	controls.forEach(function (name) { var b = document.createElement('button'); b.setAttribute('aria-label', name); b.hidden = (name === hid); body.appendChild(b); });
+	var i = document.createElement('input'); i.setAttribute('aria-label', 'Find'); i.setAttribute('type', 'search'); i.value = 'lake'; body.appendChild(i);
+};
+var at = function () { return document.activeElement.getAttribute('aria-label') || document.activeElement.tagName; };
+var named = function (name) { return e.panel.querySelectorAll('').filter(function (n) { return n.getAttribute('aria-label') === name; })[0]; };
+e.holdPanelFocus(); e.renderPanel();
+out.free = at();
+named('Italic').focus(); e.renderPanel(); out.button = at(); out.fresh = document.activeElement === named('Italic');
+named('Find').focus(); document.activeElement.setSelectionRange(2, 3); e.renderPanel(); out.field = [at(), document.activeElement.selectionStart, document.activeElement.selectionEnd];
+named('Bold').focus(); hid = 'Bold'; e.renderPanel(); out.hidden = at(); hid = ''; e.renderPanel();
+named('Bold').focus(); controls = []; e.renderPanel(); out.gone = at();
+console.log(JSON.stringify(out));
+JS
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same(array('free' => 'BODY', 'button' => 'Italic', 'fresh' => true, 'field' => array('Find', 2, 3), 'hidden' => 'MAIN', 'gone' => 'MAIN'), $r);
+}

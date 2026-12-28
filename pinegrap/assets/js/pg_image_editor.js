@@ -1121,6 +1121,7 @@
         } else {
             this.rail = el('nav', { class: 'pgie-rail', 'aria-label': t('tools') });
             this.panel = el('aside', { class: 'pgie-panel' });
+            this.holdPanelFocus();
             body.appendChild(this.rail);
             body.appendChild(this.stage);
             body.appendChild(this.panel);
@@ -2005,16 +2006,55 @@
 
         this.renderPanel();
         this.renderView();
+        this.focusBack(before, index, null);
+    };
 
-        // A button the redraw took away leaves the focus on the page body,
-        // where the editor's keys no longer arrive: its new copy in the panel
-        // takes it back, else the stage.
-        if (!this.dialog.contains(document.activeElement)) {
-            var after = this.panelControls(), back = after.nodes[M.focusMatch(before.list, index, after.list)];
-
-            // A button the change disabled (Bring to front, at the front) cannot hold it.
-            (back && !back.disabled ? back : this.stage).focus({ preventScroll: true });
+    // A button a redraw took away leaves the focus on the page body, where
+    // the editor's keys no longer arrive: its new copy in the panel takes it
+    // back, else the stage. before is the panel's controls as they were
+    // (panelControls()), index the focused one's place there, caret a
+    // field's [start, end] or null.
+    Editor.prototype.focusBack = function (before, index, caret) {
+        if (this.dialog.contains(document.activeElement)) {
+            return;
         }
+
+        var after = this.panelControls(), back = after.nodes[M.focusMatch(before.list, index, after.list)];
+
+        if (back) {
+            back.focus({ preventScroll: true });
+        }
+
+        // One the change disabled (Bring to front, at the front) or hid
+        // (Reset, with nothing set) cannot hold it.
+        if (!back || (document.activeElement !== back)) {
+            this.stage.focus({ preventScroll: true });
+        } else if (caret) {
+            back.setSelectionRange(caret[0], caret[1]);
+        }
+    };
+
+    // The panel drawn alone (an answer that arrived, a style set with no
+    // layer selected) keeps the focus as render() does, with a field's
+    // caret. Set on the editor itself, so it runs around every part's own
+    // renderPanel().
+    Editor.prototype.holdPanelFocus = function () {
+        var draw = this.renderPanel;
+
+        this.renderPanel = function () {
+            var before = this.panelControls(), had = document.activeElement, index = before.nodes.indexOf(had), caret = null;
+
+            // Only a text field tells its caret; other inputs answer null.
+            if ((index >= 0) && (typeof had.selectionStart === 'number')) {
+                caret = [had.selectionStart, had.selectionEnd];
+            }
+
+            draw.apply(this, arguments);
+
+            if (index >= 0) {
+                this.focusBack(before, index, caret);
+            }
+        };
     };
 
     // The panel's focusable controls in order, each described for
