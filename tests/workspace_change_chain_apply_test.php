@@ -397,3 +397,120 @@ return array($marks(30, true), $marks(31, true), $marks(30, false), $marks(32, t
 		pg_assert_same(array(array('mail'), array(), array(), array()), $ran['out']);
 	}
 }
+
+// A record that changed under the step is shown as it is now, and a tick the
+// step needs is asked for again beside it.
+function test_workspace_change_chain_apply_a_stale_step_asks_its_choices_again()
+{
+	$ran = workspace_change_chain_apply_test_run('
+propose(array(array("type" => "order", "id" => 7, "fields" => array("place" => "Hall")), $visit));
+$GLOBALS["cards"] = function ($ids) {
+	return array($ids[0] => array_map(function ($row) {
+		return array("id" => (int) $row["id"], "type" => $row["record_type"], "type_label" => "Order", "action" => $row["action"], "action_label" => "", "record_html" => "A", "record_label" => "", "fields" => array(), "reason" => "", "warning" => "", "hidden" => false, "error" => $row["error"]);
+	}, db_items("SELECT * FROM ws_ai_changes ORDER BY id")));
+};
+$card = function () { return array_column(ws_change_chain_card(array("id" => 1, "role" => 0), 1)["steps"][0]["choices"], "key"); };
+$before = $card();
+alter(7, "place", "Yard");
+press(1, "step", 1, array("sure"));
+return array(steps()[1], $before, $card());');
+
+	if ($ran !== null) {
+		pg_assert_same(array('stale', array('tell', 'sure'), array('tell', 'sure')), $ran['out']);
+	}
+}
+
+// A reply is not sent once somebody else answered: the card keeps that
+// reason, as there is no new value to look at.
+function test_workspace_change_chain_apply_a_moved_reply_keeps_its_reason()
+{
+	$ran = workspace_change_chain_apply_test_run('
+$GLOBALS["kinds"]["form"] = array("label" => "Form", "tag" => "form", "actions" => array("reply"), "names" => array("title"), "fields" => array("message" => array("text", 500, "Message", "")));
+db("INSERT INTO records (id, kind, title) VALUES (20, \'form\', \'Ann\')");
+function ws_change_form_reply_moved($viewer, $record, $fields) { return "Bo answered this submission after the reply was proposed, so it was not sent."; }
+db_q("INSERT INTO ws_ai_changes (record_type, action, record_id, fields, status) VALUES (\'form\', \'reply\', 20, ?, \'stale\')", array(json_encode(array(array("name" => "message", "from" => "", "to" => "Hello")))));
+$row = db_item("SELECT * FROM ws_ai_changes");
+$why = ws_change_form_reply_moved(array(), array(), array());
+return array($why, ws_change_chain_relay($row, $why));');
+
+	if ($ran !== null) {
+		pg_assert_same($ran['out'][0], $ran['out'][1]);
+	}
+}
+
+// A quote made into an invoice whose request died before the invoice was
+// kept: the number of the quote is no number of an invoice.
+function test_workspace_change_chain_apply_what_a_quote_made_is_never_the_quote()
+{
+	$ran = workspace_change_chain_apply_test_run('
+$GLOBALS["kinds"]["erp_quote"] = array("label" => "Quote", "tag" => "quote", "actions" => array("update", "invoice"), "makes" => array("invoice" => "invoice"), "names" => array("title"), "fields" => array("title" => array("text", 50, "Title", "title")));
+db("INSERT INTO records (id, kind, title) VALUES (20, \'erp_quote\', \'Q\')");
+db("ALTER TABLE records ADD COLUMN invoice_id INT DEFAULT 90");
+$row = array("status" => "applied", "record_type" => "erp_quote", "action" => "invoice", "record_id" => 20, "fields" => "[]", "snapshot" => "", "requested_by" => 1);
+$found = ws_change_chain_made($row);
+alter(20, "invoice_id", 0);
+return array($found, ws_change_chain_made($row), ws_change_chain_made(array("action" => "update") + $row));');
+
+	if ($ran !== null) {
+		pg_assert_same(array(array('type' => 'invoice', 'id' => 90), null, array('type' => 'erp_quote', 'id' => 20)), $ran['out']);
+	}
+}
+
+// A step taken back while the chain still waited is not told as done.
+function test_workspace_change_chain_apply_an_undone_step_is_told_so()
+{
+	$ran = workspace_change_chain_apply_test_run('
+propose(array($order, $visit));
+press(1, "step", 1);
+db("UPDATE ws_ai_changes SET status = \'undone\' WHERE id = 1");
+press(1, "step", 2);
+return steps();');
+
+	if ($ran !== null) {
+		pg_assert_contains('1 of 2 steps were applied', $ran['told'][0]);
+		pg_assert_contains('1. <#order:7> – undone', $ran['told'][0]);
+	}
+}
+
+// A chain that deletes a record and then works on it could only stop half
+// way, with the record in the Recycle Bin.
+function test_workspace_change_chain_apply_nothing_on_a_record_an_earlier_step_deletes()
+{
+	$ran = workspace_change_chain_apply_test_run('
+db("INSERT INTO records (id, kind, title, order_id) VALUES (20, \'product\', \'Cup\', 7)");
+$bin = array("type" => "product", "action" => "delete", "id" => 20);
+$name = array("type" => "product", "id" => 20, "fields" => array("short_description" => "Mug"));
+return array(propose(array($bin, $name)), propose(array($name, $bin)));');
+
+	if ($ran !== null) {
+		pg_assert_true(is_string($ran['out'][0]), 'refused as it is proposed');
+		pg_assert_contains('chain[1]', $ran['out'][0]);
+		pg_assert_same(array(1, 2), $ran['out'][1], 'the other way round it can be done');
+	}
+}
+
+// What the assistant said of a step when it proposed it holds for the record
+// as it was: it is not shown any more once the step stopped at a changed one.
+function test_workspace_change_chain_apply_a_moved_step_drops_the_old_reason()
+{
+	$ran = workspace_change_chain_apply_test_run('
+propose(array(array("type" => "order", "id" => 7, "fields" => array("place" => "Hall")), $visit));
+$GLOBALS["cards"] = function ($ids) {
+	return array($ids[0] => array_map(function ($row) {
+		return array("id" => (int) $row["id"], "type" => $row["record_type"], "type_label" => "Order", "action" => $row["action"], "action_label" => "", "record_html" => "A", "record_label" => "", "fields" => array(), "reason" => "Moves it from the Shop.", "warning" => "", "hidden" => false, "error" => $row["error"]);
+	}, db_items("SELECT * FROM ws_ai_changes ORDER BY id")));
+};
+$said = function () { return array_column(ws_change_chain_card(array("id" => 1, "role" => 0), 1)["steps"], "reason"); };
+$before = $said();
+alter(7, "place", "Yard");
+press(1, "step", 1, array("sure"));
+$stopped = array(steps()[1], $said());
+db("UPDATE ws_ai_changes SET status = \'pending\' WHERE id = 1");
+return array($before, $stopped, $said());');
+
+	if ($ran !== null) {
+		$both = array('Moves it from the Shop.', 'Moves it from the Shop.');
+		$one = array('', 'Moves it from the Shop.');
+		pg_assert_same(array($both, array('stale', $one), $one), $ran['out']);
+	}
+}
