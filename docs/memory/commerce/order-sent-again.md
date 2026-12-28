@@ -21,6 +21,8 @@ module: order_send_again, order_send_again_make
 - The answers of its product form. With a form per piece (a name engraved on each cup) staff tick which pieces, as many as the quantity.
 - A changed address drops the first delivery's own form answers: they were given for the old address.
 
+- A set goes out with what the first order was sold with, also when the shop swapped a part since (`pg_bundle_items_to_send()`, `bundles.php`). Before #22675 it took today's contents: the slip named another shade and its stock went down. An exchange takes today's.
+
 ## Why does a double press make one order?
 - The form carries the newest order that already followed (`send_again_seen`). The press takes a named lock on the order, compares, and opens the order made since instead of making another.
 
