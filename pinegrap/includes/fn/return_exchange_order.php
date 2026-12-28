@@ -524,7 +524,7 @@ function pg_return_exchange_order_refusal($return, array $plan, array $lines, $m
         return lang('The payment of this order has not arrived yet, so the return cannot pay for another one.');
     }
 
-    if (((int) $plan['estimate'] > 0) && ((int) $plan['credit_remaining'] <= 0)) {
+    if (((int) $plan['estimate'] > 0) && (((int) $plan['credit_remaining'] <= 0) || (((int) ($plan['went'] ?? 0) > 0) && ((int) $plan['rest'] <= 0)))) {
         return lang('The money of this order went back already, so the return cannot pay for another one.');
     }
 
