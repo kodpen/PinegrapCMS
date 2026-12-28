@@ -98,10 +98,10 @@ function test_order_list_late_counts_places_wait()
 {
 	$known = array('n_all' => 163903, 'n_awaiting_payment' => 12, 'n_to_ship' => 0);
 	$html = pg_order_list_quick_late_html('awaiting_payment', $known, 'abc', true);
-	$plain = pg_order_list_quick_html('awaiting_payment', array('n_proof' => 1), 'abc');
+	$plain = pg_order_list_quick_html('awaiting_payment', array('n_proof' => 1, 'n_no_certificate' => 1), 'abc');
 
-	pg_assert_same(4, substr_count($html, 'data-count="'), 'All and the one in use have their count');
-	pg_assert_same(4, substr_count($html, '<span class="spinner-border" aria-hidden="true"></span><span class="visually-hidden">' . h(lang('Loading...')) . '</span>'), 'each mark has a name');
+	pg_assert_same(5, substr_count($html, 'data-count="'), 'All and the one in use have their count');
+	pg_assert_same(5, substr_count($html, '<span class="spinner-border" aria-hidden="true"></span><span class="visually-hidden">' . h(lang('Loading...')) . '</span>'), 'each mark has a name');
 	pg_assert_contains('>' . pg_format_number(12, 0) . '</span>', $html, 'the count in use');
 	pg_assert_contains('--pg-seg-count-width: ' . strlen(pg_format_number(163903, 0)) . 'ch', $html, 'the place is as wide as All');
 	pg_assert_contains('aria-busy="true"', $html, 'the strip says it waits');
@@ -115,11 +115,11 @@ function test_order_list_late_counts_places_wait()
 	pg_assert_same($links($plain), $links($html), 'the filters of the whole strip');
 
 	pg_assert_same(1, substr_count(pg_order_list_quick_late_html('', $known, 'abc', false), '<a class="pg-seg-item" hidden href="view_orders.php?quick=proof'), 'no proofs, no filter until one is counted');
-	pg_assert_false(strpos($html, ' hidden href') !== false, 'a shop with proofs has it at once');
+	pg_assert_false(strpos($html, ' hidden href="view_orders.php?quick=proof') !== false, 'a shop with proofs has it at once');
 
 	// Rows drawn before their figures: no count is known yet, All included.
 	$none = pg_order_list_quick_late_html('to_ship', array(), 'abc', true, 1000000);
-	pg_assert_same(6, substr_count($none, 'class="spinner-border"'), 'every filter waits');
+	pg_assert_same(7, substr_count($none, 'class="spinner-border"'), 'every filter waits');
 	pg_assert_contains('data-count="all"', $none, 'All too');
 	pg_assert_contains('--pg-seg-count-width: ' . strlen(pg_format_number(1000000, 0)) . 'ch', $none, 'as wide as the most there can be');
 }
@@ -194,7 +194,7 @@ function _order_list_late_preorders($db)
 function test_order_list_late_counts_are_written_as_the_panel_does()
 {
 	pg_assert_same(
-		array('all' => pg_format_number(9999, 0), 'awaiting_payment' => '0', 'to_ship' => pg_format_number(1170, 0), 'shipped' => '3', 'delivered' => '0', 'proof' => '0'),
+		array('all' => pg_format_number(9999, 0), 'awaiting_payment' => '0', 'to_ship' => pg_format_number(1170, 0), 'shipped' => '3', 'delivered' => '0', 'proof' => '0', 'no_certificate' => '0'),
 		pg_order_list_late_counts(array('n_all' => 9999, 'n_to_ship' => 1170, 'n_shipped' => 3)),
 		'every filter with its number');
 }
