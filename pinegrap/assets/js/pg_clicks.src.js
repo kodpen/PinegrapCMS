@@ -287,6 +287,13 @@
         return Math.max(0, Math.min(10, Math.floor((scrolled + windowHeight) / pageHeight * 10)));
     }
 
+    // Whether a text looks like a link: a pointer or an underline.
+    function linkish(el) {
+        var style = root.getComputedStyle ? root.getComputedStyle(el) : {};
+
+        return (style.cursor === 'pointer') || /underline/.test(style.textDecorationLine);
+    }
+
     // Something that is no link or button, by the same four parts: a picture
     // (its address and alt), a heading, or a text that stands in the element
     // itself. Its words only where the page allows them, and a plain text's
@@ -311,10 +318,7 @@
 
         for (var i = 0, nodes = el.childNodes || []; i < nodes.length; i++) {
             if ((nodes[i].nodeType === 3) && /\S/.test(nodes[i].nodeValue)) {
-                var style = words && root.getComputedStyle ? root.getComputedStyle(el) : {};
-                var linkish = (style.cursor === 'pointer') || /underline/.test(style.textDecorationLine);
-
-                return [areaOf(el), 'text', '', linkish ? foldLabel(labelOf(el)) : ''];
+                return [areaOf(el), 'text', '', (words && linkish(el)) ? foldLabel(labelOf(el)) : ''];
             }
         }
 
@@ -452,8 +456,23 @@
         return null;
     }
 
+    // With a mouse the second click in a row selects a word and the third the
+    // paragraph. `picked` is what such a click selected ('' after a first
+    // click or a drag); `stood`, whether something was selected before the
+    // first; `press`, where the button went down.
+    var picked = '';
+    var stood = false;
+    var press = [0, 0];
+
     function selected() {
-        return !!root.getSelection && (String(root.getSelection()) !== '');
+        return root.getSelection ? String(root.getSelection()) : '';
+    }
+
+    // Selected by dragging or from the keyboard, not by clicks in a row.
+    function chosen() {
+        var text = selected();
+
+        return (text !== '') && (text !== picked);
     }
 
     function rage(el, target, event, now) {
@@ -464,13 +483,17 @@
         }).concat(now);
         run.el = one;
 
-        if ((run.at.length >= 3) && !el.closest(OFTEN) && (target || !selected())) {
+        // Three clicks on a plain text may be a person who copies it.
+        if ((run.at.length >= 3) && !el.closest(OFTEN) && (target || !selected()
+            || (!stood && !chosen() && (linkish(el) || linkish(el.closest('h1,h2,h3,h4,h5,h6') || el))))) {
             note('r', target ? name(el, host) : (still(el, host, words) || under(el, event)));
         }
     }
 
     function dead(el, event, now) {
-        if (watching || !root.MutationObserver || (now - moved < 300) || el.closest(WORKS) || handled(el)) {
+        // A click that selected a text or let one go did something; a tap
+        // lets go only after it.
+        if (picked || (stood && (event.pointerType !== 'touch')) || watching || !root.MutationObserver || (now - moved < 300) || el.closest(WORKS) || handled(el)) {
             return;
         }
 
@@ -503,7 +526,7 @@
             watching = false;
             observer.disconnect();
 
-            if (!sent && !answered && !event.defaultPrevented && (moved < now) && !selected()) {
+            if (!sent && !answered && !event.defaultPrevented && (moved < now) && !chosen()) {
                 note('x', parts);
             }
         }, MOMENT);
@@ -592,8 +615,18 @@
         return part;
     }
 
+    doc.addEventListener('mousedown', function (event) {
+        if (event.detail < 2) {
+            stood = selected() !== '';
+        }
+
+        press = [event.clientX, event.clientY];
+    }, true);
+
     doc.addEventListener('click', function (event) {
         var el = event.target;
+
+        picked = ((event.detail > 1) && (Math.abs(event.clientX - press[0]) + Math.abs(event.clientY - press[1]) < 6)) ? selected() : '';
 
         if (!sent && el && el.closest && (event.isTrusted !== false) && !leftOut(el)) {
             var at = Date.now();
