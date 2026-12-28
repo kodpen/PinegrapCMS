@@ -37,7 +37,7 @@ function site_keeper_report_made_test_call($name, ...$args)
 		eval('namespace PgKeeperMadeTest; const URL_SCHEME = "https://"; const HOSTNAME_SETTING = "example.test"; const PATH = "/"; const SOFTWARE_DIRECTORY = "pinegrap";
 			function get_absolute_time($asked) { return date("Y-m-d H:i T", $asked["timestamp"]) . " " . $asked["timezone_type"]; }
 			function pg_guest_page_html_attrs() { return ""; } '
-			. implode(' ', array_map('pg_test_function_source', array('ws_keeper_made_run_url', 'ws_keeper_made_title', 'ws_keeper_made_parts', 'ws_keeper_report_url', 'ws_keeper_report_html'))));
+			. implode(' ', array_map('pg_test_function_source', array('ws_keeper_report_codes', 'ws_keeper_made_run_url', 'ws_keeper_made_title', 'ws_keeper_made_parts', 'ws_keeper_report_url', 'ws_keeper_report_html'))));
 	}
 
 	return call_user_func_array('PgKeeperMadeTest\\' . $name, $args);
@@ -45,7 +45,7 @@ function site_keeper_report_made_test_call($name, ...$args)
 
 function site_keeper_report_made_test_item($more = array())
 {
-	return $more + array('title' => '', 'unseen' => '', 'type' => 'form', 'id' => 5, 'where' => 'Blog', 'url' => 'https://a.test/blog/first', 'run' => 41, 'at' => 1767225600, 'sources' => array('news.example.org', 'example.com/feed'));
+	return $more + array('state' => '', 'alone' => true, 'title' => '', 'unseen' => '', 'type' => 'form', 'id' => 5, 'where' => 'Blog', 'url' => 'https://a.test/blog/first', 'run' => 41, 'at' => 1767225600, 'sources' => array('news.example.org', 'example.com/feed'));
 }
 
 function test_site_keeper_report_made_sources_are_the_lists_own()
@@ -89,6 +89,26 @@ function test_site_keeper_report_made_takes_publications_alone()
 	// Its making and the changes of its text are a part of the publication.
 	list($made, $rest) = ws_keeper_made_split(array($line('changed', 'form', 5), $line('published', 'form', 5), $line('changed', 'form', 6)));
 	pg_assert_same(array(1, array(6)), array(count($made), array_column($rest, 'id')));
+}
+
+// The run's own line and the look's name one article: one of them stays, and
+// what the look found is said.
+function test_site_keeper_report_made_joins_the_run_and_the_look()
+{
+	$line = function ($code, $type, $id) { return array('code' => $code, 'type' => $type, 'id' => $id, 'count' => 1, 'about' => ''); };
+	list($made, $did, $saw) = ws_keeper_made_split(array($line('published', 'form', 5), $line('published', 'form', 6)),
+		array($line('payment_failed', 'order', 3), $line('article_live', 'post', 5), $line('article_back', 'page', 5), $line('article_unseen', 'post', 0)));
+
+	pg_assert_same(array('form:5 live', 'form:6 ', 'page:5 back'), array_map(function ($one) { return $one['type'] . ':' . $one['id'] . ' ' . $one['state']; }, $made));
+	pg_assert_same(array(array(), array(3, 0)), array($did, array_column($saw, 'id')));
+
+	$codes = ws_keeper_report_codes()['saw'];
+
+	foreach (array('live', 'back', 'left') as $state) {
+		$one = site_keeper_report_made_test_item(array('state' => $state));
+		pg_assert_contains($codes['article_' . $state], implode("\n", site_keeper_report_made_test_call('ws_keeper_made_parts', array($one))[0]['lines']), $state);
+		pg_assert_same($state !== 'live', ws_keeper_made_subject(array($one)) === $codes['article_' . $state], $state);
+	}
 }
 
 // A title is a text of its own in quotation marks: no address, no markup, no

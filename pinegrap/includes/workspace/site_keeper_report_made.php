@@ -26,23 +26,35 @@ define('WS_KEEPER_MADE_TITLE', 120);
 define('WS_KEEPER_MADE_NAMED', 5);
 
 /**
- * Lines of "What it did" parted: the articles and pages that were published,
- * each once, and the others. The writing of what was published is a part of
- * its publication. Pure.
+ * A mail's lines parted: the articles and pages that were published, each
+ * once whichever part names it, and the others. The writing of what was
+ * published is a part of its publication. Pure.
  *
  * @param array[] $did ws_keeper_report_lines()['did']
- * @return array[] made, rest
+ * @param array[] $saw its 'saw', with what the look after a publication found
+ * @return array[] made (with state: live | unseen | back | left, '' for a line
+ *                 of the run's own), the rest of $did, the rest of $saw
  */
-function ws_keeper_made_split($did)
+function ws_keeper_made_split($did, $saw = array())
 {
     $made = array();
     $rest = array();
+    $others = array();
 
     foreach ($did as $line) {
         if (($line['code'] === 'published') && in_array($line['type'], array('form', 'page'), true) && ($line['id'] > 0)) {
-            $made[$line['type'] . ':' . $line['id']] = $line;
+            $made[$line['type'] . ':' . $line['id']] = $line + array('state' => '');
         } else {
             $rest[] = $line;
+        }
+    }
+
+    foreach ($saw as $line) {
+        if ((strncmp($line['code'], 'article_', 8) === 0) && in_array($line['type'], array('post', 'page'), true) && ($line['id'] > 0)) {
+            $type = ($line['type'] === 'post') ? 'form' : 'page';
+            $made[$type . ':' . $line['id']] = array('type' => $type, 'state' => substr($line['code'], 8)) + $line;
+        } else {
+            $others[] = $line;
         }
     }
 
@@ -50,7 +62,7 @@ function ws_keeper_made_split($did)
         return ($line['code'] !== 'changed') || !isset($made[$line['type'] . ':' . $line['id']]);
     }));
 
-    return array(array_values($made), $rest);
+    return array(array_values($made), $rest, $others);
 }
 
 /**
@@ -141,7 +153,8 @@ function ws_keeper_made_title_read($type, $id)
  * @return array type, id, where (the collection's name), title ('' unless the
  *               keeper published it by itself and a visitor can open it now),
  *               url ('' where a visitor cannot), run (0 for none), at,
- *               sources, unseen (why it could not be looked at, '' else)
+ *               sources, unseen (why it could not be looked at, '' else),
+ *               alone (no person approved it)
  */
 function ws_keeper_made_item($change, $listed)
 {
@@ -163,6 +176,7 @@ function ws_keeper_made_item($change, $listed)
         'at'      => (int) $change['decided_at'],
         'sources' => ws_keeper_made_sources($config['read_addresses'] ?? null, $listed),
         'unseen'  => (($look['state'] ?? '') === 'unseen') ? (string) ($look['why'] ?? '') : '',
+        'alone'   => ((string) $change['applied_by_kind'] === 'assist'),
     );
 }
 
@@ -172,16 +186,17 @@ function ws_keeper_made_item($change, $listed)
  *
  * @param string $where a condition on c (the change) and j (its job)
  * @param int    $most  rows read
+ * @param bool   $undone with those that were taken back
  * @return array[] ws_ai_changes rows with job_id, node_id and config
  */
-function ws_keeper_made_changes($where, $most = 500)
+function ws_keeper_made_changes($where, $most = 500, $undone = false)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_look_after.php');
     $out = array();
 
     foreach ((array) db_items("SELECT c.id, c.record_type, c.record_id, c.action, c.fields, c.applied_by_kind, c.decided_at, j.id AS job_id, j.node_id, j.flow_id, j.config
         FROM ws_ai_changes c INNER JOIN ws_assist_jobs j ON j.id = c.assist_job_id
-        WHERE j.actor_id = '" . PG_SITE_KEEPER_ID . "' AND j.trial = 0 AND c.status = 'applied' AND c.record_type IN ('form', 'page_publish') AND " . $where . "
+        WHERE j.actor_id = '" . PG_SITE_KEEPER_ID . "' AND j.trial = 0 AND c.status IN ('applied'" . ($undone ? ", 'undone'" : '') . ") AND c.record_type IN ('form', 'page_publish') AND " . $where . "
         ORDER BY c.id DESC LIMIT " . (int) $most) as $change) {
         $key = $change['record_type'] . ':' . $change['record_id'];
 
@@ -199,7 +214,7 @@ function ws_keeper_made_changes($where, $most = 500)
  * @param array[] $made   ws_keeper_made_split()
  * @param array   $keeper ws_site_keeper()
  * @param string  $key    the duty's
- * @return array[] ws_keeper_made_item(); one whose change is not found has
+ * @return array[] ws_keeper_made_item() with state; one whose change is not found has
  *                 its kind and number alone
  */
 function ws_keeper_made_read($made, $keeper, $key)
@@ -210,9 +225,9 @@ function ws_keeper_made_read($made, $keeper, $key)
     $out = array();
 
     foreach ($made as $line) {
-        $change = ws_keeper_made_changes("c.record_type = '" . (($line['type'] === 'form') ? 'form' : 'page_publish') . "' AND c.record_id = '" . (int) $line['id'] . "'", 20)[0] ?? null;
-        $out[] = $change ? ws_keeper_made_item($change, $duty['web'] ?? array())
-            : array('type' => $line['type'], 'id' => (int) $line['id'], 'where' => '', 'title' => '', 'url' => '', 'run' => 0, 'at' => 0, 'sources' => array(), 'unseen' => '');
+        $change = ws_keeper_made_changes("c.record_type = '" . (($line['type'] === 'form') ? 'form' : 'page_publish') . "' AND c.record_id = '" . (int) $line['id'] . "'", 20, $line['state'] === 'back')[0] ?? null;
+        $out[] = array('state' => $line['state']) + ($change ? ws_keeper_made_item($change, $duty['web'] ?? array())
+            : array('type' => $line['type'], 'id' => (int) $line['id'], 'where' => '', 'title' => '', 'url' => '', 'run' => 0, 'at' => 0, 'sources' => array(), 'unseen' => '', 'alone' => true));
     }
 
     return $out;
@@ -279,37 +294,6 @@ function ws_keeper_made_card($job)
     }, ws_keeper_made_said(ws_keeper_made_changes("j.id = '" . (int) $job['id'] . "'"))));
 }
 
-/**
- * A publication stands and could not be looked at as a visitor sees it: told
- * at once where its duty tells at once, with the reason. The summary names
- * it elsewhere.
- *
- * @param array $job    ws_assist_jobs row
- * @param array $change ws_ai_changes row
- * @param int   $now
- * @return array|null ws_keeper_tell_now()
- */
-function ws_keeper_made_unseen($job, $change, $now)
-{
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_tell.php');
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
-
-    // The run ends whether or not somebody can be told.
-    try {
-        $duty = ws_keeper_job_duty($job);
-
-        return ws_keeper_tells($duty) ? ws_keeper_tell_duty((string) $duty['key'], array('did' => array(array(
-            'code' => 'published',
-            'type' => (ws_keeper_look_kind($change) === 'post') ? 'form' : 'page',
-            'id'   => (int) $change['record_id'],
-        ))), $now) : null;
-    } catch (\Throwable $e) {
-        error_log('Pinegrap: a publication of the Site keeper was not told: ' . $e->getMessage());
-
-        return null;
-    }
-}
-
 /** The page of the keeper with one run open, where the run is undone. */
 function ws_keeper_made_run_url($job_id)
 {
@@ -352,7 +336,8 @@ function ws_keeper_made_subject($items)
         return lang(array('string' => 'New on the site: {var:1}', 'vars' => pg_format_number(count($items), 0)));
     }
 
-    return $items ? ws_keeper_made_title($items[0]) : '';
+    // What is wrong with it goes before its name.
+    return $items ? ((in_array($items[0]['state'], array('back', 'left'), true)) ? ws_keeper_report_codes()['saw']['article_' . $items[0]['state']] : ws_keeper_made_title($items[0])) : '';
 }
 
 /**
@@ -369,6 +354,10 @@ function ws_keeper_made_parts($items)
     foreach ($items as $one) {
         $lines = array();
         $links = array();
+
+        if (in_array($one['state'], array('live', 'back', 'left'), true)) {
+            $lines[] = ws_keeper_report_codes()['saw']['article_' . $one['state']] . '.';
+        }
 
         if ($one['at'] > 0) {
             $lines[] = get_absolute_time(array('timestamp' => $one['at'], 'format' => 'plain_text', 'timezone_type' => 'site'));
@@ -388,7 +377,7 @@ function ws_keeper_made_parts($items)
         }
 
         if ($one['run'] > 0) {
-            $links[] = array('url' => ws_keeper_made_run_url($one['run']), 'text' => lang('See this run or undo it in the panel'));
+            $links[] = array('url' => ws_keeper_made_run_url($one['run']), 'text' => ($one['state'] === 'back') ? lang('See this run in the panel') : lang('See this run or undo it in the panel'));
         }
 
         $parts[] = array('title' => ws_keeper_made_title($one), 'lines' => $lines, 'links' => $links);

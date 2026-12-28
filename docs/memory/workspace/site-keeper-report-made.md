@@ -21,10 +21,12 @@ description: The Site keeper's words for an article or page it published (site_k
 ## When is it sent?
 - `ws_keeper_tell_now()` with a line `published` of a `form` or `page` under `did`: no line under `saw` and no yes of the run is needed.
 - The run's own mail leaves out an article whose look is still owed (`ws_keeper_tell_changes()`), as it may be taken back; its look tells it. Where no look ever comes, the summary names it, by the moment it went live.
-- Each publication is claimed by itself: a second article of the same day is told, one told before is not repeated.
+- Its look tells it at once (`article_live`, `_unseen`, `_back`, `_left` under `saw`, `site-keeper-publish-told.md`). Both halves share one claim for each article: the first tells it, the other is silent; that it was taken back or broke is told after either.
+- A second article of the same day is told. A refused mail is kept on Communication > Sends and its claim stays, so it does not go twice.
+- The heading is "The Site keeper published by itself", "published something new" where a person approved one, and "saw something unusual" only beside another line.
 
 ## What of one that could not be looked at?
-- On a site that cannot open its own pages (a password before it, no key, a front that answers) the look ends as `unseen`. `ws_keeper_made_unseen()` then sends the mail with the reason, where the duty tells at once; else the owner would never hear that it is live.
+- On a site that cannot open its own pages (a password before it, no key, a front that answers) the look ends as `unseen`. It is told as `article_unseen`, with the reason, by the rule of the others; as `article_live` the mail would claim a check nobody made.
 
 Tests: `tests/site_keeper_report_made_test.php`, `tests/site_keeper_report_test.php`, `tests/site_keeper_summary_test.php`.
 Related: docs/memory/workspace/site-keeper-report.md, docs/memory/workspace/site-keeper-look-after.md, docs/memory/workspace/keeper-runs-screen.md

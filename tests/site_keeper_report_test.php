@@ -78,7 +78,7 @@ foreach (array('site_keeper', 'site_keeper_plan') as $file) { require $pg_dir . 
 // A publication's record is a stand-in; the parts made of it are the real ones.
 eval(str_replace('function ws_keeper_made_read(', 'function ws_keeper_made_read_real(', substr((string) file_get_contents($pg_dir . '/includes/workspace/site_keeper_report_made.php'), 5)));
 eval(str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_report_made.php');", '', substr((string) file_get_contents($pg_dir . '/includes/workspace/site_keeper_report.php'), 5)));
-function ws_keeper_made_read($made, $keeper, $key) { return array_map(function ($one) { return array('type' => $one['type'], 'id' => $one['id'], 'where' => 'Blog', 'url' => 'https://shop.example/blog/' . $one['id'], 'title' => 'Spring', 'unseen' => '', 'run' => 41, 'at' => 0, 'sources' => array('news.example.org')); }, $made); }
+function ws_keeper_made_read($made, $keeper, $key) { return array_map(function ($one) { return array('state' => $one['state'], 'alone' => ($one['id'] !== 759), 'type' => $one['type'], 'id' => $one['id'], 'where' => 'Blog', 'url' => 'https://shop.example/blog/' . $one['id'], 'title' => 'Spring', 'unseen' => '', 'run' => 41, 'at' => 0, 'sources' => array('news.example.org')); }, $made); }
 $both = array('ada@shop.example', 'out@else.example');
 $keeper = array('id' => 3, 'living' => true, 'state' => 'set_up', 'allowed_at' => 1000, 'report' => array('to' => $both), 'permission' => array('v' => 1, 'allowed' => array('v' => 1, 'report_to' => $both, 'duties' => array())));
 $failed = function ($id) { return array('code' => 'payment_failed', 'type' => 'order', 'id' => $id); };
@@ -178,6 +178,40 @@ function test_site_keeper_report_of_a_publication()
 	pg_assert_contains('something unusual', $out['seen']['body']);
 	pg_assert_contains('href="https://shop.example/blog/758"', $out['seen']['body']);
 	pg_assert_contains('site_keeper.php?run=41', $out['waits'], 'what waits leads to its run');
+}
+
+// The look after a publication and the run's own mail tell an article once,
+// whichever comes first; that it broke is told after either.
+function test_site_keeper_report_tells_an_article_once_from_both_halves()
+{
+	$out = site_keeper_report_test_run('
+		$tell = function ($matter) use ($keeper, $noon) { return ws_keeper_tell_now($keeper, $matter, 0, $noon)["why"]; };
+		$seen = function ($state, $id) { return array("saw" => array(array("code" => "article_" . $state, "type" => "post", "id" => $id))); };
+		$did = function ($id) { return array("tell" => true, "did" => array(array("code" => "published", "type" => "form", "id" => $id))); };
+		$out["look_first"] = array($tell($seen("live", 1)), $tell($did(1)));
+		$out["mail"] = $mails[0];
+		$out["run_first"] = array($tell($did(2)), $tell($seen("live", 2)), $tell($seen("unseen", 2)));
+		$out["broke"] = array($tell($seen("left", 2)), $tell($seen("left", 2)), $tell($seen("back", 3)), $tell($did(3)));
+		$out["other"] = $tell($did(1) + array("waits" => array(array("code" => "proposal", "type" => "form", "id" => 9))));
+		$mails = array(); $tell($seen("live", 759)); $out["approved"] = $mails[0]["body"];
+		$mail_works = false; $out["refused"] = array($tell($seen("live", 4)), $tell($seen("live", 4)));
+		$out["later"] = ws_keeper_tell_now($keeper, $seen("live", 4), 0, $noon + 3700)["why"];');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('', 'told'), $out['look_first'], 'the run\'s yes for the same article alone is no second mail');
+	pg_assert_same(array('', 'told', 'told'), $out['run_first']);
+	pg_assert_same(array('', 'told', '', 'told'), $out['broke']);
+	pg_assert_same('', $out['other'], 'something waits besides');
+	pg_assert_same('Shop: Published: “Spring”', $out['mail']['subject']);
+	pg_assert_contains('The Site keeper published by itself', $out['mail']['body']);
+	pg_assert_contains('Undo on its card', $out['mail']['body']);
+	pg_assert_same(false, strpos($out['mail']['body'], 'something unusual'));
+	pg_assert_same(false, strpos($out['approved'], 'The Site keeper published by itself'), 'a person approved it');
+	pg_assert_same(true, $out['mail']['keep_refused'], 'a refused one is kept with its Retry');
+	pg_assert_same(array(array('failed', 'told'), 'told'), array($out['refused'], $out['later']), 'so it is not told again beside it');
 }
 
 // Nothing but the site's codes, kinds and numbers reaches a mail.

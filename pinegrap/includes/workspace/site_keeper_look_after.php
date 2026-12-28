@@ -746,13 +746,19 @@ function ws_keeper_look_back($job, $change, $kind)
  *
  * @param array  $job
  * @param array  $change
- * @param string $state  live | back | left
+ * @param string $state  live | unseen (nobody could look at it) | back | left
  * @param array  $faults
  */
 function ws_keeper_look_tell($job, $change, $state, $faults)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_publish.php');
-    ws_keeper_publication_told($job, $change, $state, time());
+
+    // The run ends whether or not somebody can be told.
+    try {
+        ws_keeper_publication_told($job, $change, $state, time());
+    } catch (\Throwable $e) {
+        error_log('Pinegrap: a publication of the Site keeper was not told: ' . $e->getMessage());
+    }
 }
 
 /**
@@ -813,13 +819,7 @@ function ws_keeper_look_after($job, $mend = true)
 
         if ($look['state'] !== 'broken') {
             ws_keeper_look_keep($job, $change, $entry, $look['state'], $look, $look['why']);
-
-            // It stands unchecked for good: nobody else would say so.
-            if ($look['state'] === 'unseen') {
-                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_report_made.php');
-                ws_keeper_made_unseen($job, $change, time());
-            }
-
+            ws_keeper_look_tell($job, $change, ($look['state'] === 'unseen') ? 'unseen' : 'live', array());
             continue;
         }
 
