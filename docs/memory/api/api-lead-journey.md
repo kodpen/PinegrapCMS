@@ -25,4 +25,4 @@ description: The visitor journey's API (LJ6): GET /customers/hot (the MCP read t
 - `tests/api_leads_test.php`: routes, presenters against their schemas, followed_by null / empty / ids, the hot keyset, revenue hidden, Customer fields.
 
 ## What was not checked live?
-- No running site: the queries never ran against a database (2026-11-24).
+- Nothing: run on a sandbox with orders and visits, page by page (`api-walks-left-untried-hunt.md`).
