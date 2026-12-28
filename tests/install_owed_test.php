@@ -443,7 +443,7 @@ foreach (glob($pg_dir . '/includes/fn/install_*.php') as $file) {
     $own .= file_get_contents($file);
 }
 $owed = pg_install_owed_new('en', array('title' => 'A', 'organization_name' => 'A'), 1, true, null);
-$owed['answers'] = array('purpose' => 'shop', 'design_later' => true);
+$owed['answers'] = array('purpose' => 'shop', 'design_later' => true, 'problem_report' => 1);
 $missing = '';
 try {
     pg_install_owed_step($step, $owed);
@@ -455,7 +455,7 @@ try {
 echo json_encode(array('missing' => $missing));
 PHP;
 
-	foreach (array('search_closed', 'secure_settings', 'new_site_mark', 'shipping_mail', 'site_purpose', 'design_later') as $step) {
+	foreach (array('search_closed', 'secure_settings', 'new_site_mark', 'shipping_mail', 'site_purpose', 'design_later', 'problem_report') as $step) {
 		$result = pg_test_php_run('$step = ' . var_export($step, true) . ";\n" . $script);
 
 		if ($result === null) {

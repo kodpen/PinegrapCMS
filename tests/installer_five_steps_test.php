@@ -53,7 +53,7 @@ function test_installer_five_steps_rail_order()
 		strpos($php, "' . pg_install_ui_database_step(\$liveform, in_array("),
 		strpos($php, "' . pg_install_ui_administrator_step(\$liveform, in_array("),
 		strpos($php, "' . pg_install_ui_design_step(array("),
-		strpos($php, "' . pg_install_ui_summary_step(\$reinstallation_verification, pg_install_ui_run()) . '"),
+		strpos($php, "' . pg_install_ui_summary_step(\$reinstallation_verification, pg_install_ui_run(), \$output_problem_report) . '"),
 	);
 	$sorted = $panels;
 	sort($sorted);
