@@ -255,3 +255,52 @@ function pg_booking_link_short_remove($short, $user)
 
     log_activity(lang(array('string' => 'short link ({var:1}) was deleted', 'vars' => $short['name'])), $_SESSION['sessionusername']);
 }
+
+/**
+ * What a changed meeting address says of the bookings already made through
+ * the link: their confirmation and calendar file were sent with the address
+ * as it was, and changing it writes to nobody. Pure.
+ *
+ * @param string       $before   the address as it was, '' for none
+ * @param string       $after    the address saved, '' for none
+ * @param array        $bookings array('count' => int, 'first' => int start), those ahead
+ * @param int          $staff_id
+ * @param DateTimeZone $zone
+ * @return array|null text, label, url (from the panel's folder); null when nobody is left behind
+ */
+function pg_booking_link_address_left($before, $after, $bookings, $staff_id, $zone)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
+
+    if (((string) $before === (string) $after) || ((int) ($bookings['count'] ?? 0) <= 0)) {
+        return null;
+    }
+
+    return array(
+        'text'  => lang(array(
+            'string' => 'Bookings already made through your link: {var:1}. Their customers were told nothing of this change; the confirmation they have carries the address as it was. The booking\'s page and the reminders still to come show the one you saved.',
+            'vars'   => pg_format_number((int) $bookings['count'], 0),
+        )),
+        'label' => lang('Open the bookings'),
+        'url'   => pg_booking_agenda_link(array(
+            'view'  => 'list',
+            'date'  => (new DateTime('@' . (int) $bookings['first']))->setTimezone($zone)->format('Y-m-d'),
+            'staff' => (int) $staff_id,
+        )),
+    );
+}
+
+/**
+ * The bookings made through a member's link that are confirmed and not over.
+ *
+ * @param int $staff_id
+ * @param int $now
+ * @return array count, first (the start of the next one)
+ */
+function pg_booking_link_ahead($staff_id, $now)
+{
+    $row = db_item("SELECT COUNT(*) AS number, MIN(start_at) AS first FROM bookings
+        WHERE (staff_id = '" . (int) $staff_id . "') AND (source = '" . e(PG_BOOKING_LINK_SOURCE) . "') AND (status = 'confirmed') AND (end_at > '" . (int) $now . "')");
+
+    return array('count' => (int) ($row['number'] ?? 0), 'first' => (int) ($row['first'] ?? 0));
+}

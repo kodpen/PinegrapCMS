@@ -75,12 +75,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($action === 'meeting') {
 
+        $address_before = pg_booking_link_meeting_url($user_id);
         $saved = pg_booking_link_meeting_url_save($user_id, (string) $liveform->get_field_value('meeting_url'));
 
         if ($saved['ok']) {
             $liveform->remove_form();
             $liveform = new liveform('workspace_meeting_link');
             $liveform->add_notice(($saved['url'] === '') ? lang('Your meeting address was removed.') : lang('Your meeting address was saved.'));
+
+            $left = pg_booking_link_address_left($address_before, $saved['url'], pg_booking_link_ahead((int) $member['id'], time()), (int) $member['id'], new DateTimeZone(date_default_timezone_get()));
+
+            if ($left !== null) {
+                $liveform->add_warning(h($left['text']) . ' <a href="' . h($left['url']) . '">' . h($left['label']) . '</a>');
+            }
         } else {
             $liveform->mark_error('meeting_url', h($saved['error']));
         }
