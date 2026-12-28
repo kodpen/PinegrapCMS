@@ -4336,7 +4336,7 @@ function pg_vendor_update_refusal_message($reason, $http_status = null)
                 ? lang(array('string' => 'The update files could not be downloaded from the update server (HTTP {var:1}). Nothing was installed.', 'vars' => array((int) $http_status)))
                 : lang('The update server sent empty update files, so they could not be downloaded. Nothing was installed.');
         case 'signature_unverifiable':
-            return lang('The OpenSSL of this server cannot verify the signature of the update (it lacks the P-384 curve), so nothing was installed.');
+            return lang('The OpenSSL of this server cannot verify the signature of the update (it lacks the P-384 curve), so nothing was installed. Ask your hosting provider to update OpenSSL, then run the update again.');
         case 'unknown_key_id':
             return lang('The update is signed with a key this version does not know, so nothing was installed.');
         case 'signature_invalid':

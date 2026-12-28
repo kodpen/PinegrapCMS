@@ -813,3 +813,9 @@ function test_vendor_update_package_not_given()
 	pg_assert_true($text !== pg_vendor_update_refusal_message('download_refused'), 'not the address text');
 	pg_assert_same(false, pg_vendor_update_security_event('package_unavailable'), 'not a security event');
 }
+
+// A server whose OpenSSL lacks the curve: the message says what helps.
+function test_vendor_update_unverifiable_says_what_to_do()
+{
+	pg_assert_contains('Ask your hosting provider to update OpenSSL', pg_vendor_update_refusal_message('signature_unverifiable'));
+}

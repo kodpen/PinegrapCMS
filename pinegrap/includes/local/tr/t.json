@@ -2178,7 +2178,7 @@
     "The Open Membership paid each month and renewed for you, so your desk is waiting every month; pause or cancel it from your account.": "Her ay ödenen ve sizin için yenilenen Açık Üyelik; masanız her ay sizi bekler. Hesabınızdan duraklatın ya da iptal edin.",
     "The OpenAI feed needs the seller name on every product; enter it below.": "OpenAI akışı her üründe satıcı adını istiyor; aşağıya yazın.",
     "The OpenSSL extension is not available, so the downloaded certificates cannot be checked.": "OpenSSL eklentisi yok, bu yüzden indirilen sertifikalar denetlenemiyor.",
-    "The OpenSSL of this server cannot verify the signature of the update (it lacks the P-384 curve), so nothing was installed.": "Bu sunucunun OpenSSL'i güncellemenin imzasını doğrulayamıyor (P-384 eğrisi yok), bu yüzden hiçbir şey kurulmadı.",
+    "The OpenSSL of this server cannot verify the signature of the update (it lacks the P-384 curve), so nothing was installed. Ask your hosting provider to update OpenSSL, then run the update again.": "Bu sunucunun OpenSSL'i güncellemenin imzasını doğrulayamıyor (P-384 eğrisi yok), bu yüzden hiçbir şey kurulmadı. Barındırma sağlayıcınızdan OpenSSL'i güncellemesini isteyin, sonra güncellemeyi yeniden çalıştırın.",
     "The Orangery": "Limonluk",
     "The Orbit O3 chip edits 4K video and plays the newest games without getting warm in the hand.": "Orbit O3 işlemci 4K video düzenler, en yeni oyunları oynatır ve elde ısınmaz.",
     "The Orbit One phone from the front and the back": "Orbit One telefonun önden ve arkadan görünümü",
