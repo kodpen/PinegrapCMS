@@ -104,26 +104,34 @@ function test_site_keeper_second_facts_of_the_run_that_wrote_it()
 {
 	$ran = pg_test_php_run('define("PG_FUNCTIONS_DIR", $pg_dir);' . "\n" . <<<'PHP'
 function ws_keeper_held_act($change) { return $change['act']; }
-function db_items($sql) { $GLOBALS['sql'][] = $sql; return $GLOBALS['rows']; }
+// The journal: only the rows of the kinds the query names.
+function db_items($sql) {
+	$GLOBALS['sql'][] = $sql;
+	preg_match("/record_type IN \\(([^)]*)\\)/", $sql, $kinds);
+	return array_values(array_filter($GLOBALS['rows'], function ($row) use ($kinds) { return strpos($kinds[1], "'" . $row['kind'] . "'") !== false; }));
+}
 require $pg_dir . '/includes/workspace/site_keeper_second_facts.php';
 $fact = function ($word) { return array('url' => 'u', 'time' => '', 'fact' => $word, 'quote' => $word); };
 $job = array('id' => 7, 'assistant' => 'model:1', 'config' => json_encode(array('read_apart' => 1, 'read_facts' => array($fact('now')))));
 $form = array('record_type' => 'form', 'record_id' => 5, 'act' => 'publish');
-$rows = array(array('id' => 3, 'config' => json_encode(array('read_apart' => 1, 'read_facts' => array($fact('before'))))), array('id' => 7, 'config' => $job['config']));
+$rows = array(array('kind' => 'record_new', 'id' => 3, 'config' => json_encode(array('read_apart' => 1, 'read_facts' => array($fact('before'))))), array('kind' => 'form', 'id' => 7, 'config' => $job['config']));
 $out['both'] = array_column(ws_keeper_facts_behind($job, array($form)), 'fact');
 $out['known'] = ws_keeper_facts_why($job, $form);
-$rows = array(array('id' => 3, 'config' => json_encode(array('read_apart' => 1))));
+$rows = array(array('kind' => 'record_new', 'id' => 3, 'config' => json_encode(array('read_apart' => 1))));
 $out['held'] = ws_keeper_facts_why($job, $form);
+$rows = array(array('kind' => 'page_new', 'id' => 3, 'config' => json_encode(array('read_apart' => 1))));
+$out['a page of the same number'] = ws_keeper_facts_why($job, $form);
+$out['page held'] = ws_keeper_facts_why($job, array('record_type' => 'page') + $form);
 $out['no publication'] = ws_keeper_facts_why($job, array('act' => '') + $form);
 $out['another kind'] = ws_keeper_facts_why($job, array('record_type' => 'product') + $form);
 $out['outside agent'] = array(ws_keeper_facts_why(array('assistant' => 'agent:3', 'config' => '{}') + $job, $form), ws_keeper_facts_why(array('assistant' => 'agent:3') + $job, array('act' => '') + $form));
-$out['asked'] = array(count($sql), strpos($sql[0], "record_type IN ('form') AND c.record_id = '5'") > 0);
+$out['asked'] = array(count($sql), strpos($sql[0], "AND c.record_id = '5'") > 0);
 echo json_encode($out);
 PHP
 	);
 
 	if ($ran !== null) {
-		pg_assert_same(array('both' => array('now', 'before'), 'known' => '', 'held' => 'sources', 'no publication' => '', 'another kind' => '', 'outside agent' => array('agent', ''), 'asked' => array(3, true)), $ran);
+		pg_assert_same(array('both' => array('now', 'before'), 'known' => '', 'held' => 'sources', 'a page of the same number' => '', 'page held' => 'sources', 'no publication' => '', 'another kind' => '', 'outside agent' => array('agent', ''), 'asked' => array(5, true)), $ran);
 	}
 }
 

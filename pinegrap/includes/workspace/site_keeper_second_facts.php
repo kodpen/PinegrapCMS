@@ -117,7 +117,8 @@ function ws_keeper_facts_apart($facts)
 
 /**
  * The same for changes of a job: its own facts and those of the jobs that
- * wrote these records before, as a run may publish an earlier run's draft.
+ * wrote these records before, as a run may publish an earlier run's draft. An
+ * article is made by a row of its own kind (record_new), as a page is.
  *
  * @param array   $job     ws_assist_jobs row
  * @param array[] $changes ws_ai_changes rows
@@ -128,7 +129,7 @@ function ws_keeper_facts_behind($job, $changes)
     $configs = array((int) $job['id'] => json_decode((string) $job['config'], true));
 
     foreach ($changes as $change) {
-        $types = ((string) $change['record_type'] === 'form') ? array('form') : array('page', 'page_new', 'page_text', 'page_publish');
+        $types = ((string) $change['record_type'] === 'form') ? array('form', 'record_new') : array('page', 'page_new', 'page_text', 'page_publish');
 
         if (((int) $change['record_id'] <= 0) || !in_array((string) $change['record_type'], $types, true)) {
             continue;

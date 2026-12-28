@@ -14,7 +14,7 @@ description: The Site keeper's second check reads the quotes of the sources an a
 - One whose source says two things about the same matter: reason `apart`. `ws_keeper_facts_apart()` sees it without a model where two quotes of one address have the same words and one other figure (never a year); what is put in other words the check is asked.
 - Architect (2026-12-28): one written by an assistant that works outside the site and calls in by a key (`ws_keeper_facts_unseen()`), whatever it read, as nobody can say what its writer saw: reason `agent`, one press publishes it. "What may it do?" says so once above the duties (`ws_keeper_allow_agent_html()`). Its other changes keep their own rules; Pinegrap AI and a connected model publish as ruled.
 - Asked of what puts an article or a page on the site (`ws_keeper_facts_why()`), whatever a person allowed about words from outside. Any other change keeps its own rules.
-- A draft of an earlier run counts with what that run read: the jobs whose applied changes stand in the record.
+- A draft of an earlier run counts with what that run read: the jobs whose applied changes stand in the record. An article is made by a `record_new` row and changed by `form` rows: ask the journal for both, or the writing run is missed.
 - The facts of the site's own articles serve to write no second one on a subject; they prove nothing and are not among these.
 
 ## What does it cost?
