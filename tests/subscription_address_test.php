@@ -215,6 +215,33 @@ function test_subscription_address_same_place()
 	pg_assert_false(pg_subscription_address_same_place($entry, null));
 }
 
+// The ship_tos row of a renewal: address_1, shipping method and its code.
+function subscription_address_test_recipient(array $case)
+{
+	$lines = array();
+	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/subscription_address_recipient_run.php') . ' ' . escapeshellarg(json_encode($case)) . ' 2>&1', $lines);
+	$answer = json_decode(implode("\n", $lines), true);
+	pg_assert_true(is_array($answer), implode("\n", $lines));
+
+	return array_map('strval', (array) $answer);
+}
+
+// A courier that takes no post office box is not written on a parcel to one,
+// nor a post service that takes only boxes on one to a street.
+function test_subscription_address_method_takes_the_kind_of_address()
+{
+	$courier = array('id' => 2, 'code' => 'COURIER', 'po_box' => 0);
+	$post = array('id' => 3, 'code' => 'POST');
+	$boxes = array('id' => 2, 'code' => 'COURIER', 'street_address' => 0);
+
+	pg_assert_same(array('PO Box 12', '3', 'POST'), subscription_address_test_recipient(array('entry' => 'PO Box 12', 'methods' => array($courier, $post))), 'to a box');
+	pg_assert_same(array('PO Box 12', '0', ''), subscription_address_test_recipient(array('entry' => 'PO Box 12', 'methods' => array($courier, $post, array('id' => 4, 'code' => 'AIR')))), 'several take it: the packer chooses');
+	pg_assert_same(array('Oak St 5', '3', 'POST'), subscription_address_test_recipient(array('first' => 'PO Box 9', 'entry' => 'Oak St 5', 'methods' => array($boxes, $post))), 'to a street');
+	pg_assert_same(array('Oak St 5', '2', 'COURIER'), subscription_address_test_recipient(array('entry' => 'Oak St 5', 'methods' => array($courier, $post))), 'from street to street');
+	pg_assert_same(array('Oak St 5', '2', 'COURIER'), subscription_address_test_recipient(array('entry' => 'Oak St 5', 'methods' => array(array('status' => 'disabled', 'street_address' => 0) + $courier, $post))),
+		'the same kind of address keeps the method the customer chose');
+}
+
 function subscription_address_test_source($name)
 {
 	$function = new ReflectionFunction($name);

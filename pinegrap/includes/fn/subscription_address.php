@@ -328,20 +328,26 @@ function pg_subscription_address_line_elsewhere($line, $today)
 
 /**
  * The shipping method a renewal to a chosen address is sent with: the first
- * order's while it serves the address's zones, else the only one of the
- * shop's that serves it. With several the packer decides, as nobody chose:
- * none is written. Like the first order's it is read without its status.
+ * order's while it serves the address's zones and, when a street address
+ * became a post office box or the other way round, takes that kind, else the
+ * only one of the shop's that serves it. With several the packer decides, as
+ * nobody chose: none is written. Like the first order's it is read without
+ * its status.
  *
  * @param int    $product_id
  * @param array  $address address_1, country, state
- * @param array  $first   the first order's recipient (shipping_method_id, _code)
+ * @param array  $first   the first order's recipient (address_1,
+ *                        shipping_method_id, _code)
  * @return array shipping_method_id, shipping_method_code
  */
 function pg_subscription_address_method($product_id, $address, $first)
 {
     $method_id = (int) ($first['shipping_method_id'] ?? 0);
 
-    if (($method_id > 0) && pg_subscription_address_method_ids($product_id, $address, $method_id)) {
+    $kind = get_address_type((string) $address['address_1']);
+
+    if (($method_id > 0)
+        && pg_subscription_address_method_ids($product_id, $address, $method_id, $kind !== get_address_type((string) ($first['address_1'] ?? '')))) {
         return array('shipping_method_id' => $method_id, 'shipping_method_code' => (string) ($first['shipping_method_code'] ?? ''));
     }
 
@@ -365,9 +371,11 @@ function pg_subscription_address_method($product_id, $address, $first)
  * @param int   $product_id
  * @param array $address   address_1, country, state
  * @param int   $method_id 0 for all; else only whether this one does
+ * @param bool  $by_kind   with $method_id: also whether it takes the kind of
+ *                         address, a street or a post office box
  * @return int[]
  */
-function pg_subscription_address_method_ids($product_id, $address, $method_id = 0)
+function pg_subscription_address_method_ids($product_id, $address, $method_id = 0, $by_kind = false)
 {
     $zones = array_values(array_intersect(
         array_map('intval', get_valid_zones_for_destination((string) $address['country'], (string) $address['state'])),
@@ -377,11 +385,12 @@ function pg_subscription_address_method_ids($product_id, $address, $method_id = 
         return array();
     }
 
-    $offered = "(m.id = '" . (int) $method_id . "')";
+    $kind = "(m." . ((get_address_type((string) $address['address_1']) === 'po box') ? 'po_box' : 'street_address') . " = 1)";
+    $offered = "(m.id = '" . (int) $method_id . "')" . ($by_kind ? ' AND ' . $kind : '');
 
     if ((int) $method_id <= 0) {
         $offered = "(m.status = 'enabled') AND (m.start_time <= NOW()) AND (m.end_time >= NOW()) AND (m.protected = 0)
-            AND (m." . ((get_address_type((string) $address['address_1']) === 'po box') ? 'po_box' : 'street_address') . " = 1)"
+            AND " . $kind
             . (pg_schema_has('shipping_methods', 'stock_location_id') ? " AND (m.stock_location_id = 0)" : '');
     }
 

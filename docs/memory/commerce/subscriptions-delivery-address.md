@@ -20,7 +20,7 @@ module: subscription_address
 - One in another currency than the base follows the new place's rate the same way, on its own net price (`subscriptions-own-currency-tax.md`).
 
 ## What else follows the address?
-- Shipping method: the first order's while it serves the address's zones, else the only offered one that does; with several, or none any more, the order has none and the packer chooses. A renewal charges no shipping, wherever it goes, and is written and sent also when the shop stopped shipping there: it is paid already.
+- Shipping method: the first order's while it serves the address's zones and, when a street address became a PO box or the other way round, is ticked for that kind (`po_box`, `street_address`); else the only offered one that does; with several, or none any more, the order has none and the packer chooses. A renewal charges no shipping, wherever it goes, and is written and sent also when the shop stopped shipping there: it is paid already.
 - The shipping form's answers (a note for the courier) and the district are taken over only for the same place; the product form's always. In Turkey the district is the city box.
 - Phone: the entry's; an entry has no e-mail.
 
