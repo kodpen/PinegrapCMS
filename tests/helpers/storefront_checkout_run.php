@@ -156,6 +156,7 @@ pg_test_file_alone(PG_FUNCTIONS_DIR . '/includes/api/resources/storefront_checko
 require_once PG_FUNCTIONS_DIR . '/includes/fn/order_tax_number.php';
 require_once PG_FUNCTIONS_DIR . '/includes/fn/order_billing.php';
 require_once PG_FUNCTIONS_DIR . '/includes/fn/order_note.php';
+require_once PG_FUNCTIONS_DIR . '/includes/fn/country_states.php';
 
 function fresh()
 {
@@ -165,6 +166,10 @@ function fresh()
 		special_offer_code TEXT DEFAULT '', type TEXT DEFAULT 'online', market_id INT DEFAULT 1, currency_code TEXT DEFAULT 'EUR', last_modified_timestamp INT, " . $columns . ",
 		po_number TEXT, tax_number TEXT DEFAULT '', tax_office TEXT DEFAULT '', notes TEXT, tax_exempt INT DEFAULT 0, vat_id TEXT DEFAULT '', billing_complete INT DEFAULT 1)");
 	S::$pdo->exec('CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INT, product_id INT, product_name TEXT, saved_for_later INT DEFAULT 0)');
+	S::$pdo->exec('CREATE TABLE countries (id INT, code TEXT)');
+	S::$pdo->exec('CREATE TABLE states (id INT, country_id INT, code TEXT, name TEXT)');
+	S::$pdo->exec("INSERT INTO countries VALUES (1, 'US'), (2, 'DE')");
+	S::$pdo->exec("INSERT INTO states VALUES (1, 1, 'TX', 'Texas'), (2, 1, 'CA', 'California')");
 	S::$pdo->exec('CREATE TABLE contacts (id INT, member_id TEXT, expiration_date TEXT)');
 	// 1 a guest's; 2 a guest's whose one line waits; 3 the account 2's; 4 another guest's, its checkout under way.
 	S::$pdo->exec("INSERT INTO orders (id, reference_code, user_id, last_modified_timestamp) VALUES (1, 'AAA', 0, 4000000000), (2, 'BBB', 0, 4000000000), (3, 'CCC', 2, 4000000000), (4, 'DDD', 0, 4000000000)");
@@ -227,6 +232,12 @@ $out['new_country'] = sent('update', array('country' => 'DE', 'zip' => '53111'),
 $out['cleared'] = sent('update', array('city' => '', 'note' => ''), array('billing_city', 'notes', 'billing_country'));
 $out['email_kept'] = sent('update', array('email' => ''), array('billing_email_address'));
 $out['market'] = sent('update', array('country' => 'US'), array('market_id', 'currency_code'));
+
+// A state is one of its country's, by its code or its name.
+$out['state_unknown'] = sent('update', array('state' => 'Nowhere'), $address);
+$out['state_named'] = sent('update', array('state' => 'texas'), $address);
+$out['state_coded'] = sent('update', array('state' => 'ca'), $address);
+$out['state_unlisted'] = sent('update', array('country' => 'DE', 'state' => 'Bayern'), $address);
 
 // A tax exemption is for the country it was given for.
 S::$pdo->exec("UPDATE orders SET tax_exempt = 1, vat_id = 'DE1', billing_country = 'DE' WHERE id = 1");
