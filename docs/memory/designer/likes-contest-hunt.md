@@ -16,11 +16,12 @@ module: record_likes
 - Without the script the form comes back to the record. A visitor is sent to sign in, with the way back.
 - A suggestion that is done leaves the open list and keeps its likes on its page; a hidden one takes none, and has its number again when it is shown again.
 - The page cache: a visitor's kept list and record page show the older number until their time is over, a member always today's. A kept copy holds no token and no other member's like; a visitor who signs in from it comes back to the record and likes it (390 px).
+- A personal data erasure, on a sandbox: the export lists the member's likes, the erasure takes them, and the member's own record with the likes others gave it; other members' likes of other records stay.
 - An offset page: when likes come between two pages, a record can stand on both or on neither, as in every list that goes by a number.
 
 ## What was left?
-- The voting has no closing date. Switched off, the record page takes no like and hides the number too, while a list still shows and sorts by it.
+- The voting had no closing date: it is a setting of its own (`likes_until`, `record-likes-rules.md`).
 - No panel screen, submissions export or flow box knows the likes; the list page and the API's `like_count` do.
-- Not looked at: a personal data erasure on a running site.
+- Two alike suggestions have no merge: staff delete or hide one, and its likes go with it or stay on it; they are not moved to the other.
 
 Related: docs/memory/designer/record-likes-rules.md, docs/memory/designer/record-likes-page.md, docs/memory/core/record-given-to-an-account.md
