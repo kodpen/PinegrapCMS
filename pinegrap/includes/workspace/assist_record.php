@@ -257,6 +257,19 @@ function ws_assist_record_sentence($line, $context)
         case 'refused':
             $action = (string) ($values['action'] ?? '');
 
+            // A claim of the Site keeper that rests on nothing its run read.
+            if ((string) ($values['why'] ?? '') === 'unread') {
+                $about = array(
+                    'record' => $title($values['record_type'] ?? '', $values['record_id'] ?? 0),
+                    'link'   => (string) ($values['what'] ?? ''),
+                    'amount' => lang('a figure that stands in nothing it read'),
+                    'source' => lang('a text from the web without its source'),
+                    'found'  => lang('an address from a search that is not said to be unchecked'),
+                );
+
+                return array('text' => lang('Refused: not read in this run'), 'detail' => array_values(array_filter(array($about[(string) ($values['about'] ?? '')] ?? ''), 'strlen')));
+            }
+
             // A making tool names no record (assist_making.php).
             if (in_array((string) ($values['tool'] ?? ''), array('made_folder', 'find_photos', 'draw_picture', 'draw_canvas', 'read_canvas', 'edit_canvas', 'make_live_page', 'edit_live_page', 'read_live_page'), true)) {
                 return array('text' => lang('Outside its permission'), 'detail' => array(
@@ -372,7 +385,7 @@ function ws_assist_record_sentence($line, $context)
 
             // A publication kept for a person (ws_assist_pn_held_why()), and what
             // the Site keeper's run was cut before (ws_keeper_job_stop()).
-            $why = array('ceiling' => lang('the run stopped at its ceiling of tokens first'), 'share' => lang('the Site keeper\'s share of the day was used up first'),
+            $why = array('ceiling' => lang('the run stopped at its ceiling first'), 'share' => lang('the Site keeper\'s share of the day was used up first'),
                 'paused' => lang('the Site keeper was paused first'), 'not_own' => lang('this job did not make the draft'), 'outside_words' => lang('it read words from outside, so a person publishes it'));
 
             if (isset($why[(string) ($values['why'] ?? '')])) {
@@ -946,7 +959,7 @@ function ws_assist_record_kinds($viewer)
     $sees = array();
 
     foreach ((function_exists('ws_change_types') ? ws_change_types() : array()) as $type => $info) {
-        $sees[$type] = ((string) $info['right'] === '') || !empty($viewer[$info['right']]);
+        $sees[$type] = ws_change_right_held($viewer, $info['right']);
     }
 
     return $sees;

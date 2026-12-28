@@ -231,6 +231,30 @@ function ws_memory_record_unquoted($words)
 }
 
 /**
+ * Whether folded words (ws_memory_record_fold()) name the general memory. Pure.
+ */
+function ws_memory_record_names_general($folded)
+{
+    return preg_match('/\bgenel (?:hafiza|belle[gk])|\bsite(?:nin|\'?s)? (?:genel )?(?:hafiza|belle[gk]|memory)|\bgeneral memory\b|\bmemory of the site\b/u', (string) $folded) === 1;
+}
+
+/**
+ * Whether the person asks to keep something for themselves: in "my memory",
+ * or to remember it with no general memory named. "Save it to memory" says
+ * not whose. In Turkish and English. Pure.
+ *
+ * @param string $words what the person wrote
+ */
+function ws_memory_record_own_asked($words)
+{
+    $folded = ws_memory_record_fold(ws_memory_record_unquoted($words));
+
+    return ws_memory_record_asked($words, 'create', false) && !ws_memory_record_names_general($folded)
+        && (preg_match('/\b(?:bellegim|hafizam)|\bkisisel (?:hafiza|belle[gk])|\b(?:my|personal)(?: own| personal)? memory\b'
+            . '|\b(?:hatirla|hatirlayin|hatirlamani|unutma|unutmayin|aklinda tut|aklinizda tutun|remember|memori[sz]e|keep in mind|forget)\b/u', $folded) === 1);
+}
+
+/**
  * Whether the person's own words ask for this in so many words: to remember
  * or correct, or to forget; of the general memory they name it, in a plain
  * sentence that neither asks nor forbids. In Turkish and English; in other
@@ -255,7 +279,7 @@ function ws_memory_record_asked($words, $action, $general)
         }
 
         if ($general) {
-            if ((strpos($sentence, '?') === false) && preg_match('/\bgenel (?:hafiza|belle[gk])|\bsite(?:nin|\'?s)? (?:genel )?(?:hafiza|belle[gk]|memory)|\bgeneral memory\b|\bmemory of the site\b/u', $sentence)
+            if ((strpos($sentence, '?') === false) && ws_memory_record_names_general($sentence)
                 && preg_match('/' . $verb . '|' . $plain . '/u', $sentence)) {
                 return true;
             }
@@ -428,8 +452,24 @@ function ws_memory_record_outside($request)
    --------------------------------------------------------------------------- */
 
 /**
+ * What an assistant is told of a person's own memory they switched off: with
+ * the tool that writes, in Claude's request, and as the refusal of a record
+ * meant for it (ws_memory_record_sent()).
+ *
+ * @return string
+ */
+function ws_memory_own_off_told()
+{
+    return 'The person\'s own memory is switched off, so it is neither read nor written: "' . lang('Use my memory') . '" is turned on again in the Assistant column, "…" > ' . lang('My memory') . '. '
+        . 'What they ask you to keep for themselves, or without saying in which memory, goes into no other memory: tell them that "' . lang('Use my memory') . '" is off and where it is turned on, and offer the general memory, which every assistant and agent of the site reads, only as a question. '
+        . 'Send memory general only when they name the general memory or say yes to that question.';
+}
+
+/**
  * One write as an assistant sends it, laid on the memories its request
  * reads: a new one's memory named, an existing record one it may read there.
+ * While the person's own memory is switched off, what is meant for it, or
+ * names no memory, goes into no other one.
  *
  * @param array $change action, id, fields
  * @param bool  $claude
@@ -472,6 +512,11 @@ function ws_memory_record_sent($row, $asker, $change, $claude)
         'general' => $reach['general'] ? 'general' : '',
     ));
     $memory = (string) ($sent['memory'] ?? '');
+
+    if (!empty($reach['off']) && (in_array($memory, array('', 'mine'), true) || (($memory === 'general') && ws_memory_record_own_asked(ws_memory_record_own_words($row))))) {
+        return $fail(ws_memory_own_off_told());
+    }
+
     $memory = ($memory === '') ? (string) key($open) : $memory;
 
     if (!isset($open[$memory])) {
@@ -546,7 +591,8 @@ function ws_memory_record_tools($tool, $reach, $any)
         'project' => array('type' => 'string', 'description' => 'Optional heading.'),
     );
     $id = array('id' => array('type' => 'integer', 'description' => 'The record\'s number, without the #.'));
-    $tools = array($tool('remember', 'Keep one lasting fact in the memory, in a few words under a title: what still holds after this request. What a page, a file, a record or somebody else says only when the person asks you to. Never a password, key, token or card number.', $fields + array(
+    $tools = array($tool('remember', 'Keep one lasting fact in the memory, in a few words under a title: what still holds after this request. What a page, a file, a record or somebody else says only when the person asks you to. Never a password, key, token or card number.'
+        . (empty($reach['off']) ? '' : ' ' . ws_memory_own_off_told()), $fields + array(
         'memory' => array('type' => 'string', 'enum' => $open, 'description' => 'mine: the person\'s own; channel: this channel\'s; general: the whole site\'s.'),
     ), array('title', 'text')));
 

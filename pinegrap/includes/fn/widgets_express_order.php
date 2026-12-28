@@ -3718,6 +3718,7 @@ function _eo_render_applied_offers()
     // The order's discount offer, the items' and the recipients' bonus
     // offers (pg_sw_list_checkout_applied_offers(), what the offers list
     // shows too).
+    pg_widget_load('checkout_lists');
     $offers = pg_sw_list_checkout_applied_offers($oid);
     if (empty($offers)) return '';
 

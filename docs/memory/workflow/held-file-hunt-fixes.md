@@ -7,7 +7,7 @@ description: Several bug fixes of one hunt may be open at once in one PHP file b
 - Yes, when no two of them share a function: each fix reads the holder's hunks and the other fixes' as `held-file-registry-rows.md` says. Until 2026-12-28 the architect named the functions for each fix.
 - Each PR's body names the holder and the other fixes, and `git merge-tree` merges the file clean with every open head.
 - A new helper goes beside the function it serves, never at the file's end: a holder that appends has its hunks there, and two PRs appending there conflict.
-- Two fixes in one function go one after the other: the second starts when the first has landed.
+- Two fixes in one function go one after the other, the second when the first has landed, unless their hunks stand apart as `held-file-same-function.md` says.
 - A fix that finds it needs another fix's function, a shared helper or a new column stops and asks.
 
 ## Why?

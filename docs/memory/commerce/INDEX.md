@@ -130,6 +130,7 @@
 - booking-resources-taken.md: How a booking takes the room and device its service needs: the doors, the order of the locks, what a move or a live hold keeps, a paid late hold, when the uses are deleted with their booking
 - booking-resources-told.md: Where a booking's room or device is named: to the customer (mail, text, manage page, My bookings, calendar file) only with "Name it to the customer" on, to the staff in the Workspace always
 - booking-retention.md: How long bookings are kept (cancelled rows pruned after 400 days by the general job) and what the personal data export and erasure do with a person's bookings (#5032) [decision: decisions-made-product-19.md]
+- booking-service-place.md: A booking names the place of its service: the optional Place of a service (booking_services.place, step 11.0.449), else the organization address; one function for mails, manage page and .ics (#19134) [decision: decisions-made-schema-135.md]
 - booking-staff-leaves-hunt.md: Bug hunt of a business that takes bookings and loses one of its staff (2026-12-23): leave, taking over, the manage page, messages, reports; what it fixed, read clean and left
 - booking-tells-staff.md: Who is told in the bell and on their devices when a customer books, moves or cancels a booking: the booking's staff member, else whoever manages bookings; what is told to nobody
 - booking-untold-customer.md: What the manage page and Edit Booking say went to the customer after a booking was moved, cancelled or confirmed, also when nothing did, and how a made message is found
@@ -1204,7 +1205,7 @@
 - sales-watch-returns.md: Sales watch return spike (#10777): the nightly pass over order_returns, the rate a product is held to, the binomial upper tail, the one bell row return_spike
 - sales-watch-settings.md: Sales watch settings (#10772): the sales_watch config_text row, its defaults, sensitivity levels, price drop share, the pause per channel or store, the form part and chat targets
 - sales-watch.md: Sales watch overview: order rhythm alerts (orders stopped, payment broken, price error, return spike), what binds it, the architect's answers, each feature's PR, what is left out [decision: decisions-made-product-84.md]
-- salon-chain-hunt.md: Bug hunt of a hair salon chain with three branches over two months: twelve stylists, bookings, an ill stylist, a package of blow-dries, shampoo sold at the counter, deposits, the manager's figures [decision: decisions-made-product-19.md, decisions-made-schema-135.md]
+- salon-chain-hunt.md: Bug hunt of a hair salon chain with three branches over two months: twelve stylists, bookings, an ill stylist, a package of blow-dries, shampoo sold at the counter, deposits, the manager's figures [decision: decisions-made-product-19.md]
 - saved-lines-reorder-hunt.md: Bug hunt of lines saved for later, retrieved carts, Reorder and the cart at sign-in (#17589, 2026-12-22): what was fixed, what read clean, what was left
 - school-season-hunt.md: Bug hunt of a small bookshop's school season (2026-12-25, PR #20480): scans of a GTIN, search by publisher, a class list as an order form, a counter order on account; fixed, read clean, left
 - search-page-cloud-follows-group.md: A search page's tag cloud holds only what its product group covers, and a product saved into or out of a covered group enters or leaves it at once
@@ -1485,7 +1486,7 @@
 - walk-in-queue-arrivals.md: Walk-in queue arrivals (WQ5): priority from staff, the kiosk and the desk row; I have a booking (today's booking by phone or e-mail); I'm on my way; where a moved-back number stands
 - walk-in-queue-day.md: Which day a walk-in queue number belongs to: the day its opening began, past midnight too (#19136); at a place open 24 hours the people waiting at 00:00 stay in the queue (#19443) [decision: here]
 - walk-in-queue-decisions.md: Walk-in queue decisions: owner polls 201 and 207, the architect's tables, place, roles and screen parts, the words on screen, what binds the code, what was left out [decision: here]
-- walk-in-queue-desk-services.md: Walk-in queue Desks tab: a desk's Edit (name and services, in any state), the "No desk calls" warning, the Set-up save's notice, and why a place with an uncovered service still opens (#14342) [decision: here]
+- walk-in-queue-desk-services.md: Walk-in queue Desks tab: a desk's Edit, the "No desk calls" warning, what a refused desk, number or Set-up save keeps in its boxes, why a place with an uncovered service opens (#14342) [decision: here]
 - walk-in-queue-desk.md: Walk-in queue desk (WQ4, queue_desk.php): Today tab, My desk, place staff, Open this desk, Call next, Call again, Not here, Send to another service, Finish, Pause
 - walk-in-queue-events.md: Walk-in queue events queue.joined, called, served, no_show (WQ8): where announced, payload, catalogues, kept on demand, who may start a flow on them
 - walk-in-queue-lobby-kiosk.md: Walk-in queue lobby screen (queue_lobby.php) and kiosk (queue_kiosk.php), WQ6: signed display links, the board, the chime, the kiosk's cards, the Screens card on the Desks tab

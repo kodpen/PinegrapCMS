@@ -480,6 +480,13 @@ function ws_api_agent_request_brief($params)
         api_fail(409, 'closed', lang('This request is already closed.'));
     }
 
+    // The question for the Site keeper's plan (site_keeper_plan_queue.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan_queue.php');
+
+    if (ws_keeper_question_of($row) !== null) {
+        ws_keeper_question_brief($row);
+    }
+
     // A flow job's hand-over (assist_agents.php).
     if ((int) ($row['assist_job_id'] ?? 0) > 0) {
         $briefing = ws_assist_agent_brief($agent, $row, !empty($params['content_rules']));
@@ -979,6 +986,13 @@ function ws_api_agent_request_answer($params)
         return;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan_queue.php');
+
+    if (ws_keeper_question_of($row) !== null) {
+        ws_keeper_question_answer($agent, $viewer, $row, $params);
+        return;
+    }
+
     // A flow job: words only, the job moves on (assist_agents.php).
     if ((int) ($row['assist_job_id'] ?? 0) > 0) {
         ws_api_request_place_stop($row);
@@ -1127,7 +1141,8 @@ function ws_api_agent_request_answer($params)
         // the one whose rule wakes it on answers to its messages.
         ws_api_assistants_carry_on(ws_agent_after_app_send($place['writer'], $place['channel'], $reply_id, $text));
 
-        ws_api_log(lang(array('string' => '@{var:1} answered a request in #{var:2}', 'vars' => array((string) $agent['handle'], (string) $place['channel']['name']))));
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_names.php');
+        ws_api_log(ws_channel_log_answered('@' . $agent['handle'], $place['channel'], lang(array('string' => '@{var:1} answered a request in #{var:2}', 'vars' => array((string) $agent['handle'], (string) $place['channel']['name'])))));
     }
 
     // The answer takes the progress note's place.

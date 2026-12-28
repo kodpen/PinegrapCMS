@@ -89,7 +89,7 @@ function pg_booking_mail_field_meanings()
         'booking_time'       => lang('the start and end time of the booking'),
         'booking_zone'       => lang('the time zone the times are given in'),
         'booking_start'      => lang('the start, as a date and time that takes a %%format%%'),
-        'booking_place'      => lang('the address of the business'),
+        'booking_place'      => lang('the place of the booking: the one given to its service, or the address of the business'),
         'booking_name'       => lang('the customer\'s name'),
         'booking_reference'  => lang('the booking\'s number'),
         'booking_manage_url' => lang('a link where the customer moves or cancels the booking'),
@@ -177,11 +177,36 @@ function pg_booking_place_text($parts)
 }
 
 /**
- * The site's address on one line.
+ * Whether this installation stores a service's place (2026.11.0, 11.0.449).
+ *
+ * @return bool
+ */
+function pg_booking_place_ready()
+{
+    return pg_schema_has('booking_services', 'place');
+}
+
+/**
+ * Where a booking takes place, on one line: the place its service has now,
+ * else the organization's address.
+ *
+ * @param array $row pg_booking_message_row(); a row without service_place
+ *                   names the organization's address
+ * @return string
+ */
+function pg_booking_place($row)
+{
+    $place = trim((string) ($row['service_place'] ?? ''));
+
+    return ($place !== '') ? $place : pg_booking_organization_place();
+}
+
+/**
+ * The organization's address on one line.
  *
  * @return string
  */
-function pg_booking_place()
+function pg_booking_organization_place()
 {
     $parts = array();
 
@@ -218,9 +243,9 @@ function pg_booking_manage_url($id, $stored)
 
 /**
  * A booking's row with the names its messages need: the service's name and
- * the staff member's (pg_booking_staff_public_name()), those of the rooms and
- * devices it took (pg_booking_rows_took()), and what became of its deposit
- * (pg_booking_deposit_rows()). Null when the tables are not there or
+ * place, the staff member's name (pg_booking_staff_public_name()), those of
+ * the rooms and devices it took (pg_booking_rows_took()), and what became of
+ * its deposit (pg_booking_deposit_rows()). Null when the tables are not there or
  * the booking is gone.
  *
  * @param int $id
@@ -237,7 +262,8 @@ function pg_booking_message_row($id)
     $row = db_item(
         "SELECT
             bookings.*,
-            booking_services.name AS service_name,
+            booking_services.name AS service_name," . (pg_booking_place_ready() ? '
+            booking_services.place AS service_place,' : '') . "
             booking_staff.user_id AS staff_user_id,
             contacts.first_name AS staff_first_name,
             contacts.last_name AS staff_last_name" . pg_booking_row_took_sql() . "
@@ -550,7 +576,7 @@ function pg_booking_mail_fields($values)
 
 /**
  * The context of a booking's messages on this site: its zone, formats,
- * address, manage link, for a booking made through a meeting link the staff
+ * place, manage link, for a booking made through a meeting link the staff
  * member's meeting address as it stands now, how to reach the business, and
  * whether the customer can no longer change the booking online.
  *
@@ -565,7 +591,7 @@ function pg_booking_message_context($row)
         'zone'       => date_default_timezone_get(),
         'date_code'  => $date_code,
         'time_code'  => pg_time_format_code(),
-        'place'      => pg_booking_place(),
+        'place'      => pg_booking_place($row),
         'manage_url' => ((string) $row['status'] !== 'cancelled') ? pg_booking_manage_url((int) $row['id'], (string) ($row['manage_token'] ?? '')) : '',
         'meeting_url' => pg_booking_message_meeting_url($row),
         'contact'    => pg_booking_contact(),

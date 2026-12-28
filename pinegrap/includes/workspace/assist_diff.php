@@ -248,7 +248,8 @@ function ws_assist_diff_spaces($ops)
  * A value as the drawer lays it out: a text keeps its paragraphs (a break,
  * a closed paragraph or a line ends one, a blank line between them), markup
  * and runs of spaces go; any
- * other kind is shown as the card shows it, uncut. Pure but for lang().
+ * other kind is shown as the card shows it, uncut. Pure but for lang() and
+ * the form a file's field is of.
  *
  * @param string $type
  * @param string $name
@@ -259,6 +260,12 @@ function ws_assist_diff_spaces($ops)
  */
 function ws_assist_diff_text($type, $name, $field, $value, $record_id = 0)
 {
+    // A form record's files by the labels of their fields, as on the card.
+    if ($field[0] === 'record_files') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_record_title.php');
+        $value = ws_change_answers_by_label($value, ws_change_form_known(ws_change_form_id_of(array('record_id' => $record_id), array()))['fields']);
+    }
+
     if (!in_array($field[0], array('text', 'long', 'email'), true) || is_array($value)) {
         return ws_change_show($type, $name, $value, 60000, $record_id);
     }
@@ -845,7 +852,7 @@ function ws_assist_diff_html($data)
     $body = '';
 
     if ($data['hidden']) {
-        $body .= '<p class="pg-text-2 ws-diff-empty">' . h(lang('You may not read records of this kind, so the values are not shown.')) . '</p>';
+        $body .= '<p class="pg-text-2 ws-diff-empty">' . h(lang('You may not read this record, so the values are not shown.')) . '</p>';
     } elseif (($data['bulk'] ?? '') !== '') {
         $body .= $data['bulk'];
     } elseif (empty($data['tabs'])) {

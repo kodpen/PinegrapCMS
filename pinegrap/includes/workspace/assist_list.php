@@ -494,7 +494,8 @@ function ws_assist_list_cursor_end($after, $items)
 
 /**
  * A record's readable fields as text, a line each, the way the assistant
- * reads them and its hash is taken. Pure.
+ * reads them and its hash is taken. A yes/no field reads true or false, as a
+ * change of it is written: a false cast to text would be an empty value. Pure.
  *
  * @param array $fields name => value
  * @return string
@@ -504,6 +505,7 @@ function ws_assist_fields_text($fields)
     $lines = array();
 
     foreach ((array) $fields as $name => $value) {
+        $value = is_bool($value) ? ($value ? 'true' : 'false') : $value;
         $value = is_scalar($value) || ($value === null) ? (string) $value : (string) json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR);
         $lines[] = $name . ': ' . str_replace(array("\r\n", "\r"), "\n", $value);
     }

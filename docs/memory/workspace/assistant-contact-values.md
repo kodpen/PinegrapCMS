@@ -6,6 +6,7 @@ description: Which contact values (e-mail, telephone, address, tax number, bank 
 ## What is the rule?
 - Architect (2026-12-27): on a road others read (channel, task, job, somebody else's talk) the assistant is told which contact fields a proposal changes, never their values; the card shows them to who may see them. The fields are e-mail, telephone, postal address, identity and tax numbers and the bank account.
 - Architect (2026-12-27): the team is given those values by the reading tools: who names a record in a channel chose to bring it there. With a guest among the readers the tools leave them out, and the answer ends with the own-talk sentence.
+- A public channel no guest reads is the team's own: the request says so, or a model refuses without looking (`assistant-public-channel-told.md`).
 - In the asker's own talk nothing is narrower. `read_report` gives sums and no contact field: as it is.
 
 ## Where is the list?

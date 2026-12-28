@@ -146,6 +146,7 @@ pg_test_functions_define(array(
 	'includes/workspace/briefing.php'                    => array('ws_recap_transcript'),
 	'includes/workspace/calc.php'                        => array('ws_calc_plain'),
 	'includes/workspace/eras.php'                        => array('ws_channel_floor'),
+	'includes/workspace/guests.php'                      => array('ws_channel_is_guest', 'ws_guests_ready'),
 	'includes/workspace/interact.php'                    => array('ws_interact_ready'),
 	'includes/workspace/mcp_ask.php'                     => array('ws_mcp_ask_start'),
 	'includes/workspace/model_agents.php'                => array('ws_model_running'),

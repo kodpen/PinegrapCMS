@@ -159,10 +159,18 @@ function ws_assist_places($graph, $box, $channel_id, $context)
  */
 function ws_assist_job_places($job)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_digest_job.php');
+    // The Site keeper's daily digest is read in the digest's own channel.
+    $digest = ws_keeper_digest_duty($job) ? ws_assist_places_of(array((int) ws_digest_config()['channel_id'])) : null;
     $run = ((int) ($job['run_id'] ?? 0) > 0) ? ws_flow_run((int) $job['run_id']) : null;
 
     if ($run) {
-        return ws_assist_places(ws_flow_run_graph($run), (string) $job['node_id'], (int) $job['channel_id'], ws_flow_run_context($run));
+        $places = ws_assist_places(ws_flow_run_graph($run), (string) $job['node_id'], (int) $job['channel_id'], ws_flow_run_context($run));
+
+        return $digest ? array(
+            'channels' => array_values(array_unique(array_merge($places['channels'], $digest['channels']))),
+            'outside'  => $places['outside'] || $digest['outside'],
+        ) : $places;
     }
 
     $config = (array) json_decode((string) $job['config'], true);

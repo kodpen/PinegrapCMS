@@ -163,7 +163,8 @@ function test_image_editor_upload_types()
 	pg_assert_same('', pg_image_editor_sound_format('ID3'), 'too short');
 
 	pg_assert_same('mp4', pg_image_editor_upload_format('video', "\x00\x00\x00\x18ftypisom\x00\x00\x02\x00isomiso2"), 'a video');
-	pg_assert_same('', pg_image_editor_upload_format('video', 'GIF89a' . $pad), 'an animation is not a video');
+	pg_assert_same('gif', pg_image_editor_upload_format('video', 'GIF89a' . $pad), 'an animated picture is a clip as a video is');
+	pg_assert_same('', pg_image_editor_upload_format('video', "\xff\xd8\xff\xe0" . $pad), 'a JPEG is no clip');
 	pg_assert_same('gif', pg_image_editor_upload_format('animation', 'GIF89a' . $pad), 'an animation');
 	pg_assert_same('wav', pg_image_editor_upload_format('sound', 'RIFF' . "\x24\x00\x00\x00" . 'WAVEfmt ' . $pad), 'a sound');
 	pg_assert_same('', pg_image_editor_upload_format('exe', 'MZ' . $pad), 'no other kind');

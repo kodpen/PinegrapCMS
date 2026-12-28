@@ -171,7 +171,7 @@ function test_site_keeper_gate_a_design_is_held_by_its_own_area()
 		return ws_keeper_gate_allows($duty, 'page', $action, $fields, 'page_design', $types);
 	};
 	$page = site_keeper_gate_test_duty();
-	$design = site_keeper_gate_test_duty(array('areas' => array('page_design' => 'propose')));
+	$design = site_keeper_gate_test_duty(array('ready' => 'mend_pages', 'areas' => array('page_design' => 'propose')));
 
 	pg_assert_same(array('off', 'off'), array($ask($page, 'read'), $ask($page, 'design', array('css'))), 'the area of the page\'s details does not reach it');
 	pg_assert_same(array('read', 'propose'), array($ask($design, 'read'), $ask($design, 'design', array('css'))));
@@ -317,6 +317,8 @@ function test_site_keeper_gate_every_tool_is_held_or_not_given()
 	// A page's design asks the gate by its own area (ws_assist_design_run()).
 	$held = array_merge($held, array('read_page', 'find_components', 'find_collections', 'read_recipe', 'check_design', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css',
 		'page_rewrite', 'page_details', 'replace_text_many', 'place_component', 'bind_list', 'place_photo', 'draw_illustration', 'read_live_page', 'make_live_page', 'edit_live_page'));
+	// It brings only tools of the list the gate has passed (ws_assist_job_tools()).
+	$held[] = 'load_tools';
 	$not = array_keys(ws_keeper_tools_not());
 
 	pg_assert_same(array(), array_values(array_diff($tools, $held, $not)), 'a tool nobody has placed: held by the gate, or not for the keeper with the reason');

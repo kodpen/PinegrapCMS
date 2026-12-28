@@ -184,3 +184,51 @@ function test_seo_record_warnings()
 	pg_assert_same(pg_seo_issue_label('img_no_lazy', 2, ''), $rows[5]['label'], 'the page check words a finding');
 	pg_assert_same(array(), pg_seo_record_warnings(array($checks[0]), array()), 'all passed: none');
 }
+
+// The editor's tree of a placed component stands in its place in the drawn
+// tree, nested ones too, with the place's own values; a loop ends.
+function test_seo_draft_places_component_drafts()
+{
+	$text = function ($id, $words) { return array('_id' => $id, 'type' => 'content', 'props' => array('contentType' => 'paragraph', 'text' => $words), 'children' => array()); };
+	$ref = function ($sid, $props = array()) { return array('_id' => 'ref' . $sid, 'type' => 'shared_ref', 'props' => array('sharedId' => $sid) + $props, 'children' => array()); };
+	$root = function ($kids) { return array('_id' => 'r', 'type' => 'root', 'props' => array(), 'children' => $kids); };
+	$ids = function ($tree) { return array_column($tree['children'], '_id'); };
+
+	$page = $root(array($ref(1), $text('p', 'Page'), $ref(2), $ref(9)));
+	$drafts = array(1 => $root(array($text('h', 'Header'), $ref(2))), 2 => $root(array($text('b', 'Badge'))));
+
+	pg_assert_same(array('h', 'b', 'p', 'b', 'ref9'), $ids(pg_seo_draft_place_components($page, $drafts)), 'in place, in order');
+	pg_assert_same($page, pg_seo_draft_place_components($page, array()), 'nothing sent');
+	pg_assert_same(array('x', 'ref1'), $ids(pg_seo_draft_place_components($root(array($ref(1))), array(1 => $root(array($text('x', 'X'), $ref(1)))))), 'a loop ends');
+
+	$open = $text('o', 'Own');
+	$open['props']['_open'] = array(array('id' => 'of_abc123', 'kind' => 'text', 'label' => 'Words'));
+	$placed = pg_seo_draft_place_components($root(array($ref(1, array('_place' => array('of_abc123' => 'Here'))))), array(1 => $root(array($open))));
+	pg_assert_same('Here', $placed['children'][0]['props']['text'], 'the place\'s own words');
+}
+
+// Whose component trees the draft takes: a designer's as sent, a content
+// editor's only for one opened to them and merged; never a system widget's.
+// Run apart, with the database and the access rules answered by the test.
+function test_seo_draft_components_by_the_callers_level()
+{
+	$code = 'define("PG_FUNCTIONS_DIR", ' . var_export(PG_FUNCTIONS_DIR, true) . ');'
+		. 'function db_items($sql) { $GLOBALS["sql"] = $sql; return array(array("id" => "1", "tree_json" => "{\"was\":1}"), array("id" => "2", "tree_json" => "{\"was\":2}")); }'
+		. 'function pg_designer_is_full($user) { return $user["role"] < 2; }'
+		. 'function pg_shared_component_content_editable_ids($user, $ids) { return array(2 => true); }'
+		. 'function pg_designer_merge_restricted_tree($stored, $sent) { return array("merged" => array($stored, $sent)); }'
+		. 'require PG_FUNCTIONS_DIR . "/includes/fn/seo_draft.php";'
+		. '$w = array(array("id" => 1, "tree_json" => "{\"now\":1}"), array("id" => "2", "tree_json" => "{\"now\":2}", "system_region_config" => ""), array("id" => 3, "tree_json" => "{}", "system_region_config" => "{\"regionType\":\"cart\"}"), array("id" => 4, "tree_json" => "broken"), "x");'
+		. 'echo json_encode(array(pg_seo_draft_components($w, array("role" => 1)), pg_seo_draft_components($w, array("role" => 3)), strpos($sql, "IN (1,2)") !== false, pg_seo_draft_components(array(), array("role" => 1))));';
+	$file = tempnam(sys_get_temp_dir(), 'pgseodraft');
+	file_put_contents($file, '<?php ' . $code);
+	$out = array();
+	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($file) . ' 2>&1', $out);
+	unlink($file);
+	$res = json_decode(implode("\n", $out), true);
+
+	pg_assert_same(array(1 => array('now' => 1), 2 => array('now' => 2)), $res[0], 'a designer\'s trees as sent: ' . implode("\n", $out));
+	pg_assert_same(array(2 => array('merged' => array(array('was' => 2), array('now' => 2)))), $res[1], 'a content editor\'s opened component, merged');
+	pg_assert_same(true, $res[2], 'the widget and the unreadable row are not asked for');
+	pg_assert_same(array(), $res[3], 'nothing sent');
+}

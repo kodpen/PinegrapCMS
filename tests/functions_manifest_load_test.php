@@ -46,9 +46,10 @@ function functions_manifest_load_test_out()
 		'widgets_affiliate_sign_up', 'widgets_billing_information', 'widgets_booking',
 		'widgets_calendar', 'widgets_cart', 'widgets_cart_link', 'widgets_catalog', 'widgets_comments',
 		'widgets_comments_recent', 'widgets_data_view',
-		'widgets_error', 'widgets_express_order', 'widgets_folder_view', 'widgets_google_reviews',
-		'widgets_language', 'widgets_menu', 'widgets_order_form', 'widgets_order_preview',
-		'widgets_photo_gallery', 'widgets_shipping_address', 'widgets_shipping_method',
+		'widgets_error', 'widgets_express_order', 'widgets_folder_view', 'widgets_gallery', 'widgets_google_reviews',
+		'widgets_language', 'widgets_lists_cart', 'widgets_lists_checkout', 'widgets_lists_order', 'widgets_lists_sources',
+		'widgets_menu', 'widgets_order_form', 'widgets_order_preview', 'widgets_parts_forms',
+		'widgets_photo_gallery', 'widgets_shipping_address', 'widgets_shipping_method', 'widgets_starters',
 		'widgets_tag_cloud', 'widgets_wishlist',
 	);
 }

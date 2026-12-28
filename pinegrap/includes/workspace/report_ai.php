@@ -50,7 +50,7 @@ function ws_report_ai_catalogue()
         'delivery'       => array('route' => 'reports.delivery', 'scope' => 'orders:read', 'about' => 'parcels, on-time share and problems per carrier'),
         'vitals'         => array('route' => 'reports.vitals', 'scope' => 'visitors:read', 'about' => 'page speed measured in visitors\' browsers'),
         'seo_issues'     => array('route' => 'seo.issues', 'scope' => 'seo:read', 'about' => 'SEO findings on pages and products (no period)'),
-        'not_found'      => array('route' => 'seo.not_found', 'scope' => 'seo:read', 'about' => 'addresses that answered "not found", most requested first'),
+        'not_found'      => array('route' => 'seo.not_found', 'scope' => 'seo:read', 'about' => 'addresses that answered "not found" (404), most requested first; their ids are those of the change kind redirect (search)'),
         'aging'          => array('route' => 'erp.reports.aging', 'scope' => 'erp:read', 'about' => 'open invoices by age at the period\'s end (by: sales or purchase)'),
         'vat'            => array('route' => 'erp.reports.vat', 'scope' => 'erp:read', 'about' => 'VAT calculated and deductible'),
         'profit'         => array('route' => 'erp.reports.profit', 'scope' => 'erp:read', 'about' => 'revenue, cost and profit by month and product, from the invoices issued'),
@@ -149,7 +149,9 @@ function ws_report_ai_tools($tool, $keys)
             'by'     => array('type' => 'string', 'description' => 'Optional. sales: offer, offer_code, referral_source, payment_method, country, region, currency, status, utm_source, utm_medium, utm_campaign, utm_term or utm_content (by day or month when left out; one row a currency, never add two). visitors: referrer_host, search_engine, search_terms, channel (when left out), landing_page, utm_source, utm_campaign, country, city, device or another of the report\'s splits. lead_sources: channel, campaign or landing_page. aging: sales (what customers owe, when left out) or purchase.'),
             'order'  => array('type' => 'string', 'description' => 'Optional: the figure a list is ranked by. ' . ws_report_ai_orders_told($keys) . '. The first is used when left out.'),
             'page_id' => array('type' => 'integer', 'description' => 'The page\'s id, for the page report only.'),
-        ), array('report')),
+        ) + (in_array('not_found', $keys, true) ? array(
+            'search' => array('type' => 'string', 'description' => 'Optional, not_found only: a part of the address.'),
+        ) : array()), array('report')),
     );
 }
 
@@ -441,6 +443,58 @@ function ws_report_ai_seen_tags($body)
     }
 
     return implode(' ', array_unique($tags));
+}
+
+/**
+ * Notes the addresses of the 404 log an answer lists as read, so a redirect
+ * of one may be proposed by its id.
+ *
+ * @param array $state the conversation, by reference
+ * @param array $body  ws_report_ai_figures() of not_found
+ */
+function ws_report_ai_seen_addresses(&$state, $body)
+{
+    foreach ((array) ($body['data'] ?? array()) as $row) {
+        ws_ai_seen_record($state, 'redirect', is_array($row) ? (int) ($row['id'] ?? 0) : 0);
+    }
+}
+
+/**
+ * The first day the 404 log still holds.
+ *
+ * @return string
+ */
+function ws_report_ai_log_start()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/not_found_log.php');
+
+    return date('Y-m-d', pg_not_found_log_since());
+}
+
+/**
+ * What the route is asked for the tool's search: a part of an address of the
+ * 404 log, looked for in the whole log unless a period is asked for.
+ *
+ * @param string $key    a key of ws_report_ai_catalogue()
+ * @param mixed  $search as the model wrote it
+ * @param mixed  $period as the model wrote it
+ * @return array query (besides ws_report_ai_query()); or error
+ */
+function ws_report_ai_search($key, $search, $period)
+{
+    $search = is_scalar($search) ? mb_substr(trim((string) $search), 0, 2048) : '';
+
+    if ($search === '') {
+        return array('query' => array());
+    }
+
+    if ($key !== 'not_found') {
+        return array('error' => 'Only the not_found report is searched: leave search out.');
+    }
+
+    $whole = !is_scalar($period) || (trim((string) $period) === '');
+
+    return array('query' => array('q' => $search) + ($whole ? array('since' => ws_report_ai_log_start()) : array()));
 }
 
 /**
@@ -858,7 +912,7 @@ function ws_report_ai_refusal($status, $body, $key)
  * @param array $row   ws_ai_requests row
  * @param array $asker ws_ai_viewer()
  * @param array $state by reference
- * @param array $args  report, period, by, page_id
+ * @param array $args  report, period, by, order, page_id, search
  * @return array
  */
 function ws_report_ai_read($row, $asker, &$state, $args)
@@ -893,11 +947,18 @@ function ws_report_ai_read($row, $asker, &$state, $args)
         return array('error' => $order['error']);
     }
 
-    $query = array_merge(ws_report_ai_query($key, $period, $by, $page_id), $order['query']);
+    $search = ws_report_ai_search($key, $args['search'] ?? '', $args['period'] ?? '');
+
+    if (!empty($search['error'])) {
+        return array('error' => $search['error']);
+    }
+
+    $query = array_merge(ws_report_ai_query($key, $period, $by, $page_id), $order['query'], $search['query']);
 
     ws_report_ai_api_load();
 
-    $owner = api_load_owner((int) $asker['id']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_actor.php');
+    $owner = ws_ai_asker_owner($asker);
 
     if ($owner === null) {
         return array('error' => 'The person who asked is no longer an active user.');
@@ -935,6 +996,10 @@ function ws_report_ai_read($row, $asker, &$state, $args)
 
     if ($key === 'seo_issues') {
         ws_ai_seen_add($state, ws_report_ai_seen_tags($figures));
+    }
+
+    if ($key === 'not_found') {
+        ws_report_ai_seen_addresses($state, $figures);
     }
 
     // A question answered with figures: a Studio request that read them is
