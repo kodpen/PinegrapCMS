@@ -146,3 +146,32 @@ JS
 	$left = array(false, 2, 0);
 	pg_assert_same(array(array(true, 0, 1), $left, $left, $left, $left), $got, 'the clicked part alone is chosen; a locked part, the root and a click with Ctrl change nothing');
 }
+
+// A loop area is its records alone, and the server puts its own markup in the
+// place of a Breadcrumb and an Applied Offers element: a style set on one
+// showed on the canvas and never on the site.
+function test_designer_widget_part_without_a_box_takes_no_style()
+{
+	$got = _test_part_style_node(_test_part_style_cut('    function _sdNoOwnBox(node) {') . <<<'JS'
+console.log(JSON.stringify([
+	{ type: 'loop_area', props: {} }, { type: 'recipient_loop_area', props: {} },
+	{ type: 'content', props: { contentType: 'breadcrumb' } }, { type: 'content', props: { contentType: 'applied_offers' } },
+	{ type: 'content', props: { contentType: 'messages' } }, { type: 'content', props: { contentType: 'heading' } },
+	{ type: 'semantic', props: {} }, null
+].map(_sdNoOwnBox)));
+JS
+	);
+	if ($got !== null) {
+		pg_assert_same(array(true, true, true, true, false, false, false, false), $got, 'the elements the site prints no box for');
+	}
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	pg_assert_contains('if (!_sdNoOwnBox(node)) _sdApplyNodeAttrs(innerEl, node);', $js, 'the canvas draws no look on them');
+	pg_assert_contains('(_sdNoOwnBoxNote(selectedNode) || rowCss(selectedNode))', $js, 'the panel of one element says so in the place of the settings');
+	pg_assert_contains('noBox ? _sdNoOwnBoxNote(noBox) : textHtml + rowCss(proxy)', $js, 'so does the panel of several');
+	// What it rests on: the site's side writes nothing of the element.
+	$look = array('cssClass' => 'my-look', 'inlineStyle' => 'color:red', 'id' => 'mine');
+	foreach (array('breadcrumb', 'applied_offers') as $type) {
+		$html = _render_tree_node(array('type' => 'content', 'props' => $look + array('contentType' => $type), 'children' => array()), 0);
+		pg_assert_same(0, preg_match('/my-look|color:red|mine/', $html), $type . ' prints none of its look');
+	}
+}

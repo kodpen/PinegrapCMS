@@ -8800,7 +8800,7 @@ const StyleDesigner = (function () {
                 if (kind) return _sdBreadcrumbSample(doc, kind);
                 var d = doc.createElement('nav');
                 // sd-editor-ph: editor chrome, left out of the canvas audit.
-                d.className = 'pg-canvas-placeholder sd-editor-ph ' + (p.cssClass || '');
+                d.className = 'pg-canvas-placeholder sd-editor-ph';
                 d.style.cssText = 'border:1px dashed #6366f1;border-radius:4px;padding:8px 12px;'
                                 + 'background:rgba(99,102,241,.06);color:#6366f1;font-size:.8rem;line-height:1.4';
                 d.innerHTML = '<i class="bi bi-signpost-split me-1"></i>'
@@ -18479,6 +18479,27 @@ const StyleDesigner = (function () {
         }
     }
 
+    // Whether the site prints no element of its own for a node, so that a
+    // class or a style on it reaches nothing: a loop area is its records
+    // alone, and the server puts its own markup in the place of a Breadcrumb
+    // and an Applied Offers node (_render_tree_node(), _render_content_html()).
+    // The canvas does not draw such a look and the panel does not offer it.
+    function _sdNoOwnBox(node) {
+        if (!node) return false;
+        if (node.type === 'loop_area' || node.type === 'recipient_loop_area') return true;
+        var ct = (node.type === 'content' && node.props) ? node.props.contentType : '';
+        return ct === 'breadcrumb' || ct === 'applied_offers';
+    }
+
+    // The line the panel shows in the place of the look's settings.
+    function _sdNoOwnBoxNote(node) {
+        if (!_sdNoOwnBox(node)) return '';
+        var own = node.type === 'content';
+        return '<div class="sd-mc-note"><span class="bi bi-palette" aria-hidden="true"></span><span>' +
+            esc(own ? _sdT('The site draws this part itself, so it takes no style of its own. Convert it to design elements to style it.')
+                : _sdT('The site draws no box for this area, so it takes no style of its own. Style the elements inside it.')) + '</span></div>';
+    }
+
     // The canvas side of a node's own attributes (buildNodeEl()): its id,
     // title, Attributes-panel entries, tooltip, classes and style on the
     // element buildInnerElement() drew, as addGlobalAttrs() writes them in
@@ -19154,7 +19175,7 @@ const StyleDesigner = (function () {
         var innerEl = _selfWrap ? wrapper : buildInnerElement(doc, node);
         if (innerEl) {
             if (_sdTextInnerHost(node)) innerEl.setAttribute('data-sd-inner-host', '');
-            _sdApplyNodeAttrs(innerEl, node);
+            if (!_sdNoOwnBox(node)) _sdApplyNodeAttrs(innerEl, node);
             // A column's inner holder: see-through when it carries nothing of
             // its own (its children are then laid out by the column, and an
             // h-100 card fills it); otherwise it fills the column's height.
@@ -37278,6 +37299,11 @@ const StyleDesigner = (function () {
             panel.innerHTML = _sdBpNoneHtml();
             return;
         }
+        // Nothing written here would reach the site.
+        if (_sdNoOwnBox(selectedNode)) {
+            panel.innerHTML = '<div class="p-2">' + _sdNoOwnBoxNote(selectedNode) + '</div>';
+            return;
+        }
 
         var findInp = document.getElementById('sd-styles-find');
         var q = (findInp && findInp.value || '').toLowerCase().trim();
@@ -38091,6 +38117,12 @@ const StyleDesigner = (function () {
 
         if (!selectedNode) {
             panel.innerHTML = _sdBpNoneHtml();
+            return;
+        }
+
+        // The site prints neither a class nor an attribute for it.
+        if (_sdNoOwnBox(selectedNode)) {
+            panel.innerHTML = '<div class="p-2">' + _sdNoOwnBoxNote(selectedNode) + '</div>';
             return;
         }
 
@@ -43893,7 +43925,9 @@ const StyleDesigner = (function () {
             var plain = nodes.filter(function (n) { return !ofText(n); })[0];
             textHtml = propsTextOptions(plain ? _sdMcProxy(nodes, plain) : proxy);
         }
-        var keyed = _sdSectTakeKeyed(textHtml + rowCss(proxy));
+        // An element without a box of its own takes no look (_sdNoOwnBox()).
+        var noBox = nodes.filter(_sdNoOwnBox)[0];
+        var keyed = _sdSectTakeKeyed(noBox ? _sdNoOwnBoxNote(noBox) : textHtml + rowCss(proxy));
         selectedNode = prev;
         _sdSectBuild = null;
         var plan = _sdOptPlan(_sdMcPieces(alike, [
@@ -46416,7 +46450,7 @@ const StyleDesigner = (function () {
         // Each section goes to its tab by its key (_sdOptPlan()). Only the
         // open tab is drawn; the others are held back, counted. The search
         // and a jump to a control draw every tab.
-        var _keyed = _sdSectTakeKeyed(_sdSectKey(_sdTrSection(selectedNode), 'tr') + optHtml + rowCss(selectedNode));
+        var _keyed = _sdSectTakeKeyed(_sdSectKey(_sdTrSection(selectedNode), 'tr') + optHtml + (_sdNoOwnBoxNote(selectedNode) || rowCss(selectedNode)));
         var _build = _sdSectBuild;
         _sdSectBuild = null;
         _sdPanelLazy = _build.lazy || {};
@@ -47590,7 +47624,7 @@ const StyleDesigner = (function () {
             ? '<div style="font-size:.75rem;color:#b45309;background:rgba(245,158,11,.1);' +
               'padding:8px 10px 8px 12px;border-radius:4px;line-height:1.45;border:1px solid rgba(245,158,11,.35);margin-bottom:6px">' +
                   '<strong><span class="bi bi-eye-slash me-1"></span>' + esc(_sdT('Hidden on the canvas')) + '</strong><br>' +
-                  '<span style="color:#555;font-size:.72rem">' + _laHiddenReason + '</span>' +
+                  '<span style="color:var(--sd-text-muted);font-size:.72rem">' + _laHiddenReason + '</span>' +
               '</div>'
             : '';
 
@@ -47599,7 +47633,7 @@ const StyleDesigner = (function () {
             : '<div style="font-size:.75rem;color:#6366f1;background:rgba(99,102,241,.08);' +
               'padding:8px 10px 8px 12px;border-radius:4px;line-height:1.45;border:1px solid rgba(99,102,241,.35)">' +
                   '<strong><span class="bi bi-arrow-repeat me-1" aria-hidden="true"></span>' + esc(_sdT('This area is repeated for every form record.')) + '</strong><br>' +
-                  '<span style="color:#555;font-size:.72rem">' +
+                  '<span style="color:var(--sd-text-muted);font-size:.72rem">' +
                       _sdT('The design inside it is repeated for every submitted record. Elements bound in Bind Data show that record\'s values.') +
                   '</span>' +
               '</div>';
@@ -47607,7 +47641,7 @@ const StyleDesigner = (function () {
         return sect('bi-arrow-repeat', _sdT('Loop Area'),
             _hiddenNote +
             _mainNote +
-            '<div style="font-size:.7rem;color:#888;line-height:1.4;padding:6px 0 0">' +
+            '<div style="font-size:.7rem;color:var(--sd-text-muted);line-height:1.4;padding:6px 0 0">' +
                 '<span class="bi bi-info-circle me-1"></span>' +
                 _sdT('The widget\'s other settings (form choice, records per page, search and so on) are managed in the right-hand panel when the parent <strong>System Widget</strong> is selected.') +
             '</div>'
@@ -47630,7 +47664,7 @@ const StyleDesigner = (function () {
             '<div style="font-size:.75rem;color:#0d9488;background:rgba(13,148,136,.08);' +
               'padding:8px 10px 8px 12px;border-radius:4px;line-height:1.45;border:1px solid rgba(13,148,136,.35)">' +
                 '<strong><span class="bi bi-people me-1"></span>' + esc(_sdT('This area is shown again for every recipient.')) + '</strong><br>' +
-                '<span style="color:#555;font-size:.72rem">' +
+                '<span style="color:var(--sd-text-muted);font-size:.72rem">' +
                     _sdT('The design inside it is repeated for every recipient. Bind the form inputs to the shipping address fields (first name, last name and so on); each recipient gets its own copy of them.') + ' ' +
                     esc(_sdT('For text, bind an element to "{var:1}", "{var:2}" or "{var:3}".', [_swBindLabel('express_order', '__recipient_name'), _swBindLabel('express_order', '__recipient_index'), _swBindLabel('express_order', '__recipient_id')])) +
                 '</span>' +
@@ -72139,7 +72173,7 @@ const StyleDesigner = (function () {
         var node = (selectedNode && selectedNodes.length <= 1) ? selectedNode : null;
         var show = !!(node && node.props && node.type !== 'root' && canvasDoc && canvasDoc.body && canvasIframe &&
             _collab.mayEdit && !_sdProto.open && !dragData && !_sdGuidesOff() &&
-            !_sdPanelLockReason([node]) && _sdCanvasInnerOf(node));
+            !_sdNoOwnBox(node) && !_sdPanelLockReason([node]) && _sdCanvasInnerOf(node));
         return show ? node : null;
     }
 
