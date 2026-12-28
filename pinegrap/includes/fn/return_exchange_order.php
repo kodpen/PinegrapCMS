@@ -142,7 +142,8 @@ function pg_return_exchange_order($return)
 
 /**
  * Whether a return's worth went into its exchange order to the last cent, so
- * that no money is left to give back.
+ * that no money is left to give back. Goods that cost the buyer nothing, those
+ * of an order sent again, are worth nothing: their exchange order settles them.
  *
  * @param array $return order_returns row; exchange_settled is taken from it
  *                      when the caller asked before
@@ -161,7 +162,7 @@ function pg_return_exchange_settled($return)
     $loaded = isset($return['items']) ? $return : pg_return_load((int) $return['id']);
     $plan = $loaded ? pg_return_refund_plan($loaded) : null;
 
-    return ($plan !== null) && ($plan['exchanged'] > 0) && ($plan['rest'] <= 0);
+    return ($plan !== null) && ($plan['rest'] <= 0) && (($plan['exchanged'] > 0) || ((int) ($plan['estimate'] ?? 1) <= 0));
 }
 
 /**
@@ -252,7 +253,7 @@ function pg_return_exchange_rows(array $returns)
             ($code === '') ? pg_shop_money_step() : pg_currency_minor_step($code), (int) $order['tax'], $earlier[$order_id] ?? array(), $order['prices_include_tax']);
 
         // Kept parts only lower the figure: a worth all paid stays so.
-        if (($paid > 0) && ($worth <= $paid)) {
+        if ($worth <= $paid) {
             $returns[$key]['exchange_settled'] = true;
         } elseif (($paid <= 0) || (!$erp && empty($kept[(int) $return['id']]))) {
             $returns[$key]['exchange_settled'] = false;

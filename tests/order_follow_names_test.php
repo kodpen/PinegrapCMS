@@ -149,8 +149,10 @@ function test_order_follow_names_settled_asks_the_refund_plan()
 {
 	order_follow_names_test_check('require $pg_dir . "/includes/fn/return_exchange_order.php";
 		$ask = function ($made, $exchanged, $rest) { $GLOBALS["plan"] = ($exchanged === null) ? null : array("exchanged" => $exchanged, "rest" => $rest); return pg_return_exchange_settled(array("id" => 1, "exchange_order_id" => $made, "items" => array())); };
-		$out = array($ask(6, 100, 0), $ask(6, 100, 1), $ask(6, 0, 0), $ask(6, null, 0), $ask(8, 100, 0), $ask(10, 100, 0), $ask(0, 100, 0));',
-		array(true, false, false, false, false, false, false), 'only a standing exchange order that left nothing');
+		$out = array($ask(6, 100, 0), $ask(6, 100, 1), $ask(6, 0, 0), $ask(6, null, 0), $ask(8, 100, 0), $ask(10, 100, 0), $ask(0, 100, 0));
+		$worth = function ($estimate, $rest) { $GLOBALS["plan"] = array("exchanged" => 0, "estimate" => $estimate, "rest" => $rest); return pg_return_exchange_settled(array("id" => 1, "exchange_order_id" => 6, "items" => array())); };
+		array_push($out, $worth(0, 0), $worth(500, 500), $worth(500, 0));',
+		array(true, false, false, false, false, false, false, true, false, false), 'only a standing exchange order that left nothing, of goods that cost nothing too');
 }
 
 // Returns 1 to 5 of order 5 (two lines of 100.00, ten pieces each) were all
@@ -180,12 +182,18 @@ function test_order_follow_names_rows_are_answered_in_one_read()
 		$plan = null;
 		$one = $told(pg_return_exchange_rows(array($row(1, 6)))); $first = $reads; $reads = 0;
 		$out = array($told(pg_return_exchange_rows(array("a" => $row(1, 6), "b" => $row(2, 16), "c" => $row(3, 8), "d" => $row(4, 6), "e" => $row(5, 16), "f" => $row(1, 0)))), $reads === $first, $one);
+		$pdo->exec("INSERT INTO orders (id, order_number, status, user_id, follows_order_id, follows_kind, total, return_paid) VALUES (26, \'1026\', \'complete\', 7, 5, \'exchange\', 0, 0)");
+		$pdo->exec("INSERT INTO order_items VALUES (3, 5, 0, 0, 1, 0, NULL, 0)");
+		$pdo->exec("INSERT INTO order_returns VALUES (6, 5, 0)");
+		$pdo->exec("INSERT INTO order_return_items VALUES (6, 6, 3, 1)");
+		$out[] = $told(pg_return_exchange_rows(array($row(6, 26), $row(1, 26))));
 		$reads = 0; pg_return_exchange_rows(array($row(1, 0))); $out[] = $reads;', array(
 		array('a' => array('1006', true), 'b' => array('1016', false), 'c' => array(null, null), 'd' => array('1006', null), 'e' => array('1016', null), 'f' => array(null, null)),
 		true,
 		array(array('1006', true)),
+		array(array('1026', true), array('1026', false)),
 		0,
-	), 'all of it paid, half of it, a cancelled exchange order, a refunded return, a set with a kept part (its plan is asked), and none');
+	), 'all of it paid, half of it, a cancelled exchange order, a refunded return, a set with a kept part (its plan is asked), and none; goods that cost nothing, and goods whose exchange order says no payment');
 }
 
 function test_order_follow_names_returns_say_it_where_the_layout_has_a_place()
