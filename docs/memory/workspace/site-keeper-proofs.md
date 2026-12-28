@@ -7,7 +7,7 @@ description: Tried on a sandbox: what the box "Complete with an assistant" does 
 - What the steps of `plans/site-keeper.md` rest on, tried on a sandbox: `job.php` from the command line, a stand-in in place of the provider. (confirmed 1, 2026-12-27)
 
 ## Does a scheduled job run and end with nobody signed in?
-- Yes. One tick writes the run (`ws_flow_anchor_start()`), the next runs the box (`ws_assist_job_start()`); the requests are carried on as that process ends (`ws_assist_kick_later()`) and the job settles there.
+- Yes. One tick writes the run (`ws_flow_anchor_start()`), the next runs the box (`ws_assist_job_start()`); the requests are carried on as that process ends (`assistant-requests-carried-on.md`).
 - It needs a living owner: once the flow's owner lost their role or their account was disabled, every start was refused while the flow still read live.
 - A flow has one start box (`two_triggers`): a rhythm and an event need two flows, or another way to start one.
 
@@ -22,7 +22,7 @@ description: Tried on a sandbox: what the box "Complete with an assistant" does 
 - Over a list: cut by "Most changes" and by the token budget, the next run went on after the last record reached, none written twice (`ws_assist_list_cursor_end()`).
 - One job without a list: its token budget is never compared (only `ws_assist_job_advance()` does, between records). Cut by its steps it leaves no `stopped` line, ends as "Made changes", and the next run begins again: an update already there is refused as no change, a new record is made a second time.
 - A budget given as a number holds model assistants only, a share only Pinegrap AI (`ws_step_assist_tokens_budget()`).
-- A process killed inside a write: nothing was written twice. The write that had finished stayed `applying`, then `ws_change_sweep_stuck()` (the Workspace's hourly job, not `job.php`) marked it failed, without Undo. The changes after it waited for a person until the decision time ended, and new starts of the box were skipped meanwhile; not the keeper's now.
+- A process killed inside a write: nothing was written twice. The write that had finished stayed `applying`, then `ws_change_sweep_stuck()` marked it failed, without Undo. The changes after it waited for a person until the decision time ended, and new starts of the box were skipped meanwhile; not the keeper's now.
 
 ## What does the click script count?
 - Links and buttons, each once a page view, and the depth (`pg_clicks.src.js`). No rage click (a second click on the same element is not counted), no dead click (`targetOf()` gives null), nothing of a form left half filled. `page_click_daily.kind` is an enum, so a new count is a schema step.

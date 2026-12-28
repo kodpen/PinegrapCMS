@@ -66,6 +66,7 @@ function ws_assist_record_tile($kind, $values)
         'question'    => array('bi-question-lg', 'violet'),
         'answered'    => array('bi-reply', ''),
         'waiting'     => array('bi-hourglass-split', ''),
+        'waits_tick'  => array('bi-hourglass-split', ''),
         'queued'      => array('bi-hourglass', ''),
         'decided'     => array('bi-x-lg', ''),
         'approved'    => array('bi-check2', 'teal'),
@@ -556,6 +557,10 @@ function ws_assist_record_sentence($line, $context)
 
         case 'wake_set':
             return array('text' => lang('Set a single wake'), 'detail' => array_values(array_filter(array(pg_short_time_text((int) ($values['at'] ?? 0)), ((string) ($values['note'] ?? '') !== '') ? '"' . (string) $values['note'] . '"' : ''))));
+
+        // Its request goes on at the next tick (assist_carry.php).
+        case 'waits_tick':
+            return array('text' => lang('Waits for the next scheduled run'), 'detail' => array());
 
         case 'note':
         case 'rule_offered':

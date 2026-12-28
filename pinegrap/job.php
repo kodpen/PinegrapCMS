@@ -2300,6 +2300,23 @@ if (ws_enabled() && pg_schema_has('ws_site_keepers') && db_value("SELECT id FROM
     pg_job_part_failed($pg_job_thrown);
 }
 
+pg_job_part('assistant_requests');
+try {
+// The requests of the site's own assistants nobody's screen carries on, a job
+// of a flow or of the Site keeper above all (includes/workspace/assist_carry.php):
+// at the very end of this tick, after the job it hands out. Left to the
+// Workspace's own scheduled job they stood until its turn came, and on a site
+// whose list does not name that job for good. Then what else only that job
+// did and a job cut off half-way waits for.
+if (defined('WORKSPACE_ENABLED') && WORKSPACE_ENABLED && pg_schema_has('ws_ai_requests')) {
+    require_once(dirname(__FILE__) . '/includes/workspace/assist_carry.php');
+    ws_requests_carry_later();
+    ws_carry_upkeep(time());
+}
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
+
 pg_job_part('workspace_mail_fetch');
 try {
 // Workspace mailboxes read over IMAP (includes/workspace/mail_fetch.php), on

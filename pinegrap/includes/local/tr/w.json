@@ -149,6 +149,7 @@
     "Waits for its proof, taken out": "Prova onayı bekliyor, çıkarıldı",
     "Waits for the database upgrade": "Veritabanı güncellemesini bekliyor",
     "Waits for the database upgrade.": "Veritabanı güncellemesini bekliyor.",
+    "Waits for the next scheduled run": "Bir sonraki zamanlanmış çalışmayı bekliyor",
     "Waits for you": "Sizi bekliyor",
     "Waits its turn: {var:1} was woken too often in the last hour": "Sırasını bekliyor: {var:1} son bir saatte çok sık uyandırıldı",
     "Waits until the order is marked as delivered, then seven days. An order nobody marks as delivered, such as a download or a ticket, is not asked about.": "Sipariş teslim edildi olarak işaretlenene kadar, sonra yedi gün bekler. İndirme veya bilet gibi, kimsenin teslim edildi olarak işaretlemediği sipariş için görüş istenmez.",

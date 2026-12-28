@@ -1432,6 +1432,7 @@ function ws_ai_watchdog()
 
     $done = true;
     $now = time();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_carry.php');
 
     foreach ((array) db_items("SELECT * FROM ws_ai_requests
         WHERE agent = 'ai' AND status IN ('sent', 'running') AND GREATEST(sent_at, claimed_at) < '" . ($now - WS_AI_STALE) . "'"
@@ -1439,6 +1440,11 @@ function ws_ai_watchdog()
         // waiting, not stale.
         . (function_exists('ws_edit_hold_free_sql') ? ws_edit_hold_free_sql() : '') . "
         LIMIT 50") as $row) {
+        // Nobody has gone on with it: the next carrier does.
+        if (ws_request_waits_carrier($row, $now)) {
+            continue;
+        }
+
         ws_ai_finish_fail($row, lang('Pinegrap AI did not answer in time.'));
     }
 
@@ -1497,7 +1503,13 @@ function ws_ai_job()
         ws_ai_digest_tick();
     }
 
-    ws_ai_kick(300);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_carry.php');
+
+    // Under the general job they are carried on as its tick ends, when no
+    // lock of a scheduled job is held any more.
+    if (!ws_requests_carry_later(false) && ws_requests_carry_may(time())) {
+        ws_ai_kick(300);
+    }
 
     // The talks' videos left to the server, and pieces past their day
     // (assistant_talk_pieces.php).
@@ -1524,6 +1536,8 @@ function ws_ai_job()
  */
 function ws_ai_kick($budget = WS_AI_BUDGET)
 {
+    $started = time();
+
     // The model assistants' requests first: they do not wait on Pinegrap
     // AI's licence or hold (model_agents.php).
     $models = function_exists('ws_model_kick') ? ws_model_kick($budget) : 'idle';
@@ -1587,7 +1601,7 @@ function ws_ai_kick($budget = WS_AI_BUDGET)
         pg_time_limit(ws_ai_call_timeout() + 60);
     }
 
-    $started = time();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_carry.php');
     $status = 'working';
 
     // The licence first: nothing goes out under a key the gateway refused.
@@ -1627,6 +1641,7 @@ function ws_ai_kick($budget = WS_AI_BUDGET)
 
         // The answers of this step add their tokens to the request.
         ws_ai_usage_request((int) $row['id']);
+        $began = time();
         // A line sent with "Think deeply" on: its calls carry the mark
         // (assistant_talk_think.php).
         ws_ai_thinking(ws_talk_think_of($row));
@@ -1634,6 +1649,7 @@ function ws_ai_kick($budget = WS_AI_BUDGET)
             return ws_ai_step($row);
         });
         ws_ai_thinking(false);
+        ws_request_worked($row, time() - $began);
         ws_ai_usage_request(0);
         // Closed: a line that came too late for it is asked now, and is the
         // next one answered (assistant_talk_added.php).

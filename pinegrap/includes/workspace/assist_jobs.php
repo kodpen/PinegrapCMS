@@ -1186,6 +1186,20 @@ function ws_assist_recheck_verdict($job, $request, $now)
 
     $config = json_decode((string) ($job['config'] ?? ''), true);
     $time = (int) ($config['time'] ?? WS_ASSIST_TIME);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_carry.php');
+
+    // The site makes its calls, some a tick of the general job: the time it
+    // was worked on counts, not the wait between two ticks.
+    if (ws_request_is_carried($request)) {
+        if (ws_request_worked_of($config, (int) ($request['id'] ?? 0)) >= $time) {
+            return 'time';
+        }
+
+        $moved = max((int) ($request['created_at'] ?? 0), (int) ($request['claimed_at'] ?? 0), (int) ($request['sent_at'] ?? 0));
+
+        return ((int) $now - $moved < WS_CARRY_WAIT) ? 'wait' : 'stale';
+    }
+
     // A further request (an answer, a reply on the card) has its own time.
     $from = max((int) $job['started_at'], (int) ($request['created_at'] ?? 0));
 
@@ -2064,6 +2078,13 @@ function ws_assist_kick_later()
     $kept = true;
 
     register_shutdown_function(function () {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_carry.php');
+
+        // The general job goes on with them as its tick ends.
+        if (ws_requests_carry_later(false)) {
+            return;
+        }
+
         if ((PHP_SAPI !== 'cli') && function_exists('fastcgi_finish_request')) {
             @fastcgi_finish_request();
         }

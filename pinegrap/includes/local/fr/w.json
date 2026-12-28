@@ -148,6 +148,7 @@
     "Waits for its proof, taken out": "Attend son épreuve, retiré",
     "Waits for the database upgrade": "Attend la mise à niveau de la base de données",
     "Waits for the database upgrade.": "Attend la mise à niveau de la base de données.",
+    "Waits for the next scheduled run": "Attend la prochaine exécution planifiée",
     "Waits for you": "Vous attend",
     "Waits its turn: {var:1} was woken too often in the last hour": "Attend son tour : {var:1} a été réveillé trop souvent durant la dernière heure",
     "Waits until the order is marked as delivered, then seven days. An order nobody marks as delivered, such as a download or a ticket, is not asked about.": "Attend que la commande soit marquée comme livrée, puis sept jours. Aucun avis n’est demandé pour une commande que personne ne marque comme livrée, comme un téléchargement ou un billet.",
