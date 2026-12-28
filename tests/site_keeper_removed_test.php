@@ -35,6 +35,7 @@ $pdo->exec("CREATE TABLE ws_ai_requests (id INTEGER PRIMARY KEY AUTOINCREMENT, a
 $pdo->exec("CREATE TABLE ws_flows (id INTEGER PRIMARY KEY AUTOINCREMENT, owner_id INTEGER, name TEXT, status TEXT, draft TEXT, created_at INTEGER)");
 $pdo->exec("CREATE TABLE ws_flow_versions (id INTEGER PRIMARY KEY AUTOINCREMENT, flow_id INTEGER, graph TEXT)");
 $pdo->exec("CREATE TABLE ws_scheduled_actions (id INTEGER PRIMARY KEY AUTOINCREMENT, flow_id INTEGER, name TEXT)");
+$pdo->exec("CREATE TABLE ws_site_keeper_wakes (id INTEGER PRIMARY KEY AUTOINCREMENT, keeper_id INTEGER, note TEXT)");
 $pdo->exec("CREATE TABLE ws_scheduled_runs (id INTEGER PRIMARY KEY AUTOINCREMENT, action_id INTEGER, detail TEXT)");
 function pg_config_text_save($name, $value) { if ($value === '') { unset($GLOBALS['config'][$name]); } else { $GLOBALS['config'][$name] = $value; } return true; }
 function &pg_config_texts_kept() { static $kept = array(); return $kept; }
@@ -202,6 +203,7 @@ $question = '{"keeper_plan":{"duties":["Look at the new orders"]}}'; $ask = func
 db_q("UPDATE ws_site_keepers SET report = ?", array('{"to":["owner@example.com"]}'));
 $flow(1500, 'binned'); $kept = $flow(1600, 'paused'); $ask(900); say(job('orders'), array('text' => 'The old line')); $pdo->exec('DELETE FROM ws_assist_jobs'); $old = run('orders', 3000);
 $config['ws_site_keeper_stops'] = '{"keeper":1,"failed":{"orders":1}}'; remove();
+foreach (array(1, 2) as $of) { db_q("INSERT INTO ws_site_keeper_wakes (keeper_id, note) VALUES (?, 'Ask Ayşe again')", array($of)); }
 $before = dump(); $out['early'] = ws_keeper_removed_sweep(9000 + DAYS - 1); $out['same'] = ($before === dump());
 another(2, 9500, array(duty('blog', array('text' => 'The new duty')))); $new = run('blog', 9600); $live = $flow(9600, 'live'); $ask(9600); say(job('blog'), array('text' => 'The new line'), 9600);
 db_q("INSERT INTO ws_assist_jobs (node_id, actor_id, config, log, created_at) VALUES ('x', 5, 'By a person', '', 3000)", array());
@@ -212,7 +214,7 @@ $out['keeper'] = db_item("SELECT permission, report, ended_at, updated_by FROM w
 $out['flow'] = db_item("SELECT f.name, f.draft, v.graph, s.name AS start FROM ws_flows f JOIN ws_flow_versions v ON v.flow_id = f.id JOIN ws_scheduled_actions s ON s.flow_id = f.id WHERE f.id = 1");
 $out['questions'] = array_column(db_items("SELECT ai_state FROM ws_ai_requests WHERE agent = 'agent:3' ORDER BY id"), 'ai_state'); $out['changes'] = (int) db_value('SELECT COUNT(*) FROM ws_ai_changes');
 $out['new'] = array(strpos(ws_assist_job($new)['log'], 'Ayşe') !== false || strpos(ws_assist_job($new)['log'], 'Ay\u015fe') !== false, db_value("SELECT graph FROM ws_flow_versions WHERE flow_id = " . $live), page('blog'), db_value("SELECT config FROM ws_assist_jobs WHERE actor_id = 5"));
-$out['wakes'] = array_map(function ($id) { return array_column(db_items("SELECT s.name || r.detail AS said FROM ws_scheduled_actions s JOIN ws_scheduled_runs r ON r.action_id = s.id WHERE s.flow_id = " . $id), 'said'); }, array(1, $kept, $live)); $out['kept'] = db_value("SELECT graph FROM ws_flow_versions WHERE flow_id = " . $kept); $out['lines'] = (int) db_value("SELECT COUNT(*) FROM ws_channel_memory");
+$out['wakes'] = array_map(function ($id) { return array_column(db_items("SELECT s.name || r.detail AS said FROM ws_scheduled_actions s JOIN ws_scheduled_runs r ON r.action_id = s.id WHERE s.flow_id = " . $id), 'said'); }, array(1, $kept, $live)); $out['notes'] = array_column(db_items('SELECT note FROM ws_site_keeper_wakes ORDER BY id'), 'note'); $out['kept'] = db_value("SELECT graph FROM ws_flow_versions WHERE flow_id = " . $kept); $out['lines'] = (int) db_value("SELECT COUNT(*) FROM ws_channel_memory");
 PHP
 	);
 
@@ -229,6 +231,7 @@ PHP
 	pg_assert_false($out['stops']);
 	pg_assert_same(array('name' => '', 'draft' => null, 'graph' => null, 'start' => ''), $out['flow']);
 	pg_assert_same(array(array('', ''), array('OrdersAyşe wrote', 'OrdersAyşe wrote'), array('OrdersAyşe wrote', 'OrdersAyşe wrote')), $out['wakes'], 'each wake of the duty, its further ones too');
+	pg_assert_same(array('', 'Ask Ayşe again'), $out['notes'], 'the notes of its single wakes, not those of the keeper there is now');
 	pg_assert_same('Look at the new orders', $out['kept'], 'a flow that is not in the bin is left alone');
 	pg_assert_same(null, $out['questions'][0]);
 	pg_assert_contains('keeper_plan', (string) $out['questions'][1]);

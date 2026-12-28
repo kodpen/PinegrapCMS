@@ -22,7 +22,7 @@ description: What a removed Site keeper leaves (site_keeper_removed.php): duties
 
 ## What is deleted after 30 days?
 - `ws_keeper_removed_sweep()` in `workspace_recurring_job.php`, with the Workspace switched off too, 500 runs a pass; the keeper's own row goes last, so the next pass goes on where one ended.
-- The words: permission and report; the log, settings and summaries of its runs with their records and requests; every version of its duties' flows, the names of their wakes (one hidden row each) and what each start said; the questions an application agent was asked for its plan; the notebook.
+- The words: permission and report; the log, settings and summaries of its runs with their records and requests; every version of its duties' flows, the names of their wakes (one hidden row each) and what each start said; the notes of its single wakes, where `ws_site_keeper_wakes` is there; the questions an application agent was asked for its plan; the notebook.
 - Their flow runs and the starts by event hold the event's words and go by their own sweeps, 30 days after they ended (`WS_FLOW_RUNS_KEEP`); a removal ends them.
 - The rows stay, emptied, with number, times, state and figures: a change is undone through its run's row, and no reader has ever met a run that is gone. They are to leave with the run log's own 180 days (`plans/site-keeper-lifecycle.md`); nothing deletes a run by that rule yet.
 - Not deleted: the changes it made (the journal), its cards in the channel, the Site Log, its mails.

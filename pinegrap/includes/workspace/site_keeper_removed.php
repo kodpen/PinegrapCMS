@@ -533,6 +533,11 @@ function ws_keeper_removed_sweep($now)
         ws_keeper_removed_flows_empty($keeper);
         ws_keeper_removed_notebook_delete($keeper);
 
+        // What its runs noted for the single wakes they set.
+        if (pg_schema_has('ws_site_keeper_wakes')) {
+            db_q("UPDATE ws_site_keeper_wakes SET note = '' WHERE keeper_id = ?", array($keeper['id']));
+        }
+
         foreach (array(WS_KEEPER_STOPS_ROW, WS_KEEPER_KEPT_ROW) as $name) {
             $kept = json_decode((string) pg_config_text($name), true);
 
