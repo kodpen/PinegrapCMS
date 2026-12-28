@@ -62,12 +62,13 @@ function escape($value) { return addslashes((string) $value); }
 function log_activity($text, $user = '') {}
 function prepare_form_data_for_output($value) { return $value; }
 function waf_table_has_column() { return true; }
-function pg_schema_has() { return true; }
+function pg_schema_has($table) { return $table !== 'order_item_proofs'; }
 function pg_config_text($name) { return ($name === 'company_history') ? $GLOBALS['history'] : ''; }
 function erp_db_error() { return 'db error'; }
 function erp_query($sql) { $GLOBALS['written'][] = $sql; return true; }
 function erp_insert_id() { return 80; }
 function db_items($sql) { return (strpos($sql, 'FROM order_items') !== false) ? array(array('product_id' => '1', 'product_name' => 'Mug', 'quantity' => '1', 'ship_to_id' => '0', 'short_description' => '')) : array(); }
+function db_values($sql) { return array(); }
 function db_item($sql)
 {
 	if (strpos($sql, 'FROM erp_waybills') !== false) { return $GLOBALS['waybill']; }

@@ -100,7 +100,7 @@ function test_order_proofs_api_one_version()
 
 function test_order_proofs_api_refusals()
 {
-	foreach (array('newer' => 'proof_changed', 'meanwhile' => 'proof_changed', 'answered' => 'proof_answered', 'often' => 'proof_answered_often', 'cart' => 'order_incomplete', 'cancelled' => 'order_cancelled', 'given_back' => 'order_line_given_back') as $code => $answer) {
+	foreach (array('newer' => 'proof_changed', 'meanwhile' => 'proof_changed', 'answered' => 'proof_answered', 'often' => 'proof_answered_often', 'cart' => 'order_incomplete', 'cancelled' => 'order_cancelled', 'given_back' => 'order_line_given_back', 'booking_over' => 'order_booking_over') as $code => $answer) {
 		pg_assert_same(array(409, $answer, null), api_order_proof_refusal($code), $code);
 	}
 

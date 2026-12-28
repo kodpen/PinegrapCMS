@@ -41,8 +41,9 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
  *                           are not known: an address then takes one note
  * @return array several (bool: it has rows), rows (ship_to_id, title, place,
  *               lines, waybills: rows, waybill: the first or null, units:
- *               erp_waybill_units_state() or null), missing (ship_tos.id[]
- *               with goods on no note), sent (how many of the notes went out
+ *               erp_waybill_units_state() or null, held:
+ *               erp_waybill_units_held() or null), missing (ship_tos.id[]
+ *               with goods on no note, those that can be written first), sent (how many of the notes went out
  *               as an e-document), waybill (the one note of an order without
  *               rows)
  */
@@ -61,6 +62,8 @@ function erp_waybill_addresses(array $items, array $recipients, array $waybills,
 
         return $read;
     }
+
+    $waiting = array();
 
     foreach ($recipients as $recipient) {
         $ship_to_id = (int) $recipient['id'];
@@ -82,6 +85,7 @@ function erp_waybill_addresses(array $items, array $recipients, array $waybills,
         }
 
         $address = erp_waybill_recipient_address($recipient);
+        $held = $left ? erp_waybill_units_held($delivery['items'], $units, $state) : null;
 
         $read['rows'][] = array(
             'ship_to_id' => $ship_to_id,
@@ -91,9 +95,12 @@ function erp_waybill_addresses(array $items, array $recipients, array $waybills,
             'waybills' => $own,
             'waybill' => $own ? $own[0] : null,
             'units' => $state,
+            'held' => $held,
         );
 
-        if ($left) {
+        if ($held !== null) {
+            $waiting[] = $ship_to_id;
+        } elseif ($left) {
             $read['missing'][] = $ship_to_id;
         }
 
@@ -102,6 +109,7 @@ function erp_waybill_addresses(array $items, array $recipients, array $waybills,
         }
     }
 
+    $read['missing'] = array_merge($read['missing'], $waiting);
     $one = (count($read['rows']) < 2);
 
     // One address on one note, or on none yet.
@@ -367,6 +375,52 @@ function erp_waybill_addresses_part(array $row)
 }
 
 /**
+ * What holds the order's next note: the goods that wait for their proof, once
+ * no address with goods on no note can take one. Pure.
+ *
+ * @param array $read  erp_waybill_addresses()
+ * @return array|null  erp_waybill_units_held() of all of them; null when a
+ *                     note can be written or none is missing
+ */
+function erp_waybill_addresses_held(array $read)
+{
+    $held = array_filter(array_column($read['rows'], 'held'));
+
+    if (!$held || (count($held) < count($read['missing']))) {
+        return null;
+    }
+
+    return array(
+        'names' => array_merge(...array_column($held, 'names')),
+        'ships' => !in_array(false, array_column($held, 'ships'), true),
+    );
+}
+
+/**
+ * An issued invoice's Delivery Note card.
+ *
+ * @param string $title   "n / m" addresses done, or ''
+ * @param string $reason  plain text, or ''
+ * @param string $button  HTML
+ * @param string $rows    HTML
+ * @return string  HTML
+ */
+function erp_waybill_invoice_card($title, $reason, $button = '', $rows = '')
+{
+    return '
+            <div class="card my-7" id="erp_invoice_waybills">
+                <div class="card-header bg-reset border-0 pg-title-section d-flex flex-wrap justify-content-between align-items-center gap-3">
+                    <span>' . lang('Delivery Note') . (($title !== '') ? ' <span class="fw-normal text-nowrap">' . h($title) . '</span>' : '') . '</span>
+                    ' . $button . '
+                </div>
+                <div class="card-body pt-0">
+                    ' . (($reason !== '') ? '<div class="small fg-secondary text-break">' . h($reason) . '</div>' : '') . '
+                    ' . $rows . '
+                </div>
+            </div>';
+}
+
+/**
  * The delivery notes of an issued invoice whose order goes to several
  * addresses, or to one in parts: the documents card's Delivery Note step as a card of its own,
  * with the form in place of the step's action. Pure.
@@ -395,24 +449,15 @@ function erp_waybill_addresses_invoice_card(array $read, $invoice_id, $open, $ca
         $button .= '<a class="pg-button pg-button-ghost" href="' . h($link['url']) . '"><i class="bi bi-truck" aria-hidden="true"></i>' . h($link['label']) . '</a>';
     }
 
-    return '
-            <div class="card my-7" id="erp_invoice_waybills">
-                <div class="card-header bg-reset border-0 pg-title-section d-flex flex-wrap justify-content-between align-items-center gap-3">
-                    <span>' . lang('Delivery Note') . (($step['title'] !== '') ? ' <span class="fw-normal text-nowrap">' . h($step['title']) . '</span>' : '') . '</span>
-                    ' . $button . '
-                </div>
-                <div class="card-body pt-0">
-                    ' . (($can_write && ($step['reason'] !== '')) ? '<div class="small fg-secondary">' . h($step['reason']) . '</div>' : '') . '
-                    ' . erp_waybill_addresses_rows($step['rows']) . '
-                </div>
-            </div>';
+    return erp_waybill_invoice_card($step['title'], $can_write ? $step['reason'] : '', $button, erp_waybill_addresses_rows($step['rows']));
 }
 
 /**
  * The documents card's Delivery Note step for an order of several addresses,
  * or of one whose goods go in parts: a row for each address with its notes and
  * how much is on them, "n / m" addresses done, and the first one with goods on
- * no note as what the step writes. The step of any other order is returned as
+ * no note as what the step writes. Where all of those wait for a proof the
+ * step is blocked and says so. The step of any other order is returned as
  * it came. Pure.
  *
  * The action names the address (waybill:<ship_to_id>) and, for the rest of
@@ -456,7 +501,7 @@ function erp_waybill_addresses_step(array $step, array $read, $open)
         $step['rows'][] = array(
             'title' => $row['title'],
             'place' => $row['place'],
-            'missing' => ($row['waybill'] === null) ? lang('No delivery note yet') : ($open ? erp_waybill_addresses_part($row) : ''),
+            'missing' => ($row['waybill'] === null) ? erp_waybill_addresses_none_label($row) : ($open ? erp_waybill_addresses_part($row) : ''),
             'links' => $links,
         );
     }
@@ -473,6 +518,18 @@ function erp_waybill_addresses_step(array $step, array $read, $open)
     }
 
     $step['title'] = $title;
+
+    $held = erp_waybill_addresses_held($read);
+
+    if (($step['action'] !== '') && ($held !== null)) {
+        return array_merge($step, array(
+            'state' => 'blocked',
+            'action' => '',
+            'disabled_action' => 'waybill',
+            'reason' => erp_waybill_units_held_text($held),
+            'links' => array(),
+        ));
+    }
 
     if ($step['action'] !== '') {
         $next = $read['missing'][0];
@@ -496,6 +553,17 @@ function erp_waybill_addresses_step(array $step, array $read, $open)
     }
 
     return $step;
+}
+
+/**
+ * What the pill of an address without a note says. Pure.
+ *
+ * @param array $row  a row of erp_waybill_addresses()
+ * @return string  plain text
+ */
+function erp_waybill_addresses_none_label(array $row)
+{
+    return (($row['held'] ?? null) !== null) ? lang('Waiting for proof approval') : lang('No delivery note yet');
 }
 
 /**
@@ -526,7 +594,7 @@ function erp_waybill_addresses_send_step(array $step, array $read, $open, $provi
         }
 
         if ($open && in_array($row['ship_to_id'], $read['missing'], true)) {
-            $entries[] = array($row['title'], '', $row['waybills'] ? erp_waybill_addresses_part($row) : lang('No delivery note yet'));
+            $entries[] = array($row['title'], '', $row['waybills'] ? erp_waybill_addresses_part($row) : erp_waybill_addresses_none_label($row));
         }
     }
 
@@ -669,7 +737,8 @@ function erp_waybill_address_pick(array $read, $ship_to_id)
 
 /**
  * New Delivery Note's question: which of the order's addresses. Each one with
- * goods on no note is a row that opens the form filled for it.
+ * goods on no note is a row that opens the form filled for it; one that waits
+ * for a proof is no link.
  *
  * @param array  $read  erp_waybill_addresses()
  * @param string $url   the form's address, ending in its order or invoice
@@ -685,16 +754,20 @@ function erp_waybill_address_choices(array $read, $url)
         }
 
         $part = erp_waybill_addresses_part($row);
+        $held = (($row['held'] ?? null) !== null);
+        $about = implode(' · ', array_filter(array($held ? '' : lang(array('string' => 'Lines: {var:1}', 'vars' => (string) $row['lines'])), $part), 'strlen'));
         $output .= '
-            <a class="list-group-item list-group-item-action d-flex align-items-center gap-5" href="' . h($url . '&ship_to_id=' . $row['ship_to_id']) . '">
+            ' . ($held ? '<div class="list-group-item d-flex align-items-center gap-5">'
+                : '<a class="list-group-item list-group-item-action d-flex align-items-center gap-5" href="' . h($url . '&ship_to_id=' . $row['ship_to_id']) . '">') . '
                 <i class="bi bi-geo-alt fg-secondary" aria-hidden="true"></i>
                 <span class="flex-grow-1 min-w-0">
                     <span class="d-block fw-semibold text-break">' . h($row['title']) . '</span>
                     <span class="d-block small fg-secondary text-break">' . h($row['place']) . '</span>
-                    <span class="d-block small fg-secondary">' . h(lang(array('string' => 'Lines: {var:1}', 'vars' => (string) $row['lines'])) . (($part !== '') ? ' · ' . $part : '')) . '</span>
+                    ' . (($about !== '') ? '<span class="d-block small fg-secondary">' . h($about) . '</span>' : '') . '
                 </span>
-                <i class="bi bi-chevron-right fg-secondary" aria-hidden="true"></i>
-            </a>';
+                ' . ($held ? pg_pill(lang('Waiting for proof approval'), 'warning') . '
+            </div>' : '<i class="bi bi-chevron-right fg-secondary" aria-hidden="true"></i>
+            </a>');
     }
 
     return $output;
