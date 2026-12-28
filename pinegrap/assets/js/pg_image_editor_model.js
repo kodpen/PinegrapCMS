@@ -18237,7 +18237,7 @@
 
     // Layer l of a unit whose box goes to place: its middle carried, its
     // box scaled on each axis; a text's letters, a stroke, a rectangle's
-    // corners by the smaller scale; motion keys' moves (its own and its
+    // corners, a shadow by the smaller scale; motion keys' moves (its own and its
     // groups') by the axes' scales.
     function resizeLayer(l, box, place) {
         var c = clone(l), s = Math.min(place.sx, place.sy);
@@ -18272,6 +18272,12 @@
 
         if ((l.type === 'rect') && (Number(l.radius) > 0)) {
             c.radius = textRound(Number(l.radius) * s);
+        }
+
+        // A text's shadow is a share of its letters; the others' is in
+        // document units.
+        if (l.shadow && (typeof l.shadow === 'object') && (l.type !== 'text')) {
+            c.shadow = Object.assign({}, l.shadow, shadowScale(l.shadow, s));
         }
 
         var moves = function (keys) {

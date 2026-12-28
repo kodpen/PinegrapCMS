@@ -1,0 +1,148 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the surface looks of the Artifact Canvas, run under Node with a
+ * stand-in document and canvases that record what is painted on them: a
+ * shadow on a resized canvas, a fading, wiped, growing or turning layer with
+ * its shadow, a layer drawn on, a moving layer's texture, a layer of several
+ * parts under one opacity and a coloured picture's inner light.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+// Runs $script with the parts loaded: M the model, Editor, Node the stand-in
+// element, fake(layers) a bare editor on a 100 x 100 blank canvas, frame(e, t)
+// what its canvas got at t ms. Answers the JSON given to out(), null
+// without Node.
+function image_editor_surface_node($script)
+{
+	if (!function_exists('exec')) {
+		return null;
+	}
+
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		return null;
+	}
+
+	$file = @tempnam(sys_get_temp_dir(), 'pgiesl');
+
+	if ($file === false) {
+		return null;
+	}
+
+	$js = PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor';
+	$head = <<<'JS'
+function Node(tag) { this.localName = tag; this.nodeType = 1; this.childNodes = []; this.attrs = {}; this.style = {}; this.classList = { add: function () {}, remove: function () {}, toggle: function () {} }; }
+Node.prototype = {
+	setAttribute: function (k, v) { this.attrs[k] = String(v); }, getAttribute: function (k) { return (k in this.attrs) ? this.attrs[k] : null; }, removeAttribute: function (k) { delete this.attrs[k]; },
+	appendChild: function (n) { if (n.parentNode) { n.parentNode.removeChild(n); } this.childNodes.push(n); n.parentNode = this; return n; },
+	insertBefore: function (n, b) { var i = this.childNodes.indexOf(b); this.childNodes.splice(i < 0 ? this.childNodes.length : i, 0, n); n.parentNode = this; return n; },
+	removeChild: function (n) { this.childNodes.splice(this.childNodes.indexOf(n), 1); n.parentNode = null; return n; },
+	cloneNode: function () { var c = new Node(this.localName); Object.assign(c.attrs, this.attrs); this.childNodes.forEach(function (n) { c.appendChild(n.cloneNode()); }); return c; },
+	addEventListener: function () {}, removeEventListener: function () {}, toDataURL: function () { return 'data:,'; },
+	is: function (s) { return (s[0] === '.') ? ((' ' + (this.attrs['class'] || '') + ' ').indexOf(' ' + s.slice(1) + ' ') >= 0) : (this.localName === s); },
+	all: function () { return this.childNodes.reduce(function (a, n) { return a.concat([n], n.all()); }, []); },
+	querySelectorAll: function (s) { var names = s.split(', '); return this.all().filter(function (n) { return names.some(function (k) { return n.is(k); }); }); }, querySelector: function (s) { return this.querySelectorAll(s)[0] || null; },
+	closest: function (s) { for (var n = this; n; n = n.parentNode) { if (n.is(s)) { return n; } } return null; },
+	get firstChild() { return this.childNodes[0] || null; }, get lastChild() { return this.childNodes[this.childNodes.length - 1] || null; },
+	get textContent() { return this.text || ''; }, set textContent(v) { this.text = String(v); this.childNodes.forEach(function (n) { n.parentNode = null; }); this.childNodes = []; },
+	getContext: function () { return this.ctx || (this.ctx = new Ctx(this)); }
+};
+function make(t) { return new Node(t); }
+global.window = global;
+Object.defineProperty(global, 'navigator', { value: { platform: 'Linux' }, configurable: true });
+global.document = { activeElement: null, addEventListener: function () {}, createElement: make, createElementNS: function (ns, t) { return make(t); }, createTextNode: make };
+global.Path2D = function (d) { this.d = d; };
+global.DOMMatrix = function (m) { this.m = m; };
+// A canvas is the list of what was painted on it (ops): each with the
+// opacity, the transform, the shadow and whether a cut was on then.
+function Ctx(c) { this.canvas = c; c.ops = []; this.st = { globalAlpha: 1, m: [1, 0, 0, 1, 0, 0], globalCompositeOperation: 'source-over' }; this.kept = []; }
+Ctx.prototype = {
+	save: function () { this.kept.push(Object.assign({}, this.st)); }, restore: function () { this.st = this.kept.pop() || this.st; },
+	getTransform: function () { var m = this.st.m; return { a: m[0], b: m[1], c: m[2], d: m[3], e: m[4], f: m[5] }; },
+	setTransform: function (a, b, c, d, e, f) { this.st.m = (typeof a === 'object') ? [a.a, a.b, a.c, a.d, a.e, a.f] : [a, b, c, d, e, f]; },
+	transform: function (a, b, c, d, e, f) { this.st.m = M.mul(this.st.m, [a, b, c, d, e, f]); },
+	translate: function (x, y) { this.transform(1, 0, 0, 1, x, y); }, scale: function (x, y) { this.transform(x, 0, 0, y, 0, 0); },
+	rotate: function (r) { this.transform(Math.cos(r), Math.sin(r), -Math.sin(r), Math.cos(r), 0, 0); },
+	beginPath: function () {}, rect: function (x, y, w, h) { this.box = [x, y, w, h]; }, clip: function () { this.st.cut = this.box; }, setLineDash: function () {}, moveTo: function () {}, lineTo: function () {},
+	clearRect: function () {}, createImageData: function (w, h) { return { data: [] }; }, putImageData: function () {},
+	createPattern: function () { var c = this.canvas; return { setTransform: function () {} }; },
+	put: function (what, more) { var s = this.st; this.canvas.ops.push(Object.assign({ what: what, alpha: Math.round(s.globalAlpha * 1000) / 1000, m: s.m.map(function (n) { return Math.round(n * 1000) / 1000 + 0; }), cut: s.cut || null, shadow: (s.shadowColor && (s.shadowColor !== 'transparent')) ? [s.shadowBlur, s.shadowOffsetX, s.shadowOffsetY].map(function (n) { return Math.round(n * 100) / 100 + 0; }) : null }, more || {})); },
+	fill: function () { this.put('fill'); }, stroke: function () { this.put('stroke'); }, fillRect: function () { this.put('fillRect'); },
+	drawImage: function (c) { this.put('image', { of: (c.ops || []).slice(), name: c.name || '' }); }
+};
+['globalAlpha', 'globalCompositeOperation', 'shadowColor', 'shadowBlur', 'shadowOffsetX', 'shadowOffsetY', 'fillStyle', 'strokeStyle', 'lineWidth', 'lineCap', 'lineJoin'].forEach(function (k) {
+	Object.defineProperty(Ctx.prototype, k, { get: function () { return this.st[k]; }, set: function (v) { this.st[k] = v; } });
+});
+
+JS;
+	$head .= 'var M = window.PgImageEditorModel = require(' . json_encode($js . '_model.js') . ');' . "\n";
+
+	foreach (array('', '_layers', '_draw', '_fill', '_texture', '_motion', '_render', '_frames', '_layeradjust', '_shadow', '_light') as $part) {
+		$head .= 'require(' . json_encode($js . $part . '.js') . ');' . "\n";
+	}
+
+	$head .= <<<'JS'
+var X = window.PgImageEditor.parts, Editor = X.Editor;
+var SH = { color: 'rgba(0,0,0,0.5)', blur: 8, dx: 10, dy: 0 }, GRAIN = { kind: 'grain', amount: 50, size: 2, seed: 1 };
+function fake(layers) {
+	var e = Object.create(Editor.prototype);
+	e.doc = M.newDocument({ width: 100, height: 100 });
+	e.doc.artboard = { width: 100, height: 100, background: '#ffffff' };
+	e.doc.layers = layers; e.doc.motion = { duration: 2000 }; e.sel = []; e.time = null; e.opts = {}; e.pictures = {}; e.layerColorKept = []; e.fxId = 'fx'; e.layersSvg = make('svg');
+	return e;
+}
+function layer(type, extra) { return Object.assign({ id: 'a', type: type, x: 20, y: 20, w: 40, h: 40, rot: 0, opacity: 1, stroke: 0, fill: 'solid', color: '#ff0000', src: 'p' }, extra || {}); }
+// The painter of a type stands in: one op with the layer's name.
+function plain(type) { Editor.layerTypes[type].paint = function (g, l) { g.put(l.id); }; }
+function frame(e, time) { var c = make('canvas'); c.width = c.height = 100; e.frameTime = time; e.paintLayers(c.getContext('2d'), { x: 0, y: 0, w: 100, h: 100 }, 100, 100, time, false); return c.ops; }
+function still(st) { return Object.assign({ x: 0, y: 0, rot: 0, scale: 1, opacity: 1, clip: null, chars: null, draw: 1 }, st); }
+function round(n) { return Math.round(Number(n) * 100) / 100 + 0; }
+function out(v) { console.log(JSON.stringify(v)); }
+
+JS;
+
+	file_put_contents($file, $head . $script);
+	$out = array();
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	@unlink($file);
+
+	$r = ($code === 0) ? json_decode(implode("\n", $out), true) : null;
+	pg_assert_true(is_array($r), 'runs: ' . implode("\n", array_slice($out, 0, 12)));
+
+	return is_array($r) ? $r : array();
+}
+
+// A canvas made at another size keeps a shadow's proportion to its layer; a
+// text's shadow is a share of its letters and follows them already.
+function test_image_editor_surface_resized_shadow()
+{
+	$r = image_editor_surface_node(
+		'var text = layer("text", { id: "t", text: "Hi", size: 20, shadow: { color: "#000000", blur: 0.1, dx: 0.05, dy: 0 } }), e = fake([layer("rect", { shadow: SH }), layer("image", { id: "b", shadow: { color: "#000000", blur: 4, dx: 0, dy: -6 } }), text]);'
+		. 'e.doc.scene = "s1"; e.doc.scenes = [{ id: "s1", layers: [] }, { id: "s2", layers: [layer("rect", { shadow: SH })] }];'
+		. 'var d = M.resizeDoc(e.doc, 300, 200).doc; out({ rect: d.layers[0].shadow, image: d.layers[1].shadow, text: d.layers[2].shadow, scene: d.scenes[1].layers[0].shadow, kept: e.doc.layers[0].shadow });'
+	);
+
+	if (!$r) {
+		return;
+	}
+
+	$twice = array('color' => 'rgba(0,0,0,0.5)', 'blur' => 16, 'dx' => 20, 'dy' => 0);
+	pg_assert_same($twice, $r['rect'], 'twice the size, twice the shadow');
+	pg_assert_same(array('color' => '#000000', 'blur' => 8, 'dx' => 0, 'dy' => -12), $r['image']);
+	pg_assert_same($twice, $r['scene'], 'in every scene');
+	pg_assert_same(0.1, $r['text']['blur'], 'a text\'s is a share of its size');
+	pg_assert_same(8, $r['kept']['blur'], 'the open canvas is not changed');
+}
