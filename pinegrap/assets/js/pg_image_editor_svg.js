@@ -213,6 +213,16 @@
             });
 
             node.removeAttribute('transform');
+
+            // A drawing inside the drawing gives its box without its own
+            // place and view box: a group around it is measured as drawn.
+            if (name === 'svg') {
+                var around = document.createElementNS(SVGNS, 'g');
+
+                around.appendChild(node);
+                node = around;
+            }
+
             items.push({ name: name, node: node, own: own, editable: EDITABLE.indexOf(name) >= 0 });
         });
 

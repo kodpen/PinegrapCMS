@@ -223,3 +223,17 @@ function test_image_editor_svg_root_saved_opacity()
 		), $node, 'an element\'s own opacity, however it is written, is kept with the layer\'s');
 	}
 }
+
+// A drawing inside a drawing, taken apart: its box is where it is drawn.
+function test_image_editor_svg_root_nested_drawing_has_its_box()
+{
+	$got = ws_canvas_split_layers(pg_svg_sanitize('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="200">'
+		. '<svg x="200" y="20" width="100" height="100"><rect width="50" height="40"/></svg>'
+		. '<svg x="10" width="100" height="100" viewBox="0 0 10 10"><rect x="1" y="1" width="8" height="8"/></svg></svg>'));
+	$box = function ($l) {
+		return array($l['x'], $l['y'], $l['w'], $l['h']);
+	};
+
+	pg_assert_same(array(200, 20, 50, 40), $box($got['layers'][0]), 'one with a place of its own');
+	pg_assert_same(array(20, 10, 80, 80), $box($got['layers'][1]), 'and one with a view box');
+}

@@ -726,6 +726,12 @@ function ws_canvas_split_bbox($node, $ids, $depth = 0)
                 : ws_canvas_split_through(ws_canvas_split_bbox($target, $ids, $depth + 1), ws_canvas_split_transform($target->getAttribute('transform')));
 
             return ws_canvas_split_through($inner, array(1, 0, 0, 1, $num('x'), $num('y')));
+        case 'svg':
+            // A drawing inside the drawing is placed and fitted as a symbol
+            // is by its use.
+            $inner = ws_canvas_split_through(ws_canvas_split_children_box($node, $ids, $depth + 1), ws_canvas_split_symbol_matrix($node, $node));
+
+            return ws_canvas_split_through($inner, array(1, 0, 0, 1, $num('x'), $num('y')));
         default:
             return in_array($node->localName, ws_canvas_split_defs(), true) ? null : ws_canvas_split_children_box($node, $ids, $depth + 1);
     }
