@@ -1545,11 +1545,15 @@ function get_view_order_screen_body($properties)
             
             $output_credit_debit_card_information = '';
             
-            // if Credit/Debit Card payment method was selected, then prepare to output value for that
-            if ($payment_method == 'Credit/Debit Card') {
+            // A Stripe method that is not a card (iDEAL, Klarna) is kept in
+            // card_type and has no card number: it is named as what paid.
+            if (pg_order_paid_with_method($payment_method, $card_type)) {
+                $output_credit_debit_card_information = h(lang('Paid with')) . ': ' . h($card_type) . '<br />';
+            } elseif ($payment_method == 'Credit/Debit Card') {
+                // A renewal's order keeps neither: the card was given at the first order.
                 $output_credit_debit_card_information =
-                    lang('Card Type') . ': ' . $card_type . '<br />
-                    ' . lang('Card Number') . ': ' . $card_number . '<br />';
+                    (((string) $card_type !== '') ? h(lang('Card Type')) . ': ' . h($card_type) . '<br />' : '')
+                    . (((string) $card_number !== '') ? h(lang('Card Number')) . ': ' . $card_number . '<br />' : '');
             }
             
             $output_payment_information =
@@ -2557,6 +2561,7 @@ function get_view_order_screen_body($properties)
             'payment_method' => $payment_method,
             'payment_method_label' => $payment_method_label,
             'payment_confirming_note' => $payment_confirming_note,
+            'paid_with' => pg_order_paid_with_method($payment_method, $card_type) ? (string) $card_type : '',
             'card_type' => $card_type,
             'card_number' => $card_number,
             'cardholder' => $cardholder,

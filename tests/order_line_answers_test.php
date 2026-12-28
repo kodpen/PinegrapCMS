@@ -154,6 +154,22 @@ function test_order_line_answers_audit_line_is_emptied_by_an_erasure()
 	pg_assert_same('{"line_answers":""}', $erased['after_json']);
 }
 
+// A name put right after the proof was made: the proof still shows the old one.
+function test_order_line_answers_saved_names_the_proof_that_shows_the_old_ones()
+{
+	$saved = 'The answers have been saved.';
+
+	pg_assert_same('Nothing was changed.', pg_order_line_answers_notice(0, 'approved'));
+	pg_assert_same($saved, pg_order_line_answers_notice(1, ''), 'no proof');
+	pg_assert_same($saved, pg_order_line_answers_notice(1, 'to_send'), 'the first proof is made with the new ones');
+	pg_assert_same($saved, pg_order_line_answers_notice(1, 'changes'), 'a new version is due anyway');
+	pg_assert_same($saved . ' The proof the customer has was made with the earlier answers: send a new version.', pg_order_line_answers_notice(2, 'sent'));
+	pg_assert_same($saved . ' The proof the customer approved was made with the earlier answers: send a new version.', pg_order_line_answers_notice(1, 'approved'));
+
+	$screen = pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_order_answers.php');
+	pg_assert_contains('$leave(\'\', pg_order_line_answers_notice($saved[\'changed\'], pg_order_line_answers_proof_state($order_id, $item_id)));', $screen);
+}
+
 function test_order_line_answers_link_stands_under_both_forms_of_view_order()
 {
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_order.php');

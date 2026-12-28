@@ -438,7 +438,9 @@ function ws_keeper_outside_least($status, $body)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_customers.php');
     $kind = ws_keeper_customer_readings()[(string) ($call['args']['type'] ?? '')] ?? '';
 
-    return ($kind !== '') ? ws_keeper_visitor_part($body, $kind, ws_keeper_form_fields($body)) : $body;
+    $duty = ($kind === 'form_submissions') ? (string) (ws_assist_job((int) $call['job'])['node_id'] ?? '') : '';
+
+    return ($kind !== '') ? ws_keeper_visitor_part($body, $kind, ws_keeper_form_fields($body, $duty)) : $body;
 }
 
 /**

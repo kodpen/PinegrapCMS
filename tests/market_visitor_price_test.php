@@ -202,7 +202,7 @@ function pg_schema_has($table, $column = null) { return true; }
 function e($value) { return $value; }
 ';
 
-	foreach (array('fn/config_text.php', 'fn/order_currency.php', 'fn/markets.php', 'fn/ecommerce.php', 'fn/market_cart.php', 'fn/market_prices.php', 'fn/markets_site.php', 'fn/preorder.php', 'fn/seo.php', 'fn/shop_country.php', 'fn/tax_inside.php', 'fn/tax_note.php', 'erp/storefront.php') as $name) {
+	foreach (array('fn/config_text.php', 'fn/order_currency.php', 'fn/markets.php', 'fn/ecommerce.php', 'fn/market_cart.php', 'fn/market_prices.php', 'fn/markets_site.php', 'fn/preorder.php', 'fn/seo.php', 'fn/shop_country.php', 'fn/tax_inside.php', 'fn/tax_note.php', 'fn/unit_price.php', 'erp/storefront.php') as $name) {
 		$script .= 'require_once ' . var_export($base . $name, true) . ";\n";
 	}
 

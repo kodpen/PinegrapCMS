@@ -5421,6 +5421,9 @@ var software = {
                 var original_price = 0;
                 // "Tax included" from the server, on each product whose price holds its tax.
                 var tax_note = '';
+                // The price per kilo, litre, metre or piece of the cheapest product, written
+                // by the server; none when products at that price do not say the same.
+                var unit_price_note = '';
 
                 // Loop through the matched products in order to calculate the new price range.
                 software_$.each(matched_products, function(index, product) {
@@ -5446,6 +5449,7 @@ var software = {
                     if (first_product == true) {
                         smallest_price = price;
                         largest_price = price;
+                        unit_price_note = product.unit_price_note || '';
                         first_product = false;
 
                     // Otherwise, this is not the first product,
@@ -5453,6 +5457,9 @@ var software = {
                     } else {
                         if (price < smallest_price) {
                             smallest_price = price;
+                            unit_price_note = product.unit_price_note || '';
+                        } else if ((price == smallest_price) && (unit_price_note != (product.unit_price_note || ''))) {
+                            unit_price_note = '';
                         }
 
                         if (price > largest_price) {
@@ -5513,7 +5520,7 @@ var software = {
                             output_discount_container_end;
                     }
 
-                    output_price += tax_note;
+                    output_price += unit_price_note + tax_note;
                 }
             }
 

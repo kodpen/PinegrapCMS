@@ -538,7 +538,7 @@
 - ops-alerts-hunt.md: The first bug hunt of the operations alerts module (includes/fn/ops_alerts.php): what was fixed, what read clean, what was left open
 - ops-alerts-status-chip.md: The System Status Alerts chip on both dashboards: a record of what was sent, Sent / Still open / Resolved per row by the code's holds fact, the link by role, when the chip warns [decision: decisions-made-product-152.md]
 - ops-alerts-wording.md: How an operations alert's detail names a moment (pg_ops_alert_moment(), day and hour in the site's zone) and why the alert mail_failures opens Sends on 30 days
-- ops-alerts.md: Operations alerts (includes/fn/ops_alerts.php): codes, the once-a-day rule, channels, where each source is checked, the notification row as the record, settings columns, cron limits [decision: decisions-made-product-231.md, decisions-made-product-84.md]
+- ops-alerts.md: Operations alerts (includes/fn/ops_alerts.php): codes, the once-a-day rule, channels, where each source is checked, the notification row as the record, settings columns, cron limits [decision: decisions-made-product-231.md, decisions-made-product-437.md, decisions-made-product-84.md]
 - organization-phone.md: The organization's phone number (Site Settings, General, Organization): where it is kept, the one function that reads it, when it is a link that dials, which papers, mails and structured data show it [decision: here]
 - outage-catch-up-hunt.md: Bug hunt over the first runs after the scheduled task stood still for three to five days: what is made up for, sent once, dropped or skipped (#18009)
 - outside-call-double-press.md: The locks that keep a second press of a panel button from sending twice to an outside service: labels, marketplace packages, returns, questions, webhooks, connections, feeds, Cloudflare
@@ -641,6 +641,7 @@
 - scheduled-job-joins-once.md: One rule for a feature that brings its scheduled job (pg_cron_job_join()): only the save that switches the feature on adds it, so a job switched off under Scheduled jobs stays off
 - scheduled-job-light-budgets.md: Which dispatched jobs cap their own time budget by pg_cron_time_left(), and why a light job that does not can shut the whole light lane for an hour
 - scheduled-job-resume.md: Resumable dispatched passes (#4744): tick budget inside job.php's time limit, pg_cron_due_again(), the _done completion markers the health screens read, minute locks
+- scheduled-job-unkept-note.md: Stock Planning and Profitability say that nothing runs the job behind their figures, with a link to its row under Scheduled jobs, instead of promising tomorrow or the next hour
 - scheduled-jobs-command-line-render.md: Why the search index and SEO structure jobs render pages from the command line (crontab or general job) without PHP warnings, and what a command line render lacks.
 - search-and-audits-screen.md: Search and audits screen (search_audits.php): engine cards, state, progress and failure sources, Scheduled or Not scheduled with the way to the job's switch, Run now, where it is linked [decision: decisions-made-product-18.md]
 - search-audits-run-hunt.md: Bug hunt of the Search and audits screen and its Run now endpoint (search_audits.php, search_audits_run.php, includes/fn/search_audits.php), 2026-12-09: faults fixed, what read clean, what was left

@@ -306,7 +306,9 @@ if (!$_POST && isset($record_import['main'])) {
     }
     
     // Existing records are corrected after a preview, on a page of its own.
-    if (!$run && ($liveform->check_form_errors() == false) && ($liveform->get_field_value('file_does') === 'correct')) {
+    // A restore file is one too, whatever is chosen under What the File Does.
+    if (!$run && ($liveform->check_form_errors() == false)
+        && pg_record_import_screen_corrects($liveform->get_field_value('file_does'), (int) $custom_form_page_id, $_FILES['file']['tmp_name'])) {
         pg_record_import_screen_preview($user, $liveform, (int) $custom_form_page_id, $_FILES['file']['tmp_name']);
     }
 
@@ -490,7 +492,7 @@ if (!$_POST && isset($record_import['main'])) {
                         $kind = $rows_kinds[(int) $field['id']] ?? array();
                         $read = pg_submitted_form_import_values(
                             $row[$key] ?? '',
-                            array('type' => $field['type'], 'multiple' => $field['multiple'], 'kind' => (string) ($kind['kind'] ?? ''), 'options' => $field['options'], 'labels' => $field['labels']),
+                            array('type' => $field['type'], 'multiple' => $field['multiple'], 'kind' => (string) ($kind['kind'] ?? ''), 'options' => $field['options'], 'labels' => $field['labels'], 'rules' => $field['rules']),
                             function ($code) use ($kind) {
                                 return pg_submitted_form_import_choice_code($kind, $code);
                             });

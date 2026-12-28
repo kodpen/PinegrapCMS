@@ -1955,6 +1955,11 @@ function _pg_lc_view_order_map($none)
             '!empty($vat_note)' => $flag('has_vat_note'),
             '$payment_method' => $flag('has_payment_method'),
             "\$payment_method == 'Credit/Debit Card'" => $flag('has_card_number'),
+            // Inside it: the card's number is there, so its type is too, and
+            // no other method paid.
+            '!empty($paid_with)' => $widget,
+            "empty(\$paid_with) and \$card_type != ''" => $keep,
+            "\$card_number != ''" => $keep,
             '!empty($order_note)' => $flag('has_notes'),
             // A payment the service has not settled: the widget's status
             // badge reads Awaiting Payment instead.

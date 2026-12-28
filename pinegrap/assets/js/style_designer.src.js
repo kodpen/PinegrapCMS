@@ -20866,7 +20866,7 @@ const StyleDesigner = (function () {
     // The record statistics a form list can order by (the detail page's
     // counters, the record's newest activity and its star rating); the same
     // list as pg_sw_form_order_counters() (includes/fn/widgets.php).
-    var _SW_FORM_ORDER_COUNTERS = ['number_of_views', 'number_of_comments', 'recent_views', 'newest_activity_date_and_time', 'comment_rating_average'];
+    var _SW_FORM_ORDER_COUNTERS = ['number_of_views', 'number_of_comments', 'recent_views', 'newest_activity_date_and_time', 'comment_rating_average', 'record_like_count'];
 
     // Preview values for the system fields of a submitted form and for the
     // account fields beside them. Without these a reference code would fall
@@ -48278,6 +48278,7 @@ const StyleDesigner = (function () {
                         html += '<option value="recent_views"'       + (selected === 'recent_views'       ? ' selected' : '') + '>' + esc(_sdT('Views in recent days')) + '</option>';
                         html += '<option value="newest_activity_date_and_time"' + (selected === 'newest_activity_date_and_time' ? ' selected' : '') + '>' + esc(_sdT('Newest Activity Date & Time')) + '</option>';
                         html += '<option value="comment_rating_average"' + (selected === 'comment_rating_average' ? ' selected' : '') + '>' + esc(_sdT('Average star rating')) + '</option>';
+                        html += '<option value="record_like_count"' + (selected === 'record_like_count' ? ' selected' : '') + '>' + esc(_sdT('Number of likes')) + '</option>';
                         html += '</optgroup>';
                         if (_ff.length) {
                             html += '<optgroup label="' + esc(_sdT('Form fields')) + '">';
@@ -52828,7 +52829,9 @@ const StyleDesigner = (function () {
         ['__page_number',   _sdT('Page shown')],
         ['__page_count',    _sdT('Number of pages')],
         ['__prev_page_url', _sdT('Previous page link')],
-        ['__next_page_url', _sdT('Next page link')]
+        ['__next_page_url', _sdT('Next page link')],
+        // How many members like the row's record (pg_record_like_counts()).
+        ['record_like_count', _sdT('Number of likes (empty at none)')]
     ];
     var SW_BUILTIN_FIELD_OPTIONS = SW_STANDARD_FIELD_OPTIONS.concat(SW_FORM_LIST_VIEW_TOKENS);
 

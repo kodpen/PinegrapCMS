@@ -714,7 +714,8 @@ function ws_command_help($viewer = null, $channel = null)
  *
  * @param string|null $language a language code, or null for the active one
  * @param array|null  $viewer   with a person, only the kinds they may make
- * @return array dates, estimates, priorities, statuses, kinds (what /create
+ * @return array dates, task_dates (the days /task and /postpone read, from
+ *               the person's own today), estimates, priorities, statuses, kinds (what /create
  *               makes), healths (the states /update reads), notify (the
  *               choices /notify reads): each a list of value, meta, top
  */
@@ -722,6 +723,7 @@ function ws_command_suggestions($language = null, $viewer = null)
 {
     $turkish = ws_command_turkish($language);
     $today = date('Y-m-d');
+    $tasks_day = function_exists('ws_task_reader_today') ? ws_task_reader_today() : $today;
 
     $days = $turkish
         ? array('bugün', 'yarın', 'cuma', '+2g', 'haftaya', 'pazartesi', 'salı', 'çarşamba', 'perşembe', 'cumartesi', 'pazar', '+1g', '+3g', '+1hafta')
@@ -749,12 +751,14 @@ function ws_command_suggestions($language = null, $viewer = null)
         $kinds = array_intersect_key($kinds, array_flip(ws_command_create_types_for($viewer)));
     }
 
-    $out = array('dates' => array(), 'estimates' => array(), 'priorities' => array(), 'statuses' => array(), 'kinds' => array());
+    $out = array('dates' => array(), 'task_dates' => array(), 'estimates' => array(), 'priorities' => array(), 'statuses' => array(), 'kinds' => array());
 
     foreach ($days as $index => $word) {
-        $date = ws_parse_date_word($word, $today);
+        foreach (array('dates' => $today, 'task_dates' => $tasks_day) as $list => $from) {
+            $date = ws_parse_date_word($word, $from);
 
-        $out['dates'][] = array('value' => $word, 'meta' => function_exists('ws_day_label') ? ws_day_label($date) : $date, 'top' => ($index < 5));
+            $out[$list][] = array('value' => $word, 'meta' => function_exists('ws_day_label') ? ws_day_label($date) : $date, 'top' => ($index < 5));
+        }
     }
 
     foreach ($estimates as $word) {
@@ -2079,7 +2083,7 @@ function ws_command_run_postpone($viewer, $channel, $rest)
         return array('type' => 'error', 'error' => lang('That task could not be found.'));
     }
 
-    $new_due = ws_command_postpone_due($rest_text, ws_task_date_value($task['due_date']), date('Y-m-d'));
+    $new_due = ws_command_postpone_due($rest_text, ws_task_date_value($task['due_date']), ws_task_reader_today());
 
     if ($new_due === '') {
         return array('type' => 'error', 'error' => lang('Say when: a day, a date or +2d.'));
@@ -2555,7 +2559,7 @@ function ws_command_help_one($viewer, $channel, $word)
  */
 function ws_command_task($viewer, $channel, $text, $options)
 {
-    $parsed = ws_command_task_labels($viewer, $channel, ws_command_typed_assignees(ws_command_parse_task($text), ws_team_members()));
+    $parsed = ws_command_task_labels($viewer, $channel, ws_command_typed_assignees(ws_command_parse_task($text, ws_task_reader_today()), ws_team_members()));
     $description = null;
 
     // Typed as a reply without a text: the task is made of the answered
@@ -2615,7 +2619,7 @@ function ws_command_task($viewer, $channel, $text, $options)
                 'title'      => $parsed['title'],
                 'people'     => array_values($people),
                 'department' => $department ? $department['name'] : '',
-                'due'        => $parsed['due_date'] ? ws_task_due_label(array('due_date' => $parsed['due_date'], 'due_time' => $parsed['due_time'], 'status' => 'todo'), '', true) : lang('No due date'),
+                'due'        => $parsed['due_date'] ? ws_task_due_label(array('due_date' => $parsed['due_date'], 'due_time' => $parsed['due_time'], 'status' => 'todo'), ws_task_reader_today(), true) : lang('No due date'),
                 'start'      => $parsed['start_date'] ? ws_day_words($parsed['start_date']) : '',
                 'estimate'   => ($parsed['estimate_minutes'] > 0) ? ws_minutes_label($parsed['estimate_minutes']) : lang(array('string' => 'not estimated (counted as {var:1})', 'vars' => ws_minutes_label(WS_DEFAULT_TASK_MINUTES))),
                 'priority'   => ws_task_priorities()[$parsed['priority']],
@@ -2721,7 +2725,7 @@ function ws_command_task_suggest($viewer, $channel, $rest)
         return $out;
     }
 
-    $parsed = ws_command_task_labels($viewer, $channel, ws_command_typed_assignees(ws_command_parse_task($rest), ws_team_members()));
+    $parsed = ws_command_task_labels($viewer, $channel, ws_command_typed_assignees(ws_command_parse_task($rest, ws_task_reader_today()), ws_team_members()));
 
     foreach ($parsed['typed_unknown'] as $name) {
         $out['warnings'][] = lang(array('string' => 'Nobody in the team has the username {var:1}, so nobody is assigned by it: pick the person from the @ list.', 'vars' => '@' . $name));
@@ -2758,7 +2762,7 @@ function ws_command_task_suggest($viewer, $channel, $rest)
         $parts[] = lang(array('string' => 'from {var:1}', 'vars' => ws_day_words($parsed['start_date'])));
     }
 
-    $parts[] = $parsed['due_date'] ? ws_task_due_label(array('due_date' => $parsed['due_date'], 'due_time' => $parsed['due_time'], 'status' => 'todo'), '', true) : lang('No due date');
+    $parts[] = $parsed['due_date'] ? ws_task_due_label(array('due_date' => $parsed['due_date'], 'due_time' => $parsed['due_time'], 'status' => 'todo'), ws_task_reader_today(), true) : lang('No due date');
 
     if ($parsed['estimate_minutes'] > 0) {
         $parts[] = ws_minutes_label($parsed['estimate_minutes']);
