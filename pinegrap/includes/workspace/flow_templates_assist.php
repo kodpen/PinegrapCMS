@@ -347,12 +347,19 @@ function ws_flow_templates_assist_fill($viewer)
     }
 
     $sources = array();
+    // Records are translated only where a page's list includes them.
+    $translated = array();
+
+    if (ws_assist_tr_languages() !== array()) {
+        pg_tr_load();
+        $translated = array_map('intval', pg_tr_record_forms());
+    }
 
     foreach (ws_assist_sources($viewer) as $key => $source) {
         $sources[$key] = array(
             'collection'  => !empty($source['collection']),
             'review'      => (string) ($source['review'] ?? '') !== '',
-            'translation' => (string) ($source['translation'] ?? '') !== '',
+            'translation' => ((string) ($source['translation'] ?? '') !== '') && (empty($source['form']) || in_array((int) $source['form'], $translated, true)),
         );
     }
 

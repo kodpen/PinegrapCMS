@@ -798,6 +798,12 @@ function ws_assist_list_preview($viewer, $flow_id, $node_id, $config)
  */
 function ws_assist_list_start($job, $actor, $config)
 {
+    $listed = ws_assist_sources($actor)[$config['source']] ?? null;
+
+    if ($listed) {
+        ws_assist_tr_collect($listed, $config['filters']);
+    }
+
     $take = ws_assist_list_take($actor, $config, (int) $job['flow_id'], (string) $job['node_id'], (int) $job['id'], (int) $config['per_run']);
 
     if (!$take['ok']) {

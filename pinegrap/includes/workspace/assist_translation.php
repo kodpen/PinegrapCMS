@@ -31,6 +31,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 /** The most texts of one record a translation change holds. */
 define('WS_ASSIST_TR_TEXTS_MAX', 300);
 
+/** Seconds a list may spend collecting the texts of the pages. */
+define('WS_ASSIST_TR_COLLECT', 10);
+
 /** The longest translated text, in characters. */
 define('WS_ASSIST_TR_TEXT_MAX', 20000);
 
@@ -864,6 +867,67 @@ function ws_assist_tr_missing_sql($source, $languages)
     }
 
     return "EXISTS (SELECT 1 FROM translation_uses u WHERE " . $owner . " AND (" . implode(' OR ', $parts) . "))";
+}
+
+/**
+ * Whose texts a list has to collect before "Translation missing" is asked:
+ * 'records:<form>', 'pages', or '' when it asks no such thing. Pure.
+ *
+ * @param array   $source  ws_assist_source_sql() row
+ * @param array[] $filters ws_assist_filters_normalize()
+ * @return string
+ */
+function ws_assist_tr_collect_scope($source, $filters)
+{
+    if (!in_array('translation_missing', array_column((array) $filters, 'kind'), true)) {
+        return '';
+    }
+
+    if ((string) ($source['translation'] ?? '') === 'record') {
+        return 'records:' . (int) ($source['form'] ?? 0);
+    }
+
+    return ((string) ($source['translation'] ?? '') === 'page') ? 'pages' : '';
+}
+
+/**
+ * Collects the texts of a list's records as they are now. A save collects
+ * them only for a language set to translate on save, and the Translations
+ * screen when somebody has it look, so a new record had no text here and
+ * nothing missing. Pages: the last changed first, for WS_ASSIST_TR_COLLECT
+ * seconds; the rest keeps what was collected before.
+ *
+ * @param array   $source  ws_assist_source_sql() row
+ * @param array[] $filters ws_assist_filters_normalize()
+ */
+function ws_assist_tr_collect($source, $filters)
+{
+    $scope = ws_assist_tr_collect_scope($source, $filters);
+
+    if (($scope === '') || !pg_tr_ready()) {
+        return;
+    }
+
+    pg_tr_load();
+
+    if ($scope !== 'pages') {
+        pg_tr_scope_extract($scope);
+
+        return;
+    }
+
+    $pages = array_column(pg_tr_translatable_pages(), 'page_timestamp', 'page_id');
+    $until = microtime(true) + WS_ASSIST_TR_COLLECT;
+    $memo = array();
+    arsort($pages);
+
+    foreach (array_keys($pages) as $page_id) {
+        pg_tr_extract_page((int) $page_id, $memo);
+
+        if (microtime(true) >= $until) {
+            break;
+        }
+    }
 }
 
 /**

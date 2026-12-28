@@ -109,3 +109,23 @@ function test_workspace_assist_translation_hunt_shared_text()
 	// The engines kept for an Undo stay with the change.
 	pg_assert_same(array(5 => 'google'), ws_assist_tr_item_now($item + array('from_engines' => array(5 => 'google')), array(5 => 'Hallo'))['from_engines']);
 }
+
+// A list with "Translation missing" has the texts of its records collected
+// before it picks them: with no language translated on save nothing else
+// does, and a new post was never found.
+function test_workspace_assist_translation_hunt_collects_first()
+{
+	$missing = array(array('kind' => 'new', 'days' => 0), array('kind' => 'translation_missing', 'days' => 0, 'languages' => array()));
+
+	pg_assert_same('records:12', ws_assist_tr_collect_scope(array('translation' => 'record', 'form' => 12), $missing));
+	pg_assert_same('pages', ws_assist_tr_collect_scope(array('translation' => 'page'), $missing));
+	pg_assert_same('', ws_assist_tr_collect_scope(array('translation' => ''), $missing), 'a site of one language');
+	pg_assert_same('', ws_assist_tr_collect_scope(array('translation' => 'record', 'form' => 12), array(array('kind' => 'changed', 'days' => 0))), 'the filter is not asked');
+
+	require_once(__DIR__ . '/helpers/source_reader.php');
+	$start = pg_test_function_source('ws_assist_list_start');
+	$collect = strpos($start, 'ws_assist_tr_collect(');
+
+	pg_assert_true(($collect !== false) && ($collect < strpos($start, 'ws_assist_list_take(')), 'before the records are picked');
+	pg_assert_contains('pg_tr_record_forms()', pg_test_function_source('ws_flow_templates_assist_fill'), 'a form whose records no page translates is no blog to translate');
+}
