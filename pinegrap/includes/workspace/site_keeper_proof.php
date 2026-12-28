@@ -1026,6 +1026,14 @@ function ws_keeper_words_said($row, $text)
         return (string) $text;
     }
 
+    // Nor are the site's own words on why it cut the run the assistant's.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allowance.php');
+    $cut = ws_keeper_job_cut((int) $row['assist_job_id']);
+
+    if (isset($cut['looked']) && (trim((string) $text) === ws_ai_clean(ws_keeper_cut_said($cut)))) {
+        return (string) $text;
+    }
+
     $job = ws_assist_job((int) $row['assist_job_id']);
     $state = json_decode((string) ($row['ai_state'] ?? ''), true);
     $told = ws_keeper_told_add((array) ($state['keeper_told'] ?? array()), '', false);

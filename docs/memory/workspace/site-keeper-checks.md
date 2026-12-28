@@ -12,8 +12,8 @@ description: What a run of the Site keeper may claim (site_keeper_proof.php): an
 
 ## Where does it stand?
 - `ws_keeper_unread_refused()`, called by the gate's `ws_keeper_call_refused()` for each `propose_change`, also one that `propose_page`, `propose_record` or a chain makes, and for each page tool that changes a design (`ws_keeper_design_change()`: words, HTML, CSS). A new check of a change goes into `ws_keeper_change_unread()`. A new tool that writes words any other way makes `tests/site_keeper_proof_test.php` red until it is judged or named there with its reason.
-- A document of the job and a live page are judged as such a change too (`ws_keeper_words_change()`), as the team reads them as the duty's finding. `draft_post` is not given: it writes past the change; `propose_record` makes the same draft.
-- The report's words: `ws_keeper_words_said()` from `ws_ai_deliver()`. A sentence that does not hold becomes "Not verified"; it is judged by what the assistant had been told when it wrote it.
+- A document of the job and a live page are judged as such a change too (`ws_keeper_words_change()`): the team reads them as its finding. `draft_post` is not given: it writes past the change; `propose_record` makes the same draft.
+- The report's words: `ws_keeper_words_said()` from `ws_ai_deliver()`. A sentence that does not hold becomes "Not verified"; it is judged by what the assistant had been told when it wrote it. The site's own sentence on why it cut the run (`ws_keeper_cut_said()`) stands (PR 22711).
 - A mail at once: `ws_keeper_matter_read()` takes a line whose record was not opened out, before `ws_keeper_tell_now()`. Nothing calls either yet. Names and amounts are the mail template's own, as a line holds codes and numbers alone (`site-keeper-report.md`).
 
 ## What counts as read?
@@ -21,13 +21,13 @@ description: What a run of the Site keeper may claim (site_keeper_proof.php): an
 - A page read from outside is a source. An address in a search tool's answer is one only as a value or a line of its own, stands under "Sources" alone with the words "found by a search, not checked" beside it, and never in a report.
 
 ## When is a run with refusals a failed one?
-- From 5 refusals (`refusals` of the settings in `site-keeper-ceilings.md`), Architect (2026-12-27): `ws_keeper_refused_many()`. Only a refused change or act counts. A sentence of the report that became "Not verified", or a line taken out of a mail, does not: its log line says `unsaid`, and the summary counts it apart ("Sentences not verified"). Three such runs in a row pause the duty as three failed ones do.
+- From 5 refusals (`refusals` of the settings in `site-keeper-ceilings.md`), Architect (2026-12-27): `ws_keeper_refused_many()`. Only a refused change or act counts. A sentence of the report that became "Not verified", or a line taken out of a mail, does not (`unsaid` in the log; "Sentences not verified" in the summary). Three such runs in a row pause the duty as three failed ones do.
 
 ## What do these checks rest on?
 - They ask what a change rests on, not whether it is wise. That what visitors read waits for a person once a run read words from outside is the rule of `job-outside-words-switch.md`; a duty's box never sets that switch by itself (a test holds it). An answer to a comment waits by that rule too (`ws_outside_texts_kinds()`).
 
 ## Does it hold for other jobs?
-- No, for the keeper's runs alone.
+- No.
 
-Tests: `tests/site_keeper_proof_test.php`, each with a made-up number, link and amount.
+Tests: `tests/site_keeper_proof_test.php`.
 Related: docs/memory/workspace/site-keeper-reads.md, docs/memory/workspace/site-content-reading.md
