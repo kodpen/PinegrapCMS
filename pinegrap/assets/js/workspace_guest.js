@@ -41,8 +41,13 @@
         timer: null,
         failures: 0,
         closed: false,
-        picker: null
+        picker: null,
+        // A row was left as it stood by the last drawing (rowInUse()).
+        stale: false
     };
+
+    // Polls whose own answer is being written, by id.
+    var answering = {};
 
     // Light or dark, as the device is.
     if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
@@ -443,6 +448,39 @@
         log.insertBefore(row, log.firstChild);
     }
 
+    // Whether the guest is in the middle of something in a row: words for a
+    // poll's "Other" row, the open emoji, a film or a sound that plays.
+    // Drawn anew, the row would lose it. A message that was deleted, or a
+    // poll that takes no answer any more, is drawn as it is now.
+    function rowInUse(row, message) {
+        if (message.deleted || state.readOnly) {
+            return false;
+        }
+
+        if (message.poll && answering[message.poll.id] && !message.poll.closed && !message.poll.withdrawn) {
+            return true;
+        }
+
+        if (state.picker && row.contains(state.picker)) {
+            return true;
+        }
+
+        return Array.prototype.some.call(row.querySelectorAll('video, audio'), function (player) {
+            return !player.paused && !player.ended;
+        });
+    }
+
+    // What a row in use missed is drawn once it is let go.
+    function drawLeft() {
+        if (state.stale && !state.messages.some(function (message) {
+            var row = log.querySelector('[data-id="' + message.id + '"]');
+
+            return row && rowInUse(row, message);
+        })) {
+            drawMessages(state.messages);
+        }
+    }
+
     function drawMessages(messages) {
         var stay = nearEnd() || !state.messages.length;
         var before = log.scrollTop;
@@ -451,13 +489,23 @@
         log.setAttribute('aria-busy', 'false');
 
         // A row whose live page is open stays where it is: moving or
-        // redrawing its frame would start the page again. Every other row
-        // is drawn anew around it.
+        // redrawing its frame would start the page again. So does a row in
+        // use (rowInUse()). Every other row is drawn anew around them.
         var kept = {};
+
+        state.stale = false;
 
         messages.forEach(function (message) {
             if (pages[message.id] && message.page && document.contains(pages[message.id].row)) {
                 kept[message.id] = pages[message.id].row;
+                return;
+            }
+
+            var row = log.querySelector('[data-id="' + message.id + '"]');
+
+            if (row && rowInUse(row, message)) {
+                kept[message.id] = row;
+                state.stale = true;
             }
         });
 
@@ -1012,6 +1060,7 @@
                 }
             }
         });
+        field.addEventListener('input', function () { answering[poll.id] = true; });
         growWords(field);
 
         poll.options.forEach(function (option) {
@@ -1033,6 +1082,7 @@
 
                     // Ticking "Other" waits for the words and Send.
                     if (option.other && pick.checked) {
+                        answering[poll.id] = true;
                         field.focus();
 
                         return;
@@ -1106,6 +1156,7 @@
         post('vote', { poll_id: pollId, option_ids: ids, other_text: otherText || '', other_shown: told ? 1 : 0 }).then(function (data) {
             if (data && data.status === 'ok') {
                 state.signature = '';
+                delete answering[pollId];
             }
 
             apply(data);
@@ -1445,6 +1496,7 @@
             state.failures = 0;
             document.body.classList.remove('pg-guest-offline');
             apply(data);
+            drawLeft();
             schedule();
         }).catch(function () {
             state.failures += 1;

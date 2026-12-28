@@ -104,3 +104,40 @@ function test_the_guests_files_answer_a_range()
 	pg_assert_contains('pg_http_send_file_part(', $body);
 	pg_assert_true(strpos($body, 'readfile(') === false);
 }
+
+// A row the guest is in the middle of is left standing by a redraw.
+function test_a_row_in_use_is_not_drawn_again()
+{
+	$answer = workspace_guest_project_hunt_test_run(array('rowInUse'), <<<'JS'
+var answering = {}, state = { readOnly: false, picker: null };
+function row(parts) { return { contains: function (node) { return parts.indexOf(node) > -1; },
+    querySelectorAll: function () { return parts.filter(function (part) { return part.media; }); } }; }
+JS
+		, <<<'JS'
+var picker = { name: 'picker' }, out = {};
+var poll = { id: 1, poll: { id: 9, closed: false, withdrawn: false } };
+out.idle = rowInUse(row([]), poll);
+answering[9] = true;
+out.words = rowInUse(row([]), poll);
+out.closed = rowInUse(row([]), { id: 1, poll: { id: 9, closed: true, withdrawn: false } });
+out.withdrawn = rowInUse(row([]), { id: 1, poll: { id: 9, closed: false, withdrawn: true } });
+out.deleted = rowInUse(row([picker]), { id: 1, deleted: true });
+state.readOnly = true;
+out.readOnly = rowInUse(row([picker]), poll);
+state.readOnly = false;
+state.picker = picker;
+out.picker = rowInUse(row([picker]), { id: 2 });
+out.otherPicker = rowInUse(row([]), { id: 2 });
+out.playing = rowInUse(row([{ media: 1, paused: false, ended: false }]), { id: 3, file: {} });
+out.stopped = rowInUse(row([{ media: 1, paused: true, ended: false }]), { id: 3, file: {} });
+console.log(JSON.stringify(out));
+JS
+	);
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same(array('idle' => false, 'words' => true, 'closed' => false, 'withdrawn' => false, 'deleted' => false, 'readOnly' => false,
+		'picker' => true, 'otherPicker' => false, 'playing' => true, 'stopped' => false), $answer);
+}
