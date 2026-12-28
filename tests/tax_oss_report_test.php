@@ -272,6 +272,10 @@ function test_tax_oss_filed_quarter_keeps_an_order_refunded_later()
 	// A payment voided at the cancellation leaves only the order's own mark.
 	$marked = array($other, array('status' => 'cancelled', 'refund_status' => 'refunded') + $sold);
 	pg_assert_same($before['stored'], tax_oss_quarter(1, $marked)['stored']);
+
+	// Cancelled, and its money still waits to be given back.
+	$waiting = array($other, array('status' => 'cancelled', 'refund_status' => 'manual_required') + $sold);
+	pg_assert_same($before['stored'], tax_oss_quarter(1, $waiting)['stored']);
 }
 
 function test_tax_oss_order_cancelled_with_nothing_given_back_is_in_no_quarter()
