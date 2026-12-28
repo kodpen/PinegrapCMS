@@ -16,6 +16,9 @@ description: How far a run of the Site keeper goes: 50 records opened, 80 tool c
 - `ws_keeper_tokens_guess()` (`site_keeper_plan.php`), where the assistant gives no figure: `WS_KEEPER_RECORD_TOKENS` (2,500) for each record of what the duty reads, at most as many as a run opens, never under 20,000 nor over a run's tokens. A duty an event wakes keeps 20,000. The same figure makes the run's ceiling (`site-keeper-allowance.md`).
 - 2,500 is an order at 30 records a run: sandbox, 4 bytes a token, no real provider. Who tries a real one replaces it.
 
+## May the assistant's own figure stand under the site's? (#22551)
+- No. The assistant cannot know what the site sends along with each turn (its instructions, the tools, the notebook), and all of it counts. `ws_keeper_duty_check()` takes the larger of its figure and `ws_keeper_tokens_guess()`.
+
 ## What was measured?
 - A run that opens and changes each record met 60 calls at 33 records and 80 at 44; with the box's 20 changes a full run is 71 calls (confirmed 2, 2026-12-27).
 - Tokens a record (sandbox, 4 bytes a token, no real provider): an order opened 2,100 at 10 records a run, 2,600 at 30, 3,000 at 40, five opened a turn, as each turn sends the talk again; a product opened and changed 5,600 at 10, 7,800 at 20 (confirmed 2, 2026-12-27).
