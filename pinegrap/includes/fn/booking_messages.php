@@ -99,6 +99,19 @@ function pg_booking_mail_field_meanings()
 }
 
 /**
+ * A booking's time with the zone it is written in beside it (pure), for a
+ * reader who may be in another one: "09:00 (Europe/Istanbul)".
+ *
+ * @param string $time
+ * @param string $zone
+ * @return string
+ */
+function pg_booking_with_zone($time, $zone)
+{
+    return (((string) $time === '') || ((string) $zone === '')) ? (string) $time : $time . ' (' . $zone . ')';
+}
+
+/**
  * The day, the time range and the zone of a booking in the site's zone and
  * formats (pure). A time in the hour the clocks repeat names its zone
  * (pg_booking_range_zones()).
@@ -1033,6 +1046,7 @@ function pg_booking_message_write($row, $event, $hours, $action)
             'service'    => $values['service'],
             'built_in'   => array(
                 'service'    => pg_booking_service_for($values['service'], $person, pg_booking_resource_short($values['resource'])),
+                'time'       => pg_booking_with_zone($values['time'], $values['zone']),
                 // In the language the built-in text is written in.
                 'manage_url' => pg_site_lang(function () use ($values, $context) {
                     return pg_booking_sms_manage($values['manage_url'], $context['closed'], $context['contact']);
@@ -1041,6 +1055,7 @@ function pg_booking_message_write($row, $event, $hours, $action)
             'resource'   => $values['resource'],
             'date'       => $values['date'],
             'time'       => $values['time'],
+            'zone'       => $values['zone'],
             'manage_url' => $values['manage_url'],
             'contact'    => pg_booking_contact_way($context['contact']),
         ), pg_booking_sms_reference($row, $event, $hours), ($event === 'reminder') ? (int) $row['start_at'] : 0);
