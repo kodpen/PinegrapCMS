@@ -52,6 +52,7 @@ function ws_flow_record_get_fields()
             'status'         => array('text', 'status', lang('Status')),
             'order_date'     => array('time', 'order_date', lang('Order date')),
             'total'          => array('money', 'total', lang('Total')),
+            'amount_due'     => array('money', '__amount_due', lang('Amount still due')),
             'subtotal'       => array('money', 'subtotal', lang('Subtotal')),
             'tax'            => array('money', 'tax', lang('Tax')),
             'shipping'       => array('money', 'shipping', lang('Shipping')),
@@ -509,7 +510,8 @@ function ws_step_record_get_read($owner, $kind, $id)
 /**
  * An order's row with what it says of the order it follows: whether it is a
  * sale of its own, else its kind, the other order's number where the owner
- * may read that order, and what a return paid of it.
+ * may read that order, what a return paid of it, and what its buyer still
+ * has to pay.
  *
  * @param array $owner
  * @param array $row orders row
@@ -518,6 +520,7 @@ function ws_step_record_get_read($owner, $kind, $id)
 function ws_step_record_get_order_row($owner, $row)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/cash_on_delivery.php');
 
     $of = (int) ($row['follows_order_id'] ?? 0);
 
@@ -527,6 +530,7 @@ function ws_step_record_get_order_row($owner, $row)
         '__follows_order_number' => (($of > 0) && ws_change_allowed($owner, 'order', $of))
             ? (string) db_value("SELECT order_number FROM orders WHERE id = '" . $of . "'") : '',
         '__return_paid'          => max(0, (int) ($row['return_paid'] ?? 0)),
+        '__amount_due'           => pg_order_amount_due($row),
     );
 }
 

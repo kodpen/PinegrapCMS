@@ -50,6 +50,12 @@ function workspace_flow_records_find_test_fields($kind, $more = array())
 	return array_values(array_unique(array_merge($columns, $more)));
 }
 
+// What an order's kind, its return and what is due of it are read from.
+function workspace_flow_records_find_test_order_columns()
+{
+	return array('charged_currency', 'follows_order_id', 'follows_kind', 'return_paid', 'paid_at', 'transaction_id', 'type', 'gift_card_short', 'refunded_amount', 'erp_invoice_id');
+}
+
 // Noon, a number of days ago, on the clock the runs use.
 function workspace_flow_records_find_test_ago($days)
 {
@@ -263,7 +269,7 @@ function test_find_records_a_value_never_leaves_its_quotes()
 function test_find_records_finds_orders_and_sums_by_currency()
 {
 	$ago = 'workspace_flow_records_find_test_ago';
-	$tables = array('orders' => workspace_flow_records_find_test_table(workspace_flow_records_find_test_fields('order', array('charged_currency', 'follows_order_id', 'follows_kind', 'return_paid')), array(
+	$tables = array('orders' => workspace_flow_records_find_test_table(workspace_flow_records_find_test_fields('order', workspace_flow_records_find_test_order_columns()), array(
 		array('id' => 1, 'order_number' => 100, 'status' => 'complete', 'order_date' => $ago(0), 'total' => 1050, 'charged_currency' => 'EUR', 'billing_city' => 'Bonn', 'tax_exempt' => 1, 'billing_email_address' => 'a@shop.test', 'follows_order_id' => 0, 'follows_kind' => '', 'return_paid' => 0),
 		array('id' => 2, 'order_number' => 101, 'status' => 'complete', 'order_date' => $ago(2), 'total' => 2000, 'charged_currency' => '', 'billing_city' => 'Bonn', 'tax_exempt' => 0, 'follows_order_id' => 1, 'follows_kind' => 'exchange', 'return_paid' => 1500),
 		array('id' => 3, 'order_number' => 102, 'status' => 'cancelled', 'order_date' => $ago(9), 'total' => 333, 'charged_currency' => 'EUR', 'billing_city' => '', 'tax_exempt' => 0, 'billing_email_address' => str_repeat('ab', 32), 'follows_order_id' => 1, 'follows_kind' => 'resend_lost', 'return_paid' => 0),
@@ -309,6 +315,54 @@ function test_find_records_finds_orders_and_sums_by_currency()
 	pg_assert_same(2, $out[0]['queries']);
 	// Nothing met: the list is empty, and no second query is asked.
 	pg_assert_same(array(0, '[]', '', 1), array($out[1]['data']['count'], $out[1]['data']['list'], $out[1]['data']['sum'], $out[1]['queries']));
+}
+
+// The amount still due, asked of the database and of one order read, is the
+// same: the difference of an exchange, never its total.
+function test_find_records_reads_the_amount_still_due()
+{
+	$sale = array('status' => 'complete', 'order_date' => 9, 'payment_method' => 'Offline Payment', 'paid_at' => 0, 'total' => 10000, 'gift_card_short' => 0,
+		'follows_order_id' => 0, 'follows_kind' => '', 'return_paid' => 0, 'refunded_amount' => 0, 'erp_invoice_id' => 0, 'charged_currency' => '', 'transaction_id' => '');
+	$exchange = array('paid_at' => 5, 'follows_order_id' => 1, 'follows_kind' => 'exchange', 'return_paid' => 7600, 'gift_card_short' => 2400) + $sale;
+	$cases = array(
+		1  => array('100.00', $sale),
+		2  => array('0.00', array('paid_at' => 5) + $sale),
+		3  => array('24.00', $exchange),
+		4  => array('0.00', array('gift_card_short' => 0) + $exchange),
+		5  => array('0.00', array('status' => 'cancelled') + $exchange),
+		6  => array('0.00', array('status' => 'cancelled') + $sale),
+		7  => array('0.00', array('status' => 'incomplete') + $sale),
+		8  => array('130.00', array('gift_card_short' => 3000) + $sale),
+		9  => array('60.00', array('erp_invoice_id' => 71) + $sale, 4000),
+		10 => array('0.00', array('erp_invoice_id' => 72, 'refunded_amount' => 1000) + $sale, 4000),
+		11 => array('0.00', array('total' => 0) + $sale),
+		12 => array('55.00', array('erp_invoice_id' => 73) + $sale, 0, 4500),
+	);
+	$rows = array();
+
+	foreach ($cases as $id => $case) {
+		$rows[] = array('id' => $id, 'order_number' => 100 + $id) + $case[1];
+		// Without its id no line is looked up.
+		$row = $case[1] + array('received' => $case[2] ?? 0, 'returned' => $case[3] ?? 0);
+		pg_assert_same($case[0], ws_flow_record_get_money(pg_order_amount_due($row)), 'order ' . $id . ', by the rule of one order');
+	}
+
+	$settled = array(array('id' => 1, 'invoice_id' => 71, 'account_txn_id' => 1, 'amount' => 4000, 'amount_base' => 4000), array('id' => 2, 'invoice_id' => 72, 'account_txn_id' => 1, 'amount' => 4000, 'amount_base' => 4000));
+	$tables = array(
+		'orders' => workspace_flow_records_find_test_table(workspace_flow_records_find_test_fields('order', workspace_flow_records_find_test_order_columns()), $rows),
+		'erp_settlements' => workspace_flow_records_find_test_table(array('invoice_id', 'account_txn_id', 'amount', 'amount_base'), $settled),
+		'erp_account_transactions' => workspace_flow_records_find_test_table(array('doc_type'), array(array('id' => 1, 'doc_type' => 'collection'))),
+		'erp_invoices' => workspace_flow_records_find_test_table(array('parent_invoice_id', 'doc_type', 'status', 'grand_total'), array(array('id' => 90, 'parent_invoice_id' => 73, 'doc_type' => 'return', 'status' => 'issued', 'grand_total' => 4500))),
+	);
+	$out = workspace_flow_records_find_test_cases($tables, 'order', array(array(workspace_flow_records_find_test_staff(), array(
+		array(array(array('amount_due', 'gt', '0')), array(1, 3, 8, 9, 12)),
+		array(array(array('amount_due', 'eq', '24')), array(3)),
+	))), array(array('viewer' => workspace_flow_records_find_test_staff(), 'config' => workspace_flow_records_find_test_config('order', array(), array('sum' => 'amount_due')))));
+	$list = json_decode($out[0]['data']['list'], true);
+
+	pg_assert_same(array_column($cases, 0), array_column($list, 'amount_due'), 'asked of the database');
+	pg_assert_same('100.00', $list[2]['total'], 'the total of an exchange stays the total');
+	pg_assert_same('369.00 TRY', $out[0]['data']['sum']);
 }
 
 function test_find_records_finds_products_running_low()
@@ -569,7 +623,7 @@ function test_find_records_gives_a_list_for_each_walks_to_its_end()
 		$rows[] = array('id' => $id, 'order_number' => 1000 + $id, 'status' => 'complete', 'charged_currency' => 'EUR', 'total' => $id, 'custom_field_1' => str_repeat('ğ', 600), 'follows_order_id' => 0, 'follows_kind' => '', 'return_paid' => 0);
 	}
 
-	$tables = array('orders' => workspace_flow_records_find_test_table(workspace_flow_records_find_test_fields('order', array('charged_currency', 'follows_order_id', 'follows_kind', 'return_paid')), $rows));
+	$tables = array('orders' => workspace_flow_records_find_test_table(workspace_flow_records_find_test_fields('order', workspace_flow_records_find_test_order_columns()), $rows));
 	$out = workspace_flow_records_find_test_run($tables, array(
 		array('viewer' => workspace_flow_records_find_test_staff(), 'config' => workspace_flow_records_find_test_config('order', array(), array('sum' => 'total'))),
 	))[0];
