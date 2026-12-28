@@ -8,6 +8,7 @@ module: order_proofs
 - `order_item_proofs`, one row a version of one line's proof; `products.proof_required`, the switch; `order_items.proof_required`, the mark the line was sold with (step `upgrade_2026_11_0_order_item_proofs()`; `workflow/decisions-made-schema-109.md`).
 - Owner (2026-12-25): the mark is kept on the order line, so a switch turned later touches new orders only. Older lines stay 0 and never wait.
 - `pg_order_proof_mark_lines()` writes it at the start of `pg_order_complete_lines()`: checkout, a payment message, the counter, the API, a renewal. The marketplace import writes its orders complete: `mp_order_write()` inserts each line with its mark (`pg_order_proof_line_mark_sql()`), if the package was not sent yet; a later sync never writes it. A copy of an order is a cart and gets the product's mark of its own day.
+- An order sent again (`follows_kind` `resend_*`) gets no mark (#22702): its goods had left once, and it was held for a second proof. An exchange gets it.
 - `answered_by` 0 is the buyer, signed in or not; another id is the staff member who approved for them. Times are Unix seconds, 0 for not yet.
 
 ## How do I ask whether an order waits?
@@ -20,7 +21,7 @@ module: order_proofs
 - A set (bundle) goes by its own mark, not by its parts'.
 
 ## How is a version sent and answered?
-- `pg_order_proof_send()`: the next number, the open version (`sent` or `changes`) becomes `replaced`, an approved one stays. Two senders at once get two numbers (unique key). Its own transaction.
+- `pg_order_proof_send()`: the next number, the open version (`sent` or `changes`) becomes `replaced`, an approved one stays. Two senders at once get two numbers.
 - The file must be the proof's own: a file picked from Files is copied first (`pg_pfu_copy_file()`), as the evidence may not change and it is deleted with the order.
 - `pg_order_proof_answer()`: once, the newest version only. The buyer needs a name, and words for changes; staff may only approve, with a note. Ten answers an hour a line.
 - Both move `orders.last_modified_timestamp`, answer `ok`, `code`, `error` (a sentence), `proof`, and announce the event ([[order-line-proofs-api]]) alone: the caller checks the right first, then mails and rings the bell.

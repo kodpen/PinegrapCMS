@@ -20,6 +20,7 @@ module: order_send_again, order_send_again_make
 ## What goes along with a line?
 - The answers of its product form. With a form per piece (a name engraved on each cup) staff tick which pieces, as many as the quantity.
 - A changed address drops the first delivery's own form answers: they were given for the old address.
+- No new proof is asked for its goods; staff may still send one ([[order-line-proofs-model]]).
 
 - A set goes out with what the first order was sold with, also when the shop swapped a part since (`pg_bundle_items_to_send()`, `bundles.php`). Before #22675 it took today's contents: the slip named another shade and its stock went down. An exchange takes today's.
 
