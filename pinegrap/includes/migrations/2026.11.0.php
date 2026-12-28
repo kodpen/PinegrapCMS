@@ -436,7 +436,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_ws_profile_past();        // 11.0.447
 	upgrade_2026_11_0_page_trouble_kinds();     // 11.0.448
 	upgrade_2026_11_0_booking_service_place();  // 11.0.449
-	upgrade_2026_11_0_product_content();        // 11.0.451
+	upgrade_2026_11_0_product_content();        // 11.0.453
 
 }
 
@@ -16218,7 +16218,7 @@ function upgrade_2026_11_0_booking_service_place() {
 
 }
 
-// 11.0.451 - products.content_amount and content_unit: what one of a product
+// 11.0.453 - products.content_amount and content_unit: what one of a product
 // contains, for its price per kilo, litre, metre or piece
 // (includes/fn/unit_price.php). NULL and '' are no content, which every
 // product there has.

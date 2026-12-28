@@ -3,7 +3,7 @@
  * Pinegrap - Enterprise Website Platform
  *
  * A product's content and its price per kilo, litre, metre or piece
- * (2026.11.0, 11.0.451): products.content_amount and products.content_unit
+ * (2026.11.0, 11.0.453): products.content_amount and products.content_unit
  * hold what one of the product contains ("250 g", "0.75 l"), and the unit
  * price is the shown price for one base unit of it, as the price
  * indication rules ask beside a price (Directive 98/6/EC).
