@@ -12,11 +12,6 @@ description: An assistant's or application's change (kind form) that completes a
 - An empty required field refuses it with the function's words ("City is required."), nothing written, neither the status nor an answer. An answer or an upload field's file given in the same change counts as filled (`pg_submitted_form_complete_missing()`, third argument); the file is written after the check, in the same revision.
 - Asked when the change is proposed (Site API and MCP: 422), again before the write. A field emptied in between makes the card say "Could not be applied" with the reason.
 
-## Is a person's statement ("I wrote this article myself") asked for?
-- Not of an assistant or the Site keeper. Neither ever ticks it: the box stays empty in the record, which is completed all the same (decision, 2026-12-28: the templates keep the box required, as it protects the site against a contributor).
-- Which box: `pg_submitted_form_statements()`, a required check box with one option. Said once by its label: in the job's record (`box_left`), without a job in the decision.
-- `by_assistant` on the change's record says who completes. A flow's change box, a scheduled action, a person's typing, the page, Convert Complete, the API and a new submission are asked for it as before.
-
 ## Who applies it?
 - A person, with a press: a change that writes to people is asked of a person. Completing is tier 3 (`agent-risk-tiers.md`), a new submission made complete too, whatever the form's settings.
 - `ws_change_form_finishes()` says which change that is; the proposal, a job, a scheduled action and a flow's change box (`workspace-flows-member-change.md`) ask it.
@@ -39,4 +34,4 @@ description: An assistant's or application's change (kind form) that completes a
 ## Is a new submission the assistant makes the same?
 - No: `ws_ai_agenda_form_write()` (`ai_agenda_kinds.php`) announces `form.submitted` and sends none of the form's e-mails (`pinegrap-ai-agenda-writes.md`). Its card says "It is added as complete. No notification e-mail goes out."; one saved for later has no line.
 
-Related: docs/memory/workspace/workspace-scheduled-ask.md, docs/memory/ui/list-table-quick-edit-submitted-forms.md, docs/memory/api/form-submitted-source.md, docs/memory/designer/typed-submission-fee.md
+Related: docs/memory/workspace/assistant-leaves-statement-box.md, docs/memory/workspace/workspace-scheduled-ask.md, docs/memory/ui/list-table-quick-edit-submitted-forms.md, docs/memory/api/form-submitted-source.md, docs/memory/designer/typed-submission-fee.md
