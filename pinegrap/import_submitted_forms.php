@@ -486,7 +486,7 @@ if (!$_POST && isset($record_import['main'])) {
                         $kind = $rows_kinds[(int) $field['id']] ?? array();
                         $read = pg_submitted_form_import_values(
                             $row[$key] ?? '',
-                            array('type' => $field['type'], 'multiple' => $field['multiple'], 'kind' => (string) ($kind['kind'] ?? ''), 'options' => $field['options'], 'labels' => $field['labels']),
+                            array('type' => $field['type'], 'multiple' => $field['multiple'], 'kind' => (string) ($kind['kind'] ?? ''), 'options' => $field['options'], 'labels' => $field['labels'], 'rules' => $field['rules']),
                             function ($code) use ($kind) {
                                 return pg_submitted_form_import_choice_code($kind, $code);
                             });
