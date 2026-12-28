@@ -7,7 +7,7 @@ description: The Site keeper's screen once something is allowed (site_keeper_run
 - As soon as something is allowed, also while a changed plan waits (the band leads to it) and also where the keeper is no longer offered: what is allowed can be paused and taken away anywhere (`ws_keeper_screen_view()`).
 
 ## What does the band say?
-- On or Paused with its switch, the assistant, the trial week with "Start now", why no duty starts (`ws_keeper_stop_sentence()`), today's use against the share as a bar, the share as a field. An allowance that could not be read draws no bar: it is no day used up.
+- On or Paused with its switch, the assistant, the trial week with "Start now", why no duty starts (`ws_keeper_stop_sentence()`), today's use against the share as a bar, the share as a field. An allowance that could not be read draws no bar: it is no day used up. A figure kept from the day before says nothing: only a start asks anew, never a look at the screen.
 - A changed share makes a waiting plan old, so the band names only a plan that can still be allowed (`ws_keeper_proposal()`).
 
 ## What does a duty's row say?

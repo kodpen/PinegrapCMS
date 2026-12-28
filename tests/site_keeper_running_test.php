@@ -72,6 +72,14 @@ function test_site_keeper_running_band_says_its_state()
 	pg_assert_contains('aria-valuenow="0"', site_keeper_running_test_band(array(), array('day' => 0, 'used' => 0)));
 }
 
+function test_site_keeper_running_an_old_figure_is_no_failed_reading()
+{
+	pg_assert_same('', ws_keeper_running_stop('', array('from' => 'licence')));
+	pg_assert_same('', ws_keeper_running_stop('allowance_unread', array('from' => 'licence')), 'the day has turned and nothing was asked yet');
+	pg_assert_same(ws_keeper_stop_sentence('allowance_unread'), ws_keeper_running_stop('allowance_unread', array('from' => 'unread')));
+	pg_assert_same(lang('The Site keeper used its share of the day\'s tokens.'), ws_keeper_running_stop('share_spent', array('from' => 'setting')), 'said of the keeper, not of one duty');
+}
+
 function test_site_keeper_running_row_says_what_paused_a_duty()
 {
 	$row = function ($paused, $last = null, $week = null, $duty = array()) {

@@ -54,12 +54,30 @@ function ws_keeper_running_html($viewer, $keeper, $now)
             'waits'     => $permission['proposed'] && (ws_keeper_proposal($keeper, $permission['proposed']['mark'], $now) !== null),
             'offered'   => $offered,
             'allowance' => $allowance,
-            'stop'      => ws_keeper_stop_sentence(ws_keeper_start_code($keeper, $allowance, 0, $now)),
+            'stop'      => ws_keeper_running_stop(ws_keeper_start_code($keeper, $allowance, 0, $now), $allowance),
             'day'       => ws_keeper_day_said($allowance, $keeper['assistant']),
             'people'    => ($keeper['assistant'] === 'ai') ? ws_keeper_people_left($keeper['share'], (int) (ws_assist_site_settings()['ai_share'] ?? 0)) : null,
         ))
         . ws_keeper_duties_html($viewer, $permission['allowed'], ws_keeper_last_runs(), ws_keeper_figures(PG_SITE_KEEPER_ID, (int) $now - 7 * 86400, $now), ws_keeper_stops($keeper['id'])['stops'], $offered, $now)
         . '</div>';
+}
+
+/**
+ * Why no duty starts now, '' for nothing to say. A figure kept from the day
+ * before is asked again at the next start, not by a look at this screen, so
+ * it is no reading that failed. Pure but for lang().
+ *
+ * @param string $code      ws_keeper_start_code()
+ * @param array  $allowance ws_keeper_allowance()
+ * @return string
+ */
+function ws_keeper_running_stop($code, $allowance)
+{
+    if (($code === 'allowance_unread') && ($allowance['from'] !== 'unread')) {
+        return '';
+    }
+
+    return ($code === 'share_spent') ? lang('The Site keeper used its share of the day\'s tokens.') : ws_keeper_stop_sentence($code);
 }
 
 /**
