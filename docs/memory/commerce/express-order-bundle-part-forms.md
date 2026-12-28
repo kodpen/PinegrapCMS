@@ -11,7 +11,7 @@ module: bundle_part_forms
 
 ## How does a custom layout get them?
 - A layout prints one form `number_of_forms` times under one title. `pg_bundle_line_forms_joined()` therefore gives a line with parts one field of the type `information` that holds every form, each drawn by `templates/product_form.php`; no layout has to be changed. A set with its own form too has one more frame around them.
-- The template's `file upload` case prints only what the caller gives as `file_html`. A product's own File Upload field is still not drawn by the starter custom layout.
+- The template's `file upload` case prints only what the caller gives as `file_html`. The page gives it for every line; a product's own File Upload field reaches old layout files too (`cart-product-form-file-field.md`).
 
 ## How often is a part's form asked?
 - Sets times pieces in a set, or once a line where the form is asked once. More than 100 pieces of a part are refused where the quantity is written, and once more at the submit ([[cart-bundle-part-forms]]).
