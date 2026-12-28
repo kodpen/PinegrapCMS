@@ -873,7 +873,8 @@ function ws_bulk_work_present($spec, $state)
         $rows[] = array('state' => (string) $went[0], 'why' => (string) $went[1], 'mark' => (string) ($marks[$went[0]] ?? '')) + $row;
     }
 
-    $confirm = ($open > 1) ? ws_bulk_work_count($spec['type'] . ':' . $spec['action'] . ':ask', $open) : '';
+    // A step on an order is not undone from here, so its last row asks too.
+    $confirm = ($open > (ws_bulk_orders_is($spec) ? 0 : 1)) ? ws_bulk_work_count($spec['type'] . ':' . $spec['action'] . ':ask', $open) : '';
 
     if (ws_bulk_reminders_is($spec)) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_reminders.php');

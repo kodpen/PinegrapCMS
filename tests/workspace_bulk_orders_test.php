@@ -239,3 +239,14 @@ function test_ws_bulk_orders_tracking_number_of_one_address()
 	pg_assert_same(2, count(pg_test_bulk_orders_fields('label', 7, array('parcels' => $parcels))), 'a label takes no number');
 	pg_assert_same(array(array('parcels' => $parcels)), pg_test_bulk_orders_fields('ship', 8, array('parcels' => $parcels)));
 }
+
+// One order asked for, or the last one waiting: Apply asks as its row does.
+function test_ws_bulk_orders_one_row_is_asked_about_too()
+{
+	$spec = pg_test_bulk_orders_card(array(array(7, 'invoice'), array(8, 'invoice')));
+
+	pg_assert_contains('This does 2 step', ws_bulk_work_present($spec, array())['confirm']);
+	pg_assert_same('This does 1 step on orders, one after another, and none of them is undone from here. Go on?', ws_bulk_work_present($spec, array('rows' => array(1 => array('done', ''))))['confirm']);
+	pg_assert_same('', ws_bulk_work_present($spec, array('rows' => array(1 => array('done', ''), 2 => array('done', ''))))['confirm'], 'nothing waits');
+	pg_assert_same('', ws_bulk_work_present(array('type' => 'task', 'action' => 'create', 'rows' => array(1 => array('id' => 0, 'fields' => array()))), array())['confirm'], 'one task, which Undo takes back');
+}
