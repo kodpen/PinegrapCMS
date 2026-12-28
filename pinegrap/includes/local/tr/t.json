@@ -9440,6 +9440,7 @@
     "The record could not be reached. It was not published.": "Kayda ulaşılamadı. Yayınlanmadı.",
     "The record could not be reached. Nothing was saved.": "Kayda ulaşılamadı. Hiçbir şey kaydedilmedi.",
     "The record could not be saved.": "Kayıt kaydedilemedi.",
+    "The record does not fit in the line. Shorten it and try again.": "Kayıt satıra sığmıyor. Satırı kısaltıp yeniden deneyin.",
     "The record does not name the server the site sends through.": "Kayıt, sitenin gönderdiği sunucuyu içermiyor.",
     "The record goes to no account: the new e-mail address is no account's confirmed one.": "Kayıt hiçbir hesaba geçmez: yeni e-posta adresi hiçbir hesabın doğrulanmış adresi değildir.",
     "The record goes to the account {var:1}.": "Kayıt {var:1} hesabına geçer.",

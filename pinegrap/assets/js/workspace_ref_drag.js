@@ -486,6 +486,12 @@
         var got = textInsert(field.value, at, at, ref.token);
 
         if (field.maxLength > 0 && got.value.length > field.maxLength) {
+            field.focus();
+
+            if (window.pgToast && t('as_full')) {
+                window.pgToast({ message: t('as_full'), variant: 'warning' });
+            }
+
             return;
         }
 

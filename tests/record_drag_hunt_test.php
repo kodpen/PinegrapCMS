@@ -269,3 +269,31 @@ function test_record_drag_hunt_a_field_in_the_row_selects()
 
 	pg_assert_same(array(false, true, false, false, false), $answer['drags'] ?? null, 'a cell drags the row, a field does not');
 }
+
+// A tag that would pass the field's limit is not put in, and that is said.
+function test_record_drag_hunt_a_full_field_says_so()
+{
+	$answer = record_drag_hunt_run("
+		document.getElementById = function (id) {
+			return (id !== 'assistant_panel') ? null : { getAttribute: function (name) {
+				return (name === 'data-pg-ref-words') ? JSON.stringify({ as_full: 'No room' }) : null;
+			} };
+		};
+		var field = newField('Look at this', 12, 12, 20);
+		window.PGWsRefDrag.intoTalk(field, ref);
+		out.value = field.value;
+		out.toasts = toasts.map(function (one) { return one.message; });
+		out.focus = document.activeElement === field;
+	");
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same('Look at this', $answer['value'] ?? null, 'nothing is cut');
+	pg_assert_same(array('No room'), $answer['toasts'] ?? null, 'the person is told');
+	pg_assert_same(true, $answer['focus'] ?? null, 'and can shorten the line at once');
+
+	$panel = (string) @pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
+	pg_assert_true(strpos($panel, "'as_full' => lang('The record does not fit") !== false, 'the column brings the sentence');
+}
