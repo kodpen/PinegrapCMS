@@ -270,7 +270,7 @@ function ws_assist_claude_brief($row, $as = null, $rules = false)
     $site = ws_assist_site_settings();
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_memory.php');
     $memory = ws_assist_memory_given($row, $job, $actor, $as ? 'app' : 'claude');
-    $brief = ws_assist_brief(ws_person_name($actor['id']), (string) ($config['instruction'] ?? ''), $memory, date('Y-m-d'), ws_ai_language_name());
+    $brief = ws_assist_brief(ws_person_name($actor['id']), (string) ($config['instruction'] ?? ''), $memory, date('Y-m-d'), ws_ai_site_language_name(), ws_ai_language_name());
     $record = '';
     $proposed = ws_assist_proposed_count((int) $job['id']);
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making.php');
